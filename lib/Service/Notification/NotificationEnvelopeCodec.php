@@ -40,6 +40,8 @@ final class NotificationEnvelopeCodec {
 				'type' => 'mail',
 				'displayName' => $message->payload->displayName,
 				'firstNotification' => $message->payload->firstNotification,
+				'signRequestIds' => $message->payload->signRequestIds,
+				'linkValidityDays' => $message->payload->linkValidityDays,
 			],
 			$message->payload instanceof GatewayPayload => [
 				'type' => 'gateway',
@@ -149,6 +151,10 @@ final class NotificationEnvelopeCodec {
 			'mail' => new MailPayload(
 				isset($payload['displayName']) ? (string)$payload['displayName'] : null,
 				$payload['firstNotification'] === true,
+				array_values(array_map('intval', is_array($payload['signRequestIds'] ?? [])
+					? $payload['signRequestIds'] ?? []
+					: throw new \UnexpectedValueException('Invalid mail delivery sign requests'))),
+				(int)($payload['linkValidityDays'] ?? 0),
 			),
 			'gateway' => new GatewayPayload(
 				(string)$payload['gatewayName'],
