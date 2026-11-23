@@ -15,8 +15,14 @@ use PHPStan\PhpDocParser\Ast\Type\IdentifierTypeNode;
 use PHPUnit\Framework\TestCase;
 
 class OpenApiExtractorSchemaTest extends TestCase {
+	// TODO(#9453): Remove .patches/openapi-extractor-mixed-object.diff
+	// when an unpatched upstream nextcloud/openapi-extractor release passes
+	// the mixed-property, $ref metadata and object-default regression tests.
 	public static function setUpBeforeClass(): void {
-		require_once dirname(__DIR__, 4) . '/vendor-bin/openapi-extractor/vendor/autoload.php';
+		// The unpatched-extractor CI check points this to a pristine install.
+		$autoload = getenv('OPENAPI_EXTRACTOR_AUTOLOAD')
+			?: dirname(__DIR__, 4) . '/vendor-bin/openapi-extractor/vendor/autoload.php';
+		require_once $autoload;
 		$GLOBALS['readableAppID'] = 'Libresign';
 	}
 
