@@ -372,6 +372,8 @@ OC.L10N.register(
     "Geolocation is disabled by policy." : "La géolocalisation est désactivée par une politique.",
     "A completed signer cannot be removed." : "Un signataire ayant terminé la signature ne peut pas être supprimé.",
     "Cloud Signature Consortium (CSC)" : "Cloud Signature Consortium (CSC)",
+    "CSC service URL" : "URL du service CSC",
+    "CSC service access token" : "Jeton d'accès au service CSC",
     "Temporary signature image is not available. Please try signing again." : "L’image temporaire de signature n’est pas disponible. Veuillez réessayer de signer.",
     "File type: %s. Invalid fileID." : "Type de fichier %s. Identifiant de fichier invalide.",
     "File type: %s. Empty file." : "Type de fichier %s. Fichier vide.",

@@ -351,6 +351,7 @@ OC.L10N.register(
     "Last year ({year})" : "Afgelopen jaar ({year})",
     "Other" : "Andere",
     "default" : "standaard",
+    "{value} seconds" : "{value} seconden",
     "_%n day_::_%n days_" : ["%n dag","%n dagen"],
     "This information will appear on the validation page" : "Deze informatie zal op de validatiepagina zichtbaar zijn",
     "Custom URL" : "Maatwerk URL",
@@ -381,6 +382,7 @@ OC.L10N.register(
     "on" : "op",
     "Not scheduled" : "Niet ingepland",
     "Reminders" : "Herinneringen",
+    "Background image" : "Achtergrondafbeelding",
     "Invalid URL" : "Ongeldige URL",
     "Name is mandatory" : "Naam is verplicht",
     "Sign the document." : "Teken het document"
