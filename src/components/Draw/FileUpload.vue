@@ -22,7 +22,7 @@
 				@change="fileSelect">
 		</div>
 
-		<div v-if="hasImage" ref="cropperContainer" class="cropper-container">
+		<div v-if="hasImage" class="cropper-container">
 			<Cropper ref="cropper"
 				:src="image"
 				:stencil-props="stencilProps"
