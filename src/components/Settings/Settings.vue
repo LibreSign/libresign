@@ -14,6 +14,7 @@
 			</template>
 		</NcAppNavigationItem>
 		<NcAppNavigationItem
+			v-if="isAuthenticated"
 			:name="myCertificatesLabel"
 			:to="{name: 'MyCertificates'}">
 			<template #icon>
@@ -88,6 +89,7 @@ defineOptions({
 })
 
 const isAdmin = getCurrentUser()?.isAdmin ?? false
+const isAuthenticated = getCurrentUser() !== null
 // TRANSLATORS Navigation entry opening the page with the certificate actions of the signed-in user.
 const myCertificatesLabel = t('libresign', 'My certificates')
 const config = loadState<{ can_manage_group_policies?: boolean }>('libresign', 'config', {})
