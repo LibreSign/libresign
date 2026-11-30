@@ -47,6 +47,7 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type LibresignMessageResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignSavedSignatureElement from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignSavedSignatureFile from \OCA\Libresign\ResponseDefinitions
+ * @psalm-import-type LibresignSessionElement from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignUserElement from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignUserElementsMessageResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignUserElementsResponse from \OCA\Libresign\ResponseDefinitions
@@ -348,7 +349,7 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 				$element['elementId'] = $userElement['id'];
 			}
 			$this->accountService->saveVisibleElement($element, $this->sessionService->getSessionId(), $user);
-			/** @var list<LibresignUserElement> $elements */
+			/** @var list<LibresignUserElement|LibresignSessionElement> $elements */
 			$elements = (
 				$this->userSession->getUser() instanceof IUser
 				? $this->signerElementsService->getUserElements($this->userSession->getUser()->getUID())

@@ -25,6 +25,7 @@ use Sabre\DAV\UUIDUtil;
 
 /**
  * @psalm-import-type LibresignUserElement from ResponseDefinitions
+ * @psalm-import-type LibresignSessionElement from ResponseDefinitions
  */
 class SignerElementsService {
 	public const RENDER_MODE_DESCRIPTION_ONLY = 'DESCRIPTION_ONLY';
@@ -146,12 +147,15 @@ class SignerElementsService {
 	}
 
 	/**
-	 * @return LibresignUserElement[]
+	 * @return list<LibresignSessionElement>
 	 */
 	public function getElementsFromSessionAsArray(): array {
 		$return = [];
 		$fileList = $this->getElementsFromSession();
 		foreach ($fileList as $fileElement) {
+			if (!$fileElement instanceof File) {
+				continue;
+			}
 			[$type, $timestamp] = explode('_', pathinfo((string)$fileElement->getName(), PATHINFO_FILENAME));
 			$return[] = [
 				'type' => $type,
