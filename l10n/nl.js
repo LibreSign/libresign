@@ -135,6 +135,7 @@ OC.L10N.register(
     "Blockquote" : "Tekstblok",
     "Code block" : "Code blok",
     "Link" : "Link",
+    "{currentPage} of {totalPages}" : "{currentPage} van {totalPages}",
     "Duplicate" : "Duplicaat",
     "Loading …" : "Laden …",
     "Name" : "Naam",
