@@ -72,11 +72,11 @@ final class NotificationEnvelopeCodec {
 				'fileId' => $message->signRequest->getFileId(),
 				'uuid' => $message->signRequest->getUuid(),
 				'displayName' => $message->signRequest->getDisplayName(),
-				'description' => $message->signRequest->getDescription(),
+				'description' => $message->eventType === 'id_doc_rejected' ? null : $message->signRequest->getDescription(),
 				'participantRole' => $message->signRequest->getParticipantRole(),
 			],
 			'payload' => $payload,
-		], JSON_THROW_ON_ERROR);
+		], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
 		if (strlen($encoded) > self::MAX_BODY_BYTES) {
 			throw new \LogicException('Notification handoff exceeds the allowed size');
 		}

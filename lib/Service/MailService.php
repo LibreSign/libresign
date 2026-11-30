@@ -14,6 +14,7 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Enum\NotificationDeliveryState;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Exception\MailTransportException;
+use OCA\Libresign\Exception\NotificationPreparationException;
 use OCA\Libresign\Service\IdDoc\IdDocRejectionEmailTemplateBuilder;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\MailSenderStrategy\MailSenderStrategyPolicy;
@@ -366,13 +367,17 @@ class MailService {
 		bool $accountSigner,
 		?string $recipientUserId = null,
 	): void {
-		$template = $this->rejectionEmailTemplates->build(
-			$signRequest,
-			$document,
-			$reason,
-			$accountSigner,
-			$recipientUserId,
-		);
+		try {
+			$template = $this->rejectionEmailTemplates->build(
+				$signRequest,
+				$document,
+				$reason,
+				$accountSigner,
+				$recipientUserId,
+			);
+		} catch (\Exception $e) {
+			throw new NotificationPreparationException('id_doc_rejection_template_failed', $e);
+		}
 		$message = $this->mailer->createMessage();
 		$message->setTo([$email]);
 		$message->useTemplate($template);

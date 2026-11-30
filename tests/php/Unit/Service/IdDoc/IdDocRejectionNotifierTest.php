@@ -45,18 +45,28 @@ final class IdDocRejectionNotifierTest extends TestCase {
 		$requests = $this->createMock(SignRequestMapper::class);
 		$requests->method('getById')->with(42)->willReturn($request);
 		$manager = $this->createMock(IManager::class);
-		$notification = $this->createMock(INotification::class);
-		foreach (['setApp', 'setUser', 'setObject', 'setDateTime'] as $setter) {
-			$notification->method($setter)->willReturnSelf();
-		}
 		$subjects = [];
-		$notification->method('setSubject')->willReturnCallback(
-			static function (string $subject, array $parameters = []) use (&$subjects, $notification): INotification {
-				$subjects[] = [$subject, $parameters];
+		$manager->method('createNotification')->willReturnCallback(function () use (&$subjects): INotification {
+			$notification = $this->createMock(INotification::class);
+			foreach (['setApp', 'setObject', 'setDateTime'] as $setter) {
+				$notification->method($setter)->willReturnSelf();
+			}
+			$user = '';
+			$notification->method('setUser')->willReturnCallback(static function (string $uid) use (&$user, $notification): INotification {
+				$user = $uid;
 				return $notification;
-			},
-		);
-		$manager->method('createNotification')->willReturn($notification);
+			});
+			$notification->method('getUser')->willReturnCallback(static function () use (&$user): string {
+				return $user;
+			});
+			$notification->method('setSubject')->willReturnCallback(
+				static function (string $subject, array $parameters = []) use (&$subjects, $notification): INotification {
+					$subjects[] = [$subject, $parameters];
+					return $notification;
+				},
+			);
+			return $notification;
+		});
 
 		$clock = $this->createMock(ITimeFactory::class);
 		$clock->method('getDateTime')->willReturn(new \DateTime('2026-11-10T12:00:00Z'));
@@ -92,7 +102,7 @@ final class IdDocRejectionNotifierTest extends TestCase {
 				$accountUid = $message->payload->recipientUserId;
 			} else {
 				$this->assertInstanceOf(InAppPayload::class, $message->payload);
-				$accountUid = $message->recipient;
+				$accountUid = $message->payload->notification->getUser();
 			}
 			$actual[] = ['channel' => $message->channel, 'recipient' => $message->recipient, 'accountUid' => $accountUid];
 		}
@@ -119,6 +129,13 @@ final class IdDocRejectionNotifierTest extends TestCase {
 				[
 					['channel' => 'mail', 'recipient' => 'signer@example.test', 'accountUid' => 'signer'],
 					['channel' => 'nextcloud', 'recipient' => 'signer', 'accountUid' => 'signer'],
+				],
+			],
+			'two distinct account recipients' => [
+				[['uid' => 'first', 'email' => null], ['uid' => 'second', 'email' => null]],
+				[
+					['channel' => 'nextcloud', 'recipient' => 'first', 'accountUid' => 'first'],
+					['channel' => 'nextcloud', 'recipient' => 'second', 'accountUid' => 'second'],
 				],
 			],
 			'account signer without email' => [

@@ -99,6 +99,20 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		);
 	}
 
+	public function testRejectedIdEmailTemplateFailureIsRetrySafeBeforeSubmission(): void {
+		$error = new \RuntimeException('Template unavailable');
+		$this->rejectionEmailTemplates->method('build')->willThrowException($error);
+		$this->mailer->expects($this->never())->method('createMessage');
+		$this->mailer->expects($this->never())->method('send');
+		try {
+			$this->service->notifyIdentificationDocumentRejected($this->mockSignRequest(), 'signer@example.test', new File(), 'Expired', true, 'signer');
+			$this->fail('Template preparation failure must be propagated');
+		} catch (\OCA\Libresign\Exception\NotificationPreparationException $exception) {
+			$this->assertSame('id_doc_rejection_template_failed', $exception->reasonCode);
+			$this->assertSame($error, $exception->getPrevious());
+		}
+	}
+
 	public static function rejectedEmailRecipients(): array {
 		return [
 			'Nextcloud account' => [true, 'signer'],
