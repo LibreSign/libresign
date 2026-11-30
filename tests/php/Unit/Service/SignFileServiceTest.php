@@ -600,6 +600,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					$this->notificationDeliveries,
 					new SigningWorkflowStatusResolver($this->idDocsMapper, $this->signatureRejectionPolicyService),
 					$this->webhooks,
+					$this->createMock(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class),
 				])
 				->onlyMethods($methods)
 				->getMock();
@@ -649,6 +650,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->notificationDeliveries,
 			new SigningWorkflowStatusResolver($this->idDocsMapper, $this->signatureRejectionPolicyService),
 			$this->webhooks,
+			$this->createMock(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class),
 		);
 	}
 

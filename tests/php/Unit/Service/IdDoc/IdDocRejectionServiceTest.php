@@ -93,7 +93,8 @@ final class IdDocRejectionServiceTest extends TestCase {
 		$document = $this->document($alreadyRejected);
 		$file = $this->file($status);
 		$this->documents->method('getByNodeId')->with(11)->willReturn($document);
-		$this->files->method('getById')->with(9)->willReturn($file);
+		$this->documents->method('getByFileId')->with(9)->willReturn($document);
+		$this->files->method('lockForIdDocDecision')->with(9)->willReturn($file);
 		$this->documents->expects($this->never())->method('rejectIfPending');
 		$this->notifier->expects($this->never())->method('queue');
 		$this->expectException(LibresignException::class);
@@ -105,6 +106,7 @@ final class IdDocRejectionServiceTest extends TestCase {
 		return [
 			'draft' => [FileStatus::DRAFT->value, false],
 			'signed' => [FileStatus::SIGNED->value, false],
+			'approval reserved or queued' => [FileStatus::SIGNING_IN_PROGRESS->value, false],
 			'canceled' => [FileStatus::CANCELED->value, false],
 			'already rejected' => [FileStatus::ABLE_TO_SIGN->value, true],
 		];
@@ -114,7 +116,8 @@ final class IdDocRejectionServiceTest extends TestCase {
 		$this->policy->method('userCanApproveValidationDocuments')->willReturn(true);
 		$this->documentApproverAllowed = false;
 		$this->documents->method('getByNodeId')->willReturn($this->document());
-		$this->files->method('getById')->willReturn($this->file());
+		$this->documents->method('getByFileId')->with(9)->willReturn($this->document());
+		$this->files->method('lockForIdDocDecision')->willReturn($this->file());
 		$this->documents->expects($this->never())->method('rejectIfPending');
 		$this->expectException(LibresignException::class);
 		$this->service->reject(11, 'Expired document', $this->createMock(IUser::class));
@@ -123,7 +126,8 @@ final class IdDocRejectionServiceTest extends TestCase {
 	public function testConcurrentRejectionDoesNotOverwriteAuditOrNotify(): void {
 		$this->policy->method('userCanApproveValidationDocuments')->willReturn(true);
 		$this->documents->method('getByNodeId')->willReturn($this->document());
-		$this->files->method('getById')->willReturn($this->file());
+		$this->documents->method('getByFileId')->with(9)->willReturn($this->document());
+		$this->files->method('lockForIdDocDecision')->willReturn($this->file());
 		$this->documents->method('rejectIfPending')->willReturn(false);
 		$this->notifier->expects($this->never())->method('queue');
 		$this->notifier->expects($this->never())->method('flushCommitted');
@@ -139,7 +143,8 @@ final class IdDocRejectionServiceTest extends TestCase {
 		$document = $this->document();
 		$file = $this->file($status);
 		$this->documents->method('getByNodeId')->with(11)->willReturn($document);
-		$this->files->method('getById')->with(9)->willReturn($file);
+		$this->documents->method('getByFileId')->with(9)->willReturn($document);
+		$this->files->method('lockForIdDocDecision')->with(9)->willReturn($file);
 		$this->documents->expects($this->once())->method('rejectIfPending')
 			->with($document, 'reviewer', $expectedReason, $this->isInstanceOf(\DateTime::class))
 			->willReturn(true);
@@ -163,7 +168,8 @@ final class IdDocRejectionServiceTest extends TestCase {
 		$doc = $this->document();
 		$file = $this->file();
 		$this->documents->method('getByNodeId')->willReturn($doc);
-		$this->files->method('getById')->willReturn($file);
+		$this->documents->method('getByFileId')->with(9)->willReturn($doc);
+		$this->files->method('lockForIdDocDecision')->willReturn($file);
 		$observed = [];
 		$this->db->method('beginTransaction')->willReturnCallback(static function () use (&$observed): void {
 			$observed[] = 'begin';
@@ -197,7 +203,8 @@ final class IdDocRejectionServiceTest extends TestCase {
 		$approver->method('getUID')->willReturn('reviewer');
 		$doc = $this->document();
 		$this->documents->method('getByNodeId')->willReturn($doc);
-		$this->files->method('getById')->willReturn($this->file());
+		$this->documents->method('getByFileId')->with(9)->willReturn($doc);
+		$this->files->method('lockForIdDocDecision')->willReturn($this->file());
 		$this->documents->method('rejectIfPending')->willReturn(true);
 		$this->notifier->method('queue')->willThrowException(new \RuntimeException('Outbox unavailable'));
 		$this->db->expects($this->once())->method('rollBack');

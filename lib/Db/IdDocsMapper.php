@@ -186,6 +186,14 @@ class IdDocsMapper extends QBMapper {
 		}
 	}
 
+	public function deleteIfUnrejected(IdDocs $idDoc): bool {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete($this->getTableName())
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($idDoc->getId(), IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->isNull('rejected_at'));
+		return $qb->executeStatement() === 1;
+	}
+
 	/** Atomically record one rejection so a second reviewer cannot overwrite the audit decision. */
 	public function rejectIfPending(IdDocs $idDoc, string $approverUid, string $reason, \DateTime $date): bool {
 		$qb = $this->db->getQueryBuilder();

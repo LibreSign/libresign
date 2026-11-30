@@ -13,6 +13,7 @@ use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest as SignRequestEntity;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Service\IdDoc\IdDocApprovalGuard;
 use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCA\Libresign\Service\SignRequest\ProgressService;
 use OCP\IUser;
@@ -32,6 +33,7 @@ class SignJobCoordinator {
 		private SignRequestErrorReporter $signRequestErrorReporter,
 		private LoggerInterface $logger,
 		private FileService $fileService,
+		private IdDocApprovalGuard $idDocApprovalGuard,
 	) {
 	}
 
@@ -48,7 +50,7 @@ class SignJobCoordinator {
 			$this->progressService->clearSignRequestError($signRequest->getUuid());
 			$this->hydrateSignService($argument, $file, $signRequest);
 
-			$this->signFileService->sign();
+			$this->signFileService->sign(true);
 			return true;
 		} catch (\Exception $e) {
 			$this->signRequestErrorReporter->error('SignFileJob failed', [
@@ -79,7 +81,9 @@ class SignJobCoordinator {
 			$this->progressService->clearSignRequestError($signRequest->getUuid());
 			$this->hydrateSignService($argument, $file, $signRequest);
 
-			$this->markInProgress($file);
+			if (!$this->idDocApprovalGuard->isIdentificationDocument($file)) {
+				$this->markInProgress($file);
+			}
 
 			$this->signFileService->signSingleFile($file, $signRequest);
 			return true;

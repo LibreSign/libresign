@@ -53,6 +53,7 @@ class AsyncSigningServiceTest extends TestCase {
 			$this->workerActivationService,
 			$this->createMock(LoggerInterface::class),
 			$this->createConfiguredMock(SessionService::class, ['getSessionId' => 'server-derived-session']),
+			$this->createMock(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class),
 		);
 	}
 

@@ -16,6 +16,7 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Exception\LibresignException;
+use OCA\Libresign\Service\IdDoc\IdDocApprovalGuard;
 use OCA\Libresign\Service\IdDoc\IdDocsService;
 use OCA\Libresign\Service\Validation\IdentityDocumentValidator;
 use OCP\IDBConnection;
@@ -144,6 +145,30 @@ final class IdDocsRejectionLifecycleTest extends TestCase {
 			'identified Nextcloud account' => [true],
 			'external signer with a request identifier' => [false],
 		];
+	}
+
+	public function testApprovalReservationAndFailureReleaseArePersisted(): void {
+		[, $file, $document] = $this->submittedDocument(false);
+		$guard = Server::get(IdDocApprovalGuard::class);
+		$previousStatus = $guard->beginSigning($file, false);
+		$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $previousStatus);
+		$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $this->files->getByIdForUpdate($file->getId())->getStatus());
+		$this->assertNull($this->documents->getByFileId($file->getId())->getRejectedAt());
+		$guard->releaseFailedSigning($file, $previousStatus);
+		$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $this->files->getByIdForUpdate($file->getId())->getStatus());
+		$this->assertTrue($this->documents->rejectIfPending($document, 'reviewer', 'Expired', new \DateTime('2026-11-30T12:00:00Z')));
+	}
+
+	public function testStaleUnrejectedEntityCannotEraseNewRejection(): void {
+		[$request, $file, $document] = $this->submittedDocument(false);
+		$this->requests->lockForIdDocUpload($request->getId());
+		$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $this->files->lockForIdDocDecision($file->getId())->getStatus());
+		$this->assertTrue($this->documents->rejectIfPending($document, 'reviewer', 'Expired', new \DateTime('2026-11-30T12:00:00Z')));
+		$this->assertFalse($this->documents->deleteIfUnrejected($document));
+		$this->assertSame('Expired', $this->documents->getByFileId($file->getId())->getRejectionReason());
+		$pending = $this->newFile(2);
+		$pendingDocument = $this->documents->save($pending->getId(), $request->getId(), null, 'IDENTIFICATION');
+		$this->assertTrue($this->documents->deleteIfUnrejected($pendingDocument));
 	}
 
 	public function testRejectedExternalDocumentCannotBeDeletedOrRemovedFromHistory(): void {

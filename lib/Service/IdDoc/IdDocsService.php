@@ -12,12 +12,14 @@ use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\FileTypeMapper;
+use OCA\Libresign\Db\IdDocs;
 use OCA\Libresign\Db\IdDocsMapper;
 use OCA\Libresign\Db\IdentifyMethod;
 use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequest as SignRequestEntity;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\IdentifyMethodRequirement;
 use OCA\Libresign\Exception\FileProcessingValidationException;
 use OCA\Libresign\Exception\IdDocsUploadValidationException;
@@ -26,14 +28,17 @@ use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\RequestSignatureService;
 use OCA\Libresign\Service\Validation\FileInputValidator;
 use OCA\Libresign\Service\Validation\IdentityDocumentValidator;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IAppConfig;
+use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
 use Sabre\DAV\UUIDUtil;
 
 class IdDocsService {
+	use TTransactional;
 
 	public function __construct(
 		private IL10N $l10n,
@@ -48,6 +53,7 @@ class IdDocsService {
 		private ITimeFactory $timeFactory,
 		private IAppConfig $appConfig,
 		private IUserManager $userManager,
+		private IDBConnection $db,
 	) {
 	}
 
@@ -160,6 +166,13 @@ class IdDocsService {
 	): void {
 		$files = $this->normalizeNodeIds($files);
 		$this->validateDocumentTypesInBatch($files);
+		$this->atomic(function () use ($files, $signRequest): void {
+			$this->signRequestMapper->lockForIdDocUpload($signRequest->getId());
+			$this->persistExternalDocuments($files, $signRequest);
+		}, $this->db);
+	}
+
+	private function persistExternalDocuments(array $files, SignRequest $signRequest): void {
 		foreach ($files as $fileIndex => $file) {
 			try {
 				$this->identityDocumentValidator->validateSignRequestHasNoActiveFileWithType($signRequest->getId(), $file['type']);
@@ -245,25 +258,32 @@ class IdDocsService {
 			$this->identityDocumentValidator->validateIdDocIsOwnedByUser($nodeId, $user->getUID());
 			$idDocs = $this->idDocsMapper->getByUserIdAndNodeId($user->getUID(), $nodeId);
 		}
-		if ($idDocs->getRejectedAt() !== null) {
-			// TRANSLATORS Error shown when trying to delete a rejected identification document that must remain in the audit history.
-			throw new LibresignException($this->l10n->t('Rejected documents are retained for audit purposes.'));
-		}
-		$this->idDocsMapper->delete($idDocs);
-		$file = $this->fileMapper->getById($idDocs->getFileId());
-		$this->fileMapper->delete($file);
+		$this->deleteDocumentRecord($idDocs);
 	}
 
 	public function deleteIdDocBySignRequest(int $nodeId, SignRequest $signRequest): void {
 		$this->identityDocumentValidator->validateIdDocBelongsToSignRequest($nodeId, $signRequest->getId());
 		$idDocs = $this->idDocsMapper->getBySignRequestIdAndNodeId($signRequest->getId(), $nodeId);
-		if ($idDocs->getRejectedAt() !== null) {
+		$this->deleteDocumentRecord($idDocs);
+	}
+
+	private function deleteDocumentRecord(IdDocs $document): void {
+		if ($document->getRejectedAt() !== null) {
 			// TRANSLATORS Error shown when trying to delete a rejected identification document that must remain in the audit history.
 			throw new LibresignException($this->l10n->t('Rejected documents are retained for audit purposes.'));
 		}
-		$this->idDocsMapper->delete($idDocs);
-		$file = $this->fileMapper->getById($idDocs->getFileId());
-		$this->fileMapper->delete($file);
+		$this->atomic(function () use ($document): void {
+			$file = $this->fileMapper->lockForIdDocDecision($document->getFileId());
+			if ($file->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value) {
+				// TRANSLATORS Error when a document cannot be deleted while an approval is being signed.
+				throw new LibresignException($this->l10n->t('This document is being signed.'));
+			}
+			if (!$this->idDocsMapper->deleteIfUnrejected($document)) {
+				// TRANSLATORS Error shown when trying to delete a rejected identification document that must remain in the audit history.
+				throw new LibresignException($this->l10n->t('Rejected documents are retained for audit purposes.'));
+			}
+			$this->fileMapper->delete($file);
+		}, $this->db);
 	}
 
 	public function getIdDocsByUser(IUser $user): array {

@@ -42,9 +42,10 @@ final class IdDocRejectionService {
 			// TRANSLATORS Validation error when a document rejection has no meaningful reason.
 			throw new LibresignException($this->l10n->t('Provide a rejection reason of up to 1024 characters.'));
 		}
-		$this->atomic(function () use ($nodeId, $reason, $approver): void {
-			$doc = $this->idDocs->getByNodeId($nodeId);
-			$file = $this->files->getById($doc->getFileId());
+		$fileId = $this->idDocs->getByNodeId($nodeId)->getFileId();
+		$this->atomic(function () use ($fileId, $reason, $approver): void {
+			$file = $this->files->lockForIdDocDecision($fileId);
+			$doc = $this->idDocs->getByFileId($fileId);
 			if ($doc->getRejectedAt() !== null
 				|| !in_array($file->getStatus(), [FileStatus::ABLE_TO_SIGN->value, FileStatus::PARTIAL_SIGNED->value], true)) {
 				// TRANSLATORS Rejection is only allowed before an identification document is fully approved.

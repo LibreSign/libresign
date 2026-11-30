@@ -86,13 +86,15 @@ final class IdDocsRejectionControllerTest extends TestCase {
 		$documents = $this->createMock(IdDocsMapper::class);
 		$documents->expects($shouldLoad ? $this->once() : $this->never())
 			->method('getByNodeId')->with(71)->willReturn($document);
+		$documents->expects($shouldLoad ? $this->once() : $this->never())
+			->method('getByFileId')->with(42)->willReturn($document);
 		$documents->expects($canReject ? $this->once() : $this->never())
 			->method('rejectIfPending')
 			->with($document, 'reviewer-1', trim($reason), $this->isInstanceOf(\DateTime::class))
 			->willReturn(true);
 		$files = $this->createMock(FileMapper::class);
 		$files->expects($shouldLoad ? $this->once() : $this->never())
-			->method('getById')->with(42)->willReturn($file);
+			->method('lockForIdDocDecision')->with(42)->willReturn($file);
 		$notifier = $this->createMock(IdDocRejectionNotifier::class);
 		$notifier->expects($canReject ? $this->once() : $this->never())
 			->method('queue')->with($document, $file, trim($reason));
