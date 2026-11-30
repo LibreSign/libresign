@@ -35,6 +35,7 @@ use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
+use Psr\Log\LoggerInterface;
 use Sabre\DAV\UUIDUtil;
 
 class IdDocsService {
@@ -54,6 +55,7 @@ class IdDocsService {
 		private IAppConfig $appConfig,
 		private IUserManager $userManager,
 		private IDBConnection $db,
+		private LoggerInterface $logger,
 	) {
 	}
 
@@ -136,11 +138,30 @@ class IdDocsService {
 	public function addIdDocs(array $files, IUser $user): void {
 		$files = $this->normalizeNodeIds($files);
 		$this->validateIdDocs($files, $user);
+		$bucket = $this->idDocsMapper->prepareAccountUploadLock($user->getUID());
+
+		foreach ($files as &$file) {
+			$file['userManager'] = $user;
+			$file['name'] ??= $file['type'];
+		}
+		unset($file);
+
+		$this->withUploadBatch($files, function (array $prepared, IdDocUploadBatch $batch) use ($user, $bucket): void {
+			$this->idDocsMapper->lockForAccountUpload($bucket);
+			foreach ($prepared as $index => $file) {
+				try {
+					$this->identityDocumentValidator->validateUserHasNoFileWithThisType($user->getUID(), $file['type']);
+				} catch (LibresignException $e) {
+					throw $this->uploadValidationError($index, $e);
+				}
+			}
+			$this->persistAccountDocuments($prepared, $user, $batch);
+		});
+	}
+
+	private function persistAccountDocuments(array $files, IUser $user, IdDocUploadBatch $batch): void {
 		foreach ($files as $fileIndex => $fileData) {
-			$dataToSave = $fileData;
-			$dataToSave['userManager'] = $user;
-			$dataToSave['name'] = $fileData['name'] ?? $fileData['type'];
-			$file = $this->saveIdDocFile($fileIndex, $dataToSave);
+			$file = $this->saveIdDocFile($fileIndex, $fileData, $batch);
 
 			$signRequest = new SignRequestEntity();
 			$signRequest->setFileId($file->getId());
@@ -148,6 +169,7 @@ class IdDocsService {
 			$signRequest->setUuid(UUIDUtil::getUUID());
 			$signRequest->setCreatedAt($this->timeFactory->getDateTime());
 			$this->signRequestMapper->insert($signRequest);
+			$batch->trackRequest($signRequest);
 
 			$identifyMethod = new IdentifyMethod();
 			$identifyMethod->setSignRequestId($signRequest->getId());
@@ -160,62 +182,83 @@ class IdDocsService {
 		}
 	}
 
-	public function addFilesToDocumentFolder(
-		array $files,
-		SignRequest $signRequest,
-	): void {
+	public function addFilesToDocumentFolder(array $files, SignRequest $signRequest): void {
 		$files = $this->normalizeNodeIds($files);
 		$this->validateDocumentTypesInBatch($files);
-		$this->atomic(function () use ($files, $signRequest): void {
-			$this->signRequestMapper->lockForIdDocUpload($signRequest->getId());
-			$this->persistExternalDocuments($files, $signRequest);
-		}, $this->db);
-	}
-
-	private function persistExternalDocuments(array $files, SignRequest $signRequest): void {
-		foreach ($files as $fileIndex => $file) {
-			try {
-				$this->identityDocumentValidator->validateSignRequestHasNoActiveFileWithType($signRequest->getId(), $file['type']);
-			} catch (LibresignException $exception) {
-				throw new IdDocsUploadValidationException(json_encode([
-					'type' => 'danger',
-					'file' => $fileIndex,
-					'message' => $exception->getMessage(),
-				]), previous: $exception);
-			}
-		}
-		// Store the documents under the owner of the file being signed, where
-		// later lookups by the stored user_id expect them; without an IUser the
-		// node would be written to the unauthenticated appdata folder instead.
+		// Store documents under the owner of the file being signed, where later
+		// lookups expect them; without an owner use the unauthenticated appdata folder.
 		$owner = $this->getOwnerOfSignedFile($signRequest);
-		foreach ($files as $fileIndex => $fileData) {
-			$dataToSave = $fileData;
-			$dataToSave['signRequest'] = $signRequest;
-			$dataToSave['name'] = $fileData['name'] ?? $fileData['type'];
+		foreach ($files as &$file) {
+			$file['signRequest'] = $signRequest;
+			$file['name'] ??= $file['type'];
 			if ($owner instanceof IUser) {
-				$dataToSave['userManager'] = $owner;
+				$file['userManager'] = $owner;
 			}
-			$file = $this->saveIdDocFile($fileIndex, $dataToSave);
+		}
+		unset($file);
 
-			$this->idDocsMapper->save($file->getId(), $signRequest->getId(), null, $fileData['type']);
+		$this->withUploadBatch($files, function (array $prepared, IdDocUploadBatch $batch) use ($signRequest): void {
+			$this->signRequestMapper->lockForIdDocUpload($signRequest->getId());
+			foreach ($prepared as $index => $file) {
+				try {
+					$this->identityDocumentValidator->validateSignRequestHasNoActiveFileWithType($signRequest->getId(), $file['type']);
+				} catch (LibresignException $e) {
+					throw $this->uploadValidationError($index, $e);
+				}
+			}
+			foreach ($prepared as $index => $fileData) {
+				$file = $this->saveIdDocFile($index, $fileData, $batch);
+				$this->idDocsMapper->save($file->getId(), $signRequest->getId(), null, $fileData['type']);
+			}
+		});
+	}
+
+	private function withUploadBatch(array $files, callable $persist): void {
+		$batch = new IdDocUploadBatch();
+		$committing = false;
+		try {
+			foreach ($files as $index => &$data) {
+				try {
+					$data = $this->requestSignatureService->prepareStorageForSave($data, $batch->trackNode(...));
+				} catch (FileProcessingValidationException $e) {
+					throw $this->uploadValidationError($index, $e);
+				}
+			}
+			unset($data);
+
+			$this->atomic(function () use ($persist, $files, $batch, &$committing): void {
+				$persist($files, $batch);
+				$committing = true;
+			}, $this->db);
+		} catch (\Throwable $e) {
+			// Storage is created before the transaction, so it remains resolvable
+			// after rollback. A failed commit can be ambiguous; never delete
+			// storage that might already have committed LibreSign records.
+			if (!$committing) {
+				$batch->rollbackStorage($this->logger);
+			}
+			$batch->invalidateCaches($this->fileMapper, $this->signRequestMapper, $this->logger);
+			throw $e;
 		}
 	}
 
-	/**
-	 * Only explicitly classified file-input errors may reach the upload response.
-	 * Other LibresignExceptions can contain infrastructure details and must stay
-	 * unclassified so that the controller logs and masks them.
-	 */
-	private function saveIdDocFile(int $fileIndex, array $dataToSave): FileEntity {
+	/** Only explicitly classified file-input errors may reach the upload response. */
+	private function saveIdDocFile(int $fileIndex, array $dataToSave, IdDocUploadBatch $batch): FileEntity {
 		try {
-			return $this->requestSignatureService->saveFile($dataToSave);
-		} catch (FileProcessingValidationException $exception) {
-			throw new IdDocsUploadValidationException(json_encode([
-				'type' => 'danger',
-				'file' => $fileIndex,
-				'message' => $exception->getMessage(),
-			]), previous: $exception);
+			$file = $this->requestSignatureService->saveFile($dataToSave);
+			$batch->trackFile($file);
+			return $file;
+		} catch (FileProcessingValidationException $e) {
+			throw $this->uploadValidationError($fileIndex, $e);
 		}
+	}
+
+	private function uploadValidationError(int $index, LibresignException $exception): IdDocsUploadValidationException {
+		return new IdDocsUploadValidationException(json_encode([
+			'type' => 'danger',
+			'file' => $index,
+			'message' => $exception->getMessage(),
+		]), previous: $exception);
 	}
 
 	private function getOwnerOfSignedFile(SignRequest $signRequest): ?IUser {

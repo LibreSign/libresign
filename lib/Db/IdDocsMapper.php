@@ -10,7 +10,9 @@ namespace OCA\Libresign\Db;
 
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Helper\Pagination;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\QBMapper;
+use OCP\DB\Exception as DBException;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\IL10N;
@@ -141,11 +143,14 @@ class IdDocsMapper extends QBMapper {
 		return $rows;
 	}
 
-	public function getByFileId(int $fileId): IdDocs {
+	public function getByFileId(int $fileId, bool $forUpdate = false): IdDocs {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')
 			->from($this->getTableName())
 			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
+		if ($forUpdate && $this->db->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {
+			$qb->forUpdate();
+		}
 		return $this->findEntity($qb);
 	}
 
@@ -153,6 +158,38 @@ class IdDocsMapper extends QBMapper {
 		$qb = $this->db->getQueryBuilder();
 		$qb->delete($this->getTableName())
 			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
+		$qb->executeStatement();
+	}
+
+	/** Ensure a stable, bounded lock row exists before starting the upload transaction. */
+	public function prepareAccountUploadLock(string $uid): int {
+		$bucket = (int)hexdec(substr(hash('sha256', $uid), 0, 2));
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('bucket')->from('libresign_iddoc_lock')
+			->where($qb->expr()->eq('bucket', $qb->createNamedParameter($bucket, IQueryBuilder::PARAM_INT)));
+		$result = $qb->executeQuery();
+		$exists = $result->fetchOne() !== false;
+		$result->closeCursor();
+		if (!$exists) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->insert('libresign_iddoc_lock')
+				->values(['bucket' => $qb->createNamedParameter($bucket, IQueryBuilder::PARAM_INT)]);
+			try {
+				$qb->executeStatement();
+			} catch (DBException $e) {
+				if (!in_array($e->getReason(), [DBException::REASON_CONSTRAINT_VIOLATION, DBException::REASON_UNIQUE_CONSTRAINT_VIOLATION], true)) {
+					throw $e;
+				}
+			}
+		}
+		return $bucket;
+	}
+
+	/** Acquire the same row for all uploads of this account, before any active-type read. */
+	public function lockForAccountUpload(int $bucket): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('libresign_iddoc_lock')->set('bucket', 'bucket')
+			->where($qb->expr()->eq('bucket', $qb->createNamedParameter($bucket, IQueryBuilder::PARAM_INT)));
 		$qb->executeStatement();
 	}
 
@@ -166,7 +203,7 @@ class IdDocsMapper extends QBMapper {
 			->setMaxResults(1);
 		try {
 			return $this->findEntity($qb);
-		} catch (\Throwable) {
+		} catch (DoesNotExistException) {
 			return null;
 		}
 	}

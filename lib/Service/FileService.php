@@ -39,9 +39,11 @@ use OCA\Libresign\Service\File\SettingsLoader;
 use OCA\Libresign\Service\File\SignersLoader;
 use OCA\Libresign\Service\File\UploadProcessor;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
+use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUser;
@@ -57,6 +59,7 @@ use TypeError;
  * @psalm-import-type LibresignIdentifyMethod from ResponseDefinitions
  */
 class FileService {
+	use TTransactional;
 	private string $fileContent = '';
 	private ?File $file = null;
 	private array $certData = [];
@@ -95,6 +98,7 @@ class FileService {
 		private SettingsLoader $settingsLoader,
 		private MessagesLoader $messagesLoader,
 		private FileStatusService $fileStatusService,
+		private IDBConnection $db,
 	) {
 		$this->initializeFileData();
 		$this->options = new FileResponseOptions();
@@ -858,17 +862,50 @@ class FileService {
 	}
 
 	public function delete(int $fileId, bool $deleteFile = true): void {
-		$file = $this->fileMapper->getById($fileId);
+		$files = $this->atomic(function () use ($fileId): array {
+			$files = $this->collectFilesForDeletion($fileId);
+			foreach ($files as $file) {
+				$this->deleteFileRecords($file);
+			}
+			return $files;
+		}, $this->db);
 
-		$this->decrementEnvelopeFilesCountIfNeeded($file);
-
-		if ($file->getNodeType() === 'envelope') {
-			$childrenFiles = $this->fileMapper->getChildrenFiles($file->getId());
-			foreach ($childrenFiles as $childFile) {
-				$this->delete($childFile->getId(), $deleteFile);
+		if ($deleteFile) {
+			foreach ($files as $file) {
+				$this->deletePhysicalFileIfPossible($file->getSignedNodeId());
+				$this->deletePhysicalFileIfPossible($file->getNodeId());
 			}
 		}
+	}
 
+	/** @return list<File> All records are locked and checked before any deletion. */
+	private function collectFilesForDeletion(int $fileId): array {
+		$file = $this->fileMapper->lockForIdDocDecision($fileId);
+		try {
+			$document = $this->idDocsMapper->getByFileId($fileId, true);
+			if ($document->getRejectedAt() !== null) {
+				// TRANSLATORS Error shown when trying to delete a rejected identification document that must remain in the audit history.
+				throw new LibresignException($this->l10n->t('Rejected documents are retained for audit purposes.'));
+			}
+			if ($file->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value) {
+				// TRANSLATORS Error when a document cannot be deleted while an approval is being signed.
+				throw new LibresignException($this->l10n->t('This document is being signed.'));
+			}
+		} catch (DoesNotExistException) {
+			// Ordinary signature requests have no identification-document record.
+		}
+		$files = [];
+		if ($file->getNodeType() === 'envelope') {
+			foreach ($this->fileMapper->getChildrenFiles($fileId) as $childFile) {
+				array_push($files, ...$this->collectFilesForDeletion($childFile->getId()));
+			}
+		}
+		$files[] = $file;
+		return $files;
+	}
+
+	private function deleteFileRecords(File $file): void {
+		$this->decrementEnvelopeFilesCountIfNeeded($file);
 		$this->fileElementService->deleteVisibleElements($file->getId());
 		$list = $this->signRequestMapper->getByFileId($file->getId());
 		foreach ($list as $signRequest) {
@@ -877,10 +914,6 @@ class FileService {
 		}
 		$this->idDocsMapper->deleteByFileId($file->getId());
 		$this->fileMapper->delete($file);
-		if ($deleteFile) {
-			$this->deletePhysicalFileIfPossible($file->getSignedNodeId());
-			$this->deletePhysicalFileIfPossible($file->getNodeId());
-		}
 	}
 
 	private function deletePhysicalFileIfPossible(?int $nodeId): void {

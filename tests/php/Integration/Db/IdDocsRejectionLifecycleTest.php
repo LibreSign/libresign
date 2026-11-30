@@ -159,6 +159,28 @@ final class IdDocsRejectionLifecycleTest extends TestCase {
 		$this->assertTrue($this->documents->rejectIfPending($document, 'reviewer', 'Expired', new \DateTime('2026-11-30T12:00:00Z')));
 	}
 
+	public function testAccountUploadLockIsStableAndCanBeAcquired(): void {
+		$bucket = $this->documents->prepareAccountUploadLock('synthetic-signer');
+		$this->assertGreaterThanOrEqual(0, $bucket);
+		$this->assertLessThan(256, $bucket);
+		$this->documents->lockForAccountUpload($bucket);
+		$this->assertSame($bucket, $this->documents->prepareAccountUploadLock('synthetic-signer'));
+	}
+
+	public function testGenericFileDeletionAlsoRetainsRejectedDocument(): void {
+		[, $file, $document] = $this->submittedDocument(false);
+		$this->assertTrue($this->documents->rejectIfPending($document, 'reviewer', 'Expired', new \DateTime('2026-11-30T12:00:00Z')));
+		$service = Server::get(\OCA\Libresign\Service\FileService::class);
+		try {
+			$service->delete($file->getId(), false);
+			$this->fail('Generic metadata deletion must preserve rejected documents.');
+		} catch (LibresignException $e) {
+			$this->assertSame('Rejected documents are retained for audit purposes.', $e->getMessage());
+		}
+		$this->assertSame('Expired', $this->documents->getByFileId($file->getId())->getRejectionReason());
+		$this->assertSame($file->getId(), $this->files->getById($file->getId())->getId());
+	}
+
 	public function testStaleUnrejectedEntityCannotEraseNewRejection(): void {
 		[$request, $file, $document] = $this->submittedDocument(false);
 		$this->requests->lockForIdDocUpload($request->getId());

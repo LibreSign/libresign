@@ -45,7 +45,7 @@ final class IdDocRejectionService {
 		$fileId = $this->idDocs->getByNodeId($nodeId)->getFileId();
 		$this->atomic(function () use ($fileId, $reason, $approver): void {
 			$file = $this->files->lockForIdDocDecision($fileId);
-			$doc = $this->idDocs->getByFileId($fileId);
+			$doc = $this->idDocs->getByFileId($fileId, true);
 			if ($doc->getRejectedAt() !== null
 				|| !in_array($file->getStatus(), [FileStatus::ABLE_TO_SIGN->value, FileStatus::PARTIAL_SIGNED->value], true)) {
 				// TRANSLATORS Rejection is only allowed before an identification document is fully approved.

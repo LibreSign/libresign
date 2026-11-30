@@ -67,7 +67,10 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->userManager = $this->createMock(IUserManager::class);
 	}
 
-	private function getIdDocsService(): IdDocsService {
+	private function getIdDocsService(bool $mockStorage = true): IdDocsService {
+		if ($mockStorage) {
+			$this->requestSignatureService->method('prepareStorageForSave')->willReturnArgument(0);
+		}
 		return new IdDocsService(
 			$this->l10n,
 			$this->fileTypeMapper,
@@ -82,6 +85,7 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->appConfig,
 			$this->userManager,
 			$this->createMock(IDBConnection::class),
+			$this->createMock(\Psr\Log\LoggerInterface::class),
 		);
 	}
 
@@ -586,6 +590,78 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->requestSignatureService->expects($this->never())->method('saveFile');
 		$this->expectException(IdDocsUploadValidationException::class);
 		$this->getIdDocsService()->addFilesToDocumentFolder([['type' => 'IDENTIFICATION', 'file' => ['base64' => 'ZmFrZQ==']]], $request);
+	}
+
+	public function testAccountUploadRechecksActiveDocumentUnderLock(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('user1');
+		$this->fileTypeMapper->method('getTypes')->willReturn(['IDENTIFICATION' => []]);
+		$this->fileInputValidator->method('normalizeNodeId')->willReturnArgument(0);
+		$locked = false;
+		$this->idDocsMapper->expects($this->once())->method('prepareAccountUploadLock')->with('user1')->willReturn(7);
+		$this->idDocsMapper->expects($this->once())->method('lockForAccountUpload')->with(7)
+			->willReturnCallback(static function () use (&$locked): void {
+				$locked = true;
+			});
+		$checks = 0;
+		$this->identityDocumentValidator->expects($this->exactly(2))->method('validateUserHasNoFileWithThisType')
+			->with('user1', 'IDENTIFICATION')->willReturnCallback(function () use (&$locked, &$checks): void {
+				if (++$checks === 2) {
+					$this->assertTrue($locked);
+					throw new LibresignException('Another upload already associated this document type');
+				}
+				$this->assertFalse($locked);
+			});
+		$this->requestSignatureService->expects($this->never())->method('saveFile');
+		$this->expectException(IdDocsUploadValidationException::class);
+		$this->getIdDocsService()->addIdDocs([['type' => 'IDENTIFICATION', 'file' => ['base64' => 'ZmFrZQ==']]], $user);
+	}
+
+	public function testFailedExternalBatchRemovesOnlyNewStorageNodes(): void {
+		$request = new SignRequest();
+		$request->setId(55);
+		$this->fileTypeMapper->method('getTypes')->willReturn(['FIRST' => [], 'SECOND' => [], 'THIRD' => []]);
+		$this->fileInputValidator->method('normalizeNodeId')->willReturnArgument(0);
+		$first = $this->createMock(\OCP\Files\Node::class);
+		$existing = $this->createMock(\OCP\Files\Node::class);
+		$last = $this->createMock(\OCP\Files\Node::class);
+		$first->expects($this->once())->method('delete');
+		$existing->expects($this->never())->method('delete');
+		$last->expects($this->once())->method('delete');
+		$this->requestSignatureService->expects($this->exactly(3))->method('prepareStorageForSave')
+			->willReturnCallback(static function (array $data, callable $track) use ($first, $existing, $last): array {
+				$node = match ($data['type']) {
+					'FIRST' => $first,
+					'SECOND' => $existing,
+					'THIRD' => $last,
+				};
+				if ($data['type'] !== 'SECOND') {
+					$track($node);
+				}
+				$data['file']['fileNode'] = $node;
+				return $data;
+			});
+		$saved = new \OCA\Libresign\Db\File();
+		$saved->setId(77);
+		$old = new \OCA\Libresign\Db\File();
+		$old->setId(78);
+		$this->requestSignatureService->expects($this->exactly(3))->method('saveFile')
+			->willReturnCallback(static function (array $data) use ($saved, $old) {
+				return match ($data['type']) {
+					'FIRST' => $saved,
+					'SECOND' => $old,
+					'THIRD' => throw new \RuntimeException('Third document persistence failed'),
+				};
+			});
+		$this->idDocsMapper->expects($this->exactly(2))->method('save');
+		$this->fileMapper->expects($this->exactly(2))->method('invalidateCachedEntity');
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('Third document persistence failed');
+		$this->getIdDocsService(false)->addFilesToDocumentFolder([
+			['type' => 'FIRST', 'file' => ['base64' => 'ZmFrZQ==']],
+			['type' => 'SECOND', 'file' => ['nodeId' => 123]],
+			['type' => 'THIRD', 'file' => ['base64' => 'ZmFrZQ==']],
+		], $request);
 	}
 
 	public function testDistinctDocumentTypesInSameBatchAreAcceptedForValidation(): void {

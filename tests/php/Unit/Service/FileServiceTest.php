@@ -107,6 +107,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->settingsLoader,
 			$this->messagesLoader,
 			$this->fileStatusService,
+			$this->createMock(\OCP\IDBConnection::class),
 		);
 	}
 
@@ -300,6 +301,37 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 
+	#[DataProvider('blockedIdentificationDocumentDeletionCases')]
+	public function testGeneralDeletionPreservesIdentificationDocumentAudit(int $status, bool $rejected, bool $deletePhysicalFile, string $message): void {
+		$file = new \OCA\Libresign\Db\File();
+		$file->setId(1);
+		$file->setNodeId(100);
+		$file->setStatus($status);
+		$doc = new \OCA\Libresign\Db\IdDocs();
+		if ($rejected) {
+			$doc->setRejectedAt(new \DateTime('2026-11-30T12:00:00Z'));
+		}
+		$this->fileMapper->method('lockForIdDocDecision')->with(1)->willReturn($file);
+		$this->idDocsMapper->method('getByFileId')->with(1)->willReturn($doc);
+		$this->l10n->method('t')->willReturnArgument(0);
+		$this->fileMapper->expects($this->never())->method('delete');
+		$this->idDocsMapper->expects($this->never())->method('deleteByFileId');
+		$this->fileElementService->expects($this->never())->method('deleteVisibleElements');
+		$this->signRequestMapper->expects($this->never())->method('delete');
+		$this->folderService->expects($this->never())->method('getFileByNodeId');
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionMessage($message);
+		$this->createFileService()->delete(1, $deletePhysicalFile);
+	}
+
+	public static function blockedIdentificationDocumentDeletionCases(): array {
+		return [
+			'keep rejected record and physical file' => [FileStatus::ABLE_TO_SIGN->value, true, true, 'Rejected documents are retained for audit purposes.'],
+			'keep rejected record when physical deletion disabled' => [FileStatus::ABLE_TO_SIGN->value, true, false, 'Rejected documents are retained for audit purposes.'],
+			'do not delete during approval' => [FileStatus::SIGNING_IN_PROGRESS->value, false, true, 'This document is being signed.'],
+		];
+	}
+
 	public function testDeleteRemovesEmptyFolder(): void {
 		$file = new \OCA\Libresign\Db\File();
 		$file->setId(1);
@@ -321,7 +353,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$nextcloudFile->expects($this->once())
 			->method('delete');
 
-		$this->fileMapper->method('getById')->willReturn($file);
+		$this->fileMapper->method('lockForIdDocDecision')->willReturn($file);
 		$this->fileMapper->expects($this->once())->method('delete')->with($file);
 
 		$this->folderService->expects($this->once())
@@ -360,7 +392,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$nextcloudFile->expects($this->once())
 			->method('delete');
 
-		$this->fileMapper->method('getById')->willReturn($file);
+		$this->fileMapper->method('lockForIdDocDecision')->willReturn($file);
 		$this->fileMapper->expects($this->once())->method('delete')->with($file);
 
 		$this->folderService->expects($this->once())
@@ -384,7 +416,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$file->setNodeType('single');
 		$file->setParentFileId(null);
 
-		$this->fileMapper->method('getById')->willReturn($file);
+		$this->fileMapper->method('lockForIdDocDecision')->willReturn($file);
 		$this->fileMapper->expects($this->once())->method('delete')->with($file);
 
 		$this->folderService->expects($this->never())->method('getFileByNodeId');
@@ -406,7 +438,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$file->setNodeId(null);
 		$file->setSignedNodeId(null);
 
-		$this->fileMapper->method('getById')->willReturn($file);
+		$this->fileMapper->method('lockForIdDocDecision')->willReturn($file);
 		$this->fileMapper->expects($this->once())->method('delete')->with($file);
 
 		$this->folderService->expects($this->never())->method('getFileByNodeId');
@@ -428,7 +460,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$file->setNodeType('single');
 		$file->setParentFileId(null);
 
-		$this->fileMapper->method('getById')->willReturn($file);
+		$this->fileMapper->method('lockForIdDocDecision')->willReturn($file);
 		$this->fileMapper->expects($this->once())->method('delete')->with($file);
 
 		$this->folderService->expects($this->once())
