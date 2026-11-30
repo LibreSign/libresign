@@ -147,7 +147,10 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	/** @var list<string> */
 	private array $resolvedPolicyKeys = [];
 
+	private \OCA\Libresign\Service\IdDoc\IdDocApprovalGuard&MockObject $approvalGuard;
+
 	public function setUp(): void {
+		$this->approvalGuard = $this->createMock(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n
 			->method('t')
@@ -600,7 +603,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					$this->notificationDeliveries,
 					new SigningWorkflowStatusResolver($this->idDocsMapper, $this->signatureRejectionPolicyService),
 					$this->webhooks,
-					$this->createMock(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class),
+					$this->approvalGuard,
 				])
 				->onlyMethods($methods)
 				->getMock();
@@ -650,7 +653,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->notificationDeliveries,
 			new SigningWorkflowStatusResolver($this->idDocsMapper, $this->signatureRejectionPolicyService),
 			$this->webhooks,
-			$this->createMock(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class),
+			$this->approvalGuard,
 		);
 	}
 
@@ -2253,6 +2256,38 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			[\OCP\Files\Folder::class, '/File not found/'],
 			[\OCP\Files\File::class, ''],
 		];
+	}
+
+	#[DataProvider('approvalFailurePaths')]
+	public function testApprovalReservationIsReleasedWhenRecordingEngineFailureThrows(bool $singleFile): void {
+		$file = new \OCA\Libresign\Db\File();
+		$file->setId(12);
+		$file->setStatus(\OCA\Libresign\Enum\FileStatus::ABLE_TO_SIGN->value);
+		$request = new SignRequest();
+		$request->setId(20);
+		$request->setFileId(12);
+		$service = $this->getService(['getEngine', 'validateDocMdpAllowsSignatures']);
+		$engine = $this->createMock(Pkcs12Handler::class);
+		$engine->expects($this->once())->method('sign')->willThrowException(new \RuntimeException('Engine failed'));
+		$service->method('getEngine')->willReturn($engine);
+		$this->approvalGuard->expects($this->once())->method('beginSigning')
+			->with($file, $singleFile)->willReturn(\OCA\Libresign\Enum\FileStatus::ABLE_TO_SIGN->value);
+		$this->approvalGuard->expects($this->once())->method('releaseFailedSigning')
+			->with($file, \OCA\Libresign\Enum\FileStatus::ABLE_TO_SIGN->value, $singleFile ? $request : null);
+		$this->fileMapper->expects($this->once())->method('update')
+			->willThrowException(new \RuntimeException('Unable to record engine failure'));
+		$service->setLibreSignFile($file)->setSignRequest($request);
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('Unable to record engine failure');
+		if ($singleFile) {
+			$service->signSingleFile($file, $request);
+		} else {
+			$service->sign();
+		}
+	}
+
+	public static function approvalFailurePaths(): array {
+		return ['sequential' => [false], 'single file' => [true]];
 	}
 
 	public function testSignThrowsExceptionWhenDocMdpLevel1Detected(): void {

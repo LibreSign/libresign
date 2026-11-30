@@ -503,23 +503,26 @@ class SignFileService {
 		$previousSignRequest = $this->signRequest;
 		$this->libreSignFile = $libreSignFile;
 		$this->signRequest = $signRequest;
-		$this->setVisibleElements($this->elementsInput);
 
 		try {
 			$previousApprovalStatus = $this->idDocApprovalGuard->beginSigning($libreSignFile, true);
 			try {
+				$this->setVisibleElements($this->elementsInput);
 				$this->validateDocMdpAllowsSignatures();
 			} catch (\Throwable $e) {
-				$this->idDocApprovalGuard->releaseFailedSigning($libreSignFile, $previousApprovalStatus);
+				$this->idDocApprovalGuard->releaseFailedSigning($libreSignFile, $previousApprovalStatus, $signRequest);
 				throw $e;
 			}
 
 			try {
 				$signedFile = $this->getEngine()->sign();
 			} catch (LibresignException|Exception $e) {
-				$this->cleanupUnsignedSignedFile();
-				$this->recordSignatureAttempt($e);
-				$this->idDocApprovalGuard->releaseFailedSigning($libreSignFile, $previousApprovalStatus);
+				try {
+					$this->cleanupUnsignedSignedFile();
+					$this->recordSignatureAttempt($e);
+				} finally {
+					$this->idDocApprovalGuard->releaseFailedSigning($libreSignFile, $previousApprovalStatus, $signRequest);
+				}
 				throw $e;
 			}
 
@@ -664,14 +667,14 @@ class SignFileService {
 			}
 			$this->signRequest = $signRequestData['signRequest'];
 			$this->engine = null;
-			$this->setVisibleElements($this->elementsInput);
 			$this->fileToSign = null;
 
 			$previousApprovalStatus = $this->idDocApprovalGuard->beginSigning($this->libreSignFile, $queued);
 			try {
+				$this->setVisibleElements($this->elementsInput);
 				$this->validateDocMdpAllowsSignatures();
 			} catch (\Throwable $e) {
-				$this->idDocApprovalGuard->releaseFailedSigning($this->libreSignFile, $previousApprovalStatus);
+				$this->idDocApprovalGuard->releaseFailedSigning($this->libreSignFile, $previousApprovalStatus, $queued ? $this->signRequest : null);
 				throw $e;
 			}
 
@@ -682,9 +685,12 @@ class SignFileService {
 					fn (): File => $engine->sign(),
 				);
 			} catch (LibresignException|Exception $e) {
-				$this->cleanupUnsignedSignedFile();
-				$this->recordSignatureAttempt($e);
-				$this->idDocApprovalGuard->releaseFailedSigning($this->libreSignFile, $previousApprovalStatus);
+				try {
+					$this->cleanupUnsignedSignedFile();
+					$this->recordSignatureAttempt($e);
+				} finally {
+					$this->idDocApprovalGuard->releaseFailedSigning($this->libreSignFile, $previousApprovalStatus, $queued ? $this->signRequest : null);
+				}
 
 				$isEnvelope = $this->libreSignFile->isEnvelope() || $this->libreSignFile->hasParent();
 				if (!$isEnvelope) {
@@ -953,6 +959,7 @@ class SignFileService {
 		$libreSignFile->setSignedNodeId($nodeId);
 		$libreSignFile->setSignedHash($hash);
 		$this->setNewStatusIfNecessary($libreSignFile);
+		$this->idDocApprovalGuard->clearCompletedReservation($libreSignFile);
 		$this->fileStatusService->update($libreSignFile);
 
 		if ($libreSignFile->hasParent()) {
