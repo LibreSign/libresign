@@ -14,6 +14,7 @@
 			</template>
 		</NcAppNavigationItem>
 		<NcAppNavigationItem
+			v-if="isAuthenticated"
 			:name="t('libresign', 'My certificates')"
 			:to="{name: 'MyCertificates'}">
 			<template #icon>
@@ -88,6 +89,7 @@ defineOptions({
 })
 
 const isAdmin = getCurrentUser()?.isAdmin ?? false
+const isAuthenticated = getCurrentUser() !== null
 const config = loadState<{ can_manage_group_policies?: boolean }>('libresign', 'config', {})
 const canManageGroupPolicies = config.can_manage_group_policies === true
 const initialEffectivePolicies = loadState('libresign', 'effective_policies', { policies: {} }) as {

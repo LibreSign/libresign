@@ -353,12 +353,19 @@ describe('Settings', () => {
 			expect(adminItem).toBeUndefined()
 		})
 
-		it('shows 3 navigation items for unauthenticated user', () => {
+		it('shows 2 navigation items for unauthenticated user', () => {
 			wrapper = createUnauthenticatedWrapper()
 			const items = getItems()
 
-			// Account + My certificates + Rate = 3
-			expect(items.length).toBe(3)
+			// Account + Rate = 2 (My certificates is unusable for guests)
+			expect(items.length).toBe(2)
+		})
+
+		it('hides the My certificates item for unauthenticated users', () => {
+			wrapper = createUnauthenticatedWrapper()
+			const items = getItems()
+
+			expect(findItemByName(items, 'My certificates')).toBeUndefined()
 		})
 	})
 
