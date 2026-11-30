@@ -346,6 +346,9 @@ describe('IdDocsValidation.vue', () => {
 		await wrapper.vm.$nextTick()
 
 		wrapper.vm.setStatusFilter('rejected', true)
+		await wrapper.vm.$nextTick()
+		expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+		expect(wrapper.find('tbody tr').text()).toContain('Expired document')
 		expect(wrapper.vm.filteredDocuments).toEqual([rejectedDoc])
 		expect(wrapper.text()).toContain('Expired document')
 		expect(wrapper.find('tbody tr').findAll('button').map(button => button.text().trim())).not.toContain('Reject')
@@ -354,6 +357,35 @@ describe('IdDocsValidation.vue', () => {
 		expect(wrapper.vm.filteredDocuments).toEqual([pendingDoc])
 		wrapper.vm.setStatusFilter('signed', true)
 		expect(wrapper.vm.filteredDocuments).toEqual([signedDoc])
+	})
+
+	it('loads a later page when the rejected filter has no matches on the first page', async () => {
+		const rejectedDoc: IdDocEntry = {
+			...pendingDoc,
+			rejection: { at: '2026-11-10T10:00:00Z', reason: 'Expired document', by: 'reviewer' },
+		}
+		const firstPage = Array.from({ length: 50 }, (_, index) => ({
+			...pendingDoc,
+			file: { ...pendingDoc.file, uuid: `pending-${index}`, file: { ...pendingDoc.file.file, nodeId: 100 + index } },
+		}))
+		axiosGetMock.mockResolvedValueOnce({ data: { ocs: { data: { data: firstPage, pagination: { total: 51 } } } } })
+		axiosGetMock.mockResolvedValueOnce({ data: { ocs: { data: { data: [rejectedDoc], pagination: { total: 51 } } } } })
+		const wrapper = createWrapper()
+		await flushPromises()
+		wrapper.vm.setStatusFilter('rejected', true)
+		await wrapper.vm.$nextTick()
+		expect(wrapper.findAll('tbody tr')).toHaveLength(0)
+		const loadMore = wrapper.findAll('button').find(button => button.text().trim() === 'Load more')
+		expect(loadMore).toBeDefined()
+		await loadMore!.trigger('click')
+		await flushPromises()
+		expect(axiosGetMock).toHaveBeenLastCalledWith('/ocs/v2.php/apps/libresign/api/v1/id-docs/approval/list', {
+			params: { page: 2, length: 50, sortBy: 'owner', sortOrder: 'DESC' },
+		})
+		expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+		expect(wrapper.find('tbody tr').text()).toContain('Expired document')
+		expect(wrapper.findAll('button').some(button => button.text().trim() === 'Load more')).toBe(false)
+		wrapper.unmount()
 	})
 
 	it('shows the rejecting reviewer and the correct local time, preserving approved-by attribution', async () => {

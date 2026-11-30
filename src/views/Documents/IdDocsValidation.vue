@@ -216,6 +216,12 @@
 					{{ t('libresign', 'No more entries to load') }}
 				</div>
 			</div>
+			<div v-if="!loading && hasMore" class="id-docs-validation__loading-more">
+				<NcButton :disabled="loadingMore" @click="loadNextPage">
+					<!-- TRANSLATORS Load the next page of identification documents, including when the current filter has no matches. -->
+					{{ t('libresign', 'Load more') }}
+				</NcButton>
+			</div>
 		</div>
 		<!-- TRANSLATORS Title of the confirmation dialog for rejecting an identification document. -->
 		<NcDialog
@@ -502,6 +508,9 @@ async function loadDocuments(append = false) {
 		total.value = data.pagination.total
 		hasMore.value = documentList.value.length < total.value
 	} catch (error: unknown) {
+		if (append) {
+			page.value--
+		}
 		showError(getErrorMessage(error) || t('libresign', 'Failed to load documents'))
 	} finally {
 		loading.value = false
@@ -510,18 +519,21 @@ async function loadDocuments(append = false) {
 }
 
 function onScroll(event: Event) {
-	if (loadingMore.value || !hasMore.value) {
-		return
-	}
-
 	const container = event.target as HTMLElement
 	const scrollPosition = container.scrollTop + container.clientHeight
 	const scrollHeight = container.scrollHeight
 
 	if (scrollPosition >= scrollHeight * 0.8) {
-		page.value++
-		void loadDocuments(true)
+		void loadNextPage()
 	}
+}
+
+async function loadNextPage() {
+	if (loading.value || loadingMore.value || !hasMore.value) {
+		return
+	}
+	page.value++
+	await loadDocuments(true)
 }
 
 function openApprove(doc: IdDocEntry) {
