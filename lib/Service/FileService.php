@@ -862,19 +862,50 @@ class FileService {
 	}
 
 	public function delete(int $fileId, bool $deleteFile = true): void {
-		$files = $this->atomic(function () use ($fileId): array {
-			$files = $this->collectFilesForDeletion($fileId);
-			foreach ($files as $file) {
-				$this->deleteFileRecords($file);
+		$updatedEnvelopes = [];
+		try {
+			$files = $this->atomic(function () use ($fileId, &$updatedEnvelopes): array {
+				$files = $this->collectFilesForDeletion($fileId);
+				$this->decrementSurvivingEnvelopeCounts($files, $updatedEnvelopes);
+				foreach ($files as $file) {
+					$this->deleteFileRecords($file);
+				}
+				return $files;
+			}, $this->db);
+		} finally {
+			foreach ($updatedEnvelopes as $envelope) {
+				try {
+					$this->fileMapper->invalidateCachedEntity($envelope);
+				} catch (\Exception $e) {
+					$this->logger->warning('Unable to invalidate envelope count after deletion transaction', ['exception' => $e]);
+				}
 			}
-			return $files;
-		}, $this->db);
+		}
 
 		if ($deleteFile) {
-			foreach ($files as $file) {
-				$this->deletePhysicalFileIfPossible($file->getSignedNodeId());
-				$this->deletePhysicalFileIfPossible($file->getNodeId());
+			$this->deletePhysicalFiles($files);
+		}
+	}
+
+	/** @param list<File> $files */
+	private function deletePhysicalFiles(array $files): void {
+		$failure = null;
+		foreach ($files as $file) {
+			foreach (array_unique([$file->getSignedNodeId(), $file->getNodeId()]) as $nodeId) {
+				try {
+					$this->deletePhysicalFileIfPossible($nodeId);
+				} catch (\Exception $e) {
+					$failure ??= $e;
+					$this->logger->error('Unable to remove storage node after LibreSign record deletion', [
+						'fileId' => $file->getId(),
+						'nodeId' => $nodeId,
+						'exception' => $e,
+					]);
+				}
 			}
+		}
+		if ($failure !== null) {
+			throw $failure;
 		}
 	}
 
@@ -905,7 +936,6 @@ class FileService {
 	}
 
 	private function deleteFileRecords(File $file): void {
-		$this->decrementEnvelopeFilesCountIfNeeded($file);
 		$this->fileElementService->deleteVisibleElements($file->getId());
 		$list = $this->signRequestMapper->getByFileId($file->getId());
 		foreach ($list as $signRequest) {
@@ -948,21 +978,37 @@ class FileService {
 	}
 
 	public function updateEnvelopeFilesCount(File $envelope, int $delta = 0): void {
-		$metadata = $envelope->getMetadata();
-		$currentCount = $metadata['filesCount'] ?? 0;
-		$metadata['filesCount'] = max(0, $currentCount + $delta);
-		$envelope->setMetadata($metadata);
+		$this->changeEnvelopeFilesCount($envelope, $delta);
 		$this->fileMapper->update($envelope);
 	}
 
-	private function decrementEnvelopeFilesCountIfNeeded(File $file): void {
-		if ($file->getParentFileId() === null) {
-			return;
-		}
+	private function changeEnvelopeFilesCount(File $envelope, int $delta): void {
+		$metadata = $envelope->getMetadata() ?? [];
+		$currentCount = $metadata['filesCount'] ?? 0;
+		$metadata['filesCount'] = max(0, $currentCount + $delta);
+		$envelope->setMetadata($metadata);
+	}
 
-		$parentEnvelope = $this->fileMapper->getById($file->getParentFileId());
-		if ($parentEnvelope->getNodeType() === 'envelope') {
-			$this->updateEnvelopeFilesCount($parentEnvelope, -1);
+	/**
+	 * @param list<File> $files
+	 * @param array<int, File> $updatedEnvelopes
+	 */
+	private function decrementSurvivingEnvelopeCounts(array $files, array &$updatedEnvelopes): void {
+		$deletedIds = array_fill_keys(array_map(static fn (File $file): int => $file->getId(), $files), true);
+		$decrements = [];
+		foreach ($files as $file) {
+			$parentId = $file->getParentFileId();
+			if ($parentId !== null && !isset($deletedIds[$parentId])) {
+				$decrements[$parentId] = ($decrements[$parentId] ?? 0) + 1;
+			}
+		}
+		foreach ($decrements as $parentId => $count) {
+			$envelope = $this->fileMapper->getByIdForUpdate($parentId);
+			if ($envelope->isEnvelope()) {
+				$updatedEnvelopes[$parentId] = $envelope;
+				$this->changeEnvelopeFilesCount($envelope, -$count);
+				$this->fileMapper->updateWithoutCache($envelope);
+			}
 		}
 	}
 }
