@@ -388,6 +388,46 @@ describe('IdDocsValidation.vue', () => {
 		wrapper.unmount()
 	})
 
+	it.each(['success', 'failure'] as const)('ignores a stale append after sorting (%s)', async (outcome) => {
+		const firstPage = Array.from({ length: 50 }, (_, index) => ({
+			...pendingDoc,
+			file: { ...pendingDoc.file, uuid: `original-${index}` },
+		}))
+		const sortedPage = firstPage.map(doc => ({ ...doc, file: { ...doc.file, uuid: `sorted-${doc.file.uuid}` } }))
+		const lastPage = [signedDoc]
+		const expected = [...sortedPage, ...lastPage]
+		const response = (data: IdDocEntry[]) => ({ data: { ocs: { data: { data, pagination: { total: 51 } } } } })
+		let settleOld!: () => void
+		const staleRequest = new Promise((resolve, reject) => {
+			settleOld = () => outcome === 'success' ? resolve(response(lastPage)) : reject(new Error('Stale append'))
+		})
+		axiosGetMock.mockResolvedValueOnce(response(firstPage))
+			.mockReturnValueOnce(staleRequest)
+			.mockResolvedValueOnce(response(sortedPage))
+			.mockResolvedValueOnce(response(lastPage))
+		const wrapper = createWrapper()
+		await flushPromises()
+		const loadMore = () => wrapper.findAll('button').find(button => button.text().trim() === 'Load more')!
+		await loadMore().trigger('click')
+		wrapper.vm.sortColumn('owner')
+		await flushPromises()
+		settleOld()
+		await flushPromises()
+
+		expect(wrapper.vm.page).toBe(1)
+		expect(wrapper.vm.documentList).toEqual(sortedPage)
+		expect(wrapper.vm.hasMore).toBe(true)
+		expect(showErrorMock).not.toHaveBeenCalled()
+		await loadMore().trigger('click')
+		await flushPromises()
+		expect(axiosGetMock).toHaveBeenLastCalledWith('/ocs/v2.php/apps/libresign/api/v1/id-docs/approval/list', {
+			params: { page: 2, length: 50, sortBy: 'owner', sortOrder: 'ASC' },
+		})
+		expect(wrapper.vm.documentList).toEqual(expected)
+		expect(wrapper.vm.hasMore).toBe(false)
+		wrapper.unmount()
+	})
+
 	it('shows the rejecting reviewer and the correct local time, preserving approved-by attribution', async () => {
 		const rejectedDoc: IdDocEntry = {
 			...pendingDoc,

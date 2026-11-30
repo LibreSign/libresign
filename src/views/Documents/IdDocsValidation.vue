@@ -360,6 +360,7 @@ const page = ref(1)
 const length = ref(50)
 const total = ref(0)
 const hasMore = ref(true)
+let paginationGeneration = 0
 const storedSort = userConfigStore.id_docs_sort
 const initialSortBy = isSortField(storedSort?.sortBy)
 	? storedSort.sortBy
@@ -473,12 +474,16 @@ function getErrorMessage(error: unknown): string | null {
 
 async function loadDocuments(append = false) {
 	if (!append) {
+		paginationGeneration++
 		loading.value = true
+		loadingMore.value = false
 		page.value = 1
 		documentList.value = []
+		hasMore.value = false
 	} else {
 		loadingMore.value = true
 	}
+	const generation = paginationGeneration
 
 	try {
 		const params: IdDocsListQuery = {
@@ -496,6 +501,10 @@ async function loadDocuments(append = false) {
 			{ params },
 		)
 
+		if (generation !== paginationGeneration) {
+			return
+		}
+
 		const data = (response.data as IdDocsListSuccess).ocs.data
 		const documents = data.data ?? []
 
@@ -508,13 +517,18 @@ async function loadDocuments(append = false) {
 		total.value = data.pagination.total
 		hasMore.value = documentList.value.length < total.value
 	} catch (error: unknown) {
+		if (generation !== paginationGeneration) {
+			return
+		}
 		if (append) {
 			page.value--
 		}
 		showError(getErrorMessage(error) || t('libresign', 'Failed to load documents'))
 	} finally {
-		loading.value = false
-		loadingMore.value = false
+		if (generation === paginationGeneration) {
+			loading.value = false
+			loadingMore.value = false
+		}
 	}
 }
 
@@ -677,6 +691,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+	paginationGeneration++
 	clearTimeout(filterTimeout)
 })
 
