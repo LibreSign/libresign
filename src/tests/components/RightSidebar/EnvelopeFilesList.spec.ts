@@ -10,16 +10,8 @@ import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import EnvelopeFilesList from '../../../components/RightSidebar/EnvelopeFilesList.vue'
 import { useFilesStore } from '../../../store/files.js'
-import { FILE_STATUS, ENVELOPE_NAME_MIN_LENGTH, ENVELOPE_NAME_MAX_LENGTH } from '../../../constants.js'
+import { FILE_STATUS, ENVELOPE_NAME_MIN_LENGTH } from '../../../constants.js'
 import type { TranslationFunction, PluralTranslationFunction } from '../../test-types'
-
-const interpolateText = (text: string, vars?: Record<string, unknown>) => {
-	if (!vars) {
-		return text
-	}
-
-	return text.replace(/{(\w+)}/g, (_match: string, key: string) => String(vars[key]))
-}
 
 vi.mock('@nextcloud/axios')
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
@@ -38,7 +30,7 @@ import { getCapabilities } from '@nextcloud/capabilities'
 
 type FilesStoreMock = ReturnType<typeof useFilesStore> & {
 	getFile: MockedFunction<(id: number) => unknown>
-	selectedFile: { id?: number; uuid?: string; name?: string; status?: number; filesCount?: number } | null
+	selectedFile: { id?: number, uuid?: string, name?: string, status?: number, filesCount?: number } | null
 	removeFilesFromEnvelope?: MockedFunction<(...args: unknown[]) => Promise<unknown>>
 	rename?: MockedFunction<(...args: unknown[]) => Promise<boolean>>
 }
@@ -88,7 +80,7 @@ type EnvelopeFilesListVm = {
 	confirmDeleteSelected: () => Promise<void>
 	onEnvelopeNameChange: (newName: string) => void
 	saveEnvelopeNameDebounced: (newName: string) => Promise<void>
-	onScroll: (event: { target: { scrollTop: number; scrollHeight: number; clientHeight: number } }) => void
+	onScroll: (event: { target: { scrollTop: number, scrollHeight: number, clientHeight: number } }) => void
 	cancelUpload: () => void
 	handleDelete: (file: EnvelopeFileRecord) => void
 	setData?: (values: Record<string, unknown>) => Promise<void>

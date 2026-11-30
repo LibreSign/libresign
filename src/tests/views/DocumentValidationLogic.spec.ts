@@ -6,7 +6,6 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
-import Validation from '../../views/Validation.vue'
 
 vi.mock('@nextcloud/axios', () => ({
 	default: {
@@ -100,7 +99,9 @@ describe('Document Validation Flow Business Logic', () => {
 			]
 
 			const isOrdered = signers.every((signer, i) => {
-				if (i === 0) { return true }
+				if (i === 0) {
+					return true
+				}
 				return signer.signedAt > signers[i - 1].signedAt
 			})
 
@@ -115,7 +116,9 @@ describe('Document Validation Flow Business Logic', () => {
 			]
 
 			const isOrdered = signers.every((signer, i) => {
-				if (i === 0) { return true }
+				if (i === 0) {
+					return true
+				}
 				return signer.signedAt > signers[i - 1].signedAt
 			})
 

@@ -54,7 +54,7 @@ type SignerVm = {
 
 type SignerWrapper = VueWrapper<SignerVm>
 
-const { t, n } = vi.hoisted(() => {
+const { t } = vi.hoisted(() => {
 	const t: TranslationFunction = (_app, text, vars) => {
 		if (vars) {
 			return text.replace(/{(\w+)}/g, (_m, key) => String(vars[key]))
@@ -69,7 +69,9 @@ const { t, n } = vi.hoisted(() => {
 
 vi.mock('@nextcloud/initial-state', () => ({
 	loadState: vi.fn((app, key, defaultValue) => {
-		if (key === 'can_request_sign') { return true }
+		if (key === 'can_request_sign') {
+			return true
+		}
 		if (key === 'effective_policies') {
 			return {
 				policies: {

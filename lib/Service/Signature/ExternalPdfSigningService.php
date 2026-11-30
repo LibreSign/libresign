@@ -11,10 +11,10 @@ namespace OCA\Libresign\Service\Signature;
 use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Service\Signature\Exception\ExternalSigningException;
 use OCA\Libresign\Vendor\phpseclib4\File\CMS\SignedData;
-use SignerPHP\PdfSigner\Application\DTO\HashAlgorithm;
-use SignerPHP\PdfSigner\Application\DTO\SignatureProfile;
-use SignerPHP\PdfSigner\Application\DTO\SigningContextDto;
-use SignerPHP\PdfSigner\Infrastructure\Native\Service\ExternalPdfSigningService as UpstreamExternalPdfSigningService;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\HashAlgorithm;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureProfile;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningContextDto;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Service\ExternalPdfSigningService as UpstreamExternalPdfSigningService;
 
 /**
  * Internal, resumable external PDF-signing integration for issue #8354.
@@ -118,7 +118,7 @@ final class ExternalPdfSigningService {
 	 * their contents and baseline validity.
 	 *
 	 * @throws ExternalSigningException when the completed output fails validation
-	 * @throws \SignerPHP\PdfSigner\Domain\Exception\SignerException on upstream rejection (empty signature, corrupted state, size overflow)
+	 * @throws \OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\SignerException on upstream rejection (empty signature, corrupted state, size overflow)
 	 */
 	public function complete(
 		PreparedExternalOperation $prepared,
@@ -142,9 +142,11 @@ final class ExternalPdfSigningService {
 	 * @throws ExternalSigningException on unsupported options
 	 */
 	private function assertSupportedOptions(SigningContextDto $context): void {
-		// The currently pinned external signer does not provide conformant
-		// PAdES CMS attributes. Keep profile construction upstream.
-		if ($context->options->signatureProfile !== SignatureProfile::PdfBasic) {
+		// SignerPHP 0.4.0 builds the PAdES B-B signed-certificate
+		// attribute and ETSI.CAdES.detached subfilter in its external
+		// prepare/complete flow. Higher profiles need features (notably
+		// timestamps and validation evidence) this flow does not provide.
+		if (! in_array($context->options->signatureProfile, [SignatureProfile::PdfBasic, SignatureProfile::PadesBaselineB], true)) {
 			throw new ExternalSigningException(
 				'The requested PAdES profile is not supported by the pinned external signing engine.',
 			);
