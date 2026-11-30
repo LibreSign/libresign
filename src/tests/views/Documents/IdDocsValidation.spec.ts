@@ -382,9 +382,7 @@ describe('IdDocsValidation.vue', () => {
 
 		const rejectedRow = rows[1]
 		expect(rejectedRow.find('.rejection-reviewer').text()).toBe('Rejected by reviewer-17')
-		expect(rejectedRow.find('.rejection-timestamp').text()).toBe(
-			new Date('2026-11-10T10:00:00Z').toLocaleString(),
-		)
+		expect(rejectedRow.find('.rejection-timestamp').text()).toBe(new Date('2026-11-10T10:00:00Z').toLocaleString())
 		expect(rejectedRow.text()).toContain('The identification document has expired')
 		expect(rejectedRow.findAll('.nc-action-button-stub').map(button => button.text().trim()))
 			.not.toContain('Review and approve')
@@ -406,9 +404,7 @@ describe('IdDocsValidation.vue', () => {
 
 		const row = wrapper.find('tbody tr')
 		expect(row.find('.rejection-reviewer').exists()).toBe(false)
-		expect(row.find('.rejection-timestamp').text()).toBe(
-			new Date('2026-11-10T10:00:00Z').toLocaleString(),
-		)
+		expect(row.find('.rejection-timestamp').text()).toBe(new Date('2026-11-10T10:00:00Z').toLocaleString())
 		expect(row.text()).toContain('Unreadable scan')
 		expect(row.text()).not.toContain('undefined')
 		expect(row.text()).not.toContain('Invalid Date')

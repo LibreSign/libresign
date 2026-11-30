@@ -73,7 +73,9 @@ describe('Documents', () => {
 		canPickFromFiles,
 	) => {
 		loadStateMock.mockImplementation((_app: string, key: string, fallback: unknown) => {
-			if (key === 'config') { return { identificationDocumentsFlow: true } }
+			if (key === 'config') {
+				return { identificationDocumentsFlow: true }
+			}
 			return fallback
 		})
 		getCurrentUserMock.mockReturnValue(currentUser)
