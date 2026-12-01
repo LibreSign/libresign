@@ -10,6 +10,7 @@
     "lint": "eslint && npm run lint:translator-hints",
     "lint:fix": "eslint --fix",
     "lint:translator-hints": "node scripts/check-translator-hints.mjs",
+    "screenshots:refresh": "playwright test --config playwright/screenshots.config.ts",
     "serve": "vite dev",
     "stylelint": "stylelint src/**/*.scss src/**/*.vue",
     "stylelint:fix": "stylelint src/**/*.scss src/**/*.vue --fix",
