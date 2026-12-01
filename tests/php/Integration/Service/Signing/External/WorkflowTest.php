@@ -155,6 +155,38 @@ final class WorkflowTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		self::assertSame(0, $this->csc->submissions());
 	}
 
+	public function testPublicControllerAllowsNewAttemptOnlyAfterDefiniteAuthorizationRejection(): void {
+		$controller = $this->controller();
+		$started = $controller->start($this->uuid(), 'email', self::EMAIL, self::TOKEN,
+			$this->integrationId, self::CREDENTIAL, 'rejected-attempt', 'pdf-basic');
+		self::assertSame(Http::STATUS_OK, $started->getStatus());
+		$id = (string)$started->getData()['session']['id'];
+		$this->csc->rejectAuthorization(true);
+		$rejected = $controller->continue($this->uuid(), 'email', self::EMAIL, self::TOKEN, $id);
+		self::assertSame(Http::STATUS_OK, $rejected->getStatus());
+		self::assertSame('rejected', $rejected->getData()['session']['status']);
+		self::assertNull($rejected->getData()['publication']);
+		self::assertSame(0, $this->csc->submissions());
+		self::assertSame(SignRequestStatus::ABLE_TO_SIGN,
+			Server::get(SignRequestMapper::class)->getById($this->request->getId())->getStatusEnum());
+		$this->csc->rejectAuthorization(false);
+
+		$again = $controller->continue($this->uuid(), 'email', self::EMAIL, self::TOKEN, $id);
+		self::assertSame('rejected', $again->getData()['session']['status']);
+		self::assertSame(0, $this->csc->submissions());
+		$status = $controller->status($this->uuid(), 'email', self::EMAIL, self::TOKEN);
+		self::assertNull($status->getData()['session']);
+		$fresh = $controller->start($this->uuid(), 'email', self::EMAIL, self::TOKEN,
+			$this->integrationId, self::CREDENTIAL, 'fresh-authorized-attempt', 'pdf-basic');
+		self::assertSame(Http::STATUS_OK, $fresh->getStatus());
+		self::assertNotSame($id, $fresh->getData()['session']['id']);
+		$completed = $controller->continue($this->uuid(), 'email', self::EMAIL, self::TOKEN,
+			(string)$fresh->getData()['session']['id']);
+		self::assertSame(Http::STATUS_OK, $completed->getStatus());
+		self::assertSame('completed', $completed->getData()['session']['status']);
+		self::assertSame(1, $this->csc->submissions());
+	}
+
 	public function testUnknownRemoteOutcomeIsAcceptedNotRetriedByPublicController(): void {
 		$controller = $this->controller();
 		$started = $controller->start($this->uuid(), 'email', self::EMAIL, self::TOKEN,

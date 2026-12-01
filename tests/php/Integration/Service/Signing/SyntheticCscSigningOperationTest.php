@@ -28,6 +28,7 @@ use OCA\Libresign\Service\Signature\Exception\ExternalSigningException;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
 use OCA\Libresign\Service\Signing\External\AuthorizedRequest;
+use OCA\Libresign\Service\Signing\External\CscSubmissionExecutor;
 use OCA\Libresign\Service\Signing\External\DocumentSource;
 use OCA\Libresign\Service\Signing\External\ImmutableArtifactStore;
 use OCA\Libresign\Service\Signing\External\OperatorReconciliation;
@@ -102,7 +103,7 @@ final class SyntheticCscSigningOperationTest extends \OCA\Libresign\Tests\Integr
 		$this->signatureValidation = new PdfSignatureValidationService(
 			$this->getMockAppConfigWithReset(), $l10n, Server::get(LoggerInterface::class));
 		$this->pdfSigning = new ExternalPdfSigningService($this->signatureValidation, new DocMdpHandler($l10n));
-		$this->workflow = new SyntheticCscSigningOperation($this->pdfSigning, $this->sessions, Server::get(SessionLock::class));
+		$this->workflow = new SyntheticCscSigningOperation($this->pdfSigning, $this->sessions, Server::get(SessionLock::class), new CscSubmissionExecutor($this->sessions));
 	}
 
 	#[\Override]
@@ -184,14 +185,16 @@ final class SyntheticCscSigningOperationTest extends \OCA\Libresign\Tests\Integr
 		return $this->pdfSigning->complete($prepared, $signature, $pdf, $certificatePem);
 	}
 
-	private function laboratory(string $pem, \OpenSSLAsymmetricKey $key, int &$submissions, bool $timeout = false, ?bool &$timeoutReached = null): CscIntegration {
-		$transport = new class($pem, $key, $submissions, $timeout, $timeoutReached) implements HttpClientInterface {
+	private function laboratory(string $pem, \OpenSSLAsymmetricKey $key, int &$submissions, bool $timeout = false, ?bool &$timeoutReached = null, bool $denyAuthorization = false, ?\Closure $afterSign = null): CscIntegration {
+		$transport = new class($pem, $key, $submissions, $timeout, $timeoutReached, $denyAuthorization, $afterSign) implements HttpClientInterface {
 			public function __construct(
 				private string $pem,
 				private \OpenSSLAsymmetricKey $key,
 				private int &$submissions,
 				private bool $timeout,
 				private ?bool &$timeoutReached,
+				private bool $denyAuthorization,
+				private ?\Closure $afterSign,
 			) {
 			}
 
@@ -203,6 +206,9 @@ final class SyntheticCscSigningOperationTest extends \OCA\Libresign\Tests\Integr
 				$data = json_decode($body, true, flags: JSON_THROW_ON_ERROR);
 				$der = base64_decode((string)preg_replace('/-----[^-]+-----|\s+/', '', $this->pem), true);
 				SyntheticCscSigningOperationTest::assertIsString($der);
+				if ($operation === 'credentials/authorize' && $this->denyAuthorization) {
+					return new HttpResponse(403, '{"error":"authorization rejected"}');
+				}
 				$result = match ($operation) {
 					'info' => ['specs' => '1.0.4.0'],
 					'credentials/info' => [
@@ -216,6 +222,9 @@ final class SyntheticCscSigningOperationTest extends \OCA\Libresign\Tests\Integr
 				if ($operation === 'signatures/signHash' && $this->timeout) {
 					$this->timeoutReached = ($data['SAD'] ?? null) === 'synthetic-bound-sad';
 					return new HttpResponse(0, '', 'synthetic timeout after submission');
+				}
+				if ($operation === 'signatures/signHash' && $this->afterSign !== null) {
+					($this->afterSign)();
 				}
 				return new HttpResponse(200, json_encode($result, JSON_THROW_ON_ERROR));
 			}
@@ -793,4 +802,63 @@ final class SyntheticCscSigningOperationTest extends \OCA\Libresign\Tests\Integr
 			$this->context($this->pdf(), $pem), self::ACTOR, self::REQUEST_ID,
 			'no-admin-consent', 'pdf-etag-original', new \DateTimeImmutable('+1 hour'));
 	}
+	public function testDefiniteAuthorizationFailurePermitsNewAuthorizedAttempt(): void {
+		[$pem, $key] = $this->certificate();
+		$submissions = 0;
+		$lab = $this->laboratory($pem, $key, $submissions, denyAuthorization: true);
+		$integration = $this->integration();
+		$pdf = $this->pdf();
+		$session = $this->prepare($lab, $integration, $this->context($pdf, $pem));
+		try {
+			$this->workflow->sign($lab, $integration, (string)$session['id'],
+				self::REQUEST_ID, self::ACTOR, 'pdf-etag-original', $pdf);
+			self::fail('Authorization was rejected');
+		} catch (\DomainException $e) {
+			self::assertSame(0, $submissions, 'No signHash invocation occurred');
+			$state = $this->sessions->getForSignRequest((string)$session['id'], self::REQUEST_ID, self::ACTOR);
+			self::assertSame('rejected', $state['status']);
+			self::assertSame('not_submitted', $this->sessions->inspectForOperator((string)$session['id'])['attemptStatus']);
+			self::assertNull($this->sessions->findForSignRequest(self::REQUEST_ID, self::ACTOR));
+		}
+		$freshLab = $this->laboratory($pem, $key, $submissions);
+		$fresh = $this->workflow->prepare($freshLab, $integration, 'synthetic-credential',
+			$this->context($pdf, $pem), self::ACTOR, self::REQUEST_ID, 'new-authorized-attempt',
+			'pdf-etag-original', new \DateTimeImmutable('+1 hour'));
+		$this->createdSessions[] = (string)$fresh['id'];
+		self::assertNotSame($session['id'], $fresh['id']);
+		$result = $this->workflow->sign($freshLab, $integration, (string)$fresh['id'],
+			self::REQUEST_ID, self::ACTOR, 'pdf-etag-original', $pdf);
+		self::assertSame('completing', $result['session']['status']);
+		self::assertSame(1, $submissions);
+		self::assertSame('rejected', $this->sessions->get((string)$session['id'], self::ACTOR)['status']);
+	}
+
+	public function testDisableDuringInFlightSigningPreservesReturnedResult(): void {
+		[$pem, $key] = $this->certificate();
+		$submissions = 0;
+		$lab = $this->laboratory($pem, $key, $submissions, afterSign: function (): void {
+			$this->featureEnabled = false;
+		});
+		$integration = $this->integration();
+		$pdf = $this->pdf();
+		$session = $this->prepare($lab, $integration, $this->context($pdf, $pem));
+		try {
+			$this->workflow->sign($lab, $integration, (string)$session['id'],
+				self::REQUEST_ID, self::ACTOR, 'pdf-etag-original', $pdf);
+			self::fail('Completion must remain gated while the feature is disabled');
+		} catch (\DomainException $e) {
+			self::assertStringContainsString('not enabled', $e->getMessage());
+		} finally {
+			$this->featureEnabled = true;
+		}
+		self::assertSame(1, $submissions);
+		$state = $this->sessions->getForSignRequest((string)$session['id'], self::REQUEST_ID, self::ACTOR);
+		self::assertSame('signature_received', $state['status'],
+			'Disabling publication must not discard a verified in-flight result');
+		$result = $this->workflow->completeAndReserve((string)$session['id'],
+			self::REQUEST_ID, self::ACTOR, 'pdf-etag-original', $pdf, $pem);
+		self::assertSame('completing', $result['session']['status']);
+		self::assertSame(1, $submissions);
+	}
+
 }

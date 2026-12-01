@@ -26,6 +26,7 @@ use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
 use OCA\Libresign\Service\Signing\External\Authorization;
 use OCA\Libresign\Service\Signing\External\CredentialSelection;
+use OCA\Libresign\Service\Signing\External\CscSubmissionExecutor;
 use OCA\Libresign\Service\Signing\External\DocumentSource;
 use OCA\Libresign\Service\Signing\External\ImmutableArtifactStore;
 use OCA\Libresign\Service\Signing\External\IntegrationScopeAccess;
@@ -109,7 +110,7 @@ final readonly class WorkflowServices {
 		$validation = new PdfSignatureValidationService(TestCase::getMockAppConfigWithReset(), $l10n,
 			Server::get(LoggerInterface::class));
 		$operation = new SyntheticCscSigningOperation(new ExternalPdfSigningService($validation,
-			new DocMdpHandler($l10n)), $sessions, Server::get(SessionLock::class));
+			new DocMdpHandler($l10n)), $sessions, Server::get(SessionLock::class), new CscSubmissionExecutor($sessions));
 		$documents = new DocumentSource(Server::get(FileMapper::class), Server::get(FolderService::class));
 		$workflow = new Workflow($authorization, $laboratories, $selection, $sessions, $operation,
 			self::publication($db, $sessions, $operation, $documents), $documents,

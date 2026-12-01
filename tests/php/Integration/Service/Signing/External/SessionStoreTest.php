@@ -12,6 +12,7 @@ use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signature\PreparedExternalOperation;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
+use OCA\Libresign\Service\Signing\External\SubmissionReservation;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload;
@@ -146,8 +147,9 @@ final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 
 	/** @param array<string, int|string> $row */
 	private function claim(array $row): array {
-		return $this->sessions->claimSigning((string)$row['id'], 'synthetic-user', (int)$row['revision'],
+		$reservation = $this->sessions->claimSigning((string)$row['id'], 'synthetic-user', (int)$row['revision'],
 			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		return $this->sessions->get($reservation->sessionId, $reservation->actorId);
 	}
 
 	private function reserve(array $row): array {
@@ -643,6 +645,37 @@ PHP);
 		$row = $this->claim($row);
 		$this->expectException(\DomainException::class);
 		$this->advance($row, SessionState::FAILED);
+	}
+
+	public function testReservedResultMustMatchDurableOperationEvenWhenFeatureDisabled(): void {
+		$row = $this->advance($this->create(), SessionState::READY_TO_SIGN);
+		$reservation = $this->sessions->claimSigning((string)$row['id'], 'synthetic-user', (int)$row['revision'],
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		$this->enabled = false;
+		$before = $this->sessions->inspectForOperator($reservation->sessionId);
+		$invalid = new SubmissionReservation($reservation->sessionId, $reservation->actorId,
+			$reservation->revision, str_repeat('f', 32));
+		try {
+			$this->sessions->recordReservedSignature($invalid, 'synthetic-signature');
+			self::fail('A mismatched durable operation must not settle');
+		} catch (\OCA\Libresign\Exception\ExternalSigningRevisionConflictException) {
+			self::assertSame($before, $this->sessions->inspectForOperator($reservation->sessionId));
+		}
+		// The ordinary callback still requires the experimental feature.
+		try {
+			$this->sessions->receiveSignature($reservation->sessionId, $reservation->actorId, $reservation->revision,
+				'synthetic-signature', 'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+			self::fail('A disabled callback must not accept a signature');
+		} catch (\DomainException $e) {
+			self::assertStringContainsString('not enabled', $e->getMessage());
+		}
+		$this->sessions->recordReservedSignature($reservation, 'synthetic-signature');
+		$after = $this->sessions->inspectForOperator($reservation->sessionId);
+		self::assertSame('signature_received', $after['status']);
+		self::assertSame('received', $after['attemptStatus']);
+		self::assertSame($before['operationId'], $after['operationId']);
+		$this->enabled = true;
+		self::assertSame('synthetic-signature', $this->sessions->readSignature($reservation->sessionId, $reservation->actorId));
 	}
 
 	public function testDuplicateProviderCallbackDoesNotChangeSession(): void {

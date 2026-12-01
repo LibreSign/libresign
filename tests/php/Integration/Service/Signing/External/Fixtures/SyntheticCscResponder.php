@@ -21,6 +21,7 @@ final class SyntheticCscResponder {
 	private int $submissions = 0;
 	private bool $unknownSigningOutcome = false;
 	private bool $discoveryUnavailable = false;
+	private bool $authorizationRejected = false;
 
 	public function __construct(
 		private readonly \Closure $mock,
@@ -53,6 +54,10 @@ final class SyntheticCscResponder {
 		$this->unknownSigningOutcome = true;
 	}
 
+	public function rejectAuthorization(bool $reject): void {
+		$this->authorizationRejected = $reject;
+	}
+
 	public function makeDiscoveryUnavailable(): void {
 		$this->discoveryUnavailable = true;
 	}
@@ -80,9 +85,11 @@ final class SyntheticCscResponder {
 			default => throw new \LogicException('Unexpected CSC request ' . $operation),
 		};
 		$response = ($this->mock)(IResponse::class);
-		$response->method('getStatusCode')->willReturn(
-			$this->unknownSigningOutcome && $operation === 'signatures/signHash' ? 503 : 200,
-		);
+		$response->method('getStatusCode')->willReturn(match (true) {
+			$this->authorizationRejected && $operation === 'credentials/authorize' => 403,
+			$this->unknownSigningOutcome && $operation === 'signatures/signHash' => 503,
+			default => 200,
+		});
 		$response->method('getBody')->willReturn(json_encode($payload, JSON_THROW_ON_ERROR));
 		return $response;
 	}

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
+use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
 use OCA\Libresign\Exception\ExternalSigningOutcomeUncertainException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCA\Libresign\Service\IdentifyMethodService;
@@ -163,7 +164,7 @@ final class Workflow {
 			try {
 				$this->crypto->sign($lab['laboratory'], $lab['record'], $sessionId,
 					$actor->signRequest->getId(), $actor->actorId, $source->revision, $source->pdf);
-			} catch (ExternalSigningRevisionConflictException|ExternalSigningOutcomeUncertainException $e) {
+			} catch (ExternalSigningRevisionConflictException|ExternalSigningOutcomeUncertainException|ExternalSigningNotSubmittedException $e) {
 				$fresh = $this->sessions->getForSignRequest($sessionId,
 					$actor->signRequest->getId(), $actor->actorId);
 				if (in_array($fresh['status'], [

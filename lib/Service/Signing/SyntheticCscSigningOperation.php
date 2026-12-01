@@ -8,9 +8,9 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing;
 
-use OCA\Libresign\Exception\ExternalSigningOutcomeUncertainException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
+use OCA\Libresign\Service\Signing\External\CscSubmissionExecutor;
 use OCA\Libresign\Service\Signing\External\SessionLock;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
@@ -35,14 +35,15 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate
  * bypass. A later idempotent publisher owns the durable File/SignRequest
  * update, audit/notifications and markCompleted().
  *
- * Once a private-key operation is reserved, failures are conservatively
- * UNCERTAIN: never retry a potentially submitted signHash blindly.
+ * An operation is never replayed after a potentially submitted signHash.
+ * The executor owns durable provider-outcome classification.
  */
 final class SyntheticCscSigningOperation {
 	public function __construct(
 		private ExternalPdfSigningService $pdfSigning,
 		private SessionStore $sessions,
 		private SessionLock $lock,
+		private CscSubmissionExecutor $submissions,
 	) {
 	}
 
@@ -125,24 +126,8 @@ final class SyntheticCscSigningOperation {
 			throw new ExternalSigningRevisionConflictException('CSC session is not available for a new signing submission');
 		}
 
-		$session = $this->sessions->claimSigning($sessionId, $actorId, (int)$session['revision'],
-			$documentRevision, $currentPdfBytes, $certificatePem);
-		try {
-			$rawSignature = $laboratory->sign($prepared->upstream->payload, $certificate)->bytes;
-		} catch (\Throwable $e) {
-			// Even an apparently definite pre-submission failure cannot justify
-			// reusing this write-ahead reservation in the first lab workflow.
-			try {
-				$this->sessions->advance($sessionId, $actorId, (int)$session['revision'],
-					SessionState::UNCERTAIN, $documentRevision, $currentPdfBytes, $certificatePem);
-			} catch (\Throwable) {
-				// A lost state update leaves SIGNING_PENDING, which also forbids
-				// resubmission. Never hide the original provider exception.
-			}
-			throw new ExternalSigningOutcomeUncertainException('CSC submission outcome is uncertain and requires reconciliation', 0, $e);
-		}
-		$this->sessions->receiveSignature($sessionId, $actorId, (int)$session['revision'],
-			$rawSignature, $documentRevision, $currentPdfBytes, $certificatePem);
+		$this->submissions->execute($sessionId, $actorId, (int)$session['revision'],
+			$documentRevision, $currentPdfBytes, $laboratory, $prepared->upstream->payload, $certificate);
 		return $this->completeAndReserve($sessionId, $signRequestId, $actorId,
 			$documentRevision, $currentPdfBytes, $certificatePem);
 	}

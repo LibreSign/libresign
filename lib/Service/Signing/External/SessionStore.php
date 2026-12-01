@@ -188,6 +188,12 @@ final class SessionStore {
 		}
 		$this->assertRevisionAndBump($row, (int)$row['revision'], $actorId, SessionState::EXPIRED);
 		$id = (string)$row['public_id'];
+		$this->releaseUnusedPreparation($id);
+		$this->audit($id, $actorId, 'inactive_slot_released');
+	}
+
+	/** Release only after a transaction proves that no private-key call occurred. */
+	private function releaseUnusedPreparation(string $id): void {
 		$qb = $this->db->getQueryBuilder();
 		$qb->update(self::TABLE)
 			->set('active_request_id', $qb->createNamedParameter(null))
@@ -200,7 +206,6 @@ final class SessionStore {
 		$qb->update(self::PRIVATE_TABLE)->set('secrets_enc', $qb->createNamedParameter(''))
 			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
 			->executeStatement();
-		$this->audit($id, $actorId, 'inactive_slot_released');
 	}
 
 	/** Internal publication journal; never part of a signer API response. */
@@ -545,13 +550,12 @@ final class SessionStore {
 	/**
 	 * Durable write-ahead reservation BEFORE invoking any external private key.
 	 * An ambiguous crash window never creates another reservation or retry.
-	 * @return array<string, int|string>
 	 */
 	public function claimSigning(
 		string $id, string $actorId, int $expectedRevision,
 		string $documentRevision, #[\SensitiveParameter] string $currentPdfBytes,
 		string $expectedCertificatePem,
-	): array {
+	): SubmissionReservation {
 		$this->assertFeatureEnabled();
 		$row = $this->load($id, $actorId);
 		if ((int)$row['revision'] !== $expectedRevision) {
@@ -576,7 +580,9 @@ final class SessionStore {
 			])->executeStatement();
 			$this->audit($id, $actorId, 'signing_reserved');
 		}, $this->db);
-		return $this->get($id, $actorId);
+		// All receipt fields originate from the committed reservation. Do not
+		// introduce a post-commit read that could fail before the provider call.
+		return new SubmissionReservation($id, $actorId, $expectedRevision + 1, $operationId);
 	}
 
 	/**
@@ -602,6 +608,75 @@ final class SessionStore {
 	}
 
 	/**
+	 * Finish recording the result of an operation that was already reserved
+	 * and authorized. This is not an entry point for signing or publication.
+	 * The receipt must match the pending session AND its durable attempt.
+	 * A feature toggle must not discard a valid in-flight provider response.
+	 */
+	public function recordReservedSignature(SubmissionReservation $reservation, #[\SensitiveParameter] string $signature): void {
+		$encrypted = $this->encryptSignature($signature);
+		$this->atomic(function () use ($reservation, $encrypted): void {
+			$row = $this->load($reservation->sessionId, $reservation->actorId);
+			$state = SessionState::from((string)$row['status']);
+			$revision = (int)$row['revision'];
+			if ($state === SessionState::SIGNING_PENDING && $revision === $reservation->revision) {
+				$attemptStatus = 'reserved';
+			} elseif ($state === SessionState::UNCERTAIN && $revision > $reservation->revision) {
+				$attemptStatus = 'uncertain';
+			} else {
+				throw new ExternalSigningRevisionConflictException('Signing reservation is no longer pending');
+			}
+			$this->assertRevisionAndBump($row, $revision, $reservation->actorId, SessionState::SIGNATURE_RECEIVED, $encrypted);
+			$this->settleReservedAttempt($reservation, $attemptStatus, 'received');
+			$this->audit($reservation->sessionId, $reservation->actorId, 'signature_received');
+		}, $this->db);
+	}
+
+	/**
+	 * Settle the exact committed reservation with the adapter's failure
+	 * classification. An ambiguous or interrupted attempt remains exclusive.
+	 * The adapter must prove a definite failure before the private-key call
+	 * to classify it as NOT_SUBMITTED.
+	 */
+	public function recordReservedFailure(SubmissionReservation $reservation, SubmissionFailure $failure): void {
+		$this->atomic(function () use ($reservation, $failure): void {
+			$row = $this->load($reservation->sessionId, $reservation->actorId);
+			if ($row['status'] !== SessionState::SIGNING_PENDING->value) {
+				throw new ExternalSigningRevisionConflictException('Signing reservation is no longer pending');
+			}
+			$next = $failure === SubmissionFailure::NOT_SUBMITTED ? SessionState::REJECTED : SessionState::UNCERTAIN;
+			$this->assertRevisionAndBump($row, $reservation->revision, $reservation->actorId, $next);
+			$this->settleReservedAttempt($reservation, 'reserved', $failure->value);
+			if ($failure === SubmissionFailure::NOT_SUBMITTED) {
+				$this->releaseUnusedPreparation($reservation->sessionId);
+			}
+			$this->audit($reservation->sessionId, $reservation->actorId, $failure->value);
+		}, $this->db);
+	}
+
+	/** Match the operation identity inside the same transaction as the state transition. */
+	private function settleReservedAttempt(SubmissionReservation $reservation, string $expected, string $next): void {
+		$qb = $this->db->getQueryBuilder();
+		$changed = $qb->update(self::ATTEMPT_TABLE)
+			->set('status', $qb->createNamedParameter($next))
+			->set('updated_at', $qb->createNamedParameter($this->now(), IQueryBuilder::PARAM_DATETIME_MUTABLE))
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($reservation->sessionId)))
+			->andWhere($qb->expr()->eq('operation_id', $qb->createNamedParameter($reservation->operationId)))
+			->andWhere($qb->expr()->eq('status', $qb->createNamedParameter($expected)))
+			->executeStatement();
+		if ($changed !== 1) {
+			throw new ExternalSigningRevisionConflictException('Signing reservation does not match the durable operation');
+		}
+	}
+
+	private function encryptSignature(#[\SensitiveParameter] string $signature): string {
+		if ($signature === '' || strlen($signature) > 65536) {
+			throw new \InvalidArgumentException('Invalid external signature length');
+		}
+		return $this->protect(base64_encode($signature));
+	}
+
+	/**
 	 * Atomically store an authenticated provider result. The consuming
 	 * workflow MUST validate provider authenticity and the raw signature
 	 * against the expected certificate before accepting or publishing it.
@@ -619,9 +694,6 @@ final class SessionStore {
 		string $expectedCertificatePem,
 	): array {
 		$this->assertFeatureEnabled();
-		if ($signature === '' || strlen($signature) > 65536) {
-			throw new \InvalidArgumentException('Invalid external signature length');
-		}
 		$row = $this->load($id, $actorId);
 		if ((int)$row['revision'] !== $expectedRevision) {
 			throw new ExternalSigningRevisionConflictException('Signing session changed concurrently');
@@ -631,7 +703,7 @@ final class SessionStore {
 		if (!in_array($state, [SessionState::SIGNING_PENDING, SessionState::UNCERTAIN], true)) {
 			throw new \DomainException('No pending external signature');
 		}
-		$encrypted = $this->protect(base64_encode($signature));
+		$encrypted = $this->encryptSignature($signature);
 		$this->atomic(function () use ($row, $expectedRevision, $actorId, $id, $encrypted): void {
 			$this->assertRevisionAndBump($row, $expectedRevision, $actorId, SessionState::SIGNATURE_RECEIVED, $encrypted);
 			$this->updateAttempt($id, 'received');
