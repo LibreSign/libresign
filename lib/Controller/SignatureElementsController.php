@@ -266,7 +266,6 @@ class SignatureElementsController extends AEnvironmentAwareController implements
 				$element['elementId'] = $userElement['id'];
 			}
 			$this->accountService->saveVisibleElement($element, $this->sessionService->getSessionId(), $user);
-			/** @var LibresignUserElement[] $elements */
 			$elements = (
 				$this->userSession->getUser() instanceof IUser
 				? $this->signerElementsService->getUserElements($this->userSession->getUser()->getUID())

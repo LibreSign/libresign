@@ -147,6 +147,7 @@ export type LoadedValidationEnvelopeDocument = LoadedValidationDocument & {
 }
 export type SignatureMethodsRecord = ApiComponents['schemas']['SignatureMethods']
 export type UserElementRecord = ApiComponents['schemas']['UserElement']
+export type SessionElementRecord = ApiComponents['schemas']['SessionElement']
 export type SignActionResponseRecord = ApiComponents['schemas']['SignActionResponse']
 export type SigningJobRecord = ApiComponents['schemas']['SigningJob']
 export type FileUuidReferenceRecord = ApiComponents['schemas']['FileUuidReference']
