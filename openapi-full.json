@@ -2187,6 +2187,47 @@
                     }
                 }
             },
+            "SessionElement": {
+                "type": "object",
+                "required": [
+                    "type",
+                    "file",
+                    "starred",
+                    "createdAt"
+                ],
+                "properties": {
+                    "type": {
+                        "type": "string"
+                    },
+                    "file": {
+                        "type": "object",
+                        "required": [
+                            "url",
+                            "nodeId"
+                        ],
+                        "properties": {
+                            "url": {
+                                "type": "string"
+                            },
+                            "nodeId": {
+                                "type": "integer",
+                                "format": "int64"
+                            }
+                        }
+                    },
+                    "starred": {
+                        "type": "integer",
+                        "format": "int64",
+                        "enum": [
+                            0,
+                            1
+                        ]
+                    },
+                    "createdAt": {
+                        "type": "string"
+                    }
+                }
+            },
             "Settings": {
                 "type": "object",
                 "required": [
@@ -2706,7 +2747,14 @@
                     "elements": {
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/UserElement"
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/UserElement"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/SessionElement"
+                                }
+                            ]
                         }
                     },
                     "message": {
@@ -2723,7 +2771,14 @@
                     "elements": {
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/UserElement"
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/UserElement"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/SessionElement"
+                                }
+                            ]
                         }
                     }
                 }
