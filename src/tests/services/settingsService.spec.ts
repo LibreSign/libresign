@@ -6,9 +6,10 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import type { MockedFunction } from 'vitest'
 import { generateOCSResponse } from '../test-helpers'
+import type * as routerModule from '@nextcloud/router'
 
 type PatchFn = (url: string, data?: Record<string, unknown>) => Promise<{ data: { ocs: { data: { success: boolean } } } }>
-type GenerateUrl = typeof import('@nextcloud/router').generateUrl
+type GenerateUrl = typeof routerModule.generateUrl
 
 let patchMock: MockedFunction<PatchFn>
 let generateUrlMock: MockedFunction<GenerateUrl>

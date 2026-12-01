@@ -12,6 +12,8 @@ import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../../../constants.js'
 import { useSignMethodsStore } from '../../../../store/signMethods.js'
 import { useSignStore } from '../../../../store/sign.js'
 import Sign from '../../../../views/SignPDF/_partials/Sign.vue'
+import type * as vueRouterModule from 'vue-router'
+import type * as focusTrapModule from 'focus-trap'
 
 const currentRoute = vi.hoisted(() => ({
 	name: 'SignPDF',
@@ -21,7 +23,7 @@ const currentRoute = vi.hoisted(() => ({
 }))
 
 vi.mock('vue-router', async (importOriginal) => ({
-	...await importOriginal<typeof import('vue-router')>(),
+	...await importOriginal<typeof vueRouterModule>(),
 	useRoute: () => currentRoute,
 }))
 
@@ -67,7 +69,7 @@ vi.mock('vue-select', () => ({
 // NcDialog uses a focus trap inside a body teleport. The real dialog is
 // rendered in these tests, but DOM focus management is outside their scope.
 vi.mock('focus-trap', async (importOriginal) => ({
-	...await importOriginal<typeof import('focus-trap')>(),
+	...await importOriginal<typeof focusTrapModule>(),
 	createFocusTrap: vi.fn(() => ({
 		activate: vi.fn(),
 		deactivate: vi.fn(),

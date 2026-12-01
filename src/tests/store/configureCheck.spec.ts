@@ -8,6 +8,7 @@ import type { MockedFunction } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import axios from '@nextcloud/axios'
 import { generateOCSResponse } from '../test-helpers'
+import type * as configureCheckModule from '../../store/configureCheck.js'
 
 type AxiosMock = {
 	get: MockedFunction<(url: string) => Promise<unknown>>
@@ -65,7 +66,7 @@ vi.mock('vue', async () => {
 
 describe('configureCheck store - essential business rules', () => {
 	const axiosMock = axios as unknown as AxiosMock
-	let useConfigureCheckStore: typeof import('../../store/configureCheck.js').useConfigureCheckStore
+	let useConfigureCheckStore: typeof configureCheckModule.useConfigureCheckStore
 
 	beforeAll(async () => {
 		const module = await import('../../store/configureCheck.js')

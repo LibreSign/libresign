@@ -10,6 +10,7 @@ import { configureOpenSsl, setSystemPolicy } from '../support/nc-provisioning'
 import { getSmallValidPdfBuffer } from '../support/pdf-fixtures'
 import { clickAddSigner } from '../support/request-signature'
 import { useRequestSignPolicyGuard } from '../support/system-policies'
+import type { Page } from '@playwright/test'
 
 useRequestSignPolicyGuard()
 
@@ -18,7 +19,7 @@ if (process.env.PLAYWRIGHT_CHROME_BIN) {
 	test.use({ launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROME_BIN } })
 }
 
-async function configureSelfSigning(page: import('@playwright/test').Page): Promise<void> {
+async function configureSelfSigning(page: Page): Promise<void> {
 	await login(page.request, process.env.NEXTCLOUD_ADMIN_USER ?? 'admin', process.env.NEXTCLOUD_ADMIN_PASSWORD ?? 'admin')
 	await configureOpenSsl(page.request, 'LibreSign E2E', {
 		C: 'BR',

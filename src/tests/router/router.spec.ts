@@ -10,6 +10,11 @@ import type {
 	RouteRecordNormalized,
 	Router,
 } from 'vue-router'
+import type * as initialStateModule from '@nextcloud/initial-state'
+import type * as routerModuleTypes from '@nextcloud/router'
+import type * as authModule from '@nextcloud/auth'
+import type * as isExternalModuleTypes from '../../helpers/isExternal.js'
+import type * as selectActionModuleTypes from '../../helpers/SelectAction.js'
 
 // Mock @nextcloud packages that router components may import
 vi.mock('@nextcloud/axios', () => ({
@@ -83,12 +88,12 @@ const makeRoute = (overrides: Partial<RouteLocationNormalized>): RouteLocationNo
 
 describe('router business rules', () => {
 	let router: Router
-	let loadState: MockedFunction<typeof import('@nextcloud/initial-state').loadState>
-	let generateUrl: MockedFunction<typeof import('@nextcloud/router').generateUrl>
-	let getRootUrl: MockedFunction<typeof import('@nextcloud/router').getRootUrl>
-	let getCurrentUser: MockedFunction<typeof import('@nextcloud/auth').getCurrentUser>
-	let isExternal: MockedFunction<typeof import('../../helpers/isExternal.js').isExternal>
-	let selectAction: MockedFunction<typeof import('../../helpers/SelectAction.js').selectAction>
+	let loadState: MockedFunction<typeof initialStateModule.loadState>
+	let generateUrl: MockedFunction<typeof routerModuleTypes.generateUrl>
+	let getRootUrl: MockedFunction<typeof routerModuleTypes.getRootUrl>
+	let getCurrentUser: MockedFunction<typeof authModule.getCurrentUser>
+	let isExternal: MockedFunction<typeof isExternalModuleTypes.isExternal>
+	let selectAction: MockedFunction<typeof selectActionModuleTypes.selectAction>
 	const getRoutes = (): RouteRecordNormalized[] => router.getRoutes()
 
 	beforeAll(async () => {

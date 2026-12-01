@@ -17,6 +17,7 @@ import { useSidebarStore } from '../../../store/sidebar.js'
 import { useSignStore } from '../../../store/sign.js'
 import type { SignatureMethodsRecord } from '../../../types/index'
 import type { TranslationFunction } from '../../test-types'
+import type * as initialStateModule from '@nextcloud/initial-state'
 
 vi.mock('@nextcloud/initial-state', () => ({
 	loadState: vi.fn(),
@@ -85,7 +86,7 @@ const createDocument = (overrides: Partial<SignDocument> = {}): SignDocument => 
 
 describe('SignTab', () => {
 	let wrapper: SignTabWrapper | null
-	let loadStateMock: MockedFunction<typeof import('@nextcloud/initial-state').loadState>
+	let loadStateMock: MockedFunction<typeof initialStateModule.loadState>
 	let signStore: ReturnType<typeof useSignStore>
 	let mockRouter: {
 		push: MockedFunction<(location: unknown) => Promise<unknown>>
@@ -130,7 +131,7 @@ describe('SignTab', () => {
 
 	beforeEach(async () => {
 		const { loadState } = await import('@nextcloud/initial-state')
-		loadStateMock = loadState as MockedFunction<typeof import('@nextcloud/initial-state').loadState>
+		loadStateMock = loadState as MockedFunction<typeof initialStateModule.loadState>
 		loadStateMock.mockReset()
 		loadStateMock.mockReturnValue(null)
 

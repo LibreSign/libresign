@@ -6,7 +6,7 @@
 import { getCurrentUser } from '@nextcloud/auth'
 
 import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../constants.js'
-import { useFilesStore } from '../store/files.js'
+import type { useFilesStore } from '../store/files.js'
 import type { EffectivePolicyValue } from '../types/index'
 import { getSignRequestStatusText } from '../utils/getSignRequestStatusText.ts'
 import { isSigningParticipant, PARTICIPANT_ROLE } from '../utils/participantRole.ts'

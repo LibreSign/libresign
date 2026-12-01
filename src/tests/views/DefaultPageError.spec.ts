@@ -26,13 +26,14 @@ vi.mock('@nextcloud/vue/components/NcNoteCard', () => ({
 }))
 
 import DefaultPageError from '../../views/DefaultPageError.vue'
+import type * as initialStateModule from '@nextcloud/initial-state'
 
 describe('DefaultPageError', () => {
-	let loadState: MockedFunction<typeof import('@nextcloud/initial-state').loadState>
+	let loadState: MockedFunction<typeof initialStateModule.loadState>
 
 	beforeEach(async () => {
 		const { loadState: ls } = await import('@nextcloud/initial-state')
-		loadState = ls as MockedFunction<typeof import('@nextcloud/initial-state').loadState>
+		loadState = ls as MockedFunction<typeof initialStateModule.loadState>
 		loadState.mockImplementation((_app, _key, defaultValue) => defaultValue)
 	})
 

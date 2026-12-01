@@ -7,6 +7,8 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import type { TranslationFunction, PluralTranslationFunction } from '../../test-types'
+import type * as envelopeValidationModule from '../../../components/validation/EnvelopeValidation.vue'
+import type * as viewerModule from '../../../utils/viewer.js'
 
 type EnvelopeFile = {
 	id: number
@@ -63,8 +65,8 @@ type WrapperProps = Partial<{
 	isAfterSigned: boolean
 }>
 
-type EnvelopeValidationComponent = typeof import('../../../components/validation/EnvelopeValidation.vue').default
-type ViewerModule = typeof import('../../../utils/viewer.js')
+type EnvelopeValidationComponent = typeof envelopeValidationModule.default
+type ViewerModule = typeof viewerModule
 
 type EnvelopeValidationVm = {
 	isTouchDevice: boolean

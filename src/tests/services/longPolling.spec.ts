@@ -6,9 +6,10 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import type { MockedFunction } from 'vitest'
 import { generateOCSResponse } from '../test-helpers'
+import type * as routerModule from '@nextcloud/router'
 
 type AxiosGet = (url: string, config?: { params?: { currentStatus?: number, timeout?: number }, timeout?: number }) => Promise<{ data: unknown }>
-type GenerateOcsUrl = typeof import('@nextcloud/router').generateOcsUrl
+type GenerateOcsUrl = typeof routerModule.generateOcsUrl
 
 let getMock: MockedFunction<AxiosGet>
 let generateOcsUrlMock: MockedFunction<GenerateOcsUrl>

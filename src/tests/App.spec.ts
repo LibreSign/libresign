@@ -23,7 +23,7 @@ const routeState: RouteState = {
 }
 
 vi.mock('vue-router', async () => {
-	const actual = await vi.importActual<typeof import('vue-router')>('vue-router')
+	const actual = await vi.importActual<typeof vueRouterModule>('vue-router')
 	return {
 		...actual,
 		useRoute: () => routeState,
@@ -43,6 +43,7 @@ vi.mock('@nextcloud/vue/components/NcEmptyContent', () => ({
 }))
 
 import App from '../App.vue'
+import type * as vueRouterModule from 'vue-router'
 
 describe('App', () => {
 	beforeEach(() => {
