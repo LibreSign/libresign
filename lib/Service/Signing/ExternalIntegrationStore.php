@@ -202,7 +202,7 @@ final class ExternalIntegrationStore {
 			$this->lockIntegrationRow($publicId, $expectedRevision);
 			if ($enabled || $delete) {
 				$this->assertNoUnresolvedSigningSessions($publicId);
-			} elseif (!$this->get($publicId)->enabled) {
+			} elseif (!$this->get($publicId)->enabled && $this->hasUnresolvedSigningSessions($publicId)) {
 				// Repeated disable must not invalidate a pinned recovery revision.
 				return;
 			}
@@ -255,8 +255,14 @@ final class ExternalIntegrationStore {
 	 * All callers serialize on the same integration row before checking.
 	 */
 	private function assertNoUnresolvedSigningSessions(string $publicId): void {
+		if ($this->hasUnresolvedSigningSessions($publicId)) {
+			throw new \DomainException('Integration has unresolved external signing sessions');
+		}
+	}
+
+	private function hasUnresolvedSigningSessions(string $publicId): bool {
 		$qb = $this->db->getQueryBuilder();
-		$hasUnresolved = $qb->select('public_id')
+		return $qb->select('public_id')
 			->from('libresign_ext_sign_session')
 			->where($qb->expr()->eq('integration_id', $qb->createNamedParameter($publicId)))
 			->andWhere($qb->expr()->notIn('status', $qb->createNamedParameter(
@@ -268,10 +274,7 @@ final class ExternalIntegrationStore {
 				$qb->expr()->gt('expires_at', $qb->createNamedParameter($this->now(), IQueryBuilder::PARAM_DATETIME_MUTABLE)),
 			))
 			->setMaxResults(1)
-			->executeQuery()->fetchOne();
-		if ($hasUnresolved !== false) {
-			throw new \DomainException('Integration has unresolved external signing sessions');
-		}
+			->executeQuery()->fetchOne() !== false;
 	}
 
 	/**
