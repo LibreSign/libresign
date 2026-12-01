@@ -422,7 +422,7 @@ async function saveSigner() {
 		description: description.value.trim(),
 		participantRole,
 		...(identifyMethod.value === 'email' ? { email: identify.value } : {}),
-		...(!isObserver.value && (externalSigningAvailable.value || signingMethodRequirement.value !== 'libresign')
+		...(!isObserver.value
 			? { signingMethodRequirement: signingMethodRequirement.value }
 			: {}),
 		// Persist the toggle whenever it is on, even if the checkbox was hidden
