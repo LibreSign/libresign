@@ -130,13 +130,17 @@ async function createEnvelopeWithVisibleSignatureRequirement(
 		throw new Error('Failed to create envelope payload for issue #7344 e2e test')
 	}
 
-	await requestLibreSignApiAsAdmin(request, 'PATCH', '/request-signature', {
-		uuid: envelope.uuid,
-		status: 1,
-		visibleElements: [{
+	const visibleElements = envelope.files.map((file) => {
+		const signer = file.signers?.find(signer =>
+			signer.email === scenario.signerEmail || signer.displayName === scenario.signerName,
+		)
+		if (!file.id || !signer?.signRequestId) {
+			throw new Error('Missing file or signer ID in envelope response')
+		}
+		return {
 			type: 'signature',
-			fileId: targetFile.id,
-			signRequestId: targetSigner.signRequestId,
+			fileId: file.id,
+			signRequestId: signer.signRequestId,
 			coordinates: {
 				page: 1,
 				left: 32,
@@ -144,7 +148,12 @@ async function createEnvelopeWithVisibleSignatureRequirement(
 				width: 180,
 				height: 64,
 			},
-		}],
+		}
+	})
+	await requestLibreSignApiAsAdmin(request, 'PATCH', '/request-signature', {
+		uuid: envelope.uuid,
+		status: 1,
+		visibleElements,
 	})
 }
 
@@ -206,6 +215,11 @@ async function expectEnvelopeSigned(page: Page, envelopeName: string) {
 	await expect(page.getByText('Congratulations you have digitally signed a document using LibreSign')).toBeVisible()
 	await expect(page.locator('h2.app-sidebar-header__mainname')).toHaveText(envelopeName)
 	await expect(page.getByText('You need to define a visible signature or initials to sign this document.')).not.toBeVisible()
+	const documents = page.locator('.documents-list .document-item')
+	await expect(documents).toHaveCount(2)
+	for (const document of await documents.all()) {
+		await expect(document).toContainText('Status: Signed')
+	}
 }
 
 test('unauthenticated signer can define a visible signature for an envelope with multiple PDFs', async ({ page }) => {
@@ -238,7 +252,7 @@ test('unauthenticated signer can define a visible signature for an envelope with
 		await expectEnvelopeSigned(page, scenario.envelopeName)
 	})
 
-	await test.step('The signed PDF opens by UUID without using an Office handler', async () => {
+	await test.step('Both PDFs contain exactly one signature and open without using an Office handler', async () => {
 		const context = page.context()
 		const officeRequests: string[] = []
 		context.on('request', request => {
@@ -246,6 +260,9 @@ test('unauthenticated signer can define a visible signature for an envelope with
 				officeRequests.push(request.url())
 			}
 		})
+		const signedPdfUrls = new Set<string>()
+		const documents = page.locator('.documents-list .document-item')
+		await expect(documents).toHaveCount(2)
 
 		// The legacy Viewer cannot load anonymous PDFs through authenticated
 		// Files APIs. Check the direct URL fallback in this public signing flow.
