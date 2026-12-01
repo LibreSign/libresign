@@ -257,7 +257,7 @@ final class CscIntegrationTest extends TestCase {
 	}
 
 	private static function payload(HashAlgorithm $hash = HashAlgorithm::Sha256): ExternalSigningPayload {
-		return new ExternalSigningPayload(base64_encode(str_repeat("\xA7", 32)), SigningInputType::Digest, $hash, SignatureAlgorithm::RsaPkcs1V15, SignatureEncoding::RsaPkcs1);
+		return new ExternalSigningPayload(base64_encode(str_repeat("\xA7", $hash === HashAlgorithm::Sha512 ? 64 : 32)), SigningInputType::Digest, $hash, SignatureAlgorithm::RsaPkcs1V15, SignatureEncoding::RsaPkcs1);
 	}
 
 	private static function syntheticCert(): array {

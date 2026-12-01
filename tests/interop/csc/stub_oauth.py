@@ -62,10 +62,12 @@ print('Selected RSA SHA-256 certificate from provider response')
 first=certificate['cert']['certificates'][0]
 der=base64.b64decode(first, validate=True)
 pem='-----BEGIN CERTIFICATE-----\n'+'\n'.join(base64.b64encode(der).decode()[i:i+64] for i in range(0,len(base64.b64encode(der)),64))+'\n-----END CERTIFICATE-----\n'
-(OUT/'provider-certificate.pem').write_text(pem)
 if sys.argv[1]=='certificate':
+    (OUT/'provider-certificate.pem').write_text(pem)
     print('PASS: live CSC v1 RSA certificate fetched, no signature operation submitted')
     raise SystemExit(0)
+if (OUT/'provider-certificate.pem').read_text() != pem:
+    raise RuntimeError('Provider certificate changed after preparation')
 digest=(OUT/'prepare-hash.bin').read_bytes()
 if len(digest) != 32: raise RuntimeError('Expected SHA-256 PDF signed-attributes hash')
 sad=authorize('credential',credentialID=credential,numSignatures=1,hash=base64.urlsafe_b64encode(digest).decode())
