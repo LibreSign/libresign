@@ -3211,11 +3211,11 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 
-	public function testEnvelopeRetrySignsOnlyPendingChildForCurrentSigner(): void {
+	#[DataProvider('provideEnvelopeRetryPublicationStates')]
+	public function testEnvelopeRetrySignsOnlyPendingChildForCurrentSigner(string $publication): void {
 		$service = $this->getService([
 			'getEngine',
 			'validateDocMdpAllowsSignatures',
-			'setNewStatusIfNecessary',
 			'dispatchSignedEvent',
 		]);
 
@@ -3230,21 +3230,53 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$firstFile = new File();
 		$firstFile->setId(2);
 		$firstFile->setParentFileId(1);
+		$firstFile->setUserId('owner');
+		$previousHash = hash('sha256', 'first signed content');
 		$firstFile->setStatusEnum(FileStatus::PARTIAL_SIGNED);
-		$firstFile->setSignedNodeId(102);
-		$firstFile->setSignedHash('previous-hash');
+		if ($publication !== 'missing') {
+			$firstFile->setSignedNodeId(102);
+			$firstFile->setSignedHash($previousHash);
+		} else {
+			$firstFile->setStatusEnum(FileStatus::ABLE_TO_SIGN);
+		}
 		$firstRequest = new SignRequest();
 		$firstRequest->setId(20);
 		$firstRequest->setFileId(2);
 		$previousDate = new DateTime('2026-01-01T10:00:00Z');
 		$firstRequest->setSigned($previousDate);
-		$firstRequest->setSignedHash('previous-hash');
+		$firstRequest->setSignedHash($previousHash);
 		$firstRequest->setStatusEnum(SignRequestStatus::SIGNED);
+		if ($publication !== 'complete') {
+			$firstRequest->setMetadata(['pending_signature_publication' => ['node_id' => 102, 'previous_hash' => null], 'retained' => true]);
+		}
 
 		// The first PDF is not globally signed yet: another participant is pending.
 		$otherRequest = new SignRequest();
 		$otherRequest->setId(21);
 		$otherRequest->setFileId(2);
+		$latestHash = $previousHash;
+		$firstContent = 'first signed content';
+		if ($publication === 'superseded') {
+			$firstContent = 'later signed content';
+			$latestHash = hash('sha256', $firstContent);
+			$otherRequest->setSigned(new DateTime('2026-01-01T10:30:00Z'));
+			$otherRequest->setSignedHash($latestHash);
+			$otherRequest->setStatusEnum(SignRequestStatus::SIGNED);
+			$firstFile->setSignedHash($latestHash);
+			$firstFile->setStatusEnum(FileStatus::SIGNED);
+		}
+		if ($publication === 'corrupt') {
+			$firstContent = 'unexpected bytes';
+		}
+
+		$firstNode = $this->createMock(\OCP\Files\File::class);
+		$firstNode->method('getContent')->willReturn($firstContent);
+		$owner = $this->createMock(\OCP\IUser::class);
+		$owner->method('getUID')->willReturn('owner');
+		$firstNode->method('getOwner')->willReturn($owner);
+		$this->folderService->expects($publication === 'complete' ? $this->never() : $this->once())
+			->method('getReadableNodeById')->with('owner', 102)->willReturn($firstNode);
+		$this->idDocsMapper->method('getByFileId')->willThrowException(new DoesNotExistException('Not an identity document'));
 
 		$secondFile = new File();
 		$secondFile->setId(3);
@@ -3270,32 +3302,95 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signedFile->method('getId')->willReturn(103);
 		$newDate = new DateTime('2026-01-01T11:00:00Z');
 		$engine = $this->createMock(Pkcs12Handler::class);
-		$engine->expects($this->once())->method('sign')->willReturn($signedFile);
+		$engine->expects($publication === 'corrupt' ? $this->never() : $this->once())
+			->method('sign')->willReturn($signedFile);
 		$engine->method('getLastSignedDate')->willReturn($newDate);
 		$service->method('getEngine')->willReturn($engine);
 
 		$updatedRequestIds = [];
-		$this->signRequestMapper->expects($this->exactly(2))->method('update')
-			->willReturnCallback(function (SignRequest $request) use (&$updatedRequestIds): SignRequest {
+		$persistedRequests = [];
+		$expectedUpdates = match ($publication) {
+			'complete' => [30, 30, 10],
+			'corrupt' => [],
+			default => [20, 30, 30, 10],
+		};
+		$this->signRequestMapper->expects($this->exactly(count($expectedUpdates)))->method('update')
+			->willReturnCallback(function (SignRequest $request) use (&$updatedRequestIds, &$persistedRequests): SignRequest {
 				$updatedRequestIds[] = $request->getId();
+				$persistedRequests[$request->getId()] = clone $request;
 				return $request;
 			});
-		$this->fileStatusService->expects($this->once())->method('update')
-			->with($secondFile)->willReturnArgument(0);
-		$service->expects($this->once())->method('dispatchSignedEvent');
+		$expectedFiles = match ($publication) {
+			'missing', 'published' => [$firstFile, $secondFile],
+			'corrupt' => [],
+			default => [$secondFile],
+		};
+		$updatedFiles = [];
+		$this->fileStatusService->expects($this->exactly(count($expectedFiles)))->method('update')
+			->willReturnCallback(function (File $file) use (&$updatedFiles, &$persistedRequests, $secondFile): File {
+				if ($file === $secondFile) {
+					$receipt = $persistedRequests[30]->getMetadata()['pending_signature_publication'];
+					$this->assertSame(['node_id' => 103, 'previous_hash' => null], $receipt);
+					$this->assertSame($file->getSignedHash(), $persistedRequests[30]->getSignedHash());
+				}
+				$updatedFiles[] = $file;
+				return $file;
+			});
+		$releasedFileIds = [];
+		$this->sequentialSigningService->method('setFile')->willReturnSelf();
+		$this->sequentialSigningService->method('releaseNextOrder')
+			->willReturnCallback(function (int $fileId, int $order) use (&$releasedFileIds, &$updatedFiles, $publication, $firstFile, $secondFile): void {
+				if ($fileId === 3) {
+					$this->assertContains($secondFile, $updatedFiles);
+				} elseif ($fileId === 2 && $publication !== 'superseded') {
+					$this->assertContains($firstFile, $updatedFiles);
+				}
+				$releasedFileIds[] = $fileId;
+			});
+		$service->expects($publication === 'corrupt' ? $this->never() : $this->once())->method('dispatchSignedEvent');
+		$service->setLibreSignFile($envelope)->setSignRequest($envelopeRequest)->setCurrentUser(null);
 
-		$service->setLibreSignFile($envelope)->setSignRequest($envelopeRequest)->setCurrentUser(null)->sign();
+		if ($publication === 'corrupt') {
+			$this->expectException(\RuntimeException::class);
+			$this->expectExceptionMessage('Unable to reconcile pending signature publication');
+			$service->sign();
+			return;
+		}
+		$service->sign();
 
-		$this->assertSame([30, 10], $updatedRequestIds);
+		$this->assertSame($expectedUpdates, $updatedRequestIds);
+		$this->assertSame($expectedFiles, $updatedFiles);
+		$this->assertSame($publication === 'complete' ? [3, 1] : [2, 3, 1], $releasedFileIds);
+		$this->assertArrayNotHasKey('pending_signature_publication', $firstRequest->getMetadata() ?? []);
+		$this->assertArrayNotHasKey('pending_signature_publication', $secondRequest->getMetadata() ?? []);
+		if ($publication !== 'complete') {
+			$this->assertTrue($firstRequest->getMetadata()['retained']);
+		}
 		$this->assertSame($previousDate, $firstRequest->getSigned());
-		$this->assertSame('previous-hash', $firstRequest->getSignedHash());
-		$this->assertSame('previous-hash', $firstFile->getSignedHash());
+		$this->assertSame($previousHash, $firstRequest->getSignedHash());
+		$this->assertSame($latestHash, $firstFile->getSignedHash());
 		$this->assertSame(102, $firstFile->getSignedNodeId());
-		$this->assertNull($otherRequest->getSigned());
+		if ($publication === 'superseded') {
+			$this->assertSame(FileStatus::SIGNED, $firstFile->getStatusEnum());
+			$this->assertSame($latestHash, $otherRequest->getSignedHash());
+		} else {
+			$this->assertSame(FileStatus::PARTIAL_SIGNED, $firstFile->getStatusEnum());
+			$this->assertNull($otherRequest->getSigned());
+		}
 		$this->assertSame($newDate, $secondRequest->getSigned());
 		$this->assertSame(SignRequestStatus::SIGNED, $secondRequest->getStatusEnum());
 		$this->assertSame(hash('sha256', 'new signed content'), $secondRequest->getSignedHash());
 		$this->assertSame($secondRequest->getSignedHash(), $secondFile->getSignedHash());
 		$this->assertSame(103, $secondFile->getSignedNodeId());
+	}
+
+	public static function provideEnvelopeRetryPublicationStates(): array {
+		return [
+			'previous signature fully published' => ['complete'],
+			'signer saved but file publication missing' => ['missing'],
+			'file saved but handoff interrupted' => ['published'],
+			'newer signature already published' => ['superseded'],
+			'output hash does not match a published signature' => ['corrupt'],
+		];
 	}
 }

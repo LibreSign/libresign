@@ -77,6 +77,8 @@ use RuntimeException;
 use Sabre\DAV\UUIDUtil;
 
 class SignFileService {
+	private const string PENDING_SIGNATURE_PUBLICATION = 'pending_signature_publication';
+
 	private ?string $signatureSessionId = null;
 	private ?SignRequestEntity $signRequest = null;
 	private string $password = '';
@@ -648,12 +650,14 @@ class SignFileService {
 
 		foreach ($signRequests as $index => $signRequestData) {
 			$this->libreSignFile = $signRequestData['file'];
-			if ($this->libreSignFile->getStatus() === FileStatus::SIGNED->value) {
-				continue;
-			}
 			$this->signRequest = $signRequestData['signRequest'];
 			if ($this->signRequest->getSigned()) {
-				// Never sign a child twice for the same signer: a retried request would stack signatures
+				// A persisted signature must not be applied again, even if its
+				// publication or ordered handoff was interrupted.
+				$this->resumeChildPublication();
+				continue;
+			}
+			if ($this->libreSignFile->getStatus() === FileStatus::SIGNED->value) {
 				continue;
 			}
 			$this->engine = null;
@@ -682,8 +686,12 @@ class SignFileService {
 			$hash = $this->computeHash($signedFile);
 			$envelopeLastSignedDate = $this->getEngine()->getLastSignedDate();
 
-			$this->updateSignRequest($hash);
-			$this->updateLibreSignFile($this->libreSignFile, $signedFile->getId(), $hash);
+			if ($this->libreSignFile->hasParent()) {
+				$this->persistChildSignature($signedFile, $hash);
+			} else {
+				$this->updateSignRequest($hash);
+				$this->updateLibreSignFile($this->libreSignFile, $signedFile->getId(), $hash);
+			}
 
 			$this->dispatchSignedEvent();
 		}
@@ -887,7 +895,79 @@ class SignFileService {
 		return hash('sha256', $file->getContent());
 	}
 
-	protected function updateSignRequest(string $hash): void {
+	/**
+	 * Persist a recovery receipt with the signer before publishing the file.
+	 * The engine has already written the bytes; rolling back only the DB
+	 * would permit a retry to sign those bytes again.
+	 */
+	private function persistChildSignature(File $signedFile, string $hash): void {
+		$nodeId = $signedFile->getId();
+		$metadata = $this->signRequest->getMetadata() ?? [];
+		$metadata[self::PENDING_SIGNATURE_PUBLICATION] = [
+			'node_id' => $nodeId,
+			'previous_hash' => $this->libreSignFile->getSignedHash(),
+		];
+		$this->signRequest->setMetadata($metadata);
+		$this->updateSignRequest($hash, deferCompletion: true);
+
+		$this->updateLibreSignFile($this->libreSignFile, $nodeId, $hash);
+		$this->finishChildPublication();
+	}
+
+	private function resumeChildPublication(): void {
+		if (!$this->libreSignFile->hasParent()) {
+			return;
+		}
+		$receipt = ($this->signRequest->getMetadata() ?? [])[self::PENDING_SIGNATURE_PUBLICATION] ?? null;
+		if ($receipt === null) {
+			return;
+		}
+
+		$nodeId = $receipt['node_id'] ?? null;
+		$previousHash = $receipt['previous_hash'] ?? null;
+		$hash = $this->signRequest->getSignedHash();
+		if (!is_int($nodeId) || $nodeId <= 0 || !$hash
+			|| ($previousHash !== null && !is_string($previousHash))) {
+			throw new RuntimeException('Invalid pending signature publication receipt');
+		}
+
+		$file = $this->libreSignFile;
+		$node = $this->getNodeByIdUsingUid($file->getUserId(), $nodeId);
+		$actualHash = $this->computeHash($node);
+		$currentNodeId = $file->getSignedNodeId();
+
+		if ($actualHash === $hash && ($currentNodeId === null || $currentNodeId === $nodeId)) {
+			$this->updateLibreSignFile($file, $nodeId, $hash);
+		} elseif ($currentNodeId !== $nodeId || $actualHash !== $file->getSignedHash()
+			|| $actualHash === $previousHash || !$this->isLaterPublishedSignature($actualHash)) {
+			// Never replace a newer published revision or adopt unverified bytes.
+			throw new RuntimeException('Unable to reconcile pending signature publication');
+		}
+
+		$this->finishChildPublication();
+	}
+
+	private function isLaterPublishedSignature(string $hash): bool {
+		foreach ($this->getSigners() as $signer) {
+			if ($signer->getId() !== $this->signRequest->getId()
+				&& $signer->getSigned() !== null
+				&& $signer->getSigned() >= $this->signRequest->getSigned()
+				&& $signer->getSignedHash() === $hash) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private function finishChildPublication(): void {
+		$this->finishSignRequest();
+		$metadata = $this->signRequest->getMetadata() ?? [];
+		unset($metadata[self::PENDING_SIGNATURE_PUBLICATION]);
+		$this->signRequest->setMetadata($metadata);
+		$this->signRequestMapper->update($this->signRequest);
+	}
+
+	protected function updateSignRequest(string $hash, bool $deferCompletion = false): void {
 		$lastSignedDate = $this->getEngine()->getLastSignedDate();
 		$this->signRequest->setSigned($lastSignedDate);
 		$this->signRequest->setSignedHash($hash);
@@ -897,6 +977,12 @@ class SignFileService {
 		$this->storeCertificateInfoInMetadata($certificateInfo);
 
 		$this->signRequestMapper->update($this->signRequest);
+		if (!$deferCompletion) {
+			$this->finishSignRequest();
+		}
+	}
+
+	private function finishSignRequest(): void {
 		// A queued invitation is no longer actionable once signing completed.
 		// Transient signing fixtures have no persisted request ID to invalidate.
 		if ($this->signRequest->getId() !== null) {
