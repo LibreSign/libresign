@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it, beforeEach, vi, afterEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import TextInput from '../../../components/Draw/TextInput.vue'
 import type { TranslationFunction } from '../../test-types'
 
@@ -62,6 +62,28 @@ vi.mock('../../../components/PreviewSignature/PreviewSignature.vue', () => ({
 }))
 
 vi.mock('@fontsource/dancing-script', () => ({}))
+
+function mockCanvas(canvas: HTMLCanvasElement) {
+	const context = {
+		clearRect: vi.fn(),
+		fillText: vi.fn(),
+		measureText: vi.fn((text: string) => ({
+			actualBoundingBoxLeft: 2,
+			actualBoundingBoxRight: text.length * 10,
+			actualBoundingBoxAscent: 15,
+			actualBoundingBoxDescent: 5,
+			fontBoundingBoxAscent: 20,
+			fontBoundingBoxDescent: 5,
+		})),
+		fillStyle: '',
+		font: '',
+		textAlign: 'left',
+		textBaseline: 'alphabetic',
+	}
+	vi.spyOn(canvas, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D)
+	Object.defineProperty(canvas, 'toDataURL', { configurable: true, value: vi.fn(() => 'data:image/png;base64,testdata') })
+	return { context, canvas }
+}
 
 describe('TextInput.vue - Text Signature Component', () => {
 	beforeEach(() => {
@@ -202,22 +224,9 @@ describe('TextInput.vue - Text Signature Component', () => {
 		})
 
 		await wrapper.vm.$nextTick()
-		const contextStub = {
-			clearRect: vi.fn(),
-			fillText: vi.fn(),
-			measureText: vi.fn(() => ({ width: 100 })),
-			fillStyle: '',
-			font: '',
-			textAlign: 'center',
-			textBaseline: 'middle',
-		}
-		wrapper.vm.canvas = {
-			width: 700,
-			height: 200,
-			getContext: vi.fn(() => contextStub),
-			toDataURL: vi.fn(() => 'data:image/png;base64,testdata'),
-		} as unknown as HTMLCanvasElement
-		wrapper.vm.value = 'John Doe'
+		mockCanvas(wrapper.find('canvas').element)
+		await wrapper.find('input').setValue('John Doe')
+		await flushPromises()
 		wrapper.vm.confirmSignature()
 		await wrapper.vm.$nextTick()
 		expect(wrapper.vm.modal).toBe(true)
@@ -258,7 +267,9 @@ describe('TextInput.vue - Text Signature Component', () => {
 	})
 
 	it('emits save event with image data', async () => {
+		const onSave = vi.fn()
 		const wrapper = mount(TextInput, {
+			props: { onSave },
 			global: {
 				mocks: {
 					t,
@@ -271,9 +282,7 @@ describe('TextInput.vue - Text Signature Component', () => {
 		wrapper.vm.imageData = testData
 		wrapper.vm.saveSignature()
 
-		const emitted = wrapper.emitted('save') ?? []
-		expect(emitted.length).toBeGreaterThan(0)
-		expect(emitted[0]?.[0]).toBe(testData)
+		expect(onSave).toHaveBeenCalledExactlyOnceWith(testData)
 	})
 
 	it('closes modal after save', async () => {
@@ -327,7 +336,9 @@ describe('TextInput.vue - Text Signature Component', () => {
 	})
 
 	it('emits close event when close called', async () => {
+		const onClose = vi.fn()
 		const wrapper = mount(TextInput, {
+			props: { onClose },
 			global: {
 				mocks: {
 					t,
@@ -337,7 +348,7 @@ describe('TextInput.vue - Text Signature Component', () => {
 
 		await wrapper.vm.$nextTick()
 		wrapper.vm.close()
-		expect(wrapper.emitted('close')).toBeTruthy()
+		expect(onClose).toHaveBeenCalledOnce()
 	})
 
 	it('applies canvas size on mount', async () => {
@@ -454,25 +465,82 @@ describe('TextInput.vue - Text Signature Component', () => {
 		})
 
 		await wrapper.vm.$nextTick()
-		const contextStub = {
-			clearRect: vi.fn(),
-			fillText: vi.fn(),
-			measureText: vi.fn(() => ({ width: 100 })),
-			fillStyle: '',
-			font: '',
-			textAlign: 'center',
-			textBaseline: 'middle',
-		}
-		wrapper.vm.canvas = {
-			width: 700,
-			height: 200,
-			getContext: vi.fn(() => contextStub),
-			toDataURL: vi.fn(() => 'data:image/png;base64,testdata'),
-		} as unknown as HTMLCanvasElement
-		wrapper.vm.value = '   John Doe   '
+		mockCanvas(wrapper.find('canvas').element)
+		await wrapper.find('input').setValue('   John Doe   ')
+		await flushPromises()
 		wrapper.vm.confirmSignature()
 
 		expect(wrapper.vm.modal).toBe(true)
+	})
+
+	it('waits for the intended font and never exports a stale signature', async () => {
+		let finishFirstLoad!: (faces: FontFace[]) => void
+		let finishSecondLoad!: (faces: FontFace[]) => void
+		const firstLoad = new Promise<FontFace[]>(resolve => { finishFirstLoad = resolve })
+		const secondLoad = new Promise<FontFace[]>(resolve => { finishSecondLoad = resolve })
+		const load = vi.fn().mockReturnValueOnce(firstLoad).mockReturnValueOnce(secondLoad)
+		Object.defineProperty(document, 'fonts', { configurable: true, value: { load } })
+		const wrapper = mount(TextInput, { global: { mocks: { t } } })
+		try {
+			await wrapper.vm.$nextTick()
+			const { context, canvas } = mockCanvas(wrapper.find('canvas').element)
+			await wrapper.find('input').setValue('Old name')
+			expect(wrapper.vm.canSave).toBe(false)
+			wrapper.vm.confirmSignature()
+			expect(wrapper.vm.modal).toBe(false)
+
+			await wrapper.find('input').setValue('João')
+			finishSecondLoad([{} as FontFace])
+			await flushPromises()
+			expect(load).toHaveBeenLastCalledWith("16px 'Dancing Script'", 'João')
+			expect(context.font).toContain("'Dancing Script'")
+			expect(context.fillText).toHaveBeenCalledExactlyOnceWith('João', expect.any(Number), expect.any(Number))
+			expect(wrapper.vm.canSave).toBe(true)
+			finishFirstLoad([{} as FontFace])
+			await flushPromises()
+			expect(context.fillText).toHaveBeenCalledTimes(1)
+
+			wrapper.vm.confirmSignature()
+			expect(wrapper.vm.modal).toBe(true)
+			expect(canvas.toDataURL).toHaveBeenCalledExactlyOnceWith('image/png')
+			expect(wrapper.vm.imageData).toBe('data:application/octet-stream;base64,testdata')
+			wrapper.vm.cancelConfirm()
+			expect(wrapper.vm.canSave).toBe(true)
+		} finally {
+			Reflect.deleteProperty(document, 'fonts')
+			wrapper.unmount()
+		}
+	})
+
+	it('uses the same fallback font for measurement and drawing when loading fails', async () => {
+		const load = vi.fn().mockRejectedValue(new Error('Font unavailable'))
+		Object.defineProperty(document, 'fonts', { configurable: true, value: { load } })
+		const wrapper = mount(TextInput, { global: { mocks: { t } } })
+		try {
+			await wrapper.vm.$nextTick()
+			const { context } = mockCanvas(wrapper.find('canvas').element)
+			await wrapper.find('input').setValue('João')
+			await flushPromises()
+			expect(context.font).toMatch(/px sans-serif$/)
+			expect(context.fillText).toHaveBeenCalledExactlyOnceWith('João', expect.any(Number), expect.any(Number))
+			expect(wrapper.vm.canSave).toBe(true)
+		} finally {
+			Reflect.deleteProperty(document, 'fonts')
+			wrapper.unmount()
+		}
+	})
+
+	it('keeps backing canvas dimensions independent of the available display width', async () => {
+		const wrapper = mount(TextInput, { global: { mocks: { t } } })
+		await flushPromises()
+		const canvas = wrapper.vm.canvas!
+		const parent = canvas.parentElement!
+		Object.defineProperty(parent, 'offsetWidth', { configurable: true, value: 280 })
+		wrapper.vm.applyCanvasSize()
+		expect(canvas.width).toBe(700)
+		expect(canvas.height).toBe(200)
+		expect(parseInt(canvas.style.width)).toBeLessThan(700)
+		wrapper.unmount()
 	})
 
 	it('handles special characters in name', async () => {
