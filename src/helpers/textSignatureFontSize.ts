@@ -115,20 +115,13 @@ export function resolveTextSignatureLayout(options: LayoutOptions): TextSignatur
 		return null
 	}
 
-	// Smaller sizes can accommodate wider words and more lines. Measure each
-	// candidate at its final size to account for the font's glyph metrics.
-	let low = minFontSize
-	let high = maxFontSize
-	let best: TextSignatureLayout | null = null
-	while (low <= high) {
-		const size = Math.floor((low + high) / 2)
+	// Wrapping can move tall or descending glyphs between lines, so a
+	// rejected size does not imply that every larger size is rejected.
+	for (let size = maxFontSize; size >= minFontSize; size--) {
 		const layout = fitAtSize(options, size, margin)
 		if (layout) {
-			best = layout
-			low = size + 1
-		} else {
-			high = size - 1
+			return layout
 		}
 	}
-	return best
+	return null
 }

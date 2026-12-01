@@ -476,8 +476,12 @@ describe('TextInput.vue - Text Signature Component', () => {
 	it('waits for the intended font and never exports a stale signature', async () => {
 		let finishFirstLoad!: (faces: FontFace[]) => void
 		let finishSecondLoad!: (faces: FontFace[]) => void
-		const firstLoad = new Promise<FontFace[]>(resolve => { finishFirstLoad = resolve })
-		const secondLoad = new Promise<FontFace[]>(resolve => { finishSecondLoad = resolve })
+		const firstLoad = new Promise<FontFace[]>(resolve => {
+			finishFirstLoad = resolve
+		})
+		const secondLoad = new Promise<FontFace[]>(resolve => {
+			finishSecondLoad = resolve
+		})
 		const load = vi.fn().mockReturnValueOnce(firstLoad).mockReturnValueOnce(secondLoad)
 		Object.defineProperty(document, 'fonts', { configurable: true, value: { load } })
 		const wrapper = mount(TextInput, { global: { mocks: { t } } })
@@ -528,6 +532,65 @@ describe('TextInput.vue - Text Signature Component', () => {
 			Reflect.deleteProperty(document, 'fonts')
 			wrapper.unmount()
 		}
+	})
+
+	it.each([
+		['empty canvas', 'data:,'],
+		['wrong MIME type', 'data:image/jpeg;base64,testdata'],
+		['empty PNG payload', 'data:image/png;base64,'],
+	])('does not confirm an invalid export: %s', async (_label, result) => {
+		const wrapper = mount(TextInput, { global: { mocks: { t } } })
+		await flushPromises()
+		const { canvas } = mockCanvas(wrapper.find('canvas').element)
+		await wrapper.find('input').setValue('João')
+		await flushPromises()
+		expect(wrapper.vm.canSave).toBe(true)
+		vi.mocked(canvas.toDataURL).mockReturnValueOnce(result)
+		wrapper.vm.confirmSignature()
+		expect(wrapper.vm.imageData).toBe('')
+		expect(wrapper.vm.modal).toBe(false)
+		await wrapper.vm.$nextTick()
+		expect(wrapper.text()).toContain('Could not create the signature image.')
+		// A transient failure must not prevent retrying.
+		wrapper.vm.confirmSignature()
+		expect(wrapper.vm.modal).toBe(true)
+		expect(wrapper.vm.imageData).toBe('data:application/octet-stream;base64,testdata')
+		wrapper.unmount()
+	})
+
+	it('handles a canvas serialization exception without opening confirmation', async () => {
+		const wrapper = mount(TextInput, { global: { mocks: { t } } })
+		await flushPromises()
+		const { canvas } = mockCanvas(wrapper.find('canvas').element)
+		await wrapper.find('input').setValue('João')
+		await flushPromises()
+		vi.mocked(canvas.toDataURL).mockImplementationOnce(() => {
+			throw new Error('Canvas unavailable')
+		})
+		expect(() => wrapper.vm.confirmSignature()).not.toThrow()
+		expect(wrapper.vm.modal).toBe(false)
+		expect(wrapper.vm.imageData).toBe('')
+		wrapper.unmount()
+	})
+
+	it('limits the backing canvas for large configured dimensions without changing its aspect ratio', async () => {
+		const { getCapabilities } = await import('@nextcloud/capabilities')
+		vi.mocked(getCapabilities).mockReturnValueOnce({
+			libresign: {
+				config: {
+					'sign-elements': {
+						'signature-width': 20000,
+						'signature-height': 10000,
+					},
+				},
+			},
+		} as ReturnType<typeof getCapabilities>)
+		const wrapper = mount(TextInput, { global: { mocks: { t } } })
+		await flushPromises()
+		const canvas = wrapper.find('canvas').element
+		expect(canvas.width).toBe(2048)
+		expect(canvas.height).toBe(1024)
+		wrapper.unmount()
 	})
 
 	it('keeps backing canvas dimensions independent of the available display width', async () => {

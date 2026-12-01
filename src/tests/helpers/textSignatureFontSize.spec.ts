@@ -60,6 +60,30 @@ describe('resolveTextSignatureLayout', () => {
 		}
 	})
 
+	it('finds the larger fitting size when an accent moves to the second line', () => {
+		// The real Dancing Script font exhibits this wrap at 91 x 35:
+		// 13 and 14px do not fit, but 15px does after the accented word wraps.
+		const measure = (text: string, size: number) => {
+			const widths: Record<string, number> = { m: 0.65, ' ': 0.25, É: 0.55, g: 0.45, y: 0.45 }
+			return {
+				actualBoundingBoxLeft: 0,
+				actualBoundingBoxRight: [...text].reduce((sum, char) => sum + widths[char]!, 0) * size,
+				actualBoundingBoxAscent: size * (text.includes('É') ? 0.95 : 0.35),
+				actualBoundingBoxDescent: size * (text.includes('gy') ? 0.28 : 0),
+				fontBoundingBoxAscent: size * 0.9,
+				fontBoundingBoxDescent: size * 0.3,
+			}
+		}
+		const layout = resolveTextSignatureLayout({
+			text: 'mmmmmmmm É gy',
+			canvasWidth: 91,
+			canvasHeight: 35,
+			measureText: measure,
+		})
+		expect(layout?.fontSize).toBe(15)
+		expect(layout?.lines.map(line => line.text)).toEqual(['mmmmmmmm', 'É gy'])
+	})
+
 	it('preserves the layout proportions at twice the canvas resolution', () => {
 		const text = 'João da Silva'
 		const small = resolveTextSignatureLayout({ text, canvasWidth: 350, canvasHeight: 100, measureText })
