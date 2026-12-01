@@ -194,10 +194,6 @@ describe('SignPDF.vue', () => {
 		})
 		vi.stubGlobal('fetch', fetchMock)
 
-		mockRoute.name = 'SignPDF'
-		mockRoute.params = { uuid: 'sign-uuid-123' }
-		mockRoute.path = '/f/sign/sign-uuid-123/pdf'
-
 		const wrapper = mount(SignPDF, {
 			global: {
 				stubs: {
