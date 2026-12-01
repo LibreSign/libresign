@@ -4,8 +4,10 @@
  */
 
 import { configureNextcloud, docker, getContainer, runExec, runOcc, startNextcloud, stopNextcloud, waitOnNextcloud } from '@nextcloud/e2e-test-server/docker'
-import { mkdir, writeFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { posix, resolve } from 'node:path'
 import process from 'node:process'
 import { inspect } from 'node:util'
 
@@ -14,6 +16,8 @@ const port = Number(process.env.NEXTCLOUD_PORT ?? '8042')
 const logDirectory = resolve('test-results/server')
 let stopping = false
 let started = false
+let startupAttempted = false
+let stagingDirectory
 let shutdownPromise
 
 // Adapted from Nextcloud Server's Playwright bootstrap. The Mailpit service
@@ -78,10 +82,45 @@ async function configureLibreSign() {
 		'--st=Rio de Janeiro', '--o=LibreSign', '--l=Rio de Janeiro',
 	], { verbose: true })
 
-	for (const [key, test] of [['java_path', '-x'], ['jsignpdf_path', '-e'], ['pdftk_path', '-f']]) {
-		const { stdout } = await runOcc(['config:app:get', 'libresign', key])
-		await runExec(['test', test, stdout.trim()])
+	// e2e-test-server mounts data/ as noexec tmpfs. Keep the downloaded and
+	// signed JRE intact, but run its identical copy from the container's
+	// executable filesystem. The real installation commands remain unchanged.
+	const { stdout } = await runOcc(['config:app:get', 'libresign', 'java_path'])
+	let javaPath = stdout.trim()
+	if ((await runExec(['test', '-x', javaPath], { failOnError: false })).exitCode !== 0) {
+		const { stdout: directory } = await runExec(['mktemp', '-d', '/tmp/libresign-e2e-java.XXXXXX'])
+		const destination = directory.trim()
+		await runExec(['cp', '-a', posix.dirname(posix.dirname(javaPath)) + '/.', destination])
+		javaPath = destination + '/bin/java'
+		await runOcc(['config:app:set', 'libresign', 'java_path', '--value', javaPath])
+		process.stdout.write('Prepared Java on executable container filesystem\n')
 	}
+	await runExec([javaPath, '-version'], { verbose: true })
+
+	for (const [key, test] of [['jsignpdf_path', '-d'], ['pdftk_path', '-f']]) {
+		const { stdout: path } = await runOcc(['config:app:get', 'libresign', key])
+		const result = await runExec(['test', test, path.trim()], { failOnError: false })
+		if (result.exitCode !== 0) {
+			throw new Error('LibreSign installation path is invalid: ' + key)
+		}
+	}
+	const { stdout: pdftkPath } = await runOcc(['config:app:get', 'libresign', 'pdftk_path'])
+	await runExec([javaPath, '-jar', pdftkPath.trim(), '--version'], { verbose: true })
+}
+
+// Use the existing packaging contract rather than mounting developer secrets,
+// Git metadata or unrelated build files into the test server.
+async function prepareAppSource() {
+	stagingDirectory = await mkdtemp(resolve(tmpdir(), 'libresign-e2e-'))
+	await chmod(stagingDirectory, 0o755)
+	const artifacts = resolve(stagingDirectory, 'artifacts')
+	execFileSync('make', [
+		'--no-print-directory', 'appstore', 'verify-appstore-package',
+		'app_name=libresign',
+		'appstore_build_directory=' + artifacts,
+		'cert_dir=' + resolve(stagingDirectory, 'certificates'),
+	], { stdio: 'inherit' })
+	return resolve(artifacts, 'sign/libresign')
 }
 
 async function shutdown(exitCode) {
@@ -90,6 +129,12 @@ async function shutdown(exitCode) {
 	}
 	stopping = true
 	shutdownPromise = (async () => {
+		if (!startupAttempted) {
+			if (stagingDirectory) {
+				await rm(stagingDirectory, { recursive: true, force: true })
+			}
+			process.exit(exitCode)
+		}
 		const container = getContainer()
 		let running = false
 		try {
@@ -118,6 +163,9 @@ async function shutdown(exitCode) {
 			await mkdir(logDirectory, { recursive: true })
 			await writeFile(resolve(logDirectory, 'infrastructure-failure'), String(exitCode))
 		}
+		if (stagingDirectory) {
+			await rm(stagingDirectory, { recursive: true, force: true })
+		}
 		process.exit(exitCode)
 	})()
 	return shutdownPromise
@@ -139,13 +187,19 @@ try {
 	if (!Number.isInteger(port) || port < 1024 || port > 65535) {
 		throw new Error('NEXTCLOUD_PORT must be an integer between 1024 and 65535')
 	}
+	// Package the current checkout with the same checks as the legacy CI.
+	const appSource = await prepareAppSource()
+	if (stopping) {
+		await shutdown(0)
+	}
 	// The public helper mounts app sources read-only. LibreSign's installer
 	// writes its binary installation manifests under appinfo, so copy the
-	// mounted checkout into the disposable writable apps volume.
+	// packaged checkout into the disposable writable apps volume.
+	startupAttempted = true
 	const ip = await startNextcloud(branch, false, {
 		exposePort: port,
 		forceRecreate: true,
-		mounts: { 'libresign-source': process.cwd() },
+		mounts: { 'libresign-source': appSource },
 	})
 	started = true
 	if (stopping) {
@@ -166,6 +220,12 @@ try {
 	})
 	await connectToActionsNetwork()
 	await waitOnNextcloud(ip)
+	// The shallow CI image uses Apache without mod_rewrite. Enable the
+	// standard Nextcloud front controller so POST /login and clean URLs work.
+	await runExec(['a2enmod', 'rewrite'], { user: 'root', verbose: true })
+	await runOcc(['config:system:set', 'htaccess.RewriteBase', '--value', '/'])
+	await runOcc(['maintenance:update:htaccess'], { verbose: true })
+	await runExec(['apache2ctl', 'graceful'], { user: 'root', verbose: true })
 	if ((await runExec(['test', '-r', 'libresign-source/appinfo/info.xml'], { failOnError: false })).exitCode !== 0) {
 		throw new Error('The mounted LibreSign checkout is not readable by the Nextcloud container')
 	}
@@ -173,7 +233,7 @@ try {
 	await runExec(['chown', 'www-data:www-data', 'apps-writable'], { user: 'root' })
 	await runExec(['sh', '-ec', [
 		'mkdir apps-writable/libresign',
-		'tar --exclude=.git --exclude=node_modules --exclude=vendor-bin --exclude=test-results --exclude=blob-report --exclude=playwright-report -C libresign-source -cf - . | tar --no-same-owner -C apps-writable/libresign -xf -',
+		'cp -R libresign-source/. apps-writable/libresign/',
 		'test -w apps-writable/libresign/appinfo',
 	].join('\n')])
 	await configureLibreSign()
