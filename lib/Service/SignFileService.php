@@ -57,6 +57,7 @@ use OCA\Libresign\Service\Validation\SigningRequestValidator;
 use OCA\Libresign\Service\Webhook\NativeWebhookEventPublisher;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -64,6 +65,7 @@ use OCP\Files\File;
 use OCP\Files\NotPermittedException;
 use OCP\IAppConfig;
 use OCP\IDateTimeZone;
+use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\ITempManager;
 use OCP\IURLGenerator;
@@ -77,6 +79,8 @@ use RuntimeException;
 use Sabre\DAV\UUIDUtil;
 
 class SignFileService {
+	use TTransactional;
+
 	private const string PENDING_SIGNATURE_PUBLICATION = 'pending_signature_publication';
 
 	private ?string $signatureSessionId = null;
@@ -142,6 +146,7 @@ class SignFileService {
 		private TemporarySignatureImageService $temporarySignatureImageService,
 		private NotificationDeliveryMapper $notificationDeliveries,
 		private SigningWorkflowStatusResolver $signingWorkflowStatusResolver,
+		private IDBConnection $db,
 		private NativeWebhookEventPublisher $webhooks,
 	) {
 	}
@@ -647,11 +652,18 @@ class SignFileService {
 			? $envelopeContext['envelope']
 			: $this->libreSignFile;
 		$previousCompletionStatus = $completionTarget->getStatus();
+		$allChildrenPublished = true;
 
 		foreach ($signRequests as $index => $signRequestData) {
 			$this->libreSignFile = $signRequestData['file'];
 			$this->signRequest = $signRequestData['signRequest'];
 			if ($this->signRequest->getSigned()) {
+				if (!$this->libreSignFile->hasParent()) {
+					if ($this->libreSignFile->getStatus() !== FileStatus::SIGNED->value) {
+						throw new RuntimeException('Unable to reconcile standalone signature publication');
+					}
+					continue;
+				}
 				// A persisted signature must not be applied again, even if its
 				// publication or ordered handoff was interrupted.
 				$this->resumeChildPublication();
@@ -662,6 +674,9 @@ class SignFileService {
 				continue;
 			}
 			if ($this->libreSignFile->getStatus() === FileStatus::SIGNED->value) {
+				if ($this->libreSignFile->hasParent() && $this->signRequest->getStatusEnum() !== SignRequestStatus::REJECTED) {
+					$allChildrenPublished = false;
+				}
 				continue;
 			}
 			$this->engine = null;
@@ -684,6 +699,7 @@ class SignFileService {
 				if (!$isEnvelope) {
 					throw $e;
 				}
+				$allChildrenPublished = false;
 				continue;
 			}
 
@@ -705,7 +721,7 @@ class SignFileService {
 		if ($envelopeContext['envelope'] instanceof FileEntity) {
 			$this->updateEnvelopeStatus(
 				$envelopeContext['envelope'],
-				$envelopeContext['envelopeSignRequest'] ?? null,
+				$allChildrenPublished ? $envelopeContext['envelopeSignRequest'] : null,
 				$envelopeLastSignedDate
 			);
 		}
@@ -810,17 +826,31 @@ class SignFileService {
 		?SignRequestEntity $envelopeSignRequest = null,
 		?DateTimeInterface $signedDate = null,
 	): void {
-		$childFiles = $this->fileMapper->getChildrenFiles($envelope->getId());
-		$signRequestsMap = $this->buildSignRequestsMap($childFiles);
+		// Work on snapshots so a rolled-back write cannot mark the caller's
+		// entities as signed. The signed PDFs already exist and remain retryable.
+		$pendingEnvelope = clone $envelope;
+		$pendingRequest = $envelopeSignRequest === null ? null : clone $envelopeSignRequest;
+		$activated = $this->atomic(function () use ($pendingEnvelope, $pendingRequest, $signedDate): array {
+			$childFiles = $this->fileMapper->getChildrenFiles($pendingEnvelope->getId());
+			$signRequestsMap = $this->buildSignRequestsMap($childFiles);
+			$pendingEnvelope->setStatus($this->envelopeStatusDeterminer->determineStatus($childFiles, $signRequestsMap));
 
-		$status = $this->envelopeStatusDeterminer->determineStatus($childFiles, $signRequestsMap);
-		$envelope->setStatus($status);
+			$activated = $this->handleSignedEnvelopeSignRequest($pendingEnvelope, $pendingRequest, $signedDate);
+			$this->updateEnvelopeMetadata($pendingEnvelope);
+			$this->fileMapper->updateWithoutCache($pendingEnvelope);
+			return $activated;
+		}, $this->db);
 
-		$this->handleSignedEnvelopeSignRequest($envelope, $envelopeSignRequest, $signedDate, $status);
-
-		$this->updateEnvelopeMetadata($envelope);
-		$this->fileMapper->update($envelope);
+		$envelope->setStatus($pendingEnvelope->getStatus());
+		$envelope->setMetadata($pendingEnvelope->getMetadata() ?? []);
+		$this->fileMapper->invalidateCachedEntity($envelope);
+		if ($envelopeSignRequest !== null && $pendingRequest !== null) {
+			$envelopeSignRequest->setSigned($pendingRequest->getSigned());
+			$envelopeSignRequest->setStatusEnum($pendingRequest->getStatusEnum());
+			$this->signRequestMapper->invalidateCachedEntity($envelopeSignRequest);
+		}
 		$this->updateEntityCacheAfterDbSave($envelope);
+		$this->sequentialSigningService->notifyActivatedSigners($activated);
 	}
 
 	private function buildSignRequestsMap(array $childFiles): array {
@@ -831,22 +861,22 @@ class SignFileService {
 		return $signRequestsMap;
 	}
 
+	/** @return list<SignRequestEntity> */
 	private function handleSignedEnvelopeSignRequest(
 		FileEntity $envelope,
 		?SignRequestEntity $envelopeSignRequest,
 		?DateTimeInterface $signedDate,
-		int $status,
-	): void {
-		if (!($envelopeSignRequest instanceof SignRequestEntity)) {
-			return;
+	): array {
+		if ($envelopeSignRequest === null) {
+			return [];
 		}
 
-		$envelopeSignRequest->setSigned($signedDate ?: new DateTime());
-		$envelopeSignRequest->setStatusEnum(\OCA\Libresign\Enum\SignRequestStatus::SIGNED);
-		$this->signRequestMapper->update($envelopeSignRequest);
-		$this->sequentialSigningService
+		$envelopeSignRequest->setSigned($envelopeSignRequest->getSigned() ?? $signedDate ?? new DateTime());
+		$envelopeSignRequest->setStatusEnum(SignRequestStatus::SIGNED);
+		$this->signRequestMapper->updateWithoutCache($envelopeSignRequest);
+		return $this->sequentialSigningService
 			->setFile($envelope)
-			->releaseNextOrder(
+			->activateNextOrder(
 				$envelopeSignRequest->getFileId(),
 				$envelopeSignRequest->getSigningOrder()
 			);
@@ -1562,19 +1592,25 @@ class SignFileService {
 			}
 
 			if (!isset($signRequest)) {
-				if ($libresignFile->isEnvelope()) {
-					$childFiles = $this->fileMapper->getChildrenFiles($libresignFile->getId());
-					$allSignRequests = [];
-					foreach ($childFiles as $childFile) {
-						$childSignRequests = $this->signRequestMapper->getByFileId($childFile->getId());
-						$allSignRequests = array_merge($allSignRequests, $childSignRequests);
-					}
-					$signRequests = $allSignRequests;
-				} else {
-					$signRequests = $this->signRequestMapper->getByFileId($libresignFile->getId());
+				if ($libresignFile->isEnvelope() && $user instanceof IUser) {
+					$signRequest = $this->findSignRequestByIdentifyMethod(
+						$this->signRequestMapper->getByFileId($libresignFile->getId()),
+						$user,
+					);
 				}
-
-				$signRequest = $this->findSignRequestByIdentifyMethod($signRequests, $user);
+				if (!isset($signRequest)) {
+					if ($libresignFile->isEnvelope()) {
+						$childFiles = $this->fileMapper->getChildrenFiles($libresignFile->getId());
+						$signRequests = [];
+						foreach ($childFiles as $childFile) {
+							$childSignRequests = $this->signRequestMapper->getByFileId($childFile->getId());
+							$signRequests = array_merge($signRequests, $childSignRequests);
+						}
+					} else {
+						$signRequests = $this->signRequestMapper->getByFileId($libresignFile->getId());
+					}
+					$signRequest = $this->findSignRequestByIdentifyMethod($signRequests, $user);
+				}
 			}
 
 			if (!$signRequest) {
