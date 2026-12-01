@@ -19,11 +19,34 @@
          with:
            client-id: ${{ vars.WORKFLOW_SYNC_APP_CLIENT_ID }}
            private-key: ${{ secrets.WORKFLOW_SYNC_APP_PRIVATE_KEY }}
-@@ -148,6 +151,7 @@
+@@ -141,6 +144,22 @@
+           path: target
+           ref: ${{ matrix.branches }}
+ 
++      - name: Select adopted workflow templates
++        id: managed-workflows
++        shell: bash
++        env:
++          WORKFLOW_ALLOWLIST: appstore-build-publish.yml,block-unconventional-commits.yml,command-update-submodule.yml,first-merged-pr-comment.yml,lint-eslint.yml,lint-info-xml.yml,lint-php-cs.yml,lint-stylelint.yml,lint-typescript.yml,nightly-release.yml,node-test.yml,npm-audit-fix.yml,openapi.yml,reuse.yml,sync-workflow-templates.yml,playwright.yml
++        run: |
++          set -euo pipefail
++          include="$(jq -Rnr --arg allowlist "$WORKFLOW_ALLOWLIST" '
++            [inputs | select(test("^\\s*(#|$)") | not) | fromjson | .workflow] as $managed
++            | $allowlist | split(",")
++            | map(select(. as $name | $managed | index($name)))
++            | join(",")
++          ' target/.github/actions-lock.txt)"
++          test -n "$include"
++          echo "include=$include" >> "$GITHUB_OUTPUT"
++
+       - name: Synchronize workflow templates
+         id: sync
+         uses: ./source/actions/sync-workflows
+@@ -148,6 +167,7 @@
            source: source/workflow-templates
            target: target
            catalog-commit: ${{ steps.catalog-revision.outputs.sha }}
-+          include: appstore-build-publish.yml,block-unconventional-commits.yml,command-update-submodule.yml,first-merged-pr-comment.yml,lint-eslint.yml,lint-info-xml.yml,lint-php-cs.yml,lint-stylelint.yml,lint-typescript.yml,nightly-release.yml,node-test.yml,npm-audit-fix.yml,openapi.yml,reuse.yml,sync-workflow-templates.yml${{ matrix.branches == github.event.repository.default_branch && ',playwright.yml' || '' }}
++          include: ${{ steps.managed-workflows.outputs.include }}
  
        - name: Resolve verified bot identity for synchronized workflows
          if: ${{ steps.sync.outputs.changed == 'true' }}
