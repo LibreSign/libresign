@@ -655,6 +655,35 @@ describe('external signing within the existing signer UI', () => {
 		wrapper.unmount()
 	})
 
+	it('does not offer another preparation when reauthorization cannot recover an unresolved session', async () => {
+		vi.mocked(discoverExternalSigning).mockResolvedValue({
+			integrations, integration: null, credentials: [], syntheticOnly: true,
+			personalSignerAuthorization: false, session: { ...baseSession, status: 'uncertain' },
+		})
+		vi.mocked(statusExternalSigning).mockRejectedValueOnce({ response: { status: 403 } })
+		const lockChanged = vi.fn()
+		const wrapper = mountSigner({ onSubmissionLock: lockChanged })
+		await authorize(wrapper)
+		expect(lockChanged.mock.calls).toEqual([[true]])
+		await clickButton(wrapper, 'Check status')
+
+		// Availability is scoped to current policy. A missing session is not
+		// confirmation that the earlier signature was never submitted.
+		vi.mocked(discoverExternalSigning).mockImplementation(async (_identity, integrationId) => ({
+			integrations, integration: integrationId ? integrations[0] : null,
+			credentials: integrationId ? credentials : [], syntheticOnly: true,
+			personalSignerAuthorization: false, session: null,
+		}))
+		await authorize(wrapper)
+		expect(lockChanged.mock.calls).toEqual([[true]])
+		const prepare = wrapper.findAll('button').find(button => button.text().includes('Continue to sign'))
+		expect(prepare && !(prepare.element as HTMLButtonElement).disabled).toBeFalsy()
+		expect(wrapper.findAll('button').some(button => button.text().includes('Check status'))).toBe(true)
+		expect(startExternalSigning).not.toHaveBeenCalled()
+		expect(continueExternalSigning).not.toHaveBeenCalled()
+		wrapper.unmount()
+	})
+
 	it('can authorize a new document while the previous provider lookup is unresolved', async () => {
 		let finishOld!: (data: Awaited<ReturnType<typeof discoverExternalSigning>>) => void
 		vi.mocked(discoverExternalSigning)

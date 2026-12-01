@@ -17,7 +17,7 @@
 				<!-- TRANSLATORS First of three digital certificate signing steps: confirm signer identity. -->
 				{{ t('libresign', 'Step 1 of 3 — Confirm your identity') }}
 			</template>
-			<template v-else-if="!session">
+			<template v-else-if="!session && !submissionUnresolved">
 				<template v-if="integrations.length === 1 && credentials.length === 1 && selectedCredential">
 					<!-- TRANSLATORS Second signing step when the sole signing service and certificate were selected automatically. -->
 					{{ t('libresign', 'Step 2 of 3 — Review your certificate') }}
@@ -145,11 +145,11 @@
 			</NcButton>
 		</template>
 		<template v-else>
-			<NcNoteCard v-if="integrations.length === 0 && !session" type="info">
+			<NcNoteCard v-if="integrations.length === 0 && !session && !submissionUnresolved" type="info">
 				<!-- TRANSLATORS Message when no external provider is permitted for the current signing request. -->
 				{{ t('libresign', 'No digital signature services are available for this document. Contact the person who sent it if you expected to sign this way.') }}
 			</NcNoteCard>
-			<template v-if="!session">
+			<template v-if="!session && !submissionUnresolved">
 				<div v-if="integrations.length === 1 && selectedIntegrationId" class="external-signing__field">
 					<!-- TRANSLATORS The only authorized provider was already selected; there is no choice to make. -->
 					<p>{{ t('libresign', 'Signing service') }}: <strong>{{ integrations[0].name }}</strong></p>
@@ -305,10 +305,16 @@
 					{{ t('libresign', 'Continue to sign') }}
 				</NcButton>
 			</template>
-			<div v-if="mustRefreshBeforeContinue && !session" class="external-signing__status">
+			<div v-if="(mustRefreshBeforeContinue || submissionUnresolved) && !session" class="external-signing__status">
 				<NcNoteCard type="warning">
-					<!-- TRANSLATORS Warning to refresh an uncertain session before starting another preparation attempt. -->
-					{{ t('libresign', 'We could not confirm whether the document is ready. Check its status before trying again.') }}
+					<template v-if="submissionUnresolved">
+						<!-- TRANSLATORS An earlier signature may exist even when the session is not currently visible. -->
+						{{ t('libresign', 'We could not confirm whether this document was signed. Do not sign it again. Check the status or contact the person who sent it.') }}
+					</template>
+					<template v-else>
+						<!-- TRANSLATORS Warning to refresh an uncertain session before starting another preparation attempt. -->
+						{{ t('libresign', 'We could not confirm whether the document is ready. Check its status before trying again.') }}
+					</template>
 				</NcNoteCard>
 				<NcButton :disabled="busy" @click="refreshSession">
 					<!-- TRANSLATORS Button to refresh the current remote signing session status without resubmitting a signature. -->
@@ -368,6 +374,7 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 
 import md5 from 'blueimp-md5'
 
+import { useLatestOperation } from '../../../composables/useLatestOperation.ts'
 import { useSignStore } from '../../../store/sign.js'
 import {
 	continueExternalSigning,
@@ -455,9 +462,8 @@ watch(identityChoices, choices => {
 	}
 }, { immediate: true })
 const identityAuthorized = ref(false)
-const busy = ref(false)
 type SigningAction = 'code' | 'providers' | 'credentials' | 'prepare' | 'sign' | 'status'
-const busyAction = ref<SigningAction | null>(null)
+const { busy, busyAction, invalidate, run } = useLatestOperation<SigningAction>()
 const errorMessage = ref('')
 const integrations = ref<ExternalSigningIntegration[]>([])
 const credentials = ref<ExternalSigningCredential[]>([])
@@ -472,7 +478,6 @@ const mustRefreshBeforeContinue = ref(false)
 const submissionUnresolved = ref(false)
 let signedNotified = false
 watch(submissionUnresolved, locked => emit('submission-lock', locked), { flush: 'sync' })
-let requestGeneration = 0
 let attemptId = ''
 
 const selectedIdentity = computed(() => identityChoices.value.find(choice => choice.method === identityMethod.value))
@@ -564,11 +569,7 @@ function authorizedIdentity(): ExternalSigningIdentity {
 }
 
 function resetSigningContext() {
-	requestGeneration++
-	// A request for a previous SignRequest must not keep the next document
-	// blocked while its response is still outstanding.
-	busy.value = false
-	busyAction.value = null
+	invalidate()
 	identityAuthorized.value = false
 	integrations.value = []
 	credentials.value = []
@@ -578,13 +579,16 @@ function resetSigningContext() {
 	selectedCredentialId.value = ''
 	session.value = null
 	errorMessage.value = ''
-	mustRefreshBeforeContinue.value = false
-	attemptId = ''
+	// Reauthentication changes credentials, not the request's submission
+	// history. Preserve the reconciliation requirement and preparation key.
+	mustRefreshBeforeContinue.value ||= submissionUnresolved.value
 }
 
 watch(() => props.signRequestUuid, () => {
 	submissionUnresolved.value = false
 	signedNotified = false
+	mustRefreshBeforeContinue.value = false
+	attemptId = ''
 })
 watch([() => props.signRequestUuid, () => props.emailMethod, () => props.boundEmailHash, () => props.boundIdentities], () => {
 	resetSigningContext()
@@ -605,68 +609,50 @@ watch([nativeEmailMatchesIdentity, () => props.existingEmailCode], ([matches, co
 }, { immediate: true, flush: 'post' })
 watch(emailAddress, () => resetSigningContext())
 watch(verificationCode, () => resetSigningContext())
-onBeforeUnmount(() => {
-	requestGeneration++
-})
+onBeforeUnmount(invalidate)
 
-async function execute<T>(action: SigningAction, callback: () => Promise<T>, onSuccess: (value: T) => void): Promise<void> {
-	if (busy.value) {
-		return
+function execute<T>(action: SigningAction, callback: (isCurrent: () => boolean) => Promise<T>, onSuccess: (value: T) => void): Promise<void> {
+	return run(action, (isCurrent) => {
+		errorMessage.value = ''
+		return callback(isCurrent)
+	}, onSuccess, error => handleActionError(action, error))
+}
+
+function handleActionError(action: SigningAction, error: unknown) {
+	// Never display raw provider responses: they might contain signing secrets.
+	if (action === 'prepare') {
+		mustRefreshBeforeContinue.value = true
 	}
-	const current = ++requestGeneration
-	busy.value = true
-	busyAction.value = action
-	errorMessage.value = ''
-	try {
-		const result = await callback()
-		if (current === requestGeneration) {
-			onSuccess(result)
+	const status = (error as { response?: { status?: number } } | null)?.response?.status
+	switch (status) {
+	case 403:
+		if ((action === 'status' || action === 'sign') && identityMethod.value !== 'account') {
+			identityAuthorized.value = false
+			codeRequested.value = false
 		}
-	} catch (error: unknown) {
-		if (current === requestGeneration) {
-			// Never display raw provider responses: they might contain signing secrets.
-			if (action === 'prepare') {
-				mustRefreshBeforeContinue.value = true
-			}
-			const status = (error as { response?: { status?: number } } | null)?.response?.status
-			switch (status) {
-			case 403:
-				if ((action === 'status' || action === 'sign') && identityMethod.value !== 'account') {
-					identityAuthorized.value = false
-					codeRequested.value = false
-				}
-				// TRANSLATORS Signer authorization failed or the verification code has expired.
-				errorMessage.value = t('libresign', 'We could not confirm your identity. Check your details or request a new code.')
-				break
-			case 409:
-				// TRANSLATORS Signing state or document has changed; user must refresh before continuing.
-				errorMessage.value = t('libresign', 'This document or signing request has changed. Check its status before continuing.')
-				break
-			case 429:
-				// TRANSLATORS Too many signing or identity verification requests; slow down.
-				errorMessage.value = t('libresign', 'Too many attempts. Try again later.')
-				break
-			default:
-				// Do not confuse a failed lookup with a remotely submitted signature.
-				if (action === 'code') {
-					errorMessage.value = t('libresign', 'We could not send your verification code. Check your connection and try again.')
-				} else if (action === 'providers' || action === 'credentials') {
-					errorMessage.value = t('libresign', 'Could not load signing services. Check your connection and try again.')
-				} else if (action === 'prepare') {
-					// TRANSLATORS Preparation may already have created a session, so a status check must precede another attempt.
-					errorMessage.value = t('libresign', 'We could not confirm whether the document is ready. Check its status before trying again.')
-				} else {
-					// TRANSLATORS A remote signature result cannot be assumed to have failed after a network error.
-					errorMessage.value = t('libresign', 'We could not confirm whether the document was signed. Check its status before trying again.')
-				}
-			}
-		}
-	} finally {
-		// A late response from another document must not unlock an active
-		// operation or replace its visible progress state.
-		if (current === requestGeneration) {
-			busy.value = false
-			busyAction.value = null
+		// TRANSLATORS Signer authorization failed or the verification code has expired.
+		errorMessage.value = t('libresign', 'We could not confirm your identity. Check your details or request a new code.')
+		break
+	case 409:
+		// TRANSLATORS Signing state or document has changed; user must refresh before continuing.
+		errorMessage.value = t('libresign', 'This document or signing request has changed. Check its status before continuing.')
+		break
+	case 429:
+		// TRANSLATORS Too many signing or identity verification requests; slow down.
+		errorMessage.value = t('libresign', 'Too many attempts. Try again later.')
+		break
+	default:
+		// Do not confuse a failed lookup with a remotely submitted signature.
+		if (action === 'code') {
+			errorMessage.value = t('libresign', 'We could not send your verification code. Check your connection and try again.')
+		} else if (action === 'providers' || action === 'credentials') {
+			errorMessage.value = t('libresign', 'Could not load signing services. Check your connection and try again.')
+		} else if (action === 'prepare') {
+			// TRANSLATORS Preparation may already have created a session, so a status check must precede another attempt.
+			errorMessage.value = t('libresign', 'We could not confirm whether the document is ready. Check its status before trying again.')
+		} else {
+			// TRANSLATORS A remote signature result cannot be assumed to have failed after a network error.
+			errorMessage.value = t('libresign', 'We could not confirm whether the document was signed. Check its status before trying again.')
 		}
 	}
 }
@@ -703,14 +689,13 @@ async function loadIntegrations() {
 		return
 	}
 	const identity = authorizedIdentity()
-	const generation = requestGeneration + 1
-	await execute('providers', async () => {
+	await execute('providers', async (isCurrent) => {
 		const overview = await discoverExternalSigning(identity)
-		const providerId = !overview.session && overview.integrations.length === 1
+		const providerId = !submissionUnresolved.value && !overview.session && overview.integrations.length === 1
 			? overview.integrations[0]?.id ?? ''
 			: ''
 		// Skip a second provider request if this signer context is obsolete.
-		const selection = providerId && generation === requestGeneration
+		const selection = providerId && isCurrent()
 			? await discoverExternalSigning(identity, providerId)
 			: null
 		return { overview, providerId, selection }
@@ -719,6 +704,7 @@ async function loadIntegrations() {
 		integrations.value = overview.integrations
 		syntheticOnly.value = selection?.syntheticOnly ?? overview.syntheticOnly
 		applySession(selection?.session ?? overview.session, true)
+		mustRefreshBeforeContinue.value = !session.value && submissionUnresolved.value
 		if (overview.session) {
 			selectedIntegrationId.value = overview.session.integrationId
 		} else if (selection && providerId) {
@@ -780,7 +766,8 @@ function applySession(result: ExternalSigningSession | null, publicationConfirme
 }
 
 async function startSigning() {
-	if (session.value || !selectedCredential.value || !selectedIntegrationId.value
+	if (session.value || submissionUnresolved.value || mustRefreshBeforeContinue.value
+		|| !selectedCredential.value || !selectedIntegrationId.value
 		|| !supportedProfiles.value.includes(selectedProfile.value) || busy.value) {
 		return
 	}
@@ -823,7 +810,7 @@ async function refreshSession() {
 			attemptId = ''
 		}
 		applySession(result, true)
-		mustRefreshBeforeContinue.value = false
+		mustRefreshBeforeContinue.value = !result && submissionUnresolved.value
 	})
 }
 </script>
