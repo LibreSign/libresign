@@ -88,7 +88,7 @@ final class Authorization {
 		if (!$recoverCompleted) {
 			$this->signingRequestValidator->fileCanBeSigned($file);
 		}
-		$this->assertBoundIdentity($signRequestId, $identificationMethod, $identifyValue);
+		$identifyValue = $this->resolveBoundIdentity($signRequestId, $identificationMethod, $identifyValue);
 		$this->assertVerifiedIdentity($currentUser, $identificationMethod, $identifyValue, $signingToken);
 		try {
 			if ($recoverCompleted) {
@@ -117,12 +117,21 @@ final class Authorization {
 		}
 	}
 
-	private function assertBoundIdentity(int $signRequestId, string $method, string $identity): void {
+	/** Return the exact persisted identifier for the existing credential validator. */
+	private function resolveBoundIdentity(int $signRequestId, string $method, string $identity): string {
 		$methods = $this->identificationMethods->getIdentifyMethodsFromSignRequestId($signRequestId);
+		$emailMatches = [];
 		foreach ($methods[$method] ?? [] as $candidate) {
-			if (hash_equals($identity, $candidate->getEntity()->getIdentifierValue())) {
-				return;
+			$bound = $candidate->getEntity()->getIdentifierValue();
+			if (hash_equals($bound, $identity)) {
+				return $bound;
 			}
+			if ($method === IdentifyMethodService::IDENTIFY_EMAIL && strcasecmp($bound, $identity) === 0) {
+				$emailMatches[$bound] = $bound;
+			}
+		}
+		if (count($emailMatches) === 1) {
+			return reset($emailMatches);
 		}
 		throw new ExternalSigningAccessDeniedException('External signing identity is not authorized');
 	}

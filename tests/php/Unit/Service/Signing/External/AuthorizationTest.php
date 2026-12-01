@@ -24,6 +24,7 @@ use OCA\Libresign\Service\Validation\SigningRequestValidator;
 use OCA\Libresign\Tests\Unit\TestCase;
 use OCP\IUser;
 use OCP\IUserSession;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class AuthorizationTest extends TestCase {
 	private const REQUEST_UUID = 'e5a47a8c-7f34-4b8e-9ceb-282e454e61f1';
@@ -98,13 +99,24 @@ final class AuthorizationTest extends TestCase {
 		$this->authorization->authorize(self::REQUEST_UUID, 'email', self::GUEST_EMAIL, 'verified-code');
 	}
 
-	public function testInvitedSignerWithVerifiedMethodAndTokenHasStableRequestIdentity(): void {
+	/** @return array<string, array{string, string}> */
+	public static function emailIdentityCases(): array {
+		return [
+			'exact identity' => [self::GUEST_EMAIL, self::GUEST_EMAIL],
+			'mixed case persisted identity' => ['External@Example.ORG', self::GUEST_EMAIL],
+			'mixed case supplied identity' => [self::GUEST_EMAIL, 'External@Example.ORG'],
+		];
+	}
+
+	#[DataProvider('emailIdentityCases')]
+	public function testInvitedSignerWithVerifiedMethodAndTokenHasStableRequestIdentity(string $stored, string $input): void {
+		$this->bind('email', $stored);
 		$this->signerValidator->expects($this->once())->method('validateSigner')
 			->with(self::REQUEST_UUID, null);
 		$this->signerValidator->expects($this->once())->method('validateCredentials')
-			->with($this->signRequest, 'email', self::GUEST_EMAIL, 'verified-one-time-code');
+			->with($this->signRequest, 'email', $stored, 'verified-one-time-code');
 		$context = $this->authorization->authorize(self::REQUEST_UUID, 'email',
-			self::GUEST_EMAIL, 'verified-one-time-code');
+			$input, 'verified-one-time-code');
 		self::assertSame($this->signRequest, $context->signRequest);
 		self::assertSame($this->file, $context->file);
 		self::assertSame('sign-request:12345', $context->actorId);
