@@ -449,14 +449,14 @@ class SignFileService {
 	public function sign(): void {
 		$signRequests = $this->getSignRequestsToSign();
 
-		if (empty($signRequests)) {
-			throw new LibresignException('No sign requests found to process');
-		}
-
 		foreach ($signRequests as $item) {
 			if (!RequestedSigningMethod::forRequest($item['signRequest'])->allowsLibreSign()) {
 				throw new LibresignException('This signer must use an external digital certificate');
 			}
+		}
+
+		if (empty($signRequests)) {
+			throw new LibresignException('No sign requests found to process');
 		}
 
 		$this->executeSigningStrategy($signRequests);
