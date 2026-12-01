@@ -1355,7 +1355,8 @@
                                 "driverId": {
                                     "type": "string"
                                 }
-                            }
+                            },
+                            "additionalProperties": false
                         }
                     },
                     "integration": {
@@ -1376,7 +1377,8 @@
                             "driverId": {
                                 "type": "string"
                             }
-                        }
+                        },
+                        "additionalProperties": false
                     },
                     "credentials": {
                         "type": "array",
@@ -1392,13 +1394,44 @@
                     },
                     "session": {
                         "nullable": true,
-                        "allOf": [
-                            {
-                                "$ref": "#/components/schemas/ExternalSigningSession"
+                        "type": "object",
+                        "required": [
+                            "id",
+                            "status",
+                            "revision",
+                            "integrationId",
+                            "credentialId",
+                            "certificateSha256",
+                            "expiresAt"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "status": {
+                                "type": "string"
+                            },
+                            "revision": {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            "integrationId": {
+                                "type": "string"
+                            },
+                            "credentialId": {
+                                "type": "string"
+                            },
+                            "certificateSha256": {
+                                "type": "string"
+                            },
+                            "expiresAt": {
+                                "type": "string"
                             }
-                        ]
+                        },
+                        "additionalProperties": false
                     }
-                }
+                },
+                "additionalProperties": false
             },
             "ExternalSigningContinueResponse": {
                 "type": "object",
@@ -1416,13 +1449,32 @@
                     },
                     "publication": {
                         "nullable": true,
-                        "allOf": [
-                            {
-                                "$ref": "#/components/schemas/ExternalSigningPublication"
+                        "type": "object",
+                        "required": [
+                            "status",
+                            "sessionId",
+                            "signedNodeId",
+                            "signedHash"
+                        ],
+                        "properties": {
+                            "status": {
+                                "type": "string"
+                            },
+                            "sessionId": {
+                                "type": "string"
+                            },
+                            "signedNodeId": {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            "signedHash": {
+                                "type": "string"
                             }
-                        ]
+                        },
+                        "additionalProperties": false
                     }
-                }
+                },
+                "additionalProperties": false
             },
             "ExternalSigningCredential": {
                 "type": "object",
@@ -1460,7 +1512,8 @@
                             "type": "string"
                         }
                     }
-                }
+                },
+                "additionalProperties": false
             },
             "ExternalSigningDriver": {
                 "type": "object",
@@ -1582,7 +1635,8 @@
                     "signedHash": {
                         "type": "string"
                     }
-                }
+                },
+                "additionalProperties": false
             },
             "ExternalSigningSession": {
                 "type": "object",
@@ -1618,7 +1672,8 @@
                     "expiresAt": {
                         "type": "string"
                     }
-                }
+                },
+                "additionalProperties": false
             },
             "ExternalSigningSessionResponse": {
                 "type": "object",
@@ -1628,13 +1683,44 @@
                 "properties": {
                     "session": {
                         "nullable": true,
-                        "allOf": [
-                            {
-                                "$ref": "#/components/schemas/ExternalSigningSession"
+                        "type": "object",
+                        "required": [
+                            "id",
+                            "status",
+                            "revision",
+                            "integrationId",
+                            "credentialId",
+                            "certificateSha256",
+                            "expiresAt"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "status": {
+                                "type": "string"
+                            },
+                            "revision": {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            "integrationId": {
+                                "type": "string"
+                            },
+                            "credentialId": {
+                                "type": "string"
+                            },
+                            "certificateSha256": {
+                                "type": "string"
+                            },
+                            "expiresAt": {
+                                "type": "string"
                             }
-                        ]
+                        },
+                        "additionalProperties": false
                     }
-                }
+                },
+                "additionalProperties": false
             },
             "FailureStatusResponse": {
                 "type": "object",
@@ -2418,10 +2504,17 @@
                         ]
                     },
                     "value": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "Identity value; empty when an email identity is redacted for public signing. Masked display and matching data are returned separately."
                     },
                     "requirement": {
                         "$ref": "#/components/schemas/IdentifyMethodRequirement"
+                    },
+                    "maskedValue": {
+                        "type": "string"
+                    },
+                    "hashOfEmail": {
+                        "type": "string"
                     }
                 }
             },
@@ -2597,6 +2690,14 @@
                     },
                     "deviceGeolocationRequired": {
                         "type": "boolean"
+                    },
+                    "signingMethodRequirement": {
+                        "type": "string",
+                        "enum": [
+                            "libresign",
+                            "external_certificate",
+                            "signer_choice"
+                        ]
                     }
                 }
             },
@@ -6476,7 +6577,7 @@
         "/ocs/v2.php/apps/libresign/api/{apiVersion}/admin/signing/drivers": {
             "get": {
                 "operationId": "external_signing_drivers-index",
-                "summary": "List registered external signing driver types for system administrators",
+                "summary": "List registered external signing driver types for administrators or delegated group/account managers",
                 "description": "This endpoint does not expose configured integration instances or secrets.",
                 "tags": [
                     "system"
@@ -6600,7 +6701,7 @@
                         }
                     },
                     "403": {
-                        "description": "System administrator required",
+                        "description": "No administrative or delegated connection scope",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -6714,7 +6815,7 @@
                     {
                         "name": "scopeType",
                         "in": "query",
-                        "description": "Connection scope: system, group or user",
+                        "description": "Connection scope: system (default), group or user",
                         "schema": {
                             "type": "string",
                             "default": "system"
@@ -6723,7 +6824,7 @@
                     {
                         "name": "scopeId",
                         "in": "query",
-                        "description": "Group ID or account UID; empty for system",
+                        "description": "Non-empty group ID or account UID for group/user; empty for system (default)",
                         "schema": {
                             "type": "string",
                             "default": ""
@@ -6887,7 +6988,7 @@
                         }
                     },
                     "400": {
-                        "description": "Invalid pagination",
+                        "description": "Invalid pagination or connection scope",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -7030,12 +7131,12 @@
                                     "scopeType": {
                                         "type": "string",
                                         "default": "system",
-                                        "description": "Connection scope: system, group or user"
+                                        "description": "Connection scope: system (default), group or user"
                                     },
                                     "scopeId": {
                                         "type": "string",
                                         "default": "",
-                                        "description": "Group ID or account UID; empty for system"
+                                        "description": "Non-empty group ID or account UID for group/user; empty for system (default)"
                                     }
                                 }
                             }
@@ -7213,7 +7314,7 @@
                         }
                     },
                     "400": {
-                        "description": "Invalid driver or configuration",
+                        "description": "Invalid driver, configuration or connection scope",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -8501,6 +8602,36 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "description": "Rate limit exceeded",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -9157,7 +9288,7 @@
                                     },
                                     "token": {
                                         "type": "string",
-                                        "description": "Verified signer code; never sent in a URL"
+                                        "description": "Empty for account authentication, otherwise the verified signer code; never sent in a URL"
                                     },
                                     "integrationId": {
                                         "type": "string",
@@ -9382,6 +9513,36 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "description": "Rate limit exceeded",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -9427,7 +9588,7 @@
                                     },
                                     "token": {
                                         "type": "string",
-                                        "description": "Verified signer code"
+                                        "description": "Empty for account authentication, otherwise the verified signer code; never sent in a URL"
                                     },
                                     "integrationId": {
                                         "type": "string",
@@ -9664,6 +9825,36 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "description": "Rate limit exceeded",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -9707,7 +9898,7 @@
                                     },
                                     "token": {
                                         "type": "string",
-                                        "description": "Verified signer code"
+                                        "description": "Empty for account authentication, otherwise the verified signer code; never sent in a URL"
                                     },
                                     "sessionId": {
                                         "type": "string",
@@ -9961,6 +10152,36 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "description": "Rate limit exceeded",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -9968,7 +10189,7 @@
         "/ocs/v2.php/apps/libresign/api/{apiVersion}/signing/external/{uuid}/status": {
             "post": {
                 "operationId": "external_signing_workflow-status",
-                "summary": "Read the current non-secret signing session, rechecking signer identity Completed documents use LibreSign's established signed-file progress API.",
+                "summary": "Read the current non-secret signing session, rechecking signer identity An authorized signer can recover completed session metadata without signing again.",
                 "tags": [
                     "signing"
                 ],
@@ -10003,7 +10224,7 @@
                                     },
                                     "token": {
                                         "type": "string",
-                                        "description": "Verified signer code"
+                                        "description": "Empty for account authentication, otherwise the verified signer code; never sent in a URL"
                                     }
                                 }
                             }
@@ -10216,6 +10437,36 @@
                                                 },
                                                 "data": {
                                                     "$ref": "#/components/schemas/ErrorResponse"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limit exceeded",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object"
                                                 }
                                             }
                                         }
@@ -23151,7 +23402,7 @@
         },
         {
             "name": "external_signing_workflow",
-            "description": "Provider-neutral, signer-facing external signing API. Signing tokens arrive in POST bodies, never URLs, redirects or query params. Anonymous requests require a verified bound signer code; account signers require Nextcloud CSRF protection in addition to account identity. Session IDs confer no access without independently revalidated identity."
+            "description": "Provider-neutral, signer-facing external signing API. Signing tokens arrive in POST bodies; requests containing query-string tokens are rejected. Anonymous requests require a verified bound signer code; account signers require Nextcloud CSRF protection in addition to account identity. Session IDs confer no access without independently revalidated identity."
         }
     ]
 }

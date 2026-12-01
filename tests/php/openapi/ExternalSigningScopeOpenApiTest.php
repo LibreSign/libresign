@@ -63,4 +63,26 @@ final class ExternalSigningScopeOpenApiTest extends TestCase {
 		self::assertArrayNotHasKey('secrets', $summary['properties']);
 		self::assertArrayNotHasKey('accessToken', $summary['properties']);
 	}
+	public function testNullableSignerResponsesAreTypedAndClosed(): void {
+		foreach (['openapi.json', 'openapi-full.json'] as $name) {
+			$api = json_decode((string)file_get_contents(dirname(__DIR__, 3) . '/' . $name), true, 512, JSON_THROW_ON_ERROR);
+			$schemas = $api['components']['schemas'];
+			foreach (['ExternalSigningAvailabilityResponse' => 'session', 'ExternalSigningSessionResponse' => 'session', 'ExternalSigningContinueResponse' => 'publication'] as $schema => $property) {
+				$response = $schemas[$schema];
+				self::assertFalse($response['additionalProperties']);
+				self::assertContains($property, $response['required']);
+				$nullable = $response['properties'][$property];
+				self::assertSame('object', $nullable['type']);
+				self::assertTrue($nullable['nullable']);
+				self::assertFalse($nullable['additionalProperties']);
+				self::assertArrayNotHasKey('allOf', $nullable);
+			}
+			foreach ($api['paths'] as $path => $operations) {
+				if (str_contains($path, '/signing/external/') || str_ends_with($path, '/signing/integrations/{id}/probe')) {
+					self::assertArrayHasKey('429', $operations['post']['responses'], $path);
+				}
+			}
+		}
+	}
+
 }

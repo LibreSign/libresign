@@ -158,6 +158,7 @@ namespace OCA\Libresign;
  *     status?: int,
  *     participantRole?: LibresignParticipantRole,
  *     deviceGeolocationRequired?: bool,
+ *     signingMethodRequirement?: 'libresign'|'external_certificate'|'signer_choice',
  * }
  * @psalm-type LibresignNewFile = array{
  *     base64?: string,
@@ -178,6 +179,8 @@ namespace OCA\Libresign;
  *     method: 'account'|'email'|'signal'|'sms'|'telegram'|'whatsapp'|'whatsappbusiness'|'xmpp',
  *     value: string,
  *     requirement: LibresignIdentifyMethodRequirement,
+ *     maskedValue?: string,
+ *     hashOfEmail?: string,
  * }
  * @psalm-type LibresignCoordinate = array{
  *     page?: int,

@@ -37,7 +37,7 @@ final class ExternalSigningDriversController extends AEnvironmentAwareOCSControl
 	}
 
 	/**
-	 * List registered external signing driver types for system administrators
+	 * List registered external signing driver types for administrators or delegated group/account managers
 	 *
 	 * This endpoint does not expose configured integration instances or secrets.
 	 *
@@ -45,7 +45,7 @@ final class ExternalSigningDriversController extends AEnvironmentAwareOCSControl
 	 *
 	 * 200: Registered external signing driver definitions
 	 * 401: Authentication required
-	 * 403: System administrator required
+	 * 403: No administrative or delegated connection scope
 	 * 404: External signing is not enabled
 	 */
 	#[NoAdminRequired]

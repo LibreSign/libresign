@@ -216,7 +216,7 @@ export type paths = {
             cookie?: never;
         };
         /**
-         * List registered external signing driver types for system administrators
+         * List registered external signing driver types for administrators or delegated group/account managers
          * @description This endpoint does not expose configured integration instances or secrets.
          */
         get: operations["external_signing_drivers-index"];
@@ -385,7 +385,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Read the current non-secret signing session, rechecking signer identity Completed documents use LibreSign's established signed-file progress API. */
+        /** Read the current non-secret signing session, rechecking signer identity An authorized signer can recover completed session metadata without signing again. */
         post: operations["external_signing_workflow-status"];
         delete?: never;
         options?: never;
@@ -1930,12 +1930,27 @@ export type components = {
             credentials: components["schemas"]["ExternalSigningCredential"][];
             syntheticOnly: boolean;
             personalSignerAuthorization: boolean;
-            session: components["schemas"]["ExternalSigningSession"] | null;
+            session: {
+                id: string;
+                status: string;
+                /** Format: int64 */
+                revision: number;
+                integrationId: string;
+                credentialId: string;
+                certificateSha256: string;
+                expiresAt: string;
+            } | null;
         };
         ExternalSigningContinueResponse: {
             session: components["schemas"]["ExternalSigningSession"];
             retryAllowed: boolean;
-            publication: components["schemas"]["ExternalSigningPublication"] | null;
+            publication: {
+                status: string;
+                sessionId: string;
+                /** Format: int64 */
+                signedNodeId: number;
+                signedHash: string;
+            } | null;
         };
         ExternalSigningCredential: {
             id: string;
@@ -1988,7 +2003,16 @@ export type components = {
             expiresAt: string;
         };
         ExternalSigningSessionResponse: {
-            session: components["schemas"]["ExternalSigningSession"] | null;
+            session: {
+                id: string;
+                status: string;
+                /** Format: int64 */
+                revision: number;
+                integrationId: string;
+                credentialId: string;
+                certificateSha256: string;
+                expiresAt: string;
+            } | null;
         };
         FailureStatusResponse: {
             /** @enum {string} */
@@ -2198,8 +2222,11 @@ export type components = {
         IdentifyMethod: {
             /** @enum {string} */
             method: "account" | "email" | "signal" | "sms" | "telegram" | "whatsapp" | "whatsappbusiness" | "xmpp";
+            /** @description Identity value; empty when an email identity is redacted for public signing. Masked display and matching data are returned separately. */
             value: string;
             requirement: components["schemas"]["IdentifyMethodRequirement"];
+            maskedValue?: string;
+            hashOfEmail?: string;
         };
         IdentifyMethodAdminSetting: {
             name: string;
@@ -2250,6 +2277,8 @@ export type components = {
             status?: number;
             participantRole?: components["schemas"]["ParticipantRole"];
             deviceGeolocationRequired?: boolean;
+            /** @enum {string} */
+            signingMethodRequirement?: "libresign" | "external_certificate" | "signer_choice";
         };
         NotificationStatusResponse: {
             /** @enum {string} */
@@ -3696,7 +3725,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description System administrator required */
+            /** @description No administrative or delegated connection scope */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3733,9 +3762,9 @@ export interface operations {
                 afterId?: number;
                 /** @description Page size between one and 200 */
                 pageSize?: number;
-                /** @description Connection scope: system, group or user */
+                /** @description Connection scope: system (default), group or user */
                 scopeType?: string;
-                /** @description Group ID or account UID; empty for system */
+                /** @description Non-empty group ID or account UID for group/user; empty for system (default) */
                 scopeId?: string;
             };
             header: {
@@ -3763,7 +3792,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Invalid pagination */
+            /** @description Invalid pagination or connection scope */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3885,12 +3914,12 @@ export interface operations {
                         [key: string]: string;
                     };
                     /**
-                     * @description Connection scope: system, group or user
+                     * @description Connection scope: system (default), group or user
                      * @default system
                      */
                     scopeType?: string;
                     /**
-                     * @description Group ID or account UID; empty for system
+                     * @description Non-empty group ID or account UID for group/user; empty for system (default)
                      * @default
                      */
                     scopeId?: string;
@@ -3912,7 +3941,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Invalid driver or configuration */
+            /** @description Invalid driver, configuration or connection scope */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4503,6 +4532,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: Record<string, never>;
+                        };
+                    };
+                };
+            };
             /** @description Internal error */
             500: {
                 headers: {
@@ -4802,7 +4845,7 @@ export interface operations {
                     method: string;
                     /** @description Exact bound signer identity */
                     identifyValue: string;
-                    /** @description Verified signer code; never sent in a URL */
+                    /** @description Empty for account authentication, otherwise the verified signer code; never sent in a URL */
                     token: string;
                     /**
                      * @description Optional configured integration reference; omit to list eligible providers
@@ -4883,6 +4926,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: Record<string, never>;
+                        };
+                    };
+                };
+            };
             /** @description Server error */
             500: {
                 headers: {
@@ -4920,7 +4977,7 @@ export interface operations {
                     method: string;
                     /** @description Exact bound signer identity */
                     identifyValue: string;
-                    /** @description Verified signer code */
+                    /** @description Empty for account authentication, otherwise the verified signer code; never sent in a URL */
                     token: string;
                     /** @description Eligible integration reference */
                     integrationId: string;
@@ -5007,6 +5064,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: Record<string, never>;
+                        };
+                    };
+                };
+            };
             /** @description Server error */
             500: {
                 headers: {
@@ -5044,7 +5115,7 @@ export interface operations {
                     method: string;
                     /** @description Exact bound signer identity */
                     identifyValue: string;
-                    /** @description Verified signer code */
+                    /** @description Empty for account authentication, otherwise the verified signer code; never sent in a URL */
                     token: string;
                     /** @description Server-issued CSC session lookup reference */
                     sessionId: string;
@@ -5136,6 +5207,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: Record<string, never>;
+                        };
+                    };
+                };
+            };
             /** @description Server error */
             500: {
                 headers: {
@@ -5173,7 +5258,7 @@ export interface operations {
                     method: string;
                     /** @description Exact bound signer identity */
                     identifyValue: string;
-                    /** @description Verified signer code */
+                    /** @description Empty for account authentication, otherwise the verified signer code; never sent in a URL */
                     token: string;
                 };
             };
@@ -5245,6 +5330,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["ErrorResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: Record<string, never>;
                         };
                     };
                 };

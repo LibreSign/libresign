@@ -26,8 +26,8 @@
 		"cs:fix": "php-cs-fixer fix",
 		"rector:check": "rector --dry-run",
 		"rector:fix": "rector",
-		"openapi": "generate-spec --verbose && npm run typescript:generate",
-		"openapi:spec": "generate-spec --verbose",
+		"openapi": "generate-spec --verbose && php scripts/normalize-external-signing-openapi.php && npm run typescript:generate",
+		"openapi:spec": "generate-spec --verbose && php scripts/normalize-external-signing-openapi.php",
 		"psalm": "psalm --no-cache",
 		"psalm:update-baseline": "psalm --update-baseline --set-baseline=tests/psalm-baseline.xml",
 		"post-install-cmd": [

@@ -33,12 +33,18 @@ SH);
 printf 'npm %s\n' "$*" >> "$COMMAND_LOG"
 exit "$NPM_EXIT"
 SH);
+		file_put_contents($this->binDir . '/php', <<<'SH'
+#!/bin/sh
+printf 'php %s\n' "$*" >> "$COMMAND_LOG"
+exit "$NORMALIZE_EXIT"
+SH);
+		chmod($this->binDir . '/php', 0700);
 		chmod($this->binDir . '/generate-spec', 0700);
 		chmod($this->binDir . '/npm', 0700);
 	}
 
 	protected function tearDown(): void {
-		foreach (['generate-spec', 'npm', 'calls.log'] as $name) {
+		foreach (['generate-spec', 'php', 'npm', 'calls.log'] as $name) {
 			$file = $this->binDir . '/' . $name;
 			if (is_file($file)) {
 				unlink($file);
@@ -51,7 +57,7 @@ SH);
 	/**
 	 * @return array{int, list<string>}
 	 */
-	private function runScript(string $name, int $specExit = 0, int $npmExit = 0): array {
+	private function runScript(string $name, int $specExit = 0, int $npmExit = 0, int $normalizeExit = 0): array {
 		$composer = json_decode(
 			(string)file_get_contents(dirname(__DIR__, 3) . '/composer.json'),
 			true,
@@ -69,6 +75,7 @@ SH);
 				'PATH' => $this->binDir,
 				'SPEC_EXIT' => (string)$specExit,
 				'NPM_EXIT' => (string)$npmExit,
+				'NORMALIZE_EXIT' => (string)$normalizeExit,
 				'COMMAND_LOG' => $this->binDir . '/calls.log',
 			],
 		);
@@ -88,8 +95,8 @@ SH);
 	public static function fullGenerationProvider(): array {
 		return [
 			'OpenAPI generation fails' => [23, 0, 23, ['spec --verbose']],
-			'TypeScript generation fails' => [0, 37, 37, ['spec --verbose', 'npm run typescript:generate']],
-			'both generators succeed' => [0, 0, 0, ['spec --verbose', 'npm run typescript:generate']],
+			'TypeScript generation fails' => [0, 37, 37, ['spec --verbose', 'php scripts/normalize-external-signing-openapi.php', 'npm run typescript:generate']],
+			'both generators succeed' => [0, 0, 0, ['spec --verbose', 'php scripts/normalize-external-signing-openapi.php', 'npm run typescript:generate']],
 		];
 	}
 
@@ -109,14 +116,20 @@ SH);
 		unlink($this->binDir . '/npm');
 		[$status, $commands] = $this->runScript('openapi');
 		self::assertSame(127, $status);
-		self::assertSame(['spec --verbose'], $commands);
+		self::assertSame(['spec --verbose', 'php scripts/normalize-external-signing-openapi.php'], $commands);
 	}
 
 	public function testSpecificationOnlyWorksWithoutNpm(): void {
 		unlink($this->binDir . '/npm');
 		[$status, $commands] = $this->runScript('openapi:spec');
 		self::assertSame(0, $status);
-		self::assertSame(['spec --verbose'], $commands);
+		self::assertSame(['spec --verbose', 'php scripts/normalize-external-signing-openapi.php'], $commands);
+	}
+
+	public function testNormalizationFailureStopsTypeGeneration(): void {
+		[$status, $commands] = $this->runScript('openapi', normalizeExit: 25);
+		self::assertSame(25, $status);
+		self::assertSame(['spec --verbose', 'php scripts/normalize-external-signing-openapi.php'], $commands);
 	}
 
 	public function testSpecificationOnlyPropagatesFailures(): void {

@@ -64,12 +64,12 @@ final class ExternalSigningIntegrationsController extends AEnvironmentAwareOCSCo
 	 *
 	 * @param int $afterId Keyset cursor, zero for the first page
 	 * @param int $pageSize Page size between one and 200
-	 * @param string $scopeType Connection scope: system, group or user
-	 * @param string $scopeId Group ID or account UID; empty for system
+	 * @param string $scopeType Connection scope: system (default), group or user
+	 * @param string $scopeId Non-empty group ID or account UID for group/user; empty for system (default)
 	 * @return DataResponse<Http::STATUS_OK, LibresignExternalIntegrationListResponse, array{}>|DataResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_REQUEST|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>
 	 *
 	 * 200: Page of integrations
-	 * 400: Invalid pagination
+	 * 400: Invalid pagination or connection scope
 	 * 401: Authentication required
 	 * 403: Administrator not delegated for this connection scope
 	 * 404: External signing is not enabled
@@ -106,12 +106,12 @@ final class ExternalSigningIntegrationsController extends AEnvironmentAwareOCSCo
 	 * @param string $name Administrator-defined display name
 	 * @param array<string, string> $configuration Non-secret driver settings
 	 * @param array<string, string> $secrets Write-only credential values
-	 * @param string $scopeType Connection scope: system, group or user
-	 * @param string $scopeId Group ID or account UID; empty for system
+	 * @param string $scopeType Connection scope: system (default), group or user
+	 * @param string $scopeId Non-empty group ID or account UID for group/user; empty for system (default)
 	 * @return DataResponse<Http::STATUS_CREATED, LibresignExternalIntegrationResponse, array{}>|DataResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_REQUEST|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>
 	 *
 	 * 201: Integration created, initially disabled
-	 * 400: Invalid driver or configuration
+	 * 400: Invalid driver, configuration or connection scope
 	 * 401: Authentication required
 	 * 403: Administrator not delegated for this connection scope
 	 * 404: External signing is not enabled
@@ -166,7 +166,7 @@ final class ExternalSigningIntegrationsController extends AEnvironmentAwareOCSCo
 	 * personal credential or replaces a signer-bound OAuth authorization.
 	 *
 	 * @param string $id Opaque configured integration identifier
-	 * @return DataResponse<Http::STATUS_OK, LibresignExternalIntegrationProbeResponse, array{}>|DataResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_REQUEST|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignExternalIntegrationProbeResponse, array{}>|DataResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_REQUEST|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>|DataResponse<Http::STATUS_TOO_MANY_REQUESTS, array{}, array{}>
 	 *
 	 * 200: Public CSC metadata and compatibility verdict
 	 * 400: Invalid configured integration
@@ -174,6 +174,7 @@ final class ExternalSigningIntegrationsController extends AEnvironmentAwareOCSCo
 	 * 403: Administrator is not delegated for this scope
 	 * 404: Integration is unavailable or outside the administrator's scope
 	 * 409: Integration conflict
+	 * 429: Rate limit exceeded
 	 * 500: Internal error
 	 */
 	#[NoAdminRequired]
