@@ -32,7 +32,7 @@ export default defineConfig({
 		wait: { stdout: /LibreSign Nextcloud container ready for Playwright/ },
 		timeout: 600_000,
 		reuseExistingServer: false,
-		gracefulShutdown: { signal: 'SIGTERM', timeout: 30_000 },
+		gracefulShutdown: { signal: 'SIGTERM', timeout: 120_000 },
 	}
 : undefined,
 
