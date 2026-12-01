@@ -588,11 +588,20 @@ namespace OCA\Libresign;
  *     starred: bool,
  *     createdAt: string,
  * }
+ * @psalm-type LibresignSessionElement = array{
+ *     type: string,
+ *     file: array{
+ *         url: string,
+ *         nodeId: int,
+ *     },
+ *     starred: bool,
+ *     createdAt: string,
+ * }
  * @psalm-type LibresignUserElementsResponse = array{
- *     elements: LibresignUserElement[],
+ *     elements: list<LibresignUserElement|LibresignSessionElement>,
  * }
  * @psalm-type LibresignUserElementsMessageResponse = array{
- *     elements: LibresignUserElement[],
+ *     elements: list<LibresignUserElement|LibresignSessionElement>,
  *     message: string,
  * }
  * @psalm-type LibresignAccountMeResponse = array{
