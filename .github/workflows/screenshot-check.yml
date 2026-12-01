@@ -70,21 +70,22 @@ jobs:
 
     name: Request signature screenshot
 
-    env:
-      RESULT_DIR: ${{ github.workspace }}/screenshot-check
-
     steps:
       - name: Set app env
         run: |
           # Split and keep last
           echo "APP_NAME=${GITHUB_REPOSITORY##*/}" >> "$GITHUB_ENV"
 
+      # Keep results outside the workspace: checking out the server into the
+      # workspace root deletes everything already there.
       - name: Record pull request number
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          mkdir -p "$RESULT_DIR"
-          echo "$PR_NUMBER" > "$RESULT_DIR/pr-number.txt"
+          result_dir="$RUNNER_TEMP/screenshot-check"
+          mkdir -p "$result_dir"
+          echo "RESULT_DIR=$result_dir" >> "$GITHUB_ENV"
+          echo "$PR_NUMBER" > "$result_dir/pr-number.txt"
 
       - name: Install system dependencies
         run: |
@@ -204,6 +205,11 @@ jobs:
           ./occ app:enable --force ${{ env.APP_NAME }}
           ./occ config:system:set overwrite.cli.url --value 'http://localhost:8080'
           ./occ config:system:set overwritehost --value 'localhost:8080'
+          # The Dev Container runs in debug mode, and libresign:install only
+          # offers --use-local-cert when debug is enabled.
+          ./occ config:system:set debug --value true --type boolean
+          ./occ config:system:set allow_local_remote_servers --value true --type boolean
+          ./occ config:system:set auth.bruteforce.protection.enabled --value false --type boolean
           ./occ libresign:install --use-local-cert --java
           ./occ libresign:install --use-local-cert --pdftk
           ./occ libresign:install --use-local-cert --jsignpdf
