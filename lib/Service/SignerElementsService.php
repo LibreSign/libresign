@@ -64,7 +64,7 @@ class SignerElementsService {
 	}
 
 	/**
-	 * @return LibresignUserElement[]
+	 * @return list<LibresignUserElement>
 	 */
 	public function getUserElements(string $userId): array {
 		$elements = $this->userElementMapper->findMany(['user_id' => $userId]);
