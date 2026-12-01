@@ -781,4 +781,29 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 			'nothing to render' => [false, false, SignerElementsService::RENDER_MODE_DESCRIPTION_ONLY, false],
 		];
 	}
+
+	public function testGetElementsFromSessionAsArrayReturnsSessionImagesWithoutAccountFields(): void {
+		$root = $this->createMock(Folder::class);
+		$folder = $this->createMock(Folder::class);
+		$image = $this->createMock(File::class);
+		$image->method('getName')->willReturn('signature_1700000000.png');
+		$image->method('getId')->willReturn(42);
+		$image->method('getMTime')->willReturn(1700000001);
+		$this->folderService->method('getUnauthenticatedFolder')->willReturn($root);
+		$this->sessionService->method('getSessionId')->willReturn('session-id');
+		$root->method('get')->with('session-id')->willReturn($folder);
+		$folder->method('getDirectoryListing')->willReturn([$this->createMock(Folder::class), $image]);
+		$this->urlGenerator->expects($this->once())->method('linkToRoute')->with(
+			'ocs.libresign.SignatureElements.previewSignatureElement',
+			['apiVersion' => 'v1', 'nodeId' => 42, 'mtime' => 1700000001],
+		)->willReturn('/preview/42');
+
+		$this->assertSame([[
+			'type' => 'signature',
+			'file' => ['url' => '/preview/42', 'nodeId' => 42],
+			'starred' => false,
+			'createdAt' => '2023-11-14 22:13:20',
+		]], $this->getService()->getElementsFromSessionAsArray());
+	}
+
 }

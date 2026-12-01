@@ -20,7 +20,7 @@ use Psr\Log\LoggerInterface;
  * A crash after the signing engine starts is ambiguous until manually reconciled.
  */
 class SigningAttemptGuard {
-	private const string METADATA_KEY = 'async_signing_attempt';
+	public const string METADATA_KEY = 'async_signing_attempt';
 
 	public function __construct(
 		private SignRequestMapper $signRequestMapper,
@@ -110,7 +110,8 @@ class SigningAttemptGuard {
 		try {
 			$request = $this->signRequestMapper->getByIdUncached($id);
 			$metadata = $request->getMetadata() ?? [];
-			if (($metadata[self::METADATA_KEY]['jobId'] ?? null) !== $jobId) {
+			if (($metadata[self::METADATA_KEY]['jobId'] ?? null) !== $jobId
+				|| ($metadata[self::METADATA_KEY]['phase'] ?? null) !== 'running') {
 				return;
 			}
 			$metadata[self::METADATA_KEY]['phase'] = $completed ? 'finished' : 'uncertain';

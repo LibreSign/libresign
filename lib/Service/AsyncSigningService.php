@@ -12,6 +12,7 @@ use OCA\Libresign\BackgroundJob\SignFileJob;
 use OCA\Libresign\Db\File as LibreSignFile;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Service\IdDoc\IdDocApprovalGuard;
 use OCA\Libresign\Service\Worker\WorkerActivationService;
 use OCP\BackgroundJob\IJobList;
 use OCP\IDBConnection;
@@ -30,6 +31,7 @@ class AsyncSigningService {
 		private WorkerActivationService $workerActivationService,
 		private LoggerInterface $logger,
 		private SessionService $sessionService,
+		private IdDocApprovalGuard $idDocApprovalGuard,
 	) {
 	}
 
@@ -76,9 +78,13 @@ class AsyncSigningService {
 		$previousMetadata = $file->getMetadata();
 		$transactionOpen = false;
 		try {
+			$isIdDoc = $this->idDocApprovalGuard->isIdentificationDocument($file);
 			// The job and its signing status must become visible together.
 			$this->db->beginTransaction();
 			$transactionOpen = true;
+			if ($isIdDoc) {
+				$this->idDocApprovalGuard->assertCanQueue($file);
+			}
 			$file->setStatus(FileStatus::SIGNING_IN_PROGRESS->value);
 			$this->fileStatusService->updateForQueuedJob($file);
 			$this->jobList->add(SignFileJob::class, $jobArguments);

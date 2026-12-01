@@ -12,7 +12,9 @@ import type { components } from '../../../types/openapi/openapi'
 
 const axiosGetMock = vi.fn()
 const axiosDeleteMock = vi.fn()
+const axiosPostMock = vi.fn()
 const showErrorMock = vi.fn()
+const showSuccessMock = vi.fn()
 const openDocumentMock = vi.fn()
 const routerPushMock = vi.fn()
 const userConfigUpdateMock = vi.fn()
@@ -37,11 +39,13 @@ vi.mock('@nextcloud/axios', () => ({
 	default: {
 		get: vi.fn((...args: unknown[]) => axiosGetMock(...args)),
 		delete: vi.fn((...args: unknown[]) => axiosDeleteMock(...args)),
+		post: vi.fn((...args: unknown[]) => axiosPostMock(...args)),
 	},
 }))
 
 vi.mock('@nextcloud/dialogs', () => ({
 	showError: vi.fn((...args: unknown[]) => showErrorMock(...args)),
+	showSuccess: vi.fn((...args: unknown[]) => showSuccessMock(...args)),
 }))
 
 vi.mock('@nextcloud/router', () => ({
@@ -93,6 +97,18 @@ vi.mock('@nextcloud/vue/components/NcActionSeparator', () => ({
 	default: { name: 'NcActionSeparator', template: '<hr class="nc-action-separator-stub" />' },
 }))
 
+vi.mock('@nextcloud/vue/components/NcDialog', () => ({
+	default: { name: 'NcDialog', template: '<div class="dialog-stub"><slot /><slot name="actions" /></div>' },
+}))
+vi.mock('@nextcloud/vue/components/NcTextArea', () => ({
+	default: { name: 'NcTextArea', props: ['modelValue'], emits: ['update:modelValue'],
+		template: '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+	},
+}))
+vi.mock('@nextcloud/vue/components/NcButton', () => ({
+	default: { name: 'NcButton', template: '<button @click="$emit(\'click\')"><slot /></button>', emits: ['click'] },
+}))
+
 vi.mock('@nextcloud/vue/components/NcAvatar', () => ({
 	default: { name: 'NcAvatar', template: '<div class="nc-avatar-stub" />' },
 }))
@@ -123,6 +139,7 @@ describe('IdDocsValidation.vue', () => {
 			description: null,
 		},
 		created_at: '2026-03-06T10:00:00Z',
+		rejection: null,
 		file: {
 			uuid: 'file-1',
 			status: FILE_STATUS.SIGNED,
@@ -164,6 +181,7 @@ describe('IdDocsValidation.vue', () => {
 			description: null,
 		},
 		created_at: '2026-03-07T10:00:00Z',
+		rejection: null,
 		file: {
 			uuid: 'file-2',
 			status: FILE_STATUS.ABLE_TO_SIGN,
@@ -185,6 +203,8 @@ describe('IdDocsValidation.vue', () => {
 	beforeEach(() => {
 		axiosGetMock.mockReset()
 		axiosDeleteMock.mockReset()
+		axiosPostMock.mockReset()
+		showSuccessMock.mockReset()
 		showErrorMock.mockReset()
 		openDocumentMock.mockReset()
 		routerPushMock.mockReset()
@@ -211,6 +231,7 @@ describe('IdDocsValidation.vue', () => {
 			},
 		})
 
+		axiosPostMock.mockResolvedValue({ data: { ocs: { data: { rejected: true } } } })
 		axiosDeleteMock.mockResolvedValue({
 			data: {
 				ocs: {
@@ -312,6 +333,186 @@ describe('IdDocsValidation.vue', () => {
 			params: { uuid: 'file-partial' },
 			query: { idDocApproval: 'true' },
 		})
+	})
+
+	it('separates rejected documents from pending and approved, and exposes the reason', async () => {
+		const wrapper = createWrapper()
+		await flushPromises()
+		const rejectedDoc = {
+			...pendingDoc,
+			rejection: { at: '2026-11-10T10:00:00Z', reason: 'Expired document', by: 'reviewer' },
+		}
+		wrapper.vm.documentList = [signedDoc, pendingDoc, rejectedDoc]
+		await wrapper.vm.$nextTick()
+
+		wrapper.vm.setStatusFilter('rejected', true)
+		await wrapper.vm.$nextTick()
+		expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+		expect(wrapper.find('tbody tr').text()).toContain('Expired document')
+		expect(wrapper.vm.filteredDocuments).toEqual([rejectedDoc])
+		expect(wrapper.text()).toContain('Expired document')
+		expect(wrapper.find('tbody tr').findAll('button').map(button => button.text().trim())).not.toContain('Reject')
+
+		wrapper.vm.setStatusFilter('pending', true)
+		expect(wrapper.vm.filteredDocuments).toEqual([pendingDoc])
+		wrapper.vm.setStatusFilter('signed', true)
+		expect(wrapper.vm.filteredDocuments).toEqual([signedDoc])
+	})
+
+	it('loads a later page when the rejected filter has no matches on the first page', async () => {
+		const rejectedDoc: IdDocEntry = {
+			...pendingDoc,
+			rejection: { at: '2026-11-10T10:00:00Z', reason: 'Expired document', by: 'reviewer' },
+		}
+		const firstPage = Array.from({ length: 50 }, (_, index) => ({
+			...pendingDoc,
+			file: { ...pendingDoc.file, uuid: `pending-${index}`, file: { ...pendingDoc.file.file, nodeId: 100 + index } },
+		}))
+		axiosGetMock.mockResolvedValueOnce({ data: { ocs: { data: { data: firstPage, pagination: { total: 51 } } } } })
+		axiosGetMock.mockResolvedValueOnce({ data: { ocs: { data: { data: [rejectedDoc], pagination: { total: 51 } } } } })
+		const wrapper = createWrapper()
+		await flushPromises()
+		wrapper.vm.setStatusFilter('rejected', true)
+		await wrapper.vm.$nextTick()
+		expect(wrapper.findAll('tbody tr')).toHaveLength(0)
+		const loadMore = wrapper.findAll('button').find(button => button.text().trim() === 'Load more')
+		expect(loadMore).toBeDefined()
+		await loadMore!.trigger('click')
+		await flushPromises()
+		expect(axiosGetMock).toHaveBeenLastCalledWith('/ocs/v2.php/apps/libresign/api/v1/id-docs/approval/list', {
+			params: { page: 2, length: 50, sortBy: 'owner', sortOrder: 'DESC' },
+		})
+		expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+		expect(wrapper.find('tbody tr').text()).toContain('Expired document')
+		expect(wrapper.findAll('button').some(button => button.text().trim() === 'Load more')).toBe(false)
+		wrapper.unmount()
+	})
+
+	it.each(['success', 'failure'] as const)('ignores a stale append after sorting (%s)', async (outcome) => {
+		const firstPage = Array.from({ length: 50 }, (_, index) => ({
+			...pendingDoc,
+			file: { ...pendingDoc.file, uuid: `original-${index}` },
+		}))
+		const sortedPage = firstPage.map(doc => ({ ...doc, file: { ...doc.file, uuid: `sorted-${doc.file.uuid}` } }))
+		const lastPage = [signedDoc]
+		const expected = [...sortedPage, ...lastPage]
+		const response = (data: IdDocEntry[]) => ({ data: { ocs: { data: { data, pagination: { total: 51 } } } } })
+		let settleOld!: () => void
+		const staleRequest = new Promise((resolve, reject) => {
+			settleOld = () => outcome === 'success' ? resolve(response(lastPage)) : reject(new Error('Stale append'))
+		})
+		axiosGetMock.mockResolvedValueOnce(response(firstPage))
+			.mockReturnValueOnce(staleRequest)
+			.mockResolvedValueOnce(response(sortedPage))
+			.mockResolvedValueOnce(response(lastPage))
+		const wrapper = createWrapper()
+		await flushPromises()
+		const loadMore = () => wrapper.findAll('button').find(button => button.text().trim() === 'Load more')!
+		await loadMore().trigger('click')
+		wrapper.vm.sortColumn('owner')
+		await flushPromises()
+		settleOld()
+		await flushPromises()
+
+		expect(wrapper.vm.page).toBe(1)
+		expect(wrapper.vm.documentList).toEqual(sortedPage)
+		expect(wrapper.vm.hasMore).toBe(true)
+		expect(showErrorMock).not.toHaveBeenCalled()
+		await loadMore().trigger('click')
+		await flushPromises()
+		expect(axiosGetMock).toHaveBeenLastCalledWith('/ocs/v2.php/apps/libresign/api/v1/id-docs/approval/list', {
+			params: { page: 2, length: 50, sortBy: 'owner', sortOrder: 'ASC' },
+		})
+		expect(wrapper.vm.documentList).toEqual(expected)
+		expect(wrapper.vm.hasMore).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('shows the rejecting reviewer and the correct local time, preserving approved-by attribution', async () => {
+		const rejectedDoc: IdDocEntry = {
+			...pendingDoc,
+			rejection: {
+				by: 'reviewer-17',
+				at: '2026-11-10 10:00:00',
+				reason: 'The identification document has expired',
+			},
+		}
+		axiosGetMock.mockResolvedValueOnce({
+			data: { ocs: { data: {
+				pagination: { total: 2 },
+				data: [signedDoc, rejectedDoc],
+			} } },
+		})
+		const wrapper = createWrapper()
+		await flushPromises()
+
+		const rows = wrapper.findAll('tbody tr')
+		expect(rows).toHaveLength(2)
+		expect(wrapper.find('thead').text()).toContain('Reviewed by')
+		expect(rows[0].text()).toContain('Approver')
+		expect(rows[0].find('.rejection-reviewer').exists()).toBe(false)
+
+		const rejectedRow = rows[1]
+		expect(rejectedRow.find('.rejection-reviewer').text()).toBe('Rejected by reviewer-17')
+		expect(rejectedRow.find('.rejection-timestamp').text()).toBe(new Date('2026-11-10T10:00:00Z').toLocaleString())
+		expect(rejectedRow.text()).toContain('The identification document has expired')
+		expect(rejectedRow.findAll('.nc-action-button-stub').map(button => button.text().trim()))
+			.not.toContain('Review and approve')
+	})
+
+	it('shows a rejection date without inventing reviewer identity when the API omits it', async () => {
+		const rejectedDoc: IdDocEntry = {
+			...pendingDoc,
+			rejection: { at: '2026-11-10T10:00:00Z', reason: 'Unreadable scan' },
+		}
+		axiosGetMock.mockResolvedValueOnce({
+			data: { ocs: { data: {
+				pagination: { total: 1 },
+				data: [rejectedDoc],
+			} } },
+		})
+		const wrapper = createWrapper()
+		await flushPromises()
+
+		const row = wrapper.find('tbody tr')
+		expect(row.find('.rejection-reviewer').exists()).toBe(false)
+		expect(row.find('.rejection-timestamp').text()).toBe(new Date('2026-11-10T10:00:00Z').toLocaleString())
+		expect(row.text()).toContain('Unreadable scan')
+		expect(row.text()).not.toContain('undefined')
+		expect(row.text()).not.toContain('Invalid Date')
+	})
+
+	it('requires a reason before submitting an ID document rejection', async () => {
+		const wrapper = createWrapper()
+		await flushPromises()
+		wrapper.vm.openRejectDialog(pendingDoc)
+		await wrapper.vm.$nextTick()
+		expect(wrapper.find('.dialog-stub').exists()).toBe(true)
+		expect(wrapper.find('.dialog-stub textarea').exists()).toBe(true)
+		await wrapper.vm.rejectDocument()
+		expect(axiosPostMock).not.toHaveBeenCalled()
+
+		wrapper.vm.rejectionReason = 'Document has expired'
+		await wrapper.vm.rejectDocument()
+		await flushPromises()
+		expect(axiosPostMock).toHaveBeenCalledWith(
+			'/ocs/v2.php/apps/libresign/api/v1/id-docs/11/reject',
+			{ reason: 'Document has expired' },
+		)
+		expect(showSuccessMock).toHaveBeenCalledWith('Identification document rejected.')
+		expect(wrapper.vm.rejectionDocument).toBeNull()
+	})
+
+	it('preserves the rejection dialog and displays an error if the API rejects the action', async () => {
+		const wrapper = createWrapper()
+		await flushPromises()
+		axiosPostMock.mockRejectedValueOnce(new Error('network'))
+		wrapper.vm.openRejectDialog(pendingDoc)
+		wrapper.vm.rejectionReason = 'Unreadable image'
+		await wrapper.vm.rejectDocument()
+		expect(showErrorMock).toHaveBeenCalledWith('Unable to reject document')
+		expect(wrapper.vm.rejectionDocument).not.toBeNull()
+		expect(wrapper.vm.rejecting).toBe(false)
 	})
 
 	it('routes to approve and validation pages using document uuid', async () => {

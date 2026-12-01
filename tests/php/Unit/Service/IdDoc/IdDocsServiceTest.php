@@ -6,11 +6,12 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\Libresign\Tests\Unit\Service;
+namespace OCA\Libresign\Tests\Unit\Service\IdDoc;
 
 use OC\AppFramework\Utility\TimeFactory;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\FileTypeMapper;
+use OCA\Libresign\Db\IdDocs;
 use OCA\Libresign\Db\IdDocsMapper;
 use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Db\SignRequest;
@@ -18,14 +19,16 @@ use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Exception\FileProcessingValidationException;
 use OCA\Libresign\Exception\IdDocsUploadValidationException;
 use OCA\Libresign\Exception\LibresignException;
-use OCA\Libresign\Service\IdDocsService;
+use OCA\Libresign\Service\IdDoc\IdDocsService;
 use OCA\Libresign\Service\RequestSignatureService;
 use OCA\Libresign\Service\Validation\FileInputValidator;
 use OCA\Libresign\Service\Validation\IdentityDocumentValidator;
 use OCP\IAppConfig;
+use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
 /**
@@ -64,7 +67,10 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->userManager = $this->createMock(IUserManager::class);
 	}
 
-	private function getIdDocsService(): IdDocsService {
+	private function getIdDocsService(bool $mockStorage = true): IdDocsService {
+		if ($mockStorage) {
+			$this->requestSignatureService->method('prepareStorageForSave')->willReturnArgument(0);
+		}
 		return new IdDocsService(
 			$this->l10n,
 			$this->fileTypeMapper,
@@ -78,6 +84,8 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->timeFactory,
 			$this->appConfig,
 			$this->userManager,
+			$this->createMock(IDBConnection::class),
+			$this->createMock(\Psr\Log\LoggerInterface::class),
 		);
 	}
 
@@ -121,11 +129,11 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->willReturn($idDocs);
 
 		$file = new \OCA\Libresign\Db\File();
-		$this->fileMapper->method('getById')
+		$this->fileMapper->method('lockForIdDocDecision')
 			->with(10)
 			->willReturn($file);
 
-		$this->idDocsMapper->expects($this->once())->method('delete')->with($idDocs);
+		$this->idDocsMapper->expects($this->once())->method('deleteIfUnrejected')->with($idDocs)->willReturn(true);
 		$this->fileMapper->expects($this->once())->method('delete')->with($file);
 
 		$service = $this->getIdDocsService();
@@ -152,12 +160,65 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->willReturn($idDocs);
 
 		$file = new \OCA\Libresign\Db\File();
-		$this->fileMapper->method('getById')
+		$this->fileMapper->method('lockForIdDocDecision')
 			->with(10)
 			->willReturn($file);
 
 		$service = $this->getIdDocsService();
+		$this->idDocsMapper->expects($this->once())->method('deleteIfUnrejected')->with($idDocs)->willReturn(true);
 		$service->deleteIdDoc(123, $user);
+	}
+
+	#[DataProvider('rejectedAccountDocumentActors')]
+	public function testRejectedAccountDocumentCannotBeDeletedEvenByReviewer(bool $isReviewer): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn($isReviewer ? 'reviewer-1' : 'signer-1');
+		$this->identityDocumentValidator->method('userCanApproveValidationDocuments')
+			->with($user, false)->willReturn($isReviewer);
+		$document = new IdDocs();
+		$document->setFileId(10);
+		$document->setRejectedAt(new \DateTime('2026-11-20T00:00:00Z'));
+		$document->setRejectedBy('reviewer-1');
+		$document->setRejectionReason('Expired identification document');
+		if ($isReviewer) {
+			$this->idDocsMapper->expects($this->once())->method('getByNodeId')
+				->with(123)->willReturn($document);
+		} else {
+			$this->identityDocumentValidator->expects($this->once())
+				->method('validateIdDocIsOwnedByUser')->with(123, 'signer-1');
+			$this->idDocsMapper->expects($this->once())->method('getByUserIdAndNodeId')
+				->with('signer-1', 123)->willReturn($document);
+		}
+		$this->idDocsMapper->expects($this->never())->method('deleteIfUnrejected');
+		$this->fileMapper->expects($this->never())->method('delete');
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionMessage('Rejected documents are retained for audit purposes.');
+		$this->getIdDocsService()->deleteIdDoc(123, $user);
+	}
+
+	public static function rejectedAccountDocumentActors(): array {
+		return [
+			'authorized reviewer cannot erase audit history' => [true],
+			'document owner cannot erase audit history' => [false],
+		];
+	}
+
+	public function testRejectedGuestDocumentCannotBeDeletedUsingItsOriginalSignRequest(): void {
+		$signRequest = new SignRequest();
+		$signRequest->setId(55);
+		$document = new IdDocs();
+		$document->setFileId(10);
+		$document->setRejectedAt(new \DateTime('2026-11-20T00:00:00Z'));
+		$document->setRejectionReason('Unreadable scan');
+		$this->identityDocumentValidator->expects($this->once())
+			->method('validateIdDocBelongsToSignRequest')->with(123, 55);
+		$this->idDocsMapper->expects($this->once())
+			->method('getBySignRequestIdAndNodeId')->with(55, 123)->willReturn($document);
+		$this->idDocsMapper->expects($this->never())->method('deleteIfUnrejected');
+		$this->fileMapper->expects($this->never())->method('delete');
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionMessage('Rejected documents are retained for audit purposes.');
+		$this->getIdDocsService()->deleteIdDocBySignRequest(123, $signRequest);
 	}
 
 	public function testDeleteIdDocBySignRequestValidatesAndDeletes(): void {
@@ -176,15 +237,43 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->willReturn($idDocs);
 
 		$file = new \OCA\Libresign\Db\File();
-		$this->fileMapper->method('getById')
+		$this->fileMapper->method('lockForIdDocDecision')
 			->with(10)
 			->willReturn($file);
 
-		$this->idDocsMapper->expects($this->once())->method('delete')->with($idDocs);
+		$this->idDocsMapper->expects($this->once())->method('deleteIfUnrejected')->with($idDocs)->willReturn(true);
 		$this->fileMapper->expects($this->once())->method('delete')->with($file);
 
 		$service = $this->getIdDocsService();
 		$service->deleteIdDocBySignRequest(123, $signRequest);
+	}
+
+	#[DataProvider('deletionRoutes')]
+	public function testConcurrentRejectionDoesNotDeleteTheFile(bool $account): void {
+		$doc = new IdDocs();
+		$doc->setId(17);
+		$doc->setFileId(10);
+		$file = new \OCA\Libresign\Db\File();
+		$this->fileMapper->method('lockForIdDocDecision')->with(10)->willReturn($file);
+		$this->idDocsMapper->expects($this->once())->method('deleteIfUnrejected')->with($doc)->willReturn(false);
+		$this->fileMapper->expects($this->never())->method('delete');
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionMessage('Rejected documents are retained for audit purposes.');
+		if ($account) {
+			$user = $this->createMock(IUser::class);
+			$this->identityDocumentValidator->method('userCanApproveValidationDocuments')->willReturn(true);
+			$this->idDocsMapper->method('getByNodeId')->willReturn($doc);
+			$this->getIdDocsService()->deleteIdDoc(123, $user);
+		} else {
+			$request = new SignRequest();
+			$request->setId(55);
+			$this->idDocsMapper->method('getBySignRequestIdAndNodeId')->willReturn($doc);
+			$this->getIdDocsService()->deleteIdDocBySignRequest(123, $request);
+		}
+	}
+
+	public static function deletionRoutes(): array {
+		return ['account or reviewer' => [true], 'linked external signer' => [false]];
 	}
 
 	public function testDeleteIdDocBySignRequestThrowsOnInvalidDoc(): void {
@@ -402,6 +491,216 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		);
 	}
 
+	/**
+	 * An upload batch cannot contain two active identity documents of the same
+	 * type even if the database has none before the request starts.
+	 * This protects the one-active-document invariant before any file is saved.
+	 */
+	#[DataProvider('batchSigners')]
+	public function testDuplicateDocumentTypeInSameUploadBatchIsRejectedBeforePersistence(bool $authenticated): void {
+		$this->fileTypeMapper->method('getTypes')->willReturn(['IDENTIFICATION' => []]);
+		$this->fileInputValidator->method('normalizeNodeId')->willReturnArgument(0);
+		$this->requestSignatureService->expects($this->never())->method('saveFile');
+		$this->idDocsMapper->expects($this->never())->method('save');
+
+		$files = [
+			0 => ['type' => 'IDENTIFICATION', 'file' => ['base64' => 'Zmlyc3Q=']],
+			1 => ['type' => 'IDENTIFICATION', 'file' => ['base64' => 'c2Vjb25k']],
+		];
+
+		try {
+			if ($authenticated) {
+				$user = $this->createMock(IUser::class);
+				$user->method('getUID')->willReturn('synthetic-user');
+				$this->getIdDocsService()->addIdDocs($files, $user);
+			} else {
+				$signRequest = new SignRequest();
+				$signRequest->setId(55);
+				$this->getIdDocsService()->addFilesToDocumentFolder($files, $signRequest);
+			}
+			$this->fail('Duplicate document types in one request must not be saved');
+		} catch (IdDocsUploadValidationException $exception) {
+			$this->assertSame(
+				['type' => 'danger', 'file' => 1, 'message' => 'A file of this type has been associated.'],
+				json_decode($exception->getMessage(), true),
+			);
+		}
+	}
+
+	/**
+	 * An external signer must see which file is blocked by an existing active
+	 * document, rather than a generic upload failure.
+	 */
+	public function testExternalReplacementIsRejectedWithIndexedBusinessErrorWhenActiveDocumentExists(): void {
+		$signRequest = new SignRequest();
+		$signRequest->setId(55);
+		$this->fileTypeMapper->method('getTypes')->willReturn(['IDENTIFICATION' => []]);
+		$this->fileInputValidator->method('normalizeNodeId')->willReturnArgument(0);
+		$this->identityDocumentValidator->method('validateSignRequestHasNoActiveFileWithType')
+			->with(55, 'IDENTIFICATION')
+			->willThrowException(new LibresignException('A file of this type has been associated.'));
+		$this->requestSignatureService->expects($this->never())->method('saveFile');
+
+		try {
+			$this->getIdDocsService()->addFilesToDocumentFolder(
+				[2 => ['type' => 'IDENTIFICATION', 'file' => ['base64' => 'ZmFrZQ==']]],
+				$signRequest,
+			);
+			$this->fail('An existing active document must block a replacement');
+		} catch (IdDocsUploadValidationException $exception) {
+			$this->assertSame(
+				['type' => 'danger', 'file' => 2, 'message' => 'A file of this type has been associated.'],
+				json_decode($exception->getMessage(), true),
+			);
+		}
+	}
+
+	public function testExternalValidationPreservesUnexpectedStorageFailureForController(): void {
+		$signRequest = new SignRequest();
+		$signRequest->setId(55);
+		$this->fileTypeMapper->method('getTypes')->willReturn(['IDENTIFICATION' => []]);
+		$this->fileInputValidator->method('normalizeNodeId')->willReturnArgument(0);
+		$this->identityDocumentValidator->method('validateSignRequestHasNoActiveFileWithType')
+			->willThrowException(new \RuntimeException('Synthetic database error'));
+		$this->requestSignatureService->expects($this->never())->method('saveFile');
+
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('Synthetic database error');
+		$this->getIdDocsService()->addFilesToDocumentFolder(
+			[['type' => 'IDENTIFICATION', 'file' => ['base64' => 'ZmFrZQ==']]],
+			$signRequest,
+		);
+	}
+
+	public function testExternalUploadChecksActiveDocumentsAfterTakingParentLock(): void {
+		$request = new SignRequest();
+		$request->setId(55);
+		$this->fileTypeMapper->method('getTypes')->willReturn(['IDENTIFICATION' => []]);
+		$this->fileInputValidator->method('normalizeNodeId')->willReturnArgument(0);
+		$locked = false;
+		$this->signRequestMapper->expects($this->once())->method('lockForIdDocUpload')->with(55)
+			->willReturnCallback(static function () use (&$locked): void {
+				$locked = true;
+			});
+		$this->identityDocumentValidator->expects($this->once())->method('validateSignRequestHasNoActiveFileWithType')
+			->with(55, 'IDENTIFICATION')->willReturnCallback(function () use (&$locked): void {
+				$this->assertTrue($locked);
+				throw new LibresignException('A file of this type has been associated.');
+			});
+		$this->requestSignatureService->expects($this->never())->method('saveFile');
+		$this->expectException(IdDocsUploadValidationException::class);
+		$this->getIdDocsService()->addFilesToDocumentFolder([['type' => 'IDENTIFICATION', 'file' => ['base64' => 'ZmFrZQ==']]], $request);
+	}
+
+	public function testAccountUploadRechecksActiveDocumentUnderLock(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('user1');
+		$this->fileTypeMapper->method('getTypes')->willReturn(['IDENTIFICATION' => []]);
+		$this->fileInputValidator->method('normalizeNodeId')->willReturnArgument(0);
+		$locked = false;
+		$this->idDocsMapper->expects($this->once())->method('prepareAccountUploadLock')->with('user1')->willReturn(7);
+		$this->idDocsMapper->expects($this->once())->method('lockForAccountUpload')->with(7)
+			->willReturnCallback(static function () use (&$locked): void {
+				$locked = true;
+			});
+		$checks = 0;
+		$this->identityDocumentValidator->expects($this->exactly(2))->method('validateUserHasNoFileWithThisType')
+			->with('user1', 'IDENTIFICATION')->willReturnCallback(function () use (&$locked, &$checks): void {
+				if (++$checks === 2) {
+					$this->assertTrue($locked);
+					throw new LibresignException('Another upload already associated this document type');
+				}
+				$this->assertFalse($locked);
+			});
+		$this->requestSignatureService->expects($this->never())->method('saveFile');
+		$this->expectException(IdDocsUploadValidationException::class);
+		$this->getIdDocsService()->addIdDocs([['type' => 'IDENTIFICATION', 'file' => ['base64' => 'ZmFrZQ==']]], $user);
+	}
+
+	public function testFailedExternalBatchRemovesOnlyNewStorageNodes(): void {
+		$request = new SignRequest();
+		$request->setId(55);
+		$this->fileTypeMapper->method('getTypes')->willReturn(['FIRST' => [], 'SECOND' => [], 'THIRD' => []]);
+		$this->fileInputValidator->method('normalizeNodeId')->willReturnArgument(0);
+		$first = $this->createMock(\OCP\Files\Node::class);
+		$existing = $this->createMock(\OCP\Files\Node::class);
+		$last = $this->createMock(\OCP\Files\Node::class);
+		$first->expects($this->once())->method('delete');
+		$existing->expects($this->never())->method('delete');
+		$last->expects($this->once())->method('delete');
+		$this->requestSignatureService->expects($this->exactly(3))->method('prepareStorageForSave')
+			->willReturnCallback(static function (array $data, callable $track) use ($first, $existing, $last): array {
+				$node = match ($data['type']) {
+					'FIRST' => $first,
+					'SECOND' => $existing,
+					'THIRD' => $last,
+				};
+				if ($data['type'] !== 'SECOND') {
+					$track($node);
+				}
+				$data['file']['fileNode'] = $node;
+				return $data;
+			});
+		$saved = new \OCA\Libresign\Db\File();
+		$saved->setId(77);
+		$old = new \OCA\Libresign\Db\File();
+		$old->setId(78);
+		$this->requestSignatureService->expects($this->exactly(3))->method('saveFile')
+			->willReturnCallback(static function (array $data) use ($saved, $old) {
+				return match ($data['type']) {
+					'FIRST' => $saved,
+					'SECOND' => $old,
+					'THIRD' => throw new \RuntimeException('Third document persistence failed'),
+				};
+			});
+		$this->idDocsMapper->expects($this->exactly(2))->method('save');
+		$this->fileMapper->expects($this->exactly(2))->method('invalidateCachedEntity');
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('Third document persistence failed');
+		$this->getIdDocsService(false)->addFilesToDocumentFolder([
+			['type' => 'FIRST', 'file' => ['base64' => 'ZmFrZQ==']],
+			['type' => 'SECOND', 'file' => ['nodeId' => 123]],
+			['type' => 'THIRD', 'file' => ['base64' => 'ZmFrZQ==']],
+		], $request);
+	}
+
+	public function testDistinctDocumentTypesInSameBatchAreAcceptedForValidation(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('synthetic-user');
+		$this->fileTypeMapper->method('getTypes')->willReturn([
+			'IDENTIFICATION' => [],
+			'PROOF_OF_ADDRESS' => [],
+		]);
+		$types = [];
+		$validatedFiles = [];
+		$this->identityDocumentValidator->expects($this->exactly(2))->method('validateFileTypeExists')
+			->willReturnCallback(static function (string $type) use (&$types): void {
+				$types[] = $type;
+			});
+		$this->fileInputValidator->expects($this->exactly(2))->method('validateNewFile')
+			->willReturnCallback(static function (array $file, int $type, ?IUser $owner) use (&$validatedFiles): void {
+				$validatedFiles[] = [$file, $type, $owner];
+			});
+
+		$files = [
+			['type' => 'IDENTIFICATION', 'file' => ['base64' => 'Zmlyc3Q=']],
+			['type' => 'PROOF_OF_ADDRESS', 'file' => ['base64' => 'c2Vjb25k']],
+		];
+		$this->getIdDocsService()->validateIdDocs($files, $user);
+		$this->assertSame(['IDENTIFICATION', 'PROOF_OF_ADDRESS'], $types);
+		$this->assertSame([
+			[$files[0], FileInputValidator::TYPE_ACCOUNT_DOCUMENT, $user],
+			[$files[1], FileInputValidator::TYPE_ACCOUNT_DOCUMENT, $user],
+		], $validatedFiles);
+	}
+
+	public static function batchSigners(): array {
+		return [
+			'authenticated account document batch' => [true],
+			'external signer document batch' => [false],
+		];
+	}
+
 	public function testValidateIdDocsPreservesExpectedValidationMessageAndFileIndex(): void {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('synthetic-user');
@@ -450,9 +749,6 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	#[\PHPUnit\Framework\Attributes\DataProvider('saveFileErrorCases')]
 	public function testSaveFileOnlyExposesExplicitlyClassifiedErrors(bool $authenticated, bool $safe): void {
 		$files = [2 => ['type' => 'IDENTIFICATION', 'file' => ['base64' => 'ZmFrZQ==']]];
-		if (!$authenticated) {
-			$files[3] = ['type' => 'IDENTIFICATION', 'file' => ['base64' => 'ZmFrZQ==']];
-		}
 		$this->fileTypeMapper->method('getTypes')->willReturn(['IDENTIFICATION' => []]);
 		$this->fileInputValidator->method('normalizeNodeId')->willReturnArgument(0);
 

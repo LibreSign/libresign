@@ -12,11 +12,13 @@ use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Service\CaIdentifierService;
 use OCA\Libresign\Service\Install\DependencyDownloader;
+use OCA\Libresign\Service\Install\DependencyReleaseChecksums;
 use OCA\Libresign\Service\Install\DependencyStorage;
 use OCA\Libresign\Service\Install\InstallProcessManager;
 use OCA\Libresign\Service\Install\InstallProgressStore;
 use OCA\Libresign\Service\Install\InstallService;
 use OCA\Libresign\Service\Install\InstallTarget;
+use OCA\Libresign\Service\Install\JSignPdfRelease;
 use OCA\Libresign\Service\Install\SignSetupService;
 use OCP\Files\SimpleFS\ISimpleFile;
 use OCP\Files\SimpleFS\ISimpleFolder;
@@ -151,7 +153,6 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$version = InstallService::CFSSL_VERSION;
 		$artifact = sprintf('cfssl_%s_linux_%s', $version, $cfsslArch);
 		$releaseBaseUrl = sprintf('https://github.com/cloudflare/cfssl/releases/download/v%s', $version);
-		$dummyHash = 'a1b2c3d4e5f67890123456789abcdef0123456789abcdef0123456789abcdef0';
 
 		$this->signSetupService->method('verify')->willReturn(['missing']);
 
@@ -165,17 +166,12 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->dependencyStorage->method('pathOfFolder')->with($folderMock)->willReturn(dirname($tmpFile));
 
 		$this->dependencyDownloader->expects($this->once())
-			->method('fetchChecksum')
-			->with($artifact, $releaseBaseUrl . '/cfssl_' . $version . '_checksums.txt')
-			->willReturn($dummyHash);
-
-		$this->dependencyDownloader->expects($this->once())
 			->method('download')
 			->with(
 				$releaseBaseUrl . '/' . $artifact,
 				'cfssl ' . $cfsslArch,
 				$tmpFile,
-				$dummyHash,
+				DependencyReleaseChecksums::sha256($artifact),
 				'sha256',
 				$this->callback('is_callable'),
 			);
@@ -189,6 +185,58 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		} finally {
 			@unlink($tmpFile);
 		}
+	}
+
+	#[DataProvider('providePinnedJavaArchives')]
+	public function testJavaDownloadsUsePinnedReleaseChecksum(string $architecture, string $distro, string $archiveArchitecture): void {
+		if (PHP_OS_FAMILY !== 'Linux') {
+			$this->markTestSkipped('Java installation is supported on Linux only.');
+		}
+		$service = $this->getInstallService()->setArchitecture($architecture);
+		$service->setDistro($distro);
+		$archive = sprintf('OpenJDK21U-jre_%s_%s_hotspot_%s.tar.gz', $archiveArchitecture, $distro, str_replace('+', '_', InstallService::JAVA_URL_PATH_NAME));
+		$url = 'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-' . InstallService::JAVA_URL_PATH_NAME . '/' . $archive;
+		$this->expectArchiveDownload($archive, $url, 'java ' . $architecture . ' ' . $distro, DependencyReleaseChecksums::sha256($archive));
+		$service->installJava();
+	}
+
+	public static function providePinnedJavaArchives(): array {
+		return [
+			'x86_64 linux' => ['x86_64', 'linux', 'x64'],
+			'x86_64 alpine' => ['x86_64', 'alpine-linux', 'x64'],
+			'aarch64 linux' => ['aarch64', 'linux', 'aarch64'],
+			'aarch64 alpine' => ['aarch64', 'alpine-linux', 'aarch64'],
+		];
+	}
+
+	public function testJSignPdfDownloadUsesPinnedReleaseChecksum(): void {
+		$service = $this->getInstallService();
+		$this->appConfig->method('getValueString')
+			->with(Application::APP_ID, 'signature_engine', 'JSignPdf')
+			->willReturn('JSignPdf');
+		$this->expectArchiveDownload(
+			JSignPdfRelease::archiveName(),
+			JSignPdfRelease::downloadUrl(),
+			'JSignPdf',
+			DependencyReleaseChecksums::sha256(JSignPdfRelease::archiveName()),
+		);
+		$service->installJSignPdf();
+	}
+
+	private function expectArchiveDownload(string $archive, string $url, string $name, string $hash): void {
+		$this->signSetupService->method('verify')->willReturn(['missing']);
+		$folder = $this->createMock(ISimpleFolder::class);
+		$file = $this->createMock(ISimpleFile::class);
+		$this->dependencyStorage->method('resourceFolder')->willReturn($folder);
+		$folder->method('getFile')->with($archive)->willReturn($file);
+		$path = '/synthetic/' . $archive;
+		$this->dependencyStorage->method('pathOfFile')->with($file)->willReturn($path);
+		// Stop at the verified download boundary; no extraction or real filesystem writes.
+		$this->dependencyDownloader->expects($this->once())->method('download')
+			->with($url, $name, $path, $hash, 'sha256', $this->callback('is_callable'))
+			->willThrowException(new \RuntimeException('Expected download boundary'));
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('Expected download boundary');
 	}
 
 	private function createExecutableTempFile(): string {
