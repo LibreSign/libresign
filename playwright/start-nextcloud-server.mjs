@@ -206,6 +206,11 @@ async function configureLibreSign() {
 		['auth.bruteforce.protection.enabled', 'false', 'boolean'],
 		['ratelimit.protection.enabled', 'false', 'boolean'],
 		['debug', 'true', 'boolean'],
+		// The legacy PHP CLI server did not share AppConfig through APCu.
+		// Keep the same database-backed policy fixture semantics: concurrent
+		// requests can otherwise repopulate Nextcloud's shared AppConfig cache
+		// with pre-write values (including during compound transactions).
+		['cache_app_config', 'false', 'boolean'],
 		['mail_smtphost', 'mailpit', 'string'],
 		['mail_smtpport', '1025', 'integer'],
 		['overwrite.cli.url', 'http://localhost:' + port, 'string'],
