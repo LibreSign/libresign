@@ -1930,27 +1930,12 @@ export type components = {
             credentials: components["schemas"]["ExternalSigningCredential"][];
             syntheticOnly: boolean;
             personalSignerAuthorization: boolean;
-            session: {
-                id: string;
-                status: string;
-                /** Format: int64 */
-                revision: number;
-                integrationId: string;
-                credentialId: string;
-                certificateSha256: string;
-                expiresAt: string;
-            } | null;
+            session: components["schemas"]["ExternalSigningNullableSession"];
         };
         ExternalSigningContinueResponse: {
             session: components["schemas"]["ExternalSigningSession"];
             retryAllowed: boolean;
-            publication: {
-                status: string;
-                sessionId: string;
-                /** Format: int64 */
-                signedNodeId: number;
-                signedHash: string;
-            } | null;
+            publication: components["schemas"]["ExternalSigningPublication"];
         };
         ExternalSigningCredential: {
             id: string;
@@ -1985,13 +1970,23 @@ export type components = {
                 allowUserInfo?: boolean;
             };
         };
+        ExternalSigningNullableSession: {
+            id: string;
+            status: string;
+            /** Format: int64 */
+            revision: number;
+            integrationId: string;
+            credentialId: string;
+            certificateSha256: string;
+            expiresAt: string;
+        } | null;
         ExternalSigningPublication: {
             status: string;
             sessionId: string;
             /** Format: int64 */
             signedNodeId: number;
             signedHash: string;
-        };
+        } | null;
         ExternalSigningSession: {
             id: string;
             status: string;
@@ -2003,16 +1998,7 @@ export type components = {
             expiresAt: string;
         };
         ExternalSigningSessionResponse: {
-            session: {
-                id: string;
-                status: string;
-                /** Format: int64 */
-                revision: number;
-                integrationId: string;
-                credentialId: string;
-                certificateSha256: string;
-                expiresAt: string;
-            } | null;
+            session: components["schemas"]["ExternalSigningNullableSession"];
         };
         FailureStatusResponse: {
             /** @enum {string} */
@@ -2222,7 +2208,7 @@ export type components = {
         IdentifyMethod: {
             /** @enum {string} */
             method: "account" | "email" | "signal" | "sms" | "telegram" | "whatsapp" | "whatsappbusiness" | "xmpp";
-            /** @description Identity value; empty when an email identity is redacted for public signing. Masked display and matching data are returned separately. */
+            /** @description Identity value; empty when an email identity is redacted for public signing. */
             value: string;
             requirement: components["schemas"]["IdentifyMethodRequirement"];
             maskedValue?: string;

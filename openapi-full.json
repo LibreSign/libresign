@@ -1355,8 +1355,7 @@
                                 "driverId": {
                                     "type": "string"
                                 }
-                            },
-                            "additionalProperties": false
+                            }
                         }
                     },
                     "integration": {
@@ -1377,8 +1376,7 @@
                             "driverId": {
                                 "type": "string"
                             }
-                        },
-                        "additionalProperties": false
+                        }
                     },
                     "credentials": {
                         "type": "array",
@@ -1393,45 +1391,9 @@
                         "type": "boolean"
                     },
                     "session": {
-                        "nullable": true,
-                        "type": "object",
-                        "required": [
-                            "id",
-                            "status",
-                            "revision",
-                            "integrationId",
-                            "credentialId",
-                            "certificateSha256",
-                            "expiresAt"
-                        ],
-                        "properties": {
-                            "id": {
-                                "type": "string"
-                            },
-                            "status": {
-                                "type": "string"
-                            },
-                            "revision": {
-                                "type": "integer",
-                                "format": "int64"
-                            },
-                            "integrationId": {
-                                "type": "string"
-                            },
-                            "credentialId": {
-                                "type": "string"
-                            },
-                            "certificateSha256": {
-                                "type": "string"
-                            },
-                            "expiresAt": {
-                                "type": "string"
-                            }
-                        },
-                        "additionalProperties": false
+                        "$ref": "#/components/schemas/ExternalSigningNullableSession"
                     }
-                },
-                "additionalProperties": false
+                }
             },
             "ExternalSigningContinueResponse": {
                 "type": "object",
@@ -1448,33 +1410,9 @@
                         "type": "boolean"
                     },
                     "publication": {
-                        "nullable": true,
-                        "type": "object",
-                        "required": [
-                            "status",
-                            "sessionId",
-                            "signedNodeId",
-                            "signedHash"
-                        ],
-                        "properties": {
-                            "status": {
-                                "type": "string"
-                            },
-                            "sessionId": {
-                                "type": "string"
-                            },
-                            "signedNodeId": {
-                                "type": "integer",
-                                "format": "int64"
-                            },
-                            "signedHash": {
-                                "type": "string"
-                            }
-                        },
-                        "additionalProperties": false
+                        "$ref": "#/components/schemas/ExternalSigningPublication"
                     }
-                },
-                "additionalProperties": false
+                }
             },
             "ExternalSigningCredential": {
                 "type": "object",
@@ -1512,8 +1450,7 @@
                             "type": "string"
                         }
                     }
-                },
-                "additionalProperties": false
+                }
             },
             "ExternalSigningDriver": {
                 "type": "object",
@@ -1613,8 +1550,46 @@
                     }
                 }
             },
+            "ExternalSigningNullableSession": {
+                "type": "object",
+                "nullable": true,
+                "required": [
+                    "id",
+                    "status",
+                    "revision",
+                    "integrationId",
+                    "credentialId",
+                    "certificateSha256",
+                    "expiresAt"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "revision": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "integrationId": {
+                        "type": "string"
+                    },
+                    "credentialId": {
+                        "type": "string"
+                    },
+                    "certificateSha256": {
+                        "type": "string"
+                    },
+                    "expiresAt": {
+                        "type": "string"
+                    }
+                }
+            },
             "ExternalSigningPublication": {
                 "type": "object",
+                "nullable": true,
                 "required": [
                     "status",
                     "sessionId",
@@ -1635,8 +1610,7 @@
                     "signedHash": {
                         "type": "string"
                     }
-                },
-                "additionalProperties": false
+                }
             },
             "ExternalSigningSession": {
                 "type": "object",
@@ -1672,8 +1646,7 @@
                     "expiresAt": {
                         "type": "string"
                     }
-                },
-                "additionalProperties": false
+                }
             },
             "ExternalSigningSessionResponse": {
                 "type": "object",
@@ -1682,45 +1655,9 @@
                 ],
                 "properties": {
                     "session": {
-                        "nullable": true,
-                        "type": "object",
-                        "required": [
-                            "id",
-                            "status",
-                            "revision",
-                            "integrationId",
-                            "credentialId",
-                            "certificateSha256",
-                            "expiresAt"
-                        ],
-                        "properties": {
-                            "id": {
-                                "type": "string"
-                            },
-                            "status": {
-                                "type": "string"
-                            },
-                            "revision": {
-                                "type": "integer",
-                                "format": "int64"
-                            },
-                            "integrationId": {
-                                "type": "string"
-                            },
-                            "credentialId": {
-                                "type": "string"
-                            },
-                            "certificateSha256": {
-                                "type": "string"
-                            },
-                            "expiresAt": {
-                                "type": "string"
-                            }
-                        },
-                        "additionalProperties": false
+                        "$ref": "#/components/schemas/ExternalSigningNullableSession"
                     }
-                },
-                "additionalProperties": false
+                }
             },
             "FailureStatusResponse": {
                 "type": "object",
@@ -2505,7 +2442,7 @@
                     },
                     "value": {
                         "type": "string",
-                        "description": "Identity value; empty when an email identity is redacted for public signing. Masked display and matching data are returned separately."
+                        "description": "Identity value; empty when an email identity is redacted for public signing."
                     },
                     "requirement": {
                         "$ref": "#/components/schemas/IdentifyMethodRequirement"

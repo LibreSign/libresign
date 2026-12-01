@@ -177,6 +177,7 @@ namespace OCA\Libresign;
  *
  * @psalm-type LibresignIdentifyMethod = array{
  *     method: 'account'|'email'|'signal'|'sms'|'telegram'|'whatsapp'|'whatsappbusiness'|'xmpp',
+ *     // Identity value; empty when an email identity is redacted for public signing.
  *     value: string,
  *     requirement: LibresignIdentifyMethodRequirement,
  *     maskedValue?: string,
@@ -1039,6 +1040,15 @@ namespace OCA\Libresign;
  *     certificateSha256: string,
  *     expiresAt: string,
  * }
+ * @psalm-type LibresignExternalSigningNullableSession = ?array{
+ *     id: string,
+ *     status: string,
+ *     revision: int,
+ *     integrationId: string,
+ *     credentialId: string,
+ *     certificateSha256: string,
+ *     expiresAt: string,
+ * }
  * @psalm-type LibresignExternalSigningCredential = array{
  *     id: string,
  *     certificateSha256: string,
@@ -1054,12 +1064,12 @@ namespace OCA\Libresign;
  *     credentials: list<LibresignExternalSigningCredential>,
  *     syntheticOnly: bool,
  *     personalSignerAuthorization: bool,
- *     session: ?LibresignExternalSigningSession,
+ *     session: LibresignExternalSigningNullableSession,
  * }
  * @psalm-type LibresignExternalSigningSessionResponse = array{
- *     session: ?LibresignExternalSigningSession,
+ *     session: LibresignExternalSigningNullableSession,
  * }
- * @psalm-type LibresignExternalSigningPublication = array{
+ * @psalm-type LibresignExternalSigningPublication = ?array{
  *     status: string,
  *     sessionId: string,
  *     signedNodeId: int,
@@ -1068,7 +1078,7 @@ namespace OCA\Libresign;
  * @psalm-type LibresignExternalSigningContinueResponse = array{
  *     session: LibresignExternalSigningSession,
  *     retryAllowed: bool,
- *     publication: ?LibresignExternalSigningPublication,
+ *     publication: LibresignExternalSigningPublication,
  * }
  */
 class ResponseDefinitions {
