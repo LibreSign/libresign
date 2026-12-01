@@ -120,14 +120,17 @@ describe('external signing within the existing signer UI', () => {
 		wrapper.unmount()
 	})
 
-	it('does not use the mask from an account email token for a different bound email identity', () => {
+	it('does not use the mask from an account email token for a different bound email identity', async () => {
 		const wrapper = mountSigner({
 			emailMethod: 'account',
 			boundMaskedEmail: 'acc***@***.org',
 			boundEmailHash: 'another-account',
+			existingEmailCode: '123456',
 		})
+		await flushPromises()
 		expect(wrapper.text()).toContain('gue***@***.org')
 		expect(wrapper.text()).not.toContain('acc***@***.org')
+		expect(wrapper.find('input[autocomplete="one-time-code"]').exists()).toBe(false)
 		wrapper.unmount()
 	})
 
@@ -235,6 +238,11 @@ describe('external signing within the existing signer UI', () => {
 	})
 	beforeEach(() => {
 		vi.clearAllMocks()
+		vi.mocked(discoverExternalSigning).mockReset()
+		vi.mocked(startExternalSigning).mockReset()
+		vi.mocked(continueExternalSigning).mockReset()
+		vi.mocked(statusExternalSigning).mockReset()
+		vi.mocked(axios.post).mockReset()
 		vi.mocked(axios.post).mockResolvedValue({ data: {} })
 		vi.mocked(discoverExternalSigning).mockResolvedValue({
 			integrations, integration: null, credentials: [], syntheticOnly: true, personalSignerAuthorization: false, session: null,
@@ -519,7 +527,7 @@ describe('external signing within the existing signer UI', () => {
 		expect(wrapper.findAll('input[type="radio"][name="external-signing-certificate"]')).toHaveLength(0)
 		expect((wrapper.find('#external-signing-credential').element as HTMLSelectElement).value).toBe('')
 		await wrapper.find('#external-signing-credential').setValue('cert-2')
-		expect(wrapper.text()).toContain('Test certificate 3')
+		expect(wrapper.findAll('button').some(button => button.text().includes('Continue to sign'))).toBe(true)
 		wrapper.unmount()
 	})
 
@@ -589,21 +597,50 @@ describe('external signing within the existing signer UI', () => {
 		wrapper.unmount()
 	})
 
-	it('emits signed only when the server confirms publication', async () => {
+	it.each([true, false])('emits signed only when the server confirms publication (confirmed: %s)', async (confirmed) => {
 		vi.mocked(discoverExternalSigning).mockResolvedValue({
 			integrations, integration: null, credentials: [], syntheticOnly: true,
 			personalSignerAuthorization: false, session: baseSession,
 		})
 		vi.mocked(continueExternalSigning).mockResolvedValue({
 			session: { ...baseSession, status: 'completed' }, retryAllowed: false,
-			publication: { status: 'completed', sessionId: 'session-1', signedNodeId: 42, signedHash: 'a'.repeat(64) },
+			publication: confirmed ? { status: 'completed', sessionId: 'session-1', signedNodeId: 42, signedHash: 'a'.repeat(64) } : null,
 		})
 		const wrapper = mountSigner()
 		const signedCallback = vi.fn()
 		await wrapper.setProps({ onSigned: signedCallback })
 		await authorize(wrapper)
 		await clickButton(wrapper, 'Sign this document')
-		expect(signedCallback).toHaveBeenCalledWith({ signRequestUuid: 'request-one' })
+		if (confirmed) {
+			expect(signedCallback).toHaveBeenCalledWith({ signRequestUuid: 'request-one' })
+		} else {
+			expect(signedCallback).not.toHaveBeenCalled()
+			vi.mocked(statusExternalSigning).mockResolvedValueOnce({ ...baseSession, status: 'completed' })
+			await clickButton(wrapper, 'Check status')
+			expect(signedCallback).toHaveBeenCalledExactlyOnceWith({ signRequestUuid: 'request-one' })
+		}
+		wrapper.unmount()
+	})
+
+	it('reauthorizes an expired challenge and recovers the same unresolved signature', async () => {
+		const pending = { ...baseSession, status: 'uncertain' }
+		vi.mocked(discoverExternalSigning).mockResolvedValue({
+			integrations, integration: null, credentials: [], syntheticOnly: true,
+			personalSignerAuthorization: false, session: pending,
+		})
+		vi.mocked(statusExternalSigning).mockRejectedValueOnce({ response: { status: 403 } })
+		const lockChanged = vi.fn()
+		const wrapper = mountSigner({ onSubmissionLock: lockChanged })
+		await authorize(wrapper)
+		expect(lockChanged.mock.calls).toEqual([[true]])
+		await clickButton(wrapper, 'Check status')
+		expect(wrapper.text()).toContain('Confirm your identity')
+		expect(wrapper.findAll('button').some(button => button.text().includes('Email me a code'))).toBe(true)
+		await authorize(wrapper)
+		expect(wrapper.text()).toContain('We could not confirm the result')
+		expect(lockChanged.mock.calls).toEqual([[true]])
+		expect(continueExternalSigning).not.toHaveBeenCalled()
+		expect(startExternalSigning).not.toHaveBeenCalled()
 		wrapper.unmount()
 	})
 

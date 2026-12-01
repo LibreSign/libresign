@@ -66,7 +66,10 @@
 					{{ t('libresign', 'Your digital signature will still be added to the PDF and can be validated after signing.') }}
 				</p>
 			</NcNoteCard>
-			<template v-if="!externalSigningActive && requestedSigningMode !== 'external_certificate'">
+			<div v-if="needIdentificationDocuments" class="no-identification-warning">
+				<Documents :sign-request-uuid="signRequestUuid" />
+			</div>
+			<template v-else-if="!externalSigningActive && requestedSigningMode !== 'external_certificate'">
 				<div v-if="needCreateSignature" class="no-signature-warning">
 					<p>
 						<!-- TRANSLATORS Warning shown when the signer has not created any reusable signature yet. -->
@@ -116,9 +119,6 @@
 						{{ passwordSetupActionLabel }}
 					</NcButton>
 				</div>
-				<div v-else-if="needIdentificationDocuments" class="no-identification-warning">
-					<Documents :sign-request-uuid="signRequestUuid" />
-				</div>
 				<div v-else-if="hasBlockingSignError" class="sign-blocked-warning">
 					<p>
 						<!-- TRANSLATORS Shown after a non-retriable certificate validation failure. "Signing is blocked" means the signer cannot continue now and must resolve the certificate issue first. -->
@@ -155,17 +155,17 @@
 				:model-value="showExternalSigning ? 'external' : 'libresign'"
 				:label="t('libresign', 'Choose how to sign this document')"
 				class="external-signing-option"
-				@update:modelValue="showExternalSigning = $event === 'external'">
-				<NcCheckboxRadioSwitch name="signing-path" value="libresign">
+				@update:modelValue="selectSigningPath">
+				<NcCheckboxRadioSwitch name="signing-path" value="libresign" :disabled="externalSubmissionLocked">
 					<!-- TRANSLATORS This option uses the existing LibreSign signing process and one final signature. -->
 					{{ t('libresign', 'Sign with LibreSign') }}
 				</NcCheckboxRadioSwitch>
-				<NcCheckboxRadioSwitch name="signing-path" value="external">
+				<NcCheckboxRadioSwitch name="signing-path" value="external" :disabled="externalSubmissionLocked">
 					<!-- TRANSLATORS Alternative signing path using a certificate provided by a separate signing service. -->
 					{{ t('libresign', 'Use a certificate from a signing service') }}
 				</NcCheckboxRadioSwitch>
 			</NcRadioGroup>
-			<NcNoteCard v-if="requestedSigningMode === 'external_certificate' && !externalSigningUiAllowed" type="warning">
+			<NcNoteCard v-if="requestedSigningMode === 'external_certificate' && !externalSigningUiAllowed && !needIdentificationDocuments && !externalSubmissionLocked" type="warning">
 				<!-- TRANSLATORS The recipient must not fall back to an unapproved local signature if remote signing is unavailable. -->
 				{{ t('libresign', 'This request requires a digital certificate from a signing service. Signing is not available here right now. Contact the sender.') }}
 			</NcNoteCard>
@@ -177,6 +177,7 @@
 				:bound-masked-email="signMethodsStore.blurredEmail()"
 				:existing-email-code="String(signMethodsStore.settings.emailToken?.token ?? '')"
 				:bound-identities="boundSignerIdentities"
+				@submission-lock="externalSubmissionLocked = $event"
 				@signed="onExternalSigned" />
 		</div>
 		<NcDialog
@@ -761,6 +762,7 @@ const canCreateSignature = computed(() => {
 const ableToSign = computed(() => signStore.ableToSign)
 const hasBlockingSignError = computed(() => signStore.errors.some((error) => Number(error?.code) === NON_RETRIABLE_SIGN_ERROR_CODE))
 const showExternalSigning = ref(false)
+const externalSubmissionLocked = ref(false)
 const currentSigningRecipient = computed(() => {
 	const signers = signStore.document?.signers ?? []
 	return signers.find(candidate => candidate.sign_request_uuid === signRequestUuid.value)
@@ -783,10 +785,17 @@ const externalSigningUiAllowed = computed(() => !isApprovalRoute.value
 	&& !hasBlockingSignError.value
 	&& requestedSigningMode.value !== 'libresign'
 	&& hasBoundSigningIdentity.value)
-const externalSigningActive = computed(() => externalSigningUiAllowed.value
-	&& (requestedSigningMode.value === 'external_certificate' || showExternalSigning.value))
+const externalSigningActive = computed(() => externalSubmissionLocked.value || (externalSigningUiAllowed.value
+	&& (requestedSigningMode.value === 'external_certificate' || showExternalSigning.value)))
+
+function selectSigningPath(path: string) {
+	if (!externalSubmissionLocked.value) {
+		showExternalSigning.value = path === 'external'
+	}
+}
 
 function onExternalSigned(payload: { signRequestUuid: string }) {
+	externalSubmissionLocked.value = false
 	showExternalSigning.value = false
 	sidebarStore.hideSidebar()
 	emit('signed', payload)
@@ -1114,6 +1123,9 @@ function proceedWithSigning() {
 }
 
 function executeSigningAction(action: string) {
+	if (requestedSigningMode.value === 'external_certificate' || externalSigningActive.value || needIdentificationDocuments.value) {
+		return
+	}
 	ensureServices()
 	signStore.clearSigningErrors()
 
@@ -1179,6 +1191,7 @@ watch(signRequestUuid, (newUuid, oldUuid) => {
 		signStore.clearSigningErrors()
 		showManagePassword.value = false
 		signPassword.value = ''
+		externalSubmissionLocked.value = false
 		showExternalSigning.value = false
 	}
 })

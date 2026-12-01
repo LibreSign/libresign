@@ -395,6 +395,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
 	(e: 'signed', payload: { signRequestUuid: string }): void
+	(e: 'submission-lock', locked: boolean): void
 }>()
 
 // TRANSLATORS Label for the email address bound to the invitation; it must match the signer being verified.
@@ -440,8 +441,8 @@ const verificationCodeLabel = computed(() => identityMethod.value === 'email'
 	? t('libresign', 'Code from your email')
 	: t('libresign', 'Verification code'))
 const emailAddress = ref('')
-const verificationCode = ref(props.existingEmailCode)
-const codeRequested = ref(props.existingEmailCode !== '')
+const verificationCode = ref('')
+const codeRequested = ref(false)
 watch(identityChoices, choices => {
 	if (!choices.some(choice => choice.method === identityMethod.value)) {
 		identityMethod.value = choices[0]?.method ?? ''
@@ -461,21 +462,26 @@ const selectedProfile = ref<'pdf-basic' | 'pades-baseline-b'>('pades-baseline-b'
 const syntheticOnly = ref(false)
 const session = ref<ExternalSigningSession | null>(null)
 const mustRefreshBeforeContinue = ref(false)
+// Keep the parent from discarding a submitted operation during reauthorization.
+const submissionUnresolved = ref(false)
+let signedNotified = false
+watch(submissionUnresolved, locked => emit('submission-lock', locked), { flush: 'sync' })
 let requestGeneration = 0
 let attemptId = ''
 
 const selectedIdentity = computed(() => identityChoices.value.find(choice => choice.method === identityMethod.value))
 // The native email token may also belong to an account identity. Only use
 // its confirmation data when it refers to the selected email factor.
-const nativeEmailMatchesIdentity = computed(() => props.emailMethod === 'email'
+const nativeEmailMatchesIdentity = computed(() => selectedIdentity.value?.method === 'email'
+	&& props.emailMethod === 'email'
 	&& Boolean(props.boundEmailHash)
-	&& (!selectedIdentity.value?.hashOfEmail || selectedIdentity.value.hashOfEmail === props.boundEmailHash))
+	&& (selectedIdentity.value.hashOfEmail || md5(selectedIdentity.value.value.toLowerCase())) === props.boundEmailHash)
 const emailHash = computed(() => selectedIdentity.value?.hashOfEmail
 	|| (nativeEmailMatchesIdentity.value ? props.boundEmailHash : ''))
 const maskedEmail = computed(() => (nativeEmailMatchesIdentity.value ? props.boundMaskedEmail : '')
 	|| selectedIdentity.value?.maskedValue || '')
 const emailIsBound = computed(() => Boolean(emailHash.value))
-const canChangeEmail = computed(() => !emailIsBound.value && !props.existingEmailCode)
+const canChangeEmail = computed(() => !emailIsBound.value && !nativeEmailMatchesIdentity.value)
 const emailMatchesRequest = computed(() => identityMethod.value === 'email'
 	&& /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailAddress.value.trim())
 	&& Boolean(emailHash.value)
@@ -570,20 +576,23 @@ function resetSigningContext() {
 	attemptId = ''
 }
 
+watch(() => props.signRequestUuid, () => {
+	submissionUnresolved.value = false
+	signedNotified = false
+})
 watch([() => props.signRequestUuid, () => props.emailMethod, () => props.boundEmailHash, () => props.boundIdentities], () => {
 	resetSigningContext()
 	emailAddress.value = ''
 	codeRequested.value = false
 	verificationCode.value = ''
 })
-watch(identityMethod, method => {
+watch(identityMethod, () => {
 	resetSigningContext()
-	const existingEmailCode = method === 'email' ? props.existingEmailCode : ''
-	verificationCode.value = existingEmailCode
-	codeRequested.value = existingEmailCode !== ''
+	verificationCode.value = ''
+	codeRequested.value = false
 })
-watch(() => props.existingEmailCode, code => {
-	if (identityMethod.value === 'email' && code) {
+watch([nativeEmailMatchesIdentity, () => props.existingEmailCode], ([matches, code]) => {
+	if (matches && code) {
 		verificationCode.value = code
 		codeRequested.value = true
 	}
@@ -610,9 +619,16 @@ async function execute<T>(action: SigningAction, callback: () => Promise<T>, onS
 	} catch (error: unknown) {
 		if (current === requestGeneration) {
 			// Never display raw provider responses: they might contain signing secrets.
+			if (action === 'prepare') {
+				mustRefreshBeforeContinue.value = true
+			}
 			const status = (error as { response?: { status?: number } } | null)?.response?.status
 			switch (status) {
 			case 403:
+				if ((action === 'status' || action === 'sign') && identityMethod.value !== 'account') {
+					identityAuthorized.value = false
+					codeRequested.value = false
+				}
 				// TRANSLATORS Signer authorization failed or the verification code has expired.
 				errorMessage.value = t('libresign', 'We could not confirm your identity. Check your details or request a new code.')
 				break
@@ -696,7 +712,7 @@ async function loadIntegrations() {
 		identityAuthorized.value = true
 		integrations.value = overview.integrations
 		syntheticOnly.value = selection?.syntheticOnly ?? overview.syntheticOnly
-		session.value = selection?.session ?? overview.session
+		applySession(selection?.session ?? overview.session, true)
 		if (overview.session) {
 			selectedIntegrationId.value = overview.session.integrationId
 		} else if (selection && providerId) {
@@ -733,9 +749,28 @@ async function loadCredentials() {
 			credentialsLoaded.value = true
 			syntheticOnly.value = result.syntheticOnly
 			selectedCredentialId.value = result.credentials.length === 1 ? result.credentials[0].id : ''
-			session.value = result.session
+			applySession(result.session, true)
 		}
 	})
+}
+
+function applySession(result: ExternalSigningSession | null, publicationConfirmed: boolean) {
+	session.value = result
+	if (!result) {
+		return
+	}
+	const state = result.status
+	if (state === 'completed' && publicationConfirmed) {
+		submissionUnresolved.value = false
+		if (!signedNotified) {
+			signedNotified = true
+			emit('signed', { signRequestUuid: props.signRequestUuid })
+		}
+	} else if (['expired', 'rejected', 'failed'].includes(state)) {
+		submissionUnresolved.value = false
+	} else if (['signing_pending', 'uncertain', 'signature_received', 'completing', 'completed', 'authorization_pending'].includes(state)) {
+		submissionUnresolved.value = true
+	}
 }
 
 async function startSigning() {
@@ -754,9 +789,6 @@ async function startSigning() {
 		() => startExternalSigning(identity, integration, credential, attemptId, selectedProfile.value),
 		(result) => { session.value = result },
 	)
-	if (errorMessage.value) {
-		mustRefreshBeforeContinue.value = true
-	}
 }
 
 async function continueSigning() {
@@ -768,11 +800,9 @@ async function continueSigning() {
 	// A timed-out HTTP response does not imply a failed remote signature.
 	// Require an explicit server-side status read before offering continue.
 	mustRefreshBeforeContinue.value = true
+	submissionUnresolved.value = true
 	await execute('sign', () => continueExternalSigning(identity, sessionId), (result) => {
-		session.value = result.session
-		if (result.publication?.status === 'completed' && result.session.status === 'completed') {
-			emit('signed', { signRequestUuid: props.signRequestUuid })
-		}
+		applySession(result.session, result.publication?.status === 'completed')
 		mustRefreshBeforeContinue.value = false
 	})
 }
@@ -783,7 +813,10 @@ async function refreshSession() {
 	}
 	const identity = authorizedIdentity()
 	await execute('status', () => statusExternalSigning(identity), (result) => {
-		session.value = result
+		if (!result && session.value && !submissionUnresolved.value) {
+			attemptId = ''
+		}
+		applySession(result, true)
 		mustRefreshBeforeContinue.value = false
 	})
 }

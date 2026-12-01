@@ -9,6 +9,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
 import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../../../constants.js'
+import { useIdentificationDocumentStore } from '../../../../store/identificationDocument.js'
 import { useSignMethodsStore } from '../../../../store/signMethods.js'
 import { useSignStore } from '../../../../store/sign.js'
 import Sign from '../../../../views/SignPDF/_partials/Sign.vue'
@@ -189,9 +190,10 @@ describe('Sign.vue approval labels and signing methods', () => {
 			{ documentId: 42 },
 		)
 	})
-	it('requires external certificate without offering local signing when the sender made it mandatory', async () => {
+	it.each([false, true])('requires external certificate and respects identity document prerequisites (identification needed: %s)', async (needsDocuments) => {
 		setActivePinia(createPinia())
 		const signStore = useSignStore()
+		useIdentificationDocumentStore().setEnabled(needsDocuments)
 		const signMethodsStore = useSignMethodsStore()
 		const uuid = 'bound-sign-request'
 		signStore.document = {
@@ -213,11 +215,12 @@ describe('Sign.vue approval labels and signing methods', () => {
 		currentRoute.params.uuid = uuid
 		currentRoute.query = {}
 		currentRoute.path = `/f/sign/${uuid}/pdf`
-		wrapper = mount(Sign, { global: { stubs: { ExternalSigning: true, CreatePassword: true, UploadCertificate: true } } })
+		wrapper = mount(Sign, { global: { stubs: { ExternalSigning: true, Documents: true, CreatePassword: true, UploadCertificate: true } } })
 		await flushPromises()
-		expect(wrapper.find('section.external-signing, external-signing-stub').exists()).toBe(true)
+		expect(wrapper.find('section.external-signing, external-signing-stub').exists()).toBe(!needsDocuments)
+		expect(wrapper.find('.no-identification-warning').exists()).toBe(needsDocuments)
 		expect(wrapper.find('input[name="signing-path"]').exists()).toBe(false)
-		expect(wrapper.findAll('button').some(button => button.text().trim() === 'Sign')).toBe(false)
+		expect(wrapper.findAll('button').some(button => button.text().trim() === 'Sign document')).toBe(false)
 	})
 
 	it.each([
@@ -268,9 +271,17 @@ describe('Sign.vue approval labels and signing methods', () => {
 		const signingPathOptions = wrapper.findAll('input[type="radio"][name="signing-path"]')
 		expect(signingPathOptions).toHaveLength(available ? 2 : 0)
 		if (available) {
+			expect(wrapper.findAll('button').some(button => button.text().trim() === 'Sign document')).toBe(true)
 			expect(wrapper.find('section.external-signing, external-signing-stub').exists()).toBe(false)
 			await wrapper.find('input[value="external"][name="signing-path"]').setValue()
 			expect(wrapper.find('section.external-signing, external-signing-stub').exists()).toBe(true)
+			const external = wrapper.findComponent({ name: 'ExternalSigning' })
+			external.vm.$emit('submission-lock', true)
+			await flushPromises()
+			expect(wrapper.find('input[value="libresign"][name="signing-path"]').attributes('disabled')).toBeDefined()
+			expect(wrapper.find('section.external-signing, external-signing-stub').exists()).toBe(true)
+			external.vm.$emit('submission-lock', false)
+			await flushPromises()
 			await wrapper.find('input[value="libresign"][name="signing-path"]').setValue()
 			expect(wrapper.find('section.external-signing, external-signing-stub').exists()).toBe(false)
 		}
