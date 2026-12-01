@@ -82,6 +82,9 @@ async function saveSystemRule(page: Page, ruleDialog: Locator): Promise<Record<s
 		saveButton.click(),
 	])
 	expect(response.status()).toBe(200)
+	// The compound POST is followed by preference cleanup and an effective-policy
+	// refresh. The editor closes only after that entire save flow succeeds.
+	await expect(ruleDialog).toBeHidden({ timeout: 20000 })
 
 	return (response.request().postDataJSON() as { values?: Record<string, unknown> }).values
 }
