@@ -3,15 +3,17 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { getContainer, runExec, runOcc } from '@nextcloud/e2e-test-server/docker'
-import { execFileSync } from 'node:child_process'
+import { runExec, runOcc } from '@nextcloud/e2e-test-server/docker'
+import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { chmod, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import process from 'node:process'
+import { promisify } from 'node:util'
 
 const root = resolve('.cache/libresign-playwright-binaries')
 const app = 'apps-writable/libresign'
+const execFileAsync = promisify(execFile)
 
 // A test-only cache: never copy the instance database, signing certificates
 // or the local development private key. The installer validates the restored
@@ -37,9 +39,22 @@ export async function prepareBinaryCache(branch) {
 	return path
 }
 
-async function getPaths() {
-	const { stdout: id } = await runOcc(['config:system:get', 'instanceid'])
-	const { stdout: machine } = await runExec(['uname', '-m'])
+function commands(container, signal) {
+	return {
+		exec: (command, options = {}) => {
+			signal.throwIfAborted()
+			return runExec(command, { ...options, container })
+		},
+		occ: (command, options = {}) => {
+			signal.throwIfAborted()
+			return runOcc(command, { ...options, container })
+		},
+	}
+}
+
+async function getPaths({ exec, occ }) {
+	const { stdout: id } = await occ(['config:system:get', 'instanceid'])
+	const { stdout: machine } = await exec(['uname', '-m'])
 	const instanceId = id.trim()
 	const architecture = machine.trim()
 	if (!/^[a-z0-9]+$/i.test(instanceId) || !['x86_64', 'aarch64'].includes(architecture)) {
@@ -59,42 +74,45 @@ export const binaryCacheProbe = [
 	'test "$#" -eq 1 && test -f "$1" && test ! -L "$1" && test -x "$1"',
 ].join('\n')
 
-export async function restoreBinaryCache() {
-	const { architecture, target } = await getPaths()
+export async function restoreBinaryCache(container, signal) {
+	const { exec, occ } = commands(container, signal)
+	const { architecture, target } = await getPaths({ exec, occ })
 	const cache = 'libresign-binary-cache'
 	const manifestNames = ['linux-java', 'jsignpdf', 'pdftk'].map((resource) => 'install-' + architecture + '-' + resource + '.json')
 	const files = ['complete', 'root.crt', ...manifestNames]
-	const probe = await runExec(['sh', '-ec', binaryCacheProbe, 'sh', cache, ...files], { failOnError: false })
+	const probe = await exec(['sh', '-ec', binaryCacheProbe, 'sh', cache, ...files], { failOnError: false })
 	if (probe.exitCode !== 0) {
 		return false
 	}
-	await runExec(['mkdir', '-p', target, app + '/build/tools/certificates/local'])
-	await runExec(['cp', '-a', '--no-preserve=ownership', cache + '/payload/.', target])
-	await runExec(['cp', ...manifestNames.map((file) => cache + '/' + file), app + '/appinfo/'])
-	await runExec(['cp', cache + '/root.crt', app + '/build/tools/certificates/local/root.crt'])
+	await exec(['mkdir', '-p', target, app + '/build/tools/certificates/local'])
+	await exec(['cp', '-a', '--no-preserve=ownership', cache + '/payload/.', target])
+	await exec(['cp', ...manifestNames.map((file) => cache + '/' + file), app + '/appinfo/'])
+	await exec(['cp', cache + '/root.crt', app + '/build/tools/certificates/local/root.crt'])
 	// Restored app-data files were written outside the Nextcloud filesystem API.
-	await runOcc(['files:scan-app-data'])
+	await occ(['files:scan-app-data'])
 	process.stdout.write('Restored LibreSign binary payload cache\n')
 	return true
 }
 
-export async function saveBinaryCache(path) {
-	const { architecture, target } = await getPaths()
-	const { stdout } = await runExec(['mktemp', '-d', '/tmp/libresign-binaries.XXXXXX'])
+export async function saveBinaryCache(path, container, signal) {
+	const { exec, occ } = commands(container, signal)
+	const { architecture, target } = await getPaths({ exec, occ })
+	const { stdout } = await exec(['mktemp', '-d', '/tmp/libresign-binaries.XXXXXX'])
 	const staging = stdout.trim()
 	const destination = await mkdtemp(resolve(root, 'staging-'))
 	try {
-		await runExec(['mkdir', '-p', staging + '/payload/linux'])
-		await runExec(['cp', '-a', target + '/linux/java', staging + '/payload/linux/'])
-		await runExec(['cp', '-a', target + '/jsignpdf', target + '/pdftk', staging + '/payload/'])
-		await runExec(['cp', ...['linux-java', 'jsignpdf', 'pdftk'].map((resource) => app + '/appinfo/install-' + architecture + '-' + resource + '.json'), staging + '/'])
-		await runExec(['cp', app + '/build/tools/certificates/local/root.crt', staging + '/root.crt'])
+		await exec(['mkdir', '-p', staging + '/payload/linux'])
+		await exec(['cp', '-a', target + '/linux/java', staging + '/payload/linux/'])
+		await exec(['cp', '-a', target + '/jsignpdf', target + '/pdftk', staging + '/payload/'])
+		await exec(['cp', ...['linux-java', 'jsignpdf', 'pdftk'].map((resource) => app + '/appinfo/install-' + architecture + '-' + resource + '.json'), staging + '/'])
+		await exec(['cp', app + '/build/tools/certificates/local/root.crt', staging + '/root.crt'])
 		// docker cp cannot see the data tmpfs directly; the snapshot lives in
 		// the container filesystem and contains only the dependency payloads.
-		execFileSync('docker', [
+		await execFileAsync('docker', [
 			'--host', 'unix://' + (process.env.DOCKER_SOCKET ?? '/var/run/docker.sock'),
-			'cp', getContainer().id + ':' + staging + '/.', destination,
-		], { stdio: 'inherit' })
+			'cp', container.id + ':' + staging + '/.', destination,
+		], { signal, maxBuffer: 1024 * 1024 })
+		signal.throwIfAborted()
 		await chmod(destination, 0o755)
 		await writeFile(resolve(destination, 'complete'), 'v1\n')
 		if (await realpath(path) !== path) {
@@ -105,6 +123,8 @@ export async function saveBinaryCache(path) {
 		process.stdout.write('Saved LibreSign binary payload cache\n')
 	} finally {
 		await rm(destination, { recursive: true, force: true })
-		await runExec(['rm', '-rf', staging])
+		if (!signal.aborted) {
+			await exec(['rm', '-rf', staging])
+		}
 	}
 }
