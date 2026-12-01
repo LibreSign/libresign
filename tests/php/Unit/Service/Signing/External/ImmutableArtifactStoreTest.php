@@ -8,12 +8,23 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Unit\Service\Signing\External;
 
+use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signing\External\ImmutableArtifactStore;
+use OCA\Libresign\Service\Signing\External\PublicationArtifact;
+use OCA\Libresign\Service\Signing\External\SessionStore;
+use OCA\Libresign\Service\Signing\ExternalIntegrationSecrets;
+use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
+use OCP\DB\IResult;
+use OCP\DB\QueryBuilder\IExpressionBuilder;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\File;
 use OCP\Files\Folder;
+use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\IUserSession;
 use OCP\Lock\ILockingProvider;
+use OCP\Security\ICrypto;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ImmutableArtifactStoreTest extends TestCase {
@@ -97,6 +108,136 @@ final class ImmutableArtifactStoreTest extends TestCase {
 			$source, self::SESSION, 23, 42, 'signed bytes', hash('sha256', 'signed bytes'), null, static function (): void {
 			},
 		);
+	}
+
+	/** @return array<string, array{string, bool}> */
+	public static function journalFailures(): array {
+		return [
+			'initial journal read failed' => ['read', true],
+			'transaction did not begin' => ['begin', true],
+			'journal write rolled back' => ['audit', true],
+			'journal rollback failed' => ['rollback', false],
+			'commit outcome unknown' => ['commit', false],
+			'read after successful commit failed' => ['read-after-commit', false],
+		];
+	}
+
+	#[DataProvider('journalFailures')]
+	public function testStagingCleanupDependsOnDurableJournalOutcome(string $phase, bool $shouldDelete): void {
+		$failure = new \RuntimeException('Database failure: ' . $phase);
+		$sessions = $this->sessionsWithJournalFailure($phase, $failure);
+		$folder = $this->createMock(Folder::class);
+		$folder->method('getId')->willReturn(31);
+		$source = $this->createMock(File::class);
+		$owner = $this->createMock(IUser::class);
+		$owner->method('getUID')->willReturn('owner');
+		$source->method('getOwner')->willReturn($owner);
+		$source->method('getName')->willReturn('source.pdf');
+		$source->method('getParent')->willReturn($folder);
+		$userSession = $this->createMock(IUserSession::class);
+		$userSession->method('getUser')->willReturn($owner);
+
+		$stagingName = null;
+		$staged = $this->createMock(File::class);
+		$staged->method('getId')->willReturn(72);
+		$staged->method('getOwner')->willReturn($owner);
+		$staged->method('getParent')->willReturn($folder);
+		$staged->method('getContent')->willReturn('signed bytes');
+		$staged->method('hash')->with('sha256')->willReturn(hash('sha256', 'signed bytes'));
+		$staged->method('getName')->willReturnCallback(static function () use (&$stagingName): string {
+			return (string)$stagingName;
+		});
+		$staged->expects($shouldDelete ? $this->once() : $this->never())->method('delete');
+		$staged->expects($this->never())->method('move');
+		$folder->method('nodeExists')->willReturnCallback(static function (string $name) use (&$stagingName): bool {
+			return $name === $stagingName;
+		});
+		$folder->method('get')->willReturnCallback(static function (string $name) use (&$stagingName, $staged): File {
+			self::assertSame($stagingName, $name);
+			return $staged;
+		});
+		$folder->method('getFirstNodeById')->with(72)->willReturn($staged);
+		$folder->expects($this->once())->method('newFile')->willReturnCallback(
+			static function (string $name, string $content) use (&$stagingName, $staged): File {
+				self::assertStringStartsWith('.libresign-csc-', $name);
+				self::assertSame('signed bytes', $content);
+				$stagingName = $name;
+				return $staged;
+			},
+		);
+		$locking = $this->createMock(ILockingProvider::class);
+		$locking->expects($this->once())->method('releaseLock');
+		try {
+			(new ImmutableArtifactStore($userSession, $locking))->ensure(
+				$source, self::SESSION, 23, 42, 'signed bytes', hash('sha256', 'signed bytes'), null,
+				static function (PublicationArtifact $artifact) use ($sessions): void {
+					$sessions->recordPublicationArtifact(self::SESSION, 'sign-request:42', 7, $artifact);
+				},
+			);
+			self::fail('Journal recording must propagate the database error');
+		} catch (\RuntimeException $e) {
+			self::assertSame($failure, $e);
+		}
+	}
+
+	private function sessionsWithJournalFailure(string $phase, \RuntimeException $failure): SessionStore {
+		$db = $this->createMock(IDBConnection::class);
+		$qb = $this->createMock(IQueryBuilder::class);
+		$db->method('getQueryBuilder')->willReturn($qb);
+		foreach (['select', 'from', 'where', 'andWhere', 'update', 'set', 'insert', 'values'] as $method) {
+			$qb->method($method)->willReturnSelf();
+		}
+		$expression = $this->createMock(IExpressionBuilder::class);
+		$expression->method('eq')->willReturn('condition');
+		$qb->method('expr')->willReturn($expression);
+		$qb->method('createNamedParameter')->willReturn(':parameter');
+		$qb->method('createFunction')->willReturn('revision + 1');
+		$result = $this->createMock(IResult::class);
+		$result->method('fetchAssociative')->willReturn([
+			'public_id' => self::SESSION,
+			'actor_id' => 'sign-request:42',
+			'revision' => 7,
+			'status' => 'completing',
+			'publication_artifact' => null,
+		]);
+		$reads = 0;
+		$qb->method('executeQuery')->willReturnCallback(
+			static function () use ($phase, $failure, $result, &$reads): IResult {
+				$reads++;
+				if ($phase === 'read' || ($phase === 'read-after-commit' && $reads > 1)) {
+					throw $failure;
+				}
+				return $result;
+			},
+		);
+		$db->method('beginTransaction')->willReturnCallback(static function () use ($phase, $failure): void {
+			if ($phase === 'begin') {
+				throw $failure;
+			}
+		});
+		$writes = 0;
+		$qb->method('executeStatement')->willReturnCallback(
+			static function () use ($phase, $failure, &$writes): int {
+				$writes++;
+				if ($writes === 3 && in_array($phase, ['audit', 'rollback'], true)) {
+					throw $phase === 'audit' ? $failure : new \RuntimeException('Audit failed before rollback');
+				}
+				return 1;
+			},
+		);
+		$db->method('commit')->willReturnCallback(static function () use ($phase, $failure): void {
+			if ($phase === 'commit') {
+				throw $failure;
+			}
+		});
+		$db->method('rollBack')->willReturnCallback(static function () use ($phase, $failure): void {
+			if ($phase === 'rollback') {
+				throw $failure;
+			}
+		});
+		$crypto = $this->createMock(ICrypto::class);
+		return new SessionStore($db, $crypto, $this->createMock(ExperimentalFeaturesService::class),
+			new ExternalIntegrationStore($db, new ExternalIntegrationSecrets($crypto)));
 	}
 
 }

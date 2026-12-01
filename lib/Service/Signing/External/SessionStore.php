@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Signing\External;
 
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
+use OCA\Libresign\Exception\PublicationArtifactNotRecordedException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signature\PreparedExternalOperation;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
@@ -201,25 +202,46 @@ final class SessionStore {
 	}
 
 	/**
-	 * Persist the staged node identity before the filesystem move. Bump the
-	 * revision so a competing terminal transition cannot commit this artifact.
+	 * Persist the freshly staged node identity before the filesystem move. Bump
+	 * the revision so a competing terminal transition cannot commit this artifact.
 	 *
+	 * @throws PublicationArtifactNotRecordedException Only when no journal
+	 *                                                 write was attempted or the transaction was successfully rolled back
+	 *                                                 before attempting commit. Any other exception leaves the outcome unknown.
 	 * @return array<string, int|string>
 	 */
 	public function recordPublicationArtifact(string $id, string $actorId, int $expectedRevision, PublicationArtifact $artifact): array {
-		$row = $this->load($id, $actorId);
-		if ($row['status'] !== SessionState::COMPLETING->value || $row['publication_artifact'] !== null) {
-			throw new ExternalSigningRevisionConflictException('Publication artifact already recorded or session closed');
+		$enteredTransaction = false;
+		try {
+			$row = $this->load($id, $actorId);
+			if ($row['status'] !== SessionState::COMPLETING->value || $row['publication_artifact'] !== null) {
+				throw new ExternalSigningRevisionConflictException('Publication artifact already recorded or session closed');
+			}
+			$this->atomic(function () use ($id, $row, $actorId, $expectedRevision, $artifact, &$enteredTransaction): void {
+				$enteredTransaction = true;
+				try {
+					$this->assertRevisionAndBump($row, $expectedRevision, $actorId);
+					$qb = $this->db->getQueryBuilder();
+					$qb->update(self::TABLE)
+						->set('publication_artifact', $qb->createNamedParameter(json_encode($artifact, JSON_THROW_ON_ERROR)))
+						->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+						->executeStatement();
+					$this->audit($id, $actorId, 'publication_artifact_recorded');
+				} catch (\Throwable $e) {
+					// TTransactional rethrows this marker only after rollback.
+					// A rollback failure replaces it with the database error.
+					throw new PublicationArtifactNotRecordedException($e);
+				}
+			}, $this->db);
+		} catch (\Throwable $e) {
+			if (!$enteredTransaction) {
+				// Initial read, precondition or transaction start failed.
+				throw new PublicationArtifactNotRecordedException($e);
+			}
+			// A commit or rollback error is not proof that the journal is absent.
+			throw $e;
 		}
-		$this->atomic(function () use ($id, $row, $actorId, $expectedRevision, $artifact): void {
-			$this->assertRevisionAndBump($row, $expectedRevision, $actorId);
-			$qb = $this->db->getQueryBuilder();
-			$qb->update(self::TABLE)
-				->set('publication_artifact', $qb->createNamedParameter(json_encode($artifact, JSON_THROW_ON_ERROR)))
-				->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
-				->executeStatement();
-			$this->audit($id, $actorId, 'publication_artifact_recorded');
-		}, $this->db);
+		// A read failure after committing must also retain the recorded node.
 		return $this->get($id, $actorId);
 	}
 

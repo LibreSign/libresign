@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
+use OCA\Libresign\Exception\PublicationArtifactNotRecordedException;
 use OCP\Files\File as NextcloudFile;
 use OCP\Files\Folder;
 use OCP\IUserSession;
@@ -64,7 +65,7 @@ final class ImmutableArtifactStore {
 				// A crash after the journal commit can be recovered by node ID,
 				// regardless of whether the final rename took place.
 				$stagingName = '.libresign-csc-' . bin2hex(random_bytes(16)) . '.pdf';
-				$recorded = false;
+				$retainStaging = false;
 				try {
 					$staged = $folder->newFile($stagingName, $content);
 					if (!hash_equals($hash, hash('sha256', $staged->getContent()))) {
@@ -72,14 +73,22 @@ final class ImmutableArtifactStore {
 					}
 					$journal = new PublicationArtifact($staged->getId(), $folder->getId(),
 						$staged->getOwner()->getUID(), $stagingName, $filename, $hash);
-					$recorded = true;
-					$record($journal);
+					$retainStaging = true;
+					try {
+						$record($journal);
+					} catch (PublicationArtifactNotRecordedException $e) {
+						$retainStaging = false;
+						// Preserve the controller's original conflict/error mapping.
+						throw $e->getPrevious() ?? $e;
+					}
 					return $this->resumeArtifact($folder, $journal, $filename, $hash);
 				} finally {
-					// Once recorded, retain the verified node for recovery or
-					// explicit operator cleanup. Never delete it by name.
-					if (!$recorded && $folder->nodeExists($stagingName)) {
-						$folder->get($stagingName)->delete();
+					// Preserve the node when the journal may have committed.
+					if (!$retainStaging && $folder->nodeExists($stagingName)) {
+						$node = $folder->get($stagingName);
+						if ($journal === null || ($node instanceof NextcloudFile && $journal->matches($node))) {
+							$node->delete();
+						}
 					}
 				}
 			} finally {
