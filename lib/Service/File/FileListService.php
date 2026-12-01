@@ -32,6 +32,7 @@ use OCA\Libresign\Service\SignatureRejection\RejectionViewer;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionVisibilityService;
 use OCA\Libresign\Service\SignerGeolocation\SignerGeolocationMetadataValidator;
 use OCA\Libresign\Service\SignerGeolocation\SignerGeolocationPolicyService;
+use OCA\Libresign\Service\Signing\PublicSigningIdentityPresenter;
 use OCA\Libresign\Service\Signing\RequestedSigningMethod;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\Entity;
@@ -147,7 +148,7 @@ class FileListService {
 		$identifyMethods = $this->signRequestMapper->getIdentifyMethodsFromSigners($signers);
 		$visibleElements = $this->signRequestMapper->getVisibleElementsFromSigners($signers);
 
-		return $this->formatSingleFileData(
+		$formatted = $this->formatSingleFileData(
 			$file,
 			$signers,
 			$identifyMethods,
@@ -155,6 +156,7 @@ class FileListService {
 			null,
 			$currentSignRequest?->getId(),
 		);
+		return $currentSignRequest === null ? $formatted : PublicSigningIdentityPresenter::redactValidationResponse($formatted, RequestedSigningMethod::forRequest($currentSignRequest));
 	}
 
 	/**
@@ -210,7 +212,7 @@ class FileListService {
 			);
 		}
 
-		return $formatted;
+		return $currentSignRequest === null ? $formatted : PublicSigningIdentityPresenter::redactEnvelopeFiles($formatted, RequestedSigningMethod::forRequest($currentSignRequest));
 	}
 
 	/**

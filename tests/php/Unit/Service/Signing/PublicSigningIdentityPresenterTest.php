@@ -74,13 +74,14 @@ final class PublicSigningIdentityPresenterTest extends TestCase {
 		];
 		$response = [
 			'signers' => [$signer],
-			'files' => [['id' => 20, 'signers' => [$signer]]],
+			'files' => [['id' => 20, 'signers' => [$signer], 'files' => [['id' => 21, 'signers' => [$signer]]]]],
 		];
 
 		$result = PublicSigningIdentityPresenter::redactValidationResponse($response, RequestedSigningMethod::SIGNER_CHOICE);
 
 		self::assertSame('', $result['signers'][0]['identifyMethods'][0]['value']);
 		self::assertSame('', $result['files'][0]['signers'][0]['identifyMethods'][0]['value']);
+		self::assertSame('', $result['files'][0]['files'][0]['signers'][0]['identifyMethods'][0]['value']);
 		self::assertStringNotContainsString('guest@example.org', json_encode($result, JSON_THROW_ON_ERROR));
 	}
 

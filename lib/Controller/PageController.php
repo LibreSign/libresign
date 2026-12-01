@@ -705,6 +705,9 @@ class PageController extends AEnvironmentPageAwareController {
 			->toArray();
 
 		$fileInfo = $this->validationEffectivePolicyService->appendEffectivePolicies($fileInfo);
+		if ($signRequest !== null) {
+			$fileInfo = PublicSigningIdentityPresenter::redactValidationResponse($fileInfo, RequestedSigningMethod::forRequest($signRequest));
+		}
 
 		$this->initialState->provideInitialState(
 			'effective_policies',

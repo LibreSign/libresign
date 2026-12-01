@@ -59,9 +59,7 @@ final class PublicSigningIdentityPresenter {
 			return $files;
 		}
 		foreach ($files as &$file) {
-			if (is_array($file['signers'] ?? null)) {
-				$file['signers'] = self::redactSigners($file['signers'], $requestedMethod);
-			}
+			$file = self::redactValidationResponse($file, $requestedMethod);
 		}
 		unset($file);
 		return $files;
