@@ -115,11 +115,6 @@ async function enableEnvelopeScenario(request: APIRequestContext) {
 	}))
 }
 
-function findSigner(files: OcsEnvelopeChildFile[] | undefined, scenario: EnvelopeSigningScenario) {
-	return files?.[0]?.signers?.find((signer) => {
-		return signer.email === scenario.signerEmail || signer.displayName === scenario.signerName
-	})
-}
 
 async function createEnvelopeWithVisibleSignatureRequirement(
 	request: APIRequestContext,
@@ -144,20 +139,21 @@ async function createEnvelopeWithVisibleSignatureRequirement(
 	})
 
 	const envelope = createResponse.ocs.data
-	const targetFile = envelope.files?.[0]
-	const targetSigner = findSigner(envelope.files, scenario)
-
-	if (!envelope.uuid || !targetFile?.id || !targetSigner?.signRequestId) {
-		throw new Error('Failed to create envelope payload for issue #7344 e2e test')
+	if (!envelope.uuid || envelope.files?.length !== 2) {
+		throw new Error('Expected an envelope containing two PDFs')
 	}
 
-	await requestLibreSignApiAsAdmin(request, 'PATCH', '/request-signature', {
-		uuid: envelope.uuid,
-		status: 1,
-		visibleElements: [{
+	const visibleElements = envelope.files.map((file) => {
+		const signer = file.signers?.find(signer =>
+			signer.email === scenario.signerEmail || signer.displayName === scenario.signerName,
+		)
+		if (!file.id || !signer?.signRequestId) {
+			throw new Error('Missing file or signer ID in envelope response')
+		}
+		return {
 			type: 'signature',
-			fileId: targetFile.id,
-			signRequestId: targetSigner.signRequestId,
+			fileId: file.id,
+			signRequestId: signer.signRequestId,
 			coordinates: {
 				page: 1,
 				left: 32,
@@ -165,7 +161,12 @@ async function createEnvelopeWithVisibleSignatureRequirement(
 				width: 180,
 				height: 64,
 			},
-		}],
+		}
+	})
+	await requestLibreSignApiAsAdmin(request, 'PATCH', '/request-signature', {
+		uuid: envelope.uuid,
+		status: 1,
+		visibleElements,
 	})
 }
 
@@ -265,6 +266,11 @@ async function expectEnvelopeSigned(page: Page, envelopeName: string) {
 	await expect(page.getByText('Congratulations you have digitally signed a document using LibreSign')).toBeVisible()
 	await expect(envelopeInformationSection.getByText(envelopeName)).toBeVisible()
 	await expect(page.getByText('You need to define a visible signature or initials to sign this document.')).not.toBeVisible()
+	const documents = page.locator('.documents-list .document-item')
+	await expect(documents).toHaveCount(2)
+	for (const document of await documents.all()) {
+		await expect(document).toContainText('Status: Signed')
+	}
 }
 
 test('unauthenticated signer can define a visible signature for an envelope with multiple PDFs', async ({ page }) => {
@@ -274,7 +280,7 @@ test('unauthenticated signer can define a visible signature for an envelope with
 		await enableEnvelopeScenario(page.request)
 	})
 
-	await test.step('And an envelope with two PDFs is created requiring a visible signature on the first document', async () => {
+	await test.step('And an envelope with two PDFs is created requiring a visible signature on both documents', async () => {
 		await createEnvelopeWithVisibleSignatureRequirement(page.request, scenario)
 	})
 
@@ -295,7 +301,7 @@ test('unauthenticated signer can define a visible signature for an envelope with
 		await expectEnvelopeSigned(page, scenario.envelopeName)
 	})
 
-	await test.step('The signed PDF opens by UUID without using an Office handler', async () => {
+	await test.step('Both PDFs contain exactly one signature and open without using an Office handler', async () => {
 		const context = page.context()
 		const openedPopups: Page[] = []
 		page.on('popup', popup => { openedPopups.push(popup) })
@@ -305,37 +311,49 @@ test('unauthenticated signer can define a visible signature for an envelope with
 				officeRequests.push(request.url())
 			}
 		})
+		const signedPdfUrls = new Set<string>()
+		const documents = page.locator('.documents-list .document-item')
+		await expect(documents).toHaveCount(2)
 
-		// CI installs files_pdfviewer so the native PDF handler must be used.
-		// A popup fallback would hide an integration regression in dialogs/Viewer.
-		const pdfResponse = context.waitForEvent('response', response =>
-			response.request().method() === 'GET'
-			&& response.url().includes('/apps/libresign/p/pdf/'),
-		)
-		await page.getByRole('button', { name: 'Show details' }).first().click()
-		await page.getByRole('button', { name: 'View document' }).first().click()
+		for (let index = 0; index < 2; index++) {
+			if (index > 0) {
+				// Reload the validation page to close the previous native viewer.
+				await page.reload({ waitUntil: 'domcontentloaded' })
+			}
+			const document = documents.nth(index)
+			await expect(document).toContainText('Status: Signed')
+			// CI installs files_pdfviewer so the native PDF handler must be used.
+			const pdfResponse = context.waitForEvent('response', response =>
+				response.request().method() === 'GET'
+				&& response.url().includes('/apps/libresign/p/pdf/'),
+			)
+			await document.getByRole('button', { name: 'Show details' }).click()
+			await document.getByRole('button', { name: 'View document' }).click()
 
-		const response = await pdfResponse
-		expect(response.status()).toBe(200)
-		expect(response.headers()['content-type']).toContain('application/pdf')
-		expect(new URL(response.url()).pathname).toMatch(/\/apps\/libresign\/p\/pdf\/[^/]+$/)
+			const response = await pdfResponse
+			expect(response.status()).toBe(200)
+			expect(response.headers()['content-type']).toContain('application/pdf')
+			expect(new URL(response.url()).pathname).toMatch(/\/apps\/libresign\/p\/pdf\/[^/]+$/)
+			signedPdfUrls.add(response.url())
 
-		const nativeViewer = page.locator('[role="dialog"][data-handler="pdf"]')
-		await expect(nativeViewer).toBeVisible({ timeout: 15_000 })
+			const nativeViewer = page.locator('[role="dialog"][data-handler="pdf"]')
+			await expect(nativeViewer).toBeVisible({ timeout: 15_000 })
+			await expect.poll(async () => {
+				const pdfFrame = page.frames().find(frame => frame.url().includes('/apps/files_pdfviewer/'))
+				return pdfFrame?.evaluate(() => {
+					const pdf = (window as typeof window & {
+						PDFViewerApplication?: { pdfDocument?: { numPages?: number } }
+					}).PDFViewerApplication
+					return pdf?.pdfDocument?.numPages ?? 0
+				}) ?? 0
+			}, { timeout: 15_000 }).toBeGreaterThan(0)
+
+			const signedPdf = await page.request.get(response.url())
+			expect(signedPdf.status()).toBe(200)
+			expect((await signedPdf.body()).toString('latin1').match(/\/ByteRange\s*\[/g)).toHaveLength(1)
+		}
+		expect(signedPdfUrls.size).toBe(2)
 		expect(openedPopups).toHaveLength(0)
-		await expect.poll(async () => {
-			const pdfFrame = page.frames().find(frame => frame.url().includes('/apps/files_pdfviewer/'))
-			return pdfFrame?.evaluate(() => {
-				const pdf = (window as typeof window & {
-					PDFViewerApplication?: { pdfDocument?: { numPages?: number } }
-				}).PDFViewerApplication
-				return pdf?.pdfDocument?.numPages ?? 0
-			}) ?? 0
-		}, { timeout: 15_000 }).toBeGreaterThan(0)
-
-		const signedPdf = await page.request.get(response.url())
-		expect(signedPdf.status()).toBe(200)
-		expect((await signedPdf.body()).toString('latin1')).toContain('/ByteRange')
 		expect(officeRequests).toHaveLength(0)
 	})
 })
