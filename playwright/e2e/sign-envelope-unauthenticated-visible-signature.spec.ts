@@ -144,8 +144,7 @@ async function createEnvelopeWithVisibleSignatureRequirement(
 
 	const visibleElements = envelope.files.map((file) => {
 		const signer = file.signers?.find(signer =>
-			signer.email === scenario.signerEmail || signer.displayName === scenario.signerName,
-		)
+			signer.email === scenario.signerEmail || signer.displayName === scenario.signerName)
 		if (!file.id || !signer?.signRequestId) {
 			throw new Error('Missing file or signer ID in envelope response')
 		}
