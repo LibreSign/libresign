@@ -118,8 +118,14 @@
 			</template>
 			<template v-else-if="identityChoices.length > 0 && identityMethod !== 'account'">
 				<NcButton :disabled="busy" @click="requestCode">
-					<!-- TRANSLATORS Send or resend an identity verification code through the configured SMS or messaging channel. -->
-					{{ codeRequested ? t('libresign', 'Send another code') : t('libresign', 'Send me a verification code') }}
+					<template v-if="codeRequested">
+						<!-- TRANSLATORS Request a fresh verification code through the configured SMS or messaging channel. -->
+						{{ t('libresign', 'Send another code') }}
+					</template>
+					<template v-else>
+						<!-- TRANSLATORS Send an identity verification code through the configured SMS or messaging channel. -->
+						{{ t('libresign', 'Send me a verification code') }}
+					</template>
 				</NcButton>
 				<NcTextField
 					v-if="codeRequested"
