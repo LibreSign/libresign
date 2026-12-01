@@ -24,6 +24,7 @@ final class ImmutableArtifactStore {
 	) {
 	}
 
+	/** @param callable(PublicationArtifact): void $record */
 	public function ensure(
 		NextcloudFile $source,
 		string $sessionId,
@@ -31,6 +32,8 @@ final class ImmutableArtifactStore {
 		int $requestId,
 		#[\SensitiveParameter] string $content,
 		string $hash,
+		?PublicationArtifact $journal,
+		callable $record,
 	): NextcloudFile {
 		if (preg_match('/^[a-f0-9]{32}$/D', $sessionId) !== 1) {
 			throw new \DomainException('Invalid CSC publication session identifier');
@@ -44,7 +47,9 @@ final class ImmutableArtifactStore {
 		$lock = hash('sha256', 'libresign/csc-publication:' . $folder->getId() . ':' . $filename);
 		$this->locking->acquireLock($lock, ILockingProvider::LOCK_EXCLUSIVE);
 		try {
-			if ($folder->nodeExists($filename)) {
+			if ($journal === null && $folder->nodeExists($filename)) {
+				// A legacy matching file can be reused, but is not owned by a
+				// new journal and must never be automatically deleted.
 				return $this->matchingArtifact($folder, $filename, $hash);
 			}
 			$owner = $source->getOwner();
@@ -52,33 +57,61 @@ final class ImmutableArtifactStore {
 			if ($currentUser?->getUID() !== $owner->getUID()) {
 				$this->userSession->setVolatileActiveUser($owner);
 			}
-			// An interrupted write must never poison the deterministic name.
-			// Only the randomly named staging file belongs to this attempt.
-			$stagingName = '.libresign-csc-' . bin2hex(random_bytes(16)) . '.pdf';
 			try {
-				$staged = $folder->newFile($stagingName, $content);
-				if (!hash_equals($hash, hash('sha256', $staged->getContent()))) {
-					throw new \DomainException('New CSC publication artifact failed integrity verification');
+				if ($journal !== null) {
+					return $this->resumeArtifact($folder, $journal, $filename, $hash);
 				}
-				if ($folder->nodeExists($filename)) {
-					return $this->matchingArtifact($folder, $filename, $hash);
-				}
-				$staged->move($folder->getPath() . '/' . $filename);
-				return $this->matchingArtifact($folder, $filename, $hash);
-			} finally {
+				// A crash after the journal commit can be recovered by node ID,
+				// regardless of whether the final rename took place.
+				$stagingName = '.libresign-csc-' . bin2hex(random_bytes(16)) . '.pdf';
+				$recorded = false;
 				try {
-					if ($folder->nodeExists($stagingName)) {
+					$staged = $folder->newFile($stagingName, $content);
+					if (!hash_equals($hash, hash('sha256', $staged->getContent()))) {
+						throw new \DomainException('New CSC publication artifact failed integrity verification');
+					}
+					$journal = new PublicationArtifact($staged->getId(), $folder->getId(),
+						$staged->getOwner()->getUID(), $stagingName, $filename, $hash);
+					$recorded = true;
+					$record($journal);
+					return $this->resumeArtifact($folder, $journal, $filename, $hash);
+				} finally {
+					// Once recorded, retain the verified node for recovery or
+					// explicit operator cleanup. Never delete it by name.
+					if (!$recorded && $folder->nodeExists($stagingName)) {
 						$folder->get($stagingName)->delete();
 					}
-				} finally {
-					if ($currentUser?->getUID() !== $owner->getUID()) {
-						$this->userSession->setVolatileActiveUser($currentUser);
-					}
+				}
+			} finally {
+				if ($currentUser?->getUID() !== $owner->getUID()) {
+					$this->userSession->setVolatileActiveUser($currentUser);
 				}
 			}
 		} finally {
 			$this->locking->releaseLock($lock, ILockingProvider::LOCK_EXCLUSIVE);
 		}
+	}
+
+	private function resumeArtifact(Folder $folder, PublicationArtifact $journal, string $filename, string $hash): NextcloudFile {
+		if ($journal->folderId !== $folder->getId() || $journal->finalName !== $filename
+			|| !hash_equals($journal->sha256, $hash)) {
+			throw new \DomainException('CSC publication journal does not match the current source');
+		}
+		$node = $folder->getFirstNodeById($journal->nodeId);
+		if (!$node instanceof NextcloudFile || !$journal->matches($node)) {
+			throw new \DomainException('Recorded CSC publication artifact is unavailable or modified');
+		}
+		if ($node->getName() === $filename) {
+			return $node;
+		}
+		if ($folder->nodeExists($filename)) {
+			throw new \DomainException('CSC publication destination already exists');
+		}
+		$moved = $node->move($folder->getPath() . '/' . $filename);
+		if (!$moved instanceof NextcloudFile || !$journal->matches($moved) || $moved->getName() !== $filename) {
+			throw new \DomainException('Moved CSC artifact does not match the publication journal');
+		}
+		return $moved;
 	}
 
 	private function matchingArtifact(Folder $folder, string $filename, string $hash): NextcloudFile {

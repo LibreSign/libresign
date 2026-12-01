@@ -17,7 +17,9 @@ use OCA\Libresign\Service\Signing\External\PublicationContext;
 use OCA\Libresign\Service\Signing\External\PublicationNotifications;
 use OCA\Libresign\Service\Signing\External\PublicationPreparation;
 use OCA\Libresign\Service\Signing\External\PublicationTransaction;
+use OCA\Libresign\Service\Signing\External\SessionLock;
 use OCP\Files\File as NextcloudFile;
+use OCP\Lock\ILockingProvider;
 use PHPUnit\Framework\TestCase;
 
 final class PublicationTest extends TestCase {
@@ -61,7 +63,7 @@ final class PublicationTest extends TestCase {
 			->willReturnCallback(static function () use (&$steps): void {
 				$steps[] = 'notified';
 			});
-		$result = (new Publication($preparer, $committer, $events))
+		$result = (new Publication($preparer, $committer, $events, new SessionLock($this->createMock(ILockingProvider::class))))
 			->publish($authorized, 'session-id', 'synthetic-certificate');
 		self::assertSame(['prepared', 'committed', 'notified'], $steps);
 		self::assertSame(['status' => 'completed', 'sessionId' => 'session-id',
@@ -78,7 +80,7 @@ final class PublicationTest extends TestCase {
 		$events = $this->createMock(PublicationNotifications::class);
 		$events->expects($this->never())->method('dispatch');
 		$this->expectException(\DomainException::class);
-		(new Publication($preparer, $committer, $events))
+		(new Publication($preparer, $committer, $events, new SessionLock($this->createMock(ILockingProvider::class))))
 			->publish($authorized, 'session-id', 'synthetic-certificate');
 	}
 
@@ -91,7 +93,7 @@ final class PublicationTest extends TestCase {
 		$events = $this->createMock(PublicationNotifications::class);
 		$events->expects($this->never())->method('dispatch');
 		$this->expectException(\DomainException::class);
-		(new Publication($preparer, $committer, $events))
+		(new Publication($preparer, $committer, $events, new SessionLock($this->createMock(ILockingProvider::class))))
 			->publish($authorized, 'session-id', 'synthetic-certificate');
 	}
 }

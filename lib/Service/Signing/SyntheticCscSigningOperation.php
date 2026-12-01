@@ -11,6 +11,7 @@ namespace OCA\Libresign\Service\Signing;
 use OCA\Libresign\Exception\ExternalSigningOutcomeUncertainException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
+use OCA\Libresign\Service\Signing\External\SessionLock;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscCredentialEligibility;
@@ -41,6 +42,7 @@ final class SyntheticCscSigningOperation {
 	public function __construct(
 		private ExternalPdfSigningService $pdfSigning,
 		private SessionStore $sessions,
+		private SessionLock $lock,
 	) {
 	}
 
@@ -85,6 +87,20 @@ final class SyntheticCscSigningOperation {
 	 * @return array{session: array<string, int|string>, pdf: string}
 	 */
 	public function sign(
+		CscIntegration $laboratory,
+		ExternalIntegrationRecord $integration,
+		string $sessionId,
+		int $signRequestId,
+		string $actorId,
+		string $documentRevision,
+		#[\SensitiveParameter] string $currentPdfBytes,
+	): array {
+		return $this->lock->run($sessionId, fn (): array => $this->signLocked($laboratory, $integration, $sessionId,
+			$signRequestId, $actorId, $documentRevision, $currentPdfBytes));
+	}
+
+	/** @return array{session: array<string, int|string>, pdf: string} */
+	private function signLocked(
 		CscIntegration $laboratory,
 		ExternalIntegrationRecord $integration,
 		string $sessionId,

@@ -20,6 +20,7 @@ final class Publication {
 		private PublicationPreparation $preparer,
 		private PublicationTransaction $committer,
 		private PublicationNotifications $events,
+		private SessionLock $lock,
 	) {
 	}
 
@@ -29,6 +30,11 @@ final class Publication {
 		string $sessionId,
 		#[\SensitiveParameter] string $expectedCertificatePem,
 	): array {
+		return $this->lock->run($sessionId, fn (): array => $this->publishLocked($authorized, $sessionId, $expectedCertificatePem));
+	}
+
+	/** @return array{status:string,sessionId:string,signedNodeId:int,signedHash:string,session:array<string,int|string>} */
+	private function publishLocked(AuthorizedRequest $authorized, string $sessionId, #[\SensitiveParameter] string $expectedCertificatePem): array {
 		$context = $this->preparer->prepare($authorized, $sessionId, $expectedCertificatePem);
 		$committed = $this->committer->commit($context);
 		$this->events->dispatch(

@@ -194,6 +194,162 @@ final class SessionStore {
 		$this->audit($id, $actorId, 'expired_slot_released');
 	}
 
+	/** Internal publication journal; never part of a signer API response. */
+	public function publicationArtifact(string $id, string $actorId): ?PublicationArtifact {
+		$row = $this->load($id, $actorId);
+		return PublicationArtifact::decode($row['publication_artifact'] === null ? null : (string)$row['publication_artifact']);
+	}
+
+	/**
+	 * Persist the staged node identity before the filesystem move. Bump the
+	 * revision so a competing terminal transition cannot commit this artifact.
+	 *
+	 * @return array<string, int|string>
+	 */
+	public function recordPublicationArtifact(string $id, string $actorId, int $expectedRevision, PublicationArtifact $artifact): array {
+		$row = $this->load($id, $actorId);
+		if ($row['status'] !== SessionState::COMPLETING->value || $row['publication_artifact'] !== null) {
+			throw new ExternalSigningRevisionConflictException('Publication artifact already recorded or session closed');
+		}
+		$this->atomic(function () use ($id, $row, $actorId, $expectedRevision, $artifact): void {
+			$this->assertRevisionAndBump($row, $expectedRevision, $actorId);
+			$qb = $this->db->getQueryBuilder();
+			$qb->update(self::TABLE)
+				->set('publication_artifact', $qb->createNamedParameter(json_encode($artifact, JSON_THROW_ON_ERROR)))
+				->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+				->executeStatement();
+			$this->audit($id, $actorId, 'publication_artifact_recorded');
+		}, $this->db);
+		return $this->get($id, $actorId);
+	}
+
+	/**
+	 * Bounded, operator-only listing of submissions needing reconciliation.
+	 *
+	 * @return array{items:list<array{id:string,signRequestId:int,integrationId:string,revision:int,status:string}>,nextCursor:?int}
+	 */
+	public function listForOperator(?string $integrationId, int $after): array {
+		if ($after < 0 || ($integrationId !== null && preg_match('/^[a-f0-9]{32}$/D', $integrationId) !== 1)) {
+			throw new \InvalidArgumentException('Invalid integration ID or pagination cursor');
+		}
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id', 'public_id', 'sign_request_id', 'integration_id', 'revision', 'status')
+			->from(self::TABLE)
+			->where($qb->expr()->gt('id', $qb->createNamedParameter($after, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->in('status', $qb->createNamedParameter(
+				['signing_pending', 'uncertain', 'signature_received', 'completing'], IQueryBuilder::PARAM_STR_ARRAY,
+			)))
+			->orderBy('id', 'ASC')->setMaxResults(101);
+		if ($integrationId !== null) {
+			$qb->andWhere($qb->expr()->eq('integration_id', $qb->createNamedParameter($integrationId)));
+		}
+		$rows = $qb->executeQuery()->fetchAllAssociative();
+		$items = [];
+		$nextCursor = null;
+		foreach ($rows as $row) {
+			if (count($items) === 100) {
+				break;
+			}
+			$items[] = [
+				'id' => (string)$row['public_id'],
+				'signRequestId' => (int)$row['sign_request_id'],
+				'integrationId' => (string)$row['integration_id'],
+				'revision' => (int)$row['revision'],
+				'status' => (string)$row['status'],
+			];
+			$nextCursor = (int)$row['id'];
+		}
+		return ['items' => $items, 'nextCursor' => count($rows) > 100 ? $nextCursor : null];
+	}
+
+	/**
+	 * Operator-only inspection, deliberately available with the feature off.
+	 * Never expose preparation, signature, continuation secrets or actor identity.
+	 *
+	 * @return array{id:string,signRequestId:int,integrationId:string,revision:int,status:string,operationId:?string,attemptStatus:?string,artifact:?PublicationArtifact,artifactRemoved:bool}
+	 */
+	public function inspectForOperator(string $id): array {
+		$row = $this->loadForOperator($id);
+		$qb = $this->db->getQueryBuilder();
+		$attempt = $qb->select('operation_id', 'status')->from(self::ATTEMPT_TABLE)
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
+			->executeQuery()->fetchAssociative();
+		$qb = $this->db->getQueryBuilder();
+		$removed = $qb->select('event')->from(self::AUDIT_TABLE)
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
+			->andWhere($qb->expr()->eq('event', $qb->createNamedParameter('operator_artifact_removed')))
+			->setMaxResults(1)->executeQuery()->fetchOne() !== false;
+		return [
+			'id' => $id,
+			'signRequestId' => (int)$row['sign_request_id'],
+			'integrationId' => (string)$row['integration_id'],
+			'revision' => (int)$row['revision'],
+			'status' => (string)$row['status'],
+			'operationId' => $attempt === false ? null : (string)$attempt['operation_id'],
+			'attemptStatus' => $attempt === false ? null : (string)$attempt['status'],
+			'artifact' => PublicationArtifact::decode($row['publication_artifact'] === null ? null : (string)$row['publication_artifact']),
+			'artifactRemoved' => $removed,
+		];
+	}
+
+	/**
+	 * Close an irrecoverable attempt without asserting that the provider did
+	 * not sign. Only the operator reconciliation command may call this.
+	 * Keep the submission ledger, exclusive SignRequest slot and encrypted
+	 * cryptographic evidence; discard continuation authorization material.
+	 * The caller must hold the session side-effect lock.
+	 */
+	public function abandonForOperator(string $id, int $expectedRevision): void {
+		$row = $this->loadForOperator($id);
+		if ((int)$row['revision'] !== $expectedRevision) {
+			throw new ExternalSigningRevisionConflictException('Signing session changed concurrently');
+		}
+		if ($row['status'] === SessionState::FAILED->value) {
+			// Allow a subsequent artifact cleanup after a crash or storage error.
+			return;
+		}
+		if (!in_array($row['status'], ['signing_pending', 'uncertain', 'signature_received', 'completing'], true)) {
+			throw new \DomainException('Only an unresolved submitted signing session can be abandoned');
+		}
+		if ($row['status'] === SessionState::SIGNING_PENDING->value
+			&& (new \DateTimeImmutable((string)$row['expires_at']))->getTimestamp() > time()) {
+			throw new \DomainException('A pending submission must reach its expiry before operator abandonment');
+		}
+		$this->atomic(function () use ($row, $id, $expectedRevision): void {
+			$this->assertRevisionAndBump($row, $expectedRevision, (string)$row['actor_id'], SessionState::FAILED);
+			$qb = $this->db->getQueryBuilder();
+			$qb->update(self::PRIVATE_TABLE)
+				->set('secrets_enc', $qb->createNamedParameter(''))
+				->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
+				->executeStatement();
+			$this->audit($id, 'system:occ', 'operator_abandoned');
+		}, $this->db);
+	}
+
+	/** Record confirmed removal without erasing the historical artifact identity. */
+	public function auditOperatorArtifactRemoval(string $id): void {
+		$row = $this->loadForOperator($id);
+		if ($row['status'] !== SessionState::FAILED->value || $row['publication_artifact'] === null) {
+			throw new \DomainException('No abandoned CSC publication artifact');
+		}
+		$this->audit($id, 'system:occ', 'operator_artifact_removed');
+	}
+
+	/** @return array<string, mixed> */
+	private function loadForOperator(string $id): array {
+		if (preg_match('/^[a-f0-9]{32}$/D', $id) !== 1) {
+			throw new \OutOfBoundsException('Signing session not found');
+		}
+		$qb = $this->db->getQueryBuilder();
+		$row = $qb->select('*')->from(self::TABLE)
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+			->executeQuery()->fetchAssociative();
+		if ($row === false) {
+			throw new \OutOfBoundsException('Signing session not found');
+		}
+		return $row;
+	}
+
 	/**
 	 * Internal conflict lookup only, never exposed as an API: a foreign
 	 * actor must not discover another signer's credential or session ID.

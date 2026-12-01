@@ -32,7 +32,8 @@ final class ImmutableArtifactStoreTest extends TestCase {
 		$userSession = $this->createMock(IUserSession::class);
 		$userSession->expects($this->never())->method('getUser');
 		$created = (new ImmutableArtifactStore($userSession, $this->createMock(ILockingProvider::class)))->ensure(
-			$source, self::SESSION, 23, 42, 'signed bytes', hash('sha256', 'signed bytes'),
+			$source, self::SESSION, 23, 42, 'signed bytes', hash('sha256', 'signed bytes'), null, static function (): void {
+			},
 		);
 		self::assertSame($existing, $created);
 	}
@@ -54,7 +55,8 @@ final class ImmutableArtifactStoreTest extends TestCase {
 		$source->method('getParent')->willReturn($folder);
 		try {
 			(new ImmutableArtifactStore($this->createMock(IUserSession::class), $this->createMock(ILockingProvider::class)))->ensure(
-				$source, self::SESSION, 23, 42, 'signed bytes', hash('sha256', 'signed bytes'),
+				$source, self::SESSION, 23, 42, 'signed bytes', hash('sha256', 'signed bytes'), null, static function (): void {
+				},
 			);
 			self::fail('Existing artifact must not be overwritten');
 		} catch (\DomainException $e) {
@@ -92,7 +94,8 @@ final class ImmutableArtifactStoreTest extends TestCase {
 		$locking->expects($this->once())->method('releaseLock')->with(self::isType('string'), ILockingProvider::LOCK_EXCLUSIVE);
 		$this->expectExceptionMessage('Interrupted write');
 		(new ImmutableArtifactStore($session, $locking))->ensure(
-			$source, self::SESSION, 23, 42, 'signed bytes', hash('sha256', 'signed bytes'),
+			$source, self::SESSION, 23, 42, 'signed bytes', hash('sha256', 'signed bytes'), null, static function (): void {
+			},
 		);
 	}
 

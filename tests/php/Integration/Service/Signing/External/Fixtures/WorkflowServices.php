@@ -34,6 +34,7 @@ use OCA\Libresign\Service\Signing\External\Publication;
 use OCA\Libresign\Service\Signing\External\PublicationCommitter;
 use OCA\Libresign\Service\Signing\External\PublicationEvents;
 use OCA\Libresign\Service\Signing\External\PublicationPreparer;
+use OCA\Libresign\Service\Signing\External\SessionLock;
 use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\External\Workflow;
 use OCA\Libresign\Service\Signing\ExternalIntegrationAvailability;
@@ -108,7 +109,7 @@ final readonly class WorkflowServices {
 		$validation = new PdfSignatureValidationService(TestCase::getMockAppConfigWithReset(), $l10n,
 			Server::get(LoggerInterface::class));
 		$operation = new SyntheticCscSigningOperation(new ExternalPdfSigningService($validation,
-			new DocMdpHandler($l10n)), $sessions);
+			new DocMdpHandler($l10n)), $sessions, Server::get(SessionLock::class));
 		$documents = new DocumentSource(Server::get(FileMapper::class), Server::get(FolderService::class));
 		$workflow = new Workflow($authorization, $laboratories, $selection, $sessions, $operation,
 			self::publication($db, $sessions, $operation, $documents), $documents,
@@ -155,6 +156,7 @@ final readonly class WorkflowServices {
 				Server::get(SequentialSigningService::class), Server::get(SignedEventFactory::class),
 				Server::get(IEventDispatcher::class), Server::get(NativeWebhookEventPublisher::class),
 				Server::get(LoggerInterface::class)),
+			Server::get(SessionLock::class),
 		);
 	}
 

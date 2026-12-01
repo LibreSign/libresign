@@ -30,10 +30,12 @@ use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
 use OCA\Libresign\Service\Signing\External\AuthorizedRequest;
 use OCA\Libresign\Service\Signing\External\DocumentSource;
 use OCA\Libresign\Service\Signing\External\ImmutableArtifactStore;
+use OCA\Libresign\Service\Signing\External\OperatorReconciliation;
 use OCA\Libresign\Service\Signing\External\Publication;
 use OCA\Libresign\Service\Signing\External\PublicationCommitter;
 use OCA\Libresign\Service\Signing\External\PublicationEvents;
 use OCA\Libresign\Service\Signing\External\PublicationPreparer;
+use OCA\Libresign\Service\Signing\External\SessionLock;
 use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
@@ -100,7 +102,7 @@ final class SyntheticCscSigningOperationTest extends \OCA\Libresign\Tests\Integr
 		$this->signatureValidation = new PdfSignatureValidationService(
 			$this->getMockAppConfigWithReset(), $l10n, Server::get(LoggerInterface::class));
 		$this->pdfSigning = new ExternalPdfSigningService($this->signatureValidation, new DocMdpHandler($l10n));
-		$this->workflow = new SyntheticCscSigningOperation($this->pdfSigning, $this->sessions);
+		$this->workflow = new SyntheticCscSigningOperation($this->pdfSigning, $this->sessions, Server::get(SessionLock::class));
 	}
 
 	#[\Override]
@@ -259,6 +261,7 @@ final class SyntheticCscSigningOperationTest extends \OCA\Libresign\Tests\Integr
 				Server::get(SignRequestMapper::class), Server::get(SequentialSigningService::class),
 				Server::get(SignedEventFactory::class), Server::get(IEventDispatcher::class),
 				Server::get(NativeWebhookEventPublisher::class), Server::get(LoggerInterface::class)),
+			Server::get(SessionLock::class),
 		);
 	}
 
@@ -424,9 +427,104 @@ final class SyntheticCscSigningOperationTest extends \OCA\Libresign\Tests\Integr
 			. '_' . substr((string)$session['id'], 0, 12) . '.pdf';
 		$existingNode = $source->getParent()->get($outputName);
 		$existingId = $existingNode->getId();
+		$journal = $this->sessions->publicationArtifact((string)$session['id'], $request->actorId);
+		self::assertNotNull($journal);
+		self::assertSame($existingId, $journal->nodeId);
 		$published = $this->publisher()->publish($request, (string)$session['id'], $pem);
 		self::assertSame('completed', $published['status']);
 		self::assertSame($existingId, $published['signedNodeId']);
+		self::assertSame(1, $submissions);
+	}
+
+	/** @return array<string, array{string, bool}> */
+	public static function artifactAbandonmentCases(): array {
+		return [
+			'unchanged orphan' => ['unchanged', true],
+			'modified orphan' => ['modified', false],
+			'referenced artifact' => ['referenced', false],
+			'moved artifact' => ['moved', false],
+		];
+	}
+
+	#[DataProvider('artifactAbandonmentCases')]
+	public function testOperatorDiscardsOnlyAnUnchangedUnreferencedArtifact(string $change, bool $shouldDelete): void {
+		[$pem, $key] = $this->certificate();
+		$pdf = $this->pdf();
+		[$request, $source, $etag] = $this->persistRequestPdf($pdf);
+		$submissions = 0;
+		$lab = $this->laboratory($pem, $key, $submissions);
+		$integration = $this->integration();
+		$session = $this->prepareForPersistedRequest($lab, $integration,
+			$this->context($pdf, $pem), $request, $etag);
+		$id = (string)$session['id'];
+		$requestId = $request->signRequest->getId();
+		$this->workflow->sign($lab, $integration, $id, $requestId, $request->actorId, $etag, $pdf);
+
+		// A permanent native request conflict after the artifact was written.
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('libresign_sign_request')
+			->set('status', $qb->createNamedParameter(SignRequestStatus::SIGNED->value, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($requestId)))
+			->executeStatement();
+		try {
+			$this->publisher()->publish($request, $id, $pem);
+			self::fail('Publication should have failed');
+		} catch (\DomainException $e) {
+			self::assertStringContainsString('already completed', $e->getMessage());
+		}
+
+		$before = $this->sessions->inspectForOperator($id);
+		self::assertSame('completing', $before['status']);
+		self::assertSame('received', $before['attemptStatus']);
+		$artifact = $before['artifact'];
+		self::assertNotNull($artifact);
+		$folder = $source->getParent();
+		$node = $folder->get($artifact->finalName);
+		self::assertInstanceOf(\OCP\Files\File::class, $node);
+		self::assertSame($artifact->nodeId, $node->getId());
+		$service = new OperatorReconciliation(
+			$this->sessions, Server::get(SessionLock::class), Server::get(FileMapper::class),
+			Server::get(FolderService::class), Server::get(\OCP\IUserManager::class), Server::get(IUserSession::class),
+		);
+		try {
+			$service->abandon($id, $before['revision'], false);
+			self::fail('Do not delete a user-visible artifact while file writers may be active');
+		} catch (\DomainException $e) {
+			self::assertStringContainsString('Stop HTTP', $e->getMessage());
+		}
+		self::assertSame('completing', $this->sessions->inspectForOperator($id)['status']);
+
+		$name = $artifact->finalName;
+		if ($change === 'modified') {
+			$node->putContent($node->getContent() . "\nmodified by owner");
+		} elseif ($change === 'referenced') {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update('libresign_file')
+				->set('signed_node_id', $qb->createNamedParameter($node->getId(), \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT))
+				->where($qb->expr()->eq('id', $qb->createNamedParameter($request->file->getId())))
+				->executeStatement();
+		} elseif ($change === 'moved') {
+			$name = 'moved-by-owner.pdf';
+			$node = $node->move($folder->getPath() . '/' . $name);
+		}
+		$bytes = $node->getContent();
+		$tester = new \Symfony\Component\Console\Tester\CommandTester(new \OCA\Libresign\Command\Signing\ReconcileExternal($service));
+		self::assertSame($shouldDelete ? 0 : 1, $tester->execute([
+			'session' => $id, '--abandon' => (string)$before['revision'], '--writers-stopped' => true,
+		]));
+		$after = $this->sessions->inspectForOperator($id);
+		self::assertSame('failed', $after['status']);
+		self::assertSame('received', $after['attemptStatus']);
+		self::assertSame($before['operationId'], $after['operationId']);
+		self::assertSame(!$shouldDelete, $folder->nodeExists($name));
+		if (!$shouldDelete) {
+			self::assertSame($bytes, $folder->get($name)->getContent());
+		} else {
+			self::assertTrue($after['artifactRemoved']);
+			self::assertSame(0, $tester->execute(['session' => $id, '--abandon' => (string)$after['revision']]));
+			self::assertStringContainsString('already removed', $tester->getDisplay());
+		}
+		self::assertSame($pdf, $source->getContent());
 		self::assertSame(1, $submissions);
 	}
 

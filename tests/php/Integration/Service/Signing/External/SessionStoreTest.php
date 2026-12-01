@@ -853,6 +853,55 @@ PHP);
 		self::assertSame('completing', $this->reserve($received)['status']);
 	}
 
+	public function testOperatorClosesUnknownOutcomeWithoutReleasingTheSubmissionSlot(): void {
+		$integration = $this->integration();
+		$row = $this->claim($this->advance($this->create($integration), SessionState::READY_TO_SIGN));
+		$row = $this->advance($row, SessionState::UNCERTAIN);
+		$id = (string)$row['id'];
+		$before = $this->sessions->inspectForOperator($id);
+		self::assertSame('uncertain', $before['attemptStatus']);
+		self::assertNotNull($before['operationId']);
+		self::assertNull($before['artifact']);
+		$this->enabled = false;
+		$service = new \OCA\Libresign\Service\Signing\External\OperatorReconciliation(
+			$this->sessions, Server::get(\OCA\Libresign\Service\Signing\External\SessionLock::class),
+			Server::get(\OCA\Libresign\Db\FileMapper::class), Server::get(\OCA\Libresign\Service\FolderService::class),
+			Server::get(\OCP\IUserManager::class), Server::get(\OCP\IUserSession::class),
+		);
+		$tester = new \Symfony\Component\Console\Tester\CommandTester(new \OCA\Libresign\Command\Signing\ReconcileExternal($service));
+		self::assertSame(0, $tester->execute(['--integration' => $integration->id]));
+		self::assertStringContainsString($id, $tester->getDisplay());
+		self::assertSame(0, $tester->execute(['session' => $id]));
+		self::assertSame($before, $this->sessions->inspectForOperator($id));
+		self::assertSame(1, $tester->execute(['session' => $id, '--abandon' => (string)($before['revision'] - 1)]));
+		self::assertSame($before, $this->sessions->inspectForOperator($id));
+		self::assertSame(0, $tester->execute(['session' => $id, '--abandon' => (string)$before['revision']]));
+		$after = $this->sessions->inspectForOperator($id);
+		self::assertSame('failed', $after['status']);
+		self::assertSame([], $this->sessions->listForOperator($integration->id, 0)['items']);
+		self::assertSame($before['operationId'], $after['operationId']);
+		self::assertSame('uncertain', $after['attemptStatus']);
+		self::assertSame($before['revision'] + 1, $after['revision']);
+		$qb = $this->db->getQueryBuilder();
+		self::assertSame('system:occ', $qb->select('actor_id')->from('libresign_ext_sign_audit')
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
+			->andWhere($qb->expr()->eq('event', $qb->createNamedParameter('operator_abandoned')))
+			->executeQuery()->fetchOne());
+		$this->enabled = true;
+		$this->expectException(\DomainException::class);
+		$this->sessions->create(
+			'synthetic-user', 12345, 'new-operator-abandoned-attempt', $integration,
+			'synthetic-credential', $this->certificate, 'file-123-etag-456',
+			'synthetic-source-pdf', $this->prepared('synthetic-source-pdf'), new \DateTimeImmutable('+1 hour'),
+		);
+	}
+
+	public function testOperatorCannotAbandonAnUnexpiredSigningReservation(): void {
+		$row = $this->claim($this->advance($this->create(), SessionState::READY_TO_SIGN));
+		$this->expectExceptionMessage('must reach its expiry');
+		$this->sessions->abandonForOperator((string)$row['id'], (int)$row['revision']);
+	}
+
 	public function testIntegrationCanBeReconfiguredAfterSessionIsRejected(): void {
 		$integration = $this->integration();
 		$row = $this->create($integration);

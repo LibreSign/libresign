@@ -54,11 +54,17 @@ final class PublicationPreparer implements PublicationPreparation {
 		);
 		$document->assertUnchanged();
 		$hash = hash('sha256', $validatedPdf);
-		$output = $this->artifacts->ensure($document->node, $sessionId, $fileId, $requestId, $validatedPdf, $hash);
+		$revision = (int)$session['revision'];
+		$output = $this->artifacts->ensure($document->node, $sessionId, $fileId, $requestId, $validatedPdf, $hash,
+			$this->sessions->publicationArtifact($sessionId, $authorized->actorId),
+			function (PublicationArtifact $artifact) use ($sessionId, $authorized, &$revision): void {
+				$recorded = $this->sessions->recordPublicationArtifact($sessionId, $authorized->actorId, $revision, $artifact);
+				$revision = (int)$recorded['revision'];
+			});
 		$document->assertUnchanged();
 
 		$context = new PublicationContext(
-			$authorized, (int)$session['revision'], $file, $document,
+			$authorized, $revision, $file, $document,
 			$output, $hash, $expectedCertificatePem, $sessionId,
 		);
 		return $context;
