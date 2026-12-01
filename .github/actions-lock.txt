@@ -10,15 +10,11 @@
 {"workflow":"lint-eslint.yml","sha256":"df96f11e21550ebf11249aa9e41d7eb176744566de30536edccc6bb4b18bf75a","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
 {"workflow":"lint-info-xml.yml","sha256":"3a2ed92f25ae9a233d6d64d44bd122b39dee0f153e7a1a9dc81bfb19adcec09b","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
 {"workflow":"lint-php-cs.yml","sha256":"43e6248410031afab5eb1b85112b89f7b421b91ed7940cc8c78a3b872b0d079e","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
-{"workflow":"lint-php.yml","sha256":"ed57fcd8ad791008ac60a30ab664c30501f79b29d1e7d60fc720b926f3be2eec","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
 {"workflow":"lint-stylelint.yml","sha256":"69b6182394787d69c62396b2b392c3b605500b539071cc19bea6a2d5e453ded1","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
 {"workflow":"lint-typescript.yml","sha256":"579bd73707b32d44e58ae60608e1988b8a9d36efa018662d5ef26abd0375a668","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
 {"workflow":"nightly-release.yml","sha256":"c8d46f4917ffad7d1e0dce740d696aa2cf882ac49cdc32b182a6c131d2b38e0d","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
 {"workflow":"node-test.yml","sha256":"e63a20fd12c2744d5c3e05ee32fefc9fc67c03c8e6a15f35353bbea0e227c898","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
 {"workflow":"npm-audit-fix.yml","sha256":"83014ebcc694e018a6e5d874c28199efb8c83d01f3e2451e8116f88d952ab2d5","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
-{"workflow":"npm-build.yml","sha256":"fb2286462952d423b396aae7337537aa1619c7b9fb65585ac453a098e188a542","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
 {"workflow":"openapi.yml","sha256":"b84df79c1f546909e130da273c63398054f459db3c22d1d196ef6595c5b6c8d8","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
-{"workflow":"prepare-release.yml","sha256":"cf0be036dcb62669e489bcefea915564bebd737c513c6c9aa843bf46f06c4cd8","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
-{"workflow":"psalm.yml","sha256":"0dde38b2c1fdbc973e5cba0574d4249219d26b894db82d0dd71fbec53f6bdd1a","catalog_commit":"d73f9a30a04ff851c646bd96b59d4c7b2402d169"}
 {"workflow":"reuse.yml","sha256":"f563735e1a573cca3acb2975321ee760e5d52cb6ca64bfcc11a5da4ae0f9bf73","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
-{"workflow":"sync-workflow-templates.yml","sha256":"7c846e4ffdbaf5770e1221bf04cf9c6b79b34e9a4a14c74b96ef2cf465c995b2","catalog_commit":"35c4bf1b81a8a2624e4e96c101d86a22b73c55fa"}
+{"workflow":"sync-workflow-templates.yml","sha256":"9d749b928e3c372955ae3caf9c6316abb7c57b327c0ac7a165a95b5ef0d5c74e","catalog_commit":"2ef7ac8b8056eeadf14aaa840b77f6f27c729ddd"}
