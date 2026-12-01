@@ -29,7 +29,7 @@ jobs:
     steps:
       - id: stable
         name: Resolve stable release line
-        uses: LibreCodeCoop/release-tool/actions/stable-select@51355769089a6796c23d6c966108afbdaf858c32 # v0.12.0
+        uses: LibreCodeCoop/release-tool/actions/stable-select@63ceba979644c97b7781f3e7b4496c68d0ebddb3 # v0.12.1
         with:
           github-token: ${{ github.token }}
 
@@ -62,7 +62,7 @@ jobs:
 
       - name: Inspect checked-out stable metadata
         id: build_metadata
-        uses: LibreCodeCoop/release-tool/actions/build-inspect@51355769089a6796c23d6c966108afbdaf858c32 # v0.12.0
+        uses: LibreCodeCoop/release-tool/actions/build-inspect@63ceba979644c97b7781f3e7b4496c68d0ebddb3 # v0.12.1
         with:
           root: ${{ env.APP_NAME }}
 
@@ -200,7 +200,7 @@ jobs:
           tar -zcf "${APP_NAME}.tar.gz" "${APP_NAME}"
 
       - name: Validate release artifact
-        uses: LibreCodeCoop/release-tool/actions/artifact-validate@51355769089a6796c23d6c966108afbdaf858c32 # v0.12.0
+        uses: LibreCodeCoop/release-tool/actions/artifact-validate@63ceba979644c97b7781f3e7b4496c68d0ebddb3 # v0.12.1
         with:
           artifact: ${{ env.APP_NAME }}/build/artifacts/${{ env.APP_NAME }}.tar.gz
           app-name: ${{ env.APP_NAME }}
@@ -226,7 +226,7 @@ jobs:
 
       - name: Build nightly change list
         id: release-note-changes
-        uses: LibreCodeCoop/release-tool/actions/release-notes@51355769089a6796c23d6c966108afbdaf858c32 # v0.12.0
+        uses: LibreCodeCoop/release-tool/actions/release-notes@63ceba979644c97b7781f3e7b4496c68d0ebddb3 # v0.12.1
         with:
           repository: ${{ github.repository }}
           branch: ${{ steps.nightly.outputs.branch }}
