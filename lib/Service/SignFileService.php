@@ -13,7 +13,6 @@ use DateTimeInterface;
 use Exception;
 use InvalidArgumentException;
 use OC\AppFramework\Http as AppFrameworkHttp;
-use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\BackgroundJob\SignSingleFileJob;
 use OCA\Libresign\DataObjects\VisibleElementAssoc;
 use OCA\Libresign\Db\File as FileEntity;
@@ -23,12 +22,13 @@ use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\IdDocs;
 use OCA\Libresign\Db\IdDocsMapper;
 use OCA\Libresign\Db\IdentifyMethodMapper;
+use OCA\Libresign\Db\NotificationDeliveryMapper;
 use OCA\Libresign\Db\SignRequest as SignRequestEntity;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Db\UserElementMapper;
+use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\IdentifyMethodRequirement;
-use OCA\Libresign\Enum\SignatureRejectionBehavior;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Events\SignedEventFactory;
 use OCA\Libresign\Exception\FooterStampUnavailableException;
@@ -36,24 +36,28 @@ use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Handler\FooterHandler;
 use OCA\Libresign\Handler\PdfTk\Pdf;
+use OCA\Libresign\Handler\SignEngine\IPkcs12SignEngineHandler;
 use OCA\Libresign\Handler\SignEngine\ISignEngineHandler;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Handler\SignEngine\SignEngineFactory;
 use OCA\Libresign\Handler\SignEngine\SignEngineHandler;
 use OCA\Libresign\Helper\JSActions;
 use OCA\Libresign\Service\Envelope\EnvelopeStatusDeterminer;
+use OCA\Libresign\Service\File\SigningWorkflowStatusResolver;
+use OCA\Libresign\Service\IdDoc\IdDocApprovalGuard;
 use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\IToken;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\CollectMetadata\CollectMetadataPolicy;
+use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicyValue;
-use OCA\Libresign\Service\SignatureRejection\SignatureRejectionPolicyService;
 use OCA\Libresign\Service\SignRequest\SignRequestService;
 use OCA\Libresign\Service\SignRequest\StatusService;
 use OCA\Libresign\Service\Validation\IdentityDocumentValidator;
 use OCA\Libresign\Service\Validation\SignerValidator;
 use OCA\Libresign\Service\Validation\SigningRequestValidator;
+use OCA\Libresign\Service\Webhook\NativeWebhookEventPublisher;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -61,7 +65,6 @@ use OCP\BackgroundJob\IJobList;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\File;
 use OCP\Files\NotPermittedException;
-use OCP\Http\Client\IClientService;
 use OCP\IAppConfig;
 use OCP\IDateTimeZone;
 use OCP\IL10N;
@@ -77,6 +80,7 @@ use RuntimeException;
 use Sabre\DAV\UUIDUtil;
 
 class SignFileService {
+	private ?string $signatureSessionId = null;
 	private ?SignRequestEntity $signRequest = null;
 	private string $password = '';
 	private ?FileEntity $libreSignFile = null;
@@ -91,6 +95,9 @@ class SignFileService {
 	private string $friendlyName = '';
 	private ?IUser $user = null;
 	private ?ISignEngineHandler $engine = null;
+	// The stamp and the validation URL read the footer of the same file.
+	private ?FileEntity $footerPolicyFile = null;
+	private string $footerPolicyValue = '';
 
 	public function __construct(
 		protected IL10N $l10n,
@@ -99,7 +106,6 @@ class SignFileService {
 		private IdDocsMapper $idDocsMapper,
 		private FooterHandler $footerHandler,
 		protected FolderService $folderService,
-		private IClientService $client,
 		protected LoggerInterface $logger,
 		private IAppConfig $appConfig,
 		protected IdentityDocumentValidator $identityDocumentValidator,
@@ -134,7 +140,11 @@ class SignFileService {
 		private SubjectAlternativeNameService $subjectAlternativeNameService,
 		private SignRequestService $signRequestService,
 		private PolicyService $policyService,
-		private SignatureRejectionPolicyService $signatureRejectionPolicyService,
+		private TemporarySignatureImageService $temporarySignatureImageService,
+		private NotificationDeliveryMapper $notificationDeliveries,
+		private SigningWorkflowStatusResolver $signingWorkflowStatusResolver,
+		private NativeWebhookEventPublisher $webhooks,
+		private IdDocApprovalGuard $idDocApprovalGuard,
 	) {
 	}
 
@@ -165,37 +175,9 @@ class SignFileService {
 			});
 			if (!$exists) {
 				// TRANSLATORS Error shown when notifying or signing for a person who was never asked to sign. %s is their email.
-				throw new \Exception($this->l10n->t('No signature was requested to %s', $signer['email']));
+				throw new \Exception($this->l10n->t('No signature was requested from %s', $signer['email']));
 			}
 		});
-	}
-
-	public function notifyCallback(File $file): void {
-		$uri = $this->libreSignFile->getCallback();
-		if (!$uri) {
-			$uri = $this->appConfig->getValueString(Application::APP_ID, 'webhook_sign_url');
-			if (!$uri) {
-				return;
-			}
-		}
-		$options = [
-			'multipart' => [
-				[
-					'name' => 'uuid',
-					'contents' => $this->libreSignFile->getUuid(),
-				],
-				[
-					'name' => 'status',
-					'contents' => $this->libreSignFile->getStatus(),
-				],
-				[
-					'name' => 'file',
-					'contents' => $file->fopen('r'),
-					'filename' => $file->getName()
-				]
-			]
-		];
-		$this->client->newClient()->post($uri, $options);
 	}
 
 	/**
@@ -313,7 +295,7 @@ class SignFileService {
 			$nodeId = $this->getNodeId($element, $fileElement);
 
 			$existing = $this->elements[$fileElementId] ?? null;
-			if ($existing instanceof VisibleElementAssoc && $this->isTempFileValid($existing)) {
+			if ($existing instanceof VisibleElementAssoc && $this->temporarySignatureImageService->isAvailable($existing->getTempFile())) {
 				$newElements[$fileElementId] = $existing;
 				continue;
 			}
@@ -326,9 +308,14 @@ class SignFileService {
 		return $this;
 	}
 
-	private function isTempFileValid(VisibleElementAssoc $elementAssoc): bool {
-		$tempFile = $elementAssoc->getTempFile();
-		return $tempFile !== '' && is_file($tempFile);
+	private function restoreMissingVisibleElementImages(): void {
+		foreach ($this->elements as $element) {
+			if ($element->getTempFile() !== '' && !$this->temporarySignatureImageService->isAvailable($element->getTempFile())) {
+				// Rebuild from the stored signature, not from a temporary path that may have been cleaned.
+				$this->setVisibleElements($this->elementsInput);
+				return;
+			}
+		}
 	}
 
 	private function getNodeId(?array $element, FileElement $fileElement): int {
@@ -375,14 +362,13 @@ class SignFileService {
 			throw new LibresignException($this->l10n->t('You need to define a visible signature or initials to sign this document.'));
 		}
 
-		$tempFile = $this->tempManager->getTemporaryFile('_' . $nodeId . '.png');
 		$content = $node->getContent();
 		if (empty($content)) {
 			$this->logger->error('Failed to retrieve content for node.', ['nodeId' => $nodeId, 'fileElement' => $fileElement]);
 			// TRANSLATORS Error shown when signing requires a visible signature or initials image and the signer has not defined one yet.
 			throw new LibresignException($this->l10n->t('You need to define a visible signature or initials to sign this document.'));
 		}
-		file_put_contents($tempFile, $content);
+		$tempFile = $this->temporarySignatureImageService->create($nodeId, $content);
 		return new VisibleElementAssoc($fileElement, $tempFile);
 	}
 
@@ -390,7 +376,9 @@ class SignFileService {
 		try {
 			return $this->folderService->getFileByNodeId($nodeId);
 		} catch (\Throwable) {
-			$filesOfElementes = $this->signerElementsService->getElementsFromSession();
+			$filesOfElementes = $this->signatureSessionId === null
+				? $this->signerElementsService->getElementsFromSession()
+				: $this->signerElementsService->getElementsFromSession($this->signatureSessionId);
 			return $this->array_find($filesOfElementes, fn ($file) => $file->getId() === $nodeId);
 		}
 	}
@@ -417,8 +405,20 @@ class SignFileService {
 		return $this->elements;
 	}
 
+	/** Use only the storage context captured by a server-created signing job. */
+	public function setSignatureSessionId(?string $sessionId): self {
+		$this->signatureSessionId = $sessionId;
+		return $this;
+	}
+
 	public function getJobArgumentsWithoutCredentials(): array {
 		$args = [];
+		if ($this->signatureSessionId !== null || !$this->user instanceof IUser) {
+			$sessionId = $this->signatureSessionId ?? $this->signerElementsService->getSessionStorageId();
+			if ($sessionId !== '') {
+				$args['signatureSessionId'] = $sessionId;
+			}
+		}
 
 		if (!empty($this->userUniqueIdentifier)) {
 			$args['userUniqueIdentifier'] = $this->userUniqueIdentifier;
@@ -447,21 +447,21 @@ class SignFileService {
 		$this->tsaValidationService->validateConfiguration();
 	}
 
-	public function sign(): void {
+	public function sign(bool $queued = false): void {
 		$signRequests = $this->getSignRequestsToSign();
 
 		if (empty($signRequests)) {
 			throw new LibresignException('No sign requests found to process');
 		}
 
-		$this->executeSigningStrategy($signRequests);
+		$this->executeSigningStrategy($signRequests, $queued);
 	}
 
-	private function executeSigningStrategy(array $signRequests): ?DateTimeInterface {
+	private function executeSigningStrategy(array $signRequests, bool $queued): ?DateTimeInterface {
 		if ($this->signingCoordinatorService->shouldUseParallelProcessing(count($signRequests))) {
 			return $this->processParallelSigning($signRequests);
 		}
-		return $this->signSequentially($signRequests);
+		return $this->signSequentially($signRequests, $queued);
 	}
 
 	private function processParallelSigning(array $signRequests): ?DateTimeInterface {
@@ -494,20 +494,35 @@ class SignFileService {
 			return;
 		}
 
+		$completionContext = $libreSignFile->hasParent() || $libreSignFile->isEnvelope()
+			? $this->getCompletionTarget($libreSignFile)
+			: $libreSignFile;
+		$previousCompletionStatus = $completionContext->getStatus();
+
 		$previousLibreSignFile = $this->libreSignFile;
 		$previousSignRequest = $this->signRequest;
 		$this->libreSignFile = $libreSignFile;
 		$this->signRequest = $signRequest;
-		$this->setVisibleElements($this->elementsInput);
 
 		try {
-			$this->validateDocMdpAllowsSignatures();
+			$previousApprovalStatus = $this->idDocApprovalGuard->beginSigning($libreSignFile, true);
+			try {
+				$this->setVisibleElements($this->elementsInput);
+				$this->validateDocMdpAllowsSignatures();
+			} catch (\Throwable $e) {
+				$this->idDocApprovalGuard->releaseFailedSigning($libreSignFile, $previousApprovalStatus, $signRequest);
+				throw $e;
+			}
 
 			try {
 				$signedFile = $this->getEngine()->sign();
 			} catch (LibresignException|Exception $e) {
-				$this->cleanupUnsignedSignedFile();
-				$this->recordSignatureAttempt($e);
+				try {
+					$this->cleanupUnsignedSignedFile();
+					$this->recordSignatureAttempt($e);
+				} finally {
+					$this->idDocApprovalGuard->releaseFailedSigning($libreSignFile, $previousApprovalStatus, $signRequest);
+				}
 				throw $e;
 			}
 
@@ -525,6 +540,8 @@ class SignFileService {
 					$signRequest->getSigned()
 				);
 			}
+
+			$this->dispatchCompletionIfTransition($completionContext, $previousCompletionStatus);
 		} finally {
 			$this->libreSignFile = $previousLibreSignFile;
 			$this->signRequest = $previousSignRequest;
@@ -635,9 +652,13 @@ class SignFileService {
 	/**
 	 * @return DateTimeInterface|null Last signed date
 	 */
-	private function signSequentially(array $signRequests): ?DateTimeInterface {
+	private function signSequentially(array $signRequests, bool $queued = false): ?DateTimeInterface {
 		$envelopeLastSignedDate = null;
 		$envelopeContext = $this->getEnvelopeContext();
+		$completionTarget = $envelopeContext['envelope'] instanceof FileEntity
+			? $envelopeContext['envelope']
+			: $this->libreSignFile;
+		$previousCompletionStatus = $completionTarget->getStatus();
 
 		foreach ($signRequests as $index => $signRequestData) {
 			$this->libreSignFile = $signRequestData['file'];
@@ -646,10 +667,16 @@ class SignFileService {
 			}
 			$this->signRequest = $signRequestData['signRequest'];
 			$this->engine = null;
-			$this->setVisibleElements($this->elementsInput);
 			$this->fileToSign = null;
 
-			$this->validateDocMdpAllowsSignatures();
+			$previousApprovalStatus = $this->idDocApprovalGuard->beginSigning($this->libreSignFile, $queued);
+			try {
+				$this->setVisibleElements($this->elementsInput);
+				$this->validateDocMdpAllowsSignatures();
+			} catch (\Throwable $e) {
+				$this->idDocApprovalGuard->releaseFailedSigning($this->libreSignFile, $previousApprovalStatus, $queued ? $this->signRequest : null);
+				throw $e;
+			}
 
 			try {
 				$engine = $this->getEngine();
@@ -658,8 +685,12 @@ class SignFileService {
 					fn (): File => $engine->sign(),
 				);
 			} catch (LibresignException|Exception $e) {
-				$this->cleanupUnsignedSignedFile();
-				$this->recordSignatureAttempt($e);
+				try {
+					$this->cleanupUnsignedSignedFile();
+					$this->recordSignatureAttempt($e);
+				} finally {
+					$this->idDocApprovalGuard->releaseFailedSigning($this->libreSignFile, $previousApprovalStatus, $queued ? $this->signRequest : null);
+				}
 
 				$isEnvelope = $this->libreSignFile->isEnvelope() || $this->libreSignFile->hasParent();
 				if (!$isEnvelope) {
@@ -685,6 +716,7 @@ class SignFileService {
 			);
 		}
 
+		$this->dispatchCompletionIfTransition($completionTarget, $previousCompletionStatus);
 		return $envelopeLastSignedDate;
 	}
 
@@ -881,10 +913,15 @@ class SignFileService {
 		$this->signRequest->setSignedHash($hash);
 		$this->signRequest->setStatusEnum(\OCA\Libresign\Enum\SignRequestStatus::SIGNED);
 
-		$certificateInfo = $this->getEngine()->readCertificate();
+		$certificateInfo = $this->getPkcs12Engine()->readCertificate();
 		$this->storeCertificateInfoInMetadata($certificateInfo);
 
 		$this->signRequestMapper->update($this->signRequest);
+		// A queued invitation is no longer actionable once signing completed.
+		// Transient signing fixtures have no persisted request ID to invalidate.
+		if ($this->signRequest->getId() !== null) {
+			$this->notificationDeliveries->cancelPendingInvitations($this->signRequest->getId());
+		}
 
 		$this->sequentialSigningService
 			->setFile($this->libreSignFile)
@@ -922,6 +959,7 @@ class SignFileService {
 		$libreSignFile->setSignedNodeId($nodeId);
 		$libreSignFile->setSignedHash($hash);
 		$this->setNewStatusIfNecessary($libreSignFile);
+		$this->idDocApprovalGuard->clearCompletedReservation($libreSignFile);
 		$this->fileStatusService->update($libreSignFile);
 
 		if ($libreSignFile->hasParent()) {
@@ -929,11 +967,22 @@ class SignFileService {
 		}
 	}
 
+	private function getCompletionTarget(FileEntity $file): FileEntity {
+		if (!$file->hasParent()) {
+			return $file;
+		}
+		return $this->fileMapper->getById($file->getParentFileId());
+	}
+
+	private function dispatchCompletionIfTransition(FileEntity $request, int $previousStatus): void {
+		$this->webhooks->requestCompleted($request, $previousStatus);
+	}
+
 	protected function dispatchSignedEvent(): void {
 		$certificateSerialNumber = null;
 		if ($this->signWithoutPassword) {
 			try {
-				$certificateInfo = $this->getEngine()->readCertificate();
+				$certificateInfo = $this->getPkcs12Engine()->readCertificate();
 				if (isset($certificateInfo['serialNumber']) && is_string($certificateInfo['serialNumber'])) {
 					$certificateSerialNumber = $certificateInfo['serialNumber'];
 				} else {
@@ -947,14 +996,18 @@ class SignFileService {
 			}
 		}
 
-		$event = $this->signedEventFactory->make(
-			$this->signRequest,
-			$this->libreSignFile,
-			$this->getEngine()->getInputFile(),
-			$this->signWithoutPassword,
-			$certificateSerialNumber,
-		);
-		$this->eventDispatcher->dispatchTyped($event);
+		try {
+			$event = $this->signedEventFactory->make(
+				$this->signRequest,
+				$this->libreSignFile,
+				$this->getEngine()->getInputFile(),
+				$this->signWithoutPassword,
+				$certificateSerialNumber,
+			);
+			$this->eventDispatcher->dispatchTyped($event);
+		} finally {
+			$this->webhooks->signerSigned($this->libreSignFile, $this->signRequest);
+		}
 	}
 
 	protected function identifyEngine(File $file): ISignEngineHandler {
@@ -987,9 +1040,7 @@ class SignFileService {
 	}
 
 	private function buildValidationUrl(string $uuid): string {
-		$footerPolicy = FooterPolicyValue::normalize(
-			$this->policyService->resolve(FooterPolicy::KEY)->getEffectiveValue()
-		);
+		$footerPolicy = FooterPolicyValue::normalize($this->getFooterPolicyValue());
 		$validationSite = trim($footerPolicy['validationSite']);
 		if ($validationSite !== '') {
 			return rtrim($validationSite, '/') . '/' . $uuid;
@@ -1114,96 +1165,7 @@ class SignFileService {
 	}
 
 	private function evaluateStatusFromSigners(FileEntity $libreSignFile): ?int {
-		$signers = $this->excludeIdDocUploaderPlaceholder($this->getSigners());
-		$signers = array_values(array_filter(
-			$signers,
-			static fn (SignRequestEntity $signer): bool => !$signer->isObserver(),
-		));
-
-		$total = count($signers);
-
-		if ($total === 0) {
-			return null;
-		}
-
-		$totalSigned = count(array_filter($signers, fn ($s) => $s->getSigned() !== null));
-
-		if ($totalSigned === $total) {
-			return FileStatus::SIGNED->value;
-		}
-
-		if ($this->workflowCompletedDespiteRejections($libreSignFile, $signers, $totalSigned)) {
-			return FileStatus::SIGNED->value;
-		}
-
-		if ($totalSigned > 0) {
-			return FileStatus::PARTIAL_SIGNED->value;
-		}
-
-		return null;
-	}
-
-	/**
-	 * A rejection configured not to cancel the workflow leaves behind a signer
-	 * who will never sign, so counting signatures alone would keep the file
-	 * partially signed forever. The workflow is complete once nobody is expected
-	 * to act any more and at least one signature was actually applied.
-	 *
-	 * A rejected signer keeps its own status: only the file-level status says
-	 * that the configured workflow finished.
-	 *
-	 * @param SignRequestEntity[] $signers
-	 */
-	private function workflowCompletedDespiteRejections(FileEntity $libreSignFile, array $signers, int $totalSigned): bool {
-		if ($totalSigned === 0) {
-			return false;
-		}
-
-		if ($this->signatureRejectionPolicyService->getBehavior($libreSignFile) !== SignatureRejectionBehavior::CONTINUE) {
-			return false;
-		}
-
-		$totalRejected = count(array_filter(
-			$signers,
-			static fn (SignRequestEntity $signer): bool => $signer->getStatusEnum() === SignRequestStatus::REJECTED,
-		));
-
-		return $totalSigned + $totalRejected === count($signers);
-	}
-
-	/**
-	 * @param SignRequestEntity[] $signers
-	 * @return SignRequestEntity[]
-	 */
-	private function excludeIdDocUploaderPlaceholder(array $signers): array {
-		$placeholderId = $this->getIdDocUploaderSignRequestId();
-		if ($placeholderId === null) {
-			return $signers;
-		}
-
-		return array_values(array_filter(
-			$signers,
-			static fn (SignRequestEntity $signer): bool => $signer->getId() !== $placeholderId,
-		));
-	}
-
-	private function getIdDocUploaderSignRequestId(): ?int {
-		$fileId = $this->signRequest->getFileId();
-		if ($fileId === null) {
-			return null;
-		}
-
-		try {
-			$idDocs = $this->idDocsMapper->getByFileId($fileId);
-		} catch (DoesNotExistException) {
-			return null;
-		}
-
-		if (!$idDocs instanceof IdDocs) {
-			return null;
-		}
-
-		return $idDocs->getSignRequestId();
+		return $this->signingWorkflowStatusResolver->resolve($libreSignFile, $this->getSigners())?->value;
 	}
 
 	private function getOrGeneratePfxContent(SignEngineHandler $engine): string {
@@ -1221,8 +1183,25 @@ class SignFileService {
 		return $result['pfx'];
 	}
 
+	/**
+	 * Return the engine that holds the PKCS#12/PFX credential material.
+	 *
+	 * The current signing workflow receives the PKCS#12/PFX credential inside
+	 * LibreSign, so the engine must implement the PKCS#12 credential contract.
+	 * The common sign engine contract does not require it.
+	 *
+	 * @throws LibresignException When the resolved engine has no PKCS#12 credential contract
+	 */
+	protected function getPkcs12Engine(): IPkcs12SignEngineHandler {
+		$engine = $this->getEngine();
+		if (!$engine instanceof IPkcs12SignEngineHandler) {
+			throw new LibresignException('The sign engine does not support PKCS#12 credentials.');
+		}
+		return $engine;
+	}
+
 	protected function readCertificate(): array {
-		return $this->getEngine()
+		return $this->getPkcs12Engine()
 			->readCertificate();
 	}
 
@@ -1283,15 +1262,17 @@ class SignFileService {
 	}
 
 	private function configureEngine(): void {
-		$this->engine
-			->setInputFile($this->getFileToSign())
-			->setCertificate($this->getOrGeneratePfxContent($this->engine))
-			->setPassword($this->password);
+		$engine = $this->getPkcs12Engine();
+		$engine->setInputFile($this->getFileToSign());
+		$engine->setCertificate($this->getOrGeneratePfxContent($this->engine));
+		$engine->setPassword($this->password);
 
 		if ($this->engine::class === Pkcs12Handler::class) {
+			$this->restoreMissingVisibleElementImages();
 			$this->engine
 				->setVisibleElements($this->getVisibleElements())
-				->setSignatureParams($this->getSignatureParams());
+				->setSignatureParams($this->getSignatureParams())
+				->setDocMdpLevel($this->getDocMdpLevel());
 		}
 	}
 
@@ -1361,9 +1342,7 @@ class SignFileService {
 			return null;
 		}
 
-		try {
-			$this->idDocsMapper->getByFileId($file->getId());
-		} catch (\Throwable) {
+		if (!$this->identityDocumentValidator->canApproverSignIdDoc($user, $file->getId(), $file->getStatus())) {
 			return null;
 		}
 
@@ -1417,6 +1396,15 @@ class SignFileService {
 
 	public function getSignRequestToSign(FileEntity $libresignFile, ?string $signRequestUuid, ?IUser $user): SignRequestEntity {
 		$this->signingRequestValidator->fileCanBeSigned($libresignFile);
+		try {
+			$idDoc = $this->idDocsMapper->getByFileId($libresignFile->getId());
+			if ($idDoc instanceof IdDocs && $idDoc->getRejectedAt() !== null) {
+				// TRANSLATORS Error when a rejected identification document is submitted for signing by any route.
+				throw new LibresignException($this->l10n->t('Rejected identification documents cannot be signed.'));
+			}
+		} catch (DoesNotExistException) {
+			// Ordinary signing files are not identification documents.
+		}
 		try {
 			if (!empty($signRequestUuid)) {
 				$signRequest = $this->getSignRequestByUuid($signRequestUuid);
@@ -1488,7 +1476,7 @@ class SignFileService {
 			return $this->createSignedFile($originalFile, $originalContent);
 		}
 		$metadata = $this->footerHandler->getMetadata($originalFile, $this->libreSignFile);
-		$this->footerHandler->setStoredRequestPolicyOverrides($this->resolveFooterPolicyRequestOverridesFromFileMetadata());
+		$this->footerHandler->setPolicyValue($this->getFooterPolicyValue());
 		$footer = $this->footerHandler
 			->setTemplateVar('uuid', $this->libreSignFile->getUuid())
 			->setTemplateVar('signers', array_map(fn (SignRequestEntity $signer) => [
@@ -1521,31 +1509,35 @@ class SignFileService {
 		return $this->createSignedFile($originalFile, $pdfContent);
 	}
 
-	/** @return array<string, string> */
-	private function resolveFooterPolicyRequestOverridesFromFileMetadata(): array {
-		$metadata = $this->libreSignFile->getMetadata();
-		if (!is_array($metadata)) {
-			return [];
+	/**
+	 * Once frozen, the request signs with the footer it stores: it was resolved
+	 * and validated when stored, so later policy changes do not apply to it.
+	 */
+	private function getFooterPolicyValue(): string {
+		if ($this->footerPolicyFile !== $this->libreSignFile) {
+			$storedFooter = FooterPolicyValue::getSnapshotEffectiveValue($this->libreSignFile);
+			$this->footerPolicyValue = $storedFooter !== null && FileStatusService::isPolicySnapshotFrozen($this->libreSignFile, $this->fileMapper->findEnvelope($this->libreSignFile))
+				? $storedFooter
+				: (string)$this->policyService->resolve(FooterPolicy::KEY)->getEffectiveValue();
+			$this->footerPolicyFile = $this->libreSignFile;
 		}
 
-		$policySnapshot = $metadata['policy_snapshot'] ?? null;
-		if (!is_array($policySnapshot)) {
-			return [];
+		return $this->footerPolicyValue;
+	}
+
+	/**
+	 * Once frozen, the request certifies with the level it stores, whatever the
+	 * current level. Without a stored level, the current one applies.
+	 */
+	private function getDocMdpLevel(): ?DocMdpLevel {
+		$policySnapshot = ($this->libreSignFile->getMetadata() ?? [])['policy_snapshot'] ?? null;
+		if (!is_array($policySnapshot) || !array_key_exists(DocMdpPolicy::KEY, $policySnapshot)) {
+			return null;
 		}
 
-		$footerSnapshot = $policySnapshot[FooterPolicy::KEY] ?? null;
-		if (!is_array($footerSnapshot)) {
-			return [];
-		}
-
-		$effectiveValue = $footerSnapshot['effectiveValue'] ?? null;
-		if (!is_string($effectiveValue) || trim($effectiveValue) === '') {
-			return [];
-		}
-
-		return [
-			FooterPolicy::KEY => $effectiveValue,
-		];
+		return FileStatusService::isPolicySnapshotFrozen($this->libreSignFile, $this->fileMapper->findEnvelope($this->libreSignFile))
+			? $this->libreSignFile->getDocmdpLevelEnum()
+			: null;
 	}
 
 	protected function getSignedFile(): ?File {

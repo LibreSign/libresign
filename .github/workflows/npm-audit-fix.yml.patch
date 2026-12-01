@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+--- a/.github/workflows/npm-audit-fix.yml
++++ b/.github/workflows/npm-audit-fix.yml
+@@ -11,8 +11,8 @@
+ on:
+   workflow_dispatch:
+   schedule:
+-    # At 22:30 on Saturdays
+-    - cron: '30 22 * * 6'
++    # At 2:30 on Sundays
++    - cron: '30 2 * * 0'
+ 
+ permissions:
+   contents: read
+@@ -26,6 +26,9 @@
+       matrix:
+         branches:
+           - ${{ github.event.repository.default_branch }}
++          - 'stable35'
++          - 'stable34'
++          - 'stable33'
+ 
+     name: npm-audit-fix-${{ matrix.branches }}
+ 
+@@ -83,7 +86,7 @@
+ 
+       - name: Create Pull Request
+         if: steps.checkout.outcome == 'success'
+-        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
++        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+         with:
+           token: ${{ steps.app-token.outputs.token }}
+           commit-message: 'fix(deps): resolve npm audit vulnerabilities'
+@@ -95,3 +98,4 @@
+           body: ${{ steps.npm-audit.outputs.markdown }}
+           labels: |
+             dependencies
++            3. to review

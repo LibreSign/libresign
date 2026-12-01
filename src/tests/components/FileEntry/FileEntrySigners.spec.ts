@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 
@@ -28,11 +28,11 @@ type FileEntrySignersWrapper = VueWrapper<any> & {
 let FileEntrySigners: any
 
 beforeAll(async () => {
-	;({ default: FileEntrySigners } = await import('../../../views/FilesList/FileEntry/FileEntrySigners.vue'))
+	({ default: FileEntrySigners } = await import('../../../views/FilesList/FileEntry/FileEntrySigners.vue'))
 })
 
 describe('FileEntrySigners', () => {
-	const createWrapper = (props: { signersCount?: number; signers?: Signer[] } = {}) => {
+	const createWrapper = (props: { signersCount?: number, signers?: Signer[] } = {}) => {
 		return mount(FileEntrySigners, {
 			props: {
 				signersCount: 0,

@@ -22,23 +22,15 @@ import {
 	serializeRequestSignGroups,
 } from './settings/request-sign-groups/model'
 import {
-	buildRequestExpirationValue,
 	buildSignatureStampDraftValue,
-	buildSigningExecutionValue,
 	clearCompoundPolicyTarget,
 	clearCompoundUserPreferences,
 	hydrateCompoundPolicyRules,
-	isRequestExpirationPolicyKey,
 	isSignatureStampPolicyKey,
-	isUnifiedSigningExecutionPolicyKey,
-	REQUEST_EXPIRATION_POLICY_KEY,
-	REQUEST_EXPIRATION_RENEWAL_KEY,
 	REQUEST_SIGN_GROUPS_POLICY_KEY,
 	saveCompoundPolicyValue,
-	SIGNATURE_STAMP_POLICY_KEY,
-	SIGNING_EXECUTION_POLICY_KEY,
-	SIGNING_EXECUTION_WORKER_KEY,
 	COLLECT_METADATA_POLICY_KEY,
+	type CompoundPolicyMemberRecords,
 	type PersistedSystemPolicyRecord,
 	type PolicyRuleRecord,
 	type PolicyScope,
@@ -203,11 +195,9 @@ export function createRealPolicyWorkbenchState() {
 	const currentUser = getCurrentUser()
 	const isInstanceAdmin = currentUser?.isAdmin === true
 	const config = loadState<{ can_manage_group_policies?: boolean, manageable_policy_group_ids?: string[] }>('libresign', 'config', {})
-	const manageablePolicyGroupIds = new Set(
-		Array.isArray(config.manageable_policy_group_ids)
+	const manageablePolicyGroupIds = new Set(Array.isArray(config.manageable_policy_group_ids)
 			? config.manageable_policy_group_ids.filter((groupId): groupId is string => typeof groupId === 'string' && groupId.trim().length > 0)
-			: [],
-	)
+			: [])
 	const initialViewMode: 'system-admin' | 'group-admin' = currentUser?.isAdmin
 		? 'system-admin'
 		: config.can_manage_group_policies
@@ -229,7 +219,12 @@ export function createRealPolicyWorkbenchState() {
 	const groups = ref<PolicyTargetOption[]>([])
 	const users = ref<PolicyTargetOption[]>([])
 	const canManageGroups = ref<boolean | null>(null)
-	const loadingTargets = ref(false)
+	const loadingGroups = ref(false)
+	const loadingUsers = ref(false)
+	const loadingTargets = computed(() => editorDraft.value?.scope === 'group'
+		? loadingGroups.value
+		: editorDraft.value?.scope === 'user' && loadingUsers.value)
+	const targetRequestVersion = { group: 0, user: 0 }
 	const rulesLoading = ref(false)
 	const hydratePersistedRulesRequestId = ref(0)
 	const editorInitialSnapshot = ref('')
@@ -279,47 +274,42 @@ export function createRealPolicyWorkbenchState() {
 		return Math.max(groupCount, cachedGroupCount ?? 0)
 	}
 
+	function resolveCompoundPolicyKeys(policyKey: string): string[] {
+		const compound = realDefinitions[policyKey as keyof typeof realDefinitions]?.compound
+		const compositeChildren = compound ? policiesStore.getPolicy(policyKey)?.meta?.compositeChildren ?? [] : []
+
+		return compositeChildren.length > 0 ? [policyKey, ...compositeChildren] : []
+	}
+
+	function composeEffectiveValue<T extends EffectivePolicyValue | undefined>(policyKey: string, parentValue: T): T | EffectivePolicyValue {
+		const compound = realDefinitions[policyKey as keyof typeof realDefinitions]?.compound
+		const [, ...childKeys] = resolveCompoundPolicyKeys(policyKey)
+		if (!compound || childKeys.length === 0) {
+			return parentValue
+		}
+
+		return compound.compose({
+			[policyKey]: parentValue,
+			...Object.fromEntries(childKeys.map((childKey) => [childKey, policiesStore.getPolicy(childKey)?.effectiveValue])),
+		})
+	}
+
 	const visibleSettingSummaries = computed<PolicySettingSummary[]>(() => {
 		const isGroupAdminMode = viewMode.value === 'group-admin'
 
 		return Object.values(realDefinitions)
 			.map((definition) => {
 				const policy = policiesStore.getPolicy(definition.key)
-				const isRequestExpiration = isRequestExpirationPolicyKey(definition.key)
-				const isUnifiedSigningExecution = isUnifiedSigningExecutionPolicyKey(definition.key)
-				const renewalPolicy = isRequestExpiration
-					? policiesStore.getPolicy(REQUEST_EXPIRATION_RENEWAL_KEY)
-					: null
-				const workerPolicy = isUnifiedSigningExecution
-					? policiesStore.getPolicy(SIGNING_EXECUTION_WORKER_KEY)
-					: null
-				const hasEffectiveValue = isRequestExpiration
-					? (
-						(policy?.effectiveValue !== null && policy?.effectiveValue !== undefined)
-						|| (renewalPolicy?.effectiveValue !== null && renewalPolicy?.effectiveValue !== undefined)
-					)
-					: isUnifiedSigningExecution
-						? (
-							(policy?.effectiveValue !== null && policy?.effectiveValue !== undefined)
-							|| (workerPolicy?.effectiveValue !== null && workerPolicy?.effectiveValue !== undefined)
-						)
-						: (policy?.effectiveValue !== null && policy?.effectiveValue !== undefined)
+				const includeChildOnlyRules = definition.compound?.includeChildOnlyRules ?? true
+				const countedPolicies = includeChildOnlyRules
+					? resolveCompoundPolicyKeys(definition.key).slice(1).map((childKey) => policiesStore.getPolicy(childKey))
+					: []
+				const memberPolicies = [policy, ...countedPolicies]
+				const hasEffectiveValue = memberPolicies.some((memberPolicy) => memberPolicy?.effectiveValue !== null && memberPolicy?.effectiveValue !== undefined)
 				const isActiveSetting = activeSettingKey.value === definition.key
-				const summaryValue = isRequestExpiration
-					? buildRequestExpirationValue(policy?.effectiveValue, renewalPolicy?.effectiveValue)
-					: isUnifiedSigningExecution
-						? buildSigningExecutionValue(policy?.effectiveValue, workerPolicy?.effectiveValue)
-						: policy?.effectiveValue
-				const groupCount = isRequestExpiration
-					? Math.max(policy?.groupCount ?? 0, renewalPolicy?.groupCount ?? 0)
-					: isUnifiedSigningExecution
-						? Math.max(policy?.groupCount ?? 0, workerPolicy?.groupCount ?? 0)
-						: (policy?.groupCount ?? 0)
-				const userCount = isRequestExpiration
-					? Math.max(policy?.userCount ?? 0, renewalPolicy?.userCount ?? 0)
-					: isUnifiedSigningExecution
-						? Math.max(policy?.userCount ?? 0, workerPolicy?.userCount ?? 0)
-						: (policy?.userCount ?? 0)
+				const summaryValue = composeEffectiveValue(definition.key, policy?.effectiveValue)
+				const groupCount = Math.max(...memberPolicies.map((memberPolicy) => memberPolicy?.groupCount ?? 0))
+				const userCount = Math.max(...memberPolicies.map((memberPolicy) => memberPolicy?.userCount ?? 0))
 				const cachedCounts = hydratedRuleCounts.value[definition.key]
 
 				return {
@@ -384,17 +374,7 @@ export function createRealPolicyWorkbenchState() {
 		}
 
 		if (sourceScope === 'system') {
-			const value = isRequestExpirationPolicyKey(activeDefinition.value.key)
-				? buildRequestExpirationValue(
-					policy.effectiveValue,
-					policiesStore.getPolicy(REQUEST_EXPIRATION_RENEWAL_KEY)?.effectiveValue,
-				)
-				: isUnifiedSigningExecutionPolicyKey(activeDefinition.value.key)
-					? buildSigningExecutionValue(
-						policy.effectiveValue,
-						policiesStore.getPolicy(SIGNING_EXECUTION_WORKER_KEY)?.effectiveValue,
-					)
-					: policy.effectiveValue
+			const value = composeEffectiveValue(activeDefinition.value.key, policy.effectiveValue)
 
 			return {
 				id: 'system-inherited-default',
@@ -409,17 +389,7 @@ export function createRealPolicyWorkbenchState() {
 			return explicitSystemRule.value
 		}
 
-		const explicitValue = isRequestExpirationPolicyKey(activeDefinition.value.key)
-			? buildRequestExpirationValue(
-				policy.effectiveValue,
-				policiesStore.getPolicy(REQUEST_EXPIRATION_RENEWAL_KEY)?.effectiveValue,
-			)
-			: isUnifiedSigningExecutionPolicyKey(activeDefinition.value.key)
-				? buildSigningExecutionValue(
-					policy.effectiveValue,
-					policiesStore.getPolicy(SIGNING_EXECUTION_WORKER_KEY)?.effectiveValue,
-				)
-				: policy.effectiveValue
+		const explicitValue = composeEffectiveValue(activeDefinition.value.key, policy.effectiveValue)
 
 		return {
 			id: 'system-default',
@@ -436,21 +406,10 @@ export function createRealPolicyWorkbenchState() {
 		}
 
 		const policy = activePolicyState.value
-		const fallbackValue = isRequestExpirationPolicyKey(activeDefinition.value.key)
-			? buildRequestExpirationValue(
-				activeDefinition.value.getFallbackSystemDefault(policy?.effectiveValue, policy?.sourceScope, policy),
-				policiesStore.getPolicy(REQUEST_EXPIRATION_RENEWAL_KEY)?.effectiveValue,
-			)
-			: isUnifiedSigningExecutionPolicyKey(activeDefinition.value.key)
-				? buildSigningExecutionValue(
-					activeDefinition.value.getFallbackSystemDefault(policy?.effectiveValue, policy?.sourceScope, policy),
-					policiesStore.getPolicy(SIGNING_EXECUTION_WORKER_KEY)?.effectiveValue,
-				)
-				: activeDefinition.value.getFallbackSystemDefault(
-					policy?.effectiveValue,
-					policy?.sourceScope,
-					policy,
-				)
+		const fallbackValue = composeEffectiveValue(
+			activeDefinition.value.key,
+			activeDefinition.value.getFallbackSystemDefault(policy?.effectiveValue, policy?.sourceScope, policy),
+		)
 
 		if (fallbackValue === null || fallbackValue === undefined) {
 			return null
@@ -641,11 +600,9 @@ export function createRealPolicyWorkbenchState() {
 		}
 
 		const selectedTargetIds = new Set(editorDraft.value.targetIds)
-		const assignedTargetIds = new Set(
-			(scope === 'group' ? visibleGroupRules.value : userRules.value)
+		const assignedTargetIds = new Set((scope === 'group' ? visibleGroupRules.value : userRules.value)
 				.map((rule) => rule.targetId)
-				.filter((targetId): targetId is string => !!targetId),
-		)
+				.filter((targetId): targetId is string => !!targetId))
 
 		return targets.filter((target) => {
 			return selectedTargetIds.has(target.id) || !assignedTargetIds.has(target.id)
@@ -868,9 +825,6 @@ export function createRealPolicyWorkbenchState() {
 		const currentRequestId = hydratePersistedRulesRequestId.value + 1
 		hydratePersistedRulesRequestId.value = currentRequestId
 		rulesLoading.value = true
-		const shouldMergeRequestExpiration = isRequestExpirationPolicyKey(policyKey)
-		const shouldMergeSigningExecution = isUnifiedSigningExecutionPolicyKey(policyKey)
-		const shouldMergeSignatureStamp = isSignatureStampPolicyKey(policyKey)
 
 		const targetsPreloaded = await Promise.all([
 			loadTargets('group', ''),
@@ -1001,19 +955,24 @@ export function createRealPolicyWorkbenchState() {
 			return records.filter((record): record is NonNullable<typeof record> => record !== null)
 		}
 
+		const compound = realDefinitions[policyKey as keyof typeof realDefinitions]?.compound
+		const compositeChildren = compound ? policiesStore.getPolicy(policyKey)?.meta?.compositeChildren ?? [] : []
+
+		const fetchCompoundMemberRecords = async (key: string): Promise<CompoundPolicyMemberRecords> => {
+			const [systemPolicy, groupPolicies, userPolicies] = await Promise.all([
+				fetchSystemPolicySafe(key),
+				fetchPersistedGroupRulesForKey(key),
+				fetchPersistedUserRulesForKey(key),
+			])
+
+			return { policyKey: key, systemPolicy, groupPolicies, userPolicies }
+		}
+
 		const hydratedPayload = await Promise.all([
 			fetchSystemPolicySafe(policyKey),
 			fetchPersistedGroupRulesForKey(policyKey),
 			fetchPersistedUserRulesForKey(policyKey),
-			shouldMergeRequestExpiration ? fetchSystemPolicySafe(REQUEST_EXPIRATION_RENEWAL_KEY) : Promise.resolve(null),
-			shouldMergeRequestExpiration ? fetchPersistedGroupRulesForKey(REQUEST_EXPIRATION_RENEWAL_KEY) : Promise.resolve([]),
-			shouldMergeRequestExpiration ? fetchPersistedUserRulesForKey(REQUEST_EXPIRATION_RENEWAL_KEY) : Promise.resolve([]),
-			shouldMergeSigningExecution ? fetchSystemPolicySafe(SIGNING_EXECUTION_WORKER_KEY) : Promise.resolve(null),
-			shouldMergeSigningExecution ? fetchPersistedGroupRulesForKey(SIGNING_EXECUTION_WORKER_KEY) : Promise.resolve([]),
-			shouldMergeSigningExecution ? fetchPersistedUserRulesForKey(SIGNING_EXECUTION_WORKER_KEY) : Promise.resolve([]),
-			shouldMergeSignatureStamp ? fetchSystemPolicySafe(COLLECT_METADATA_POLICY_KEY) : Promise.resolve(null),
-			shouldMergeSignatureStamp ? fetchPersistedGroupRulesForKey(COLLECT_METADATA_POLICY_KEY) : Promise.resolve([]),
-			shouldMergeSignatureStamp ? fetchPersistedUserRulesForKey(COLLECT_METADATA_POLICY_KEY) : Promise.resolve([]),
+			Promise.all(compositeChildren.map(fetchCompoundMemberRecords)),
 		]).catch((error) => {
 			logger.debug('Could not hydrate persisted policy rules', {
 				error,
@@ -1032,37 +991,20 @@ export function createRealPolicyWorkbenchState() {
 			return
 		}
 
-		const [persistedSystemPolicy, persistedGroupPolicies, persistedUserPolicies, renewalSystemPolicy, renewalGroupPolicies, renewalUserPolicies, workerSystemPolicy, workerGroupPolicies, workerUserPolicies, collectMetadataSystemPolicy, collectMetadataGroupPolicies, collectMetadataUserPolicies] = hydratedPayload
+		const [persistedSystemPolicy, persistedGroupPolicies, persistedUserPolicies, childRecords] = hydratedPayload
 
-		const compoundHydration = hydrateCompoundPolicyRules({
-			policyKey,
-			persistedSystemPolicy,
-			companionSystemPolicy: shouldMergeRequestExpiration
-				? renewalSystemPolicy
-				: shouldMergeSigningExecution
-					? workerSystemPolicy
-					: shouldMergeSignatureStamp
-						? collectMetadataSystemPolicy
-						: null,
-			persistedGroupPolicies,
-			companionGroupPolicies: shouldMergeRequestExpiration
-				? renewalGroupPolicies
-				: shouldMergeSigningExecution
-					? workerGroupPolicies
-					: shouldMergeSignatureStamp
-						? collectMetadataGroupPolicies
-						: [],
-			persistedUserPolicies,
-			companionUserPolicies: shouldMergeRequestExpiration
-				? renewalUserPolicies
-				: shouldMergeSigningExecution
-					? workerUserPolicies
-					: shouldMergeSignatureStamp
-						? collectMetadataUserPolicies
-						: [],
-		})
+		if (compound && compositeChildren.length > 0) {
+			const compoundHydration = hydrateCompoundPolicyRules({
+				parent: {
+					policyKey,
+					systemPolicy: persistedSystemPolicy,
+					groupPolicies: persistedGroupPolicies,
+					userPolicies: persistedUserPolicies,
+				},
+				children: childRecords,
+				compound,
+			})
 
-		if (compoundHydration) {
 			explicitSystemRule.value = compoundHydration.explicitSystemRule
 			commitHydratedRules(policyKey, compoundHydration.groupRules, compoundHydration.userRules)
 			finishHydration(currentRequestId, policyKey)
@@ -1191,20 +1133,26 @@ export function createRealPolicyWorkbenchState() {
 	}
 
 	async function loadTargets(scope: 'group' | 'user', query = '', includeAll = false) {
-		loadingTargets.value = true
+		const requestId = ++targetRequestVersion[scope]
+		const loading = scope === 'group' ? loadingGroups : loadingUsers
+		loading.value = true
 		try {
 			if (scope === 'group') {
 				const fetchedGroups = includeAll && query === ''
 					? await fetchAllTargets('group')
 					: await fetchGroups(query)
-				groups.value = mergeSelectedTargets('group', fetchedGroups)
+				if (requestId === targetRequestVersion.group) {
+					groups.value = mergeSelectedTargets('group', fetchedGroups)
+				}
 				return
 			}
 
 			const fetchedUsers = includeAll && query === ''
 				? await fetchAllTargets('user')
 				: await fetchUsers(query)
-			users.value = mergeSelectedTargets('user', fetchedUsers)
+			if (requestId === targetRequestVersion.user) {
+				users.value = mergeSelectedTargets('user', fetchedUsers)
+			}
 		} catch (error) {
 			logger.debug('Could not load policy workbench targets', {
 				error,
@@ -1212,7 +1160,10 @@ export function createRealPolicyWorkbenchState() {
 				query,
 			})
 		} finally {
-			loadingTargets.value = false
+			// Only the newest request can end the loading state for this scope.
+			if (requestId === targetRequestVersion[scope]) {
+				loading.value = false
+			}
 		}
 	}
 
@@ -1400,9 +1351,7 @@ export function createRealPolicyWorkbenchState() {
 			&& editorDraft.value.targetIds.length === 0
 			&& activeDefinition.value.extractScopeTargets
 		) {
-			editorDraft.value.targetIds = Array.from(
-				new Set(activeDefinition.value.extractScopeTargets(scope, editorDraft.value.value).filter(Boolean)),
-			)
+			editorDraft.value.targetIds = Array.from(new Set(activeDefinition.value.extractScopeTargets(scope, editorDraft.value.value).filter(Boolean)))
 		}
 
 		editorInitialTargetIds.value = [...editorDraft.value.targetIds]
@@ -1449,9 +1398,7 @@ export function createRealPolicyWorkbenchState() {
 		// so 'Save' stays enabled without requiring manual scope-group selection.
 		const extractFn = activeDefinition.value?.extractScopeTargets
 		if (extractFn && editorDraft.value.scope === 'group') {
-			editorDraft.value.targetIds = Array.from(
-				new Set(extractFn(editorDraft.value.scope, value).filter(Boolean)),
-			)
+			editorDraft.value.targetIds = Array.from(new Set(extractFn(editorDraft.value.scope, value).filter(Boolean)))
 		}
 	}
 
@@ -1548,7 +1495,8 @@ export function createRealPolicyWorkbenchState() {
 					targetIds,
 					allowChildOverride,
 					policiesStore,
-					collectMetadataEffectiveValue: policiesStore.getPolicy(COLLECT_METADATA_POLICY_KEY)?.effectiveValue,
+					compound: activeDefinition.value.compound,
+					compositeChildren: policiesStore.getPolicy(policyKey)?.meta?.compositeChildren,
 				})
 				const savedValue = compoundSaveResult.handled ? compoundSaveResult.savedValue : value
 
@@ -1556,8 +1504,10 @@ export function createRealPolicyWorkbenchState() {
 					await policiesStore.saveSystemPolicy(policyKey, value, allowChildOverride)
 				}
 				if (viewMode.value === 'system-admin' && isScopeSupported('user')) {
-					const clearedCompoundPreferences = await clearCompoundUserPreferences(policyKey, policiesStore)
-					if (!clearedCompoundPreferences) {
+					const compoundPolicyKeys = resolveCompoundPolicyKeys(policyKey)
+					if (compoundPolicyKeys.length > 0) {
+						await clearCompoundUserPreferences(compoundPolicyKeys, policiesStore)
+					} else {
 						await policiesStore.clearUserPreference(policyKey)
 					}
 				}
@@ -1618,7 +1568,8 @@ export function createRealPolicyWorkbenchState() {
 					targetIds,
 					allowChildOverride,
 					policiesStore,
-					collectMetadataEffectiveValue: policiesStore.getPolicy(COLLECT_METADATA_POLICY_KEY)?.effectiveValue,
+					compound: activeDefinition.value.compound,
+					compositeChildren: policiesStore.getPolicy(policyKey)?.meta?.compositeChildren,
 				})
 				const savedValue = compoundSaveResult.handled ? compoundSaveResult.savedValue : value
 
@@ -1651,7 +1602,8 @@ export function createRealPolicyWorkbenchState() {
 				targetIds,
 				allowChildOverride,
 				policiesStore,
-				collectMetadataEffectiveValue: policiesStore.getPolicy(COLLECT_METADATA_POLICY_KEY)?.effectiveValue,
+				compound: activeDefinition.value.compound,
+				compositeChildren: policiesStore.getPolicy(policyKey)?.meta?.compositeChildren,
 			})
 			const savedValue = compoundSaveResult.handled ? compoundSaveResult.savedValue : value
 
@@ -1703,9 +1655,7 @@ export function createRealPolicyWorkbenchState() {
 		cancelPendingHydration()
 
 		const policyKey = activeDefinition.value.key
-		const isRequestExpiration = isRequestExpirationPolicyKey(policyKey)
-		const isUnifiedSigningExecution = isUnifiedSigningExecutionPolicyKey(policyKey)
-		const isSignatureStamp = isSignatureStampPolicyKey(policyKey)
+		const compoundPolicyKeys = resolveCompoundPolicyKeys(policyKey)
 		const inheritedSystemRuleId = inheritedSystemRule.value?.id
 		const shouldCloseSystemEditor = editorMode.value === 'edit' && editorDraft.value?.scope === 'system'
 		const shouldCloseGroupEditor = editorMode.value === 'edit' && editorDraft.value?.scope === 'group'
@@ -1713,63 +1663,77 @@ export function createRealPolicyWorkbenchState() {
 		let shouldRefreshPolicies = false
 		let shouldCloseEditor = false
 
-		for (const ruleId of uniqueRuleIds) {
-			if (ruleId === 'system-default' || (inheritedSystemRuleId !== null && ruleId === inheritedSystemRuleId)) {
-				const clearedCompoundRule = await clearCompoundPolicyTarget('system', policyKey, undefined, policiesStore)
-				if (!clearedCompoundRule) {
-					await policiesStore.saveSystemPolicy(policyKey, null, false)
+		try {
+			for (const ruleId of uniqueRuleIds) {
+				if (ruleId === 'system-default' || (inheritedSystemRuleId !== null && ruleId === inheritedSystemRuleId)) {
+					if (compoundPolicyKeys.length > 0) {
+						await clearCompoundPolicyTarget('system', compoundPolicyKeys, undefined, policiesStore)
+					} else {
+						await policiesStore.saveSystemPolicy(policyKey, null, false)
+					}
+					explicitSystemRule.value = null
+					highlightedRuleId.value = null
+					shouldRefreshPolicies = true
+					shouldCloseEditor = shouldCloseEditor || shouldCloseSystemEditor
+					continue
 				}
-				explicitSystemRule.value = null
-				highlightedRuleId.value = null
-				shouldRefreshPolicies = true
-				shouldCloseEditor = shouldCloseEditor || shouldCloseSystemEditor
-				continue
-			}
 
-			const groupIndex = groupRules.value.findIndex((rule) => rule.id === ruleId)
-			if (groupIndex >= 0) {
-				const currentGroupRule = groupRules.value[groupIndex]
-				const targetId = currentGroupRule?.targetId
-				if (targetId) {
-					if (!isInstanceAdmin && policyKey === REQUEST_SIGN_GROUPS_POLICY_KEY && currentGroupRule) {
-						const denyGroups = resolveDeniedRequestSignGroups(currentGroupRule.value)
+				const groupIndex = groupRules.value.findIndex((rule) => rule.id === ruleId)
+				if (groupIndex >= 0) {
+					const currentGroupRule = groupRules.value[groupIndex]
+					const targetId = currentGroupRule?.targetId
+					if (targetId) {
+						if (!isInstanceAdmin && policyKey === REQUEST_SIGN_GROUPS_POLICY_KEY && currentGroupRule) {
+							const denyGroups = resolveDeniedRequestSignGroups(currentGroupRule.value)
 
-						if (denyGroups.length > 0) {
+							if (denyGroups.length > 0) {
+								await policiesStore.clearGroupPolicy(targetId, policyKey)
+								groupRules.value.splice(groupIndex, 1)
+								highlightedRuleId.value = null
+								shouldRefreshPolicies = true
+								shouldCloseEditor = shouldCloseEditor || shouldCloseGroupEditor
+								continue
+							}
+						}
+
+						if (compoundPolicyKeys.length > 0) {
+							await clearCompoundPolicyTarget('group', compoundPolicyKeys, targetId, policiesStore)
+						} else {
 							await policiesStore.clearGroupPolicy(targetId, policyKey)
-							groupRules.value.splice(groupIndex, 1)
-							highlightedRuleId.value = null
-							shouldRefreshPolicies = true
-							shouldCloseEditor = shouldCloseEditor || shouldCloseGroupEditor
-							continue
 						}
 					}
-
-					const clearedCompoundRule = await clearCompoundPolicyTarget('group', policyKey, targetId, policiesStore)
-					if (!clearedCompoundRule) {
-						await policiesStore.clearGroupPolicy(targetId, policyKey)
-					}
+					groupRules.value.splice(groupIndex, 1)
+					highlightedRuleId.value = null
+					shouldRefreshPolicies = true
+					shouldCloseEditor = shouldCloseEditor || shouldCloseGroupEditor
+					continue
 				}
-				groupRules.value.splice(groupIndex, 1)
-				highlightedRuleId.value = null
-				shouldRefreshPolicies = true
-				shouldCloseEditor = shouldCloseEditor || shouldCloseGroupEditor
-				continue
-			}
 
-			const userIndex = userRules.value.findIndex((rule) => rule.id === ruleId)
-			if (userIndex >= 0) {
-				const targetId = userRules.value[userIndex]?.targetId
-				if (targetId) {
-					const clearedCompoundRule = await clearCompoundPolicyTarget('user', policyKey, targetId, policiesStore)
-					if (!clearedCompoundRule) {
-						await policiesStore.clearUserPolicyForUser(targetId, policyKey)
+				const userIndex = userRules.value.findIndex((rule) => rule.id === ruleId)
+				if (userIndex >= 0) {
+					const targetId = userRules.value[userIndex]?.targetId
+					if (targetId) {
+						if (compoundPolicyKeys.length > 0) {
+							await clearCompoundPolicyTarget('user', compoundPolicyKeys, targetId, policiesStore)
+						} else {
+							await policiesStore.clearUserPolicyForUser(targetId, policyKey)
+						}
 					}
+					userRules.value.splice(userIndex, 1)
+					highlightedRuleId.value = null
+					shouldRefreshPolicies = true
+					shouldCloseEditor = shouldCloseEditor || shouldCloseUserEditor
 				}
-				userRules.value.splice(userIndex, 1)
-				highlightedRuleId.value = null
-				shouldRefreshPolicies = true
-				shouldCloseEditor = shouldCloseEditor || shouldCloseUserEditor
 			}
+		} catch (error) {
+			duplicateMessage.value = resolvePolicySaveErrorMessage(error)
+			logger.debug('Could not remove policy workbench rules', {
+				error,
+				policyKey,
+			})
+			await policiesStore.fetchEffectivePolicies()
+			await hydratePersistedRules(policyKey)
+			throw error
 		}
 
 		if (shouldRefreshPolicies) {

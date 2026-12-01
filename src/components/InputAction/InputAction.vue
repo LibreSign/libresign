@@ -4,7 +4,8 @@
 -->
 <template>
 	<form @submit="onFormSubmit">
-		<input v-model="value"
+		<input
+			v-model="value"
 			class="input__input"
 			:placeholder="placeholder"
 			:type="type"
@@ -14,7 +15,6 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
 import { ref } from 'vue'
 
 defineOptions({

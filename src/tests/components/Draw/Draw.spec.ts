@@ -7,7 +7,6 @@ import { describe, expect, it, beforeEach, vi, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import Draw from '../../../components/Draw/Draw.vue'
-import { useSignatureElementsStore } from '../../../store/signatureElements.js'
 
 type MountGlobalOptions = NonNullable<Parameters<typeof mount>[1]>['global']
 
@@ -71,11 +70,11 @@ vi.mock('@nextcloud/router', () => ({
 }))
 
 const mountDraw = (options: {
-	propsData?: { type?: string; drawEditor?: boolean; textEditor?: boolean; fileEditor?: boolean }
-	props?: { type?: string; drawEditor?: boolean; textEditor?: boolean; fileEditor?: boolean }
+	propsData?: { type?: string, drawEditor?: boolean, textEditor?: boolean, fileEditor?: boolean }
+	props?: { type?: string, drawEditor?: boolean, textEditor?: boolean, fileEditor?: boolean }
 	mocks?: Record<string, unknown>
 	stubs?: Record<string, unknown>
-	global?: { mocks?: Record<string, unknown>; stubs?: Record<string, unknown> }
+	global?: { mocks?: Record<string, unknown>, stubs?: Record<string, unknown> }
 	[key: string]: unknown
 } = {}) => {
 	const { propsData, props, mocks, stubs, global, ...rest } = options

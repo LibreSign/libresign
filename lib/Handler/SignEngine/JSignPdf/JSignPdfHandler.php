@@ -23,6 +23,7 @@ use OCA\Libresign\Service\Policy\Provider\Tsa\TsaPolicyValue;
 use OCA\Libresign\Service\SignatureBackgroundService;
 use OCA\Libresign\Service\SignatureTextService;
 use OCA\Libresign\Service\SignerElementsService;
+use OCA\Libresign\Service\TemporarySignatureImageService;
 use OCA\Libresign\Vendor\Jeidison\JSignPDF\JSignPDF;
 use OCA\Libresign\Vendor\Jeidison\JSignPDF\Sign\JSignParam;
 use OCP\Files\File;
@@ -54,6 +55,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 		protected JavaHelper $javaHelper,
 		private DocMdpConfigService $docMdpConfigService,
 		private HashAlgorithmResolver $hashAlgorithmResolver,
+		private TemporarySignatureImageService $temporarySignatureImageService,
 	) {
 	}
 
@@ -192,11 +194,12 @@ class JSignPdfHandler extends Pkcs12Handler {
 	}
 
 	private function getCertificationLevel(): ?string {
-		if (!$this->docMdpConfigService->isEnabled()) {
-			return null;
+		$level = $this->getDocMdpLevel();
+		if ($level === null && $this->docMdpConfigService->isEnabled()) {
+			$level = $this->docMdpConfigService->getLevel();
 		}
 
-		return $this->docMdpConfigService->getLevel()->name;
+		return $level !== null && $level->isCertifying() ? $level->name : null;
 	}
 
 	#[\Override]
@@ -212,6 +215,9 @@ class JSignPdfHandler extends Pkcs12Handler {
 	public function getSignedContent(): string {
 		$normalizedPdf = $this->normalizePdfVersion($this->getInputFile()->getContent());
 		$hashAlgorithm = $this->hashAlgorithmResolver->forSignature($this->extractPdfVersion($normalizedPdf));
+		// Options only accumulate on the params, so a reused handler would carry
+		// the certification level of the previous document into this one.
+		$this->jSignParam = null;
 		$param = $this->getJSignParam();
 		$param->setCertificate($this->getCertificate())
 			->setPdf($normalizedPdf)
@@ -301,6 +307,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 					: '';
 
 				$signatureImagePath = $element->getTempFile();
+				$this->temporarySignatureImageService->requireAvailable($signatureImagePath);
 				if ($backgroundType === 'deleted') {
 					if ($renderMode === SignerElementsService::RENDER_MODE_SIGNAME_AND_DESCRIPTION) {
 						$params['--render-mode'] = SignerElementsService::RENDER_MODE_GRAPHIC_AND_DESCRIPTION;
@@ -365,10 +372,6 @@ class JSignPdfHandler extends Pkcs12Handler {
 			return $signed;
 		}
 		return '';
-	}
-
-	private function hasExistingSignatures(string $pdfContent): bool {
-		return (bool)preg_match('/\/ByteRange\s*\[|\/Type\s*\/Sig\b|\/DocMDP\b|\/Perms\b/', $pdfContent);
 	}
 
 	private function getScaleFactor(float $width): float {

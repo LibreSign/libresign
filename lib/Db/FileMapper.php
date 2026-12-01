@@ -54,6 +54,19 @@ class FileMapper extends CachedQBMapper {
 	}
 
 	#[\Override]
+	public function invalidateCachedEntity(Entity $entity): void {
+		parent::invalidateCachedEntity($entity);
+		if ($entity instanceof File) {
+			if ($entity->getNodeId() !== null) {
+				$this->cacheRemove('node_id:' . $entity->getNodeId());
+			}
+			if ($entity->getUuid() !== '') {
+				$this->cacheRemove('uuid:' . $entity->getUuid());
+			}
+		}
+	}
+
+	#[\Override]
 	protected function cacheEntity(Entity $entity): void {
 		parent::cacheEntity($entity);
 		if ($entity instanceof File) {
@@ -66,6 +79,34 @@ class FileMapper extends CachedQBMapper {
 				$this->cacheSet('uuid:' . $uuid, $entity->getId());
 			}
 		}
+	}
+
+	/**
+	 * Lock and reload the current file state, independently of the entity cache.
+	 */
+	public function getByIdForUpdate(int $id): File {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
+		if ($this->db->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {
+			$qb->forUpdate();
+		}
+
+		/** @var File */
+		return $this->findEntity($qb);
+	}
+
+	/** Lock the file for an identity-document decision inside an existing transaction. */
+	public function lockForIdDocDecision(int $id): File {
+		if ($this->db->getDatabaseProvider() === IDBConnection::PLATFORM_SQLITE) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update($this->getTableName())
+				->set('status', 'status')
+				->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
+			$qb->executeStatement();
+		}
+		return $this->getByIdForUpdate($id);
 	}
 
 	/**
@@ -209,6 +250,25 @@ class FileMapper extends CachedQBMapper {
 		return $file;
 	}
 
+	/**
+	 * Count the records that reference a node, bypassing the entity cache.
+	 */
+	public function countByNodeId(int $nodeId): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('*', 'total'))
+			->from($this->getTableName())
+			->where(
+				$qb->expr()->orX(
+					$qb->expr()->eq('node_id', $qb->createNamedParameter($nodeId, IQueryBuilder::PARAM_INT)),
+					$qb->expr()->eq('signed_node_id', $qb->createNamedParameter($nodeId, IQueryBuilder::PARAM_INT))
+				)
+			);
+		$result = $qb->executeQuery();
+		$total = (int)$result->fetchOne();
+		$result->closeCursor();
+		return $total;
+	}
+
 	public function nodeIdExists(int $nodeId): bool {
 		$qb = $this->db->getQueryBuilder();
 
@@ -295,6 +355,23 @@ class FileMapper extends CachedQBMapper {
 		return $this->getById($file->getParentFileId());
 	}
 
+	/**
+	 * The envelope of a document, or null when it has none or the envelope no
+	 * longer exists.
+	 */
+	public function findEnvelope(File $file): ?File {
+		$envelopeId = $file->getParentFileId();
+		if ($envelopeId === null) {
+			return null;
+		}
+
+		try {
+			return $this->getById($envelopeId);
+		} catch (DoesNotExistException) {
+			return null;
+		}
+	}
+
 	public function countChildrenFiles(int $envelopeId): int {
 		$qb = $this->db->getQueryBuilder();
 
@@ -350,18 +427,20 @@ class FileMapper extends CachedQBMapper {
 
 		$stale = [];
 		foreach ($files as $file) {
-			$isStale = false;
 			$meta = $file->getMetadata();
-
-			if (is_array($meta) && isset($meta['status_changed_at'])) {
-				try {
-					$changedAt = new \DateTime($meta['status_changed_at']);
-					$isStale = $changedAt < $staleThreshold;
-				} catch (\Exception) {
+			$changedAt = is_array($meta) ? ($meta['status_changed_at'] ?? null) : null;
+			if ($changedAt !== null) {
+				// Creation time must not override a recent processing timestamp.
+				// Invalid timestamps require review, not an automatic retry.
+				if (!is_string($changedAt) || $changedAt === '') {
+					continue;
 				}
-			}
-
-			if (!$isStale) {
+				try {
+					$isStale = new \DateTime($changedAt) < $staleThreshold;
+				} catch (\Exception) {
+					continue;
+				}
+			} else {
 				$created = $file->getCreatedAt();
 				$isStale = $created instanceof \DateTime && $created < $staleThreshold;
 			}

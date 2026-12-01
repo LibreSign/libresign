@@ -8,12 +8,16 @@ on:
     paths:
       - '.devcontainer/**'
       - '.github/workflows/devcontainer.yml'
+      - 'package.json'
+      - 'package-lock.json'
   push:
     branches:
       - main
     paths:
       - '.devcontainer/**'
       - '.github/workflows/devcontainer.yml'
+      - 'package.json'
+      - 'package-lock.json'
   workflow_dispatch:
 
 permissions:
@@ -37,7 +41,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Bats-core
-        uses: bats-core/bats-action@77d6fb60505b4d0d1d73e48bd035b55074bbfb43 # 4.0.0
+        uses: bats-core/bats-action@3566550e0f594451ac0f58fcbfdeca93aa29a45e # 4.1.0
         with:
           support-install: false
           assert-install: false
@@ -51,6 +55,8 @@ jobs:
           sh -n .devcontainer/prepare.sh
           bash -n .devcontainer/setup.sh
           node --check .devcontainer/tests/playwright-smoke.cjs
+          node --check .devcontainer/tests/playwright-version.cjs
+          node .devcontainer/tests/playwright-version.cjs
 
           ! jq -e '
             ((.forwardPorts // [])[]? | strings | contains(":")) or

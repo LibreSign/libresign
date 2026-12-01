@@ -37,6 +37,11 @@ final class FakeFolder implements ISimpleFolder {
 		return [];
 	}
 
+	/** @return ISimpleFolder[] */
+	public function getFolderListing(): array {
+		return [];
+	}
+
 	public function delete(): void {
 	}
 
@@ -211,6 +216,22 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getInstance(userId: null);
 		$actual = $this->invokePrivate($service, 'getContainerFolder');
 		$this->assertEquals($folder, $actual);
+	}
+
+	public function testGuestSignatureStorageDoesNotUseOrChangeTheDocumentOwnerContext(): void {
+		$container = $this->createMock(Folder::class);
+		$expected = $this->createMock(Folder::class);
+		$container->method('getOrCreateFolder')->with('unauthenticated')->willReturn($expected);
+		$fakeFolder = new FakeFolder();
+		$fakeFolder->folder = $container;
+		$appData = $this->createMock(IAppData::class);
+		$appData->method('getFolder')->willReturn($fakeFolder);
+		$this->appDataFactory->method('get')->willReturn($appData);
+		$this->root->expects($this->never())->method('getUserFolder');
+		$service = $this->getInstance('document-owner');
+
+		$this->assertSame($expected, $service->getUnauthenticatedFolder());
+		$this->assertSame('document-owner', $service->getUserId());
 	}
 
 	#[DataProvider('providerGetFolderName')]

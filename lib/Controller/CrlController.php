@@ -15,6 +15,7 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\FrontpageRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\Attribute\OpenAPI;
 use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\DataDownloadResponse;
 use OCP\AppFramework\Http\DataResponse;
@@ -41,7 +42,7 @@ class CrlController extends Controller {
 	 * @param string $instanceId Instance identifier
 	 * @param int $generation Generation identifier
 	 * @param string $engineType Engine type identifier
-	 * @return DataDownloadResponse<Http::STATUS_OK, string, array{}>|DataResponse<Http::STATUS_INTERNAL_SERVER_ERROR, LibresignCrlErrorResponse, array{}>
+	 * @return DataDownloadResponse<Http::STATUS_OK, 'application/pkix-crl', array{}>|DataResponse<Http::STATUS_INTERNAL_SERVER_ERROR, LibresignCrlErrorResponse, array{}>
 	 *
 	 * 200: CRL retrieved successfully in DER format
 	 * 500: Failed to generate CRL
@@ -49,6 +50,7 @@ class CrlController extends Controller {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[PublicPage]
+	#[OpenAPI(scope: OpenAPI::SCOPE_DEFAULT, tags: ['certificates'])]
 	#[FrontpageRoute(verb: 'GET', url: '/crl/libresign_{instanceId}_{generation}_{engineType}.crl')]
 	public function getRevocationList(string $instanceId, int $generation, string $engineType): DataDownloadResponse|DataResponse {
 		try {
@@ -81,6 +83,7 @@ class CrlController extends Controller {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[PublicPage]
+	#[OpenAPI(scope: OpenAPI::SCOPE_DEFAULT, tags: ['verification'])]
 	#[FrontpageRoute(verb: 'GET', url: '/crl/check/{serialNumber}')]
 	public function checkCertificateStatus(string $serialNumber): DataResponse {
 		if (!$this->isValidSerial($serialNumber)) {

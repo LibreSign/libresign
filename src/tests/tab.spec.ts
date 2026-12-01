@@ -31,7 +31,7 @@ vi.mock('@nextcloud/initial-state', () => ({
 
 vi.mock('@nextcloud/l10n', () => ({
 	t: (_app: string, text: string) => text,
-	n: (_app: string, singular: string, _plural: string, _count: number) => singular,
+	n: (...args: [string, string, string, number]) => args[1],
 }))
 
 vi.mock('@nextcloud/files', () => ({
@@ -61,7 +61,7 @@ async function loadTabModule(readyState: DocumentReadyState = 'complete') {
 	await import('../tab')
 }
 
-function getRegisteredTabConfig<T = { id: string; tagName: string }>() {
+function getRegisteredTabConfig<T = { id: string, tagName: string }>() {
 	expect(mockRegisterSidebarTab).toHaveBeenCalledOnce()
 	return mockRegisterSidebarTab.mock.calls[0][0] as T
 }

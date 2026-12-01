@@ -18,6 +18,7 @@ use OCP\AppFramework\Db\DoesNotExistException;
 
 class FileStatusService {
 	public const POLICY_SNAPSHOT_FROZEN_AT = 'policy_snapshot_frozen_at';
+	public const READY_EVENT_ID_METADATA_KEY = 'ready_event_id';
 
 	public function __construct(
 		private FileMapper $fileMapper,
@@ -26,20 +27,25 @@ class FileStatusService {
 	}
 
 	public function updateFileStatusIfUpgrade(FileEntity $file, int $newStatus): FileEntity {
-		$currentStatus = $file->getStatus();
-		if ($newStatus > $currentStatus) {
+		if ($newStatus > $file->getStatus()) {
 			$this->markPolicySnapshotFrozen($file, $newStatus);
+			if (!$file->hasParent() && $file->getStatus() === FileStatus::DRAFT->value && $newStatus === FileStatus::ABLE_TO_SIGN->value) {
+				$this->markReadyTransition($file);
+			}
 			$file->setStatus($newStatus);
 			$this->touchStatusChangedAt($file);
 			$this->fileMapper->update($file);
 			$this->statusCacheService->setStatus($file->getUuid(), $newStatus);
-
 			if ($file->hasParent()) {
 				$this->propagateStatusToParent($file->getParentFileId());
 			}
 		}
 
 		return $file;
+	}
+
+	public function invalidateCachedStatus(FileEntity $file): void {
+		$this->statusCacheService->invalidateStatus($file->getUuid());
 	}
 
 	public function canNotifySigners(?int $fileStatus): bool {
@@ -63,6 +69,13 @@ class FileStatusService {
 			return;
 		}
 
+		// A canceled document is over without a signature: the envelope follows the
+		// documents that are left, and is canceled only when none is left.
+		$children = array_filter(
+			$children,
+			static fn (FileEntity $child): bool => $child->getStatus() !== FileStatus::CANCELED->value,
+		);
+
 		$minStatus = FileStatus::SIGNED->value;
 		$maxStatus = FileStatus::DRAFT->value;
 
@@ -78,7 +91,9 @@ class FileStatusService {
 
 		$newStatus = FileStatus::DRAFT->value;
 
-		if ($minStatus === FileStatus::SIGNED->value && $maxStatus === FileStatus::SIGNED->value) {
+		if ($children === []) {
+			$newStatus = FileStatus::CANCELED->value;
+		} elseif ($minStatus === FileStatus::SIGNED->value && $maxStatus === FileStatus::SIGNED->value) {
 			$newStatus = FileStatus::SIGNED->value;
 		} elseif ($maxStatus >= FileStatus::PARTIAL_SIGNED->value) {
 			$newStatus = FileStatus::PARTIAL_SIGNED->value;
@@ -88,10 +103,39 @@ class FileStatusService {
 
 		if ($parent->getStatus() !== $newStatus) {
 			$this->markPolicySnapshotFrozen($parent, $newStatus);
+			if ($parent->getStatus() === FileStatus::DRAFT->value && $newStatus === FileStatus::ABLE_TO_SIGN->value) {
+				$this->markReadyTransition($parent);
+			}
 			$parent->setStatus($newStatus);
 			$this->touchStatusChangedAt($parent);
 			$this->fileMapper->update($parent);
 			$this->statusCacheService->setStatus($parent->getUuid(), $newStatus);
+		}
+	}
+
+	/** Persist enqueue status inside the caller's database transaction. */
+	public function updateForQueuedJob(FileEntity $file): FileEntity {
+		$this->touchStatusChangedAt($file);
+		$this->fileMapper->updateWithoutCache($file);
+		return $file;
+	}
+
+	/** Restore the local entity after rollback; do not write to the database again. */
+	public function discardQueuedJobStatus(FileEntity $file, int $previousStatus, ?array $previousMetadata): void {
+		$file->setStatus($previousStatus);
+		$file->setMetadata($previousMetadata ?? []);
+		$this->fileMapper->invalidateEntityCache($file);
+	}
+
+	/**
+	 * Invalidate enqueue-era hints after commit, rather than publishing an
+	 * in-progress snapshot that might already have been superseded by a worker.
+	 */
+	public function onQueuedJobCommitted(FileEntity $file): void {
+		$this->fileMapper->invalidateEntityCache($file);
+		$this->statusCacheService->invalidateStatus($file->getUuid());
+		if ($file->hasParent()) {
+			$this->propagateStatusToParent($file->getParentFileId());
 		}
 	}
 
@@ -148,6 +192,30 @@ class FileStatusService {
 		}
 
 		$metadata[self::POLICY_SNAPSHOT_FROZEN_AT] = (new DateTime())->format(DateTimeInterface::ATOM);
+		$file->setMetadata($metadata);
+	}
+
+	/**
+	 * A document freezes with its envelope, so pass the envelope of a document
+	 * that has one.
+	 */
+	public static function isPolicySnapshotFrozen(FileEntity $file, ?FileEntity $envelope = null): bool {
+		return self::hasFrozenPolicySnapshot($file)
+			|| ($envelope !== null && self::hasFrozenPolicySnapshot($envelope));
+	}
+
+	/**
+	 * A request sent before the freeze was recorded has no marker, so it is
+	 * frozen while its status says it was sent.
+	 */
+	private static function hasFrozenPolicySnapshot(FileEntity $file): bool {
+		return isset(($file->getMetadata() ?? [])[self::POLICY_SNAPSHOT_FROZEN_AT])
+			|| $file->getStatus() >= FileStatus::ABLE_TO_SIGN->value;
+	}
+
+	public function markReadyTransition(FileEntity $file): void {
+		$metadata = $file->getMetadata() ?? [];
+		$metadata[self::READY_EVENT_ID_METADATA_KEY] = bin2hex(random_bytes(16));
 		$file->setMetadata($metadata);
 	}
 

@@ -37,7 +37,11 @@
 			</NcListItem>
 		</ul>
 		<div class="info-document">
-			<NcRichText v-if="legalInformation" class="legal-information" :text="legalInformation" :use-markdown="true" />
+			<NcRichText
+				v-if="legalInformation"
+				class="legal-information"
+				:text="legalInformation"
+				:use-markdown="true" />
 			<NcButton v-if="document.uuid" variant="primary" @click="viewDocument">
 				<template #icon>
 					<NcIconSvgWrapper :path="mdiEye" :size="20" />
@@ -52,7 +56,11 @@
 					{{ section.title }}
 				</h3>
 				<ul class="signers">
-					<SignerDetails v-for="(signer, signerIndex) in section.participants" :key="`${section.role}-${signerIndex}`" :signer="signer" />
+					<SignerDetails
+						v-for="(signer, signerIndex) in section.participants"
+						:key="`${section.role}-${signerIndex}`"
+						:signer="signer"
+						:workflow-canceled="workflowCanceled" />
 				</ul>
 			</template>
 		</div>
@@ -72,6 +80,7 @@ import {
 	mdiEye,
 } from '@mdi/js'
 
+import { FILE_STATUS } from '../../constants.js'
 import { getStatusLabel } from '../../utils/fileStatus.js'
 import { openDocument } from '../../utils/viewer.js'
 import SignerDetails from './SignerDetails.vue'
@@ -129,12 +138,17 @@ const participantSections = computed<ParticipantSection[]>(() => {
 })
 
 const size = computed(() => {
-	if (document.value.size < 1024) { return document.value.size + ' B' }
-	if (document.value.size < 1048576) { return (document.value.size / 1024).toFixed(2) + ' KB' }
+	if (document.value.size < 1024) {
+		return document.value.size + ' B'
+	}
+	if (document.value.size < 1048576) {
+		return (document.value.size / 1024).toFixed(2) + ' KB'
+	}
 	return (document.value.size / 1048576).toFixed(2) + ' MB'
 })
 
 const documentStatus = computed(() => getStatusLabel(document.value.status))
+const workflowCanceled = computed(() => document.value.status === FILE_STATUS.CANCELED)
 
 async function viewDocument() {
 	if (!document.value.uuid || !document.value.name) {

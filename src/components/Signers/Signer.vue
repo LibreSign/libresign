@@ -3,7 +3,8 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<NcListItem ref="listItem"
+	<NcListItem
+		ref="listItem"
 		:name="signerName"
 		:link-aria-label="signerLinkAriaLabel"
 		:counter-number="counterNumber"
@@ -18,12 +19,14 @@
 		</template>
 		<template #subname>
 			<div class="signer-subname">
-				<NcChip v-for="method in identifyMethodsNames"
+				<NcChip
+					v-for="method in identifyMethodsNames"
 					:key="method"
 					:text="method"
 					:aria-label="getIdentificationMethodAriaLabel(method)"
 					:no-close="true" />
-				<NcChip :text="signerStatusText"
+				<NcChip
+					:text="signerStatusText"
 					:variant="chipType"
 					:icon-path="statusIconPath"
 					:aria-label="signerStatusAriaLabel"
@@ -35,7 +38,9 @@
 		<template #extra>
 			<div v-if="showDragHandle" class="signer-extra">
 				<div class="drag-handle-wrapper">
-					<NcIconSvgWrapper :path="mdiDragVertical" :size="20"
+					<NcIconSvgWrapper
+						:path="mdiDragVertical"
+						:size="20"
 						class="drag-handle"
 						:title="dragToReorderLabel" />
 				</div>
@@ -92,8 +97,6 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
 	(event: 'select', signer: SignerViewModel): void
 }>()
-type FilesStoreContract = ReturnType<typeof useFilesStore>
-type SelectedFile = ReturnType<FilesStoreContract['getFile']>
 type SignerViewModel = {
 	signed?: string | null | boolean | unknown[]
 	identifyMethods?: Array<{ method: string }>
@@ -106,7 +109,9 @@ type SignerViewModel = {
 
 const filesStore = useFilesStore()
 const policiesStore = usePoliciesStore()
-const listItem = ref<any | null>(null)
+type ListItemRef = { $refs?: { actions?: { closeMenu?: () => void } } } | null
+
+const listItem = ref<ListItemRef>(null)
 
 const canRequestSign = loadState('libresign', 'can_request_sign', false)
 const methods = computed<IdentifyMethodPolicyEntry[]>(() => {

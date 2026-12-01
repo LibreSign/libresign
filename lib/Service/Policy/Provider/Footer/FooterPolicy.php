@@ -16,6 +16,7 @@ use OCA\Libresign\Service\Policy\Model\PolicyLayer;
 use OCA\Libresign\Service\Policy\Model\PolicySpec;
 use OCA\Libresign\Service\Policy\Provider\Helper\DelegationLayerHelper;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
+use OCA\Libresign\Service\SandboxedTemplateRenderer;
 
 final class FooterPolicy implements IPolicyDefinitionProvider {
 	public const KEY = 'add_footer';
@@ -54,10 +55,21 @@ final class FooterPolicy implements IPolicyDefinitionProvider {
 					}
 
 					if (!self::canManageTechnicalFooterSettings($context)) {
-						$normalized = FooterPolicyValue::normalize($decoded);
-						if ($normalized['validationSite'] !== '') {
+						// An inherited administrator-configured URL is not a request override.
+						$submittedFooter = $context->getRequestOverrides()[self::KEY] ?? null;
+						if ($submittedFooter !== null && FooterPolicyValue::normalize($submittedFooter)['validationSite'] !== '') {
 							throw new \InvalidArgumentException('Validation URL override is not allowed for this actor');
 						}
+					}
+				},
+				persistenceValidator: static function (mixed $value, PolicyContext $context): void {
+					$footerPolicy = FooterPolicyValue::normalize($value);
+					if (!self::canManageTechnicalFooterSettings($context) && $footerPolicy['validationSite'] !== '') {
+						throw new \InvalidArgumentException('Validation URL override is not allowed for this actor');
+					}
+					// Allow a legacy template to be disabled or replaced without executing it.
+					if ($footerPolicy['enabled'] && $footerPolicy['customizeFooterTemplate'] && $footerPolicy['footerTemplate'] !== '') {
+						SandboxedTemplateRenderer::validate($footerPolicy['footerTemplate']);
 					}
 				},
 				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,

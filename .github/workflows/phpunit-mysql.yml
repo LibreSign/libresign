@@ -30,9 +30,9 @@ jobs:
 
       - name: Get version matrix
         id: versions
-        uses: icewind1991/nextcloud-version-matrix@cd0211ffcef1065e2020cd579e4843b8746e7a58 # v1.3.3
+        uses: nextcloud-libraries/nextcloud-version-matrix@d96fc6d3fd6cb9fc67f92d72aed808e802a5e65b # v1.3.6
         with:
-          matrix: '{"mysql-versions": ["8.4"]}'
+          matrix: '{"mysql-versions": ["9.7"]}'
 
   changes:
     runs-on: ubuntu-latest
@@ -75,12 +75,18 @@ jobs:
 
     services:
       mysql:
-        image: ghcr.io/nextcloud/continuous-integration-mysql-${{ matrix.mysql-versions }}:latest # zizmor: ignore[unpinned-images]
+        image: mysql:${{ matrix.mysql-versions }} # zizmor: ignore[unpinned-images]
         ports:
           - 4444:3306/tcp
         env:
           MYSQL_ROOT_PASSWORD: rootpassword
-        options: --health-cmd="mysqladmin ping" --health-interval 5s --health-timeout 2s --health-retries 10
+        options: >-
+          --tmpfs /var/lib/mysql
+          --health-cmd="mysqladmin ping --protocol=tcp -h 127.0.0.1 -uroot -prootpassword"
+          --health-start-period 60s
+          --health-interval 5s
+          --health-timeout 2s
+          --health-retries 10
 
     steps:
       - name: Set app env
@@ -163,7 +169,7 @@ jobs:
         # Only run if phpunit config file exists
         if: steps.check_phpunit.outcome == 'success'
         working-directory: apps/${{ env.APP_NAME }}
-        run: composer run test:unit
+        run: XDEBUG_MODE=off composer run test:unit
 
       - name: Check PHPUnit integration script is defined
         id: check_integration

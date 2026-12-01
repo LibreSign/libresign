@@ -31,7 +31,7 @@ type ModalVerificationCodeVm = {
 			}
 		}
 	}
-	sendCode: () => void
+	sendCode: () => void | Promise<void>
 	requestNewCode: () => void
 	signDocument: () => void
 	requestCode: () => Promise<void>
@@ -89,6 +89,15 @@ vi.mock('@nextcloud/password-confirmation', () => ({
 	confirmPassword: vi.fn().mockResolvedValue(true),
 }))
 
+const savedSignatureStore = vi.hoisted(() => ({
+	useSavedSignature: vi.fn(),
+	error: '' as string | { message?: string },
+}))
+
+vi.mock('@/store/signatureElements.js', () => ({
+	useSignatureElementsStore: () => savedSignatureStore,
+}))
+
 describe('ModalVerificationCode (email mode)', () => {
 	let wrapper: ModalVerificationCodeWrapper
 	let signMethodsStore: SignMethodsStoreWithSettings
@@ -135,6 +144,7 @@ describe('ModalVerificationCode (email mode)', () => {
 		signStore.document = {
 			...signStore.document,
 			fileId: 42,
+			signers: [{ me: true, sign_request_uuid: '11111111-1111-4111-8111-111111111111' }],
 		} as typeof signStore.document
 
 		signMethodsStore.settings.emailToken = {
@@ -153,7 +163,8 @@ describe('ModalVerificationCode (email mode)', () => {
 
 		expect(axios.post).toHaveBeenCalledTimes(1)
 
-		const [, body] = vi.mocked(axios.post).mock.calls[0]
+		const [url, body] = vi.mocked(axios.post).mock.calls[0]
+		expect(url).toBe('/ocs/v2.php/apps/libresign/api/v1/sign/uuid/11111111-1111-4111-8111-111111111111/code')
 
 		expect(body).toEqual({
 			identifyMethod: 'email',
@@ -177,6 +188,46 @@ describe('ModalVerificationCode (email mode)', () => {
 		expect(explanation.exists()).toBe(true)
 		expect(explanation.text()).toContain('verify your identity')
 		expect(explanation.text()).toContain('verification code')
+	})
+
+	it.each([
+		{
+			approvalContext: true,
+			instruction: 'Confirm the email address associated with your own account.',
+			excluded: 'where you received the signature request',
+			completion: 'You can now sign to record your approval of the document.',
+			action: 'Sign and approve document',
+		},
+		{
+			approvalContext: false,
+			instruction: 'enter the same email address where you received the signature request',
+			excluded: 'your own account',
+			completion: 'You can now sign the document.',
+			action: 'Sign document',
+		},
+	])('renders verification and confirmation text for approval context $approvalContext', async ({ approvalContext, instruction, excluded, completion, action }) => {
+		wrapper = mount(ModalVerificationCode, {
+			props: { mode: 'email', approvalContext },
+			global: {
+				stubs: {
+					...stubs,
+					NcDialog: { template: '<div><slot /><slot name="actions" /></div>' },
+				},
+			},
+		}) as ModalVerificationCodeWrapper
+
+		const explanation = wrapper.find('.step-explanation').text()
+		expect(explanation).toContain(instruction)
+		expect(explanation).not.toContain(excluded)
+
+		ensureEmailToken(signMethodsStore).hasConfirmCode = true
+		wrapper.vm.identityVerified = true
+		await wrapper.vm.$nextTick()
+
+		expect(wrapper.find('.signature-ready').text()).toBe(completion)
+		const actionLabels = wrapper.findAll('button').map(button => button.text().trim())
+		expect(actionLabels).toContain(action)
+		expect(actionLabels).not.toContain(approvalContext ? 'Sign document' : 'Sign and approve document')
 	})
 
 	it('shows correct dialog title for step 1 in email mode', async () => {
@@ -568,6 +619,7 @@ describe('ModalVerificationCode requestCode route (#8365)', () => {
 		signStore.document = {
 			...signStore.document,
 			uuid: 'id-doc-file-uuid',
+			fileId: 42,
 			signers: [{ me: false, sign_request_uuid: 'external-signer-uuid', email: 'external@example.com' }],
 			settings: { isApprover: true },
 		} as typeof signStore.document
@@ -587,6 +639,7 @@ describe('ModalVerificationCode requestCode route (#8365)', () => {
 		signStore.document = {
 			...signStore.document,
 			uuid: 'file-uuid',
+			fileId: 42,
 			signers: [{ me: true, sign_request_uuid: 'my-signer-uuid' }],
 			settings: { isApprover: false },
 		} as typeof signStore.document
@@ -603,6 +656,7 @@ describe('ModalVerificationCode requestCode route (#8365)', () => {
 		signStore.document = {
 			...signStore.document,
 			uuid: 'file-uuid',
+			fileId: 42,
 			signers: [{ me: true, sign_request_uuid: 'my-signer-uuid' }],
 			settings: { isApprover: true },
 		} as typeof signStore.document
@@ -612,5 +666,101 @@ describe('ModalVerificationCode requestCode route (#8365)', () => {
 
 		const [url] = vi.mocked(axios.post).mock.calls[0]
 		expect(url).toBe('/ocs/v2.php/apps/libresign/api/v1/sign/uuid/my-signer-uuid/code')
+	})
+	it('does not request a code with fileId alone when signer UUID is unavailable', async () => {
+		const signStore = useSignStore()
+		signStore.document = {
+			...signStore.document,
+			fileId: 42,
+			uuid: 'file-uuid',
+			signers: [],
+			settings: { isApprover: false },
+		} as typeof signStore.document
+
+		const wrapper = mountToken()
+		await wrapper.vm.requestCode()
+
+		expect(axios.post).not.toHaveBeenCalled()
+		expect(wrapper.vm.tokenRequested).toBe(false)
+		expect(wrapper.vm.loading).toBe(false)
+	})
+})
+
+describe('ModalVerificationCode reusing the saved signature of an email signer', () => {
+	const stubs = {
+		NcDialog: { template: '<div><slot /></div>' },
+		NcTextField: { template: '<input />' },
+		NcButton: { template: '<button><slot /></button>' },
+		NcLoadingIcon: { template: '<div />' },
+		NcIconSvgWrapper: { template: '<div />' },
+	}
+
+	const mountSavedSignature = () => mount(ModalVerificationCode, {
+		props: { mode: 'email', purpose: 'savedSignature' },
+		global: { stubs },
+	}) as ModalVerificationCodeWrapper
+
+	beforeEach(() => {
+		setActivePinia(createPinia())
+		savedSignatureStore.useSavedSignature.mockReset()
+		savedSignatureStore.error = ''
+		const signMethodsStore = useSignMethodsStore() as SignMethodsStoreWithSettings
+		signMethodsStore.settings.emailToken = {
+			hasConfirmCode: true,
+			hashOfEmail: '5d41402abc4b2a76b9719d911017c592',
+			blurredEmail: 'u***@email.com',
+		}
+	})
+
+	it('shows a two step progress', () => {
+		const wrapper = mountSavedSignature()
+
+		expect(wrapper.vm.progressText).toBe('Step 2 of 2 - Code validation')
+	})
+
+	it('sends the typed code to unlock the saved signature instead of continuing to sign', async () => {
+		savedSignatureStore.useSavedSignature.mockResolvedValue(true)
+		const wrapper = mountSavedSignature()
+		wrapper.vm.token = '123456'
+		await wrapper.vm.$nextTick()
+
+		await wrapper.vm.sendCode()
+
+		expect(savedSignatureStore.useSavedSignature).toHaveBeenCalledWith('123456')
+		expect(wrapper.emitted('unlocked')).toHaveLength(1)
+		expect(wrapper.emitted('change')).toBeUndefined()
+		expect(wrapper.vm.identityVerified).toBe(false)
+	})
+
+	it('keeps the dialog open and shows the server error when the code is rejected', async () => {
+		const { showError } = await import('@nextcloud/dialogs')
+		vi.mocked(showError).mockClear()
+		savedSignatureStore.useSavedSignature.mockResolvedValue(false)
+		savedSignatureStore.error = { message: 'Invalid code.' }
+		const wrapper = mountSavedSignature()
+		wrapper.vm.token = '000000'
+		await wrapper.vm.$nextTick()
+
+		await wrapper.vm.sendCode()
+
+		expect(wrapper.emitted('unlocked')).toBeUndefined()
+		expect(showError).toHaveBeenCalledWith('Invalid code.')
+	})
+
+	it('prefills the signing modal after unlocking with the typed code', async () => {
+		savedSignatureStore.useSavedSignature.mockResolvedValue(true)
+		const unlockDialog = mountSavedSignature()
+		unlockDialog.vm.token = '123456'
+		await unlockDialog.vm.$nextTick()
+		await unlockDialog.vm.sendCode()
+		expect(unlockDialog.emitted('unlocked')).toHaveLength(1)
+		unlockDialog.unmount()
+
+		const wrapper = mount(ModalVerificationCode, {
+			props: { mode: 'email' },
+			global: { stubs },
+		}) as ModalVerificationCodeWrapper
+
+		expect(wrapper.vm.token).toBe('123456')
 	})
 })

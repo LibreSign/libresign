@@ -26,6 +26,8 @@ node_modules/
 /coverage
 /dist/
 /test-results/
+/reports/
+/.stryker-tmp/
 /blob-report/
 /playwright-report/
 /.cache/libresign-playwright-binaries/

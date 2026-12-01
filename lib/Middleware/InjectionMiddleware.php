@@ -9,7 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Middleware;
 
 use OCA\Libresign\AppInfo\Application;
-use OCA\Libresign\Controller\AEnvironmentAwareController;
+use OCA\Libresign\Controller\AEnvironmentAwareOCSController;
 use OCA\Libresign\Controller\AEnvironmentPageAwareController;
 use OCA\Libresign\Controller\ISignatureUuid;
 use OCA\Libresign\Db\FileMapper;
@@ -89,9 +89,9 @@ class InjectionMiddleware extends Middleware {
 		$this->isLoggedIn = null;
 		$this->isValidationUrlPrivate = null;
 
-		if ($controller instanceof AEnvironmentAwareController) {
+		if ($controller instanceof AEnvironmentAwareOCSController) {
 			$apiVersion = $this->request->getParam('apiVersion');
-			/** @var AEnvironmentAwareController $controller */
+			/** @var AEnvironmentAwareOCSController $controller */
 			$controller->setAPIVersion((int)substr((string)$apiVersion, 1));
 		}
 
@@ -174,7 +174,7 @@ class InjectionMiddleware extends Middleware {
 	private function throwPrivateValidationRedirect(?string $redirectUrl): void {
 		throw new LibresignException(json_encode([
 			'action' => JSActions::ACTION_REDIRECT,
-			// TRANSLATORS: Error shown to anonymous users when a private validation URL requires authentication before continuing.
+			// TRANSLATORS Error shown to anonymous users when a private validation URL requires authentication before continuing.
 			'errors' => [$this->l10n->t('You are not logged in. Please log in.')],
 			'redirect' => $this->urlGenerator->linkToRoute('core.login.showLoginForm', [
 				'redirect_url' => $redirectUrl,
@@ -299,7 +299,7 @@ class InjectionMiddleware extends Middleware {
 	 */
 	private function maintainSessionConsistencyWithUuid(?string $uuid): void {
 		if ($uuid && !($this->userSession->getUser() instanceof IUser)) {
-			if (!$this->session->get('libresign-uuid')) {
+			if ($this->session->get('libresign-uuid') !== $uuid) {
 				$this->session->set('libresign-uuid', $uuid);
 			}
 		}
@@ -308,7 +308,7 @@ class InjectionMiddleware extends Middleware {
 	private function getLoggedIn(): void {
 		$user = $this->userSession->getUser();
 		if (!$user instanceof IUser) {
-			// TRANSLATORS: Error shown when an anonymous user tries to create a signature request, an action allowed only for authenticated users with permission.
+			// TRANSLATORS Error shown when an anonymous user tries to create a signature request, an action allowed only for authenticated users with permission.
 			throw new \Exception($this->l10n->t('You are not allowed to create signature requests'), Http::STATUS_UNPROCESSABLE_ENTITY);
 		}
 		$this->signingRequestValidator->canRequestSign($user);
@@ -520,6 +520,9 @@ class InjectionMiddleware extends Middleware {
 	}
 
 	private function getStatusCodeFromException(\Exception $exception): int {
+		if ($exception instanceof LibresignException) {
+			return $exception->getHttpStatus();
+		}
 		if ($exception->getCode() === 0) {
 			return Http::STATUS_UNPROCESSABLE_ENTITY;
 		}

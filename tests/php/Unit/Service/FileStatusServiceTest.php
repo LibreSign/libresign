@@ -29,6 +29,75 @@ class FileStatusServiceTest extends TestCase {
 		$this->service = new FileStatusService($this->fileMapper, $this->statusCacheService);
 	}
 
+	public function testQueuedSigningStatusIsNotPublishedBeforeCommit(): void {
+		$file = new FileEntity();
+		$file->setUuid('file-uuid');
+		$file->setStatus(FileStatus::SIGNING_IN_PROGRESS->value);
+		$this->fileMapper->expects($this->once())->method('updateWithoutCache')->with($file)->willReturn($file);
+		$this->statusCacheService->expects($this->never())->method('setStatus');
+		$this->service->updateForQueuedJob($file);
+	}
+
+	public function testCommittedEnqueueDoesNotOverwriteNewerSigningProgress(): void {
+		$file = new FileEntity();
+		$file->setUuid('file-uuid');
+		$file->setStatus(FileStatus::SIGNING_IN_PROGRESS->value);
+		$this->fileMapper->expects($this->never())->method('update');
+		$this->fileMapper->expects($this->once())->method('invalidateEntityCache')->with($file);
+		$this->statusCacheService->expects($this->once())->method('invalidateStatus')->with('file-uuid');
+		$this->statusCacheService->expects($this->never())->method('setStatus');
+		$this->service->onQueuedJobCommitted($file);
+	}
+
+	public function testStatusPersistenceDoesNotDispatchEvents(): void {
+		$file = new FileEntity();
+		$file->setId(11);
+		$file->setUuid('ready-uuid');
+		$file->setStatus(FileStatus::DRAFT->value);
+
+		$this->service->updateFileStatusIfUpgrade($file, FileStatus::ABLE_TO_SIGN->value);
+
+		$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $file->getStatus());
+	}
+
+	public function testRepeatedReadyTransitionsReceiveUniquePersistedIdentifiers(): void {
+		$file = new FileEntity();
+		$file->setId(11);
+		$file->setUuid('repeat-ready');
+		$file->setStatus(FileStatus::DRAFT->value);
+		$this->service->updateFileStatusIfUpgrade($file, FileStatus::ABLE_TO_SIGN->value);
+		$first = $file->getMetadata()['ready_event_id'] ?? null;
+		$this->assertMatchesRegularExpression('/^[a-f0-9]{32}$/', $first);
+
+		$this->service->updateFileStatusIfUpgrade($file, FileStatus::ABLE_TO_SIGN->value);
+		$this->assertSame($first, $file->getMetadata()['ready_event_id']);
+
+		$file->setStatus(FileStatus::DRAFT->value);
+		$this->service->updateFileStatusIfUpgrade($file, FileStatus::ABLE_TO_SIGN->value);
+		$this->assertNotSame($first, $file->getMetadata()['ready_event_id']);
+	}
+
+	public function testChildUpgradeMarksTheEnvelopeReadyTransitionOnly(): void {
+		$envelope = new FileEntity();
+		$envelope->setId(45);
+		$envelope->setUuid('envelope-ready');
+		$envelope->setNodeType('envelope');
+		$envelope->setStatus(FileStatus::DRAFT->value);
+		$child = new FileEntity();
+		$child->setId(46);
+		$child->setUuid('child-ready');
+		$child->setParentFileId(45);
+		$child->setStatus(FileStatus::DRAFT->value);
+		$this->fileMapper->method('getById')->with(45)->willReturn($envelope);
+		$this->fileMapper->method('getChildrenFiles')->with(45)->willReturn([$child]);
+
+		$this->service->updateFileStatusIfUpgrade($child, FileStatus::ABLE_TO_SIGN->value);
+
+		$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $envelope->getStatus());
+		$this->assertMatchesRegularExpression('/^[a-f0-9]{32}$/', $envelope->getMetadata()['ready_event_id']);
+		$this->assertArrayNotHasKey('ready_event_id', $child->getMetadata() ?? []);
+	}
+
 	#[DataProvider('dataFileStatusUpgrade')]
 	public function testUpdateFileStatusIfUpgrade(int $currentStatus, int $newStatus, bool $shouldUpdate): void {
 		$file = new FileEntity();
@@ -195,6 +264,7 @@ class FileStatusServiceTest extends TestCase {
 		$able = FileStatus::ABLE_TO_SIGN->value;
 		$partial = FileStatus::PARTIAL_SIGNED->value;
 		$signed = FileStatus::SIGNED->value;
+		$canceled = FileStatus::CANCELED->value;
 
 		return [
 			'all draft' => [[$draft, $draft, $draft], $draft, $draft],
@@ -207,6 +277,10 @@ class FileStatusServiceTest extends TestCase {
 			'mixed draft, able and partial' => [[$draft, $able, $partial], $partial, $draft],
 			'mixed all statuses' => [[$draft, $able, $partial, $signed], $partial, $draft],
 			'one signed, rest draft' => [[$draft, $draft, $signed], $partial, $draft],
+			'signed and canceled documents complete the envelope' => [[$signed, $canceled], $signed, $partial],
+			'canceled document beside one still able to sign' => [[$canceled, $able], $able, $able],
+			'canceled document beside one partially signed' => [[$canceled, $partial], $partial, $able],
+			'all documents canceled' => [[$canceled, $canceled], $canceled, $able],
 		];
 	}
 
@@ -575,6 +649,38 @@ class FileStatusServiceTest extends TestCase {
 			'draft that stays a draft' => [FileStatus::DRAFT->value, FileStatus::DRAFT->value, false],
 			'draft sent for signing' => [FileStatus::DRAFT->value, FileStatus::ABLE_TO_SIGN->value, true],
 			'sent request returning to draft' => [FileStatus::ABLE_TO_SIGN->value, FileStatus::DRAFT->value, true],
+		];
+	}
+
+	/**
+	 * @param array<string, mixed> $metadata
+	 * @param array{0: int, 1: array<string, mixed>}|null $envelopeState
+	 */
+	#[DataProvider('dataIsPolicySnapshotFrozen')]
+	public function testIsPolicySnapshotFrozen(int $status, array $metadata, ?array $envelopeState, bool $expected): void {
+		$file = new FileEntity();
+		$file->setStatus($status);
+		$file->setMetadata($metadata);
+		$envelope = null;
+		if ($envelopeState !== null) {
+			$envelope = new FileEntity();
+			$envelope->setStatus($envelopeState[0]);
+			$envelope->setMetadata($envelopeState[1]);
+		}
+
+		$this->assertSame($expected, FileStatusService::isPolicySnapshotFrozen($file, $envelope));
+	}
+
+	public static function dataIsPolicySnapshotFrozen(): array {
+		$frozen = ['policy_snapshot_frozen_at' => '2026-01-01T00:00:00+00:00'];
+		return [
+			'draft never sent' => [FileStatus::DRAFT->value, [], null, false],
+			'sent request' => [FileStatus::ABLE_TO_SIGN->value, $frozen, null, true],
+			'sent request that returned to draft' => [FileStatus::DRAFT->value, $frozen, null, true],
+			'sent before the freeze was recorded' => [FileStatus::ABLE_TO_SIGN->value, [], null, true],
+			'document of a draft envelope' => [FileStatus::DRAFT->value, [], [FileStatus::DRAFT->value, []], false],
+			'document of a sent envelope' => [FileStatus::DRAFT->value, [], [FileStatus::DRAFT->value, $frozen], true],
+			'document of an envelope sent before the freeze was recorded' => [FileStatus::DRAFT->value, [], [FileStatus::ABLE_TO_SIGN->value, []], true],
 		];
 	}
 

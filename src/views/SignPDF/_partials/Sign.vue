@@ -8,20 +8,38 @@
 			<Signatures v-if="hasSignatures" />
 		</div>
 		<div v-if="!loading" class="button-wrapper">
-			<NcNoteCard v-if="requiresDeviceGeolocation"
+			<!-- TRANSLATORS Heading for a reviewer signing a submitted document to record organizational approval. -->
+			<NcNoteCard
+				v-if="showApprovalGuidance"
+				:heading="t('libresign', 'Document approval')"
+				type="info">
+				<!-- TRANSLATORS Explanation for a reviewer signing a submitted document to record approval. The review procedure is set by the organization. -->
+				{{ t('libresign', 'Review the identification document uploaded by the signer according to the procedure defined by your organization. Signing records your approval. Once all required identification documents are approved, the signer can continue the signing process, subject to other requirements.') }}
+			</NcNoteCard>
+			<NcCheckboxRadioSwitch
+				v-if="signatureElementsStore.emailSigner && hasSignatures && hasVisibleSignatureField"
+				v-model="rememberSignature">
+				<!-- TRANSLATORS Opt-in to remember an external email signer's visible signature after confirmed signing. -->
+				{{ t('libresign', 'Save my signature for future documents') }}
+			</NcCheckboxRadioSwitch>
+			<NcNoteCard
+				v-if="requiresDeviceGeolocation"
 				type="info">
 				{{ geolocationRequiredBannerText }}
 			</NcNoteCard>
-			<NcNoteCard v-if="geolocationFailureMessage"
+			<NcNoteCard
+				v-if="geolocationFailureMessage"
 				type="error">
 				<p>{{ geolocationFailureMessage }}</p>
 				<div class="geolocation-failure-actions">
-					<NcButton :disabled="loading || collectingGeolocation"
+					<NcButton
+						:disabled="loading || collectingGeolocation"
 						@click="dismissGeolocationFailure">
 						<!-- TRANSLATORS Button that closes the location-required failure state without signing. -->
 						{{ t('libresign', 'Cancel') }}
 					</NcButton>
-					<NcButton class="geolocation-retry"
+					<NcButton
+						class="geolocation-retry"
 						variant="primary"
 						:disabled="loading || collectingGeolocation"
 						@click="retryGeolocationCollection">
@@ -30,14 +48,17 @@
 					</NcButton>
 				</div>
 			</NcNoteCard>
-			<NcNoteCard v-for="(error, index) in signStore.errors"
+			<NcNoteCard
+				v-for="(error, index) in signStore.errors"
 				:key="index"
 				:heading="error.title || ''"
 				type="error">
-				<NcRichText :text="error.message"
+				<NcRichText
+					:text="error.message"
 					:use-markdown="true" />
 			</NcNoteCard>
-			<NcNoteCard v-if="!hasVisibleSignatureField && !hasBlockingSignError"
+			<NcNoteCard
+				v-if="!isApprovalRoute && !hasVisibleSignatureField && !hasBlockingSignError"
 				:heading="t('libresign', 'No visible signature is required')"
 				type="info">
 				<p>
@@ -50,7 +71,17 @@
 					<!-- TRANSLATORS Warning shown when the signer has not created any reusable signature yet. -->
 					{{ t('libresign', 'You do not have any signature defined.') }}
 				</p>
-				<NcButton :wide="true"
+				<NcButton
+					v-if="canUseSavedSignature"
+					:wide="true"
+					:disabled="loading"
+					variant="primary"
+					@click="useSavedSignature">
+					<!-- TRANSLATORS Button label for a signer identified by email to reuse the signature saved while signing an earlier document. -->
+					{{ t('libresign', 'Use my saved signature') }}
+				</NcButton>
+				<NcButton
+					:wide="true"
 					:disabled="loading"
 					variant="primary"
 					@click="openModal('createSignature')">
@@ -63,7 +94,8 @@
 					<!-- TRANSLATORS Warning shown when the signer must upload a certificate before signing the document. -->
 					{{ t('libresign', 'You need to upload your certificate to sign the document.') }}
 				</p>
-				<NcButton :wide="true"
+				<NcButton
+					:wide="true"
 					:disabled="loading"
 					variant="primary"
 					@click="openModal('uploadCertificate')">
@@ -73,15 +105,14 @@
 			</div>
 			<div v-else-if="signMethodsStore.needCreatePassword()">
 				<p>
-					<!-- TRANSLATORS Warning shown when the signer must define a signing password before proceeding. -->
-					{{ t('libresign', 'Please define your sign password') }}
+					{{ passwordSetupInstructionText }}
 				</p>
-				<NcButton :wide="true"
+				<NcButton
+					:wide="true"
 					:disabled="loading"
 					variant="primary"
 					@click="openModal('createPassword')">
-					<!-- TRANSLATORS Button label that opens the password creation step and then allows signing. -->
-					{{ t('libresign', 'Define a password and sign the document.') }}
+					{{ passwordSetupActionLabel }}
 				</NcButton>
 			</div>
 			<div v-else-if="needIdentificationDocuments" class="no-identification-warning">
@@ -92,14 +123,16 @@
 					<!-- TRANSLATORS Shown after a non-retriable certificate validation failure. "Signing is blocked" means the signer cannot continue now and must resolve the certificate issue first. -->
 					{{ t('libresign', 'Signing is blocked until the certificate validation issue is resolved.') }}
 				</p>
-				<NcButton :wide="true"
+				<NcButton
+					:wide="true"
 					:disabled="loading"
 					@click="clearBlockingSignError">
 					<!-- TRANSLATORS Button label that retries the signing flow after clearing a blocking certificate-validation error. -->
 					{{ t('libresign', 'Try signing again') }}
 				</NcButton>
 			</div>
-			<NcButton v-else-if="ableToSign"
+			<NcButton
+				v-else-if="ableToSign"
 				:wide="true"
 				:disabled="loading"
 				variant="primary"
@@ -107,8 +140,7 @@
 				<template #icon>
 					<NcLoadingIcon v-if="loading" :size="20" />
 				</template>
-				<!-- TRANSLATORS Primary action button that starts signing the current document. -->
-				{{ t('libresign', 'Sign document') }}
+				{{ signActionLabel }}
 			</NcButton>
 			<div v-else>
 				<p>
@@ -117,63 +149,69 @@
 				</p>
 			</div>
 		</div>
-		<NcDialog v-if="signMethodsStore.modal.clickToSign"
+		<NcDialog
+			v-if="signMethodsStore.modal.clickToSign"
 			:no-close="loading"
 			:name="signDocumentDialogTitle"
 			size="small"
 			dialog-classes="libresign-dialog"
 			@closing="signMethodsStore.closeModal('clickToSign')">
-			<NcNoteCard v-for="(error, index) in signStore.errors"
+			<NcNoteCard
+				v-for="(error, index) in signStore.errors"
 				:key="index"
 				:heading="error.title || ''"
 				type="error">
-				<NcRichText :text="error.message"
+				<NcRichText
+					:text="error.message"
 					:use-markdown="true" />
 			</NcNoteCard>
 
 			<p class="confirmation-text">
-				<!-- TRANSLATORS Confirmation prompt asking the signer to confirm they want to sign the current document. -->
-				{{ t('libresign', 'Confirm that you want to sign this document.') }}
+				{{ signConfirmationText }}
 			</p>
 
 			<template #actions>
-				<NcButton :disabled="loading"
+				<NcButton
+					:disabled="loading"
 					@click="signMethodsStore.closeModal('clickToSign')">
 					<!-- TRANSLATORS Dialog action button that closes signing confirmation without signing. -->
 					{{ t('libresign', 'Cancel') }}
 				</NcButton>
-				<NcButton variant="primary"
+				<NcButton
+					variant="primary"
 					:disabled="loading"
 					@click="signWithClick">
 					<template #icon>
 						<NcLoadingIcon v-if="loading" :size="20" />
 					</template>
-					<!-- TRANSLATORS Dialog action button that confirms signing the current document. -->
-					{{ t('libresign', 'Sign document') }}
+					{{ signActionLabel }}
 				</NcButton>
 			</template>
 		</NcDialog>
-		<NcDialog v-if="signMethodsStore.modal.password"
+		<NcDialog
+			v-if="signMethodsStore.modal.password"
 			:no-close="loading"
 			:name="signDocumentDialogTitle"
 			size="small"
 			dialog-classes="libresign-dialog"
 			@closing="onCloseConfirmPassword">
-			<NcNoteCard v-for="(error, index) in signStore.errors"
+			<NcNoteCard
+				v-for="(error, index) in signStore.errors"
 				:key="index"
 				:heading="error.title || ''"
 				type="error">
-				<NcRichText :text="error.message"
+				<NcRichText
+					:text="error.message"
 					:use-markdown="true" />
 			</NcNoteCard>
 
 			<p class="confirmation-text">
-				<!-- TRANSLATORS Instruction asking the signer to enter the signature password before signing the current document. -->
-				{{ t('libresign', 'Enter your signature password to sign the document.') }}
+				{{ signPasswordInstructionText }}
 			</p>
 
 			<form @submit.prevent="signWithPassword()">
-				<NcPasswordField v-model="signPassword"
+				<NcPasswordField
+					v-model="signPassword"
 					:label="signaturePasswordLabel"
 					type="password" />
 			</form>
@@ -181,22 +219,24 @@
 				<!-- TRANSLATORS Link text that opens the password recovery or management flow for the signing password. -->
 				{{ t('libresign', 'Forgot password?') }}
 			</a>
-			<ManagePassword v-if="showManagePassword"
+			<ManagePassword
+				v-if="showManagePassword"
 				@certificate:uploaded="onSignatureFileCreated" />
 			<template #actions>
-				<NcButton :disabled="signPassword.length < 3 || loading"
+				<NcButton
+					:disabled="signPassword.length < 3 || loading"
 					type="submit"
 					variant="primary"
 					@click="signWithPassword()">
 					<template #icon>
 						<NcLoadingIcon v-if="loading" :size="20" />
 					</template>
-					<!-- TRANSLATORS Dialog action button that signs the current document after password entry. -->
-					{{ t('libresign', 'Sign document') }}
+					{{ signActionLabel }}
 				</NcButton>
 			</template>
 		</NcDialog>
-		<Draw v-if="signMethodsStore.modal.createSignature"
+		<Draw
+			v-if="signMethodsStore.modal.createSignature"
 			:draw-editor="true"
 			:text-editor="true"
 			:file-editor="true"
@@ -209,17 +249,27 @@
 			:useModal="true"
 			:errors="signStore.errors"
 			@certificate:uploaded="onSignatureFileCreated" />
-		<ModalVerificationCode v-if="signMethodsStore.modal.token"
+		<ModalVerificationCode
+			v-if="signMethodsStore.modal.token"
 			mode="token"
 			:phone-number="user.settings.phoneNumber"
 			@change="signWithTokenCode"
 			@update:phone="val => emit('update:phone', val)"
 			@close="signMethodsStore.closeModal('token')" />
-		<ModalVerificationCode v-if="signMethodsStore.modal.emailToken"
+		<ModalVerificationCode
+			v-if="signMethodsStore.modal.emailToken"
 			mode="email"
+			:approval-context="isApprovalRoute"
 			@change="signWithEmailToken"
 			@close="signMethodsStore.closeModal('emailToken')" />
-		<NcDialog v-if="showGeolocationPrivacyDialog"
+		<ModalVerificationCode
+			v-if="showSavedSignatureCode"
+			mode="email"
+			purpose="savedSignature"
+			@unlocked="showSavedSignatureCode = false"
+			@close="showSavedSignatureCode = false" />
+		<NcDialog
+			v-if="showGeolocationPrivacyDialog"
 			:no-close="collectingGeolocation"
 			:name="geolocationPrivacyDialogTitle"
 			size="small"
@@ -229,12 +279,14 @@
 				{{ geolocationPrivacyDialogBody }}
 			</p>
 			<template #actions>
-				<NcButton :disabled="collectingGeolocation"
+				<NcButton
+					:disabled="collectingGeolocation"
 					@click="cancelGeolocationPrivacyDialog">
 					<!-- TRANSLATORS Dialog action that cancels device location collection and aborts signing. -->
 					{{ t('libresign', 'Cancel') }}
 				</NcButton>
-				<NcButton variant="primary"
+				<NcButton
+					variant="primary"
 					:disabled="collectingGeolocation"
 					@click="confirmGeolocationPrivacyDialog">
 					<template #icon>
@@ -261,6 +313,7 @@ import { generateOcsUrl } from '@nextcloud/router'
 import { getCurrentUser } from '@nextcloud/auth'
 
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
@@ -285,6 +338,7 @@ import { getSigningRouteUuid } from '../../../utils/signRequestUuid.ts'
 import type { operations } from '../../../types/openapi/openapi'
 import type {
 	LibresignCapabilities,
+	SessionElementRecord,
 	SignatureMethodsRecord,
 	UserElementRecord,
 	VisibleElementRecord,
@@ -313,7 +367,6 @@ import {
 	getCurrentUserSignRequestIds,
 	hasVisibleElementsForCurrentUser,
 	getVisibleElementsFromDocument,
-	idsMatch,
 } from '../../../services/visibleElementsService'
 import type {
 	SignResult,
@@ -328,7 +381,7 @@ type LibreSignAccountMe = Omit<OpenApiAccountMe, 'settings'> & {
 		phoneNumber: string
 	}
 }
-type LibreSignUserElement = UserElementRecord
+type LibreSignUserElement = UserElementRecord | SessionElementRecord
 type LibreSignVisibleElement = VisibleElementRecord
 type OcsResponseData<T> = {
 	ocs: {
@@ -418,7 +471,7 @@ defineOptions({
 
 const emit = defineEmits<{
 	(e: 'update:phone', value: string): void
-	(e: 'signing-started', payload: { signRequestUuid: string; async: boolean }): void
+	(e: 'signing-started', payload: { signRequestUuid: string, async: boolean }): void
 	(e: 'signed', payload: Record<string, unknown> & { signRequestUuid: string }): void
 }>()
 
@@ -450,7 +503,6 @@ type SignMethodsSettings = Partial<Record<SignMethodKey, SignatureMethodSetting>
 type SignatureProfile = LibreSignUserElement
 
 type SignDocument = NonNullable<ReturnType<typeof useSignStore>['document']>
-type SignDocumentFile = NonNullable<SignDocument['files']>[number]
 
 type SignSubmissionError = {
 	type?: string
@@ -478,6 +530,8 @@ type SignatureElementsStoreContract = ReturnType<typeof useSignatureElementsStor
 	signRequestUuid: string
 	success: string
 	error: string
+	emailSigner: { confirmMethod: string } | null
+	useSavedSignature: (token?: string) => Promise<boolean>
 }
 
 type SidebarStoreContract = ReturnType<typeof useSidebarStore>
@@ -508,12 +562,59 @@ function getSignatureMethodSetting(
 	return settings[method]
 }
 
-// TRANSLATORS Dialog title for signing the current document.
-const signDocumentDialogTitle = t('libresign', 'Sign document')
 // TRANSLATORS Field label for the password input used to unlock the signer certificate or signing credential.
 const signaturePasswordLabel = t('libresign', 'Signature password')
 
 const route = useRoute()
+const isApprovalRoute = computed(() => route.name === 'IdDocsApprove')
+const signActionLabel = computed(() => {
+	if (isApprovalRoute.value) {
+		// TRANSLATORS Action to sign a reviewed document and record its approval by the authorized reviewer.
+		return t('libresign', 'Sign and approve document')
+	}
+	// TRANSLATORS Action to digitally sign a document as an ordinary signer, without approving a submitted document.
+	return t('libresign', 'Sign document')
+})
+const signDocumentDialogTitle = computed(() => {
+	if (isApprovalRoute.value) {
+		// TRANSLATORS Title of the dialog used by a reviewer who is approving a submitted document.
+		return t('libresign', 'Document approval')
+	}
+	// TRANSLATORS Title of the confirmation dialog shown during ordinary document signing.
+	return t('libresign', 'Sign document')
+})
+const passwordSetupInstructionText = computed(() => {
+	if (isApprovalRoute.value) {
+		// TRANSLATORS Asks a reviewer to create their own signature password before approving a submitted document.
+		return t('libresign', 'Define your signature password before approving this document.')
+	}
+	// TRANSLATORS Asks an ordinary signer to create a password before signing a document.
+	return t('libresign', 'Please define your sign password')
+})
+const passwordSetupActionLabel = computed(() => {
+	if (isApprovalRoute.value) {
+		// TRANSLATORS Action to set up a signature password, then digitally sign a submitted document to record approval.
+		return t('libresign', 'Define a password and sign to approve')
+	}
+	// TRANSLATORS Action to create a signature password and then sign a document as an ordinary signer.
+	return t('libresign', 'Define a password and sign the document.')
+})
+const signConfirmationText = computed(() => {
+	if (isApprovalRoute.value) {
+		// TRANSLATORS Confirms the reviewer has examined the submitted document and wants to sign it to record approval.
+		return t('libresign', 'Confirm that you have reviewed this document and want to sign it to record your approval.')
+	}
+	// TRANSLATORS Confirmation prompt for an ordinary signer before applying a digital signature.
+	return t('libresign', 'Confirm that you want to sign this document.')
+})
+const signPasswordInstructionText = computed(() => {
+	if (isApprovalRoute.value) {
+		// TRANSLATORS Asks the reviewer for their signature password to record approval of a submitted document.
+		return t('libresign', 'Enter your signature password to sign and approve the document.')
+	}
+	// TRANSLATORS Asks an ordinary signer for their signature password to sign the current document.
+	return t('libresign', 'Enter your signature password to sign the document.')
+})
 const signStore = useSignStore() as SignStoreContract
 const signMethodsStore = useSignMethodsStore() as SignMethodsStoreContract
 const signatureElementsStore = useSignatureElementsStore() as SignatureElementsStoreContract
@@ -527,7 +628,6 @@ const user = ref<UserInfo>({
 })
 const signPassword = ref('')
 const showManagePassword = ref(false)
-const isModal = window.self !== window.top
 const showGeolocationPrivacyDialog = ref(false)
 const collectingGeolocation = ref(false)
 const geolocationFailureReason = ref<GeolocationCollectionFailureReason | null>(null)
@@ -537,6 +637,9 @@ let unwatchPendingAction: null | (() => void) = null
 let requirementValidator: SigningRequirementValidator | null = null
 let actionHandler: SignFlowHandler | null = null
 const currentDocument = computed<SignDocument>(() => signStore.document)
+const showApprovalGuidance = computed(() => isApprovalRoute.value
+	&& (currentDocument.value?.status === FILE_STATUS.ABLE_TO_SIGN
+		|| currentDocument.value?.status === FILE_STATUS.PARTIAL_SIGNED))
 const visibleElementsDocument = computed(() => normalizeDocumentForVisibleElements(currentDocument.value))
 const currentUserSignRequestIds = computed(() => new Set(getCurrentUserSignRequestIds(visibleElementsDocument.value)))
 
@@ -554,8 +657,7 @@ const signRequestUuid = computed(() => {
 const currentSignerGeolocationRequirement = computed(() =>
 	resolveFrozenGeolocationRequirement(signStore.document, {
 		signRequestUuid: signRequestUuid.value || routeSignRequestUuid.value,
-	}),
-)
+	}))
 const requiresDeviceGeolocation = computed(() => isGeolocationRequired(currentSignerGeolocationRequirement.value))
 // TRANSLATORS Early notice shown on the signing screen when device-reported location is mandatory.
 const geolocationRequiredBannerText = t('libresign', 'Device-reported location is required to sign this document.')
@@ -605,18 +707,21 @@ const elements = computed(() => {
 })
 
 const hasSignatures = computed(() => elements.value.length > 0)
+const canCreateSignature = computed(() => {
+	const capabilities = getCapabilities() as LibresignCapabilities
+	return capabilities.libresign?.config['sign-elements']['can-create-signature'] === true
+})
 const needCreateSignature = computed(() => {
 	if (!canCreateSignature.value || hasSignatures.value) {
 		return false
 	}
 	return hasVisibleElementsForCurrentUser(visibleElementsDocument.value)
 })
+const showSavedSignatureCode = ref(false)
+const rememberSignature = ref(false)
+const canUseSavedSignature = computed(() => needCreateSignature.value && Boolean(signatureElementsStore.emailSigner))
 const hasVisibleSignatureField = computed(() => hasVisibleElementsForCurrentUser(visibleElementsDocument.value))
 const needIdentificationDocuments = computed(() => identificationDocumentStore.showDocumentsComponent())
-const canCreateSignature = computed(() => {
-	const capabilities = getCapabilities() as LibresignCapabilities
-	return capabilities.libresign?.config['sign-elements']['can-create-signature'] === true
-})
 const ableToSign = computed(() => signStore.ableToSign)
 const hasBlockingSignError = computed(() => signStore.errors.some((error) => Number(error?.code) === NON_RETRIABLE_SIGN_ERROR_CODE))
 
@@ -699,53 +804,19 @@ function saveSignature() {
 	signMethodsStore.closeModal('createSignature')
 }
 
-async function signWithClick() {
-	await submitSignature({ method: 'clickToSign' })
-}
-
-async function signWithPassword() {
-	await submitSignature({
-		method: 'password',
-		token: signPassword.value,
-	})
-}
-
-async function signWithTokenCode(token: string) {
-	const tokenMethods: TokenMethodKey[] = ['smsToken', 'whatsappToken', 'signalToken', 'telegramToken', 'xmppToken']
-	const activeMethod = tokenMethods.find((method) =>
-		Object.hasOwn(signMethodsStore.settings, method),
-	)
-
-	if (!activeMethod) {
-		throw new Error('No active token method found')
+async function useSavedSignature() {
+	// The server releases the saved signature only through the confirm method
+	// configured for the Email identification factor.
+	if (signatureElementsStore.emailSigner?.confirmMethod === 'emailToken') {
+		showSavedSignatureCode.value = true
+		return
 	}
-
-	const signatureMethodData = getSignatureMethodSetting(signMethodsStore.settings, activeMethod)
-	if (!signatureMethodData) {
-		throw new Error('No active token method settings found')
+	if (!await signatureElementsStore.useSavedSignature()) {
+		const error = signatureElementsStore.error as unknown
+		const message = typeof error === 'object' && error !== null ? (error as { message?: string }).message : ''
+		// TRANSLATORS Error shown when the signature saved while signing an earlier document cannot be reused.
+		showError(message || t('libresign', 'Unable to use the saved signature'))
 	}
-	const identifyMethod = signatureMethodData.identifyMethod
-	if (!identifyMethod) {
-		throw new Error('No identify method found for active token method')
-	}
-
-	await submitSignature({
-		method: identifyMethod,
-		modalCode: 'token',
-		token,
-	})
-}
-
-async function signWithEmailToken() {
-	const identifyMethod = getSignatureMethodSetting(signMethodsStore.settings, 'emailToken')?.identifyMethod
-	if (!identifyMethod) {
-		throw new Error('No identify method found for email token')
-	}
-	await submitSignature({
-		method: identifyMethod,
-		modalCode: 'emailToken',
-		token: signMethodsStore.settings.emailToken?.token,
-	})
 }
 
 const submitSignature = async (methodConfig: SignatureMethodConfig = {}) => {
@@ -769,6 +840,9 @@ const submitSignature = async (methodConfig: SignatureMethodConfig = {}) => {
 			createBaseSubmitSignaturePayload(methodConfig),
 			collectedGeolocation.value,
 		)
+		if (signatureElementsStore.emailSigner && rememberSignature.value) {
+			basePayload.saveSignature = true
+		}
 		const envelopeRequests = getEnvelopeSubmitRequests({
 			document: signStore.document,
 			basePayload,
@@ -812,6 +886,9 @@ const submitSignature = async (methodConfig: SignatureMethodConfig = {}) => {
 		}
 
 		const outcome = resolveSignSubmissionOutcome(attempts)
+		if (attempts.some(attempt => attempt.result.data?.signatureSaveStatus === 'failed')) {
+			showError(t('libresign', 'Your signature could not be saved for future documents'))
+		}
 		const modalCode = methodConfig.modalCode || methodConfig.method || 'token'
 
 		ensureServices()
@@ -844,6 +921,54 @@ const submitSignature = async (methodConfig: SignatureMethodConfig = {}) => {
 	} finally {
 		loading.value = false
 	}
+}
+
+async function signWithClick() {
+	await submitSignature({ method: 'clickToSign' })
+}
+
+async function signWithPassword() {
+	await submitSignature({
+		method: 'password',
+		token: signPassword.value,
+	})
+}
+
+async function signWithTokenCode(token: string) {
+	const tokenMethods: TokenMethodKey[] = ['smsToken', 'whatsappToken', 'signalToken', 'telegramToken', 'xmppToken']
+	const activeMethod = tokenMethods.find((method) =>
+		Object.hasOwn(signMethodsStore.settings, method))
+
+	if (!activeMethod) {
+		throw new Error('No active token method found')
+	}
+
+	const signatureMethodData = getSignatureMethodSetting(signMethodsStore.settings, activeMethod)
+	if (!signatureMethodData) {
+		throw new Error('No active token method settings found')
+	}
+	const identifyMethod = signatureMethodData.identifyMethod
+	if (!identifyMethod) {
+		throw new Error('No identify method found for active token method')
+	}
+
+	await submitSignature({
+		method: identifyMethod,
+		modalCode: 'token',
+		token,
+	})
+}
+
+async function signWithEmailToken() {
+	const identifyMethod = getSignatureMethodSetting(signMethodsStore.settings, 'emailToken')?.identifyMethod
+	if (!identifyMethod) {
+		throw new Error('No identify method found for email token')
+	}
+	await submitSignature({
+		method: identifyMethod,
+		modalCode: 'emailToken',
+		token: signMethodsStore.settings.emailToken?.token,
+	})
 }
 
 function cancelGeolocationPrivacyDialog() {
@@ -906,12 +1031,18 @@ function confirmSignDocument() {
 function proceedWithSigning() {
 	ensureServices()
 	syncSignatureMethodsFromDocument()
-	if (signMethodsStore.needClickToSign()) {
+	if (rememberSignature.value && signatureElementsStore.emailSigner?.confirmMethod === 'emailToken') {
+		actionHandler!.showModal('emailToken')
+	} else if (signMethodsStore.needClickToSign()) {
 		actionHandler!.showModal('clickToSign')
 	} else if (signMethodsStore.needSignWithPassword()) {
 		actionHandler!.showModal('password')
 	} else if (signMethodsStore.needTokenCode()) {
 		actionHandler!.showModal('token')
+	} else if (Object.hasOwn(signMethodsStore.settings, 'emailToken')) {
+		// The sign endpoint always requires the email code, so ask for it
+		// even when the server reports that it is not needed.
+		actionHandler!.showModal('emailToken')
 	}
 }
 
@@ -995,6 +1126,10 @@ defineExpose({
 	elements,
 	hasSignatures,
 	needCreateSignature,
+	canUseSavedSignature,
+	showSavedSignatureCode,
+	rememberSignature,
+	useSavedSignature,
 	canCreateSignature,
 	submitSignature,
 	signWithTokenCode,

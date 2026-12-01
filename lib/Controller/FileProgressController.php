@@ -18,11 +18,12 @@ use OCA\Libresign\Middleware\Attribute\RequireSignerUuid;
 use OCA\Libresign\Service\FileService;
 use OCA\Libresign\Service\SessionService;
 use OCA\Libresign\Service\SignRequest\ProgressService;
-use OCA\Libresign\Service\Worker\WorkerHealthService;
+use OCA\Libresign\Service\Worker\WorkerActivationService;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\Attribute\OpenAPI;
 use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\IRequest;
@@ -37,7 +38,7 @@ use OCP\IUserSession;
  * @psalm-import-type LibresignProgressFile from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignStatusMessageResponse from \OCA\Libresign\ResponseDefinitions
  */
-class FileProgressController extends AEnvironmentAwareController {
+class FileProgressController extends AEnvironmentAwareOCSController {
 	public function __construct(
 		IRequest $request,
 		private FileMapper $fileMapper,
@@ -45,7 +46,7 @@ class FileProgressController extends AEnvironmentAwareController {
 		private FileService $fileService,
 		private SessionService $sessionService,
 		private IUserSession $userSession,
-		private WorkerHealthService $workerHealthService,
+		private WorkerActivationService $workerActivationService,
 		private ProgressService $progressService,
 	) {
 		parent::__construct(Application::APP_ID, $request);
@@ -68,6 +69,7 @@ class FileProgressController extends AEnvironmentAwareController {
 	#[NoCSRFRequired]
 	#[RequireSignerUuid]
 	#[PublicPage]
+	#[OpenAPI(tags: ['signing'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/file/progress/{uuid}', requirements: ['apiVersion' => '(v1)'])]
 	public function checkProgressByUuid(string $uuid, int $timeout = 30): DataResponse {
 		$timeout = max(1, min($timeout, 30));
@@ -78,7 +80,7 @@ class FileProgressController extends AEnvironmentAwareController {
 
 			if ($timeout > 0) {
 				if ($file->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value) {
-					$this->workerHealthService->ensureWorkerRunning();
+					$this->workerActivationService->ensureWorkerRunning();
 				}
 				$currentStatus = $this->progressService->pollForStatusOrErrorChange($file, $signRequest, $currentStatus, $timeout);
 			}

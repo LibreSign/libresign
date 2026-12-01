@@ -10,14 +10,12 @@ namespace OCA\Libresign\Service\Policy;
 
 use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\FileMapper;
-use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\FileService;
 use OCA\Libresign\Service\FileStatusService;
 use OCA\Libresign\Service\Policy\Contract\IFilePolicyApplier;
 use OCA\Libresign\Service\Policy\Model\PolicySpec;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
-use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\IL10N;
 
 abstract class AbstractFilePolicyApplier implements IFilePolicyApplier {
@@ -97,30 +95,7 @@ abstract class AbstractFilePolicyApplier implements IFilePolicyApplier {
 			}
 		}
 
-		$envelope = $this->findEnvelope($file);
-		if ($this->hasFrozenMarker($file) || $this->hasFrozenMarker($envelope)) {
-			return true;
-		}
-
-		return $file->getStatus() >= FileStatus::ABLE_TO_SIGN->value
-			|| ($envelope !== null && $envelope->getStatus() >= FileStatus::ABLE_TO_SIGN->value);
-	}
-
-	private function hasFrozenMarker(?FileEntity $file): bool {
-		return isset(($file?->getMetadata() ?? [])[FileStatusService::POLICY_SNAPSHOT_FROZEN_AT]);
-	}
-
-	private function findEnvelope(FileEntity $file): ?FileEntity {
-		$parentId = $file->getParentFileId();
-		if ($parentId === null || $this->fileMapper === null) {
-			return null;
-		}
-
-		try {
-			return $this->fileMapper->getById($parentId);
-		} catch (DoesNotExistException) {
-			return null;
-		}
+		return FileStatusService::isPolicySnapshotFrozen($file, $this->fileMapper?->findEnvelope($file));
 	}
 
 	protected function storePolicySnapshot(FileEntity $file, ResolvedPolicy $resolvedPolicy, mixed $effectiveValue = null): void {

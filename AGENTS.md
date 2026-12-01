@@ -20,7 +20,7 @@ Before changing code:
 1. Read the issue or task and verify it still matches the current base branch.
 2. Inspect the affected code and nearby tests before editing.
 3. Check for existing pull requests or duplicate work.
-4. Read the canonical documentation relevant to the task:
+4. Consult the canonical documentation relevant to the task:
    - architecture and code map:
      https://docs.libresign.coop/developer_manual/architecture.html
    - development workflow:
@@ -84,7 +84,10 @@ For API contract changes, update the backend source contract and regenerate with
 ```bash
 composer openapi
 npm run typescript:generate
+vendor/bin/phpunit -c tests/php/openapi/phpunit.xml
 ```
+
+New documented endpoints need a method-level `#[OpenAPI(tags: [...])]` using one of the approved functional tags. Do not derive a tag from the controller class name.
 
 Every new source file needs the correct SPDX metadata unless the format cannot
 carry it; use `REUSE.toml` only for justified exceptions.
@@ -103,6 +106,12 @@ the application/web-server user for intentional Nextcloud runtime writes.
 
 Some tests can alter Nextcloud state, generated certificates, app data or
 runtime files. Prefer focused commands while diagnosing a small change.
+
+## Translator context hints
+
+Follow the [LibreSign translation guide](https://docs.libresign.coop/developer_manual/translation.html)
+for the code conventions and the maintained contributor examples.
+The `npm run lint:translator-hints` check enforces the source structure.
 
 ## Command discovery and testing map
 
@@ -128,6 +137,10 @@ lib/Controller/CrlApiController.php
   -> tests/php/Unit/Controller/CrlApiControllerTest.php
 ```
 
+Before creating, renaming, or modifying PHPUnit tests, read and follow
+the naming conventions and exceptions in the
+[Developer Manual](https://docs.libresign.coop/developer_manual/getting-started/tests.html).
+
 Run focused tests during implementation:
 
 ```bash
@@ -149,9 +162,8 @@ requirements such as `AppData`, database services or a configured server.
 Run the relevant feature/scenario and discover steps before inventing new ones:
 
 ```bash
-cd tests/integration
-vendor/bin/behat -dl
-vendor/bin/behat features/<path>.feature -v
+vendor-bin/behat/vendor/bin/behat -dl
+vendor-bin/behat/vendor/bin/behat tests/integration/features/<path>.feature -v
 ```
 
 ### Frontend
@@ -232,9 +244,11 @@ failure before adding retries, sleeps, suppressions or dependency pins.
 
 ## When documentation changes
 
-Update https://github.com/LibreSign/documentation when the knowledge is durable
-and useful beyond a single implementation detail.
+Document durable contributor workflows and supported behavior in the
+appropriate manual at https://github.com/LibreSign/documentation.
+Explain how LibreSign currently works and how to develop for it, not the
+steps an agent took to implement a change. Keep change history in issues
+and pull requests, and code-local contracts beside the relevant source.
 
-Keep `AGENTS.md` limited to operational invariants and navigation. If a new
-section starts becoming a tutorial, architecture chapter or long command
-reference, move that knowledge to the Developer Manual and link to it here.
+Keep `AGENTS.md` limited to essential operational constraints and
+navigation; link to canonical pages instead of duplicating their details.

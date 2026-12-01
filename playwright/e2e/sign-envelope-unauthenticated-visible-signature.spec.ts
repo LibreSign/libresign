@@ -298,7 +298,9 @@ test('unauthenticated signer can define a visible signature for an envelope with
 	await test.step('The signed PDF opens by UUID without using an Office handler', async () => {
 		const context = page.context()
 		const openedPopups: Page[] = []
-		page.on('popup', popup => { openedPopups.push(popup) })
+		page.on('popup', popup => {
+			openedPopups.push(popup)
+		})
 		const officeRequests: string[] = []
 		context.on('request', request => {
 			if (request.url().includes('/apps/eurooffice/')) {
@@ -306,13 +308,11 @@ test('unauthenticated signer can define a visible signature for an envelope with
 			}
 		})
 
-		// CI checks out Nextcloud's source without installing files_pdfviewer.
-		// The Viewer opens PDFs when its handler is registered; otherwise the
-		// supported fallback opens the same signed UUID URL in another tab.
+		// CI installs files_pdfviewer so the native PDF handler must be used.
+		// A popup fallback would hide an integration regression in dialogs/Viewer.
 		const pdfResponse = context.waitForEvent('response', response =>
 			response.request().method() === 'GET'
-			&& response.url().includes('/apps/libresign/p/pdf/'),
-		)
+			&& response.url().includes('/apps/libresign/p/pdf/'))
 		await page.getByRole('button', { name: 'Show details' }).first().click()
 		await page.getByRole('button', { name: 'View document' }).first().click()
 
@@ -321,30 +321,18 @@ test('unauthenticated signer can define a visible signature for an envelope with
 		expect(response.headers()['content-type']).toContain('application/pdf')
 		expect(new URL(response.url()).pathname).toMatch(/\/apps\/libresign\/p\/pdf\/[^/]+$/)
 
-		// In Chromium the PDF response can arrive before the popup is reported.
-		// Wait for the actual presentation, not an immediate context.pages() snapshot.
 		const nativeViewer = page.locator('[role="dialog"][data-handler="pdf"]')
-		await expect.poll(async () =>
-			await nativeViewer.isVisible() || openedPopups.length > 0,
-		{ timeout: 15_000 }).toBe(true)
-
-		if (await nativeViewer.isVisible()) {
-			expect(openedPopups).toHaveLength(0)
-			await expect(nativeViewer).toBeVisible()
-			await expect.poll(async () => {
-				const pdfFrame = page.frames().find(frame => frame.url().includes('/apps/files_pdfviewer/'))
-				return pdfFrame?.evaluate(() => {
-					const pdf = (window as typeof window & {
-						PDFViewerApplication?: { pdfDocument?: { numPages?: number } }
-					}).PDFViewerApplication
-					return pdf?.pdfDocument?.numPages ?? 0
-				}) ?? 0
-			}, { timeout: 15_000 }).toBeGreaterThan(0)
-		} else {
-			// Chromium headless can download inline PDFs rather than navigating
-			// the popup, so validate the response URL and signed bytes below.
-			expect(openedPopups).toHaveLength(1)
-		}
+		await expect(nativeViewer).toBeVisible({ timeout: 15_000 })
+		expect(openedPopups).toHaveLength(0)
+		await expect.poll(async () => {
+			const pdfFrame = page.frames().find(frame => frame.url().includes('/apps/files_pdfviewer/'))
+			return pdfFrame?.evaluate(() => {
+				const pdf = (window as typeof window & {
+					PDFViewerApplication?: { pdfDocument?: { numPages?: number } }
+				}).PDFViewerApplication
+				return pdf?.pdfDocument?.numPages ?? 0
+			}) ?? 0
+		}, { timeout: 15_000 }).toBeGreaterThan(0)
 
 		const signedPdf = await page.request.get(response.url())
 		expect(signedPdf.status()).toBe(200)

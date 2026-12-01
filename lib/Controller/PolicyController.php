@@ -17,12 +17,15 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\Attribute\OpenAPI;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\IL10N;
 use OCP\IRequest;
 
 /**
  * @psalm-import-type LibresignErrorResponse from \OCA\Libresign\ResponseDefinitions
+ * @psalm-import-type LibresignEffectivePolicyValue from \OCA\Libresign\ResponseDefinitions
+ * @psalm-import-type LibresignPolicyValueMap from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignEffectivePolicyState from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignEffectivePoliciesResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignEffectiveCompoundPolicyWriteResponse from \OCA\Libresign\ResponseDefinitions
@@ -37,7 +40,7 @@ use OCP\IRequest;
  * @psalm-import-type LibresignUserPolicyState from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignUserPolicyWriteResponse from \OCA\Libresign\ResponseDefinitions
  */
-final class PolicyController extends AEnvironmentAwareController {
+final class PolicyController extends AEnvironmentAwareOCSController {
 	public function __construct(
 		IRequest $request,
 		private IL10N $l10n,
@@ -57,6 +60,7 @@ final class PolicyController extends AEnvironmentAwareController {
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
+	#[OpenAPI(tags: ['policies'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/policies/effective', requirements: ['apiVersion' => '(v1)'])]
 	public function effective(): DataResponse {
 		$ruleCounts = $this->policyManagementScopeService->resolveVisibleRuleCountsForCurrentActor();
@@ -80,6 +84,7 @@ final class PolicyController extends AEnvironmentAwareController {
 	 *
 	 * 200: OK
 	 */
+	#[OpenAPI(tags: ['policies'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/policies/system/{policyKey}', requirements: ['apiVersion' => '(v1)', 'policyKey' => '[a-z0-9_]+'])]
 	public function getSystem(string $policyKey): DataResponse {
 		$policy = $this->policyService->getSystemPolicy($policyKey);
@@ -117,6 +122,7 @@ final class PolicyController extends AEnvironmentAwareController {
 	 * 403: Forbidden
 	 */
 	#[NoAdminRequired]
+	#[OpenAPI(tags: ['policies'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/policies/group/{groupId}/{policyKey}', requirements: ['apiVersion' => '(v1)', 'groupId' => '[^/]+', 'policyKey' => '[a-z0-9_]+'])]
 	public function getGroup(string $groupId, string $policyKey): DataResponse {
 		if (!$this->policyManagementScopeService->canCurrentActorManageGroupPolicy($groupId, $policyKey)) {
@@ -145,6 +151,7 @@ final class PolicyController extends AEnvironmentAwareController {
 	 * 200: OK
 	 */
 	#[NoAdminRequired]
+	#[OpenAPI(tags: ['policies'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/policies/by-policy/group/{policyKey}', requirements: ['apiVersion' => '(v1)', 'policyKey' => '[a-z0-9_]+'])]
 	public function listGroupPolicies(string $policyKey): DataResponse {
 		$manageableGroupIds = $this->policyManagementScopeService->resolveCurrentActorManageableGroupIdsForPolicy($policyKey);
@@ -191,6 +198,7 @@ final class PolicyController extends AEnvironmentAwareController {
 	 * 403: Forbidden
 	 */
 	#[NoAdminRequired]
+	#[OpenAPI(tags: ['policies'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/policies/user/{userId}/{policyKey}', requirements: ['apiVersion' => '(v1)', 'userId' => '[^/]+', 'policyKey' => '[a-z0-9_]+'])]
 	public function getUserPolicyForUser(string $userId, string $policyKey): DataResponse {
 		if (!$this->policyManagementScopeService->canCurrentActorManageScopedUserPolicy($userId, $policyKey)) {
@@ -216,6 +224,7 @@ final class PolicyController extends AEnvironmentAwareController {
 	 * 200: OK
 	 */
 	#[NoAdminRequired]
+	#[OpenAPI(tags: ['policies'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/policies/by-policy/user/{policyKey}', requirements: ['apiVersion' => '(v1)', 'policyKey' => '[a-z0-9_]+'])]
 	public function listUserPolicies(string $policyKey): DataResponse {
 		$records = $this->policyService->listUserPolicies($policyKey);
@@ -244,19 +253,20 @@ final class PolicyController extends AEnvironmentAwareController {
 	 * Save a system-level policy value
 	 *
 	 * @param string $policyKey Policy identifier to persist at the system layer.
-	 * @param null|bool|int|float|string|array<string, mixed> $value Policy value to persist. Null resets the policy to its default system value.
+	 * @param LibresignEffectivePolicyValue $value Policy value to persist as an explicit system rule, even when it equals the default. Null removes the explicit system rule: the built-in default applies and lower layers may override it.
 	 * @param bool $allowChildOverride Whether lower layers may override this system default.
 	 * @return DataResponse<Http::STATUS_OK, LibresignSystemPolicyWriteResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST, LibresignErrorResponse, array{}>
 	 *
 	 * 200: OK
 	 * 400: Invalid policy value
 	 */
+	#[OpenAPI(tags: ['policies'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/policies/system/{policyKey}', requirements: ['apiVersion' => '(v1)', 'policyKey' => '[a-z0-9_]+'])]
-	public function setSystem(string $policyKey, null|bool|int|float|string|array $value = null, bool $allowChildOverride = false): DataResponse {
-		$value = $this->readPolicyValueParam('value', $value);
+	public function setSystem(string $policyKey, null|bool|int|float|string|array $value, bool $allowChildOverride = false): DataResponse {
 		$allowChildOverride = $this->readBoolParam('allowChildOverride', $allowChildOverride);
 
 		try {
+			$value = $this->readPolicyValueParam('value', $value);
 			$value = $this->requestSignGroupsPolicyGuard->normalizeManagedValue($policyKey, $value, true);
 			$policy = $this->policyService->saveSystem($policyKey, $value, $allowChildOverride);
 			/** @var LibresignSystemPolicyWriteResponse $data */
@@ -282,7 +292,7 @@ final class PolicyController extends AEnvironmentAwareController {
 	 *
 	 * @param string $groupId Group identifier that receives the policy binding.
 	 * @param string $policyKey Policy identifier to persist at the group layer.
-	 * @param null|bool|int|float|string|array<string, mixed> $value Policy value to persist for the group.
+	 * @param LibresignEffectivePolicyValue $value Policy value to persist for the group.
 	 * @param bool $allowChildOverride Whether users and requests below this group may override the group default.
 	 * @return DataResponse<Http::STATUS_OK, LibresignGroupPolicyWriteResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST, LibresignErrorResponse, array{}>|DataResponse<Http::STATUS_FORBIDDEN, LibresignErrorResponse, array{}>
 	 *
@@ -291,16 +301,17 @@ final class PolicyController extends AEnvironmentAwareController {
 	 * 403: Forbidden
 	 */
 	#[NoAdminRequired]
+	#[OpenAPI(tags: ['policies'])]
 	#[ApiRoute(verb: 'PUT', url: '/api/{apiVersion}/policies/group/{groupId}/{policyKey}', requirements: ['apiVersion' => '(v1)', 'groupId' => '[^/]+', 'policyKey' => '[a-z0-9_]+'])]
-	public function setGroup(string $groupId, string $policyKey, null|bool|int|float|string|array $value = null, bool $allowChildOverride = false): DataResponse {
+	public function setGroup(string $groupId, string $policyKey, null|bool|int|float|string|array $value, bool $allowChildOverride = false): DataResponse {
 		if (!$this->policyManagementScopeService->canCurrentActorManageGroupPolicy($groupId, $policyKey)) {
 			return $this->forbiddenGroupPolicyResponse();
 		}
 
-		$value = $this->readPolicyValueParam('value', $value);
 		$allowChildOverride = $this->readBoolParam('allowChildOverride', $allowChildOverride);
 
 		try {
+			$value = $this->readPolicyValueParam('value', $value);
 			$value = $this->requestSignGroupsPolicyGuard->normalizeManagedValue($policyKey, $value, false, $groupId);
 			$policy = $this->policyService->saveGroupPolicy($policyKey, $groupId, $value, $allowChildOverride);
 			/** @var LibresignGroupPolicyWriteResponse $data */
@@ -336,13 +347,14 @@ final class PolicyController extends AEnvironmentAwareController {
 	 * them is stored, so the result does not depend on the order of the values.
 	 *
 	 * @param string $parentPolicyKey Policy identifier the other settings are grouped under.
-	 * @param array<string, null|bool|int|float|string|array<string, mixed>> $values Values to persist, keyed by policy identifier. Null resets that policy to its default system value.
+	 * @param LibresignPolicyValueMap $values Values to persist, keyed by policy identifier, each as an explicit system rule even when it equals the default. Null removes the explicit system rule of that policy: the built-in default applies and lower layers may override it.
 	 * @param array<string, bool> $allowChildOverride Whether lower layers may override each saved value, keyed by policy identifier.
 	 * @return DataResponse<Http::STATUS_OK, LibresignEffectiveCompoundPolicyWriteResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST, LibresignErrorResponse, array{}>
 	 *
 	 * 200: OK
 	 * 400: Invalid policy value
 	 */
+	#[OpenAPI(tags: ['policies'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/policies/compound/system/{parentPolicyKey}', requirements: ['apiVersion' => '(v1)', 'parentPolicyKey' => '[a-z0-9_]+'])]
 	public function setSystemCompound(string $parentPolicyKey, array $values = [], array $allowChildOverride = []): DataResponse {
 		$values = $this->readPolicyValueMapParam('values', $values);
@@ -381,7 +393,7 @@ final class PolicyController extends AEnvironmentAwareController {
 	 *
 	 * @param string $groupId Group identifier that receives the policy bindings.
 	 * @param string $parentPolicyKey Policy identifier the other settings are grouped under.
-	 * @param array<string, null|bool|int|float|string|array<string, mixed>> $values Values to persist for the group, keyed by policy identifier.
+	 * @param LibresignPolicyValueMap $values Values to persist for the group, keyed by policy identifier.
 	 * @param array<string, bool> $allowChildOverride Whether users and requests below this group may override each saved value, keyed by policy identifier.
 	 * @return DataResponse<Http::STATUS_OK, LibresignGroupCompoundPolicyWriteResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST, LibresignErrorResponse, array{}>|DataResponse<Http::STATUS_FORBIDDEN, LibresignErrorResponse, array{}>
 	 *
@@ -390,6 +402,7 @@ final class PolicyController extends AEnvironmentAwareController {
 	 * 403: Forbidden
 	 */
 	#[NoAdminRequired]
+	#[OpenAPI(tags: ['policies'])]
 	#[ApiRoute(verb: 'PUT', url: '/api/{apiVersion}/policies/compound/group/{groupId}/{parentPolicyKey}', requirements: ['apiVersion' => '(v1)', 'groupId' => '[^/]+', 'parentPolicyKey' => '[a-z0-9_]+'])]
 	public function setGroupCompound(string $groupId, string $parentPolicyKey, array $values = [], array $allowChildOverride = []): DataResponse {
 		$values = $this->readPolicyValueMapParam('values', $values);
@@ -440,13 +453,14 @@ final class PolicyController extends AEnvironmentAwareController {
 	 * Save several values of the same composite policy as user preferences
 	 *
 	 * @param string $parentPolicyKey Policy identifier the other settings are grouped under.
-	 * @param array<string, null|bool|int|float|string|array<string, mixed>> $values Values to persist as the current user's defaults, keyed by policy identifier.
+	 * @param LibresignPolicyValueMap $values Values to persist as the current user's defaults, keyed by policy identifier.
 	 * @return DataResponse<Http::STATUS_OK, LibresignEffectiveCompoundPolicyWriteResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST, LibresignErrorResponse, array{}>
 	 *
 	 * 200: OK
 	 * 400: Invalid policy value
 	 */
 	#[NoAdminRequired]
+	#[OpenAPI(tags: ['policies'])]
 	#[ApiRoute(verb: 'PUT', url: '/api/{apiVersion}/policies/compound/user/{parentPolicyKey}', requirements: ['apiVersion' => '(v1)', 'parentPolicyKey' => '[a-z0-9_]+'])]
 	public function setUserPreferenceCompound(string $parentPolicyKey, array $values = []): DataResponse {
 		$values = $this->readPolicyValueMapParam('values', $values);
@@ -484,7 +498,7 @@ final class PolicyController extends AEnvironmentAwareController {
 	 *
 	 * @param string $userId Target user identifier that receives the policy assignments.
 	 * @param string $parentPolicyKey Policy identifier the other settings are grouped under.
-	 * @param array<string, null|bool|int|float|string|array<string, mixed>> $values Values to persist for the target user, keyed by policy identifier.
+	 * @param LibresignPolicyValueMap $values Values to persist for the target user, keyed by policy identifier.
 	 * @param array<string, bool> $allowChildOverride Whether the target user may still override each assigned value, keyed by policy identifier.
 	 * @return DataResponse<Http::STATUS_OK, LibresignUserCompoundPolicyWriteResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST, LibresignErrorResponse, array{}>|DataResponse<Http::STATUS_FORBIDDEN, LibresignErrorResponse, array{}>
 	 *
@@ -493,6 +507,7 @@ final class PolicyController extends AEnvironmentAwareController {
 	 * 403: Forbidden
 	 */
 	#[NoAdminRequired]
+	#[OpenAPI(tags: ['policies'])]
 	#[ApiRoute(verb: 'PUT', url: '/api/{apiVersion}/policies/compound/user/{userId}/{parentPolicyKey}', requirements: ['apiVersion' => '(v1)', 'userId' => '[^/]+', 'parentPolicyKey' => '[a-z0-9_]+'])]
 	public function setUserPolicyForUserCompound(string $userId, string $parentPolicyKey, array $values = [], array $allowChildOverride = []): DataResponse {
 		if (!$this->policyManagementScopeService->canCurrentActorManageUserPolicy($userId)) {
@@ -548,6 +563,7 @@ final class PolicyController extends AEnvironmentAwareController {
 	 * 403: Forbidden
 	 */
 	#[NoAdminRequired]
+	#[OpenAPI(tags: ['policies'])]
 	#[ApiRoute(verb: 'DELETE', url: '/api/{apiVersion}/policies/group/{groupId}/{policyKey}', requirements: ['apiVersion' => '(v1)', 'groupId' => '[^/]+', 'policyKey' => '[a-z0-9_]+'])]
 	public function clearGroup(string $groupId, string $policyKey): DataResponse {
 		if (!$this->policyManagementScopeService->canCurrentActorManageGroupPolicy($groupId, $policyKey)) {
@@ -585,18 +601,18 @@ final class PolicyController extends AEnvironmentAwareController {
 	 * Save a user policy preference
 	 *
 	 * @param string $policyKey Policy identifier to persist for the current user.
-	 * @param null|bool|int|float|string|array<string, mixed> $value Policy value to persist as the current user's default.
+	 * @param LibresignEffectivePolicyValue $value Policy value to persist as the current user's default.
 	 * @return DataResponse<Http::STATUS_OK, LibresignSystemPolicyWriteResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST, LibresignErrorResponse, array{}>
 	 *
 	 * 200: OK
 	 * 400: Invalid policy value
 	 */
 	#[NoAdminRequired]
+	#[OpenAPI(tags: ['policies'])]
 	#[ApiRoute(verb: 'PUT', url: '/api/{apiVersion}/policies/user/{policyKey}', requirements: ['apiVersion' => '(v1)', 'policyKey' => '[a-z0-9_]+'])]
-	public function setUserPreference(string $policyKey, null|bool|int|float|string|array $value = null): DataResponse {
-		$value = $this->readPolicyValueParam('value', $value);
-
+	public function setUserPreference(string $policyKey, null|bool|int|float|string|array $value): DataResponse {
 		try {
+			$value = $this->readPolicyValueParam('value', $value);
 			$this->requestSignGroupsPolicyGuard->assertUserScopeSupported($policyKey);
 			$policy = $this->policyService->saveUserPreference($policyKey, $value);
 			/** @var LibresignSystemPolicyWriteResponse $data */
@@ -622,7 +638,7 @@ final class PolicyController extends AEnvironmentAwareController {
 	 *
 	 * @param string $userId Target user identifier that receives the policy assignment.
 	 * @param string $policyKey Policy identifier to persist for the target user.
-	 * @param null|bool|int|float|string|array<string, mixed> $value Policy value to persist as assigned target user policy.
+	 * @param LibresignEffectivePolicyValue $value Policy value to persist as assigned target user policy.
 	 * @param bool $allowChildOverride Whether the target user may still override the assigned value in personal preferences.
 	 * @return DataResponse<Http::STATUS_OK, LibresignUserPolicyWriteResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST, LibresignErrorResponse, array{}>|DataResponse<Http::STATUS_FORBIDDEN, LibresignErrorResponse, array{}>
 	 *
@@ -631,16 +647,17 @@ final class PolicyController extends AEnvironmentAwareController {
 	 * 403: Forbidden
 	 */
 	#[NoAdminRequired]
+	#[OpenAPI(tags: ['policies'])]
 	#[ApiRoute(verb: 'PUT', url: '/api/{apiVersion}/policies/user/{userId}/{policyKey}', requirements: ['apiVersion' => '(v1)', 'userId' => '[^/]+', 'policyKey' => '[a-z0-9_]+'])]
-	public function setUserPolicyForUser(string $userId, string $policyKey, null|bool|int|float|string|array $value = null, bool $allowChildOverride = false): DataResponse {
+	public function setUserPolicyForUser(string $userId, string $policyKey, null|bool|int|float|string|array $value, bool $allowChildOverride = false): DataResponse {
 		if (!$this->policyManagementScopeService->canCurrentActorManageUserPolicy($userId)) {
 			return $this->forbiddenUserPolicyResponse();
 		}
 
-		$value = $this->readPolicyValueParam('value', $value);
 		$allowChildOverride = $this->readBoolParam('allowChildOverride', $allowChildOverride);
 
 		try {
+			$value = $this->readPolicyValueParam('value', $value);
 			$this->requestSignGroupsPolicyGuard->assertUserScopeSupported($policyKey);
 			if (!$this->policyManagementScopeService->canCurrentActorManageScopedUserPolicy($userId, $policyKey)) {
 				return $this->forbiddenUserPolicyResponse();
@@ -674,6 +691,7 @@ final class PolicyController extends AEnvironmentAwareController {
 	 * 400: User-scope not supported
 	 */
 	#[NoAdminRequired]
+	#[OpenAPI(tags: ['policies'])]
 	#[ApiRoute(verb: 'DELETE', url: '/api/{apiVersion}/policies/user/{policyKey}', requirements: ['apiVersion' => '(v1)', 'policyKey' => '[a-z0-9_]+'])]
 	public function clearUserPreference(string $policyKey): DataResponse {
 		try {
@@ -709,6 +727,7 @@ final class PolicyController extends AEnvironmentAwareController {
 	 * 403: Forbidden
 	 */
 	#[NoAdminRequired]
+	#[OpenAPI(tags: ['policies'])]
 	#[ApiRoute(verb: 'DELETE', url: '/api/{apiVersion}/policies/user/{userId}/{policyKey}', requirements: ['apiVersion' => '(v1)', 'userId' => '[^/]+', 'policyKey' => '[a-z0-9_]+'])]
 	public function clearUserPolicyForUser(string $userId, string $policyKey): DataResponse {
 		if (!$this->policyManagementScopeService->canCurrentActorManageUserPolicy($userId)) {
@@ -773,12 +792,17 @@ final class PolicyController extends AEnvironmentAwareController {
 	}
 
 	private function readPolicyValueParam(string $key, null|bool|int|float|string|array $default): null|bool|int|float|string|array {
-		$value = $this->request->getParams()[$key] ?? $default;
-		if (!is_scalar($value) && !is_array($value) && $value !== null) {
-			return $default;
+		$params = $this->request->getParams();
+		if (!array_key_exists($key, $params)) {
+			throw new \InvalidArgumentException('Missing required parameter: ' . $key);
 		}
 
-		return $value;
+		$value = $params[$key];
+		if (!is_scalar($value) && !is_array($value) && $value !== null) {
+			throw new \InvalidArgumentException('Invalid policy value');
+		}
+
+		return $value ?? $default;
 	}
 
 	/**

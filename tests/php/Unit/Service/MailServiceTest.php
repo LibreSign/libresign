@@ -12,6 +12,7 @@ use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Exception\LibresignException;
+use OCA\Libresign\Service\IdDoc\IdDocRejectionEmailTemplateBuilder;
 use OCA\Libresign\Service\MailService;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
@@ -30,6 +31,7 @@ use OCP\Mail\Provider\IMessage;
 use OCP\Mail\Provider\IMessageSend;
 use OCP\Mail\Provider\IService;
 use OCP\Mail\Provider\Message;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
@@ -41,6 +43,7 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IMailer&MockObject $mailer;
 	private FileMapper&MockObject $fileMapper;
 	private IL10N&MockObject $l10n;
+	private IdDocRejectionEmailTemplateBuilder&MockObject $rejectionEmailTemplates;
 	private IURLGenerator&MockObject $urlGenerator;
 	private IAppConfig&MockObject $appConfig;
 	private PolicyService&MockObject $policyService;
@@ -54,6 +57,7 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->mailer = $this->createMock(IMailer::class);
 		$this->fileMapper = $this->createMock(FileMapper::class);
 		$this->l10n = $this->createMock(IL10N::class);
+		$this->rejectionEmailTemplates = $this->createMock(IdDocRejectionEmailTemplateBuilder::class);
 		$this->l10n
 			->method('t')
 			->willReturnArgument(0);
@@ -72,7 +76,48 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->policyService,
 			$this->mailProviderManager,
 			$this->userManager,
+			$this->rejectionEmailTemplates,
 		);
+	}
+
+	#[DataProvider('rejectedEmailRecipients')]
+	public function testRejectedIdEmailSendsComposedTemplate(bool $accountSigner, ?string $userId): void {
+		$request = $this->mockSignRequest();
+		$file = new File();
+		$file->setName('Identity <private>.pdf');
+		$reason = "The scan is incomplete.\nPlease upload a replacement.";
+		$template = $this->createMock(IEMailTemplate::class);
+		$this->rejectionEmailTemplates->expects($this->once())->method('build')
+			->with($request, $file, $reason, $accountSigner, $userId)->willReturn($template);
+		$message = $this->mockSystemMessage();
+		$message->expects($this->once())->method('setTo')->with(['signer@example.test']);
+		$message->expects($this->once())->method('useTemplate')->with($template);
+		$this->mailer->expects($this->once())->method('send')->with($message)->willReturn([]);
+
+		$this->service->notifyIdentificationDocumentRejected(
+			$request, 'signer@example.test', $file, $reason, $accountSigner, $userId,
+		);
+	}
+
+	public function testRejectedIdEmailTemplateFailureIsRetrySafeBeforeSubmission(): void {
+		$error = new \RuntimeException('Template unavailable');
+		$this->rejectionEmailTemplates->method('build')->willThrowException($error);
+		$this->mailer->expects($this->never())->method('createMessage');
+		$this->mailer->expects($this->never())->method('send');
+		try {
+			$this->service->notifyIdentificationDocumentRejected($this->mockSignRequest(), 'signer@example.test', new File(), 'Expired', true, 'signer');
+			$this->fail('Template preparation failure must be propagated');
+		} catch (\OCA\Libresign\Exception\NotificationPreparationException $exception) {
+			$this->assertSame('id_doc_rejection_template_failed', $exception->reasonCode);
+			$this->assertSame($error, $exception->getPrevious());
+		}
+	}
+
+	public static function rejectedEmailRecipients(): array {
+		return [
+			'Nextcloud account' => [true, 'signer'],
+			'external signer' => [false, null],
+		];
 	}
 
 	public function testSuccessNotifyUnsignedUser():void {
@@ -334,7 +379,7 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->service->notifyUnsignedUser($this->mockSignRequest(), 'a@b.coop');
 	}
 
-	public function testRequesterStrategyFallsBackWhenProviderSendingFails(): void {
+	public function testRequesterTransportErrorNeverTriggersDuplicateFallback(): void {
 		$this->mockRequest();
 		$this->mockStrategy(MailSenderStrategyPolicy::STRATEGY_REQUESTER);
 		$this->mockEmailTemplate();
@@ -342,19 +387,26 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->mockSendableService(new Address('requester@domain.coop'));
 		$this->mailProviderManager->method('has')->willReturn(true);
 		$this->mailProviderManager->method('findServiceByAddress')->willReturn($service);
-		$service->method('sendMessage')
-			->willThrowException(new \RuntimeException('SMTP unavailable'));
-		$this->logger->expects($this->once())
-			->method('warning');
-		$systemMessage = $this->mockSystemMessage();
-		$systemMessage->expects($this->once())
-			->method('setReplyTo')
-			->with(['requester@domain.coop' => 'Requester Name']);
-		$this->mailer->expects($this->once())
-			->method('send')
-			->with($systemMessage);
-
+		$service->method('sendMessage')->willThrowException(new \RuntimeException('Timeout after DATA'));
+		$this->mailer->expects($this->never())->method('send');
+		$this->expectException(LibresignException::class);
 		$this->service->notifyUnsignedUser($this->mockSignRequest(), 'a@b.coop');
+	}
+
+	public function testSystemMailerReportsFailedRecipientList(): void {
+		$this->mockRequest();
+		$this->mockStrategy(MailSenderStrategyPolicy::STRATEGY_SYSTEM);
+		$this->mailer->method('send')->willReturn(['a@b.coop']);
+		$this->expectException(LibresignException::class);
+		$this->service->notifyUnsignedUser($this->mockSignRequest(), 'a@b.coop');
+	}
+
+	public function testCanceledNotificationLogsRejectedRecipient(): void {
+		$this->mockRequest();
+		$this->mailer->method('send')->willReturn(['a@b.coop']);
+		$this->logger->expects($this->once())->method('error');
+		$this->expectException(LibresignException::class);
+		$this->service->notifyCanceledRequest($this->mockSignRequest(), 'a@b.coop', new File());
 	}
 
 	public function testRequesterStrategyFallbackSetsReplyToRequesterWhenNoProviderIsAvailable(): void {
@@ -412,6 +464,34 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->willThrowException(new \Exception('Error Processing Request', 1));
 
 		$this->service->notifyUnsignedUser($this->mockSignRequest(), 'a@b.coop');
+	}
+
+	public function testSendCodeToSignAcceptsSuccessfulSubmission(): void {
+		$this->mockEmailTemplate();
+		$message = $this->mockSystemMessage();
+		$message->expects($this->once())
+			->method('setTo')
+			->with(['recipient@example.com']);
+		$this->mailer->expects($this->once())
+			->method('send')
+			->with($message)
+			->willReturn([]);
+
+		$this->service->sendCodeToSign('recipient@example.com', '', '123456');
+	}
+
+	public function testSendCodeToSignReportsRejectedRecipients(): void {
+		$this->mockEmailTemplate();
+		$message = $this->mockSystemMessage();
+		$this->mailer->expects($this->once())
+			->method('send')
+			->with($message)
+			->willReturn(['recipient@example.com']);
+		$this->logger->expects($this->once())->method('error');
+
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionMessage('Mail with code to sign document could not be sent');
+		$this->service->sendCodeToSign('recipient@example.com', 'Recipient', '123456');
 	}
 
 	private function mockSignRequest(string $displayName = 'John Doe'): SignRequest {

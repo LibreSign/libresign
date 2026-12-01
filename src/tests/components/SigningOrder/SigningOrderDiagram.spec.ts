@@ -13,7 +13,7 @@ type SigningOrderDiagramComponent = typeof import('../../../components/SigningOr
 type DiagramSigner = {
 	id?: number
 	displayName?: string
-	identifyMethods?: Array<{ method?: string; value?: string }>
+	identifyMethods?: Array<{ method?: string, value?: string }>
 	signingOrder?: number
 	signed?: boolean
 	signDate?: number | null
@@ -67,7 +67,7 @@ vi.mock('@nextcloud/capabilities', () => ({
 let SigningOrderDiagram: SigningOrderDiagramComponent
 
 beforeAll(async () => {
-	;({ default: SigningOrderDiagram } = await import('../../../components/SigningOrder/SigningOrderDiagram.vue'))
+	({ default: SigningOrderDiagram } = await import('../../../components/SigningOrder/SigningOrderDiagram.vue'))
 })
 
 describe('SigningOrderDiagram', () => {

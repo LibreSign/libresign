@@ -3,7 +3,8 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<div v-if="statusText !== 'none'"
+	<div
+		v-if="statusText !== 'none'"
 		class="status-chip"
 		:class="'status-chip--' + statusToVariant(status)"
 		:title="statusText">
@@ -27,12 +28,12 @@ defineProps<{
 function statusToVariant(status: number) {
 	const statusMap: Record<string, string> = {
 		'-1': 'not-libresign',
-		'0': 'draft',
-		'1': 'available',
-		'2': 'partial',
-		'3': 'signed',
-		'4': 'deleted',
-		'5': 'signing',
+		0: 'draft',
+		1: 'available',
+		2: 'partial',
+		3: 'signed',
+		4: 'deleted',
+		5: 'signing',
 	}
 	return statusMap[String(status)] || 'draft'
 }

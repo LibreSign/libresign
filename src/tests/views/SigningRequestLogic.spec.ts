@@ -6,7 +6,6 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { useSignStore } from '../../store/sign.js'
-import { useFilesStore } from '../../store/files.js'
 
 vi.mock('@nextcloud/axios', () => ({
 	default: {
@@ -93,7 +92,9 @@ describe('Signing Request Creation Business Logic', () => {
 			]
 
 			const isOrdered = signers.every((s, i) => {
-				if (i === 0) { return true }
+				if (i === 0) {
+					return true
+				}
 				return s.order > signers[i - 1].order
 			})
 

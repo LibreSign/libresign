@@ -20,6 +20,8 @@ export default [
 			'node_modules/*',
 			// TODO: upstream
 			'openapi-*.json',
+			// StrykerJS sandbox
+			'.stryker-tmp/*',
 		],
 	},
 
@@ -79,34 +81,14 @@ export default [
 			'vue/v-on-event-hyphenation': 'off', // ~74 hits; may rename listeners
 			'vue/no-v-html': 'off', // ~8 hits; intentional trusted HTML in places
 			'vue/multi-word-component-names': 'off', // ~18 hits; rename churn for short view names
-			'camelcase': 'off', // ~9 hits; store fields mirror backend/API keys
+			camelcase: 'off', // ~9 hits; store fields mirror backend/API keys
 
 			// Formatting — large autofix churn; follow-up PR
 			'@stylistic/arrow-parens': 'off', // ~168 hits
-			'@stylistic/comma-dangle': 'off', // ~46 hits
-			'@stylistic/eol-last': 'off', // ~10 hits
 			'@stylistic/exp-list-style': 'off', // ~34 hits
-			'@stylistic/function-call-argument-newline': 'off', // ~4 hits
-			'@stylistic/function-call-spacing': 'off', // ~1 hit
-			'@stylistic/function-paren-newline': 'off', // ~177 hits
 			'@stylistic/implicit-arrow-linebreak': 'off', // ~39 hits
 			'@stylistic/indent': 'off', // ~778 hits; tabs vs spaces migration
-			'@stylistic/indent-binary-ops': 'off', // ~4 hits
-			'@stylistic/lines-between-class-members': 'off', // ~1 hit
-			'@stylistic/max-statements-per-line': 'off', // ~100 hits
-			'@stylistic/member-delimiter-style': 'off', // ~180 hits
-			'@stylistic/no-extra-semi': 'off', // ~23 hits
-			'@stylistic/no-multi-spaces': 'off', // ~1 hit
 			'@stylistic/no-tabs': 'off', // ~190 hits; tabs vs spaces migration
-			'@stylistic/no-trailing-spaces': 'off', // ~1 hit
-			'@stylistic/operator-linebreak': 'off', // ~6 hits
-			'@stylistic/padded-blocks': 'off', // ~4 hits
-			'@stylistic/quote-props': 'off', // ~26 hits
-			'@stylistic/semi': 'off', // ~16 hits
-			'@stylistic/space-before-function-paren': 'off', // ~2 hits
-			'@stylistic/space-in-parens': 'off', // ~2 hits
-			'vue/first-attribute-linebreak': 'off', // ~435 hits; formatting churn
-			'vue/max-attributes-per-line': 'off', // ~68 hits; formatting churn
 
 			// Import sorting / extensions — large churn; needs dedicated PR
 			'perfectionist/sort-imports': 'off', // ~1216 hits
@@ -121,13 +103,18 @@ export default [
 
 			// Semantic cleanup needing focused PRs
 			'@typescript-eslint/consistent-type-imports': 'off', // ~66 hits; mostly typeof import() in Vitest mocks
-			'@typescript-eslint/no-explicit-any': 'off', // ~17 hits; needs typed replacements
-			'@typescript-eslint/no-unused-vars': 'off', // ~78 hits; non-fixable cleanup
-			'@typescript-eslint/no-use-before-define': 'off', // ~38 hits; non-fixable
-			'no-unused-vars': 'off', // ~3 hits; non-fixable (JS twin)
-			'no-use-before-define': 'off', // ~8 hits; non-fixable (JS twin)
 			'antfu/top-level-function': 'off', // ~114 hits; style preference, large churn
 			'vue/no-unused-properties': 'off', // ~11 hits; public API / shared editor props
+		},
+	},
+
+	{
+		name: 'libresign/playwright-indentation',
+		files: ['playwright/**/*.ts'],
+		rules: {
+			// Enforce the existing tab-indented Playwright convention without
+			// lifting the app-wide formatting migration exemptions.
+			'@stylistic/indent': ['error', 'tab'],
 		},
 	},
 ]

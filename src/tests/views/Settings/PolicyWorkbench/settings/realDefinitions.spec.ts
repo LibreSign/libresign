@@ -20,9 +20,11 @@ const expectedTopLevelKeys = [
 	'enable_observer_profile',
 	'signature_flow',
 	'envelope_enabled',
+	'rejection_enabled',
 	'add_footer',
 	'signature_stamp',
 	'show_confetti_after_signing',
+	'persist_email_signer_signatures',
 	'collect_metadata',
 	'signer_device_geolocation',
 	'signer_ip_geolocation',
@@ -38,6 +40,7 @@ const expectedTopLevelKeys = [
 	'make_validation_url_private',
 	'signing_mode',
 	'mail_sender_strategy',
+	'notification_delivery_mode',
 ] as const
 
 describe('realDefinitions', () => {
@@ -57,14 +60,20 @@ describe('realDefinitions', () => {
 		expect(realDefinitions).not.toHaveProperty('renewal_interval')
 		expect(realDefinitions).not.toHaveProperty('worker_config')
 		expect(realDefinitions).not.toHaveProperty('signature_background_type')
+		expect(realDefinitions).not.toHaveProperty('rejection_behavior')
+		expect(realDefinitions).not.toHaveProperty('rejection_comment_mode')
+		expect(realDefinitions).not.toHaveProperty('rejection_visibility')
+		expect(realDefinitions).not.toHaveProperty('rejection_comment_visibility')
 	})
 
 	it('assigns representative categories to representative policies', () => {
 		expect(realDefinitions.groups_request_sign.category).toBe('who-can-sign')
+		expect(realDefinitions.rejection_enabled.category).toBe('how-signing-works')
 		expect(realDefinitions.add_footer.category).toBe('signer-experience')
 		expect(realDefinitions.legal_information.category).toBe('what-gets-recorded')
 		expect(realDefinitions.docmdp.category).toBe('trust-and-verification')
 		expect(realDefinitions.signing_mode.category).toBe('system-behavior')
 		expect(realDefinitions.mail_sender_strategy.category).toBe('system-behavior')
+		expect(realDefinitions.notification_delivery_mode.category).toBe('system-behavior')
 	})
 })

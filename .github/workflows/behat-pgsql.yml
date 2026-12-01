@@ -26,7 +26,7 @@ jobs:
 
       - name: Get version matrix
         id: versions
-        uses: icewind1991/nextcloud-version-matrix@cd0211ffcef1065e2020cd579e4843b8746e7a58 # v1.3.3.3.1.3.3
+        uses: nextcloud-libraries/nextcloud-version-matrix@d96fc6d3fd6cb9fc67f92d72aed808e802a5e65b # v1.3.6
 
   changes:
     runs-on: ubuntu-latest
@@ -42,6 +42,7 @@ jobs:
           filters: |
             src:
               - '.github/workflows/behat*'
+              - 'behat.php'
               - 'appinfo/**'
               - 'lib/**'
               - 'templates/**'
@@ -62,19 +63,25 @@ jobs:
       matrix:
         php-versions: ${{ fromJson(needs.matrix.outputs.php-version) }}
         server-versions: ${{ fromJson(needs.matrix.outputs.server-max) }}
+        shard: [0, 1, 2, 3]
 
-    name: PostgreSQL PHP ${{ matrix.mysql-versions }} PHP ${{ matrix.php-versions }} Nextcloud ${{ matrix.server-versions }}
+    name: PostgreSQL 18 PHP ${{ matrix.php-versions }} Nextcloud ${{ matrix.server-versions }} Shard ${{ matrix.shard }}
 
     services:
       postgres:
-        image: ghcr.io/nextcloud/continuous-integration-postgres-14:latest
+        image: postgres:18 # zizmor: ignore[unpinned-images]
         ports:
           - 4444:5432/tcp
         env:
           POSTGRES_USER: root
           POSTGRES_PASSWORD: rootpassword
           POSTGRES_DB: nextcloud
-        options: --health-cmd pg_isready --health-interval 5s --health-timeout 2s --health-retries 5
+        options: >-
+          --mount type=tmpfs,destination=/var/lib/postgresql
+          --health-cmd="pg_isready -U root -d nextcloud"
+          --health-interval 5s
+          --health-timeout 2s
+          --health-retries 5
       mailpit:
         image: axllent/mailpit
         ports:
@@ -137,7 +144,7 @@ jobs:
         run: |
           composer remove nextcloud/ocp --dev --no-scripts
           composer install --no-dev
-          composer --working-dir=tests/integration install
+          composer --working-dir=vendor-bin/behat install
 
       - name: Set up Nextcloud
         env:
@@ -156,11 +163,14 @@ jobs:
             --admin-user admin \
             --admin-pass admin
           ./occ --version
+          # CI-only: use fast password hashing for disposable Behat users.
+          ./occ config:system:set hashing_default_password --value=true --type=boolean
+          ./occ config:system:set hashingCost --value=4 --type=integer
           ./occ app:enable --force ${{ env.APP_NAME }}
           git clone --depth 1 -b ${{ matrix.server-versions }} https://github.com/nextcloud/notifications apps/notifications
           composer --working-dir=apps/notifications install --no-dev
           ./occ app:enable --force notifications
-          git clone --depth 1 -b ${{ matrix.server-versions }} https://github.com/nextcloud/activity apps/activity
+          git clone --depth 1 -b ${{ matrix.server-versions == 'master' && 'main' || matrix.server-versions }} https://github.com/nextcloud/activity apps/activity
           composer --working-dir=apps/activity install --no-dev
           ./occ app:enable --force activity
           git clone --depth 1 -b main https://github.com/nextcloud/guests apps/guests
@@ -174,13 +184,15 @@ jobs:
           ./occ config:app:set dav enableDefaultContact --value false --type boolean
 
       - name: Run behat
-        working-directory: apps/${{ env.APP_NAME }}/tests/integration
+        working-directory: apps/${{ env.APP_NAME }}
         env:
-          BEHAT_ROOT_DIR: ../../../../
+          BEHAT_ROOT_DIR: ${{ github.workspace }}
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_TOTAL: '4'
         run: |
           export BEHAT_RUN_AS=runner
           export BEHAT_VERBOSE="$RUNNER_DEBUG"
-          vendor/bin/behat -f junit -f pretty --colors
+          vendor-bin/behat/vendor/bin/behat --profile=ci --colors
 
       - name: Print logs
         if: always()
@@ -196,7 +208,7 @@ jobs:
         if: failure() && runner.debug == '1'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: behat-pgsql-server-diagnostics-php${{ matrix.php-versions }}-nc${{ matrix.server-versions }}
+          name: behat-pgsql-server-diagnostics-php${{ matrix.php-versions }}-nc${{ matrix.server-versions }}-shard-${{ matrix.shard }}
           path: /tmp/behat-php-server-*
           if-no-files-found: ignore
 

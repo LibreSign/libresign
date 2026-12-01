@@ -4,6 +4,7 @@
  */
 
 import {
+	mdiCancel,
 	mdiFileDocument,
 	mdiClockOutline,
 	mdiAlert,
@@ -57,6 +58,11 @@ const STATUS_CONFIG = {
 		label: () => t('libresign', 'Signing'),
 		icon: mdiSync,
 	},
+	[FILE_STATUS.CANCELED]: {
+		// TRANSLATORS File status shown when the signing workflow was closed before everybody signed, so nobody can sign it any more.
+		label: () => t('libresign', 'Canceled'),
+		icon: mdiCancel,
+	},
 }
 
 export function getStatusConfig(status) {
@@ -95,10 +101,14 @@ export function getStatusSvgInline(status) {
 
 		const svg = svgs[status]
 		const color = colors[status]
-		if (!svg) { return '' }
-		if (!color) { return svg }
+		if (!svg) {
+			return ''
+		}
+		if (!color) {
+			return svg
+		}
 		return svg.replace('<path ', `<path fill="${color}" `)
-	} catch (e) {
+	} catch {
 		return ''
 	}
 }
@@ -112,6 +122,7 @@ export function buildStatusMap() {
 		[FILE_STATUS.SIGNED]: 'signed',
 		[FILE_STATUS.DELETED]: 'deleted',
 		[FILE_STATUS.SIGNING_IN_PROGRESS]: 'signing',
+		[FILE_STATUS.CANCELED]: 'canceled',
 	}
 
 	const map = {}

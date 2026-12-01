@@ -87,7 +87,7 @@ jobs:
           git fetch --quiet origin "+refs/heads/main:refs/remotes/origin/main"
 
       - name: Prepare release
-        uses: LibreCodeCoop/release-tool/actions/prepare@9b33a67a7b1e37a45b0a3c252370899effcdfdc2
+        uses: LibreCodeCoop/release-tool/actions/prepare@63ceba979644c97b7781f3e7b4496c68d0ebddb3 # v0.12.1
         with:
           branch: ${{ inputs.branch }}
           ref: ${{ inputs.ref }}
@@ -98,7 +98,7 @@ jobs:
           config-path: .nextcloud-release.yml
           actor: ${{ github.actor }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          app-private-key: ${{ secrets.LIBRECODE_WORKFLOW_APP_PRIVATE_KEY }}
+          app-private-key: ${{ secrets.WORKFLOW_SYNC_APP_PRIVATE_KEY }}
           pipeline-reference-ref: refs/remotes/origin/main
 
   post_merge:
@@ -132,14 +132,14 @@ jobs:
           git fetch --quiet --unshallow --prune origin             "+refs/heads/${RELEASE_BRANCH}:refs/remotes/origin/${RELEASE_BRANCH}"             "+refs/tags/*:refs/tags/*"
 
       - name: Finalize merged release
-        uses: LibreCodeCoop/release-tool/actions/post-merge@30ba5d8a33089331d829f586546d34cd45a529d7
+        uses: LibreCodeCoop/release-tool/actions/post-merge@63ceba979644c97b7781f3e7b4496c68d0ebddb3 # v0.12.1
         with:
           pull-request-number: ${{ github.event.pull_request.number }}
           merger: ${{ github.event.pull_request.merged_by.login }}
           config-path: .nextcloud-release.yml
           prepare-workflow-path: .github/workflows/prepare-release.yml
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          app-private-key: ${{ secrets.LIBRECODE_WORKFLOW_APP_PRIVATE_KEY }}
+          app-private-key: ${{ secrets.WORKFLOW_SYNC_APP_PRIVATE_KEY }}
 
   verify_publication:
     name: Verify published release
@@ -158,7 +158,7 @@ jobs:
           ref: ${{ github.event.release.tag_name }}
 
       - name: Verify publication
-        uses: LibreCodeCoop/release-tool/actions/publication@30ba5d8a33089331d829f586546d34cd45a529d7
+        uses: LibreCodeCoop/release-tool/actions/publication@63ceba979644c97b7781f3e7b4496c68d0ebddb3 # v0.12.1
         with:
           github-release-id: ${{ github.event.release.id }}
           config-path: .nextcloud-release.yml

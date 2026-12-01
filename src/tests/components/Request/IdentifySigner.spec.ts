@@ -42,7 +42,7 @@ type IdentifyMethodConfig = {
 type SignerToEdit = {
 	displayName?: string
 	description?: string
-	identifyMethods?: Array<{ method: string; value: string }>
+	identifyMethods?: Array<{ method: string, value: string }>
 	deviceGeolocationRequired?: boolean
 	metadata?: {
 		deviceGeolocationRequirement?: string
@@ -527,9 +527,7 @@ describe('IdentifySigner rules', () => {
 
 		it('handles save error gracefully', async () => {
 			const { showError } = await import('@nextcloud/dialogs')
-			filesStore.saveOrUpdateSignatureRequest.mockRejectedValue(
-				new Error('Network error')
-			)
+			filesStore.saveOrUpdateSignatureRequest.mockRejectedValue(new Error('Network error'))
 
 			wrapper.vm.identifyMethod = 'email'
 			wrapper.vm.identify = 'john@example.com'
@@ -607,7 +605,7 @@ describe('IdentifySigner rules', () => {
 				signerToEdit: {
 					displayName: 'Signer without methods',
 					identifyMethods: [],
-					...( { signRequestId: 123 } as unknown as SignerToEdit ),
+					...({ signRequestId: 123 } as unknown as SignerToEdit),
 				},
 			})
 

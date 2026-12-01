@@ -13,6 +13,7 @@ use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest as SignRequestEntity;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Service\IdDoc\IdDocApprovalGuard;
 use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCA\Libresign\Service\SignRequest\ProgressService;
 use OCP\IUser;
@@ -32,12 +33,14 @@ class SignJobCoordinator {
 		private SignRequestErrorReporter $signRequestErrorReporter,
 		private LoggerInterface $logger,
 		private FileService $fileService,
+		private IdDocApprovalGuard $idDocApprovalGuard,
 	) {
 	}
 
-	public function runSignFile(array $argument): void {
+	public function runSignFile(array $argument): bool {
 		$file = null;
 		$signRequest = null;
+		$signingStarted = false;
 		try {
 			if (empty($argument)) {
 				throw new \InvalidArgumentException('SignFileJob: Cannot proceed with empty arguments');
@@ -48,24 +51,31 @@ class SignJobCoordinator {
 			$this->progressService->clearSignRequestError($signRequest->getUuid());
 			$this->hydrateSignService($argument, $file, $signRequest);
 
-			$this->signFileService->sign();
-		} catch (\Throwable $e) {
+			$signingStarted = true;
+			$this->signFileService->sign(true);
+			return true;
+		} catch (\Exception $e) {
+			if (!$signingStarted && $file !== null && $signRequest !== null) {
+				$this->releaseBeforeSigning($file, $signRequest);
+			}
 			$this->signRequestErrorReporter->error('SignFileJob failed', [
 				'exception' => $e,
 				'fileId' => $file?->getId() ?? ($argument['fileId'] ?? null),
 				'signRequestId' => $signRequest?->getId() ?? ($argument['signRequestId'] ?? null),
 				'signRequestUuid' => $signRequest?->getUuid() ?? ($argument['signRequestUuid'] ?? null),
 			]);
+			return false;
 		} finally {
-			$this->deleteCredentials($argument['userId'] ?? null, $argument['credentialsId'] ?? null);
+			$this->deleteCredentials($argument);
 		}
 	}
 
-	public function runSignSingleFile(array $argument): void {
+	public function runSignSingleFile(array $argument): bool {
 		$fileId = $argument['fileId'] ?? null;
 		$signRequestId = $argument['signRequestId'] ?? null;
 		$file = null;
 		$signRequest = null;
+		$signingStarted = false;
 
 		try {
 			if (empty($argument)) {
@@ -77,18 +87,26 @@ class SignJobCoordinator {
 			$this->progressService->clearSignRequestError($signRequest->getUuid());
 			$this->hydrateSignService($argument, $file, $signRequest);
 
-			$this->markInProgress($file);
+			if (!$this->idDocApprovalGuard->isIdentificationDocument($file)) {
+				$this->markInProgress($file);
+			}
 
+			$signingStarted = true;
 			$this->signFileService->signSingleFile($file, $signRequest);
-		} catch (\Throwable $e) {
+			return true;
+		} catch (\Exception $e) {
+			if (!$signingStarted && $file !== null && $signRequest !== null) {
+				$this->releaseBeforeSigning($file, $signRequest);
+			}
 			$this->signRequestErrorReporter->error('SignSingleFileJob failed for file {fileId}', [
 				'exception' => $e,
 				'fileId' => $file?->getId() ?? ($argument['fileId'] ?? null),
 				'signRequestId' => $signRequest?->getId() ?? ($argument['signRequestId'] ?? null),
 				'signRequestUuid' => $signRequest?->getUuid() ?? ($argument['signRequestUuid'] ?? null),
 			]);
+			return false;
 		} finally {
-			$this->deleteCredentials($argument['userId'] ?? null, $argument['credentialsId'] ?? null);
+			$this->deleteCredentials($argument);
 		}
 	}
 
@@ -136,6 +154,10 @@ class SignJobCoordinator {
 
 	private function hydrateSignService(array $argument, FileEntity $file, SignRequestEntity $signRequest): void {
 		$user = $this->resolveUser($argument['userId']);
+		// Always reset the context: one worker can process several signers.
+		$this->signFileService->setSignatureSessionId(
+			$argument['isExternalSigner'] ? ($argument['signatureSessionId'] ?? null) : null,
+		);
 
 		$credentials = null;
 		if ($user && !$argument['isExternalSigner']) {
@@ -181,10 +203,33 @@ class SignJobCoordinator {
 		$this->fileService->update($file);
 	}
 
-	private function deleteCredentials(?string $userId, ?string $credentialsId): void {
-		if (empty($credentialsId) || empty($userId)) {
+	private function releaseBeforeSigning(FileEntity $file, SignRequestEntity $request): void {
+		try {
+			$this->idDocApprovalGuard->releaseQueuedBeforeSigning($file, $request);
+		} catch (\Exception $e) {
+			$this->logger->warning('Unable to release identification document approval after worker preparation failed', ['exception' => $e]);
+		}
+	}
+
+	/** Also clean credentials for jobs safely skipped by the recovery guard. */
+	public function discardJobCredentials(array $argument): void {
+		$this->deleteCredentials($argument);
+	}
+
+	private function deleteCredentials(array $argument): void {
+		$credentialsId = $argument['credentialsId'] ?? null;
+		// External signers store their credentials in the anonymous vault, not
+		// under the file owner's user ID used for file resolution in the job.
+		$userId = ($argument['isExternalSigner'] ?? false) ? '' : ($argument['userId'] ?? null);
+		if (empty($credentialsId) || $userId === null) {
 			return;
 		}
-		$this->credentialsManager->delete($userId, $credentialsId);
+		try {
+			// Anonymous signers store their temporary credentials under userId ''.
+			$this->credentialsManager->delete($userId, $credentialsId);
+		} catch (\Exception $e) {
+			// Cleanup must not turn a completed signature into an uncertain attempt.
+			$this->logger->warning('Unable to delete temporary signing credentials', ['exception' => $e]);
+		}
 	}
 }

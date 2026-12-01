@@ -15,6 +15,7 @@ use OCA\Libresign\Service\File\Pdf\PdfMetadataExtractor;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicyValue;
+use OCA\Libresign\Service\SandboxedTemplateRenderer;
 use OCA\Libresign\Vendor\Endroid\QrCode\Color\Color;
 use OCA\Libresign\Vendor\Endroid\QrCode\Encoding\Encoding;
 use OCA\Libresign\Vendor\Endroid\QrCode\ErrorCorrectionLevel;
@@ -22,9 +23,8 @@ use OCA\Libresign\Vendor\Endroid\QrCode\QrCode;
 use OCA\Libresign\Vendor\Endroid\QrCode\RoundBlockSizeMode;
 use OCA\Libresign\Vendor\Endroid\QrCode\Writer\PngWriter;
 use OCA\Libresign\Vendor\Mpdf\Mpdf;
-use OCA\Libresign\Vendor\Twig\Environment;
 use OCA\Libresign\Vendor\Twig\Error\SyntaxError;
-use OCA\Libresign\Vendor\Twig\Loader\FilesystemLoader;
+use OCA\Libresign\Vendor\Twig\Sandbox\SecurityError;
 use OCP\Files\File;
 use OCP\IAppConfig;
 use OCP\IL10N;
@@ -36,8 +36,7 @@ class FooterHandler {
 	public const DEFAULT_TEMPLATE_PATH = __DIR__ . '/Templates/footer.twig';
 
 	private QrCode $qrCode;
-	/** @var array<string, mixed> */
-	private array $storedRequestPolicyOverrides = [];
+	private ?string $policyValue = null;
 	private ?string $templateOverride = null;
 	private ?bool $writeQrcodeOnFooterOverride = null;
 	private const int MIN_QRCODE_SIZE = 100;
@@ -105,14 +104,15 @@ class FooterHandler {
 
 	private function getRenderedHtmlFooter(bool $forceEnabled = false): string {
 		try {
-			$twigEnvironment = new Environment(
-				new FilesystemLoader(),
+			return SandboxedTemplateRenderer::render(
+				$this->getTemplate(),
+				$this->prepareTemplateVars($forceEnabled),
 			);
-			return $twigEnvironment
-				->createTemplate($this->getTemplate())
-				->render($this->prepareTemplateVars($forceEnabled));
+		} catch (SecurityError $e) {
+			// TRANSLATORS A previously saved PDF footer template contains Twig operations that are no longer allowed; an administrator must edit its policy before signing can continue.
+			throw new LibresignException($this->l10n->t('The configured footer template is not supported. Ask an administrator to review the footer policy.'), 0, $e);
 		} catch (SyntaxError $e) {
-			throw new LibresignException($e->getMessage());
+			throw new LibresignException($e->getMessage(), 0, $e);
 		}
 	}
 
@@ -121,9 +121,12 @@ class FooterHandler {
 		return $this;
 	}
 
-	/** @param array<string, mixed> $storedRequestPolicyOverrides */
-	public function setStoredRequestPolicyOverrides(array $storedRequestPolicyOverrides): self {
-		$this->storedRequestPolicyOverrides = $storedRequestPolicyOverrides;
+	/**
+	 * The footer policy to render with, used as is. Without one, the current
+	 * policy applies.
+	 */
+	public function setPolicyValue(?string $policyValue): self {
+		$this->policyValue = $policyValue;
 		return $this;
 	}
 
@@ -138,14 +141,12 @@ class FooterHandler {
 	}
 
 	public function getEffectiveFooterPolicyAsJson(): string {
-		return (string)$this->policyService->resolveWithStoredRequestOverrides(FooterPolicy::KEY, $this->storedRequestPolicyOverrides)->getEffectiveValue();
+		return (string)$this->getPolicyValue();
 	}
 
 	/** @return array{enabled: bool, writeQrcodeOnFooter: bool, validationSite: string, customizeFooterTemplate: bool, footerTemplate: string, previewWidth: int, previewHeight: int, previewZoom: int} */
 	private function resolveFooterPolicy(): array {
-		return FooterPolicyValue::normalize(
-			$this->policyService->resolveWithStoredRequestOverrides(FooterPolicy::KEY, $this->storedRequestPolicyOverrides)->getEffectiveValue()
-		);
+		return FooterPolicyValue::normalize($this->getPolicyValue());
 	}
 
 	private function prepareTemplateVars(bool $forceEnabled = false): array {
@@ -255,8 +256,10 @@ class FooterHandler {
 	}
 
 	private function isFooterEnabled(): bool {
-		return FooterPolicyValue::isEnabled(
-			$this->policyService->resolveWithStoredRequestOverrides(FooterPolicy::KEY, $this->storedRequestPolicyOverrides)->getEffectiveValue()
-		);
+		return FooterPolicyValue::isEnabled($this->getPolicyValue());
+	}
+
+	private function getPolicyValue(): mixed {
+		return $this->policyValue ?? $this->policyService->resolve(FooterPolicy::KEY)->getEffectiveValue();
 	}
 }

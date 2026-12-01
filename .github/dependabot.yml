@@ -9,7 +9,6 @@ updates:
       - "/"
       - "/vendor-bin/coding-standard"
       - "/vendor-bin/openapi-extractor"
-      - "/vendor-bin/php-coveralls"
       - "/vendor-bin/php-scoper"
       - "/vendor-bin/phpunit"
       - "/vendor-bin/psalm"
@@ -24,7 +23,8 @@ updates:
 
   # Maintain dependencies for npm
   - package-ecosystem: "npm"
-    directory: "/"
+    directories:
+      - "/"
     schedule:
       interval: "daily"
     groups:

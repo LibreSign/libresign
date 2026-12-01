@@ -25,6 +25,11 @@ import {
 	setSystemPolicyEntry,
 } from '../support/policy-api'
 
+const ADMIN_USER = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || process.env.NEXTCLOUD_ADMIN_PASSWORD || 'admin'
+const GROUP_ADMIN = 'policy-request-sign-overlay-admin'
+const GROUP_ADMIN_PASSWORD = '123456'
+
 const test = base.extend<{
 	adminRequestContext: APIRequestContext
 	groupAdminRequestContext: APIRequestContext
@@ -49,10 +54,6 @@ const test = base.extend<{
 
 test.describe.configure({ mode: 'serial', retries: 0, timeout: 120000 })
 
-const ADMIN_USER = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || process.env.NEXTCLOUD_ADMIN_PASSWORD || 'admin'
-const GROUP_ADMIN = 'policy-request-sign-overlay-admin'
-const GROUP_ADMIN_PASSWORD = '123456'
 const BOARD_GROUP = 'policy-request-sign-overlay-board'
 const COMPANY_GROUP = 'policy-request-sign-overlay-company'
 const POLICY_KEY = 'groups_request_sign'
@@ -399,9 +400,7 @@ test('delegated group admin can keep a sibling allow while denying a hidden requ
 		`/apps/libresign/api/v1/policies/group/${COMPANY_GROUP}/${POLICY_KEY}`,
 	)
 	expect(companyPolicyAfterCreate.httpStatus).toBe(200)
-	expect((companyPolicyAfterCreate.data.policy as { value?: string } | undefined)?.value).toBe(
-		JSON.stringify({ allowGroups: [COMPANY_GROUP], denyGroups: [] }),
-	)
+	expect((companyPolicyAfterCreate.data.policy as { value?: string } | undefined)?.value).toBe(JSON.stringify({ allowGroups: [COMPANY_GROUP], denyGroups: [] }))
 
 	const effectivePolicyAfterCreate = await getEffectivePolicy(groupAdminRequestContext, POLICY_KEY)
 	expect(effectivePolicyAfterCreate?.sourceScope).toBe('group')
@@ -413,9 +412,7 @@ test('delegated group admin can keep a sibling allow while denying a hidden requ
 		`/apps/libresign/api/v1/policies/group/${BOARD_GROUP}/${POLICY_KEY}`,
 	)
 	expect(boardPolicyAfterCreate.httpStatus).toBe(200)
-	expect((boardPolicyAfterCreate.data.policy as { value?: string } | undefined)?.value).toBe(
-		JSON.stringify({ allowGroups: [BOARD_GROUP], denyGroups: [BOARD_GROUP] }),
-	)
+	expect((boardPolicyAfterCreate.data.policy as { value?: string } | undefined)?.value).toBe(JSON.stringify({ allowGroups: [BOARD_GROUP], denyGroups: [BOARD_GROUP] }))
 
 	const groupAdminBoardPolicyAfterCreate = await policyRequest(
 		groupAdminRequestContext,
@@ -423,9 +420,7 @@ test('delegated group admin can keep a sibling allow while denying a hidden requ
 		`/apps/libresign/api/v1/policies/group/${BOARD_GROUP}/${POLICY_KEY}`,
 	)
 	expect(groupAdminBoardPolicyAfterCreate.httpStatus).toBe(200)
-	expect((groupAdminBoardPolicyAfterCreate.data.policy as { value?: string } | undefined)?.value).toBe(
-		JSON.stringify({ allowGroups: [BOARD_GROUP], denyGroups: [BOARD_GROUP] }),
-	)
+	expect((groupAdminBoardPolicyAfterCreate.data.policy as { value?: string } | undefined)?.value).toBe(JSON.stringify({ allowGroups: [BOARD_GROUP], denyGroups: [BOARD_GROUP] }))
 
 	await expect(getRuleRow(settingDialog, BOARD_GROUP)).toBeVisible({ timeout: 10000 })
 	await expect(getRuleRow(settingDialog, COMPANY_GROUP)).toBeVisible({ timeout: 10000 })
@@ -448,9 +443,7 @@ test('delegated group admin can keep a sibling allow while denying a hidden requ
 		`/apps/libresign/api/v1/policies/group/${BOARD_GROUP}/${POLICY_KEY}`,
 	)
 	expect(boardPolicyAfterDelete.httpStatus).toBe(200)
-	expect((boardPolicyAfterDelete.data.policy as { value?: string } | undefined)?.value).toBe(
-		JSON.stringify({ allowGroups: [BOARD_GROUP], denyGroups: [] }),
-	)
+	expect((boardPolicyAfterDelete.data.policy as { value?: string } | undefined)?.value).toBe(JSON.stringify({ allowGroups: [BOARD_GROUP], denyGroups: [] }))
 
 	const companyPolicyAfterDelete = await policyRequest(
 		adminRequestContext,
@@ -458,9 +451,7 @@ test('delegated group admin can keep a sibling allow while denying a hidden requ
 		`/apps/libresign/api/v1/policies/group/${COMPANY_GROUP}/${POLICY_KEY}`,
 	)
 	expect(companyPolicyAfterDelete.httpStatus).toBe(200)
-	expect((companyPolicyAfterDelete.data.policy as { value?: string } | undefined)?.value).toBe(
-		JSON.stringify({ allowGroups: [COMPANY_GROUP], denyGroups: [] }),
-	)
+	expect((companyPolicyAfterDelete.data.policy as { value?: string } | undefined)?.value).toBe(JSON.stringify({ allowGroups: [COMPANY_GROUP], denyGroups: [] }))
 
 	const effectivePolicyAfterDelete = await getEffectivePolicy(groupAdminRequestContext, POLICY_KEY)
 	expect(effectivePolicyAfterDelete?.sourceScope).toBe('group')

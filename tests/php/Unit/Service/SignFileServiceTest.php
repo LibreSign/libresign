@@ -26,12 +26,12 @@ use OCA\Libresign\Db\UserElementMapper;
 use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\FileStatus as FileStatusEnum;
-use OCA\Libresign\Enum\ParticipantRole;
 use OCA\Libresign\Enum\SignatureRejectionBehavior;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Events\SignedEvent;
 use OCA\Libresign\Events\SignedEventFactory;
 use OCA\Libresign\Exception\LibresignException;
+use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Handler\FooterHandler;
 use OCA\Libresign\Handler\PdfTk\Pdf;
@@ -40,10 +40,15 @@ use OCA\Libresign\Handler\SignEngine\Pkcs7Handler;
 use OCA\Libresign\Handler\SignEngine\SignEngineFactory;
 use OCA\Libresign\Handler\SignEngine\SignEngineHandler;
 use OCA\Libresign\Helper\JavaHelper;
+use OCA\Libresign\Service\CaIdentifierService;
 use OCA\Libresign\Service\CertificateValidityPolicy;
+use OCA\Libresign\Service\Crl\CrlService;
 use OCA\Libresign\Service\Envelope\EnvelopeStatusDeterminer;
+use OCA\Libresign\Service\File\SigningWorkflowStatusResolver;
 use OCA\Libresign\Service\FileStatusService;
 use OCA\Libresign\Service\FolderService;
+use OCA\Libresign\Service\IdentifyMethod\Email as EmailIdentifyMethod;
+use OCA\Libresign\Service\IdentifyMethod\IdentifyService;
 use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\EmailToken;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
@@ -53,8 +58,11 @@ use OCA\Libresign\Service\PfxProvider;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\CollectMetadata\CollectMetadataPolicy;
+use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicyValue;
+use OCA\Libresign\Service\SessionService;
+use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionPolicyService;
 use OCA\Libresign\Service\SignerElementsService;
 use OCA\Libresign\Service\SignFileService;
@@ -62,17 +70,19 @@ use OCA\Libresign\Service\SigningCoordinatorService;
 use OCA\Libresign\Service\SignRequest\SignRequestService;
 use OCA\Libresign\Service\SignRequest\StatusService;
 use OCA\Libresign\Service\SubjectAlternativeNameService;
+use OCA\Libresign\Service\TemporarySignatureImageService;
 use OCA\Libresign\Service\TsaValidationService;
 use OCA\Libresign\Service\Validation\IdentityDocumentValidator;
 use OCA\Libresign\Service\Validation\SignerValidator;
 use OCA\Libresign\Service\Validation\SigningRequestValidator;
+use OCA\Libresign\Service\Webhook\NativeWebhookEventPublisher;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
-use OCP\Http\Client\IClientService;
 use OCP\IAppConfig;
 use OCP\IDateTimeZone;
 use OCP\IL10N;
@@ -91,8 +101,8 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private FooterHandler&MockObject $footerHandler;
 	private FileMapper&MockObject $fileMapper;
 	private SignRequestMapper&MockObject $signRequestMapper;
+	private \OCA\Libresign\Db\NotificationDeliveryMapper&MockObject $notificationDeliveries;
 	private IdDocsMapper&MockObject $idDocsMapper;
-	private IClientService&MockObject $clientService;
 	private FolderService&MockObject $folderService;
 	private LoggerInterface&MockObject $logger;
 	private IAppConfig $appConfig;
@@ -105,6 +115,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private FileElementMapper&MockObject $fileElementMapper;
 	private UserElementMapper&MockObject $userElementMapper;
 	private IEventDispatcher&MockObject $eventDispatcher;
+	private NativeWebhookEventPublisher&MockObject $webhooks;
 	private ISecureRandom&MockObject $secureRandom;
 	private IURLGenerator&MockObject $urlGenerator;
 	private IdentifyMethodMapper&MockObject $identifyMethodMapper;
@@ -133,18 +144,22 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private SignatureRejectionPolicyService&MockObject $signatureRejectionPolicyService;
 	/** @var array<string, mixed> */
 	private array $policyValues = [];
-	private SignatureRejectionBehavior $rejectionBehavior = SignatureRejectionBehavior::CANCEL;
+	/** @var list<string> */
+	private array $resolvedPolicyKeys = [];
+
+	private \OCA\Libresign\Service\IdDoc\IdDocApprovalGuard&MockObject $approvalGuard;
 
 	public function setUp(): void {
+		$this->approvalGuard = $this->createMock(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n
 			->method('t')
 			->willReturnArgument(0);
 		$this->fileMapper = $this->createMock(FileMapper::class);
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
+		$this->notificationDeliveries = $this->createMock(\OCA\Libresign\Db\NotificationDeliveryMapper::class);
 		$this->idDocsMapper = $this->createMock(IdDocsMapper::class);
 		$this->footerHandler = $this->createMock(FooterHandler::class);
-		$this->clientService = $this->createMock(IClientService::class);
 		$this->folderService = $this->createMock(FolderService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->appConfig = $this->getMockAppConfigWithReset();
@@ -158,6 +173,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->fileElementMapper = $this->createMock(FileElementMapper::class);
 		$this->userElementMapper = $this->createMock(UserElementMapper::class);
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$this->webhooks = $this->createMock(NativeWebhookEventPublisher::class);
 		$this->secureRandom = $this->createMock(ISecureRandom::class);
 		$this->secureRandom->method('generate')->willReturn('temporary-password');
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
@@ -194,7 +210,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->signatureRejectionPolicyService = $this->createMock(SignatureRejectionPolicyService::class);
 		$this->signatureRejectionPolicyService
 			->method('getBehavior')
-			->willReturnCallback(fn (): SignatureRejectionBehavior => $this->rejectionBehavior);
+			->willReturn(SignatureRejectionBehavior::CANCEL);
 		$this->policyValues = [
 			CollectMetadataPolicy::KEY => false,
 			FooterPolicy::KEY => FooterPolicyValue::encode(FooterPolicyValue::defaults()),
@@ -203,6 +219,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('resolve')
 			->willReturnCallback(function (string|\BackedEnum $policyKey): ResolvedPolicy {
 				$key = $policyKey instanceof \BackedEnum ? (string)$policyKey->value : $policyKey;
+				$this->resolvedPolicyKeys[] = $key;
 				return (new ResolvedPolicy())
 					->setPolicyKey($key)
 					->setEffectiveValue($this->policyValues[$key] ?? null);
@@ -488,6 +505,56 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		);
 	}
 
+	/** @return array<string, array{string, string, string}> */
+	public static function providerRequestCodeWithPartialMethods(): array {
+		return [
+			'identify method missing' => ['', ISignatureMethod::SIGNATURE_METHOD_EMAIL_TOKEN, 'Invalid identification method'],
+			'sign method missing' => [IdentifyMethodService::IDENTIFY_EMAIL, '', 'Sending authorization code not enabled.'],
+		];
+	}
+
+	/**
+	 * The controllers forward a missing method as an empty string. The signer
+	 * here has a real email identify method, so the sign method is rejected
+	 * by its own list of available signature methods.
+	 */
+	#[DataProvider('providerRequestCodeWithPartialMethods')]
+	public function testRequestCodeWithPartialMethodsIsRejected(
+		string $identifyMethodName,
+		string $signMethodName,
+		string $expectedMessage,
+	): void {
+		$signRequest = new SignRequest();
+		$signRequest->setId(171);
+
+		$identifyService = $this->createMock(IdentifyService::class);
+		$identifyService->method('getL10n')->willReturn($this->l10n);
+		$identifyMethod = new EmailIdentifyMethod(
+			$identifyService,
+			$this->createMock(IdentifyMethodMapper::class),
+			$this->createMock(IRootFolder::class),
+			$this->createMock(ITimeFactory::class),
+			$this->createMock(SessionService::class),
+			$this->createMock(FileElementMapper::class),
+			$this->createMock(IUserSession::class),
+			$this->createMock(LoggerInterface::class),
+		);
+		$this->assertContains(ISignatureMethod::SIGNATURE_METHOD_EMAIL_TOKEN, $identifyMethod->getAvailableSignatureMethods());
+
+		$this->identifyMethodService
+			->expects($this->once())
+			->method('getIdentifyMethodsFromSignRequestId')
+			->with(171)
+			->willReturn([
+				IdentifyMethodService::IDENTIFY_EMAIL => [$identifyMethod],
+			]);
+
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionMessage($expectedMessage);
+
+		$this->getService()->requestCode($signRequest, $identifyMethodName, $signMethodName);
+	}
+
 	private function getService(array $methods = []): SignFileService|MockObject {
 		if ($methods) {
 			return $this->getMockBuilder(SignFileService::class)
@@ -498,7 +565,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					$this->idDocsMapper,
 					$this->footerHandler,
 					$this->folderService,
-					$this->clientService,
 					$this->logger,
 					$this->appConfig,
 					$this->identityDocumentValidator,
@@ -533,7 +599,11 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					$this->subjectAlternativeNameService,
 					$this->signRequestService,
 					$this->policyService,
-					$this->signatureRejectionPolicyService,
+					new TemporarySignatureImageService($this->tempManager, $this->l10n),
+					$this->notificationDeliveries,
+					new SigningWorkflowStatusResolver($this->idDocsMapper, $this->signatureRejectionPolicyService),
+					$this->webhooks,
+					$this->approvalGuard,
 				])
 				->onlyMethods($methods)
 				->getMock();
@@ -545,7 +615,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->idDocsMapper,
 			$this->footerHandler,
 			$this->folderService,
-			$this->clientService,
 			$this->logger,
 			$this->appConfig,
 			$this->identityDocumentValidator,
@@ -580,7 +649,11 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->subjectAlternativeNameService,
 			$this->signRequestService,
 			$this->policyService,
-			$this->signatureRejectionPolicyService,
+			new TemporarySignatureImageService($this->tempManager, $this->l10n),
+			$this->notificationDeliveries,
+			new SigningWorkflowStatusResolver($this->idDocsMapper, $this->signatureRejectionPolicyService),
+			$this->webhooks,
+			$this->approvalGuard,
 		);
 	}
 
@@ -615,7 +688,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				}
 			);
 		$this->signRequestMapper->method('getByFileUuid')->willReturn([$signRequest]);
-		$this->expectExceptionMessage('No signature was requested to %');
+		$this->expectExceptionMessage('No signature was requested from %');
 		$this->getService()->canDeleteRequestSignature([
 			'uuid' => 'valid',
 			'signers' => [
@@ -624,16 +697,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				]
 			]
 		]);
-	}
-
-	public function testNotifyCallback():void {
-		$libreSignFile = new \OCA\Libresign\Db\File();
-		$libreSignFile->setCallback('https://test.coop');
-		$service = $this->getService();
-		$service->setLibreSignFile($libreSignFile);
-		$file = $this->createMock(\OCP\Files\File::class);
-		$actual = $service->notifyCallback($file);
-		$this->assertNull($actual);
 	}
 
 	public function testSignWithFileNotFound():void {
@@ -735,6 +798,8 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('update')
 			->willReturnArgument(0);
 		$this->signRequestMapper->expects($this->once())->method('update');
+		$this->notificationDeliveries->expects($this->once())
+			->method('cancelPendingInvitations')->with(44);
 
 		$pkcs12Handler = $this->createMock(Pkcs12Handler::class);
 		$pkcs12Handler->method('sign')->willReturn($nextcloudFile);
@@ -743,6 +808,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$signRequest = $this->createMock(SignRequest::class);
 		$signRequest->method('__call')->willReturnCallback(fn ($method, $args) => match ($method) {
+			'getId' => 44,
 			'getFileId' => 1,
 			'getSigningOrder' => 1,
 			default => null,
@@ -810,6 +876,63 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->setSignRequest($signRequest)
 			->setLibreSignFile($libreSignFile)
 			->sign();
+	}
+
+	public function testSigningDelegatesCompletionAfterPersistence(): void {
+		$service = $this->getService([
+			'getEngine', 'computeHash', 'validateDocMdpAllowsSignatures',
+			'updateSignRequest', 'updateLibreSignFile', 'dispatchSignedEvent',
+		]);
+		$file = new File();
+		$file->setId(33);
+		$file->setUuid('workflow-uuid');
+		$file->setStatus(FileStatus::PARTIAL_SIGNED->value);
+		$signedFile = $this->createMock(\OCP\Files\File::class);
+		$signedFile->method('getId')->willReturn(999);
+		$engine = $this->createMock(Pkcs12Handler::class);
+		$engine->method('sign')->willReturn($signedFile);
+		$service->method('getEngine')->willReturn($engine);
+		$service->method('computeHash')->willReturn('hash');
+		$this->webhooks->expects($this->once())->method('requestCompleted')
+			->with($file, FileStatus::PARTIAL_SIGNED->value);
+		$service->signSingleFile($file, new SignRequest());
+	}
+
+	public function testLegacyListenerFailureDoesNotSuppressNativeSigningEvent(): void {
+		$service = $this->getService([
+			'getEngine', 'computeHash', 'validateDocMdpAllowsSignatures',
+			'updateSignRequest', 'updateLibreSignFile',
+		]);
+		$file = new File();
+		$file->setId(17);
+		$file->setUuid('document-uuid');
+		$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
+		$signer = new SignRequest();
+		$signer->setId(31);
+		$signer->setSigned(new DateTime('2026-11-09T11:00:00Z'));
+		$signer->setSignedHash('signed-content-hash');
+
+		$signedFile = $this->createMock(\OCP\Files\File::class);
+		$signedFile->method('getId')->willReturn(123);
+		$engine = $this->createMock(Pkcs12Handler::class);
+		$engine->method('sign')->willReturn($signedFile);
+		$engine->method('getInputFile')->willReturn($signedFile);
+		$service->method('getEngine')->willReturn($engine);
+		$service->method('computeHash')->willReturn('signed-content-hash');
+		$this->fileMapper->method('getById')->willReturn($file);
+		$this->signedEventFactory->method('make')->willReturn($this->createMock(SignedEvent::class));
+
+		$this->webhooks->expects($this->once())->method('signerSigned')->with($file, $signer);
+		$this->eventDispatcher->method('dispatchTyped')->willReturnCallback(
+			static function ($event): void {
+				if ($event instanceof SignedEvent) {
+					throw new \RuntimeException('private callback details');
+				}
+			},
+		);
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('private callback details');
+		$service->signSingleFile($file, $signer);
 	}
 
 	public function testUpdateEnvelopeStatusAddsStatusChangedAt(): void {
@@ -984,6 +1107,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest = $this->createMock(SignRequest::class);
 		$signRequest->method('__call')->willReturnCallback($signRequestCallback);
 		$libreSignFile = new \OCA\Libresign\Db\File();
+		$libreSignFile->setId(1);
 		$libreSignFile->setStatus($fileStatus);
 		$libreSignFile->resetUpdatedFields();
 
@@ -1026,174 +1150,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		for ($i = 0; $i < $signed; $i ++) {
 			$signers[$i]->setSigned(new DateTime());
 		}
-		return $signers;
-	}
-
-	public function testIdDocApprovalReachesSignedWhenUploaderPlaceholderIsUnsigned(): void {
-		$uploader = new SignRequest();
-		$uploader->setId(10);
-		$uploader->setStatus(SignRequestStatus::DRAFT->value);
-
-		$approver = new SignRequest();
-		$approver->setId(20);
-		$approver->setSigned(new DateTime());
-		$approver->setStatus(SignRequestStatus::SIGNED->value);
-
-		$idDocs = new IdDocs();
-		$idDocs->setSignRequestId(10);
-		$this->idDocsMapper
-			->method('getByFileId')
-			->with(1)
-			->willReturn($idDocs);
-
-		$service = $this->getService(['getSigners']);
-		$service->method('getSigners')->willReturn([$uploader, $approver]);
-
-		$signRequest = new SignRequest();
-		$signRequest->setFileId(1);
-		$service->setSignRequest($signRequest);
-
-		$status = self::invokePrivate($service, 'evaluateStatusFromSigners', [new \OCA\Libresign\Db\File()]);
-		$this->assertSame(FileStatus::SIGNED->value, $status);
-	}
-
-	public function testDraftSignersStillCountWhenFileIsNotAnIdentificationDocument(): void {
-		$this->idDocsMapper
-			->method('getByFileId')
-			->willThrowException(new DoesNotExistException('no identification document'));
-
-		$signed = new SignRequest();
-		$signed->setId(1);
-		$signed->setSigned(new DateTime());
-
-		$draft = new SignRequest();
-		$draft->setId(2);
-		$draft->setStatus(SignRequestStatus::DRAFT->value);
-
-		$service = $this->getService(['getSigners']);
-		$service->method('getSigners')->willReturn([$signed, $draft]);
-
-		$signRequest = new SignRequest();
-		$signRequest->setFileId(99);
-		$service->setSignRequest($signRequest);
-
-		$status = self::invokePrivate($service, 'evaluateStatusFromSigners', [new \OCA\Libresign\Db\File()]);
-		$this->assertSame(FileStatus::PARTIAL_SIGNED->value, $status);
-	}
-
-	public function testEvaluateStatusFromSignersIgnoresUnsignedObservers(): void {
-		$this->idDocsMapper
-			->method('getByFileId')
-			->willThrowException(new DoesNotExistException('no identification document'));
-
-		$signed = new SignRequest();
-		$signed->setId(1);
-		$signed->setSigned(new DateTime());
-
-		$observer = new SignRequest();
-		$observer->setId(2);
-		$observer->setParticipantRole(ParticipantRole::OBSERVER->value);
-
-		$service = $this->getService(['getSigners']);
-		$service->method('getSigners')->willReturn([$signed, $observer]);
-
-		$signRequest = new SignRequest();
-		$signRequest->setFileId(99);
-		$service->setSignRequest($signRequest);
-
-		$status = self::invokePrivate($service, 'evaluateStatusFromSigners', [new \OCA\Libresign\Db\File()]);
-		$this->assertSame(FileStatus::SIGNED->value, $status);
-	}
-
-	/**
-	 * @param array{signed: int, rejected: int, pending: int} $signers
-	 */
-	#[DataProvider('providerCompletionAfterARejection')]
-	public function testTheWorkflowCompletesOnlyWhenNobodyElseIsExpectedToAct(
-		SignatureRejectionBehavior $behavior,
-		array $signers,
-		?int $expectedStatus,
-	): void {
-		$this->idDocsMapper
-			->method('getByFileId')
-			->willThrowException(new DoesNotExistException('no identification document'));
-		$this->rejectionBehavior = $behavior;
-
-		$service = $this->getService(['getSigners']);
-		$service->method('getSigners')->willReturn(self::generateSignersWithRejections(
-			$signers['signed'],
-			$signers['rejected'],
-			$signers['pending'],
-		));
-
-		$signRequest = new SignRequest();
-		$signRequest->setFileId(1);
-		$service->setSignRequest($signRequest);
-
-		$status = self::invokePrivate($service, 'evaluateStatusFromSigners', [new \OCA\Libresign\Db\File()]);
-
-		$this->assertSame($expectedStatus, $status);
-	}
-
-	public static function providerCompletionAfterARejection(): array {
-		return [
-			'continue: everybody acted and someone signed' => [
-				SignatureRejectionBehavior::CONTINUE,
-				['signed' => 2, 'rejected' => 1, 'pending' => 0],
-				FileStatus::SIGNED->value,
-			],
-			'continue: someone can still sign' => [
-				SignatureRejectionBehavior::CONTINUE,
-				['signed' => 1, 'rejected' => 1, 'pending' => 1],
-				FileStatus::PARTIAL_SIGNED->value,
-			],
-			'continue: everybody rejected, so no signature was applied' => [
-				SignatureRejectionBehavior::CONTINUE,
-				['signed' => 0, 'rejected' => 2, 'pending' => 0],
-				null,
-			],
-			'continue: a single signer who rejected' => [
-				SignatureRejectionBehavior::CONTINUE,
-				['signed' => 0, 'rejected' => 1, 'pending' => 0],
-				null,
-			],
-			'cancel: a rejection closes the workflow instead of completing it' => [
-				SignatureRejectionBehavior::CANCEL,
-				['signed' => 1, 'rejected' => 1, 'pending' => 0],
-				FileStatus::PARTIAL_SIGNED->value,
-			],
-			'no rejection at all keeps the plain count' => [
-				SignatureRejectionBehavior::CONTINUE,
-				['signed' => 2, 'rejected' => 0, 'pending' => 1],
-				FileStatus::PARTIAL_SIGNED->value,
-			],
-		];
-	}
-
-	/** @return SignRequest[] */
-	private static function generateSignersWithRejections(int $signed, int $rejected, int $pending): array {
-		$signers = [];
-		$id = 0;
-		for ($i = 0; $i < $signed; $i ++) {
-			$signer = new SignRequest();
-			$signer->setId(++$id);
-			$signer->setSigned(new DateTime());
-			$signer->setStatus(SignRequestStatus::SIGNED->value);
-			$signers[] = $signer;
-		}
-		for ($i = 0; $i < $rejected; $i ++) {
-			$signer = new SignRequest();
-			$signer->setId(++$id);
-			$signer->setStatus(SignRequestStatus::REJECTED->value);
-			$signers[] = $signer;
-		}
-		for ($i = 0; $i < $pending; $i ++) {
-			$signer = new SignRequest();
-			$signer->setId(++$id);
-			$signer->setStatus(SignRequestStatus::ABLE_TO_SIGN->value);
-			$signers[] = $signer;
-		}
-
 		return $signers;
 	}
 
@@ -1453,6 +1409,186 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$actual = $this->invokePrivate($service, 'getSignatureParams');
 		$this->assertEquals('https://validator.example/path/uuid', $actual['ValidationURL']);
 		$this->assertArrayNotHasKey('qrcode', $actual);
+	}
+
+	/** @param array<string, mixed> $metadata */
+	#[DataProvider('provideFrozenFooterRequests')]
+	public function testAFrozenRequestValidatesAtTheSiteItStores(int $status, array $metadata, ?File $envelope): void {
+		// A regular signer could not submit this site, and a later admin change must not replace it.
+		$this->policyValues[FooterPolicy::KEY] = FooterPolicyValue::encode(['validationSite' => 'https://current.example/']);
+		$libreSignFile = $this->createRequestWithStoredFooter($status, $metadata, FooterPolicyValue::encode(['validationSite' => 'https://frozen.example/']));
+		if ($envelope !== null) {
+			$libreSignFile->setParentFileId(5);
+			$this->fileMapper->method('findEnvelope')->with($libreSignFile)->willReturn($envelope);
+		}
+
+		$actual = $this->getSignatureParamsFor($libreSignFile);
+
+		$this->assertSame('https://frozen.example/uuid', $actual['ValidationURL']);
+		$this->assertNotContains(FooterPolicy::KEY, $this->resolvedPolicyKeys);
+	}
+
+	/** @return iterable<string, array{0: int, 1: array<string, mixed>, 2: ?File}> */
+	public static function provideFrozenFooterRequests(): iterable {
+		$frozenEnvelope = new File();
+		$frozenEnvelope->setMetadata(['policy_snapshot_frozen_at' => '2026-01-01T00:00:00+00:00']);
+
+		yield 'sent' => [FileStatus::ABLE_TO_SIGN->value, ['policy_snapshot_frozen_at' => '2026-01-01T00:00:00+00:00'], null];
+		yield 'returned to draft' => [FileStatus::DRAFT->value, ['policy_snapshot_frozen_at' => '2026-01-01T00:00:00+00:00'], null];
+		yield 'sent before the freeze was recorded' => [FileStatus::ABLE_TO_SIGN->value, [], null];
+		yield 'document of a sent envelope' => [FileStatus::DRAFT->value, [], $frozenEnvelope];
+	}
+
+	/** @param array<string, mixed> $metadata */
+	#[DataProvider('provideRequestsWithoutAFrozenFooter')]
+	public function testARequestWithoutAFrozenFooterValidatesAtTheCurrentSite(int $status, array $metadata, ?string $storedFooter): void {
+		$this->policyValues[FooterPolicy::KEY] = FooterPolicyValue::encode(['validationSite' => 'https://current.example/']);
+		$libreSignFile = $this->createRequestWithStoredFooter($status, $metadata, $storedFooter);
+
+		$actual = $this->getSignatureParamsFor($libreSignFile);
+
+		$this->assertSame('https://current.example/uuid', $actual['ValidationURL']);
+	}
+
+	/** @return iterable<string, array{0: int, 1: array<string, mixed>, 2: ?string}> */
+	public static function provideRequestsWithoutAFrozenFooter(): iterable {
+		yield 'sent before footers were stored' => [FileStatus::ABLE_TO_SIGN->value, [], null];
+		yield 'draft never sent' => [FileStatus::DRAFT->value, [], FooterPolicyValue::encode(['validationSite' => 'https://draft.example/'])];
+	}
+
+	public function testAFrozenEnvelopeDocumentStampsAndValidatesWithTheFooterItStores(): void {
+		$storedFooter = FooterPolicyValue::encode(['validationSite' => 'https://frozen.example/', 'customizeFooterTemplate' => true, 'footerTemplate' => '<p>Stored</p>']);
+		$this->policyValues[FooterPolicy::KEY] = FooterPolicyValue::encode(['enabled' => false]);
+		$libreSignFile = $this->createRequestWithStoredFooter(FileStatus::DRAFT->value, [], $storedFooter);
+		$libreSignFile->setId(10);
+		$libreSignFile->setParentFileId(5);
+		$frozenEnvelope = new File();
+		$frozenEnvelope->setMetadata(['policy_snapshot_frozen_at' => '2026-01-01T00:00:00+00:00']);
+		// The stamp and the validation URL share one lookup.
+		$this->fileMapper->expects($this->once())->method('findEnvelope')->with($libreSignFile)->willReturn($frozenEnvelope);
+
+		$owner = $this->createMock(\OCP\IUser::class);
+		$owner->method('getUID')->willReturn('signer1');
+		$signedFile = $this->createMock(\OCP\Files\File::class);
+		$folder = $this->createMock(\OCP\Files\Folder::class);
+		$folder->method('newFile')->willReturn($signedFile);
+		$originalFile = $this->createMock(\OCP\Files\File::class);
+		$originalFile->method('getContent')->willReturn('%PDF-original-content%');
+		$originalFile->method('getExtension')->willReturn('pdf');
+		$originalFile->method('getPath')->willReturn('/Documents/source.pdf');
+		$originalFile->method('getOwner')->willReturn($owner);
+		$originalFile->method('getParent')->willReturn($folder);
+
+		$this->footerHandler->method('getMetadata')->willReturn(['d' => [['w' => 595.0, 'h' => 842.0]]]);
+		$this->footerHandler->method('setTemplateVar')->willReturnSelf();
+		$this->footerHandler
+			->expects($this->once())
+			->method('setPolicyValue')
+			->with($storedFooter)
+			->willReturnSelf();
+		$this->footerHandler->method('getFooter')->willReturn('');
+
+		$service = $this->getService(['getSignedFile', 'getSigners', 'readCertificate']);
+		$service->method('getSignedFile')->willReturn(null);
+		$service->method('getSigners')->willReturn([]);
+		$service->method('readCertificate')->willReturn(['issuer' => ['CN' => 'LibreCode'], 'subject' => ['CN' => 'Jane Doe']]);
+		$service->setSignRequest($this->createSignRequestMock(['getId' => 171, 'getMetadata' => []]));
+
+		$actual = self::invokePrivate($service->setLibreSignFile($libreSignFile), 'getPdfToSign', [$originalFile]);
+		$signatureParams = self::invokePrivate($service, 'getSignatureParams');
+
+		$this->assertSame($signedFile, $actual);
+		$this->assertSame('https://frozen.example/uuid', $signatureParams['ValidationURL']);
+		$this->assertNotContains(FooterPolicy::KEY, $this->resolvedPolicyKeys);
+	}
+
+	/** @param array<string, mixed> $metadata */
+	private function createRequestWithStoredFooter(int $status, array $metadata, ?string $storedFooter): File {
+		$libreSignFile = new File();
+		$libreSignFile->setUuid('uuid');
+		$libreSignFile->setStatus($status);
+		if ($storedFooter !== null) {
+			$metadata['policy_snapshot'] = [
+				FooterPolicy::KEY => ['effectiveValue' => $storedFooter, 'sourceScope' => 'request'],
+			];
+		}
+		$libreSignFile->setMetadata($metadata);
+		return $libreSignFile;
+	}
+
+	/** @param array<string, mixed> $metadata */
+	#[DataProvider('provideDocMdpLevelsGivenToTheEngine')]
+	public function testTheEngineCertifiesWithTheLevelTheFrozenRequestStores(int $status, array $metadata, ?File $envelope, ?DocMdpLevel $expected): void {
+		$libreSignFile = new File();
+		$libreSignFile->setUuid('uuid');
+		$libreSignFile->setStatus($status);
+		$libreSignFile->setMetadata($metadata);
+		$libreSignFile->setDocmdpLevelEnum(DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED);
+		if ($envelope !== null) {
+			$libreSignFile->setParentFileId(5);
+			$this->fileMapper->method('findEnvelope')->with($libreSignFile)->willReturn($envelope);
+		}
+
+		$pfx = $this->createMock(\OCP\Files\File::class);
+		$pfx->method('getContent')->willReturn('pfx');
+		$folder = $this->createMock(\OCP\Files\Folder::class);
+		$folder->method('get')->willReturn($pfx);
+		$folderService = $this->createMock(FolderService::class);
+		$folderService->method('getFolder')->willReturn($folder);
+		$engine = new Pkcs12Handler(
+			$folderService,
+			$this->appConfig,
+			$this->createMock(CertificateEngineFactory::class),
+			$this->l10n,
+			$this->footerHandler,
+			$this->createMock(LoggerInterface::class),
+			$this->createMock(CaIdentifierService::class),
+			$this->createMock(DocMdpHandler::class),
+			$this->createMock(CrlService::class),
+			$this->createMock(PdfSignatureValidationService::class),
+		);
+
+		$service = $this->getService(['getFileToSign', 'readCertificate']);
+		$service->method('getFileToSign')->willReturn($this->createMock(\OCP\Files\File::class));
+		$service->method('readCertificate')->willReturn(['issuer' => ['CN' => 'LibreCode'], 'subject' => ['CN' => 'Jane Doe']]);
+		$service->setLibreSignFile($libreSignFile);
+		$service->setSignRequest($this->createSignRequestMock(['getId' => 171, 'getMetadata' => []]));
+		(new \ReflectionProperty(SignFileService::class, 'engine'))->setValue($service, $engine);
+
+		self::invokePrivate($service, 'configureEngine');
+
+		$this->assertSame($expected, $engine->getDocMdpLevel());
+	}
+
+	/** @return iterable<string, array{0: int, 1: array<string, mixed>, 2: ?File, 3: ?DocMdpLevel}> */
+	public static function provideDocMdpLevelsGivenToTheEngine(): iterable {
+		$frozen = ['policy_snapshot_frozen_at' => '2026-01-01T00:00:00+00:00'];
+		$stored = ['policy_snapshot' => [DocMdpPolicy::KEY => ['effectiveValue' => DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED->value, 'sourceScope' => 'system']]];
+		$frozenEnvelope = new File();
+		$frozenEnvelope->setMetadata($frozen);
+
+		yield 'sent' => [FileStatus::ABLE_TO_SIGN->value, $frozen + $stored, null, DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED];
+		yield 'returned to draft' => [FileStatus::DRAFT->value, $frozen + $stored, null, DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED];
+		yield 'sent before the freeze was recorded' => [FileStatus::ABLE_TO_SIGN->value, $stored, null, DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED];
+		yield 'document of a sent envelope' => [FileStatus::DRAFT->value, $stored, $frozenEnvelope, DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED];
+		yield 'sent before the level was stored' => [FileStatus::ABLE_TO_SIGN->value, $frozen, null, null];
+		yield 'draft never sent' => [FileStatus::DRAFT->value, $stored, null, null];
+	}
+
+	/** @return array<string, mixed> */
+	private function getSignatureParamsFor(File $libreSignFile): array {
+		$service = $this->getService(['readCertificate']);
+		$service->setLibreSignFile($libreSignFile);
+		$service->method('readCertificate')->willReturn([
+			'issuer' => ['CN' => 'LibreCode'],
+			'subject' => ['CN' => 'Jane Doe'],
+		]);
+		$service->setSignRequest($this->createSignRequestMock([
+			'getId' => 171,
+			'getMetadata' => [],
+		]));
+
+		return $this->invokePrivate($service, 'getSignatureParams');
 	}
 
 	public static function providerGetSignatureParamsCommonName(): array {
@@ -2122,6 +2258,38 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 
+	#[DataProvider('approvalFailurePaths')]
+	public function testApprovalReservationIsReleasedWhenRecordingEngineFailureThrows(bool $singleFile): void {
+		$file = new \OCA\Libresign\Db\File();
+		$file->setId(12);
+		$file->setStatus(\OCA\Libresign\Enum\FileStatus::ABLE_TO_SIGN->value);
+		$request = new SignRequest();
+		$request->setId(20);
+		$request->setFileId(12);
+		$service = $this->getService(['getEngine', 'validateDocMdpAllowsSignatures']);
+		$engine = $this->createMock(Pkcs12Handler::class);
+		$engine->expects($this->once())->method('sign')->willThrowException(new \RuntimeException('Engine failed'));
+		$service->method('getEngine')->willReturn($engine);
+		$this->approvalGuard->expects($this->once())->method('beginSigning')
+			->with($file, $singleFile)->willReturn(\OCA\Libresign\Enum\FileStatus::ABLE_TO_SIGN->value);
+		$this->approvalGuard->expects($this->once())->method('releaseFailedSigning')
+			->with($file, \OCA\Libresign\Enum\FileStatus::ABLE_TO_SIGN->value, $singleFile ? $request : null);
+		$this->fileMapper->expects($this->once())->method('update')
+			->willThrowException(new \RuntimeException('Unable to record engine failure'));
+		$service->setLibreSignFile($file)->setSignRequest($request);
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('Unable to record engine failure');
+		if ($singleFile) {
+			$service->signSingleFile($file, $request);
+		} else {
+			$service->sign();
+		}
+	}
+
+	public static function approvalFailurePaths(): array {
+		return ['sequential' => [false], 'single file' => [true]];
+	}
+
 	public function testSignThrowsExceptionWhenDocMdpLevel1Detected(): void {
 		$this->expectException(LibresignException::class);
 		$service = $this->getService(['getNextcloudFiles', 'getEngine']);
@@ -2316,11 +2484,38 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->assertSame($signRequest, $result);
 	}
 
+	#[DataProvider('identificationDocumentRejectionSigningCases')]
+	public function testRejectedIdDocCannotBeSignedThroughAnyLookupRoute(bool $useUuid): void {
+		$service = $this->getService();
+		$file = new File();
+		$file->setId(10);
+		$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
+		$file->setNodeType('file');
+		$document = new IdDocs();
+		$document->setRejectedAt(new \DateTime('2026-11-12T12:00:00Z'));
+		$this->idDocsMapper->method('getByFileId')->with(10)->willReturn($document);
+		$this->signRequestService->expects($this->never())->method('createOrUpdateSignRequest');
+		$this->signRequestMapper->expects($this->never())->method('getByUuid');
+		$this->signRequestMapper->expects($this->never())->method('getByFileId');
+		$user = $this->createMock(\OCP\IUser::class);
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionMessage('Rejected identification documents cannot be signed.');
+		$service->getSignRequestToSign($file, $useUuid ? '123e4567-e89b-12d3-a456-426614174000' : null, $user);
+	}
+
+	public static function identificationDocumentRejectionSigningCases(): array {
+		return [
+			'file id' => [false],
+			'sign request uuid' => [true],
+		];
+	}
+
 	public function testGetSignRequestToSignCreatesApproverSignRequest(): void {
 		$service = $this->getService();
 
 		$file = new File();
 		$file->setId(10);
+		$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
 		$file->setNodeType('file');
 
 		$user = $this->createMock(\OCP\IUser::class);
@@ -2340,10 +2535,10 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('userCanApproveValidationDocuments')
 			->with($user, false)
 			->willReturn(true);
-		$this->idDocsMapper->expects($this->once())
-			->method('getByFileId')
-			->with(10)
-			->willReturn(new IdDocs());
+		$this->identityDocumentValidator->expects($this->once())
+			->method('canApproverSignIdDoc')
+			->with($user, 10, $file->getStatus())
+			->willReturn(true);
 		$this->sequentialSigningService->expects($this->exactly(2))
 			->method('setFile')
 			->with($file);
@@ -2477,6 +2672,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$file = new File();
 		$file->setId(10);
+		$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
 		$file->setNodeType('file');
 
 		$user = $this->createMock(\OCP\IUser::class);
@@ -2500,10 +2696,10 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('userCanApproveValidationDocuments')
 			->with($user, false)
 			->willReturn(true);
-		$this->idDocsMapper->expects($this->once())
-			->method('getByFileId')
-			->with(10)
-			->willThrowException(new \Exception('Missing id docs'));
+		$this->identityDocumentValidator->expects($this->once())
+			->method('canApproverSignIdDoc')
+			->with($user, 10, $file->getStatus())
+			->willReturn(false);
 		$this->signRequestService->expects($this->never())
 			->method('createOrUpdateSignRequest');
 		$this->signRequestMapper->expects($this->once())
@@ -2923,6 +3119,19 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			'delete with error' => [true, new \Exception('Delete failed')],
 			'no file' => [false, null],
 		];
+	}
+
+	public function testWorkerResolvesGuestImagesFromCapturedBrowserStorage(): void {
+		$this->folderService->method('getFileByNodeId')->willThrowException(new \OCP\Files\NotFoundException());
+		$file = $this->createMock(\OCP\Files\File::class);
+		$file->method('getId')->willReturn(42);
+		$this->signerElementsService->expects($this->once())->method('getElementsFromSession')
+			->with('browser-request-storage')->willReturn([$file]);
+		$service = $this->getService();
+		$service->setSignatureSessionId('browser-request-storage');
+
+		$this->assertSame($file, self::invokePrivate($service, 'getNode', [42]));
+		$this->assertSame('browser-request-storage', $service->getJobArgumentsWithoutCredentials()['signatureSessionId']);
 	}
 
 	public function testCreateSignedFileRunsAsOwnerAndRestoresSession(): void {

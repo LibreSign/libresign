@@ -17,6 +17,9 @@ import {
 	policyRequest,
 } from '../support/policy-api'
 
+const ADMIN_USER = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
+const ADMIN_PASSWORD = process.env.NEXTCLOUD_ADMIN_PASSWORD ?? 'admin'
+
 const test = base.extend<{
 	adminRequestContext: APIRequestContext
 }>({
@@ -29,8 +32,6 @@ const test = base.extend<{
 
 test.describe.configure({ retries: 0, timeout: 90000 })
 
-const ADMIN_USER = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
-const ADMIN_PASSWORD = process.env.NEXTCLOUD_ADMIN_PASSWORD ?? 'admin'
 const DEFAULT_TEST_PASSWORD = '123456'
 
 const GROUP_ID = 'policy-e2e-group'
@@ -119,7 +120,7 @@ test('personas can manage policies according to permissions and override toggles
 	)
 	expect(result.httpStatus).toBe(400)
 
-		let endUserEffective = await getEffectivePolicy(endUserRequest, POLICY_KEY)
+	let endUserEffective = await getEffectivePolicy(endUserRequest, POLICY_KEY)
 	expect(endUserEffective?.effectiveValue).toBe('ordered_numeric')
 	expect(endUserEffective?.canSaveAsUserDefault).toBe(false)
 
@@ -141,7 +142,7 @@ test('personas can manage policies according to permissions and override toggles
 	)
 	expect(result.httpStatus).toBe(200)
 
-		endUserEffective = await getEffectivePolicy(endUserRequest, POLICY_KEY)
+	endUserEffective = await getEffectivePolicy(endUserRequest, POLICY_KEY)
 	expect(endUserEffective?.effectiveValue).toBe('parallel')
 	expect(endUserEffective?.sourceScope).toBe('user')
 	expect(endUserEffective?.canSaveAsUserDefault).toBe(true)
@@ -158,29 +159,29 @@ test('admin can remove explicit instance policy and restore system baseline', as
 
 	await clearUserPolicyPreference(instanceResetUserRequest, POLICY_KEY)
 
-		let result = await policyRequest(
-			adminRequestContext,
-			'POST',
-			`/apps/libresign/api/v1/policies/system/${POLICY_KEY}`,
-			{ value: 'parallel', allowChildOverride: true },
-		)
-		expect(result.httpStatus).toBe(200)
+	let result = await policyRequest(
+		adminRequestContext,
+		'POST',
+		`/apps/libresign/api/v1/policies/system/${POLICY_KEY}`,
+		{ value: 'parallel', allowChildOverride: true },
+	)
+	expect(result.httpStatus).toBe(200)
 
-		let effectivePolicy = await getEffectivePolicy(instanceResetUserRequest, POLICY_KEY)
-		expect(effectivePolicy?.effectiveValue).toBe('parallel')
-		expect(effectivePolicy?.sourceScope).toBe('global')
+	let effectivePolicy = await getEffectivePolicy(instanceResetUserRequest, POLICY_KEY)
+	expect(effectivePolicy?.effectiveValue).toBe('parallel')
+	expect(effectivePolicy?.sourceScope).toBe('global')
 
-		result = await policyRequest(
-			adminRequestContext,
-			'POST',
-			`/apps/libresign/api/v1/policies/system/${POLICY_KEY}`,
-			{ value: null, allowChildOverride: false },
-		)
-		expect(result.httpStatus).toBe(200)
+	result = await policyRequest(
+		adminRequestContext,
+		'POST',
+		`/apps/libresign/api/v1/policies/system/${POLICY_KEY}`,
+		{ value: null, allowChildOverride: false },
+	)
+	expect(result.httpStatus).toBe(200)
 
-		effectivePolicy = await getEffectivePolicy(instanceResetUserRequest, POLICY_KEY)
-		expect(effectivePolicy?.effectiveValue).toBe('none')
-		expect(effectivePolicy?.sourceScope).toBe('system')
+	effectivePolicy = await getEffectivePolicy(instanceResetUserRequest, POLICY_KEY)
+	expect(effectivePolicy?.effectiveValue).toBe('none')
+	expect(effectivePolicy?.sourceScope).toBe('system')
 	await instanceResetUserRequest.dispose()
 })
 

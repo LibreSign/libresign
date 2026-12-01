@@ -4,43 +4,48 @@
 -->
 <template>
 	<li>
-		<NcListItem :name="getName(signer)"
+		<NcListItem
+			:name="getName(signer)"
 			:active="isOpen"
 			@click="toggleOpen">
 			<template #icon>
-				<NcAvatar v-if="!hasValidationIssues(signer)"
+				<NcAvatar
+					v-if="!hasValidationIssues(signer)"
 					:display-name="getName(signer)"
 					:is-no-user="true" />
-				<NcIconSvgWrapper v-else
+				<NcIconSvgWrapper
+					v-else
 					:path="getIconValidityPath(signer)"
 					:class="getSignerValidationClass(signer)" />
 			</template>
 			<template #subname>
-				<template v-if="isObserverParticipant(signer)">
+				<template v-if="statusLabel !== null">
 					<strong>{{ t('libresign', 'Status:') }}</strong>
-					<span>{{ t('libresign', 'Observing') }}</span>
+					<span data-test="signer-status">{{ statusLabel }}</span>
 				</template>
-				<template v-else-if="!isSigned(signer)">
-					<strong>{{ t('libresign', 'Status:') }}</strong>
-					<span>{{ t('libresign', 'Not signed yet') }}</span>
+				<template v-else-if="signer.signed">
+					<!-- TRANSLATORS Date on which this signer signed the document, not the certificate expiry date. -->
+					<strong>{{ t('libresign', 'Signed on:') }}</strong>
+					<span class="signer-signed-at">{{ dateFromSqlAnsi(signer.signed) }}</span>
 				</template>
 				<template v-else>
-					<strong>{{ t('libresign', 'Expiration:') }}</strong>
-					<span v-if="signer.valid_to">
-						{{ dateFromSqlAnsi(signer.valid_to) }}
-					</span>
-					<span v-else>{{ t('libresign', 'No expiration date') }}</span>
+					<strong>{{ t('libresign', 'Status:') }}</strong>
+					<span>{{ t('libresign', 'Signed') }}</span>
 				</template>
 			</template>
 			<template #extra-actions>
-				<NcButton v-if="isSigned(signer)" variant="tertiary"
+				<NcButton
+					v-if="isSigned(signer)"
+					variant="tertiary"
 					:aria-label="toggleDetailsAriaLabel"
 					@click.stop="toggleOpen">
 					<template #icon>
-						<NcIconSvgWrapper v-if="isOpen"
+						<NcIconSvgWrapper
+							v-if="isOpen"
 							:path="mdiUnfoldLessHorizontal"
 							:size="20" />
-						<NcIconSvgWrapper v-else
+						<NcIconSvgWrapper
+							v-else
 							:path="mdiUnfoldMoreHorizontal"
 							:size="20" />
 					</template>
@@ -48,36 +53,66 @@
 			</template>
 		</NcListItem>
 
-		<!-- Date Signed -->
-		<NcListItem v-if="isOpen && signer.signed"
-			class="extra"
-			compact
-			:name="t('libresign', 'Date signed:')">
-			<template #name>
-				<strong>{{ t('libresign', 'Date signed:') }}</strong>
-				<span v-if="signer.signed">
-					{{ dateFromSqlAnsi(signer.signed) }}
-				</span>
-				<span v-else>{{ t('libresign', 'No date') }}</span>
-			</template>
-		</NcListItem>
+		<template v-if="signer.displayStatus === 'rejected' && signer.rejection">
+			<NcListItem class="extra" compact data-test="signer-rejected-at">
+				<template #name>
+					<!-- TRANSLATORS Label before the date and time when the signer refused to sign the document. -->
+					<strong>{{ t('libresign', 'Rejected on:') }}</strong>
+					{{ dateFromSqlAnsi(signer.rejection.rejectedAt) }}
+				</template>
+			</NcListItem>
+			<NcListItem
+				v-if="signer.rejection.comment"
+				class="extra"
+				compact
+				data-test="signer-rejection-comment">
+				<template #name>
+					<!-- TRANSLATORS Label before the reason the signer wrote when refusing to sign the document. -->
+					<strong>{{ t('libresign', 'Rejection comment:') }}</strong>
+					{{ signer.rejection.comment }}
+					<span
+						v-if="signer.rejection.commentPrivate"
+						class="rejection-comment-private"
+						data-test="signer-rejection-comment-private">{{ privateCommentLabel }}</span>
+				</template>
+			</NcListItem>
+		</template>
 
-		<NcListItem v-if="isOpen && isSigned(signer)"
+		<NcListItem
+			v-if="isOpen && isSigned(signer)"
 			class="extra"
 			compact
 			:name="t('libresign', 'Visible signature:')">
 			<template #name>
 				<!-- TRANSLATORS Whether this signer has a visible signature on this document. -->
 				<strong>{{ t('libresign', 'Visible signature:') }}</strong>
-				{{ Array.isArray(signer.visibleElements) && signer.visibleElements.length > 0 ? t('libresign', 'Yes') : t('libresign', 'No') }}
+				{{ visibleSignatureLabel(signer) }}
 			</template>
 		</NcListItem>
+
+		<!-- Certificate dates describe the signing credential, not the document lifetime. -->
+		<NcListItem
+			v-if="isOpen && getCertificateExpirationLabel(signer)"
+			class="extra"
+			compact
+			data-test="signer-certificate-expiry"
+			:name="getCertificateExpirationLabel(signer)">
+			<template #name>
+				<strong>{{ getCertificateExpirationLabel(signer) }}</strong>
+				{{ dateFromSqlAnsi(signer.valid_to) }}
+			</template>
+		</NcListItem>
+		<p v-if="isOpen && getCertificateExpirationLabel(signer)" class="certificate-validity-explanation">
+			<!-- TRANSLATORS Certificate expiry by itself does not set the document expiry or invalidate an already-made signature. -->
+			{{ t('libresign', 'The certificate expiry date is not the document expiry date. Expiration after signing does not, by itself, invalidate the signature.') }}
+		</p>
 
 		<!-- Timestamp Authority (TSA) -->
 		<SignerTimestamp v-if="isOpen" :timestamp="signer.timestamp" />
 
 		<!-- Validation Status Section -->
-		<NcListItem v-if="isOpen && hasValidationStatus(signer)"
+		<NcListItem
+			v-if="isOpen && hasValidationStatus(signer)"
 			class="extra"
 			compact
 			:name="t('libresign', 'Validation status')"
@@ -88,14 +123,17 @@
 				<strong>{{ t('libresign', 'Validation status') }}</strong>
 			</template>
 			<template #extra-actions>
-				<NcButton variant="tertiary"
-					:aria-label="validationStatusOpen ? t('libresign', 'Collapse validation status') : t('libresign', 'Expand validation status')"
+				<NcButton
+					variant="tertiary"
+					:aria-label="validationStatusToggleLabel"
 					@click.stop="validationStatusOpen = !validationStatusOpen">
 					<template #icon>
-						<NcIconSvgWrapper v-if="validationStatusOpen"
+						<NcIconSvgWrapper
+							v-if="validationStatusOpen"
 							:path="mdiUnfoldLessHorizontal"
 							:size="20" />
-						<NcIconSvgWrapper v-else
+						<NcIconSvgWrapper
+							v-else
 							:path="mdiUnfoldMoreHorizontal"
 							:size="20" />
 					</template>
@@ -105,7 +143,8 @@
 		<div v-if="isOpen && validationStatusOpen" role="region">
 			<NcListItem v-if="signer.signature_validation" class="extra-chain" compact>
 				<template #icon>
-					<NcIconSvgWrapper :path="signer.signature_validation.id === 1 ? mdiCheckCircle : mdiAlertCircle"
+					<NcIconSvgWrapper
+						:path="signer.signature_validation.id === 1 ? mdiCheckCircle : mdiAlertCircle"
 						:class="signer.signature_validation?.id === 1 ? 'validation-icon--success' : 'validation-icon--error'" />
 				</template>
 				<template #name>
@@ -122,7 +161,8 @@
 			</NcListItem>
 			<NcListItem v-if="signer.certificate_validation" class="extra-chain" compact>
 				<template #icon>
-					<NcIconSvgWrapper :path="signer.certificate_validation.id === 1 ? mdiCheckCircle : mdiAlertCircle"
+					<NcIconSvgWrapper
+						:path="signer.certificate_validation.id === 1 ? mdiCheckCircle : mdiAlertCircle"
 						:class="signer.certificate_validation?.id === 1 ? 'validation-icon--success' : 'validation-icon--error'" />
 				</template>
 				<template #name>
@@ -131,16 +171,18 @@
 			</NcListItem>
 			<NcListItem v-if="signer.valid_from && signer.valid_to && signer.signed" class="extra-chain" compact>
 				<template #icon>
-					<NcIconSvgWrapper :path="getValidityStatusAtSigning(signer) === 'valid' ? mdiCheckCircle : mdiCancel"
+					<NcIconSvgWrapper
+						:path="getValidityStatusAtSigning(signer) === 'valid' ? mdiCheckCircle : mdiCancel"
 						:class="getValidityStatusAtSigning(signer) === 'valid' ? 'validation-icon--success' : 'validation-icon--error'" />
 				</template>
 				<template #name>
-					{{ getValidityStatusAtSigning(signer) === 'valid' ? t('libresign', 'Valid at signing time') : t('libresign', 'NOT valid at signing time') }}
+					{{ validityAtSigningLabel(signer) }}
 				</template>
 			</NcListItem>
 			<NcListItem v-if="signer.crl_validation" class="extra-chain" compact>
 				<template #icon>
-					<NcIconSvgWrapper :path="getCrlValidationIconPath(signer)"
+					<NcIconSvgWrapper
+						:path="getCrlValidationIconPath(signer)"
 						:class="getCrlValidationIconClass(signer)" />
 				</template>
 				<template #name>
@@ -150,7 +192,8 @@
 		</div>
 
 		<!-- Document Certification (DocMDP) Section -->
-		<NcListItem v-if="isOpen && hasDocMdpInfo(signer)"
+		<NcListItem
+			v-if="isOpen && hasDocMdpInfo(signer)"
 			class="extra"
 			compact
 			:name="t('libresign', 'Document certification')"
@@ -161,21 +204,25 @@
 				<strong>{{ t('libresign', 'Document certification') }}</strong>
 			</template>
 			<template #extra-actions>
-				<NcButton variant="tertiary"
-					:aria-label="docMdpOpen ? t('libresign', 'Collapse document certification') : t('libresign', 'Expand document certification')"
+				<NcButton
+					variant="tertiary"
+					:aria-label="documentCertificationToggleLabel"
 					@click.stop="docMdpOpen = !docMdpOpen">
 					<template #icon>
-						<NcIconSvgWrapper v-if="docMdpOpen"
+						<NcIconSvgWrapper
+							v-if="docMdpOpen"
 							:path="mdiUnfoldLessHorizontal"
 							:size="20" />
-						<NcIconSvgWrapper v-else
+						<NcIconSvgWrapper
+							v-else
 							:path="mdiUnfoldMoreHorizontal"
 							:size="20" />
 					</template>
 				</NcButton>
 			</template>
 			<template #indicator>
-				<NcIconSvgWrapper v-if="getModificationStatusIcon(signer)"
+				<NcIconSvgWrapper
+					v-if="getModificationStatusIcon(signer)"
 					:path="getModificationStatusIcon(signer)"
 					:class="getModificationStatusClass(signer)"
 					:size="20" />
@@ -204,7 +251,8 @@
 			</NcListItem>
 			<NcListItem v-if="signer.modification_validation" class="extra-chain" compact>
 				<template #icon>
-					<NcIconSvgWrapper :path="getModificationStatusIcon(signer)"
+					<NcIconSvgWrapper
+						:path="getModificationStatusIcon(signer)"
 						:class="getModificationStatusClass(signer)" />
 				</template>
 				<template #name>
@@ -249,12 +297,14 @@
 				{{ signer.user_agent }}
 			</template>
 		</NcListItem>
-		<SignerGeolocationEvidence v-if="isOpen"
+		<SignerGeolocationEvidence
+			v-if="isOpen"
 			:device="getStoredDeviceGeolocation(signer)"
 			:ip="getStoredIpGeolocation(signer)" />
 
 		<!-- Certificate Chain Section -->
-		<CertificateChain v-if="isOpen && signer.chain && signer.chain.length > 0"
+		<CertificateChain
+			v-if="isOpen && signer.chain && signer.chain.length > 0"
 			:chain="signer.chain" />
 	</li>
 </template>
@@ -271,14 +321,12 @@ import { computed, ref } from 'vue'
 import {
 	mdiAlert,
 	mdiAlertCircle,
-	mdiAlertCircleOutline,
 	mdiCancel,
 	mdiCheck,
 	mdiCheckCircle,
 	mdiCloseCircle,
 	mdiHelpCircle,
 	mdiInformationOutline,
-	mdiKey,
 	mdiShieldAlert,
 	mdiShieldCheck,
 	mdiShieldOff,
@@ -296,8 +344,9 @@ import SignerTimestamp from './SignerTimestamp.vue'
 import { isObserverParticipant } from '../../utils/participantRole.ts'
 import type { DeviceReportedLocation as DeviceReportedLocationData } from '../../helpers/signerGeolocation'
 import type { SignerIpGeolocationEvidence } from '../../helpers/signerIpGeolocation'
+import { getSignerStatusLabel, isSignedSigner } from '../../utils/signerStatusPresentation.ts'
 import type { DocumentModificationState } from '../../services/validationDocument'
-import type { VisibleElementRecord } from '../../types'
+import type { CertificateChainEntry, SignerDetailRecord, VisibleElementRecord } from '../../types'
 
 type ValidationState = {
 	id?: number
@@ -341,6 +390,8 @@ type SignerModel = {
 	name?: string
 	participantRole?: string | null
 	status?: number | null
+	displayStatus?: SignerDetailRecord['displayStatus']
+	rejection?: SignerDetailRecord['rejection']
 	remote_address?: string
 	user_agent?: string
 	metadata?: {
@@ -366,7 +417,7 @@ type SignerModel = {
 	timestamp?: SignerTimestamp
 	signatureTypeSN?: string
 	hash?: string
-	chain?: Record<string, unknown>[]
+	chain?: CertificateChainEntry[]
 }
 
 type CrlStatusMeta = {
@@ -382,13 +433,51 @@ defineOptions({
 const props = withDefaults(defineProps<{
 	signer: SignerModel
 	initiallyOpen?: boolean
+	workflowCanceled?: boolean
 }>(), {
 	initiallyOpen: false,
+	workflowCanceled: false,
 })
+
+const statusLabel = computed(() => getSignerStatusLabel(props.signer, props.workflowCanceled))
+// TRANSLATORS Marks a rejection comment that the signer chose to keep private; it is shown only to people allowed to read it.
+const privateCommentLabel = t('libresign', 'Private')
 
 const isOpen = ref(props.initiallyOpen)
 const validationStatusOpen = ref(false)
 const docMdpOpen = ref(false)
+const validationStatusToggleLabel = computed(() => {
+	if (validationStatusOpen.value) {
+		// TRANSLATORS Accessibility label for collapsing the signature validation details.
+		return t('libresign', 'Collapse validation status')
+	}
+	// TRANSLATORS Accessibility label for expanding the signature validation details.
+	return t('libresign', 'Expand validation status')
+})
+const documentCertificationToggleLabel = computed(() => {
+	if (docMdpOpen.value) {
+		// TRANSLATORS Accessibility label for collapsing the document certification details.
+		return t('libresign', 'Collapse document certification')
+	}
+	// TRANSLATORS Accessibility label for expanding the document certification details.
+	return t('libresign', 'Expand document certification')
+})
+function visibleSignatureLabel(signer: SignerModel) {
+	if (Array.isArray(signer.visibleElements) && signer.visibleElements.length > 0) {
+		// TRANSLATORS Indicates that a signer has a visible signature field.
+		return t('libresign', 'Yes')
+	}
+	// TRANSLATORS Indicates that a signer has no visible signature field.
+	return t('libresign', 'No')
+}
+function validityAtSigningLabel(signer: SignerModel) {
+	if (getValidityStatusAtSigning(signer) === 'valid') {
+		// TRANSLATORS Signing certificate was valid when the document was signed.
+		return t('libresign', 'Valid at signing time')
+	}
+	// TRANSLATORS Signing certificate was invalid when the document was signed.
+	return t('libresign', 'NOT valid at signing time')
+}
 const chainOpen = ref(false)
 const MODIFICATION_UNMODIFIED = 1
 const MODIFICATION_ALLOWED = 2
@@ -420,7 +509,7 @@ function toggleOpen() {
 }
 
 function isSigned(signer: SignerModel): boolean {
-	return !!signer.signed || signer.status === 2
+	return isSignedSigner(signer)
 }
 
 function getName(signer: SignerModel) {
@@ -458,11 +547,11 @@ function hasValidationIssues(signer: SignerModel) {
 	}
 
 	return (signer.signature_validation !== undefined
-			&& signer.signature_validation.id !== 1)
-		|| (signer.certificate_validation !== undefined
-			&& signer.certificate_validation.id !== 1)
-		|| hasDocumentModificationWarning(signer)
-		|| isRevokedBeforeSigning(signer)
+		&& signer.signature_validation.id !== 1)
+	|| (signer.certificate_validation !== undefined
+		&& signer.certificate_validation.id !== 1)
+	|| hasDocumentModificationWarning(signer)
+	|| isRevokedBeforeSigning(signer)
 }
 
 function getIconValidityPath(signer: SignerModel) {
@@ -484,9 +573,9 @@ function getIconValidityPath(signer: SignerModel) {
 
 function getSignerValidationClass(signer: SignerModel) {
 	if ((signer.signature_validation !== undefined
-			&& signer.signature_validation.id !== 1)
-		|| signer.modification_validation?.status === MODIFICATION_VIOLATION
-		|| isRevokedBeforeSigning(signer)) {
+		&& signer.signature_validation.id !== 1)
+	|| signer.modification_validation?.status === MODIFICATION_VIOLATION
+	|| isRevokedBeforeSigning(signer)) {
 		return 'validation-icon--error'
 	}
 	if (hasDocumentModificationWarning(signer)
@@ -498,15 +587,41 @@ function getSignerValidationClass(signer: SignerModel) {
 }
 
 function getValidityStatus(signer: SignerModel) {
-	if (!signer.valid_to) { return 'valid' }
+	if (!signer.valid_to) {
+		return 'valid'
+	}
 
 	const now = Date.now() / 1000
 	const validTo = new Date(signer.valid_to).getTime() / 1000
 	const thirtyDays = 30 * 24 * 60 * 60
 
-	if (validTo < now) { return 'expired' }
-	if (validTo - now < thirtyDays) { return 'expiring' }
+	if (!Number.isFinite(validTo)) {
+		return 'unknown'
+	}
+	if (validTo <= now) {
+		return 'expired'
+	}
+	if (validTo - now < thirtyDays) {
+		return 'expiring'
+	}
 	return 'valid'
+}
+
+function getCertificateExpirationLabel(signer: SignerModel): string {
+	if (!isSigned(signer) || !signer.valid_to) {
+		return ''
+	}
+
+	const status = getValidityStatus(signer)
+	if (status === 'unknown') {
+		return ''
+	}
+	if (status === 'expired') {
+		// TRANSLATORS Label for the date on which the signing certificate expired, not the document.
+		return t('libresign', 'Certificate expired on:')
+	}
+	// TRANSLATORS Label for the future expiration date of the signing certificate, not the document.
+	return t('libresign', 'Certificate expires on:')
 }
 
 function hasValidationStatus(signer: SignerModel) {
@@ -565,7 +680,9 @@ function getCertificateTrustMessage(signer: SignerModel) {
 }
 
 function getValidityStatusAtSigning(signer: SignerModel) {
-	if (!signer.valid_from || !signer.valid_to || !signer.signed) { return 'unknown' }
+	if (!signer.valid_from || !signer.valid_to || !signer.signed) {
+		return 'unknown'
+	}
 
 	const signedTime = new Date(signer.signed).getTime() / 1000
 	const validFrom = new Date(signer.valid_from).getTime() / 1000
@@ -589,12 +706,16 @@ function getCrlValidationIconPath(signer: SignerModel) {
 }
 
 function dateFromSqlAnsi(date?: string | number | null) {
-	if (!date) { return '' }
+	if (!date) {
+		return ''
+	}
 	return Moment(String(date)).format('LLL')
 }
 
 function dateFromSqlAnsiWithSeconds(date?: string | number | null) {
-	if (!date) { return '' }
+	if (!date) {
+		return ''
+	}
 	return Moment(String(date)).format('L LTS')
 }
 
@@ -631,7 +752,9 @@ function hasDocMdpInfo(signer: SignerModel) {
 }
 
 function getModificationStatusIcon(signer: SignerModel) {
-	if (!signer.modification_validation) { return undefined }
+	if (!signer.modification_validation) {
+		return undefined
+	}
 
 	const status = signer.modification_validation.status
 	if (status === MODIFICATION_UNMODIFIED) {
@@ -644,7 +767,9 @@ function getModificationStatusIcon(signer: SignerModel) {
 }
 
 function getModificationStatusClass(signer: SignerModel) {
-	if (!signer.modification_validation) { return '' }
+	if (!signer.modification_validation) {
+		return ''
+	}
 
 	const status = signer.modification_validation.status
 	if (status === MODIFICATION_UNMODIFIED) {
@@ -657,7 +782,9 @@ function getModificationStatusClass(signer: SignerModel) {
 }
 
 function formatTimestamp(timestamp?: number | null) {
-	if (!timestamp) { return '' }
+	if (!timestamp) {
+		return ''
+	}
 	return Moment.unix(timestamp).format('LLL')
 }
 
@@ -690,6 +817,7 @@ defineExpose({
 	getIconValidityPath,
 	getSignerValidationClass,
 	getValidityStatus,
+	getCertificateExpirationLabel,
 	hasValidationStatus,
 	getSignatureValidationMessage,
 	hasDocumentModificationWarning,
@@ -709,6 +837,10 @@ defineExpose({
 </script>
 
 <style scoped lang="scss">
+.signer-signed-at {
+	margin-inline-start: 4px;
+}
+
 .extra,
 .extra-chain {
 	:deep(.list-item) {
@@ -727,17 +859,30 @@ defineExpose({
 	background-color: var(--color-background-hover);
 }
 
+.rejection-comment-private {
+	margin-inline-start: calc(var(--default-grid-baseline) * 2);
+	color: var(--color-text-maxcontrast);
+	font-style: italic;
+}
+
 .extra-chain {
 	padding-left: 48px;
+}
+
+.certificate-validity-explanation {
+	padding: 4px 16px 8px 44px;
+	margin: 0;
+	color: var(--color-text-maxcontrast);
+	line-height: 1.5;
 }
 
 .validation-description {
 	padding: 8px 16px 8px 48px;
 	white-space: normal;
 	overflow-wrap: anywhere;
-	word-break: break-word;
 	line-height: 1.4;
 }
+
 .validation-icon--success {
 	color: var(--color-element-success, var(--color-success));
 	:deep(svg) {

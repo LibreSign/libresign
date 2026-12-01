@@ -32,9 +32,9 @@ vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 vi.mock('../../../utils/fileStatus.js', () => ({
 	getStatusLabel: vi.fn((status: string | number) => {
 		const labels: Record<string, string> = {
-			'0': 'Draft',
-			'1': 'Pending',
-			'3': 'Signed',
+			0: 'Draft',
+			1: 'Pending',
+			3: 'Signed',
 		}
 		const label = labels[String(status)]
 		return label ? label : 'Unknown'
@@ -47,7 +47,7 @@ vi.mock('../../../utils/viewer.js', () => ({
 let fileStatus: FileStatusModule
 let viewer: ViewerModule
 beforeAll(async () => {
-	;({ default: DocumentValidationDetails } = await import('../../../components/validation/DocumentValidationDetails.vue'))
+	({ default: DocumentValidationDetails } = await import('../../../components/validation/DocumentValidationDetails.vue'))
 	fileStatus = await import('../../../utils/fileStatus.js')
 	viewer = await import('../../../utils/viewer.js')
 })
@@ -456,11 +456,9 @@ describe('DocumentValidationDetails', () => {
 
 			await wrapper.vm.viewDocument()
 
-			expect(viewer.openDocument).toHaveBeenCalledWith(
-				expect.objectContaining({
+			expect(viewer.openDocument).toHaveBeenCalledWith(expect.objectContaining({
 					filename: 'Important Document.pdf',
-				})
-			)
+				}))
 		})
 
 		it('does not open viewer without required viewer data', async () => {
@@ -555,12 +553,10 @@ describe('DocumentValidationDetails', () => {
 			})
 
 			const signerComponent = wrapper.findComponent({ name: 'SignerDetails' })
-			expect(signerComponent.props('signer')).toEqual(
-				expect.objectContaining({
+			expect(signerComponent.props('signer')).toEqual(expect.objectContaining({
 					displayName: 'John Doe',
 					visibleElements,
-				})
-			)
+				}))
 		})
 	})
 
@@ -684,6 +680,27 @@ describe('DocumentValidationDetails', () => {
 			wrapper = createWrapper()
 
 			expect(wrapper.props('documentValidMessage')).toBe('')
+		})
+	})
+
+	describe('RULE: a canceled workflow reaches every signer', () => {
+		const signers = [
+			{ displayName: 'Signed', displayStatus: 'signed', signed: '2026-09-09T12:00:00+00:00' },
+			{ displayName: 'Pending', displayStatus: 'ready_to_sign', signed: null },
+			{ displayName: 'Hidden', displayStatus: 'not_signed', signed: null },
+		]
+
+		it.each([
+			[6, true],
+			[1, false],
+			[2, false],
+		])('document status %i tells the signers that the workflow canceled is %s', (status, canceled) => {
+			wrapper = createWrapper({ document: { status, signers } })
+
+			const workflowCanceled = wrapper.findAllComponents({ name: 'SignerDetails' })
+				.map(signer => signer.props('workflowCanceled'))
+
+			expect(workflowCanceled).toEqual([canceled, canceled, canceled])
 		})
 	})
 })

@@ -10,29 +10,20 @@
  
      name: Update workflows in ${{ matrix.branches }}
  
-@@ -92,7 +95,7 @@
-       - name: Create LibreCode GitHub App token
-         if: ${{ vars.WORKFLOW_SYNC_AUTH_MODE == '' || vars.WORKFLOW_SYNC_AUTH_MODE == 'librecode-app' }}
-         id: librecode-app-token
--        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
-+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
-         with:
-           client-id: ${{ vars.LIBRECODE_WORKFLOW_APP_CLIENT_ID }}
-           private-key: ${{ secrets.LIBRECODE_WORKFLOW_APP_PRIVATE_KEY }}
-@@ -105,7 +108,7 @@
-       - name: Create consumer GitHub App token
-         if: ${{ vars.WORKFLOW_SYNC_AUTH_MODE == 'github-app' }}
-         id: consumer-app-token
--        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
-+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+@@ -86,7 +89,7 @@
+       - name: Create GitHub App token
+         if: ${{ env.AUTH_MODE == 'github-app' }}
+         id: workflow-app-token
+-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
++        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
          with:
            client-id: ${{ vars.WORKFLOW_SYNC_APP_CLIENT_ID }}
            private-key: ${{ secrets.WORKFLOW_SYNC_APP_PRIVATE_KEY }}
-@@ -170,6 +173,7 @@
+@@ -148,6 +151,7 @@
            source: source/workflow-templates
            target: target
            catalog-commit: ${{ steps.catalog-revision.outputs.sha }}
 +          include: appstore-build-publish.yml,block-unconventional-commits.yml,command-update-submodule.yml,first-merged-pr-comment.yml,lint-eslint.yml,lint-info-xml.yml,lint-php-cs.yml,lint-stylelint.yml,lint-typescript.yml,nightly-release.yml,node-test.yml,npm-audit-fix.yml,openapi.yml,reuse.yml,sync-workflow-templates.yml${{ matrix.branches == github.event.repository.default_branch && ',playwright.yml' || '' }}
  
-       - name: Create Pull Request
+       - name: Resolve verified bot identity for synchronized workflows
          if: ${{ steps.sync.outputs.changed == 'true' }}

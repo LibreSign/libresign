@@ -10,16 +10,8 @@ import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import EnvelopeFilesList from '../../../components/RightSidebar/EnvelopeFilesList.vue'
 import { useFilesStore } from '../../../store/files.js'
-import { FILE_STATUS, ENVELOPE_NAME_MIN_LENGTH, ENVELOPE_NAME_MAX_LENGTH } from '../../../constants.js'
+import { FILE_STATUS, ENVELOPE_NAME_MIN_LENGTH } from '../../../constants.js'
 import type { TranslationFunction, PluralTranslationFunction } from '../../test-types'
-
-const interpolateText = (text: string, vars?: Record<string, unknown>) => {
-	if (!vars) {
-		return text
-	}
-
-	return text.replace(/{(\w+)}/g, (_match: string, key: string) => String(vars[key]))
-}
 
 vi.mock('@nextcloud/axios')
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
@@ -38,7 +30,7 @@ import { getCapabilities } from '@nextcloud/capabilities'
 
 type FilesStoreMock = ReturnType<typeof useFilesStore> & {
 	getFile: MockedFunction<(id: number) => unknown>
-	selectedFile: { id?: number; uuid?: string; name?: string; status?: number; filesCount?: number } | null
+	selectedFile: { id?: number, uuid?: string, name?: string, status?: number, filesCount?: number } | null
 	removeFilesFromEnvelope?: MockedFunction<(...args: unknown[]) => Promise<unknown>>
 	rename?: MockedFunction<(...args: unknown[]) => Promise<boolean>>
 }
@@ -79,6 +71,7 @@ type EnvelopeFilesListVm = {
 	isTouchDevice: boolean
 	getMaxFileUploads: () => number
 	validateMaxFileUploads: (filesCount: number) => boolean
+	addFileToEnvelope: () => void
 	getPreviewUrl: (file: Partial<EnvelopeFileRecord>) => string | null
 	openFile: (file: EnvelopeFileRecord) => void
 	isSelected: (fileId: number) => boolean
@@ -87,7 +80,7 @@ type EnvelopeFilesListVm = {
 	confirmDeleteSelected: () => Promise<void>
 	onEnvelopeNameChange: (newName: string) => void
 	saveEnvelopeNameDebounced: (newName: string) => Promise<void>
-	onScroll: (event: { target: { scrollTop: number; scrollHeight: number; clientHeight: number } }) => void
+	onScroll: (event: { target: { scrollTop: number, scrollHeight: number, clientHeight: number } }) => void
 	cancelUpload: () => void
 	handleDelete: (file: EnvelopeFileRecord) => void
 	setData?: (values: Record<string, unknown>) => Promise<void>
@@ -142,7 +135,7 @@ describe('EnvelopeFilesList', () => {
 			setData: (values: Record<string, unknown>) => Promise<void>
 		}).setData = async (values: Record<string, unknown>) => {
 			Object.entries(values).forEach(([key, value]) => {
-				;(localWrapper.vm as unknown as Record<string, unknown>)[key] = value
+				(localWrapper.vm as unknown as Record<string, unknown>)[key] = value
 			})
 			await localWrapper.vm.$nextTick()
 		}
@@ -360,6 +353,41 @@ describe('EnvelopeFilesList', () => {
 
 			expect(result).toBe(false)
 			expect(wrapper.vm.errorMessage).toContain('10')
+		})
+	})
+
+	describe('RULE: multipart envelope upload', () => {
+		it('sends two files with matching declared count', async () => {
+			getCapabilitiesMock.mockReturnValue({
+				libresign: {
+					config: {
+						envelope: { 'is-available': true },
+						upload: { 'max-file-uploads': 20 },
+					},
+				},
+			})
+			filesStore.selectedFile = { id: 1, uuid: 'envelope-uuid', status: FILE_STATUS.DRAFT }
+			wrapper = createWrapper()
+			vi.mocked(axios.post).mockResolvedValue({
+				data: { ocs: { data: { files: [], filesCount: 2, message: 'Files added' } } },
+			})
+			const createElementSpy = vi.spyOn(document, 'createElement')
+			wrapper.vm.addFileToEnvelope()
+			const input = createElementSpy.mock.results
+				.find(result => result.value?.type === 'file')?.value as HTMLInputElement
+			expect(input).toBeDefined()
+			Object.defineProperty(input, 'files', {
+				value: [
+					new File(['a'], 'one.pdf', { type: 'application/pdf' }),
+					new File(['b'], 'two.pdf', { type: 'application/pdf' }),
+				],
+				configurable: true,
+			})
+			await input.onchange?.({ target: input } as unknown as Event)
+			const multipart = vi.mocked(axios.post).mock.calls[0][1] as FormData
+			expect(multipart.get('expectedFilesCount')).toBe('2')
+			expect(multipart.getAll('files[]')).toHaveLength(2)
+			createElementSpy.mockRestore()
 		})
 	})
 

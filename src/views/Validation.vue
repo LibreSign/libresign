@@ -19,13 +19,14 @@
 				</div>
 				<div v-else-if="!hasInfo" class="infor-container">
 					<div class="section">
-						<!-- TRANSLATORS: "Validate" here is a technical process: checking the cryptographic integrity of the signatures, the certificate chain and revocation status. It does NOT mean approving or authorizing something. Choose a word in your language that conveys "to check" or "to verify", not "to approve" or "to authorize". -->
+						<!-- TRANSLATORS "Validate" here is a technical process: checking the cryptographic integrity of the signatures, the certificate chain and revocation status. It does NOT mean approving or authorizing something. Choose a word in your language that conveys "to check" or "to verify", not "to approve" or "to authorize". -->
 						<h1>{{ t('libresign', 'Validate signature') }}</h1>
 						<NcNoteCard v-if="validationErrorMessage" type="error">
 							{{ validationErrorMessage }}
 						</NcNoteCard>
-						<!-- TRANSLATORS: Same meaning as the previous string: technical process of checking cryptographic integrity of signatures, NOT an approval. -->
-						<div class="upload-dropzone"
+						<!-- TRANSLATORS Same meaning as the previous string: technical process of checking cryptographic integrity of signatures, NOT an approval. -->
+						<div
+							class="upload-dropzone"
 							:class="{ 'upload-dropzone--dragover': isDraggingOver }"
 							@dragover.prevent="handleDragOver"
 							@dragleave.prevent="handleDragLeave"
@@ -53,22 +54,29 @@
 								</NcActionButton>
 							</NcActions>
 						</div>
-						<!-- TRANSLATORS: Same meaning as the first string in this section: technical process of checking cryptographic integrity of signatures, NOT an approval. -->
-						<NcDialog v-if="getUUID" :name="t('libresign', 'Validate signature')" is-form
+						<!-- TRANSLATORS Same meaning as the first string in this section: technical process of checking cryptographic integrity of signatures, NOT an approval. -->
+						<NcDialog
+							v-if="getUUID"
+							:name="t('libresign', 'Validate signature')"
+							is-form
 							@closing="getUUID = false">
-							<!-- TRANSLATORS: Same meaning as the previous string: technical process of checking cryptographic integrity of signatures, NOT an approval. -->
+							<!-- TRANSLATORS Same meaning as the previous string: technical process of checking cryptographic integrity of signatures, NOT an approval. -->
 							<h1>{{ t('libresign', 'Validate signature') }}</h1>
-							<NcTextField v-model="uuidToValidate"
+							<NcTextField
+								v-model="uuidToValidate"
 								autofocus
 								:label="t('libresign', 'Enter the ID or UUID of the document to validate.')"
-								:helper-text="helperTextValidation" :error="!!uuidToValidate && !canValidate" />
+								:helper-text="helperTextValidation"
+								:error="!!uuidToValidate && !canValidate" />
 							<template #actions>
-								<NcButton variant="primary" :disabled="loading || !canValidate"
+								<NcButton
+									variant="primary"
+									:disabled="loading || !canValidate"
 									@click.prevent="validateAndProceed">
 									<template #icon>
 										<NcLoadingIcon v-if="loading" :size="20" />
 									</template>
-									<!-- TRANSLATORS: "Validation" here is the technical process of checking cryptographic integrity of signatures, NOT an approval or authorization. -->
+									<!-- TRANSLATORS "Validation" here is the technical process of checking cryptographic integrity of signatures, NOT an approval or authorization. -->
 									{{ t('libresign', 'Validation') }}
 								</NcButton>
 							</template>
@@ -90,7 +98,11 @@
 						:document-valid-message="documentValidMessage"
 						:document-valid-type="documentValidType"
 						:is-after-signed="isAfterSigned" />
-					<NcButton v-if="clickedValidate" class="change" variant="primary" @click="goBack()">
+					<NcButton
+						v-if="clickedValidate"
+						class="change"
+						variant="primary"
+						@click="goBack()">
 						<template #icon>
 							<NcIconSvgWrapper :path="mdiArrowLeft" />
 						</template>
@@ -127,14 +139,11 @@ import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
-import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import NcRichText from '@nextcloud/vue/components/NcRichText'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import EnvelopeValidation from '../components/validation/EnvelopeValidation.vue'
 import FileValidation from '../components/validation/FileValidation.vue'
@@ -183,11 +192,11 @@ type RouteState = {
 	query: Record<string, string>
 }
 
-type ValidationRouteName =
-	| 'validation'
-	| 'ValidationFile'
-	| 'ValidationFileExternal'
-	| 'ValidationFileShortUrl'
+type ValidationRouteName
+	= | 'validation'
+		| 'ValidationFile'
+		| 'ValidationFileExternal'
+		| 'ValidationFileShortUrl'
 
 type RouterState = {
 	push: (location: unknown) => void
@@ -508,7 +517,7 @@ function getSignerStatus(status: string) {
 	return statusMap[status] || status
 }
 
-async function validate(id: string, { suppressLoading = false, forceRefresh = false }: { suppressLoading?: boolean; forceRefresh?: boolean } = {}) {
+async function validate(id: string, { suppressLoading = false, forceRefresh = false }: { suppressLoading?: boolean, forceRefresh?: boolean } = {}) {
 	validationErrorMessage.value = null
 	documentValidMessage.value = null
 	if (id === document.value?.uuid && !forceRefresh) {
@@ -524,7 +533,7 @@ async function validate(id: string, { suppressLoading = false, forceRefresh = fa
 	getUUID.value = false
 }
 
-async function validateByUUID(uuid: string, { suppressLoading = false, forceRefresh = false }: { suppressLoading?: boolean; forceRefresh?: boolean } = {}) {
+async function validateByUUID(uuid: string, { suppressLoading = false, forceRefresh = false }: { suppressLoading?: boolean, forceRefresh?: boolean } = {}) {
 	if (!suppressLoading) {
 		loading.value = true
 	}
@@ -549,7 +558,7 @@ async function validateByUUID(uuid: string, { suppressLoading = false, forceRefr
 	}
 }
 
-async function validateByNodeID(nodeId: string, { suppressLoading = false, forceRefresh = false }: { suppressLoading?: boolean; forceRefresh?: boolean } = {}) {
+async function validateByNodeID(nodeId: string, { suppressLoading = false, forceRefresh = false }: { suppressLoading?: boolean, forceRefresh?: boolean } = {}) {
 	if (!suppressLoading) {
 		loading.value = true
 	}
@@ -655,6 +664,11 @@ function getValidityStatusAtSigning(signer: ValidationDisplaySigner) {
 	return 'valid'
 }
 
+function unknownValidationStatusLabel() {
+	// TRANSLATORS Fallback value when the certificate or signature verification result has no label.
+	return t('libresign', 'Unknown')
+}
+
 function getSignatureValidationMessage(signer: ValidationDisplaySigner) {
 	if (!signer.signature_validation) {
 		return t('libresign', 'Signature: Unknown')
@@ -662,7 +676,9 @@ function getSignatureValidationMessage(signer: ValidationDisplaySigner) {
 	if (signer.signature_validation.id === 1) {
 		return t('libresign', 'Document integrity verified')
 	}
-	return t('libresign', 'Signature: {validationStatus}', { validationStatus: signer.signature_validation.label ?? t('libresign', 'Unknown') })
+	const validationStatus = signer.signature_validation.label ?? unknownValidationStatusLabel()
+	// TRANSLATORS {validationStatus} is the result of verifying the document's cryptographic signature.
+	return t('libresign', 'Signature: {validationStatus}', { validationStatus })
 }
 
 function getCertificateTrustMessage(signer: ValidationDisplaySigner) {
@@ -677,7 +693,9 @@ function getCertificateTrustMessage(signer: ValidationDisplaySigner) {
 		return t('libresign', 'Trust Chain: Trusted')
 	}
 
-	return t('libresign', 'Trust chain: {validationStatus}', { validationStatus: signer.certificate_validation.label ?? t('libresign', 'Unknown') })
+	const validationStatus = signer.certificate_validation.label ?? unknownValidationStatusLabel()
+	// TRANSLATORS {validationStatus} is the certificate trust-chain verification result.
+	return t('libresign', 'Trust chain: {validationStatus}', { validationStatus })
 }
 
 function getCrlValidationIconClass(signer: ValidationDisplaySigner) {
@@ -685,9 +703,15 @@ function getCrlValidationIconClass(signer: ValidationDisplaySigner) {
 		return 'icon-default'
 	}
 	const variant = crlStatusMap.value[signer.crl_validation]?.variant
-	if (variant === 'success') { return 'icon-success' }
-	if (variant === 'error') { return 'icon-error' }
-	if (variant === 'warning') { return 'icon-warning' }
+	if (variant === 'success') {
+		return 'icon-success'
+	}
+	if (variant === 'error') {
+		return 'icon-error'
+	}
+	if (variant === 'warning') {
+		return 'icon-warning'
+	}
 	return 'icon-default'
 }
 
@@ -748,15 +772,23 @@ function getModificationStatusVariant(signer: ValidationDisplaySigner): 'success
 
 function getModificationStatusIcon(signer: ValidationDisplaySigner) {
 	const variant = getModificationStatusVariant(signer)
-	if (variant === 'success') { return mdiCheckCircle }
-	if (variant === 'error') { return mdiCancel }
+	if (variant === 'success') {
+		return mdiCheckCircle
+	}
+	if (variant === 'error') {
+		return mdiCancel
+	}
 	return signer.modification_validation ? mdiHelpCircle : null
 }
 
 function getModificationStatusClass(signer: ValidationDisplaySigner) {
 	const variant = getModificationStatusVariant(signer)
-	if (variant === 'success') { return 'icon-success' }
-	if (variant === 'error') { return 'icon-error' }
+	if (variant === 'success') {
+		return 'icon-success'
+	}
+	if (variant === 'error') {
+		return 'icon-error'
+	}
 	return ''
 }
 
@@ -814,8 +846,7 @@ function getDocumentValidationSummary(validationDocument: ValidationDocumentStat
 
 	if (signers.some(signer =>
 		signer.modification_validation?.valid === false
-		|| signer.modification_validation?.status === MODIFICATION_VIOLATION,
-	)) {
+		|| signer.modification_validation?.status === MODIFICATION_VIOLATION)) {
 		return {
 			message: t('libresign', 'The document contains changes that invalidate its certification'),
 			type: 'error',
@@ -824,8 +855,7 @@ function getDocumentValidationSummary(validationDocument: ValidationDocumentStat
 
 	if (signers.some(signer =>
 		signer.document_modification_state === 'invalid_byte_range'
-		|| signer.document_modification_state === 'invalid_eof_boundary',
-	)) {
+		|| signer.document_modification_state === 'invalid_eof_boundary')) {
 		return {
 			message: t('libresign', 'One or more digital signatures are invalid'),
 			type: 'error',
@@ -834,23 +864,19 @@ function getDocumentValidationSummary(validationDocument: ValidationDocumentStat
 
 	if (signers.some(signer =>
 		signer.signature_validation !== undefined
-		&& signer.signature_validation.id !== 1,
-	)) {
+		&& signer.signature_validation.id !== 1)) {
 		return {
 			message: t('libresign', 'One or more digital signatures are invalid'),
 			type: 'error',
 		}
 	}
 
-	const hasDocumentModificationState = signers.some(
-		signer => signer.document_modification_state !== undefined,
-	)
+	const hasDocumentModificationState = signers.some(signer => signer.document_modification_state !== undefined)
 
 	const hasDocumentModificationWarning = hasDocumentModificationState
 		? signers.some(signer =>
 			signer.document_modification_state !== undefined
-			&& signer.document_modification_state !== 'unchanged',
-		)
+			&& signer.document_modification_state !== 'unchanged')
 		: signers.some((signer) => {
 			const modifications = signer.modifications as { modified?: boolean } | undefined
 			return modifications?.modified === true

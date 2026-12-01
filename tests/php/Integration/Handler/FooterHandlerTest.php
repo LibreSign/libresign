@@ -10,6 +10,7 @@ namespace OCA\Libresign\Tests\Integration\Handler;
  */
 
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\FooterHandler;
 use OCA\Libresign\Handler\TemplateVariables;
 use OCA\Libresign\Service\File\Pdf\PdfMetadataExtractor;
@@ -43,7 +44,7 @@ final class FooterHandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->policyService
-			->method('resolveWithStoredRequestOverrides')
+			->method('resolve')
 			->willReturnCallback(function (string $policyKey): ResolvedPolicy {
 				$value = match ($policyKey) {
 					FooterPolicy::KEY => $this->footerPolicyValue,
@@ -84,6 +85,31 @@ final class FooterHandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		return $this->footerHandler;
 	}
 
+	public function testDisabledLegacyFooterDoesNotRenderUnsupportedTemplate(): void {
+		$this->l10n = $this->l10nFactory->get(Application::APP_ID);
+		$this->setFooterPolicy([
+			...FooterPolicyValue::defaults(),
+			'enabled' => false,
+			'customizeFooterTemplate' => true,
+			'footerTemplate' => '{{ range(1, 3) }}',
+		]);
+		$this->assertSame('', $this->getClass()->getFooter([['w' => 595, 'h' => 100]]));
+	}
+
+	public function testExistingUnsupportedFooterReportsHowToRecover(): void {
+		$this->l10n = $this->l10nFactory->get(Application::APP_ID);
+		$this->setFooterPolicy([
+			...FooterPolicyValue::defaults(),
+			'writeQrcodeOnFooter' => false,
+			'customizeFooterTemplate' => true,
+			'footerTemplate' => '{{ range(1, 3) }}',
+		]);
+
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionMessage('footer policy');
+		$this->getClass()->getFooter([['w' => 595, 'h' => 100]]);
+	}
+
 	public function testGetFooterWithoutValidationSite(): void {
 		$this->setFooterPolicy([
 			'enabled' => false,
@@ -99,24 +125,17 @@ final class FooterHandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		$this->assertEmpty($actual);
 	}
 
-	public function testStoredFooterPolicyIsReplayedInsteadOfSubmitted(): void {
-		$storedFooter = FooterPolicyValue::encode(['enabled' => false]);
+	public function testAGivenFooterPolicyIsRenderedAsIsWhateverTheCurrentPolicy(): void {
+		$givenFooter = FooterPolicyValue::encode(['customizeFooterTemplate' => true, 'footerTemplate' => '<p>Given</p>']);
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->policyService->expects($this->never())->method('resolve');
-		$this->policyService
-			->expects($this->once())
-			->method('resolveWithStoredRequestOverrides')
-			->with(FooterPolicy::KEY, [FooterPolicy::KEY => $storedFooter])
-			->willReturn((new ResolvedPolicy())
-				->setPolicyKey(FooterPolicy::KEY)
-				->setEffectiveValue($storedFooter));
 		$this->l10n = $this->l10nFactory->get(Application::APP_ID);
 
-		$actual = $this->getClass()
-			->setStoredRequestPolicyOverrides([FooterPolicy::KEY => $storedFooter])
-			->getEffectiveFooterPolicyAsJson();
+		$footerHandler = $this->getClass()->setPolicyValue($givenFooter);
 
-		$this->assertSame($storedFooter, $actual);
+		$this->assertSame($givenFooter, $footerHandler->getEffectiveFooterPolicyAsJson());
+		$this->assertSame('<p>Given</p>', $footerHandler->getTemplate());
+		$this->assertNotEmpty($footerHandler->setTemplateVar('uuid', 'test-uuid')->getFooter([['w' => 595, 'h' => 842]]));
 	}
 
 	#[DataProvider('dataGetFooterWithSuccess')]

@@ -25,6 +25,7 @@ use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\CORS;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\Attribute\OpenAPI;
 use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\Attribute\UseSession;
 use OCP\AppFramework\Http\DataResponse;
@@ -41,12 +42,13 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type LibresignAccountSettingsUpdateResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignActionMessageResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignConfigValueResponse from \OCA\Libresign\ResponseDefinitions
+ * @psalm-import-type LibresignUserConfigValue from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignCreateToSignResponse from \OCA\Libresign\ResponseDefinitions
- * @psalm-import-type LibresignFile from \OCA\Libresign\ResponseDefinitions
+ * @psalm-import-type LibresignIdDocFile from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignMessageResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignPagination from \OCA\Libresign\ResponseDefinitions
  */
-class AccountController extends AEnvironmentAwareController implements ISignatureUuid {
+class AccountController extends AEnvironmentAwareOCSController implements ISignatureUuid {
 	use LibresignTrait;
 	public function __construct(
 		IRequest $request,
@@ -83,6 +85,7 @@ class AccountController extends AEnvironmentAwareController implements ISignatur
 	#[NoCSRFRequired]
 	#[PublicPage]
 	#[UseSession]
+	#[OpenAPI(tags: ['identity'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/account/create/{uuid}', requirements: ['apiVersion' => '(v1)'])]
 	public function createToSign(string $uuid, string $email, string $password, ?string $signPassword): DataResponse {
 		try {
@@ -139,13 +142,15 @@ class AccountController extends AEnvironmentAwareController implements ISignatur
 	 *
 	 * @param string $signPassword The password that will be used to encrypt the certificate file
 	 *
-	 * @return DataResponse<Http::STATUS_OK, array{}, array{}>|DataResponse<Http::STATUS_UNAUTHORIZED, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{}, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignMessageResponse, array{}>
 	 *
 	 * 200: Settings saved
-	 * 401: Failure to create PFX file
+	 * 422: Invalid data to create the PFX file
+	 * 500: Failure to create PFX file
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
+	#[OpenAPI(tags: ['identity'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/account/signature', requirements: ['apiVersion' => '(v1)'])]
 	public function signatureGenerate(
 		string $signPassword,
@@ -181,7 +186,9 @@ class AccountController extends AEnvironmentAwareController implements ISignatur
 				[
 					'message' => $exception->getMessage()
 				],
-				Http::STATUS_UNAUTHORIZED
+				$exception instanceof LibresignException || $exception instanceof InvalidArgumentException
+					? Http::STATUS_UNPROCESSABLE_ENTITY
+					: Http::STATUS_INTERNAL_SERVER_ERROR,
 			);
 		}
 	}
@@ -200,6 +207,7 @@ class AccountController extends AEnvironmentAwareController implements ISignatur
 	#[CORS]
 	#[NoCSRFRequired]
 	#[PublicPage]
+	#[OpenAPI(tags: ['identity'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/account/me', requirements: ['apiVersion' => '(v1)'])]
 	public function me(): DataResponse {
 		$user = $this->userSession->getUser();
@@ -237,6 +245,7 @@ class AccountController extends AEnvironmentAwareController implements ISignatur
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
+	#[OpenAPI(tags: ['identity'])]
 	#[ApiRoute(verb: 'PATCH', url: '/api/{apiVersion}/account/settings', requirements: ['apiVersion' => '(v1)'])]
 	public function updateSettings(?string $phone = null): DataResponse {
 		try {
@@ -282,7 +291,8 @@ class AccountController extends AEnvironmentAwareController implements ISignatur
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
-	#[ApiRoute(verb: 'delete', url: '/api/{apiVersion}/account/pfx', requirements: ['apiVersion' => '(v1)'])]
+	#[OpenAPI(tags: ['identity'])]
+	#[ApiRoute(verb: 'DELETE', url: '/api/{apiVersion}/account/pfx', requirements: ['apiVersion' => '(v1)'])]
 	public function deletePfx(): DataResponse {
 		$this->accountService->deletePfx($this->userSession->getUser());
 		return new DataResponse(
@@ -304,6 +314,7 @@ class AccountController extends AEnvironmentAwareController implements ISignatur
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
+	#[OpenAPI(tags: ['identity'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/account/pfx', requirements: ['apiVersion' => '(v1)'])]
 	public function uploadPfx(): DataResponse {
 		$file = $this->request->getUploadedFile('file');
@@ -345,6 +356,7 @@ class AccountController extends AEnvironmentAwareController implements ISignatur
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
+	#[OpenAPI(tags: ['identity'])]
 	#[ApiRoute(verb: 'PATCH', url: '/api/{apiVersion}/account/pfx', requirements: ['apiVersion' => '(v1)'])]
 	public function updatePfxPassword($current, $new): DataResponse {
 		try {
@@ -378,6 +390,7 @@ class AccountController extends AEnvironmentAwareController implements ISignatur
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
+	#[OpenAPI(tags: ['identity'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/account/pfx/read', requirements: ['apiVersion' => '(v1)'])]
 	public function readPfxData(string $password): DataResponse {
 		try {
@@ -400,7 +413,7 @@ class AccountController extends AEnvironmentAwareController implements ISignatur
 	 * Set user config value
 	 *
 	 * @param string $key Config key
-	 * @param mixed $value Config value
+	 * @param LibresignUserConfigValue $value Config value as a JSON string, number, boolean, list or nested object. Null is not a storable setting.
 	 * @return DataResponse<Http::STATUS_OK, LibresignConfigValueResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST, LibresignMessageResponse, array{}>
 	 *
 	 * 200: Config updated
@@ -408,20 +421,26 @@ class AccountController extends AEnvironmentAwareController implements ISignatur
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
+	#[OpenAPI(tags: ['identity'])]
 	#[ApiRoute(verb: 'PUT', url: '/api/{apiVersion}/account/config/{key}', requirements: ['apiVersion' => '(v1)'])]
-	public function setConfig(string $key): DataResponse {
+	public function setConfig(string $key, mixed $value): DataResponse {
 		try {
 			$user = $this->userSession->getUser();
 			if (!$user) {
 				throw new \Exception('User not authenticated');
 			}
-			$data = $this->request->getParams();
-			$value = $data['value'] ?? null;
+			if ($value === null) {
+				throw new \InvalidArgumentException('A non-null config value is required.');
+			}
 
 			if (is_bool($value)) {
 				$value = $value ? '1' : '0';
 			} elseif (is_array($value)) {
-				$value = json_encode($value);
+				$value = json_encode($value, JSON_THROW_ON_ERROR);
+			} elseif (is_int($value) || is_float($value)) {
+				$value = (string)$value;
+			} elseif (!is_string($value)) {
+				throw new \InvalidArgumentException('Unsupported configuration value.');
 			}
 
 			$this->userConfig->setValueString($user->getUID(), Application::APP_ID, $key, $value);

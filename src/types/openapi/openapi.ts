@@ -64,7 +64,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Create account to sign a document */
+        /**
+         * Create account to sign a document
+         * @description This endpoint allows CORS requests
+         */
         post: operations["account-create-to-sign"];
         delete?: never;
         options?: never;
@@ -99,6 +102,7 @@ export type paths = {
         /**
          * Who am I
          * @description Validates API access data and returns the authenticated user's data.
+         *     This endpoint allows CORS requests
          */
         get: operations["account-me"];
         put?: never;
@@ -176,6 +180,28 @@ export type paths = {
         /** Set user config value */
         put: operations["account-set-config"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ocs/v2.php/apps/libresign/api/{apiVersion}/sign/direct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign one PDF immediately and return the signed document.
+         * @description The authenticated user must be authorized to request signatures and have the requested account signature method enabled. This endpoint does not accept arbitrary signers, visible fields or remote URLs.
+         *     Uses ordinary Nextcloud application-password authentication and OCS-APIRequest: true. This is a synchronous convenience operation. The caller is responsible for not retrying an uncertain result as a brand-new request: no additional idempotency state is introduced.
+         *     No visible signature elements are requested, but an enabled PDF footer policy may still change the visual presentation of the document.
+         */
+        post: operations["direct_sign-sign-direct"];
         delete?: never;
         options?: never;
         head?: never;
@@ -304,7 +330,7 @@ export type paths = {
         put?: never;
         /**
          * Send a file
-         * @description Send a new file to Nextcloud and return the fileId used to create a signature request. Files must be uploaded as multipart/form-data with field name 'file[]' or 'files[]'.
+         * @description Send a new file to Nextcloud and return the fileId used to create a signature request. File references can be sent as JSON using 'file' (single) or 'files' (list). Binary files use multipart/form-data: 'file' for one file, 'files[]' for several; the legacy 'file[]' field is also accepted. Do not combine these input forms. Multipart clients can send optional expectedFilesCount to reject incomplete batches.
          *     **Note on multiple file uploads:** PHP has a limit on the number of files that can be uploaded in a single request (max_file_uploads directive, default 20). When uploading many files (more than 20), consider uploading them sequentially in multiple requests or use individual file uploads like the Files app does.
          */
         post: operations["file-save"];
@@ -325,7 +351,7 @@ export type paths = {
         put?: never;
         /**
          * Add file to envelope
-         * @description Add one or more files to an existing envelope that is in DRAFT status. Files must be uploaded as multipart/form-data with field name 'files[]'.
+         * @description Add one or more files to an existing envelope that is in DRAFT status. Files must be uploaded as multipart/form-data with field name 'files[]'. Multipart clients can send optional expectedFilesCount to reject incomplete batches.
          */
         post: operations["file-add-file-to-envelope"];
         delete?: never;
@@ -431,11 +457,7 @@ export type paths = {
          */
         get: operations["footer_template-get-footer-template"];
         put?: never;
-        /**
-         * Save footer template and render preview
-         * @description Saves the footer template and returns the rendered PDF preview.
-         */
-        post: operations["footer_template-save-footer-template"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -489,6 +511,23 @@ export type paths = {
         post?: never;
         /** Delete file from account */
         delete: operations["id_docs-delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ocs/v2.php/apps/libresign/api/{apiVersion}/id-docs/{nodeId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a submitted identification document, preserving the decision for audit. */
+        post: operations["id_docs-reject"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -559,6 +598,23 @@ export type paths = {
         put?: never;
         /** Notify a signer of a file */
         post: operations["notify-signer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ocs/v2.php/apps/libresign/api/{apiVersion}/notify/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the status of one manual reminder, including each channel. */
+        get: operations["notify-status"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -814,7 +870,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Sign a file using file UUID */
+        /**
+         * Sign a file using file UUID
+         * @description Identification-document approvals use the query string ?idDocApproval=true. The signer middleware resolves that query before the controller runs.
+         */
         post: operations["sign_file-sign-by-signer-uuid"];
         delete?: never;
         options?: never;
@@ -882,7 +941,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Get code to sign the document using UUID */
+        /**
+         * Get code to sign the document using UUID
+         * @description For identification-document approvals the frontend sends ?idDocApproval=true in the URL query. Nextcloud also accepts the same flag in the JSON body. The signer middleware reads the combined request parameters.
+         */
         post: operations["sign_file-request-code-by-signer-uuid"];
         delete?: never;
         options?: never;
@@ -919,6 +981,26 @@ export type paths = {
         put?: never;
         /** Create signature element */
         post: operations["signature_elements-create-signature-element"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ocs/v2.php/apps/libresign/api/{apiVersion}/signature/elements/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use the saved signature elements of a signer identified by email
+         * @description The saved elements are copied into the current signing session only after the signer satisfies the confirm method configured for the Email identification factor.
+         */
+        post: operations["signature_elements-use-saved-signature-elements"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1128,7 +1210,7 @@ export type components = {
             /** Format: int64 */
             id: number;
             /** Format: int64 */
-            nodeId: number;
+            nodeId: number | null;
             uuid: string;
             name: string;
             /** Format: int64 */
@@ -1143,6 +1225,7 @@ export type components = {
             docmdpLevel: number;
             /** @enum {string} */
             signatureFlow: "none" | "parallel" | "ordered_numeric";
+            policySnapshotFrozen: boolean;
             visibleElements: components["schemas"]["VisibleElement"][];
             signers: components["schemas"]["SignerDetail"][];
             /** Format: int64 */
@@ -1215,39 +1298,6 @@ export type components = {
         ErrorsResponse: {
             errors: components["schemas"]["ErrorItem"][];
         };
-        File: {
-            account: {
-                userId: string;
-                displayName: string;
-            };
-            file_type: {
-                type: string;
-                name: string;
-                description: string | null;
-            };
-            created_at: string;
-            file: {
-                name: string;
-                /**
-                 * Format: int64
-                 * @enum {integer}
-                 */
-                status: 0 | 1 | 2 | 3 | 4 | 6;
-                statusText: string;
-                created_at: string;
-                file: {
-                    type: string;
-                    /** Format: int64 */
-                    nodeId: number;
-                    /** Format: int64 */
-                    signedNodeId: number;
-                    url: string;
-                };
-                callback: string | null;
-                uuid: string;
-                signers: components["schemas"]["SignerDetail"][];
-            };
-        };
         FileElementIdResponse: {
             /** Format: int64 */
             fileElementId: number;
@@ -1300,6 +1350,7 @@ export type components = {
             docmdpLevel: number;
             /** @enum {string} */
             signatureFlow: "none" | "parallel" | "ordered_numeric";
+            policySnapshotFrozen: boolean;
             /** Format: int64 */
             signersCount: number;
             signers: components["schemas"]["SignerSummary"][];
@@ -1357,14 +1408,51 @@ export type components = {
             /** @enum {string} */
             scope: "group";
             targetId: string;
-            value: components["schemas"]["EffectivePolicyValue"];
-            effectiveValue?: components["schemas"]["EffectivePolicyValue"];
+            value: components["schemas"]["EffectivePolicyValue"] | null;
+            effectiveValue?: components["schemas"]["EffectivePolicyValue"] | null;
             allowChildOverride: boolean;
             visibleToChild: boolean;
             allowedValues: components["schemas"]["EffectivePolicyValue"][];
             deletableByCurrentActor: boolean;
         };
         GroupPolicyWriteResponse: components["schemas"]["MessageResponse"] & components["schemas"]["GroupPolicyResponse"];
+        IdDocFile: {
+            account: {
+                userId: string;
+                displayName: string;
+            };
+            file_type: {
+                type: string;
+                name: string;
+                description: string | null;
+            };
+            created_at: string;
+            rejection: {
+                reason: string;
+                at: string;
+                by?: string;
+            } | null;
+            file: {
+                name: string;
+                /**
+                 * Format: int64
+                 * @enum {integer}
+                 */
+                status: 0 | 1 | 2 | 3 | 4 | 6;
+                statusText: string;
+                created_at: string;
+                file: {
+                    type: string;
+                    /** Format: int64 */
+                    nodeId: number;
+                    /** Format: int64 */
+                    signedNodeId: number;
+                    url: string;
+                };
+                uuid: string;
+                signers: components["schemas"]["SignerDetail"][];
+            };
+        };
         IdDocs: {
             file: components["schemas"]["NewFile"];
             name?: string;
@@ -1372,17 +1460,17 @@ export type components = {
         };
         IdDocsApprovalListResponse: {
             pagination: components["schemas"]["Pagination"];
-            data: components["schemas"]["File"][];
+            data: components["schemas"]["IdDocFile"][];
         };
         IdDocsListResponse: {
             pagination: components["schemas"]["Pagination"];
-            data: components["schemas"]["File"][];
+            data: components["schemas"]["IdDocFile"][];
         };
         IdDocsUploadErrorResponse: {
             /** Format: int64 */
             file: number | null;
-            /** @enum {string|null} */
-            type: "info" | "warning" | "danger" | null;
+            /** @enum {string} */
+            type: "info" | "warning" | "danger";
             message: string;
         };
         IdentifyAccount: {
@@ -1445,6 +1533,15 @@ export type components = {
             participantRole?: components["schemas"]["ParticipantRole"];
             deviceGeolocationRequired?: boolean;
         };
+        NotificationStatusResponse: {
+            /** @enum {string} */
+            status: "processing" | "completed" | "attention_required" | "not_found";
+            complete: boolean;
+            channels: {
+                channel: string;
+                state: string;
+            }[];
+        };
         Notify: {
             /** Format: int64 */
             date: number;
@@ -1470,6 +1567,11 @@ export type components = {
         };
         /** @enum {string} */
         ParticipantRole: "signer" | "observer";
+        PolicyActiveContext: {
+            /** @enum {string} */
+            type: "group";
+            id: string;
+        };
         /** @enum {string} */
         PolicyScope: "system" | "group" | "user";
         PolicySnapshotBooleanEntry: {
@@ -1549,6 +1651,9 @@ export type components = {
         PolicySnapshotSignerIpGeolocationValue: {
             mode: components["schemas"]["SignerIpGeolocationPolicyMode"];
         };
+        PolicyValueMap: {
+            [key: string]: components["schemas"]["EffectivePolicyValue"];
+        };
         ProgressError: {
             message: string;
             /** Format: int64 */
@@ -1606,9 +1711,44 @@ export type components = {
         PublicCapabilities: {
             libresign?: components["schemas"]["Capabilities"];
         };
+        RequestPolicy: {
+            overrides?: components["schemas"]["RequestPolicyOverrides"];
+            activeContext?: components["schemas"]["PolicyActiveContext"];
+        };
+        RequestPolicyOverrides: {
+            [key: string]: components["schemas"]["EffectivePolicyValue"] | components["schemas"]["EffectivePolicyValue"][];
+        };
         RequestedBy: {
             userId: string;
             displayName: string | null;
+        };
+        SavedSignatureElement: {
+            /** @enum {string} */
+            type?: "signature" | "initial" | "date" | "datetime" | "text";
+            /** Format: int64 */
+            elementId?: number;
+            /** Format: int64 */
+            nodeId?: number;
+            starred?: boolean;
+            file?: components["schemas"]["SavedSignatureFile"];
+            coordinates?: components["schemas"]["Coordinate"];
+        };
+        SavedSignatureFile: {
+            base64?: string;
+            url?: string;
+        };
+        SessionElement: {
+            type: string;
+            file: {
+                url: string;
+                /** Format: int64 */
+                nodeId: number;
+            };
+            starred: boolean;
+            createdAt: string;
+        };
+        SessionElementsResponse: {
+            elements: components["schemas"]["SessionElement"][];
         };
         Settings: {
             canSign: boolean;
@@ -1631,6 +1771,8 @@ export type components = {
             message?: string;
             file?: components["schemas"]["FileUuidReference"];
             job?: components["schemas"]["SigningJob"];
+            /** @enum {string} */
+            signatureSaveStatus?: "saved" | "failed";
         };
         SignatureMethod: {
             enabled: boolean;
@@ -1775,6 +1917,12 @@ export type components = {
             statusText: string;
             participantRole?: components["schemas"]["ParticipantRole"];
         };
+        SigningElement: {
+            /** Format: int64 */
+            documentElementId: number;
+            /** Format: int64 */
+            profileNodeId?: number;
+        };
         SigningJob: {
             /** @enum {string} */
             status: "SIGNING_IN_PROGRESS";
@@ -1790,6 +1938,9 @@ export type components = {
                 [key: string]: components["schemas"]["UserPolicyState"];
             };
         };
+        UserConfigValue: string | boolean | number | Record<string, never>[] | {
+            [key: string]: Record<string, never>;
+        };
         UserElement: {
             /** Format: int64 */
             id: number;
@@ -1804,11 +1955,11 @@ export type components = {
             createdAt: string;
         };
         UserElementsMessageResponse: {
-            elements: components["schemas"]["UserElement"][];
+            elements: (components["schemas"]["UserElement"] | components["schemas"]["SessionElement"])[];
             message: string;
         };
         UserElementsResponse: {
-            elements: components["schemas"]["UserElement"][];
+            elements: (components["schemas"]["UserElement"] | components["schemas"]["SessionElement"])[];
         };
         UserPolicyResponse: {
             policy: components["schemas"]["UserPolicyState"];
@@ -1818,7 +1969,7 @@ export type components = {
             /** @enum {string} */
             scope: "user_policy";
             targetId: string;
-            value: components["schemas"]["EffectivePolicyValue"];
+            value: components["schemas"]["EffectivePolicyValue"] | null;
             allowChildOverride: boolean;
         };
         UserPolicyWriteResponse: components["schemas"]["MessageResponse"] & components["schemas"]["UserPolicyResponse"];
@@ -1862,7 +2013,7 @@ export type components = {
             status: number;
             statusText: string;
             /** Format: int64 */
-            nodeId: number;
+            nodeId: number | null;
             /** Format: int64 */
             totalPages?: number;
             /** Format: int64 */
@@ -1887,11 +2038,12 @@ export type components = {
             status: 0 | 1 | 2 | 3 | 4 | 6;
             statusText: string;
             /** Format: int64 */
-            nodeId: number;
+            nodeId: number | null;
             /** @enum {string} */
             nodeType: "file" | "envelope";
             /** @enum {string} */
             signatureFlow: "none" | "parallel" | "ordered_numeric";
+            policySnapshotFrozen?: boolean;
             /** Format: int64 */
             docmdpLevel: number;
             /** Format: int64 */
@@ -2002,7 +2154,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": string;
+                    "application/pkix-crl": string;
                 };
             };
             /** @description Failed to generate CRL */
@@ -2140,8 +2292,36 @@ export interface operations {
                     };
                 };
             };
-            /** @description Failure to create PFX file */
+            /** @description Current user is not logged in */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Invalid data to create the PFX file */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Failure to create PFX file */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2215,7 +2395,10 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    /** @description the phone number to be defined. If null will remove the phone number */
+                    /**
+                     * @description the phone number to be defined. If null will remove the phone number
+                     * @default null
+                     */
                     phone?: string | null;
                 };
             };
@@ -2231,6 +2414,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["AccountSettingsUpdateResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
                         };
                     };
                 };
@@ -2293,6 +2490,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
         };
     };
     "account-delete-pfx": {
@@ -2319,6 +2530,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["MessageResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
                         };
                     };
                 };
@@ -2376,6 +2601,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
         };
     };
     "account-read-pfx-data": {
@@ -2427,6 +2666,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
         };
     };
     "account-set-config": {
@@ -2443,7 +2696,14 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Config value as a JSON string, number, boolean, list or nested object. Null is not a storable setting. */
+                    value: components["schemas"]["UserConfigValue"];
+                };
+            };
+        };
         responses: {
             /** @description Config updated */
             200: {
@@ -2473,17 +2733,196 @@ export interface operations {
                     };
                 };
             };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    "direct_sign-sign-direct": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required to be true for the API request to pass */
+                "OCS-APIRequest": boolean;
+            };
+            path: {
+                apiVersion: "v1";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description One PDF: exactly one of base64, nodeId or path */
+                    file: {
+                        base64?: string;
+                        nodeId?: number | string;
+                        path?: string;
+                    };
+                    /** @description PDF filename ending in .pdf */
+                    name: string;
+                    /**
+                     * @description Account signature method
+                     * @default clickToSign
+                     * @enum {string}
+                     */
+                    method?: "clickToSign" | "password";
+                    /**
+                     * @description Token or certificate password if required by method
+                     * @default
+                     */
+                    token?: string;
+                    /**
+                     * @description Optional request file settings
+                     * @default {}
+                     */
+                    settings?: {
+                        folderName?: string;
+                        path?: string;
+                        separator?: string;
+                        folderPatterns?: {
+                            name: string;
+                            setting?: string;
+                        };
+                        /** Format: int64 */
+                        envelopeFolderId?: number;
+                    };
+                    /**
+                     * @description Authorized request-level policy overrides
+                     * @default null
+                     */
+                    policy?: {
+                        [key: string]: Record<string, never>;
+                    } | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Signed PDF document */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Invalid direct-sign payload */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: {
+                                message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Account signing not permitted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: {
+                                message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Signing not completed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: {
+                                message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Signing validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: {
+                                message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Unexpected signing failure */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: {
+                                message: string;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "file-validate-uuid": {
         parameters: {
             query?: {
                 /** @description Whether to include visible elements in the response */
-                showVisibleElements?: 0 | 1;
+                showVisibleElements?: boolean;
                 /** @description Whether to include validation messages in the response */
-                showMessages?: 0 | 1;
+                showMessages?: boolean;
                 /** @description Whether to include the file payload in the response */
-                showValidateFile?: 0 | 1;
+                showValidateFile?: boolean;
             };
             header: {
                 /** @description Required to be true for the API request to pass */
@@ -2532,11 +2971,11 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Whether to include visible elements in the response */
-                showVisibleElements?: 0 | 1;
+                showVisibleElements?: boolean;
                 /** @description Whether to include validation messages in the response */
-                showMessages?: 0 | 1;
+                showMessages?: boolean;
                 /** @description Whether to include the file payload in the response */
-                showValidateFile?: 0 | 1;
+                showValidateFile?: boolean;
             };
             header: {
                 /** @description Required to be true for the API request to pass */
@@ -2679,7 +3118,7 @@ export interface operations {
                 /** @description Filter files by parent envelope file ID */
                 parentFileId?: number | null;
                 /** @description Whether to return the detailed payload instead of the lightweight summary payload */
-                details?: 0 | 1;
+                details?: boolean;
             };
             header: {
                 /** @description Required to be true for the API request to pass */
@@ -2706,6 +3145,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
         };
     };
     "file-get-thumbnail": {
@@ -2716,13 +3169,13 @@ export interface operations {
                 /** @description Height of generated file */
                 y?: number;
                 /** @description Crop, boolean value, default false */
-                a?: 0 | 1;
+                a?: boolean;
                 /** @description Force to generate a new thumbnail */
-                forceIcon?: 0 | 1;
+                forceIcon?: boolean;
                 /** @description To force a given mimetype for the file */
                 mode?: string;
                 /** @description If we have no preview enabled, we can redirect to the mime icon if any */
-                mimeFallback?: 0 | 1;
+                mimeFallback?: boolean;
             };
             header: {
                 /** @description Required to be true for the API request to pass */
@@ -2756,6 +3209,20 @@ export interface operations {
             };
             /** @description Bad request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2806,13 +3273,13 @@ export interface operations {
                 /** @description Height of generated file */
                 y?: number;
                 /** @description Crop, boolean value, default false */
-                a?: 0 | 1;
+                a?: boolean;
                 /** @description Force to generate a new thumbnail */
-                forceIcon?: 0 | 1;
+                forceIcon?: boolean;
                 /** @description To force a given mimetype for the file */
                 mode?: string;
                 /** @description If we have no preview enabled, we can redirect to the mime icon if any */
-                mimeFallback?: 0 | 1;
+                mimeFallback?: boolean;
             };
             header: {
                 /** @description Required to be true for the API request to pass */
@@ -2846,6 +3313,20 @@ export interface operations {
             };
             /** @description Bad request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2941,6 +3422,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
             /** @description Failed to save data */
             422: {
                 headers: {
@@ -2950,7 +3445,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["MessageResponse"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
                         };
                     };
                 };
@@ -3001,6 +3496,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
             /** @description Envelope not found */
             404: {
                 headers: {
@@ -3024,7 +3533,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["MessageResponse"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
                         };
                     };
                 };
@@ -3035,7 +3544,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Whether to delete the physical file from Nextcloud (default: true) */
-                deleteFile?: 0 | 1;
+                deleteFile?: boolean;
             };
             header: {
                 /** @description Required to be true for the API request to pass */
@@ -3064,7 +3573,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Failed */
+            /** @description Current user is not logged in */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -3073,7 +3582,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["MessageResponse"];
+                            data: unknown;
                         };
                     };
                 };
@@ -3087,7 +3596,21 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["ActionErrorResponse"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Unexpected failure */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"];
                         };
                     };
                 };
@@ -3119,11 +3642,13 @@ export interface operations {
                     /**
                      * Format: int64
                      * @description ID of visible element. Each element has an ID that is returned on validation endpoints.
+                     * @default null
                      */
                     elementId?: number | null;
                     /**
                      * Format: int64
                      * @description LibreSign file ID that owns the visible element
+                     * @default null
                      */
                     fileId?: number | null;
                     /**
@@ -3155,6 +3680,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["FileElementIdResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
                         };
                     };
                 };
@@ -3195,6 +3734,20 @@ export interface operations {
         responses: {
             /** @description OK */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3250,6 +3803,7 @@ export interface operations {
                     /**
                      * Format: int64
                      * @description LibreSign file ID that owns the visible element
+                     * @default null
                      */
                     fileId?: number | null;
                     /**
@@ -3281,6 +3835,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["FileElementIdResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
                         };
                     };
                 };
@@ -3378,8 +3946,8 @@ export interface operations {
                     };
                 };
             };
-            /** @description Forbidden */
-            403: {
+            /** @description Current user is not logged in */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3387,68 +3955,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["ErrorResponse"];
-                        };
-                    };
-                };
-            };
-        };
-    };
-    "footer_template-save-footer-template": {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Required to be true for the API request to pass */
-                "OCS-APIRequest": boolean;
-            };
-            path: {
-                apiVersion: "v1";
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    /**
-                     * @description The Twig template to save (empty to reset to default)
-                     * @default
-                     */
-                    template?: string;
-                    /**
-                     * Format: int64
-                     * @description Width of preview in points (default: 595 - A4 width)
-                     * @default 595
-                     */
-                    width?: number;
-                    /**
-                     * Format: int64
-                     * @description Height of preview in points (default: 50)
-                     * @default 50
-                     */
-                    height?: number;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-            /** @description Bad request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        ocs: {
-                            meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["ErrorResponse"];
+                            data: unknown;
                         };
                     };
                 };
@@ -3501,7 +4008,10 @@ export interface operations {
                      * @default 50
                      */
                     height?: number;
-                    /** @description Whether to force QR code rendering in footer preview (null uses policy) */
+                    /**
+                     * @description Whether to force QR code rendering in footer preview (null uses policy)
+                     * @default null
+                     */
                     writeQrcodeOnFooter?: boolean | null;
                 };
             };
@@ -3526,6 +4036,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["ErrorResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
                         };
                     };
                 };
@@ -3559,6 +4083,8 @@ export interface operations {
                 length?: number | null;
             };
             header: {
+                /** @description The UUID of the sign request, used to identify the request */
+                "libresign-sign-request-uuid"?: string;
                 /** @description Required to be true for the API request to pass */
                 "OCS-APIRequest": boolean;
             };
@@ -3603,6 +4129,8 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
+                /** @description The UUID of the sign request, used to identify the request */
+                "libresign-sign-request-uuid"?: string;
                 /** @description Required to be true for the API request to pass */
                 "OCS-APIRequest": boolean;
             };
@@ -3657,6 +4185,8 @@ export interface operations {
                 uuid?: string | null;
             };
             header: {
+                /** @description The UUID of the sign request, used to identify the request */
+                "libresign-sign-request-uuid"?: string;
                 /** @description Required to be true for the API request to pass */
                 "OCS-APIRequest": boolean;
             };
@@ -3693,6 +4223,89 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["MessagesResponse"];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    "id_docs-reject": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required to be true for the API request to pass */
+                "OCS-APIRequest": boolean;
+            };
+            path: {
+                apiVersion: "v1";
+                /** @description ID of the submitted identification document node. */
+                nodeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Reason supplied by the authorized approver. */
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Rejection recorded; notification queued if the signer has a supported delivery channel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: {
+                                rejected: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Invalid reason, unauthorized reviewer, or document already reviewed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Failed to process the rejection due to an unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"];
                         };
                     };
                 };
@@ -3736,6 +4349,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["IdDocsApprovalListResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
                         };
                     };
                 };
@@ -3793,6 +4420,34 @@ export interface operations {
                     };
                 };
             };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description User is not allowed to request signatures */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
         };
     };
     "notify-signers": {
@@ -3823,7 +4478,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description Request processed */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3837,8 +4492,50 @@ export interface operations {
                     };
                 };
             };
-            /** @description Unauthorized */
+            /** @description Current user is not logged in */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Request cannot be processed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["DangerMessagesResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Transport did not confirm submission */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3878,11 +4575,16 @@ export interface operations {
                      * @description The sign request id
                      */
                     signRequestId: number;
+                    /**
+                     * @description Optional random idempotency key (32 lowercase hex characters)
+                     * @default null
+                     */
+                    requestId?: string | null;
                 };
             };
         };
         responses: {
-            /** @description OK */
+            /** @description Request processed */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3896,7 +4598,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Unauthorized */
+            /** @description Current user is not logged in */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -3905,7 +4607,100 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Request cannot be processed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["DangerMessagesResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Transport did not confirm submission */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["DangerMessagesResponse"];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    "notify-status": {
+        parameters: {
+            query: {
+                /** @description The LibreSign file ID */
+                fileId: number;
+                /** @description The sign request ID */
+                signRequestId: number;
+                /** @description The random idempotency key used in the POST request */
+                requestId: string;
+            };
+            header: {
+                /** @description Required to be true for the API request to pass */
+                "OCS-APIRequest": boolean;
+            };
+            path: {
+                apiVersion: "v1";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current notification states */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["NotificationStatusResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
                         };
                     };
                 };
@@ -3949,6 +4744,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
         };
     };
     "policy-effective": {
@@ -3975,6 +4784,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["EffectivePoliciesResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
                         };
                     };
                 };
@@ -4013,6 +4836,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
             /** @description Forbidden */
             403: {
                 headers: {
@@ -4045,13 +4882,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     /** @description Policy value to persist for the group. */
-                    value?: (boolean | number | string | {
-                        [key: string]: Record<string, never>;
-                    }) | null;
+                    value: components["schemas"]["EffectivePolicyValue"];
                     /**
                      * @description Whether users and requests below this group may override the group default.
                      * @default false
@@ -4085,6 +4920,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["ErrorResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
                         };
                     };
                 };
@@ -4151,6 +5000,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
             /** @description Forbidden */
             403: {
                 headers: {
@@ -4199,6 +5062,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
         };
     };
     "policy-get-user-policy-for-user": {
@@ -4229,6 +5106,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["UserPolicyResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
                         };
                     };
                 };
@@ -4265,13 +5156,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     /** @description Policy value to persist as assigned target user policy. */
-                    value?: (boolean | number | string | {
-                        [key: string]: Record<string, never>;
-                    }) | null;
+                    value: components["schemas"]["EffectivePolicyValue"];
                     /**
                      * @description Whether the target user may still override the assigned value in personal preferences.
                      * @default false
@@ -4305,6 +5194,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["ErrorResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
                         };
                     };
                 };
@@ -4371,6 +5274,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
             /** @description Forbidden */
             403: {
                 headers: {
@@ -4419,6 +5336,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
         };
     };
     "policy-set-group-compound": {
@@ -4442,13 +5373,9 @@ export interface operations {
                 "application/json": {
                     /**
                      * @description Values to persist for the group, keyed by policy identifier.
-                     * @default {}
+                     * @default []
                      */
-                    values?: {
-                        [key: string]: (boolean | number | string | {
-                            [key: string]: Record<string, never>;
-                        }) | null;
-                    };
+                    values?: components["schemas"]["PolicyValueMap"];
                     /**
                      * @description Whether users and requests below this group may override each saved value, keyed by policy identifier.
                      * @default {}
@@ -4488,6 +5415,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
             /** @description Forbidden */
             403: {
                 headers: {
@@ -4523,13 +5464,9 @@ export interface operations {
                 "application/json": {
                     /**
                      * @description Values to persist as the current user's defaults, keyed by policy identifier.
-                     * @default {}
+                     * @default []
                      */
-                    values?: {
-                        [key: string]: (boolean | number | string | {
-                            [key: string]: Record<string, never>;
-                        }) | null;
-                    };
+                    values?: components["schemas"]["PolicyValueMap"];
                 };
             };
         };
@@ -4562,6 +5499,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
         };
     };
     "policy-set-user-policy-for-user-compound": {
@@ -4585,13 +5536,9 @@ export interface operations {
                 "application/json": {
                     /**
                      * @description Values to persist for the target user, keyed by policy identifier.
-                     * @default {}
+                     * @default []
                      */
-                    values?: {
-                        [key: string]: (boolean | number | string | {
-                            [key: string]: Record<string, never>;
-                        }) | null;
-                    };
+                    values?: components["schemas"]["PolicyValueMap"];
                     /**
                      * @description Whether the target user may still override each assigned value, keyed by policy identifier.
                      * @default {}
@@ -4631,6 +5578,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
             /** @description Forbidden */
             403: {
                 headers: {
@@ -4661,13 +5622,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     /** @description Policy value to persist as the current user's default. */
-                    value?: (boolean | number | string | {
-                        [key: string]: Record<string, never>;
-                    }) | null;
+                    value: components["schemas"]["EffectivePolicyValue"];
                 };
             };
         };
@@ -4696,6 +5655,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["ErrorResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
                         };
                     };
                 };
@@ -4746,6 +5719,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
         };
     };
     "request_signature-request-signature": {
@@ -4788,18 +5775,17 @@ export interface operations {
                      * @default []
                      */
                     files?: components["schemas"]["NewFile"][];
-                    /** @description URL that will receive a POST after the document is signed */
-                    callback?: string | null;
                     /**
                      * Format: int64
                      * @description Numeric code of status * 0 - no signers * 1 - signed * 2 - pending
                      * @default 1
                      */
                     status?: number | null;
-                    /** @description Structured policy payload with request-level overrides and active context. */
-                    policy?: {
-                        [key: string]: Record<string, never>;
-                    } | null;
+                    /**
+                     * @description Structured policy payload with request-level overrides and active context.
+                     * @default null
+                     */
+                    policy?: components["schemas"]["RequestPolicy"] | null;
                 };
             };
         };
@@ -4814,6 +5800,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["DetailedFileResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
                         };
                     };
                 };
@@ -4854,22 +5854,36 @@ export interface operations {
                      * @default []
                      */
                     signers?: components["schemas"]["NewSigner"][] | null;
-                    /** @description UUID of sign request. The signer UUID is what the person receives via email when asked to sign. This is not the file UUID. */
+                    /**
+                     * @description UUID of sign request. The signer UUID is what the person receives via email when asked to sign. This is not the file UUID.
+                     * @default null
+                     */
                     uuid?: string | null;
-                    /** @description Visible elements on document */
+                    /**
+                     * @description Visible elements on document
+                     * @default null
+                     */
                     visibleElements?: components["schemas"]["VisibleElement"][] | null;
-                    /** @description File object. Supports nodeId (a non-negative integer or its canonical decimal string), url, base64 or path when creating a new request. */
-                    file?: components["schemas"]["NewFile"];
+                    /**
+                     * @description File object. Supports nodeId (a non-negative integer or its canonical decimal string), url, base64 or path when creating a new request.
+                     * @default null
+                     */
+                    file?: components["schemas"]["NewFile"] | null;
                     /**
                      * Format: int64
                      * @description Numeric code of status * 0 - no signers * 1 - signed * 2 - pending
+                     * @default null
                      */
                     status?: number | null;
-                    /** @description Structured policy payload with request-level overrides and active context. */
-                    policy?: {
-                        [key: string]: Record<string, never>;
-                    } | null;
-                    /** @description The name of file to sign */
+                    /**
+                     * @description Structured policy payload with request-level overrides and active context.
+                     * @default null
+                     */
+                    policy?: components["schemas"]["RequestPolicy"] | null;
+                    /**
+                     * @description The name of file to sign
+                     * @default null
+                     */
                     name?: string | null;
                     /**
                      * @description Settings to define how and where the file should be stored
@@ -4895,6 +5909,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["DetailedFileResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
                         };
                     };
                 };
@@ -4947,7 +5975,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Failed */
+            /** @description Current user is not logged in */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -4956,7 +5984,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["MessageResponse"];
+                            data: unknown;
                         };
                     };
                 };
@@ -4970,7 +5998,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["ActionErrorResponse"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
                         };
                     };
                 };
@@ -4998,11 +6026,9 @@ export interface operations {
                     method: string;
                     /**
                      * @description List of visible elements
-                     * @default {}
+                     * @default []
                      */
-                    elements?: {
-                        [key: string]: Record<string, never>;
-                    };
+                    elements?: components["schemas"]["SigningElement"][];
                     /**
                      * @description Identify value
                      * @default
@@ -5019,12 +6045,10 @@ export interface operations {
                      */
                     async?: boolean;
                     /**
-                     * @description Device-reported geolocation metadata submitted by the signing client
-                     * @default {}
+                     * @description Optional device geolocation, omitted when absent; legacy [] is accepted
+                     * @default null
                      */
-                    deviceGeolocation?: {
-                        [key: string]: Record<string, never>;
-                    };
+                    deviceGeolocation?: components["schemas"]["SignerDeviceGeolocation"] | null;
                 };
             };
         };
@@ -5089,7 +6113,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Failed */
+            /** @description Current user is not logged in */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -5098,7 +6122,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["MessageResponse"];
+                            data: unknown;
                         };
                     };
                 };
@@ -5112,7 +6136,21 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["ActionErrorResponse"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Unexpected failure */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"];
                         };
                     };
                 };
@@ -5140,11 +6178,9 @@ export interface operations {
                     method: string;
                     /**
                      * @description List of visible elements
-                     * @default {}
+                     * @default []
                      */
-                    elements?: {
-                        [key: string]: Record<string, never>;
-                    };
+                    elements?: components["schemas"]["SigningElement"][];
                     /**
                      * @description Identify value
                      * @default
@@ -5161,12 +6197,15 @@ export interface operations {
                      */
                     async?: boolean;
                     /**
-                     * @description Device-reported geolocation metadata submitted by the signing client
-                     * @default {}
+                     * @description Optional device geolocation, omitted when absent; legacy [] is accepted
+                     * @default null
                      */
-                    deviceGeolocation?: {
-                        [key: string]: Record<string, never>;
-                    };
+                    deviceGeolocation?: components["schemas"]["SignerDeviceGeolocation"] | null;
+                    /**
+                     * @description Explicitly save the external email signer's visible signature for future documents
+                     * @default false
+                     */
+                    saveSignature?: boolean;
                 };
             };
         };
@@ -5242,6 +6281,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["SignatureRejectionResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
                         };
                     };
                 };
@@ -5374,12 +6427,20 @@ export interface operations {
             content: {
                 "application/json": {
                     /**
-                     * @description Identify signer method
-                     * @enum {string|null}
+                     * @description Configured signer identification method (for example account, email or sms); omitted methods remain subject to service validation
+                     * @default null
                      */
-                    identifyMethod?: "account" | "email" | null;
-                    /** @description Method used to sign the document, i.e. emailToken, account, clickToSign, smsToken, signalToken, telegramToken, whatsappToken, xmppToken */
+                    identifyMethod?: string | null;
+                    /**
+                     * @description Method used to sign the document, i.e. emailToken, account, clickToSign, smsToken, signalToken, telegramToken, whatsappToken, xmppToken
+                     * @default null
+                     */
                     signMethod?: string | null;
+                    /**
+                     * @description Only the literal "true" selects the identification-document approval context. Query or JSON body is accepted.
+                     * @default null
+                     */
+                    idDocApproval?: string | null;
                 };
             };
         };
@@ -5418,6 +6479,8 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
+                /** @description The UUID of the sign request, used to identify the request */
+                "libresign-sign-request-uuid"?: string;
                 /** @description Required to be true for the API request to pass */
                 "OCS-APIRequest": boolean;
             };
@@ -5432,11 +6495,14 @@ export interface operations {
             content: {
                 "application/json": {
                     /**
-                     * @description Identify signer method
-                     * @enum {string|null}
+                     * @description Configured signer identification method (for example account, email or sms); omitted methods remain subject to service validation
+                     * @default null
                      */
-                    identifyMethod?: "account" | "email" | null;
-                    /** @description Method used to sign the document, i.e. emailToken, account, clickToSign, smsToken, signalToken, telegramToken, whatsappToken, xmppToken */
+                    identifyMethod?: string | null;
+                    /**
+                     * @description Method used to sign the document, i.e. emailToken, account, clickToSign, smsToken, signalToken, telegramToken, whatsappToken, xmppToken
+                     * @default null
+                     */
                     signMethod?: string | null;
                 };
             };
@@ -5476,6 +6542,8 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
+                /** @description The UUID of the sign request, used to identify the request */
+                "libresign-sign-request-uuid"?: string;
                 /** @description Required to be true for the API request to pass */
                 "OCS-APIRequest": boolean;
             };
@@ -5520,6 +6588,8 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
+                /** @description The UUID of the sign request, used to identify the request */
+                "libresign-sign-request-uuid"?: string;
                 /** @description Required to be true for the API request to pass */
                 "OCS-APIRequest": boolean;
             };
@@ -5531,10 +6601,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description Element object */
-                    elements: {
-                        [key: string]: Record<string, never>;
-                    };
+                    /** @description Saved signature elements */
+                    elements: components["schemas"]["SavedSignatureElement"][];
                 };
             };
         };
@@ -5569,10 +6637,68 @@ export interface operations {
             };
         };
     };
+    "signature_elements-use-saved-signature-elements": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The UUID of the sign request, used to identify the request */
+                "libresign-sign-request-uuid"?: string;
+                /** @description Required to be true for the API request to pass */
+                "OCS-APIRequest": boolean;
+            };
+            path: {
+                apiVersion: "v1";
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Verification code, required when the confirm method is the email token
+                     * @default
+                     */
+                    token?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["SessionElementsResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description The saved elements cannot be used */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"];
+                        };
+                    };
+                };
+            };
+        };
+    };
     "signature_elements-preview-signature-element": {
         parameters: {
             query?: never;
             header: {
+                /** @description The UUID of the sign request, used to identify the request */
+                "libresign-sign-request-uuid"?: string;
                 /** @description Required to be true for the API request to pass */
                 "OCS-APIRequest": boolean;
             };
@@ -5640,6 +6766,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
             /** @description Invalid data */
             404: {
                 headers: {
@@ -5660,6 +6800,8 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
+                /** @description The UUID of the sign request, used to identify the request */
+                "libresign-sign-request-uuid"?: string;
                 /** @description Required to be true for the API request to pass */
                 "OCS-APIRequest": boolean;
             };
@@ -5706,6 +6848,8 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
+                /** @description The UUID of the sign request, used to identify the request */
+                "libresign-sign-request-uuid"?: string;
                 /** @description Required to be true for the API request to pass */
                 "OCS-APIRequest": boolean;
             };
@@ -5725,12 +6869,10 @@ export interface operations {
                      */
                     type?: string;
                     /**
-                     * @description Element object
-                     * @default {}
+                     * @description Signature image supplied as base64 or URL
+                     * @default []
                      */
-                    file?: {
-                        [key: string]: Record<string, never>;
-                    };
+                    file?: components["schemas"]["SavedSignatureFile"];
                 };
             };
         };
@@ -5788,26 +6930,36 @@ export interface operations {
                     /**
                      * Format: double
                      * @description Font size for template text in pt
+                     * @default null
                      */
                     templateFontSize?: number;
                     /**
                      * Format: double
                      * @description Font size for signer name in pt
+                     * @default null
                      */
                     signatureFontSize?: number;
                     /**
                      * Format: double
                      * @description Stamp width in mm
+                     * @default null
                      */
                     signatureWidth?: number;
                     /**
                      * Format: double
                      * @description Stamp height in mm
+                     * @default null
                      */
                     signatureHeight?: number;
-                    /** @description Render mode: default, text, graphic, description_only */
+                    /**
+                     * @description Render mode: default, text, graphic, description_only
+                     * @default null
+                     */
                     renderMode?: string;
-                    /** @description Background: default, custom, deleted */
+                    /**
+                     * @description Background: default, custom, deleted
+                     * @default null
+                     */
                     backgroundType?: string;
                 };
             };
@@ -5820,6 +6972,20 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": string;
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
                 };
             };
             /** @description Forbidden */

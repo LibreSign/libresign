@@ -26,15 +26,17 @@ use OCA\Libresign\Service\Policy\Provider\IdentifyMethods\IdentifyMethodsPolicyV
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\OpenAPI;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\Collaboration\Collaborators\ISearch;
 use OCP\IRequest;
 
 /**
+ * @psalm-import-type LibresignActionErrorResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignIdentifyAccount from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignIdentifyAccountsResponse from \OCA\Libresign\ResponseDefinitions
  */
-class IdentifyController extends AEnvironmentAwareController {
+class IdentifyController extends AEnvironmentAwareOCSController {
 	public function __construct(
 		IRequest $request,
 		private ISearch $collaboratorSearch,
@@ -58,13 +60,14 @@ class IdentifyController extends AEnvironmentAwareController {
 	 * @param string $method filter by method (email, account, sms, signal, telegram, whatsapp, whatsappbusiness, xmpp)
 	 * @param int $page the number of page to return. Default: 1
 	 * @param int $limit Total of elements to return. Default: 25
-	 * @return DataResponse<Http::STATUS_OK, LibresignIdentifyAccountsResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignIdentifyAccountsResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: Certificate saved with success
-	 * 400: No file provided or other problem with provided file
+	 * 422: User is not allowed to request signatures
 	 */
 	#[NoAdminRequired]
 	#[RequireManager]
+	#[OpenAPI(tags: ['identity'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/identify-account/search', requirements: ['apiVersion' => '(v1)'])]
 	public function search(string $search = '', string $method = '', int $page = 1, int $limit = 25): DataResponse {
 		$rawSearch = $search;

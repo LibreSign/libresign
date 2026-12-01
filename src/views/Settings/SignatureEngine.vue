@@ -7,7 +7,8 @@
 		:name="t('libresign', 'Signature engine')"
 		:description="t('libresign', 'Select the signature engine to sign the documents')">
 		<div class="signature-engine-content">
-			<NcSelect v-model="selectedOption"
+			<NcSelect
+				v-model="selectedOption"
 				input-id="signatureEngine"
 				:aria-label-combobox="t('libresign', 'Select the signature engine to sign the documents')"
 				:clearable="false"
@@ -42,7 +43,7 @@ type AppConfigGlobal = {
 			app: string,
 			key: string,
 			value: string,
-			callbacks: { success: () => void }
+			callbacks: { success: () => void },
 		) => void
 	}
 }
@@ -67,7 +68,7 @@ const selectedOption = computed<SignatureEngineOption>({
 })
 
 function saveEngine(selected: SignatureEngineOption) {
-	;(globalThis as typeof globalThis & { OCP: AppConfigGlobal }).OCP.AppConfig.setValue(
+	(globalThis as typeof globalThis & { OCP: AppConfigGlobal }).OCP.AppConfig.setValue(
 		'libresign',
 		'signature_engine',
 		selected.id,

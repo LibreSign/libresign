@@ -31,7 +31,7 @@ type FileStatusListVm = {
 
 type FileStatusListWrapper = VueWrapper<any> & {
 	vm: FileStatusListVm
-	setProps: (props: { fileIds?: number[]; updateInterval?: number }) => Promise<void>
+	setProps: (props: { fileIds?: number[], updateInterval?: number }) => Promise<void>
 	props: (key: 'fileIds' | 'updateInterval') => unknown
 }
 
@@ -89,7 +89,7 @@ vi.mock('@nextcloud/files', () => ({
 }))
 vi.mock('@nextcloud/moment', () => ({
 	default: vi.fn((date) => ({
-		format: vi.fn((fmt) => `Formatted Date: ${date}`),
+		format: vi.fn(() => `Formatted Date: ${date}`),
 	})),
 }))
 vi.mock('@nextcloud/axios', () => ({
@@ -101,16 +101,16 @@ vi.mock('@nextcloud/axios', () => ({
 vi.mock('../../../utils/fileStatus.js', () => ({
 	getStatusLabel: vi.fn((status: number) => {
 		const labels: Record<string, string> = {
-			'0': 'Draft',
-			'1': 'Ready',
-			'2': 'Partial',
-			'3': 'Signed',
-			'4': 'Deleted',
-			'5': 'Signing',
+			0: 'Draft',
+			1: 'Ready',
+			2: 'Partial',
+			3: 'Signed',
+			4: 'Deleted',
+			5: 'Signing',
 		}
 		return labels[String(status)] ?? 'Unknown'
 	}),
-	getStatusIcon: vi.fn((status: number) => 'mdiFileStatus'),
+	getStatusIcon: vi.fn(() => 'mdiFileStatus'),
 }))
 
 vi.mock('../../../constants.js', () => ({
@@ -126,7 +126,7 @@ vi.mock('../../../constants.js', () => ({
 }))
 
 beforeAll(async () => {
-	;({ default: FileStatusList } = await import('../../../components/validation/FileStatusList.vue'))
+	({ default: FileStatusList } = await import('../../../components/validation/FileStatusList.vue'))
 	fileStatus = await import('../../../utils/fileStatus.js')
 	;({ FILE_STATUS } = await import('../../../constants.js'))
 	const axiosModule = await import('@nextcloud/axios')
@@ -137,7 +137,7 @@ describe('FileStatusList', () => {
 	let wrapper: FileStatusListWrapper | null
 	let mockAxios: AxiosMock
 
-	const createWrapper = (props: { fileIds?: number[]; updateInterval?: number } = {}): FileStatusListWrapper => {
+	const createWrapper = (props: { fileIds?: number[], updateInterval?: number } = {}): FileStatusListWrapper => {
 		return mount(FileStatusList, {
 			props: {
 				fileIds: [],
@@ -357,8 +357,7 @@ describe('FileStatusList', () => {
 		it('calls getStatusIcon utility function', () => {
 			wrapper = createWrapper()
 
-			const icon = wrapper.vm.getStatusIcon(FILE_STATUS.SIGNED)
-
+			expect(wrapper.vm.getStatusIcon(FILE_STATUS.SIGNED)).toBe('mdiFileStatus')
 			expect(fileStatus.getStatusIcon).toHaveBeenCalledWith(FILE_STATUS.SIGNED)
 		})
 
@@ -525,7 +524,6 @@ describe('FileStatusList', () => {
 
 			await wrapper.vm.$nextTick()
 			expect(wrapper.vm.updateTimer).toBeTruthy()
-
 		})
 	})
 

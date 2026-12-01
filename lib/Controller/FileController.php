@@ -33,6 +33,7 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\Attribute\OpenAPI;
 use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\Http\FileDisplayResponse;
@@ -49,7 +50,7 @@ use OCP\Preview\IMimeIconProvider;
 use Psr\Log\LoggerInterface;
 
 /**
- * @psalm-import-type LibresignFile from \OCA\Libresign\ResponseDefinitions
+ * @psalm-import-type LibresignIdDocFile from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignDetailedFile from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignDetailedFileResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignActionErrorResponse from \OCA\Libresign\ResponseDefinitions
@@ -66,7 +67,7 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type LibresignValidateMetadata from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignVisibleElement from \OCA\Libresign\ResponseDefinitions
  */
-class FileController extends AEnvironmentAwareController {
+class FileController extends AEnvironmentAwareOCSController {
 	public function __construct(
 		IRequest $request,
 		private IL10N $l10n,
@@ -106,12 +107,12 @@ class FileController extends AEnvironmentAwareController {
 	 *
 	 * 200: OK
 	 * 404: Request failed
-	 * 422: Request failed
 	 */
 	#[PrivateValidation(allowValidSignRequestUuid: true)]
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[PublicPage]
+	#[OpenAPI(tags: ['verification'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/file/validate/uuid/{uuid}', requirements: ['apiVersion' => '(v1)'])]
 	public function validateUuid(
 		string $uuid,
@@ -134,7 +135,7 @@ class FileController extends AEnvironmentAwareController {
 	 * @param bool $showVisibleElements Whether to include visible elements in the response
 	 * @param bool $showMessages Whether to include validation messages in the response
 	 * @param bool $showValidateFile Whether to include the file payload in the response
-	 * @return DataResponse<Http::STATUS_OK, LibresignValidatedFileResponse, array{}>|DataResponse<Http::STATUS_FORBIDDEN, array<empty>, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignActionErrorResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignValidatedFileResponse, array{}>|DataResponse<Http::STATUS_FORBIDDEN, list<empty>, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: OK
 	 * 403: Forbidden
@@ -145,6 +146,7 @@ class FileController extends AEnvironmentAwareController {
 	#[NoCSRFRequired]
 	#[PublicPage]
 	#[RequireFileAccess('fileId')]
+	#[OpenAPI(tags: ['verification'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/file/validate/file_id/{fileId}', requirements: ['apiVersion' => '(v1)'])]
 	public function validateFileId(
 		int $fileId,
@@ -174,6 +176,7 @@ class FileController extends AEnvironmentAwareController {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[PublicPage]
+	#[OpenAPI(tags: ['verification'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/file/validate/', requirements: ['apiVersion' => '(v1)'])]
 	public function validateBinary(): DataResponse {
 		try {
@@ -327,6 +330,7 @@ class FileController extends AEnvironmentAwareController {
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
+	#[OpenAPI(tags: ['documents'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/file/list', requirements: ['apiVersion' => '(v1)'])]
 	public function list(
 		?int $page = null,
@@ -376,7 +380,7 @@ class FileController extends AEnvironmentAwareController {
 	 * @param boolean $forceIcon Force to generate a new thumbnail
 	 * @param string $mode To force a given mimetype for the file
 	 * @param boolean $mimeFallback If we have no preview enabled, we can redirect to the mime icon if any
-	 * @return FileDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND, array<empty>, array{}>|RedirectResponse<Http::STATUS_SEE_OTHER, array{}>
+	 * @return FileDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND, list<empty>, array{}>|RedirectResponse<Http::STATUS_SEE_OTHER, array{}>
 	 *
 	 * 200: OK
 	 * 303: Redirect
@@ -387,6 +391,7 @@ class FileController extends AEnvironmentAwareController {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[RequireFileAccess('nodeId')]
+	#[OpenAPI(tags: ['documents'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/file/thumbnail/{nodeId}', requirements: ['apiVersion' => '(v1)'])]
 	public function getThumbnail(
 		int $nodeId = -1,
@@ -432,7 +437,7 @@ class FileController extends AEnvironmentAwareController {
 	 * @param boolean $forceIcon Force to generate a new thumbnail
 	 * @param string $mode To force a given mimetype for the file
 	 * @param boolean $mimeFallback If we have no preview enabled, we can redirect to the mime icon if any
-	 * @return FileDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND, array<empty>, array{}>|RedirectResponse<Http::STATUS_SEE_OTHER, array{}>
+	 * @return FileDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND, list<empty>, array{}>|RedirectResponse<Http::STATUS_SEE_OTHER, array{}>
 	 *
 	 * 200: OK
 	 * 303: Redirect
@@ -443,6 +448,7 @@ class FileController extends AEnvironmentAwareController {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[RequireFileAccess('fileId')]
+	#[OpenAPI(tags: ['documents'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/file/thumbnail/file_id/{fileId}', requirements: ['apiVersion' => '(v1)'])]
 	public function getThumbnailByFileId(
 		int $fileId = -1,
@@ -479,7 +485,7 @@ class FileController extends AEnvironmentAwareController {
 	}
 
 	/**
-	 * @return FileDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND, array<empty>, array{}>|RedirectResponse<Http::STATUS_SEE_OTHER, array{}>
+	 * @return FileDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND, list<empty>, array{}>|RedirectResponse<Http::STATUS_SEE_OTHER, array{}>
 	 */
 	private function fetchPreview(
 		Node $node,
@@ -565,7 +571,10 @@ class FileController extends AEnvironmentAwareController {
 	 * Send a file
 	 *
 	 * Send a new file to Nextcloud and return the fileId used to create a signature request.
-	 * Files must be uploaded as multipart/form-data with field name 'file[]' or 'files[]'.
+	 * File references can be sent as JSON using 'file' (single) or 'files' (list).
+	 * Binary files use multipart/form-data: 'file' for one file, 'files[]' for several;
+	 * the legacy 'file[]' field is also accepted. Do not combine these input forms.
+	 * Multipart clients can send optional expectedFilesCount to reject incomplete batches.
 	 *
 	 * **Note on multiple file uploads:**
 	 * PHP has a limit on the number of files that can be uploaded in a single request (max_file_uploads directive, default 20).
@@ -576,7 +585,7 @@ class FileController extends AEnvironmentAwareController {
 	 * @param string $name The name of file to sign
 	 * @param LibresignFolderSettings $settings Settings to define how and where the file should be stored
 	 * @param list<LibresignNewFile> $files Multiple files to create an envelope (optional, use either file or files)
-	 * @return DataResponse<Http::STATUS_OK, LibresignDetailedFileResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignDetailedFileResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: OK
 	 * 422: Failed to save data
@@ -584,6 +593,7 @@ class FileController extends AEnvironmentAwareController {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[RequireManager]
+	#[OpenAPI(tags: ['documents'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/file', requirements: ['apiVersion' => '(v1)'])]
 	public function save(
 		array $file = [],
@@ -594,7 +604,12 @@ class FileController extends AEnvironmentAwareController {
 		try {
 			$this->signingRequestValidator->canRequestSign($this->userSession->getUser());
 
-			$normalizedFiles = $this->prepareFilesForSaving($file, $files, $settings);
+			$singleUploadedFile = $this->request->getUploadedFile('file');
+			$multipleUploadedFiles = $this->request->getUploadedFile('files');
+			$normalizedFiles = $this->prepareFilesForSaving($file, $files, $settings, $singleUploadedFile, $multipleUploadedFiles);
+			if ($singleUploadedFile || $multipleUploadedFiles) {
+				$this->assertExpectedUploadedFileCount(count($normalizedFiles));
+			}
 
 			return $this->saveFiles($normalizedFiles, $name, $settings);
 		} catch (LibresignException $e) {
@@ -612,9 +627,10 @@ class FileController extends AEnvironmentAwareController {
 	 *
 	 * Add one or more files to an existing envelope that is in DRAFT status.
 	 * Files must be uploaded as multipart/form-data with field name 'files[]'.
+	 * Multipart clients can send optional expectedFilesCount to reject incomplete batches.
 	 *
 	 * @param string $uuid The UUID of the envelope
-	 * @return DataResponse<Http::STATUS_OK, LibresignDetailedFileResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignDetailedFileResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_NOT_FOUND, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: Files added successfully
 	 * 400: Invalid request
@@ -624,6 +640,7 @@ class FileController extends AEnvironmentAwareController {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[RequireManager]
+	#[OpenAPI(tags: ['documents'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/file/{uuid}/add-file', requirements: ['apiVersion' => '(v1)'])]
 	public function addFileToEnvelope(string $uuid): DataResponse {
 		try {
@@ -651,6 +668,7 @@ class FileController extends AEnvironmentAwareController {
 			}
 
 			$normalizedFiles = $this->processUploadedFiles($uploadedFiles);
+			$this->assertExpectedUploadedFileCount(count($normalizedFiles));
 
 			$addedFiles = [];
 			foreach ($normalizedFiles as $fileData) {
@@ -742,9 +760,15 @@ class FileController extends AEnvironmentAwareController {
 	/**
 	 * @return list<array{fileNode?: Node, name?: string, uploadedFile?: array}> Normalized files array
 	 */
-	private function prepareFilesForSaving(array $file, array $files, array $settings): array {
-		$uploadedFiles = $this->request->getUploadedFile('files') ?: $this->request->getUploadedFile('file');
+	private function prepareFilesForSaving(array $file, array $files, array $settings, ?array $singleUploadedFile, ?array $multipleUploadedFiles): array {
+		if (($file && $files)
+			|| ($singleUploadedFile && $multipleUploadedFiles)
+			|| (($file || $files) && ($singleUploadedFile || $multipleUploadedFiles))) {
+			// TRANSLATORS Error shown when a file upload mixes mutually exclusive input formats.
+			throw new LibresignException($this->l10n->t('Use only one file input format per request'));
+		}
 
+		$uploadedFiles = $multipleUploadedFiles ?: $singleUploadedFile;
 		if ($uploadedFiles) {
 			return $this->processUploadedFiles($uploadedFiles);
 		}
@@ -766,6 +790,24 @@ class FileController extends AEnvironmentAwareController {
 
 		// TRANSLATORS Error shown when creating or updating a signature request without a file.
 		throw new LibresignException($this->l10n->t('File or files parameter is required'));
+	}
+
+	/**
+	 * Detect uploads silently truncated by PHP's max_file_uploads limit.
+	 * Clients may omit the count for backwards compatibility.
+	 */
+	private function assertExpectedUploadedFileCount(int $receivedCount): void {
+		$declaredCount = $this->request->getParam('expectedFilesCount');
+		if ($declaredCount === null) {
+			return;
+		}
+		if ((!is_string($declaredCount) && !is_int($declaredCount))
+			|| !ctype_digit((string)$declaredCount)
+			|| (string)(int)$declaredCount !== (string)$declaredCount
+			|| (int)$declaredCount !== $receivedCount) {
+			// TRANSLATORS Error shown when the number of uploaded documents differs from the count declared by the client.
+			throw new LibresignException($this->l10n->t('The number of uploaded files does not match the expected count'));
+		}
 	}
 
 	/**
@@ -845,15 +887,16 @@ class FileController extends AEnvironmentAwareController {
 	 *
 	 * @param integer $fileId LibreSign file ID
 	 * @param boolean $deleteFile Whether to delete the physical file from Nextcloud (default: true)
-	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNAUTHORIZED, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignActionErrorResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>|DataResponse<Http::STATUS_INTERNAL_SERVER_ERROR, LibresignMessageResponse, array{}>
 	 *
 	 * 200: OK
-	 * 401: Failed
 	 * 422: Failed
+	 * 500: Unexpected failure
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[RequireManager]
+	#[OpenAPI(tags: ['documents'])]
 	#[ApiRoute(verb: 'DELETE', url: '/api/{apiVersion}/file/file_id/{fileId}', requirements: ['apiVersion' => '(v1)'])]
 	public function deleteFile(int $fileId, bool $deleteFile = true): DataResponse {
 		try {
@@ -870,7 +913,9 @@ class FileController extends AEnvironmentAwareController {
 				[
 					'message' => $th->getMessage(),
 				],
-				Http::STATUS_UNAUTHORIZED
+				$th instanceof LibresignException
+					? Http::STATUS_UNPROCESSABLE_ENTITY
+					: Http::STATUS_INTERNAL_SERVER_ERROR,
 			);
 		}
 		return new DataResponse(

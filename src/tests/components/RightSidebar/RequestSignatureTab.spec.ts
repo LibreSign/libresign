@@ -16,7 +16,7 @@ import RequestSignatureTab from '../../../components/RightSidebar/RequestSignatu
 import { useFilesStore } from '../../../store/files.js'
 import { useUserConfigStore } from '../../../store/userconfig.js'
 import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../../constants.js'
-import { showError, showSuccess } from '@nextcloud/dialogs'
+import { showError, showSuccess, showWarning } from '@nextcloud/dialogs'
 import { PARTICIPANT_ROLE } from '../../../utils/participantRole.ts'
 
 const { capabilitiesState, generateUrlMock } = vi.hoisted(() => ({
@@ -40,11 +40,13 @@ vi.mock('@nextcloud/initial-state', () => ({
 		if (key === 'config') {
 			return {
 				'sign-elements': { 'is-available': true },
-				'identification_documents': { enabled: false },
+				identification_documents: { enabled: false },
 				warn_without_visible_signature_fields: true,
 			}
 		}
-		if (key === 'can_request_sign') { return true }
+		if (key === 'can_request_sign') {
+			return true
+		}
 		if (key === 'effective_policies') {
 			return {
 				policies: {
@@ -90,6 +92,10 @@ vi.mock('@nextcloud/capabilities', () => ({
 			},
 		},
 	})),
+}))
+
+vi.mock('@nextcloud/auth', () => ({
+	getCurrentUser: vi.fn(() => ({ uid: 'admin', displayName: 'Administrator' })),
 }))
 
 vi.mock('@nextcloud/event-bus', () => ({
@@ -200,7 +206,7 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 	}
 	const setVmState = async (patch: Record<string, unknown>) => {
 		Object.entries(patch).forEach(([key, value]) => {
-			;(wrapper.vm as unknown as Record<string, unknown>)[key] = value
+			(wrapper.vm as unknown as Record<string, unknown>)[key] = value
 		})
 		await wrapper.vm.$nextTick()
 	}
@@ -273,7 +279,11 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 					emits: ['update:modelValue', 'change'],
 					template: '<label class="nc-checkbox-radio-switch"><input type="checkbox" :checked="modelValue" @change="$emit(\'update:modelValue\', $event.target.checked); $emit(\'change\', $event.target.checked)" /><slot /></label>',
 				},
-				NcNoteCard: true,
+				NcNoteCard: {
+					name: 'NcNoteCard',
+					props: ['type', 'heading', 'showAlert'],
+					template: '<div class="nc-note-card" :data-note-type="type" :data-note-heading="heading"><slot /></div>',
+				},
 				NcActionInput: true,
 				NcActionButton: true,
 				NcFormBox: true,
@@ -323,6 +333,33 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 	afterEach(() => {
 		wrapper.unmount()
 		vi.restoreAllMocks()
+	})
+
+	describe('RULE: include the current user without selecting an account', () => {
+		it('shows the shortcut only for an enabled account method', async () => {
+			await updateMethods([{ name: 'email', enabled: true }])
+			expect(wrapper.vm.canIncludeMyself).toBe(false)
+			await updateIdentifyMethodsPolicy([{ name: 'account', enabled: true }])
+			expect(wrapper.vm.canIncludeMyself).toBe(true)
+		})
+
+		it('hides the shortcut when the current user is already a signer', async () => {
+			await updateIdentifyMethodsPolicy([{ name: 'account', enabled: true }])
+			await updateFile({
+				signers: [{
+					displayName: 'Administrator',
+					participantRole: PARTICIPANT_ROLE.SIGNER,
+					identifyMethods: [{ method: 'account', value: 'admin' }],
+				}],
+			})
+			expect(wrapper.vm.canIncludeMyself).toBe(false)
+		})
+
+		it('does not offer self-selection when request editing is forbidden', async () => {
+			await updateIdentifyMethodsPolicy([{ name: 'account', enabled: true }])
+			filesStore.canRequestSign = false
+			expect(wrapper.vm.canIncludeMyself).toBe(false)
+		})
 	})
 
 	describe('RULE: showDocMdpWarning when DocMDP level prevents changes', () => {
@@ -608,6 +645,40 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 				'/ocs/apps/libresign/api/v1/policies/user/add_footer',
 				expect.objectContaining({ value: expect.any(String) }),
 			)
+		})
+	})
+
+	describe('RULE: a frozen request keeps the footer it was sent with', () => {
+		const twoTemplates = {
+			canSaveAsUserDefault: true,
+			canUseAsRequestOverride: true,
+			effectiveValue: '{"enabled":true,"writeQrcodeOnFooter":true,"validationSite":"","customizeFooterTemplate":true,"footerTemplate":"<p>Personal template</p>","previewWidth":595,"previewHeight":100,"previewZoom":100}',
+			inheritedValue: '{"enabled":true,"writeQrcodeOnFooter":true,"validationSite":"","customizeFooterTemplate":true,"footerTemplate":"<p>Group template</p>","previewWidth":595,"previewHeight":100,"previewZoom":100}',
+		}
+
+		it('does not offer the footer template choice and sends no footer', async () => {
+			await updateFile({
+				status: FILE_STATUS.DRAFT,
+				policySnapshotFrozen: true,
+				signers: [{ email: 'test1@example.com', signed: [] }],
+			})
+			await updateFooterPolicy(twoTemplates)
+
+			expect(wrapper.vm.showFooterTemplateSelector).toBe(false)
+			expect(wrapper.vm.showRememberFooterTemplate).toBe(false)
+			expect(wrapper.vm.getFooterPolicyPayloadForSave()).toBeNull()
+		})
+
+		it('keeps the footer template choice while the request is a draft', async () => {
+			await updateFile({
+				status: FILE_STATUS.DRAFT,
+				policySnapshotFrozen: false,
+				signers: [{ email: 'test1@example.com', signed: [] }],
+			})
+			await updateFooterPolicy(twoTemplates)
+
+			expect(wrapper.vm.showFooterTemplateSelector).toBe(true)
+			expect(wrapper.vm.getFooterPolicyPayloadForSave()).toContain('Personal template')
 		})
 	})
 
@@ -908,11 +979,13 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 				if (key === 'config') {
 					return {
 						'sign-elements': { 'is-available': true },
-						'identification_documents': { enabled: false },
+						identification_documents: { enabled: false },
 						warn_without_visible_signature_fields: true,
 					}
 				}
-				if (key === 'can_request_sign') { return true }
+				if (key === 'can_request_sign') {
+					return true
+				}
 				return defaultValue
 			})
 
@@ -1197,6 +1270,244 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 		})
 	})
 
+	describe('RULE: resend notifications through the existing endpoint', () => {
+		it('blocks concurrent submissions for the same signer and resets after success', async () => {
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				signers: [{
+					email: 'synthetic@example.invalid',
+					signRequestId: 23,
+					status: SIGN_REQUEST_STATUS.ABLE_TO_SIGN,
+				}],
+			})
+			const signer = filesStore.getFile()?.signers?.[0]
+			expect(signer).toBeDefined()
+			let resolveRequest!: (value: unknown) => void
+			const pending = new Promise(resolve => {
+				resolveRequest = resolve
+			})
+			vi.mocked(axios.post).mockImplementation(async () => pending as Awaited<ReturnType<typeof axios.post>>)
+			vi.mocked(axios.get).mockResolvedValueOnce({
+				data: { ocs: { data: { status: 'completed', complete: true, channels: [{ channel: 'mail', state: 'accepted' }] } } },
+			} as Awaited<ReturnType<typeof axios.get>>)
+			const first = wrapper.vm.sendNotify(signer)
+			const second = wrapper.vm.sendNotify(signer)
+			expect(wrapper.vm.isSendingNotification(signer)).toBe(true)
+			expect(vi.mocked(axios.post)).toHaveBeenCalledTimes(1)
+			expect(vi.mocked(axios.post)).toHaveBeenCalledWith(
+				'/ocs/apps/libresign/api/v1/notify/signer',
+				expect.objectContaining({
+					fileId: 1,
+					signRequestId: 23,
+					requestId: expect.stringMatching(/^[a-f0-9]{32}$/),
+				}),
+			)
+			await second
+			resolveRequest({ data: { ocs: { data: { message: 'Notification request processed. Delivery is not confirmed.' } } } })
+			await first
+			expect(wrapper.vm.isSendingNotification(signer)).toBe(false)
+			expect(showSuccess).toHaveBeenCalledWith('Notification sent for delivery')
+		})
+
+		it('shows only transient success feedback after provider acceptance', async () => {
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				signers: [{ displayName: 'Synthetic signer', email: 'synthetic@example.invalid', signRequestId: 23, status: SIGN_REQUEST_STATUS.ABLE_TO_SIGN }],
+			})
+			const signer = filesStore.getFile()?.signers?.[0]
+			vi.mocked(axios.get).mockClear()
+			vi.mocked(axios.post).mockResolvedValueOnce({
+				data: { ocs: { data: { message: 'Notification request processed. Delivery is not confirmed.' } } },
+			} as Awaited<ReturnType<typeof axios.post>>)
+			vi.mocked(axios.get).mockResolvedValueOnce({
+				data: { ocs: { data: { status: 'completed', complete: true, channels: [{ channel: 'mail', state: 'accepted' }] } } },
+			} as Awaited<ReturnType<typeof axios.get>>)
+			await wrapper.vm.sendNotify(signer)
+			await wrapper.vm.$nextTick()
+			expect(vi.mocked(axios.get)).toHaveBeenCalledWith(
+				'/ocs/apps/libresign/api/v1/notify/status',
+				expect.objectContaining({
+					params: expect.objectContaining({ fileId: 1, signRequestId: 23, requestId: expect.stringMatching(/^[a-f0-9]{32}$/) }),
+				}),
+			)
+			expect(wrapper.find('.notification-issue').exists()).toBe(false)
+			expect(showSuccess).toHaveBeenCalledWith('Notification sent for delivery')
+			expect(wrapper.vm.isSendingNotification(signer)).toBe(false)
+			expect(vi.mocked(axios.get)).toHaveBeenCalledTimes(1)
+		})
+
+		it('preserves a specific validation error instead of replacing it with a generic warning', async () => {
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				signers: [{ email: 'synthetic@example.invalid', signRequestId: 23, status: SIGN_REQUEST_STATUS.ABLE_TO_SIGN }],
+			})
+			const signer = filesStore.getFile()?.signers?.[0]
+			vi.mocked(axios.post).mockRejectedValueOnce({
+				response: {
+					status: 422,
+					data: { ocs: { data: { messages: [{ type: 'danger', message: 'The signer has already signed' }] } } },
+				},
+			})
+			await wrapper.vm.sendNotify(signer)
+			await wrapper.vm.$nextTick()
+			expect(showError).toHaveBeenCalledWith('The signer has already signed')
+			expect(wrapper.find('.notification-issue').exists()).toBe(false)
+			expect(showSuccess).not.toHaveBeenCalled()
+		})
+
+		it('warns about partial or unknown results instead of treating them as a safe retry', async () => {
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				signers: [{ email: 'synthetic@example.invalid', signRequestId: 23, status: SIGN_REQUEST_STATUS.ABLE_TO_SIGN }],
+			})
+			const signer = filesStore.getFile()?.signers?.[0]
+			vi.mocked(axios.post).mockRejectedValueOnce({
+				response: {
+					status: 502,
+					data: { ocs: { data: { messages: [{ type: 'danger', message: 'Unconfirmed submission' }] } } },
+				},
+			})
+			await wrapper.vm.sendNotify(signer)
+			await wrapper.vm.$nextTick()
+			expect(showWarning).not.toHaveBeenCalled()
+			expect(wrapper.find('.notification-issue').attributes('data-note-type')).toBe('warning')
+			expect(wrapper.find('.notification-issue').text()).toContain('Could not check whether the notification was sent')
+			expect(showSuccess).not.toHaveBeenCalled()
+		})
+
+		it('displays a warning with partial and ambiguous provider results', async () => {
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				signers: [{ displayName: 'Synthetic signer', email: 'synthetic@example.invalid', signRequestId: 23, status: SIGN_REQUEST_STATUS.ABLE_TO_SIGN }],
+			})
+			const signer = filesStore.getFile()?.signers?.[0]
+			vi.mocked(axios.post).mockResolvedValueOnce({
+				data: { ocs: { data: { message: 'Notification request processed. Delivery is not confirmed.' } } },
+			} as Awaited<ReturnType<typeof axios.post>>)
+			vi.mocked(axios.get).mockResolvedValueOnce({
+				data: { ocs: { data: { status: 'attention_required', complete: true, channels: [
+					{ channel: 'mail', state: 'accepted' },
+					{ channel: 'gateway', state: 'unknown' },
+				] } } },
+			} as Awaited<ReturnType<typeof axios.get>>)
+			await wrapper.vm.sendNotify(signer)
+			await wrapper.vm.$nextTick()
+			const card = wrapper.find('.notification-issue')
+			expect(card.attributes('data-note-type')).toBe('warning')
+			expect(card.text()).toContain('Synthetic signer')
+			expect(card.text()).toContain('Some notifications may not have been sent')
+			expect(card.find('details').attributes('open')).toBeUndefined()
+			expect(card.find('summary').text()).toBe('View sending details')
+			expect(card.findAll('dt').map(element => element.text())).toEqual(['Email', 'Messaging service'])
+			expect(card.findAll('dd').map(element => element.text())).toEqual(['Sent for delivery', 'Not confirmed'])
+			expect(showWarning).not.toHaveBeenCalled()
+			expect(showSuccess).not.toHaveBeenCalled()
+		})
+
+		it('isolates mixed-direction signer names and unrecognized delivery methods', async () => {
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				signers: [{ displayName: 'ليلى <img src=x>', email: 'synthetic@example.invalid', signRequestId: 23, status: SIGN_REQUEST_STATUS.ABLE_TO_SIGN }],
+			})
+			const signer = filesStore.getFile()?.signers?.[0]
+			vi.mocked(axios.post).mockResolvedValueOnce({
+				data: { ocs: { data: { message: 'Request processed' } } },
+			} as Awaited<ReturnType<typeof axios.post>>)
+			vi.mocked(axios.get).mockResolvedValueOnce({
+				data: { ocs: { data: { status: 'attention_required', complete: true, channels: [{ channel: 'transport-עברית', state: 'unknown' }] } } },
+			} as Awaited<ReturnType<typeof axios.get>>)
+			await wrapper.vm.sendNotify(signer)
+			await wrapper.vm.$nextTick()
+			const card = wrapper.find('.notification-issue')
+			const name = card.find('.notification-issue__signer bdi')
+			expect(name.attributes('dir')).toBe('auto')
+			expect(name.text()).toBe('ليلى <img src=x>')
+			expect(card.find('img').exists()).toBe(false)
+			const method = card.find('dt bdi')
+			expect(method.attributes('dir')).toBe('auto')
+			expect(method.text()).toBe('transport-עברית')
+			expect(showSuccess).not.toHaveBeenCalled()
+		})
+
+		it('displays an error only when no provider accepted the message', async () => {
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				signers: [{ email: 'synthetic@example.invalid', signRequestId: 23, status: SIGN_REQUEST_STATUS.ABLE_TO_SIGN }],
+			})
+			const signer = filesStore.getFile()?.signers?.[0]
+			vi.mocked(axios.post).mockResolvedValueOnce({
+				data: { ocs: { data: { message: 'Notification request processed.' } } },
+			} as Awaited<ReturnType<typeof axios.post>>)
+			vi.mocked(axios.get).mockResolvedValueOnce({
+				data: { ocs: { data: { status: 'attention_required', complete: true, channels: [{ channel: 'mail', state: 'failed' }] } } },
+			} as Awaited<ReturnType<typeof axios.get>>)
+			await wrapper.vm.sendNotify(signer)
+			await wrapper.vm.$nextTick()
+			expect(wrapper.find('.notification-issue').attributes('data-note-type')).toBe('error')
+			expect(wrapper.find('.notification-issue').text()).toContain('Could not send the notification')
+			expect(showError).not.toHaveBeenCalled()
+			expect(showWarning).not.toHaveBeenCalled()
+			expect(showSuccess).not.toHaveBeenCalled()
+		})
+
+		it('does not show a success toast when the request has no delivery status', async () => {
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				signers: [{ email: 'synthetic@example.invalid', signRequestId: 23, status: SIGN_REQUEST_STATUS.ABLE_TO_SIGN }],
+			})
+			const signer = filesStore.getFile()?.signers?.[0]
+			vi.mocked(axios.post).mockResolvedValueOnce({
+				data: { ocs: { data: { message: 'Notification request processed.' } } },
+			} as Awaited<ReturnType<typeof axios.post>>)
+			vi.mocked(axios.get).mockResolvedValueOnce({
+				data: { ocs: { data: { status: 'not_found', complete: true, channels: [] } } },
+			} as Awaited<ReturnType<typeof axios.get>>)
+			await wrapper.vm.sendNotify(signer)
+			await wrapper.vm.$nextTick()
+			expect(wrapper.find('.notification-issue').attributes('data-note-type')).toBe('warning')
+			expect(wrapper.find('.notification-issue').text()).toContain('Could not check whether the notification was sent')
+			expect(showWarning).not.toHaveBeenCalled()
+			expect(showSuccess).not.toHaveBeenCalled()
+		})
+
+		it('clears a previous warning when a later submission is accepted', async () => {
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				signers: [{ email: 'synthetic@example.invalid', signRequestId: 23, status: SIGN_REQUEST_STATUS.ABLE_TO_SIGN }],
+			})
+			const signer = filesStore.getFile()?.signers?.[0]
+			vi.mocked(axios.post).mockRejectedValueOnce(new Error('Synthetic timeout'))
+			await wrapper.vm.sendNotify(signer)
+			await wrapper.vm.$nextTick()
+			expect(wrapper.find('.notification-issue').exists()).toBe(true)
+			vi.mocked(axios.post).mockResolvedValueOnce({
+				data: { ocs: { data: { message: 'Notification request processed. Delivery is not confirmed.' } } },
+			} as Awaited<ReturnType<typeof axios.post>>)
+			vi.mocked(axios.get).mockResolvedValueOnce({
+				data: { ocs: { data: { status: 'completed', complete: true, channels: [{ channel: 'mail', state: 'accepted' }] } } },
+			} as Awaited<ReturnType<typeof axios.get>>)
+			await wrapper.vm.sendNotify(signer)
+			await wrapper.vm.$nextTick()
+			expect(wrapper.find('.notification-issue').exists()).toBe(false)
+		})
+
+		it('allows a new explicit attempt after the previous HTTP request failed', async () => {
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				signers: [{ email: 'synthetic@example.invalid', signRequestId: 23, status: SIGN_REQUEST_STATUS.ABLE_TO_SIGN }],
+			})
+			const signer = filesStore.getFile()?.signers?.[0]
+			vi.mocked(axios.post).mockRejectedValueOnce(new Error('Synthetic transport failure'))
+			await wrapper.vm.sendNotify(signer)
+			expect(wrapper.vm.isSendingNotification(signer)).toBe(false)
+			vi.mocked(axios.post).mockResolvedValueOnce({
+				data: { ocs: { data: { message: 'Notification request processed. Delivery is not confirmed.' } } },
+			} as Awaited<ReturnType<typeof axios.post>>)
+			await wrapper.vm.sendNotify(signer)
+			expect(vi.mocked(axios.post)).toHaveBeenCalledTimes(2)
+		})
+	})
+
 	describe('RULE: canSendObserverNotification for observers', () => {
 		it('allows sending a notification when the observer is watching the request', async () => {
 			filesStore.canRequestSign = true
@@ -1389,6 +1700,67 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 			await updatePolicies({ effectiveValue: 'none' })
 			await updateFile({ signatureFlow: 'none' })
 			expect(wrapper.vm.signatureFlow).toBe('parallel')
+		})
+	})
+
+	describe('RULE: a frozen request keeps the signature flow it was sent with', () => {
+		const twoSigners = [
+			{ email: 'test1@example.com', signed: [] },
+			{ email: 'test2@example.com', signed: [] },
+		]
+
+		it('sends the stored flow, none included, instead of the current policy', async () => {
+			await updatePolicies({ effectiveValue: 'ordered_numeric' })
+			await updateFile({
+				status: FILE_STATUS.DRAFT,
+				policySnapshotFrozen: true,
+				signatureFlow: 'none',
+				signers: twoSigners,
+			})
+
+			expect(wrapper.vm.signatureFlow).toBe('none')
+			expect(wrapper.vm.getSignatureFlowPayloadForSave()).toBe('none')
+		})
+
+		it('does not offer the signing order switch', async () => {
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				policySnapshotFrozen: true,
+				signatureFlow: 'parallel',
+				signers: twoSigners,
+			})
+
+			expect(wrapper.vm.showPreserveOrder).toBe(false)
+			expect(wrapper.vm.showRememberSignatureFlow).toBe(false)
+		})
+
+		it('is not rewritten by a flow the policy now forces', async () => {
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				policySnapshotFrozen: true,
+				signatureFlow: 'parallel',
+				signers: twoSigners,
+			})
+			await updatePolicies({
+				canUseAsRequestOverride: false,
+				effectiveValue: 'ordered_numeric',
+			})
+
+			expect(wrapper.vm.signatureFlow).toBe('parallel')
+			expect(filesStore.files[1].signatureFlow).toBe('parallel')
+		})
+
+		it('keeps the switch and the computed flow while the request is a draft', async () => {
+			await updatePolicies({ effectiveValue: 'ordered_numeric' })
+			await updateFile({
+				status: FILE_STATUS.DRAFT,
+				policySnapshotFrozen: false,
+				signatureFlow: 'none',
+				signers: twoSigners,
+			})
+
+			expect(wrapper.vm.showPreserveOrder).toBe(true)
+			expect(wrapper.vm.getSignatureFlowPayloadForSave()).toBe('ordered_numeric')
 		})
 	})
 
@@ -2167,7 +2539,7 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 			await wrapper.vm.$nextTick()
 
 			expect(updateSpy).toHaveBeenCalledWith('warn_without_visible_signature_fields', false)
-			expect(showSuccess).toHaveBeenCalledWith('Signature requested')
+			expect(showSuccess).not.toHaveBeenCalled()
 			expect(wrapper.vm.disableMissingVisibleSignatureWarning).toBe(false)
 			expect(wrapper.vm.showConfirmRequest).toBe(false)
 		})
@@ -2192,7 +2564,7 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 			await wrapper.vm.$nextTick()
 
 			expect(updateSpy).toHaveBeenCalledWith('warn_without_visible_signature_fields', false)
-			expect(showSuccess).toHaveBeenCalledWith('Signature requested')
+			expect(showSuccess).not.toHaveBeenCalled()
 			expect(wrapper.vm.disableMissingVisibleSignatureWarning).toBe(false)
 			expect(wrapper.vm.showConfirmRequestSigner).toBe(false)
 		})
@@ -2223,7 +2595,7 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 
 			expect(userConfigStore.warn_without_visible_signature_fields).toBe(true)
 			expect(showError).toHaveBeenCalledWith('Could not save your preference. Try again.')
-			expect(showSuccess).toHaveBeenCalledWith('Signature requested')
+			expect(showSuccess).not.toHaveBeenCalled()
 			expect(wrapper.vm.showConfirmRequest).toBe(false)
 		})
 
@@ -2244,7 +2616,7 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 			await wrapper.vm.$nextTick()
 
 			expect(updateSpy).not.toHaveBeenCalled()
-			expect(showSuccess).toHaveBeenCalledWith('Signature requested')
+			expect(showSuccess).not.toHaveBeenCalled()
 		})
 
 		it('never blocks request when signers have no visible signature fields', async () => {
@@ -2262,7 +2634,7 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 			await flushPromises()
 			await wrapper.vm.$nextTick()
 
-			expect(showSuccess).toHaveBeenCalledWith('Signature requested')
+			expect(showSuccess).not.toHaveBeenCalled()
 			expect(showError).not.toHaveBeenCalled()
 		})
 	})

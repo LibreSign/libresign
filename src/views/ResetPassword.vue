@@ -3,7 +3,8 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<NcDialog v-if="signMethodsStore.modal.resetPassword"
+	<NcDialog
+		v-if="signMethodsStore.modal.resetPassword"
 		:name="t('libresign', 'Password reset')"
 		class="container"
 		is-form
@@ -11,18 +12,22 @@
 		@keydown.enter.prevent="handleEnter"
 		@closing="onClose">
 		<p>{{ t('libresign', 'Enter new password and then repeat it') }}</p>
-		<NcPasswordField ref="currentPasswordField"
+		<NcPasswordField
+			ref="currentPasswordField"
 			v-model="currentPassword"
 			:label="t('libresign', 'Current password')" />
-		<NcPasswordField ref="newPasswordField"
+		<NcPasswordField
+			ref="newPasswordField"
 			v-model="newPassword"
 			:label="t('libresign', 'New password')" />
-		<NcPasswordField ref="repeatPasswordField"
+		<NcPasswordField
+			ref="repeatPasswordField"
 			v-model="rPassword"
 			:has-error="!validNewPassord"
 			:label="t('libresign', 'Repeat password')" />
 		<template #actions>
-			<NcButton :disabled="!canSave"
+			<NcButton
+				:disabled="!canSave"
 				:class="hasLoading ? 'btn-load loading primary btn-confirm' : 'primary btn-confirm'"
 				type="submit"
 				variant="primary"
@@ -61,9 +66,14 @@ const emit = defineEmits<{
 
 const signMethodsStore = useSignMethodsStore()
 
-const currentPasswordField = ref<any | null>(null)
-const newPasswordField = ref<any | null>(null)
-const repeatPasswordField = ref<any | null>(null)
+type PasswordFieldRef = {
+	focus?: () => void
+	$el?: { querySelector?: (selector: string) => { focus?: () => void } | null } | null
+} | null
+
+const currentPasswordField = ref<PasswordFieldRef>(null)
+const newPasswordField = ref<PasswordFieldRef>(null)
+const repeatPasswordField = ref<PasswordFieldRef>(null)
 
 const newPassword = ref('')
 const currentPassword = ref('')
@@ -81,7 +91,7 @@ function resetForm() {
 }
 
 function getFieldRef(fieldRefName: string) {
-	const refs: Record<string, any> = {
+	const refs: Record<string, PasswordFieldRef> = {
 		currentPasswordField: currentPasswordField.value,
 		newPasswordField: newPasswordField.value,
 		repeatPasswordField: repeatPasswordField.value,
@@ -142,9 +152,11 @@ async function send() {
 		showSuccess(data.ocs.data.message)
 		onClose()
 		emit('close', true)
-	} catch ({ response }: any) {
-		if (response?.data?.ocs?.data?.message) {
-			showError(response.data.ocs.data.message)
+	} catch (error: unknown) {
+		const failure = error as { response?: { data?: { ocs?: { data?: { message?: string } } } } }
+		const message = failure.response?.data?.ocs?.data?.message
+		if (message) {
+			showError(message)
 		} else {
 			showError(t('libresign', 'Error creating new password, please contact the administrator'))
 		}

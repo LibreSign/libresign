@@ -80,10 +80,13 @@ async function clearExistingIdDocument(page: Page): Promise<void> {
 		if (!(await deleteButton(page).isVisible().catch(() => false))) {
 			break
 		}
-		await deleteButton(page).click()
-		await expect(
-			page.getByRole('status').filter({ hasText: /File was deleted\./i }),
-		).toBeVisible({ timeout: 20_000 })
+		const [deleteResponse] = await Promise.all([
+			page.waitForResponse(response => response.request().method() === 'DELETE'
+				&& response.url().includes('/apps/libresign/api/v1/id-docs/')),
+			deleteButton(page).click(),
+		])
+		expect(deleteResponse.status()).toBe(200)
+		await expect(page.locator('[aria-live="polite"]').filter({ hasText: /File was deleted\./i })).toBeVisible({ timeout: 20_000 })
 		await waitForIdDocsCard(page)
 	}
 	await expect(emptyStatus(page)).toBeVisible({ timeout: 20_000 })
@@ -113,11 +116,14 @@ test('identification documents appear on the account page after upload', async (
 		page.waitForEvent('filechooser'),
 		uploadButton(page).click(),
 	])
-	await fileChooser.setFiles(resolve(process.cwd(), 'tests/php/fixtures/pdfs/small_valid.pdf'))
+	const [uploadResponse] = await Promise.all([
+		page.waitForResponse(response => response.request().method() === 'POST'
+			&& response.url().includes('/apps/libresign/api/v1/id-docs')),
+		fileChooser.setFiles(resolve(process.cwd(), 'tests/php/fixtures/pdfs/small_valid.pdf')),
+	])
+	expect(uploadResponse.status()).toBe(200)
 
-	await expect(
-		page.getByRole('status').filter({ hasText: /File was sent\./i }),
-	).toBeVisible({ timeout: 20_000 })
+	await expect(page.locator('[aria-live="polite"]').filter({ hasText: /File was sent\./i })).toBeVisible({ timeout: 20_000 })
 	await expect(deleteButton(page)).toBeVisible({ timeout: 20_000 })
 	await expect(emptyStatus(page)).toHaveCount(0)
 	await shot(page, '03-account-id-doc-uploaded')
@@ -126,7 +132,7 @@ test('identification documents appear on the account page after upload', async (
 	await expect(page.getByRole('columnheader', { name: /Owner/i })).toBeVisible({ timeout: 20_000 })
 	await expect(page.getByRole('cell', { name: /^admin$/i }).first()).toBeVisible({ timeout: 20_000 })
 	await expect(page.getByText(/waiting for approval/i).first()).toBeVisible()
-	await expect(page.getByRole('button', { name: /Sign/i }).first()).toBeVisible()
+	await expect(page.getByRole('button', { name: /Review and approve/i }).first()).toBeVisible()
 	await shot(page, '04-id-docs-approval-list')
 
 	await page.goto('./settings/admin/libresign')

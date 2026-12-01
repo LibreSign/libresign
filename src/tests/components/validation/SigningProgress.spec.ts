@@ -32,7 +32,7 @@ type SigningProgressVm = {
 	getHeaderSubtitle: () => string
 	startPolling: () => void
 	stopPolling: () => void
-	getProgressState: () => { allProcessed: boolean; errorCount: number; fileErrors: Array<{ error: { message?: string } | null }> }
+	getProgressState: () => { allProcessed: boolean, errorCount: number, fileErrors: Array<{ error: { message?: string } | null }> }
 	getFileStatusMeta: (file: ProgressFile) => StatusMeta
 	pollFileProgress: ReturnType<typeof vi.fn> | (() => Promise<void>)
 	setProps?: (props: Record<string, unknown>) => Promise<void>
@@ -70,15 +70,15 @@ vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n({
 }))
 vi.mock('../../../utils/fileStatus.js', () => ({
 	buildStatusMap: vi.fn(() => ({
-		'0': { label: 'Draft' },
-		'1': { label: 'Ready to sign' },
-		'3': { label: 'Signed' },
-		'5': { label: 'Signing' },
+		0: { label: 'Draft' },
+		1: { label: 'Ready to sign' },
+		3: { label: 'Signed' },
+		5: { label: 'Signing' },
 	})),
 }))
 
 beforeAll(async () => {
-	;({ default: SigningProgress } = await import('../../../components/validation/SigningProgress.vue'))
+	({ default: SigningProgress } = await import('../../../components/validation/SigningProgress.vue'))
 	const axiosModule = await import('@nextcloud/axios')
 	axios = axiosModule.default as unknown as AxiosMock
 })
@@ -282,7 +282,7 @@ describe('SigningProgress', () => {
 		it('returns icon and label for file', () => {
 			wrapper = createWrapper()
 			wrapper.vm.statusMap = {
-				'3': { label: 'Signed', icon: 'check' },
+				3: { label: 'Signed', icon: 'check' },
 			}
 
 			const meta = wrapper.vm.getFileStatusMeta({ id: 1, name: 'file.pdf', status: 3, statusText: 'Signed' })
@@ -418,7 +418,7 @@ describe('SigningProgress', () => {
 
 			expect(axios.get).toHaveBeenCalledWith(
 				'/apps/libresign/api/v1/file/progress/new-uuid',
-				expect.any(Object)
+				expect.any(Object),
 			)
 		})
 

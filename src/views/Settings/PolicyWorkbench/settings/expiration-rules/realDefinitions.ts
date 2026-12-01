@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
+import { n, t } from '@nextcloud/l10n'
 
 import type { EffectivePolicyValue } from '../../../../../types/index'
 import type { RealPolicySettingDefinition } from '../realTypes'
@@ -34,6 +34,25 @@ export const maximumValidityRealDefinition: RealPolicySettingDefinition = {
 	},
 	editor: RequestExpirationRuleEditor,
 	supportedScopes: ['system', 'group', 'user'],
+	compound: {
+		compose: (valuesByPolicyKey) => {
+			const maximumValidity = normalizeRequestExpirationDraftValue(valuesByPolicyKey.maximum_validity ?? null).maximumValidity
+			const renewalInterval = normalizeRequestExpirationDraftValue({
+				maximumValidity: 0,
+				renewalInterval: valuesByPolicyKey.renewal_interval ?? null,
+			}).renewalInterval
+
+			return { maximumValidity, renewalInterval }
+		},
+		decompose: (editorValue) => {
+			const normalizedValue = normalizeRequestExpirationDraftValue(editorValue)
+
+			return {
+				maximum_validity: normalizedValue.maximumValidity,
+				renewal_interval: normalizedValue.renewalInterval,
+			}
+		},
+	},
 	createEmptyValue: () => normalizeRequestExpirationDraftValue(DEFAULT_MAXIMUM_VALIDITY),
 	normalizeDraftValue: (value: EffectivePolicyValue) => normalizeRequestExpirationDraftValue(value),
 	hasSelectableDraftValue: (value: EffectivePolicyValue) => hasValidRequestExpirationCombination(value),
@@ -127,8 +146,8 @@ export const expiryInDaysRealDefinition: RealPolicySettingDefinition = {
 	},
 	summarizeValue: (value: EffectivePolicyValue) => {
 		const normalized = normalizePositiveInt(value, DEFAULT_EXPIRY_IN_DAYS)
-		// TRANSLATORS Summary value. {value} is number of days before generated certificate expiration.
-		return t('libresign', '{value} days', { value: String(normalized) })
+		// TRANSLATORS Summary value. %n is number of days before generated certificate expiration.
+		return n('libresign', '%n day', '%n days', normalized)
 	},
 	formatAllowOverride: (allowChildOverride: boolean) =>
 		allowChildOverride

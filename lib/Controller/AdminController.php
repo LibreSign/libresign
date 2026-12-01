@@ -8,8 +8,10 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Controller;
 
+use InvalidArgumentException;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Controller\Traits\UploadValidator;
+use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
 use OCA\Libresign\Service\ActiveSigningsService;
@@ -24,6 +26,7 @@ use OCA\Libresign\Service\SignatureBackgroundService;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\Attribute\OpenAPI;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\Http\FileDisplayResponse;
@@ -43,9 +46,7 @@ use UnexpectedValueException;
  * @psalm-import-type LibresignConfigureChecksResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignEngineHandlerResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignErrorResponse from \OCA\Libresign\ResponseDefinitions
- * @psalm-import-type LibresignErrorStatusResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignEngineHandler from \OCA\Libresign\ResponseDefinitions
- * @psalm-import-type LibresignIdentifyMethodSetting from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignMessageResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignSuccessStatusResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignFailureStatusResponse from \OCA\Libresign\ResponseDefinitions
@@ -53,7 +54,7 @@ use UnexpectedValueException;
  * @psalm-import-type LibresignRootCertificate from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignGeoIpConfig from \OCA\Libresign\ResponseDefinitions
  */
-class AdminController extends AEnvironmentAwareController {
+class AdminController extends AEnvironmentAwareOCSController {
 	use UploadValidator;
 
 	private IEventSource $eventSource;
@@ -81,15 +82,17 @@ class AdminController extends AEnvironmentAwareController {
 	/**
 	 * Generate certificate using CFSSL engine
 	 *
-	 * @param array{commonName: string, names: array<string, array{value:string|array<string>}>} $rootCert fields of root certificate
+	 * @param array{commonName: string, names: array<string, array{value:string|list<string>}>} $rootCert fields of root certificate
 	 * @param string $cfsslUri URI of CFSSL API
 	 * @param string $configPath Path of config files of CFSSL
-	 * @return DataResponse<Http::STATUS_OK, LibresignEngineHandlerResponse, array{}>|DataResponse<Http::STATUS_UNAUTHORIZED, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignEngineHandlerResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignMessageResponse, array{}>
 	 *
 	 * 200: OK
-	 * 401: Account not found
+	 * 422: Invalid certificate data
+	 * 500: Failure to generate the certificate
 	 */
 	#[NoCSRFRequired]
+	#[OpenAPI(tags: ['certificates'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/admin/certificate/cfssl', requirements: ['apiVersion' => '(v1)'])]
 	public function generateCertificateCfssl(
 		array $rootCert,
@@ -110,7 +113,9 @@ class AdminController extends AEnvironmentAwareController {
 				[
 					'message' => $exception->getMessage()
 				],
-				Http::STATUS_UNAUTHORIZED
+				$exception instanceof LibresignException || $exception instanceof InvalidArgumentException
+					? Http::STATUS_UNPROCESSABLE_ENTITY
+					: Http::STATUS_INTERNAL_SERVER_ERROR,
 			);
 		}
 	}
@@ -118,14 +123,16 @@ class AdminController extends AEnvironmentAwareController {
 	/**
 	 * Generate certificate using OpenSSL engine
 	 *
-	 * @param array{commonName: string, names: array<string, array{value:string|array<string>}>} $rootCert fields of root certificate
+	 * @param array{commonName: string, names: array<string, array{value:string|list<string>}>} $rootCert fields of root certificate
 	 * @param string $configPath Path of config files of CFSSL
-	 * @return DataResponse<Http::STATUS_OK, LibresignEngineHandlerResponse, array{}>|DataResponse<Http::STATUS_UNAUTHORIZED, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignEngineHandlerResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignMessageResponse, array{}>
 	 *
 	 * 200: OK
-	 * 401: Account not found
+	 * 422: Invalid certificate data
+	 * 500: Failure to generate the certificate
 	 */
 	#[NoCSRFRequired]
+	#[OpenAPI(tags: ['certificates'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/admin/certificate/openssl', requirements: ['apiVersion' => '(v1)'])]
 	public function generateCertificateOpenSsl(
 		array $rootCert,
@@ -144,7 +151,9 @@ class AdminController extends AEnvironmentAwareController {
 				[
 					'message' => $exception->getMessage()
 				],
-				Http::STATUS_UNAUTHORIZED
+				$exception instanceof LibresignException || $exception instanceof InvalidArgumentException
+					? Http::STATUS_UNPROCESSABLE_ENTITY
+					: Http::STATUS_INTERNAL_SERVER_ERROR,
 			);
 		}
 	}
@@ -161,6 +170,7 @@ class AdminController extends AEnvironmentAwareController {
 	 * 400: Invalid engine
 	 */
 	#[NoCSRFRequired]
+	#[OpenAPI(tags: ['certificates'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/admin/certificate/engine', requirements: ['apiVersion' => '(v1)'])]
 	public function setCertificateEngine(string $engine): DataResponse {
 		$validEngines = ['openssl', 'cfssl', 'none'];
@@ -219,6 +229,7 @@ class AdminController extends AEnvironmentAwareController {
 	 * 200: OK
 	 */
 	#[NoCSRFRequired]
+	#[OpenAPI(tags: ['certificates'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/admin/certificate', requirements: ['apiVersion' => '(v1)'])]
 	public function loadCertificate(): DataResponse {
 		$engine = $this->certificateEngineFactory->getEngine();
@@ -238,6 +249,7 @@ class AdminController extends AEnvironmentAwareController {
 	 * 200: OK
 	 */
 	#[NoCSRFRequired]
+	#[OpenAPI(tags: ['system'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/admin/configure-check', requirements: ['apiVersion' => '(v1)'])]
 	public function configureCheck(): DataResponse {
 		/** @var LibresignConfigureChecksResponse $checks */
@@ -302,6 +314,7 @@ class AdminController extends AEnvironmentAwareController {
 	 * 422: Error
 	 */
 	#[NoCSRFRequired]
+	#[OpenAPI(tags: ['appearance'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/admin/signature-background', requirements: ['apiVersion' => '(v1)'])]
 	public function signatureBackgroundSave(): DataResponse {
 		$image = $this->request->getUploadedFile('image');
@@ -331,23 +344,27 @@ class AdminController extends AEnvironmentAwareController {
 	/**
 	 * Get custom background image
 	 *
-	 * @return FileDisplayResponse<Http::STATUS_OK, array{}>
+	 * @return FileDisplayResponse<Http::STATUS_OK, array{Content-Disposition: 'attachment; filename="background.png"', Content-Type: 'image/png'}>
 	 *
 	 * 200: Image returned
 	 */
 	#[NoCSRFRequired]
+	#[OpenAPI(tags: ['appearance'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/admin/signature-background', requirements: ['apiVersion' => '(v1)'])]
 	public function signatureBackgroundGet(): FileDisplayResponse {
 		$file = $this->signatureBackgroundService->getImage();
 
-		$response = new FileDisplayResponse($file);
+		$response = new FileDisplayResponse($file, Http::STATUS_OK, [
+			'Content-Disposition' => 'attachment; filename="background.png"',
+			'Content-Type' => 'image/png',
+		]);
+		// The constructor always sets Content-Disposition to "inline" using the
+		// file name, so the attachment disposition must be set again afterwards.
+		$response->addHeader('Content-Disposition', 'attachment; filename="background.png"');
 		$csp = new ContentSecurityPolicy();
 		$csp->allowInlineStyle();
 		$response->setContentSecurityPolicy($csp);
 		$response->cacheFor(3600);
-		$response->addHeader('Content-Type', 'image/png');
-		$response->addHeader('Content-Disposition', 'attachment; filename="background.png"');
-		$response->addHeader('Content-Type', 'image/png');
 		return $response;
 	}
 
@@ -358,6 +375,7 @@ class AdminController extends AEnvironmentAwareController {
 	 *
 	 * 200: Deleted with success
 	 */
+	#[OpenAPI(tags: ['appearance'])]
 	#[ApiRoute(verb: 'DELETE', url: '/api/{apiVersion}/admin/signature-background', requirements: ['apiVersion' => '(v1)'])]
 	public function signatureBackgroundDelete(): DataResponse {
 		$this->signatureBackgroundService->delete();
@@ -376,6 +394,7 @@ class AdminController extends AEnvironmentAwareController {
 	 * 200: OK
 	 * 422: Upload or validation error
 	 */
+	#[OpenAPI(tags: ['certificates'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/admin/certificate-policy', requirements: ['apiVersion' => '(v1)'])]
 	public function saveCertificatePolicy(): DataResponse {
 		// Handle POST method - upload PDF
@@ -411,6 +430,7 @@ class AdminController extends AEnvironmentAwareController {
 	 * 200: OK
 	 * 422: Error
 	 */
+	#[OpenAPI(tags: ['certificates'])]
 	#[ApiRoute(verb: 'DELETE', url: '/api/{apiVersion}/admin/certificate-policy', requirements: ['apiVersion' => '(v1)'])]
 	public function deleteCertificatePolicy(): DataResponse {
 		try {
@@ -436,6 +456,7 @@ class AdminController extends AEnvironmentAwareController {
 	 * 200: OK
 	 * 422: Validation error
 	 */
+	#[OpenAPI(tags: ['certificates'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/admin/certificate-policy/oid', requirements: ['apiVersion' => '(v1)'])]
 	public function updateOid(string $oid): DataResponse {
 		try {
@@ -463,6 +484,7 @@ class AdminController extends AEnvironmentAwareController {
 	 *
 	 * 200: List of active signings
 	 */
+	#[OpenAPI(tags: ['requests'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/admin/active-signings', requirements: ['apiVersion' => '(v1)'])]
 	public function getActiveSignings(): DataResponse {
 		try {
@@ -484,6 +506,7 @@ class AdminController extends AEnvironmentAwareController {
 	 * 200: GeoIP configuration
 	 */
 	#[NoCSRFRequired]
+	#[OpenAPI(tags: ['system'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/admin/geoip', requirements: ['apiVersion' => '(v1)'])]
 	public function getGeoIpConfig(): DataResponse {
 		return new DataResponse($this->geoIpDatabaseStatusService->getStatus());
@@ -501,6 +524,7 @@ class AdminController extends AEnvironmentAwareController {
 	 *
 	 * 200: GeoIP configuration saved
 	 */
+	#[OpenAPI(tags: ['system'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/admin/geoip', requirements: ['apiVersion' => '(v1)'])]
 	public function saveGeoIpConfig(string $path = ''): DataResponse {
 		$this->geoIpConfigService->setDatabasePath($path === '' ? null : $path);

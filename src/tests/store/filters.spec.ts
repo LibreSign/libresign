@@ -3,8 +3,6 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-/* eslint-disable no-console -- mocks console.error for invalid JSON assertion */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockedFunction } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
@@ -294,7 +292,7 @@ describe('filters store - filter business rules', () => {
 
 			expect(axiosMock.put).toHaveBeenCalledWith(
 				'/ocs/v2.php/apps/libresign/api/v1/account/config/files_list_filter_modified',
-				{ value: 'today' }
+				{ value: 'today' },
 			)
 		})
 
@@ -314,7 +312,7 @@ describe('filters store - filter business rules', () => {
 
 			expect(axiosMock.put).toHaveBeenCalledWith(
 				'/ocs/v2.php/apps/libresign/api/v1/account/config/files_list_filter_modified',
-				{ value: 'today' }
+				{ value: 'today' },
 			)
 		})
 
@@ -331,7 +329,7 @@ describe('filters store - filter business rules', () => {
 
 			expect(axiosMock.put).toHaveBeenCalledWith(
 				'/ocs/v2.php/apps/libresign/api/v1/account/config/files_list_filter_modified',
-				{ value: '' }
+				{ value: '' },
 			)
 		})
 
@@ -382,7 +380,7 @@ describe('filters store - filter business rules', () => {
 
 			expect(axiosMock.put).toHaveBeenCalledWith(
 				'/ocs/v2.php/apps/libresign/api/v1/account/config/files_list_filter_status',
-				{ value: '["signed","pending"]' }
+				{ value: '["signed","pending"]' },
 			)
 		})
 
@@ -399,7 +397,7 @@ describe('filters store - filter business rules', () => {
 
 			expect(axiosMock.put).toHaveBeenCalledWith(
 				'/ocs/v2.php/apps/libresign/api/v1/account/config/files_list_filter_status',
-				{ value: '' }
+				{ value: '' },
 			)
 		})
 

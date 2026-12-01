@@ -138,8 +138,7 @@ describe('useRealPolicyWorkbench', () => {
 		currentUserState.isAdmin = true
 		configState.can_manage_group_policies = true
 		configState.manageable_policy_group_ids = []
-		identifyMethodsInitialState.splice(0, identifyMethodsInitialState.length,
-			{
+		identifyMethodsInitialState.splice(0, identifyMethodsInitialState.length, {
 				name: 'email',
 				friendly_name: 'Email',
 				enabled: true,
@@ -150,8 +149,7 @@ describe('useRealPolicyWorkbench', () => {
 						label: 'Email token',
 					},
 				},
-			},
-		)
+			})
 		axiosGet.mockReset()
 		saveSystemPolicy.mockReset()
 		saveGroupPolicy.mockReset()
@@ -434,6 +432,52 @@ describe('useRealPolicyWorkbench', () => {
 		})
 	})
 
+	it('does not present a signature stamp system rule when only collect_metadata is explicit', async () => {
+		const stampDefault = JSON.stringify({
+			template: 'Signed by {{SignerCommonName}}',
+			template_font_size: 9.8,
+			signature_font_size: 20,
+			signature_width: 350,
+			signature_height: 100,
+			background_type: 'default',
+			render_mode: 'default',
+		})
+
+		getPolicy.mockImplementation((policyKey: string) => {
+			if (policyKey === 'signature_stamp') {
+				return createMockEffectivePolicyState({
+					effectiveValue: stampDefault,
+					meta: { compositeChildren: ['collect_metadata'] },
+				})
+			}
+			if (policyKey === 'collect_metadata') {
+				return createMockEffectivePolicyState({ effectiveValue: false, sourceScope: 'global' })
+			}
+			return null
+		})
+
+		fetchSystemPolicy.mockImplementation(async (policyKey: string) => ({
+			policyKey,
+			// The backend returns the built-in default value even when no rule was saved.
+			scope: policyKey === 'signature_stamp' ? 'system' : 'global',
+			value: policyKey === 'signature_stamp' ? stampDefault : false,
+			allowChildOverride: policyKey === 'signature_stamp',
+			visibleToChild: true,
+			allowedValues: [],
+		}))
+
+		const state = createRealPolicyWorkbenchState()
+		state.openSetting('signature_stamp')
+
+		await vi.waitFor(() => {
+			expect(fetchSystemPolicy).toHaveBeenCalledWith('collect_metadata')
+			expect(state.rulesLoading).toBe(false)
+		})
+
+		expect(state.hasGlobalDefault).toBe(false)
+		expect(state.visibleSettingSummaries.find((summary) => summary.key === 'signature_stamp')?.everyoneCount).toBe(0)
+	})
+
 	it('does not scan beyond the first users page during hydration', async () => {
 		axiosGet.mockImplementation((url: string, config?: { params?: { offset?: number } }) => {
 			if (url === 'cloud/groups/details') {
@@ -451,12 +495,10 @@ describe('useRealPolicyWorkbench', () => {
 			if (url === 'cloud/users/details') {
 				const offset = config?.params?.offset ?? 0
 				if (offset === 0) {
-					const firstPageUsers = Object.fromEntries(
-						Array.from({ length: 20 }, (_, index) => {
+					const firstPageUsers = Object.fromEntries(Array.from({ length: 20 }, (_, index) => {
 							const id = `user${index + 1}`
 							return [id, { id, displayname: `User ${index + 1}` }]
-						}),
-					)
+						}))
 
 					return Promise.resolve({
 						data: {
@@ -546,6 +588,66 @@ describe('useRealPolicyWorkbench', () => {
 			{ id: 'finance', displayName: 'Finance', subname: '3 members', isNoUser: true },
 			{ id: 'legal', displayName: 'Legal', subname: '2 members', isNoUser: true },
 		])
+	})
+
+	it('keeps the latest group search after a slow preload completes', async () => {
+		let resolvePreload!: (value: unknown) => void
+		const preload = new Promise((resolve) => {
+			resolvePreload = resolve
+		})
+		axiosGet.mockImplementation((url: string, options: { params?: { search?: string } } = {}) => {
+			if (url === 'cloud/groups/details') {
+				return options.params?.search === ''
+					? preload
+					: Promise.resolve({ data: { ocs: { data: { groups: [
+						{ id: 'new-group', displayname: 'New Group' },
+					] } } } })
+			}
+			return Promise.resolve({ data: { ocs: { data: { users: {} } } } })
+		})
+
+		const state = createRealPolicyWorkbenchState()
+		state.openSetting('signature_flow')
+		state.startEditor({ scope: 'group' })
+		state.searchAvailableTargets('new-group')
+		await vi.waitFor(() => expect(state.availableTargets.map((target) => target.id)).toEqual(['new-group']))
+		expect(state.loadingTargets).toBe(false)
+
+		resolvePreload({ data: { ocs: { data: { groups: [{ id: 'old-group', displayname: 'Old Group' }] } } } })
+		await Promise.resolve()
+		await Promise.resolve()
+		expect(state.availableTargets.map((target) => target.id)).toEqual(['new-group'])
+	})
+
+	it('keeps the latest user search after a slow preload completes', async () => {
+		let resolvePreload!: (value: unknown) => void
+		const preload = new Promise((resolve) => {
+			resolvePreload = resolve
+		})
+		axiosGet.mockImplementation((url: string, options: { params?: { search?: string } } = {}) => {
+			if (url === 'cloud/users/details') {
+				return options.params?.search === ''
+					? preload
+					: Promise.resolve({ data: { ocs: { data: { users: {
+						newUser: { id: 'new-user', displayname: 'New User' },
+					} } } } })
+			}
+			return Promise.resolve({ data: { ocs: { data: { groups: [] } } } })
+		})
+
+		const state = createRealPolicyWorkbenchState()
+		state.openSetting('signature_flow')
+		state.startEditor({ scope: 'user' })
+		state.searchAvailableTargets('new-user')
+		await vi.waitFor(() => expect(state.availableTargets.map((target) => target.id)).toEqual(['new-user']))
+		expect(state.loadingTargets).toBe(false)
+
+		resolvePreload({ data: { ocs: { data: { users: {
+			oldUser: { id: 'old-user', displayname: 'Old User' },
+		} } } } })
+		await Promise.resolve()
+		await Promise.resolve()
+		expect(state.availableTargets.map((target) => target.id)).toEqual(['new-user'])
 	})
 
 	it('loads group targets using cloud/groups for group-admin without exception fallback', async () => {
@@ -740,6 +842,110 @@ describe('useRealPolicyWorkbench', () => {
 			{ id: 'user3', displayName: 'User Three', subname: 'user3@example.com', user: 'user3' },
 		])
 		expect(state.availableTargets.some((target) => target.id === 'finance')).toBe(false)
+	})
+
+	it.each([
+		['group', 'cloud/groups/details'],
+		['user', 'cloud/users/details'],
+	] as const)('ignores an outdated %s search response', async (scope, endpoint) => {
+		const state = createRealPolicyWorkbenchState()
+		state.openSetting('signature_flow')
+		state.startEditor({ scope })
+		await vi.waitFor(() => expect(state.loadingTargets).toBe(false))
+
+		const pendingSearches = new Map<string, (response: unknown) => void>()
+		axiosGet.mockImplementation((url: string, config: { params: { search: string } }) => {
+			if (url !== endpoint) {
+				return Promise.resolve({ data: { ocs: { data: {} } } })
+			}
+
+			return new Promise<unknown>((resolve) => {
+				pendingSearches.set(config.params.search, resolve)
+			})
+		})
+		const responseFor = (id: string) => ({
+			data: {
+				ocs: {
+					data: scope === 'group'
+						? { groups: [{ id, displayname: id, usercount: 1 }] }
+						: { users: { [id]: { id, displayname: id } } },
+				},
+			},
+		})
+
+		state.searchAvailableTargets('older')
+		state.searchAvailableTargets('newer')
+		expect([...pendingSearches.keys()]).toEqual(['older', 'newer'])
+
+		pendingSearches.get('newer')!(responseFor('newer'))
+		await vi.waitFor(() => expect(state.availableTargets.map((target) => target.id)).toContain('newer'))
+
+		pendingSearches.get('older')!(responseFor('older'))
+		await Promise.resolve()
+		await Promise.resolve()
+		expect(state.availableTargets.map((target) => target.id)).toContain('newer')
+		expect(state.availableTargets.map((target) => target.id)).not.toContain('older')
+	})
+
+	it.each([
+		['group', 'cloud/groups/details'],
+		['user', 'cloud/users/details'],
+	] as const)('keeps %s loading until the latest search finishes', async (scope, endpoint) => {
+		const state = createRealPolicyWorkbenchState()
+		state.openSetting('signature_flow')
+		state.startEditor({ scope })
+		await vi.waitFor(() => expect(state.loadingTargets).toBe(false))
+
+		const pendingSearches = new Map<string, (response: unknown) => void>()
+		axiosGet.mockImplementation((url: string, config: { params: { search: string } }) => {
+			if (url !== endpoint) {
+				return Promise.resolve({ data: { ocs: { data: {} } } })
+			}
+
+			return new Promise<unknown>((resolve) => {
+				pendingSearches.set(config.params.search, resolve)
+			})
+		})
+
+		state.searchAvailableTargets('older')
+		state.searchAvailableTargets('newer')
+		expect([...pendingSearches.keys()]).toEqual(['older', 'newer'])
+		expect(state.loadingTargets).toBe(true)
+
+		pendingSearches.get('older')!({ data: { ocs: { data: {} } } })
+		await Promise.resolve()
+		await Promise.resolve()
+		expect(state.loadingTargets).toBe(true)
+
+		pendingSearches.get('newer')!({ data: { ocs: { data: {} } } })
+		await vi.waitFor(() => expect(state.loadingTargets).toBe(false))
+	})
+
+	it.each([
+		['group', 'cloud/groups/details'],
+		['user', 'cloud/users/details'],
+	] as const)('keeps selected %s targets but replaces unselected results of earlier searches', async (scope, endpoint) => {
+		const state = createRealPolicyWorkbenchState()
+		state.openSetting('signature_flow')
+		state.startEditor({ scope })
+		await vi.waitFor(() => expect(state.loadingTargets).toBe(false))
+
+		axiosGet.mockImplementation((url: string, config: { params: { search: string } }) => {
+			if (url !== endpoint) {
+				return Promise.resolve({ data: { ocs: { data: {} } } })
+			}
+			const ids = config.params.search === 'first' ? ['selected', 'unselected'] : ['next']
+			return Promise.resolve({ data: { ocs: { data: scope === 'group'
+				? { groups: ids.map((id) => ({ id, displayname: id })) }
+				: { users: Object.fromEntries(ids.map((id) => [id, { id, displayname: id }])) } } } })
+		})
+
+		state.searchAvailableTargets('first')
+		await vi.waitFor(() => expect(state.availableTargets.map((target) => target.id)).toEqual(['selected', 'unselected']))
+		state.updateDraftTargets(['selected'])
+		state.searchAvailableTargets('next')
+		await vi.waitFor(() => expect(state.availableTargets.map((target) => target.id)).toEqual(['selected', 'next']))
+		expect(state.editorDraft?.targetIds).toEqual(['selected'])
 	})
 
 	it('saves system signature_flow rule', async () => {

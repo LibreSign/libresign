@@ -16,6 +16,7 @@ use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Db\UserElementMapper;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\SignerElementsService;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\IL10N;
 use OCP\IUser;
 
@@ -126,15 +127,57 @@ class VisibleElementValidator {
 				throw new LibresignException($this->l10n->t('Field %s not found', ['profileNodeId']));
 			}
 			$this->validateSignerIsOwnerOfPdfVisibleElement($elements['documentElementId'], $signRequest, $childSignRequestIds);
-			if ($canCreateSignature && $user instanceof IUser) {
+			if ($canCreateSignature) {
+				if (!is_int($elements['profileNodeId'])) {
+					// TRANSLATORS Validation error when the visible signature profile node ID is not an integer.
+					throw new LibresignException($this->l10n->t('Field %s must be an integer', ['profileNodeId']));
+				}
 				try {
-					$this->userElementMapper->findOne(['node_id' => $elements['profileNodeId'], 'user_id' => $user->getUID()]);
-				} catch (\Throwable) {
-					throw new LibresignException($this->l10n->t('Field %s does not belong to user', $elements['profileNodeId']));
+					if ($user instanceof IUser) {
+						$this->userElementMapper->findOne(['node_id' => $elements['profileNodeId'], 'user_id' => $user->getUID()]);
+					} else {
+						$this->signerElementsService->getElementFromSessionByNodeId($elements['profileNodeId']);
+					}
+				} catch (DoesNotExistException) {
+					throw new LibresignException($this->l10n->t('Field %s does not belong to user', [$elements['profileNodeId']]));
 				}
 			}
 		}
 		$this->validateUserHasNecessaryElements($signRequest, $user, $list, $childSignRequests);
+	}
+
+	public function validateSignRequestBelongsToFile(int $signRequestId, string $uuid): void {
+		try {
+			$file = $this->fileMapper->getByUuid($uuid);
+			$signRequest = $this->signRequestMapper->getById($signRequestId);
+		} catch (DoesNotExistException) {
+			// TRANSLATORS Validation error when a signer is not associated with the requested document.
+			throw new LibresignException($this->l10n->t('Signer not associated to this file'));
+		}
+		if ($signRequest->getFileId() !== $file->getId()) {
+			// TRANSLATORS Validation error when a signer is not associated with the requested document.
+			throw new LibresignException($this->l10n->t('Signer not associated to this file'));
+		}
+	}
+
+	public function validateVisibleElementBelongsToFile(int $documentElementId, string $uuid, bool $allowEnvelopeChild = false): void {
+		try {
+			$file = $this->fileMapper->getByUuid($uuid);
+			$element = $this->fileElementMapper->getById($documentElementId);
+			if ($allowEnvelopeChild && $file->isEnvelope() && $element->getFileId() !== $file->getId()) {
+				$childFile = $this->fileMapper->getById($element->getFileId());
+				if (!$childFile->isEnvelope() && $childFile->getParentFileId() === $file->getId()) {
+					return;
+				}
+			}
+		} catch (DoesNotExistException) {
+			// TRANSLATORS Authorization error when a visible signing field is missing or belongs to a different document. %s is the numeric field ID.
+			throw new LibresignException($this->l10n->t('Field %s does not belong to user', [(string)$documentElementId]));
+		}
+		if ($element->getFileId() !== $file->getId()) {
+			// TRANSLATORS Authorization error when a visible signing field is missing or belongs to a different document. %s is the numeric field ID.
+			throw new LibresignException($this->l10n->t('Field %s does not belong to user', [(string)$documentElementId]));
+		}
 	}
 
 	public function validateAuthenticatedUserIsOwnerOfPdfVisibleElement(int $documentElementId, string $uid): void {
@@ -142,11 +185,13 @@ class VisibleElementValidator {
 			$documentElement = $this->fileElementMapper->getById($documentElementId);
 			$signRequest = $this->signRequestMapper->getById($documentElement->getSignRequestId());
 			$file = $this->fileMapper->getById($signRequest->getFileId());
-			if ($file->getUserId() !== $uid) {
-				throw new \RuntimeException();
-			}
-		} catch (\Throwable) {
-			throw new LibresignException($this->l10n->t('Field %s does not belong to user', (string)$documentElementId));
+		} catch (DoesNotExistException) {
+			// TRANSLATORS Authorization error when a visible signing field is missing or cannot be changed by this user. %s is the numeric field ID.
+			throw new LibresignException($this->l10n->t('Field %s does not belong to user', [(string)$documentElementId]));
+		}
+		if ($file->getUserId() !== $uid) {
+			// TRANSLATORS Authorization error when a visible signing field is missing or cannot be changed by this user. %s is the numeric field ID.
+			throw new LibresignException($this->l10n->t('Field %s does not belong to user', [(string)$documentElementId]));
 		}
 	}
 

@@ -11,6 +11,7 @@ namespace OCA\Libresign\Handler;
 
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Enum\DocMdpLevel;
+use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureInventoryReader;
 use OCP\IL10N;
 
 class DocMdpHandler {
@@ -55,7 +56,7 @@ class DocMdpHandler {
 		if ($docmdpLevel->isCertifying() && $this->isOnlySingleDocMdpViolation($isoStatus)) {
 			$result['docmdp_validation'] = [
 				'valid' => false,
-				// TRANSLATORS: Validation message shown for a PDF with more than one DocMDP (document modification policy) certifying signature. Only the first certifying signature defines the document permission level.
+				// TRANSLATORS Validation message shown for a PDF with more than one DocMDP (document modification policy) certifying signature. Only the first certifying signature defines the document permission level.
 				'message' => $this->l10n->t('Multiple DocMDP signatures detected. The first certifying signature determines the document\'s permission level.'),
 			];
 		}
@@ -74,6 +75,11 @@ class DocMdpHandler {
 	/**
 	 * Extract DocMDP permission level from PDF
 	 *
+	 * The level comes from the certification signature the document uses,
+	 * found by following the PDF structure. A signature dictionary that nothing
+	 * points to does not count. When the structure cannot be read, the level
+	 * comes from the text checks below.
+	 *
 	 * Validates ISO 32000-1 compliance:
 	 * - 12.8.2.2.1: Only ONE DocMDP signature allowed
 	 * - 12.8.2.2.1: DocMDP must be FIRST certifying signature
@@ -86,6 +92,13 @@ class DocMdpHandler {
 	private function extractDocMdpLevel($pdfResource): DocMdpLevel {
 		rewind($pdfResource);
 		$content = stream_get_contents($pdfResource);
+
+		$inventory = (new PdfSignatureInventoryReader())->readFromString($content);
+		if ($inventory->isConclusive) {
+			return $inventory->docMdpPermission === null
+				? DocMdpLevel::NOT_CERTIFIED
+				: DocMdpLevel::from($inventory->docMdpPermission->value);
+		}
 
 		$isoStatus = $this->getIsoComplianceStatus($content);
 		if (!$this->isIsoCompliant($isoStatus) && !$this->isOnlySingleDocMdpViolation($isoStatus)) {
@@ -235,29 +248,32 @@ class DocMdpHandler {
 
 	private function detectModifications($pdfResource): array {
 		rewind($pdfResource);
-		$content = stream_get_contents($pdfResource);
+		$content = (string)stream_get_contents($pdfResource);
 		$fileSize = strlen($content);
 
-		preg_match_all(
-			'/ByteRange\s*\[\s*(?<offset1>\d+)\s+(?<length1>\d+)\s+(?<offset2>\d+)\s+(?<length2>\d+)\s*\]/',
-			$content,
-			$byteRanges,
-			PREG_SET_ORDER
-		);
-
-		if (empty($byteRanges)) {
-			return [
-				'modified' => false,
-				'revisionCount' => 0,
-				'details' => [],
-			];
+		$inventory = (new PdfSignatureInventoryReader())->readFromString($content);
+		$coveredEnds = [];
+		if ($inventory->isConclusive) {
+			foreach ($inventory->activeSignatures as $signature) {
+				$coveredEnds[] = $signature->signedRevisionEnd;
+			}
+		} else {
+			// Compatibility fallback for PDFs whose object graph cannot be parsed.
+			// These ranges must not authorize the strict validation-data exemption.
+			preg_match_all(
+				'/ByteRange\s*\[\s*(?<offset1>\d+)\s+(?<length1>\d+)\s+(?<offset2>\d+)\s+(?<length2>\d+)\s*\]/',
+				$content,
+				$byteRanges,
+				PREG_SET_ORDER
+			);
+			foreach ($byteRanges as $range) {
+				$coveredEnds[] = (int)$range['offset2'] + (int)$range['length2'];
+			}
 		}
 
 		$modifications = [];
-		foreach ($byteRanges as $index => $range) {
-			$coveredEnd = (int)$range['offset2'] + (int)$range['length2'];
+		foreach ($coveredEnds as $index => $coveredEnd) {
 			$hasModifications = $coveredEnd < $fileSize;
-
 			$modifications[] = [
 				'signatureIndex' => $index,
 				'modified' => $hasModifications,
@@ -267,11 +283,9 @@ class DocMdpHandler {
 			];
 		}
 
-		$isModified = array_reduce($modifications, fn ($carry, $item) => $carry || $item['modified'], false);
-
 		return [
-			'modified' => $isModified,
-			'revisionCount' => count($byteRanges),
+			'modified' => array_reduce($modifications, fn ($carry, $item) => $carry || $item['modified'], false),
+			'revisionCount' => count($coveredEnds),
 			'details' => $modifications,
 		];
 	}
@@ -284,7 +298,7 @@ class DocMdpHandler {
 	 */
 	private function validateModifications(DocMdpLevel $docmdpLevel, array $modificationInfo, $pdfResource): array {
 		if (!$modificationInfo['modified']) {
-			// TRANSLATORS: Validation result for a signed PDF that was not changed after the signature was applied.
+			// TRANSLATORS Validation result for a signed PDF that was not changed after the signature was applied.
 			return $this->buildValidationResult(
 				true,
 				File::MODIFICATION_UNMODIFIED,
@@ -293,7 +307,7 @@ class DocMdpHandler {
 		}
 
 		if ($docmdpLevel === DocMdpLevel::NOT_CERTIFIED) {
-			// TRANSLATORS: Validation result for a signed PDF that was modified, but the document has no DocMDP certification restrictions.
+			// TRANSLATORS Validation result for a signed PDF that was modified, but the document has no DocMDP certification restrictions.
 			return $this->buildValidationResult(
 				true,
 				File::MODIFICATION_ALLOWED,
@@ -301,11 +315,20 @@ class DocMdpHandler {
 			);
 		}
 
+		if ($this->hasOnlyValidationDataUpdatesFromInventory($pdfResource)) {
+			// TRANSLATORS Validation result for a certified PDF where, after signing, only long-term validation data (DSS: certificates, CRLs, OCSP responses) or document timestamps were added. DocMDP (document modification policy) permits this at every level.
+			return $this->buildValidationResult(
+				true,
+				File::MODIFICATION_ALLOWED,
+				$this->l10n->t('Only validation data or document timestamps were added after signing (allowed by DocMDP)')
+			);
+		}
+
 		$modificationType = $this->analyzeModificationType($pdfResource, $modificationInfo);
 		$allowedTypes = self::ALLOWED_MODIFICATIONS[$docmdpLevel->name] ?? null;
 
 		if ($allowedTypes === null) {
-			// TRANSLATORS: Validation error for a signed PDF modified in a way that violates its DocMDP (document modification policy) certification rules.
+			// TRANSLATORS Validation error for a signed PDF modified in a way that violates its DocMDP (document modification policy) certification rules.
 			return $this->buildValidationResult(
 				false,
 				File::MODIFICATION_VIOLATION,
@@ -352,13 +375,13 @@ class DocMdpHandler {
 	 */
 	private function getAllowedModificationMessage(DocMdpLevel $level): string {
 		return match ($level) {
-			// TRANSLATORS: Validation error for a certified PDF with DocMDP level P=1, which does not allow any change after signing.
+			// TRANSLATORS Validation error for a certified PDF with DocMDP level P=1, which does not allow any change after signing.
 			DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED => $this->l10n->t('Invalid: Document was modified after signing (DocMDP violation - no changes allowed)'),
-			// TRANSLATORS: Validation result for a certified PDF with DocMDP level P=2. Only form field completion is allowed after signing.
+			// TRANSLATORS Validation result for a certified PDF with DocMDP level P=2. Only form field completion is allowed after signing.
 			DocMdpLevel::CERTIFIED_FORM_FILLING => $this->l10n->t('Document form fields were modified (allowed by DocMDP P=2)'),
-			// TRANSLATORS: Validation result for a certified PDF with DocMDP level P=3. Form field completion and annotations are allowed after signing.
+			// TRANSLATORS Validation result for a certified PDF with DocMDP level P=3. Form field completion and annotations are allowed after signing.
 			DocMdpLevel::CERTIFIED_FORM_FILLING_AND_ANNOTATIONS => $this->l10n->t('Document form fields or annotations were modified (allowed by DocMDP P=3)'),
-			// TRANSLATORS: Generic validation result for a signed PDF that was modified after signing.
+			// TRANSLATORS Generic validation result for a signed PDF that was modified after signing.
 			default => $this->l10n->t('Document was modified after signing'),
 		};
 	}
@@ -371,13 +394,13 @@ class DocMdpHandler {
 	 */
 	private function getViolationMessage(DocMdpLevel $level): string {
 		return match ($level) {
-			// TRANSLATORS: Validation error for a certified PDF with DocMDP level P=1, which does not allow any change after signing.
+			// TRANSLATORS Validation error for a certified PDF with DocMDP level P=1, which does not allow any change after signing.
 			DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED => $this->l10n->t('Invalid: Document was modified after signing (DocMDP violation - no changes allowed)'),
-			// TRANSLATORS: Validation error for a certified PDF with DocMDP level P=2. Only form field completion is allowed after signing.
+			// TRANSLATORS Validation error for a certified PDF with DocMDP level P=2. Only form field completion is allowed after signing.
 			DocMdpLevel::CERTIFIED_FORM_FILLING => $this->l10n->t('Invalid: Document was modified after signing (DocMDP P=2 only allows form field changes)'),
-			// TRANSLATORS: Validation error for a certified PDF with DocMDP level P=3. Only form field completion and annotations are allowed after signing.
+			// TRANSLATORS Validation error for a certified PDF with DocMDP level P=3. Only form field completion and annotations are allowed after signing.
 			DocMdpLevel::CERTIFIED_FORM_FILLING_AND_ANNOTATIONS => $this->l10n->t('Invalid: Document was modified after signing (DocMDP P=3 only allows form fields and annotations)'),
-			// TRANSLATORS: Generic validation error for a signed PDF modified in a way that violates DocMDP (document modification policy) certification rules.
+			// TRANSLATORS Generic validation error for a signed PDF modified in a way that violates DocMDP (document modification policy) certification rules.
 			default => $this->l10n->t('Invalid: Document was modified after signing (DocMDP violation)'),
 		};
 	}
@@ -417,6 +440,28 @@ class DocMdpHandler {
 		}
 
 		return 'unknown';
+	}
+
+	/**
+	 * Only the active certification signature can define the signed revision.
+	 * An inconclusive inventory cannot grant the validation-data exemption.
+	 */
+	private function hasOnlyValidationDataUpdatesFromInventory($pdfResource): bool {
+		rewind($pdfResource);
+		$content = (string)stream_get_contents($pdfResource);
+		$inventory = (new PdfSignatureInventoryReader())->readFromString($content);
+		if (!$inventory->isConclusive || $inventory->docMdpPermission === null) {
+			return false;
+		}
+		foreach ($inventory->activeSignatures as $signature) {
+			if ($signature->isCertifying) {
+				return (new \OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Validation\DocMdp\DocMdpValidationDataInspector())->hasOnlyValidationDataUpdates(
+					$content,
+					$signature->signedRevisionEnd,
+				);
+			}
+		}
+		return false;
 	}
 
 	/**
