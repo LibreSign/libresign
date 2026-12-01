@@ -1,128 +1,191 @@
-#!/usr/bin/env node
 /**
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-/**
- * PoC bootstrap for running LibreSign's Playwright suite against the current
- * Nextcloud E2E test architecture (@nextcloud/e2e-test-server).
- *
- * See https://github.com/LibreSign/libresign/issues/8727 for the design brief.
- *
- * This script owns the full server lifecycle for a single Playwright run:
- *   1. Select the Nextcloud branch requested by the test environment
- *      (NEXTCLOUD_BRANCH, defaults to `master`).
- *   2. Start the disposable Nextcloud container with startNextcloud().
- *   3. Expose a stable local port (PORT env var, defaults to 8080).
- *   4. Wait for Nextcloud with waitOnNextcloud().
- *   5. Prepare the Nextcloud instance (occ config + app enables).
- *   6. Prepare LibreSign (libresign:install with --java/--jsignpdf/--pdftk).
- *   7. Print one deterministic ready message.
- *   8. Keep the process alive while Playwright is running.
- *   9. Handle SIGTERM / SIGINT by calling stopNextcloud().
- *  10. Exit cleanly when Playwright closes stdin.
- *
- * It is intentionally minimal: no HTTP router (Playwright reaches Nextcloud
- * directly via baseURL), no retries (the maintainer's spec explicitly forbids
- * auto-restart to avoid masking the intermittent server-crash investigation),
- * and no second custom test framework.
- */
+import { configureNextcloud, docker, getContainer, runExec, runOcc, startNextcloud, stopNextcloud, waitOnNextcloud } from '@nextcloud/e2e-test-server/docker'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import process from 'node:process'
+import { inspect } from 'node:util'
 
-import { startNextcloud, stopNextcloud, waitOnNextcloud, runOcc } from "@nextcloud/e2e-test-server/docker";
-import { setTimeout as sleep } from "node:timers/promises";
+const branch = process.env.BRANCH ?? 'master'
+const port = Number(process.env.NEXTCLOUD_PORT ?? '8042')
+const logDirectory = resolve('test-results/server')
+let stopping = false
+let started = false
+let shutdownPromise
 
-const NEXTCLOUD_BRANCH = process.env.NEXTCLOUD_BRANCH ?? "master";
-const PORT = Number(process.env.PORT ?? 8080);
-const READY_MESSAGE = "LibreSign Nextcloud container ready for Playwright";
-const APP_NAME = "libresign";
+// Adapted from Nextcloud Server's Playwright bootstrap. The Mailpit service
+// is a consumer-specific dependency, not part of the generic workflow.
+async function connectToActionsNetwork() {
+	const networks = await docker.listNetworks()
+	const network = networks.find((network) => process.env.NEXTCLOUD_E2E_MAILPIT_NETWORK
+		? network.Name === process.env.NEXTCLOUD_E2E_MAILPIT_NETWORK
+		: !!process.env.GITHUB_ACTIONS && network.Name.startsWith('github_network'))
+	if (!network) {
+		throw new Error('Mailpit network not found; set NEXTCLOUD_E2E_MAILPIT_NETWORK for local runs')
+	}
+	await docker.getNetwork(network.Id).connect({ Container: getContainer().id })
+}
 
-let stopping = false;
-let stopped = false;
+async function configureLibreSign() {
+	// The existing workflow requires native PDF Viewer, not just the browser
+	// fallback. The upstream CSS workaround is intentionally identical.
+	await configureNextcloud(['notifications', 'activity', 'files_pdfviewer'], branch)
+	// LibreSign is prepared from the checked-out source, not installed from the app store.
+	await runOcc(['app:enable', '--force', 'libresign'], { verbose: true })
+	await runExec(['sh', '-ec', [
+		'css=apps-writable/files_pdfviewer/css/files_pdfviewer-main.css',
+		'listener=apps-writable/files_pdfviewer/lib/Listeners/LoadViewerListener.php',
+		'if [ ! -f "$listener" ]; then listener=apps/files_pdfviewer/lib/Listeners/LoadViewerListener.php; css=apps/files_pdfviewer/css/files_pdfviewer-main.css; fi',
+		'if [ -f "$css" ] || ! grep -Fq "Util::addStyle(Application::APP_ID, \x27files_pdfviewer-main\x27);" "$listener"; then echo "Review files_pdfviewer CSS workaround" >&2; exit 1; fi',
+		'touch "$css"',
+	].join('\n')])
+	const wal = await runExec(['php', '-r', '$db = new SQLite3("data/owncloud.db"); $db->busyTimeout(5000); echo $db->querySingle("PRAGMA journal_mode = wal;");'])
+	if (wal.stdout.trim().toLowerCase() !== 'wal') {
+		throw new Error('SQLite WAL was not enabled')
+	}
 
-async function installLibreSignRuntime() {
-	// These commands mirror the current `playwright.yml` workflow steps that
-	// run inside the disposable container. The exact command set is documented
-	// in the PR's A/B comparison table.
-	await runOcc(["app:enable", "--force", "notifications"], { verbose: true });
-	await runOcc(["app:enable", "--force", "activity"], { verbose: true });
-	await runOcc(["app:enable", "--force", APP_NAME], { verbose: true });
-	await runOcc(["config:system:set", "allow_local_remote_servers", "--value", "true", "--type", "boolean"]);
-	await runOcc(["config:system:set", "auth.bruteforce.protection.enabled", "--value", "false", "--type", "boolean"]);
-	await runOcc(["config:system:set", "ratelimit.protection.enabled", "--value", "false", "--type", "boolean"]);
-	await runOcc(["config:system:set", "debug", "--value", "true", "--type", "boolean"]);
-	await runOcc(["config:system:set", "overwrite.cli.url", "--value", `http://localhost:${PORT}`]);
-	await runOcc(["config:system:set", "overwritehost", "--value", `localhost:${PORT}`]);
-	await runOcc(["user:setting", "admin", "settings", "email", "admin@email.tld"]);
-	await runOcc(["libresign:install", "--use-local-cert", "--java"]);
-	await runOcc(["libresign:install", "--use-local-cert", "--jsignpdf"]);
-	await runOcc(["libresign:install", "--use-local-cert", "--pdftk"]);
+	// Poppler runs inside Nextcloud, not on the browser runner.
+	if ((await runExec(['sh', '-c', 'command -v pdfinfo && command -v pdfsig'], { failOnError: false })).exitCode !== 0) {
+		await runExec(['apt-get', 'update'], { user: 'root', verbose: true })
+		await runExec(['apt-get', 'install', '-y', '--no-install-recommends', 'poppler-utils'], { user: 'root', verbose: true })
+	}
+	await runExec(['php', '-r', 'foreach (["curl", "gd", "openssl", "pdo_sqlite", "sqlite3", "zip"] as $extension) { if (!extension_loaded($extension)) { fwrite(STDERR, "Missing PHP extension: $extension\n"); exit(1); } }'])
+
+	for (const [key, value, type] of [
+		['allow_local_remote_servers', 'true', 'boolean'],
+		['auth.bruteforce.protection.enabled', 'false', 'boolean'],
+		['ratelimit.protection.enabled', 'false', 'boolean'],
+		['debug', 'true', 'boolean'],
+		['mail_smtphost', 'mailpit', 'string'],
+		['mail_smtpport', '1025', 'integer'],
+		['overwrite.cli.url', 'http://localhost:' + port, 'string'],
+		['overwritehost', 'localhost:' + port, 'string'],
+	]) {
+		await runOcc(['config:system:set', key, '--value', value, '--type', type])
+	}
+	await runOcc(['user:setting', 'admin', 'settings', 'email', 'admin@email.tld'])
+	// Verify the SMTP service is reachable before reporting readiness.
+	await runExec(['php', '-r', '$socket = fsockopen("mailpit", 1025, $errno, $error, 5); if (!$socket) { exit(1); } fclose($socket);'])
+	for (const tool of ['java', 'jsignpdf', 'pdftk']) {
+		await runOcc(['libresign:install', '--use-local-cert', '--' + tool], { verbose: true })
+	}
 	await runOcc([
-		"libresign:configure:openssl",
-		"--cn=Common Name",
-		"--c=BR",
-		"--ou=Organization Unit",
-		"--st=Rio de Janeiro",
-		"--o=LibreSign",
-		"--l=Rio de Janeiro",
-	]);
+		'libresign:configure:openssl',
+		'--cn=Common Name', '--c=BR', '--ou=Organization Unit',
+		'--st=Rio de Janeiro', '--o=LibreSign', '--l=Rio de Janeiro',
+	], { verbose: true })
+
+	for (const [key, test] of [['java_path', '-x'], ['jsignpdf_path', '-e'], ['pdftk_path', '-f']]) {
+		const { stdout } = await runOcc(['config:app:get', 'libresign', key])
+		await runExec(['test', test, stdout.trim()])
+	}
 }
 
-async function shutdown(reason) {
-	if (stopped) {
-		return;
+async function shutdown(exitCode) {
+	if (shutdownPromise) {
+		return shutdownPromise
 	}
-	stopped = true;
-	console.error(`[bootstrap] shutting down: ${reason}`);
-	try {
-		await stopNextcloud({ saveLogTo: process.env.NEXTCLOUD_E2E_LOG_FILE });
-	} catch (err) {
-		console.error("[bootstrap] stopNextcloud failed:", err);
-	}
-	process.exit(0);
+	stopping = true
+	shutdownPromise = (async () => {
+		const container = getContainer()
+		let running = false
+		try {
+			await mkdir(logDirectory, { recursive: true })
+			const { State: state } = await container.inspect()
+			running = state.Running
+			await writeFile(resolve(logDirectory, 'container-state.json'), JSON.stringify(state, null, 2))
+			const logs = await container.logs({ stdout: true, stderr: true, timestamps: true })
+			await writeFile(resolve(logDirectory, 'docker.log'), logs)
+		} catch (error) {
+			process.stderr.write('Unable to collect container diagnostics: ' + String(error) + '\n')
+		}
+		// The helper reads the log using exec, which is unavailable after a crash.
+		await stopNextcloud(running ? { saveLogTo: resolve(logDirectory, 'nextcloud.log') } : {})
+		try {
+			await container.inspect()
+			process.stderr.write('Nextcloud container remains after cleanup\n')
+			exitCode = 1
+		} catch (error) {
+			if (error.statusCode !== 404) {
+				process.stderr.write(inspect(error, { depth: 4 }) + '\n')
+				exitCode = 1
+			}
+		}
+		if (exitCode !== 0) {
+			await mkdir(logDirectory, { recursive: true })
+			await writeFile(resolve(logDirectory, 'infrastructure-failure'), String(exitCode))
+		}
+		process.exit(exitCode)
+	})()
+	return shutdownPromise
 }
 
-process.on("SIGTERM", () => { stopping = true; void shutdown("SIGTERM"); });
-process.on("SIGINT", () => { stopping = true; void shutdown("SIGINT"); });
-process.on("uncaughtException", (err) => {
-	console.error("[bootstrap] uncaughtException:", err);
-	void shutdown("uncaughtException");
-});
+function requestShutdown() {
+	// Do not exit while startNextcloud is still creating the container.
+	stopping = true
+	if (started) {
+		void shutdown(0)
+	}
+}
 
-async function main() {
-	console.log(`[bootstrap] starting Nextcloud container (branch=${NEXTCLOUD_BRANCH}, port=${PORT})`);
+process.once('SIGTERM', requestShutdown)
+process.once('SIGINT', requestShutdown)
 
-	// mountApp=true auto-detects LibreSign source from the cwd (looks for
-	// appinfo/info.xml walking up). The container is started with exposePort
-	// so Playwright's baseURL can reach it on the host.
-	const ip = await startNextcloud(NEXTCLOUD_BRANCH, true, {
-		exposePort: PORT,
-	});
-
-	console.log(`[bootstrap] Nextcloud IP=${ip}, waiting for ready…`);
-	await waitOnNextcloud(ip);
-
-	// SQLite WAL mode is the project's documented default for tests. The
-	// current e2e-test-server API does not enable it automatically, so we set
-	// it via occ after waitOnNextcloud().
-	await runOcc(["config:system:set", "sqlite.journal_mode", "--value", "wal"], { verbose: true });
-
-	await installLibreSignRuntime();
-
-	// Single, deterministic readiness line. Playwright's webServer waits for
-	// this exact stdout before starting the test suite.
-	process.stdout.write(`${READY_MESSAGE}\n`);
-
-	// Keep the process alive while Playwright runs.
-	// We do NOT spawn an HTTP router: Playwright reaches Nextcloud directly via
-	// baseURL. The PHP router in playwright/router.php remains the existing
-	// setup and is not used by this PoC.
+try {
+	const startedAt = Date.now()
+	if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+		throw new Error('NEXTCLOUD_PORT must be an integer between 1024 and 65535')
+	}
+	// The public helper mounts app sources read-only. LibreSign's installer
+	// writes its binary installation manifests under appinfo, so copy the
+	// mounted checkout into the disposable writable apps volume.
+	const ip = await startNextcloud(branch, false, {
+		exposePort: port,
+		forceRecreate: true,
+		mounts: { 'libresign-source': process.cwd() },
+	})
+	started = true
+	if (stopping) {
+		await shutdown(0)
+	}
+	const container = getContainer()
+	// An unexpected exit must fail the infrastructure, never restart it.
+	void container.wait({ condition: 'not-running' }).then(({ StatusCode }) => {
+		if (!stopping) {
+			process.stderr.write('Nextcloud container terminated unexpectedly, exit code: ' + StatusCode + '\n')
+			void shutdown(1)
+		}
+	}).catch((error) => {
+		if (!stopping) {
+			process.stderr.write('Unable to monitor Nextcloud container: ' + String(error) + '\n')
+			void shutdown(1)
+		}
+	})
+	await connectToActionsNetwork()
+	await waitOnNextcloud(ip)
+	if ((await runExec(['test', '-r', 'libresign-source/appinfo/info.xml'], { failOnError: false })).exitCode !== 0) {
+		throw new Error('The mounted LibreSign checkout is not readable by the Nextcloud container')
+	}
+	// The helper has not yet configured ownership of the writable apps path.
+	await runExec(['chown', 'www-data:www-data', 'apps-writable'], { user: 'root' })
+	await runExec(['sh', '-ec', [
+		'mkdir apps-writable/libresign',
+		'tar --exclude=.git --exclude=node_modules --exclude=vendor-bin --exclude=test-results --exclude=blob-report --exclude=playwright-report -C libresign-source -cf - . | tar --no-same-owner -C apps-writable/libresign -xf -',
+		'test -w apps-writable/libresign/appinfo',
+	].join('\n')])
+	await configureLibreSign()
+	if (stopping) {
+		await shutdown(0)
+	}
+	process.stdout.write('Nextcloud startup and LibreSign configuration: ' + (Date.now() - startedAt) + ' ms\n')
+	process.stdout.write('LibreSign Nextcloud container ready for Playwright\n')
 	while (!stopping) {
-		await sleep(1000);
+		await new Promise((resolvePromise) => setTimeout(resolvePromise, 5000))
 	}
+} catch (error) {
+	process.stderr.write(inspect(error, { depth: 4 }) + '\n')
+	await shutdown(1)
 }
-
-main().catch((err) => {
-	console.error("[bootstrap] fatal:", err);
-	void shutdown("fatal error");
-});
