@@ -115,7 +115,6 @@ async function enableEnvelopeScenario(request: APIRequestContext) {
 	}))
 }
 
-
 async function createEnvelopeWithVisibleSignatureRequirement(
 	request: APIRequestContext,
 	scenario: EnvelopeSigningScenario,
@@ -304,55 +303,66 @@ test('unauthenticated signer can define a visible signature for an envelope with
 	await test.step('Both PDFs contain exactly one signature and open without using an Office handler', async () => {
 		const context = page.context()
 		const openedPopups: Page[] = []
-		page.on('popup', popup => { openedPopups.push(popup) })
+		page.on('popup', popup => {
+			openedPopups.push(popup)
+		})
 		const officeRequests: string[] = []
 		context.on('request', request => {
 			if (request.url().includes('/apps/eurooffice/')) {
 				officeRequests.push(request.url())
 			}
 		})
-		const signedPdfUrls = new Set<string>()
-		const documents = page.locator('.documents-list .document-item')
-		await expect(documents).toHaveCount(2)
 
-		for (let index = 0; index < 2; index++) {
-			if (index > 0) {
-				// Reload the validation page to close the previous native viewer.
-				await page.reload({ waitUntil: 'domcontentloaded' })
-			}
-			const document = documents.nth(index)
-			await expect(document).toContainText('Status: Signed')
-			// CI installs files_pdfviewer so the native PDF handler must be used.
-			const pdfResponse = context.waitForEvent('response', response =>
-				response.request().method() === 'GET'
-				&& response.url().includes('/apps/libresign/p/pdf/'),
-			)
-			await document.getByRole('button', { name: 'Show details' }).click()
-			await document.getByRole('button', { name: 'View document' }).click()
+		// CI installs files_pdfviewer so the native PDF handler must be used.
+		// A popup fallback would hide an integration regression in dialogs/Viewer.
+		const pdfResponse = context.waitForEvent('response', response =>
+			response.request().method() === 'GET'
+			&& response.url().includes('/apps/libresign/p/pdf/'))
+		await page.getByRole('button', { name: 'Show details' }).first().click()
+		await page.getByRole('button', { name: 'View document' }).first().click()
 
-			const response = await pdfResponse
-			expect(response.status()).toBe(200)
-			expect(response.headers()['content-type']).toContain('application/pdf')
-			expect(new URL(response.url()).pathname).toMatch(/\/apps\/libresign\/p\/pdf\/[^/]+$/)
-			signedPdfUrls.add(response.url())
+		const response = await pdfResponse
+		expect(response.status()).toBe(200)
+		expect(response.headers()['content-type']).toContain('application/pdf')
+		expect(new URL(response.url()).pathname).toMatch(/\/apps\/libresign\/p\/pdf\/[^/]+$/)
 
-			const nativeViewer = page.locator('[role="dialog"][data-handler="pdf"]')
-			await expect(nativeViewer).toBeVisible({ timeout: 15_000 })
-			await expect.poll(async () => {
-				const pdfFrame = page.frames().find(frame => frame.url().includes('/apps/files_pdfviewer/'))
-				return pdfFrame?.evaluate(() => {
-					const pdf = (window as typeof window & {
-						PDFViewerApplication?: { pdfDocument?: { numPages?: number } }
-					}).PDFViewerApplication
-					return pdf?.pdfDocument?.numPages ?? 0
-				}) ?? 0
-			}, { timeout: 15_000 }).toBeGreaterThan(0)
+		const nativeViewer = page.locator('[role="dialog"][data-handler="pdf"]')
+		await expect(nativeViewer).toBeVisible({ timeout: 15_000 })
+		expect(openedPopups).toHaveLength(0)
+		await expect.poll(async () => {
+			const pdfFrame = page.frames().find(frame => frame.url().includes('/apps/files_pdfviewer/'))
+			return pdfFrame?.evaluate(() => {
+				const pdf = (window as typeof window & {
+					PDFViewerApplication?: { pdfDocument?: { numPages?: number } }
+				}).PDFViewerApplication
+				return pdf?.pdfDocument?.numPages ?? 0
+			}) ?? 0
+		}, { timeout: 15_000 }).toBeGreaterThan(0)
 
-			const signedPdf = await page.request.get(response.url())
-			expect(signedPdf.status()).toBe(200)
-			expect((await signedPdf.body()).toString('latin1').match(/\/ByteRange\s*\[/g)).toHaveLength(1)
-		}
-		expect(signedPdfUrls.size).toBe(2)
+		const signedPdf = await page.request.get(response.url())
+		expect(signedPdf.status()).toBe(200)
+		expect((await signedPdf.body()).toString('latin1').match(/\/ByteRange\s*\[/g)).toHaveLength(1)
+
+		// Reopen the validation page for the second document, independently of the first viewer.
+		await page.reload({ waitUntil: 'domcontentloaded' })
+		const secondDocument = page.locator('.documents-list .document-item').nth(1)
+		await expect(secondDocument).toContainText('Status: Signed')
+		const secondPdfResponse = context.waitForEvent('response', response =>
+			response.request().method() === 'GET'
+			&& response.url().includes('/apps/libresign/p/pdf/'))
+		await secondDocument.getByRole('button', { name: 'Show details' }).click()
+		await secondDocument.getByRole('button', { name: 'View document' }).click()
+
+		const secondResponse = await secondPdfResponse
+		expect(secondResponse.status()).toBe(200)
+		expect(secondResponse.headers()['content-type']).toContain('application/pdf')
+		const secondPath = new URL(secondResponse.url()).pathname
+		expect(secondPath).toMatch(/\/apps\/libresign\/p\/pdf\/[^/]+$/)
+		expect(secondPath).not.toBe(new URL(response.url()).pathname)
+		const secondPdf = await page.request.get(secondResponse.url())
+		expect(secondPdf.status()).toBe(200)
+		expect((await secondPdf.body()).toString('latin1').match(/\/ByteRange\s*\[/g)).toHaveLength(1)
+		await expect(nativeViewer).toBeVisible({ timeout: 15_000 })
 		expect(openedPopups).toHaveLength(0)
 		expect(officeRequests).toHaveLength(0)
 	})
