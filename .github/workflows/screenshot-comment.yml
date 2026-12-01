@@ -1,0 +1,113 @@
+# SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Comments on the pull request with the result of screenshot-check.yml.
+# It runs from the default branch with write access to pull requests, so it
+# never checks out or executes pull request code: it only reads the
+# pr-number.txt and result.json files of the screenshot-check artifact and
+# treats them as untrusted data.
+name: Screenshot check comment
+
+on:
+  workflow_run:
+    workflows: [Screenshot check]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  comment:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pull-requests: write
+
+    steps:
+      - name: Create or update the pull request comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          marker='<!-- libresign-request-signature-screenshot-check -->'
+          artifact_dir="$(mktemp -d)"
+
+          if ! gh run download "$RUN_ID" --repo "$REPOSITORY" --name screenshot-check --dir "$artifact_dir"; then
+            echo 'No screenshot-check artifact: the screenshot job did not run.'
+            exit 0
+          fi
+
+          pr_number="$(head -n 1 "$artifact_dir/pr-number.txt" 2>/dev/null || true)"
+          if ! [[ "$pr_number" =~ ^[1-9][0-9]{0,9}$ ]]; then
+            echo '::error::Invalid pull request number in the artifact.'
+            exit 1
+          fi
+
+          # The artifact comes from pull request code: only comment on the pull
+          # request whose current head is the commit that produced it.
+          pr_head_sha="$(gh api "repos/$REPOSITORY/pulls/$pr_number" --jq '.head.sha')"
+          if [[ "$pr_head_sha" != "$HEAD_SHA" ]]; then
+            echo "Pull request #$pr_number head is $pr_head_sha, not $HEAD_SHA; skipping."
+            exit 0
+          fi
+
+          result="$artifact_dir/result.json"
+          if [[ ! -f "$result" ]]; then
+            echo 'No comparison result: the screenshot was not generated.'
+            exit 0
+          fi
+
+          match="$(jq -r 'if .match == true then "true" elif .match == false then "false" else "invalid" end' "$result")"
+          diff_pixels="$(jq -r 'if (.diffPixels | type) == "number" then .diffPixels | floor | tostring else "" end' "$result")"
+          total_pixels="$(jq -r 'if (.totalPixels | type) == "number" then .totalPixels | floor | tostring else "" end' "$result")"
+          diff_percent="$(jq -r 'if (.diffPercent | type) == "number" then .diffPercent | tostring else "" end' "$result")"
+          window_pixels="$(jq -r 'if (.maxWindowDiffPixels | type) == "number" then .maxWindowDiffPixels | floor | tostring else "" end' "$result")"
+          window_size="$(jq -r 'if (.windowSize | type) == "number" then .windowSize | floor | tostring else "" end' "$result")"
+          window_limit="$(jq -r 'if (.maxAllowedWindowDiffPixels | type) == "number" then .maxAllowedWindowDiffPixels | floor | tostring else "" end' "$result")"
+          if [[ "$match" == "invalid" ]]; then
+            echo '::error::Invalid comparison result in the artifact.'
+            exit 1
+          fi
+
+          comment_ids="$(gh api --paginate "repos/$REPOSITORY/issues/$pr_number/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$marker\"))) | .id")"
+          comment_id="${comment_ids%%$'\n'*}"
+
+          if [[ "$match" == "true" ]]; then
+            if [[ -z "$comment_id" ]]; then
+              echo 'Screenshot is up to date and there is no previous comment.'
+              exit 0
+            fi
+            body="$marker
+          ✅ **Request signature screenshot is up to date.**
+
+          The generated screenshot matches \`img/screenshot/request-signature.png\` within the allowed tolerance."
+          else
+            if [[ -n "$diff_pixels" && -n "$window_pixels" ]]; then
+              difference="$diff_pixels of $total_pixels pixels differ ($diff_percent%), with up to $window_pixels in a single ${window_size}x${window_size} area (limit $window_limit)."
+            else
+              difference='The generated screenshot and the committed one have different dimensions.'
+            fi
+            body="$marker
+          ⚠️ **The request signature screenshot may be outdated.**
+
+          $difference
+
+          If this visual change is expected, run \`npm run screenshots:refresh\` and commit the updated \`img/screenshot/request-signature.png\`.
+          The generated screenshot and the visual diff are available in the \`screenshot-check\` artifact of [this workflow run]($RUN_URL)."
+          fi
+
+          if [[ -n "$comment_id" ]]; then
+            gh api -X PATCH "repos/$REPOSITORY/issues/comments/$comment_id" -f body="$body" > /dev/null
+            echo "Updated comment $comment_id on #$pr_number."
+          else
+            gh api -X POST "repos/$REPOSITORY/issues/$pr_number/comments" -f body="$body" > /dev/null
+            echo "Created comment on #$pr_number."
+          fi
