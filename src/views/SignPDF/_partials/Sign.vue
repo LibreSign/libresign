@@ -212,6 +212,7 @@ import type { operations } from '../../../types/openapi/openapi'
 import type {
 	LibresignCapabilities,
 	SignatureMethodsRecord,
+	SessionElementRecord,
 	UserElementRecord,
 	VisibleElementRecord,
 } from '../../../types/index'
@@ -246,7 +247,7 @@ type LibreSignAccountMe = Omit<OpenApiAccountMe, 'settings'> & {
 		phoneNumber: string
 	}
 }
-type LibreSignUserElement = UserElementRecord
+type LibreSignUserElement = UserElementRecord | SessionElementRecord
 type LibreSignVisibleElement = VisibleElementRecord
 type OcsResponseData<T> = {
 	ocs: {

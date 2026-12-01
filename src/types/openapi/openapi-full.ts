@@ -1855,6 +1855,16 @@ export type components = {
             id: string;
             value: string;
         };
+        SessionElement: {
+            type: string;
+            file: {
+                url: string;
+                /** Format: int64 */
+                nodeId: number;
+            };
+            starred: boolean;
+            createdAt: string;
+        };
         Settings: {
             canSign: boolean;
             canRequestSign: boolean;
@@ -2004,11 +2014,11 @@ export type components = {
             createdAt: string;
         };
         UserElementsMessageResponse: {
-            elements: components["schemas"]["UserElement"][];
+            elements: (components["schemas"]["UserElement"] | components["schemas"]["SessionElement"])[];
             message: string;
         };
         UserElementsResponse: {
-            elements: components["schemas"]["UserElement"][];
+            elements: (components["schemas"]["UserElement"] | components["schemas"]["SessionElement"])[];
         };
         ValidateMetadata: {
             extension: string;
