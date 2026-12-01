@@ -105,7 +105,7 @@ class FileStatusService {
 		$this->fileMapper->update($file);
 		$this->statusCacheService->setStatus($file->getUuid(), $file->getStatus());
 
-		if ($file->hasParent()) {
+		if ($propagateToParent && $file->hasParent()) {
 			$this->propagateStatusToParent($file->getParentFileId());
 		}
 
