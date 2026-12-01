@@ -4,13 +4,21 @@
 -->
 <template>
 	<section
-		v-if="visible"
+		v-if="visible || discoveryError"
 		class="external-signing-admin"
 		:class="{ 'external-signing-admin--compact': layout === 'compact', 'external-signing-admin--embedded': embedded }"
 		:aria-labelledby="embedded ? undefined : 'external-signing-admin-title'"
 		:aria-label="embedded ? t('libresign', 'Digital signature services') : undefined"
 		data-cy="external-signing-admin">
-		<div class="external-signing-admin__entry">
+		<div v-if="discoveryError">
+			<p role="alert">
+				{{ t('libresign', 'Signing service settings are not available right now.') }}
+			</p>
+			<NcButton variant="secondary" :disabled="discovering" @click="discover">
+				{{ t('libresign', 'Retry') }}
+			</NcButton>
+		</div>
+		<div v-if="visible" class="external-signing-admin__entry">
 			<div v-if="!embedded" class="external-signing-admin__details">
 				<h3 id="external-signing-admin-title">
 					{{ t('libresign', 'Digital signature services') }}
@@ -104,14 +112,11 @@
 							</NcButton>
 						</div>
 					</div>
-					<p v-if="operationError" role="alert">
-						{{ operationError }}
-					</p>
 					<p v-if="operationSuccess" role="status">
 						{{ operationSuccess }}
 					</p>
 					<NcButton
-						v-if="!creating && !selectedDriver"
+						v-if="drivers.length && !creating && !selectedDriver"
 						variant="primary"
 						:disabled="busy"
 						@click="beginCreate">
@@ -119,11 +124,12 @@
 					</NcButton>
 					<template v-if="selectedDriver">
 						<ExternalSigningIntegrationForm
-							:key="selectedInstance?.id ?? `new-${selectedDriver.id}`"
+							:key="selectedInstance ? `${selectedInstance.id}-${formGeneration}` : `new-${selectedDriver.id}`"
 							:driver="selectedDriver"
 							:existing="selectedInstance"
 							:save="adapter.save"
 							@saved="onSaved"
+							@uncertain="onUncertainSave"
 							@cancel="resetForm" />
 					</template>
 					<template v-else-if="creating">
@@ -144,6 +150,9 @@
 						</NcButton>
 					</template>
 				</template>
+				<p v-if="operationError" role="alert">
+					{{ operationError }}
+				</p>
 				<a href="https://docs.libresign.coop/" target="_blank" rel="noopener noreferrer">
 					{{ t('libresign', 'Administration documentation') }}
 				</a>
@@ -161,15 +170,14 @@ import NcActions from '@nextcloud/vue/components/NcActions'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-import { fetchExternalSigningDrivers } from '../../../services/externalSigningAdmin'
-import { ExternalSigningAdminError } from '../../../services/externalSigningAdminOcs'
+import { useExternalSigningDiscovery } from './useExternalSigningDiscovery'
+import { ExternalSigningAdminError, isExternalSigningMutationOutcomeUnknown } from '../../../services/externalSigningAdminOcs'
 import type { ExternalSigningAdminAdapter, ExternalSigningDriver, ExternalSigningInstance } from '../../../services/externalSigningAdmin'
 import ExternalSigningIntegrationForm from './ExternalSigningIntegrationForm.vue'
 
 /** A production adapter is not supplied until the administrative CRUD API is available. */
 const props = defineProps<{ adapter?: ExternalSigningAdminAdapter, catalogLoader?: () => Promise<ExternalSigningDriver[]>, layout?: 'cards' | 'compact', embedded?: boolean }>()
-const drivers = ref<ExternalSigningDriver[]>([])
-const visible = ref(false)
+const { drivers, visible, discoveryError, discovering, discover } = useExternalSigningDiscovery(props.catalogLoader)
 const dialogOpen = ref(false)
 const instances = ref<ExternalSigningInstance[]>([])
 const loading = ref(false)
@@ -184,6 +192,7 @@ const creating = ref(false)
 const pendingRemoval = ref<ExternalSigningInstance | null>(null)
 let loadGeneration = 0
 let editGeneration = 0
+const formGeneration = ref(0)
 const selectedDriver = computed(() => driverById(selectedDriverId.value))
 
 function driverById(id: string) {
@@ -277,6 +286,7 @@ async function edit(instance: ExternalSigningInstance) {
 		const detail = props.adapter.get ? await props.adapter.get(instance) : instance
 		if (current === editGeneration && dialogOpen.value) {
 			selectedInstance.value = detail
+			formGeneration.value = current
 			selectedDriverId.value = detail.driverId
 			creating.value = false
 		}
@@ -331,6 +341,22 @@ async function onSaved() {
 	// TRANSLATORS Status after an external signing integration was saved on the server.
 	handleReloadResult(reloaded, t('libresign', 'Signing service saved.'))
 }
+async function reconcileUncertainMutation() {
+	resetForm()
+	pendingRemoval.value = null
+	operationSuccess.value = ''
+	// TRANSLATORS A signing service mutation may have succeeded although its response could not be verified.
+	operationError.value = t('libresign', 'The change could not be confirmed. Check the service list before trying again.')
+	await load()
+}
+async function onUncertainSave() {
+	busy.value = true
+	try {
+		await reconcileUncertainMutation()
+	} finally {
+		busy.value = false
+	}
+}
 async function mutate(action: () => Promise<unknown>) {
 	if (busy.value) {
 		return
@@ -344,7 +370,11 @@ async function mutate(action: () => Promise<unknown>) {
 		// TRANSLATORS Status after an external signing integration's administrative state changed.
 		handleReloadResult(reloaded, t('libresign', 'Signing service updated.'))
 	} catch (error) {
-		operationError.value = administrationErrorMessage(error)
+		if (isExternalSigningMutationOutcomeUnknown(error)) {
+			await reconcileUncertainMutation()
+		} else {
+			operationError.value = administrationErrorMessage(error)
+		}
 	} finally {
 		busy.value = false
 	}
@@ -374,14 +404,7 @@ watch(dialogOpen, isOpen => {
 	}
 })
 
-// A successful administrator-only catalog response is the server-owned experimental gate.
-// No fixture or client-side flag can make a hidden production control available.
-void (props.catalogLoader ?? fetchExternalSigningDrivers)().then(data => {
-		drivers.value = data
-		visible.value = data.length > 0
-	}).catch(() => {
-		visible.value = false
-	})
+void discover()
 </script>
 
 <style scoped lang="scss">

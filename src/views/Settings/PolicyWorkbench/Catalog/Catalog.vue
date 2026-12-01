@@ -31,6 +31,17 @@
 			:chips-scroller-ref="navigation.categoryChipsScroller"
 			@navigate="handleCategoryChipNavigation" />
 
+		<NcNoteCard v-if="discoveryError && state.viewMode === 'system-admin'" type="warning">
+			<div class="policy-workbench__empty-state">
+				<p role="alert">
+					{{ t('libresign', 'Signing service settings are not available right now.') }}
+				</p>
+				<NcButton variant="secondary" :disabled="discovering" @click="discover">
+					{{ t('libresign', 'Retry') }}
+				</NcButton>
+			</div>
+		</NcNoteCard>
+
 		<div class="policy-workbench__category-sections">
 			<CatalogCategorySection
 				v-for="category in visibleCategorySections"
@@ -231,7 +242,7 @@ import {
 } from '@mdi/js'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { t } from '@nextcloud/l10n'
-import { fetchExternalSigningDrivers } from '../../../../services/externalSigningAdmin'
+import { useExternalSigningDiscovery } from '../../ExternalSigning/useExternalSigningDiscovery'
 
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
@@ -276,12 +287,8 @@ defineOptions({
 })
 
 const policiesStore = usePoliciesStore()
-const externalSigningPolicyVisible = ref(false)
-void fetchExternalSigningDrivers().then(drivers => {
-		externalSigningPolicyVisible.value = drivers.length > 0
-	}).catch(() => {
-		externalSigningPolicyVisible.value = false
-	})
+const { visible: externalSigningPolicyVisible, discoveryError, discovering, discover } = useExternalSigningDiscovery()
+void discover()
 const userConfigStore = useUserConfigStore()
 const state = reactive(createRealPolicyWorkbenchState())
 const visibleSettingsForCatalog = computed(() => state.visibleSettingSummaries.filter(summary =>

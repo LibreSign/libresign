@@ -7,6 +7,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import ExternalSigningAdmin from '../../../../views/Settings/ExternalSigning/ExternalSigningAdmin.vue'
+import ExternalSigningIntegrationForm from '../../../../views/Settings/ExternalSigning/ExternalSigningIntegrationForm.vue'
 import { ExternalSigningAdminError } from '../../../../services/externalSigningAdminOcs'
 import type { ExternalSigningAdminAdapter, ExternalSigningDriver } from '../../../../services/externalSigningAdmin'
 
@@ -251,6 +252,78 @@ describe('ExternalSigningAdmin', () => {
 		expect(document.body.querySelector('form.external-signing-form')).not.toBeNull()
 	})
 
+	it('replaces the draft when Edit explicitly loads a new revision', async () => {
+		const first = {
+			id: 'f'.repeat(32), driverId: driver.id, name: 'Original', configuration: {},
+			enabled: false, configuredSecretFields: [], revision: 1,
+		}
+		const latest = { ...first, revision: 2, name: 'Updated elsewhere' }
+		const get = vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(latest)
+		const save = vi.fn().mockRejectedValueOnce(new ExternalSigningAdminError(409)).mockResolvedValueOnce(latest)
+		const wrapper = mountAdmin({ adapter: { ...adapter, list: async () => [first], get, save } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		async function edit() {
+			await wrapper.findComponent({ name: 'NcActions' }).find('button').trigger('click')
+			await flushPromises()
+			await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Edit')!.find('button').trigger('click')
+			await flushPromises()
+		}
+		await edit()
+		let form = wrapper.findComponent(ExternalSigningIntegrationForm)
+		await form.find('input').setValue('Unsaved name')
+		await form.find('form').trigger('submit')
+		await flushPromises()
+		expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ revision: 1, name: 'Unsaved name' }))
+		await edit()
+		form = wrapper.findComponent(ExternalSigningIntegrationForm)
+		expect(form.find<HTMLInputElement>('input').element.value).toBe('Updated elsewhere')
+		await form.find('form').trigger('submit')
+		await flushPromises()
+		expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ revision: 2 }))
+	})
+
+	it('refreshes the scoped list rather than retrying an unconfirmed create', async () => {
+		const created = {
+			id: '1'.repeat(32), driverId: driver.id, name: 'New service', configuration: {},
+			enabled: false, configuredSecretFields: [], revision: 1,
+		}
+		const list = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([created])
+		const save = vi.fn().mockRejectedValue(new ExternalSigningAdminError(null))
+		const wrapper = mountAdmin({ adapter: { ...adapter, list, save } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		const add = [...document.body.querySelectorAll('button')].find(button => button.textContent?.includes('Add signing service'))
+		add!.click()
+		await flushPromises()
+		const form = wrapper.findComponent(ExternalSigningIntegrationForm)
+		await form.find('input').setValue('New service')
+		await form.find('form').trigger('submit')
+		await flushPromises()
+		expect(save).toHaveBeenCalledOnce()
+		expect(list).toHaveBeenCalledTimes(2)
+		expect(wrapper.findComponent(ExternalSigningIntegrationForm).exists()).toBe(false)
+		expect(document.body.textContent).toContain('New service')
+		expect(document.body.textContent).toContain('Check the service list before trying again')
+		expect(document.body.textContent).not.toContain('Signing service saved.')
+	})
+
+	it('allows retry after a temporary discovery failure and retains an empty authorized catalog', async () => {
+		const catalogLoader = vi.fn().mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce([])
+		const wrapper = mountAdmin({ adapter, catalogLoader })
+		await flushPromises()
+		expect(wrapper.text()).toContain('Signing service settings are not available right now.')
+		await wrapper.find('button').trigger('click')
+		await flushPromises()
+		expect(catalogLoader).toHaveBeenCalledTimes(2)
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		expect(document.body.textContent).toContain('No signing services have been added')
+		expect(document.body.textContent).not.toContain('Add signing service')
+	})
+
 	it('describes administration in terms of signing services rather than CSC connectors', async () => {
 		const wrapper = mountAdmin({ adapter })
 		await flushPromises()
@@ -266,9 +339,9 @@ describe('ExternalSigningAdmin', () => {
 		expect(wrapper.find('[role="button"]').exists()).toBe(false)
 	})
 
-	it('hides the administrative entry when driver discovery is unavailable', async () => {
+	it('hides the administrative entry when the server denies discovery', async () => {
 		const wrapper = mountAdmin({ catalogLoader: async () => {
-			throw new Error('gated')
+			throw { response: { status: 404 } }
 		} })
 		await flushPromises()
 		expect(wrapper.find('[data-cy="external-signing-admin"]').exists()).toBe(false)

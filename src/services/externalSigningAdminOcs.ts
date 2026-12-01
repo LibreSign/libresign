@@ -41,6 +41,13 @@ export class ExternalSigningAdminError extends Error {
 	}
 }
 
+/** Unconfirmed responses must not be treated as proof that a mutation failed. */
+export function isExternalSigningMutationOutcomeUnknown(error: unknown): boolean {
+	return !(error instanceof ExternalSigningAdminError)
+		|| error.status === null
+		|| ![400, 401, 403, 404, 409].includes(error.status)
+}
+
 async function unwrap<T>(request: Promise<{ data: OcsResponse<T> }>): Promise<T> {
 	try {
 		const response = await request

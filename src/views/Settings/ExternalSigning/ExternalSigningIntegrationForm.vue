@@ -52,7 +52,7 @@
 			{{ saveError }}
 		</p>
 		<div class="external-signing-form__actions">
-			<NcButton type="submit" variant="primary" :disabled="saving">
+			<NcButton type="submit" variant="primary" :disabled="saving || outcomeUnknown">
 				{{ getSaveButtonLabel() }}
 			</NcButton>
 			<NcButton variant="secondary" :disabled="saving" @click="$emit('cancel')">
@@ -68,11 +68,11 @@ import { t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { validateExternalSigningDraft } from '../../../services/externalSigningAdmin'
-import { ExternalSigningAdminError } from '../../../services/externalSigningAdminOcs'
+import { ExternalSigningAdminError, isExternalSigningMutationOutcomeUnknown } from '../../../services/externalSigningAdminOcs'
 import type { ExternalSigningDriver, ExternalSigningDraft, ExternalSigningField, ExternalSigningInstance } from '../../../services/externalSigningAdmin'
 
 const props = defineProps<{ driver: ExternalSigningDriver, existing?: ExternalSigningInstance, save: (draft: ExternalSigningDraft) => Promise<ExternalSigningInstance> }>()
-const emit = defineEmits<{ saved: [instance: ExternalSigningInstance], cancel: [] }>()
+const emit = defineEmits<{ saved: [instance: ExternalSigningInstance], cancel: [], uncertain: [] }>()
 const draft = reactive<ExternalSigningDraft>({
 	id: props.existing?.id,
 	driverId: props.driver.id,
@@ -85,6 +85,7 @@ const errors = ref<Record<string, string>>({})
 const secretClears = reactive<Record<string, boolean>>({})
 const saveError = ref('')
 const saving = ref(false)
+const outcomeUnknown = ref(false)
 
 function getFieldErrorMessage(key: string): string {
 	if (errors.value[key] === 'required') {
@@ -127,7 +128,7 @@ function onSecretClear(key: string, event: Event) {
 }
 
 async function submit() {
-	if (saving.value) {
+	if (saving.value || outcomeUnknown.value) {
 		return
 	}
 	errors.value = validateExternalSigningDraft(props.driver, draft, props.existing)
@@ -145,6 +146,11 @@ async function submit() {
 		if (error instanceof ExternalSigningAdminError && error.status === 409) {
 			// TRANSLATORS Another administrator changed the external integration while it was being edited.
 			saveError.value = t('libresign', 'Another administrator changed this service. Refresh before saving again.')
+		} else if (isExternalSigningMutationOutcomeUnknown(error)) {
+			outcomeUnknown.value = true
+			// TRANSLATORS The result of an external signing service save is unknown; check the service list before trying again.
+			saveError.value = t('libresign', 'Could not save the signing service with a confirmed result. Check the service list before trying again.')
+			emit('uncertain')
 		} else {
 			// TRANSLATORS Recoverable error when saving an external signing integration failed.
 			saveError.value = t('libresign', 'Could not save the signing service. Check the information and try again.')
