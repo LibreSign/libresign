@@ -917,7 +917,7 @@ class SignFileService {
 		$this->signRequest->setMetadata($metadata);
 		$this->updateSignRequest($hash, deferCompletion: true);
 
-		$this->updateLibreSignFile($this->libreSignFile, $nodeId, $hash, propagateToParent: false);
+		$this->publishSequentialChild($this->libreSignFile, $nodeId, $hash);
 		$this->finishChildPublication($signedFile);
 	}
 
@@ -952,7 +952,7 @@ class SignFileService {
 		$currentNodeId = $file->getSignedNodeId();
 
 		if ($actualHash === $hash && ($currentNodeId === null || $currentNodeId === $nodeId)) {
-			$this->updateLibreSignFile($file, $nodeId, $hash, propagateToParent: false);
+			$this->publishSequentialChild($file, $nodeId, $hash);
 		} elseif ($currentNodeId !== $nodeId || $actualHash !== $file->getSignedHash()
 			|| $actualHash === $previousHash || !$this->isLaterPublishedSignature($actualHash)) {
 			// Never replace a newer published revision or adopt unverified bytes.
@@ -983,7 +983,7 @@ class SignFileService {
 		}
 
 		if ($file->getSignedHash() !== $actualHash) {
-			$this->updateLibreSignFile($file, $nodeId, $actualHash, propagateToParent: false);
+			$this->publishSequentialChild($file, $nodeId, $actualHash);
 		} elseif ($this->setNewStatusIfNecessary($file)) {
 			$this->fileStatusService->update($file, propagateToParent: false);
 		}
@@ -1098,13 +1098,26 @@ class SignFileService {
 		}
 	}
 
-	protected function updateLibreSignFile(FileEntity $libreSignFile, int $nodeId, string $hash, bool $propagateToParent = true): void {
-		$libreSignFile->setSignedNodeId($nodeId);
-		$libreSignFile->setSignedHash($hash);
+	protected function updateLibreSignFile(FileEntity $libreSignFile, int $nodeId, string $hash): void {
+		$this->setSignedFileIdentity($libreSignFile, $nodeId, $hash);
 		$this->setNewStatusIfNecessary($libreSignFile);
-		// Sequential envelope signing updates its parent only after all child
-		// receipts have completed, so an interrupted retry stays eligible.
-		$this->fileStatusService->update($libreSignFile, $propagateToParent);
+		$this->fileStatusService->update($libreSignFile);
+
+		if ($libreSignFile->hasParent()) {
+			$this->fileStatusService->propagateStatusToParent($libreSignFile->getParentFileId());
+		}
+	}
+
+	private function setSignedFileIdentity(FileEntity $file, int $nodeId, string $hash): void {
+		$file->setSignedNodeId($nodeId);
+		$file->setSignedHash($hash);
+	}
+
+	private function publishSequentialChild(FileEntity $file, int $nodeId, string $hash): void {
+		$this->setSignedFileIdentity($file, $nodeId, $hash);
+		$this->setNewStatusIfNecessary($file);
+		// Only the sequential envelope flow defers parent status publication.
+		$this->fileStatusService->update($file, propagateToParent: false);
 	}
 
 	private function getCompletionTarget(FileEntity $file): FileEntity {
