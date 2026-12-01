@@ -85,7 +85,11 @@
 							</div>
 						</li>
 					</ul>
-					<div v-if="pendingRemoval" class="external-signing-admin__confirm" role="group" aria-labelledby="external-signing-remove-title">
+					<div
+						v-if="pendingRemoval"
+						class="external-signing-admin__confirm"
+						role="group"
+						aria-labelledby="external-signing-remove-title">
 						<p id="external-signing-remove-title">
 							<!-- TRANSLATORS Confirmation prompt naming the exact external signing integration about to be removed. -->
 							<strong>{{ t('libresign', 'Remove {name}?', { name: pendingRemoval.name }) }}</strong>
@@ -321,7 +325,7 @@ function handleReloadResult(reloaded: boolean, savedMessage: string) {
 		loadErrorMessage.value = t('libresign', 'The change was saved, but the service list could not be refreshed. Try again.')
 	}
 }
-async function onSaved(_instance: ExternalSigningInstance) {
+async function onSaved() {
 	resetForm()
 	const reloaded = await load()
 	// TRANSLATORS Status after an external signing integration was saved on the server.
