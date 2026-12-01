@@ -117,12 +117,12 @@
 				</template>
 			</template>
 			<template v-else-if="identityChoices.length > 0 && identityMethod !== 'account'">
-				<NcButton v-if="!codeRequested" :disabled="busy" @click="requestCode">
-					<!-- TRANSLATORS Send an identity verification code through the configured SMS or messaging channel. -->
-					{{ t('libresign', 'Send me a verification code') }}
+				<NcButton :disabled="busy" @click="requestCode">
+					<!-- TRANSLATORS Send or resend an identity verification code through the configured SMS or messaging channel. -->
+					{{ codeRequested ? t('libresign', 'Send another code') : t('libresign', 'Send me a verification code') }}
 				</NcButton>
 				<NcTextField
-					v-else
+					v-if="codeRequested"
 					v-model="verificationCode"
 					:disabled="busy"
 					type="text"

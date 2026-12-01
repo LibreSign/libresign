@@ -134,6 +134,17 @@ describe('external signing within the existing signer UI', () => {
 		wrapper.unmount()
 	})
 
+	it.each(['sms', 'whatsapp', 'whatsappbusiness', 'signal', 'telegram', 'xmpp'])('can resend a verification code for a bound %s identity', async (method) => {
+		const wrapper = mountSigner({ boundIdentities: [{ method, value: 'synthetic-recipient' }] })
+		await clickButton(wrapper, 'Send me a verification code')
+		await wrapper.find('input[type="text"]').setValue('123456')
+		await clickButton(wrapper, 'Send another code')
+		expect(axios.post).toHaveBeenCalledTimes(2)
+		expect(vi.mocked(axios.post).mock.calls[1]).toEqual(vi.mocked(axios.post).mock.calls[0])
+		expect((wrapper.find('input[type="text"]').element as HTMLInputElement).value).toBe('')
+		wrapper.unmount()
+	})
+
 	it('shows only the email identity when the signed-in account is not a bound identity', async () => {
 		vi.mocked(getCurrentUser).mockReturnValueOnce({ uid: 'signed-in-user' } as ReturnType<typeof getCurrentUser>)
 		const wrapper = mountSigner({ boundIdentities: [{ method: 'email', value: '', maskedValue: 'gue***@***.org', hashOfEmail: 'bound-hash', requirement: 'required' }] })
