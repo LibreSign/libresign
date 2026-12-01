@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
+use OCA\Libresign\Exception\ExternalSigningOutcomeUncertainException;
+use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscIntegration;
@@ -49,8 +51,20 @@ final class Workflow {
 		#[\SensitiveParameter] string $token,
 		string $integrationId = '',
 	): array {
-		$actor = $this->authorization->authorize($signRequestUuid, $method, $identity, $token);
+		$actor = $this->authorization->authorize($signRequestUuid, $method, $identity, $token, statusOnly: true);
 		$session = $this->sessions->findForSignRequest($actor->signRequest->getId(), $actor->actorId);
+		if ($session !== null) {
+			$record = $this->laboratories->recordForRecovery((string)$session['integrationId']);
+			if (!$this->canUseIntegration($record, $actor, $method, $identity, recoveryOnly: true)) {
+				$session = null;
+			}
+		}
+		if ($actor->signRequest->hasCompletedSigning()) {
+			return [
+				'integrations' => [], 'integration' => null, 'credentials' => [],
+				'syntheticOnly' => true, 'personalSignerAuthorization' => false, 'session' => $session,
+			];
+		}
 		if ($integrationId === '') {
 			return [
 				'integrations' => $this->laboratories->listEligible(fn (ExternalIntegrationRecord $record): bool => $this->canUseIntegration($record, $actor, $method, $identity)),
@@ -121,66 +135,68 @@ final class Workflow {
 		#[\SensitiveParameter] string $token,
 		string $sessionId,
 	): array {
-		$actor = $this->authorization->authorize($signRequestUuid, $method, $identity, $token);
+		$actor = $this->authorization->authorize($signRequestUuid, $method, $identity, $token, statusOnly: true);
 		$session = $this->sessions->getForSignRequest($sessionId, $actor->signRequest->getId(), $actor->actorId);
 		// Recheck policy scope before returning even a pending or uncertain
 		// state; revocation must not leave a status-only access path open.
-		$lab = $this->laboratories->resolve((string)$session['integrationId']);
-		$this->assertCanUseIntegration($lab['record'], $actor, $method, $identity);
+		$record = $this->laboratories->recordForRecovery((string)$session['integrationId']);
+		$this->assertCanUseIntegration($record, $actor, $method, $identity, recoveryOnly: true);
 		if (in_array($session['status'], [
 			SessionState::SIGNING_PENDING->value,
 			SessionState::UNCERTAIN->value,
 			SessionState::REJECTED->value,
 			SessionState::EXPIRED->value,
 			SessionState::FAILED->value,
+			SessionState::COMPLETED->value,
 		], true)) {
 			return ['session' => $session, 'retryAllowed' => false, 'publication' => null];
 		}
-		if ($lab['record']->revision !== (int)$session['integrationRevision']) {
-			throw new \DomainException('External signing integration changed during signing');
-		}
-		$signaturePem = in_array($session['status'], [
-			SessionState::SIGNATURE_RECEIVED->value,
-			SessionState::COMPLETING->value,
-		], true)
-			? $this->sessions->certificateForCompletion($sessionId, $actor->signRequest->getId(), $actor->actorId)
-			: null;
-		if ($signaturePem === null) {
-			// Only legacy sessions and pre-submission operations need live CSC discovery.
-			$certificate = $this->certificate($lab['laboratory'], (string)$session['credentialId'],
-				(string)$session['certificateSha256']);
-			$signaturePem = $certificate->certificate->certificatePem;
+		if ($actor->signRequest->hasCompletedSigning()) {
+			throw new \DomainException('Signing request already completed');
 		}
 		$source = $this->documents->get($actor->file);
-		if (in_array($session['status'], [
-			SessionState::PREPARING->value,
-			SessionState::READY_TO_SIGN->value,
-		], true)) {
+		if (in_array($session['status'], [SessionState::PREPARING->value, SessionState::READY_TO_SIGN->value], true)) {
+			$lab = $this->laboratories->resolve($record->id);
+			if ($lab['record']->revision !== (int)$session['integrationRevision']) {
+				throw new \DomainException('External signing integration changed during signing');
+			}
 			try {
 				$this->crypto->sign($lab['laboratory'], $lab['record'], $sessionId,
 					$actor->signRequest->getId(), $actor->actorId, $source->revision, $source->pdf);
-			} catch (\DomainException $e) {
-				// Any operation whose remote result is indeterminate stays
-				// non-retryable. Surface its stored state, not an HTTP retry.
+			} catch (ExternalSigningRevisionConflictException|ExternalSigningOutcomeUncertainException $e) {
 				$fresh = $this->sessions->getForSignRequest($sessionId,
 					$actor->signRequest->getId(), $actor->actorId);
-				if (in_array($fresh['status'], ['uncertain', 'signing_pending'], true)) {
+				if (in_array($fresh['status'], [
+					'signing_pending', 'uncertain', 'signature_received', 'completing', 'completed',
+					'rejected', 'expired', 'failed',
+				], true)) {
 					return ['session' => $fresh, 'retryAllowed' => false, 'publication' => null];
 				}
 				throw $e;
 			}
-		} elseif ($session['status'] === SessionState::SIGNATURE_RECEIVED->value) {
+			$session = $this->sessions->getForSignRequest($sessionId, $actor->signRequest->getId(), $actor->actorId);
+		}
+		if (!in_array($session['status'], [SessionState::SIGNATURE_RECEIVED->value, SessionState::COMPLETING->value], true)) {
+			throw new \DomainException('External signing session has no continuation operation');
+		}
+		$signaturePem = $this->sessions->certificateForCompletion($sessionId, $actor->signRequest->getId(), $actor->actorId);
+		if ($signaturePem === null) {
+			// Only legacy preparations lack the pinned certificate.
+			$lab = $this->laboratories->resolve($record->id);
+			$certificate = $this->certificate($lab['laboratory'], (string)$session['credentialId'], (string)$session['certificateSha256']);
+			$signaturePem = $certificate->certificate->certificatePem;
+		}
+		if ($session['status'] === SessionState::SIGNATURE_RECEIVED->value) {
 			$this->crypto->completeAndReserve($sessionId, $actor->signRequest->getId(),
 				$actor->actorId, $source->revision, $source->pdf, $signaturePem);
-		} elseif ($session['status'] !== SessionState::COMPLETING->value) {
-			throw new \DomainException('External signing session has no continuation operation');
 		}
 		// Revalidate the current signer identity/approval immediately before
 		// making the visible File/SignRequest publication transition.
 		$authorizedAgain = $this->authorization->authorize($signRequestUuid, $method, $identity, $token);
 		$publication = $this->publisher->publish($authorizedAgain, $sessionId, $signaturePem);
-		return ['session' => ['id' => $sessionId, 'status' => 'completed'],
-			'retryAllowed' => false, 'publication' => $publication];
+		$completed = $publication['session'];
+		unset($publication['session']);
+		return ['session' => $completed, 'retryAllowed' => false, 'publication' => $publication];
 	}
 
 	/** @return array<string, int|string>|null */
@@ -190,11 +206,11 @@ final class Workflow {
 		string $identity,
 		#[\SensitiveParameter] string $token,
 	): ?array {
-		$actor = $this->authorization->authorize($signRequestUuid, $method, $identity, $token);
+		$actor = $this->authorization->authorize($signRequestUuid, $method, $identity, $token, statusOnly: true);
 		$session = $this->sessions->findForSignRequest($actor->signRequest->getId(), $actor->actorId);
 		if ($session !== null) {
-			$lab = $this->laboratories->resolve((string)$session['integrationId']);
-			$this->assertCanUseIntegration($lab['record'], $actor, $method, $identity);
+			$record = $this->laboratories->recordForRecovery((string)$session['integrationId']);
+			$this->assertCanUseIntegration($record, $actor, $method, $identity, recoveryOnly: true);
 		}
 		return $session;
 	}
@@ -204,9 +220,10 @@ final class Workflow {
 		AuthorizedRequest $actor,
 		string $method,
 		string $identity,
+		bool $recoveryOnly = false,
 	): bool {
 		$signerUid = $method === IdentifyMethodService::IDENTIFY_ACCOUNT ? $identity : null;
-		return $this->scopeAccess->canUse($record, $actor->file->getUserId(), $signerUid);
+		return $this->scopeAccess->canUse($record, $actor->file->getUserId(), $signerUid, $recoveryOnly);
 	}
 
 	private function assertCanUseIntegration(
@@ -214,8 +231,9 @@ final class Workflow {
 		AuthorizedRequest $actor,
 		string $method,
 		string $identity,
+		bool $recoveryOnly = false,
 	): void {
-		if (!$this->canUseIntegration($record, $actor, $method, $identity)) {
+		if (!$this->canUseIntegration($record, $actor, $method, $identity, $recoveryOnly)) {
 			throw new \DomainException('External signing integration is not permitted for this policy scope');
 		}
 	}

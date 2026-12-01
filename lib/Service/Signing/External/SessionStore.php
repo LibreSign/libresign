@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
+use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signature\PreparedExternalOperation;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
@@ -64,11 +65,13 @@ final class SessionStore {
 		#[\SensitiveParameter] string $pdfBytes,
 		PreparedExternalOperation $prepared,
 		\DateTimeImmutable $expiresAt,
+		string $profile = 'pdf-basic',
 	): array {
 		$this->assertFeatureEnabled();
 		if ($attemptId === '' || strlen($attemptId) > 128 || $signRequestId < 1 || $actorId === '' || strlen($actorId) > 255
 			|| $credentialId === '' || strlen($credentialId) > 255
 			|| $documentRevision === '' || strlen($documentRevision) > 128
+			|| !in_array($profile, ['pdf-basic', 'pades-baseline-b'], true)
 			|| $expiresAt->getTimestamp() <= time()) {
 			throw new \InvalidArgumentException('Invalid external signing session context');
 		}
@@ -83,9 +86,10 @@ final class SessionStore {
 		$slot = self::signerSlot($signRequestId, $actorId);
 		$now = $this->now();
 		try {
-			$this->atomic(function () use ($integration, $id, $attemptKey, $slot, $actorId, $signRequestId, $credentialId, $certificateHash, $documentRevision, $documentHash, $encrypted, $expiresAt, $now): void {
+			$this->atomic(function () use ($integration, $id, $attemptKey, $slot, $actorId, $signRequestId, $credentialId, $certificateHash, $documentRevision, $documentHash, $encrypted, $expiresAt, $now, $profile): void {
 				$this->integrations->lockIntegrationRow($integration->id, $integration->revision);
 				$this->assertIntegration($integration->id, $integration->revision);
+				$this->releaseExpiredSlot($slot, $actorId, $attemptKey);
 				$qb = $this->db->getQueryBuilder();
 				$qb->insert(self::TABLE)->values([
 					'public_id' => $qb->createNamedParameter($id),
@@ -93,6 +97,8 @@ final class SessionStore {
 					'signer_slot' => $qb->createNamedParameter($slot),
 					'actor_id' => $qb->createNamedParameter($actorId),
 					'sign_request_id' => $qb->createNamedParameter($signRequestId, IQueryBuilder::PARAM_INT),
+					'active_request_id' => $qb->createNamedParameter($signRequestId, IQueryBuilder::PARAM_INT),
+					'signing_profile' => $qb->createNamedParameter($profile),
 					'integration_id' => $qb->createNamedParameter($integration->id),
 					'integration_revision' => $qb->createNamedParameter($integration->revision, IQueryBuilder::PARAM_INT),
 					'credential_id' => $qb->createNamedParameter($credentialId),
@@ -125,7 +131,7 @@ final class SessionStore {
 					throw new \DomainException('Another signing attempt already occupies this SignRequest');
 				}
 				if ($existing['integration_id'] !== $integration->id || (int)$existing['integration_revision'] !== $integration->revision
-					|| $existing['credential_id'] !== $credentialId) {
+					|| $existing['credential_id'] !== $credentialId || $existing['signing_profile'] !== $profile) {
 					throw new \DomainException('Idempotent signing attempt context changed');
 				}
 				$this->assertContext($existing, $documentRevision, $pdfBytes, $certificatePem);
@@ -137,9 +143,55 @@ final class SessionStore {
 			if ($this->findBySignRequestId($signRequestId) !== null) {
 				throw new \DomainException('Another signing actor already occupies this SignRequest', 0, $e);
 			}
+			$qb = $this->db->getQueryBuilder();
+			if ($qb->select('id')->from(self::TABLE)
+				->where($qb->expr()->eq('attempt_key', $qb->createNamedParameter($attemptKey)))
+				->andWhere($qb->expr()->eq('actor_id', $qb->createNamedParameter($actorId)))
+				->executeQuery()->fetchOne() !== false) {
+				throw new \DomainException('Expired signing attempt requires a new attempt identifier', 0, $e);
+			}
 			throw $e;
 		}
 		return $this->get($id, $actorId);
+	}
+
+	/** @param array<string, mixed> $row */
+	private function isExpiredUnsubmitted(array $row): bool {
+		if (!in_array($row['status'], ['preparing', 'interaction_required', 'authorization_pending', 'ready_to_sign', 'expired'], true)
+			|| (new \DateTimeImmutable((string)$row['expires_at']))->getTimestamp() > time()) {
+			return false;
+		}
+		// Older versions could expire a received signature. Never release a
+		// slot with a durable private-key submission ledger.
+		$qb = $this->db->getQueryBuilder();
+		return $qb->select('session_id')->from(self::ATTEMPT_TABLE)
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter((string)$row['public_id'])))
+			->executeQuery()->fetchOne() === false;
+	}
+
+	private function releaseExpiredSlot(string $slot, string $actorId, string $attemptKey): void {
+		$row = $this->findBySlot($slot, $actorId);
+		if ($row === null || !$this->isExpiredUnsubmitted($row)) {
+			return;
+		}
+		if (hash_equals((string)$row['attempt_key'], $attemptKey)) {
+			throw new \DomainException('Expired signing attempt requires a new attempt identifier');
+		}
+		$this->assertRevisionAndBump($row, (int)$row['revision'], $actorId, SessionState::EXPIRED);
+		$id = (string)$row['public_id'];
+		$qb = $this->db->getQueryBuilder();
+		$qb->update(self::TABLE)
+			->set('active_request_id', $qb->createNamedParameter(null))
+			->set('signer_slot', $qb->createNamedParameter(hash('sha256', 'expired:' . $id)))
+			->set('prepared_enc', $qb->createNamedParameter(''))
+			->set('signature_enc', $qb->createNamedParameter(null))
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+			->executeStatement();
+		$qb = $this->db->getQueryBuilder();
+		$qb->update(self::PRIVATE_TABLE)->set('secrets_enc', $qb->createNamedParameter(''))
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
+			->executeStatement();
+		$this->audit($id, $actorId, 'expired_slot_released');
 	}
 
 	/**
@@ -151,7 +203,7 @@ final class SessionStore {
 	private function findBySignRequestId(int $signRequestId): ?array {
 		$qb = $this->db->getQueryBuilder();
 		$row = $qb->select('id')->from(self::TABLE)
-			->where($qb->expr()->eq('sign_request_id',
+			->where($qb->expr()->eq('active_request_id',
 				$qb->createNamedParameter($signRequestId, IQueryBuilder::PARAM_INT)))
 			->setMaxResults(1)->executeQuery()->fetchAssociative();
 		return $row === false ? null : $row;
@@ -199,7 +251,7 @@ final class SessionStore {
 		$this->assertFeatureEnabled();
 		$this->validateSignerContext($signRequestId, $actorId);
 		$row = $this->findBySlot(self::signerSlot($signRequestId, $actorId), $actorId);
-		return $row === null ? null : $this->metadata($row);
+		return $row === null || $this->isExpiredUnsubmitted($row) ? null : $this->metadata($row);
 	}
 
 	/**
@@ -247,7 +299,7 @@ final class SessionStore {
 			SessionState::EXPIRED->value,
 			SessionState::FAILED->value,
 		], true)) {
-			throw new \DomainException('Signing session is terminal');
+			throw new ExternalSigningRevisionConflictException('Signing session is terminal');
 		}
 		return $this->restorePrepared((string)$row['prepared_enc']);
 	}
@@ -283,6 +335,9 @@ final class SessionStore {
 	): array {
 		$this->assertFeatureEnabled();
 		$row = $this->load($id, $actorId);
+		if ((int)$row['revision'] !== $expectedRevision) {
+			throw new ExternalSigningRevisionConflictException('Signing session changed concurrently');
+		}
 		$this->assertContext($row, $documentRevision, $currentPdfBytes, $expectedCertificatePem);
 		$previous = SessionState::from((string)$row['status']);
 		if (!$previous->allows($next)) {
@@ -313,13 +368,18 @@ final class SessionStore {
 	): array {
 		$this->assertFeatureEnabled();
 		$row = $this->load($id, $actorId);
+		if ((int)$row['revision'] !== $expectedRevision) {
+			throw new ExternalSigningRevisionConflictException('Signing session changed concurrently');
+		}
 		$this->assertContext($row, $documentRevision, $currentPdfBytes, $expectedCertificatePem);
 		if ($row['status'] !== SessionState::READY_TO_SIGN->value) {
 			throw new \DomainException('Cryptographic operation already reserved or not authorized');
 		}
 		$operationId = bin2hex(random_bytes(16));
 		$this->atomic(function () use ($row, $expectedRevision, $actorId, $id, $operationId): void {
-			$this->assertRevisionAndBump($row, $expectedRevision, $actorId, SessionState::SIGNING_PENDING);
+			$this->integrations->lockIntegrationRow((string)$row['integration_id'], (int)$row['integration_revision']);
+			$this->assertIntegration((string)$row['integration_id'], (int)$row['integration_revision']);
+			$this->assertRevisionAndBump($row, $expectedRevision, $actorId, SessionState::SIGNING_PENDING, requireUnexpired: true);
 			$qb = $this->db->getQueryBuilder();
 			$qb->insert(self::ATTEMPT_TABLE)->values([
 				'session_id' => $qb->createNamedParameter($id),
@@ -345,6 +405,9 @@ final class SessionStore {
 	): array {
 		$this->assertFeatureEnabled();
 		$row = $this->load($id, $actorId);
+		if ((int)$row['revision'] !== $expectedRevision) {
+			throw new ExternalSigningRevisionConflictException('Signing session changed concurrently');
+		}
 		$this->assertContext($row, $documentRevision, $currentPdfBytes, $expectedCertificatePem);
 		if ($row['status'] !== SessionState::SIGNATURE_RECEIVED->value) {
 			throw new \DomainException('Publication cannot be reserved again');
@@ -374,6 +437,9 @@ final class SessionStore {
 			throw new \InvalidArgumentException('Invalid external signature length');
 		}
 		$row = $this->load($id, $actorId);
+		if ((int)$row['revision'] !== $expectedRevision) {
+			throw new ExternalSigningRevisionConflictException('Signing session changed concurrently');
+		}
 		$this->assertContext($row, $documentRevision, $currentPdfBytes, $expectedCertificatePem);
 		$state = SessionState::from((string)$row['status']);
 		if (!in_array($state, [SessionState::SIGNING_PENDING, SessionState::UNCERTAIN], true)) {
@@ -433,7 +499,7 @@ final class SessionStore {
 			], true)) {
 			throw new \DomainException('No received external signature available for recovery');
 		}
-		$this->assertIntegration((string)$row['integration_id'], (int)$row['integration_revision']);
+		$this->assertIntegration((string)$row['integration_id'], (int)$row['integration_revision'], recoveryOnly: true);
 		try {
 			$pem = PreparedStateCodec::recoveryCertificate($this->unprotect((string)$row['prepared_enc']));
 			if ($pem !== null && !hash_equals(
@@ -534,7 +600,7 @@ final class SessionStore {
 		// Once a private-key submission or document publication starts,
 		// expiry is not proof that the side effect did not happen.
 		// Neither state may be reopened or silently retried.
-		if (in_array($state, [SessionState::UNCERTAIN, SessionState::COMPLETING], true)) {
+		if (in_array($state, [SessionState::UNCERTAIN, SessionState::SIGNATURE_RECEIVED, SessionState::COMPLETING], true)) {
 			return $this->metadata($row);
 		}
 		$next = $state === SessionState::SIGNING_PENDING
@@ -606,9 +672,10 @@ final class SessionStore {
 		string $actorId,
 		?SessionState $next = null,
 		?string $encryptedSignature = null,
+		bool $requireUnexpired = false,
 	): void {
 		if ($expectedRevision < 1 || (int)$row['revision'] !== $expectedRevision) {
-			throw new \RuntimeException('Signing session changed concurrently');
+			throw new ExternalSigningRevisionConflictException('Signing session changed concurrently');
 		}
 		$qb = $this->db->getQueryBuilder();
 		$qb->update(self::TABLE)
@@ -620,13 +687,16 @@ final class SessionStore {
 		if ($encryptedSignature !== null) {
 			$qb->set('signature_enc', $qb->createNamedParameter($encryptedSignature));
 		}
-		$changed = $qb->where($qb->expr()->eq('public_id', $qb->createNamedParameter((string)$row['public_id'])))
+		if ($requireUnexpired) {
+			$qb->andWhere($qb->expr()->gt('expires_at', $qb->createNamedParameter($this->now(), IQueryBuilder::PARAM_DATETIME_MUTABLE)));
+		}
+		$changed = $qb->andWhere($qb->expr()->eq('public_id', $qb->createNamedParameter((string)$row['public_id'])))
 			->andWhere($qb->expr()->eq('actor_id', $qb->createNamedParameter($actorId)))
 			->andWhere($qb->expr()->eq('revision', $qb->createNamedParameter($expectedRevision, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->eq('status', $qb->createNamedParameter((string)$row['status'])))
 			->executeStatement();
 		if ($changed !== 1) {
-			throw new \RuntimeException('Signing session changed concurrently');
+			throw new ExternalSigningRevisionConflictException('Signing session changed concurrently');
 		}
 	}
 
@@ -653,7 +723,8 @@ final class SessionStore {
 		string $currentPdfBytes,
 		string $expectedCertificatePem,
 	): void {
-		$this->assertIntegration((string)$row['integration_id'], (int)$row['integration_revision']);
+		$this->assertIntegration((string)$row['integration_id'], (int)$row['integration_revision'],
+			recoveryOnly: in_array($row['status'], ['signing_pending', 'uncertain', 'signature_received', 'completing'], true));
 		if ($row['document_revision'] !== $documentRevision
 			|| !hash_equals((string)$row['document_sha256'], hash('sha256', $currentPdfBytes))) {
 			throw new \DomainException('Source document revision has changed');
@@ -662,13 +733,19 @@ final class SessionStore {
 			throw new \DomainException('External signer certificate changed');
 		}
 		$expires = (new \DateTimeImmutable((string)$row['expires_at']))->getTimestamp();
-		if ($expires <= time() && !in_array($row['status'], ['signing_pending', 'uncertain', 'completing'], true)) {
+		if ($expires <= time() && !in_array($row['status'], ['signing_pending', 'uncertain', 'signature_received', 'completing'], true)) {
 			throw new \DomainException('External signing session expired');
 		}
 	}
 
-	private function assertIntegration(string $id, int $revision): void {
+	private function assertIntegration(string $id, int $revision, bool $recoveryOnly = false): void {
 		$stored = $this->integrations->find($id);
+		// Disabling is serialized with claimSigning, increments the revision
+		// once and blocks new submissions. An in-flight signature may finish
+		// from its pinned state; other lifecycle mutations remain guarded.
+		if ($recoveryOnly && $stored !== null && !$stored->enabled && $stored->revision === $revision + 1) {
+			return;
+		}
 		if ($stored === null || !$stored->enabled || $stored->revision !== $revision) {
 			throw new \DomainException('External signing integration has changed or was disabled');
 		}

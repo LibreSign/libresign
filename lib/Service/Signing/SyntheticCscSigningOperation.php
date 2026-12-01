@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing;
 
+use OCA\Libresign\Exception\ExternalSigningOutcomeUncertainException;
+use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
@@ -70,6 +72,7 @@ final class SyntheticCscSigningOperation {
 			$actorId, $signRequestId, $attemptId, $integration,
 			$certificate->identifier, $certificate->certificate->certificatePem,
 			$documentRevision, $trustedContext->pdf->content, $prepared, $expiresAt,
+			$trustedContext->options->signatureProfile->value,
 		);
 	}
 
@@ -103,7 +106,7 @@ final class SyntheticCscSigningOperation {
 				SessionState::READY_TO_SIGN, $documentRevision, $currentPdfBytes, $certificatePem);
 		}
 		if ($session['status'] !== SessionState::READY_TO_SIGN->value) {
-			throw new \DomainException('CSC session is not available for a new signing submission');
+			throw new ExternalSigningRevisionConflictException('CSC session is not available for a new signing submission');
 		}
 
 		$session = $this->sessions->claimSigning($sessionId, $actorId, (int)$session['revision'],
@@ -120,7 +123,7 @@ final class SyntheticCscSigningOperation {
 				// A lost state update leaves SIGNING_PENDING, which also forbids
 				// resubmission. Never hide the original provider exception.
 			}
-			throw new \DomainException('CSC submission outcome is uncertain and requires reconciliation', 0, $e);
+			throw new ExternalSigningOutcomeUncertainException('CSC submission outcome is uncertain and requires reconciliation', 0, $e);
 		}
 		$this->sessions->receiveSignature($sessionId, $actorId, (int)$session['revision'],
 			$rawSignature, $documentRevision, $currentPdfBytes, $certificatePem);

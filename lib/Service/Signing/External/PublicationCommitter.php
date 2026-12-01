@@ -23,6 +23,7 @@ use OCA\Libresign\Service\SequentialSigningService;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
+use OCP\Lock\ILockingProvider;
 
 /**
  * Commit the signed request, document pointer, next-signer state and durable
@@ -43,37 +44,50 @@ final class PublicationCommitter implements PublicationTransaction {
 	) {
 	}
 
-	/** @return array{file:FileEntity,activated:list<SignRequest>,previousStatus:int} */
+	/** @return array{file:FileEntity,activated:list<SignRequest>,previousStatus:int,session:array<string,int|string>} */
 	#[\Override]
 	public function commit(PublicationContext $context): array {
-		$previousStatus = $context->file->getStatus();
-		// Never expose an uncommitted SIGNED state through a cached request entity.
-		$signedRequest = clone $context->authorized->signRequest;
-		$committed = $this->atomic(function () use ($context, $previousStatus, $signedRequest): array {
-			$request = $signedRequest;
-			$requestId = (int)$request->getId();
-			$fileId = (int)$context->file->getId();
-			$locked = $this->files->getByIdForUpdate($fileId);
-			$this->assertCurrentSource($locked, $context);
-			$now = new DateTime('now', new DateTimeZone('UTC'));
-			$this->claimSignRequest($requestId, $fileId, $context->signedHash, $now);
-			$this->storeSignerCertificate($requestId, $context->certificatePem, $context->sessionId);
-			$request->setSigned($now);
-			$request->setSignedHash($context->signedHash);
-			$request->setStatusEnum(SignRequestStatus::SIGNED);
-			$activated = $this->advanceSigners($locked, $request, $context);
-			$this->sessions->markCompleted(
-				$context->sessionId, $context->authorized->actorId,
-				$context->sessionRevision, $context->document->revision,
-				$context->document->pdf, $context->certificatePem,
-			);
-			return [
-				'file' => $locked,
-				'activated' => $activated,
-				'previousStatus' => $previousStatus,
-				'signedAt' => $now,
-			];
-		}, $this->db);
+		$context->document->node->lock(ILockingProvider::LOCK_SHARED);
+		try {
+			$context->output->lock(ILockingProvider::LOCK_SHARED);
+			try {
+				// Never expose an uncommitted SIGNED state through a cached request entity.
+				$signedRequest = clone $context->authorized->signRequest;
+				$committed = $this->atomic(function () use ($context, $signedRequest): array {
+					$request = $signedRequest;
+					$requestId = (int)$request->getId();
+					$fileId = (int)$context->file->getId();
+					$locked = $this->files->getByIdForUpdate($fileId);
+					$previousStatus = $locked->getStatus();
+					$this->assertCurrentSource($locked, $context);
+					$signers = $this->signRequests->getByFileIdForUpdate($fileId);
+					$now = new DateTime('now', new DateTimeZone('UTC'));
+					$this->claimSignRequest($requestId, $fileId, $context->signedHash, $now);
+					$this->storeSignerCertificate($requestId, $context->certificatePem, $context->sessionId);
+					$request->setSigned($now);
+					$request->setSignedHash($context->signedHash);
+					$request->setStatusEnum(SignRequestStatus::SIGNED);
+					$activated = $this->advanceSigners($locked, $request, $context, $signers);
+					$session = $this->sessions->markCompleted(
+						$context->sessionId, $context->authorized->actorId,
+						$context->sessionRevision, $context->document->revision,
+						$context->document->pdf, $context->certificatePem,
+					);
+					return [
+						'file' => $locked,
+						'activated' => $activated,
+						'previousStatus' => $previousStatus,
+						'signedAt' => $now,
+						'session' => $session,
+					];
+				}, $this->db);
+			} finally {
+				$context->output->unlock(ILockingProvider::LOCK_SHARED);
+			}
+		} finally {
+			$context->document->node->unlock(ILockingProvider::LOCK_SHARED);
+		}
+
 		$request = $context->authorized->signRequest;
 		$request->setSigned($committed['signedAt']);
 		$request->setSignedHash($context->signedHash);
@@ -88,8 +102,10 @@ final class PublicationCommitter implements PublicationTransaction {
 			|| $locked->getNodeId() !== $context->file->getNodeId()) {
 			throw new \DomainException('Document revision or workflow changed during publication');
 		}
-		if ($context->document->node->getEtag() !== $context->document->revision) {
-			throw new \DomainException('Document changed during CSC publication');
+		$context->document->assertUnchanged();
+		DocumentRevision::freshEntry($context->output);
+		if (!hash_equals($context->signedHash, hash('sha256', $context->output->getContent()))) {
+			throw new \DomainException('Signed PDF changed during CSC publication');
 		}
 	}
 
@@ -110,12 +126,11 @@ final class PublicationCommitter implements PublicationTransaction {
 		}
 	}
 
-	/** @return list<SignRequest> */
-	private function advanceSigners(FileEntity $locked, SignRequest $request, PublicationContext $context): array {
+	/** @param list<SignRequest> $signers @return list<SignRequest> */
+	private function advanceSigners(FileEntity $locked, SignRequest $request, PublicationContext $context, array $signers): array {
 		$locked->setSignedNodeId($context->output->getId());
 		$locked->setSignedHash($context->signedHash);
 		$fileId = (int)$locked->getId();
-		$signers = $this->signRequests->getByFileId($fileId);
 		foreach ($signers as $index => $signer) {
 			if ($signer->getId() === $request->getId()) {
 				$signers[$index] = $request;
@@ -128,7 +143,7 @@ final class PublicationCommitter implements PublicationTransaction {
 		$this->fileStatuses->updateForQueuedJob($locked);
 		$this->notificationDeliveries->cancelPendingInvitations((int)$request->getId());
 		$this->sequential->setFile($locked);
-		return $this->sequential->activateNextOrder($fileId, $request->getSigningOrder());
+		return $this->sequential->activateNextOrder($fileId, $request->getSigningOrder(), true);
 	}
 
 	/** Keep concurrent signer metadata; do not overwrite the request's JSON snapshot. */

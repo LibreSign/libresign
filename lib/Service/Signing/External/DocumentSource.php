@@ -12,6 +12,7 @@ use OCA\Libresign\Db\File as LibreSignFile;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Service\FolderService;
 use OCP\Files\File as NextcloudFile;
+use OCP\Lock\ILockingProvider;
 
 /** Read the authoritative current PDF revision from LibreSign-owned storage. */
 final class DocumentSource {
@@ -33,12 +34,22 @@ final class DocumentSource {
 		if (!$node instanceof NextcloudFile) {
 			throw new \DomainException('Authoritative source document cannot be read');
 		}
-		$pdf = $node->getContent();
-		$revision = $node->getEtag();
-		if ($revision === '' || strlen($revision) > 128 || strlen($pdf) > self::MAX_INPUT_BYTES
-			|| !str_starts_with($pdf, '%PDF-')) {
-			throw new \DomainException('Authoritative PDF source or revision is invalid');
+		$node->lock(ILockingProvider::LOCK_SHARED);
+		try {
+			$entry = DocumentRevision::freshEntry($node);
+			if ($entry->getSize() > self::MAX_INPUT_BYTES) {
+				throw new \DomainException('Authoritative PDF source or revision is invalid');
+			}
+			$pdf = $node->getContent();
+			$revision = $entry->getEtag();
+			if ($revision === '' || strlen($revision) > 128 || strlen($pdf) > self::MAX_INPUT_BYTES
+				|| !str_starts_with($pdf, '%PDF-')
+				|| DocumentRevision::freshEntry($node)->getEtag() !== $revision) {
+				throw new \DomainException('Authoritative PDF source or revision is invalid');
+			}
+			return new DocumentRevision($node, $pdf, $revision);
+		} finally {
+			$node->unlock(ILockingProvider::LOCK_SHARED);
 		}
-		return new DocumentRevision($node, $pdf, $revision);
 	}
 }

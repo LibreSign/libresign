@@ -13,6 +13,6 @@ use OCA\Libresign\Db\SignRequest;
 
 /** Commit the signing state and document pointer as one database transaction. */
 interface PublicationTransaction {
-	/** @return array{file:FileEntity,activated:list<SignRequest>,previousStatus:int} */
+	/** @return array{file:FileEntity,activated:list<SignRequest>,previousStatus:int,session:array<string,int|string>} */
 	public function commit(PublicationContext $context): array;
 }

@@ -38,7 +38,7 @@ enum SessionState: string {
 			self::READY_TO_SIGN => [self::SIGNING_PENDING, self::REJECTED, self::FAILED, self::EXPIRED],
 			self::SIGNING_PENDING => [self::SIGNATURE_RECEIVED, self::UNCERTAIN, self::REJECTED, self::FAILED],
 			self::UNCERTAIN => [self::SIGNATURE_RECEIVED, self::REJECTED, self::FAILED],
-			self::SIGNATURE_RECEIVED => [self::COMPLETING, self::EXPIRED, self::FAILED],
+			self::SIGNATURE_RECEIVED => [self::COMPLETING, self::FAILED],
 			self::COMPLETING => [self::COMPLETED, self::FAILED],
 			self::COMPLETED, self::REJECTED, self::EXPIRED, self::FAILED => [],
 		};

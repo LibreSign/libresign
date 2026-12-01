@@ -52,6 +52,7 @@ final class PublicationPreparer implements PublicationPreparation {
 			$sessionId, $requestId, $authorized->actorId,
 			$document->revision, $document->pdf, $expectedCertificatePem,
 		);
+		$document->assertUnchanged();
 		$hash = hash('sha256', $validatedPdf);
 		$output = $this->artifacts->ensure($document->node, $sessionId, $fileId, $requestId, $validatedPdf, $hash);
 		$document->assertUnchanged();

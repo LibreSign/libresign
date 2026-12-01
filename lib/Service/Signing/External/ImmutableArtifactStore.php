@@ -9,7 +9,9 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Signing\External;
 
 use OCP\Files\File as NextcloudFile;
+use OCP\Files\Folder;
 use OCP\IUserSession;
+use OCP\Lock\ILockingProvider;
 
 /**
  * Publish an immutable, session-specific artifact. Existing bytes are never
@@ -18,6 +20,7 @@ use OCP\IUserSession;
 final class ImmutableArtifactStore {
 	public function __construct(
 		private IUserSession $userSession,
+		private ILockingProvider $locking,
 	) {
 	}
 
@@ -35,28 +38,54 @@ final class ImmutableArtifactStore {
 		$name = substr(pathinfo($source->getName(), PATHINFO_FILENAME), 0, 80);
 		$filename = $name . '_signed_' . $fileId . '_' . $requestId . '_' . substr($sessionId, 0, 12) . '.pdf';
 		$folder = $source->getParent();
-		if ($folder->nodeExists($filename)) {
-			$existing = $folder->get($filename);
-			if (!$existing instanceof NextcloudFile || !hash_equals($hash, hash('sha256', $existing->getContent()))) {
-				throw new \DomainException('Existing CSC publication artifact does not match the validated PDF');
-			}
-			return $existing;
-		}
-		$owner = $source->getOwner();
-		$currentUser = $this->userSession->getUser();
-		if ($currentUser?->getUID() !== $owner->getUID()) {
-			$this->userSession->setVolatileActiveUser($owner);
-		}
+		// Serialize concurrent CSC publications of the same deterministic name.
+		// This application lock is separate from the filesystem locks that
+		// Nextcloud itself takes during newFile() and move().
+		$lock = hash('sha256', 'libresign/csc-publication:' . $folder->getId() . ':' . $filename);
+		$this->locking->acquireLock($lock, ILockingProvider::LOCK_EXCLUSIVE);
 		try {
-			$created = $folder->newFile($filename, $content);
-		} finally {
-			if ($currentUser?->getUID() !== $owner->getUID()) {
-				$this->userSession->setVolatileActiveUser($currentUser);
+			if ($folder->nodeExists($filename)) {
+				return $this->matchingArtifact($folder, $filename, $hash);
 			}
+			$owner = $source->getOwner();
+			$currentUser = $this->userSession->getUser();
+			if ($currentUser?->getUID() !== $owner->getUID()) {
+				$this->userSession->setVolatileActiveUser($owner);
+			}
+			// An interrupted write must never poison the deterministic name.
+			// Only the randomly named staging file belongs to this attempt.
+			$stagingName = '.libresign-csc-' . bin2hex(random_bytes(16)) . '.pdf';
+			try {
+				$staged = $folder->newFile($stagingName, $content);
+				if (!hash_equals($hash, hash('sha256', $staged->getContent()))) {
+					throw new \DomainException('New CSC publication artifact failed integrity verification');
+				}
+				if ($folder->nodeExists($filename)) {
+					return $this->matchingArtifact($folder, $filename, $hash);
+				}
+				$staged->move($folder->getPath() . '/' . $filename);
+				return $this->matchingArtifact($folder, $filename, $hash);
+			} finally {
+				try {
+					if ($folder->nodeExists($stagingName)) {
+						$folder->get($stagingName)->delete();
+					}
+				} finally {
+					if ($currentUser?->getUID() !== $owner->getUID()) {
+						$this->userSession->setVolatileActiveUser($currentUser);
+					}
+				}
+			}
+		} finally {
+			$this->locking->releaseLock($lock, ILockingProvider::LOCK_EXCLUSIVE);
 		}
-		if (!hash_equals($hash, hash('sha256', $created->getContent()))) {
-			throw new \DomainException('New CSC publication artifact failed integrity verification');
+	}
+
+	private function matchingArtifact(Folder $folder, string $filename, string $hash): NextcloudFile {
+		$existing = $folder->get($filename);
+		if (!$existing instanceof NextcloudFile || !hash_equals($hash, hash('sha256', $existing->getContent()))) {
+			throw new \DomainException('Existing CSC publication artifact does not match the validated PDF');
 		}
-		return $created;
+		return $existing;
 	}
 }

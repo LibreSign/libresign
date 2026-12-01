@@ -9,29 +9,45 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\Signing\External;
 
 use OCA\Libresign\Service\Signing\External\DocumentRevision;
+use OCP\Files\Cache\ICache;
+use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\File;
+use OCP\Files\Storage\IStorage;
 use PHPUnit\Framework\TestCase;
 
 final class DocumentRevisionTest extends TestCase {
-	public function testSameRevisionAndContentCanBePublished(): void {
+	private function file(string $etag): File {
 		$file = $this->createMock(File::class);
+		$file->method('getId')->willReturn(42);
 		$file->method('getEtag')->willReturn('etag-1');
+		$file->method('getInternalPath')->willReturn('source.pdf');
+		$storage = $this->createMock(IStorage::class);
+		$cache = $this->createMock(ICache::class);
+		$entry = $this->createMock(ICacheEntry::class);
+		$entry->method('getId')->willReturn(42);
+		$entry->method('getEtag')->willReturn($etag);
+		$cache->method('get')->with('source.pdf')->willReturn($entry);
+		$storage->method('getCache')->willReturn($cache);
+		$file->method('getStorage')->willReturn($storage);
+		return $file;
+	}
+
+	public function testSameRevisionAndContentCanBePublished(): void {
+		$file = $this->file('etag-1');
 		$file->method('getContent')->willReturn('%PDF-1.7 bytes');
 		(new DocumentRevision($file, '%PDF-1.7 bytes', 'etag-1'))->assertUnchanged();
 		$this->addToAssertionCount(1);
 	}
 
 	public function testChangedRevisionRejectsPublication(): void {
-		$file = $this->createMock(File::class);
-		$file->method('getEtag')->willReturn('etag-2');
-		$file->expects($this->never())->method('getContent');
+		$file = $this->file('etag-2');
+		$file->method('getContent')->willReturn('%PDF-1.7 bytes');
 		$this->expectException(\DomainException::class);
 		(new DocumentRevision($file, '%PDF-1.7 bytes', 'etag-1'))->assertUnchanged();
 	}
 
 	public function testChangedContentWithSameRevisionRejectsPublication(): void {
-		$file = $this->createMock(File::class);
-		$file->method('getEtag')->willReturn('etag-1');
+		$file = $this->file('etag-1');
 		$file->method('getContent')->willReturn('%PDF-1.7 altered');
 		$this->expectException(\DomainException::class);
 		(new DocumentRevision($file, '%PDF-1.7 bytes', 'etag-1'))->assertUnchanged();

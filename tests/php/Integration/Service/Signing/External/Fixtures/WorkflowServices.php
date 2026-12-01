@@ -146,7 +146,7 @@ final readonly class WorkflowServices {
 		SyntheticCscSigningOperation $operation, DocumentSource $documents): Publication {
 		return new Publication(
 			new PublicationPreparer($sessions, $operation, Server::get(FileMapper::class), $documents,
-				new ImmutableArtifactStore(Server::get(IUserSession::class))),
+				new ImmutableArtifactStore(Server::get(IUserSession::class), Server::get(\OCP\Lock\ILockingProvider::class))),
 			new PublicationCommitter($db, $sessions, Server::get(FileMapper::class),
 				Server::get(SignRequestMapper::class), Server::get(FileStatusService::class),
 				Server::get(SigningWorkflowStatusResolver::class), Server::get(SequentialSigningService::class),

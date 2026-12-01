@@ -11,6 +11,7 @@ namespace OCA\Libresign\Service\Signing\External;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
+use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Signing\RequestedSigningMethod;
@@ -52,29 +53,54 @@ final class Authorization {
 		string $identificationMethod,
 		string $identifyValue,
 		#[\SensitiveParameter] string $signingToken = '',
+		bool $statusOnly = false,
 	): AuthorizedRequest {
 		$this->assertValidContext($signRequestUuid, $identificationMethod, $identifyValue, $signingToken);
 		$currentUser = $this->userSession->getUser();
-		$this->signerValidator->validateSigner($signRequestUuid, $currentUser);
+		try {
+			if ($statusOnly) {
+				$this->signerValidator->validateSignerUuid($signRequestUuid);
+			} else {
+				$this->signerValidator->validateSigner($signRequestUuid, $currentUser);
+			}
+		} catch (LibresignException $e) {
+			throw new ExternalSigningAccessDeniedException('External signing authorization denied', 0, $e);
+		}
 		$signRequest = $this->signRequests->getByUuid($signRequestUuid);
+		$recoverCompleted = $statusOnly && $signRequest->hasCompletedSigning();
+		if ($statusOnly && !$recoverCompleted) {
+			try {
+				$this->signerValidator->validateSigner($signRequestUuid, $currentUser);
+			} catch (LibresignException $e) {
+				throw new ExternalSigningAccessDeniedException('External signing authorization denied', 0, $e);
+			}
+		}
 		if (!RequestedSigningMethod::forRequest($signRequest)->allowsExternalCertificate()) {
 			throw new ExternalSigningAccessDeniedException('External signing is not permitted for this signer');
 		}
 		$signRequestId = $signRequest->getId();
 		$fileId = $signRequest->getFileId();
-		if ($signRequestId < 1 || $fileId === null || $fileId < 1 || $signRequest->hasCompletedSigning()
+		if ($signRequestId < 1 || $fileId === null || $fileId < 1 || ($signRequest->hasCompletedSigning() && !$recoverCompleted)
 			|| !$signRequest->getParticipantRoleEnum()->canSign()) {
 			throw new \DomainException('External signing request is unavailable');
 		}
 		$file = $this->files->getById($fileId);
-		$this->signingRequestValidator->fileCanBeSigned($file);
+		if (!$recoverCompleted) {
+			$this->signingRequestValidator->fileCanBeSigned($file);
+		}
 		$this->assertBoundIdentity($signRequestId, $identificationMethod, $identifyValue);
 		$this->assertVerifiedIdentity($currentUser, $identificationMethod, $identifyValue, $signingToken);
 		try {
-			$this->signerValidator->validateCredentials(
-				$signRequest, $identificationMethod, $identifyValue, $signingToken,
-			);
-		} catch (\DomainException $e) {
+			if ($recoverCompleted) {
+				$this->signerValidator->validateCompletedSignerCredentials(
+					$signRequest, $identificationMethod, $identifyValue, $signingToken,
+				);
+			} else {
+				$this->signerValidator->validateCredentials(
+					$signRequest, $identificationMethod, $identifyValue, $signingToken,
+				);
+			}
+		} catch (\DomainException|LibresignException $e) {
 			throw new ExternalSigningAccessDeniedException('External signing authorization denied', 0, $e);
 		}
 

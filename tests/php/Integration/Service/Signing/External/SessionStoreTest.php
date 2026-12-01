@@ -69,7 +69,17 @@ final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	#[\Override]
 	public function tearDown(): void {
 		try {
-			foreach ($this->createdSessions as $id) {
+			foreach ($this->createdIntegrations as $integrationId) {
+				$qb = $this->db->getQueryBuilder();
+				$rows = $qb->select('public_id')->from('libresign_ext_sign_session')
+					->where($qb->expr()->eq('integration_id', $qb->createNamedParameter($integrationId)))
+					->executeQuery();
+				while (($id = $rows->fetchOne()) !== false) {
+					$this->createdSessions[] = (string)$id;
+				}
+				$rows->closeCursor();
+			}
+			foreach (array_unique($this->createdSessions) as $id) {
 				foreach (['libresign_ext_sign_private', 'libresign_ext_sign_audit', 'libresign_ext_sign_attempt'] as $table) {
 					$qb = $this->db->getQueryBuilder();
 					$qb->delete($table)
@@ -318,7 +328,7 @@ PHP);
 		try {
 			$this->claim($stale);
 			$this->fail('The same operation was claimed twice');
-		} catch (\DomainException|\RuntimeException) {
+		} catch (\OCA\Libresign\Exception\ExternalSigningRevisionConflictException) {
 			$this->assertSame('signing_pending', $this->sessions->get((string)$row['id'], 'synthetic-user')['status']);
 		}
 		$row = $this->advance($row, SessionState::UNCERTAIN);
@@ -547,6 +557,37 @@ PHP);
 		$this->assertSame(1, (int)$count);
 	}
 
+	public function testSameAttemptCannotChangeSigningProfile(): void {
+		$integration = $this->integration();
+		$this->create($integration);
+		$this->expectException(\DomainException::class);
+		$this->sessions->create(
+			'synthetic-user', 12345, 'synthetic-authorized-attempt', $integration,
+			'synthetic-credential', $this->certificate, 'file-123-etag-456',
+			'synthetic-source-pdf', $this->prepared('synthetic-source-pdf'), new \DateTimeImmutable('+1 hour'),
+			'pades-baseline-b',
+		);
+	}
+
+	public function testExpiredUnsubmittedAttemptReleasesSlotWithoutRemovingHistory(): void {
+		$integration = $this->integration();
+		$old = $this->create($integration);
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('libresign_ext_sign_session')
+			->set('expires_at', $qb->createNamedParameter(new \DateTime('-1 minute'), \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_DATETIME_MUTABLE))
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($old['id'])))
+			->executeStatement();
+		self::assertNull($this->sessions->findForSignRequest(12345, 'synthetic-user'));
+		$new = $this->sessions->create(
+			'synthetic-user', 12345, 'fresh-authorized-attempt', $integration,
+			'synthetic-credential', $this->certificate, 'file-123-etag-456',
+			'synthetic-source-pdf', $this->prepared('synthetic-source-pdf'), new \DateTimeImmutable('+1 hour'),
+		);
+		self::assertNotSame($old['id'], $new['id']);
+		self::assertSame('expired', $this->sessions->get((string)$old['id'], 'synthetic-user')['status']);
+		self::assertSame($new['id'], $this->sessions->findForSignRequest(12345, 'synthetic-user')['id']);
+	}
+
 	public function testDifferentAttemptCannotCreateSecondSessionForSameSignRequest(): void {
 		$integration = $this->integration();
 		$this->create($integration);
@@ -723,17 +764,27 @@ PHP);
 		$this->sessions->getForSignRequest((string)$row['id'], 12345, 'synthetic-user');
 	}
 
-	public function testIntegrationCannotBeDisabledWithUnresolvedSession(): void {
+	public function testDisablingIntegrationStopsNewClaims(): void {
 		$integration = $this->integration();
-		$row = $this->create($integration);
-		try {
-			$this->integrations->setEnabled($integration->id, $integration->revision, false);
-			self::fail('Disabling an unresolved integration must fail');
-		} catch (\DomainException $e) {
-			self::assertStringContainsString('unresolved', $e->getMessage());
-		}
-		self::assertTrue($this->integrations->get($integration->id)->enabled);
-		self::assertSame('preparing', $this->sessions->get((string)$row['id'], 'synthetic-user')['status']);
+		$row = $this->advance($this->create($integration), SessionState::READY_TO_SIGN);
+		$disabled = $this->integrations->setEnabled($integration->id, $integration->revision, false);
+		self::assertFalse($disabled->enabled);
+		$this->expectException(\DomainException::class);
+		$this->claim($row);
+	}
+
+	public function testDisabledIntegrationCanRecoverAlreadySubmittedSignature(): void {
+		$integration = $this->integration();
+		$row = $this->claim($this->advance($this->create($integration), SessionState::READY_TO_SIGN));
+		$disabled = $this->integrations->setEnabled($integration->id, $integration->revision, false);
+		self::assertFalse($disabled->enabled);
+		$disabledAgain = $this->integrations->setEnabled($integration->id, $disabled->revision, false);
+		self::assertSame($disabled->revision, $disabledAgain->revision);
+		$row = $this->sessions->receiveSignature((string)$row['id'], 'synthetic-user', (int)$row['revision'],
+			'synthetic-signature', 'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		self::assertSame('signature_received', $row['status']);
+		$this->expectException(\DomainException::class);
+		$this->integrations->softDelete($integration->id, $disabled->revision);
 	}
 
 	public function testReenablingActiveIntegrationDoesNotInvalidatePendingSession(): void {
@@ -808,6 +859,21 @@ PHP);
 		$this->sessions->resume((string)$row['id'], 'synthetic-user', 'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
 	}
 
+	public function testExpiredReadySessionCannotClaimPrivateKeyOperation(): void {
+		$row = $this->advance($this->create(), SessionState::READY_TO_SIGN);
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('libresign_ext_sign_session')
+			->set('expires_at', $qb->createNamedParameter(new \DateTime('-1 minute'), \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_DATETIME_MUTABLE))
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($row['id'])))
+			->executeStatement();
+		try {
+			$this->claim($row);
+			self::fail('Expired session must not claim private-key operation');
+		} catch (\DomainException) {
+			self::assertSame('ready_to_sign', $this->sessions->get((string)$row['id'], 'synthetic-user')['status']);
+		}
+	}
+
 	public function testExpiredSessionCannotResume(): void {
 		$row = $this->create();
 		$qb = $this->db->getQueryBuilder();
@@ -831,6 +897,14 @@ PHP);
 		$row = $this->sessions->expire((string)$row['id'], 'synthetic-user', (int)$row['revision']);
 		$this->assertSame('uncertain', $row['status']);
 		$this->assertFalse(SessionState::UNCERTAIN->allows(SessionState::SIGNING_PENDING));
+		$row = $this->sessions->receiveSignature((string)$row['id'], 'synthetic-user', (int)$row['revision'],
+			'late-signature', 'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		self::assertSame('signature_received', $row['status']);
+		self::assertSame('signature_received', $this->sessions->expire((string)$row['id'], 'synthetic-user', (int)$row['revision'])['status']);
+		self::assertSame('late-signature', $this->sessions->readSignature((string)$row['id'], 'synthetic-user'));
+		self::assertInstanceOf(PreparedExternalOperation::class, $this->sessions->preparedForCompletion(
+			(string)$row['id'], 'synthetic-user', 'file-123-etag-456', 'synthetic-source-pdf', $this->certificate,
+		));
 	}
 
 	public function testDisabledFeatureCannotCreateOrAdvance(): void {

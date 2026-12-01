@@ -200,9 +200,12 @@ final class ExternalIntegrationStore {
 		}
 		$this->atomic(function () use ($publicId, $expectedRevision, $enabled, $delete): void {
 			$this->lockIntegrationRow($publicId, $expectedRevision);
-			// Even enabling an already-enabled integration increments its revision.
-			// Any administrative lifecycle change would invalidate pinned sessions.
-			$this->assertNoUnresolvedSigningSessions($publicId);
+			if ($enabled || $delete) {
+				$this->assertNoUnresolvedSigningSessions($publicId);
+			} elseif (!$this->get($publicId)->enabled) {
+				// Repeated disable must not invalidate a pinned recovery revision.
+				return;
+			}
 			$qb = $this->db->getQueryBuilder();
 			$qb->update(self::TABLE)
 				->set('enabled', $qb->createNamedParameter($enabled ? 1 : 0, IQueryBuilder::PARAM_INT))
@@ -260,6 +263,10 @@ final class ExternalIntegrationStore {
 				['completed', 'rejected', 'expired', 'failed'],
 				IQueryBuilder::PARAM_STR_ARRAY,
 			)))
+			->andWhere($qb->expr()->orX(
+				$qb->expr()->in('status', $qb->createNamedParameter(['signing_pending', 'uncertain', 'signature_received', 'completing'], IQueryBuilder::PARAM_STR_ARRAY)),
+				$qb->expr()->gt('expires_at', $qb->createNamedParameter($this->now(), IQueryBuilder::PARAM_DATETIME_MUTABLE)),
+			))
 			->setMaxResults(1)
 			->executeQuery()->fetchOne();
 		if ($hasUnresolved !== false) {

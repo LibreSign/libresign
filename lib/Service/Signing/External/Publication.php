@@ -23,7 +23,7 @@ final class Publication {
 	) {
 	}
 
-	/** @return array{status:string,sessionId:string,signedNodeId:int,signedHash:string} */
+	/** @return array{status:string,sessionId:string,signedNodeId:int,signedHash:string,session:array<string,int|string>} */
 	public function publish(
 		AuthorizedRequest $authorized,
 		string $sessionId,
@@ -40,6 +40,7 @@ final class Publication {
 			'sessionId' => $sessionId,
 			'signedNodeId' => $context->output->getId(),
 			'signedHash' => $context->signedHash,
+			'session' => $committed['session'],
 		];
 	}
 }

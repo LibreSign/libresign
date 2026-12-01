@@ -77,6 +77,15 @@ final class LaboratoryFactory {
 		return $items;
 	}
 
+	/** A retained integration may be inspected for recovery without a provider call. */
+	public function recordForRecovery(string $integrationId): ExternalIntegrationRecord {
+		$record = $this->store->findRetainedReference($integrationId);
+		if ($record === null || $record->driverId !== CscDriver::ID) {
+			throw new \DomainException('External signing integration not found');
+		}
+		return $record;
+	}
+
 	/** @return array{record: ExternalIntegrationRecord, laboratory: CscIntegration} */
 	public function resolve(string $integrationId): array {
 		if (preg_match('/^[a-f0-9]{32}$/D', $integrationId) !== 1) {

@@ -52,7 +52,8 @@ final class PublicationTest extends TestCase {
 			->with($context)
 			->willReturnCallback(static function () use (&$steps, $context): array {
 				$steps[] = 'committed';
-				return ['file' => $context->file, 'activated' => [], 'previousStatus' => 1];
+				return ['file' => $context->file, 'activated' => [], 'previousStatus' => 1,
+					'session' => ['id' => 'session-id', 'status' => 'completed', 'revision' => 3]];
 			});
 		$events = $this->createMock(PublicationNotifications::class);
 		$events->expects($this->once())->method('dispatch')
@@ -64,7 +65,8 @@ final class PublicationTest extends TestCase {
 			->publish($authorized, 'session-id', 'synthetic-certificate');
 		self::assertSame(['prepared', 'committed', 'notified'], $steps);
 		self::assertSame(['status' => 'completed', 'sessionId' => 'session-id',
-			'signedNodeId' => 123, 'signedHash' => str_repeat('a', 64)], $result);
+			'signedNodeId' => 123, 'signedHash' => str_repeat('a', 64),
+			'session' => ['id' => 'session-id', 'status' => 'completed', 'revision' => 3]], $result);
 	}
 
 	public function testTransactionFailureNeverRunsNotifications(): void {

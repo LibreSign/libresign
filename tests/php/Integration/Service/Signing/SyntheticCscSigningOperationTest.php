@@ -182,13 +182,14 @@ final class SyntheticCscSigningOperationTest extends \OCA\Libresign\Tests\Integr
 		return $this->pdfSigning->complete($prepared, $signature, $pdf, $certificatePem);
 	}
 
-	private function laboratory(string $pem, \OpenSSLAsymmetricKey $key, int &$submissions, bool $timeout = false): CscIntegration {
-		$transport = new class($pem, $key, $submissions, $timeout) implements HttpClientInterface {
+	private function laboratory(string $pem, \OpenSSLAsymmetricKey $key, int &$submissions, bool $timeout = false, ?bool &$timeoutReached = null): CscIntegration {
+		$transport = new class($pem, $key, $submissions, $timeout, $timeoutReached) implements HttpClientInterface {
 			public function __construct(
 				private string $pem,
 				private \OpenSSLAsymmetricKey $key,
 				private int &$submissions,
 				private bool $timeout,
+				private ?bool &$timeoutReached,
 			) {
 			}
 
@@ -211,6 +212,7 @@ final class SyntheticCscSigningOperationTest extends \OCA\Libresign\Tests\Integr
 					default => throw new \LogicException('Unexpected laboratory request ' . $operation),
 				};
 				if ($operation === 'signatures/signHash' && $this->timeout) {
+					$this->timeoutReached = ($data['SAD'] ?? null) === 'synthetic-bound-sad';
 					return new HttpResponse(0, '', 'synthetic timeout after submission');
 				}
 				return new HttpResponse(200, json_encode($result, JSON_THROW_ON_ERROR));
@@ -219,7 +221,9 @@ final class SyntheticCscSigningOperationTest extends \OCA\Libresign\Tests\Integr
 			/** @param array<string, mixed> $data @return array<string, mixed> */
 			private function signHash(array $data): array {
 				$this->submissions++;
-				SyntheticCscSigningOperationTest::assertSame('synthetic-bound-sad', $data['SAD']);
+				if (($data['SAD'] ?? null) !== 'synthetic-bound-sad') {
+					throw new \UnexpectedValueException('Missing expected operation-bound SAD');
+				}
 				$hash = base64_decode($data['hash'][0], true);
 				SyntheticCscSigningOperationTest::assertIsString($hash);
 				SyntheticCscSigningOperationTest::assertSame(32, strlen($hash));
@@ -246,7 +250,7 @@ final class SyntheticCscSigningOperationTest extends \OCA\Libresign\Tests\Integr
 		return new Publication(
 			new PublicationPreparer($this->sessions, $this->workflow, Server::get(FileMapper::class),
 				new DocumentSource(Server::get(FileMapper::class), Server::get(FolderService::class)),
-				new ImmutableArtifactStore(Server::get(IUserSession::class))),
+				new ImmutableArtifactStore(Server::get(IUserSession::class), Server::get(\OCP\Lock\ILockingProvider::class))),
 			new PublicationCommitter($this->db, $this->sessions, Server::get(FileMapper::class),
 				Server::get(SignRequestMapper::class), Server::get(FileStatusService::class),
 				Server::get(SigningWorkflowStatusResolver::class), Server::get(SequentialSigningService::class),
@@ -610,7 +614,8 @@ final class SyntheticCscSigningOperationTest extends \OCA\Libresign\Tests\Integr
 	public function testReconciliationNeverReservesPublicationForAnUncertainSubmission(): void {
 		[$pem, $key] = $this->certificate();
 		$submissions = 0;
-		$lab = $this->laboratory($pem, $key, $submissions, true);
+		$timeoutReached = false;
+		$lab = $this->laboratory($pem, $key, $submissions, true, $timeoutReached);
 		$integration = $this->integration();
 		$pdf = $this->pdf();
 		$session = $this->prepare($lab, $integration, $this->context($pdf, $pem));
@@ -621,6 +626,7 @@ final class SyntheticCscSigningOperationTest extends \OCA\Libresign\Tests\Integr
 		} catch (\DomainException $e) {
 			self::assertStringContainsString('uncertain', $e->getMessage());
 		}
+		self::assertTrue($timeoutReached, 'The provider must reach the simulated post-submission timeout');
 		$this->expectException(\DomainException::class);
 		$this->expectExceptionMessage('No reserved CSC publication');
 		$this->workflow->reconstructForReconciliation((string)$session['id'],
@@ -630,7 +636,8 @@ final class SyntheticCscSigningOperationTest extends \OCA\Libresign\Tests\Integr
 	public function testUncertainResultCannotBeSubmittedAgain(): void {
 		[$pem, $key] = $this->certificate();
 		$submissions = 0;
-		$lab = $this->laboratory($pem, $key, $submissions, true);
+		$timeoutReached = false;
+		$lab = $this->laboratory($pem, $key, $submissions, true, $timeoutReached);
 		$integration = $this->integration();
 		$pdf = $this->pdf();
 		$session = $this->prepare($lab, $integration, $this->context($pdf, $pem));
@@ -641,6 +648,7 @@ final class SyntheticCscSigningOperationTest extends \OCA\Libresign\Tests\Integr
 		} catch (\DomainException $e) {
 			self::assertStringContainsString('uncertain', $e->getMessage());
 		}
+		self::assertTrue($timeoutReached, 'The provider must reach the simulated post-submission timeout');
 		self::assertSame(1, $submissions);
 		self::assertSame('uncertain', $this->sessions->getForSignRequest((string)$session['id'], self::REQUEST_ID, self::ACTOR)['status']);
 		// A fresh adapter models another PHP worker: its in-memory

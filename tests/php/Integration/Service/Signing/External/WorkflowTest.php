@@ -79,9 +79,10 @@ final class WorkflowTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		return $this->request->getUuid();
 	}
 
-	private function controller(bool $authenticated = false, bool $csrf = false): ExternalSigningWorkflowController {
+	private function controller(bool $authenticated = false, bool $csrf = false, string $uri = '/'): ExternalSigningWorkflowController {
 		$request = $this->createMock(IRequest::class);
 		$request->method('passesCSRFCheck')->willReturn($csrf);
+		$request->method('getRequestUri')->willReturn($uri);
 		$session = $this->createMock(IUserSession::class);
 		$user = $authenticated ? $this->createMock(IUser::class) : null;
 		$session->method('getUser')->willReturn($user);
@@ -110,8 +111,19 @@ final class WorkflowTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		self::assertSame(Http::STATUS_OK, $completed->getStatus());
 		self::assertSame('completed', $completed->getData()['session']['status']);
 		self::assertSame(1, $this->csc->submissions());
+		$recovered = $controller->status($this->uuid(), 'email', self::EMAIL, self::TOKEN);
+		self::assertSame(Http::STATUS_OK, $recovered->getStatus());
+		self::assertSame($completed->getData()['session'], $recovered->getData()['session']);
+		self::assertSame($this->integrationId, $completed->getData()['session']['integrationId']);
 		self::assertSame(SignRequestStatus::SIGNED,
 			Server::get(SignRequestMapper::class)->getById($this->request->getId())->getStatusEnum());
+	}
+
+	public function testQueryStringTokenIsRejectedBeforeAnyProviderWork(): void {
+		$controller = $this->controller(uri: '/?token=verified-synthetic-code');
+		$response = $controller->availability($this->uuid(), 'email', self::EMAIL, self::TOKEN);
+		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		self::assertSame(0, $this->csc->submissions());
 	}
 
 	public function testGuestCanListOnlyOperatorPinnedIntegrationsWithoutCredentialEnumeration(): void {

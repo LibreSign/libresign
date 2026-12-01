@@ -28,7 +28,7 @@ use Psr\Log\LoggerInterface;
 /**
  * Provider-neutral, signer-facing external signing API.
  *
- * Signing tokens arrive in POST bodies, never URLs, redirects or query params.
+ * Signing tokens arrive in POST bodies; requests containing query-string tokens are rejected.
  * Anonymous requests require a verified bound signer code; account signers
  * require Nextcloud CSRF protection in addition to account identity.
  * Session IDs confer no access without independently revalidated identity.
@@ -54,15 +54,16 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	 * @param string $uuid Current signer SignRequest UUID
 	 * @param string $method Bound LibreSign identity method
 	 * @param string $identifyValue Exact bound signer identity
-	 * @param string $token Verified signer code; never sent in a URL
+	 * @param string $token Empty for account authentication, otherwise the verified signer code; never sent in a URL
 	 * @param string $integrationId Optional configured integration reference; omit to list eligible providers
-	 * @return DataResponse<Http::STATUS_OK, LibresignExternalSigningAvailabilityResponse, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_REQUEST|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignExternalSigningAvailabilityResponse, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_REQUEST|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>|DataResponse<Http::STATUS_TOO_MANY_REQUESTS, array{}, array{}>
 	 *
 	 * 200: Eligible synthetic credentials
 	 * 400: Invalid selection parameters
 	 * 403: Signer authorization denied
 	 * 404: Request or integration unavailable
 	 * 409: Unsupported or inactive signing method
+	 * 429: Rate limit exceeded
 	 * 500: Server error
 	 */
 	#[NoAdminRequired]
@@ -87,18 +88,19 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	 * @param string $uuid Current signer SignRequest UUID
 	 * @param string $method Bound LibreSign identity method
 	 * @param string $identifyValue Exact bound signer identity
-	 * @param string $token Verified signer code
+	 * @param string $token Empty for account authentication, otherwise the verified signer code; never sent in a URL
 	 * @param string $integrationId Eligible integration reference
 	 * @param string $credentialId Eligible synthetic credential identifier
 	 * @param string $attemptId Caller idempotency identifier (not an authorization token)
 	 * @param string $profile Supported profile: pdf-basic or pades-baseline-b
-	 * @return DataResponse<Http::STATUS_OK, LibresignExternalSigningSessionResponse, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_REQUEST|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignExternalSigningSessionResponse, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_REQUEST|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>|DataResponse<Http::STATUS_TOO_MANY_REQUESTS, array{}, array{}>
 	 *
 	 * 200: Session prepared or safely reused
 	 * 400: Invalid credential or request parameters
 	 * 403: Signer authorization denied
 	 * 404: Request or integration unavailable
 	 * 409: Session or document conflict
+	 * 429: Rate limit exceeded
 	 * 500: Server error
 	 */
 	#[NoAdminRequired]
@@ -123,9 +125,9 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	 * @param string $uuid Current signer SignRequest UUID
 	 * @param string $method Bound LibreSign identity method
 	 * @param string $identifyValue Exact bound signer identity
-	 * @param string $token Verified signer code
+	 * @param string $token Empty for account authentication, otherwise the verified signer code; never sent in a URL
 	 * @param string $sessionId Server-issued CSC session lookup reference
-	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_ACCEPTED, LibresignExternalSigningContinueResponse, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_REQUEST|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_ACCEPTED, LibresignExternalSigningContinueResponse, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_REQUEST|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>|DataResponse<Http::STATUS_TOO_MANY_REQUESTS, array{}, array{}>
 	 *
 	 * 200: Signed PDF published or terminal status returned
 	 * 202: Signing still pending or outcome uncertain; do not retry
@@ -133,6 +135,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	 * 403: Signer authorization denied
 	 * 404: Session unavailable
 	 * 409: Session or document conflict
+	 * 429: Rate limit exceeded
 	 * 500: Server error
 	 */
 	#[NoAdminRequired]
@@ -158,19 +161,20 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 
 	/**
 	 * Read the current non-secret signing session, rechecking signer identity
-	 * Completed documents use LibreSign's established signed-file progress API.
+	 * An authorized signer can recover completed session metadata without signing again.
 	 *
 	 * @param string $uuid Current signer SignRequest UUID
 	 * @param string $method Bound LibreSign identity method
 	 * @param string $identifyValue Exact bound signer identity
-	 * @param string $token Verified signer code
-	 * @return DataResponse<Http::STATUS_OK, LibresignExternalSigningSessionResponse, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_REQUEST|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>
+	 * @param string $token Empty for account authentication, otherwise the verified signer code; never sent in a URL
+	 * @return DataResponse<Http::STATUS_OK, LibresignExternalSigningSessionResponse, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_REQUEST|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>|DataResponse<Http::STATUS_TOO_MANY_REQUESTS, array{}, array{}>
 	 *
 	 * 200: Current session, if any
 	 * 400: Invalid parameters
 	 * 403: Signer authorization denied
 	 * 404: Request unavailable
 	 * 409: Workflow conflict
+	 * 429: Rate limit exceeded
 	 * 500: Server error
 	 */
 	#[NoAdminRequired]
@@ -215,6 +219,13 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	 * @return DataResponse<(TAllowAccepted is true ? Http::STATUS_OK|Http::STATUS_ACCEPTED : Http::STATUS_OK), TData, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_REQUEST|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>
 	 */
 	private function execute(callable $operation, bool $mayBePending): DataResponse {
+		$query = parse_url($this->request->getRequestUri(), PHP_URL_QUERY);
+		if (is_string($query)) {
+			parse_str($query, $parameters);
+			if (array_key_exists('token', $parameters)) {
+				return new DataResponse(['error' => 'Invalid external signing request'], Http::STATUS_BAD_REQUEST);
+			}
+		}
 		if ($this->userSession->getUser() !== null && !$this->request->passesCSRFCheck()) {
 			return new DataResponse(['error' => 'External signing authorization required'], Http::STATUS_FORBIDDEN);
 		}
