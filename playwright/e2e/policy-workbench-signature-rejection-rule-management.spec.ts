@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import { bootstrapLibreSignAdmin, ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench'
 import {
@@ -12,8 +13,8 @@ import {
 	policyRequest,
 	getSystemPolicySnapshot,
 	restoreSystemPolicySnapshot,
-	type SystemPolicySnapshot,
 } from '../support/policy-api'
+import type { SystemPolicySnapshot } from '../support/policy-api'
 import {
 	openEveryoneRuleFromRowAction,
 	openPolicyWorkbenchSystemRuleEditor,

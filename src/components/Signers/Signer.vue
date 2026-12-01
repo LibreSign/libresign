@@ -77,8 +77,8 @@ import {
 } from '../../utils/participantRole.ts'
 import {
 	normalizeIdentifyMethodsPolicy,
-	type IdentifyMethodPolicyEntry,
 } from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model'
+import type { IdentifyMethodPolicyEntry } from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model'
 import type { SignatureFlowMode } from '../../types/index'
 defineOptions({
 	name: 'Signer',

@@ -102,13 +102,12 @@ import type { EffectivePoliciesResponse, EffectivePolicyValue } from '../../../.
 
 import {
 	getEnabledIdentifyMethodNames,
-	type IdentifyMethodPolicyEntry,
-	type IdentifyMethodSignatureMethod,
 	mergeIdentifyMethodsEntriesWithCatalog,
 	normalizeIdentifyMethodsPolicyConfig,
 	normalizeIdentifyMethodsPolicy,
 	serializeIdentifyMethodsPolicy,
 } from './model'
+import type { IdentifyMethodPolicyEntry, IdentifyMethodSignatureMethod } from './model'
 
 defineOptions({
 	name: 'IdentifyMethodsRuleEditor',

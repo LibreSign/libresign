@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import * as assert from 'node:assert/strict'
-import axios, { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios'
+import axios, { AxiosError } from 'axios'
+import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios'
 import { AppearanceApi, CertificatesApi, DocumentsApi, IdentityApi, PoliciesApi, RequestsApi, SigningApi } from '../../build/sdk-generation/typescript/api'
 import { Configuration } from '../../build/sdk-generation/typescript/configuration'
 

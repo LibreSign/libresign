@@ -47,8 +47,8 @@ import {
 	durationToSeconds,
 	normalizeExpirationDraftInt,
 	secondsToDuration,
-	type TimeUnit,
 } from './model'
+import type { TimeUnit } from './model'
 
 defineOptions({
 	name: 'RenewalIntervalRuleEditor',

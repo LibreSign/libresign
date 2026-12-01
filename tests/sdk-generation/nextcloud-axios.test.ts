@@ -8,7 +8,8 @@
 // interceptor run unmodified. No real Nextcloud server is contacted.
 import * as assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios'
+import { AxiosError } from 'axios'
+import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios'
 import { JSDOM } from 'jsdom'
 import { IdentityApi } from '../../build/sdk-generation/typescript/api'
 import { Configuration } from '../../build/sdk-generation/typescript/configuration'
