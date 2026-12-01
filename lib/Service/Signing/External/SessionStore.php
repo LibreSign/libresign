@@ -90,7 +90,7 @@ final class SessionStore {
 			$this->atomic(function () use ($integration, $id, $attemptKey, $slot, $actorId, $signRequestId, $credentialId, $certificateHash, $documentRevision, $documentHash, $encrypted, $expiresAt, $now, $profile): void {
 				$this->integrations->lockIntegrationRow($integration->id, $integration->revision);
 				$this->assertIntegration($integration->id, $integration->revision);
-				$this->releaseExpiredSlot($slot, $actorId, $attemptKey);
+				$this->releaseInactiveSlot($slot, $actorId, $attemptKey);
 				$qb = $this->db->getQueryBuilder();
 				$qb->insert(self::TABLE)->values([
 					'public_id' => $qb->createNamedParameter($id),
@@ -149,7 +149,7 @@ final class SessionStore {
 				->where($qb->expr()->eq('attempt_key', $qb->createNamedParameter($attemptKey)))
 				->andWhere($qb->expr()->eq('actor_id', $qb->createNamedParameter($actorId)))
 				->executeQuery()->fetchOne() !== false) {
-				throw new \DomainException('Expired signing attempt requires a new attempt identifier', 0, $e);
+				throw new \DomainException('Inactive signing attempt requires a new attempt identifier', 0, $e);
 			}
 			throw $e;
 		}
@@ -157,33 +157,41 @@ final class SessionStore {
 	}
 
 	/** @param array<string, mixed> $row */
-	private function isExpiredUnsubmitted(array $row): bool {
-		if (!in_array($row['status'], ['preparing', 'interaction_required', 'authorization_pending', 'ready_to_sign', 'expired'], true)
-			|| (new \DateTimeImmutable((string)$row['expires_at']))->getTimestamp() > time()) {
+	private function isInactiveUnsubmitted(array $row): bool {
+		if (!in_array($row['status'], ['preparing', 'interaction_required', 'authorization_pending', 'ready_to_sign', 'expired'], true)) {
 			return false;
 		}
-		// Older versions could expire a received signature. Never release a
-		// slot with a durable private-key submission ledger.
+		if ($row['status'] !== SessionState::EXPIRED->value
+			&& (new \DateTimeImmutable((string)$row['expires_at']))->getTimestamp() > time()) {
+			$integration = $this->integrations->find((string)$row['integration_id']);
+			if ($integration !== null && $integration->enabled
+				&& $integration->revision === (int)$row['integration_revision']) {
+				return false;
+			}
+		}
+		// A stale or expired preparation is replaceable only when no durable
+		// submission exists. The conditional revision update below also
+		// prevents releasing a slot concurrently claimed by another worker.
 		$qb = $this->db->getQueryBuilder();
 		return $qb->select('session_id')->from(self::ATTEMPT_TABLE)
 			->where($qb->expr()->eq('session_id', $qb->createNamedParameter((string)$row['public_id'])))
 			->executeQuery()->fetchOne() === false;
 	}
 
-	private function releaseExpiredSlot(string $slot, string $actorId, string $attemptKey): void {
+	private function releaseInactiveSlot(string $slot, string $actorId, string $attemptKey): void {
 		$row = $this->findBySlot($slot, $actorId);
-		if ($row === null || !$this->isExpiredUnsubmitted($row)) {
+		if ($row === null || !$this->isInactiveUnsubmitted($row)) {
 			return;
 		}
 		if (hash_equals((string)$row['attempt_key'], $attemptKey)) {
-			throw new \DomainException('Expired signing attempt requires a new attempt identifier');
+			throw new \DomainException('Inactive signing attempt requires a new attempt identifier');
 		}
 		$this->assertRevisionAndBump($row, (int)$row['revision'], $actorId, SessionState::EXPIRED);
 		$id = (string)$row['public_id'];
 		$qb = $this->db->getQueryBuilder();
 		$qb->update(self::TABLE)
 			->set('active_request_id', $qb->createNamedParameter(null))
-			->set('signer_slot', $qb->createNamedParameter(hash('sha256', 'expired:' . $id)))
+			->set('signer_slot', $qb->createNamedParameter(hash('sha256', 'released:' . $id)))
 			->set('prepared_enc', $qb->createNamedParameter(''))
 			->set('signature_enc', $qb->createNamedParameter(null))
 			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
@@ -192,7 +200,7 @@ final class SessionStore {
 		$qb->update(self::PRIVATE_TABLE)->set('secrets_enc', $qb->createNamedParameter(''))
 			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
 			->executeStatement();
-		$this->audit($id, $actorId, 'expired_slot_released');
+		$this->audit($id, $actorId, 'inactive_slot_released');
 	}
 
 	/** Internal publication journal; never part of a signer API response. */
@@ -429,7 +437,7 @@ final class SessionStore {
 		$this->assertFeatureEnabled();
 		$this->validateSignerContext($signRequestId, $actorId);
 		$row = $this->findBySlot(self::signerSlot($signRequestId, $actorId), $actorId);
-		return $row === null || $this->isExpiredUnsubmitted($row) ? null : $this->metadata($row);
+		return $row === null || $this->isInactiveUnsubmitted($row) ? null : $this->metadata($row);
 	}
 
 	/**

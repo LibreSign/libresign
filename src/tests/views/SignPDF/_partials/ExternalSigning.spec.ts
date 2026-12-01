@@ -655,6 +655,28 @@ describe('external signing within the existing signer UI', () => {
 		wrapper.unmount()
 	})
 
+	it('uses a new attempt after reauthorization invalidates a known unsubmitted preparation', async () => {
+		const randomUUID = vi.fn().mockReturnValueOnce('old-attempt').mockReturnValueOnce('new-attempt')
+		vi.stubGlobal('crypto', { randomUUID })
+		vi.mocked(discoverExternalSigning).mockImplementation(async (_identity, integrationId) => ({
+			integrations, integration: integrationId ? integrations[0] : null,
+			credentials: integrationId ? credentials : [], syntheticOnly: true,
+			personalSignerAuthorization: false, session: null,
+		}))
+		vi.mocked(startExternalSigning).mockResolvedValueOnce(baseSession).mockResolvedValueOnce({
+			...baseSession, id: 'replacement-session',
+		})
+		vi.mocked(statusExternalSigning).mockRejectedValueOnce({ response: { status: 403 } })
+		const wrapper = mountSigner()
+		await authorize(wrapper)
+		await clickButton(wrapper, 'Continue to sign')
+		await clickButton(wrapper, 'Check status')
+		await authorize(wrapper)
+		await clickButton(wrapper, 'Continue to sign')
+		expect(vi.mocked(startExternalSigning).mock.calls.map(call => call[3])).toEqual(['old-attempt', 'new-attempt'])
+		wrapper.unmount()
+	})
+
 	it('does not offer another preparation when reauthorization cannot recover an unresolved session', async () => {
 		vi.mocked(discoverExternalSigning).mockResolvedValue({
 			integrations, integration: null, credentials: [], syntheticOnly: true,

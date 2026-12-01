@@ -23,6 +23,7 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningInputType;
 use OCP\IDBConnection;
 use OCP\Security\ICrypto;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * @group DB
@@ -793,16 +794,62 @@ PHP);
 	public function testReenablingActiveIntegrationDoesNotInvalidatePendingSession(): void {
 		$integration = $this->integration();
 		$row = $this->create($integration);
-		try {
-			$this->integrations->setEnabled($integration->id, $integration->revision, true);
-			self::fail('Re-enabling an active integration would invalidate the session');
-		} catch (\DomainException $e) {
-			self::assertStringContainsString('unresolved', $e->getMessage());
-		}
+		$unchanged = $this->integrations->setEnabled($integration->id, $integration->revision, true);
+		self::assertSame($integration->revision, $unchanged->revision);
 		self::assertSame($integration->revision, $this->integrations->get($integration->id)->revision);
 		$prepared = $this->sessions->resume((string)$row['id'], 'synthetic-user',
 			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
 		self::assertSame($this->prepared('synthetic-source-pdf')->preparationInputSha256, $prepared->preparationInputSha256);
+	}
+
+	/** @return array<string, array{string}> */
+	public static function preparationInvalidations(): array {
+		return [
+			'configuration changed' => ['update'],
+			'disabled then enabled' => ['reenable'],
+			'deleted integration' => ['delete'],
+		];
+	}
+
+	#[DataProvider('preparationInvalidations')]
+	public function testAdministratorCanInvalidateAnUnsubmittedPreparation(string $action): void {
+		$integration = $this->integration();
+		$old = $this->advance($this->create($integration), SessionState::READY_TO_SIGN);
+		$replacement = match ($action) {
+			'update' => $this->integrations->update($integration->id, $integration->revision,
+				'Updated CSC', ['serviceUrl' => 'https://updated.example.org']),
+			'reenable' => $this->disableAndEnable($integration),
+			'delete' => $this->deleteAndReplace($integration),
+		};
+
+		try {
+			$this->claim($old);
+			self::fail('A preparation pinned to a stale integration cannot submit');
+		} catch (\DomainException|\RuntimeException $e) {
+			self::assertStringContainsString('integration', strtolower($e->getMessage()));
+		}
+		self::assertNull($this->sessions->findForSignRequest(12345, 'synthetic-user'));
+		$new = $this->sessions->create(
+			'synthetic-user', 12345, 'new-attempt-after-admin-change', $replacement,
+			'synthetic-credential', $this->certificate, 'file-123-etag-456',
+			'synthetic-source-pdf', $this->prepared('synthetic-source-pdf'), new \DateTimeImmutable('+1 hour'),
+		);
+		self::assertNotSame($old['id'], $new['id']);
+		self::assertSame('expired', $this->sessions->get((string)$old['id'], 'synthetic-user')['status']);
+		self::assertNull($this->sessions->inspectForOperator((string)$old['id'])['operationId']);
+		self::assertSame($new['id'], $this->sessions->findForSignRequest(12345, 'synthetic-user')['id']);
+		$new = $this->claim($this->advance($new, SessionState::READY_TO_SIGN));
+		self::assertSame('signing_pending', $new['status']);
+	}
+
+	private function disableAndEnable(ExternalIntegrationRecord $integration): ExternalIntegrationRecord {
+		$disabled = $this->integrations->setEnabled($integration->id, $integration->revision, false);
+		return $this->integrations->setEnabled($disabled->id, $disabled->revision, true);
+	}
+
+	private function deleteAndReplace(ExternalIntegrationRecord $integration): ExternalIntegrationRecord {
+		$this->integrations->softDelete($integration->id, $integration->revision);
+		return $this->integration();
 	}
 
 	public function testLegacyIntegrationCannotBeDeletedOrReconfiguredWithUncertainSession(): void {

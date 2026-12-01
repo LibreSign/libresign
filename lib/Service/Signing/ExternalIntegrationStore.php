@@ -201,11 +201,12 @@ final class ExternalIntegrationStore {
 		}
 		$this->atomic(function () use ($publicId, $expectedRevision, $enabled, $delete): void {
 			$this->lockIntegrationRow($publicId, $expectedRevision);
+			if (!$delete && $this->get($publicId)->enabled === $enabled) {
+				// A repeated lifecycle operation is a no-op, not a new revision.
+				return;
+			}
 			if ($enabled || $delete) {
 				$this->assertNoUnresolvedSigningSessions($publicId);
-			} elseif (!$this->get($publicId)->enabled && $this->hasUnresolvedSigningSessions($publicId)) {
-				// Repeated disable must not invalidate a pinned recovery revision.
-				return;
 			}
 			$qb = $this->db->getQueryBuilder();
 			$qb->update(self::TABLE)
@@ -249,39 +250,27 @@ final class ExternalIntegrationStore {
 	}
 
 	/**
-	 * Protect unsubmitted sessions and legacy preparations that still depend
-	 * on the original provider configuration. A submitted self-contained
-	 * preparation can recover using only its retained scope and pinned state.
-	 *
-	 * All callers serialize on the same integration row before checking.
+	 * Only already-submitted legacy preparations depend on the original
+	 * provider revision. Unsubmitted sessions are invalidated by a revision
+	 * change; claimSigning and administrative writes serialize on this row.
+	 * Current-format submissions carry their own recovery certificate.
 	 */
 	private function assertNoUnresolvedSigningSessions(string $publicId): void {
-		if ($this->hasUnresolvedSigningSessions($publicId, revisionDependentOnly: true)) {
-			throw new \DomainException('Integration has unresolved external signing sessions');
-		}
-	}
-
-	private function hasUnresolvedSigningSessions(string $publicId, bool $revisionDependentOnly = false): bool {
 		$qb = $this->db->getQueryBuilder();
-		$submitted = ['signing_pending', 'uncertain', 'signature_received', 'completing'];
-		$qb->select('public_id')
+		$dependent = $qb->select('public_id')
 			->from('libresign_ext_sign_session')
 			->where($qb->expr()->eq('integration_id', $qb->createNamedParameter($publicId)))
-			->andWhere($qb->expr()->notIn('status', $qb->createNamedParameter(
-				['completed', 'rejected', 'expired', 'failed'],
-				IQueryBuilder::PARAM_STR_ARRAY,
+			->andWhere($qb->expr()->in('status', $qb->createNamedParameter(
+				['signing_pending', 'uncertain', 'signature_received', 'completing'], IQueryBuilder::PARAM_STR_ARRAY,
 			)))
-			->andWhere($qb->expr()->orX(
-				$qb->expr()->in('status', $qb->createNamedParameter($submitted, IQueryBuilder::PARAM_STR_ARRAY)),
-				$qb->expr()->gt('expires_at', $qb->createNamedParameter($this->now(), IQueryBuilder::PARAM_DATETIME_MUTABLE)),
-			));
-		if ($revisionDependentOnly) {
-			$qb->andWhere($qb->expr()->orX(
-				$qb->expr()->notIn('status', $qb->createNamedParameter($submitted, IQueryBuilder::PARAM_STR_ARRAY)),
-				$qb->expr()->neq('payload_version', $qb->createNamedParameter(PreparedStateCodec::RECOVERY_FORMAT, IQueryBuilder::PARAM_INT)),
-			));
+			->andWhere($qb->expr()->neq('payload_version', $qb->createNamedParameter(
+				PreparedStateCodec::RECOVERY_FORMAT, IQueryBuilder::PARAM_INT,
+			)))
+			->setMaxResults(1)
+			->executeQuery()->fetchOne();
+		if ($dependent !== false) {
+			throw new \DomainException('Integration has unresolved external signing sessions');
 		}
-		return $qb->setMaxResults(1)->executeQuery()->fetchOne() !== false;
 	}
 
 	/**

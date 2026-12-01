@@ -577,6 +577,9 @@ function resetSigningContext() {
 	syntheticOnly.value = false
 	selectedIntegrationId.value = ''
 	selectedCredentialId.value = ''
+	if (session.value && !submissionUnresolved.value && !mustRefreshBeforeContinue.value) {
+		attemptId = ''
+	}
 	session.value = null
 	errorMessage.value = ''
 	// Reauthentication changes credentials, not the request's submission
