@@ -3164,24 +3164,138 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->assertNull(self::invokePrivate($service, 'createdSignedFile'));
 	}
 
-	public function testGetNextcloudFilesRestoresFolderServiceUserId(): void {
-		$fileData = new \OCA\Libresign\Db\File();
+	#[DataProvider('provideFolderServiceContexts')]
+	public function testGetNextcloudFilesRestoresFolderServiceUserId(?string $initialUserId, bool $lookupFails): void {
+		$fileData = new File();
 		$fileData->setNodeId(42);
 		$fileData->setUuid('file-uuid');
 
 		$this->fileMapper->method('getStorageUserIdByUuid')->with('file-uuid')->willReturn('owner');
-		$userIds = [];
-		$this->folderService->method('getUserId')->willReturn('signer');
+		$userId = $initialUserId;
+		$this->folderService->method('getUserId')->willReturnCallback(function () use (&$userId): ?string {
+			return $userId;
+		});
 		$this->folderService->method('setUserId')
-			->willReturnCallback(function (?string $userId) use (&$userIds): void {
-				$userIds[] = $userId;
+			->willReturnCallback(function (?string $newUserId) use (&$userId): void {
+				$userId = $newUserId;
 			});
-		$this->folderService->method('getFileByNodeId')->with(42)
-			->willReturn($this->createMock(\OCP\Files\File::class));
 
-		$service = $this->getService();
-		$service->getNextcloudFiles($fileData);
+		$file = $this->createMock(\OCP\Files\File::class);
+		$failure = new NotFoundException('File not found');
+		$this->folderService->expects($this->once())
+			->method('getFileByNodeId')->with(42)
+			->willReturnCallback(function () use (&$userId, $file, $failure, $lookupFails): \OCP\Files\File {
+				$this->assertSame('owner', $userId);
+				if ($lookupFails) {
+					throw $failure;
+				}
+				return $file;
+			});
 
-		$this->assertSame(['owner', 'signer'], $userIds);
+		try {
+			$this->assertSame([$file], $this->getService()->getNextcloudFiles($fileData));
+			$this->assertFalse($lookupFails, 'The lookup exception must propagate');
+		} catch (NotFoundException $exception) {
+			$this->assertTrue($lookupFails);
+			$this->assertSame($failure, $exception);
+		} finally {
+			$this->assertSame($initialUserId, $userId);
+		}
+	}
+
+	public static function provideFolderServiceContexts(): array {
+		return [
+			'authenticated signer' => ['signer', false],
+			'guest signer' => [null, false],
+			'guest lookup throws' => [null, true],
+		];
+	}
+
+	public function testEnvelopeRetrySignsOnlyPendingChildForCurrentSigner(): void {
+		$service = $this->getService([
+			'getEngine',
+			'validateDocMdpAllowsSignatures',
+			'setNewStatusIfNecessary',
+			'dispatchSignedEvent',
+		]);
+
+		$envelope = new File();
+		$envelope->setId(1);
+		$envelope->setNodeType('envelope');
+		$envelope->setStatusEnum(FileStatus::PARTIAL_SIGNED);
+		$envelopeRequest = new SignRequest();
+		$envelopeRequest->setId(10);
+		$envelopeRequest->setFileId(1);
+
+		$firstFile = new File();
+		$firstFile->setId(2);
+		$firstFile->setParentFileId(1);
+		$firstFile->setStatusEnum(FileStatus::PARTIAL_SIGNED);
+		$firstFile->setSignedNodeId(102);
+		$firstFile->setSignedHash('previous-hash');
+		$firstRequest = new SignRequest();
+		$firstRequest->setId(20);
+		$firstRequest->setFileId(2);
+		$previousDate = new DateTime('2026-01-01T10:00:00Z');
+		$firstRequest->setSigned($previousDate);
+		$firstRequest->setSignedHash('previous-hash');
+		$firstRequest->setStatusEnum(SignRequestStatus::SIGNED);
+
+		// The first PDF is not globally signed yet: another participant is pending.
+		$otherRequest = new SignRequest();
+		$otherRequest->setId(21);
+		$otherRequest->setFileId(2);
+
+		$secondFile = new File();
+		$secondFile->setId(3);
+		$secondFile->setParentFileId(1);
+		$secondFile->setStatusEnum(FileStatus::ABLE_TO_SIGN);
+		$secondRequest = new SignRequest();
+		$secondRequest->setId(30);
+		$secondRequest->setFileId(3);
+
+		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$firstFile, $secondFile]);
+		$this->signRequestMapper->method('getByEnvelopeChildrenAndIdentifyMethod')
+			->with(1, 10)->willReturn([$firstRequest, $secondRequest]);
+		$this->signRequestMapper->method('getByFileId')->willReturnMap([
+			[2, [$firstRequest, $otherRequest]],
+			[3, [$secondRequest]],
+		]);
+		$this->signingCoordinatorService->method('shouldUseParallelProcessing')->willReturn(false);
+		$this->envelopeStatusDeterminer->method('determineStatus')->willReturn(FileStatus::PARTIAL_SIGNED->value);
+		$this->fileMapper->method('update')->willReturnArgument(0);
+
+		$signedFile = $this->createMock(\OCP\Files\File::class);
+		$signedFile->method('getContent')->willReturn('new signed content');
+		$signedFile->method('getId')->willReturn(103);
+		$newDate = new DateTime('2026-01-01T11:00:00Z');
+		$engine = $this->createMock(Pkcs12Handler::class);
+		$engine->expects($this->once())->method('sign')->willReturn($signedFile);
+		$engine->method('getLastSignedDate')->willReturn($newDate);
+		$service->method('getEngine')->willReturn($engine);
+
+		$updatedRequestIds = [];
+		$this->signRequestMapper->expects($this->exactly(2))->method('update')
+			->willReturnCallback(function (SignRequest $request) use (&$updatedRequestIds): SignRequest {
+				$updatedRequestIds[] = $request->getId();
+				return $request;
+			});
+		$this->fileStatusService->expects($this->once())->method('update')
+			->with($secondFile)->willReturnArgument(0);
+		$service->expects($this->once())->method('dispatchSignedEvent');
+
+		$service->setLibreSignFile($envelope)->setSignRequest($envelopeRequest)->setCurrentUser(null)->sign();
+
+		$this->assertSame([30, 10], $updatedRequestIds);
+		$this->assertSame($previousDate, $firstRequest->getSigned());
+		$this->assertSame('previous-hash', $firstRequest->getSignedHash());
+		$this->assertSame('previous-hash', $firstFile->getSignedHash());
+		$this->assertSame(102, $firstFile->getSignedNodeId());
+		$this->assertNull($otherRequest->getSigned());
+		$this->assertSame($newDate, $secondRequest->getSigned());
+		$this->assertSame(SignRequestStatus::SIGNED, $secondRequest->getStatusEnum());
+		$this->assertSame(hash('sha256', 'new signed content'), $secondRequest->getSignedHash());
+		$this->assertSame($secondRequest->getSignedHash(), $secondFile->getSignedHash());
+		$this->assertSame(103, $secondFile->getSignedNodeId());
 	}
 }
