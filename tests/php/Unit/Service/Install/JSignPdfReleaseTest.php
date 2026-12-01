@@ -30,13 +30,6 @@ final class JSignPdfReleaseTest extends TestCase {
 		);
 	}
 
-	public function testChecksumUrlPointsToTheSha256SumsOfTheSameRelease(): void {
-		$this->assertSame(
-			self::releaseUrl() . 'jsignpdf-' . JSignPdfRelease::VERSION . '-SHA256SUMS.txt',
-			JSignPdfRelease::checksumUrl(),
-		);
-	}
-
 	#[DataProvider('providerInstallPath')]
 	public function testInstallPathIsTheVersionedDirectoryInsideTheExtractDir(string $extractDir, string $expected): void {
 		$this->assertSame($expected, JSignPdfRelease::installPath($extractDir));

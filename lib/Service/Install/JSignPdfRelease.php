@@ -30,13 +30,6 @@ final class JSignPdfRelease {
 	}
 
 	/**
-	 * One line per asset of the release, in the "hash  file name" format.
-	 */
-	public static function checksumUrl(): string {
-		return self::releaseUrl() . 'jsignpdf-' . self::VERSION . '-SHA256SUMS.txt';
-	}
-
-	/**
 	 * The archive extracts to a directory named after the version.
 	 */
 	public static function installPath(string $extractDir): string {

@@ -231,14 +231,8 @@ class InstallService {
 				return;
 			}
 		}
-		/**
-		 * Steps to update:
-		 *     Check the compatible version of Java to use JSignPdf
-		 *     Update all the follow data
-		 *     Update the constants with java version
-		 * URL used to get the MD5 and URL to download:
-		 * https://jdk.java.net/java-se-ri/8-MR3
-		 */
+		// When changing Java versions, update the verified release checksums in
+		// DependencyReleaseChecksums for every supported architecture and distro.
 		$linuxDistribution = $this->getLinuxDistributionToDownloadJava();
 		$slugfyVersionNumber = str_replace('+', '_', self::JAVA_URL_PATH_NAME);
 		if ($this->target->architecture() === 'x86_64') {
@@ -248,6 +242,7 @@ class InstallService {
 			$compressedFileName = 'OpenJDK21U-jre_aarch64_' . $linuxDistribution . '_hotspot_' . $slugfyVersionNumber . '.tar.gz';
 			$url = 'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-' . self::JAVA_URL_PATH_NAME . '/' . $compressedFileName;
 		}
+		$hash = DependencyReleaseChecksums::sha256($compressedFileName);
 		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource, empty: true);
 		try {
 			$compressedFile = $folder->getFile($compressedFileName);
@@ -257,8 +252,6 @@ class InstallService {
 
 		$compressedInternalFileName = $this->dependencyStorage->pathOfFile($compressedFile);
 		$dependencyName = 'java ' . $this->target->architecture() . ' ' . $linuxDistribution;
-		$checksumUrl = $url . '.sha256.txt';
-		$hash = $this->dependencyDownloader->fetchChecksum($compressedFileName, $checksumUrl);
 		$this->download($url, $dependencyName, $compressedInternalFileName, $hash, 'sha256');
 
 		$extractor = new TAR($compressedInternalFileName);
@@ -320,15 +313,15 @@ class InstallService {
 				return;
 			}
 		}
-		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource, empty: true);
 		$compressedFileName = JSignPdfRelease::archiveName();
+		$hash = DependencyReleaseChecksums::sha256($compressedFileName);
+		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource, empty: true);
 		try {
 			$compressedFile = $folder->getFile($compressedFileName);
 		} catch (NotFoundException) {
 			$compressedFile = $folder->newFile($compressedFileName);
 		}
 		$compressedInternalFileName = $this->dependencyStorage->pathOfFile($compressedFile);
-		$hash = $this->dependencyDownloader->fetchChecksum($compressedFileName, JSignPdfRelease::checksumUrl());
 		$this->download(JSignPdfRelease::downloadUrl(), 'JSignPdf', $compressedInternalFileName, $hash, 'sha256');
 
 		$extractDir = $this->dependencyStorage->pathOfFolder($folder);
@@ -457,11 +450,10 @@ class InstallService {
 			}
 			return;
 		}
-		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource, empty: true);
 		$file = 'cfssl_' . self::CFSSL_VERSION . '_linux_' . $architecture;
 		$baseUrl = 'https://github.com/cloudflare/cfssl/releases/download/v' . self::CFSSL_VERSION . '/';
-		$checksumUrl = 'https://github.com/cloudflare/cfssl/releases/download/v' . self::CFSSL_VERSION . '/cfssl_' . self::CFSSL_VERSION . '_checksums.txt';
-		$hash = $this->dependencyDownloader->fetchChecksum($file, $checksumUrl);
+		$hash = DependencyReleaseChecksums::sha256($file);
+		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource, empty: true);
 
 		$fullPath = $this->dependencyStorage->pathOfFile($folder->newFile('cfssl'));
 
