@@ -160,8 +160,9 @@ describe('IdentifySigner rules', () => {
 	})
 
 	describe('requester digital certificate requirement', () => {
-		it('does not offer external signing when administration disabled the capability', () => {
+		it('does not offer external signing when administration disabled the capability', async () => {
 			wrapper.vm.applySelectedSigner({ method: 'email', identify: 'guest@example.org', displayName: 'Guest' } as IdentifyAccountRecord)
+			await wrapper.vm.$nextTick()
 			expect(wrapper.vm.externalSigningAvailable).toBe(false)
 			expect(wrapper.find('.identifySigner__signing-method').exists()).toBe(false)
 		})
@@ -466,6 +467,7 @@ describe('IdentifySigner rules', () => {
 						displayName: 'John Doe',
 						description: '',
 						participantRole: 'signer',
+						signingMethodRequirement: 'libresign',
 						email: 'john@example.com',
 						status: 0,
 						statusText: 'Draft',
