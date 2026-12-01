@@ -126,7 +126,10 @@ final class PublicationCommitter implements PublicationTransaction {
 		}
 	}
 
-	/** @param list<SignRequest> $signers @return list<SignRequest> */
+	/**
+	 * @param list<SignRequest> $signers
+	 * @return list<SignRequest>
+	 */
 	private function advanceSigners(FileEntity $locked, SignRequest $request, PublicationContext $context, array $signers): array {
 		$locked->setSignedNodeId($context->output->getId());
 		$locked->setSignedHash($context->signedHash);
