@@ -3173,6 +3173,20 @@
                     }
                 }
             },
+            "SessionElementsResponse": {
+                "type": "object",
+                "required": [
+                    "elements"
+                ],
+                "properties": {
+                    "elements": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SessionElement"
+                        }
+                    }
+                }
+            },
             "Settings": {
                 "type": "object",
                 "required": [
@@ -15270,7 +15284,7 @@
                                                     "$ref": "#/components/schemas/OCSMeta"
                                                 },
                                                 "data": {
-                                                    "$ref": "#/components/schemas/UserElementsResponse"
+                                                    "$ref": "#/components/schemas/SessionElementsResponse"
                                                 }
                                             }
                                         }

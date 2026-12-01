@@ -1747,6 +1747,9 @@ export type components = {
             starred: boolean;
             createdAt: string;
         };
+        SessionElementsResponse: {
+            elements: components["schemas"]["SessionElement"][];
+        };
         Settings: {
             canSign: boolean;
             canRequestSign: boolean;
@@ -6669,7 +6672,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["UserElementsResponse"];
+                            data: components["schemas"]["SessionElementsResponse"];
                         };
                     };
                 };

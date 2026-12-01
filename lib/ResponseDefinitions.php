@@ -905,6 +905,9 @@ namespace OCA\Libresign;
  *     starred: bool,
  *     createdAt: string,
  * }
+ * @psalm-type LibresignSessionElementsResponse = array{
+ *     elements: list<LibresignSessionElement>,
+ * }
  * @psalm-type LibresignUserElementsResponse = array{
  *     elements: list<LibresignUserElement|LibresignSessionElement>,
  * }

@@ -16,6 +16,7 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Files\File;
 use OCP\Files\Folder;
+use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\Http\Client\IClientService;
 use OCP\IL10N;
@@ -151,6 +152,7 @@ class SignerElementsService {
 	 */
 	public function getElementsFromSessionAsArray(): array {
 		$return = [];
+		/** @var Node[] $fileList */
 		$fileList = $this->getElementsFromSession();
 		foreach ($fileList as $fileElement) {
 			if (!$fileElement instanceof File) {
