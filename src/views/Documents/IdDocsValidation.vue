@@ -13,7 +13,7 @@
 						</template>
 						<NcActionInput
 							v-model="filters.owner"
-							:label="t('libresign', 'Owner')"
+							:label="ownerFilterLabel"
 							@update:modelValue="onFilterChange">
 							<template #icon>
 								<NcIconSvgWrapper :path="mdiAccount" :size="20" />
@@ -61,6 +61,7 @@
 							<template #icon>
 								<NcIconSvgWrapper :path="mdiClose" :size="20" />
 							</template>
+							<!-- TRANSLATORS Action to remove all active identification document list filters. -->
 							{{ t('libresign', 'Clear filters') }}
 						</NcActionButton>
 					</NcActions>
@@ -72,7 +73,7 @@
 
 			<NcEmptyContent
 				v-else-if="filteredDocuments.length === 0"
-				:name="t('libresign', 'No documents to validate')">
+				:name="emptyDocumentsLabel">
 				<template #icon>
 					<NcIconSvgWrapper :path="mdiFileDocument" :size="64" />
 				</template>
@@ -88,25 +89,32 @@
 						<tr>
 							<th class="id-docs-table__cell--spacer id-docs-table__cell--frozen-left id-docs-table__cell--frozen-spacer" />
 							<th class="sortable id-docs-table__cell--frozen-left id-docs-table__cell--frozen-owner" @click="sortColumn('owner')">
+								<!-- TRANSLATORS Table column for the owner of the identification document. -->
 								{{ t('libresign', 'Owner') }}
 								<span v-if="sortBy === 'owner'" class="sort-indicator">
 									{{ sortOrder === 'ASC' ? '▲' : '▼' }}
 								</span>
 							</th>
 							<th class="sortable" @click="sortColumn('file_type')">
+								<!-- TRANSLATORS Table column for the category of the identification document. -->
 								{{ t('libresign', 'Type') }}
 								<span v-if="sortBy === 'file_type'" class="sort-indicator">
 									{{ sortOrder === 'ASC' ? '▲' : '▼' }}
 								</span>
 							</th>
 							<th class="sortable" @click="sortColumn('status')">
+								<!-- TRANSLATORS Table column for the approval status of the identification document. -->
 								{{ t('libresign', 'Status') }}
 								<span v-if="sortBy === 'status'" class="sort-indicator">
 									{{ sortOrder === 'ASC' ? '▲' : '▼' }}
 								</span>
 							</th>
-							<th>{{ t('libresign', 'Reviewed by') }}</th>
+							<th>
+								<!-- TRANSLATORS Table column showing the reviewer who approved or rejected the identification document. -->
+								{{ t('libresign', 'Reviewed by') }}
+							</th>
 							<th class="id-docs-table__cell--frozen-right">
+								<!-- TRANSLATORS Table column containing actions available for each identification document. -->
 								{{ t('libresign', 'Actions') }}
 							</th>
 						</tr>
@@ -140,6 +148,7 @@
 											:display-name="doc.rejection.by"
 											:size="32"
 											:disable-menu="true" />
+										<!-- TRANSLATORS Identifies the reviewer who rejected the identification document. {user} is the reviewer's username. -->
 										{{ t('libresign', 'Rejected by {user}', { user: doc.rejection.by }) }}
 									</div>
 									<div v-if="doc.rejection.at" class="rejection-timestamp">
@@ -175,6 +184,7 @@
 											<template #icon>
 												<NcIconSvgWrapper :path="mdiFileDocumentOutline" :size="20" />
 											</template>
+											<!-- TRANSLATORS Action to view the submitted identification document. -->
 											{{ t('libresign', 'Open file') }}
 										</NcActionButton>
 									</template>
@@ -200,6 +210,7 @@
 										<template #icon>
 											<NcIconSvgWrapper :path="mdiDelete" :size="20" />
 										</template>
+										<!-- TRANSLATORS Action to delete an identification document that has not been rejected. -->
 										{{ t('libresign', 'Delete') }}
 									</NcActionButton>
 								</NcActions>
@@ -213,6 +224,7 @@
 				</div>
 
 				<div v-if="!hasMore && documentList.length > 0" class="id-docs-validation__end">
+					<!-- TRANSLATORS End of the paginated identification document review list. -->
 					{{ t('libresign', 'No more entries to load') }}
 				</div>
 			</div>
@@ -223,10 +235,9 @@
 				</NcButton>
 			</div>
 		</div>
-		<!-- TRANSLATORS Title of the confirmation dialog for rejecting an identification document. -->
 		<NcDialog
 			v-if="rejectionDocument"
-			:name="t('libresign', 'Reject identification document')"
+			:name="rejectDialogTitle"
 			size="normal"
 			:no-close="rejecting"
 			@closing="closeRejectDialog">
@@ -328,12 +339,18 @@ defineOptions({
 	name: 'IdDocsValidation',
 })
 const SORT_FIELDS: readonly SortField[] = ['owner', 'file_type', 'status']
+// TRANSLATORS Label of the filter for the owner of the submitted identification document.
+const ownerFilterLabel = t('libresign', 'Owner')
+// TRANSLATORS Empty state in the identification document review list when no documents match.
+const emptyDocumentsLabel = t('libresign', 'No documents to validate')
 // TRANSLATORS Button for opening a submitted document so a reviewer can inspect it and record approval.
 const reviewAndApproveLabel = t('libresign', 'Review and approve')
 // TRANSLATORS Status displayed for an identification document rejected by a reviewer.
 const rejectedStatusLabel = t('libresign', 'Rejected')
 // TRANSLATORS Status displayed for an identification document awaiting approval.
 const waitingApprovalStatusLabel = t('libresign', 'waiting for approval')
+// TRANSLATORS Title of the confirmation dialog for rejecting an identification document.
+const rejectDialogTitle = t('libresign', 'Reject identification document')
 // TRANSLATORS Label for the required text field explaining why the approver rejected a submitted document.
 const rejectionReasonLabel = t('libresign', 'Rejection reason')
 // TRANSLATORS Placeholder suggesting an expired identification document as a possible rejection reason.
@@ -523,6 +540,7 @@ async function loadDocuments(append = false) {
 		if (append) {
 			page.value--
 		}
+		// TRANSLATORS Fallback error shown when the identification document list cannot be loaded.
 		showError(getErrorMessage(error) || t('libresign', 'Failed to load documents'))
 	} finally {
 		if (generation === paginationGeneration) {
@@ -600,6 +618,7 @@ async function deleteDocument(doc: IdDocEntry) {
 		await axios.delete(generateOcsUrl('/apps/libresign/api/v1/id-docs/{nodeId}', { nodeId: doc.file.file.nodeId }))
 		await loadDocuments()
 	} catch (error: unknown) {
+		// TRANSLATORS Fallback error shown when deletion of an identification document fails.
 		showError(getErrorMessage(error) || t('libresign', 'Failed to delete document'))
 	}
 }
@@ -608,6 +627,7 @@ function openFile(doc: IdDocEntry) {
 	const fileUrl = doc.file.file.url
 
 	if (!fileUrl) {
+		// TRANSLATORS Error shown when the submitted identification document has no accessible file URL.
 		showError(t('libresign', 'File not found'))
 		return
 	}
