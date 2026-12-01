@@ -85,6 +85,30 @@ final class PublicSigningIdentityPresenterTest extends TestCase {
 		self::assertStringNotContainsString('guest@example.org', json_encode($result, JSON_THROW_ON_ERROR));
 	}
 
+	public function testValidationWithoutSelectedSignerUsesNestedFileRequirements(): void {
+		$native = [
+			'email' => 'native@example.org',
+			'metadata' => ['signingMethodRequirement' => 'libresign'],
+			'identifyMethods' => [['method' => 'email', 'value' => 'native@example.org']],
+		];
+		$external = [
+			'email' => 'external@example.org',
+			'metadata' => ['signingMethodRequirement' => 'signer_choice'],
+			'identifyMethods' => [['method' => 'email', 'value' => 'external@example.org']],
+		];
+		$response = [
+			'signers' => [$native],
+			'files' => [['id' => 20, 'signers' => [$external]]],
+		];
+
+		$result = PublicSigningIdentityPresenter::redactValidationResponse($response, null);
+		self::assertSame('', $result['signers'][0]['identifyMethods'][0]['value']);
+		self::assertSame('', $result['files'][0]['signers'][0]['identifyMethods'][0]['value']);
+		self::assertStringNotContainsString('native@example.org', json_encode($result, JSON_THROW_ON_ERROR));
+		self::assertStringNotContainsString('external@example.org', json_encode($result, JSON_THROW_ON_ERROR));
+		self::assertSame(['signers' => [$native]], PublicSigningIdentityPresenter::redactValidationResponse(['signers' => [$native]], null));
+	}
+
 	public function testInternalAccountAndNonEmailIdentifiersStayAvailable(): void {
 		$signers = [[
 			'email' => '',

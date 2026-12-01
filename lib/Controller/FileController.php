@@ -286,9 +286,10 @@ class FileController extends AEnvironmentAwareOCSController {
 
 			/** @var LibresignValidatedFileResponse $response */
 			$response = $this->validationEffectivePolicyService->appendEffectivePolicies($validatedFile);
-			if ($signRequest !== null) {
-				$response = PublicSigningIdentityPresenter::redactValidationResponse($response, RequestedSigningMethod::forRequest($signRequest));
-			}
+			$response = PublicSigningIdentityPresenter::redactValidationResponse(
+				$response,
+				$signRequest !== null ? RequestedSigningMethod::forRequest($signRequest) : null,
+			);
 
 			return new DataResponse($response, Http::STATUS_OK);
 		} catch (LibresignException $e) {

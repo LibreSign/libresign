@@ -68,7 +68,12 @@ final class PublicSigningIdentityPresenter {
 	/** @param array<string, mixed> $response
 	 * @return array<string, mixed>
 	 */
-	public static function redactValidationResponse(array $response, RequestedSigningMethod $requestedMethod): array {
+	public static function redactValidationResponse(array $response, ?RequestedSigningMethod $requestedMethod): array {
+		// A file UUID has no selected signer. Apply the same protection to
+		// the entire validation response if any signer can use CSC.
+		$requestedMethod ??= self::containsExternalSigner($response)
+			? RequestedSigningMethod::SIGNER_CHOICE
+			: RequestedSigningMethod::LIBRESIGN;
 		if (!$requestedMethod->allowsExternalCertificate()) {
 			return $response;
 		}
@@ -79,6 +84,22 @@ final class PublicSigningIdentityPresenter {
 			$response['files'] = self::redactEnvelopeFiles($response['files'], $requestedMethod);
 		}
 		return $response;
+	}
+
+	/** @param array<string, mixed> $file */
+	private static function containsExternalSigner(array $file): bool {
+		foreach ($file['signers'] ?? [] as $signer) {
+			$requirement = $signer['metadata'][RequestedSigningMethod::METADATA_KEY] ?? null;
+			if (is_string($requirement) && RequestedSigningMethod::tryFrom($requirement)?->allowsExternalCertificate()) {
+				return true;
+			}
+		}
+		foreach ($file['files'] ?? [] as $child) {
+			if (is_array($child) && self::containsExternalSigner($child)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static function isEmail(mixed $value): bool {

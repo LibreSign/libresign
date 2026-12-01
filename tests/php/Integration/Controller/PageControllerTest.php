@@ -350,10 +350,17 @@ final class PageControllerTest extends TestCase {
 		$fileService->method('showSettings')->willReturnSelf();
 		$fileService->method('showMessages')->willReturnSelf();
 		$fileService->method('showValidateFile')->willReturnSelf();
+		$signer = [
+			'email' => 'external@example.org',
+			'metadata' => ['signingMethodRequirement' => 'external_certificate'],
+			'identifyMethods' => [['method' => 'email', 'value' => 'external@example.org']],
+		];
 		$fileService->method('toArray')->willReturn([
 			'requested_by' => [
 				'userId' => 'admin',
 			],
+			'signers' => [$signer],
+			'files' => [['id' => 8, 'signers' => [$signer]]],
 		]);
 
 		$signFileService = $this->createMock(SignFileService::class);
@@ -410,6 +417,10 @@ final class PageControllerTest extends TestCase {
 		$response = $controller->validationFilePublic('validation-file-uuid');
 
 		self::assertSame(['policies' => []], $capturedInitialState['effective_policies'] ?? null);
+		$fileInfo = $capturedInitialState['file_info'];
+		self::assertSame('', $fileInfo['signers'][0]['identifyMethods'][0]['value']);
+		self::assertSame('', $fileInfo['files'][0]['signers'][0]['identifyMethods'][0]['value']);
+		self::assertStringNotContainsString('external@example.org', json_encode($fileInfo, JSON_THROW_ON_ERROR));
 		self::assertSame('external', $response->getTemplateName());
 		self::assertSame(TemplateResponse::RENDER_AS_BASE, $response->getRenderAs());
 	}
