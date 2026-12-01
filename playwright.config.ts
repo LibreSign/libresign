@@ -6,6 +6,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const isCI = !!process.env.CI
+process.env.PLAYWRIGHT_MANAGED_SERVER ??= process.env.PLAYWRIGHT_BASE_URL ? '0' : '1'
 const managedServer = process.env.PLAYWRIGHT_MANAGED_SERVER === '1'
 const managedPort = process.env.NEXTCLOUD_PORT ?? '8042'
 
@@ -21,7 +22,7 @@ const isDevelopmentFastFail = forceFastFail || (!isCI && process.env.PLAYWRIGHT_
 export default defineConfig({
 	testDir: './playwright/e2e',
 
-	// The legacy workflow remains the control for the PoC (#8727).
+	// An explicit external base URL remains available for development and A/B comparison.
 	// Do not use a port-only readiness check: occ setup runs after HTTP starts.
 	webServer: managedServer
 ? {

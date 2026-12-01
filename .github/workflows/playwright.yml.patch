@@ -1,0 +1,96 @@
+--- a/.github/workflows/playwright.yml
++++ b/.github/workflows/playwright.yml
+@@ -41,6 +41,9 @@
+   group: playwright-${{ github.head_ref || github.run_id }}
+   cancel-in-progress: true
+ 
++env:
++  TESTING: "true"
++
+ jobs:
+   playwright-setup:
+     timeout-minutes: 10
+@@ -50,6 +53,7 @@
+     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+       with:
+         persist-credentials: false
++        submodules: true
+     - name: Read package.json
+       uses: nextcloud-libraries/parse-package-engines-action@39fcc545a815c353dd0a3fd8fd2ef6e59fd02b92 # v0.2.0
+       id: versions
+@@ -62,7 +66,7 @@
+       if: steps.check_composer.outputs.files_exists == 'true'
+       uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+       with:
+-        composer-options: '--no-dev'
++        composer-options: '--no-dev --no-scripts'
+     - name: Set up node
+       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+       with:
+@@ -81,14 +85,19 @@
+ 
+   playwright-tests:
+     needs: [playwright-setup]
+-    timeout-minutes: 30
++    timeout-minutes: 60
+     name: Playwright tests ${{ matrix.shardIndex }} / ${{ matrix.shardTotal }}
+     runs-on: ubuntu-latest
+     strategy:
+       fail-fast: false
+       matrix:
+-        shardIndex: [1, 2] # adjust to your needs
+-        shardTotal: [2]
++        shardIndex: [1]
++        shardTotal: [1]
++    services:
++      mailpit:
++        image: axllent/mailpit:v1.31.4
++        ports:
++          - 8025:8025/tcp
+     outputs:
+       node-version: ${{ steps.versions.outputs.node-version }}
+       package-manager-version: ${{ steps.versions.outputs.package-manager-version }}
+@@ -105,6 +114,7 @@
+       if: steps.cache.outputs.cache-hit != 'true'
+       with:
+         persist-credentials: false
++        submodules: true
+ 
+     - name: Read package.json
+       uses: nextcloud-libraries/parse-package-engines-action@39fcc545a815c353dd0a3fd8fd2ef6e59fd02b92 # v0.2.0
+@@ -121,6 +131,7 @@
+     - name: Install dependencies and build
+       if: steps.cache.outputs.cache-hit != 'true'
+       run: |
++        composer install --no-dev --no-scripts
+         npm ci
+         npm run build --if-present
+ 
+@@ -129,6 +140,18 @@
+ 
+     - name: Run Playwright tests
+       run: npm run playwright -- --shard='${{ matrix.shardIndex }}/${{ matrix.shardTotal }}'
++
++    - name: Check Nextcloud infrastructure
++      if: always()
++      run: test ! -f test-results/server/infrastructure-failure
++
++    - name: Upload Nextcloud diagnostics
++      if: always()
++      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
++      with:
++        name: nextcloud-server-logs
++        path: test-results/server/
++        if-no-files-found: ignore
+ 
+     - name: Upload blob report to GitHub Actions Artifacts
+       if: ${{ !cancelled() }}
+@@ -178,7 +201,7 @@
+         merge-multiple: true
+ 
+     - name: Merge into HTML Report
+-      run: npx playwright merge-reports --config tests/playwright/merge.config.ts --reporter html,github ./all-blob-reports
++      run: npx playwright merge-reports --config playwright/merge.config.ts --reporter html,github ./all-blob-reports
+ 
+     - name: Upload HTML report
+       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
