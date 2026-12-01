@@ -783,8 +783,11 @@ PHP);
 		$row = $this->sessions->receiveSignature((string)$row['id'], 'synthetic-user', (int)$row['revision'],
 			'synthetic-signature', 'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
 		self::assertSame('signature_received', $row['status']);
-		$this->expectException(\DomainException::class);
 		$this->integrations->softDelete($integration->id, $disabled->revision);
+		self::assertNull($this->integrations->find($integration->id));
+		self::assertSame($this->certificate, $this->sessions->certificateForCompletion((string)$row['id'], 12345, 'synthetic-user'));
+		self::assertSame('synthetic-signature', $this->sessions->readSignature((string)$row['id'], 'synthetic-user'));
+		self::assertSame('completing', $this->reserve($row)['status']);
 	}
 
 	public function testReenablingActiveIntegrationDoesNotInvalidatePendingSession(): void {
@@ -802,12 +805,20 @@ PHP);
 		self::assertSame($this->prepared('synthetic-source-pdf')->preparationInputSha256, $prepared->preparationInputSha256);
 	}
 
-	public function testIntegrationCannotBeDeletedOrReconfiguredWithUncertainSession(): void {
+	public function testLegacyIntegrationCannotBeDeletedOrReconfiguredWithUncertainSession(): void {
 		$integration = $this->integration();
 		$row = $this->create($integration);
 		$row = $this->advance($row, SessionState::READY_TO_SIGN);
 		$row = $this->claim($row);
 		$row = $this->advance($row, SessionState::UNCERTAIN);
+		$legacy = \OCA\Libresign\Service\Signing\External\PreparedStateCodec::encode(
+			$this->prepared('synthetic-source-pdf'));
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('libresign_ext_sign_session')
+			->set('prepared_enc', $qb->createNamedParameter(Server::get(ICrypto::class)->encrypt($legacy)))
+			->set('payload_version', $qb->createNamedParameter(1, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($row['id'])))
+			->executeStatement();
 		foreach (['update', 'delete'] as $action) {
 			try {
 				if ($action === 'update') {
@@ -821,6 +832,25 @@ PHP);
 			}
 		}
 		self::assertSame($integration->revision, $this->integrations->get($integration->id)->revision);
+	}
+
+	public function testUncertainSelfContainedSessionDoesNotPreventIntegrationLifecycle(): void {
+		$integration = $this->integration();
+		$row = $this->claim($this->advance($this->create($integration), SessionState::READY_TO_SIGN));
+		$row = $this->advance($row, SessionState::UNCERTAIN);
+		$disabled = $this->integrations->setEnabled($integration->id, $integration->revision, false);
+		$updated = $this->integrations->update($integration->id, $disabled->revision,
+			'Updated CSC', ['serviceUrl' => 'https://updated.example.org'], ['token' => 'synthetic-replacement'], true);
+		$enabled = $this->integrations->setEnabled($integration->id, $updated->revision, true);
+		self::assertTrue($enabled->enabled);
+		$this->integrations->softDelete($integration->id, $enabled->revision);
+		self::assertNull($this->integrations->find($integration->id));
+		$received = $this->sessions->receiveSignature((string)$row['id'], 'synthetic-user', (int)$row['revision'],
+			'late-synthetic-signature', 'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		self::assertSame('signature_received', $received['status']);
+		self::assertSame($this->certificate, $this->sessions->certificateForCompletion((string)$row['id'], 12345, 'synthetic-user'));
+		self::assertSame('late-synthetic-signature', $this->sessions->readSignature((string)$row['id'], 'synthetic-user'));
+		self::assertSame('completing', $this->reserve($received)['status']);
 	}
 
 	public function testIntegrationCanBeReconfiguredAfterSessionIsRejected(): void {

@@ -233,7 +233,7 @@ final class WorkflowTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	 * A received and reserved signature must publish without re-contacting CSC.
 	 * The raw hash signature has already been submitted exactly once.
 	 */
-	public function testReservedPublicationSurvivesCscDiscoveryOutage(): void {
+	public function testReservedPublicationSurvivesProviderDeletionAndDiscoveryOutage(): void {
 		$started = $this->service->start($this->uuid(), 'email', self::EMAIL,
 			self::TOKEN, $this->integrationId, self::CREDENTIAL, 'recover-without-csc', 'pdf-basic');
 		$lab = $this->wiring->laboratories->resolve($this->integrationId);
@@ -245,6 +245,8 @@ final class WorkflowTest extends \OCA\Libresign\Tests\Integration\TestCase {
 			$this->uuid(), 'email', self::EMAIL, self::TOKEN)['status']);
 		self::assertSame(1, $this->csc->submissions());
 
+		$record = $this->wiring->integrations->get($this->integrationId);
+		$this->wiring->integrations->softDelete($record->id, $record->revision);
 		$this->csc->makeDiscoveryUnavailable();
 		$result = $this->service->continue($this->uuid(), 'email', self::EMAIL,
 			self::TOKEN, (string)$started['id']);

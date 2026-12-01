@@ -499,9 +499,13 @@ final class SessionStore {
 			], true)) {
 			throw new \DomainException('No received external signature available for recovery');
 		}
-		$this->assertIntegration((string)$row['integration_id'], (int)$row['integration_revision'], recoveryOnly: true);
+		$this->assertIntegration((string)$row['integration_id'], (int)$row['integration_revision'], recoveryOnly: true,
+			selfContained: (int)$row['payload_version'] === PreparedStateCodec::RECOVERY_FORMAT);
 		try {
 			$pem = PreparedStateCodec::recoveryCertificate($this->unprotect((string)$row['prepared_enc']));
+			if ($pem === null && (int)$row['payload_version'] === PreparedStateCodec::RECOVERY_FORMAT) {
+				throw new \UnexpectedValueException('Pinned recovery certificate is missing');
+			}
 			if ($pem !== null && !hash_equals(
 				(string)$row['certificate_sha256'], $this->certificateFingerprint($pem),
 			)) {
@@ -724,7 +728,8 @@ final class SessionStore {
 		string $expectedCertificatePem,
 	): void {
 		$this->assertIntegration((string)$row['integration_id'], (int)$row['integration_revision'],
-			recoveryOnly: in_array($row['status'], ['signing_pending', 'uncertain', 'signature_received', 'completing'], true));
+			recoveryOnly: in_array($row['status'], ['signing_pending', 'uncertain', 'signature_received', 'completing'], true),
+			selfContained: (int)$row['payload_version'] === PreparedStateCodec::RECOVERY_FORMAT);
 		if ($row['document_revision'] !== $documentRevision
 			|| !hash_equals((string)$row['document_sha256'], hash('sha256', $currentPdfBytes))) {
 			throw new \DomainException('Source document revision has changed');
@@ -738,11 +743,20 @@ final class SessionStore {
 		}
 	}
 
-	private function assertIntegration(string $id, int $revision, bool $recoveryOnly = false): void {
+	private function assertIntegration(string $id, int $revision, bool $recoveryOnly = false, bool $selfContained = false): void {
+		// A submitted version-2 preparation carries its own pinned certificate
+		// and cryptographic state. It never uses the current provider settings
+		// or credentials. The workflow still authorizes the signer against
+		// the retained integration's immutable scope before publication.
+		if ($recoveryOnly && $selfContained) {
+			if ($this->integrations->findRetainedReference($id) === null) {
+				throw new \DomainException('External signing integration reference is unavailable');
+			}
+			return;
+		}
 		$stored = $this->integrations->find($id);
-		// Disabling is serialized with claimSigning, increments the revision
-		// once and blocks new submissions. An in-flight signature may finish
-		// from its pinned state; other lifecycle mutations remain guarded.
+		// Legacy preparations may still need the original provider revision.
+		// Disabling stops new submissions but permits pinned recovery.
 		if ($recoveryOnly && $stored !== null && !$stored->enabled && $stored->revision === $revision + 1) {
 			return;
 		}

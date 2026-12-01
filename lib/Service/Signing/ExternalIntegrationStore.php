@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Signing;
 
 use OCA\Libresign\Exception\ExternalIntegrationConflictException;
+use OCA\Libresign\Service\Signing\External\PreparedStateCodec;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
@@ -248,21 +249,22 @@ final class ExternalIntegrationStore {
 	}
 
 	/**
-	 * Do not invalidate the pinned integration revision or erase secrets while
-	 * a remote operation may still require reconciliation. A timed-out CSC
-	 * submission is unresolved even after its nominal session expiry.
+	 * Protect unsubmitted sessions and legacy preparations that still depend
+	 * on the original provider configuration. A submitted self-contained
+	 * preparation can recover using only its retained scope and pinned state.
 	 *
 	 * All callers serialize on the same integration row before checking.
 	 */
 	private function assertNoUnresolvedSigningSessions(string $publicId): void {
-		if ($this->hasUnresolvedSigningSessions($publicId)) {
+		if ($this->hasUnresolvedSigningSessions($publicId, revisionDependentOnly: true)) {
 			throw new \DomainException('Integration has unresolved external signing sessions');
 		}
 	}
 
-	private function hasUnresolvedSigningSessions(string $publicId): bool {
+	private function hasUnresolvedSigningSessions(string $publicId, bool $revisionDependentOnly = false): bool {
 		$qb = $this->db->getQueryBuilder();
-		return $qb->select('public_id')
+		$submitted = ['signing_pending', 'uncertain', 'signature_received', 'completing'];
+		$qb->select('public_id')
 			->from('libresign_ext_sign_session')
 			->where($qb->expr()->eq('integration_id', $qb->createNamedParameter($publicId)))
 			->andWhere($qb->expr()->notIn('status', $qb->createNamedParameter(
@@ -270,11 +272,16 @@ final class ExternalIntegrationStore {
 				IQueryBuilder::PARAM_STR_ARRAY,
 			)))
 			->andWhere($qb->expr()->orX(
-				$qb->expr()->in('status', $qb->createNamedParameter(['signing_pending', 'uncertain', 'signature_received', 'completing'], IQueryBuilder::PARAM_STR_ARRAY)),
+				$qb->expr()->in('status', $qb->createNamedParameter($submitted, IQueryBuilder::PARAM_STR_ARRAY)),
 				$qb->expr()->gt('expires_at', $qb->createNamedParameter($this->now(), IQueryBuilder::PARAM_DATETIME_MUTABLE)),
-			))
-			->setMaxResults(1)
-			->executeQuery()->fetchOne() !== false;
+			));
+		if ($revisionDependentOnly) {
+			$qb->andWhere($qb->expr()->orX(
+				$qb->expr()->notIn('status', $qb->createNamedParameter($submitted, IQueryBuilder::PARAM_STR_ARRAY)),
+				$qb->expr()->neq('payload_version', $qb->createNamedParameter(PreparedStateCodec::RECOVERY_FORMAT, IQueryBuilder::PARAM_INT)),
+			));
+		}
+		return $qb->setMaxResults(1)->executeQuery()->fetchOne() !== false;
 	}
 
 	/**
