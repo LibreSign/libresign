@@ -45,21 +45,30 @@ final class PublicationEvents implements PublicationNotifications {
 		$steps = [
 			'file-status-cache' => fn () => $this->fileStatuses->onQueuedJobCommitted($file),
 			'signer-cache' => fn () => $this->signRequests->invalidateEntityCache($request),
+			'next-signer-cache' => function () use ($activated): void {
+				foreach ($activated as $signer) {
+					$this->signRequests->invalidateEntityCache($signer);
+				}
+			},
 			'next-signers' => fn () => $this->sequential->notifyActivatedSigners($activated),
 			'signed-event' => fn () => $this->dispatcher->dispatchTyped(
 				$this->signedEventFactory->make($request, $file, $output),
 			),
 			'signer-webhook' => fn () => $this->webhooks->signerSigned($file, $request),
-			'request-webhook' => fn () => $this->webhooks->requestCompleted($file, $previousStatus),
+			'request-webhook' => fn () => $this->webhooks->requestCompletedFromCommittedStatus($file, $previousStatus),
 		];
 		foreach ($steps as $step => $action) {
 			try {
 				$action();
 			} catch (\Throwable $e) {
 				// Exceptions may contain signer tokens or remote credentials.
-				$this->logger->error('CSC post-commit action failed', [
-					'step' => $step, 'exceptionClass' => $e::class, 'signRequestId' => $request->getId(),
-				]);
+				try {
+					$this->logger->error('CSC post-commit action failed', [
+						'step' => $step, 'exceptionClass' => $e::class, 'signRequestId' => $request->getId(),
+					]);
+				} catch (\Throwable) {
+					// A logging failure must not prevent the remaining notifications.
+				}
 			}
 		}
 	}

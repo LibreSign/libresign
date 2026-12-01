@@ -39,7 +39,7 @@ final class PublicationEventsTest extends TestCase {
 		$dispatcher->expects($this->never())->method('dispatchTyped');
 		$webhooks = $this->createMock(NativeWebhookEventPublisher::class);
 		$webhooks->expects($this->once())->method('signerSigned')->with($file, $request);
-		$webhooks->expects($this->once())->method('requestCompleted')->with($file, 1);
+		$webhooks->expects($this->once())->method('requestCompletedFromCommittedStatus')->with($file, 1);
 		$logger = $this->createMock(LoggerInterface::class);
 		$logger->expects($this->exactly(2))->method('error')->with(
 			'CSC post-commit action failed',
@@ -50,7 +50,7 @@ final class PublicationEventsTest extends TestCase {
 					&& isset($context['exceptionClass'], $context['step'])
 					&& $context['signRequestId'] === 123;
 			}),
-		);
+		)->willThrowException(new \RuntimeException('Logging unavailable'));
 		(new PublicationEvents($statuses, $requests, $sequential, $factory, $dispatcher, $webhooks, $logger))
 			->dispatch($file, $request, $output, 1, []);
 	}

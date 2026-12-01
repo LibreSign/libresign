@@ -46,14 +46,13 @@ final class IntegrationScopeAccess {
 			return true;
 		}
 		try {
+			$system = $this->policies->getSystemPolicy(self::POLICY_KEY);
+			// Revoking system delegation also revokes retained child grants.
+			if ($system !== null && (!$system->isVisibleToChild() || !$system->isAllowChildOverride())) {
+				return false;
+			}
 			if ($scopeType === 'group') {
 				if (!$this->isSubAdminOfGroup($actor, $scopeId)) {
-					return false;
-				}
-				$system = $this->policies->getSystemPolicy(self::POLICY_KEY);
-				// A locked system rule must never leave a previously granted
-				// group-manager override active after delegation is revoked.
-				if ($system !== null && (!$system->isVisibleToChild() || !$system->isAllowChildOverride())) {
 					return false;
 				}
 				$rule = $this->policies->getGroupPolicy(self::POLICY_KEY, $scopeId);
@@ -104,8 +103,8 @@ final class IntegrationScopeAccess {
 	 * learning the CSC credentials. Personal integrations, in contrast,
 	 * require the authenticated signer's own account identity.
 	 */
-	public function canUse(ExternalIntegrationRecord $record, string $requestOwnerUid, ?string $signerUid): bool {
-		if (!$record->enabled || $requestOwnerUid === '') {
+	public function canUse(ExternalIntegrationRecord $record, string $requestOwnerUid, ?string $signerUid, bool $recoveryOnly = false): bool {
+		if ((!$record->enabled && !$recoveryOnly) || $requestOwnerUid === '') {
 			return false;
 		}
 		try {

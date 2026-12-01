@@ -112,6 +112,16 @@ final class IntegrationScopeAccessTest extends TestCase {
 		self::assertFalse($this->access->canManage('group', 'client-b'));
 	}
 
+	public function testRevokedSystemDelegationDeniesRetainedPersonalGrant(): void {
+		$this->actor('alice');
+		$this->groups->method('isAdmin')->willReturn(false);
+		$this->policies->method('getSystemPolicy')->willReturn($this->rule(true, false));
+		$this->policies->method('getUserPolicyForUserId')->willReturn($this->rule(true, true));
+		$this->policies->method('resolveForUserId')->willReturn((new ResolvedPolicy())->setEffectiveValue(true));
+		self::assertFalse($this->access->canManage('user', 'alice'));
+		self::assertFalse($this->access->canManageAny());
+	}
+
 	public function testGuestMayUseClientGroupConnectionOnlyForOwnersInThatGroup(): void {
 		$owner = $this->createMock(IUser::class);
 		$this->users->method('get')->willReturn($owner);
