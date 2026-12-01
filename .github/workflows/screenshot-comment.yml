@@ -16,6 +16,12 @@ on:
 permissions:
   contents: read
 
+# Serialize reports for the same pull request branch, so a run always sees the
+# comment written by the previous one and never creates a duplicate.
+concurrency:
+  group: screenshot-comment-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
 jobs:
   comment:
     if: >-
@@ -34,6 +40,10 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          # screenshot-check.yml only runs for pull requests targeting main.
+          BASE_BRANCH: main
         run: |
           set -euo pipefail
           marker='<!-- libresign-request-signature-screenshot-check -->'
@@ -51,57 +61,67 @@ jobs:
           fi
 
           # The artifact comes from pull request code: only comment on the pull
-          # request whose current head is the commit that produced it.
-          pr_head_sha="$(gh api "repos/$REPOSITORY/pulls/$pr_number" --jq '.head.sha')"
-          if [[ "$pr_head_sha" != "$HEAD_SHA" ]]; then
-            echo "Pull request #$pr_number head is $pr_head_sha, not $HEAD_SHA; skipping."
+          # request that produced this run, identified by its head repository,
+          # branch and current commit and by its base branch.
+          pr_identity="$(gh api "repos/$REPOSITORY/pulls/$pr_number" \
+            --jq '[.head.repo.full_name // "", .head.ref, .head.sha, .base.ref] | join(" ")')"
+          if [[ "$pr_identity" != "$HEAD_REPOSITORY $HEAD_BRANCH $HEAD_SHA $BASE_BRANCH" ]]; then
+            echo "Pull request #$pr_number ($pr_identity) does not match this run; skipping."
             exit 0
-          fi
-
-          result="$artifact_dir/result.json"
-          if [[ ! -f "$result" ]]; then
-            echo 'No comparison result: the screenshot was not generated.'
-            exit 0
-          fi
-
-          match="$(jq -r 'if .match == true then "true" elif .match == false then "false" else "invalid" end' "$result")"
-          diff_pixels="$(jq -r 'if (.diffPixels | type) == "number" then .diffPixels | floor | tostring else "" end' "$result")"
-          total_pixels="$(jq -r 'if (.totalPixels | type) == "number" then .totalPixels | floor | tostring else "" end' "$result")"
-          diff_percent="$(jq -r 'if (.diffPercent | type) == "number" then .diffPercent | tostring else "" end' "$result")"
-          window_pixels="$(jq -r 'if (.maxWindowDiffPixels | type) == "number" then .maxWindowDiffPixels | floor | tostring else "" end' "$result")"
-          window_size="$(jq -r 'if (.windowSize | type) == "number" then .windowSize | floor | tostring else "" end' "$result")"
-          window_limit="$(jq -r 'if (.maxAllowedWindowDiffPixels | type) == "number" then .maxAllowedWindowDiffPixels | floor | tostring else "" end' "$result")"
-          if [[ "$match" == "invalid" ]]; then
-            echo '::error::Invalid comparison result in the artifact.'
-            exit 1
           fi
 
           comment_ids="$(gh api --paginate "repos/$REPOSITORY/issues/$pr_number/comments" \
             --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$marker\"))) | .id")"
           comment_id="${comment_ids%%$'\n'*}"
+          checked="Checked commit \`${HEAD_SHA:0:7}\` in [this workflow run]($RUN_URL)."
 
-          if [[ "$match" == "true" ]]; then
+          result="$artifact_dir/result.json"
+          if [[ ! -f "$result" ]]; then
             if [[ -z "$comment_id" ]]; then
-              echo 'Screenshot is up to date and there is no previous comment.'
+              echo 'No comparison result and no previous comment.'
               exit 0
             fi
+            # Do not leave an earlier result visible for a commit that was not compared.
             body="$marker
+          ⚠️ **The request signature screenshot could not be verified.**
+
+          The check failed before the screenshot was compared. $checked"
+          else
+            match="$(jq -r 'if .match == true then "true" elif .match == false then "false" else "invalid" end' "$result")"
+            diff_pixels="$(jq -r 'if (.diffPixels | type) == "number" then .diffPixels | floor | tostring else "" end' "$result")"
+            total_pixels="$(jq -r 'if (.totalPixels | type) == "number" then .totalPixels | floor | tostring else "" end' "$result")"
+            diff_percent="$(jq -r 'if (.diffPercent | type) == "number" then .diffPercent | tostring else "" end' "$result")"
+            window_pixels="$(jq -r 'if (.maxWindowDiffPixels | type) == "number" then .maxWindowDiffPixels | floor | tostring else "" end' "$result")"
+            window_size="$(jq -r 'if (.windowSize | type) == "number" then .windowSize | floor | tostring else "" end' "$result")"
+            window_limit="$(jq -r 'if (.maxAllowedWindowDiffPixels | type) == "number" then .maxAllowedWindowDiffPixels | floor | tostring else "" end' "$result")"
+            if [[ "$match" == "invalid" ]]; then
+              echo '::error::Invalid comparison result in the artifact.'
+              exit 1
+            fi
+
+            if [[ "$match" == "true" ]]; then
+              if [[ -z "$comment_id" ]]; then
+                echo 'Screenshot is up to date and there is no previous comment.'
+                exit 0
+              fi
+              body="$marker
           ✅ **Request signature screenshot is up to date.**
 
-          The generated screenshot matches \`img/screenshot/request-signature.png\` within the allowed tolerance."
-          else
-            if [[ -n "$diff_pixels" && -n "$window_pixels" ]]; then
-              difference="$diff_pixels of $total_pixels pixels differ ($diff_percent%), with up to $window_pixels in a single ${window_size}x${window_size} area (limit $window_limit)."
+          The generated screenshot matches \`img/screenshot/request-signature.png\` within the allowed tolerance. $checked"
             else
-              difference='The generated screenshot and the committed one have different dimensions.'
-            fi
-            body="$marker
+              if [[ -n "$diff_pixels" && -n "$window_pixels" ]]; then
+                difference="$diff_pixels of $total_pixels pixels differ ($diff_percent%), with up to $window_pixels in a single ${window_size}x${window_size} area (limit $window_limit)."
+              else
+                difference='The generated screenshot and the committed one have different dimensions.'
+              fi
+              body="$marker
           ⚠️ **The request signature screenshot may be outdated.**
 
           $difference
 
           If this visual change is expected, run \`npm run screenshots:refresh\` and commit the updated \`img/screenshot/request-signature.png\`.
-          The generated screenshot and the visual diff are available in the \`screenshot-check\` artifact of [this workflow run]($RUN_URL)."
+          The generated screenshot and the visual diff are available in the \`screenshot-check\` artifact. $checked"
+            fi
           fi
 
           if [[ -n "$comment_id" ]]; then
