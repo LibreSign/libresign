@@ -42,6 +42,19 @@ for (const file of required) {
 	})
 }
 
+test('rejects unreadable required cache files', { skip: process.getuid?.() === 0 }, async (t) => {
+	const directory = await fixture(t)
+	for (const file of required) {
+		const path = join(directory, file)
+		await chmod(path, 0o000)
+		try {
+			assert.notEqual(probe(directory), 0, file)
+		} finally {
+			await chmod(path, 0o644)
+		}
+	}
+})
+
 test('rejects a symlinked certificate', async (t) => {
 	const directory = await fixture(t)
 	await rm(join(directory, 'root.crt'))

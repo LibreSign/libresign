@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { test } from 'node:test'
-import { assertNativeDocker, ownsVolumeFromEvents, runNextcloudHelper } from '../runtime-guards.mjs'
+import { assertNativeDocker, assertOwnedContainer, ownsVolumeFromEvents, runNextcloudHelper } from '../runtime-guards.mjs'
 
 test('native rootful Docker is supported', () => {
 	assert.doesNotThrow(() => assertNativeDocker('linux', { SecurityOptions: ['name=seccomp,profile=builtin'] }))
@@ -15,6 +15,18 @@ test('native rootful Docker is supported', () => {
 test('rootless Docker and other platforms are rejected before startup', () => {
 	assert.throws(() => assertNativeDocker('linux', { SecurityOptions: ['name=rootless'] }), /PLAYWRIGHT_BASE_URL/)
 	assert.throws(() => assertNativeDocker('darwin', {}), /PLAYWRIGHT_BASE_URL/)
+})
+
+test('container ownership requires the current run source mount and immutable identity', () => {
+	const source = '/tmp/libresign-e2e-owned/sign/libresign'
+	const mount = { Destination: '/var/www/html/libresign-source', Source: source, RW: false }
+	const state = { Id: 'owned-id', Mounts: [mount] }
+	assert.doesNotThrow(() => assertOwnedContainer(state, source))
+	assert.throws(() => assertOwnedContainer({ ...state, Mounts: [{ ...mount, Source: '/tmp/another-run' }] }, source), /does not belong/)
+	assert.throws(() => assertOwnedContainer({ ...state, Mounts: [{ ...mount, RW: true }] }, source), /does not belong/)
+	assert.throws(() => assertOwnedContainer({ ...state, Mounts: [] }, source), /does not belong/)
+	assert.throws(() => assertOwnedContainer({ ...state, Id: '' }, source), /does not belong/)
+	assert.throws(() => assertOwnedContainer(state, undefined), /does not belong/)
 })
 
 async function serve(t, status) {

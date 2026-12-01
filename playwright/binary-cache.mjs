@@ -68,7 +68,7 @@ async function getPaths({ exec, occ }) {
 export const binaryCacheProbe = [
 	'cd "$1" || exit 1',
 	'shift',
-	'for file do test -f "$file" && test ! -L "$file" || exit 1; done',
+	'for file do test -f "$file" && test ! -L "$file" && test -r "$file" || exit 1; done',
 	'for directory in payload/linux/java payload/jsignpdf payload/pdftk; do test -d "$directory" && test ! -L "$directory" || exit 1; done',
 	'set -- payload/linux/java/jdk-*-jre/bin/java',
 	'test "$#" -eq 1 && test -f "$1" && test ! -L "$1" && test -x "$1"',

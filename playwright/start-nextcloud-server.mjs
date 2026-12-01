@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { configureNextcloud, docker, getContainer, getContainerName, runExec as execInNextcloud, runOcc as occInNextcloud, saveNextcloudLog, stopNextcloud } from '@nextcloud/e2e-test-server/docker'
+import { configureNextcloud, docker, getContainer, getContainerName, runExec as execInNextcloud, runOcc as occInNextcloud, saveNextcloudLog } from '@nextcloud/e2e-test-server/docker'
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { createConnection, createServer, isIP } from 'node:net'
@@ -13,7 +13,7 @@ import { posix, resolve } from 'node:path'
 import process from 'node:process'
 import { inspect, promisify } from 'node:util'
 import { prepareBinaryCache, restoreBinaryCache, saveBinaryCache } from './binary-cache.mjs'
-import { assertNativeDocker, ownsVolumeFromEvents, runNextcloudHelper } from './runtime-guards.mjs'
+import { assertNativeDocker, assertOwnedContainer, ownsVolumeFromEvents, runNextcloudHelper } from './runtime-guards.mjs'
 
 const branch = process.env.BRANCH ?? 'master'
 const port = Number(process.env.NEXTCLOUD_PORT ?? '8042')
@@ -332,10 +332,7 @@ async function shutdown(exitCode) {
 				const candidate = ownedContainer ?? getContainer()
 				const state = await inspectIfPresent(candidate)
 				if (state) {
-					const sourceMount = state.Mounts?.find((mount) => mount.Destination === '/var/www/html/libresign-source')
-					if (sourceMount?.Source !== appSource) {
-						throw new Error('Refusing to remove a container not mounted from this run')
-					}
+					assertOwnedContainer(state, appSource)
 					const container = docker.getContainer(state.Id)
 					ownsAppsVolume = state.Mounts?.some((mount) => mount.Name === 'apps_writable'
 						&& mount.Destination === '/var/www/html/apps-writable')
@@ -355,12 +352,13 @@ async function shutdown(exitCode) {
 						fail(new Error('Nextcloud stopped before intentional removal'))
 					}
 					removing = true
-					await attempt(() => stopNextcloud({ saveLogTo: '' }))
-					// stopNextcloud can swallow a log/removal error. Verify
-					// by immutable ID and remove only our own remaining container.
-					if (await inspectIfPresent(container)) {
-						fail(new Error('Nextcloud container remains after helper cleanup'))
+					// Remove only the verified immutable ID, not the helper container name.
+					try {
 						await container.remove({ force: true })
+					} catch (error) {
+						if (error.statusCode !== 404) {
+							throw error
+						}
 					}
 					if (await inspectIfPresent(container)) {
 						throw new Error('Nextcloud container could not be removed')
@@ -449,6 +447,7 @@ try {
 	}], controller.signal, 240_000)
 	started = true
 	const createdContainer = await getContainer().inspect()
+	assertOwnedContainer(createdContainer, appSource)
 	ownedContainer = docker.getContainer(createdContainer.Id)
 	ownsAppsVolume = createdContainer.Mounts?.some((mount) => mount.Name === 'apps_writable'
 		&& mount.Destination === '/var/www/html/apps-writable')

@@ -40,6 +40,15 @@ export async function runNextcloudHelper(operation, args, signal, timeout) {
 	}
 }
 
+// The helper can reuse an existing container by name. Verify the unique
+// read-only staging mount before taking ownership or mutating that container.
+export function assertOwnedContainer(state, source) {
+	if (!source || !state?.Id || !state.Mounts?.some((mount) => mount.Destination === '/var/www/html/libresign-source'
+		&& mount.Source === source && mount.RW === false)) {
+		throw new Error('Nextcloud container does not belong to this Playwright run')
+	}
+}
+
 // Docker's volume labels cannot be updated after creation, and the helper
 // hardcodes apps_writable. Recover the association using the immutable
 // container ID in Docker's create/mount events, even if startup removed it.
