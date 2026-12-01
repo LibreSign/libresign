@@ -73,8 +73,9 @@ jobs:
 
       - name: Run the regression tests against the unpatched extractor
         run: |
+          junit="$RUNNER_TEMP/openapi-extractor-junit.xml"
           set +e
-          vendor/bin/phpunit -c tests/php/openapi/phpunit.xml --no-coverage --filter OpenApiExtractorSchemaTest
+          vendor/bin/phpunit -c tests/php/openapi/phpunit.xml --no-coverage --filter OpenApiExtractorSchemaTest --log-junit "$junit"
           status=$?
           set -e
           case "$status" in
@@ -83,7 +84,15 @@ jobs:
               exit 1
               ;;
             1)
-              echo "The unpatched extractor still fails the assertions; the patch is still required."
+              # Exit code 1 also covers warning-only and risky-only runs
+              # (failOnWarning/failOnRisky), so require a real assertion failure.
+              failures=$(grep -c '<failure' "$junit" || true)
+              problems=$(grep -c '<error\|<warning' "$junit" || true)
+              if [ "$failures" -lt 1 ] || [ "$problems" -gt 0 ]; then
+                echo "::error::Exit code 1 without a clean assertion failure (failures=$failures, errors/warnings=$problems); this is not a valid result."
+                exit 1
+              fi
+              echo "The unpatched extractor still fails $failures assertion(s); the patch is still required."
               ;;
             *)
               echo "::error::The test run did not complete (exit code $status); this is not a valid result."
