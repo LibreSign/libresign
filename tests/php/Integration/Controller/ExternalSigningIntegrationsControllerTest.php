@@ -30,8 +30,9 @@ use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
-/** @group DB */
+#[Group('DB')]
 final class ExternalSigningIntegrationsControllerTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private ExternalSigningIntegrationsController $controller;
 	private IDBConnection $db;

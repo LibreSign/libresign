@@ -18,8 +18,9 @@ use OCP\Http\Client\IClientService;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
-/** @group DB */
+#[Group('DB')]
 final class LaboratoryFactoryTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private const ENDPOINT = 'https://synthetic-csc.example.org';
 	private const HASH = 'abc123abc123abc123abc123abc123abc123abc123abc123abc123abc123abcd';
