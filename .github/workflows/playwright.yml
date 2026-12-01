@@ -38,7 +38,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: playwright-${{ github.head_ref || github.run_id }}
+  group: playwright-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -137,6 +137,12 @@ jobs:
 
     - name: Install Playwright browsers
       run: npm run playwright:install-ci --if-present
+
+    - name: Cache LibreSign binary payloads
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .cache/libresign-playwright-binaries
+        key: ${{ runner.os }}-${{ runner.arch }}-libresign-e2e-binaries-v1-${{ hashFiles('lib/Service/Install/**', 'lib/Command/Install.php') }}
 
     - name: Run Playwright tests
       run: npm run playwright -- --shard='${{ matrix.shardIndex }}/${{ matrix.shardTotal }}'

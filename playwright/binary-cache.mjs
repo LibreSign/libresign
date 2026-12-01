@@ -1,0 +1,103 @@
+/**
+ * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+import { getContainer, runExec, runOcc } from '@nextcloud/e2e-test-server/docker'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { chmod, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import process from 'node:process'
+
+const root = resolve('.cache/libresign-playwright-binaries')
+const app = 'apps-writable/libresign'
+
+// A test-only cache: never copy the instance database, signing certificates
+// or the local development private key. The installer validates the restored
+// payload against its development manifests before executing any binary.
+export async function prepareBinaryCache(branch) {
+	const hash = createHash('sha256').update('v1:' + process.arch + ':' + branch)
+	const files = (await readdir('lib/Service/Install', { recursive: true, withFileTypes: true }))
+		.filter((file) => file.isFile())
+		.map((file) => resolve(file.parentPath, file.name))
+	files.push(resolve('lib/Command/Install.php'))
+	for (const file of files.sort()) {
+		hash.update(await readFile(file))
+	}
+	await mkdir(root, { recursive: true })
+	if (await realpath(root) !== root) {
+		throw new Error('Refusing a symlinked LibreSign binary cache directory')
+	}
+	const path = resolve(root, hash.digest('hex'))
+	await mkdir(path, { recursive: true })
+	if (await realpath(path) !== path) {
+		throw new Error('Refusing a symlinked LibreSign binary cache entry')
+	}
+	return path
+}
+
+async function getPaths() {
+	const { stdout: id } = await runOcc(['config:system:get', 'instanceid'])
+	const { stdout: machine } = await runExec(['uname', '-m'])
+	const instanceId = id.trim()
+	const architecture = machine.trim()
+	if (!/^[a-z0-9]+$/i.test(instanceId) || !['x86_64', 'aarch64'].includes(architecture)) {
+		throw new Error('Unexpected test instance ID or architecture')
+	}
+	return { architecture, target: 'data/appdata_' + instanceId + '/libresign/' + architecture }
+}
+
+export async function restoreBinaryCache() {
+	const { architecture, target } = await getPaths()
+	const cache = 'libresign-binary-cache'
+	const manifestNames = ['linux-java', 'jsignpdf', 'pdftk'].map((resource) => 'install-' + architecture + '-' + resource + '.json')
+	const files = ['complete', 'root.crt', ...manifestNames]
+	const probe = await runExec(['sh', '-ec', [
+		'cd libresign-binary-cache',
+		'for file do test -f "$file" && test ! -L "$file"; done',
+		'test -d payload/linux/java && test -d payload/jsignpdf && test -d payload/pdftk',
+	].join('\n'), 'sh', ...files], { failOnError: false })
+	if (probe.exitCode !== 0) {
+		return false
+	}
+	await runExec(['mkdir', '-p', target, app + '/build/tools/certificates/local'])
+	await runExec(['cp', '-a', '--no-preserve=ownership', cache + '/payload/.', target])
+	await runExec(['cp', ...manifestNames.map((file) => cache + '/' + file), app + '/appinfo/'])
+	await runExec(['cp', cache + '/root.crt', app + '/build/tools/certificates/local/root.crt'])
+	// Restored app-data files were written outside the Nextcloud filesystem API.
+	await runOcc(['files:scan-app-data'])
+	process.stdout.write('Restored LibreSign binary payload cache\n')
+	return true
+}
+
+export async function saveBinaryCache(path) {
+	const { architecture, target } = await getPaths()
+	const { stdout } = await runExec(['mktemp', '-d', '/tmp/libresign-binaries.XXXXXX'])
+	const staging = stdout.trim()
+	const destination = await mkdtemp(resolve(root, 'staging-'))
+	try {
+		await runExec(['mkdir', '-p', staging + '/payload/linux'])
+		await runExec(['cp', '-a', target + '/linux/java', staging + '/payload/linux/'])
+		await runExec(['cp', '-a', target + '/jsignpdf', target + '/pdftk', staging + '/payload/'])
+		await runExec(['cp', ...['linux-java', 'jsignpdf', 'pdftk'].map((resource) => app + '/appinfo/install-' + architecture + '-' + resource + '.json'), staging + '/'])
+		await runExec(['cp', app + '/build/tools/certificates/local/root.crt', staging + '/root.crt'])
+		// docker cp cannot see the data tmpfs directly; the snapshot lives in
+		// the container filesystem and contains only the dependency payloads.
+		execFileSync('docker', [
+			'--host', 'unix://' + (process.env.DOCKER_SOCKET ?? '/var/run/docker.sock'),
+			'cp', getContainer().id + ':' + staging + '/.', destination,
+		], { stdio: 'inherit' })
+		await chmod(destination, 0o755)
+		await writeFile(resolve(destination, 'complete'), 'v1\n')
+		if (await realpath(path) !== path) {
+			throw new Error('Refusing to replace a symlinked binary cache entry')
+		}
+		await rm(path, { recursive: true, force: true })
+		await rename(destination, path)
+		process.stdout.write('Saved LibreSign binary payload cache\n')
+	} finally {
+		await rm(destination, { recursive: true, force: true })
+		await runExec(['rm', '-rf', staging])
+	}
+}

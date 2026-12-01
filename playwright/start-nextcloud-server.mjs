@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { posix, resolve } from 'node:path'
 import process from 'node:process'
 import { inspect } from 'node:util'
+import { prepareBinaryCache, restoreBinaryCache, saveBinaryCache } from './binary-cache.mjs'
 
 const branch = process.env.BRANCH ?? 'master'
 const port = Number(process.env.NEXTCLOUD_PORT ?? '8042')
@@ -25,6 +26,7 @@ let startupAttempted = false
 let stagingDirectory
 let shutdownPromise
 let appSource
+let binaryCache
 let lease
 let ownedContainer
 let ownsAppsVolume = false
@@ -181,8 +183,25 @@ async function configureLibreSign() {
 	await runOcc(['user:setting', 'admin', 'settings', 'email', 'admin@email.tld'])
 	// Verify the SMTP service is reachable before reporting readiness.
 	await runExec(['php', '-r', '$socket = fsockopen("mailpit", 1025, $errno, $error, 5); if (!$socket) { exit(1); } fclose($socket);'])
+	const restored = await restoreBinaryCache()
+	let downloads = 0
 	for (const tool of ['java', 'jsignpdf', 'pdftk']) {
-		await runOcc(['libresign:install', '--use-local-cert', '--' + tool], { verbose: true })
+		const result = await runOcc(['libresign:install', '--use-local-cert', '--' + tool], { verbose: true })
+		if (result.stdout.includes('Downloading')) {
+			downloads++
+		}
+	}
+	if (restored && downloads === 0) {
+		process.stdout.write('Reused all LibreSign binary payloads without downloads\n')
+	} else {
+		// A partial invalidation generates a new development signing root.
+		// Validate the remaining payloads against it before saving a snapshot.
+		if (restored && downloads > 0 && downloads < 3) {
+			for (const tool of ['java', 'jsignpdf', 'pdftk']) {
+				await runOcc(['libresign:install', '--use-local-cert', '--' + tool], { verbose: true })
+			}
+		}
+		await saveBinaryCache(binaryCache)
 	}
 	await runOcc([
 		'libresign:configure:openssl',
@@ -355,6 +374,7 @@ try {
 	}
 	await acquireRuntime()
 	appSource = await prepareAppSource()
+	binaryCache = await prepareBinaryCache(branch)
 	if (stopping) {
 		await shutdown(0)
 	}
@@ -364,7 +384,7 @@ try {
 	await assertRuntimeAbsent()
 	startupAttempted = true
 	const ip = await startNextcloud(branch, false, {
-		mounts: { 'libresign-source': appSource },
+		mounts: { 'libresign-source': appSource, 'libresign-binary-cache': binaryCache },
 	})
 	started = true
 	const createdContainer = await getContainer().inspect()

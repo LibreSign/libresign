@@ -1,7 +1,7 @@
 --- a/.github/workflows/playwright.yml
 +++ b/.github/workflows/playwright.yml
 @@ -41,6 +41,9 @@
-   group: playwright-${{ github.head_ref || github.run_id }}
+   group: playwright-${{ github.event.pull_request.number || github.run_id }}
    cancel-in-progress: true
  
 +env:
@@ -58,7 +58,7 @@
  
      - name: Read package.json
        uses: nextcloud-libraries/parse-package-engines-action@39fcc545a815c353dd0a3fd8fd2ef6e59fd02b92 # v0.2.0
-@@ -121,6 +131,7 @@
+@@ -121,14 +131,33 @@
      - name: Install dependencies and build
        if: steps.cache.outputs.cache-hit != 'true'
        run: |
@@ -66,8 +66,15 @@
          npm ci
          npm run build --if-present
  
-@@ -129,6 +140,18 @@
+     - name: Install Playwright browsers
+       run: npm run playwright:install-ci --if-present
  
++    - name: Cache LibreSign binary payloads
++      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
++      with:
++        path: .cache/libresign-playwright-binaries
++        key: ${{ runner.os }}-${{ runner.arch }}-libresign-e2e-binaries-v1-${{ hashFiles('lib/Service/Install/**', 'lib/Command/Install.php') }}
++
      - name: Run Playwright tests
        run: npm run playwright -- --shard='${{ matrix.shardIndex }}/${{ matrix.shardTotal }}'
 +
@@ -85,7 +92,7 @@
  
      - name: Upload blob report to GitHub Actions Artifacts
        if: ${{ !cancelled() }}
-@@ -178,7 +201,7 @@
+@@ -178,7 +207,7 @@
          merge-multiple: true
  
      - name: Merge into HTML Report
