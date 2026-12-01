@@ -87,12 +87,18 @@ test('accepts scattered differences even when their total exceeds the window lim
 	assert.equal(result.match, true)
 })
 
-test('rejects images with different dimensions', () => {
+test('rejects images with different dimensions and highlights the missing area', () => {
 	const result = comparePngBuffers(createPng(), createPng([], 50))
 
 	assert.equal(result.match, false)
 	assert.equal(result.diffPixels, null)
 	assert.match(result.reason, /expected 100x100, got 100x50/)
+	const diff = PNG.sync.read(result.diffPng)
+	assert.equal(diff.width, 100)
+	assert.equal(diff.height, 100)
+	const pixel = (x, y) => Array.from(diff.data.subarray((y * 100 + x) * 4, (y * 100 + x) * 4 + 3))
+	assert.deepEqual(pixel(50, 75), [255, 0, 0])
+	assert.notDeepEqual(pixel(50, 25), [255, 0, 0])
 })
 
 test('command line writes the summary and the diff when images differ', () => {

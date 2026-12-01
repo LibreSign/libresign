@@ -50,8 +50,27 @@ export const MAX_WINDOW_DIFF_PIXELS = 16
  * @property {number} totalPixels Number of pixels in the expected image
  * @property {number|null} diffRatio Share of different pixels (0 to 1)
  * @property {number|null} maxWindowDiffPixels Most different pixels found in a single window
- * @property {Buffer|null} diffPng Visual diff, when the images were compared
+ * @property {Buffer} diffPng Visual diff. When the dimensions differ, both
+ *   images are padded with transparent pixels to the larger size, so the
+ *   missing or extra area is highlighted
  */
+
+/**
+ * Place an image on a transparent canvas of the given size.
+ *
+ * @param {PNG} png Image to pad
+ * @param {number} width Canvas width
+ * @param {number} height Canvas height
+ * @return {PNG}
+ */
+function padPng(png, width, height) {
+	if (png.width === width && png.height === height) {
+		return png
+	}
+	const padded = new PNG({ width, height })
+	PNG.bitblt(png, padded, 0, 0, png.width, png.height, 0, 0)
+	return padded
+}
 
 /**
  * Compare two PNG images.
@@ -72,6 +91,17 @@ export function comparePngBuffers(expectedBuffer, actualBuffer, {
 	const totalPixels = width * height
 
 	if (actual.width !== width || actual.height !== height) {
+		const diffWidth = Math.max(width, actual.width)
+		const diffHeight = Math.max(height, actual.height)
+		const diff = new PNG({ width: diffWidth, height: diffHeight })
+		pixelmatch(
+			padPng(expected, diffWidth, diffHeight).data,
+			padPng(actual, diffWidth, diffHeight).data,
+			diff.data,
+			diffWidth,
+			diffHeight,
+			{ threshold, includeAA: false },
+		)
 		return {
 			match: false,
 			reason: `Image dimensions differ: expected ${width}x${height}, got ${actual.width}x${actual.height}`,
@@ -81,7 +111,7 @@ export function comparePngBuffers(expectedBuffer, actualBuffer, {
 			totalPixels,
 			diffRatio: null,
 			maxWindowDiffPixels: null,
-			diffPng: null,
+			diffPng: PNG.sync.write(diff),
 		}
 	}
 
