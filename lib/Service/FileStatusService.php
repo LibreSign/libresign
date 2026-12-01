@@ -139,12 +139,12 @@ class FileStatusService {
 		}
 	}
 
-	public function update(FileEntity $file): FileEntity {
+	public function update(FileEntity $file, bool $propagateToParent = true): FileEntity {
 		$this->touchStatusChangedAt($file);
 		$this->fileMapper->update($file);
 		$this->statusCacheService->setStatus($file->getUuid(), $file->getStatus());
 
-		if ($file->hasParent()) {
+		if ($propagateToParent && $file->hasParent()) {
 			$this->propagateStatusToParent($file->getParentFileId());
 		}
 

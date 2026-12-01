@@ -166,6 +166,19 @@ class FileStatusServiceTest extends TestCase {
 		$this->service->updateFileStatusIfUpgrade($file, FileStatus::ABLE_TO_SIGN->value);
 	}
 
+	public function testChildUpdateCanDeferParentPropagation(): void {
+		$child = new FileEntity();
+		$child->setId(2);
+		$child->setUuid('child-uuid');
+		$child->setParentFileId(1);
+		$child->setStatusEnum(FileStatus::SIGNED);
+		$this->fileMapper->expects($this->once())->method('update')->with($child)->willReturn($child);
+		$this->fileMapper->expects($this->never())->method('getById');
+		$this->fileMapper->expects($this->never())->method('getChildrenFiles');
+		$this->statusCacheService->expects($this->once())->method('setStatus')->with('child-uuid', FileStatus::SIGNED->value);
+		$this->assertSame($child, $this->service->update($child, propagateToParent: false));
+	}
+
 	public function testUpdateSetsStatusChangedAt(): void {
 		$file = new FileEntity();
 		$file->setStatus(FileStatus::ABLE_TO_SIGN->value);

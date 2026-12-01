@@ -3217,8 +3217,9 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			'getEngine',
 			'validateDocMdpAllowsSignatures',
 		]);
-		$malformedReceipt = in_array($publication, ['missing-node', 'string-node', 'zero-node', 'invalid-previous-hash', 'invalid-method', 'invalid-event-flag', 'invalid-webhook-flag', 'invalid-receipt'], true);
-		$rejected = $malformedReceipt || in_array($publication, ['corrupt', 'untracked', 'earlier', 'reverted', 'wrong-node'], true);
+		$malformedReceipt = in_array($publication, ['missing-node', 'string-node', 'zero-node', 'invalid-previous-hash', 'invalid-method', 'invalid-event-flag', 'invalid-webhook-flag', 'invalid-receipt', 'null-receipt'], true);
+		$rejected = $malformedReceipt || in_array($publication, ['corrupt', 'untracked', 'earlier', 'reverted', 'wrong-node', 'legacy-no-node', 'legacy-corrupt', 'legacy-untracked', 'legacy-earlier'], true);
+		$legacy = in_array($publication, ['complete', 'legacy-no-node', 'legacy-stale-hash', 'legacy-stale-status', 'legacy-corrupt', 'legacy-superseded', 'legacy-untracked', 'legacy-earlier'], true);
 
 		$envelope = new File();
 		$envelope->setId(1);
@@ -3234,10 +3235,16 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$firstFile->setUserId('owner');
 		$previousHash = hash('sha256', 'first signed content');
 		$firstFile->setStatusEnum(FileStatus::PARTIAL_SIGNED);
-		if ($publication !== 'missing') {
+		if (!in_array($publication, ['missing', 'legacy-no-node'], true)) {
 			$firstFile->setSignedNodeId(102);
 			$firstFile->setSignedHash($previousHash);
 		} else {
+			$firstFile->setStatusEnum(FileStatus::ABLE_TO_SIGN);
+		}
+		if ($publication === 'legacy-stale-hash') {
+			$firstFile->setSignedHash(hash('sha256', 'old content'));
+		}
+		if ($publication === 'legacy-stale-status') {
 			$firstFile->setStatusEnum(FileStatus::ABLE_TO_SIGN);
 		}
 		$firstRequest = new SignRequest();
@@ -3247,7 +3254,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$firstRequest->setSigned($previousDate);
 		$firstRequest->setSignedHash($previousHash);
 		$firstRequest->setStatusEnum(SignRequestStatus::SIGNED);
-		if ($publication !== 'complete') {
+		if (!$legacy) {
 			$receipt = ['node_id' => 102, 'previous_hash' => null, 'signed_without_password' => true];
 			if ($publication === 'missing-node') {
 				unset($receipt['node_id']);
@@ -3271,7 +3278,11 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				$receipt['webhook_dispatched'] = true;
 			}
 			$firstRequest->setMetadata([
-				'pending_signature_publication' => $publication === 'invalid-receipt' ? 'invalid' : $receipt,
+				'pending_signature_publication' => match ($publication) {
+					'invalid-receipt' => 'invalid',
+					'null-receipt' => null,
+					default => $receipt,
+				},
 				'certificate_info' => ['serialNumber' => 'original-serial'],
 				'retained' => true,
 			]);
@@ -3283,11 +3294,11 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$otherRequest->setFileId(2);
 		$latestHash = $previousHash;
 		$firstContent = 'first signed content';
-		if (in_array($publication, ['superseded', 'untracked', 'earlier', 'reverted'], true)) {
+		if (in_array($publication, ['superseded', 'untracked', 'earlier', 'reverted', 'legacy-superseded', 'legacy-untracked', 'legacy-earlier'], true)) {
 			$firstContent = 'later signed content';
 			$latestHash = hash('sha256', $firstContent);
-			if ($publication !== 'untracked') {
-				$otherRequest->setSigned(new DateTime($publication === 'earlier' ? '2026-01-01T09:30:00Z' : '2026-01-01T10:30:00Z'));
+			if (!in_array($publication, ['untracked', 'legacy-untracked'], true)) {
+				$otherRequest->setSigned(new DateTime(in_array($publication, ['earlier', 'legacy-earlier'], true) ? '2026-01-01T09:30:00Z' : '2026-01-01T10:30:00Z'));
 				$otherRequest->setSignedHash($latestHash);
 				$otherRequest->setStatusEnum(SignRequestStatus::SIGNED);
 			}
@@ -3297,7 +3308,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		if ($publication === 'wrong-node') {
 			$firstFile->setSignedNodeId(999);
 		}
-		if ($publication === 'corrupt') {
+		if (in_array($publication, ['corrupt', 'legacy-corrupt'], true)) {
 			$firstContent = 'unexpected bytes';
 		}
 
@@ -3306,7 +3317,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$owner = $this->createMock(\OCP\IUser::class);
 		$owner->method('getUID')->willReturn('owner');
 		$firstNode->method('getOwner')->willReturn($owner);
-		$this->folderService->expects(($publication === 'complete' || $malformedReceipt) ? $this->never() : $this->once())
+		$this->folderService->expects(($publication === 'legacy-no-node' || $malformedReceipt) ? $this->never() : $this->once())
 			->method('getReadableNodeById')->with('owner', 102)->willReturn($firstNode);
 		$this->idDocsMapper->method('getByFileId')->willThrowException(new DoesNotExistException('Not an identity document'));
 
@@ -3341,7 +3352,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$updatedRequestIds = [];
 		$persistedRequests = [];
-		$expectedUpdates = $rejected ? [] : ($publication === 'complete' ? [30, 30, 10] : [20, 30, 30, 10]);
+		$expectedUpdates = $rejected ? [] : ($legacy ? [30, 30, 10] : [20, 30, 30, 10]);
 		$this->signRequestMapper->expects($this->exactly(count($expectedUpdates)))->method('update')
 			->willReturnCallback(function (SignRequest $request) use (&$updatedRequestIds, &$persistedRequests): SignRequest {
 				$updatedRequestIds[] = $request->getId();
@@ -3349,12 +3360,13 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				return $request;
 			});
 		$expectedFiles = $rejected ? [] : match ($publication) {
-			'complete', 'superseded' => [$secondFile],
+			'complete', 'superseded', 'legacy-superseded' => [$secondFile],
 			default => [$firstFile, $secondFile],
 		};
 		$updatedFiles = [];
 		$this->fileStatusService->expects($this->exactly(count($expectedFiles)))->method('update')
-			->willReturnCallback(function (File $file) use (&$updatedFiles, &$persistedRequests, $secondFile): File {
+			->willReturnCallback(function (File $file, bool $propagateToParent) use (&$updatedFiles, &$persistedRequests, $secondFile): File {
+				$this->assertFalse($propagateToParent);
 				if ($file === $secondFile) {
 					$receipt = $persistedRequests[30]->getMetadata()['pending_signature_publication'];
 					$this->assertSame(['node_id' => 103, 'previous_hash' => null, 'signed_without_password' => false], $receipt);
@@ -3369,13 +3381,13 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->willReturnCallback(function (int $fileId, int $order) use (&$releasedFileIds, &$updatedFiles, $publication, $firstFile, $secondFile): void {
 				if ($fileId === 3) {
 					$this->assertContains($secondFile, $updatedFiles);
-				} elseif ($fileId === 2 && $publication !== 'superseded') {
+				} elseif ($fileId === 2 && !in_array($publication, ['complete', 'superseded', 'legacy-superseded'], true)) {
 					$this->assertContains($firstFile, $updatedFiles);
 				}
 				$releasedFileIds[] = $fileId;
 			});
-		$expectedLegacyIds = $rejected ? [] : (in_array($publication, ['complete', 'legacy-delivered'], true) ? [30] : [20, 30]);
-		$expectedWebhookIds = $rejected ? [] : (in_array($publication, ['complete', 'webhook-delivered'], true) ? [30] : [20, 30]);
+		$expectedLegacyIds = $rejected ? [] : (($legacy || $publication === 'legacy-delivered') ? [30] : [20, 30]);
+		$expectedWebhookIds = $rejected ? [] : (($legacy || $publication === 'webhook-delivered') ? [30] : [20, 30]);
 		$legacyIds = [];
 		$webhookIds = [];
 		$this->signedEventFactory->expects($this->exactly(count($expectedLegacyIds)))->method('make')
@@ -3398,7 +3410,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		if ($rejected) {
 			$this->expectException(\RuntimeException::class);
-			$this->expectExceptionMessage($malformedReceipt ? 'Invalid pending signature publication receipt' : 'Unable to reconcile pending signature publication');
+			$this->expectExceptionMessage($malformedReceipt ? 'Invalid pending signature publication receipt' : ($legacy ? 'Unable to reconcile legacy signature publication' : 'Unable to reconcile pending signature publication'));
 			$service->sign();
 			return;
 		}
@@ -3408,17 +3420,17 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->assertSame($expectedWebhookIds, $webhookIds);
 		$this->assertSame($expectedUpdates, $updatedRequestIds);
 		$this->assertSame($expectedFiles, $updatedFiles);
-		$this->assertSame($publication === 'complete' ? [3, 1] : [2, 3, 1], $releasedFileIds);
+		$this->assertSame([2, 3, 1], $releasedFileIds);
 		$this->assertArrayNotHasKey('pending_signature_publication', $firstRequest->getMetadata() ?? []);
 		$this->assertArrayNotHasKey('pending_signature_publication', $secondRequest->getMetadata() ?? []);
-		if ($publication !== 'complete') {
+		if (!$legacy) {
 			$this->assertTrue($firstRequest->getMetadata()['retained']);
 		}
 		$this->assertSame($previousDate, $firstRequest->getSigned());
 		$this->assertSame($previousHash, $firstRequest->getSignedHash());
 		$this->assertSame($latestHash, $firstFile->getSignedHash());
 		$this->assertSame(102, $firstFile->getSignedNodeId());
-		if ($publication === 'superseded') {
+		if (in_array($publication, ['superseded', 'legacy-superseded'], true)) {
 			$this->assertSame(FileStatus::SIGNED, $firstFile->getStatusEnum());
 			$this->assertSame($latestHash, $otherRequest->getSignedHash());
 		} else {
@@ -3463,7 +3475,8 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->signingCoordinatorService->method('shouldUseParallelProcessing')->willReturn(false);
 		$this->envelopeStatusDeterminer->method('determineStatus')->willReturn(FileStatus::SIGNED->value);
 		$this->fileMapper->method('update')->willReturnArgument(0);
-		$this->fileStatusService->expects($this->exactly(2))->method('update')->willReturnArgument(0);
+		$this->fileStatusService->expects($this->exactly(2))->method('update')->with($child, false)->willReturnArgument(0);
+		$this->fileStatusService->expects($this->never())->method('propagateStatusToParent');
 		$this->sequentialSigningService->method('setFile')->willReturnSelf();
 
 		$retrying = false;
@@ -3517,6 +3530,8 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->assertTrue($receipt['signed_without_password']);
 		$this->assertSame(hash('sha256', 'signed bytes'), $persisted[20]->getSignedHash());
 		$this->assertSame(102, $child->getSignedNodeId());
+		$this->assertSame(FileStatus::ABLE_TO_SIGN, $envelope->getStatusEnum());
+		$this->assertNull($envelopeRequest->getSigned());
 
 		// Simulate reloading the durable receipt with a different request signing mode.
 		$childRequest->setMetadata($persisted[20]->getMetadata());
@@ -3526,6 +3541,8 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->assertArrayNotHasKey('pending_signature_publication', $persisted[20]->getMetadata());
 		$this->assertSame($signedDate, $persisted[20]->getSigned());
+		$this->assertSame($signedDate, $persisted[10]->getSigned());
+		$this->assertSame(FileStatus::SIGNED, $envelope->getStatusEnum());
 		$this->assertSame(hash('sha256', 'signed bytes'), $persisted[20]->getSignedHash());
 		$this->assertSame($failure === 'legacy' ? 2 : 1, $legacyAttempts);
 		$this->assertSame($failure === 'webhook' ? 2 : 1, $webhookAttempts);
@@ -3559,6 +3576,14 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			'nonboolean legacy dispatch flag' => ['invalid-event-flag'],
 			'nonboolean webhook dispatch flag' => ['invalid-webhook-flag'],
 			'receipt is not an array' => ['invalid-receipt'],
+			'null receipt is invalid' => ['null-receipt'],
+			'old signature has no signed node' => ['legacy-no-node'],
+			'old signature has a stale published hash' => ['legacy-stale-hash'],
+			'old signature has a stale file status' => ['legacy-stale-status'],
+			'old signature has corrupt bytes' => ['legacy-corrupt'],
+			'old signature superseded by a confirmed later signature' => ['legacy-superseded'],
+			'old signature has an untracked current hash' => ['legacy-untracked'],
+			'old signature has an earlier signer hash' => ['legacy-earlier'],
 		];
 	}
 }
