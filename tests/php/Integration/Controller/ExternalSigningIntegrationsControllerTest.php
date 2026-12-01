@@ -98,15 +98,15 @@ final class ExternalSigningIntegrationsControllerTest extends \OCA\Libresign\Tes
 		$createA = $this->controller->create(
 			'csc-v1', 'Scoped Client A', ['baseUrl' => 'https://example.org'], [], 'group', 'client-a',
 		);
+		self::assertSame(Http::STATUS_CREATED, $createA->getStatus());
+		$this->created[] = $createA->getData()['id'];
 		$createB = $this->controller->create(
 			'csc-v1', 'Scoped Client B', ['baseUrl' => 'https://example.org'], [], 'group', 'client-b',
 		);
-		self::assertSame(Http::STATUS_CREATED, $createA->getStatus());
 		self::assertSame(Http::STATUS_CREATED, $createB->getStatus());
+		$this->created[] = $createB->getData()['id'];
 		$createdA = $administration->get($createA->getData()['id']);
 		$createdB = $administration->get($createB->getData()['id']);
-		$this->created[] = $createdA->id;
-		$this->created[] = $createdB->id;
 
 		$actor = $this->createMock(IUser::class);
 		$actor->method('getUID')->willReturn('subadmin-a');
