@@ -2429,6 +2429,56 @@
                     }
                 }
             },
+            "SessionElement": {
+                "type": "object",
+                "required": [
+                    "type",
+                    "file",
+                    "starred",
+                    "createdAt"
+                ],
+                "properties": {
+                    "type": {
+                        "type": "string"
+                    },
+                    "file": {
+                        "type": "object",
+                        "required": [
+                            "url",
+                            "nodeId"
+                        ],
+                        "properties": {
+                            "url": {
+                                "type": "string"
+                            },
+                            "nodeId": {
+                                "type": "integer",
+                                "format": "int64"
+                            }
+                        }
+                    },
+                    "starred": {
+                        "type": "boolean"
+                    },
+                    "createdAt": {
+                        "type": "string"
+                    }
+                }
+            },
+            "SessionElementsResponse": {
+                "type": "object",
+                "required": [
+                    "elements"
+                ],
+                "properties": {
+                    "elements": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SessionElement"
+                        }
+                    }
+                }
+            },
             "Settings": {
                 "type": "object",
                 "required": [
@@ -3155,7 +3205,14 @@
                     "elements": {
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/UserElement"
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/UserElement"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/SessionElement"
+                                }
+                            ]
                         }
                     },
                     "message": {
@@ -3172,7 +3229,14 @@
                     "elements": {
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/UserElement"
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/UserElement"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/SessionElement"
+                                }
+                            ]
                         }
                     }
                 }
@@ -14051,7 +14115,7 @@
                                                     "$ref": "#/components/schemas/OCSMeta"
                                                 },
                                                 "data": {
-                                                    "$ref": "#/components/schemas/UserElementsResponse"
+                                                    "$ref": "#/components/schemas/SessionElementsResponse"
                                                 }
                                             }
                                         }

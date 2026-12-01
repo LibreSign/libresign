@@ -16,6 +16,7 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Files\File;
 use OCP\Files\Folder;
+use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\Http\Client\IClientService;
 use OCP\IL10N;
@@ -25,6 +26,7 @@ use Sabre\DAV\UUIDUtil;
 
 /**
  * @psalm-import-type LibresignUserElement from ResponseDefinitions
+ * @psalm-import-type LibresignSessionElement from ResponseDefinitions
  */
 class SignerElementsService {
 	public const RENDER_MODE_DESCRIPTION_ONLY = 'DESCRIPTION_ONLY';
@@ -146,10 +148,11 @@ class SignerElementsService {
 	}
 
 	/**
-	 * @return LibresignUserElement[]
+	 * @return list<LibresignSessionElement>
 	 */
 	public function getElementsFromSessionAsArray(): array {
 		$return = [];
+		/** @var Node[] $fileList */
 		$fileList = $this->getElementsFromSession();
 		foreach ($fileList as $fileElement) {
 			[$type, $timestamp] = explode('_', pathinfo((string)$fileElement->getName(), PATHINFO_FILENAME));
