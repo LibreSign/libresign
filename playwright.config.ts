@@ -6,6 +6,12 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const isCI = !!process.env.CI
+const managedServer = process.env.PLAYWRIGHT_MANAGED_SERVER === '1'
+const managedPort = process.env.NEXTCLOUD_PORT ?? '8042'
+
+if (managedServer) {
+	process.env.PLAYWRIGHT_BASE_URL = 'http://localhost:' + managedPort
+}
 const forceFastFail = process.env.PLAYWRIGHT_FAST_FAIL === '1'
 const isDevelopmentFastFail = forceFastFail || (!isCI && process.env.PLAYWRIGHT_FAST_FAIL !== '0')
 
@@ -14,6 +20,20 @@ const isDevelopmentFastFail = forceFastFail || (!isCI && process.env.PLAYWRIGHT_
  */
 export default defineConfig({
 	testDir: './playwright/e2e',
+
+	// The legacy workflow remains the control for the PoC (#8727).
+	// Do not use a port-only readiness check: occ setup runs after HTTP starts.
+	webServer: managedServer
+? {
+		command: 'node playwright/start-nextcloud-server.mjs',
+		stdout: 'pipe',
+		stderr: 'pipe',
+		wait: { stdout: /LibreSign Nextcloud container ready for Playwright/ },
+		timeout: 600_000,
+		reuseExistingServer: false,
+		gracefulShutdown: { signal: 'SIGTERM', timeout: 30_000 },
+	}
+: undefined,
 
 	/* Run tests in files in parallel */
 	fullyParallel: true,
@@ -24,7 +44,7 @@ export default defineConfig({
 	/* Opt out of parallel tests on CI. */
 	workers: isCI ? 1 : undefined,
 	/* Reporter to use. See https://playwright.dev/docs/test-reporters */
-	reporter: isCI ? [['list'], ['github']] : 'list',
+	reporter: isCI ? (managedServer ? [['list'], ['github'], ['blob']] : [['list'], ['github']]) : 'list',
 	/* Keep CI stable but allow fast-fail debugging locally via PLAYWRIGHT_FAST_FAIL=1. */
 	timeout: isDevelopmentFastFail ? 30000 : 60000,
 
