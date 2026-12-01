@@ -48,16 +48,23 @@ async function getPaths() {
 	return { architecture, target: 'data/appdata_' + instanceId + '/libresign/' + architecture }
 }
 
+// Run inside the test container, as its runtime user. An incomplete
+// entry is a cache miss before any payload or manifest is copied.
+export const binaryCacheProbe = [
+	'cd "$1" || exit 1',
+	'shift',
+	'for file do test -f "$file" && test ! -L "$file" || exit 1; done',
+	'for directory in payload/linux/java payload/jsignpdf payload/pdftk; do test -d "$directory" && test ! -L "$directory" || exit 1; done',
+	'set -- payload/linux/java/jdk-*-jre/bin/java',
+	'test "$#" -eq 1 && test -f "$1" && test ! -L "$1" && test -x "$1"',
+].join('\n')
+
 export async function restoreBinaryCache() {
 	const { architecture, target } = await getPaths()
 	const cache = 'libresign-binary-cache'
 	const manifestNames = ['linux-java', 'jsignpdf', 'pdftk'].map((resource) => 'install-' + architecture + '-' + resource + '.json')
 	const files = ['complete', 'root.crt', ...manifestNames]
-	const probe = await runExec(['sh', '-ec', [
-		'cd libresign-binary-cache',
-		'for file do test -f "$file" && test ! -L "$file"; done',
-		'test -d payload/linux/java && test -d payload/jsignpdf && test -d payload/pdftk',
-	].join('\n'), 'sh', ...files], { failOnError: false })
+	const probe = await runExec(['sh', '-ec', binaryCacheProbe, 'sh', cache, ...files], { failOnError: false })
 	if (probe.exitCode !== 0) {
 		return false
 	}
