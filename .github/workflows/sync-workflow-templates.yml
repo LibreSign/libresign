@@ -153,7 +153,7 @@ jobs:
           catalog-commit: ${{ steps.catalog-revision.outputs.sha }}
 
       - name: Resolve verified bot identity for synchronized workflows
-        if: ${{ steps.sync.outputs.changed == 'true' }}
+        if: ${{ !cancelled() && steps.sync.outputs.changed == 'true' && (steps.sync.outcome == 'success' || steps.sync.outputs.blocked == 'true') }}
         id: sync-signer
         shell: bash
         env:
@@ -184,7 +184,7 @@ jobs:
           echo "email=$email" >> "$GITHUB_OUTPUT"
 
       - name: Create Pull Request
-        if: ${{ steps.sync.outputs.changed == 'true' }}
+        if: ${{ !cancelled() && steps.sync-signer.outcome == 'success' }}
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
           token: ${{ steps.auth-token.outputs.token }}
@@ -196,7 +196,7 @@ jobs:
           sign-commits: true
           branch: 'automated/noid/${{ matrix.branches }}-update-workflows'
           title: '[${{ matrix.branches }}] ci(actions): Update workflow templates from organization template repository'
-          draft: ${{ steps.sync.outputs.patch_failed == 'true' }}
+          draft: ${{ steps.sync.outputs.blocked == 'true' && 'always-true' || 'false' }}
           add-paths: .github/workflows/*.yml,.github/actions-lock.txt
           body: |
             Automated update of workflow templates from [LibreCodeCoop/.github](https://github.com/LibreCodeCoop/.github)

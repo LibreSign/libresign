@@ -15,4 +15,4 @@
 {"workflow":"npm-audit-fix.yml","sha256":"e122e78371daf2cbc302c18eeeec4846066b0e6a4e2636ea12732ba3ef211973","catalog_commit":"53615d6a5d5ab75254f0e4c8eb321e9cf1f27d96"}
 {"workflow":"openapi.yml","sha256":"fbad4ed3a459b507b7a35425d1916fdeac8cab70d0c8ca2af4fd19226436501e","catalog_commit":"53615d6a5d5ab75254f0e4c8eb321e9cf1f27d96"}
 {"workflow":"reuse.yml","sha256":"f563735e1a573cca3acb2975321ee760e5d52cb6ca64bfcc11a5da4ae0f9bf73","catalog_commit":"53615d6a5d5ab75254f0e4c8eb321e9cf1f27d96"}
-{"workflow":"sync-workflow-templates.yml","sha256":"9d749b928e3c372955ae3caf9c6316abb7c57b327c0ac7a165a95b5ef0d5c74e","catalog_commit":"2ef7ac8b8056eeadf14aaa840b77f6f27c729ddd"}
+{"workflow":"sync-workflow-templates.yml","sha256":"f0490b0bbc98ace569c871a4d58bf787c84d03b7af12a20fdef2637cfe0d11bf","catalog_commit":"bb89cf9101eaffb25cc3af5bfb861aa3b83fafc0"}
