@@ -13,6 +13,7 @@ use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest as SignRequestEntity;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Service\IdDoc\IdDocApprovalGuard;
 use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCA\Libresign\Service\SignRequest\ProgressService;
 use OCP\IUser;
@@ -32,12 +33,14 @@ class SignJobCoordinator {
 		private SignRequestErrorReporter $signRequestErrorReporter,
 		private LoggerInterface $logger,
 		private FileService $fileService,
+		private IdDocApprovalGuard $idDocApprovalGuard,
 	) {
 	}
 
 	public function runSignFile(array $argument): bool {
 		$file = null;
 		$signRequest = null;
+		$signingStarted = false;
 		try {
 			if (empty($argument)) {
 				throw new \InvalidArgumentException('SignFileJob: Cannot proceed with empty arguments');
@@ -48,9 +51,13 @@ class SignJobCoordinator {
 			$this->progressService->clearSignRequestError($signRequest->getUuid());
 			$this->hydrateSignService($argument, $file, $signRequest);
 
-			$this->signFileService->sign();
+			$signingStarted = true;
+			$this->signFileService->sign(true);
 			return true;
 		} catch (\Exception $e) {
+			if (!$signingStarted && $file !== null && $signRequest !== null) {
+				$this->releaseBeforeSigning($file, $signRequest);
+			}
 			$this->signRequestErrorReporter->error('SignFileJob failed', [
 				'exception' => $e,
 				'fileId' => $file?->getId() ?? ($argument['fileId'] ?? null),
@@ -68,6 +75,7 @@ class SignJobCoordinator {
 		$signRequestId = $argument['signRequestId'] ?? null;
 		$file = null;
 		$signRequest = null;
+		$signingStarted = false;
 
 		try {
 			if (empty($argument)) {
@@ -79,11 +87,17 @@ class SignJobCoordinator {
 			$this->progressService->clearSignRequestError($signRequest->getUuid());
 			$this->hydrateSignService($argument, $file, $signRequest);
 
-			$this->markInProgress($file);
+			if (!$this->idDocApprovalGuard->isIdentificationDocument($file)) {
+				$this->markInProgress($file);
+			}
 
+			$signingStarted = true;
 			$this->signFileService->signSingleFile($file, $signRequest);
 			return true;
 		} catch (\Exception $e) {
+			if (!$signingStarted && $file !== null && $signRequest !== null) {
+				$this->releaseBeforeSigning($file, $signRequest);
+			}
 			$this->signRequestErrorReporter->error('SignSingleFileJob failed for file {fileId}', [
 				'exception' => $e,
 				'fileId' => $file?->getId() ?? ($argument['fileId'] ?? null),
@@ -187,6 +201,14 @@ class SignJobCoordinator {
 
 		$file->setStatusEnum(FileStatus::SIGNING_IN_PROGRESS);
 		$this->fileService->update($file);
+	}
+
+	private function releaseBeforeSigning(FileEntity $file, SignRequestEntity $request): void {
+		try {
+			$this->idDocApprovalGuard->releaseQueuedBeforeSigning($file, $request);
+		} catch (\Exception $e) {
+			$this->logger->warning('Unable to release identification document approval after worker preparation failed', ['exception' => $e]);
+		}
 	}
 
 	/** Also clean credentials for jobs safely skipped by the recovery guard. */

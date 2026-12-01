@@ -131,9 +131,9 @@ async function getFooterEditorContext(scope: Locator): Promise<{
 
 async function replaceCodeMirrorContent(editorField: Locator, value: string): Promise<void> {
 	await editorField.click()
-	await editorField.selectText()
+	await editorField.press('ControlOrMeta+a')
 	await editorField.page().keyboard.insertText(value)
-	await expect(editorField).toHaveText(value)
+	await expect.poll(async () => (await editorField.locator('.cm-line').allTextContents()).join('\n')).toBe(value)
 }
 
 async function saveRule(ruleDialog: Locator): Promise<{ request: Request, response: Response }> {

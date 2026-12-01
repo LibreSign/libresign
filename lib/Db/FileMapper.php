@@ -97,6 +97,18 @@ class FileMapper extends CachedQBMapper {
 		return $this->findEntity($qb);
 	}
 
+	/** Lock the file for an identity-document decision inside an existing transaction. */
+	public function lockForIdDocDecision(int $id): File {
+		if ($this->db->getDatabaseProvider() === IDBConnection::PLATFORM_SQLITE) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update($this->getTableName())
+				->set('status', 'status')
+				->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
+			$qb->executeStatement();
+		}
+		return $this->getByIdForUpdate($id);
+	}
+
 	/**
 	 * Return LibreSign file by ID
 	 *

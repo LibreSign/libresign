@@ -155,6 +155,9 @@ class SignerElementsService {
 		/** @var Node[] $fileList */
 		$fileList = $this->getElementsFromSession();
 		foreach ($fileList as $fileElement) {
+			if (!$fileElement instanceof File) {
+				continue;
+			}
 			[$type, $timestamp] = explode('_', pathinfo((string)$fileElement->getName(), PATHINFO_FILENAME));
 			$return[] = [
 				'type' => $type,

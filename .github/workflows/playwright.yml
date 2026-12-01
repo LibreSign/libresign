@@ -177,7 +177,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .cache/libresign-binaries
-          key: ${{ runner.os }}-libresign-binaries-${{ hashFiles(format('apps/{0}/appinfo/install-*.json', env.APP_NAME), format('apps/{0}/lib/Service/Install/InstallService.php', env.APP_NAME)) }}
+          key: ${{ runner.os }}-libresign-binaries-${{ hashFiles(format('apps/{0}/appinfo/install-*.json', env.APP_NAME), format('apps/{0}/lib/Service/Install/InstallService.php', env.APP_NAME), format('apps/{0}/lib/Service/Install/DependencyReleaseChecksums.php', env.APP_NAME)) }}
           restore-keys: |
             ${{ runner.os }}-libresign-binaries-
 

@@ -110,6 +110,35 @@ class JavaSetupCheckTest extends TestCase {
 		$this->assertStringContainsString('Java binary not found', $result->getDescription());
 	}
 
+	private static function javaVersionBanner(): string {
+		return 'openjdk version "' . explode('+', InstallService::JAVA_URL_PATH_NAME)[0] . '" 2025-07-15 LTS';
+	}
+
+	private static function javaVersionOutput(): array {
+		return [
+			self::javaVersionBanner(),
+			'OpenJDK Runtime Environment Temurin-' . InstallService::JAVA_URL_PATH_NAME . ' (build ' . InstallService::JAVA_URL_PATH_NAME . '-LTS)',
+		];
+	}
+
+	public function testJavaVersionBuildMustMatchThePinnedRelease(): void {
+		$javaPath = '/fake/java';
+		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
+		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
+		FileSystemMock::$files[$javaPath] = true;
+		$wrongBuild = explode('+', InstallService::JAVA_URL_PATH_NAME)[0] . '+9999';
+		ExecMock::$commands[$javaPath . ' -version 2>&1'] = [
+			'output' => [self::javaVersionBanner(), 'OpenJDK Runtime Environment Temurin-' . $wrongBuild . ' (build ' . $wrongBuild . '-LTS)'],
+			'result_code' => 0,
+		];
+		$this->signSetupService->method('verify')->willReturn([]);
+		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+		$result = $this->getInstance()->run();
+		$this->assertSame('error', $result->getSeverity());
+		$this->assertStringContainsString($wrongBuild, $result->getDescription());
+		$this->assertStringContainsString(InstallService::JAVA_URL_PATH_NAME, $result->getDescription());
+	}
+
 	public function testJavaVersionInvalid(): void {
 		$javaPath = '/fake/java';
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
@@ -143,7 +172,7 @@ class JavaSetupCheckTest extends TestCase {
 		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
 		FileSystemMock::$files[$javaPath] = true;
 		ExecMock::$commands[$javaPath . ' -version 2>&1'] = [
-			'output' => [InstallService::JAVA_VERSION],
+			'output' => self::javaVersionOutput(),
 			'result_code' => 0
 		];
 		ExecMock::$commands[$javaPath . ' -XshowSettings:properties -version 2>&1'] = [
@@ -161,7 +190,7 @@ class JavaSetupCheckTest extends TestCase {
 		$result = $instance->run();
 
 		$this->assertEquals('success', $result->getSeverity());
-		$this->assertStringContainsString('Java version: ' . InstallService::JAVA_VERSION, $result->getDescription());
+		$this->assertStringContainsString('Java version: ' . self::javaVersionBanner(), $result->getDescription());
 		$this->assertStringContainsString('Java binary: ' . $javaPath, $result->getDescription());
 	}
 
@@ -250,7 +279,7 @@ class JavaSetupCheckTest extends TestCase {
 		$this->signSetupService->method('verify')->willReturn([]);
 
 		ExecMock::$commands[$javaPath . ' -version 2>&1'] = [
-			'output' => [InstallService::JAVA_VERSION],
+			'output' => self::javaVersionOutput(),
 			'result_code' => 0
 		];
 
@@ -279,7 +308,7 @@ class JavaSetupCheckTest extends TestCase {
 		$this->signSetupService->method('verify')->willReturn([]);
 
 		ExecMock::$commands[$javaPath . ' -version 2>&1'] = [
-			'output' => [InstallService::JAVA_VERSION],
+			'output' => self::javaVersionOutput(),
 			'result_code' => 0
 		];
 
@@ -363,7 +392,7 @@ class JavaSetupCheckTest extends TestCase {
 			->willReturn($verifyResult);
 
 		ExecMock::$commands[$javaPath . ' -version 2>&1'] = [
-			'output' => [InstallService::JAVA_VERSION],
+			'output' => self::javaVersionOutput(),
 			'result_code' => 0
 		];
 		ExecMock::$commands[$javaPath . ' -XshowSettings:properties -version 2>&1'] = [
@@ -388,7 +417,7 @@ class JavaSetupCheckTest extends TestCase {
 
 		FileSystemMock::$files[$javaPath] = true;
 		ExecMock::$commands[$javaPath . ' -version 2>&1'] = [
-			'output' => [InstallService::JAVA_VERSION],
+			'output' => self::javaVersionOutput(),
 			'result_code' => 0,
 		];
 		ExecMock::$commands[$javaPath . ' -XshowSettings:properties -version 2>&1'] = [
@@ -418,7 +447,7 @@ class JavaSetupCheckTest extends TestCase {
 
 		FileSystemMock::$files[$javaPath] = true;
 		ExecMock::$commands[$javaPath . ' -version 2>&1'] = [
-			'output' => [InstallService::JAVA_VERSION],
+			'output' => self::javaVersionOutput(),
 			'result_code' => 0,
 		];
 		ExecMock::$commands[$javaPath . ' -XshowSettings:properties -version 2>&1'] = [
