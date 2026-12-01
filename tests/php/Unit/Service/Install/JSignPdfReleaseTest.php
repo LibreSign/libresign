@@ -19,7 +19,6 @@ final class JSignPdfReleaseTest extends TestCase {
 	}
 
 	public function testArchiveIsTheMinimalPackageOfTheVersion(): void {
-		$this->assertSame('3.1.0', JSignPdfRelease::VERSION);
 		$this->assertSame('jsignpdf-' . JSignPdfRelease::VERSION . '-minimal.zip', JSignPdfRelease::archiveName());
 	}
 

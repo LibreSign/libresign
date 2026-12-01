@@ -18,7 +18,7 @@ namespace OCA\Libresign\Service\Install;
  * extracted directory instead of a jar file.
  */
 final class JSignPdfRelease {
-	public const VERSION = '3.1.0';
+	public const VERSION = DependencyReleaseChecksums::JSIGNPDF_VERSION;
 	private const RELEASES_URL = 'https://github.com/intoolswetrust/jsignpdf/releases/download/';
 
 	public static function archiveName(): string {

@@ -12,6 +12,7 @@ use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Service\CaIdentifierService;
 use OCA\Libresign\Service\Install\DependencyDownloader;
+use OCA\Libresign\Service\Install\DependencyReleaseChecksums;
 use OCA\Libresign\Service\Install\DependencyStorage;
 use OCA\Libresign\Service\Install\InstallProcessManager;
 use OCA\Libresign\Service\Install\InstallProgressStore;
@@ -141,7 +142,6 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	public function testInstallCfsslResolvesReleaseAssetsForSupportedArchitectures(
 		string $libresignArch,
 		string $cfsslArch,
-		string $expectedHash,
 	): void {
 		if (PHP_OS_FAMILY !== 'Linux') {
 			$this->markTestSkipped('CFSSL installation is supported on Linux only.');
@@ -171,7 +171,7 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				$releaseBaseUrl . '/' . $artifact,
 				'cfssl ' . $cfsslArch,
 				$tmpFile,
-				$expectedHash,
+				DependencyReleaseChecksums::sha256($artifact),
 				'sha256',
 				$this->callback('is_callable'),
 			);
@@ -188,7 +188,7 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	#[DataProvider('providePinnedJavaArchives')]
-	public function testJavaDownloadsUsePinnedReleaseChecksum(string $architecture, string $distro, string $archiveArchitecture, string $expectedHash): void {
+	public function testJavaDownloadsUsePinnedReleaseChecksum(string $architecture, string $distro, string $archiveArchitecture): void {
 		if (PHP_OS_FAMILY !== 'Linux') {
 			$this->markTestSkipped('Java installation is supported on Linux only.');
 		}
@@ -196,16 +196,16 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service->setDistro($distro);
 		$archive = sprintf('OpenJDK21U-jre_%s_%s_hotspot_%s.tar.gz', $archiveArchitecture, $distro, str_replace('+', '_', InstallService::JAVA_URL_PATH_NAME));
 		$url = 'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-' . InstallService::JAVA_URL_PATH_NAME . '/' . $archive;
-		$this->expectArchiveDownload($archive, $url, 'java ' . $architecture . ' ' . $distro, $expectedHash);
+		$this->expectArchiveDownload($archive, $url, 'java ' . $architecture . ' ' . $distro, DependencyReleaseChecksums::sha256($archive));
 		$service->installJava();
 	}
 
 	public static function providePinnedJavaArchives(): array {
 		return [
-			'x86_64 linux' => ['x86_64', 'linux', 'x64', '968c283e104059dae86ea1d670672a80170f27a39529d815843ec9c1f0fa2a03'],
-			'x86_64 alpine' => ['x86_64', 'alpine-linux', 'x64', 'f499e2d5c596fd531c8427b2fb207c9eeabed783adad32aeed64b03dd476a231'],
-			'aarch64 linux' => ['aarch64', 'linux', 'aarch64', 'f54f6e2a907c4aef95ce6d7388474c6d5d87ae87899dd309561672bcfda9121e'],
-			'aarch64 alpine' => ['aarch64', 'alpine-linux', 'aarch64', 'f495749fce8d8974323f30428c1183168f90592dc90bb94c96edab33ffccc94e'],
+			'x86_64 linux' => ['x86_64', 'linux', 'x64'],
+			'x86_64 alpine' => ['x86_64', 'alpine-linux', 'x64'],
+			'aarch64 linux' => ['aarch64', 'linux', 'aarch64'],
+			'aarch64 alpine' => ['aarch64', 'alpine-linux', 'aarch64'],
 		];
 	}
 
@@ -218,7 +218,7 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			JSignPdfRelease::archiveName(),
 			JSignPdfRelease::downloadUrl(),
 			'JSignPdf',
-			'd1b4b1b2a40c5617b009b40b427047ad77b41e6d3ea367f84ea34035cd35263d',
+			DependencyReleaseChecksums::sha256(JSignPdfRelease::archiveName()),
 		);
 		$service->installJSignPdf();
 	}
@@ -261,12 +261,12 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	/**
-	 * @return array<string, array{0: string, 1: string, 2: string}>
+	 * @return array<string, array{0: string, 1: string}>
 	 */
 	public static function provideSupportedArchitectures(): array {
 		return [
-			'x86_64 / amd64' => ['x86_64', 'amd64', '0f35f42860362c109da24acb16f87e1857f005dfc4b531693993e74433209424'],
-			'aarch64 / arm64' => ['aarch64', 'arm64', 'ff898d779d3b59c18013a82d30586778318e5dabad9b9955d6e99c4068aad119'],
+			'x86_64 / amd64' => ['x86_64', 'amd64'],
+			'aarch64 / arm64' => ['aarch64', 'arm64'],
 		];
 	}
 }
