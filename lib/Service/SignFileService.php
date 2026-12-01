@@ -691,9 +691,8 @@ class SignFileService {
 			} else {
 				$this->updateSignRequest($hash);
 				$this->updateLibreSignFile($this->libreSignFile, $signedFile->getId(), $hash);
+				$this->dispatchSignedEvent();
 			}
-
-			$this->dispatchSignedEvent();
 		}
 
 		if ($envelopeContext['envelope'] instanceof FileEntity) {
@@ -906,12 +905,13 @@ class SignFileService {
 		$metadata[self::PENDING_SIGNATURE_PUBLICATION] = [
 			'node_id' => $nodeId,
 			'previous_hash' => $this->libreSignFile->getSignedHash(),
+			'signed_without_password' => $this->signWithoutPassword,
 		];
 		$this->signRequest->setMetadata($metadata);
 		$this->updateSignRequest($hash, deferCompletion: true);
 
 		$this->updateLibreSignFile($this->libreSignFile, $nodeId, $hash);
-		$this->finishChildPublication();
+		$this->finishChildPublication($signedFile);
 	}
 
 	private function resumeChildPublication(): void {
@@ -923,11 +923,17 @@ class SignFileService {
 			return;
 		}
 
+		if (!is_array($receipt)) {
+			throw new RuntimeException('Invalid pending signature publication receipt');
+		}
 		$nodeId = $receipt['node_id'] ?? null;
 		$previousHash = $receipt['previous_hash'] ?? null;
 		$hash = $this->signRequest->getSignedHash();
 		if (!is_int($nodeId) || $nodeId <= 0 || !$hash
-			|| ($previousHash !== null && !is_string($previousHash))) {
+			|| ($previousHash !== null && !is_string($previousHash))
+			|| !is_bool($receipt['signed_without_password'] ?? null)
+			|| !is_bool($receipt['signed_event_dispatched'] ?? false)
+			|| !is_bool($receipt['webhook_dispatched'] ?? false)) {
 			throw new RuntimeException('Invalid pending signature publication receipt');
 		}
 
@@ -944,7 +950,7 @@ class SignFileService {
 			throw new RuntimeException('Unable to reconcile pending signature publication');
 		}
 
-		$this->finishChildPublication();
+		$this->finishChildPublication($node);
 	}
 
 	private function isLaterPublishedSignature(string $hash): bool {
@@ -959,12 +965,44 @@ class SignFileService {
 		return false;
 	}
 
-	private function finishChildPublication(): void {
+	private function finishChildPublication(File $signedFile): void {
 		$this->finishSignRequest();
 		$metadata = $this->signRequest->getMetadata() ?? [];
-		unset($metadata[self::PENDING_SIGNATURE_PUBLICATION]);
-		$this->signRequest->setMetadata($metadata);
-		$this->signRequestMapper->update($this->signRequest);
+		$receipt = $metadata[self::PENDING_SIGNATURE_PUBLICATION];
+		// The retry may use different credentials. Use the original signing
+		// method and certificate, not a newly configured signing engine.
+		$signedWithoutPassword = $receipt['signed_without_password'];
+		$serialNumber = $metadata['certificate_info']['serialNumber'] ?? null;
+
+		try {
+			if (!($receipt['signed_event_dispatched'] ?? false)) {
+				$this->dispatchLegacySignedEvent(
+					$signedFile,
+					$signedWithoutPassword,
+					$signedWithoutPassword && is_string($serialNumber) ? $serialNumber : null,
+				);
+				$receipt['signed_event_dispatched'] = true;
+			}
+		} finally {
+			try {
+				// Preserve independent best-effort native webhook publication.
+				if (!($receipt['webhook_dispatched'] ?? false)) {
+					$this->webhooks->signerSigned($this->libreSignFile, $this->signRequest);
+					$receipt['webhook_dispatched'] = true;
+				}
+			} finally {
+				// A listener can fail after another listener has run. Event IDs
+				// remain stable on replay; dispatch is not an exactly-once outbox.
+				$metadata = $this->signRequest->getMetadata() ?? [];
+				if (($receipt['signed_event_dispatched'] ?? false) && ($receipt['webhook_dispatched'] ?? false)) {
+					unset($metadata[self::PENDING_SIGNATURE_PUBLICATION]);
+				} else {
+					$metadata[self::PENDING_SIGNATURE_PUBLICATION] = $receipt;
+				}
+				$this->signRequest->setMetadata($metadata);
+				$this->signRequestMapper->update($this->signRequest);
+			}
+		}
 	}
 
 	protected function updateSignRequest(string $hash, bool $deferCompletion = false): void {
@@ -1062,17 +1100,21 @@ class SignFileService {
 		}
 
 		try {
-			$event = $this->signedEventFactory->make(
-				$this->signRequest,
-				$this->libreSignFile,
-				$this->getEngine()->getInputFile(),
-				$this->signWithoutPassword,
-				$certificateSerialNumber,
-			);
-			$this->eventDispatcher->dispatchTyped($event);
+			$this->dispatchLegacySignedEvent($this->getEngine()->getInputFile(), $this->signWithoutPassword, $certificateSerialNumber);
 		} finally {
 			$this->webhooks->signerSigned($this->libreSignFile, $this->signRequest);
 		}
+	}
+
+	private function dispatchLegacySignedEvent(File $signedFile, bool $signedWithoutPassword, ?string $certificateSerialNumber): void {
+		$event = $this->signedEventFactory->make(
+			$this->signRequest,
+			$this->libreSignFile,
+			$signedFile,
+			$signedWithoutPassword,
+			$certificateSerialNumber,
+		);
+		$this->eventDispatcher->dispatchTyped($event);
 	}
 
 	protected function identifyEngine(File $file): ISignEngineHandler {
