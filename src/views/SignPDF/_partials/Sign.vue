@@ -338,6 +338,7 @@ import { getSigningRouteUuid } from '../../../utils/signRequestUuid.ts'
 import type { operations } from '../../../types/openapi/openapi'
 import type {
 	LibresignCapabilities,
+	SessionElementRecord,
 	SignatureMethodsRecord,
 	UserElementRecord,
 	VisibleElementRecord,
@@ -380,7 +381,7 @@ type LibreSignAccountMe = Omit<OpenApiAccountMe, 'settings'> & {
 		phoneNumber: string
 	}
 }
-type LibreSignUserElement = UserElementRecord
+type LibreSignUserElement = UserElementRecord | SessionElementRecord
 type LibreSignVisibleElement = VisibleElementRecord
 type OcsResponseData<T> = {
 	ocs: {
