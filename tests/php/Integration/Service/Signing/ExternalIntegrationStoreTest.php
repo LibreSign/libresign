@@ -105,7 +105,12 @@ final class ExternalIntegrationStoreTest extends \OCA\Libresign\Tests\Integratio
 		$this->assertSame([$alpha->id], array_column($this->store->listPage(0, 50, 'group', $scopeA)['items'], 'id'));
 		$this->assertSame([$beta->id], array_column($this->store->listPage(0, 50, 'group', $scopeB)['items'], 'id'));
 		$this->assertSame([$personal->id], array_column($this->store->listPage(0, 50, 'user', $scopeUser)['items'], 'id'));
-		$this->assertContains($system->id, array_column($this->store->listPage(0, 50, 'system', '')['items'], 'id'));
+		$qb = $this->db->getQueryBuilder();
+		$systemInternalId = (int)$qb->select('id')->from('libresign_signing_integration')
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($system->id)))
+			->executeQuery()->fetchOne();
+		$this->assertGreaterThan(0, $systemInternalId);
+		$this->assertSame([$system->id], array_column($this->store->listPage($systemInternalId - 1, 1, 'system', '')['items'], 'id'));
 	}
 
 	public function testPersistedSecretIsEncryptedAndRedactedFromRead(): void {
