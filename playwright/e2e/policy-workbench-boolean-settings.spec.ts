@@ -55,9 +55,9 @@ test.afterEach(async () => {
 test('boolean settings stay consistent between effective policy and admin initial state', async ({ page }) => {
 	adminContext = await createAuthenticatedRequestContext(adminUser, adminPassword)
 	const ctx = adminContext
-	originalSnapshots = Object.fromEntries(await Promise.all(booleanSettings.map(async (setting) => {
-		return [setting.policyKey, await getSystemPolicySnapshot(ctx, setting.policyKey)]
-	}))) as Partial<Record<BooleanWorkbenchSetting['policyKey'], SystemPolicySnapshot>>
+	for (const setting of booleanSettings) {
+		originalSnapshots[setting.policyKey] = await getSystemPolicySnapshot(ctx, setting.policyKey)
+	}
 
 	await login(page.request, adminUser, adminPassword)
 	await page.goto('./settings/admin/libresign')
