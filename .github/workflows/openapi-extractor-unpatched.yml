@@ -15,7 +15,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/openapi-extractor-unpatched.yml'
-      - '.patches/openapi-extractor-mixed-object.diff'
+      - '.patches/openapi-extractor-*.diff'
       - 'tests/php/openapi/**'
       - 'vendor-bin/openapi-extractor/**'
   schedule:
@@ -64,7 +64,9 @@ jobs:
           set -euo pipefail
           dir="$RUNNER_TEMP/openapi-extractor-unpatched"
           mkdir -p "$dir"
-          jq 'del(.extra) | del(.["require-dev"]["cweagans/composer-patches"]) | del(.config["allow-plugins"])' \
+          # The patched install pins a commit of the extractor main branch, so
+          # the pristine install follows the branch head instead of that pin.
+          jq 'del(.extra) | del(.["require-dev"]["cweagans/composer-patches"]) | del(.config["allow-plugins"]) | .["require-dev"]["nextcloud/openapi-extractor"] = "dev-main"' \
             vendor-bin/openapi-extractor/composer.json > "$dir/composer.json"
           composer update --working-dir="$dir" --no-interaction --no-progress --prefer-dist
           test -f "$dir/vendor/autoload.php"
