@@ -98,6 +98,7 @@ OC.L10N.register(
     "Type:" : "Tipo:",
     "Page not found" : "Paĝo ne trovita",
     "Approved" : "Aprobita",
+    "Reject" : "Rifuzi",
     "Ok" : "Bone",
     "Rename" : "Alinomi",
     "File name" : "Dosiernomo",

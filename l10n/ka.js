@@ -103,6 +103,8 @@ OC.L10N.register(
     "Revoke" : "Revoke",
     "Type:" : "Type:",
     "Page not found" : "Page not found",
+    "Reject" : "Reject",
+    "Load more" : "Load more",
     "Renamed \"{oldName}\" to \"{newName}\"" : "Renamed \"{oldName}\" to \"{newName}\"",
     "Ok" : "Ok",
     "Rename" : "Rename",
