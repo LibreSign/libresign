@@ -118,6 +118,8 @@ OC.L10N.register(
     "Revoke" : "Цуцлах",
     "Type:" : "–¢”©—Ä”©–ª:",
     "Page not found" : "Хуудас олдсонгүй",
+    "Reject" : "Татгалзах",
+    "Load more" : "Цааш ачаалах",
     "Renamed \"{oldName}\" to \"{newName}\"" : "\"{oldName}\"-г \"{newName}\" болгож нэр солисон",
     "Ok" : "–ó–∞",
     "Rename" : "–ù—ç—Ä–ª—ç–Ω—ç “Ø“Ø",
