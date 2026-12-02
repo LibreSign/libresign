@@ -12,6 +12,7 @@ namespace OCA\Libresign\Tests\Unit\Handler\SignEngine;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
+use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
 use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Handler\FooterHandler;
 use OCA\Libresign\Handler\SignEngine\JSignPdf\JSignPdfHandler;
@@ -148,7 +149,9 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	#[DataProvider('providePdfSigningEngines')]
 	public function testSignForwardsNormalizedCertificateToPdfEngine(string $engineName, string $property, string $class): void {
 		$this->appConfig->setValueString(Application::APP_ID, 'signature_engine', $engineName);
-		$this->certificateEngine->expects($this->once())
+		$certificateEngine = $this->createMock(IEngineHandler::class);
+		$this->certificateEngineFactory->method('getEngine')->willReturn($certificateEngine);
+		$certificateEngine->expects($this->once())
 			->method('readCertificate')
 			->willReturnCallback(static function (string $certificate, string $password, ?string &$normalized): array {
 				self::assertSame('legacy-pfx', $certificate);
