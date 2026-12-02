@@ -107,6 +107,8 @@ OC.L10N.register(
     "Revoke" : "Thu hồi",
     "Type:" : "Loại:",
     "Page not found" : "Trang không tìm thấy",
+    "Reject" : "Từ chối",
+    "Load more" : "Xem thêm",
     "Renamed \"{oldName}\" to \"{newName}\"" : "Đã đổi tên \"{oldName}\" thành \"{newName}\"",
     "Ok" : "Đồng ý",
     "Rename" : "Đổi tên",

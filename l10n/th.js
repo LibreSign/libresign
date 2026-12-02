@@ -86,6 +86,7 @@ OC.L10N.register(
     "Type:" : "ชนิด:",
     "Page not found" : "ไม่พบหน้า",
     "Approved" : "ได้รับการอนุมัติ",
+    "Reject" : "ปฏิเสธ",
     "Ok" : "ตกลง",
     "Rename" : "เปลี่ยนชื่อ",
     "Modified" : "แก้ไขเมื่อ",
