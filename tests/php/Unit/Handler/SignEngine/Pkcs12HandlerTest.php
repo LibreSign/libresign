@@ -14,6 +14,7 @@ use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Handler\FooterHandler;
+use OCA\Libresign\Handler\SignEngine\JSignPdf\JSignPdfHandler;
 use OCA\Libresign\Handler\SignEngine\PhpNativeHandler;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Service\CaIdentifierService;
@@ -142,6 +143,41 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$handler->sign();
 
 		$this->assertSame(DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED, $engine->getDocMdpLevel());
+	}
+
+	#[DataProvider('providePdfSigningEngines')]
+	public function testSignForwardsNormalizedCertificateToPdfEngine(string $engineName, string $property, string $class): void {
+		$this->appConfig->setValueString(Application::APP_ID, 'signature_engine', $engineName);
+		$this->certificateEngine->expects($this->once())
+			->method('readCertificate')
+			->willReturnCallback(static function (string $certificate, string $password, ?string &$normalized): array {
+				self::assertSame('legacy-pfx', $certificate);
+				self::assertSame('password', $password);
+				$normalized = 'normalized-pfx';
+				return ['subject' => ['CN' => 'Synthetic signer']];
+			});
+		$engine = $this->getMockBuilder($class)
+			->disableOriginalConstructor()
+			->onlyMethods(['getSignedContent'])
+			->getMock();
+		$engine->expects($this->once())->method('getSignedContent')->willReturnCallback(static function () use ($engine): string {
+			self::assertSame('normalized-pfx', $engine->getCertificate());
+			return 'signed';
+		});
+		$handler = $this->getHandler();
+		(new \ReflectionProperty(Pkcs12Handler::class, $property))->setValue($handler, $engine);
+		$handler->setInputFile($this->createMock(\OCP\Files\File::class))
+			->setCertificate('legacy-pfx')
+			->setPassword('password');
+		$handler->readCertificate();
+		$handler->sign();
+	}
+
+	public static function providePdfSigningEngines(): array {
+		return [
+			'JSignPdf' => ['JSignPdf', 'jSignPdfHandler', JSignPdfHandler::class],
+			'PHP native' => ['PhpNative', 'phpNativeHandler', PhpNativeHandler::class],
+		];
 	}
 
 	public function testSavePfxWhenNoPermission(): void {

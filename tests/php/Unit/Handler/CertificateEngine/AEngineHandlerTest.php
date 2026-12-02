@@ -11,11 +11,13 @@ namespace OCA\Libresign\Tests\Unit\Handler\CertificateEngine;
 
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Enum\CrlValidationStatus;
+use OCA\Libresign\Exception\InvalidPasswordException;
 use OCA\Libresign\Handler\CertificateEngine\OpenSslHandler;
 use OCA\Libresign\Service\CaIdentifierService;
 use OCA\Libresign\Service\CertificatePolicyService;
 use OCA\Libresign\Service\Crl\CrlRevocationChecker;
 use OCA\Libresign\Service\SubjectAlternativeNameService;
+use OCA\Libresign\Vendor\Symfony\Component\Process\Process;
 use OCP\Files\AppData\IAppDataFactory;
 use OCP\IAppConfig;
 use OCP\IConfig;
@@ -73,6 +75,63 @@ final class AEngineHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->subjectAlternativeNameService,
 			$this->crlRevocationChecker,
 		);
+	}
+
+	public function testReadsLegacyPkcs12WithStaleOpenSslErrors(): void {
+		$provider = new Process(['openssl', 'list', '-providers', '-provider', 'legacy']);
+		if ($provider->run() !== 0) {
+			$this->markTestSkipped('The OpenSSL CLI legacy provider is required to generate this fixture.');
+		}
+		$password = 'synthetic-pfx-password';
+		$key = openssl_pkey_new(['private_key_bits' => 2048]);
+		$authorityKey = openssl_pkey_new(['private_key_bits' => 2048]);
+		$this->assertNotFalse($key);
+		$this->assertNotFalse($authorityKey);
+		$authorityRequest = openssl_csr_new(['commonName' => 'Synthetic PKCS12 issuer'], $authorityKey);
+		$request = openssl_csr_new(['commonName' => 'Synthetic PKCS12 signer'], $key);
+		$this->assertNotFalse($authorityRequest);
+		$this->assertNotFalse($request);
+		$authority = openssl_csr_sign($authorityRequest, null, $authorityKey, 1, [], 1);
+		$this->assertNotFalse($authority);
+		$certificate = openssl_csr_sign($request, $authority, $authorityKey, 1, [], 2);
+		$this->assertNotFalse($certificate);
+		$this->assertTrue(openssl_pkey_export($key, $keyPem));
+		$this->assertTrue(openssl_x509_export($certificate, $certificatePem));
+		$this->assertTrue(openssl_x509_export($authority, $authorityPem));
+
+		$authorityFile = $this->tempManager->getTemporaryFile('.pem');
+		$this->assertNotFalse($authorityFile);
+		try {
+			file_put_contents($authorityFile, $authorityPem);
+			$export = new Process([
+				'openssl', 'pkcs12', '-export', '-legacy', '-certpbe', 'PBE-SHA1-RC2-40',
+				'-certfile', $authorityFile, '-passout', 'pass:' . $password,
+			]);
+			$export->setInput($keyPem . $certificatePem);
+			$export->mustRun();
+		} finally {
+			unlink($authorityFile);
+		}
+		$legacyPfx = $export->getOutput();
+		if (openssl_pkcs12_read($legacyPfx, $unused, $password)) {
+			$this->markTestSkipped('The current PHP OpenSSL configuration already reads RC2-40.');
+		}
+		while (openssl_error_string() !== false) {
+		}
+
+		$this->assertTrue(openssl_pkcs12_export($certificate, $modernPfx, $key, $password));
+		$this->assertFalse(openssl_pkcs12_read($modernPfx, $unused, 'incorrect'));
+		$handler = $this->getInstance();
+		$metadata = $handler->readCertificate($legacyPfx, $password, $repacked);
+		$this->assertSame('Synthetic PKCS12 signer', $metadata['subject']['CN']);
+		$this->assertNotSame($legacyPfx, $repacked);
+		$this->assertTrue(openssl_pkcs12_read($repacked, $contents, $password));
+		$this->assertSame($certificatePem, $contents['cert']);
+		$this->assertTrue(openssl_x509_check_private_key($certificate, $contents['pkey']));
+		$this->assertSame([$authorityPem], $contents['extracerts']);
+
+		$this->expectException(InvalidPasswordException::class);
+		$handler->readCertificate($legacyPfx, 'incorrect');
 	}
 
 	#[DataProvider('dataProviderEngines')]
