@@ -6,7 +6,8 @@
 	<div class="footer-template-section">
 		<p v-linkify="{ linkify: true, text: footerDescription }" class="footer-template-description" />
 		<div class="footer-template-header">
-			<NcButton variant="tertiary"
+			<NcButton
+				variant="tertiary"
 				:aria-label="showAvailableVariablesLabel"
 				@click="showVariablesDialog = true">
 				<template #icon>
@@ -14,7 +15,8 @@
 				</template>
 				{{ availableVariablesLabel }}
 			</NcButton>
-			<NcButton v-if="!isDefaultTemplate"
+			<NcButton
+				v-if="!isDefaultTemplate"
 				variant="tertiary"
 				:aria-label="resetTemplateToDefaultLabel"
 				@click="resetTemplateToDefault">
@@ -33,13 +35,15 @@
 			<h4>{{ t('libresign', 'Preview') }}</h4>
 			<div class="footer-preview__controls">
 				<div class="footer-preview__zoom-controls">
-					<NcButton :aria-label="decreaseZoomLevelLabel"
+					<NcButton
+						:aria-label="decreaseZoomLevelLabel"
 						@click="changeZoomLevel(-10)">
 						<template #icon>
 							<NcIconSvgWrapper :path="mdiMagnifyMinusOutline" :size="20" />
 						</template>
 					</NcButton>
-					<NcButton :aria-label="increaseZoomLevelLabel"
+					<NcButton
+						:aria-label="increaseZoomLevelLabel"
 						@click="changeZoomLevel(+10)">
 						<template #icon>
 							<NcIconSvgWrapper :path="mdiMagnifyPlusOutline" :size="20" />
@@ -72,7 +76,8 @@
 						:max="500"
 						:spellcheck="false"
 						@input="debouncedSaveDimensions" />
-					<NcButton v-if="hasDimensionsChanged"
+					<NcButton
+						v-if="hasDimensionsChanged"
 						:aria-label="resetDimensionsLabel"
 						variant="tertiary"
 						@click="resetDimensionsToOriginal">
@@ -86,7 +91,8 @@
 				<div v-if="loadingPreview" class="footer-preview__loading">
 					<NcLoadingIcon :size="64" />
 				</div>
-				<PDFElements ref="pdfPreview"
+				<PDFElements
+					ref="pdfPreview"
 					:key="pdfKey"
 					:init-files="pdfPreviewFile ? [pdfPreviewFile] : []"
 					:init-file-names="['preview.pdf']"
@@ -96,7 +102,8 @@
 			</div>
 		</div>
 
-		<NcDialog v-model:open="showVariablesDialog"
+		<NcDialog
+			v-model:open="showVariablesDialog"
 			:name="availableTemplateVariablesDialogTitle"
 			size="normal">
 			<div class="variables-dialog">
@@ -105,7 +112,8 @@
 					{{ t('libresign', 'Click on a variable to copy it to clipboard') }}
 				</p>
 				<div class="variables-list">
-					<NcFormBoxButton v-for="(meta, name) in templateVariables"
+					<NcFormBoxButton
+						v-for="(meta, name) in templateVariables"
 						:key="name"
 						inverted-accent
 						@click="copyToClipboard(getVariableText(name))">
@@ -234,6 +242,7 @@ const previewHeight = ref<number | string>(DEFAULT_PREVIEW_HEIGHT)
 const originalWidth = ref<number | string>(DEFAULT_PREVIEW_WIDTH)
 const originalHeight = ref<number | string>(DEFAULT_PREVIEW_HEIGHT)
 const containerHeight = ref<number | null>(null)
+let loadingTimeoutId: ReturnType<typeof setTimeout> | null = null
 const showVariablesDialog = ref(false)
 const templateVariables = ref<Record<string, TemplateVariableMeta>>({})
 const copiedVariable = ref<string | null>(null)
@@ -284,6 +293,10 @@ function copyToClipboard(text: string) {
 		copiedVariable.value = null
 	}, 2000)
 }
+
+const debouncedSaveFooterTemplate = debounce(saveFooterTemplate, 500)
+const debouncedUpdateScale = debounce(updateScale, 300)
+const debouncedSaveDimensions = debounce(saveDimensions, 500)
 
 function onTemplateChange() {
 	emit('template-changed')
@@ -354,23 +367,22 @@ function setPdfPreview(blob: Blob) {
 		pdfKey.value += 1
 
 		// Timeout to prevent infinite loading if PDFElements doesn't emit end-init
-		const loadingTimeout = setTimeout(() => {
+		loadingTimeoutId = setTimeout(() => {
 			if (loadingPreview.value) {
 				logger.warn('PDF loading timeout - forcing preview ready state')
 				loadingPreview.value = false
 				containerHeight.value = null
 			}
+			loadingTimeoutId = null
 		}, 5000)
-
-		// Store timeout ID so it can be cleared when PDF actually loads
-		;(blob as any).__loadingTimeoutId = loadingTimeout
 	})
 }
 
 function onPdfReady() {
 	// Clear the loading timeout if it exists
-	if (pdfPreviewFile.value && (pdfPreviewFile.value as any).__loadingTimeoutId !== undefined) {
-		clearTimeout((pdfPreviewFile.value as any).__loadingTimeoutId)
+	if (loadingTimeoutId !== null) {
+		clearTimeout(loadingTimeoutId)
+		loadingTimeoutId = null
 	}
 	loadingPreview.value = false
 	containerHeight.value = null
@@ -390,10 +402,6 @@ function updateScale() {
 		pdfPreview.value.scale = Number(zoomLevel.value) / 100
 	}
 }
-
-const debouncedSaveFooterTemplate = debounce(saveFooterTemplate, 500)
-const debouncedUpdateScale = debounce(updateScale, 300)
-const debouncedSaveDimensions = debounce(saveDimensions, 500)
 
 onMounted(() => {
 	axios.get(generateOcsUrl('/apps/libresign/api/v1/footer-template'))

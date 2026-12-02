@@ -65,55 +65,6 @@ class DependencyDownloader {
 		$this->verifyDownloadedFile($url, $dependencyName, $path, $hash, $hashAlgorithm);
 	}
 
-	public function fetchChecksum(string $file, string $checksumUrl): string {
-		try {
-			$response = $this->clientService->newClient()->get($checksumUrl);
-			$hashes = $response->getBody();
-		} catch (\Exception $e) {
-			$this->logger->error('Dependency checksum file download failed', [
-				'url' => $checksumUrl,
-				'file' => $file,
-				'exception' => $e,
-			]);
-			throw new LibresignException(
-				'Could not download the checksum information required to verify ' . $file . '. '
-				. 'Please check the server network, DNS and proxy configuration, then retry. '
-				. 'See the Nextcloud server log for the technical error.',
-				previous: $e,
-			);
-		}
-
-		if (!is_string($hashes) || $hashes === '') {
-			$this->logger->error('Dependency checksum file is empty', [
-				'url' => $checksumUrl,
-				'file' => $file,
-			]);
-			throw new LibresignException(
-				'The checksum information for ' . $file . ' was empty. '
-				. 'Please retry later. If the problem persists, check the Nextcloud server log before reporting it.',
-			);
-		}
-
-		$matched = preg_match(
-			'/(?<hash>[A-Fa-f0-9]+) +' . preg_quote($file, '/') . '(?:\s|$)/',
-			$hashes,
-			$matches,
-		);
-		if ($matched !== 1 || empty($matches['hash'])) {
-			$this->logger->error('Checksum entry not found for dependency artifact', [
-				'url' => $checksumUrl,
-				'file' => $file,
-			]);
-			throw new LibresignException(
-				'The checksum list does not contain an entry for ' . $file . '. '
-				. 'This usually indicates that the upstream release metadata changed or is temporarily incomplete. '
-				. 'Please retry later and check the Nextcloud server log if it persists.',
-			);
-		}
-
-		return $matches['hash'];
-	}
-
 	private function verifyDownloadedFile(
 		string $url,
 		string $dependencyName,

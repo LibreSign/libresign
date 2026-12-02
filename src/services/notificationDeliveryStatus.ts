@@ -24,9 +24,9 @@ interface WatchOptions {
 }
 
 export type NotificationSubmitResult
-	= | { kind: 'accepted' | 'not_found' | 'status_unavailable'; message?: string }
+	= | { kind: 'accepted' | 'not_found' | 'status_unavailable', message?: string }
 		| { kind: 'unconfirmed' }
-		| { kind: 'invalid_request'; error: unknown }
+		| { kind: 'invalid_request', error: unknown }
 
 type NotifySignerSuccess = operations['notify-signer']['responses'][200]['content']['application/json']
 
@@ -55,12 +55,13 @@ function sleepUnlessCanceled(ms: number, signal: AbortSignal): Promise<void> {
 		return Promise.resolve()
 	}
 	return new Promise(resolve => {
+		const pending: { timer?: ReturnType<typeof setTimeout> } = {}
 		const onDone = () => {
-			clearTimeout(timer)
+			clearTimeout(pending.timer)
 			signal.removeEventListener('abort', onDone)
 			resolve()
 		}
-		const timer = setTimeout(onDone, ms)
+		pending.timer = setTimeout(onDone, ms)
 		signal.addEventListener('abort', onDone, { once: true })
 	})
 }

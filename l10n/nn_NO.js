@@ -69,6 +69,7 @@ OC.L10N.register(
     "Actions" : "Handlingar",
     "Type:" : "Type:",
     "Page not found" : "Fann ikkje sida",
+    "Reject" : "Avvis",
     "Ok" : "Greitt",
     "Rename" : "Endra namn",
     "File name" : "Filnamn",

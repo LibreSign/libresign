@@ -1,0 +1,294 @@
+# SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Regenerates img/screenshot/request-signature.png and compares it with the
+# committed image. This workflow runs untrusted pull request code, so it only
+# has read access: screenshot-comment.yml posts the pull request comment from
+# the uploaded artifact.
+name: Screenshot check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshot-check-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      server-max: ${{ steps.versions.outputs.branches-max-list }}
+    steps:
+      - name: Checkout app
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get version matrix
+        id: versions
+        uses: nextcloud-libraries/nextcloud-version-matrix@d96fc6d3fd6cb9fc67f92d72aed808e802a5e65b # v1.3.6
+
+  changes:
+    runs-on: ubuntu-latest
+
+    outputs:
+      src: ${{ steps.changes.outputs.src }}
+
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: changes
+        continue-on-error: true
+        with:
+          filters: |
+            src:
+              - '.github/workflows/screenshot-check.yml'
+              - 'appinfo/**'
+              - 'img/screenshot/request-signature.png'
+              - 'lib/**'
+              - 'src/**'
+              - 'templates/**'
+              - 'playwright/screenshots.config.ts'
+              - 'playwright/screenshots/**'
+              - 'playwright/support/**'
+              - 'playwright.config.ts'
+              - 'scripts/compare-screenshot.mjs'
+              - 'scripts/tests/compare-screenshot.test.mjs'
+              - 'package.json'
+              - 'package-lock.json'
+
+  screenshot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    needs: [matrix, changes]
+    if: needs.changes.outputs.src != 'false'
+
+    name: Request signature screenshot
+
+    steps:
+      - name: Set app env
+        run: |
+          # Split and keep last
+          echo "APP_NAME=${GITHUB_REPOSITORY##*/}" >> "$GITHUB_ENV"
+
+      # Keep results outside the workspace: checking out the server into the
+      # workspace root deletes everything already there.
+      - name: Record pull request number
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          result_dir="$RUNNER_TEMP/screenshot-check"
+          mkdir -p "$result_dir"
+          echo "RESULT_DIR=$result_dir" >> "$GITHUB_ENV"
+          echo "$PR_NUMBER" > "$result_dir/pr-number.txt"
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            poppler-utils \
+            libgd3 \
+            libc-client2007e \
+            make
+
+      - name: Checkout server
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+          repository: nextcloud/server
+          ref: ${{ fromJson(needs.matrix.outputs.server-max)[0] }}
+
+      - name: Checkout app
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+          path: apps/${{ env.APP_NAME }}
+
+      - name: Get php version
+        id: php_versions
+        uses: nextcloud-libraries/nextcloud-version-matrix@d96fc6d3fd6cb9fc67f92d72aed808e802a5e65b # v1.3.6
+        with:
+          filename: apps/${{ env.APP_NAME }}/appinfo/info.xml
+
+      - name: Set up php ${{ steps.php_versions.outputs.php-min }}
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ steps.php_versions.outputs.php-min }}
+          extensions: bz2, ctype, curl, dom, fileinfo, gd, iconv, imap, intl, json, libxml, mbstring, openssl, pcntl, posix, session, simplexml, sqlite, pdo_sqlite, xmlreader, xmlwriter, zip, zlib
+          coverage: none
+          ini-file: development
+          # disable_functions: re-enable pcntl_* functions
+          # opcache.jit: PHP 8.3 function JIT corrupts OPcache SHM with first-class callables (fixed in 8.4+)
+          ini-values: disable_functions=, opcache.jit=${{ steps.php_versions.outputs.php-min == '8.3' && 'disable' || '1235' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up composer dependencies
+        working-directory: apps/${{ env.APP_NAME }}
+        run: |
+          composer remove nextcloud/ocp --dev --no-scripts
+          composer install --no-dev
+
+      - name: Read package.json node and npm engines version
+        uses: skjnldsv/read-package-engines-version-actions@06d6db44aa62f4609ba070f556ec24bc99fb85cb # v4
+        id: versions
+        with:
+          path: apps/${{ env.APP_NAME }}
+          fallbackNode: '^24'
+          fallbackNpm: '^11'
+
+      - name: Set up node ${{ steps.versions.outputs.nodeVersion }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ steps.versions.outputs.nodeVersion }}
+          cache: npm
+          cache-dependency-path: apps/${{ env.APP_NAME }}/package-lock.json
+
+      - name: Set up npm ${{ steps.versions.outputs.npmVersion }}
+        run: npm i -g 'npm@${{ steps.versions.outputs.npmVersion }}'
+
+      - name: Install node dependencies & build app
+        working-directory: apps/${{ env.APP_NAME }}
+        env:
+          CYPRESS_INSTALL_BINARY: 0
+        run: |
+          npm ci --prefer-offline
+          TESTING=true npm run build --if-present
+
+      - name: Test screenshot comparison
+        working-directory: apps/${{ env.APP_NAME }}
+        run: npm run test:screenshot-compare
+
+      - name: Install Chromium for locked Playwright version
+        working-directory: apps/${{ env.APP_NAME }}
+        run: npx playwright install --with-deps chromium
+
+      - name: Cache LibreSign binary payloads
+        id: libresign-binaries-cache
+        uses: actions/cache@v6
+        with:
+          path: .cache/libresign-binaries
+          key: ${{ runner.os }}-libresign-binaries-${{ hashFiles(format('apps/{0}/appinfo/install-*.json', env.APP_NAME), format('apps/{0}/lib/Service/Install/InstallService.php', env.APP_NAME)) }}
+          restore-keys: |
+            ${{ runner.os }}-libresign-binaries-
+
+      - name: Set up Nextcloud
+        run: |
+          mkdir data
+          ./occ maintenance:install \
+            --verbose \
+            --database=sqlite \
+            --admin-user admin \
+            --admin-pass admin
+          ./occ --version
+
+      - name: Restore cached LibreSign binaries
+        if: steps.libresign-binaries-cache.outputs.cache-hit == 'true'
+        run: |
+          instance_id="$(./occ config:system:get instanceid)"
+          target_dir="data/appdata_${instance_id}/libresign"
+          mkdir -p "$target_dir"
+          cp -a .cache/libresign-binaries/. "$target_dir/"
+
+      # Mirror the LibreSign Dev Container (.devcontainer/setup.sh), where the
+      # committed screenshot is generated. Apps that add header entries, such
+      # as notifications, are intentionally not installed.
+      - name: Set up LibreSign
+        run: |
+          ./occ app:enable --force ${{ env.APP_NAME }}
+          ./occ config:system:set overwrite.cli.url --value 'http://localhost:8080'
+          ./occ config:system:set overwritehost --value 'localhost:8080'
+          # The Dev Container runs in debug mode, and libresign:install only
+          # offers --use-local-cert when debug is enabled.
+          ./occ config:system:set debug --value true --type boolean
+          ./occ config:system:set allow_local_remote_servers --value true --type boolean
+          ./occ config:system:set auth.bruteforce.protection.enabled --value false --type boolean
+          ./occ libresign:install --use-local-cert --java
+          ./occ libresign:install --use-local-cert --pdftk
+          ./occ libresign:install --use-local-cert --jsignpdf
+          ./occ libresign:configure:openssl \
+            --cn=CommonName \
+            --c=BR \
+            --ou=OrganizationUnit \
+            --st=RioDeJaneiro \
+            --o=LibreSign \
+            --l=RioDeJaneiro
+          ./occ theming:config name "LibreSign"
+          ./occ theming:config url "https://libresign.coop"
+          ./occ theming:config primary_color "#144042"
+          ./occ config:app:set libresign extra_settings --value=1
+          ./occ config:system:set defaultapp --value libresign
+          ./occ maintenance:theme:update
+
+      - name: Start PHP built-in server
+        run: |
+          # front_controller_active tells Nextcloud to generate clean URLs (without index.php prefix)
+          nohup env front_controller_active=true \
+            php -S 0.0.0.0:8080 -t . apps/${{ env.APP_NAME }}/playwright/router.php \
+            > /tmp/libresign-php-server.log 2>&1 &
+          timeout 30 bash -c 'until curl --fail --silent http://localhost:8080/status.php > /dev/null; do sleep 1; done'
+
+      - name: Keep the committed screenshot
+        working-directory: apps/${{ env.APP_NAME }}
+        run: cp img/screenshot/request-signature.png "$RESULT_DIR/expected.png"
+
+      - name: Generate screenshot
+        working-directory: apps/${{ env.APP_NAME }}
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:8080
+          NEXTCLOUD_ADMIN_USER: admin
+          NEXTCLOUD_ADMIN_PASSWORD: admin
+        run: |
+          npm run screenshots:refresh
+          cp img/screenshot/request-signature.png "$RESULT_DIR/request-signature.png"
+
+      - name: Compare with the committed screenshot
+        id: compare
+        working-directory: apps/${{ env.APP_NAME }}
+        run: |
+          set +e
+          npm run --silent screenshots:compare -- \
+            "$RESULT_DIR/expected.png" \
+            "$RESULT_DIR/request-signature.png" \
+            "$RESULT_DIR/diff.png" \
+            "$RESULT_DIR/result.json"
+          echo "exit-code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Upload screenshot check artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshot-check
+          path: ${{ env.RESULT_DIR }}/
+          retention-days: 30
+
+      - name: Fail when the screenshot is outdated
+        if: steps.compare.outputs.exit-code != '0'
+        run: |
+          echo "::error title=Request signature screenshot outdated::The generated screenshot differs from img/screenshot/request-signature.png. If the visual change is expected, run npm run screenshots:refresh and commit the result."
+          exit 1
+
+      - name: Print PHP server logs
+        if: failure()
+        run: cat /tmp/libresign-php-server.log 2>/dev/null || echo "No PHP server logs found"
+
+  summary:
+    permissions:
+      contents: none
+    runs-on: ubuntu-latest
+    needs: [changes, screenshot]
+
+    if: always()
+
+    name: screenshot-check-summary
+
+    steps:
+      - name: Summary status
+        run: if ${{ needs.changes.outputs.src != 'false' && needs.screenshot.result != 'success' }}; then exit 1; fi

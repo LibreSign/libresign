@@ -27,7 +27,7 @@ jobs:
 
       - name: Get version matrix
         id: versions
-        uses: nextcloud-libraries/nextcloud-version-matrix@71959de73c244b11ecbf4503b87c41d65b0f64ae # v1.3.4
+        uses: nextcloud-libraries/nextcloud-version-matrix@d96fc6d3fd6cb9fc67f92d72aed808e802a5e65b # v1.3.6
 
   changes:
     runs-on: ubuntu-latest
@@ -108,7 +108,7 @@ jobs:
 
       - name: Get php version
         id: php_versions
-        uses: nextcloud-libraries/nextcloud-version-matrix@71959de73c244b11ecbf4503b87c41d65b0f64ae # v1.3.4
+        uses: nextcloud-libraries/nextcloud-version-matrix@d96fc6d3fd6cb9fc67f92d72aed808e802a5e65b # v1.3.6
         with:
           filename: apps/${{ env.APP_NAME }}/appinfo/info.xml
 
@@ -177,7 +177,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .cache/libresign-binaries
-          key: ${{ runner.os }}-libresign-binaries-${{ hashFiles(format('apps/{0}/appinfo/install-*.json', env.APP_NAME), format('apps/{0}/lib/Service/Install/InstallService.php', env.APP_NAME)) }}
+          key: ${{ runner.os }}-libresign-binaries-${{ hashFiles(format('apps/{0}/appinfo/install-*.json', env.APP_NAME), format('apps/{0}/lib/Service/Install/InstallService.php', env.APP_NAME), format('apps/{0}/lib/Service/Install/DependencyReleaseChecksums.php', env.APP_NAME)) }}
           restore-keys: |
             ${{ runner.os }}-libresign-binaries-
 

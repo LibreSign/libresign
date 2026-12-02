@@ -10,7 +10,9 @@ namespace OCA\Libresign\Db;
 
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Helper\Pagination;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\QBMapper;
+use OCP\DB\Exception as DBException;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\IL10N;
@@ -97,11 +99,58 @@ class IdDocsMapper extends QBMapper {
 		return $this->findEntity($qb);
 	}
 
-	public function getByFileId(int $fileId): IdDocs {
+	/**
+	 * Identification documents uploaded by signers without an account, with
+	 * the references needed to locate their node and its expected owner.
+	 *
+	 * @return list<array{id_doc_id: int, file_id: int, sign_request_id: ?int, file_exists: bool, node_id: ?int, signed_node_id: ?int, owner: ?string, signed_document_id: ?int, signed_document_owner: ?string, signed_document_exists: bool}>
+	 */
+	public function getExternalSignerDocuments(): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id.id', 'id.file_id', 'id.sign_request_id')
+			->selectAlias('f.id', 'file_row_id')
+			->selectAlias('f.node_id', 'node_id')
+			->selectAlias('f.signed_node_id', 'signed_node_id')
+			->selectAlias('f.user_id', 'owner')
+			->selectAlias('sr.id', 'sign_request_row_id')
+			->selectAlias('sr.file_id', 'signed_document_id')
+			->selectAlias('sf.id', 'signed_document_row_id')
+			->selectAlias('sf.user_id', 'signed_document_owner')
+			->from($this->getTableName(), 'id')
+			->leftJoin('id', 'libresign_file', 'f', 'f.id = id.file_id')
+			->leftJoin('id', 'libresign_sign_request', 'sr', 'sr.id = id.sign_request_id')
+			->leftJoin('sr', 'libresign_file', 'sf', 'sf.id = sr.file_id')
+			->where($qb->expr()->isNull('id.user_id'))
+			->orderBy('id.id');
+
+		$rows = [];
+		$result = $qb->executeQuery();
+		while ($row = $result->fetch()) {
+			$rows[] = [
+				'id_doc_id' => (int)$row['id'],
+				'file_id' => (int)$row['file_id'],
+				'sign_request_id' => $row['sign_request_row_id'] === null ? null : (int)$row['sign_request_row_id'],
+				'file_exists' => $row['file_row_id'] !== null,
+				'node_id' => $row['node_id'] === null ? null : (int)$row['node_id'],
+				'signed_node_id' => $row['signed_node_id'] === null ? null : (int)$row['signed_node_id'],
+				'owner' => $row['owner'] === null || $row['owner'] === '' ? null : (string)$row['owner'],
+				'signed_document_id' => $row['signed_document_id'] === null ? null : (int)$row['signed_document_id'],
+				'signed_document_owner' => $row['signed_document_owner'] === null || $row['signed_document_owner'] === '' ? null : (string)$row['signed_document_owner'],
+				'signed_document_exists' => $row['signed_document_row_id'] !== null,
+			];
+		}
+		$result->closeCursor();
+		return $rows;
+	}
+
+	public function getByFileId(int $fileId, bool $forUpdate = false): IdDocs {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')
 			->from($this->getTableName())
 			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
+		if ($forUpdate && $this->db->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {
+			$qb->forUpdate();
+		}
 		return $this->findEntity($qb);
 	}
 
@@ -112,17 +161,86 @@ class IdDocsMapper extends QBMapper {
 		$qb->executeStatement();
 	}
 
+	/** Ensure a stable, bounded lock row exists before starting the upload transaction. */
+	public function prepareAccountUploadLock(string $uid): int {
+		$bucket = (int)hexdec(substr(hash('sha256', $uid), 0, 2));
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('bucket')->from('libresign_iddoc_lock')
+			->where($qb->expr()->eq('bucket', $qb->createNamedParameter($bucket, IQueryBuilder::PARAM_INT)));
+		$result = $qb->executeQuery();
+		$exists = $result->fetchOne() !== false;
+		$result->closeCursor();
+		if (!$exists) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->insert('libresign_iddoc_lock')
+				->values(['bucket' => $qb->createNamedParameter($bucket, IQueryBuilder::PARAM_INT)]);
+			try {
+				$qb->executeStatement();
+			} catch (DBException $e) {
+				if (!in_array($e->getReason(), [DBException::REASON_CONSTRAINT_VIOLATION, DBException::REASON_UNIQUE_CONSTRAINT_VIOLATION], true)) {
+					throw $e;
+				}
+			}
+		}
+		return $bucket;
+	}
+
+	/** Acquire the same row for all uploads of this account, before any active-type read. */
+	public function lockForAccountUpload(int $bucket): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('libresign_iddoc_lock')->set('bucket', 'bucket')
+			->where($qb->expr()->eq('bucket', $qb->createNamedParameter($bucket, IQueryBuilder::PARAM_INT)));
+		$qb->executeStatement();
+	}
+
 	public function getByUserAndType(string $userId, string $fileType): ?IdDocs {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')
 			->from($this->getTableName())
 			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
-			->andWhere($qb->expr()->eq('file_type', $qb->createNamedParameter($fileType)));
+			->andWhere($qb->expr()->eq('file_type', $qb->createNamedParameter($fileType)))
+			->andWhere($qb->expr()->isNull('rejected_at'))
+			->setMaxResults(1);
 		try {
 			return $this->findEntity($qb);
-		} catch (\Throwable) {
+		} catch (DoesNotExistException) {
 			return null;
 		}
+	}
+
+	public function getActiveBySignRequestAndType(int $signRequestId, string $fileType): ?IdDocs {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('sign_request_id', $qb->createNamedParameter($signRequestId, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('file_type', $qb->createNamedParameter($fileType)))
+			->andWhere($qb->expr()->isNull('rejected_at'))
+			->setMaxResults(1);
+		try {
+			return $this->findEntity($qb);
+		} catch (\OCP\AppFramework\Db\DoesNotExistException) {
+			return null;
+		}
+	}
+
+	public function deleteIfUnrejected(IdDocs $idDoc): bool {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete($this->getTableName())
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($idDoc->getId(), IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->isNull('rejected_at'));
+		return $qb->executeStatement() === 1;
+	}
+
+	/** Atomically record one rejection so a second reviewer cannot overwrite the audit decision. */
+	public function rejectIfPending(IdDocs $idDoc, string $approverUid, string $reason, \DateTime $date): bool {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($this->getTableName())
+			->set('rejected_at', $qb->createNamedParameter($date->format('Y-m-d H:i:s')))
+			->set('rejected_by', $qb->createNamedParameter($approverUid))
+			->set('rejection_reason', $qb->createNamedParameter($reason))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($idDoc->getId(), IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->isNull('rejected_at'));
+		return $qb->executeStatement() === 1;
 	}
 
 	public function list(array $filter, ?int $page = null, ?int $length = null, array $sort = []): array {
@@ -166,6 +284,9 @@ class IdDocsMapper extends QBMapper {
 				'f.node_id',
 				'f.user_id',
 				'id.file_type',
+				'id.rejected_at',
+				'id.rejected_by',
+				'id.rejection_reason',
 				'id.sign_request_id',
 				'f.created_at',
 			);
@@ -223,6 +344,9 @@ class IdDocsMapper extends QBMapper {
 				'sr.display_name',
 				'f.created_at',
 				'id.file_type',
+				'id.rejected_at',
+				'id.rejected_by',
+				'id.rejection_reason',
 			);
 
 			if ($needsUserJoin) {
@@ -289,6 +413,13 @@ class IdDocsMapper extends QBMapper {
 		$userId = $row['user_id'] ?? null;
 		$displayName = $row['account_displayname'] ?? $row['sign_request_display_name'] ?? $userId ?? '';
 
+		if ($row['rejected_at'] !== null) {
+			// TRANSLATORS Lowercase status returned for a submitted identification document rejected by an authorized reviewer.
+			$statusText = $this->l10n->t('rejected');
+		} else {
+			$statusText = $this->getIdDocStatusText((int)$row['status']);
+		}
+
 		return [
 			'account' => [
 				'userId' => $userId,
@@ -300,10 +431,15 @@ class IdDocsMapper extends QBMapper {
 				'description' => $this->fileTypeMapper->getDescriptionOfType($row['file_type']),
 			],
 			'created_at' => $createdAt,
+			'rejection' => $row['rejected_at'] === null ? null : [
+				'reason' => $row['rejection_reason'],
+				'at' => $row['rejected_at'],
+				'by' => $row['rejected_by'],
+			],
 			'file' => [
 				'name' => $row['name'],
 				'status' => (int)$row['status'],
-				'statusText' => $this->getIdDocStatusText((int)$row['status']),
+				'statusText' => $statusText,
 				'created_at' => $createdAt,
 				'user_id' => $row['user_id'],
 				'file' => [
@@ -368,9 +504,8 @@ class IdDocsMapper extends QBMapper {
 		$qb->select('lf.*')
 			->from('libresign_file', 'lf')
 			->join('lf', $this->getTableName(), 'lid', 'lid.file_id = lf.id')
-			->where(
-				$qb->expr()->eq('lid.user_id', $qb->createNamedParameter($userId))
-			);
+			->where($qb->expr()->eq('lid.user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->isNull('lid.rejected_at'));
 
 		$cursor = $qb->executeQuery();
 		$return = [];
@@ -394,9 +529,8 @@ class IdDocsMapper extends QBMapper {
 		$qb->select('lf.*')
 			->from('libresign_file', 'lf')
 			->join('lf', $this->getTableName(), 'lid', 'lid.file_id = lf.id')
-			->where(
-				$qb->expr()->eq('lid.sign_request_id', $qb->createNamedParameter($signRequestId, IQueryBuilder::PARAM_INT))
-			);
+			->where($qb->expr()->eq('lid.sign_request_id', $qb->createNamedParameter($signRequestId, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->isNull('lid.rejected_at'));
 
 		$cursor = $qb->executeQuery();
 		$return = [];

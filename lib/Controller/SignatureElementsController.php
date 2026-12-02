@@ -47,6 +47,7 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type LibresignMessageResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignSavedSignatureElement from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignSavedSignatureFile from \OCA\Libresign\ResponseDefinitions
+ * @psalm-import-type LibresignSessionElementsResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignUserElement from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignUserElementsMessageResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignUserElementsResponse from \OCA\Libresign\ResponseDefinitions
@@ -173,7 +174,7 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 	 * identification factor.
 	 *
 	 * @param string $token Verification code, required when the confirm method is the email token
-	 * @return DataResponse<Http::STATUS_OK, LibresignUserElementsResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignSessionElementsResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>
 	 *
 	 * 200: OK
 	 * 422: The saved elements cannot be used
@@ -348,7 +349,6 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 				$element['elementId'] = $userElement['id'];
 			}
 			$this->accountService->saveVisibleElement($element, $this->sessionService->getSessionId(), $user);
-			/** @var list<LibresignUserElement> $elements */
 			$elements = (
 				$this->userSession->getUser() instanceof IUser
 				? $this->signerElementsService->getUserElements($this->userSession->getUser()->getUID())

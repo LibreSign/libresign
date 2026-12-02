@@ -16,6 +16,7 @@ use OCA\Libresign\Db\SignRequest as SignRequestEntity;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\ParticipantRole;
+use OCA\Libresign\Exception\FileProcessingValidationException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Helper\FileUploadHelper;
@@ -146,11 +147,7 @@ class RequestSignatureService {
 
 		// Creating a storage node cannot be rolled back by the database transaction.
 		// Resolve new content first, but leave already supplied node references alone.
-		if (empty($data['uuid'])
-			&& !isset($data['file']['fileNode'])
-			&& empty($data['file']['nodeId'])
-			&& !isset($data['file']['path'])
-			&& !isset($data['file']['fileId'])) {
+		if ($this->hasNewStorageInput($data)) {
 			$createdNode = $this->fileService->getNodeFromData($data);
 			$data['file'] = ['fileNode' => $createdNode];
 			unset($data['uploadedFile']);
@@ -250,9 +247,9 @@ class RequestSignatureService {
 				$node = $this->processFileData($fileData, $userManager, $envelopeSettings);
 				$createdNodes[] = $node;
 
-				$fileData['node'] = $node;
 				$fileEntity = $this->createFileForEnvelope(
-					$fileData,
+					$node,
+					(string)($fileData['name'] ?? $node->getName()),
 					$userManager,
 					$envelopeSettings,
 					$data['policyOverrides'] ?? [],
@@ -380,20 +377,19 @@ class RequestSignatureService {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $settings
+	 * @param array<string, mixed> $policyOverrides
+	 * @param array<string, mixed>|null $policyActiveContext
+	 */
 	private function createFileForEnvelope(
-		array $fileData,
+		Node $node,
+		string $fileName,
 		?IUser $userManager,
 		array $settings,
 		array $policyOverrides = [],
 		?array $policyActiveContext = null,
 	): FileEntity {
-		if (!isset($fileData['node'])) {
-			throw new \InvalidArgumentException('Node not provided in file data');
-		}
-
-		$node = $fileData['node'];
-		$fileName = $fileData['name'] ?? $node->getName();
-
 		return $this->saveFile([
 			'file' => ['fileNode' => $node],
 			'name' => $fileName,
@@ -409,7 +405,7 @@ class RequestSignatureService {
 	 * Save file data
 	 *
 	 * @param array{
-	 *     userManager?: IUser,
+	 *     userManager?: IUser|null,
 	 *     signRequest?: SignRequestEntity,
 	 *     name?: string,
 	 *     uuid?: ?string,
@@ -426,36 +422,54 @@ class RequestSignatureService {
 		return $this->persistFile($data)['file'];
 	}
 
+	/**
+	 * Resolve newly supplied content before a caller's record transaction.
+	 * Existing file references are never registered as owned storage nodes.
+	 * @param callable(Node):void $trackNode
+	 */
+	public function prepareStorageForSave(array $data, callable $trackNode): array {
+		if ($this->hasNewStorageInput($data)) {
+			$node = $this->fileService->getNodeFromData($data);
+			$trackNode($node);
+			$data['file'] = ['fileNode' => $node];
+			unset($data['uploadedFile']);
+		}
+		return $data;
+	}
+
+	private function hasNewStorageInput(array $data): bool {
+		return empty($data['uuid'])
+			&& !isset($data['file']['fileNode'])
+			&& empty($data['file']['nodeId'])
+			&& !isset($data['file']['path'])
+			&& !isset($data['file']['fileId']);
+	}
+
 	/** @return array{file: FileEntity, becameReady: bool} */
 	private function persistFile(array $data, ?Node $createdNode = null): array {
 		if (!empty($data['uuid'])) {
 			$file = $this->fileMapper->getByUuid($data['uuid']);
 			$this->filePolicyApplier->syncCoreFlowPolicies($file, $data);
+			if ($file->isEnvelope()
+				&& $file->getStatus() === FileStatus::DRAFT->value
+				&& ($data['status'] ?? null) === FileStatus::ABLE_TO_SIGN->value
+			) {
+				// Resolve each draft document before freezing the envelope:
+				// its frozen state also applies to children that have not transitioned yet.
+				foreach ($this->fileMapper->getChildrenFiles($file->getId()) as $child) {
+					$this->filePolicyApplier->syncCoreFlowPolicies($child, $data);
+				}
+			}
 			if (!empty($data['name'])) {
 				$file->setName($data['name']);
 				$this->fileService->update($file);
 			}
 			return $this->upgradeExistingFileStatus($file, $data['status'] ?? 0);
 		}
-		$nodeId = null;
-		if (isset($data['file']['fileNode']) && $data['file']['fileNode'] instanceof Node) {
-			$nodeId = $data['file']['fileNode']->getId();
-		} elseif (!empty($data['file']['nodeId'])) {
-			$nodeId = $data['file']['nodeId'];
-		}
-		if (!is_null($nodeId)) {
-			try {
-				$file = $this->fileMapper->getByNodeId($nodeId);
-			} catch (DoesNotExistException) {
-				$file = null;
-			} catch (MultipleObjectsReturnedException) {
-				// TRANSLATORS Error shown when a document cannot be updated because LibreSign has more than one record for it.
-				throw new LibresignException($this->l10n->t('This document is registered more than once, so it cannot be updated. Please contact your administrator.'), 422);
-			}
-			if ($file !== null) {
-				$this->filePolicyApplier->syncAllPolicies($file, $data);
-				return $this->upgradeExistingFileStatus($file, $data['status'] ?? 0);
-			}
+		$file = $this->getFileOfNode($data);
+		if ($file !== null) {
+			$this->filePolicyApplier->syncAllPolicies($file, $data);
+			return $this->upgradeExistingFileStatus($file, $data['status'] ?? 0);
 		}
 
 		$node = $createdNode ?? $this->fileService->getNodeFromData($data);
@@ -512,6 +526,30 @@ class RequestSignatureService {
 			'becameReady' => $wasDraft && !$file->hasParent()
 				&& $file->getStatus() === FileStatus::ABLE_TO_SIGN->value,
 		];
+	}
+
+	/**
+	 * The file LibreSign already registered for the node a request points at,
+	 * which the request then updates instead of creating another one.
+	 */
+	private function getFileOfNode(array $data): ?FileEntity {
+		$nodeId = null;
+		if (isset($data['file']['fileNode']) && $data['file']['fileNode'] instanceof Node) {
+			$nodeId = $data['file']['fileNode']->getId();
+		} elseif (!empty($data['file']['nodeId'])) {
+			$nodeId = $data['file']['nodeId'];
+		}
+		if (is_null($nodeId)) {
+			return null;
+		}
+		try {
+			return $this->fileMapper->getByNodeId($nodeId);
+		} catch (DoesNotExistException) {
+			return null;
+		} catch (MultipleObjectsReturnedException) {
+			// TRANSLATORS Error shown when a document cannot be updated because LibreSign has more than one record for it.
+			throw new FileProcessingValidationException($this->l10n->t('This document is registered more than once, so it cannot be updated. Please contact your administrator.'), 422);
+		}
 	}
 
 	private function getFileMetadata(\OCP\Files\Node $node): array {
@@ -703,6 +741,11 @@ class RequestSignatureService {
 			throw new \Exception($this->l10n->t('Signers list needs to be an array'));
 		}
 
+		// persistFile() reuses the file already registered for the node, so the
+		// signers are checked against that request, as on an update by uuid.
+		if (empty($data['uuid'])) {
+			$data['uuid'] = $this->getFileOfNode($data)?->getUuid();
+		}
 		$this->signerValidator->validateIdentifySigners($data);
 		$normalizedSigners = $this->signerValidator->normalizeRequestSigners($data['signers']);
 

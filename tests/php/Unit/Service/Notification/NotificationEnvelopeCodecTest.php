@@ -13,10 +13,13 @@ use OCA\Libresign\Db\NotificationDelivery;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Service\Notification\DataPayload;
 use OCA\Libresign\Service\Notification\GatewayPayload;
+use OCA\Libresign\Service\Notification\IdDocRejectionPayload;
+use OCA\Libresign\Service\Notification\InAppPayload;
 use OCA\Libresign\Service\Notification\MailPayload;
 use OCA\Libresign\Service\Notification\NotificationEnvelopeCodec;
 use OCA\Libresign\Service\Notification\NotificationMessage;
 use OCP\Notification\IManager;
+use OCP\Notification\INotification;
 use OCP\Security\ICrypto;
 use PHPUnit\Framework\TestCase;
 
@@ -73,6 +76,78 @@ final class NotificationEnvelopeCodecTest extends TestCase {
 		$this->assertInstanceOf(MailPayload::class, $restored->payload);
 		$this->assertTrue($restored->payload->firstNotification);
 		$this->assertSame('mail', $restored->historyMethod);
+	}
+
+	public function testRejectionEnvelopePreservesRecipientAccountForLocaleSelection(): void {
+		$original = $this->message();
+		$queued = new NotificationMessage(
+			'id-doc-rejected:31', 'id_doc_rejected', 'mail', $original->file,
+			$original->signRequest, 'signer@example.invalid',
+			new IdDocRejectionPayload('Illegible <scan>', true, 'recipient-uid'),
+		);
+		$delivery = new NotificationDelivery();
+		$delivery->setFileId(31);
+		$delivery->setSignRequestId(42);
+		$delivery->setEventType('id_doc_rejected');
+		$delivery->setChannel('mail');
+		$delivery->setRecipientEnc('sealed:' . base64_encode('signer@example.invalid'));
+		$delivery->setMessageEnc($this->codec()->encode($queued));
+
+		$restored = $this->codec()->decode($delivery);
+		$this->assertInstanceOf(IdDocRejectionPayload::class, $restored->payload);
+		$this->assertSame('Illegible <scan>', $restored->payload->reason);
+		$this->assertTrue($restored->payload->accountSigner);
+		$this->assertSame('recipient-uid', $restored->payload->recipientUserId);
+	}
+
+	public function testRejectionEnvelopeDoesNotIncludeUnrelatedRequestDescription(): void {
+		$original = $this->message();
+		$original->signRequest->setDescription(str_repeat('description ', 2000));
+		$reason = str_repeat("\u{1F600}", 1024);
+		$notification = $this->createMock(INotification::class);
+		$notification->method('getApp')->willReturn('libresign');
+		$notification->method('getUser')->willReturn('recipient');
+		$notification->method('getObjectType')->willReturn('identificationDocument');
+		$notification->method('getObjectId')->willReturn('31');
+		$notification->method('getDateTime')->willReturn(new \DateTime('2026-11-10T12:00:00Z'));
+		$notification->method('getSubject')->willReturn('identification_document_rejected');
+		$notification->method('getSubjectParameters')->willReturn(['reason' => $reason, 'documentName' => 'Contract']);
+		foreach ([
+			'mail' => new IdDocRejectionPayload($reason, true, 'recipient'),
+			'nextcloud' => new InAppPayload($notification),
+		] as $channel => $payload) {
+			$message = new NotificationMessage('id-doc-rejected:31', 'id_doc_rejected', $channel, $original->file, $original->signRequest, 'recipient', $payload);
+			$encoded = $this->codec()->encode($message);
+			$plain = json_decode(base64_decode(substr($encoded, 7), true), true, 32, JSON_THROW_ON_ERROR);
+			$this->assertNull($plain['signRequest']['description']);
+			$this->assertSame($reason, $channel === 'mail' ? $plain['payload']['reason'] : $plain['payload']['subjectParameters']['reason']);
+		}
+	}
+
+	public function testRejectionEnvelopeAcceptsExistingQueuedPayloadWithoutRecipientAccount(): void {
+		$original = $this->message();
+		$queued = new NotificationMessage(
+			'id-doc-rejected:31', 'id_doc_rejected', 'mail', $original->file,
+			$original->signRequest, 'signer@example.invalid',
+			new IdDocRejectionPayload('Expired document', false),
+		);
+		$codec = $this->codec();
+		$encoded = $codec->encode($queued);
+		$data = json_decode(base64_decode(substr($encoded, 7), true), true, 32, JSON_THROW_ON_ERROR);
+		unset($data['payload']['recipientUserId']);
+
+		$delivery = new NotificationDelivery();
+		$delivery->setFileId(31);
+		$delivery->setSignRequestId(42);
+		$delivery->setEventType('id_doc_rejected');
+		$delivery->setChannel('mail');
+		$delivery->setRecipientEnc('sealed:' . base64_encode('signer@example.invalid'));
+		$delivery->setMessageEnc('sealed:' . base64_encode(json_encode($data, JSON_THROW_ON_ERROR)));
+
+		$restored = $codec->decode($delivery);
+		$this->assertInstanceOf(IdDocRejectionPayload::class, $restored->payload);
+		$this->assertSame('Expired document', $restored->payload->reason);
+		$this->assertNull($restored->payload->recipientUserId);
 	}
 
 	public function testRejectsNotificationForAnotherDeliveryIdentity(): void {

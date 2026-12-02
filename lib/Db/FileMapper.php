@@ -97,6 +97,18 @@ class FileMapper extends CachedQBMapper {
 		return $this->findEntity($qb);
 	}
 
+	/** Lock the file for an identity-document decision inside an existing transaction. */
+	public function lockForIdDocDecision(int $id): File {
+		if ($this->db->getDatabaseProvider() === IDBConnection::PLATFORM_SQLITE) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update($this->getTableName())
+				->set('status', 'status')
+				->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
+			$qb->executeStatement();
+		}
+		return $this->getByIdForUpdate($id);
+	}
+
 	/**
 	 * Return LibreSign file by ID
 	 *
@@ -236,6 +248,25 @@ class FileMapper extends CachedQBMapper {
 		$file = $this->findEntity($qb);
 		$this->cacheEntity($file);
 		return $file;
+	}
+
+	/**
+	 * Count the records that reference a node, bypassing the entity cache.
+	 */
+	public function countByNodeId(int $nodeId): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('*', 'total'))
+			->from($this->getTableName())
+			->where(
+				$qb->expr()->orX(
+					$qb->expr()->eq('node_id', $qb->createNamedParameter($nodeId, IQueryBuilder::PARAM_INT)),
+					$qb->expr()->eq('signed_node_id', $qb->createNamedParameter($nodeId, IQueryBuilder::PARAM_INT))
+				)
+			);
+		$result = $qb->executeQuery();
+		$total = (int)$result->fetchOne();
+		$result->closeCursor();
+		return $total;
 	}
 
 	public function nodeIdExists(int $nodeId): bool {

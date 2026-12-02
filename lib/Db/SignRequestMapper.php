@@ -231,6 +231,24 @@ class SignRequestMapper extends CachedQBMapper {
 		return $this->findEntities($qb);
 	}
 
+	/** Lock the parent request before checking and inserting its active identification documents. */
+	public function lockForIdDocUpload(int $signRequestId): void {
+		$qb = $this->db->getQueryBuilder();
+		if ($this->db->getDatabaseProvider() === IDBConnection::PLATFORM_SQLITE) {
+			$qb->update($this->getTableName())
+				->set('id', 'id')
+				->where($qb->expr()->eq('id', $qb->createNamedParameter($signRequestId, IQueryBuilder::PARAM_INT)));
+			$qb->executeStatement();
+			$this->getByIdUncached($signRequestId);
+			return;
+		}
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($signRequestId, IQueryBuilder::PARAM_INT)))
+			->forUpdate();
+		$this->findEntity($qb);
+	}
+
 	/**
 	 * Get all signers by fileId
 	 *
@@ -601,8 +619,6 @@ class SignRequestMapper extends CachedQBMapper {
 
 	public function getFilesToSearchProvider(IUser $user, string $fileName, int $limit, int $offset): array {
 		$filter = [
-			'page' => ($offset / $limit) + 1,
-			'length' => $limit,
 			'fileName' => $fileName,
 		];
 
@@ -612,6 +628,9 @@ class SignRequestMapper extends CachedQBMapper {
 		];
 
 		$qb = $this->getFilesAssociatedFilesWithMeQueryBuilder($user->getUID(), $filter, false, $sort);
+		$qb->setFirstResult($offset);
+		$qb->setMaxResults($limit);
+		$qb->addOrderBy('f.id', 'DESC');
 
 		$result = $qb->executeQuery();
 		$files = [];
