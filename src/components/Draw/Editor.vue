@@ -85,6 +85,7 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 
 import PreviewSignature from '../PreviewSignature/PreviewSignature.vue'
+import { DEFAULT_DRAW_INK_COLOR, resolveDrawInkColor } from '../../helpers/drawInkColor'
 import type { LibresignCapabilities } from '../../types/index'
 
 defineOptions({
@@ -108,8 +109,7 @@ const capabilities = getCapabilities() as LibresignCapabilities
 const signElementsConfig = capabilities.libresign?.config['sign-elements']
 const canvasWidth = Number(signElementsConfig?.['signature-width'])
 const canvasHeight = Number(signElementsConfig?.['signature-height'])
-const defaultInkColor = signElementsConfig?.['draw-ink-color'] || '#000000'
-const color = ref(defaultInkColor)
+const color = ref(resolveDrawInkColor(signElementsConfig?.['draw-ink-color']) ?? DEFAULT_DRAW_INK_COLOR)
 const customPalette = [
 	'#000000',
 	'#ff0000',

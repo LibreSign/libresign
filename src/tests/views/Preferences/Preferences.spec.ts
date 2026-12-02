@@ -734,7 +734,7 @@ describe('Preferences view', () => {
 		const wrapper = await createWrapper()
 		await nextTick()
 
-		expect(wrapper.text()).not.toContain('Signature stamp text')
+		expect(wrapper.text()).not.toContain('Signature appearance')
 		expect(wrapper.text()).not.toContain('Collect signer metadata')
 		expect(wrapper.vm.preferenceEntries.some((entry: { definition: { key: string } }) => entry.definition.key === 'signature_stamp')).toBe(false)
 		expect(wrapper.findComponent({ name: 'SignatureTextRuleEditor' }).exists()).toBe(false)

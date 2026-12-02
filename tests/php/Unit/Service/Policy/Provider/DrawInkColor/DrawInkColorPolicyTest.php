@@ -59,6 +59,9 @@ final class DrawInkColorPolicyTest extends TestCase {
 		return [
 			[''],
 			[null],
+			[true],
+			[123456],
+			[['#1f2a5a']],
 			['red'],
 			['#fff'],
 			['#12345g'],

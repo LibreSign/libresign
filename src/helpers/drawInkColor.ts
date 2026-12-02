@@ -3,8 +3,6 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-
 export const DEFAULT_DRAW_INK_COLOR = '#000000'
 
 /**
@@ -13,7 +11,7 @@ export const DEFAULT_DRAW_INK_COLOR = '#000000'
  * @param value Raw effective policy value.
  * @return Normalized color or null when the input is not a hex color.
  */
-export function resolveDrawInkColor(value: EffectivePolicyValue): string | null {
+export function resolveDrawInkColor(value: unknown): string | null {
 	if (typeof value !== 'string') {
 		return null
 	}

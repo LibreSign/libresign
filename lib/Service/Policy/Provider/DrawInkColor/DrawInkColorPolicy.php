@@ -37,7 +37,7 @@ final class DrawInkColorPolicy implements IPolicyDefinitionProvider {
 				key: self::KEY,
 				defaultSystemValue: self::DEFAULT_COLOR,
 				allowedValues: [],
-				normalizer: static fn (mixed $rawValue): string => strtolower(trim((string)$rawValue)),
+				normalizer: static fn (mixed $rawValue): string => is_string($rawValue) ? strtolower(trim($rawValue)) : '',
 				validator: static function (mixed $value): void {
 					if (!is_string($value) || preg_match(self::COLOR_PATTERN, $value) !== 1) {
 						throw new \InvalidArgumentException('Invalid value for ' . self::KEY);
