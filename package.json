@@ -108,7 +108,7 @@
     "pixelmatch": "^8.0.0",
     "pngjs": "^7.0.0",
     "typescript": "^6.0.3",
-    "vite": "^8.3.8",
+    "vite": "^8.4.0",
     "vite-plugin-node-polyfills": "^0.28.0",
     "vitest": "^5.0.0",
     "vue-tsc": "^3.3.13"
