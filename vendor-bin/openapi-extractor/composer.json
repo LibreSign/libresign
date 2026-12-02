@@ -1,7 +1,13 @@
 {
+	"repositories": [
+		{
+			"type": "vcs",
+			"url": "https://github.com/nextcloud/openapi-extractor"
+		}
+	],
 	"require-dev": {
 		"cweagans/composer-patches": "^2.0",
-		"nextcloud/openapi-extractor": "^1.9.1"
+		"nextcloud/openapi-extractor": "dev-main#01b273dd28148a647aee601452b90061012162eb"
 	},
 	"config": {
 		"allow-plugins": {
