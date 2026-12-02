@@ -116,6 +116,8 @@ OC.L10N.register(
     "Type:" : "Tipo:",
     "Page not found" : "Página no encontrada",
     "Approved" : "Aprobado",
+    "Reject" : "Rechazar",
+    "Load more" : "Cargar más",
     "Renamed \"{oldName}\" to \"{newName}\"" : "Renombrado \"{oldName}\" a \"{newName}\"",
     "Rename" : "Renombrar",
     "Toggle selection for file \"{displayName}\"" : "Alternar selección para archivo \"{displayName}\"",

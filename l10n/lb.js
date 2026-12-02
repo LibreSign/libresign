@@ -72,6 +72,7 @@ OC.L10N.register(
     "Actions" : "Aktiounen",
     "Type:" : "Typ:",
     "Approved" : "Zougestëmmt",
+    "Reject" : "Ofleenen",
     "Ok" : "OK",
     "Rename" : "Ëmbenennen",
     "Modified" : "Geännert",
