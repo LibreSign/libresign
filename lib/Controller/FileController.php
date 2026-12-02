@@ -11,6 +11,7 @@ namespace OCA\Libresign\Controller;
 use InvalidArgumentException;
 use OCA\Files_Sharing\SharedStorage;
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Controller\Attribute\RequestFile;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
@@ -177,6 +178,7 @@ class FileController extends AEnvironmentAwareOCSController {
 	#[NoCSRFRequired]
 	#[PublicPage]
 	#[OpenAPI(tags: ['verification'])]
+	#[RequestFile('file', required: true)]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/file/validate/', requirements: ['apiVersion' => '(v1)'])]
 	public function validateBinary(): DataResponse {
 		try {
@@ -641,6 +643,7 @@ class FileController extends AEnvironmentAwareOCSController {
 	#[NoCSRFRequired]
 	#[RequireManager]
 	#[OpenAPI(tags: ['documents'])]
+	#[RequestFile('files', fieldName: 'files[]', multiple: true, required: true)]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/file/{uuid}/add-file', requirements: ['apiVersion' => '(v1)'])]
 	public function addFileToEnvelope(string $uuid): DataResponse {
 		try {
