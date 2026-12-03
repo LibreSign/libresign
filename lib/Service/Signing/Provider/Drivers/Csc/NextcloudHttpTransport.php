@@ -29,6 +29,7 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 	public function __construct(
 		private readonly IClientService $clientService,
 		private readonly IConfig $systemConfig,
+		private readonly int $maxResponseBytes = self::MAX_RESPONSE_BYTES,
 	) {
 	}
 
@@ -49,11 +50,12 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 		// request encoded as [] by the pinned SignerPHP version.
 		$body = $body === '[]' ? '{}' : $body;
 		$stream = Utils::streamFor();
+		$limit = $this->maxResponseBytes;
 		$written = 0;
 		$overflow = false;
 		$sink = FnStream::decorate($stream, [
-			'write' => static function (string $chunk) use ($stream, &$written, &$overflow): int {
-				if (strlen($chunk) > self::MAX_RESPONSE_BYTES - $written) {
+			'write' => static function (string $chunk) use ($stream, $limit, &$written, &$overflow): int {
+				if (strlen($chunk) > $limit - $written) {
 					$overflow = true;
 					// A short write aborts cURL, including chunked or decoded
 					// compressed responses, without buffering the excess.
@@ -115,7 +117,6 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 				'connect_timeout' => $timeoutSeconds,
 				'allow_redirects' => false,
 				'http_errors' => false,
-				'verify' => true,
 				'nextcloud' => ['allow_local_address' => false],
 			]);
 		} catch (\Throwable $e) {
@@ -138,7 +139,7 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 		} catch (\Throwable) {
 			return new HttpResponse(0, '', 'CSC transport failed.');
 		}
-		if (is_string($body) && strlen($body) > self::MAX_RESPONSE_BYTES) {
+		if (is_string($body) && strlen($body) > $this->maxResponseBytes) {
 			return new HttpResponse(0, '', 'CSC response exceeded its size limit.');
 		}
 		if (!is_string($body)) {

@@ -39,7 +39,7 @@ final class ImmutableArtifactStore {
 		if (preg_match('/^[a-f0-9]{32}$/D', $sessionId) !== 1) {
 			throw new \DomainException('Invalid CSC publication session identifier');
 		}
-		$name = substr(pathinfo($source->getName(), PATHINFO_FILENAME), 0, 80);
+		$name = mb_strcut(pathinfo($source->getName(), PATHINFO_FILENAME), 0, 80, 'UTF-8');
 		$prefix = $name . '_signed_' . $fileId . '_' . $requestId . '_';
 		$legacyFilename = $prefix . substr($sessionId, 0, 12) . '.pdf';
 		$folder = $source->getParent();

@@ -41,6 +41,7 @@ final class CscProviderProbeTest extends TestCase {
 			'https://provider.example.com/csc/v1/info',
 			$this->callback(static fn (array $o): bool => ($o['allow_redirects'] ?? true) === false
 				&& ($o['http_errors'] ?? true) === false
+				&& !array_key_exists('verify', $o)
 				&& ($o['nextcloud']['allow_local_address'] ?? true) === false),
 		)->willReturn($this->response(200, json_encode([
 			'specs' => '1.0.4.0', 'name' => 'Remote signer',
@@ -54,6 +55,20 @@ final class CscProviderProbeTest extends TestCase {
 		self::assertFalse($result['personalSigningReady']);
 		self::assertSame('1.0.4.0', $result['apiVersion']);
 		self::assertSame('signer_oauth_not_configured', $result['result']);
+	}
+
+	public function testCscV1OlderVersionIsRecognizedButNotSupportedByTheAdapter(): void {
+		$client = $this->createMock(IClient::class);
+		$client->method('post')->willReturn($this->response(200, json_encode([
+			'specs' => '1.0.3.0', 'name' => 'CSC v1 service',
+			'methods' => ['credentials/list', 'credentials/info', 'signatures/signHash'],
+		], JSON_THROW_ON_ERROR)));
+		$clients = $this->createMock(IClientService::class);
+		$clients->method('newClient')->willReturn($client);
+		$result = (new CscProviderProbe($clients, $this->config()))->inspect('https://provider.example.com');
+		self::assertSame('v1', $result['protocol']);
+		self::assertSame('unsupported_adapter_version', $result['result']);
+		self::assertFalse($result['protocolCompatible']);
 	}
 
 	public function testCscV2EndpointIsDetectedButNotClaimedSupported(): void {
@@ -76,6 +91,26 @@ final class CscProviderProbeTest extends TestCase {
 		self::assertFalse($result['protocolCompatible']);
 		self::assertFalse($result['personalSigningReady']);
 		self::assertSame('unsupported_protocol', $result['result']);
+	}
+
+	public function testProbeAbortsOversizedResponseBeforeReadingBody(): void {
+		$client = $this->createMock(IClient::class);
+		$response = $this->createMock(IResponse::class);
+		$response->expects($this->never())->method('getBody');
+		$client->expects($this->once())->method('post')->willReturnCallback(
+			static function (string $url, array $options) use ($response): IResponse {
+				$sink = $options['sink'];
+				self::assertSame(16384, $sink->write(str_repeat('x', 16384)));
+				self::assertSame(0, $sink->write('x'));
+				self::assertSame(16384, $sink->getSize());
+				return $response;
+			},
+		);
+		$clients = $this->createMock(IClientService::class);
+		$clients->method('newClient')->willReturn($client);
+		$result = (new CscProviderProbe($clients, $this->config()))->inspect('https://provider.example.com');
+		self::assertFalse($result['protocolCompatible']);
+		self::assertSame('unreachable', $result['result']);
 	}
 
 	public function testLocalAddressIsRejectedBeforeCreatingHttpClient(): void {

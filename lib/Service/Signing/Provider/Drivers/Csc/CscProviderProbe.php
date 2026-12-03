@@ -8,7 +8,6 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\Provider\Drivers\Csc;
 
-use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\IConfig;
 
@@ -34,12 +33,12 @@ final class CscProviderProbe {
 		// public HTTPS endpoint, Nextcloud SSRF and DNS-pinning assertions.
 		CscIntegration::fromConfiguredInstance($this->clients, $this->config, ['baseUrl' => $baseUrl]);
 
-		$client = $this->clients->newClient();
+		$transport = new NextcloudHttpTransport($this->clients, $this->config, 16384);
 		$prefix = rtrim($baseUrl, '/');
-		[$status, $body] = $this->readInfo($client, $prefix . '/csc/v1/info');
+		[$status, $body] = $this->readInfo($transport, $prefix . '/csc/v1/info');
 		$route = 'v1';
 		if ($status === 404) {
-			[$status, $body] = $this->readInfo($client, $prefix . '/csc/v2/info');
+			[$status, $body] = $this->readInfo($transport, $prefix . '/csc/v2/info');
 			$route = 'v2';
 		}
 		if ($status === 401 || $status === 403) {
@@ -70,36 +69,21 @@ final class CscProviderProbe {
 			return $this->result(true, '', '', '', false, 'invalid_response');
 		}
 		$serviceName = trim((string)preg_replace('/[\x00-\x1f\x7f]/', '', $name));
+		// The bundled SignerPHP CscClient currently requires 1.0.4.0.
+		// Recognize the v1 route but do not claim an unsupported adapter version.
 		$compatible = $route === 'v1' && $version === '1.0.4.0'
 			&& in_array('credentials/list', $methods, true)
 			&& in_array('credentials/info', $methods, true)
 			&& in_array('signatures/signHash', $methods, true);
 		return $this->result(true, mb_substr($serviceName, 0, 128), $version, $route,
-			$compatible, $compatible ? 'signer_oauth_not_configured' : 'unsupported_protocol');
+			$compatible, $compatible ? 'signer_oauth_not_configured'
+				: ($route === 'v1' && $version === '1.0.3.0' ? 'unsupported_adapter_version' : 'unsupported_protocol'));
 	}
 
 	/** @return array{int,?string} */
-	private function readInfo(IClient $client, string $url): array {
-		try {
-			$response = $client->post($url, [
-				'headers' => ['Accept' => 'application/json', 'Content-Type' => 'application/json'],
-				'body' => '{}',
-				'timeout' => 8,
-				'connect_timeout' => 4,
-				'allow_redirects' => false,
-				'http_errors' => false,
-				'verify' => true,
-				'nextcloud' => ['allow_local_address' => false],
-			]);
-			$body = $response->getBody();
-			if (!is_string($body) || strlen($body) > 16384) {
-				return [$response->getStatusCode(), null];
-			}
-			return [$response->getStatusCode(), $body];
-		} catch (\Exception) {
-			// Provider-origin diagnostics may contain OAuth credentials.
-			return [0, null];
-		}
+	private function readInfo(NextcloudHttpTransport $transport, string $url): array {
+		$response = $transport->request('POST', $url, ['Accept: application/json', 'Content-Type: application/json'], '{}', 8);
+		return [$response->statusCode, $response->transportError === null ? $response->body : null];
 	}
 
 	/**

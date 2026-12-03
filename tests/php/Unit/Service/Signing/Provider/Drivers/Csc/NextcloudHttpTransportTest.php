@@ -30,7 +30,7 @@ final class NextcloudHttpTransportTest extends TestCase {
 				&& $opts['allow_redirects'] === false
 				&& $opts['nextcloud']['allow_local_address'] === false
 				&& $opts['http_errors'] === false
-				&& $opts['verify'] === true
+				&& !array_key_exists('verify', $opts)
 				&& $opts['body'] === '{}'),
 		)->willReturn($response);
 		$service = $this->createMock(IClientService::class);

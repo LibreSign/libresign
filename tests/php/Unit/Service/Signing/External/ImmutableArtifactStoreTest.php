@@ -49,6 +49,22 @@ final class ImmutableArtifactStoreTest extends TestCase {
 		self::assertSame($existing, $created);
 	}
 
+	public function testLongUnicodeSourceNameIsTruncatedOnACharacterBoundary(): void {
+		$folder = $this->createMock(Folder::class);
+		$existing = $this->createMock(File::class);
+		$existing->method('getContent')->willReturn('signed bytes');
+		$expected = str_repeat("\u{20ac}", 26) . '_signed_23_42_0123456789ab.pdf';
+		$folder->expects($this->once())->method('nodeExists')->with($expected)->willReturn(true);
+		$folder->expects($this->once())->method('get')->with($expected)->willReturn($existing);
+		$source = $this->createMock(File::class);
+		$source->method('getName')->willReturn(str_repeat("\u{20ac}", 27) . '.pdf');
+		$source->method('getParent')->willReturn($folder);
+		self::assertSame($existing, (new ImmutableArtifactStore($this->createMock(IUserSession::class), $this->createMock(ILockingProvider::class)))->ensure(
+			$source, self::SESSION, 23, 42, 'signed bytes', hash('sha256', 'signed bytes'), null, static function (): void {
+			},
+		));
+	}
+
 	public function testExistingDifferentArtifactIsNeverOverwritten(): void {
 		$folder = $this->createMock(Folder::class);
 		$existing = $this->createMock(File::class);

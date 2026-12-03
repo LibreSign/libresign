@@ -217,7 +217,7 @@ final class CscIntegrationTest extends TestCase {
 			$this->assertArrayNotHasKey('Authorization', $options['headers']);
 			$this->assertFalse($options['allow_redirects']);
 			$this->assertFalse($options['nextcloud']['allow_local_address']);
-			$this->assertTrue($options['verify']);
+			$this->assertArrayNotHasKey('verify', $options);
 			$operation = substr((string)parse_url($url, PHP_URL_PATH), strlen('/csc/v1/'));
 			$payload = json_decode($options['body'], true, flags: JSON_THROW_ON_ERROR);
 			$requests[] = $operation;
