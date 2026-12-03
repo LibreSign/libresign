@@ -126,6 +126,25 @@ class CrlService {
 	}
 
 	/**
+	 * The temporary certificate may have been revoked before a failed
+	 * publication acknowledgement. Repeating this operation must not
+	 * change its revocation date, reason or CRL number.
+	 */
+	public function revokeClickToSignCertificate(string $serialNumber): bool {
+		if ($this->getCertificateStatus($serialNumber)['status'] === 'revoked') {
+			return true;
+		}
+		return $this->revokeCertificate(
+			$serialNumber,
+			CRLReason::SUPERSEDED,
+			'Temporary certificate issued for click-to-sign. Automatically revoked after document signing.',
+			'system',
+			null,
+			new DateTime('+1 second'),
+		) || $this->getCertificateStatus($serialNumber)['status'] === 'revoked';
+	}
+
+	/**
 	 * Revoke all issued certificates owned by a user
 	 *
 	 * @param string $userId User ID whose certificates should be revoked

@@ -39,7 +39,7 @@ class EnvelopeStatusDeterminer {
 
 				$totalSignRequests++;
 
-				if ($signRequest->hasPendingSignaturePublication($childFile)) {
+				if ($signRequest->hasPendingSignaturePublication()) {
 					$hasPendingPublication = true;
 				}
 				if ($signRequest->getSigned()) {

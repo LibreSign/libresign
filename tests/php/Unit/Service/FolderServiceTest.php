@@ -743,4 +743,46 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service->deletePreparedSignature(42);
 	}
 
+	#[DataProvider('providePreparedRevisionWrites')]
+	public function testPreparedRevisionIsCheckedInsideTheWritableStream(string $current, string $expected, string $output, bool $encrypted, bool $conflict): void {
+		$file = $this->createMock(\OCP\Files\File::class);
+		$file->method('isEncrypted')->willReturn($encrypted);
+		$storage = $this->createMock(\OCP\Files\Storage\IStorage::class);
+		$updater = $this->createMock(\OCP\Files\Cache\IUpdater::class);
+		$storage->method('getUpdater')->willReturn($updater);
+		$file->method('getStorage')->willReturn($storage);
+		$file->method('getInternalPath')->willReturn('files/document.pdf');
+		$updater->expects($conflict ? $this->never() : $this->once())->method('update')->with('files/document.pdf');
+		$file->expects($this->never())->method('putContent');
+		$file->expects($this->never())->method('getContent');
+		$stream = fopen('php://temp', 'w+b');
+		fwrite($stream, $current);
+		rewind($stream);
+		$bytesAfter = null;
+		$wrapped = \Icewind\Streams\CallbackWrapper::wrap($stream, null, null, null, null, function ($source) use (&$bytesAfter): void {
+			rewind($source);
+			$bytesAfter = stream_get_contents($source);
+		});
+		$file->expects($this->once())->method('fopen')->with('r+')->willReturn($wrapped);
+		try {
+			$this->getInstance()->replacePreparedSignature($file, $output, hash('sha256', $expected));
+			$this->assertFalse($conflict);
+		} catch (\RuntimeException $e) {
+			$this->assertTrue($conflict);
+			$this->assertStringContainsString($encrypted ? 'shorten an encrypted PDF' : 'PDF changed during an interrupted signature', $e->getMessage());
+		}
+		$this->assertSame($conflict ? $current : $output, $bytesAfter);
+		$this->assertFalse(is_resource($wrapped), 'The stream and its native lock must be released even on conflict');
+	}
+
+	public static function providePreparedRevisionWrites(): array {
+		return [
+			'append incremental signature' => ['original', 'original', 'original|signed', false, false],
+			'replace with longer revision' => ['original', 'original', 'replacement PDF', false, false],
+			'replace with shorter revision' => ['original', 'original', 'signed', false, false],
+			'owner changed after initial check' => ['owner edit', 'original', 'original|signed', false, true],
+			'do not truncate encrypted plaintext' => ['original', 'original', 'signed', true, true],
+		];
+	}
+
 }

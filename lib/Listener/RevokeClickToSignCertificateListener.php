@@ -9,8 +9,6 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Listener;
 
-use DateTime;
-use OCA\Libresign\Enum\CRLReason;
 use OCA\Libresign\Events\SignedEvent;
 use OCA\Libresign\Service\Crl\CrlService;
 use OCP\EventDispatcher\Event;
@@ -44,14 +42,7 @@ class RevokeClickToSignCertificateListener implements IEventListener {
 			return;
 		}
 
-		$success = $this->crlService->revokeCertificate(
-			$serialNumber,
-			CRLReason::SUPERSEDED,
-			'Temporary certificate issued for click-to-sign. Automatically revoked after document signing.',
-			'system',
-			null,
-			new DateTime('+1 second'),
-		);
+		$success = $this->crlService->revokeClickToSignCertificate($serialNumber);
 
 		if ($success) {
 			$this->logger->debug('Successfully revoked click-to-sign certificate', [

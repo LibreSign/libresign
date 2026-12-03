@@ -114,7 +114,7 @@ class FileStatusService {
 		if ($children === []) {
 			$newStatus = FileStatus::CANCELED->value;
 		} elseif ($minStatus === FileStatus::SIGNED->value && $maxStatus === FileStatus::SIGNED->value) {
-			$newStatus = $this->canCompleteEnvelope($parentId, $children)
+			$newStatus = $this->canCompleteEnvelope($parentId)
 				? FileStatus::SIGNED->value
 				: FileStatus::PARTIAL_SIGNED->value;
 		} elseif ($maxStatus >= FileStatus::PARTIAL_SIGNED->value) {
@@ -136,15 +136,10 @@ class FileStatusService {
 		return null;
 	}
 
-	/** @param FileEntity[] $children */
-	private function canCompleteEnvelope(int $parentId, array $children): bool {
-		$childrenById = [];
-		foreach ($children as $child) {
-			$childrenById[$child->getId()] = $child;
-		}
+	private function canCompleteEnvelope(int $parentId): bool {
 		$requests = $this->signRequestMapper->getByMultipleFileId([$parentId]);
 		foreach ($requests as $request) {
-			if (!$request->isObserver() && $request->hasPendingSignaturePublication($childrenById[$request->getFileId()] ?? null)) {
+			if (!$request->isObserver() && $request->hasPendingSignaturePublication()) {
 				return false;
 			}
 		}

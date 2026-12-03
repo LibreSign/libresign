@@ -62,6 +62,50 @@ class FolderService {
 		}
 	}
 
+	/**
+	 * Read and write the same revision through one Nextcloud stream. The
+	 * writable stream owns the storage lock until close; a separate lock
+	 * plus putContent() would deadlock against Nextcloud's mandatory locks.
+	 */
+	public function replacePreparedSignature(File $file, string $content, string $inputHash): void {
+		$stream = $file->fopen('r+');
+		if (!is_resource($stream)) {
+			throw new \RuntimeException('Unable to open PDF for conditional writing');
+		}
+		$changed = false;
+		try {
+			$input = stream_get_contents($stream);
+			if ($input === false || hash('sha256', $input) !== $inputHash) {
+				throw new \RuntimeException('PDF changed during an interrupted signature; manual recovery is required');
+			}
+			$length = strlen($content);
+			$inputLength = strlen($input);
+			// Encryption streams do not support truncating plaintext safely.
+			// Never ask a wrapper to truncate the underlying encrypted bytes.
+			if ($length < $inputLength && $file->isEncrypted()) {
+				throw new \RuntimeException('Cannot safely shorten an encrypted PDF revision');
+			}
+			$offset = str_starts_with($content, $input) ? $inputLength : 0;
+			if (fseek($stream, $offset) !== 0) {
+				throw new \RuntimeException('Unable to seek in PDF revision');
+			}
+			$changed = true;
+			$output = substr($content, $offset);
+			if (fwrite($stream, $output) !== strlen($output)
+				|| ($length < $inputLength && !ftruncate($stream, $length))
+				|| !fflush($stream)) {
+				throw new \RuntimeException('Unable to write prepared PDF revision');
+			}
+		} finally {
+			fclose($stream);
+			if ($changed) {
+				// Unlike putContent(), writable streams do not update the
+				// file cache themselves. Refresh size and etag on close.
+				$file->getStorage()->getUpdater()->update($file->getInternalPath());
+			}
+		}
+	}
+
 	public function readPreparedSignature(int $requestId): string {
 		return $this->appData->getFolder(self::PREPARED_SIGNATURE_FOLDER)
 			->getFile($this->preparedSignatureName($requestId))->getContent();

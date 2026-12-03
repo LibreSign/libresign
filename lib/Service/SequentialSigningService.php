@@ -85,15 +85,26 @@ class SequentialSigningService {
 			return;
 		}
 		$activated = [];
+		$recoverableHandoff = $this->file->hasParent();
 		try {
-			$this->atomic(function () use ($fileId, $completedOrder, &$activated): void {
+			$this->atomic(function () use ($fileId, $completedOrder, &$activated, $recoverableHandoff): void {
 				$activated = $this->activateNextOrder($fileId, $completedOrder);
-				$this->registerActivatedSignerNotifications($this->file, $activated);
+				if ($recoverableHandoff) {
+					$this->registerActivatedSignerNotifications($this->file, $activated);
+				}
 			}, $this->db);
 		} finally {
 			$this->invalidateActivatedSigners($activated);
 		}
-		$this->flushActivatedSignerNotifications();
+		if ($recoverableHandoff) {
+			$this->flushActivatedSignerNotifications();
+		} else {
+			// Standalone signatures already committed their signed timestamp.
+			// Preserve their best-effort invitations after activation commits.
+			foreach ($activated as $signer) {
+				$this->notifySigner($signer);
+			}
+		}
 	}
 
 	/**

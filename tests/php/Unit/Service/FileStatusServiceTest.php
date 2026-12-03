@@ -820,7 +820,7 @@ class FileStatusServiceTest extends TestCase {
 		return [
 			'completed envelope' => ['complete', FileStatus::SIGNED],
 			'child publication unfinished' => ['child-pending', FileStatus::PARTIAL_SIGNED],
-			'child publication committed' => ['child-published', FileStatus::SIGNED],
+			'child bytes committed but handoff pending' => ['child-published', FileStatus::PARTIAL_SIGNED],
 			'root finalization unfinished' => ['root-pending', FileStatus::PARTIAL_SIGNED],
 		];
 	}

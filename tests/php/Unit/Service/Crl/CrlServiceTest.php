@@ -273,6 +273,38 @@ class CrlServiceTest extends TestCase {
 		$this->assertEquals($expectedRevoked, $revokedCount);
 	}
 
+	public function testClickToSignRevocationIsIdempotentAndPreservesAuditReason(): void {
+		$certificate = new Crl();
+		$certificate->setInstanceId('test-instance');
+		$certificate->setGeneration(1);
+		$certificate->setEngine('openssl');
+		$this->crlMapper->method('findBySerialNumber')->with('temporary-serial')->willReturn($certificate);
+		$this->crlMapper->expects($this->once())->method('getLastCrlNumber')->willReturn(4);
+		$before = new DateTime();
+		$this->crlMapper->expects($this->once())->method('revokeCertificateEntity')
+			->with(
+				$certificate,
+				CRLReason::SUPERSEDED,
+				$this->logicalAnd($this->stringContains('Temporary certificate'), $this->stringContains('click-to-sign'), $this->stringContains('revoked after document signing')),
+				'system',
+				null,
+				5,
+				$this->callback(fn (DateTime $date): bool => $date->getTimestamp() > $before->getTimestamp()),
+			)
+			->willReturnCallback(function (Crl $row, CRLReason $reason, string $comment, string $by, ?DateTime $invalidityDate, int $number, DateTime $date): Crl {
+				$row->setStatus(\OCA\Libresign\Enum\CRLStatus::REVOKED->value);
+				$row->setRevokedAt($date);
+				$row->setCrlNumber($number);
+				$row->setReasonCode($reason->value);
+				return $row;
+			});
+		$this->assertTrue($this->service->revokeClickToSignCertificate('temporary-serial'));
+		$revokedAt = $certificate->getRevokedAt();
+		$this->assertTrue($this->service->revokeClickToSignCertificate('temporary-serial'));
+		$this->assertSame($revokedAt, $certificate->getRevokedAt());
+		$this->assertSame(5, $certificate->getCrlNumber());
+	}
+
 	public function testRevokeCertificateWithValidReasonCode(): void {
 		$serialNumber = '123456';
 		$reason = CRLReason::KEY_COMPROMISE;

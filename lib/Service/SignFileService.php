@@ -42,6 +42,7 @@ use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Handler\SignEngine\SignEngineFactory;
 use OCA\Libresign\Handler\SignEngine\SignEngineHandler;
 use OCA\Libresign\Helper\JSActions;
+use OCA\Libresign\Service\Crl\CrlService;
 use OCA\Libresign\Service\Envelope\EnvelopeStatusDeterminer;
 use OCA\Libresign\Service\File\SigningWorkflowStatusResolver;
 use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
@@ -141,6 +142,7 @@ class SignFileService {
 		private IJobList $jobList,
 		private ICredentialsManager $credentialsManager,
 		private EnvelopeStatusDeterminer $envelopeStatusDeterminer,
+		private CrlService $crlService,
 		private TsaValidationService $tsaValidationService,
 		private PfxProvider $pfxProvider,
 		private SubjectAlternativeNameService $subjectAlternativeNameService,
@@ -840,6 +842,7 @@ class SignFileService {
 				// Do not dispatch another signer's best-effort events.
 				if ($signer->hasPendingSignaturePublication()) {
 					$this->finishSignRequest($current, $signer);
+					$this->revokePreparedCertificate($signer);
 					$signer->markSignaturePublished();
 					$this->signRequestMapper->update($signer);
 				}
@@ -896,21 +899,31 @@ class SignFileService {
 
 	private function signPreparedPdf(Pkcs12Handler $engine): DateTimeInterface {
 		$file = $engine->getInputFile();
-		$inputHash = $this->computeHash($file);
-		$previousHash = $this->libreSignFile->getSignedHash();
-		if ($previousHash !== null && $inputHash !== $previousHash) {
-			throw new RuntimeException('Published PDF does not match its recorded hash');
+		$file->lock(ILockingProvider::LOCK_SHARED);
+		try {
+			$inputHash = $this->computeHash($file);
+			$previousHash = $this->libreSignFile->getSignedHash();
+			if ($previousHash !== null && $inputHash !== $previousHash) {
+				throw new RuntimeException('Published PDF does not match its recorded hash');
+			}
+			$content = $this->runWithVolatileActiveUser(
+				$file->getOwner(),
+				fn (): string => $engine->prepareSignedContent(),
+			);
+		} finally {
+			$file->unlock(ILockingProvider::LOCK_SHARED);
 		}
-		$content = $this->runWithVolatileActiveUser(
-			$file->getOwner(),
-			fn (): string => $engine->prepareSignedContent(),
-		);
 		$signedDate = $engine->getSigningDateFromContent($content);
 		$hash = hash('sha256', $content);
 		if ($hash === $inputHash) {
 			throw new RuntimeException('Signing did not change the PDF');
 		}
-		$this->storeCertificateInfoInMetadata($engine->readCertificate());
+		$certificate = $engine->readCertificate();
+		if ($this->signWithoutPassword
+			&& (!is_string($certificate['serialNumber'] ?? null) || $certificate['serialNumber'] === '')) {
+			throw new RuntimeException('Unable to resolve temporary signing certificate serial number');
+		}
+		$this->storeCertificateInfoInMetadata($certificate);
 		$this->folderService->stagePreparedSignature($this->signRequest->getId(), $content);
 		$metadata = $this->signRequest->getMetadata() ?? [];
 		$metadata[SignRequestEntity::PREPARED_SIGNATURE_WRITE] = [
@@ -923,7 +936,7 @@ class SignFileService {
 		];
 		$this->signRequest->setMetadata($metadata);
 		// Persist the expected identity only after the complete output is durable.
-		// A torn write can then be repaired without invoking the engine again.
+		// An interrupted write can be reconciled without invoking the engine again.
 		try {
 			$this->signRequestMapper->update($this->signRequest);
 		} catch (Exception $exception) {
@@ -1027,7 +1040,10 @@ class SignFileService {
 		if ($this->computeHash($file) !== $inputHash) {
 			throw new RuntimeException('PDF changed during an interrupted signature; manual recovery is required');
 		}
-		$this->runWithVolatileActiveUser($file->getOwner(), fn () => $file->putContent($content));
+		$this->runWithVolatileActiveUser(
+			$file->getOwner(),
+			fn () => $this->folderService->replacePreparedSignature($file, $content, $inputHash),
+		);
 		if ($this->computeHash($file) !== $hash) {
 			throw new RuntimeException('Signed PDF does not match its prepared hash');
 		}
@@ -1191,7 +1207,7 @@ class SignFileService {
 							continue;
 						}
 						$relatedFile = $this->array_find($childFiles, fn (FileEntity $child): bool => $child->getId() === $related->getFileId());
-						if ($related->getSigned() === null || $relatedFile === null || $related->hasPendingSignaturePublication($relatedFile)) {
+						if ($related->getSigned() === null || $relatedFile === null || $related->hasPendingSignaturePublication()) {
 							$completed = false;
 							break;
 						}
@@ -1422,6 +1438,7 @@ class SignFileService {
 		// Publication recovery protects the signed bytes, not event delivery.
 		// Consume the receipt before best-effort lifecycle dispatch: replaying
 		// arbitrary listeners after an ambiguous failure is not safe.
+		$this->revokePreparedCertificate($this->signRequest);
 		$this->signRequest->markSignaturePublished();
 		$this->signRequestMapper->update($this->signRequest);
 		// The retry may use different credentials. Use the original signing
@@ -1452,6 +1469,22 @@ class SignFileService {
 				'signRequestId' => $this->signRequest->getId(),
 				'exception' => $e,
 			]);
+		}
+	}
+
+	/** Required certificate lifecycle action, independent of event delivery. */
+	private function revokePreparedCertificate(SignRequestEntity $request): void {
+		$metadata = $request->getMetadata() ?? [];
+		$receipt = $metadata[self::PENDING_SIGNATURE_PUBLICATION] ?? [];
+		if (!($receipt['signed_without_password'] ?? false)) {
+			return;
+		}
+		$serialNumber = $metadata['certificate_info']['serialNumber'] ?? null;
+		if (!is_string($serialNumber) || $serialNumber === '') {
+			throw new RuntimeException('Unable to resolve temporary signing certificate serial number');
+		}
+		if (!$this->crlService->revokeClickToSignCertificate($serialNumber)) {
+			throw new RuntimeException('Unable to revoke temporary signing certificate');
 		}
 	}
 
