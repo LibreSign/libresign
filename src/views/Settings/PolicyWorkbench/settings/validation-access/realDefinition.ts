@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
 import type { EffectivePolicyValue } from '../../../../../types/index'
 import type { EffectivePolicyState, RealPolicySettingDefinition } from '../realTypes'
+
+import { t } from '@nextcloud/l10n'
 import ValidationAccessRuleEditor from './ValidationAccessRuleEditor.vue'
 
 function resolveValidationAccess(value: EffectivePolicyValue): boolean | null {

@@ -24,36 +24,34 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-
-import { getCurrentUser } from '@nextcloud/auth'
-import { loadState } from '@nextcloud/initial-state'
-import { spawnDialog } from '@nextcloud/vue/functions/dialog'
-import { mdiSignature } from '@mdi/js'
-import NcButton from '@nextcloud/vue/components/NcButton'
-import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
 import type { EventHandler, Event as NextcloudEvent } from '@nextcloud/event-bus'
-import { getClient, getDefaultPropfind, getRootPath, resultToNode } from '@nextcloud/files/dav'
-import { getNavigation } from '@nextcloud/files'
-import { generateRemoteUrl } from '@nextcloud/router'
-import logger from '../../logger.js'
-import { showError } from '@nextcloud/dialogs'
-
-import RequestSignatureTab from '../RightSidebar/RequestSignatureTab.vue'
-import DirectSignDialog from '../Signing/DirectSignDialog.vue'
-import { canSignDirectly } from '../../services/directSigning.ts'
-
-import { useFilesStore } from '../../store/files.js'
-import { useSidebarStore } from '../../store/sidebar.js'
-import { usePoliciesStore } from '../../store/policies.ts'
-import { addCurrentAccountAsSigner } from '../../services/selfSigning.ts'
 import type {
 	EditableFileSettingsDraft,
 	FileListItemRecord,
 } from '../../types/index'
+
+import { mdiSignature } from '@mdi/js'
+import { getCurrentUser } from '@nextcloud/auth'
+import { showError } from '@nextcloud/dialogs'
+import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
+import { getNavigation } from '@nextcloud/files'
+import { getClient, getDefaultPropfind, getRootPath, resultToNode } from '@nextcloud/files/dav'
+import { loadState } from '@nextcloud/initial-state'
+import { t } from '@nextcloud/l10n'
+import { generateRemoteUrl } from '@nextcloud/router'
+import { spawnDialog } from '@nextcloud/vue/functions/dialog'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import RequestSignatureTab from '../RightSidebar/RequestSignatureTab.vue'
+import DirectSignDialog from '../Signing/DirectSignDialog.vue'
+import logger from '../../logger.js'
+import { canSignDirectly } from '../../services/directSigning.ts'
+import { addCurrentAccountAsSigner } from '../../services/selfSigning.ts'
+import { useFilesStore } from '../../store/files.js'
+import { usePoliciesStore } from '../../store/policies.ts'
+import { useSidebarStore } from '../../store/sidebar.js'
 
 defineOptions({
 	name: 'AppFilesTab',

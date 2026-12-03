@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { GeoIpConfig } from '../helpers/geoipConfig'
+
 import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
-
-import type { GeoIpConfig } from '../helpers/geoipConfig'
 
 type OcsGeoIpResponse = {
 	ocs?: {

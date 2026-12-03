@@ -4,7 +4,6 @@
  */
 
 import { type APIRequestContext, type Page, expect } from '@playwright/test'
-
 import { getSmallValidPdfBuffer } from './pdf-fixtures'
 
 type RegisteredEntry = {

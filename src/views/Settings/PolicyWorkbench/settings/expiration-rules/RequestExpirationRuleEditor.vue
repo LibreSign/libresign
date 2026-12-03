@@ -65,14 +65,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import type { EffectivePolicyValue } from '../../../../../types/index'
 
 import { t } from '@nextcloud/l10n'
+import { computed, ref, watch } from 'vue'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-
-import type { EffectivePolicyValue } from '../../../../../types/index'
 import {
 	type RequestExpirationDraftValue,
 	type TimeUnit,

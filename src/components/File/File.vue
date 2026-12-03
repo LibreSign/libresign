@@ -24,14 +24,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
 import type { FileStatus } from '../../types/index'
 
 import { mdiFile } from '@mdi/js'
-
 import { generateOcsUrl } from '@nextcloud/router'
+import { computed } from 'vue'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-
 import { useFilesStore } from '../../store/files.js'
 import { useSidebarStore } from '../../store/sidebar.js'
 

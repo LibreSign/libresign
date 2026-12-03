@@ -3,9 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { computed, nextTick, ref, watch } from 'vue'
-
 import { t } from '@nextcloud/l10n'
+import { computed, nextTick, ref, watch } from 'vue'
 
 export type CatalogCrudScope = 'system' | 'group' | 'user'
 

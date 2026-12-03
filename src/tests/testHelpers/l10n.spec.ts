@@ -4,7 +4,6 @@
  */
 
 import { describe, expect, it } from 'vitest'
-
 import { createL10nMock, interpolateL10n } from './l10n.js'
 
 type TranslationParams = Record<string, unknown>

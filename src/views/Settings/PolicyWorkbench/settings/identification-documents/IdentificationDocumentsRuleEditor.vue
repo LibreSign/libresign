@@ -39,12 +39,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { t } from '@nextcloud/l10n'
+import type { IdentificationDocumentsPayload } from './realDefinition'
 
+import { t } from '@nextcloud/l10n'
+import { computed, onMounted, ref } from 'vue'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
-import type { IdentificationDocumentsPayload } from './realDefinition'
 
 defineOptions({
 	name: 'IdentificationDocumentsRuleEditor',

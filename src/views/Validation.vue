@@ -115,6 +115,19 @@
 </template>
 
 <script setup lang="ts">
+import type {
+	LoadedValidationEnvelopeDocumentState,
+	LoadedValidationFileDocumentState,
+	ValidationDocumentState,
+	ValidationModificationInfo,
+	ValidationStatusInfo,
+} from '../services/validationDocument'
+import type {
+	SignerDetailRecord,
+	ValidatedChildFileRecord,
+	ValidationFileRecord,
+} from '../types/index'
+
 import {
 	mdiAlertCircle,
 	mdiAlertCircleOutline,
@@ -126,7 +139,6 @@ import {
 	mdiKey,
 	mdiUpload,
 } from '@mdi/js'
-import JSConfetti from 'js-confetti'
 import axios from '@nextcloud/axios'
 import { getCapabilities } from '@nextcloud/capabilities'
 import { formatFileSize } from '@nextcloud/files'
@@ -134,8 +146,8 @@ import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import Moment from '@nextcloud/moment'
 import { generateOcsUrl, generateUrl } from '@nextcloud/router'
+import JSConfetti from 'js-confetti'
 import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from 'vue'
-
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
@@ -148,12 +160,11 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 import EnvelopeValidation from '../components/validation/EnvelopeValidation.vue'
 import FileValidation from '../components/validation/FileValidation.vue'
 import SigningProgress from '../components/validation/SigningProgress.vue'
-
 import logoGray from '../../img/logo-gray.svg'
-import { openDocument } from '../utils/viewer.js'
-import { getStatusLabel } from '../utils/fileStatus.js'
-import { getSigningRouteUuid } from '../utils/signRequestUuid.ts'
 import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../constants.js'
+import { ACTION_CODES } from '../helpers/ActionMapping'
+import logger from '../logger.js'
+import { normalizeRouteRecord } from '../services/routeNormalization.js'
 import {
 	isLoadedValidationEnvelopeDocument,
 	isLoadedValidationFileDocument,
@@ -162,25 +173,13 @@ import {
 	MODIFICATION_VIOLATION,
 	toValidationDocument,
 } from '../services/validationDocument'
-import { ACTION_CODES } from '../helpers/ActionMapping'
-import { normalizeRouteRecord } from '../services/routeNormalization.js'
-import logger from '../logger.js'
 import { useFilesStore } from '../store/files.js'
 import { usePoliciesStore } from '../store/policies.js'
-import { useSignStore } from '../store/sign.js'
 import { useSidebarStore } from '../store/sidebar.js'
-import type {
-	SignerDetailRecord,
-	ValidatedChildFileRecord,
-	ValidationFileRecord,
-} from '../types/index'
-import type {
-	LoadedValidationEnvelopeDocumentState,
-	LoadedValidationFileDocumentState,
-	ValidationDocumentState,
-	ValidationModificationInfo,
-	ValidationStatusInfo,
-} from '../services/validationDocument'
+import { useSignStore } from '../store/sign.js'
+import { getStatusLabel } from '../utils/fileStatus.js'
+import { getSigningRouteUuid } from '../utils/signRequestUuid.ts'
+import { openDocument } from '../utils/viewer.js'
 
 defineOptions({
 	name: 'Validation',

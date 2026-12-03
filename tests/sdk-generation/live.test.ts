@@ -1,10 +1,10 @@
+import axios, { AxiosError } from 'axios'
 /*
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import * as assert from 'node:assert/strict'
 import { test } from 'node:test'
-import axios, { AxiosError } from 'axios'
 import { runLiveChecks } from './live'
 
 for (const pdfStatus of [200, 404, 500]) {

@@ -135,11 +135,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import type { EffectivePolicyValue, SignatureFlowMode } from '../../types/index'
+import type { RealPolicyPersonalPreferenceContext } from '../Settings/PolicyWorkbench/settings/realTypes'
 
-import { t } from '@nextcloud/l10n'
 import { mdiCheckCircleOutline, mdiUndoVariant } from '@mdi/js'
-
+import { t } from '@nextcloud/l10n'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
@@ -147,14 +148,11 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
-
+import logger from '../../logger.js'
 import { usePoliciesStore } from '../../store/policies'
 import { useUserConfigStore } from '../../store/userconfig.js'
-import type { EffectivePolicyValue, SignatureFlowMode } from '../../types/index'
 import { realDefinitions } from '../Settings/PolicyWorkbench/settings/realDefinitions'
-import type { RealPolicyPersonalPreferenceContext } from '../Settings/PolicyWorkbench/settings/realTypes'
 import { canRenderPersonalPreferencePolicy } from './personalPreferenceVisibility'
-import logger from '../../logger.js'
 
 defineOptions({
 	name: 'Preferences',

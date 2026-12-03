@@ -5,7 +5,6 @@
 import { getSidebar, registerFileAction } from '@nextcloud/files'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
-
 import { FILE_STATUS } from '../constants.js'
 import { getStatusLabel, getStatusSvgInline } from '../utils/fileStatus.js'
 

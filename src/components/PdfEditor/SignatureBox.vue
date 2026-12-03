@@ -13,10 +13,11 @@
 </template>
 
 <script setup lang="ts">
+import type { SignerDetailRecord, SignerSummaryRecord } from '../../types/index'
+
 import { t } from '@nextcloud/l10n'
 import { usernameToColor } from '@nextcloud/vue/functions/usernameToColor'
 import { computed } from 'vue'
-import type { SignerDetailRecord, SignerSummaryRecord } from '../../types/index'
 
 defineOptions({
 	name: 'SignatureBox',

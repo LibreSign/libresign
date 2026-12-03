@@ -114,9 +114,7 @@
 
 <script setup lang="ts">
 import { mdiUndoVariant } from '@mdi/js'
-
 import { t } from '@nextcloud/l10n'
-
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 

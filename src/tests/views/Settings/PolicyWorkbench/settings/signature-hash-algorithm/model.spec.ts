@@ -4,7 +4,6 @@
  */
 
 import { describe, expect, it } from 'vitest'
-
 import {
 	DEFAULT_HASH_ALGORITHM,
 	HASH_ALGORITHMS,

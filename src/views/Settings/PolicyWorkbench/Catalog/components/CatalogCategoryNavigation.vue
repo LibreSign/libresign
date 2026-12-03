@@ -29,12 +29,12 @@
 </template>
 
 <script setup lang="ts">
+import type { VNodeRef } from 'vue'
+import type { RealPolicySettingCategory } from '../../settings/realTypes'
+import type { CatalogCategorySection } from '../composables/useCatalogPresentation'
+
 import { t } from '@nextcloud/l10n'
 import NcChip from '@nextcloud/vue/components/NcChip'
-import type { VNodeRef } from 'vue'
-
-import type { CatalogCategorySection } from '../composables/useCatalogPresentation'
-import type { RealPolicySettingCategory } from '../../settings/realTypes'
 
 defineOptions({
 	name: 'CatalogCategoryNavigation',

@@ -3,20 +3,21 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, shallowMount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
+import type { useFilesStore as useFilesStoreType } from '../../../store/files.js'
+
 import axios from '@nextcloud/axios'
+import { showError, showSuccess, showWarning } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
-import type { useFilesStore as useFilesStoreType } from '../../../store/files.js'
-import { usePoliciesStore } from '../../../store/policies'
+import { flushPromises, shallowMount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import RequestSignatureTab from '../../../components/RightSidebar/RequestSignatureTab.vue'
-import { useFilesStore } from '../../../store/files.js'
-import { useUserConfigStore } from '../../../store/userconfig.js'
 import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../../constants.js'
-import { showError, showSuccess, showWarning } from '@nextcloud/dialogs'
+import { useFilesStore } from '../../../store/files.js'
+import { usePoliciesStore } from '../../../store/policies'
+import { useUserConfigStore } from '../../../store/userconfig.js'
 import { PARTICIPANT_ROLE } from '../../../utils/participantRole.ts'
 
 const { capabilitiesState, generateUrlMock } = vi.hoisted(() => ({

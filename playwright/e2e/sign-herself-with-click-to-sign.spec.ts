@@ -4,7 +4,6 @@
  */
 
 import { expect, test } from '@playwright/test'
-
 import { login } from '../support/nc-login'
 import { configureOpenSsl, resetUserSigningCertificate, setSystemPolicy } from '../support/nc-provisioning'
 import { clickAddSigner, selectAccountSigner } from '../support/request-signature'

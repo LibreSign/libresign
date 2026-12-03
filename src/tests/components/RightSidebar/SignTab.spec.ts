@@ -3,19 +3,18 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
+import type { SignatureMethodsRecord } from '../../../types/index'
+import type { TranslationFunction } from '../../test-types'
+
+import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { type MockedFunction, beforeEach, describe, expect, it, vi } from 'vitest'
-
 import SignTab from '../../../components/RightSidebar/SignTab.vue'
-
 import { FILE_STATUS } from '../../../constants.js'
 import { useSidebarStore } from '../../../store/sidebar.js'
 import { useSignStore } from '../../../store/sign.js'
-import type { SignatureMethodsRecord } from '../../../types/index'
-import type { TranslationFunction } from '../../test-types'
 
 vi.mock('@nextcloud/initial-state', () => ({
 	loadState: vi.fn(),

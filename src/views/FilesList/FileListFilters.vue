@@ -33,18 +33,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import { mdiFilterVariant } from '@mdi/js'
 import { t } from '@nextcloud/l10n'
-
+import { computed } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcPopover from '@nextcloud/vue/components/NcPopover'
-
 import FileListFilterModified from './FileListFilter/FileListFilterModified.vue'
 import FileListFilterStatus from './FileListFilter/FileListFilterStatus.vue'
-
 import { useFileListWidth } from '../../composables/useFileListWidth.js'
 import { useFiltersStore } from '../../store/filters.js'
 

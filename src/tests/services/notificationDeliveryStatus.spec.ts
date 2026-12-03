@@ -3,14 +3,15 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { NotificationStatus } from '../../services/notificationDeliveryStatus'
+
 import axios from '@nextcloud/axios'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
 	newNotificationRequestId,
 	submitAndWatchNotification,
 	watchNotificationStatus,
 } from '../../services/notificationDeliveryStatus'
-import type { NotificationStatus } from '../../services/notificationDeliveryStatus'
 
 vi.mock('@nextcloud/axios', () => ({
 	default: { get: vi.fn(), post: vi.fn() },

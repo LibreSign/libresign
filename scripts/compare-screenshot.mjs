@@ -14,7 +14,6 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
-
 import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
 

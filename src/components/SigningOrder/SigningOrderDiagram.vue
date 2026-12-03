@@ -118,19 +118,20 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed } from 'vue'
+import type { IdentifyMethodRecord, SignerDetailRecord } from '../../types/index'
+
 import {
 	mdiCheck,
 	mdiCheckCircle,
 	mdiCircleOutline,
 	mdiClockOutline,
 } from '@mdi/js'
+import { t } from '@nextcloud/l10n'
+import { computed } from 'vue'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcChip from '@nextcloud/vue/components/NcChip'
-import NcPopover from '@nextcloud/vue/components/NcPopover'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-import type { IdentifyMethodRecord, SignerDetailRecord } from '../../types/index'
+import NcPopover from '@nextcloud/vue/components/NcPopover'
 defineOptions({
 	name: 'SigningOrderDiagram',
 })

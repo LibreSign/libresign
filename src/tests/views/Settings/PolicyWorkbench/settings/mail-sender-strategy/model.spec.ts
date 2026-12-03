@@ -4,7 +4,6 @@
  */
 
 import { describe, expect, it } from 'vitest'
-
 import {
 	DEFAULT_MAIL_SENDER_STRATEGY,
 	isMailSenderStrategy,

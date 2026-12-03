@@ -12,7 +12,6 @@
  */
 
 import { type APIRequestContext, request, test } from '@playwright/test'
-
 import {
 	deleteAppConfig,
 	getAppConfig,

@@ -3,9 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { createSharedComposable, useMutationObserver, usePreferredDark } from '@vueuse/core'
 import { type Ref, ref, watch } from '@vue/reactivity'
-
+import { createSharedComposable, useMutationObserver, usePreferredDark } from '@vueuse/core'
 import { checkIfDarkTheme } from '../utils/isDarkTheme'
 
 /**

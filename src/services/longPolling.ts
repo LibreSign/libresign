@@ -5,7 +5,6 @@
 
 import axios, { type AxiosResponse } from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
-
 import logger from '../logger.js'
 
 interface FileStatusData {

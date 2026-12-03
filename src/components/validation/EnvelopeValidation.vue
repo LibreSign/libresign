@@ -199,16 +199,10 @@
 </template>
 
 <script setup lang="ts">
-import { n, t } from '@nextcloud/l10n'
-import { generateUrl } from '@nextcloud/router'
-import NcActionButton from '@nextcloud/vue/components/NcActionButton'
-import NcAvatar from '@nextcloud/vue/components/NcAvatar'
-import NcButton from '@nextcloud/vue/components/NcButton'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-import NcListItem from '@nextcloud/vue/components/NcListItem'
-import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import NcRichText from '@nextcloud/vue/components/NcRichText'
-import { computed, ref, watch } from 'vue'
+import type {
+	LoadedValidationEnvelopeDocument,
+	SignerDetailRecord,
+} from '../../types/index'
 
 import {
 	mdiAccountMultiple,
@@ -219,23 +213,29 @@ import {
 	mdiFilePdfBox,
 	mdiPackageVariantClosed,
 } from '@mdi/js'
+import { n, t } from '@nextcloud/l10n'
 import Moment from '@nextcloud/moment'
-import { FILE_STATUS } from '../../constants.js'
-import { getStatusLabel } from '../../utils/fileStatus.js'
-import { getSignerStatusLabel } from '../../utils/signerStatusPresentation.ts'
-import { openDocument } from '../../utils/viewer.js'
-import { useIsTouchDevice } from '../../composables/useIsTouchDevice.js'
+import { generateUrl } from '@nextcloud/router'
+import { computed, ref, watch } from 'vue'
+import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+import NcAvatar from '@nextcloud/vue/components/NcAvatar'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcListItem from '@nextcloud/vue/components/NcListItem'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcRichText from '@nextcloud/vue/components/NcRichText'
+import DocumentValidationDetails from './DocumentValidationDetails.vue'
 import SignerGeolocationEvidence from './SignerGeolocationEvidence.vue'
+import { useIsTouchDevice } from '../../composables/useIsTouchDevice.js'
+import { FILE_STATUS } from '../../constants.js'
 import {
 	getStoredDeviceGeolocation,
 	getStoredIpGeolocation,
 } from '../../helpers/signerStoredGeolocation'
-import DocumentValidationDetails from './DocumentValidationDetails.vue'
+import { getStatusLabel } from '../../utils/fileStatus.js'
 import { filterParticipantsByRole, isObserverParticipant, PARTICIPANT_ROLE } from '../../utils/participantRole.ts'
-import type {
-	LoadedValidationEnvelopeDocument,
-	SignerDetailRecord,
-} from '../../types/index'
+import { getSignerStatusLabel } from '../../utils/signerStatusPresentation.ts'
+import { openDocument } from '../../utils/viewer.js'
 
 defineOptions({
 	name: 'EnvelopeValidation',

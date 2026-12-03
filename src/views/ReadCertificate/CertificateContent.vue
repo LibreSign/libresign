@@ -144,13 +144,6 @@
 
 <script setup lang="ts">
 
-import { t } from '@nextcloud/l10n'
-import { computed } from 'vue'
-
-import { selectCustonOption } from '../../helpers/certification'
-import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
-import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import NcChip from '@nextcloud/vue/components/NcChip'
 import {
 	mdiAlertCircleOutline,
 	mdiCancel,
@@ -160,6 +153,12 @@ import {
 	mdiShieldCheck,
 	mdiShieldOff,
 } from '@mdi/js'
+import { t } from '@nextcloud/l10n'
+import { computed } from 'vue'
+import NcChip from '@nextcloud/vue/components/NcChip'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
+import { selectCustonOption } from '../../helpers/certification'
 
 defineOptions({
 	name: 'CertificateContent',

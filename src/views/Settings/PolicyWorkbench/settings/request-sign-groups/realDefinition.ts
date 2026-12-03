@@ -3,12 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { n, t } from '@nextcloud/l10n'
-
-import RequestSignGroupsRuleEditor from './RequestSignGroupsRuleEditor.vue'
-
 import type { EffectivePolicyValue } from '../../../../../types/index'
 import type { RealPolicySettingDefinition } from '../realTypes'
+
+import { n, t } from '@nextcloud/l10n'
+import RequestSignGroupsRuleEditor from './RequestSignGroupsRuleEditor.vue'
 import {
 	DEFAULT_REQUEST_SIGN_DENY_GROUPS,
 	DEFAULT_REQUEST_SIGN_GROUPS,

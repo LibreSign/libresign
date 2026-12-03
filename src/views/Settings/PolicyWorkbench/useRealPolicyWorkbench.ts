@@ -3,24 +3,17 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { type Ref, computed, nextTick, reactive, ref } from 'vue'
+import type { EffectivePolicyState, EffectivePolicyValue } from '../../../types/index'
 
 import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
-
-import {
-	getEnabledIdentifyMethodNames,
-	restrictIdentifyMethodsPolicyToNames,
-} from './settings/identify-methods/model'
-import { realDefinitions } from './settings/realDefinitions'
-import {
-	resolveDeniedRequestSignGroups,
-	resolveRequestSignGroups,
-	serializeRequestSignGroups,
-} from './settings/request-sign-groups/model'
+import { type Ref, computed, nextTick, reactive, ref } from 'vue'
+import logger from '../../../logger.js'
+import { usePoliciesStore } from '../../../store/policies'
+import { canRenderWorkbenchPolicyForGroupAdmin } from '../../Preferences/personalPreferenceVisibility'
 import {
 	type CompoundPolicyMemberRecords,
 	type PersistedSystemPolicyRecord,
@@ -35,10 +28,16 @@ import {
 	REQUEST_SIGN_GROUPS_POLICY_KEY,
 	saveCompoundPolicyValue,
 } from './policyWorkbenchCompoundPolicies'
-import logger from '../../../logger.js'
-import { usePoliciesStore } from '../../../store/policies'
-import type { EffectivePolicyState, EffectivePolicyValue } from '../../../types/index'
-import { canRenderWorkbenchPolicyForGroupAdmin } from '../../Preferences/personalPreferenceVisibility'
+import {
+	getEnabledIdentifyMethodNames,
+	restrictIdentifyMethodsPolicyToNames,
+} from './settings/identify-methods/model'
+import { realDefinitions } from './settings/realDefinitions'
+import {
+	resolveDeniedRequestSignGroups,
+	resolveRequestSignGroups,
+	serializeRequestSignGroups,
+} from './settings/request-sign-groups/model'
 
 interface PolicyStickySummary {
 	currentBaseValue: string

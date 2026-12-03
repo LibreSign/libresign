@@ -4,7 +4,6 @@
  */
 
 import { describe, expect, it, vi } from 'vitest'
-
 import { signatureTextRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-text/realDefinition'
 
 vi.mock('@nextcloud/l10n', () => ({

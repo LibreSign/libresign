@@ -55,7 +55,6 @@
 <script setup>
 import { mdiCloseCircle } from '@mdi/js'
 import { computed, onMounted, ref } from 'vue'
-
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 
 defineOptions({

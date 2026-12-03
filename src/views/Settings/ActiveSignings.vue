@@ -72,19 +72,19 @@
 </template>
 
 <script setup lang="ts">
+import type { operations } from '../../types/openapi/openapi-administration'
+
+import { mdiRefresh } from '@mdi/js'
 import axios from '@nextcloud/axios'
 import { t } from '@nextcloud/l10n'
 import Moment from '@nextcloud/moment'
 import { generateOcsUrl } from '@nextcloud/router'
-import { mdiRefresh } from '@mdi/js'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
-import type { operations } from '../../types/openapi/openapi-administration'
 import logger from '../../logger.js'
 
 type ActiveSigningsResponse = operations['admin-get-active-signings']['responses'][200]['content']['application/json']

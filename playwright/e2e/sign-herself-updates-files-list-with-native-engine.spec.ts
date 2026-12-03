@@ -4,7 +4,6 @@
  */
 
 import { type Page, expect, test } from '@playwright/test'
-
 import { login } from '../support/nc-login'
 import { configureOpenSsl, resetUserSigningCertificate, setCertificateEngine, setSystemPolicy } from '../support/nc-provisioning'
 import { getSmallValidPdfBase64 } from '../support/pdf-fixtures.ts'

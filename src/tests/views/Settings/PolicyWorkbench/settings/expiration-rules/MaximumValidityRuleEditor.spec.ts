@@ -5,7 +5,6 @@
 
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-
 import MaximumValidityRuleEditor from '../../../../../../views/Settings/PolicyWorkbench/settings/expiration-rules/MaximumValidityRuleEditor.vue'
 
 vi.mock('@nextcloud/l10n', () => ({

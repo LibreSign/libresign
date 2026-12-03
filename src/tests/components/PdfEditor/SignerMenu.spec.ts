@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
 import type { SignerSummaryRecord } from '../../../types/index'
 
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
 import SignerMenu from '../../../components/PdfEditor/SignerMenu.vue'
 
 describe('SignerMenu.vue', () => {

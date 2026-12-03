@@ -49,19 +49,17 @@
 
 <script setup lang="ts">
 import { mdiFilePdfBox } from '@mdi/js'
+import axios from '@nextcloud/axios'
 import { formatFileSize } from '@nextcloud/files'
 import { n, t } from '@nextcloud/l10n'
 import Moment from '@nextcloud/moment'
-import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-
 import { FILE_STATUS } from '../constants.js'
-import { getStatusIcon, getStatusLabel } from '../utils/fileStatus.js'
 import logger from '../logger.js'
+import { getStatusIcon, getStatusLabel } from '../utils/fileStatus.js'
 
 defineOptions({
 	name: 'FileStatusList',

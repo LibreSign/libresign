@@ -28,12 +28,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { t } from '@nextcloud/l10n'
+import type { EffectivePolicyValue } from '../../../../../types/index'
 
+import { t } from '@nextcloud/l10n'
+import { computed } from 'vue'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import type { EffectivePolicyValue } from '../../../../../types/index'
 import { getObserverPrivateValidationWarningMessage } from '../observerValidationAccessConflict'
 
 defineOptions({

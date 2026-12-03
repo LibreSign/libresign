@@ -3,11 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import type { PluralTranslationFunction, TranslationFunction } from '../../test-types'
 import type { LoadedValidationFileDocument } from '../../../types/index'
+import type { PluralTranslationFunction, TranslationFunction } from '../../test-types'
+
+import { mount } from '@vue/test-utils'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 type DocumentValidationComponent = typeof import('../../../components/validation/DocumentValidationDetails.vue').default
 type FileStatusModule = typeof import('../../../utils/fileStatus.js')

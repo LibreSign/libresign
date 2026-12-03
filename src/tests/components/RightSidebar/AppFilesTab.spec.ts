@@ -3,15 +3,16 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
+
 import { loadState } from '@nextcloud/initial-state'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AppFilesTab from '../../../components/RightSidebar/AppFilesTab.vue'
 import { useFilesStore } from '../../../store/files.js'
-import { useSidebarStore } from '../../../store/sidebar.js'
 import { usePoliciesStore } from '../../../store/policies.ts'
+import { useSidebarStore } from '../../../store/sidebar.js'
 
 const addSelfMock = vi.hoisted(() => vi.fn(async () => ({ id: 3 })))
 vi.mock('../../../services/selfSigning.ts', () => ({
@@ -73,8 +74,8 @@ vi.mock('vue-select', () => ({
 }))
 
 import { emit } from '@nextcloud/event-bus'
-import { getClient } from '@nextcloud/files/dav'
 import { getNavigation } from '@nextcloud/files'
+import { getClient } from '@nextcloud/files/dav'
 
 type TitleObserver = {
 	disconnect: () => void

@@ -4,10 +4,9 @@
  */
 
 import { expect, test } from '@playwright/test'
-
+import { ensureFilesHomeInitialized, uploadFileToFilesApp, waitForFilesAction } from '../support/nc-files'
 import { login } from '../support/nc-login'
 import { configureOpenSsl, setSystemPolicy } from '../support/nc-provisioning'
-import { ensureFilesHomeInitialized, uploadFileToFilesApp, waitForFilesAction } from '../support/nc-files'
 import { getSmallValidPdfBuffer } from '../support/pdf-fixtures'
 import { useRequestSignPolicyGuard } from '../support/system-policies'
 

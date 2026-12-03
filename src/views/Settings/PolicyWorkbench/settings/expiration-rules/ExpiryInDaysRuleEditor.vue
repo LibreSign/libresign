@@ -19,13 +19,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import type { EffectivePolicyValue } from '../../../../../types/index'
 
 import { t } from '@nextcloud/l10n'
-
+import { computed } from 'vue'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-
-import type { EffectivePolicyValue } from '../../../../../types/index'
 import { DEFAULT_EXPIRY_IN_DAYS, normalizePositiveInt } from './model'
 
 defineOptions({

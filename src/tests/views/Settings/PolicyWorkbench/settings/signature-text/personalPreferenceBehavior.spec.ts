@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, vi } from 'vitest'
-
 import type { EffectivePolicyState } from '../../../../../../views/Settings/PolicyWorkbench/settings/realTypes'
+
+import { describe, expect, it, vi } from 'vitest'
 import {
 	COLLECT_METADATA_POLICY_KEY,
 	collectMetadataPersonalPreferenceBehavior,

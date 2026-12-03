@@ -4,7 +4,6 @@
  */
 
 import { type Page, expect, test } from '@playwright/test'
-
 import { login } from '../support/nc-login'
 import { configureOpenSsl, deleteAppConfig, resetUserSigningCertificate, setAppConfig, setCertificateEngine, setSystemPolicy } from '../support/nc-provisioning'
 import { clickAddSigner, selectAccountSigner } from '../support/request-signature'

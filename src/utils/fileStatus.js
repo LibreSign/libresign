@@ -14,12 +14,11 @@ import {
 	mdiSync,
 } from '@mdi/js'
 import fileSvg from '@mdi/svg/svg/file.svg?raw'
-import signatureSvg from '@mdi/svg/svg/signature.svg?raw'
 import fractionOneHalfSvg from '@mdi/svg/svg/fraction-one-half.svg?raw'
-import signatureFreehandSvg from '@mdi/svg/svg/signature-freehand.svg?raw'
 import loadingSvg from '@mdi/svg/svg/loading.svg?raw'
+import signatureFreehandSvg from '@mdi/svg/svg/signature-freehand.svg?raw'
+import signatureSvg from '@mdi/svg/svg/signature.svg?raw'
 import { t } from '@nextcloud/l10n'
-
 import { FILE_STATUS } from '../constants.js'
 
 const STATUS_CONFIG = {

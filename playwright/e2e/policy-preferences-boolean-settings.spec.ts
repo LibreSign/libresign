@@ -4,7 +4,6 @@
  */
 
 import { type APIRequestContext, type Locator, type Page, expect, test } from '@playwright/test'
-
 import { login } from '../support/nc-login'
 import { expandSettingsMenu } from '../support/nc-navigation'
 import {

@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { RealPolicySettingCategory } from '../../settings/realTypes'
+
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 const BACK_TO_TOP_VISIBLE_AT_PX = 420
 const CHIP_STICKY_GAP_PX = 8

@@ -68,22 +68,20 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
+import type { SignerDetailRecord, SignerSummaryRecord, VisibleElementRecord } from '../../types/index'
 
-import { computed, nextTick, ref } from 'vue'
 import PDFElements from '@libresign/pdf-elements'
-import '@libresign/pdf-elements/dist/index.css'
-
-import NcButton from '@nextcloud/vue/components/NcButton'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-
 import {
 	mdiContentCopy,
 	mdiDelete,
 } from '@mdi/js'
-
-import SignerMenu from './SignerMenu.vue'
+import { t } from '@nextcloud/l10n'
+import { computed, nextTick, ref } from 'vue'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import SignatureBox from './SignatureBox.vue'
+import SignerMenu from './SignerMenu.vue'
+import { ensurePdfWorker } from '../../helpers/pdfWorker'
 import {
 	buildPdfEditorSignerPayload,
 	calculatePdfPlacement,
@@ -92,8 +90,8 @@ import {
 	getPdfEditorSignerLabel,
 	resolvePdfEditorSignerChange,
 } from './pdfEditorModel'
-import { ensurePdfWorker } from '../../helpers/pdfWorker'
-import type { SignerDetailRecord, SignerSummaryRecord, VisibleElementRecord } from '../../types/index'
+
+import '@libresign/pdf-elements/dist/index.css'
 
 type PdfInput = string | Blob | ArrayBuffer | ArrayBufferView | Record<string, unknown>
 type PdfEditorMeasurement = Record<number, { width: number, height: number }>

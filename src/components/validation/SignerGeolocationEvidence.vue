@@ -17,9 +17,8 @@
 
 <script setup lang="ts">
 import { t } from '@nextcloud/l10n'
-import NcListItem from '@nextcloud/vue/components/NcListItem'
 import { computed } from 'vue'
-
+import NcListItem from '@nextcloud/vue/components/NcListItem'
 import DeviceReportedLocation from './DeviceReportedLocation.vue'
 import IpBasedApproximateLocation from './IpBasedApproximateLocation.vue'
 import { type DeviceReportedLocation as DeviceReportedLocationData, formatDeviceReportedCoordinates } from '../../helpers/signerGeolocation'

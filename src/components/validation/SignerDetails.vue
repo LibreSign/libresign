@@ -310,13 +310,10 @@
 </template>
 
 <script setup lang="ts">
-import { n, t } from '@nextcloud/l10n'
-import Moment from '@nextcloud/moment'
-import NcAvatar from '@nextcloud/vue/components/NcAvatar'
-import NcButton from '@nextcloud/vue/components/NcButton'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-import NcListItem from '@nextcloud/vue/components/NcListItem'
-import { computed, ref } from 'vue'
+import type { DeviceReportedLocation as DeviceReportedLocationData } from '../../helpers/signerGeolocation'
+import type { SignerIpGeolocationEvidence } from '../../helpers/signerIpGeolocation'
+import type { DocumentModificationState } from '../../services/validationDocument'
+import type { CertificateChainEntry, SignerDetailRecord, VisibleElementRecord } from '../../types'
 
 import {
 	mdiAlert,
@@ -333,20 +330,22 @@ import {
 	mdiUnfoldLessHorizontal,
 	mdiUnfoldMoreHorizontal,
 } from '@mdi/js'
-
+import { n, t } from '@nextcloud/l10n'
+import Moment from '@nextcloud/moment'
+import { computed, ref } from 'vue'
+import NcAvatar from '@nextcloud/vue/components/NcAvatar'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcListItem from '@nextcloud/vue/components/NcListItem'
 import CertificateChain from './CertificateChain.vue'
 import SignerGeolocationEvidence from './SignerGeolocationEvidence.vue'
+import SignerTimestamp from './SignerTimestamp.vue'
 import {
 	getStoredDeviceGeolocation,
 	getStoredIpGeolocation,
 } from '../../helpers/signerStoredGeolocation'
-import SignerTimestamp from './SignerTimestamp.vue'
 import { isObserverParticipant } from '../../utils/participantRole.ts'
-import type { DeviceReportedLocation as DeviceReportedLocationData } from '../../helpers/signerGeolocation'
-import type { SignerIpGeolocationEvidence } from '../../helpers/signerIpGeolocation'
 import { getSignerStatusLabel, isSignedSigner } from '../../utils/signerStatusPresentation.ts'
-import type { DocumentModificationState } from '../../services/validationDocument'
-import type { CertificateChainEntry, SignerDetailRecord, VisibleElementRecord } from '../../types'
 
 type ValidationState = {
 	id?: number

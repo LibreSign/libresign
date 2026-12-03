@@ -3,13 +3,14 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MockedFunction } from 'vitest'
-import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
-import { mdiCheckCircle, mdiCircleOutline, mdiClockOutline } from '@mdi/js'
+import type { MockedFunction } from 'vitest'
 import type { PluralTranslationFunction, TranslationFunction } from '../../test-types'
+
+import { mdiCheckCircle, mdiCircleOutline, mdiClockOutline } from '@mdi/js'
+import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Signer from '../../../components/Signers/Signer.vue'
 import { useFilesStore } from '../../../store/files.js'
 import { usePoliciesStore } from '../../../store/policies'

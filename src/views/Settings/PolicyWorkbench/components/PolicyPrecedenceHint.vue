@@ -37,9 +37,8 @@
 
 <script setup lang="ts">
 import { mdiInformationOutline } from '@mdi/js'
-import { computed } from 'vue'
 import { t } from '@nextcloud/l10n'
-
+import { computed } from 'vue'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 
 const props = withDefaults(defineProps<{

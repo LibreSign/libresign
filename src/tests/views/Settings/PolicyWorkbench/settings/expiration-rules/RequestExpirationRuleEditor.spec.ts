@@ -5,7 +5,6 @@
 
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-
 import RequestExpirationRuleEditor from '../../../../../../views/Settings/PolicyWorkbench/settings/expiration-rules/RequestExpirationRuleEditor.vue'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())

@@ -3,12 +3,13 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../constants.js'
 import type {
 	SignerDetailRecord,
 	ValidatedChildFileRecord,
 	ValidationFileRecord,
 } from '../types/index'
+
+import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../constants.js'
 
 type ValidationStatus = ValidationFileRecord['status']
 type UnknownRecord = Record<string, unknown>

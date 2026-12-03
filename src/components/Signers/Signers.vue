@@ -39,9 +39,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-
 import draggable from 'vuedraggable'
-
 import Signer from './Signer.vue'
 import { useFilesStore } from '../../store/files.js'
 import {

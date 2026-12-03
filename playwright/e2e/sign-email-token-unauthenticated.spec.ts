@@ -4,9 +4,9 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { createMailpitClient, extractSignLink, extractTokenFromEmail, waitForEmailTo } from '../support/mailpit'
 import { login } from '../support/nc-login'
 import { configureOpenSsl, setAppConfig, setCertificateEngine, setSystemPolicy } from '../support/nc-provisioning'
-import { createMailpitClient, extractSignLink, extractTokenFromEmail, waitForEmailTo } from '../support/mailpit'
 import { getSmallValidPdfBase64 } from '../support/pdf-fixtures'
 import { useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies'
 

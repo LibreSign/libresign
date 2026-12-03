@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import type { LoadedValidationFileDocument } from '../../../types/index'
+
+import { mount } from '@vue/test-utils'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 type FileValidationComponent = typeof import('../../../components/validation/FileValidation.vue').default
 type FileValidationWrapper = VueWrapper<any>

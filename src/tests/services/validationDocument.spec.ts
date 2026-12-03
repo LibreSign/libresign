@@ -4,7 +4,6 @@
  */
 
 import { describe, expect, it } from 'vitest'
-
 import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../constants.js'
 import {
 	isLoadedValidationEnvelopeDocument,

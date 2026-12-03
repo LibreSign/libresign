@@ -27,14 +27,12 @@
 
 <script setup lang="ts">
 import axios from '@nextcloud/axios'
+import { t } from '@nextcloud/l10n'
 import { confirmPassword } from '@nextcloud/password-confirmation'
 import { generateOcsUrl } from '@nextcloud/router'
-import { t } from '@nextcloud/l10n'
 import { onMounted, ref } from 'vue'
-
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
-
 import logger from '../../logger.js'
 import { usePoliciesStore } from '../../store/policies'
 import {

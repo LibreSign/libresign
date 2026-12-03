@@ -4,6 +4,7 @@
  */
 
 import type { EffectivePolicyState } from '../../types/index'
+
 import { realDefinitions } from '../Settings/PolicyWorkbench/settings/realDefinitions'
 
 const getWorkbenchDefinition = (policyKey: string) => {

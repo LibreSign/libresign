@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { RealPolicySettingDefinition } from './realTypes'
+
 import { collectMetadataRealDefinition } from './collect-metadata/realDefinition'
 import { confettiRealDefinition } from './confetti/realDefinition'
 import { crlValidationRealDefinition } from './crl-validation/realDefinition'
@@ -20,7 +22,6 @@ import { legalInformationRealDefinition } from './legal-information/realDefiniti
 import { mailSenderStrategyRealDefinition } from './mail-sender-strategy/realDefinition'
 import { notificationDeliveryRealDefinition } from './notification-delivery/realDefinition'
 import { observerProfileRealDefinition } from './observer-profile/realDefinition'
-import type { RealPolicySettingDefinition } from './realTypes'
 import { reminderRealDefinition } from './reminder/realDefinition'
 import { requestSignGroupsRealDefinition } from './request-sign-groups/realDefinition'
 import { signatureFlowRealDefinition } from './signature-flow/realDefinition'

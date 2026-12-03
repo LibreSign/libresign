@@ -3,12 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
-import MailSenderStrategyRuleEditor from './MailSenderStrategyRuleEditor.vue'
-
 import type { EffectivePolicyValue } from '../../../../../types/index'
 import type { EffectivePolicyState, RealPolicySettingDefinition } from '../realTypes'
+
+import { t } from '@nextcloud/l10n'
+import MailSenderStrategyRuleEditor from './MailSenderStrategyRuleEditor.vue'
 import { DEFAULT_MAIL_SENDER_STRATEGY, normalizeMailSenderStrategy } from './model'
 
 export const mailSenderStrategyRealDefinition: RealPolicySettingDefinition = {

@@ -36,16 +36,16 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { toRefs } from 'vue'
-import NcAvatar from '@nextcloud/vue/components/NcAvatar'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-import NcListItem from '@nextcloud/vue/components/NcListItem'
 import {
 	mdiCheckCircle,
 	mdiClockOutline,
 } from '@mdi/js'
+import { t } from '@nextcloud/l10n'
 import Moment from '@nextcloud/moment'
+import { toRefs } from 'vue'
+import NcAvatar from '@nextcloud/vue/components/NcAvatar'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcListItem from '@nextcloud/vue/components/NcListItem'
 
 defineOptions({
 	name: 'SignersList',

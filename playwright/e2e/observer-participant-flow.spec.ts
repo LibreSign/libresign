@@ -4,7 +4,6 @@
  */
 
 import { type BrowserContext, expect, test } from '@playwright/test'
-
 import { createMailpitClient, extractSignLink, extractValidationLink, waitForEmailTo } from '../support/mailpit'
 import { login } from '../support/nc-login'
 import { configureOpenSsl, ensureUserExists, setSystemPolicy, setUserEmail } from '../support/nc-provisioning'

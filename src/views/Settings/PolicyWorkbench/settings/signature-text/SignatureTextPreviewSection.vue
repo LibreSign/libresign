@@ -88,9 +88,7 @@ import type { PropType } from 'vue'
 
 import PdfElements from '@libresign/pdf-elements'
 import { mdiMagnifyMinus, mdiMagnifyPlus, mdiUndoVariant } from '@mdi/js'
-
 import { t } from '@nextcloud/l10n'
-
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'

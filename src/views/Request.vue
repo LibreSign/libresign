@@ -38,17 +38,13 @@
 </template>
 
 <script setup lang="ts">
+import { mdiUpload } from '@mdi/js'
 import { t } from '@nextcloud/l10n'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-
-import { mdiUpload } from '@mdi/js'
-
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-
 import File from '../components/File/File.vue'
 import RequestPicker from '../components/Request/RequestPicker.vue'
-
 import { useFilesStore } from '../store/files.js'
 import { useSidebarStore } from '../store/sidebar.js'
 

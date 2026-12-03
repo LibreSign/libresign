@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-
-import IpBasedApproximateLocation from '../../../components/validation/IpBasedApproximateLocation.vue'
 import type { SignerIpGeolocationEvidence } from '../../../helpers/signerIpGeolocation'
+
+import { mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import IpBasedApproximateLocation from '../../../components/validation/IpBasedApproximateLocation.vue'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 

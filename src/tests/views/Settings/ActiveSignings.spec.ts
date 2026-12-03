@@ -3,12 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { interpolateL10n } from '../../testHelpers/l10n.js'
-import { flushPromises, mount } from '@vue/test-utils'
 import axios from '@nextcloud/axios'
-
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ActiveSignings from '../../../views/Settings/ActiveSignings.vue'
+import { interpolateL10n } from '../../testHelpers/l10n.js'
 
 vi.mock('@nextcloud/axios', () => ({
 	default: {

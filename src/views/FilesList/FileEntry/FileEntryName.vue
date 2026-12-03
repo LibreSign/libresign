@@ -42,7 +42,6 @@
 
 import { t } from '@nextcloud/l10n'
 import { computed, nextTick, ref, watch } from 'vue'
-
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
 defineOptions({

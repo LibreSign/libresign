@@ -137,27 +137,27 @@
 </template>
 
 <script setup lang="ts">
+import type { EffectivePolicyValue } from '../../../../../types/index'
+
+import PDFElements from '@libresign/pdf-elements'
+import { mdiMagnifyMinusOutline, mdiMagnifyPlusOutline, mdiUndoVariant } from '@mdi/js'
 import axios from '@nextcloud/axios'
+import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
 import { computed, ref, watch } from 'vue'
-import { t } from '@nextcloud/l10n'
-import { mdiMagnifyMinusOutline, mdiMagnifyPlusOutline, mdiUndoVariant } from '@mdi/js'
-import PDFElements from '@libresign/pdf-elements'
-import '@libresign/pdf-elements/dist/index.css'
-
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-
 import CodeEditor from '../../../../../components/CodeEditor.vue'
 import { ensurePdfWorker } from '../../../../../helpers/pdfWorker'
-import type { EffectivePolicyValue } from '../../../../../types/index'
 import {
 	type SignatureFooterPolicyConfig,
 	normalizeSignatureFooterPolicyConfig,
 	serializeSignatureFooterPolicyConfig,
 } from './model'
+
+import '@libresign/pdf-elements/dist/index.css'
 
 defineOptions({
 	name: 'SignatureFooterRuleEditor',

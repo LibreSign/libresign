@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
 import type { components } from '../types/openapi/openapi-administration'
+
+import { t } from '@nextcloud/l10n'
 
 export type GeoIpConfig = components['schemas']['GeoIpConfig']
 export type GeoIpDatabaseStatus = components['schemas']['GeoIpDatabaseStatus']

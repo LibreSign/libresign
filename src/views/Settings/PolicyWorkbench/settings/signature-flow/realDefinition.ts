@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
-import SignatureFlowScalarRuleEditor from './SignatureFlowScalarRuleEditor.vue'
-import { resolveSignatureFlowMode } from './model'
 import type { EffectivePolicyValue } from '../../../../../types/index'
 import type { RealPolicySettingDefinition } from '../realTypes'
+
+import { t } from '@nextcloud/l10n'
+import SignatureFlowScalarRuleEditor from './SignatureFlowScalarRuleEditor.vue'
+import { resolveSignatureFlowMode } from './model'
 
 export { resolveSignatureFlowMode } from './model'
 

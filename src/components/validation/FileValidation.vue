@@ -23,12 +23,13 @@
 </template>
 
 <script setup lang="ts">
-import DocumentValidationDetails from './DocumentValidationDetails.vue'
+import type { LoadedValidationFileDocument } from '../../types/index'
+
+import { mdiInformationSlabCircle } from '@mdi/js'
 import { t } from '@nextcloud/l10n'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import { mdiInformationSlabCircle } from '@mdi/js'
-import type { LoadedValidationFileDocument } from '../../types/index'
+import DocumentValidationDetails from './DocumentValidationDetails.vue'
 
 defineOptions({
 	name: 'FileValidation',

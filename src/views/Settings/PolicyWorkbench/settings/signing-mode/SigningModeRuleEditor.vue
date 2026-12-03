@@ -102,12 +102,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { t } from '@nextcloud/l10n'
-
-import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import type { EffectivePolicyValue } from '../../../../../types/index'
 import type { SigningModeValue, WorkerTypeValue } from './model'
+
+import { t } from '@nextcloud/l10n'
+import { computed, ref, watch } from 'vue'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import { getDefaultWorkerConfig, normalizeSigningExecutionSettings, resolveParallelWorkers } from './model'
 
 defineOptions({

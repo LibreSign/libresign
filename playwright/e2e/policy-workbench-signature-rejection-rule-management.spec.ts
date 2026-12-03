@@ -4,7 +4,6 @@
  */
 
 import { type Locator, type Page, expect, test } from '@playwright/test'
-
 import { bootstrapLibreSignAdmin, ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench'
 import {
 	type SystemPolicySnapshot,

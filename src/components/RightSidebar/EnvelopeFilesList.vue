@@ -146,8 +146,7 @@
 </template>
 
 <script setup lang="ts">
-import { n, t } from '@nextcloud/l10n'
-import { computed, ref, watch } from 'vue'
+import type { LibresignCapabilities } from '../../types/index'
 
 import {
 	mdiDelete,
@@ -155,28 +154,25 @@ import {
 	mdiFilePdfBox,
 	mdiFilePlus,
 } from '@mdi/js'
-
 import axios from '@nextcloud/axios'
 import { getCapabilities } from '@nextcloud/capabilities'
+import { n, t } from '@nextcloud/l10n'
 import { generateOcsUrl, generateUrl } from '@nextcloud/router'
-
+import { computed, ref, watch } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-
 import UploadProgress from '../UploadProgress.vue'
 import { useIsTouchDevice } from '../../composables/useIsTouchDevice.js'
-
 import { ENVELOPE_NAME_MAX_LENGTH, ENVELOPE_NAME_MIN_LENGTH, FILE_STATUS } from '../../constants.js'
-import { openDocument } from '../../utils/viewer.js'
 import { useFilesStore } from '../../store/files.js'
-import type { LibresignCapabilities } from '../../types/index'
+import { openDocument } from '../../utils/viewer.js'
 
 type FilesStoreContract = ReturnType<typeof useFilesStore>
 

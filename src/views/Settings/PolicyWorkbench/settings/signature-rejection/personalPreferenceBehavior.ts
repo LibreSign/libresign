@@ -3,13 +3,14 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { usePoliciesStore } from '../../../../../store/policies'
 import type { CompoundPolicyWriteValues, EffectivePolicyState, EffectivePolicyValue } from '../../../../../types/index'
-import { canRenderPersonalPreferencePolicy } from '../../../../Preferences/personalPreferenceVisibility'
 import type {
 	RealPolicyPersonalPreferenceBehavior,
 	RealPolicyPersonalPreferenceContext,
 } from '../realTypes'
+
+import { usePoliciesStore } from '../../../../../store/policies'
+import { canRenderPersonalPreferencePolicy } from '../../../../Preferences/personalPreferenceVisibility'
 import {
 	composeSignatureRejectionValue,
 	decomposeSignatureRejectionValue,

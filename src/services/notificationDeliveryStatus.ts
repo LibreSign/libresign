@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { components, operations } from '../types/openapi/openapi.js'
+
 import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
-
-import type { components, operations } from '../types/openapi/openapi.js'
 
 export type NotificationStatus = components['schemas']['NotificationStatusResponse']
 

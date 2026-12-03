@@ -55,6 +55,9 @@
 </template>
 
 <script setup lang="ts">
+import type { VNodeRef } from 'vue'
+import type { CatalogLayout } from '../composables/useCatalogPresentation'
+
 import {
 	mdiChevronDown,
 	mdiChevronUp,
@@ -65,9 +68,6 @@ import { t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import type { VNodeRef } from 'vue'
-
-import type { CatalogLayout } from '../composables/useCatalogPresentation'
 
 defineOptions({
 	name: 'CatalogToolbar',

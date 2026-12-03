@@ -3,13 +3,14 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
+import type { IdentifyAccountRecord } from '../../../types'
+
+import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import IdentifySigner from '../../../components/Request/IdentifySigner.vue'
 import { useFilesStore } from '../../../store/files.js'
-import type { IdentifyAccountRecord } from '../../../types'
 
 const signerSelectStub = {
 	name: 'SignerSelect',

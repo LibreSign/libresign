@@ -194,6 +194,8 @@
 </template>
 
 <script setup lang="ts">
+import type { CatalogCrudRow, CatalogCrudScope } from '../composables/useCatalogCrudTable'
+
 import {
 	mdiAccountMultipleOutline,
 	mdiAccountOutline,
@@ -203,9 +205,8 @@ import {
 	mdiPencil,
 	mdiPlus,
 } from '@mdi/js'
-import { computed } from 'vue'
 import { t } from '@nextcloud/l10n'
-
+import { computed } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcAppNavigationSearch from '@nextcloud/vue/components/NcAppNavigationSearch'
@@ -215,8 +216,6 @@ import NcChip from '@nextcloud/vue/components/NcChip'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-
-import type { CatalogCrudRow, CatalogCrudScope } from '../composables/useCatalogCrudTable'
 
 defineOptions({
 	name: 'CatalogCrudRulesTable',

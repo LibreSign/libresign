@@ -33,10 +33,9 @@
 </template>
 
 <script setup lang="ts">
+import { t } from '@nextcloud/l10n'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
-import { t } from '@nextcloud/l10n'
-
 import { useConfigureCheckStore } from '../../store/configureCheck.js'
 
 type ConfigureCheckItem = {

@@ -31,12 +31,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import { t } from '@nextcloud/l10n'
-
+import { computed } from 'vue'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
-
 import MarkdownEditor from '../../../../../components/MarkdownEditor.vue'
 import { normalizeLegalInformation } from './model'
 

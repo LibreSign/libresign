@@ -95,6 +95,15 @@
 </template>
 
 <script setup lang="ts">
+import type {
+	IdentifyMethodRecord,
+	LibresignCapabilities,
+	RequestSignatureVisibleElementPayload,
+	SignerSummaryRecord,
+	ValidationMetadataRecord,
+	VisibleElementRecord,
+} from '../../types/index'
+
 import axios from '@nextcloud/axios'
 import { getCapabilities } from '@nextcloud/capabilities'
 import { showError, showSuccess } from '@nextcloud/dialogs'
@@ -102,20 +111,15 @@ import { type EventHandler, type Event as NextcloudEvent, subscribe, unsubscribe
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl, generateUrl } from '@nextcloud/router'
+import { type ComponentPublicInstance, computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcChip from '@nextcloud/vue/components/NcChip'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcModal from '@nextcloud/vue/components/NcModal'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import { type ComponentPublicInstance, computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-
 import PdfEditor from '../PdfEditor/PdfEditor.vue'
 import Signer from '../Signers/Signer.vue'
-
 import { FILE_STATUS } from '../../constants.js'
-import { isSigningParticipant } from '../../utils/participantRole.ts'
-import { getSigningRouteUuid } from '../../utils/signRequestUuid.ts'
-import { useFilesStore } from '../../store/files.js'
 import {
 	type DocumentLike,
 	type FileLike,
@@ -127,14 +131,9 @@ import {
 	getVisibleElementsFromDocument,
 	idsMatch,
 } from '../../services/visibleElementsService'
-import type {
-	IdentifyMethodRecord,
-	LibresignCapabilities,
-	RequestSignatureVisibleElementPayload,
-	SignerSummaryRecord,
-	ValidationMetadataRecord,
-	VisibleElementRecord,
-} from '../../types/index'
+import { useFilesStore } from '../../store/files.js'
+import { isSigningParticipant } from '../../utils/participantRole.ts'
+import { getSigningRouteUuid } from '../../utils/signRequestUuid.ts'
 
 type FilesStoreContract = ReturnType<typeof useFilesStore>
 type EditableRequestFile = ReturnType<FilesStoreContract['getEditableFile']>

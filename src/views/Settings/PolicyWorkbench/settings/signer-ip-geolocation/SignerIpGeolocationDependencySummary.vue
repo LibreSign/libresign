@@ -39,12 +39,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
 import { t } from '@nextcloud/l10n'
-
+import { computed, onMounted, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-
 import {
 	type GeoIpConfig,
 	type GeoIpDatabaseStatus,

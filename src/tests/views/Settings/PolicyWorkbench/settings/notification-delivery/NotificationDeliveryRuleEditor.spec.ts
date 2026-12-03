@@ -5,9 +5,11 @@
 
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
+/* eslint-disable perfectionist/sort-imports -- testHelpers/l10n.js must initialize before modules that invoke hoisted vi.mock('@nextcloud/l10n'). */
 import { createL10nMock } from '../../../../../testHelpers/l10n.js'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NotificationDeliveryRuleEditor from '../../../../../../views/Settings/PolicyWorkbench/settings/notification-delivery/NotificationDeliveryRuleEditor.vue'
+/* eslint-enable perfectionist/sort-imports */
 
 vi.mock('@nextcloud/l10n', () => createL10nMock())
 

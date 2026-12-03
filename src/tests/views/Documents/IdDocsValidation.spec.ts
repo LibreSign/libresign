@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import type { components } from '../../../types/openapi/openapi'
 
+import { flushPromises, mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import IdDocsValidation from '../../../views/Documents/IdDocsValidation.vue'
 import { FILE_STATUS } from '../../../constants.js'
-import type { components } from '../../../types/openapi/openapi'
 
 const axiosGetMock = vi.fn()
 const axiosDeleteMock = vi.fn()

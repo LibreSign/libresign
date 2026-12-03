@@ -1,11 +1,10 @@
+import { subscribe } from '@nextcloud/event-bus'
 /**
  * SPDX-FileCopyrightText: 2024 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-
-import { subscribe } from '@nextcloud/event-bus'
 
 const _selectionStore = defineStore('selection', () => {
 	const selected = ref([])

@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, vi } from 'vitest'
-import { interpolateL10n } from '../../testHelpers/l10n.js'
-import { mount } from '@vue/test-utils'
 import type { SignerSummaryRecord } from '../../../types/index'
 
+import { mount } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
 import SignatureBox from '../../../components/PdfEditor/SignatureBox.vue'
+import { interpolateL10n } from '../../testHelpers/l10n.js'
 
 const createSigner = (overrides: Partial<SignerSummaryRecord> = {}): SignerSummaryRecord => ({
 	signRequestId: 0,

@@ -3,16 +3,17 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
-import FileEntry from '../../../views/FilesList/FileEntry/FileEntry.vue'
-import { useFilesStore } from '../../../store/files.js'
-import { useActionsMenuStore } from '../../../store/actionsmenu.js'
-import { useSidebarStore } from '../../../store/sidebar.js'
-import { useSignStore } from '../../../store/sign.js'
 import type { FileEntrySource } from '../../../composables/useFileEntry.js'
 import type { TranslationFunction } from '../../test-types'
+
+import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import FileEntry from '../../../views/FilesList/FileEntry/FileEntry.vue'
+import { useActionsMenuStore } from '../../../store/actionsmenu.js'
+import { useFilesStore } from '../../../store/files.js'
+import { useSidebarStore } from '../../../store/sidebar.js'
+import { useSignStore } from '../../../store/sign.js'
 
 vi.mock('@nextcloud/axios', () => ({
 	default: {

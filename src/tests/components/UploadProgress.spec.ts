@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
-import UploadProgress from '../../components/UploadProgress.vue'
 import type { TranslationFunction } from '../test-types'
+
+import { mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import UploadProgress from '../../components/UploadProgress.vue'
 
 type L10nVars = Record<string, string | number>
 

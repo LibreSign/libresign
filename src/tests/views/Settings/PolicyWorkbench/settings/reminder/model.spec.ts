@@ -4,7 +4,6 @@
  */
 
 import { describe, expect, it } from 'vitest'
-
 import {
 	normalizeReminderPolicyConfig,
 	REMINDER_POLICY_DEFAULTS,

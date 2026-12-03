@@ -5,7 +5,6 @@
 
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-
 import SignatureTextDimensionsSection from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-text/SignatureTextDimensionsSection.vue'
 
 vi.mock('@nextcloud/l10n', () => ({

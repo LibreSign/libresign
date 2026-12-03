@@ -267,9 +267,8 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import type { components, operations } from '../../types/openapi/openapi'
+
 import {
 	mdiAccount,
 	mdiCheckCircle,
@@ -283,29 +282,28 @@ import {
 	mdiFilter,
 	mdiPencil,
 } from '@mdi/js'
-
 import axios from '@nextcloud/axios'
 import { showError, showSuccess } from '@nextcloud/dialogs'
+import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
-
-import { FILE_STATUS } from '../../constants.js'
-import { openDocument } from '../../utils/viewer.js'
-import { useUserConfigStore } from '../../store/userconfig.js'
-import logger from '../../logger.js'
-import type { components, operations } from '../../types/openapi/openapi'
-
-import NcActions from '@nextcloud/vue/components/NcActions'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionInput from '@nextcloud/vue/components/NcActionInput'
+import NcActions from '@nextcloud/vue/components/NcActions'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
+import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
-import NcTextArea from '@nextcloud/vue/components/NcTextArea'
-import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
-import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import NcTextArea from '@nextcloud/vue/components/NcTextArea'
+import { FILE_STATUS } from '../../constants.js'
+import logger from '../../logger.js'
+import { useUserConfigStore } from '../../store/userconfig.js'
+import { openDocument } from '../../utils/viewer.js'
 
 type SortField = 'owner' | 'file_type' | 'status'
 type SortOrder = 'ASC' | 'DESC' | null

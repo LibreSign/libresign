@@ -301,41 +301,12 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
-
-import axios from '@nextcloud/axios'
-import { getCapabilities } from '@nextcloud/capabilities'
-import { loadState } from '@nextcloud/initial-state'
-import { showError, showSuccess } from '@nextcloud/dialogs'
-import { generateOcsUrl } from '@nextcloud/router'
-import { getCurrentUser } from '@nextcloud/auth'
-
-import NcButton from '@nextcloud/vue/components/NcButton'
-import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-import NcDialog from '@nextcloud/vue/components/NcDialog'
-import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import NcPasswordField from '@nextcloud/vue/components/NcPasswordField'
-import NcRichText from '@nextcloud/vue/components/NcRichText'
-
-import ModalVerificationCode from './ModalVerificationCode.vue'
-import { NON_RETRIABLE_SIGN_ERROR_CODE, shouldCloseCurrentModalOnSignError } from './signErrorUtils'
-import Draw from '../../../components/Draw/Draw.vue'
-import Documents from '../../../views/Account/partials/Documents.vue'
-import Signatures from '../../../views/Account/partials/Signatures.vue'
-import CreatePassword from '../../../views/CreatePassword.vue'
-import ManagePassword from '../../Account/partials/ManagePassword.vue'
-import UploadCertificate from '../../../views/UploadCertificate.vue'
-
-import { useSidebarStore } from '../../../store/sidebar.js'
-import { useSignStore } from '../../../store/sign.js'
-import { useSignatureElementsStore } from '../../../store/signatureElements.js'
-import { useSignMethodsStore } from '../../../store/signMethods.js'
-import { useIdentificationDocumentStore } from '../../../store/identificationDocument.js'
-import { getSigningRouteUuid } from '../../../utils/signRequestUuid.ts'
-import type { operations } from '../../../types/openapi/openapi'
+import type {
+	SignatureMethodConfig,
+	SignResult,
+	SignSubmissionAttempt,
+	SubmitSignaturePayload,
+} from '../../../services/signSubmit'
 import type {
 	LibresignCapabilities,
 	SessionElementRecord,
@@ -343,19 +314,32 @@ import type {
 	UserElementRecord,
 	VisibleElementRecord,
 } from '../../../types/index'
-import { SigningRequirementValidator } from '../../../services/SigningRequirementValidator'
-import { SignFlowHandler } from '../../../services/SignFlowHandler'
-import {
-	buildSubmitSignaturePayload,
-	createBaseSubmitSignaturePayload,
-	getEnvelopeSubmitRequests,
-	resolveSignSubmissionOutcome,
-} from '../../../services/signSubmit'
-import {
-	normalizeDocumentForVisibleElements,
-} from '../../../services/signingDocumentAdapter'
+import type { operations } from '../../../types/openapi/openapi'
+
+import { getCurrentUser } from '@nextcloud/auth'
+import axios from '@nextcloud/axios'
+import { getCapabilities } from '@nextcloud/capabilities'
+import { showError, showSuccess } from '@nextcloud/dialogs'
+import { loadState } from '@nextcloud/initial-state'
+import { t } from '@nextcloud/l10n'
+import { generateOcsUrl } from '@nextcloud/router'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
+import NcDialog from '@nextcloud/vue/components/NcDialog'
+import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcPasswordField from '@nextcloud/vue/components/NcPasswordField'
+import NcRichText from '@nextcloud/vue/components/NcRichText'
+import Draw from '../../../components/Draw/Draw.vue'
+import Documents from '../../../views/Account/partials/Documents.vue'
+import Signatures from '../../../views/Account/partials/Signatures.vue'
+import CreatePassword from '../../../views/CreatePassword.vue'
+import UploadCertificate from '../../../views/UploadCertificate.vue'
+import ManagePassword from '../../Account/partials/ManagePassword.vue'
+import ModalVerificationCode from './ModalVerificationCode.vue'
 import { FILE_STATUS } from '../../../constants.js'
-import { withCollectedDeviceGeolocation } from '../../../helpers/signGeolocationPayload'
 import {
 	type CollectedGeolocation,
 	type GeolocationCollectionFailureReason,
@@ -363,17 +347,30 @@ import {
 	isGeolocationRequired,
 	resolveFrozenGeolocationRequirement,
 } from '../../../helpers/signerGeolocation'
+import { withCollectedDeviceGeolocation } from '../../../helpers/signGeolocationPayload'
+import { SignFlowHandler } from '../../../services/SignFlowHandler'
+import {
+	normalizeDocumentForVisibleElements,
+} from '../../../services/signingDocumentAdapter'
+import { SigningRequirementValidator } from '../../../services/SigningRequirementValidator'
+import {
+	buildSubmitSignaturePayload,
+	createBaseSubmitSignaturePayload,
+	getEnvelopeSubmitRequests,
+	resolveSignSubmissionOutcome,
+} from '../../../services/signSubmit'
 import {
 	getCurrentUserSignRequestIds,
 	getVisibleElementsFromDocument,
 	hasVisibleElementsForCurrentUser,
 } from '../../../services/visibleElementsService'
-import type {
-	SignatureMethodConfig,
-	SignResult,
-	SignSubmissionAttempt,
-	SubmitSignaturePayload,
-} from '../../../services/signSubmit'
+import { useIdentificationDocumentStore } from '../../../store/identificationDocument.js'
+import { useSidebarStore } from '../../../store/sidebar.js'
+import { useSignStore } from '../../../store/sign.js'
+import { useSignatureElementsStore } from '../../../store/signatureElements.js'
+import { useSignMethodsStore } from '../../../store/signMethods.js'
+import { getSigningRouteUuid } from '../../../utils/signRequestUuid.ts'
+import { NON_RETRIABLE_SIGN_ERROR_CODE, shouldCloseCurrentModalOnSignError } from './signErrorUtils'
 
 type OpenApiAccountMe = operations['account-me']['responses'][200]['content']['application/json']['ocs']['data']
 type LibreSignAccountMe = Omit<OpenApiAccountMe, 'settings'> & {

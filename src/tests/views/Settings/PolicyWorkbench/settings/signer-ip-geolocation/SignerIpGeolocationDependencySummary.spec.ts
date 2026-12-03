@@ -5,10 +5,11 @@
 
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
+/* eslint-disable perfectionist/sort-imports -- testHelpers/l10n.js must initialize before modules that invoke hoisted vi.mock('@nextcloud/l10n'). */
 import { createL10nMock } from '../../../../../testHelpers/l10n.js'
-import { getGeoIpConfig } from '../../../../../../services/geoip'
 import SignerIpGeolocationDependencySummary from '../../../../../../views/Settings/PolicyWorkbench/settings/signer-ip-geolocation/SignerIpGeolocationDependencySummary.vue'
+import { getGeoIpConfig } from '../../../../../../services/geoip'
+/* eslint-enable perfectionist/sort-imports */
 
 vi.mock('@nextcloud/l10n', () => createL10nMock())
 vi.mock('../../../../../../services/geoip', () => ({

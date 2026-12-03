@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, vi } from 'vitest'
-
 import type { EffectivePolicyValue } from '../../../../types/index'
+import type { RealPolicyCompoundBehavior } from '../../../../views/Settings/PolicyWorkbench/settings/realTypes'
 
+import { describe, expect, it, vi } from 'vitest'
 import {
 	type CompoundPolicyMemberRecords,
 	type PersistedSystemPolicyRecord,
@@ -23,7 +23,6 @@ import {
 	SIGNING_EXECUTION_WORKER_KEY,
 } from '../../../../views/Settings/PolicyWorkbench/policyWorkbenchCompoundPolicies'
 import { maximumValidityRealDefinition } from '../../../../views/Settings/PolicyWorkbench/settings/expiration-rules/realDefinitions'
-import type { RealPolicyCompoundBehavior } from '../../../../views/Settings/PolicyWorkbench/settings/realTypes'
 import { signatureTextRealDefinition } from '../../../../views/Settings/PolicyWorkbench/settings/signature-text/realDefinition'
 
 const createPolicyRule = (overrides: Partial<PolicyRuleRecord> = {}): PolicyRuleRecord => ({

@@ -3,13 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
-import SigningModeRuleEditor from './SigningModeRuleEditor.vue'
-import WorkerConfigRuleEditor from './WorkerConfigRuleEditor.vue'
-
 import type { EffectivePolicyValue } from '../../../../../types/index'
 import type { RealPolicySettingDefinition } from '../realTypes'
+
+import { t } from '@nextcloud/l10n'
+import SigningModeRuleEditor from './SigningModeRuleEditor.vue'
+import WorkerConfigRuleEditor from './WorkerConfigRuleEditor.vue'
 import {
 	getDefaultWorkerConfig,
 	normalizeSigningExecutionSettings,

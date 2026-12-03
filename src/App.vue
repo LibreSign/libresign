@@ -28,18 +28,16 @@ import { computed, ref } from 'vue'
 
 defineOptions({ name: 'LibreSign' })
 
-import { useRoute } from 'vue-router'
 import { t } from '@nextcloud/l10n'
+import { useRoute } from 'vue-router'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcContent from '@nextcloud/vue/components/NcContent'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
-
 import LeftSidebar from './components/LeftSidebar/LeftSidebar.vue'
 import RightSidebar from './components/RightSidebar/RightSidebar.vue'
 import DefaultPageError from './views/DefaultPageError.vue'
-
-import { ACTION_CODES, initialActionCode } from './helpers/ActionMapping'
 import LogoLibreSign from '../img/logo-gray.svg'
+import { ACTION_CODES, initialActionCode } from './helpers/ActionMapping'
 
 const route = useRoute()
 const loading = ref(false)
