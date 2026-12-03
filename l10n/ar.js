@@ -302,6 +302,8 @@ OC.L10N.register(
     "Page not found" : "الصفحة غير موجودة",
     "Sorry but the page you are looking for does not exist, has been removed, moved or is temporarily unavailable." : "نأسف ولكن الصفحة التي تبحث عنها غير موجودة أو تمت إزالتها أو نقلها أو أنها غير متاحة مؤقتًا.",
     "Approved" : "مُوافَقٌ عليه",
+    "Reject" : "رفض",
+    "Load more" : "حمّل أكثر",
     "Renamed \"{oldName}\" to \"{newName}\"" : "تمت إعادة تسمية \"{oldName}\" إلى \"{newName}\"",
     "The signature request will be deleted. Do you confirm this action?" : "طلب التوقيع سيتم حذفه. هل تؤكد هذا الإجراء؟",
     "Also delete the file." : "و احذف الملف كذلك.",
