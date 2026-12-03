@@ -21,6 +21,7 @@ use OCA\Libresign\Service\Signing\External\SessionLock;
 use OCP\Files\File as NextcloudFile;
 use OCP\Lock\ILockingProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 
 final class PublicationTest extends TestCase {
 	/** @return array{AuthorizedRequest,PublicationContext} */
@@ -63,7 +64,11 @@ final class PublicationTest extends TestCase {
 			->willReturnCallback(static function () use (&$steps): void {
 				$steps[] = 'notified';
 			});
-		$result = (new Publication($preparer, $committer, $events, new SessionLock($this->createMock(ILockingProvider::class))))
+		$locking = $this->createMock(ILockingProvider::class);
+		$locking->expects($this->once())->method('releaseLock')->willThrowException(new \RuntimeException('Release failed'));
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())->method('error');
+		$result = (new Publication($preparer, $committer, $events, new SessionLock($locking, $logger)))
 			->publish($authorized, 'session-id', 'synthetic-certificate');
 		self::assertSame(['prepared', 'committed', 'notified'], $steps);
 		self::assertSame(['status' => 'completed', 'sessionId' => 'session-id',
@@ -80,7 +85,7 @@ final class PublicationTest extends TestCase {
 		$events = $this->createMock(PublicationNotifications::class);
 		$events->expects($this->never())->method('dispatch');
 		$this->expectException(\DomainException::class);
-		(new Publication($preparer, $committer, $events, new SessionLock($this->createMock(ILockingProvider::class))))
+		(new Publication($preparer, $committer, $events, new SessionLock($this->createMock(ILockingProvider::class), $this->createMock(LoggerInterface::class))))
 			->publish($authorized, 'session-id', 'synthetic-certificate');
 	}
 
@@ -93,7 +98,7 @@ final class PublicationTest extends TestCase {
 		$events = $this->createMock(PublicationNotifications::class);
 		$events->expects($this->never())->method('dispatch');
 		$this->expectException(\DomainException::class);
-		(new Publication($preparer, $committer, $events, new SessionLock($this->createMock(ILockingProvider::class))))
+		(new Publication($preparer, $committer, $events, new SessionLock($this->createMock(ILockingProvider::class), $this->createMock(LoggerInterface::class))))
 			->publish($authorized, 'session-id', 'synthetic-certificate');
 	}
 }

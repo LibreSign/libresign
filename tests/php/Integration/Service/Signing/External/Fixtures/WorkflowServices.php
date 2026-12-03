@@ -152,7 +152,7 @@ final readonly class WorkflowServices {
 			new PublicationCommitter($db, $sessions, Server::get(FileMapper::class),
 				Server::get(SignRequestMapper::class), Server::get(FileStatusService::class),
 				Server::get(SigningWorkflowStatusResolver::class), Server::get(SequentialSigningService::class),
-				Server::get(\OCA\Libresign\Db\NotificationDeliveryMapper::class)),
+				Server::get(\OCA\Libresign\Db\NotificationDeliveryMapper::class), Server::get(LoggerInterface::class)),
 			new PublicationEvents(Server::get(FileStatusService::class), Server::get(SignRequestMapper::class),
 				Server::get(SequentialSigningService::class), Server::get(SignedEventFactory::class),
 				Server::get(IEventDispatcher::class), Server::get(NativeWebhookEventPublisher::class),

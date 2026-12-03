@@ -22,8 +22,10 @@ use OCA\Libresign\Service\FileStatusService;
 use OCA\Libresign\Service\SequentialSigningService;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\Files\File as NextcloudFile;
 use OCP\IDBConnection;
 use OCP\Lock\ILockingProvider;
+use Psr\Log\LoggerInterface;
 
 /**
  * Commit the signed request, document pointer, next-signer state and durable
@@ -41,6 +43,7 @@ final class PublicationCommitter implements PublicationTransaction {
 		private SigningWorkflowStatusResolver $statusResolver,
 		private SequentialSigningService $sequential,
 		private NotificationDeliveryMapper $notificationDeliveries,
+		private LoggerInterface $logger,
 	) {
 	}
 
@@ -82,10 +85,10 @@ final class PublicationCommitter implements PublicationTransaction {
 					];
 				}, $this->db);
 			} finally {
-				$context->output->unlock(ILockingProvider::LOCK_SHARED);
+				$this->releaseSharedLock($context->output, 'output');
 			}
 		} finally {
-			$context->document->node->unlock(ILockingProvider::LOCK_SHARED);
+			$this->releaseSharedLock($context->document->node, 'source');
 		}
 
 		$request = $context->authorized->signRequest;
@@ -94,6 +97,22 @@ final class PublicationCommitter implements PublicationTransaction {
 		$request->setStatusEnum(SignRequestStatus::SIGNED);
 		unset($committed['signedAt']);
 		return $committed;
+	}
+
+	private function releaseSharedLock(NextcloudFile $node, string $role): void {
+		try {
+			$node->unlock(ILockingProvider::LOCK_SHARED);
+		} catch (\Throwable $e) {
+			// Both releases must be attempted independently and cleanup
+			// must not change the already committed database outcome.
+			try {
+				$this->logger->error('CSC publication lock release failed', [
+					'role' => $role, 'exceptionClass' => $e::class,
+				]);
+			} catch (\Throwable) {
+				// Logging is best effort, too.
+			}
+		}
 	}
 
 	private function assertCurrentSource(FileEntity $locked, PublicationContext $context): void {

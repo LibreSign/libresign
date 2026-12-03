@@ -10,7 +10,7 @@ namespace OCA\Libresign\Service\Signing\External;
 
 use OCP\Files\File;
 
-/** Server-owned identity of an artifact, persisted before it gets its final name. */
+/** Server-owned identity of an artifact; older records may include a staging name. */
 final readonly class PublicationArtifact {
 	public function __construct(
 		public int $nodeId,
@@ -21,7 +21,8 @@ final readonly class PublicationArtifact {
 		public string $sha256,
 	) {
 		if ($nodeId < 1 || $folderId < 1 || $ownerUid === ''
-			|| preg_match('/^\.libresign-csc-[a-f0-9]{32}\.pdf$/D', $stagingName) !== 1
+			|| ($stagingName !== $finalName && preg_match('/^\.libresign-csc-[a-f0-9]{32}\.pdf$/D', $stagingName) !== 1)
+			|| ($stagingName === $finalName && preg_match('/_signed_\d+_\d+_[a-f0-9]{32}\.pdf$/D', $finalName) !== 1)
 			|| basename($finalName) !== $finalName || !str_ends_with($finalName, '.pdf')
 			|| preg_match('/^[a-f0-9]{64}$/D', $sha256) !== 1) {
 			throw new \InvalidArgumentException('Invalid CSC publication artifact identity');

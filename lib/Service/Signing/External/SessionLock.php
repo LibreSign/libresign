@@ -11,11 +11,13 @@ namespace OCA\Libresign\Service\Signing\External;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
+use Psr\Log\LoggerInterface;
 
 /** Serialize external side effects and operator reconciliation of one session. */
 final class SessionLock {
 	public function __construct(
 		private ILockingProvider $locking,
+		private LoggerInterface $logger,
 	) {
 	}
 
@@ -34,7 +36,15 @@ final class SessionLock {
 		try {
 			return $operation();
 		} finally {
-			$this->locking->releaseLock($key, ILockingProvider::LOCK_EXCLUSIVE);
+			try {
+				$this->locking->releaseLock($key, ILockingProvider::LOCK_EXCLUSIVE);
+			} catch (\Throwable $e) {
+				try {
+					$this->logger->error('CSC session lock release failed', ['exceptionClass' => $e::class]);
+				} catch (\Throwable) {
+					// A cleanup failure cannot change the operation outcome.
+				}
+			}
 		}
 	}
 }

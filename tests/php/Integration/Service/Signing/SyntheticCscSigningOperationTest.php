@@ -29,11 +29,13 @@ use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
 use OCA\Libresign\Service\Signing\External\AuthorizedRequest;
 use OCA\Libresign\Service\Signing\External\CscSubmissionExecutor;
+use OCA\Libresign\Service\Signing\External\DocumentRevision;
 use OCA\Libresign\Service\Signing\External\DocumentSource;
 use OCA\Libresign\Service\Signing\External\ImmutableArtifactStore;
 use OCA\Libresign\Service\Signing\External\OperatorReconciliation;
 use OCA\Libresign\Service\Signing\External\Publication;
 use OCA\Libresign\Service\Signing\External\PublicationCommitter;
+use OCA\Libresign\Service\Signing\External\PublicationContext;
 use OCA\Libresign\Service\Signing\External\PublicationEvents;
 use OCA\Libresign\Service\Signing\External\PublicationPreparer;
 use OCA\Libresign\Service\Signing\External\SessionLock;
@@ -257,15 +259,23 @@ final class SyntheticCscSigningOperationTest extends \OCA\Libresign\Tests\Integr
 		return $session;
 	}
 
+	private function preparer(): PublicationPreparer {
+		return new PublicationPreparer($this->sessions, $this->workflow, Server::get(FileMapper::class),
+			new DocumentSource(Server::get(FileMapper::class), Server::get(FolderService::class)),
+			new ImmutableArtifactStore(Server::get(IUserSession::class), Server::get(\OCP\Lock\ILockingProvider::class)));
+	}
+
+	private function committer(LoggerInterface $logger): PublicationCommitter {
+		return new PublicationCommitter($this->db, $this->sessions, Server::get(FileMapper::class),
+			Server::get(SignRequestMapper::class), Server::get(FileStatusService::class),
+			Server::get(SigningWorkflowStatusResolver::class), Server::get(SequentialSigningService::class),
+			Server::get(NotificationDeliveryMapper::class), $logger);
+	}
+
 	private function publisher(): Publication {
 		return new Publication(
-			new PublicationPreparer($this->sessions, $this->workflow, Server::get(FileMapper::class),
-				new DocumentSource(Server::get(FileMapper::class), Server::get(FolderService::class)),
-				new ImmutableArtifactStore(Server::get(IUserSession::class), Server::get(\OCP\Lock\ILockingProvider::class))),
-			new PublicationCommitter($this->db, $this->sessions, Server::get(FileMapper::class),
-				Server::get(SignRequestMapper::class), Server::get(FileStatusService::class),
-				Server::get(SigningWorkflowStatusResolver::class), Server::get(SequentialSigningService::class),
-				Server::get(NotificationDeliveryMapper::class)),
+			$this->preparer(),
+			$this->committer(Server::get(LoggerInterface::class)),
 			new PublicationEvents(Server::get(FileStatusService::class),
 				Server::get(SignRequestMapper::class), Server::get(SequentialSigningService::class),
 				Server::get(SignedEventFactory::class), Server::get(IEventDispatcher::class),
@@ -365,6 +375,67 @@ final class SyntheticCscSigningOperationTest extends \OCA\Libresign\Tests\Integr
 		self::assertSame($result['pdf'], $output->getContent());
 	}
 
+	/** @return array<string, array{bool}> */
+	public static function publicationLockReleaseOutcomes(): array {
+		return ['committed' => [true], 'rolled back' => [false]];
+	}
+
+	#[DataProvider('publicationLockReleaseOutcomes')]
+	public function testLockReleaseFailuresDoNotReplaceDatabaseOutcome(bool $commit): void {
+		[$pem, $key] = $this->certificate();
+		$pdf = $this->pdf();
+		[$request, $source, $etag] = $this->persistRequestPdf($pdf);
+		$submissions = 0;
+		$lab = $this->laboratory($pem, $key, $submissions);
+		$session = $this->prepareForPersistedRequest($lab, $this->integration(),
+			$this->context($pdf, $pem), $request, $etag);
+		$this->workflow->sign($lab, $this->integrations->get((string)$session['integrationId']), (string)$session['id'],
+			$request->signRequest->getId(), $request->actorId, $etag, $pdf);
+		$prepared = $this->preparer()->prepare($request, (string)$session['id'], $pem);
+		$context = new PublicationContext(
+			$request, $prepared->sessionRevision, $prepared->file,
+			new DocumentRevision($this->nodeWithFailedUnlock($prepared->document->node),
+				$prepared->document->pdf, $prepared->document->revision),
+			$this->nodeWithFailedUnlock($prepared->output), $prepared->signedHash, $pem, $prepared->sessionId,
+		);
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->exactly(2))->method('error')->willThrowException(new \RuntimeException('logger unavailable'));
+		if (!$commit) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update('libresign_sign_request')
+				->set('status', $qb->createNamedParameter(SignRequestStatus::SIGNED->value, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT))
+				->where($qb->expr()->eq('id', $qb->createNamedParameter($request->signRequest->getId())))
+				->executeStatement();
+			try {
+				$this->committer($logger)->commit($context);
+				self::fail('The competing request state must reject publication');
+			} catch (\DomainException $e) {
+				self::assertStringContainsString('already completed', $e->getMessage());
+			}
+			self::assertSame('completing', $this->sessions->get((string)$session['id'], $request->actorId)['status']);
+			return;
+		}
+		$result = $this->committer($logger)->commit($context);
+		self::assertSame('completed', $result['session']['status']);
+		self::assertSame(SignRequestStatus::SIGNED, $request->signRequest->getStatusEnum());
+		self::assertSame(1, $submissions);
+	}
+
+	private function nodeWithFailedUnlock(\OCP\Files\File $node): \OCP\Files\File {
+		$proxy = $this->createMock(\OCP\Files\File::class);
+		foreach (['getStorage', 'getInternalPath', 'getId', 'getContent'] as $method) {
+			$proxy->method($method)->willReturnCallback(static fn () => $node->$method());
+		}
+		$proxy->expects($this->once())->method('lock')->willReturnCallback(static function (int $type) use ($node): void {
+			$node->lock($type);
+		});
+		$proxy->expects($this->once())->method('unlock')->willReturnCallback(static function (int $type) use ($node): void {
+			$node->unlock($type);
+			throw new \RuntimeException('Lock release failed');
+		});
+		return $proxy;
+	}
+
 	public function testPublicationRejectsModifiedSourceAfterSyntheticSigning(): void {
 		[$pem, $key] = $this->certificate();
 		$pdf = $this->pdf();
@@ -431,17 +502,21 @@ final class SyntheticCscSigningOperationTest extends \OCA\Libresign\Tests\Integr
 				\OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT))
 			->where($qb->expr()->eq('id', $qb->createNamedParameter($signRequestId)))
 			->executeStatement();
-		$outputName = substr(pathinfo($source->getName(), PATHINFO_FILENAME), 0, 80)
-			. '_signed_' . $request->file->getId() . '_' . $signRequestId
-			. '_' . substr((string)$session['id'], 0, 12) . '.pdf';
-		$existingNode = $source->getParent()->get($outputName);
-		$existingId = $existingNode->getId();
 		$journal = $this->sessions->publicationArtifact((string)$session['id'], $request->actorId);
 		self::assertNotNull($journal);
+		self::assertSame($journal->stagingName, $journal->finalName);
+		$existingNode = $source->getParent()->get($journal->finalName);
+		$existingId = $existingNode->getId();
 		self::assertSame($existingId, $journal->nodeId);
+		$legacyName = substr(pathinfo($source->getName(), PATHINFO_FILENAME), 0, 80)
+			. '_signed_' . $request->file->getId() . '_' . $signRequestId
+			. '_' . substr((string)$session['id'], 0, 12) . '.pdf';
+		$unrelated = $source->getParent()->newFile($legacyName, 'unrelated user file');
+		self::assertNotSame($legacyName, $journal->finalName);
 		$published = $this->publisher()->publish($request, (string)$session['id'], $pem);
 		self::assertSame('completed', $published['status']);
 		self::assertSame($existingId, $published['signedNodeId']);
+		self::assertSame('unrelated user file', $unrelated->getContent());
 		self::assertSame(1, $submissions);
 	}
 

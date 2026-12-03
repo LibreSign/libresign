@@ -75,6 +75,38 @@ final class ImmutableArtifactStoreTest extends TestCase {
 		}
 		self::assertSame('different bytes', $bytes);
 	}
+	public function testRecoveryOfLegacyStagingNodeDoesNotMoveOntoAnotherFile(): void {
+		$folder = $this->createMock(Folder::class);
+		$folder->method('getId')->willReturn(31);
+		$owner = $this->createMock(IUser::class);
+		$owner->method('getUID')->willReturn('owner');
+		$source = $this->createMock(File::class);
+		$source->method('getName')->willReturn('source.pdf');
+		$source->method('getParent')->willReturn($folder);
+		$source->method('getOwner')->willReturn($owner);
+		$session = $this->createMock(IUserSession::class);
+		$session->method('getUser')->willReturn($owner);
+		$hash = hash('sha256', 'signed bytes');
+		$journal = new PublicationArtifact(72, 31, 'owner', '.libresign-csc-' . str_repeat('a', 32) . '.pdf',
+			'source_signed_23_42_0123456789ab.pdf', $hash);
+		$staged = $this->createMock(File::class);
+		$staged->method('getId')->willReturn(72);
+		$staged->method('getParent')->willReturn($folder);
+		$staged->method('getOwner')->willReturn($owner);
+		$staged->method('getName')->willReturn($journal->stagingName);
+		$staged->method('hash')->with('sha256')->willReturn($hash);
+		$staged->expects($this->never())->method('move');
+		$folder->method('getFirstNodeById')->with(72)->willReturn($staged);
+		$folder->method('nodeExists')->willReturn(true);
+		$folder->expects($this->never())->method('newFile');
+		$folder->expects($this->never())->method('get');
+		self::assertSame($staged, (new ImmutableArtifactStore($session, $this->createMock(ILockingProvider::class)))->ensure(
+			$source, self::SESSION, 23, 42, 'signed bytes', $hash, $journal, static function (): void {
+				self::fail('Recovery must not replace the journal');
+			},
+		));
+	}
+
 	public function testIncompleteWriteIsRemovedWithoutTouchingFinalName(): void {
 		$folder = $this->createMock(Folder::class);
 		$source = $this->createMock(File::class);
@@ -96,7 +128,7 @@ final class ImmutableArtifactStoreTest extends TestCase {
 			return $partial;
 		});
 		$folder->method('newFile')->willReturnCallback(static function (string $name) use (&$stage): never {
-			self::assertStringStartsWith('.libresign-csc-', $name);
+			self::assertMatchesRegularExpression('/^source_signed_23_42_[a-f0-9]{32}\.pdf$/D', $name);
 			$stage = $name;
 			throw new \RuntimeException('Interrupted write');
 		});
@@ -159,7 +191,7 @@ final class ImmutableArtifactStoreTest extends TestCase {
 		$folder->method('getFirstNodeById')->with(72)->willReturn($staged);
 		$folder->expects($this->once())->method('newFile')->willReturnCallback(
 			static function (string $name, string $content) use (&$stagingName, $staged): File {
-				self::assertStringStartsWith('.libresign-csc-', $name);
+				self::assertMatchesRegularExpression('/^source_signed_23_42_[a-f0-9]{32}\.pdf$/D', $name);
 				self::assertSame('signed bytes', $content);
 				$stagingName = $name;
 				return $staged;
