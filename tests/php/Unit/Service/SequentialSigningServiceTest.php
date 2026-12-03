@@ -14,9 +14,12 @@ use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\ParticipantRole;
 use OCA\Libresign\Enum\SignatureFlow;
 use OCA\Libresign\Enum\SignRequestStatus;
+use OCA\Libresign\Events\SendSignNotificationEvent;
 use OCA\Libresign\Service\IdentifyMethodService;
+use OCA\Libresign\Service\NotificationDeliveryService;
 use OCA\Libresign\Service\SequentialSigningService;
 use OCA\Libresign\Tests\Unit\TestCase;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -28,6 +31,8 @@ final class SequentialSigningServiceTest extends TestCase {
 	private LoggerInterface&MockObject $logger;
 	private SequentialSigningService $service;
 	private IDBConnection&MockObject $db;
+	private IEventDispatcher&MockObject $eventDispatcher;
+	private NotificationDeliveryService&MockObject $notifications;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -35,12 +40,16 @@ final class SequentialSigningServiceTest extends TestCase {
 		$this->identifyMethodService = $this->createMock(IdentifyMethodService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->db = $this->createMock(IDBConnection::class);
+		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$this->notifications = $this->createMock(NotificationDeliveryService::class);
 
 		$this->service = new SequentialSigningService(
 			$this->signRequestMapper,
 			$this->identifyMethodService,
 			$this->logger,
 			$this->db,
+			$this->eventDispatcher,
+			$this->notifications,
 		);
 	}
 
@@ -202,11 +211,13 @@ final class SequentialSigningServiceTest extends TestCase {
 				->with($this->callback(fn (SignRequest $request): bool => $request->getStatusEnum() === SignRequestStatus::ABLE_TO_SIGN));
 
 			$identifyMethod = $this->createMock(\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod::class);
-			$identifyMethod->expects($this->exactly($expectedActivations))
-				->method('willNotifyUser')
-				->with(true);
-			$identifyMethod->expects($this->exactly($expectedActivations))
-				->method('notify');
+			$identifyMethod->expects($this->never())->method('notify');
+			$this->eventDispatcher->expects($this->exactly($expectedActivations))
+				->method('dispatchTyped')
+				->with($this->callback(fn (SendSignNotificationEvent $event): bool
+					=> $event->getSignRequest()->getStatusEnum() === SignRequestStatus::ABLE_TO_SIGN
+					&& $event->getLibreSignFile() === $file
+					&& $event->getIdentifyMethod() === $identifyMethod));
 
 			$this->identifyMethodService->expects($this->exactly($expectedActivations))
 				->method('getIdentifyMethodsFromSignRequestId')
@@ -259,17 +270,25 @@ final class SequentialSigningServiceTest extends TestCase {
 				$staged[$request->getId() - 1] = clone $request;
 				return $request;
 			});
+		$registered = [];
 		$invited = [];
 		$this->identifyMethodService->expects($this->exactly(2))->method('getIdentifyMethodsFromSignRequestId')
-			->willReturnCallback(function (int $id) use (&$persisted, &$invited, &$staged): array {
+			->willReturn([[$this->createMock(\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod::class)]]);
+		$this->eventDispatcher->expects($this->exactly(2))->method('dispatchTyped')
+			->willReturnCallback(function (SendSignNotificationEvent $event) use (&$persisted, &$registered, &$staged): void {
+				$id = $event->getSignRequest()->getId();
+				$this->assertNotEmpty($staged);
+				$this->assertSame(SignRequestStatus::DRAFT, $persisted[$id - 1]->getStatusEnum());
+				$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $staged[$id - 1]->getStatusEnum());
+				$registered[] = $id;
+			});
+		$this->notifications->expects($this->once())->method('flushCommitted')
+			->willReturnCallback(function () use (&$staged, &$registered, &$invited, &$persisted): void {
 				$this->assertSame([], $staged);
-				$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $persisted[$id - 1]->getStatusEnum());
-				$method = $this->createMock(\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod::class);
-				$method->expects($this->once())->method('notify')->willReturnCallback(function () use ($id, &$invited): bool {
-					$invited[] = $id;
-					return true;
-				});
-				return [[$method]];
+				foreach ($registered as $id) {
+					$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $persisted[$id - 1]->getStatusEnum());
+				}
+				$invited = $registered;
 			});
 
 		try {

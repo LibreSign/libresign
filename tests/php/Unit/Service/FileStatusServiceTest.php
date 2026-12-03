@@ -183,8 +183,9 @@ class FileStatusServiceTest extends TestCase {
 		$parent->setUuid('parent-uuid');
 		$parent->setNodeType('envelope');
 		$parent->setStatusEnum(FileStatus::ABLE_TO_SIGN);
-		$this->fileMapper->method('getById')->with(1)->willReturn($parent);
-		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$child]);
+		$this->fileMapper->expects($this->never())->method('getByIdForUpdate');
+		$this->signRequestMapper->expects($this->never())->method('getByFileIdForUpdate');
+		$this->fileMapper->expects($this->never())->method('getChildrenFiles');
 		$this->statusCacheService->expects($this->once())->method('setStatus')->with('child-uuid', FileStatus::SIGNED->value);
 		$this->assertSame($child, $this->service->update($child, propagateToParent: false));
 		$this->assertSame(FileStatus::ABLE_TO_SIGN, $parent->getStatusEnum());
@@ -799,13 +800,12 @@ class FileStatusServiceTest extends TestCase {
 		}
 		if ($state === 'child-pending') {
 			$childRequest->setMetadata([SignRequest::PENDING_SIGNATURE_PUBLICATION => ['node_id' => 102]]);
-		} elseif (in_array($state, ['child-published', 'events-pending'], true)) {
+		} elseif ($state === 'child-published') {
 			$child->setSignedNodeId(102);
 			$hash = hash('sha256', 'published');
 			$child->setSignedHash($hash);
 			$childRequest->setSignedHash($hash);
-			$key = $state === 'child-published' ? SignRequest::PENDING_SIGNATURE_PUBLICATION : SignRequest::PENDING_SIGNATURE_EVENTS;
-			$childRequest->setMetadata([$key => ['node_id' => 102, 'previous_hash' => null, 'signed_without_password' => true]]);
+			$childRequest->setMetadata([SignRequest::PENDING_SIGNATURE_PUBLICATION => ['node_id' => 102, 'previous_hash' => null, 'signed_without_password' => true]]);
 		}
 		$this->fileMapper->method('getByIdForUpdate')->with(1)->willReturn($parent);
 		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$child]);
@@ -821,7 +821,6 @@ class FileStatusServiceTest extends TestCase {
 			'completed envelope' => ['complete', FileStatus::SIGNED],
 			'child publication unfinished' => ['child-pending', FileStatus::PARTIAL_SIGNED],
 			'child publication committed' => ['child-published', FileStatus::SIGNED],
-			'event delivery pending' => ['events-pending', FileStatus::SIGNED],
 			'root finalization unfinished' => ['root-pending', FileStatus::PARTIAL_SIGNED],
 		];
 	}

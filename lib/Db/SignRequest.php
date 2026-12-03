@@ -49,7 +49,6 @@ use OCP\DB\Types;
  */
 class SignRequest extends Entity {
 	public const string PENDING_SIGNATURE_PUBLICATION = 'pending_signature_publication';
-	public const string PENDING_SIGNATURE_EVENTS = 'pending_signature_events';
 	public const string PREPARED_SIGNATURE_WRITE = 'prepared_signature_write';
 
 	protected ?int $fileId = null;
@@ -128,11 +127,10 @@ class SignRequest extends Entity {
 			&& $file->getSignedHash() === $this->getSignedHash());
 	}
 
-	/** Move an already published receipt to the independent event state. */
+	/** Clear a receipt once the signature has been durably published. */
 	public function markSignaturePublished(): void {
 		$metadata = $this->getMetadata() ?? [];
 		if (array_key_exists(self::PENDING_SIGNATURE_PUBLICATION, $metadata)) {
-			$metadata[self::PENDING_SIGNATURE_EVENTS] = $metadata[self::PENDING_SIGNATURE_PUBLICATION];
 			unset($metadata[self::PENDING_SIGNATURE_PUBLICATION]);
 			$this->setMetadata($metadata);
 		}
