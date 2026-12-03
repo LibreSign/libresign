@@ -146,4 +146,19 @@ class SigningAttemptGuardTest extends TestCase {
 			$this->assertSame('running', $this->request->getMetadata()['async_signing_attempt']['phase']);
 		}
 	}
+	public function testDeferredAttemptCanBeRetriedWithoutMarkingUncertain(): void {
+		$this->reporter->expects($this->never())->method('error');
+		$argument = ['signRequestId' => 42];
+		try {
+			$this->guard->execute($argument, 'job-123', static function (): void {
+				throw new \OCA\Libresign\Exception\SigningDeferredException('contended');
+			});
+			$this->fail('Expected a safe deferral');
+		} catch (\OCA\Libresign\Exception\SigningDeferredException) {
+			$this->assertSame('deferred', $this->request->getMetadata()['async_signing_attempt']['phase']);
+		}
+		$this->assertTrue($this->guard->execute($argument, 'job-123', static fn (): bool => true));
+		$this->assertSame('finished', $this->request->getMetadata()['async_signing_attempt']['phase']);
+	}
+
 }

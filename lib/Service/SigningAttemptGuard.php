@@ -10,6 +10,7 @@ namespace OCA\Libresign\Service;
 
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Exception\SigningDeferredException;
 use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCP\BackgroundJob\IJobList;
 use OCP\Lock\ILockingProvider;
@@ -44,8 +45,13 @@ class SigningAttemptGuard {
 
 		// Do not hold a lock during PDF signing. A crash deliberately leaves
 		// a running receipt so the operation cannot be repeated blindly.
-		$completed = $run() !== false;
-		$this->completeAttempt($id, $jobId, $completed);
+		try {
+			$completed = $run() !== false;
+		} catch (SigningDeferredException $e) {
+			$this->completeAttempt($id, $jobId, 'deferred');
+			throw $e;
+		}
+		$this->completeAttempt($id, $jobId, $completed ? 'finished' : 'uncertain');
 		return $completed;
 	}
 
@@ -104,7 +110,7 @@ class SigningAttemptGuard {
 		return true;
 	}
 
-	private function completeAttempt(int $id, string $jobId, bool $completed): void {
+	private function completeAttempt(int $id, string $jobId, string $phase): void {
 		$key = 'libresign:sign-attempt:' . $id;
 		$this->lockingProvider->acquireLock($key, ILockingProvider::LOCK_EXCLUSIVE);
 		try {
@@ -113,7 +119,7 @@ class SigningAttemptGuard {
 			if (($metadata[self::METADATA_KEY]['jobId'] ?? null) !== $jobId) {
 				return;
 			}
-			$metadata[self::METADATA_KEY]['phase'] = $completed ? 'finished' : 'uncertain';
+			$metadata[self::METADATA_KEY]['phase'] = $phase;
 			$metadata[self::METADATA_KEY]['finishedAt'] = time();
 			$request->setMetadata($metadata);
 			$this->signRequestMapper->update($request);

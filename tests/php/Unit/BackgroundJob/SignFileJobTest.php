@@ -72,4 +72,17 @@ class SignFileJobTest extends TestCase {
 		$this->expectException(\RuntimeException::class);
 		$job->run(['signRequestId' => 12]);
 	}
+	public function testDeferredJobRetainsReservationArgumentsAndCredentials(): void {
+		$jobs = $this->createMock(IJobList::class);
+		$guard = $this->createMock(SigningAttemptGuard::class);
+		$coordinator = $this->createMock(SignJobCoordinator::class);
+		$guard->method('execute')->willThrowException(new \OCA\Libresign\Exception\SigningDeferredException('contended'));
+		$job = new SignFileJob($this->createMock(ITimeFactory::class), $coordinator, $jobs, $guard);
+		$job->setId('42');
+		$jobs->expects($this->never())->method('removeById');
+		$coordinator->expects($this->never())->method('discardJobCredentials');
+		$this->assertGreaterThan(0, $job->getInterval());
+		$job->run(['signRequestId' => 12, 'credentialsId' => 'keep']);
+	}
+
 }

@@ -398,8 +398,8 @@ final class SequentialSigningServiceTest extends TestCase {
 
 		$this->identifyMethodService->method('getIdentifyMethodsFromSignRequestId')
 			->willReturnCallback(fn (int $signRequestId): array => $signRequestId === 2
-				? [[$failing, $delivered]]
-				: [[$delivered]]);
+				? ['email' => [$failing, $delivered]]
+				: ['email' => [$delivered]]);
 
 		$this->logger->expects($this->once())->method('error')->with(
 			$this->stringContains('the mail server is unreachable'),
@@ -458,8 +458,15 @@ final class SequentialSigningServiceTest extends TestCase {
 		$broken->expects($this->once())->method('notify')
 			->willThrowException(new \TypeError('a listener is calling the wrong method'));
 
+		$invalidated = [];
+		$this->signRequestMapper->method('invalidateCachedEntity')->willReturnCallback(function (SignRequest $request) use (&$invalidated): void {
+			$invalidated[] = $request->getId();
+		});
 		$this->identifyMethodService->method('getIdentifyMethodsFromSignRequestId')
-			->willReturn([[$broken]]);
+			->willReturnCallback(function () use (&$invalidated, $broken): array {
+				$this->assertSame([2, 3], $invalidated);
+				return [[$broken]];
+			});
 
 		$this->logger->expects($this->never())->method('error');
 
@@ -468,6 +475,7 @@ final class SequentialSigningServiceTest extends TestCase {
 
 		$this->service->notifyActivatedSigners($this->buildSignRequests([
 			[2, SignRequestStatus::ABLE_TO_SIGN, 2],
+			[3, SignRequestStatus::ABLE_TO_SIGN, 2],
 		]));
 	}
 

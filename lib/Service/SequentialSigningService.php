@@ -123,6 +123,8 @@ class SequentialSigningService {
 	public function notifyActivatedSigners(array $signers): void {
 		foreach ($signers as $signer) {
 			$this->signRequestMapper->invalidateCachedEntity($signer);
+		}
+		foreach ($signers as $signer) {
 			$this->notifySigner($signer);
 		}
 	}
@@ -142,7 +144,7 @@ class SequentialSigningService {
 			return;
 		}
 
-		foreach ($identifyMethods as $methodGroup) {
+		foreach ($identifyMethods as $methodKey => $methodGroup) {
 			foreach ($methodGroup as $identifyMethod) {
 				try {
 					$identifyMethod->willNotifyUser(true);
@@ -151,7 +153,7 @@ class SequentialSigningService {
 					$this->logger->error('Error notifying an activated signer: ' . $e->getMessage(), [
 						'exception' => $e,
 						'signRequestId' => $signer->getId(),
-						'identifyMethod' => $identifyMethod->getName(),
+						'identifyMethod' => $methodKey,
 					]);
 				}
 			}
