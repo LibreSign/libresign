@@ -715,12 +715,20 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 	public function testPreparedSignatureUsesPrivateAppDataAndVerifiesBytes(): void {
 		$appData = $this->createMock(IAppData::class);
-		$root = $this->createMock(ISimpleFolder::class);
 		$folder = $this->createMock(ISimpleFolder::class);
 		$file = $this->createMock(ISimpleFile::class);
 		$this->appDataFactory->method('get')->with('libresign')->willReturn($appData);
-		$appData->method('getFolder')->willReturnMap([['/', $root], ['prepared-signatures', $folder]]);
-		$root->method('getOrCreateFolder')->with('prepared-signatures')->willReturn($folder);
+		$created = false;
+		$appData->method('getFolder')->with('prepared-signatures')->willReturnCallback(function () use (&$created, $folder): ISimpleFolder {
+			if (!$created) {
+				throw new \OCP\Files\NotFoundException();
+			}
+			return $folder;
+		});
+		$appData->expects($this->once())->method('newFolder')->with('prepared-signatures')->willReturnCallback(function () use (&$created, $folder): ISimpleFolder {
+			$created = true;
+			return $folder;
+		});
 		$folder->method('fileExists')->with('42.pdf')->willReturn(false);
 		$folder->expects($this->once())->method('newFile')->with('42.pdf')->willReturn($file);
 		$folder->method('getFile')->with('42.pdf')->willReturn($file);
@@ -729,6 +737,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$file->expects($this->once())->method('delete');
 		$this->root->expects($this->never())->method('getUserFolder');
 		$service = $this->getInstance();
+		$service->deletePreparedSignature(42);
 		$service->stagePreparedSignature(42, 'signed PDF');
 		$this->assertSame('signed PDF', $service->readPreparedSignature(42));
 		$service->deletePreparedSignature(42);

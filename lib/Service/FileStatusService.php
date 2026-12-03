@@ -79,7 +79,7 @@ class FileStatusService {
 			return null;
 		}
 
-		if (!$parent->isEnvelope()) {
+		if (!$parent->isEnvelope() || in_array($parent->getStatusEnum(), [FileStatus::CANCELED, FileStatus::DELETED], true)) {
 			return null;
 		}
 

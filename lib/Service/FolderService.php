@@ -49,7 +49,11 @@ class FolderService {
 	 * before touching the published node.
 	 */
 	public function stagePreparedSignature(int $requestId, string $content): void {
-		$folder = $this->appData->getFolder('/')->getOrCreateFolder(self::PREPARED_SIGNATURE_FOLDER);
+		try {
+			$folder = $this->appData->getFolder(self::PREPARED_SIGNATURE_FOLDER);
+		} catch (NotFoundException) {
+			$folder = $this->appData->newFolder(self::PREPARED_SIGNATURE_FOLDER);
+		}
 		$name = $this->preparedSignatureName($requestId);
 		$file = $folder->fileExists($name) ? $folder->getFile($name) : $folder->newFile($name);
 		$file->putContent($content);

@@ -3896,6 +3896,13 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->signRequestMapper->method('update')->willReturnArgument(0);
 		$this->signRequestMapper->method('updateWithoutCache')->willReturnArgument(0);
 		$this->fileStatusService->method('update')->willReturnArgument(0);
+		$this->fileStatusService->expects($fails ? $this->once() : $this->never())
+			->method('propagateStatusToParent')->with(1)
+			->willReturnCallback(function () use ($envelope, $first, $second): void {
+				$this->assertSame(FileStatus::SIGNED, $first->getStatusEnum());
+				$this->assertSame(FileStatus::PARTIAL_SIGNED, $second->getStatusEnum());
+				$envelope->setStatusEnum(FileStatus::PARTIAL_SIGNED);
+			});
 		$this->sequentialSigningService->method('setFile')->willReturnSelf();
 		$this->signingCoordinatorService->method('shouldUseParallelProcessing')->willReturn(false);
 		$this->envelopeStatusDeterminer->method('determineStatus')->willReturnCallback(fn ($files, $requests, $rootRequests) => (new EnvelopeStatusDeterminer())->determineStatus($files, $requests, $rootRequests));
@@ -3932,6 +3939,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->assertSame('second engine failed', $e->getMessage());
 			$reportedFailure = true;
 		}
+		$this->assertSame($fails ? FileStatus::PARTIAL_SIGNED : FileStatus::SIGNED, $envelope->getStatusEnum());
 		$this->assertNotNull($firstRequest->getSigned());
 		$this->assertSame(102, $first->getSignedNodeId());
 		$this->assertSame(!$fails, $secondRequest->getSigned() !== null);
@@ -4049,11 +4057,11 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$node->method('getContent')->willReturnCallback(function () use (&$bytes): string {
 			return $bytes;
 		});
-		$failWrite = in_array($failure, ['pdf-write', 'partial-write', 'damaged-stage'], true);
+		$failWrite = in_array($failure, ['pdf-write', 'partial-write', 'damaged-stage', 'owner-edit-after-write-failure'], true);
 		$node->method('putContent')->willReturnCallback(function (string $content) use (&$bytes, &$failWrite, $failure): void {
 			if ($failWrite) {
 				$failWrite = false;
-				if ($failure !== 'pdf-write') {
+				if (in_array($failure, ['partial-write'], true)) {
 					$bytes = 'truncated PDF';
 				}
 				throw new \RuntimeException('injected publication failure');
@@ -4120,7 +4128,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$engine = $this->createMock(Pkcs12Handler::class);
 		$engine->method('getInputFile')->willReturn($node);
 		$engine->method('getSigningDateFromContent')->willReturn(new DateTime('2026-01-01T10:00:00Z'));
-		$engine->expects($failure === 'receipt-write' ? $this->exactly(2) : $this->once())->method('prepareSignedContent')->willReturnCallback(function () use (&$bytes): string {
+		$engine->expects(in_array($failure, ['receipt-write', 'pre-write-conflict'], true) ? $this->exactly(2) : $this->once())->method('prepareSignedContent')->willReturnCallback(function () use (&$bytes): string {
 			return $bytes . '|signer A';
 		});
 		$original = $this->createMock(\OCP\Files\File::class);
@@ -4144,12 +4152,13 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->assertSame(hash('sha256', $initialBytes), $persistedChild->getSignedHash());
 		$this->assertSame(match ($failure) {
 			'signed-write' => $initialBytes . '|signer A',
-			'partial-write', 'damaged-stage' => 'truncated PDF',
+			'partial-write' => 'truncated PDF',
 			'pre-write-conflict' => 'externally edited PDF',
 			default => $initialBytes,
 		}, $bytes);
-		$this->assertSame($failure !== 'receipt-write', $persistedRequest->hasPendingSignaturePublication());
-		if ($failure !== 'receipt-write') {
+		$hasReceipt = !in_array($failure, ['receipt-write', 'pre-write-conflict'], true);
+		$this->assertSame($hasReceipt, $persistedRequest->hasPendingSignaturePublication());
+		if ($hasReceipt) {
 			$serviceB = $this->getService(['getEngine']);
 			$serviceB->expects($this->never())->method('getEngine');
 			$parentB = new SignRequest();
@@ -4165,18 +4174,30 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			}
 			$this->assertSame(match ($failure) {
 				'signed-write' => $initialBytes . '|signer A',
-				'partial-write', 'damaged-stage' => 'truncated PDF',
+				'partial-write' => 'truncated PDF',
 				'pre-write-conflict' => 'externally edited PDF',
 				default => $initialBytes,
 			}, $bytes);
 		}
 		if ($failure === 'pre-write-conflict') {
-			$this->expectExceptionMessage('PDF changed while preparing the signature');
+			$this->assertSame('', $staged);
+			// Restore the last committed revision; a fresh attempt is not
+			// blocked by the invalidated receipt.
+			$bytes = $initialBytes;
+		}
+		if ($failure === 'owner-edit-after-write-failure') {
+			$bytes = 'externally edited PDF';
+		}
+		if (in_array($failure, ['partial-write', 'owner-edit-after-write-failure'], true)) {
+			$beforeRetry = $bytes;
+			$this->expectExceptionMessage('PDF changed during an interrupted signature; manual recovery is required');
 			try {
 				$make()->sign();
 			} finally {
-				$this->assertSame('externally edited PDF', $bytes);
+				$this->assertSame($beforeRetry, $bytes);
 				$this->assertNull($persistedRequest->getSigned());
+				$this->assertTrue($persistedRequest->hasPendingSignaturePublication());
+				$this->assertSame($initialBytes . '|signer A', $staged);
 			}
 			return;
 		}
@@ -4185,7 +4206,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			try {
 				$make()->sign();
 			} finally {
-				$this->assertSame('truncated PDF', $bytes);
+				$this->assertSame($initialBytes, $bytes);
 				$this->assertNull($persistedRequest->getSigned());
 			}
 			return;
@@ -4203,6 +4224,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			'input changed after receipt before PDF write' => ['pre-write-conflict'],
 			'PDF write failed before changing bytes' => ['pdf-write'],
 			'PDF write truncated the original bytes' => ['partial-write'],
+			'owner edits after an interrupted write' => ['owner-edit-after-write-failure'],
 			'corrupt staged output cannot be restored' => ['damaged-stage'],
 			'signed bytes written before signer update failed' => ['signed-write'],
 		];
@@ -4404,8 +4426,19 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$next->setStatusEnum(SignRequestStatus::ABLE_TO_SIGN);
 		$this->fileMapper->method('getByIdUncached')->with(2)->willReturn(clone $child);
 		$this->signRequestMapper->method('getByFileId')->with(2)->willReturn([$first, $next]);
+		$handoffDone = false;
+		$this->sequentialSigningService->method('setFile')->willReturnSelf();
+		$this->sequentialSigningService->expects($this->once())->method('releaseNextOrder')->with(2, 1)
+			->willReturnCallback(function () use (&$handoffDone, $first): void {
+				$this->assertTrue($first->hasPendingSignaturePublication());
+				$handoffDone = true;
+			});
+		$this->notificationDeliveries->expects($this->once())->method('cancelPendingInvitations')->with(20);
 		$this->signRequestMapper->expects($this->once())
-			->method('update')->with($first)->willReturnArgument(0);
+			->method('update')->with($first)->willReturnCallback(function (SignRequest $request) use (&$handoffDone): SignRequest {
+				$this->assertTrue($handoffDone);
+				return $request;
+			});
 		$this->lockingProvider->expects($this->once())->method('releaseLock');
 		$service = $this->getService();
 		$result = self::invokePrivate($service, 'withEnvelopeChildSigningLock', [$child, $next, function (File $current, SignRequest $request) use ($hash): int {
@@ -4415,6 +4448,28 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->assertSame(21, $result);
 		$this->assertFalse($first->hasPendingSignaturePublication());
 		$this->assertArrayNotHasKey(SignRequest::PENDING_SIGNATURE_PUBLICATION, $first->getMetadata());
+	}
+
+	public function testFailureLoggingDoesNotPublishDirtySignatureFields(): void {
+		$persisted = new File();
+		$persisted->setId(2);
+		$persisted->setParentFileId(1);
+		$persisted->setStatusEnum(FileStatus::ABLE_TO_SIGN);
+		$dirty = clone $persisted;
+		$dirty->setSignedNodeId(102);
+		$dirty->setSignedHash(hash('sha256', 'signed bytes'));
+		$dirty->setStatusEnum(FileStatus::SIGNED);
+		$this->fileMapper->expects($this->once())->method('getByIdUncached')->with(2)->willReturn($persisted);
+		$this->fileMapper->expects($this->once())->method('update')
+			->with($this->callback(function (File $file): bool {
+				$this->assertSame(FileStatus::ABLE_TO_SIGN, $file->getStatusEnum());
+				$this->assertNull($file->getSignedNodeId());
+				$this->assertNull($file->getSignedHash());
+				$this->assertSame('publication failed', $file->getMetadata()['signature_attempts'][0]['error_message']);
+				return true;
+			}))->willReturnArgument(0);
+		$service = $this->getService()->setLibreSignFile($dirty);
+		self::invokePrivate($service, 'recordSignatureAttempt', [new \RuntimeException('publication failed')]);
 	}
 
 	public static function provideCompetingSignatureReceipts(): array {
