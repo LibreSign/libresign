@@ -73,7 +73,7 @@
 +      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
 +      with:
 +        path: .cache/libresign-playwright-binaries
-+        key: ${{ runner.os }}-${{ runner.arch }}-libresign-e2e-binaries-v1-${{ hashFiles('lib/Service/Install/**', 'lib/Command/Install.php') }}
++        key: ${{ runner.os }}-${{ runner.arch }}-libresign-e2e-binaries-v2-pr-${{ github.event.pull_request.number }}-${{ hashFiles('lib/Service/Install/**', 'lib/Command/Install.php', 'playwright/binary-cache.mjs') }}
 +
      - name: Run Playwright tests
        run: npm run playwright -- --shard='${{ matrix.shardIndex }}/${{ matrix.shardTotal }}'
@@ -86,7 +86,7 @@
 +      if: always()
 +      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
 +      with:
-+        name: nextcloud-server-logs
++        name: nextcloud-server-logs-${{ matrix.shardIndex }}-attempt-${{ github.run_attempt }}
 +        path: test-results/server/
 +        if-no-files-found: ignore
  

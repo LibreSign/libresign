@@ -16,6 +16,6 @@
 {"workflow":"node-test.yml","sha256":"e63a20fd12c2744d5c3e05ee32fefc9fc67c03c8e6a15f35353bbea0e227c898","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
 {"workflow":"npm-audit-fix.yml","sha256":"83014ebcc694e018a6e5d874c28199efb8c83d01f3e2451e8116f88d952ab2d5","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
 {"workflow":"openapi.yml","sha256":"b84df79c1f546909e130da273c63398054f459db3c22d1d196ef6595c5b6c8d8","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
-{"workflow":"playwright.yml","sha256":"14a722a55030bb6ac67b3a579dc774cb400f11c1c6bbb61c35e2be49f47ab26e","catalog_commit":"22d0ac825a10b6c21f45635c3a266ec2e009f0b1"}
+{"workflow":"playwright.yml","sha256":"b68c714cfef4cfa999a1d7d3214acffa39fc42d85d5b599dc0d239f3ada60c08","catalog_commit":"0454d18f17034c872a18b746aeb89c37198405b4"}
 {"workflow":"reuse.yml","sha256":"f563735e1a573cca3acb2975321ee760e5d52cb6ca64bfcc11a5da4ae0f9bf73","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
 {"workflow":"sync-workflow-templates.yml","sha256":"f0490b0bbc98ace569c871a4d58bf787c84d03b7af12a20fdef2637cfe0d11bf","catalog_commit":"bb89cf9101eaffb25cc3af5bfb861aa3b83fafc0"}
