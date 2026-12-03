@@ -11,6 +11,7 @@ namespace OCA\Libresign\Handler\SignEngine;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
+use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
 use OCA\Libresign\Handler\CertificateEngine\OrderCertificatesTrait;
 use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Handler\FooterHandler;
@@ -40,6 +41,11 @@ class Pkcs12Handler extends SignEngineHandler {
 	private ?PhpNativeHandler $phpNativeHandler = null;
 	private string $rootCertificatePem = '';
 	private bool $isLibreSignFile = false;
+
+	#[\Override]
+	protected function getCertificateEngine(): IEngineHandler {
+		return $this->certificateEngineFactory->getEngine();
+	}
 
 	public function __construct(
 		private FolderService $folderService,

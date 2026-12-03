@@ -10,24 +10,38 @@ namespace OCA\Libresign\Tests\Unit\Handler\SignEngine;
  */
 
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Db\CrlMapper;
+use OCA\Libresign\Enum\CrlValidationStatus;
 use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
+use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
+use OCA\Libresign\Handler\CertificateEngine\OpenSslHandler;
 use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Handler\FooterHandler;
+use OCA\Libresign\Handler\SignEngine\JSignPdf\JSignPdfHandler;
 use OCA\Libresign\Handler\SignEngine\PhpNativeHandler;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Service\CaIdentifierService;
+use OCA\Libresign\Service\CertificatePolicyService;
+use OCA\Libresign\Service\Crl\CrlRevocationChecker;
 use OCA\Libresign\Service\Crl\CrlService;
 use OCA\Libresign\Service\FolderService;
+use OCA\Libresign\Service\SerialNumberService;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
+use OCA\Libresign\Service\SubjectAlternativeNameService;
 use OCA\Libresign\Tests\Fixtures\PdfFixtureCatalog;
 use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Model\ExtractedSignature;
 use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Model\SignatureMetadata;
 use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Model\TimestampToken;
+use OCP\Files\AppData\IAppDataFactory;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\IAppConfig;
+use OCP\IConfig;
+use OCP\IDateTimeFormatter;
 use OCP\IL10N;
+use OCP\ITempManager;
+use OCP\IURLGenerator;
 use OCP\L10N\IFactory as IL10NFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -115,6 +129,31 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		);
 	}
 
+	private function getHandlerForCertificateChain(): Pkcs12Handler {
+		$crlRevocationChecker = $this->createStub(CrlRevocationChecker::class);
+		$crlRevocationChecker->method('validate')
+			->willReturn(['status' => CrlValidationStatus::URLS_INACCESSIBLE]);
+		$certificateEngine = new OpenSslHandler(
+			$this->createStub(IConfig::class),
+			$this->appConfig,
+			$this->createStub(IAppDataFactory::class),
+			\OCP\Server::get(IDateTimeFormatter::class),
+			$this->createStub(ITempManager::class),
+			$this->createStub(CertificatePolicyService::class),
+			$this->createStub(IURLGenerator::class),
+			$this->createStub(SerialNumberService::class),
+			$this->caIdentifierService,
+			$this->logger,
+			$this->createStub(CrlMapper::class),
+			$this->createStub(SubjectAlternativeNameService::class),
+			$crlRevocationChecker,
+		);
+		$this->certificateEngineFactory->method('getEngine')
+			->willReturn($certificateEngine);
+
+		return $this->getHandler();
+	}
+
 	public function testSignForwardsTheFrozenDocMdpLevelToTheActualEngine(): void {
 		$appConfig = $this->createMock(IAppConfig::class);
 		$appConfig->method('getValueString')->willReturn('PhpNative');
@@ -142,6 +181,43 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$handler->sign();
 
 		$this->assertSame(DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED, $engine->getDocMdpLevel());
+	}
+
+	#[DataProvider('providePdfSigningEngines')]
+	public function testSignForwardsNormalizedCertificateToPdfEngine(string $engineName, string $property, string $class): void {
+		$this->appConfig->setValueString(Application::APP_ID, 'signature_engine', $engineName);
+		$certificateEngine = $this->createMock(IEngineHandler::class);
+		$this->certificateEngineFactory->method('getEngine')->willReturn($certificateEngine);
+		$certificateEngine->expects($this->once())
+			->method('readCertificate')
+			->willReturnCallback(static function (string $certificate, string $password, ?string &$normalized): array {
+				self::assertSame('legacy-pfx', $certificate);
+				self::assertSame('password', $password);
+				$normalized = 'normalized-pfx';
+				return ['subject' => ['CN' => 'Synthetic signer']];
+			});
+		$engine = $this->getMockBuilder($class)
+			->disableOriginalConstructor()
+			->onlyMethods(['getSignedContent'])
+			->getMock();
+		$engine->expects($this->once())->method('getSignedContent')->willReturnCallback(static function () use ($engine): string {
+			self::assertSame('normalized-pfx', $engine->getCertificate());
+			return 'signed';
+		});
+		$handler = $this->getHandler();
+		(new \ReflectionProperty(Pkcs12Handler::class, $property))->setValue($handler, $engine);
+		$handler->setInputFile($this->createMock(\OCP\Files\File::class))
+			->setCertificate('legacy-pfx')
+			->setPassword('password');
+		$handler->readCertificate();
+		$handler->sign();
+	}
+
+	public static function providePdfSigningEngines(): array {
+		return [
+			'JSignPdf' => ['JSignPdf', 'jSignPdfHandler', JSignPdfHandler::class],
+			'PHP native' => ['PhpNative', 'phpNativeHandler', PhpNativeHandler::class],
+		];
 	}
 
 	public function testSavePfxWhenNoPermission(): void {
@@ -459,7 +535,7 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testGetCertificateChainWithAllFixtures(): void {
-		$handler = $this->getHandler();
+		$handler = $this->getHandlerForCertificateChain();
 		$catalog = new PdfFixtureCatalog();
 
 		foreach ($catalog->getAll() as $fixture) {
@@ -498,12 +574,12 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			. "\n99 0 obj<</Type/Annot/Subtype/Link/Contents <" . bin2hex('https://example.com') . ">>>>\nendobj\n");
 		rewind($resource);
 
-		$this->assertCount($fixture->getSignatureCount(), $this->getHandler()->getCertificateChain($resource));
+		$this->assertCount($fixture->getSignatureCount(), $this->getHandlerForCertificateChain()->getCertificateChain($resource));
 		fclose($resource);
 	}
 
 	public function testDocMdpPdfsExtraction(): void {
-		$handler = $this->getHandler();
+		$handler = $this->getHandlerForCertificateChain();
 		$catalog = new PdfFixtureCatalog();
 		$docmdpFixtures = $catalog->getWithDocMdp();
 
@@ -551,7 +627,7 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			'label' => 'Certificate issuer is unknown.',
 		];
 
-		$handler = $this->getHandler();
+		$handler = $this->getHandlerForCertificateChain();
 		$resource = fopen(__DIR__ . '/../../../fixtures/pdfs/small_valid-signed.pdf', 'r');
 		$this->assertIsResource($resource);
 
@@ -621,7 +697,7 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		);
 		$this->assertIsResource($resource);
 
-		$result = $this->getHandler()->getCertificateChain($resource);
+		$result = $this->getHandlerForCertificateChain()->getCertificateChain($resource);
 		fclose($resource);
 
 		$this->assertNotEmpty($result);
@@ -668,7 +744,7 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			'isValid' => false,
 		];
 
-		$handler = $this->getHandler();
+		$handler = $this->getHandlerForCertificateChain();
 		$resource = fopen(__DIR__ . '/../../../fixtures/pdfs/small_valid-signed.pdf', 'r');
 		$this->assertIsResource($resource);
 		$result = $handler->getCertificateChain($resource);
@@ -704,7 +780,7 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			'reason' => 'PDF content hash does not match signed digest',
 		];
 
-		$handler = $this->getHandler();
+		$handler = $this->getHandlerForCertificateChain();
 		$resource = fopen(__DIR__ . '/../../../fixtures/pdfs/small_valid-signed.pdf', 'r');
 		$this->assertIsResource($resource);
 
