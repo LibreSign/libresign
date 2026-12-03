@@ -56,6 +56,7 @@ environment_summary() {
 install_php_dependencies() {
 	composer install --no-interaction
 	rm -rf vendor/nextcloud/ocp
+	composer dump-autoload -o
 }
 
 main() {
