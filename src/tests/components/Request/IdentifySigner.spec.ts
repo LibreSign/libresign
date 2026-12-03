@@ -167,6 +167,22 @@ describe('IdentifySigner rules', () => {
 			expect(wrapper.find('.identifySigner__signing-method').exists()).toBe(false)
 		})
 
+		it.each(['external_certificate', 'signer_choice'] as const)('permits unrelated edits to a saved %s requirement while the feature is disabled', async (requirement) => {
+			wrapper.unmount()
+			wrapper = createWrapper({ signerToEdit: {
+				displayName: 'Original name',
+				identifyMethods: [{ method: 'email', value: 'guest@example.org' }],
+				metadata: { signingMethodRequirement: requirement },
+			} })
+			expect(wrapper.vm.externalSigningAvailable).toBe(false)
+			const save = wrapper.findAllComponents({ name: 'NcButton' }).find(button => button.props('variant') === 'primary')
+			expect(save?.props('disabled')).toBe(false)
+			wrapper.vm.displayName = 'Corrected name'
+			await wrapper.vm.saveSigner()
+			const saved = filesStore.saveOrUpdateSignatureRequest.mock.calls[0][0] as { signers: Array<Record<string, unknown>> }
+			expect(saved.signers.at(-1)).toMatchObject({ displayName: 'Corrected name', signingMethodRequirement: requirement })
+		})
+
 		it('saves exactly one selected signing path per recipient', async () => {
 			wrapper.unmount()
 			policiesStore.getEffectiveValue.mockImplementation((key: string) => key === 'external_signing_enabled' ? true : { mode: 'disabled' })
