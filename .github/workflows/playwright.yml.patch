@@ -1,6 +1,17 @@
 --- a/.github/workflows/playwright.yml
 +++ b/.github/workflows/playwright.yml
-@@ -41,6 +41,9 @@
+@@ -30,10 +30,6 @@
+   pull_request:
+     branches:
+       - main
+-      - master
+-      - stable35
+-      - stable34
+-      - stable33
+ 
+ permissions:
+   contents: read
+@@ -41,15 +37,24 @@
    group: playwright-${{ github.event.pull_request.number || github.run_id }}
    cancel-in-progress: true
  
@@ -10,15 +21,22 @@
  jobs:
    playwright-setup:
      timeout-minutes: 10
-@@ -50,6 +53,7 @@
+     name: Playwright setup
+     runs-on: ubuntu-latest
++    outputs:
++      server-branch: ${{ steps.server-version.outputs.branches-max }}
+     steps:
      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
        with:
          persist-credentials: false
 +        submodules: true
++    - name: Get Nextcloud version
++      id: server-version
++      uses: nextcloud-libraries/nextcloud-version-matrix@d96fc6d3fd6cb9fc67f92d72aed808e802a5e65b # v1.3.6
      - name: Read package.json
        uses: nextcloud-libraries/parse-package-engines-action@39fcc545a815c353dd0a3fd8fd2ef6e59fd02b92 # v0.2.0
        id: versions
-@@ -62,7 +66,7 @@
+@@ -62,7 +67,7 @@
        if: steps.check_composer.outputs.files_exists == 'true'
        uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
        with:
@@ -27,7 +45,7 @@
      - name: Set up node
        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
        with:
-@@ -81,14 +85,19 @@
+@@ -81,14 +86,19 @@
  
    playwright-tests:
      needs: [playwright-setup]
@@ -50,7 +68,7 @@
      outputs:
        node-version: ${{ steps.versions.outputs.node-version }}
        package-manager-version: ${{ steps.versions.outputs.package-manager-version }}
-@@ -105,6 +114,7 @@
+@@ -105,6 +115,7 @@
        if: steps.cache.outputs.cache-hit != 'true'
        with:
          persist-credentials: false
@@ -58,7 +76,7 @@
  
      - name: Read package.json
        uses: nextcloud-libraries/parse-package-engines-action@39fcc545a815c353dd0a3fd8fd2ef6e59fd02b92 # v0.2.0
-@@ -121,14 +131,33 @@
+@@ -121,14 +132,44 @@
      - name: Install dependencies and build
        if: steps.cache.outputs.cache-hit != 'true'
        run: |
@@ -69,14 +87,25 @@
      - name: Install Playwright browsers
        run: npm run playwright:install-ci --if-present
  
-+    - name: Cache LibreSign binary payloads
-+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
++    - name: Restore LibreSign binary payloads
++      id: binary-cache
++      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
 +      with:
 +        path: .cache/libresign-playwright-binaries
-+        key: ${{ runner.os }}-${{ runner.arch }}-libresign-e2e-binaries-v2-pr-${{ github.event.pull_request.number }}-${{ hashFiles('lib/Service/Install/**', 'lib/Command/Install.php', 'playwright/binary-cache.mjs') }}
++        key: ${{ runner.os }}-${{ runner.arch }}-libresign-e2e-binaries-v2-${{ needs.playwright-setup.outputs.server-branch }}-pr-${{ github.event.pull_request.number }}-${{ hashFiles('lib/Service/Install/**', 'lib/Command/Install.php', 'playwright/binary-cache.mjs') }}
 +
      - name: Run Playwright tests
++      id: run-playwright
++      env:
++        BRANCH: ${{ needs.playwright-setup.outputs.server-branch }}
        run: npm run playwright -- --shard='${{ matrix.shardIndex }}/${{ matrix.shardTotal }}'
++
++    - name: Save validated LibreSign binary payloads
++      if: ${{ !cancelled() && steps.binary-cache.outputs.cache-hit != 'true' && (steps.run-playwright.outcome == 'success' || steps.run-playwright.outcome == 'failure') && hashFiles('test-results/server/binary-cache-validated') != '' && hashFiles('test-results/server/infrastructure-failure') == '' }}
++      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
++      with:
++        path: .cache/libresign-playwright-binaries
++        key: ${{ steps.binary-cache.outputs.cache-primary-key }}
 +
 +    - name: Check Nextcloud infrastructure
 +      if: always()
@@ -92,7 +121,7 @@
  
      - name: Upload blob report to GitHub Actions Artifacts
        if: ${{ !cancelled() }}
-@@ -193,7 +222,7 @@
+@@ -193,7 +234,7 @@
      - name: Merge into HTML Report
        id: merge
        if: steps.report-ids.outputs.artifact-ids != '' && hashFiles('all-blob-reports/*.zip') != ''

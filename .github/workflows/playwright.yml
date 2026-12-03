@@ -30,10 +30,6 @@ on:
   pull_request:
     branches:
       - main
-      - master
-      - stable35
-      - stable34
-      - stable33
 
 permissions:
   contents: read
@@ -49,11 +45,16 @@ jobs:
     timeout-minutes: 10
     name: Playwright setup
     runs-on: ubuntu-latest
+    outputs:
+      server-branch: ${{ steps.server-version.outputs.branches-max }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
         submodules: true
+    - name: Get Nextcloud version
+      id: server-version
+      uses: nextcloud-libraries/nextcloud-version-matrix@d96fc6d3fd6cb9fc67f92d72aed808e802a5e65b # v1.3.6
     - name: Read package.json
       uses: nextcloud-libraries/parse-package-engines-action@39fcc545a815c353dd0a3fd8fd2ef6e59fd02b92 # v0.2.0
       id: versions
@@ -138,14 +139,25 @@ jobs:
     - name: Install Playwright browsers
       run: npm run playwright:install-ci --if-present
 
-    - name: Cache LibreSign binary payloads
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    - name: Restore LibreSign binary payloads
+      id: binary-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .cache/libresign-playwright-binaries
-        key: ${{ runner.os }}-${{ runner.arch }}-libresign-e2e-binaries-v2-pr-${{ github.event.pull_request.number }}-${{ hashFiles('lib/Service/Install/**', 'lib/Command/Install.php', 'playwright/binary-cache.mjs') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-libresign-e2e-binaries-v2-${{ needs.playwright-setup.outputs.server-branch }}-pr-${{ github.event.pull_request.number }}-${{ hashFiles('lib/Service/Install/**', 'lib/Command/Install.php', 'playwright/binary-cache.mjs') }}
 
     - name: Run Playwright tests
+      id: run-playwright
+      env:
+        BRANCH: ${{ needs.playwright-setup.outputs.server-branch }}
       run: npm run playwright -- --shard='${{ matrix.shardIndex }}/${{ matrix.shardTotal }}'
+
+    - name: Save validated LibreSign binary payloads
+      if: ${{ !cancelled() && steps.binary-cache.outputs.cache-hit != 'true' && (steps.run-playwright.outcome == 'success' || steps.run-playwright.outcome == 'failure') && hashFiles('test-results/server/binary-cache-validated') != '' && hashFiles('test-results/server/infrastructure-failure') == '' }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .cache/libresign-playwright-binaries
+        key: ${{ steps.binary-cache.outputs.cache-primary-key }}
 
     - name: Check Nextcloud infrastructure
       if: always()
