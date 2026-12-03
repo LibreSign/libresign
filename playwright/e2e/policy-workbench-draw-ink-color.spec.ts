@@ -23,15 +23,15 @@ test('instance ink color is saved, used by signers, and reset independently of s
 	const password = randomBytes(24).toString('base64url')
 	const user = await createAuthenticatedRequestContext(userId, password)
 
-	let groupCreated = false
-	let userCreated = false
+	let groupProvisioningStarted = false
+	let userProvisioningStarted = false
 
 	try {
 		await login(page.request, adminUser, adminPassword)
+		groupProvisioningStarted = true
 		await ensureGroupExists(page.request, groupId)
-		groupCreated = true
+		userProvisioningStarted = true
 		await ensureUserExists(page.request, userId, password)
-		userCreated = true
 		await ensureUserInGroup(page.request, userId, groupId)
 		await setSystemPolicyEntry(admin, key, null, false)
 
@@ -84,11 +84,11 @@ test('instance ink color is saved, used by signers, and reset independently of s
 		} finally {
 			try {
 				try {
-					if (userCreated) {
+					if (userProvisioningStarted) {
 						await deleteUser(admin, userId, adminUser, adminPassword)
 					}
 				} finally {
-					if (groupCreated) {
+					if (groupProvisioningStarted) {
 						await deleteGroup(admin, groupId, adminUser, adminPassword)
 					}
 				}
@@ -97,4 +97,9 @@ test('instance ink color is saved, used by signers, and reset independently of s
 			}
 		}
 	}
+})
+
+test('temporary group cleanup accepts an absent group', async ({ request }) => {
+	const groupId = 'pw_ink_missing_' + randomBytes(8).toString('hex')
+	await deleteGroup(request, groupId, adminUser, adminPassword)
 })
