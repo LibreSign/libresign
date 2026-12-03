@@ -6,7 +6,7 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: MIT
 
-# This workflow runs Playwright tests on pull requests to the master and stable branches.
+# This workflow runs Playwright tests on pull requests targeting main.
 # It expects the following npm scripts to be defined in package.json:
 # - "playwright": runs the Playwright tests
 # - "playwright:install-ci": installs the Playwright browsers for CI (optional)
@@ -14,12 +14,12 @@
 # If you only use the "Desktop Chrome" browser with "channel: chrome" in your Playwright config,
 # you can skip the "playwright:install-ci" script as the GitHub Actions runner already has Chrome Browser installed.
 #
-# For merging the reports, it expects a Playwright merge config file at tests/playwright/merge.config.ts.
+# For merging the reports, it expects a Playwright merge config file at playwright/merge.config.ts.
 # You can adjust the path in the "Merge into HTML Report" step if you have a different location for the merge config file.
 # The default configuration would look like this:
 # ```js
 # export default {
-#   testDir: 'tests/playwright/e2e', // path to your Playwright tests
+#   testDir: 'playwright/e2e', // path to your Playwright tests
 #   reporter: [['html', { open: 'never' }]],
 # }
 # ```
