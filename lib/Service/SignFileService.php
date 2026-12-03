@@ -841,10 +841,19 @@ class SignFileService {
 				// Complete the repeatable handoff before retiring the receipt.
 				// Do not dispatch another signer's best-effort events.
 				if ($signer->hasPendingSignaturePublication()) {
-					$this->finishSignRequest($current, $signer);
-					$this->revokePreparedCertificate($signer);
-					$signer->markSignaturePublished();
-					$this->signRequestMapper->update($signer);
+					$node = $this->getNodeByIdUsingUid($current->getUserId(), $current->getSignedNodeId());
+					$node->lock(ILockingProvider::LOCK_SHARED);
+					try {
+						if ($this->computeHash($node) !== $signer->getSignedHash()) {
+							throw new RuntimeException('Published PDF does not match its recorded hash');
+						}
+						$this->finishSignRequest($current, $signer);
+						$this->revokePreparedCertificate($signer);
+						$signer->markSignaturePublished();
+						$this->signRequestMapper->update($signer);
+					} finally {
+						$node->unlock(ILockingProvider::LOCK_SHARED);
+					}
 				}
 			}
 			if ($currentRequest === null) {
@@ -1040,10 +1049,23 @@ class SignFileService {
 		if ($this->computeHash($file) !== $inputHash) {
 			throw new RuntimeException('PDF changed during an interrupted signature; manual recovery is required');
 		}
-		$this->runWithVolatileActiveUser(
-			$file->getOwner(),
-			fn () => $this->folderService->replacePreparedSignature($file, $content, $inputHash),
-		);
+		try {
+			$this->runWithVolatileActiveUser(
+				$file->getOwner(),
+				fn () => $this->folderService->replacePreparedSignature($file, $content, $inputHash),
+			);
+		} catch (Exception $exception) {
+			// The persisted receipt and staged bytes allow a retry only if
+			// the node is still the original or the exact prepared revision.
+			if (in_array($this->computeHash($file), [$inputHash, $hash], true)) {
+				throw new SigningDeferredException(
+					$exception->getMessage(),
+					AppFrameworkHttp::STATUS_SERVICE_UNAVAILABLE,
+					$exception,
+				);
+			}
+			throw $exception;
+		}
 		if ($this->computeHash($file) !== $hash) {
 			throw new RuntimeException('Signed PDF does not match its prepared hash');
 		}
@@ -1202,7 +1224,17 @@ class SignFileService {
 				if ($partialBatch && $pendingRequest !== null) {
 					$relatedRequests = $this->signRequestMapper->getByEnvelopeChildrenAndIdentifyMethod($pendingEnvelope->getId(), $pendingRequest->getId());
 					$completed = $relatedRequests !== [];
-					foreach ($relatedRequests as $related) {
+					foreach ($relatedRequests as $candidate) {
+						// Resolve membership separately, but use the same child
+						// observations as the envelope status calculation.
+						$related = $this->array_find(
+							$signRequestsMap[$candidate->getFileId()] ?? [],
+							fn (SignRequestEntity $request): bool => $request->getId() === $candidate->getId(),
+						);
+						if ($related === null) {
+							$completed = false;
+							break;
+						}
 						if ($related->getStatusEnum() === SignRequestStatus::REJECTED || $related->isObserver()) {
 							continue;
 						}

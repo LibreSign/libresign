@@ -48,7 +48,14 @@ class SigningAttemptGuard {
 		try {
 			$completed = $run() !== false;
 		} catch (SigningDeferredException $e) {
-			$this->completeAttempt($id, $jobId, 'deferred');
+			try {
+				$this->completeAttempt($id, $jobId, 'deferred');
+			} catch (\Exception $exception) {
+				// Retry the acknowledgement using a fresh read. If storage
+				// remains unavailable, the running receipt still fails closed.
+				$this->logger->warning('Could not save signing deferral; retrying acknowledgement', ['exception' => $exception]);
+				$this->completeAttempt($id, $jobId, 'deferred');
+			}
 			throw $e;
 		}
 		$this->completeAttempt($id, $jobId, $completed ? 'finished' : 'uncertain');
@@ -60,7 +67,8 @@ class SigningAttemptGuard {
 		$this->lockingProvider->acquireLock($key, ILockingProvider::LOCK_EXCLUSIVE);
 		try {
 			$request = $this->signRequestMapper->getByIdUncached($id);
-			if ($request->getSignedHash() || $request->getSigned() !== null
+			$hasRecoveryReceipt = $request->hasPendingSignaturePublication();
+			if ((!$hasRecoveryReceipt && ($request->getSignedHash() || $request->getSigned() !== null))
 				|| $this->shouldRejectPriorAttempt($request, $jobId, $argument)) {
 				return false;
 			}
@@ -96,6 +104,12 @@ class SigningAttemptGuard {
 			&& $previousJobId !== $jobId && $this->jobList->getDetailsById($previousJobId) !== null) {
 			// Another queued job still owns the running attempt.
 			return true;
+		}
+		if ($phase === 'running' && $previousJobId === $jobId
+			&& $request->hasPendingSignaturePublication()) {
+			// The document lock and receipt validation in SignFileService
+			// reconcile the exact prepared bytes, never a blind re-sign.
+			return false;
 		}
 		$metadata[self::METADATA_KEY]['phase'] = 'uncertain';
 		$request->setMetadata($metadata);

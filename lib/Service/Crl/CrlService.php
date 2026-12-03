@@ -131,17 +131,25 @@ class CrlService {
 	 * change its revocation date, reason or CRL number.
 	 */
 	public function revokeClickToSignCertificate(string $serialNumber): bool {
-		if ($this->getCertificateStatus($serialNumber)['status'] === 'revoked') {
-			return true;
+		try {
+			if ($this->getCertificateStatus($serialNumber)['status'] === 'revoked') {
+				return true;
+			}
+			return $this->revokeCertificate(
+				$serialNumber,
+				CRLReason::SUPERSEDED,
+				'Temporary certificate issued for click-to-sign. Automatically revoked after document signing.',
+				'system',
+				null,
+				new DateTime('+1 second'),
+			) || $this->getCertificateStatus($serialNumber)['status'] === 'revoked';
+		} catch (\Exception $exception) {
+			$this->logger->warning('Failed to check revocation status of certificate {serial}', [
+				'serial' => $serialNumber,
+				'error' => $exception->getMessage(),
+			]);
+			return false;
 		}
-		return $this->revokeCertificate(
-			$serialNumber,
-			CRLReason::SUPERSEDED,
-			'Temporary certificate issued for click-to-sign. Automatically revoked after document signing.',
-			'system',
-			null,
-			new DateTime('+1 second'),
-		) || $this->getCertificateStatus($serialNumber)['status'] === 'revoked';
 	}
 
 	/**

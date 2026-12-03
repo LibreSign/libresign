@@ -161,4 +161,35 @@ class SigningAttemptGuardTest extends TestCase {
 		$this->assertSame('finished', $this->request->getMetadata()['async_signing_attempt']['phase']);
 	}
 
+	public function testDeferralAcknowledgementRetriesAfterTransientWriteFailure(): void {
+		$writes = [];
+		$this->mapper->method('update')->willReturnCallback(function (SignRequest $request) use (&$writes): SignRequest {
+			$phase = $request->getMetadata()['async_signing_attempt']['phase'];
+			$writes[] = $phase;
+			if ($writes === ['running', 'deferred']) {
+				throw new \RuntimeException('transient database failure');
+			}
+			return $request;
+		});
+		try {
+			$this->guard->execute(['signRequestId' => 42], 'job-123', static function (): void {
+				throw new \OCA\Libresign\Exception\SigningDeferredException('contended');
+			});
+			$this->fail('Expected a safe deferral');
+		} catch (\OCA\Libresign\Exception\SigningDeferredException) {
+			$this->assertSame(['running', 'deferred', 'deferred'], $writes);
+		}
+		$this->assertTrue($this->guard->execute(['signRequestId' => 42], 'job-123', static fn (): bool => true));
+	}
+
+	public function testSameJobCanResumeDurablyPreparedSignature(): void {
+		$this->request->setMetadata([
+			'async_signing_attempt' => ['jobId' => '123', 'phase' => 'running'],
+			SignRequest::PREPARED_SIGNATURE_WRITE => ['node_id' => 102],
+		]);
+		$this->reporter->expects($this->never())->method('error');
+		$this->assertTrue($this->guard->execute(['signRequestId' => 42], '123', static fn (): bool => true));
+		$this->assertSame('finished', $this->request->getMetadata()['async_signing_attempt']['phase']);
+	}
+
 }

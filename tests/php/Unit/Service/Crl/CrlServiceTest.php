@@ -305,6 +305,12 @@ class CrlServiceTest extends TestCase {
 		$this->assertSame(5, $certificate->getCrlNumber());
 	}
 
+	public function testTemporaryCertificateStatusReadFailureReturnsFalse(): void {
+		$this->crlMapper->method('findBySerialNumber')->willThrowException(new \RuntimeException('database unavailable'));
+		$this->crlMapper->expects($this->never())->method('revokeCertificateEntity');
+		$this->assertFalse($this->service->revokeClickToSignCertificate('temporary-serial'));
+	}
+
 	public function testRevokeCertificateWithValidReasonCode(): void {
 		$serialNumber = '123456';
 		$reason = CRLReason::KEY_COMPROMISE;

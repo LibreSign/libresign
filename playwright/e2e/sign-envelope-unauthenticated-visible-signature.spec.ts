@@ -26,7 +26,6 @@ type NativePdfDocument = {
 			hasAppearance?: boolean
 			rect?: number[]
 		}>>
-		render: (options: { canvasContext: CanvasRenderingContext2D, viewport: { width: number, height: number } }) => { promise: Promise<void> }
 		getViewport: (options: { scale: number }) => {
 			width: number
 			height: number
@@ -312,15 +311,22 @@ async function expectVisibleSignatureInNativeViewer(page: Page) {
 			}
 			// The fixture is blank at the requested location. A real signature
 			// appearance must render non-background pixels inside this region.
-			const canvas = document.createElement('canvas')
-			canvas.width = Math.ceil(viewport.width)
-			canvas.height = Math.ceil(viewport.height)
+			const canvas = document.querySelector<HTMLCanvasElement>(`.page[data-page-number="${coordinates.page}"] .canvasWrapper canvas`)
+			if (!canvas || !canvas.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) || canvas.width === 0 || canvas.height === 0) {
+				return false
+			}
 			const context = canvas.getContext('2d')
 			if (!context) {
 				return false
 			}
-			await pdfPage.render({ canvasContext: context, viewport }).promise
-			const pixels = context.getImageData(coordinates.left + 2, coordinates.top + 2, coordinates.width - 4, coordinates.height - 4).data
+			const scaleX = canvas.width / viewport.width
+			const scaleY = canvas.height / viewport.height
+			const pixels = context.getImageData(
+				Math.ceil((coordinates.left + 2) * scaleX),
+				Math.ceil((coordinates.top + 2) * scaleY),
+				Math.floor((coordinates.width - 4) * scaleX),
+				Math.floor((coordinates.height - 4) * scaleY),
+			).data
 			let darkPixels = 0
 			for (let index = 0; index < pixels.length; index += 4) {
 				if (pixels[index + 3] > 0 && Math.min(pixels[index], pixels[index + 1], pixels[index + 2]) < 220) {
