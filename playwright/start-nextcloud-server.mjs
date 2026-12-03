@@ -3,17 +3,16 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { configureNextcloud, docker, getContainer, getContainerName, runExec as execInNextcloud, runOcc as occInNextcloud, saveNextcloudLog } from '@nextcloud/e2e-test-server/docker'
+import { configureNextcloud, docker, runExec as execInNextcloud, runOcc as occInNextcloud, saveNextcloudLog } from '@nextcloud/e2e-test-server/docker'
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { createConnection, createServer, isIP } from 'node:net'
 import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { posix, resolve } from 'node:path'
 import process from 'node:process'
 import { inspect, promisify } from 'node:util'
 import { prepareBinaryCache, restoreBinaryCache, saveBinaryCache } from './binary-cache.mjs'
-import { assertNativeDocker, assertOwnedContainer, ownsVolumeFromEvents, runNextcloudHelper } from './runtime-guards.mjs'
+import { assertNativeDocker, assertOwnedContainer, nextcloudContainerOptions, waitForNextcloud } from './runtime-guards.mjs'
 
 const branch = process.env.BRANCH ?? 'master'
 const port = Number(process.env.NEXTCLOUD_PORT ?? '8042')
@@ -26,22 +25,25 @@ let started = false
 let ready = false
 let unexpectedExit = false
 let removing = false
-let startupAttempted = false
-let startupSince
 let stagingDirectory
 let shutdownPromise
 let appSource
 let binaryCache
-let lease
 let ownedContainer
-let ownsAppsVolume = false
 let mailpitNetwork
 let mailpitContainer
-let relay
-const relaySockets = new Set()
-const leaseName = 'libresign-playwright-runtime'
-const leaseOwner = randomUUID()
-const appsVolume = docker.getVolume('apps_writable')
+let creatingNextcloud = false
+let creatingMailpit = false
+let creatingNetwork = false
+const owner = randomUUID()
+const runtimeName = 'libresign-playwright-' + owner
+const nextcloudName = runtimeName + '-nextcloud'
+const mailpitName = runtimeName + '-mailpit'
+const ownershipLabel = { 'libresign.playwright.owner': owner }
+
+// Do not abandon an in-flight create simply because shutdown was requested.
+// Let it settle within a deadline, then recover only this run's unique name.
+const dockerDeadline = () => AbortSignal.timeout(15_000)
 
 // Always target the immutable owned container, never a later run's name.
 function runExec(command, options = {}) {
@@ -54,22 +56,9 @@ function runOcc(command, options = {}) {
 	return occInNextcloud(command, { ...options, container: ownedContainer })
 }
 
-async function recoverAppsVolumeOwnership(volume) {
-	const { stdout } = await execFileAsync('docker', [
-		'--host', dockerSocket, 'events',
-		'--since', new Date(startupSince).toISOString(),
-		'--until', new Date().toISOString(),
-		'--filter', 'type=container', '--filter', 'type=volume',
-		'--filter', 'event=create', '--filter', 'event=mount', '--filter', 'event=destroy',
-		'--format', '{{json .}}',
-	], { timeout: 10_000, maxBuffer: 2 * 1024 * 1024 })
-	const events = stdout.split('\n').filter(Boolean).map((line) => JSON.parse(line))
-	return ownsVolumeFromEvents(events, getContainerName(), 'apps_writable', volume.CreatedAt, startupSince)
-}
-
 async function inspectIfPresent(resource) {
 	try {
-		return await resource.inspect()
+		return await resource.inspect({ abortSignal: dockerDeadline() })
 	} catch (error) {
 		if (error.statusCode !== 404) {
 			throw error
@@ -78,101 +67,64 @@ async function inspectIfPresent(resource) {
 	}
 }
 
-// The upstream helper prunes a fixed volume and identifies containers by
-// checkout basename. Never let it replace an existing local environment.
-// The named Docker volume is an atomic lease between LibreSign invocations.
-async function acquireRuntime() {
-	const lock = await docker.createVolume({
-		Name: leaseName,
-		Labels: { 'libresign.playwright.owner': leaseOwner },
-	})
-	if ((await lock.inspect()).Labels?.['libresign.playwright.owner'] !== leaseOwner) {
-		throw new Error('Another LibreSign Playwright run owns this Docker daemon; use an isolated daemon or inspect the stale lease')
-	}
-	lease = lock
-	await assertRuntimeAbsent()
-}
-
-async function assertRuntimeAbsent() {
-	if (await inspectIfPresent(getContainer()) || await inspectIfPresent(appsVolume)) {
-		throw new Error('Existing Nextcloud E2E container or apps_writable volume; refusing to replace it')
+// docker pull is a cancellable child process. A cancelled or failed pull must
+// never hold up resource cleanup. Preserve the helper's offline fallback
+// only if the requested image is already present.
+async function pullImage(image) {
+	try {
+		const { stdout } = await execFileAsync('docker', ['--host', dockerSocket, 'pull', image], {
+			signal: controller.signal,
+			timeout: 180_000,
+			maxBuffer: 4 * 1024 * 1024,
+		})
+		process.stdout.write(stdout)
+	} catch (error) {
+		controller.signal.throwIfAborted()
+		if (!await inspectIfPresent(docker.getImage(image))) {
+			throw error
+		}
+		process.stderr.write('Image pull failed; using existing image: ' + image + '\n')
 	}
 }
 
 async function startLocalMailpit() {
 	const image = 'axllent/mailpit:v1.31.4'
 	if (!await inspectIfPresent(docker.getImage(image))) {
-		const stream = await docker.pull(image)
-		await new Promise((resolvePull, rejectPull) => docker.modem.followProgress(stream, (error) => error ? rejectPull(error) : resolvePull()))
+		await pullImage(image)
 	}
 	controller.signal.throwIfAborted()
-	const name = 'libresign-playwright-' + leaseOwner
-	mailpitNetwork = await docker.createNetwork({ Name: name, Driver: 'bridge' })
+	creatingNetwork = true
+	mailpitNetwork = await docker.createNetwork({ Name: runtimeName, Driver: 'bridge', Labels: ownershipLabel, abortSignal: dockerDeadline() })
 	controller.signal.throwIfAborted()
+	creatingMailpit = true
 	mailpitContainer = await docker.createContainer({
 		Image: image,
-		name: name + '-mailpit',
+		name: mailpitName,
+		Labels: ownershipLabel,
 		ExposedPorts: { '8025/tcp': {} },
 		HostConfig: {
-			NetworkMode: name,
+			NetworkMode: runtimeName,
 			PortBindings: { '8025/tcp': [{ HostIp: '127.0.0.1', HostPort: '8025' }] },
 		},
-		NetworkingConfig: { EndpointsConfig: { [name]: { Aliases: ['mailpit'] } } },
+		NetworkingConfig: { EndpointsConfig: { [runtimeName]: { Aliases: ['mailpit'] } } },
+		abortSignal: dockerDeadline(),
 	})
 	controller.signal.throwIfAborted()
-	await mailpitContainer.start()
+	await mailpitContainer.start({ abortSignal: dockerDeadline() })
 	controller.signal.throwIfAborted()
-	return name
+	return runtimeName
 }
 
-// 0.6.1 publishes exposePort on 0.0.0.0. On native Linux Docker use
-// the helper's unpublished bridge IP and a loopback-only TCP relay.
-// HTTP is still handled entirely by Nextcloud's Apache server.
-async function listenOnLoopback(ip) {
-	if (!isIP(ip)) {
-		throw new Error('The Nextcloud helper did not return an unpublished container IP')
-	}
-	relay = createServer((socket) => {
-		const upstream = createConnection({ host: ip, port: 80 })
-		for (const connection of [socket, upstream]) {
-			relaySockets.add(connection)
-			connection.on('close', () => relaySockets.delete(connection))
-			connection.on('error', () => {
-				socket.destroy()
-				upstream.destroy()
-			})
-		}
-		socket.pipe(upstream).pipe(socket)
-	})
-	await new Promise((resolveListen, rejectListen) => {
-		relay.once('error', rejectListen)
-		relay.listen(port, '127.0.0.1', resolveListen)
-	})
-}
-
-async function cleanupRelay() {
-	if (relay) {
-		for (const socket of relaySockets) {
-			socket.destroy()
-		}
-		if (relay.listening) {
-			await new Promise((resolveClose) => relay.close(resolveClose))
-		}
-	}
-}
-
-// Adapted from Nextcloud Server's Playwright bootstrap. The Mailpit service
-// is a consumer-specific dependency, not part of the generic workflow.
-async function connectToActionsNetwork(requestedNetwork) {
-	const networks = await docker.listNetworks()
-	const network = networks.find((network) => requestedNetwork
+// Use the exact Mailpit service network, not an arbitrary bridge.
+async function resolveMailpitNetwork(requestedNetwork) {
+	const networks = await docker.listNetworks({ abortSignal: dockerDeadline() })
+	const matches = networks.filter((network) => requestedNetwork
 		? network.Name === requestedNetwork
 		: network.Name.startsWith('github_network'))
-	if (!network) {
-		throw new Error('Mailpit network not found; set NEXTCLOUD_E2E_MAILPIT_NETWORK for local runs')
+	if (matches.length !== 1) {
+		throw new Error('Expected exactly one Mailpit network; set NEXTCLOUD_E2E_MAILPIT_NETWORK for local runs')
 	}
-	controller.signal.throwIfAborted()
-	await docker.getNetwork(network.Id).connect({ Container: ownedContainer.id })
+	return matches[0].Name
 }
 
 async function configureLibreSign() {
@@ -311,13 +263,10 @@ async function shutdown(exitCode) {
 	stopping = true
 	controller.abort(new Error('Nextcloud runtime is shutting down'))
 	shutdownPromise = (async () => {
-		let safeToRelease = true
 		const fail = (error) => {
 			exitCode = 1
 			process.stderr.write(inspect(error, { depth: 4 }) + '\n')
 		}
-		// Always attempt subsequent cleanup even when diagnostics or the
-		// upstream helper fails. Do not remove resources we do not own.
 		const attempt = async (operation) => {
 			try {
 				await operation()
@@ -325,72 +274,62 @@ async function shutdown(exitCode) {
 				fail(error)
 			}
 		}
-		await attempt(cleanupRelay)
-		if (startupAttempted) {
-			safeToRelease = false
+		if (creatingNextcloud) {
 			await attempt(async () => {
-				const candidate = ownedContainer ?? getContainer()
-				const state = await inspectIfPresent(candidate)
-				if (state) {
-					assertOwnedContainer(state, appSource)
-					const container = docker.getContainer(state.Id)
-					ownsAppsVolume = state.Mounts?.some((mount) => mount.Name === 'apps_writable'
-						&& mount.Destination === '/var/www/html/apps-writable')
-					if (!state.State.Running) {
-						fail(new Error('Nextcloud stopped unexpectedly: ' + state.State.ExitCode))
+				const state = await inspectIfPresent(ownedContainer ?? docker.getContainer(nextcloudName))
+				if (!state) {
+					if (started) {
+						fail(new Error('Nextcloud container disappeared before cleanup'))
 					}
-					await attempt(async () => {
-						await mkdir(logDirectory, { recursive: true })
-						await writeFile(resolve(logDirectory, 'container-state.json'), JSON.stringify(state.State, null, 2))
-						await writeFile(resolve(logDirectory, 'docker.log'), await collectDiagnostic(() => container.logs({ stdout: true, stderr: true, timestamps: true })))
-					})
-					if (state.State.Running) {
-						await attempt(() => collectDiagnostic(() => saveNextcloudLog(resolve(logDirectory, 'nextcloud.log'), container)))
-					}
-					const beforeRemoval = await inspectIfPresent(container)
-					if (!beforeRemoval?.State.Running || unexpectedExit) {
-						fail(new Error('Nextcloud stopped before intentional removal'))
-					}
-					removing = true
-					// Remove only the verified immutable ID, not the helper container name.
-					try {
-						await container.remove({ force: true })
-					} catch (error) {
-						if (error.statusCode !== 404) {
-							throw error
-						}
-					}
-					if (await inspectIfPresent(container)) {
-						throw new Error('Nextcloud container could not be removed')
-					}
-				} else if (started) {
-					fail(new Error('Nextcloud container disappeared before cleanup'))
+					return
 				}
-				const volume = await inspectIfPresent(appsVolume)
-				if (volume) {
-					if (!ownsAppsVolume && !await recoverAppsVolumeOwnership(volume)) {
-						throw new Error('Cannot establish ownership of apps_writable; leaving it untouched')
-					}
-					await appsVolume.remove()
+				assertOwnedContainer(state, owner, appSource)
+				const container = docker.getContainer(state.Id)
+				if (started && !state.State.Running) {
+					fail(new Error('Nextcloud stopped unexpectedly: ' + state.State.ExitCode))
 				}
-				safeToRelease = true
+				await attempt(async () => {
+					await mkdir(logDirectory, { recursive: true })
+					await writeFile(resolve(logDirectory, 'container-state.json'), JSON.stringify(state.State, null, 2))
+					await writeFile(resolve(logDirectory, 'docker.log'), await collectDiagnostic(() => container.logs({ stdout: true, stderr: true, timestamps: true })))
+				})
+				if (state.State.Running) {
+					await attempt(() => collectDiagnostic(() => saveNextcloudLog(resolve(logDirectory, 'nextcloud.log'), container)))
+				}
+				removing = true
+				// Docker removes only anonymous volumes attached to this immutable
+				// container. Never delete a separately named/shared volume.
+				try {
+					await container.remove({ force: true, v: true, abortSignal: dockerDeadline() })
+				} catch (error) {
+					if (error.statusCode !== 404) {
+						throw error
+					}
+				}
 			})
 		}
-		await attempt(async () => {
-			if (mailpitContainer) {
-				await mailpitContainer.remove({ force: true })
-			}
-		})
-		await attempt(async () => {
-			if (mailpitNetwork) {
-				await mailpitNetwork.remove()
-			}
-		})
+		if (creatingMailpit) {
+			await attempt(async () => {
+				const state = await inspectIfPresent(mailpitContainer ?? docker.getContainer(mailpitName))
+				if (state) {
+					assertOwnedContainer(state, owner)
+					await docker.getContainer(state.Id).remove({ force: true, v: true, abortSignal: dockerDeadline() })
+				}
+			})
+		}
+		if (creatingNetwork) {
+			await attempt(async () => {
+				const state = await inspectIfPresent(mailpitNetwork ?? docker.getNetwork(runtimeName))
+				if (state) {
+					if (state.Labels?.['libresign.playwright.owner'] !== owner) {
+						throw new Error('Network does not belong to this Playwright run')
+					}
+					await docker.getNetwork(state.Id).remove({ abortSignal: dockerDeadline() })
+				}
+			})
+		}
 		if (stagingDirectory) {
 			await attempt(() => rm(stagingDirectory, { recursive: true, force: true }))
-		}
-		if (lease && safeToRelease) {
-			await attempt(() => lease.remove())
 		}
 		if (unexpectedExit) {
 			exitCode = 1
@@ -409,9 +348,10 @@ async function shutdown(exitCode) {
 function requestShutdown() {
 	stopping = true
 	controller.abort(new Error('Nextcloud startup or test run cancelled'))
-	// Once the helper has created our container, removing it also cancels
-	// pending Docker execs (apt, Composer and the signing installers).
-	if (ownedContainer) {
+	// Pre-start operations are cancellable or deadline-bounded; let a pending
+	// create/start settle before cleanup. After start, removing the owned
+	// container also interrupts pending configuration execs.
+	if (started) {
 		void shutdown(ready ? 0 : 1)
 	}
 }
@@ -425,35 +365,24 @@ try {
 		throw new Error('NEXTCLOUD_PORT must be an integer between 1024 and 65535')
 	}
 	// Package the current checkout with the same checks as the legacy CI.
-	assertNativeDocker(process.platform, await docker.info())
+	assertNativeDocker(process.platform, await docker.info({ abortSignal: dockerDeadline() }))
 	controller.signal.throwIfAborted()
-	await acquireRuntime()
 	appSource = await prepareAppSource()
 	binaryCache = await prepareBinaryCache(branch)
 	const requestedNetwork = process.env.NEXTCLOUD_E2E_MAILPIT_NETWORK
 		?? (process.env.GITHUB_ACTIONS ? undefined : await startLocalMailpit())
-	if (stopping) {
-		await shutdown(0)
-	}
-	// The public helper mounts app sources read-only. LibreSign's installer
-	// writes its binary installation manifests under appinfo, so copy the
-	// packaged checkout into the disposable writable apps volume.
-	await assertRuntimeAbsent()
+	const network = await resolveMailpitNetwork(requestedNetwork)
+	const options = nextcloudContainerOptions({ name: nextcloudName, owner, branch, port, appSource, binaryCache, network })
 	controller.signal.throwIfAborted()
-	startupAttempted = true
-	startupSince = Date.now()
-	const ip = await runNextcloudHelper('start', [branch, false, {
-		mounts: { 'libresign-source': appSource, 'libresign-binary-cache': binaryCache },
-	}], controller.signal, 240_000)
+	await pullImage(options.Image)
+	controller.signal.throwIfAborted()
+	creatingNextcloud = true
+	ownedContainer = await docker.createContainer({ ...options, abortSignal: dockerDeadline() })
+	assertOwnedContainer(await ownedContainer.inspect({ abortSignal: dockerDeadline() }), owner, appSource)
+	controller.signal.throwIfAborted()
+	await ownedContainer.start({ abortSignal: dockerDeadline() })
 	started = true
-	const createdContainer = await getContainer().inspect()
-	assertOwnedContainer(createdContainer, appSource)
-	ownedContainer = docker.getContainer(createdContainer.Id)
-	ownsAppsVolume = createdContainer.Mounts?.some((mount) => mount.Name === 'apps_writable'
-		&& mount.Destination === '/var/www/html/apps-writable')
-	if (stopping) {
-		await shutdown(0)
-	}
+	controller.signal.throwIfAborted()
 	const container = ownedContainer
 	// An unexpected exit must fail the infrastructure, never restart it.
 	const onUnexpectedExit = (message) => {
@@ -470,11 +399,9 @@ try {
 	}).catch((error) => {
 		onUnexpectedExit('Unable to monitor Nextcloud container: ' + String(error))
 	})
-	await connectToActionsNetwork(requestedNetwork)
-	if (stopping) {
-		await shutdown(unexpectedExit ? 1 : 0)
-	}
-	await runNextcloudHelper('wait', [ip], controller.signal, 120_000)
+	await runExec(['chown', '-R', 'www-data:www-data', '/var/www/html/data'], { user: 'root' })
+	await runExec(['chmod', '0770', '/var/www/html/data'], { user: 'root' })
+	await waitForNextcloud('127.0.0.1:' + port, controller.signal, 120_000)
 	// The shallow CI image uses Apache without mod_rewrite. Enable the
 	// standard Nextcloud front controller so POST /login and clean URLs work.
 	await runExec(['a2enmod', 'rewrite'], { user: 'root', verbose: true })
@@ -492,10 +419,6 @@ try {
 		'test -w apps-writable/libresign/appinfo',
 	].join('\n')])
 	await configureLibreSign()
-	if (stopping) {
-		await shutdown(unexpectedExit ? 1 : 0)
-	}
-	await listenOnLoopback(ip)
 	if (stopping) {
 		await shutdown(unexpectedExit ? 1 : 0)
 	}

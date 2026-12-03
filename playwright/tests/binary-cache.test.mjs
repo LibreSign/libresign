@@ -4,9 +4,9 @@
  */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join, relative, sep } from 'node:path'
 import { test } from 'node:test'
 import { binaryCacheProbe } from '../binary-cache.mjs'
 
@@ -14,8 +14,14 @@ const required = ['complete', 'root.crt', 'install-x86_64-linux-java.json', 'ins
 const java = 'payload/linux/java/jdk-test-jre/bin/java'
 
 async function fixture(t) {
-	const directory = await mkdtemp(join(tmpdir(), 'libresign-cache-test-'))
-	t.after(() => rm(directory, { recursive: true, force: true }))
+	const root = await realpath(tmpdir())
+	const directory = await realpath(await mkdtemp(join(root, 'libresign-cache-test-')))
+	const child = relative(root, directory)
+	assert.ok(child && !isAbsolute(child) && child !== '..' && !child.startsWith('..' + sep))
+	t.after(async () => {
+		assert.equal(await realpath(directory), directory)
+		await rm(directory, { recursive: true, force: true })
+	})
 	for (const file of required) {
 		await writeFile(join(directory, file), 'fixture')
 	}
@@ -27,7 +33,10 @@ async function fixture(t) {
 }
 
 function probe(directory) {
-	return spawnSync('sh', ['-ec', binaryCacheProbe, 'sh', directory, ...required]).status
+	const result = spawnSync('sh', ['-ec', binaryCacheProbe, 'sh', directory, ...required])
+	assert.ifError(result.error)
+	assert.equal(result.signal, null)
+	return result.status
 }
 
 test('accepts complete cache with executable Java launcher', async (t) => {
@@ -38,7 +47,7 @@ for (const file of required) {
 	test('rejects cache without ' + file, async (t) => {
 		const directory = await fixture(t)
 		await rm(join(directory, file))
-		assert.notEqual(probe(directory), 0)
+		assert.equal(probe(directory), 1)
 	})
 }
 
@@ -48,22 +57,40 @@ test('rejects unreadable required cache files', { skip: process.getuid?.() === 0
 		const path = join(directory, file)
 		await chmod(path, 0o000)
 		try {
-			assert.notEqual(probe(directory), 0, file)
+			assert.equal(probe(directory), 1, file)
 		} finally {
 			await chmod(path, 0o644)
 		}
 	}
 })
 
+test('rejects unreadable nested payload entries', { skip: process.getuid?.() === 0 }, async (t) => {
+	const directory = await fixture(t)
+	const nested = join(directory, 'payload/pdftk/nested')
+	await mkdir(nested)
+	const file = join(nested, 'pdftk.jar')
+	await writeFile(file, 'fixture')
+	assert.equal(probe(directory), 0)
+	for (const path of [file, nested]) {
+		await chmod(path, 0o000)
+		try {
+			assert.equal(probe(directory), 1, path)
+		} finally {
+			await chmod(path, path === nested ? 0o755 : 0o644)
+		}
+	}
+	assert.equal(probe(directory), 0)
+})
+
 test('rejects a symlinked certificate', async (t) => {
 	const directory = await fixture(t)
 	await rm(join(directory, 'root.crt'))
 	await symlink('complete', join(directory, 'root.crt'))
-	assert.notEqual(probe(directory), 0)
+	assert.equal(probe(directory), 1)
 })
 
 test('rejects Java launcher without execute permission', async (t) => {
 	const directory = await fixture(t)
 	await chmod(join(directory, java), 0o644)
-	assert.notEqual(probe(directory), 0)
+	assert.equal(probe(directory), 1)
 })

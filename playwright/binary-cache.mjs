@@ -15,11 +15,12 @@ const root = resolve('.cache/libresign-playwright-binaries')
 const app = 'apps-writable/libresign'
 const execFileAsync = promisify(execFile)
 
-// A test-only cache: never copy the instance database, signing certificates
-// or the local development private key. The installer validates the restored
-// payload against its development manifests before executing any binary.
+// This cache belongs to the same local developer or pull request trust scope.
+// Its development root and manifests establish consistency, not independent
+// release provenance. Never consume it in production or privileged workflows.
+// Do not copy the database, document-signing certificates or private keys.
 export async function prepareBinaryCache(branch) {
-	const hash = createHash('sha256').update('v1:' + process.arch + ':' + branch)
+	const hash = createHash('sha256').update('v2:' + process.arch + ':' + branch)
 	const files = (await readdir('lib/Service/Install', { recursive: true, withFileTypes: true }))
 		.filter((file) => file.isFile())
 		.map((file) => resolve(file.parentPath, file.name))
@@ -69,7 +70,9 @@ export const binaryCacheProbe = [
 	'cd "$1" || exit 1',
 	'shift',
 	'for file do test -f "$file" && test ! -L "$file" && test -r "$file" || exit 1; done',
-	'for directory in payload/linux/java payload/jsignpdf payload/pdftk; do test -d "$directory" && test ! -L "$directory" || exit 1; done',
+	'for directory in payload payload/linux payload/linux/java payload/jsignpdf payload/pdftk; do test -d "$directory" && test ! -L "$directory" && test -r "$directory" && test -x "$directory" || exit 1; done',
+	'bad="$(find payload \\( -type d \\( ! -readable -o ! -executable \\) -o -type f ! -readable \\) -print -quit)" || exit 1',
+	'test -z "$bad" || exit 1',
 	'set -- payload/linux/java/jdk-*-jre/bin/java',
 	'test "$#" -eq 1 && test -f "$1" && test ! -L "$1" && test -x "$1"',
 ].join('\n')

@@ -5,22 +5,22 @@
 
 import { Worker } from 'node:worker_threads'
 
-// The pinned helper publishes a wildcard port or returns a native bridge IP.
-// Reject incompatible daemons before acquiring any Docker resources.
+// The managed runtime uses a native Linux Docker socket and host bind mounts.
+// Reject unsupported daemon types before creating any resources.
 export function assertNativeDocker(platform, info) {
-	if (platform !== 'linux' || info.SecurityOptions?.some((option) => option.split(',').includes('name=rootless'))) {
+	if (platform !== 'linux' || /docker desktop/i.test(info.OperatingSystem ?? '')
+		|| info.SecurityOptions?.some((option) => option.split(',').includes('name=rootless'))) {
 		throw new Error('Managed Playwright requires rootful native Linux Docker; use an explicit PLAYWRIGHT_BASE_URL otherwise')
 	}
 }
 
-// Keep the official Nextcloud helpers. Isolate their unbounded polling and
-// Docker startup in a terminable worker, rather than implementing a second
-// readiness protocol or leaving a pending poll after shutdown.
-export async function runNextcloudHelper(operation, args, signal, timeout) {
+// Keep the official readiness helper, but bound its otherwise unbounded
+// polling in a worker that can be terminated on cancellation.
+export async function waitForNextcloud(address, signal, timeout) {
 	const deadline = AbortSignal.any([signal, AbortSignal.timeout(timeout)])
 	deadline.throwIfAborted()
 	const worker = new Worker(new URL('./nextcloud-helper-worker.mjs', import.meta.url), {
-		workerData: { operation, args },
+		workerData: { address },
 	})
 	let onAbort
 	try {
@@ -40,38 +40,34 @@ export async function runNextcloudHelper(operation, args, signal, timeout) {
 	}
 }
 
-// The helper can reuse an existing container by name. Verify the unique
-// read-only staging mount before taking ownership or mutating that container.
-export function assertOwnedContainer(state, source) {
-	if (!source || !state?.Id || !state.Mounts?.some((mount) => mount.Destination === '/var/www/html/libresign-source'
-		&& mount.Source === source && mount.RW === false)) {
-		throw new Error('Nextcloud container does not belong to this Playwright run')
+// The upstream startNextcloud() reuses/removes containers by checkout basename
+// and prunes the fixed apps_writable volume. Use the same shallow server image
+// and mounts with Docker's non-replacing create API and an anonymous apps
+// volume; all higher-level configuration and readiness use the public helpers.
+export function nextcloudContainerOptions({ name, owner, branch, port, appSource, binaryCache, network }) {
+	return {
+		Image: 'ghcr.io/nextcloud/continuous-integration-shallow-server',
+		name,
+		Labels: { 'libresign.playwright.owner': owner },
+		Env: ['BRANCH=' + branch, 'APCU=1'],
+		ExposedPorts: { '80/tcp': {} },
+		HostConfig: {
+			NetworkMode: network,
+			PortBindings: { '80/tcp': [{ HostIp: '127.0.0.1', HostPort: String(port) }] },
+			Mounts: [
+				{ Type: 'tmpfs', Target: '/var/www/html/data' },
+				{ Type: 'volume', Target: '/var/www/html/apps-writable' },
+				{ Type: 'bind', Source: appSource, Target: '/var/www/html/libresign-source', ReadOnly: true },
+				{ Type: 'bind', Source: binaryCache, Target: '/var/www/html/libresign-binary-cache', ReadOnly: true },
+			],
+		},
 	}
 }
 
-// Docker's volume labels cannot be updated after creation, and the helper
-// hardcodes apps_writable. Recover the association using the immutable
-// container ID in Docker's create/mount events, even if startup removed it.
-// Missing, ambiguous or truncated history must never authorize removal.
-export function ownsVolumeFromEvents(events, name, volume, createdAt, since) {
-	const containerEvents = events.filter((event) => event.Type === 'container'
-		&& event.Action === 'create' && event.Actor.Attributes.name === name)
-	const volumeEvents = events.filter((event) => event.Type === 'volume' && event.Actor.ID === volume)
-	const creation = volumeEvents.findLastIndex((event) => event.Action === 'create')
-	if (containerEvents.length !== 1 || creation < 0) {
-		return false
+export function assertOwnedContainer(state, owner, source) {
+	if (!state?.Id || !owner || state.Config?.Labels?.['libresign.playwright.owner'] !== owner
+		|| (source && !state.Mounts?.some((mount) => mount.Destination === '/var/www/html/libresign-source'
+			&& mount.Source === source && mount.RW === false))) {
+		throw new Error('Container does not belong to this Playwright run')
 	}
-	const id = containerEvents[0].Actor.ID
-	const created = volumeEvents[creation]
-	if (created.time * 1000 < Math.floor(since / 1000) * 1000
-		|| Math.floor(Date.parse(createdAt) / 1000) !== created.time) {
-		return false
-	}
-	const history = volumeEvents.slice(creation + 1)
-	const mounts = history.filter((event) => event.Action === 'mount')
-	return mounts.length > 0
-		&& !history.some((event) => event.Action === 'destroy')
-		&& mounts.every((event) => event.Actor.Attributes.container === id
-			&& event.Actor.Attributes.destination === '/var/www/html/apps-writable')
-		&& events.some((event) => event.Type === 'container' && event.Action === 'destroy' && event.Actor.ID === id)
 }
