@@ -4,14 +4,16 @@
  */
 
 import { defineConfig, devices } from '@playwright/test'
+import { managedPorts } from './playwright/managed-ports.mjs'
 
 const isCI = !!process.env.CI
 process.env.PLAYWRIGHT_MANAGED_SERVER ??= process.env.PLAYWRIGHT_BASE_URL ? '0' : '1'
 const managedServer = process.env.PLAYWRIGHT_MANAGED_SERVER === '1'
-const managedPort = process.env.NEXTCLOUD_PORT ?? '8042'
 
 if (managedServer) {
-	process.env.PLAYWRIGHT_BASE_URL = 'http://localhost:' + managedPort
+	const ports = managedPorts(process.env)
+	process.env.PLAYWRIGHT_BASE_URL = 'http://localhost:' + ports.nextcloud
+	process.env.MAILPIT_URL ??= 'http://localhost:' + ports.mailpit
 }
 const forceFastFail = process.env.PLAYWRIGHT_FAST_FAIL === '1'
 const isDevelopmentFastFail = forceFastFail || (!isCI && process.env.PLAYWRIGHT_FAST_FAIL !== '0')
@@ -26,8 +28,7 @@ export default defineConfig({
 	// Do not use a port-only readiness check: occ setup runs after HTTP starts.
 	webServer: managedServer
 ? {
-		// A checkout shares its binary cache; reject overlapping managed servers.
-		command: 'flock --nonblock --no-fork playwright node playwright/start-nextcloud-server.mjs',
+		command: 'node playwright/start-nextcloud-server.mjs',
 		stdout: 'pipe',
 		stderr: 'pipe',
 		wait: { stdout: /LibreSign Nextcloud container ready for Playwright/ },

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { test } from 'node:test'
 import { assertNativeDocker, assertOwnedContainer, nextcloudContainerOptions, waitForNextcloud } from '../runtime-guards.mjs'
+import { managedPorts } from '../managed-ports.mjs'
 
 test('native rootful Docker is supported', () => {
 	assert.doesNotThrow(() => assertNativeDocker('linux', { SecurityOptions: ['name=seccomp,profile=builtin'] }))
@@ -16,6 +17,16 @@ test('rootless Docker and other platforms are rejected before startup', () => {
 	assert.throws(() => assertNativeDocker('linux', { SecurityOptions: ['name=rootless'] }), /PLAYWRIGHT_BASE_URL/)
 	assert.throws(() => assertNativeDocker('darwin', {}), /PLAYWRIGHT_BASE_URL/)
 	assert.throws(() => assertNativeDocker('linux', { OperatingSystem: 'Docker Desktop' }), /PLAYWRIGHT_BASE_URL/)
+})
+
+test('managed ports support defaults and separate local runs', () => {
+	assert.deepEqual(managedPorts({}), { nextcloud: 8042, mailpit: 8025 })
+	assert.deepEqual(managedPorts({ NEXTCLOUD_PORT: '18042', MAILPIT_PORT: '18025' }), { nextcloud: 18042, mailpit: 18025 })
+	assert.throws(() => managedPorts({ NEXTCLOUD_PORT: '8025' }), /must be different/)
+	for (const value of ['', '1023', '65536', '1.5', 'invalid']) {
+		assert.throws(() => managedPorts({ MAILPIT_PORT: value }), /MAILPIT_PORT/)
+		assert.throws(() => managedPorts({ NEXTCLOUD_PORT: value }), /NEXTCLOUD_PORT/)
+	}
 })
 
 test('container ownership requires this run label and read-only source mount', () => {
@@ -31,7 +42,7 @@ test('container ownership requires this run label and read-only source mount', (
 })
 
 test('each run creates a unique container with anonymous apps storage and loopback port', () => {
-	const common = { branch: 'master', port: 8042, appSource: '/tmp/app', binaryCache: '/tmp/cache', network: 'mailpit-network' }
+	const common = { checkout: 'checkout-hash', branch: 'master', port: 8042, appSource: '/tmp/app', binaryCache: '/tmp/cache', network: 'mailpit-network' }
 	const first = nextcloudContainerOptions({ ...common, name: 'run-1-nextcloud', owner: 'run-1' })
 	const second = nextcloudContainerOptions({ ...common, name: 'run-2-nextcloud', owner: 'run-2' })
 	assert.notEqual(first.name, second.name)

@@ -5,7 +5,7 @@
 
 import { configureNextcloud, docker, runExec as execInNextcloud, runOcc as occInNextcloud, saveNextcloudLog } from '@nextcloud/e2e-test-server/docker'
 import { execFile } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { posix, resolve } from 'node:path'
@@ -13,9 +13,11 @@ import process from 'node:process'
 import { inspect, promisify } from 'node:util'
 import { prepareBinaryCache, restoreBinaryCache, saveBinaryCache } from './binary-cache.mjs'
 import { assertNativeDocker, assertOwnedContainer, nextcloudContainerOptions, waitForNextcloud } from './runtime-guards.mjs'
+import { managedPorts } from './managed-ports.mjs'
+import { acquireCheckoutLock, cleanupRuntime, runtimeLabels } from './runtime-cleanup.mjs'
 
 const branch = process.env.BRANCH ?? 'master'
-const port = Number(process.env.NEXTCLOUD_PORT ?? '8042')
+const { nextcloud: port, mailpit: mailpitPort } = managedPorts(process.env)
 const logDirectory = resolve('test-results/server')
 const controller = new AbortController()
 const execFileAsync = promisify(execFile)
@@ -30,16 +32,15 @@ let shutdownPromise
 let appSource
 let binaryCache
 let ownedContainer
-let mailpitNetwork
 let mailpitContainer
 let creatingNextcloud = false
-let creatingMailpit = false
-let creatingNetwork = false
 const owner = randomUUID()
 const runtimeName = 'libresign-playwright-' + owner
 const nextcloudName = runtimeName + '-nextcloud'
 const mailpitName = runtimeName + '-mailpit'
-const ownershipLabel = { 'libresign.playwright.owner': owner }
+let checkout
+let releaseCheckoutLock
+let ownershipLabel
 
 // Do not abandon an in-flight create simply because shutdown was requested.
 // Let it settle within a deadline, then recover only this run's unique name.
@@ -56,9 +57,9 @@ function runOcc(command, options = {}) {
 	return occInNextcloud(command, { ...options, container: ownedContainer })
 }
 
-async function inspectIfPresent(resource) {
+async function inspectIfPresent(resource, timeout = 15_000) {
 	try {
-		return await resource.inspect({ abortSignal: dockerDeadline() })
+		return await resource.inspect({ abortSignal: AbortSignal.timeout(timeout) })
 	} catch (error) {
 		if (error.statusCode !== 404) {
 			throw error
@@ -93,10 +94,8 @@ async function startLocalMailpit() {
 		await pullImage(image)
 	}
 	controller.signal.throwIfAborted()
-	creatingNetwork = true
-	mailpitNetwork = await docker.createNetwork({ Name: runtimeName, Driver: 'bridge', Labels: ownershipLabel, abortSignal: dockerDeadline() })
+	await docker.createNetwork({ Name: runtimeName, Driver: 'bridge', Labels: ownershipLabel, abortSignal: dockerDeadline() })
 	controller.signal.throwIfAborted()
-	creatingMailpit = true
 	mailpitContainer = await docker.createContainer({
 		Image: image,
 		name: mailpitName,
@@ -104,7 +103,7 @@ async function startLocalMailpit() {
 		ExposedPorts: { '8025/tcp': {} },
 		HostConfig: {
 			NetworkMode: runtimeName,
-			PortBindings: { '8025/tcp': [{ HostIp: '127.0.0.1', HostPort: '8025' }] },
+			PortBindings: { '8025/tcp': [{ HostIp: '127.0.0.1', HostPort: String(mailpitPort) }] },
 		},
 		NetworkingConfig: { EndpointsConfig: { [runtimeName]: { Aliases: ['mailpit'] } } },
 		abortSignal: dockerDeadline(),
@@ -248,7 +247,7 @@ async function collectDiagnostic(operation) {
 		return await Promise.race([
 			operation(),
 			new Promise((_, reject) => {
-				timer = setTimeout(() => reject(new Error('Nextcloud diagnostic collection timed out')), 15_000)
+				timer = setTimeout(() => reject(new Error('Nextcloud diagnostic collection timed out')), 5000)
 			}),
 		])
 	} finally {
@@ -276,7 +275,7 @@ async function shutdown(exitCode) {
 		}
 		if (creatingNextcloud) {
 			await attempt(async () => {
-				const state = await inspectIfPresent(ownedContainer ?? docker.getContainer(nextcloudName))
+				const state = await inspectIfPresent(ownedContainer ?? docker.getContainer(nextcloudName), 5000)
 				if (!state) {
 					if (started) {
 						fail(new Error('Nextcloud container disappeared before cleanup'))
@@ -296,37 +295,15 @@ async function shutdown(exitCode) {
 				if (state.State.Running) {
 					await attempt(() => collectDiagnostic(() => saveNextcloudLog(resolve(logDirectory, 'nextcloud.log'), container)))
 				}
-				removing = true
-				// Docker removes only anonymous volumes attached to this immutable
-				// container. Never delete a separately named/shared volume.
-				try {
-					await container.remove({ force: true, v: true, abortSignal: dockerDeadline() })
-				} catch (error) {
-					if (error.statusCode !== 404) {
-						throw error
-					}
-				}
 			})
 		}
-		if (creatingMailpit) {
-			await attempt(async () => {
-				const state = await inspectIfPresent(mailpitContainer ?? docker.getContainer(mailpitName))
-				if (state) {
-					assertOwnedContainer(state, owner)
-					await docker.getContainer(state.Id).remove({ force: true, v: true, abortSignal: dockerDeadline() })
-				}
-			})
-		}
-		if (creatingNetwork) {
-			await attempt(async () => {
-				const state = await inspectIfPresent(mailpitNetwork ?? docker.getNetwork(runtimeName))
-				if (state) {
-					if (state.Labels?.['libresign.playwright.owner'] !== owner) {
-						throw new Error('Network does not belong to this Playwright run')
-					}
-					await docker.getNetwork(state.Id).remove({ abortSignal: dockerDeadline() })
-				}
-			})
+		removing = true
+		// Diagnostics have their own small budget. Always try to remove all
+		// owned resources, even if inspection or logging failed. The shared
+		// 50s cleanup deadline plus startup/diagnostic budgets fit the 120s
+		// Playwright shutdown grace period.
+		if (checkout) {
+			await attempt(() => cleanupRuntime(docker, checkout, { owner }))
 		}
 		if (stagingDirectory) {
 			await attempt(() => rm(stagingDirectory, { recursive: true, force: true }))
@@ -334,11 +311,14 @@ async function shutdown(exitCode) {
 		if (unexpectedExit) {
 			exitCode = 1
 		}
-		if (exitCode !== 0) {
+		if (exitCode !== 0 && releaseCheckoutLock) {
 			await attempt(async () => {
 				await mkdir(logDirectory, { recursive: true })
 				await writeFile(resolve(logDirectory, 'infrastructure-failure'), String(exitCode))
 			})
+		}
+		if (releaseCheckoutLock) {
+			await attempt(releaseCheckoutLock)
 		}
 		process.exit(exitCode)
 	})()
@@ -361,18 +341,22 @@ process.once('SIGINT', requestShutdown)
 
 try {
 	const startedAt = Date.now()
-	if (!Number.isInteger(port) || port < 1024 || port > 65535) {
-		throw new Error('NEXTCLOUD_PORT must be an integer between 1024 and 65535')
-	}
 	// Package the current checkout with the same checks as the legacy CI.
 	assertNativeDocker(process.platform, await docker.info({ abortSignal: dockerDeadline() }))
+	controller.signal.throwIfAborted()
+	// Hold the checkout lock until cleanup is complete, including for direct
+	// launcher invocations. Recover interrupted runs before new resources.
+	releaseCheckoutLock = acquireCheckoutLock(resolve('playwright'))
+	checkout = createHash('sha256').update(await realpath('.')).digest('hex')
+	ownershipLabel = runtimeLabels(checkout, owner)
+	await cleanupRuntime(docker, checkout)
 	controller.signal.throwIfAborted()
 	appSource = await prepareAppSource()
 	binaryCache = await prepareBinaryCache(branch)
 	const requestedNetwork = process.env.NEXTCLOUD_E2E_MAILPIT_NETWORK
 		?? (process.env.GITHUB_ACTIONS ? undefined : await startLocalMailpit())
 	const network = await resolveMailpitNetwork(requestedNetwork)
-	const options = nextcloudContainerOptions({ name: nextcloudName, owner, branch, port, appSource, binaryCache, network })
+	const options = nextcloudContainerOptions({ name: nextcloudName, owner, checkout, branch, port, appSource, binaryCache, network })
 	controller.signal.throwIfAborted()
 	await pullImage(options.Image)
 	controller.signal.throwIfAborted()
@@ -422,6 +406,9 @@ try {
 	if (stopping) {
 		await shutdown(unexpectedExit ? 1 : 0)
 	}
+	await mkdir(logDirectory, { recursive: true })
+	await writeFile(resolve(logDirectory, 'binary-cache-validated'), 'validated\n')
+	controller.signal.throwIfAborted()
 	ready = true
 	process.stdout.write('Nextcloud startup and LibreSign configuration: ' + (Date.now() - startedAt) + ' ms\n')
 	process.stdout.write('LibreSign Nextcloud container ready for Playwright\n')

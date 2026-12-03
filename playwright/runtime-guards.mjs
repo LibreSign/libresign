@@ -4,6 +4,7 @@
  */
 
 import { Worker } from 'node:worker_threads'
+import { runtimeLabels } from './runtime-cleanup.mjs'
 
 // The managed runtime uses a native Linux Docker socket and host bind mounts.
 // Reject unsupported daemon types before creating any resources.
@@ -44,11 +45,11 @@ export async function waitForNextcloud(address, signal, timeout) {
 // and prunes the fixed apps_writable volume. Use the same shallow server image
 // and mounts with Docker's non-replacing create API and an anonymous apps
 // volume; all higher-level configuration and readiness use the public helpers.
-export function nextcloudContainerOptions({ name, owner, branch, port, appSource, binaryCache, network }) {
+export function nextcloudContainerOptions({ name, owner, checkout, branch, port, appSource, binaryCache, network }) {
 	return {
 		Image: 'ghcr.io/nextcloud/continuous-integration-shallow-server',
 		name,
-		Labels: { 'libresign.playwright.owner': owner },
+		Labels: runtimeLabels(checkout, owner),
 		Env: ['BRANCH=' + branch, 'APCU=1'],
 		ExposedPorts: { '80/tcp': {} },
 		HostConfig: {
