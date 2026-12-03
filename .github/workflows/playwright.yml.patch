@@ -92,10 +92,10 @@
  
      - name: Upload blob report to GitHub Actions Artifacts
        if: ${{ !cancelled() }}
-@@ -180,7 +209,7 @@
+@@ -217,7 +246,7 @@
      - name: Merge into HTML Report
        id: merge
-       if: hashFiles('all-blob-reports/*.zip') != ''
+       if: steps.report-ids.outputs.result != '' && hashFiles('all-blob-reports/*.zip') != ''
 -      run: npx playwright merge-reports --config tests/playwright/merge.config.ts --reporter html,github ./all-blob-reports
 +      run: npx playwright merge-reports --config playwright/merge.config.ts --reporter html,github ./all-blob-reports
  

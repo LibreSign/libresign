@@ -171,6 +171,9 @@ jobs:
     # Merge reports after playwright-tests, even if some shards have failed
     if: ${{ !cancelled() && needs.playwright-tests.result != 'skipped' }}
     needs: [playwright-tests]
+    permissions:
+      contents: read
+      actions: read
 
     runs-on: ubuntu-latest
     steps:
@@ -199,16 +202,50 @@ jobs:
       if: steps.cache.outputs.cache-hit != 'true'
       run: npm ci
 
+    # On a partial rerun, retain successful shards from earlier attempts,
+    # but never substitute an old report for a shard that was rerun.
+    - name: Select latest report per shard
+      id: report-ids
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      with:
+        result-encoding: string
+        script: |
+          const run = { ...context.repo, run_id: context.runId, per_page: 100 }
+          const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, { ...run, filter: 'all' })
+          const latest = new Map()
+          for (const job of jobs) {
+            const match = /^Playwright tests (\d+) \/ (\d+)$/.exec(job.name)
+            if (!match) continue
+            if (!Number.isInteger(job.run_attempt)) throw new Error('Missing shard attempt')
+            const shard = match[1]
+            if (job.run_attempt > (latest.get(shard) ?? 0)) latest.set(shard, job.run_attempt)
+          }
+          const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, run)
+          const byName = new Map(artifacts.filter(artifact => !artifact.expired).map(artifact => [artifact.name, artifact.id]))
+          const ids = []
+          for (const [shard, attempt] of latest) {
+            const id = byName.get('blob-report-' + shard + '-attempt-' + attempt)
+            if (id === undefined) {
+              core.warning('Missing report for shard ' + shard + ', attempt ' + attempt)
+            } else {
+              ids.push(id)
+            }
+          }
+          if (latest.size === 0) core.warning('No Playwright shard jobs found')
+          return ids.join(',')
+
     - name: Download blob reports from GitHub Actions Artifacts
+      if: steps.report-ids.outputs.result != ''
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
+        artifact-ids: ${{ steps.report-ids.outputs.result }}
+        github-token: ${{ github.token }}
         path: all-blob-reports
-        pattern: blob-report-*-attempt-${{ github.run_attempt }}
         merge-multiple: true
 
     - name: Merge into HTML Report
       id: merge
-      if: hashFiles('all-blob-reports/*.zip') != ''
+      if: steps.report-ids.outputs.result != '' && hashFiles('all-blob-reports/*.zip') != ''
       run: npx playwright merge-reports --config playwright/merge.config.ts --reporter html,github ./all-blob-reports
 
     - name: Upload HTML report
