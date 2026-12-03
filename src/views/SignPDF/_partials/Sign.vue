@@ -544,7 +544,7 @@ const emit = defineEmits<{
 	(e: 'update:phone', value: string): void
 	(e: 'signing-started', payload: { signRequestUuid: string, async: boolean }): void
 	(e: 'signed', payload: Record<string, unknown> & { signRequestUuid: string }): void
-	(e: 'rejected', payload: Partial<SignatureRejectionOutcome> & { signRequestUuid: string }): void
+	(e: 'rejected', payload: Partial<SignatureRejectionOutcome> & { documentId?: number, documentUuid?: string | null, signRequestUuid: string }): void
 }>()
 
 type UserInfo = LibreSignAccountMe
@@ -1139,6 +1139,13 @@ async function confirmRejectDocument() {
 		return
 	}
 
+	const capturedDocumentId = signStore.document?.id
+	const capturedDocumentUuid = signStore.document?.uuid
+	const capturedSignRequestUuid = signRequestUuid.value
+	const isStillCurrentDocument = () => signStore.document !== undefined
+		&& signStore.document.id === capturedDocumentId
+		&& signStore.document.uuid === capturedDocumentUuid
+
 	rejecting.value = true
 	rejectionError.value = ''
 	signStore.clearSigningErrors()
@@ -1151,13 +1158,15 @@ async function confirmRejectDocument() {
 		)
 		const outcome = await signStore.submitRejection(
 			payload,
-			signRequestUuid.value,
+			capturedSignRequestUuid,
 			{
-				documentId: signStore.document?.id,
+				documentId: capturedDocumentId,
 			},
 		)
 
-		signStore.applyRejectionOutcome(outcome)
+		if (isStillCurrentDocument()) {
+			signStore.applyRejectionOutcome(outcome)
+		}
 		// TRANSLATORS Success message shown to the signer after rejecting a signature request.
 		showSuccess(outcome?.message || t('libresign', 'Signature request rejected.'))
 		showRejectDialog.value = false
@@ -1165,12 +1174,16 @@ async function confirmRejectDocument() {
 		rejectionPrivateComment.value = false
 		emit('rejected', {
 			...outcome,
-			signRequestUuid: signRequestUuid.value,
+			documentId: capturedDocumentId,
+			documentUuid: capturedDocumentUuid,
+			signRequestUuid: capturedSignRequestUuid,
 		})
 	} catch (error: unknown) {
-		const rejectErr = typeof error === 'object' && error !== null ? error as SignRejectionError : {}
-		// TRANSLATORS Error shown when rejecting a signature request fails.
-		rejectionError.value = rejectErr.message || t('libresign', 'Unable to process signature rejection.')
+		if (isStillCurrentDocument()) {
+			const rejectErr = typeof error === 'object' && error !== null ? error as SignRejectionError : {}
+			// TRANSLATORS Error shown when rejecting a signature request fails.
+			rejectionError.value = rejectErr.message || t('libresign', 'Unable to process signature rejection.')
+		}
 	} finally {
 		rejecting.value = false
 	}

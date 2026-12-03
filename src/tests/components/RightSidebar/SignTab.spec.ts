@@ -400,39 +400,87 @@ describe('SignTab', () => {
 		it('refreshes authenticated file detail and hides sidebar on workflow-canceling rejection', async () => {
 			const filesStore = useFilesStore()
 			const sidebarStore = useSidebarStore()
-			const fetchFileDetailSpy = vi.spyOn(filesStore, 'fetchFileDetail').mockResolvedValue(null as never)
-			const hideSidebarSpy = vi.spyOn(sidebarStore, 'hideSidebar')
+			const refreshedDoc = createDocument({
+				id: 55,
+				uuid: 'doc-55',
+				status: FILE_STATUS.CANCELED,
+				statusText: 'Canceled',
+			})
+			const fetchFileDetailSpy = vi.spyOn(filesStore, 'fetchFileDetail').mockResolvedValue(refreshedDoc as never)
 
 			signStore.document = createDocument({
 				id: 55,
+				uuid: 'doc-55',
 				status: FILE_STATUS.ABLE_TO_SIGN,
 			})
+			sidebarStore.activeSignTab()
+			expect(sidebarStore.show).toBe(true)
 			wrapper = await createWrapper('/f/sign/test-uuid')
-			hideSidebarSpy.mockClear()
 
 			await wrapper.vm.onRejected({ workflowCanceled: true })
 
 			expect(fetchFileDetailSpy).toHaveBeenCalledWith({ fileId: 55, force: true })
-			expect(hideSidebarSpy).toHaveBeenCalledTimes(1)
+			expect(signStore.document?.status).toBe(FILE_STATUS.CANCELED)
+			expect(sidebarStore.show).toBe(false)
 		})
 
 		it('refreshes authenticated file detail without hiding sidebar when workflow remains active', async () => {
 			const filesStore = useFilesStore()
 			const sidebarStore = useSidebarStore()
 			const fetchFileDetailSpy = vi.spyOn(filesStore, 'fetchFileDetail').mockResolvedValue(null as never)
-			const hideSidebarSpy = vi.spyOn(sidebarStore, 'hideSidebar')
 
 			signStore.document = createDocument({
 				id: 55,
+				uuid: 'doc-55',
 				status: FILE_STATUS.ABLE_TO_SIGN,
 			})
+			sidebarStore.activeSignTab()
+			expect(sidebarStore.show).toBe(true)
 			wrapper = await createWrapper('/f/sign/test-uuid')
-			hideSidebarSpy.mockClear()
 
 			await wrapper.vm.onRejected({ workflowCanceled: false })
 
 			expect(fetchFileDetailSpy).toHaveBeenCalledWith({ fileId: 55, force: true })
-			expect(hideSidebarSpy).not.toHaveBeenCalled()
+			expect(sidebarStore.show).toBe(true)
+		})
+
+		it('does not overwrite newly selected document or hide sidebar if selection changed during rejection refresh', async () => {
+			const filesStore = useFilesStore()
+			const sidebarStore = useSidebarStore()
+			let resolveRefresh!: (value: unknown) => void
+			vi.spyOn(filesStore, 'fetchFileDetail').mockImplementation(() => new Promise((resolve) => {
+				resolveRefresh = resolve
+			}) as never)
+
+			signStore.document = createDocument({
+				id: 55,
+				uuid: 'doc-55',
+				status: FILE_STATUS.ABLE_TO_SIGN,
+			})
+			sidebarStore.activeSignTab()
+			wrapper = await createWrapper('/f/sign/test-uuid')
+
+			const pending = wrapper.vm.onRejected({ workflowCanceled: true })
+
+			// User selects another document while the refresh is in flight
+			signStore.document = createDocument({
+				id: 99,
+				uuid: 'doc-99',
+				name: 'Other.pdf',
+				status: FILE_STATUS.ABLE_TO_SIGN,
+			})
+
+			resolveRefresh(createDocument({
+				id: 55,
+				uuid: 'doc-55',
+				status: FILE_STATUS.CANCELED,
+				statusText: 'Canceled',
+			}))
+			await pending
+
+			expect(signStore.document?.id).toBe(99)
+			expect(signStore.document?.name).toBe('Other.pdf')
+			expect(sidebarStore.show).toBe(true)
 		})
 
 		it('does not fetch authenticated file detail on public signing routes', async () => {

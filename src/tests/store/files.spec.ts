@@ -1751,6 +1751,43 @@ describe('files store - critical business rules', () => {
 			})
 		})
 
+		it('saves the explicitly targeted fileId even when another file is already selected', async () => {
+			const store = useFilesStore()
+			allowRequestOverrides('rejection_enabled')
+			store.files[1] = {
+				id: 1,
+				uuid: 'file-1-uuid',
+				name: 'first.pdf',
+				signatureFlow: 'parallel',
+				signers: [],
+			}
+			store.files[2] = {
+				id: 2,
+				uuid: 'file-2-uuid',
+				name: 'second.pdf',
+				signatureFlow: 'parallel',
+				signers: [],
+			}
+			store.selectedFileId = 2
+			axiosMock.mockResolvedValue({
+				data: { ocs: { data: { id: 1, uuid: 'file-1-uuid', name: 'first.pdf', signatureFlow: 'parallel', signers: [] } } },
+			})
+
+			await store.saveOrUpdateSignatureRequest({
+				fileId: 1,
+				policy: {
+					overrides: {
+						rejection_enabled: true,
+					},
+				},
+			})
+
+			const config = axiosMock.mock.calls[0][0]
+			expect(config.data.uuid).toBe('file-1-uuid')
+			expect(config.data.policy?.overrides?.rejection_enabled).toBe(true)
+			expect(store.selectedFileId).toBe(2)
+		})
+
 		it('sorts ordered_numeric signers by signingOrder', async () => {
 			const store = useFilesStore()
 			store.selectedFileId = 1
