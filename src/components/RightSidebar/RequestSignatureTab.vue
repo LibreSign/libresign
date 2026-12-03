@@ -599,9 +599,8 @@ import {
 	filterParticipantsByRole,
 	isObserverParticipant,
 	isSigningParticipant,
-	PARTICIPANT_ROLE,
-	type ParticipantRole,
-} from '../../utils/participantRole.ts'
+	PARTICIPANT_ROLE	} from '../../utils/participantRole.ts'
+import type {ParticipantRole} from '../../utils/participantRole.ts'
 import { getSigningRouteUuid, getValidationRouteUuid, mergeSignDocumentForRoute } from '../../utils/signRequestUuid.ts'
 import { openDocument } from '../../utils/viewer.js'
 import router from '../../router/router'
@@ -612,29 +611,25 @@ import { useSidebarStore } from '../../store/sidebar.js'
 import { useSignStore } from '../../store/sign.js'
 import { useUserConfigStore } from '../../store/userconfig.js'
 import { startLongPolling } from '../../services/longPolling'
-import { newNotificationRequestId, submitAndWatchNotification, type NotificationStatus } from '../../services/notificationDeliveryStatus'
+import { newNotificationRequestId, submitAndWatchNotification } from '../../services/notificationDeliveryStatus'
+import type {NotificationStatus} from '../../services/notificationDeliveryStatus'
 import {
 	getSignersWithoutVisibleSignatureElements,
-	getVisibleElementsFromDocument,
-	type DocumentLike,
-} from '../../services/visibleElementsService'
+	getVisibleElementsFromDocument	} from '../../services/visibleElementsService'
+import type {DocumentLike} from '../../services/visibleElementsService'
 import { useSigningOrder } from '../../composables/useSigningOrder.js'
 import logger from '../../logger.js'
 import {
-	normalizeIdentifyMethodsPolicy,
-	type IdentifyMethodPolicyEntry,
-} from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model'
+	normalizeIdentifyMethodsPolicy	} from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model'
+import type {IdentifyMethodPolicyEntry} from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model'
 import {
 	buildFooterTemplateSourceOptions,
-	resolveFooterPolicyPayloadForRequest,
-	type FooterTemplateSource,
-	type FooterTemplateSourceOption,
-} from '../../views/Settings/PolicyWorkbench/settings/signature-footer/model'
+	resolveFooterPolicyPayloadForRequest } from '../../views/Settings/PolicyWorkbench/settings/signature-footer/model'
+import type {FooterTemplateSource, FooterTemplateSourceOption} from '../../views/Settings/PolicyWorkbench/settings/signature-footer/model'
 import {
 	resolveSignatureFlowMode,
-	resolveSignatureFlowPayloadForRequest,
-	type SignatureFlowMode,
-} from '../../views/Settings/PolicyWorkbench/settings/signature-flow/model'
+	resolveSignatureFlowPayloadForRequest	} from '../../views/Settings/PolicyWorkbench/settings/signature-flow/model'
+import type {SignatureFlowMode} from '../../views/Settings/PolicyWorkbench/settings/signature-flow/model'
 import type { components, operations } from '../../types/openapi/openapi'
 import type {
 	IdentifyMethodRecord,

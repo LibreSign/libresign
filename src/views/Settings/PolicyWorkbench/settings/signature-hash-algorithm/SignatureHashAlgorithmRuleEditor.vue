@@ -28,7 +28,8 @@ import { t } from '@nextcloud/l10n'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 
 import type { EffectivePolicyValue } from '../../../../../types/index'
-import { HASH_ALGORITHMS, normalizeHashAlgorithm, type HashAlgorithm } from './model'
+import { HASH_ALGORITHMS, normalizeHashAlgorithm } from './model'
+import type {HashAlgorithm} from './model'
 
 defineOptions({
 	name: 'SignatureHashAlgorithmRuleEditor',

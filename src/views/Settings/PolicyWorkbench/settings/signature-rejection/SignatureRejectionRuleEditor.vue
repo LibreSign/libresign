@@ -51,9 +51,8 @@ import {
 	normalizeSignatureRejectionDraftValue,
 	SIGNATURE_REJECTION_BEHAVIORS,
 	SIGNATURE_REJECTION_COMMENT_MODES,
-	SIGNATURE_REJECTION_VISIBILITIES,
-	type SignatureRejectionDraftValue,
-} from './model'
+	SIGNATURE_REJECTION_VISIBILITIES	} from './model'
+import type {SignatureRejectionDraftValue} from './model'
 
 defineOptions({
 	name: 'SignatureRejectionRuleEditor',

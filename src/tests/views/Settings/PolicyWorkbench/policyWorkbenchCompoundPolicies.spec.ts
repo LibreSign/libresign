@@ -17,11 +17,8 @@ import {
 	saveCompoundPolicyValue,
 	SIGNATURE_STAMP_POLICY_KEY,
 	SIGNING_EXECUTION_POLICY_KEY,
-	SIGNING_EXECUTION_WORKER_KEY,
-	type CompoundPolicyMemberRecords,
-	type PersistedSystemPolicyRecord,
-	type PolicyRuleRecord,
-} from '../../../../views/Settings/PolicyWorkbench/policyWorkbenchCompoundPolicies'
+	SIGNING_EXECUTION_WORKER_KEY } from '../../../../views/Settings/PolicyWorkbench/policyWorkbenchCompoundPolicies'
+import type {CompoundPolicyMemberRecords, PersistedSystemPolicyRecord, PolicyRuleRecord} from '../../../../views/Settings/PolicyWorkbench/policyWorkbenchCompoundPolicies'
 import { maximumValidityRealDefinition } from '../../../../views/Settings/PolicyWorkbench/settings/expiration-rules/realDefinitions'
 import type { RealPolicyCompoundBehavior } from '../../../../views/Settings/PolicyWorkbench/settings/realTypes'
 import { signatureTextRealDefinition } from '../../../../views/Settings/PolicyWorkbench/settings/signature-text/realDefinition'

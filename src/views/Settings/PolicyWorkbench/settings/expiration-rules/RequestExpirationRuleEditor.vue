@@ -76,10 +76,8 @@ import type { EffectivePolicyValue } from '../../../../../types/index'
 import {
 	durationToSeconds,
 	normalizeRequestExpirationDraftValue,
-	secondsToDuration,
-	type RequestExpirationDraftValue,
-	type TimeUnit,
-} from './model'
+	secondsToDuration } from './model'
+import type {RequestExpirationDraftValue, TimeUnit} from './model'
 
 defineOptions({
 	name: 'RequestExpirationRuleEditor',

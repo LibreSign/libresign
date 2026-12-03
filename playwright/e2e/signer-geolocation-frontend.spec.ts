@@ -12,9 +12,8 @@ import {
 	getSystemPolicySnapshot,
 	policyRequest,
 	restoreSystemPolicySnapshot,
-	setSystemPolicyEntry,
-	type SystemPolicySnapshot,
-} from '../support/policy-api'
+	setSystemPolicyEntry	} from '../support/policy-api'
+import type {SystemPolicySnapshot} from '../support/policy-api'
 
 const adminUser = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
 const adminPassword = process.env.NEXTCLOUD_ADMIN_PASSWORD ?? 'admin'

@@ -155,9 +155,8 @@ import { ensurePdfWorker } from '../../../../../helpers/pdfWorker'
 import type { EffectivePolicyValue } from '../../../../../types/index'
 import {
 	normalizeSignatureFooterPolicyConfig,
-	serializeSignatureFooterPolicyConfig,
-	type SignatureFooterPolicyConfig,
-} from './model'
+	serializeSignatureFooterPolicyConfig	} from './model'
+import type {SignatureFooterPolicyConfig} from './model'
 
 defineOptions({
 	name: 'SignatureFooterRuleEditor',

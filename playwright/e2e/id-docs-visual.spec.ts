@@ -6,16 +6,16 @@
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
-import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import type {APIRequestContext, Locator, Page} from '@playwright/test'
 
 import { login } from '../support/nc-login'
 import {
 	createAuthenticatedRequestContext,
 	getSystemPolicySnapshot,
 	policyRequest,
-	restoreSystemPolicySnapshot,
-	type SystemPolicySnapshot,
-} from '../support/policy-api'
+	restoreSystemPolicySnapshot	} from '../support/policy-api'
+import type {SystemPolicySnapshot} from '../support/policy-api'
 
 const POLICY_KEY = 'identification_documents'
 const SCREENSHOT_DIR = resolve(process.cwd(), 'build/playwright/visual-output')

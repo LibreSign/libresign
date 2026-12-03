@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test as base, type APIRequestContext } from '@playwright/test'
+import { expect, test as base } from '@playwright/test'
+import type {APIRequestContext} from '@playwright/test'
 
 import { login } from '../support/nc-login'
 import { expandSettingsMenu } from '../support/nc-navigation'
@@ -22,9 +23,8 @@ import {
 	restoreSystemPolicySnapshot,
 	setGroupPolicyEntry,
 	setSystemPolicyEntry,
-	type SystemPolicySnapshot,
-	waitForPolicyCanSaveAsUserDefault,
-} from '../support/policy-api'
+	waitForPolicyCanSaveAsUserDefault} from '../support/policy-api'
+import type {SystemPolicySnapshot} from '../support/policy-api'
 
 const ADMIN_USER = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
 const ADMIN_PASSWORD = process.env.NEXTCLOUD_ADMIN_PASSWORD ?? 'admin'

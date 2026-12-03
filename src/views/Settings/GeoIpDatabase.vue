@@ -82,10 +82,8 @@ import {
 	geoIpStatusDescription,
 	geoIpStatusLabel,
 	geoIpStatusTone,
-	resolveGeoIpDatabaseStatus,
-	type GeoIpConfig,
-	type GeoIpDatabaseStatus,
-} from '../../helpers/geoipConfig'
+	resolveGeoIpDatabaseStatus } from '../../helpers/geoipConfig'
+import type {GeoIpConfig, GeoIpDatabaseStatus} from '../../helpers/geoipConfig'
 import { getGeoIpConfig, saveGeoIpConfig } from '../../services/geoip'
 
 defineOptions({

@@ -47,10 +47,8 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 
 import {
 	geoIpStatusLabel,
-	resolveGeoIpDatabaseStatus,
-	type GeoIpConfig,
-	type GeoIpDatabaseStatus,
-} from '../../../../../helpers/geoipConfig'
+	resolveGeoIpDatabaseStatus } from '../../../../../helpers/geoipConfig'
+import type {GeoIpConfig, GeoIpDatabaseStatus} from '../../../../../helpers/geoipConfig'
 import { getGeoIpConfig } from '../../../../../services/geoip'
 import { usePoliciesStore } from '../../../../../store/policies'
 import { resolveSignerIpGeolocationMode } from './model'
