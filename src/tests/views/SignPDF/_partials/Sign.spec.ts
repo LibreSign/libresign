@@ -190,7 +190,11 @@ describe('Sign.vue approval labels and signing methods', () => {
 			{ documentId: 42 },
 		)
 	})
-	it.each([false, true])('requires external certificate and respects identity document prerequisites (identification needed: %s)', async (needsDocuments) => {
+	it.each([
+		{ needsDocuments: false, fieldRecipient: 50, expected: true },
+		{ needsDocuments: true, fieldRecipient: 50, expected: false },
+		{ needsDocuments: false, fieldRecipient: 51, expected: false },
+	])('uses only routed recipient fields (documents: $needsDocuments, field recipient: $fieldRecipient)', async ({ needsDocuments, fieldRecipient, expected }) => {
 		setActivePinia(createPinia())
 		const signStore = useSignStore()
 		useIdentificationDocumentStore().setEnabled(needsDocuments)
@@ -207,7 +211,7 @@ describe('Sign.vue approval labels and signing methods', () => {
 					metadata: { signingMethodRequirement: 'external_certificate' },
 					identifyMethods: [{ method: 'email', value: 'guest@example.org', requirement: 'required' }] },
 			],
-			visibleElements: [], settings: { canSign: true, isApprover: false,
+			visibleElements: [{ elementId: 3, fileId: 75, signRequestId: fieldRecipient, type: 'signature', coordinates: { page: 1, left: 10, top: 10, width: 20, height: 20 } }], settings: { canSign: true, isApprover: false,
 				signatureMethods: { emailToken: { label: 'Email', identifyMethod: 'email' as const, needCode: true, hasConfirmCode: true, blurredEmail: 'g***@example.org', hashOfEmail: 'test-hash' } } },
 		}
 		signMethodsStore.settings = { emailToken: { label: 'Email', identifyMethod: 'email' as const, needCode: true, hasConfirmCode: true, blurredEmail: 'g***@example.org', hashOfEmail: 'test-hash' } }
@@ -217,7 +221,7 @@ describe('Sign.vue approval labels and signing methods', () => {
 		currentRoute.path = `/f/sign/${uuid}/pdf`
 		wrapper = mount(Sign, { global: { stubs: { ExternalSigning: true, Documents: true, CreatePassword: true, UploadCertificate: true } } })
 		await flushPromises()
-		expect(wrapper.find('section.external-signing, external-signing-stub').exists()).toBe(!needsDocuments)
+		expect(wrapper.find('section.external-signing, external-signing-stub').exists()).toBe(expected)
 		expect(wrapper.find('.no-identification-warning').exists()).toBe(needsDocuments)
 		expect(wrapper.find('input[name="signing-path"]').exists()).toBe(false)
 		expect(wrapper.findAll('button').some(button => button.text().trim() === 'Sign document')).toBe(false)

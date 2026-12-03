@@ -44,7 +44,7 @@ async function post<T>(identity: ExternalSigningIdentity, action: Action, extra:
 	const response = await axios.post<OcsData<T>>(urlFor(uuid, action), {
 		...authorization,
 		...extra,
-	}, { headers: { 'OCS-APIRequest': 'true' } })
+	}, { headers: { 'OCS-APIRequest': 'true' }, timeout: 120_000 })
 	return response.data.ocs.data
 }
 

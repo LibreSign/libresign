@@ -470,6 +470,25 @@ describe('external signing within the existing signer UI', () => {
 		wrapper.unmount()
 	})
 
+	it('returns to identity verification when certificate lookup rejects an expired code', async () => {
+		vi.mocked(discoverExternalSigning)
+			.mockResolvedValueOnce({ integrations: multipleIntegrations, integration: null, credentials: [], syntheticOnly: true, personalSignerAuthorization: false, session: null })
+			.mockRejectedValueOnce({ response: { status: 403 } })
+			.mockResolvedValueOnce({ integrations: multipleIntegrations, integration: null, credentials: [], syntheticOnly: true, personalSignerAuthorization: false, session: null })
+			.mockResolvedValueOnce({ integrations: multipleIntegrations, integration: multipleIntegrations[0], credentials, syntheticOnly: true, personalSignerAuthorization: false, session: null })
+		const wrapper = mountSigner()
+		await authorize(wrapper)
+		await wrapper.find('input[type="radio"][value="lab"]').setValue()
+		await flushPromises()
+		expect(wrapper.text()).toContain('Confirm your identity')
+		expect(wrapper.findAll('button').some(button => button.text().includes('Email me a code'))).toBe(true)
+		await authorize(wrapper)
+		await wrapper.find('input[type="radio"][value="lab"]').setValue()
+		await flushPromises()
+		expect(wrapper.text()).toContain('Laboratory certificate')
+		wrapper.unmount()
+	})
+
 	it('recovers after a temporary certificate lookup failure without forcing a new identity check', async () => {
 		vi.mocked(discoverExternalSigning)
 			.mockResolvedValueOnce({ integrations: multipleIntegrations, integration: null, credentials: [], syntheticOnly: true, personalSignerAuthorization: false, session: null })

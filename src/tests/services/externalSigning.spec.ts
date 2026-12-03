@@ -33,7 +33,7 @@ describe('external signing OCS client', () => {
 		expect(post).toHaveBeenCalledExactlyOnceWith(
 			'/apps/libresign/api/v1/signing/external/sign-request-uuid/availability',
 			{ method: 'email', identifyValue: 'guest@example.org', token: 'one-time-code' },
-			{ headers: { 'OCS-APIRequest': 'true' } },
+			{ headers: { 'OCS-APIRequest': 'true' }, timeout: 120_000 },
 		)
 	})
 
@@ -43,7 +43,7 @@ describe('external signing OCS client', () => {
 		expect(post).toHaveBeenCalledExactlyOnceWith(
 			'/apps/libresign/api/v1/signing/external/sign-request-uuid/sessions',
 			{ method: 'email', identifyValue: 'guest@example.org', token: 'one-time-code', integrationId: 'lab', credentialId: 'credential-1', attemptId: 'stable-attempt', profile: 'pades-baseline-b' },
-			{ headers: { 'OCS-APIRequest': 'true' } },
+			{ headers: { 'OCS-APIRequest': 'true' }, timeout: 120_000 },
 		)
 	})
 
@@ -51,6 +51,7 @@ describe('external signing OCS client', () => {
 		post.mockResolvedValueOnce(respond({ session })).mockResolvedValueOnce(respond({ session: { ...session, status: 'uncertain' }, retryAllowed: false, publication: null }))
 		await expect(statusExternalSigning(guest)).resolves.toEqual(session)
 		await continueExternalSigning(guest, session.id)
+		expect(post.mock.calls.every(call => call[2]?.timeout === 120_000)).toBe(true)
 		expect(post.mock.calls[1][0]).toBe('/apps/libresign/api/v1/signing/external/sign-request-uuid/continue')
 		expect(post.mock.calls[1][1]).toEqual({ method: 'email', identifyValue: 'guest@example.org', token: 'one-time-code', sessionId: 'session-1' })
 	})

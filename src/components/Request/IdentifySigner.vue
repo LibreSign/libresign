@@ -108,7 +108,7 @@
 				</NcButton>
 				<NcButton
 					variant="primary"
-					:disabled="!signerSelected || (!externalSigningAvailable && signingMethodRequirement !== 'libresign')"
+					:disabled="!signerSelected || !canSaveSigningRequirement"
 					@click="saveSigner">
 					{{ saveButtonText }}
 				</NcButton>
@@ -278,6 +278,10 @@ const externalSigningAvailable = computed(() => policiesStore.getEffectiveValue(
 
 const signerSelected = computed(() => identify.value.length > 0)
 const isNewSigner = computed(() => !props.signerToEdit || Object.keys(props.signerToEdit).length === 0)
+const canSaveSigningRequirement = computed(() => externalSigningAvailable.value
+	|| signingMethodRequirement.value === 'libresign'
+	|| (!isNewSigner.value && signingMethodRequirement.value === requestedSigningMethod(props.signerToEdit?.metadata?.signingMethodRequirement)))
+
 const saveButtonText = computed(() => isNewSigner.value ? saveSignerButtonLabel : updateSignerButtonLabel)
 const identifyMethodLabel = computed(() => {
 	if (!identifyMethod.value) {
@@ -410,7 +414,7 @@ function getParticipantSaveErrorMessage(error: unknown): string {
 }
 
 async function saveSigner() {
-	if (!identifyMethod.value || !identify.value) {
+	if (!identifyMethod.value || !identify.value || !canSaveSigningRequirement.value) {
 		return
 	}
 	const file = filesStore.getFile()

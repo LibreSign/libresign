@@ -776,12 +776,17 @@ const hasBoundSigningIdentity = computed(() => {
 		? Boolean(currentUid) && candidate.value === currentUid
 		: supportedExternalIdentityMethods.has(candidate.method))
 })
+const routedRecipientHasVisibleField = computed(() => {
+	const requestId = currentSigningRecipient.value?.signRequestId
+	return requestId !== undefined && getVisibleElementsFromDocument(visibleElementsDocument.value)
+		.some(element => element.signRequestId === requestId)
+})
 const requestedSigningMode = computed(() => requestedSigningMethod(currentSigningRecipient.value?.metadata?.signingMethodRequirement))
 const externalSigningUiAllowed = computed(() => !isApprovalRoute.value
 	&& ableToSign.value && Boolean(signRequestUuid.value)
 	&& !requiresDeviceGeolocation.value
 	&& !needIdentificationDocuments.value
-	&& !hasVisibleSignatureField.value
+	&& !routedRecipientHasVisibleField.value
 	&& !hasBlockingSignError.value
 	&& requestedSigningMode.value !== 'libresign'
 	&& hasBoundSigningIdentity.value)

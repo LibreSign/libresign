@@ -629,7 +629,7 @@ function handleActionError(action: SigningAction, error: unknown) {
 	const status = (error as { response?: { status?: number } } | null)?.response?.status
 	switch (status) {
 	case 403:
-		if ((action === 'status' || action === 'sign') && identityMethod.value !== 'account') {
+		if (identityMethod.value !== 'account' && action !== 'code') {
 			identityAuthorized.value = false
 			codeRequested.value = false
 		}
