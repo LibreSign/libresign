@@ -34,7 +34,7 @@ import type {
 	UserPolicyState,
 	UserPreferenceCompoundPolicyWritePayload,
 	UserPreferenceCompoundPolicyWriteResponse,
-} from '../types/index'
+} from '../types/index.ts'
 
 function isEffectivePolicyState(value: unknown): value is EffectivePolicyState {
 	if (typeof value !== 'object' || value === null) {

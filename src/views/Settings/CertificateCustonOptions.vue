@@ -119,7 +119,7 @@ import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcPopover from '@nextcloud/vue/components/NcPopover'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
-import { options, selectCustonOption } from '../../helpers/certification'
+import { options, selectCustonOption } from '../../helpers/certification.ts'
 
 defineOptions({
 	name: 'CertificateCustonOptions',

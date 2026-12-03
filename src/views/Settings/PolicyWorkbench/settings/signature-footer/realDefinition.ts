@@ -7,13 +7,13 @@ import { t } from '@nextcloud/l10n'
 
 import SignatureFooterRuleEditor from './SignatureFooterRuleEditor.vue'
 
-import type { EffectivePolicyMeta, EffectivePolicyState, EffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
+import type { EffectivePolicyMeta, EffectivePolicyState, EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
 import {
 	getDefaultSignatureFooterPolicyConfig,
 	normalizeSignatureFooterPolicyConfig,
 	serializeSignatureFooterPolicyConfig,
-} from './model'
+} from './model.ts'
 
 type FooterPolicyState = EffectivePolicyState & {
 	inheritedValue?: EffectivePolicyValue

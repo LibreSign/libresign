@@ -102,8 +102,8 @@ import {
 import {
 	formatDeviceReportedCoordinates,
 	formatDeviceReportedLocationAccuracy,
-} from '../../helpers/signerGeolocation'
-import type { DeviceReportedLocation as DeviceReportedLocationData } from '../../helpers/signerGeolocation'
+} from '../../helpers/signerGeolocation.ts'
+import type { DeviceReportedLocation as DeviceReportedLocationData } from '../../helpers/signerGeolocation.ts'
 
 defineOptions({
 	name: 'DeviceReportedLocation',
