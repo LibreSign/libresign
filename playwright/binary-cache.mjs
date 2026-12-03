@@ -136,3 +136,18 @@ export async function saveBinaryCache(path, container, signal) {
 		}
 	}
 }
+
+// A valid installed runtime must not depend on successfully writing an
+// optional cache snapshot. Cancellation is still fatal.
+export async function publishCacheSnapshot(save, signal) {
+	signal.throwIfAborted()
+	try {
+		await save()
+		signal.throwIfAborted()
+		return true
+	} catch (error) {
+		signal.throwIfAborted()
+		process.stderr.write('Unable to save optional LibreSign binary cache: ' + String(error) + '\n')
+		return false
+	}
+}

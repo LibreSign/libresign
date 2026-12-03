@@ -4,11 +4,13 @@
  */
 
 import { defineConfig, devices } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
 import { managedPorts } from './playwright/managed-ports.mjs'
 
 const isCI = !!process.env.CI
 process.env.PLAYWRIGHT_MANAGED_SERVER ??= process.env.PLAYWRIGHT_BASE_URL ? '0' : '1'
 const managedServer = process.env.PLAYWRIGHT_MANAGED_SERVER === '1'
+const runId = randomUUID()
 
 if (managedServer) {
 	const ports = managedPorts(process.env)
@@ -29,6 +31,7 @@ export default defineConfig({
 	webServer: managedServer
 ? {
 		command: 'node playwright/start-nextcloud-server.mjs',
+		env: { LIBRESIGN_PLAYWRIGHT_RUN_ID: runId },
 		stdout: 'pipe',
 		stderr: 'pipe',
 		wait: { stdout: /LibreSign Nextcloud container ready for Playwright/ },
@@ -47,7 +50,9 @@ export default defineConfig({
 	/* Opt out of parallel tests on CI. */
 	workers: isCI ? 1 : undefined,
 	/* Reporter to use. See https://playwright.dev/docs/test-reporters */
-	reporter: isCI ? (managedServer ? [['list'], ['github'], ['blob']] : [['list'], ['github']]) : 'list',
+	reporter: managedServer
+		? [['./playwright/infrastructure-reporter.mjs', { runId }], ['list'], ...(isCI ? [['github'], ['blob']] as const : [])]
+		: (isCI ? [['list'], ['github']] : 'list'),
 	/* Keep CI stable but allow fast-fail debugging locally via PLAYWRIGHT_FAST_FAIL=1. */
 	timeout: isDevelopmentFastFail ? 30000 : 60000,
 

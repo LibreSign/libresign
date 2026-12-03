@@ -13,6 +13,20 @@ export function assertNativeDocker(platform, info) {
 		|| info.SecurityOptions?.some((option) => option.split(',').includes('name=rootless'))) {
 		throw new Error('Managed Playwright requires rootful native Linux Docker; use an explicit PLAYWRIGHT_BASE_URL otherwise')
 	}
+	// Docker versions before 28 do not reliably isolate loopback-published ports.
+	const major = Number(/^(\d+)\./.exec(info.ServerVersion ?? '')?.[1])
+	if (!Number.isInteger(major) || major < 28) {
+		throw new Error('Managed Playwright requires Docker Engine 28 or newer for loopback isolation; use PLAYWRIGHT_BASE_URL otherwise')
+	}
+}
+
+// The shared Makefile uses some unquoted path expansions. Do not hand it
+// whitespace, shell metacharacters or Make substitutions.
+export function assertMakePath(path) {
+	if (!path.startsWith('/') || /[^A-Za-z0-9_./-]/.test(path)) {
+		throw new Error('Managed Playwright requires shell-safe checkout and TMPDIR paths: ' + path)
+	}
+	return path
 }
 
 // Keep the official readiness helper, but bound its otherwise unbounded

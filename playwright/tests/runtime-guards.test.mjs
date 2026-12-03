@@ -6,17 +6,31 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { test } from 'node:test'
-import { assertNativeDocker, assertOwnedContainer, nextcloudContainerOptions, waitForNextcloud } from '../runtime-guards.mjs'
+import { assertMakePath, assertNativeDocker, assertOwnedContainer, nextcloudContainerOptions, waitForNextcloud } from '../runtime-guards.mjs'
 import { managedPorts } from '../managed-ports.mjs'
 
 test('native rootful Docker is supported', () => {
-	assert.doesNotThrow(() => assertNativeDocker('linux', { SecurityOptions: ['name=seccomp,profile=builtin'] }))
+	assert.doesNotThrow(() => assertNativeDocker('linux', { ServerVersion: '28.0.0', SecurityOptions: ['name=seccomp,profile=builtin'] }))
 })
 
 test('rootless Docker and other platforms are rejected before startup', () => {
 	assert.throws(() => assertNativeDocker('linux', { SecurityOptions: ['name=rootless'] }), /PLAYWRIGHT_BASE_URL/)
 	assert.throws(() => assertNativeDocker('darwin', {}), /PLAYWRIGHT_BASE_URL/)
 	assert.throws(() => assertNativeDocker('linux', { OperatingSystem: 'Docker Desktop' }), /PLAYWRIGHT_BASE_URL/)
+})
+
+test('managed runtime requires a Docker version with loopback isolation', () => {
+	assert.doesNotThrow(() => assertNativeDocker('linux', { ServerVersion: '29.10.0' }))
+	for (const version of ['27.5.1', '', undefined]) {
+		assert.throws(() => assertNativeDocker('linux', { ServerVersion: version }), /Docker Engine 28/)
+	}
+})
+
+test('rejects unsafe packaging paths before invoking make', () => {
+	assert.equal(assertMakePath('/tmp/libresign-e2e-123'), '/tmp/libresign-e2e-123')
+	for (const path of ['/tmp/QA Runs', '/tmp/$(command)', '/tmp/;test', '/tmp/\nline', '/tmp/line\n', 'relative']) {
+		assert.throws(() => assertMakePath(path), /shell-safe/)
+	}
 })
 
 test('managed ports support defaults and separate local runs', () => {

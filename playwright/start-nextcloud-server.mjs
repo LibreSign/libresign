@@ -11,8 +11,8 @@ import { tmpdir } from 'node:os'
 import { posix, resolve } from 'node:path'
 import process from 'node:process'
 import { inspect, promisify } from 'node:util'
-import { prepareBinaryCache, restoreBinaryCache, saveBinaryCache } from './binary-cache.mjs'
-import { assertNativeDocker, assertOwnedContainer, nextcloudContainerOptions, waitForNextcloud } from './runtime-guards.mjs'
+import { prepareBinaryCache, publishCacheSnapshot, restoreBinaryCache, saveBinaryCache } from './binary-cache.mjs'
+import { assertMakePath, assertNativeDocker, assertOwnedContainer, nextcloudContainerOptions, waitForNextcloud } from './runtime-guards.mjs'
 import { managedPorts } from './managed-ports.mjs'
 import { acquireCheckoutLock, cleanupRuntime, runtimeLabels } from './runtime-cleanup.mjs'
 
@@ -180,7 +180,8 @@ async function configureLibreSign() {
 			downloads++
 		}
 	}
-	if (restored && downloads === 0) {
+	const reusedCache = restored && downloads === 0
+	if (reusedCache) {
 		process.stdout.write('Reused all LibreSign binary payloads without downloads\n')
 	} else {
 		// A partial invalidation generates a new development signing root.
@@ -190,7 +191,6 @@ async function configureLibreSign() {
 				await runOcc(['libresign:install', '--use-local-cert', '--' + tool], { verbose: true })
 			}
 		}
-		await saveBinaryCache(binaryCache, ownedContainer, controller.signal)
 	}
 	await runOcc([
 		'libresign:configure:openssl',
@@ -222,12 +222,17 @@ async function configureLibreSign() {
 	}
 	const { stdout: pdftkPath } = await runOcc(['config:app:get', 'libresign', 'pdftk_path'])
 	await runExec([javaPath, '-jar', pdftkPath.trim(), '--version'], { verbose: true })
+	return reusedCache || await publishCacheSnapshot(
+		() => saveBinaryCache(binaryCache, ownedContainer, controller.signal),
+		controller.signal,
+	)
 }
 
 // Use the existing packaging contract rather than mounting developer secrets,
 // Git metadata or unrelated build files into the test server.
 async function prepareAppSource() {
-	stagingDirectory = await mkdtemp(resolve(tmpdir(), 'libresign-e2e-'))
+	const temporaryRoot = assertMakePath(await realpath(tmpdir()))
+	stagingDirectory = await mkdtemp(resolve(temporaryRoot, 'libresign-e2e-'))
 	await chmod(stagingDirectory, 0o755)
 	const artifacts = resolve(stagingDirectory, 'artifacts')
 	const { stdout, stderr } = await execFileAsync('make', [
@@ -314,7 +319,7 @@ async function shutdown(exitCode) {
 		if (exitCode !== 0 && releaseCheckoutLock) {
 			await attempt(async () => {
 				await mkdir(logDirectory, { recursive: true })
-				await writeFile(resolve(logDirectory, 'infrastructure-failure'), String(exitCode))
+				await writeFile(resolve(logDirectory, 'infrastructure-failure'), process.env.LIBRESIGN_PLAYWRIGHT_RUN_ID ?? owner)
 			})
 		}
 		if (releaseCheckoutLock) {
@@ -347,7 +352,7 @@ try {
 	// Hold the checkout lock until cleanup is complete, including for direct
 	// launcher invocations. Recover interrupted runs before new resources.
 	releaseCheckoutLock = acquireCheckoutLock(resolve('playwright'))
-	checkout = createHash('sha256').update(await realpath('.')).digest('hex')
+	checkout = createHash('sha256').update(assertMakePath(await realpath('.'))).digest('hex')
 	ownershipLabel = runtimeLabels(checkout, owner)
 	await cleanupRuntime(docker, checkout)
 	controller.signal.throwIfAborted()
@@ -402,12 +407,14 @@ try {
 		'cp -R libresign-source/. apps-writable/libresign/',
 		'test -w apps-writable/libresign/appinfo',
 	].join('\n')])
-	await configureLibreSign()
+	const cacheAvailable = await configureLibreSign()
 	if (stopping) {
 		await shutdown(unexpectedExit ? 1 : 0)
 	}
-	await mkdir(logDirectory, { recursive: true })
-	await writeFile(resolve(logDirectory, 'binary-cache-validated'), 'validated\n')
+	if (cacheAvailable) {
+		await mkdir(logDirectory, { recursive: true })
+		await writeFile(resolve(logDirectory, 'binary-cache-validated'), 'validated\n')
+	}
 	controller.signal.throwIfAborted()
 	ready = true
 	process.stdout.write('Nextcloud startup and LibreSign configuration: ' + (Date.now() - startedAt) + ' ms\n')

@@ -21,7 +21,7 @@ type OcsPolicyResponse = {
 
 export type PolicyApiResult = {
 	httpStatus: number
-	statusCode: number
+	statusCode: number | undefined
 	message: string
 	data: Record<string, unknown>
 }
@@ -97,7 +97,7 @@ export async function policyRequest(
 
 	return {
 		httpStatus: response.status(),
-		statusCode: parsed.ocs?.meta?.statuscode ?? response.status(),
+		statusCode: parsed.ocs?.meta?.statuscode,
 		message: parsed.ocs?.meta?.message ?? '',
 		data: parsed.ocs?.data ?? {},
 	}

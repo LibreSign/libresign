@@ -8,7 +8,7 @@ import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { test } from 'node:test'
-import { binaryCacheProbe } from '../binary-cache.mjs'
+import { binaryCacheProbe, publishCacheSnapshot } from '../binary-cache.mjs'
 
 const required = ['complete', 'root.crt', 'install-x86_64-linux-java.json', 'install-x86_64-jsignpdf.json', 'install-x86_64-pdftk.json']
 const java = 'payload/linux/java/jdk-test-jre/bin/java'
@@ -105,4 +105,16 @@ test('rejects Java launcher without execute permission', async (t) => {
 	const directory = await fixture(t)
 	await chmod(join(directory, java), 0o644)
 	assert.equal(probe(directory), 1)
+})
+
+test('cache publication failure is optional, but cancellation is fatal', async () => {
+	const controller = new AbortController()
+	assert.equal(await publishCacheSnapshot(async () => {}, controller.signal), true)
+	assert.equal(await publishCacheSnapshot(async () => {
+		throw Error('disk full')
+	}, controller.signal), false)
+	controller.abort(new Error('cancelled'))
+	await assert.rejects(publishCacheSnapshot(async () => {
+		throw Error('copy interrupted')
+	}, controller.signal), /cancelled/)
 })
