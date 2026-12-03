@@ -5,11 +5,11 @@
 
 import { expect, test } from '@playwright/test'
 
-import { login } from '../support/nc-login'
-import { configureOpenSsl, setSystemPolicy } from '../support/nc-provisioning'
-import { ensureFilesHomeInitialized, uploadFileToFilesApp, waitForFilesAction } from '../support/nc-files'
-import { getSmallValidPdfBuffer } from '../support/pdf-fixtures'
-import { useRequestSignPolicyGuard } from '../support/system-policies'
+import { login } from '../support/nc-login.ts'
+import { configureOpenSsl, setSystemPolicy } from '../support/nc-provisioning.ts'
+import { ensureFilesHomeInitialized, uploadFileToFilesApp, waitForFilesAction } from '../support/nc-files.ts'
+import { getSmallValidPdfBuffer } from '../support/pdf-fixtures.ts'
+import { useRequestSignPolicyGuard } from '../support/system-policies.ts'
 import type { Page } from '@playwright/test'
 
 useRequestSignPolicyGuard()

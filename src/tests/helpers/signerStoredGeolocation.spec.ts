@@ -6,8 +6,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-	getStoredSignerGeolocation	} from '../../helpers/signerStoredGeolocation'
-import type {SignerWithStoredGeolocation} from '../../helpers/signerStoredGeolocation'
+	getStoredSignerGeolocation	} from '../../helpers/signerStoredGeolocation.ts'
+import type {SignerWithStoredGeolocation} from '../../helpers/signerStoredGeolocation.ts'
 
 describe('getStoredSignerGeolocation', () => {
 	it('keeps device and IP sources independent across signers', () => {

@@ -6,8 +6,8 @@
 import { test, expect } from '@playwright/test'
 import type {APIRequestContext, Locator, Page} from '@playwright/test'
 
-import { login } from '../support/nc-login'
-import { expandSettingsMenu } from '../support/nc-navigation'
+import { login } from '../support/nc-login.ts'
+import { expandSettingsMenu } from '../support/nc-navigation.ts'
 import {
 	configureOpenSsl,
 	deleteGroup,
@@ -15,7 +15,7 @@ import {
 	ensureGroupExists,
 	ensureUserExists,
 	ensureUserInGroup,
-} from '../support/nc-provisioning'
+} from '../support/nc-provisioning.ts'
 import {
 	clearUserPolicyPreference,
 	createAuthenticatedRequestContext,
@@ -24,8 +24,8 @@ import {
 	policyRequest,
 	restoreSystemPolicySnapshot,
 	setGroupPolicyEntry,
-	setSystemPolicyEntry	} from '../support/policy-api'
-import type {SystemPolicySnapshot} from '../support/policy-api'
+	setSystemPolicyEntry	} from '../support/policy-api.ts'
+import type {SystemPolicySnapshot} from '../support/policy-api.ts'
 
 const adminUser = 'admin'
 const adminPass = process.env.ADMIN_PASSWORD || 'admin'

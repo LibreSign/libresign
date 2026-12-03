@@ -6,7 +6,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import type { TranslationFunction, PluralTranslationFunction } from '../../test-types'
+import type { TranslationFunction, PluralTranslationFunction } from '../../test-types.ts'
 import type EnvelopeValidationVue from '../../../components/validation/EnvelopeValidation.vue'
 import type * as ViewerUtils from '../../../utils/viewer.js'
 

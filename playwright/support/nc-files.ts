@@ -6,7 +6,7 @@
 import { expect } from '@playwright/test'
 import type {APIRequestContext, Page} from '@playwright/test'
 
-import { getSmallValidPdfBuffer } from './pdf-fixtures'
+import { getSmallValidPdfBuffer } from './pdf-fixtures.ts'
 
 type RegisteredEntry = {
 	id?: string

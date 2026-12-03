@@ -153,7 +153,7 @@ describe('init.ts', () => {
 		mockStat.mockResolvedValue({ data: { filename: '/files/testuser/Documents/test.pdf' } })
 
 		// Import init.ts – all side-effects run here
-		await import('../init')
+		await import('../init.ts')
 	})
 
 	afterEach(() => {

@@ -14,8 +14,8 @@ import {
 	saveGroupPolicyCompound,
 	saveSystemPolicy,
 	saveSystemPolicyCompound,
-} from '../workbenchTestUtils'
-import { createRealPolicyWorkbenchState } from '../../../../../../views/Settings/PolicyWorkbench/useRealPolicyWorkbench'
+} from '../workbenchTestUtils.ts'
+import { createRealPolicyWorkbenchState } from '../../../../../../views/Settings/PolicyWorkbench/useRealPolicyWorkbench.ts'
 
 describe('expiration rules workbench', () => {
 	beforeEach(() => {

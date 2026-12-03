@@ -3,16 +3,16 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { EffectivePolicyState, EffectivePolicyValue } from '../../../../../types/index'
-import { canRenderPersonalPreferencePolicy } from '../../../../Preferences/personalPreferenceVisibility'
+import type { EffectivePolicyState, EffectivePolicyValue } from '../../../../../types/index.ts'
+import { canRenderPersonalPreferencePolicy } from '../../../../Preferences/personalPreferenceVisibility.ts'
 import type {
 	RealPolicyPersonalPreferenceBehavior,
 	RealPolicyPersonalPreferenceContext,
-} from '../realTypes'
+} from '../realTypes.ts'
 import {
 	normalizeSignatureStampDraftValue,
 	resolveCollectMetadataValue,
-} from './model'
+} from './model.ts'
 
 export const SIGNATURE_STAMP_POLICY_KEY = 'signature_stamp'
 export const COLLECT_METADATA_POLICY_KEY = 'collect_metadata'

@@ -62,6 +62,16 @@ export default [
 		},
 	},
 
+	{
+		name: 'libresign/sdk-generation-overrides',
+		files: ['tests/sdk-generation/**/*.ts'],
+		rules: {
+			// SDK evaluation scripts compile with `--module commonjs --moduleResolution node`
+			// without allowImportingTsExtensions and import generated files under build/.
+			'import-extensions/extensions': 'off',
+		},
+	},
+
 	/**
 	 * Remaining rules intentionally deferred with per-rule reasons (issue #8051 follow-ups).
 	 * Enable one rule at a time: remove it here, fix violations, commit separately.
@@ -90,10 +100,9 @@ export default [
 			'@stylistic/indent': 'off', // ~778 hits; tabs vs spaces migration
 			'@stylistic/no-tabs': 'off', // ~190 hits; tabs vs spaces migration
 
-			// Import sorting / extensions — large churn; needs dedicated PR
+			// Import sorting — large churn; needs dedicated PR
 			'perfectionist/sort-imports': 'off', // ~1216 hits
 			'perfectionist/sort-named-imports': 'off', // ~198 hits
-			'import-extensions/extensions': 'off', // ~558 hits
 
 			// Documentation debt
 			'jsdoc/require-jsdoc': 'off', // ~1144 hits; needs real docs not stubs

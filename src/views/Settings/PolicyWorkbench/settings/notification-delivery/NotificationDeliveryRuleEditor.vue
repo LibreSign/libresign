@@ -22,7 +22,7 @@
 import { computed } from 'vue'
 import { t } from '@nextcloud/l10n'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-import type { EffectivePolicyValue } from '../../../../../types/index'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 
 const props = defineProps<{ modelValue: EffectivePolicyValue }>()
 const emit = defineEmits<{ 'update:modelValue': [value: EffectivePolicyValue] }>()

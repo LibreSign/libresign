@@ -6,8 +6,8 @@
 import { expect, test } from '@playwright/test'
 import type {Page} from '@playwright/test'
 
-import { login } from '../support/nc-login'
-import { setUserLanguage } from '../support/nc-provisioning'
+import { login } from '../support/nc-login.ts'
+import { setUserLanguage } from '../support/nc-provisioning.ts'
 
 test.describe.configure({ mode: 'serial', retries: 0, timeout: 90000 })
 

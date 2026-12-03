@@ -33,7 +33,7 @@ vi.mock('@libresign/pdf-elements', () => ({
 }))
 
 import SignatureFooterRuleEditor from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-footer/SignatureFooterRuleEditor.vue'
-import type { EffectivePolicyValue } from '../../../../../../types/index'
+import type { EffectivePolicyValue } from '../../../../../../types/index.ts'
 
 describe('SignatureFooterRuleEditor.vue', () => {
 	beforeEach(() => {

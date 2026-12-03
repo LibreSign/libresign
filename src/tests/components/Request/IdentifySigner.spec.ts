@@ -9,7 +9,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import IdentifySigner from '../../../components/Request/IdentifySigner.vue'
 import type { useFilesStore } from '../../../store/files.js'
-import type { IdentifyAccountRecord } from '../../../types'
+import type { IdentifyAccountRecord } from '../../../types/index.ts'
 
 const signerSelectStub = {
 	name: 'SignerSelect',

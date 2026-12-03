@@ -22,10 +22,10 @@ import { computed } from 'vue'
 
 import DeviceReportedLocation from './DeviceReportedLocation.vue'
 import IpBasedApproximateLocation from './IpBasedApproximateLocation.vue'
-import { formatDeviceReportedCoordinates } from '../../helpers/signerGeolocation'
-import type {DeviceReportedLocation as DeviceReportedLocationData} from '../../helpers/signerGeolocation'
-import { hasIpGeolocationEvidence } from '../../helpers/signerIpGeolocation'
-import type {SignerIpGeolocationEvidence} from '../../helpers/signerIpGeolocation'
+import { formatDeviceReportedCoordinates } from '../../helpers/signerGeolocation.ts'
+import type {DeviceReportedLocation as DeviceReportedLocationData} from '../../helpers/signerGeolocation.ts'
+import { hasIpGeolocationEvidence } from '../../helpers/signerIpGeolocation.ts'
+import type {SignerIpGeolocationEvidence} from '../../helpers/signerIpGeolocation.ts'
 
 defineOptions({
 	name: 'SignerGeolocationEvidence',

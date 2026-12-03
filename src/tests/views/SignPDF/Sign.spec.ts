@@ -10,7 +10,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { useSignMethodsStore } from '../../../store/signMethods.js'
 import type { useSignStore } from '../../../store/sign.js'
 import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../../constants.js'
-import type * as SignerGeolocationModule from '../../../helpers/signerGeolocation'
+import type * as SignerGeolocationModule from '../../../helpers/signerGeolocation.ts'
 import type * as SignComponentModule from '../../../views/SignPDF/_partials/Sign.vue'
 
 type TokenMethodKey = 'smsToken' | 'whatsappToken' | 'signalToken' | 'telegramToken' | 'xmppToken'
@@ -2108,7 +2108,7 @@ describe('Sign.vue - required device geolocation', () => {
 		})
 
 		const SignComponent = await import('../../../views/SignPDF/_partials/Sign.vue')
-		const geolocationHelper = await import('../../../helpers/signerGeolocation')
+		const geolocationHelper = await import('../../../helpers/signerGeolocation.ts')
 		const { useSignStore } = await import('../../../store/sign.js')
 		const { useSignMethodsStore: useSignMethodsStoreModule } = await import('../../../store/signMethods.js')
 
@@ -2297,7 +2297,7 @@ describe('Sign.vue - required device geolocation', () => {
 		})
 
 		const SignComponent = await import('../../../views/SignPDF/_partials/Sign.vue')
-		const geolocationHelper = await import('../../../helpers/signerGeolocation')
+		const geolocationHelper = await import('../../../helpers/signerGeolocation.ts')
 		const { useSignStore } = await import('../../../store/sign.js')
 
 		const signStore = useSignStore()
@@ -2339,7 +2339,7 @@ describe('Sign.vue - required device geolocation', () => {
 		})
 
 		const SignComponent = await import('../../../views/SignPDF/_partials/Sign.vue')
-		const geolocationHelper = await import('../../../helpers/signerGeolocation')
+		const geolocationHelper = await import('../../../helpers/signerGeolocation.ts')
 		const { useSignStore } = await import('../../../store/sign.js')
 
 		const signStore = useSignStore()

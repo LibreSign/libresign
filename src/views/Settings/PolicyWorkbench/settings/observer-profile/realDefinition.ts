@@ -5,8 +5,8 @@
 
 import { t } from '@nextcloud/l10n'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { EffectivePolicyState, RealPolicySettingDefinition } from '../realTypes'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { EffectivePolicyState, RealPolicySettingDefinition } from '../realTypes.ts'
 import ObserverProfileRuleEditor from './ObserverProfileRuleEditor.vue'
 
 function resolveObserverProfile(value: EffectivePolicyValue): boolean | null {

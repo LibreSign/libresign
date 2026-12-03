@@ -7,7 +7,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockedFunction } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import axios from '@nextcloud/axios'
-import { generateOCSResponse } from '../test-helpers'
+import { generateOCSResponse } from '../test-helpers.ts'
 import type { useConfigureCheckStore as UseConfigureCheckStoreFn } from '../../store/configureCheck.js'
 
 type AxiosMock = {

@@ -53,8 +53,8 @@ import { addCurrentAccountAsSigner } from '../../services/selfSigning.ts'
 import type {
 	EditableFileSettingsDraft,
 	FileListItemRecord,
-} from '../../types/index'
-import type { EffectivePolicyValue } from '../../types/index'
+} from '../../types/index.ts'
+import type { EffectivePolicyValue } from '../../types/index.ts'
 
 defineOptions({
 	name: 'AppFilesTab',

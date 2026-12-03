@@ -72,12 +72,12 @@ import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwit
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 import {
 	durationToSeconds,
 	normalizeRequestExpirationDraftValue,
-	secondsToDuration } from './model'
-import type {RequestExpirationDraftValue, TimeUnit} from './model'
+	secondsToDuration } from './model.ts'
+import type {RequestExpirationDraftValue, TimeUnit} from './model.ts'
 
 defineOptions({
 	name: 'RequestExpirationRuleEditor',

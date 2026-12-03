@@ -8,7 +8,7 @@ import { createPinia } from 'pinia'
 import { translate as t, translatePlural as n } from '@nextcloud/l10n'
 
 import App from './App.vue'
-import router from './router/router'
+import router from './router/router.ts'
 
 if (window.OCA && !window.OCA.LibreSign) {
 	Object.assign(window.OCA, { LibreSign: {} })

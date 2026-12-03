@@ -5,16 +5,16 @@
 
 import { expect, test } from '@playwright/test'
 
-import { login } from '../support/nc-login'
+import { login } from '../support/nc-login.ts'
 import {
 	createAuthenticatedRequestContext,
 	getEffectivePolicy,
 	getSystemPolicySnapshot,
 	policyRequest,
 	restoreSystemPolicySnapshot,
-	setSystemPolicyEntry	} from '../support/policy-api'
+	setSystemPolicyEntry	} from '../support/policy-api.ts'
 import type { Page } from '@playwright/test'
-import type {SystemPolicySnapshot} from '../support/policy-api'
+import type {SystemPolicySnapshot} from '../support/policy-api.ts'
 
 const adminUser = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
 const adminPassword = process.env.NEXTCLOUD_ADMIN_PASSWORD ?? 'admin'

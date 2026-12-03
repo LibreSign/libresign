@@ -68,14 +68,14 @@ import { t } from '@nextcloud/l10n'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { WorkerTypeValue } from './model'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { WorkerTypeValue } from './model.ts'
 import {
 	getDefaultWorkerConfig,
 	normalizeWorkerConfig,
 	resolveParallelWorkers,
 	serializeWorkerConfig,
-} from './model'
+} from './model.ts'
 
 defineOptions({
 	name: 'WorkerConfigRuleEditor',
