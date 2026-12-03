@@ -206,46 +206,22 @@ jobs:
     # but never substitute an old report for a shard that was rerun.
     - name: Select latest report per shard
       id: report-ids
-      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      uses: LibreCodeCoop/.github/actions/select-playwright-reports@4a889aae89b1a0c13d7926ce32da654e4bcfdc5b # source pinned
       with:
-        result-encoding: string
-        script: |
-          const run = { ...context.repo, run_id: context.runId, per_page: 100 }
-          const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, { ...run, filter: 'all' })
-          const latest = new Map()
-          for (const job of jobs) {
-            const match = /^Playwright tests (\d+) \/ (\d+)$/.exec(job.name)
-            if (!match) continue
-            if (!Number.isInteger(job.run_attempt)) throw new Error('Missing shard attempt')
-            const shard = match[1]
-            if (job.run_attempt > (latest.get(shard) ?? 0)) latest.set(shard, job.run_attempt)
-          }
-          const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, run)
-          const byName = new Map(artifacts.filter(artifact => !artifact.expired).map(artifact => [artifact.name, artifact.id]))
-          const ids = []
-          for (const [shard, attempt] of latest) {
-            const id = byName.get('blob-report-' + shard + '-attempt-' + attempt)
-            if (id === undefined) {
-              core.warning('Missing report for shard ' + shard + ', attempt ' + attempt)
-            } else {
-              ids.push(id)
-            }
-          }
-          if (latest.size === 0) core.warning('No Playwright shard jobs found')
-          return ids.join(',')
+        github-token: ${{ github.token }}
 
     - name: Download blob reports from GitHub Actions Artifacts
-      if: steps.report-ids.outputs.result != ''
+      if: steps.report-ids.outputs.artifact-ids != ''
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
-        artifact-ids: ${{ steps.report-ids.outputs.result }}
+        artifact-ids: ${{ steps.report-ids.outputs.artifact-ids }}
         github-token: ${{ github.token }}
         path: all-blob-reports
         merge-multiple: true
 
     - name: Merge into HTML Report
       id: merge
-      if: steps.report-ids.outputs.result != '' && hashFiles('all-blob-reports/*.zip') != ''
+      if: steps.report-ids.outputs.artifact-ids != '' && hashFiles('all-blob-reports/*.zip') != ''
       run: npx playwright merge-reports --config playwright/merge.config.ts --reporter html,github ./all-blob-reports
 
     - name: Upload HTML report
