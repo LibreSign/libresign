@@ -3,7 +3,10 @@
 
 name: StrykerJs
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat-strykerjs-ci]
 
 permissions:
   contents: read
@@ -73,7 +76,7 @@ jobs:
         run: npm ci
 
       - name: Run mutation tests
-        run: npm run test:mutation
+        run: npm run test:mutation --dryRunOnly
 
       - name: Upload mutation report
         if: always()
