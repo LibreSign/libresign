@@ -21,6 +21,8 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\PreparedExternalSig
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureAlgorithm;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureEncoding;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningInputType;
+use OCA\Libresign\Vendor\Symfony\Component\Process\InputStream;
+use OCA\Libresign\Vendor\Symfony\Component\Process\Process;
 use OCP\IDBConnection;
 use OCP\Security\ICrypto;
 use OCP\Server;
@@ -206,6 +208,10 @@ final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 			file_put_contents($script, <<<'PHP'
 <?php
 declare(strict_types=1);
+define('PHPUNIT_RUN', 1);
+if ($argv[4] !== '') {
+	define('PHPUNIT_CONFIG_DIR', $argv[4]);
+}
 require $argv[1] . '/lib/base.php';
 \OCP\Server::get(\OCP\App\IAppManager::class)->loadApp('libresign');
 $gate = new class(\OCP\Server::get(\OCP\IAppConfig::class)) extends \OCA\Libresign\Service\ExperimentalFeaturesService {
@@ -220,15 +226,9 @@ $store = new \OCA\Libresign\Service\Signing\External\SessionStore(
 $prepared = $store->resume($argv[2], 'synthetic-user', 'file-123-etag-456', 'synthetic-source-pdf', file_get_contents($argv[3]));
 echo hash('sha256', $prepared->upstream->state);
 PHP);
-			$root = dirname(__DIR__, 8);
-			$command = implode(' ', array_map('escapeshellarg', [
-				PHP_BINARY, $script, $root, (string)$row['id'], $certificateFile,
-			]));
-			$output = [];
-			$exitCode = -1;
-			exec($command . ' 2>&1', $output, $exitCode);
-			$this->assertSame(0, $exitCode, implode("\n", $output));
-			$this->assertSame(hash('sha256', $this->prepared('synthetic-source-pdf')->upstream->state), trim(implode("\n", $output)));
+			$worker = $this->sessionWorker($script, (string)$row['id'], $certificateFile);
+			$this->assertSame(0, $worker->run(), $worker->getErrorOutput());
+			$this->assertSame(hash('sha256', $this->prepared('synthetic-source-pdf')->upstream->state), trim($worker->getOutput()));
 		} finally {
 			@unlink($script);
 			@unlink($certificateFile);
@@ -247,12 +247,15 @@ PHP);
 		$certificateFile = tempnam(sys_get_temp_dir(), 'ls-cert-');
 		self::assertIsString($script);
 		self::assertIsString($certificateFile);
-		$processes = [];
 		try {
 			file_put_contents($certificateFile, $this->certificate);
 			file_put_contents($script, <<<'PHP'
 <?php
 declare(strict_types=1);
+define('PHPUNIT_RUN', 1);
+if ($argv[4] !== '') {
+	define('PHPUNIT_CONFIG_DIR', $argv[4]);
+}
 require $argv[1] . '/lib/base.php';
 \OCP\Server::get(\OCP\App\IAppManager::class)->loadApp('libresign');
 $gate = new class(\OCP\Server::get(\OCP\IAppConfig::class)) extends \OCA\Libresign\Service\ExperimentalFeaturesService {
@@ -277,49 +280,59 @@ try {
 	echo "REJECTED\n";
 }
 PHP);
-			$command = implode(' ', array_map('escapeshellarg', [
-				PHP_BINARY, $script, dirname(__DIR__, 8), (string)$row['id'], $certificateFile,
-			]));
-			for ($n = 0; $n < 2; $n++) {
-				$descriptor = [
-					0 => ['pipe', 'r'],
-					1 => ['pipe', 'w'],
-					2 => ['pipe', 'w'],
-				];
-				$process = proc_open($command, $descriptor, $pipes);
-				$this->assertIsResource($process);
-				$processes[] = [$process, $pipes];
-			}
-			foreach ($processes as [, $pipes]) {
-				$this->assertSame("READY\n", fgets($pipes[1]));
-			}
-			foreach ($processes as [, $pipes]) {
-				fwrite($pipes[0], "GO\n");
-				fclose($pipes[0]);
-			}
-			$outcomes = [];
-			foreach ($processes as [$process, $pipes]) {
-				$outcomes[] = trim((string)stream_get_contents($pipes[1]));
-				fclose($pipes[1]);
-				$error = stream_get_contents($pipes[2]);
-				fclose($pipes[2]);
-				$this->assertSame(0, proc_close($process), $error);
-			}
-			$processes = [];
+			$outcomes = $this->raceWorkers($script, (string)$row['id'], $certificateFile);
 			$this->assertCount(1, array_filter($outcomes, static fn (string $outcome): bool => $outcome === 'CLAIMED'));
 			$this->assertSame('signing_pending', $this->sessions->get((string)$row['id'], 'synthetic-user')['status']);
 		} finally {
-			foreach ($processes as [$process, $pipes]) {
-				foreach ($pipes as $pipe) {
-					if (is_resource($pipe)) {
-						fclose($pipe);
-					}
-				}
-				proc_terminate($process);
-				proc_close($process);
-			}
 			@unlink($script);
 			@unlink($certificateFile);
+		}
+	}
+
+	/** Start workers with the same configuration as the PHPUnit bootstrap. */
+	private function sessionWorker(string $script, string $id, string $certificate, ?InputStream $input = null): Process {
+		return new Process([
+			PHP_BINARY, $script, dirname(__DIR__, 8), $id, $certificate,
+			defined('PHPUNIT_CONFIG_DIR') ? (string)constant('PHPUNIT_CONFIG_DIR') : '',
+		], null, null, $input, 60);
+	}
+
+	/** @return list<string> */
+	private function raceWorkers(string $script, string $id, string $certificate): array {
+		$workers = [];
+		try {
+			for ($i = 0; $i < 2; $i++) {
+				$input = new InputStream();
+				$worker = $this->sessionWorker($script, $id, $certificate, $input);
+				$workers[] = [$worker, $input];
+				$worker->start();
+			}
+			foreach ($workers as [$worker]) {
+				$ready = '';
+				$this->assertTrue($worker->waitUntil(static function (string $type, string $output) use (&$ready): bool {
+					if ($type === Process::OUT) {
+						$ready .= $output;
+					}
+					return str_contains($ready, "READY\n");
+				}), $worker->getErrorOutput());
+				$this->assertSame("READY\n", $worker->getOutput());
+			}
+			foreach ($workers as [, $input]) {
+				$input->write("GO\n");
+				$input->close();
+			}
+			$outcomes = [];
+			foreach ($workers as [$worker]) {
+				$exitCode = $worker->wait();
+				$this->assertSame(0, $exitCode, $worker->getErrorOutput());
+				$outcomes[] = trim(substr($worker->getOutput(), strlen("READY\n")));
+			}
+			return $outcomes;
+		} finally {
+			foreach ($workers as [$worker, $input]) {
+				$input->close();
+				$worker->stop(0);
+			}
 		}
 	}
 
@@ -449,12 +462,15 @@ PHP);
 		$certFile = tempnam(sys_get_temp_dir(), 'ls-cert-');
 		self::assertIsString($script);
 		self::assertIsString($certFile);
-		$processes = [];
 		try {
 			file_put_contents($certFile, $this->certificate);
 			file_put_contents($script, <<<'PHP'
 <?php
 declare(strict_types=1);
+define('PHPUNIT_RUN', 1);
+if ($argv[4] !== '') {
+	define('PHPUNIT_CONFIG_DIR', $argv[4]);
+}
 require $argv[1] . '/lib/base.php';
 \OCP\Server::get(\OCP\App\IAppManager::class)->loadApp('libresign');
 $gate = new class(\OCP\Server::get(\OCP\IAppConfig::class)) extends \OCA\Libresign\Service\ExperimentalFeaturesService {
@@ -495,29 +511,7 @@ try {
 	echo "REJECTED\n";
 }
 PHP);
-			$command = implode(' ', array_map('escapeshellarg', [PHP_BINARY, $script,
-				dirname(__DIR__, 8), $integration->id, $certFile]));
-			for ($n = 0; $n < 2; $n++) {
-				$p = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-				self::assertIsResource($p);
-				$processes[] = [$p, $pipes];
-			}
-			foreach ($processes as [, $pipes]) {
-				self::assertSame("READY\n", fgets($pipes[1]));
-			}
-			foreach ($processes as [, $pipes]) {
-				fwrite($pipes[0], "GO\n");
-				fclose($pipes[0]);
-			}
-			$outcomes = [];
-			foreach ($processes as [$p, $pipes]) {
-				$outcomes[] = trim((string)stream_get_contents($pipes[1]));
-				fclose($pipes[1]);
-				$stderr = (string)stream_get_contents($pipes[2]);
-				fclose($pipes[2]);
-				self::assertSame(0, proc_close($p), $stderr);
-			}
-			$processes = [];
+			$outcomes = $this->raceWorkers($script, $integration->id, $certFile);
 			$successes = array_values(array_filter($outcomes, static fn (string $v): bool => str_starts_with($v, 'OK:')));
 			self::assertNotEmpty($successes, 'At least one worker must create or read the session');
 			self::assertCount(1, array_unique(array_map(static fn (string $v): string => substr($v, 3), $successes)));
@@ -530,15 +524,6 @@ PHP);
 				->executeQuery()->fetchOne();
 			self::assertSame(1, (int)$count);
 		} finally {
-			foreach ($processes as [$p, $pipes]) {
-				foreach ($pipes as $pipe) {
-					if (is_resource($pipe)) {
-						fclose($pipe);
-					}
-				}
-				proc_terminate($p);
-				proc_close($p);
-			}
 			@unlink($script);
 			@unlink($certFile);
 		}

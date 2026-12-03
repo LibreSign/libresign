@@ -569,6 +569,14 @@ final class SessionStore {
 		$this->atomic(function () use ($row, $expectedRevision, $actorId, $id, $operationId): void {
 			$this->integrations->lockIntegrationRow((string)$row['integration_id'], (int)$row['integration_revision']);
 			$this->assertIntegration((string)$row['integration_id'], (int)$row['integration_revision']);
+			// Take the session write lock before sampling expiry. The guarded
+			// update cannot then wait past the deadline on another session writer.
+			$qb = $this->db->getQueryBuilder();
+			$qb->update(self::TABLE)
+				->set('revision', $qb->createFunction('revision'))
+				->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+				->andWhere($qb->expr()->eq('actor_id', $qb->createNamedParameter($actorId)))
+				->executeStatement();
 			$this->assertRevisionAndBump($row, $expectedRevision, $actorId, SessionState::SIGNING_PENDING, requireUnexpired: true);
 			$qb = $this->db->getQueryBuilder();
 			$qb->insert(self::ATTEMPT_TABLE)->values([
