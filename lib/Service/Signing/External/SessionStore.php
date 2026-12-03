@@ -623,10 +623,25 @@ final class SessionStore {
 	 */
 	public function recordReservedSignature(SubmissionReservation $reservation, #[\SensitiveParameter] string $signature): void {
 		$encrypted = $this->encryptSignature($signature);
-		$this->atomic(function () use ($reservation, $encrypted): void {
+		$this->atomic(function () use ($reservation, $encrypted, $signature): void {
 			$row = $this->load($reservation->sessionId, $reservation->actorId);
 			$state = SessionState::from((string)$row['status']);
 			$revision = (int)$row['revision'];
+			if (in_array($state, [SessionState::SIGNATURE_RECEIVED, SessionState::COMPLETING], true)
+				&& $revision > $reservation->revision) {
+				// A previous commit may have succeeded without its acknowledgement.
+				// Accept only the original receipt and exactly the stored signature.
+				$qb = $this->db->getQueryBuilder();
+				$operation = $qb->select('operation_id')->from(self::ATTEMPT_TABLE)
+					->where($qb->expr()->eq('session_id', $qb->createNamedParameter($reservation->sessionId)))
+					->andWhere($qb->expr()->eq('status', $qb->createNamedParameter('received')))
+					->executeQuery()->fetchOne();
+				if (!is_string($operation) || !hash_equals($operation, $reservation->operationId)
+					|| !hash_equals($this->decodeStoredSignature($row), $signature)) {
+					throw new ExternalSigningRevisionConflictException('Stored signing result does not match the reservation');
+				}
+				return;
+			}
 			if ($state === SessionState::SIGNING_PENDING && $revision === $reservation->revision) {
 				$attemptStatus = 'reserved';
 			} elseif ($state === SessionState::UNCERTAIN && $revision > $reservation->revision) {
@@ -790,7 +805,15 @@ final class SessionStore {
 		if (!in_array($row['status'], [
 			SessionState::SIGNATURE_RECEIVED->value,
 			SessionState::COMPLETING->value,
-		], true) || !is_string($row['signature_enc']) || $row['signature_enc'] === '') {
+		], true)) {
+			throw new \DomainException('No authenticated external signature available');
+		}
+		return $this->decodeStoredSignature($row);
+	}
+
+	/** @param array<string, mixed> $row */
+	private function decodeStoredSignature(array $row): string {
+		if (!is_string($row['signature_enc']) || $row['signature_enc'] === '') {
 			throw new \DomainException('No authenticated external signature available');
 		}
 		$signature = base64_decode($this->unprotect($row['signature_enc']), true);

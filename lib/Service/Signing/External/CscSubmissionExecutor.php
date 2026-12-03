@@ -15,6 +15,7 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayl
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\RemoteSigningOutcomeUnknownException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\SignerException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
+use OCP\DB\Exception as DatabaseException;
 
 /** Invoke a reserved CSC operation once and persist its outcome before publication. */
 final class CscSubmissionExecutor {
@@ -44,12 +45,23 @@ final class CscSubmissionExecutor {
 			// An unexpected implementation failure is not proof of non-submission.
 			$this->recordFailure($reservation, SubmissionFailure::UNCERTAIN, $e);
 		}
-		try {
-			$this->sessions->recordReservedSignature($reservation, $signature->bytes);
-		} catch (\Throwable $e) {
-			// The provider did sign. Failure to persist its result must not
-			// be treated as evidence that the private-key call can be replayed.
-			throw new ExternalSigningOutcomeUncertainException('CSC result could not be durably recorded', 0, $e);
+		// Retry only settlement of the existing receipt, never the provider.
+		// Database errors (including an ambiguous commit) are safe to retry
+		// because settlement verifies the operation and exact signature bytes.
+		for ($attempt = 1; ; $attempt++) {
+			try {
+				$this->sessions->recordReservedSignature($reservation, $signature->bytes);
+				return;
+			} catch (DatabaseException $e) {
+				if ($attempt < 3) {
+					usleep(50_000 * $attempt);
+					continue;
+				}
+				throw new ExternalSigningOutcomeUncertainException('CSC result could not be durably recorded', 0, $e);
+			} catch (\Throwable $e) {
+				// Programming errors and conflicting receipts are not retryable.
+				throw new ExternalSigningOutcomeUncertainException('CSC result could not be durably recorded', 0, $e);
+			}
 		}
 	}
 

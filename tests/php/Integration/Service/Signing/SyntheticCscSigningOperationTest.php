@@ -908,6 +908,67 @@ final class SyntheticCscSigningOperationTest extends \OCA\Libresign\Tests\Integr
 		self::assertSame('rejected', $this->sessions->get((string)$session['id'], self::ACTOR)['status']);
 	}
 
+	/** @return array<string, array{string}> */
+	public static function settlementFailures(): array {
+		return [
+			'initial read failed' => ['read'],
+			'commit acknowledgement lost' => ['commit'],
+			'persistent read failure' => ['persistent'],
+		];
+	}
+
+	#[DataProvider('settlementFailures')]
+	public function testRetriesOnlySettlementAfterProviderReturnsSignature(string $failure): void {
+		[$pem, $key] = $this->certificate();
+		$submissions = 0;
+		$armed = false;
+		$failures = 0;
+		$db = $this->createMock(IDBConnection::class);
+		$db->method('getQueryBuilder')->willReturnCallback(function () use (&$armed, &$failures, $failure) {
+			if ($armed && ($failure === 'persistent' || ($failure === 'read' && $failures === 0))) {
+				$failures++;
+				throw new \OCP\DB\Exception('Synthetic settlement read failure');
+			}
+			return $this->db->getQueryBuilder();
+		});
+		$db->method('beginTransaction')->willReturnCallback(fn () => $this->db->beginTransaction());
+		$db->method('commit')->willReturnCallback(function () use (&$armed, &$failures, $failure): void {
+			$this->db->commit();
+			if ($armed && $failure === 'commit' && $failures === 0) {
+				$failures++;
+				throw new \OCP\DB\Exception('Synthetic lost commit acknowledgement');
+			}
+		});
+		$db->method('rollBack')->willReturnCallback(function (): void {
+			if ($this->db->inTransaction()) {
+				$this->db->rollBack();
+			}
+		});
+		$features = $this->createMock(ExperimentalFeaturesService::class);
+		$features->method('isEnabled')->willReturn(true);
+		$faultyStore = new SessionStore($db, Server::get(ICrypto::class), $features, $this->integrations);
+		$workflow = new SyntheticCscSigningOperation($this->pdfSigning, $this->sessions,
+			Server::get(SessionLock::class), new CscSubmissionExecutor($faultyStore));
+		$lab = $this->laboratory($pem, $key, $submissions, afterSign: static function () use (&$armed): void {
+			$armed = true;
+		});
+		$integration = $this->integration();
+		$pdf = $this->pdf();
+		$session = $this->prepare($lab, $integration, $this->context($pdf, $pem));
+		try {
+			$result = $workflow->sign($lab, $integration, (string)$session['id'],
+				self::REQUEST_ID, self::ACTOR, 'pdf-etag-original', $pdf);
+			self::assertNotSame('persistent', $failure);
+			self::assertSame('completing', $result['session']['status']);
+			self::assertSame('received', $this->sessions->inspectForOperator((string)$session['id'])['attemptStatus']);
+		} catch (\OCA\Libresign\Exception\ExternalSigningOutcomeUncertainException $e) {
+			self::assertSame('persistent', $failure, $e->getMessage());
+			self::assertSame('signing_pending', $this->sessions->get((string)$session['id'], self::ACTOR)['status']);
+		}
+		self::assertSame(1, $submissions, 'Retrying persistence must never resubmit signHash');
+		self::assertSame($failure === 'persistent' ? 3 : 1, $failures);
+	}
+
 	public function testDisableDuringInFlightSigningPreservesReturnedResult(): void {
 		[$pem, $key] = $this->certificate();
 		$submissions = 0;

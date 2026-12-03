@@ -276,12 +276,21 @@ try {
 	$store->claimSigning($id, 'synthetic-user', (int)$current['revision'],
 		'file-123-etag-456', 'synthetic-source-pdf', file_get_contents($argv[3]));
 	echo "CLAIMED\n";
-} catch (\Throwable) {
-	echo "REJECTED\n";
+} catch (\OCA\Libresign\Exception\ExternalSigningRevisionConflictException) {
+	echo "CONFLICT\n";
+} catch (\OCP\DB\Exception $e) {
+	$db = \OCP\Server::get(\OCP\IDBConnection::class);
+	if (in_array($e->getReason(), [\OCP\DB\Exception::REASON_DEADLOCK, \OCP\DB\Exception::REASON_LOCK_WAIT_TIMEOUT], true)
+		|| ($db->getDatabaseProvider() === 'sqlite' && str_contains(strtolower($e->getMessage()), 'database is locked'))) {
+		echo "CONTENTION\n";
+	} else {
+		throw $e;
+	}
 }
 PHP);
 			$outcomes = $this->raceWorkers($script, (string)$row['id'], $certificateFile);
 			$this->assertCount(1, array_filter($outcomes, static fn (string $outcome): bool => $outcome === 'CLAIMED'));
+			$this->assertCount(1, array_filter($outcomes, static fn (string $outcome): bool => in_array($outcome, ['CONFLICT', 'CONTENTION'], true)));
 			$this->assertSame('signing_pending', $this->sessions->get((string)$row['id'], 'synthetic-user')['status']);
 		} finally {
 			@unlink($script);
@@ -308,13 +317,12 @@ PHP);
 				$worker->start();
 			}
 			foreach ($workers as [$worker]) {
-				$ready = '';
-				$this->assertTrue($worker->waitUntil(static function (string $type, string $output) use (&$ready): bool {
-					if ($type === Process::OUT) {
-						$ready .= $output;
-					}
-					return str_contains($ready, "READY\n");
-				}), $worker->getErrorOutput());
+				// start() may already have buffered the marker. Poll the complete
+				// output rather than relying on the timing of a callback.
+				while (!str_contains($worker->getOutput(), "READY\n") && $worker->isRunning()) {
+					$worker->checkTimeout();
+					usleep(10_000);
+				}
 				$this->assertSame("READY\n", $worker->getOutput());
 			}
 			foreach ($workers as [, $input]) {
@@ -507,13 +515,22 @@ try {
 		'parallel-credential', $cert, 'parallel-document-revision', $pdf,
 		$prepared, new \DateTimeImmutable('+1 hour'));
 	echo 'OK:' . $r['id'] . "\n";
-} catch (\Throwable) {
-	echo "REJECTED\n";
+} catch (\OCA\Libresign\Exception\ExternalSigningRevisionConflictException) {
+	echo "CONFLICT\n";
+} catch (\OCP\DB\Exception $e) {
+	$db = \OCP\Server::get(\OCP\IDBConnection::class);
+	if (in_array($e->getReason(), [\OCP\DB\Exception::REASON_DEADLOCK, \OCP\DB\Exception::REASON_LOCK_WAIT_TIMEOUT], true)
+		|| ($db->getDatabaseProvider() === 'sqlite' && str_contains(strtolower($e->getMessage()), 'database is locked'))) {
+		echo "CONTENTION\n";
+	} else {
+		throw $e;
+	}
 }
 PHP);
 			$outcomes = $this->raceWorkers($script, $integration->id, $certFile);
 			$successes = array_values(array_filter($outcomes, static fn (string $v): bool => str_starts_with($v, 'OK:')));
 			self::assertNotEmpty($successes, 'At least one worker must create or read the session');
+			self::assertCount(2, array_filter($outcomes, static fn (string $v): bool => str_starts_with($v, 'OK:') || $v === 'CONTENTION'));
 			self::assertCount(1, array_unique(array_map(static fn (string $v): string => substr($v, 3), $successes)));
 			$publicId = substr($successes[0], 3);
 			$this->createdSessions[] = $publicId;
@@ -655,10 +672,23 @@ PHP);
 			self::assertStringContainsString('not enabled', $e->getMessage());
 		}
 		$this->sessions->recordReservedSignature($reservation, 'synthetic-signature');
+		$this->sessions->recordReservedSignature($reservation, 'synthetic-signature');
 		$after = $this->sessions->inspectForOperator($reservation->sessionId);
 		self::assertSame('signature_received', $after['status']);
 		self::assertSame('received', $after['attemptStatus']);
 		self::assertSame($before['operationId'], $after['operationId']);
+		self::assertSame($before['revision'] + 1, $after['revision']);
+		foreach ([
+			[$invalid, 'synthetic-signature'],
+			[$reservation, 'different-signature'],
+		] as [$receipt, $bytes]) {
+			try {
+				$this->sessions->recordReservedSignature($receipt, $bytes);
+				self::fail('A mismatched receipt or signature must not be accepted as an idempotent retry');
+			} catch (\OCA\Libresign\Exception\ExternalSigningRevisionConflictException) {
+				self::assertSame($after, $this->sessions->inspectForOperator($reservation->sessionId));
+			}
+		}
 		$this->enabled = true;
 		self::assertSame('synthetic-signature', $this->sessions->readSignature($reservation->sessionId, $reservation->actorId));
 	}
@@ -988,6 +1018,10 @@ PHP);
 		$this->assertSame(['sad' => 'synthetic-sensitive-value'], $this->sessions->readContinuation((string)$row['id'], 'synthetic-user'));
 		$row = $this->advance($row, SessionState::REJECTED);
 		$this->assertSame('rejected', $row['status']);
+		$qb = $this->db->getQueryBuilder();
+		self::assertSame('', $qb->select('secrets_enc')->from('libresign_ext_sign_private')
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($row['id'])))
+			->executeQuery()->fetchOne());
 		$this->expectException(\DomainException::class);
 		$this->sessions->readContinuation((string)$row['id'], 'synthetic-user');
 	}

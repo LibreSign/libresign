@@ -41,17 +41,23 @@ final class PublicationEventsTest extends TestCase {
 		$webhooks->expects($this->once())->method('signerSigned')->with($file, $request);
 		$webhooks->expects($this->once())->method('requestCompletedFromCommittedStatus')->with($file, 1);
 		$logger = $this->createMock(LoggerInterface::class);
-		$logger->expects($this->exactly(2))->method('error')->with(
-			'CSC post-commit action failed',
-			$this->callback(static function (array $context): bool {
-				$text = json_encode($context, JSON_THROW_ON_ERROR);
-				return !str_contains($text, 'private-secret')
-					&& !isset($context['exception'])
-					&& isset($context['exceptionClass'], $context['step'])
-					&& $context['signRequestId'] === 123;
-			}),
-		)->willThrowException(new \RuntimeException('Logging unavailable'));
+		$contexts = [];
+		$logger->expects($this->exactly(2))->method('error')->willReturnCallback(
+			static function (string $message, array $context) use (&$contexts): never {
+				$contexts[] = [$message, $context];
+				throw new \RuntimeException('Logging unavailable');
+			},
+		);
 		(new PublicationEvents($statuses, $requests, $sequential, $factory, $dispatcher, $webhooks, $logger))
 			->dispatch($file, $request, $output, 1, []);
+		self::assertCount(2, $contexts);
+		foreach ($contexts as [$message, $context]) {
+			self::assertSame('CSC post-commit action failed', $message);
+			self::assertStringNotContainsString('private-secret', json_encode($context, JSON_THROW_ON_ERROR));
+			self::assertArrayNotHasKey('exception', $context);
+			self::assertArrayHasKey('exceptionClass', $context);
+			self::assertArrayHasKey('step', $context);
+			self::assertSame(123, $context['signRequestId']);
+		}
 	}
 }
