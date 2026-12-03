@@ -76,7 +76,7 @@
  
      - name: Read package.json
        uses: nextcloud-libraries/parse-package-engines-action@39fcc545a815c353dd0a3fd8fd2ef6e59fd02b92 # v0.2.0
-@@ -121,14 +132,44 @@
+@@ -121,14 +132,47 @@
      - name: Install dependencies and build
        if: steps.cache.outputs.cache-hit != 'true'
        run: |
@@ -92,7 +92,10 @@
 +      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
 +      with:
 +        path: .cache/libresign-playwright-binaries
-+        key: ${{ runner.os }}-${{ runner.arch }}-libresign-e2e-binaries-v2-${{ needs.playwright-setup.outputs.server-branch }}-pr-${{ github.event.pull_request.number }}-${{ hashFiles('lib/Service/Install/**', 'lib/Command/Install.php', 'playwright/binary-cache.mjs') }}
++        # Cache archives are immutable. Restore the newest compatible generation.
++        key: ${{ runner.os }}-${{ runner.arch }}-libresign-e2e-binaries-v3-${{ needs.playwright-setup.outputs.server-branch }}-pr-${{ github.event.pull_request.number }}-${{ hashFiles('lib/Service/Install/**', 'lib/Command/Install.php', 'playwright/binary-cache.mjs') }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shardIndex }}
++        restore-keys: |
++          ${{ runner.os }}-${{ runner.arch }}-libresign-e2e-binaries-v3-${{ needs.playwright-setup.outputs.server-branch }}-pr-${{ github.event.pull_request.number }}-${{ hashFiles('lib/Service/Install/**', 'lib/Command/Install.php', 'playwright/binary-cache.mjs') }}-
 +
      - name: Run Playwright tests
 +      id: run-playwright
@@ -101,7 +104,7 @@
        run: npm run playwright -- --shard='${{ matrix.shardIndex }}/${{ matrix.shardTotal }}'
 +
 +    - name: Save validated LibreSign binary payloads
-+      if: ${{ !cancelled() && steps.binary-cache.outputs.cache-hit != 'true' && (steps.run-playwright.outcome == 'success' || steps.run-playwright.outcome == 'failure') && hashFiles('test-results/server/binary-cache-validated') != '' && hashFiles('test-results/server/infrastructure-failure') == '' }}
++      if: ${{ !cancelled() && steps.binary-cache.outputs.cache-hit != 'true' && (steps.run-playwright.outcome == 'success' || steps.run-playwright.outcome == 'failure') && hashFiles('test-results/server/binary-cache-rebuilt') != '' && hashFiles('test-results/server/infrastructure-failure') == '' }}
 +      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
 +      with:
 +        path: .cache/libresign-playwright-binaries
@@ -121,7 +124,7 @@
  
      - name: Upload blob report to GitHub Actions Artifacts
        if: ${{ !cancelled() }}
-@@ -193,7 +234,7 @@
+@@ -193,7 +237,7 @@
      - name: Merge into HTML Report
        id: merge
        if: steps.report-ids.outputs.artifact-ids != '' && hashFiles('all-blob-reports/*.zip') != ''
