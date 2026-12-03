@@ -13,7 +13,9 @@ use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
 use OCP\IConfig;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\StreamInterface;
 
 final class NextcloudHttpTransportTest extends TestCase {
 	public function testUsesSsrfSafeNextcloudOptionsAndNeverRedirects(): void {
@@ -38,6 +40,57 @@ final class NextcloudHttpTransportTest extends TestCase {
 		);
 		$this->assertSame(200, $received->statusCode);
 		$this->assertSame('{"specs":"1.0.4.0"}', $received->body);
+	}
+
+	/** @return array<string, array{string, string}> */
+	public static function jsonRequestBodies(): array {
+		return [
+			'upstream empty parameters' => ['[]', '{}'],
+			'probe empty object' => ['{}', '{}'],
+			'nonempty object unchanged' => ['{"credentialID":"synthetic"}', '{"credentialID":"synthetic"}'],
+		];
+	}
+
+	#[DataProvider('jsonRequestBodies')]
+	public function testCscRequestsUseJsonObjects(string $input, string $expected): void {
+		$response = $this->createMock(IResponse::class);
+		$response->method('getBody')->willReturn('{}');
+		$response->method('getStatusCode')->willReturn(200);
+		$client = $this->createMock(IClient::class);
+		$client->expects($this->once())->method('post')->with(
+			'https://csc.example.org/csc/v1/info',
+			$this->callback(static fn (array $options): bool => $options['body'] === $expected),
+		)->willReturn($response);
+		$service = $this->createMock(IClientService::class);
+		$service->method('newClient')->willReturn($client);
+		self::assertSame(200, (new NextcloudHttpTransport($service, $this->config()))->request(
+			'POST', 'https://csc.example.org/csc/v1/info', [], $input,
+		)->statusCode);
+	}
+
+	public function testResponseBudgetStopsWritesBeforeBufferingExcess(): void {
+		$response = $this->createMock(IResponse::class);
+		$response->expects($this->never())->method('getBody');
+		$client = $this->createMock(IClient::class);
+		$client->expects($this->once())->method('post')->willReturnCallback(
+			function (string $url, array $options) use ($response): IResponse {
+				$sink = $options['sink'];
+				self::assertInstanceOf(StreamInterface::class, $sink);
+				$chunk = str_repeat('x', 1024 * 1024);
+				for ($i = 0; $i < 4; $i++) {
+					self::assertSame(strlen($chunk), $sink->write($chunk));
+				}
+				self::assertSame(0, $sink->write('x'));
+				self::assertSame(4 * 1024 * 1024, $sink->getSize());
+				return $response;
+			},
+		);
+		$service = $this->createMock(IClientService::class);
+		$service->method('newClient')->willReturn($client);
+		$result = (new NextcloudHttpTransport($service, $this->config()))->request('POST', 'https://csc.example.org');
+		self::assertSame(0, $result->statusCode);
+		self::assertSame('', $result->body);
+		self::assertSame('CSC response exceeded its size limit.', $result->transportError);
 	}
 
 	public function testNeverExposesTransportErrorSecrets(): void {

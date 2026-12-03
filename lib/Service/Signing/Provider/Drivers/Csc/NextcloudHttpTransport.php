@@ -8,18 +8,24 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\Provider\Drivers\Csc;
 
+use GuzzleHttp\Psr7\FnStream;
+use GuzzleHttp\Psr7\Utils;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Contract\HttpClientInterface;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\ValueObject\HttpResponse;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
 use OCP\IConfig;
+use Psr\Http\Message\StreamInterface;
 
 /**
  * Thin adaptation of Nextcloud's SSRF-aware HTTP client to SignerPHP's
- * existing HTTP contract. No CSC serialization, retry or redirect logic.
+ * existing HTTP contract. Bound decoded response bytes at the HTTP sink and
+ * normalize the upstream empty parameter object. Never retry or redirect.
  */
 final class NextcloudHttpTransport implements HttpClientInterface {
+	private const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
+
 	public function __construct(
 		private readonly IClientService $clientService,
 		private readonly IConfig $systemConfig,
@@ -39,9 +45,34 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 		$this->assertSafeRequest($method, $timeoutSeconds, $followRedirects);
 		$httpHeaders = self::parseHeaders($headers);
 		$client = $this->clientService->newClient();
-		$response = $this->send($client, $url, $body, $timeoutSeconds, $httpHeaders);
-
-		return $this->toResponse($response);
+		// CSC request parameters are JSON objects, including the empty info
+		// request encoded as [] by the pinned SignerPHP version.
+		$body = $body === '[]' ? '{}' : $body;
+		$stream = Utils::streamFor();
+		$written = 0;
+		$overflow = false;
+		$sink = FnStream::decorate($stream, [
+			'write' => static function (string $chunk) use ($stream, &$written, &$overflow): int {
+				if (strlen($chunk) > self::MAX_RESPONSE_BYTES - $written) {
+					$overflow = true;
+					// A short write aborts cURL, including chunked or decoded
+					// compressed responses, without buffering the excess.
+					return 0;
+				}
+				$count = $stream->write($chunk);
+				$written += $count;
+				return $count;
+			},
+		]);
+		try {
+			$response = $this->send($client, $url, $body, $timeoutSeconds, $httpHeaders, $sink);
+			if ($overflow) {
+				return new HttpResponse(0, '', 'CSC response exceeded its size limit.');
+			}
+			return $this->toResponse($response);
+		} finally {
+			$sink->close();
+		}
 	}
 
 	private function assertSafeRequest(string $method, int $timeoutSeconds, bool $followRedirects): void {
@@ -74,11 +105,12 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 	}
 
 	/** @param array<string, string> $headers */
-	private function send(IClient $client, string $url, string $body, int $timeoutSeconds, array $headers): ?IResponse {
+	private function send(IClient $client, string $url, string $body, int $timeoutSeconds, array $headers, StreamInterface $sink): ?IResponse {
 		try {
 			return $client->post($url, [
 				'headers' => $headers,
 				'body' => $body,
+				'sink' => $sink,
 				'timeout' => $timeoutSeconds,
 				'connect_timeout' => $timeoutSeconds,
 				'allow_redirects' => false,
@@ -105,6 +137,9 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 			$body = $response->getBody();
 		} catch (\Throwable) {
 			return new HttpResponse(0, '', 'CSC transport failed.');
+		}
+		if (is_string($body) && strlen($body) > self::MAX_RESPONSE_BYTES) {
+			return new HttpResponse(0, '', 'CSC response exceeded its size limit.');
 		}
 		if (!is_string($body)) {
 			return new HttpResponse($statusCode, '', 'CSC response body is not a string.');
