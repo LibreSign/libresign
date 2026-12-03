@@ -935,6 +935,7 @@
     "Failed to load documents" : "Failed to load documents",
     "Failed to delete document" : "Failed to delete document",
     "Rejected by {user}" : "Rejected by {user}",
+    "Reject" : "Reject",
     "Load more" : "Load more",
     "Renamed \"{oldName}\" to \"{newName}\"" : "Renamed \"{oldName}\" to \"{newName}\"",
     "The signature request will be deleted. Do you confirm this action?" : "The signature request will be deleted. Do you confirm this action?",

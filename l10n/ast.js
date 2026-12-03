@@ -121,6 +121,8 @@ OC.L10N.register(
     "Type:" : "Tipu:",
     "Page not found" : "Nun s'atopó la páxina",
     "Approved" : "Aprobóse",
+    "Reject" : "Refugar",
+    "Load more" : "Cargar más",
     "Renamed \"{oldName}\" to \"{newName}\"" : "Renomóse «{oldName}» a «{newName}»",
     "Ok" : "D'acuerdu",
     "Rename" : "Renomar",
