@@ -5,50 +5,20 @@ name: StrykerJs
 
 on:
   workflow_dispatch:
-  push:
-    branches: [feat-strykerjs-ci]
+  push: # TEMP
+    branches: [feat-strykerjs-ci] # TEMP
 
 permissions:
   contents: read
 
 concurrency:
-  group: stryker-${{ github.head_ref || github.run_id }}
-  cancel-in-progress: true
+  group: stryker-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-
-    outputs:
-      src: ${{ steps.changes.outputs.src }}
-
-    steps:
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: changes
-        continue-on-error: true
-        with:
-          filters: |
-            src:
-              - '.github/workflows/stryker-js.yml'
-              - '__tests__/**'
-              - '__mocks__/**'
-              - 'src/**'
-              - 'appinfo/info.xml'
-              - 'package.json'
-              - 'package-lock.json'
-              - 'tsconfig.json'
-              - '**.js'
-              - '**.ts'
-              - '**.vue'
-
   stryker:
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    needs: changes
-    if: needs.changes.outputs.src != 'false'
 
     steps:
       - name: Checkout
@@ -76,27 +46,69 @@ jobs:
         run: npm ci
 
       - name: Run mutation tests
-        run: npm run test:mutation --dryRunOnly
+        run: |
+          echo "STRYKER_START=$(date +%s)" >> "$GITHUB_ENV"
+          npm run test:mutation -- --mutate 'src/actions/**/*.js' --testFiles 'src/tests/actions/**/*.spec.ts' # TEMP: remover os argumentos
+          echo "STRYKER_END=$(date +%s)" >> "$GITHUB_ENV"
 
-      - name: Upload mutation report
+      - name: Upload mutation reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stryker-report
-          path: reports/mutation/html
-          if-no-files-found: ignore
-          retention-days: 7
+          path: |
+            reports/mutation/mutation.json
+          if-no-files-found: error
+          retention-days: 30
 
-  summary:
-    permissions:
-      contents: none
-    runs-on: ubuntu-latest
-    needs: [changes, stryker]
+      - name: Summarize mutation run
+        if: always()
+        env:
+          REPORT: reports/mutation/mutation.json
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          if [ ! -f "$REPORT" ]; then
+            echo "::error::Mutation JSON report not found at $REPORT"
+            exit 1
+          fi
 
-    if: always()
+          count() {
+            jq --arg s "$1" '[.files[].mutants[] | select(.status == $s)] | length' "$REPORT"
+          }
 
-    name: stryker-summary
+          killed=$(count Killed)
+          survived=$(count Survived)
+          no_cov=$(count NoCoverage)
+          timeout=$(count Timeout)
+          runtime_err=$(count RuntimeError)
+          compile_err=$(count CompileError)
+          ignored=$(count Ignored)
+          total=$(jq '[.files[].mutants[]] | length' "$REPORT")
+          timeout_error=$((timeout + runtime_err + compile_err))
 
-    steps:
-      - name: Summary status
-        run: if ${{ needs.changes.outputs.src != 'false' && needs.stryker.result != 'success' }}; then exit 1; fi
+          detected=$((killed + timeout))
+          valid=$((detected + survived + no_cov))
+          score=$(awk -v d="$detected" -v v="$valid" 'BEGIN { if (v > 0) printf "%.2f", d * 100 / v; else print "n/a" }')
+          elapsed=$(( STRYKER_END - STRYKER_START ))
+          stryker_version=$(npm ls @stryker-mutator/core --depth=0 --json | jq -r '.dependencies["@stryker-mutator/core"].version')
+
+          {
+            echo "### StrykerJS run"
+            echo ""
+            echo "| Metric | Value |"
+            echo "| --- | --- |"
+            echo "| Runtime (s) | ${elapsed} |"
+            echo "| Generated mutants | ${total} |"
+            echo "| Killed | ${killed} |"
+            echo "| Survived | ${survived} |"
+            echo "| No coverage | ${no_cov} |"
+            echo "| Timeout/error mutants | ${timeout_error} |"
+            echo "| Timeout | ${timeout} |"
+            echo "| Runtime errors | ${runtime_err} |"
+            echo "| Compile errors | ${compile_err} |"
+            echo "| Ignored | ${ignored} |"
+            echo "| Mutation score (%) | ${score} |"
+            echo "| StrykerJS | ${stryker_version} |"
+            echo "| Node | $(node --version) |"
+            echo "| Commit | ${COMMIT_SHA} |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
