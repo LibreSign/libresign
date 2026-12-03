@@ -3,10 +3,7 @@
 
 name: StrykerJs
 
-on:
-  workflow_dispatch:
-  push: # TEMP
-    branches: [feat-strykerjs-ci] # TEMP
+on: workflow_dispatch
 
 permissions:
   contents: read
@@ -48,7 +45,7 @@ jobs:
       - name: Run mutation tests
         run: |
           echo "STRYKER_START=$(date +%s)" >> "$GITHUB_ENV"
-          npm run test:mutation -- --mutate 'src/actions/**/*.js' --testFiles 'src/tests/actions/**/*.spec.ts' # TEMP: remover os argumentos
+          npm run test:mutation
           echo "STRYKER_END=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Upload mutation reports
@@ -57,6 +54,7 @@ jobs:
         with:
           name: stryker-report
           path: |
+            reports/mutation/mutation.html
             reports/mutation/mutation.json
           if-no-files-found: error
           retention-days: 30
