@@ -175,25 +175,17 @@ export function getCurrentSignerSignRequestUuid(
 	return isNonEmptyString(fallbackUuid) ? fallbackUuid : null
 }
 
-function routeMatchesSignRequest(
-	document: DocumentLike | null | undefined,
-	routeUuid: string,
-): boolean {
-	if (!Array.isArray(document?.signers)) {
-		return false
-	}
-	return document.signers.some((signer) => signer?.sign_request_uuid === routeUuid)
-}
-
 export function getSigningRouteUuid(
 	document: DocumentLike | null | undefined,
 	fallbackUuid: string | null = null,
 	routeUuid: string | null = null,
 ): string | null {
 	// Explicit routes must select their own signer before any cached `me` flag.
-	if (isNonEmptyString(routeUuid) && routeMatchesSignRequest(document, routeUuid)) {
-		const routedSigner = document?.signers?.find(signer => signer.sign_request_uuid === routeUuid)
-		return isObserverParticipant(routedSigner) ? null : routeUuid
+	if (isNonEmptyString(routeUuid) && Array.isArray(document?.signers)) {
+		const routedSigner = document.signers.find(signer => signer?.sign_request_uuid === routeUuid)
+		if (routedSigner) {
+			return isObserverParticipant(routedSigner) ? null : routeUuid
+		}
 	}
 
 	const currentSigner = getCurrentSigner(document)
@@ -206,10 +198,6 @@ export function getSigningRouteUuid(
 	const signerUuid = getCurrentSignerSignRequestUuid(document, null)
 	if (isNonEmptyString(signerUuid)) {
 		return signerUuid
-	}
-
-	if (isNonEmptyString(routeUuid) && routeMatchesSignRequest(document, routeUuid)) {
-		return routeUuid
 	}
 
 	const canSign = document?.settings?.canSign === true || document?.canSign === true

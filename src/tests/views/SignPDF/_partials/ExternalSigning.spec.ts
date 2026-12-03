@@ -20,13 +20,12 @@ vi.mock('@nextcloud/auth', () => ({ getCurrentUser: vi.fn(() => null) }))
 vi.mock('@nextcloud/axios', () => ({ default: { post: vi.fn() } }))
 vi.mock('blueimp-md5', () => ({ default: (email: string) => email === 'guest@example.org' ? 'bound-hash' : 'other' }))
 vi.mock('../../../../store/sign.js', () => ({ useSignStore: () => ({ buildRequestCodeUrl: (uuid: string) => `/code/${uuid}` }) }))
-vi.mock('../../../../services/externalSigning.ts', () => ({
+vi.mock('../../../../services/externalSigning.ts', async (importOriginal) => ({
+	...await importOriginal<typeof import('../../../../services/externalSigning.ts')>(),
 	discoverExternalSigning: vi.fn(),
 	startExternalSigning: vi.fn(),
 	continueExternalSigning: vi.fn(),
 	statusExternalSigning: vi.fn(),
-	mayContinueExternalSigning: (status: string) => ['preparing', 'ready_to_sign', 'signature_received', 'completing'].includes(status),
-	externalSigningRequiresReconciliation: (status: string) => ['uncertain', 'signing_pending', 'authorization_pending'].includes(status),
 }))
 
 const stubs = {

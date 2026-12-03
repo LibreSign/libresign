@@ -52,6 +52,8 @@ describe('external signing OCS client', () => {
 		await expect(statusExternalSigning(guest)).resolves.toEqual(session)
 		await continueExternalSigning(guest, session.id)
 		expect(post.mock.calls.every(call => call[2]?.timeout === 120_000)).toBe(true)
+		expect(post.mock.calls[0][0]).toBe('/apps/libresign/api/v1/signing/external/sign-request-uuid/status')
+		expect(post.mock.calls[0][1]).toEqual({ method: 'email', identifyValue: 'guest@example.org', token: 'one-time-code' })
 		expect(post.mock.calls[1][0]).toBe('/apps/libresign/api/v1/signing/external/sign-request-uuid/continue')
 		expect(post.mock.calls[1][1]).toEqual({ method: 'email', identifyValue: 'guest@example.org', token: 'one-time-code', sessionId: 'session-1' })
 	})

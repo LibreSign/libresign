@@ -375,6 +375,7 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 import md5 from 'blueimp-md5'
 
 import { useLatestOperation } from '../../../composables/useLatestOperation.ts'
+import { externalVerificationMethod, isSupportedExternalIdentity } from '../../../utils/externalSigningIdentity.ts'
 import { useSignStore } from '../../../store/sign.js'
 import {
 	continueExternalSigning,
@@ -418,11 +419,6 @@ const MAX_VISIBLE_CHOICES = 5
 const signStore = useSignStore()
 const accountUid = getCurrentUser()?.uid ?? ''
 type IdentityChoice = { method: string, value: string, maskedValue?: string, hashOfEmail?: string, label: string, signMethod: string }
-const signMethodByIdentity: Record<string, string> = {
-	email: 'emailToken', sms: 'smsToken', whatsapp: 'whatsappToken',
-	whatsappbusiness: 'whatsappToken', signal: 'signalToken',
-	telegram: 'telegramToken', xmpp: 'xmppToken',
-}
 const identityLabels: Record<string, string> = {
 	account: t('libresign', 'Use my signed-in account'),
 	email: t('libresign', 'Use a code sent to my email'),
@@ -435,9 +431,7 @@ const identityLabels: Record<string, string> = {
 }
 const identityChoices = computed<IdentityChoice[]>(() => {
 	const bound = props.boundIdentities
-	return bound.filter(candidate => candidate.method === 'account'
-		? Boolean(accountUid) && candidate.value === accountUid
-		: Boolean(signMethodByIdentity[candidate.method]))
+	return bound.filter(candidate => isSupportedExternalIdentity(candidate, accountUid))
 		.filter((candidate, index, candidates) => candidates.findIndex(item => item.method === candidate.method) === index)
 		.map(candidate => ({
 			method: candidate.method,
@@ -445,7 +439,7 @@ const identityChoices = computed<IdentityChoice[]>(() => {
 			maskedValue: candidate.maskedValue,
 			hashOfEmail: candidate.hashOfEmail,
 			label: identityLabels[candidate.method] ?? candidate.method,
-			signMethod: signMethodByIdentity[candidate.method] ?? '',
+			signMethod: externalVerificationMethod(candidate.method),
 		}))
 })
 const identityMethod = ref<string>(accountUid ? 'account' : 'email')

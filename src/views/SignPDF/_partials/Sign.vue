@@ -369,6 +369,7 @@ import { useSignMethodsStore } from '../../../store/signMethods.js'
 import { useIdentificationDocumentStore } from '../../../store/identificationDocument.js'
 import { getSigningRouteUuid } from '../../../utils/signRequestUuid.ts'
 import { requestedSigningMethod } from '../../../utils/requestedSigningMethod.ts'
+import { isSupportedExternalIdentity } from '../../../utils/externalSigningIdentity.ts'
 import type { operations } from '../../../types/openapi/openapi'
 import type {
 	LibresignCapabilities,
@@ -769,13 +770,8 @@ const currentSigningRecipient = computed(() => {
 		?? signers.find(candidate => candidate.me === true)
 })
 const boundSignerIdentities = computed(() => currentSigningRecipient.value?.identifyMethods ?? [])
-const supportedExternalIdentityMethods = new Set(['email', 'sms', 'whatsapp', 'whatsappbusiness', 'signal', 'telegram', 'xmpp'])
-const hasBoundSigningIdentity = computed(() => {
-	const currentUid = getCurrentUser()?.uid ?? ''
-	return boundSignerIdentities.value.some(candidate => candidate.method === 'account'
-		? Boolean(currentUid) && candidate.value === currentUid
-		: supportedExternalIdentityMethods.has(candidate.method))
-})
+const hasBoundSigningIdentity = computed(() => boundSignerIdentities.value
+	.some(candidate => isSupportedExternalIdentity(candidate, getCurrentUser()?.uid ?? '')))
 const routedRecipientHasVisibleField = computed(() => {
 	const requestId = currentSigningRecipient.value?.signRequestId
 	return requestId !== undefined && getVisibleElementsFromDocument(visibleElementsDocument.value)
@@ -1189,7 +1185,7 @@ onMounted(async () => {
 })
 
 watch(signRequestUuid, (newUuid, oldUuid) => {
-	if (newUuid && oldUuid && newUuid !== oldUuid) {
+	if (oldUuid && newUuid !== oldUuid) {
 		Object.keys(signMethodsStore.modal).forEach((key) => {
 			signMethodsStore.closeModal(key)
 		})
