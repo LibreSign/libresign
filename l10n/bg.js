@@ -241,6 +241,8 @@ OC.L10N.register(
     "Page not found" : "Страницата не е намерена",
     "Sorry but the page you are looking for does not exist, has been removed, moved or is temporarily unavailable." : "Съжаляваме, но страницата, която търсите, не съществува, премахната е, преместена или временно не е достъпна.",
     "Approved" : "Одобрение",
+    "Reject" : "Отхвърляне",
+    "Load more" : "Зареждане на още",
     "Renamed \"{oldName}\" to \"{newName}\"" : "Преименуван \"{oldName}\" на \"{newName}\"",
     "Ok" : "Добре",
     "Rename" : "Преименуване",
