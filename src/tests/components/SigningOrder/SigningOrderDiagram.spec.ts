@@ -7,8 +7,9 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { mdiCheckCircle, mdiClockOutline, mdiCircleOutline } from '@mdi/js'
+import type SigningOrderDiagramVue from '../../../components/SigningOrder/SigningOrderDiagram.vue'
 
-type SigningOrderDiagramComponent = typeof import('../../../components/SigningOrder/SigningOrderDiagram.vue').default
+type SigningOrderDiagramComponent = typeof SigningOrderDiagramVue
 
 type DiagramSigner = {
 	id?: number

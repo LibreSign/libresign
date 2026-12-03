@@ -9,6 +9,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import axios from '@nextcloud/axios'
 import { emit } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
+import type { useFiltersStore as UseFiltersStoreFn } from '../../store/filters.js'
 
 type AxiosMock = {
 	put: MockedFunction<(url: string, data?: unknown) => Promise<{ data: { success: boolean } }>>
@@ -68,7 +69,7 @@ vi.mock('../../helpers/logger.js', () => ({
 
 describe('filters store - filter business rules', () => {
 	const axiosMock = axios as unknown as AxiosMock
-	let useFiltersStore: typeof import('../../store/filters.js').useFiltersStore
+	let useFiltersStore: typeof UseFiltersStoreFn
 
 	beforeEach(async () => {
 		setActivePinia(createPinia())

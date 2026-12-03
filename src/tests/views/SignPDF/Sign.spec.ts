@@ -10,6 +10,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { useSignMethodsStore } from '../../../store/signMethods.js'
 import type { useSignStore } from '../../../store/sign.js'
 import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../../constants.js'
+import type * as SignerGeolocationModule from '../../../helpers/signerGeolocation'
+import type * as SignComponentModule from '../../../views/SignPDF/_partials/Sign.vue'
 
 type TokenMethodKey = 'smsToken' | 'whatsappToken' | 'signalToken' | 'telegramToken' | 'xmppToken'
 
@@ -132,7 +134,7 @@ const createSignMountOptions = () => ({
 	},
 })
 
-let realSignComponentPromise: Promise<typeof import('../../../views/SignPDF/_partials/Sign.vue')> | null = null
+let realSignComponentPromise: Promise<typeof SignComponentModule> | null = null
 
 async function getRealSignComponentModule() {
 	if (!realSignComponentPromise) {
@@ -2098,7 +2100,7 @@ describe('Sign.vue - required device geolocation', () => {
 
 	async function mountSignWithRequiredGeolocation() {
 		vi.doMock('../../../helpers/signerGeolocation', async () => {
-			const actual = await vi.importActual<typeof import('../../../helpers/signerGeolocation')>('../../../helpers/signerGeolocation')
+			const actual = await vi.importActual<typeof SignerGeolocationModule>('../../../helpers/signerGeolocation')
 			return {
 				...actual,
 				collectDeviceGeolocation: vi.fn(),
@@ -2287,7 +2289,7 @@ describe('Sign.vue - required device geolocation', () => {
 
 	it('does not request geolocation when requirement is disabled', async () => {
 		vi.doMock('../../../helpers/signerGeolocation', async () => {
-			const actual = await vi.importActual<typeof import('../../../helpers/signerGeolocation')>('../../../helpers/signerGeolocation')
+			const actual = await vi.importActual<typeof SignerGeolocationModule>('../../../helpers/signerGeolocation')
 			return {
 				...actual,
 				collectDeviceGeolocation: vi.fn(),
@@ -2329,7 +2331,7 @@ describe('Sign.vue - required device geolocation', () => {
 
 	it('does not request geolocation when requirement metadata is absent', async () => {
 		vi.doMock('../../../helpers/signerGeolocation', async () => {
-			const actual = await vi.importActual<typeof import('../../../helpers/signerGeolocation')>('../../../helpers/signerGeolocation')
+			const actual = await vi.importActual<typeof SignerGeolocationModule>('../../../helpers/signerGeolocation')
 			return {
 				...actual,
 				collectDeviceGeolocation: vi.fn(),

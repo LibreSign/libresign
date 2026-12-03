@@ -6,6 +6,7 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type MarkdownEditorVue from '../../components/MarkdownEditor.vue'
 
 type MarkdownEditorProps = {
 	modelValue?: string
@@ -38,7 +39,7 @@ type MarkdownEditorWrapper = VueWrapper<MarkdownEditorVm> & {
 	vm: MarkdownEditorVm
 }
 
-type MarkdownEditorComponent = typeof import('../../components/MarkdownEditor.vue')['default']
+type MarkdownEditorComponent = typeof MarkdownEditorVue
 
 let MarkdownEditor: MarkdownEditorComponent
 

@@ -54,6 +54,7 @@ import type {
 	EditableFileSettingsDraft,
 	FileListItemRecord,
 } from '../../types/index'
+import type { EffectivePolicyValue } from '../../types/index'
 
 defineOptions({
 	name: 'AppFilesTab',
@@ -117,7 +118,7 @@ const canSignImmediately = computed(() => {
 		|| !loadState('libresign', 'can_request_sign', false)) {
 		return false
 	}
-	const policies = loadState<{ policies?: { identify_methods?: { effectiveValue?: import('../../types/index').EffectivePolicyValue } } }>('libresign', 'effective_policies', { policies: {} })
+	const policies = loadState<{ policies?: { identify_methods?: { effectiveValue?: EffectivePolicyValue } } }>('libresign', 'effective_policies', { policies: {} })
 	return canSignDirectly(policies?.policies?.identify_methods?.effectiveValue ?? null)
 })
 

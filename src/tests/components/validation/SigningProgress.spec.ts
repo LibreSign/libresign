@@ -10,8 +10,9 @@ import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import type { TranslationFunction } from '../../test-types'
 import type { components } from '../../../types/openapi/openapi'
+import type SigningProgressVue from '../../../components/validation/SigningProgress.vue'
 
-type SigningProgressComponent = typeof import('../../../components/validation/SigningProgress.vue').default
+type SigningProgressComponent = typeof SigningProgressVue
 type StatusMeta = {
 	label?: string
 	icon?: string

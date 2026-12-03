@@ -101,7 +101,6 @@ export default [
 			'jsdoc/require-param-description': 'off', // ~18 hits; follow require-jsdoc work
 
 			// Semantic cleanup needing focused PRs
-			'@typescript-eslint/consistent-type-imports': 'off', // ~66 hits; mostly typeof import() in Vitest mocks
 			'antfu/top-level-function': 'off', // ~114 hits; style preference, large churn
 			'vue/no-unused-properties': 'off', // ~11 hits; public API / shared editor props
 		},

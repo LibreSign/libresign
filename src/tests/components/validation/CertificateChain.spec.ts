@@ -6,8 +6,9 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
+import type CertificateChainVue from '../../../components/validation/CertificateChain.vue'
 
-type CertificateChainComponent = typeof import('../../../components/validation/CertificateChain.vue').default
+type CertificateChainComponent = typeof CertificateChainVue
 
 type CertificateRecord = {
 	subject?: { CN?: string }
