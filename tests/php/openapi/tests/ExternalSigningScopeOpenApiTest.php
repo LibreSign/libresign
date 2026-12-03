@@ -20,7 +20,7 @@ final class ExternalSigningScopeOpenApiTest extends TestCase {
 
 	/** @return array<string, mixed> */
 	private static function api(): array {
-		$content = file_get_contents(dirname(__DIR__, 3) . '/openapi.json');
+		$content = file_get_contents(dirname(__DIR__, 4) . '/openapi.json');
 		self::assertNotFalse($content);
 		return json_decode($content, true, 512, JSON_THROW_ON_ERROR);
 	}
@@ -66,7 +66,7 @@ final class ExternalSigningScopeOpenApiTest extends TestCase {
 
 	public function testNullableSignerResponsesUseTypedSchemas(): void {
 		foreach (['openapi.json', 'openapi-full.json'] as $name) {
-			$api = json_decode((string)file_get_contents(dirname(__DIR__, 3) . '/' . $name), true, 512, JSON_THROW_ON_ERROR);
+			$api = json_decode((string)file_get_contents(dirname(__DIR__, 4) . '/' . $name), true, 512, JSON_THROW_ON_ERROR);
 			$schemas = $api['components']['schemas'];
 			foreach ([
 				['ExternalSigningAvailabilityResponse', 'session', 'ExternalSigningNullableSession'],
@@ -90,7 +90,7 @@ final class ExternalSigningScopeOpenApiTest extends TestCase {
 
 	public function testExternalSigningRateLimitResponsesAreDocumented(): void {
 		foreach (['openapi.json', 'openapi-full.json'] as $name) {
-			$api = json_decode((string)file_get_contents(dirname(__DIR__, 3) . '/' . $name), true, 512, JSON_THROW_ON_ERROR);
+			$api = json_decode((string)file_get_contents(dirname(__DIR__, 4) . '/' . $name), true, 512, JSON_THROW_ON_ERROR);
 			foreach ($api['paths'] as $path => $operations) {
 				if (str_contains($path, '/signing/external/') || str_ends_with($path, '/signing/integrations/{id}/probe')) {
 					self::assertArrayHasKey('429', $operations['post']['responses'], $path);
