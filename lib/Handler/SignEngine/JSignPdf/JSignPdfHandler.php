@@ -382,22 +382,6 @@ class JSignPdfHandler extends Pkcs12Handler {
 		return max($scaleFactor, self::SCALE_FACTOR_MIN);
 	}
 
-	#[\Override]
-	public function readCertificate(): array {
-		$result = $this->certificateEngineFactory
-			->getEngine()
-			->readCertificate(
-				$this->getCertificate(),
-				$this->getPassword()
-			);
-
-		if (!is_array($result)) {
-			throw new \RuntimeException('Failed to read certificate data');
-		}
-
-		return $result;
-	}
-
 	private function createTextImage(int $width, int $height, float $fontSize, float $scaleFactor): string {
 		$params = $this->getSignatureParams();
 		if (!empty($params['SignerCommonName'])) {

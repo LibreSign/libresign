@@ -174,22 +174,6 @@ class PhpNativeHandler extends Pkcs12Handler {
 		);
 	}
 
-	#[\Override]
-	public function readCertificate(): array {
-		$result = $this->certificateEngineFactory
-			->getEngine()
-			->readCertificate(
-				$this->getCertificate(),
-				$this->getPassword()
-			);
-
-		if (!is_array($result)) {
-			throw new \RuntimeException('Failed to read certificate data');
-		}
-
-		return $result;
-	}
-
 	private function buildMetadata(): SignatureMetadataDto {
 		$params = $this->getSignatureParams();
 		$name = !empty($params['SignerCommonName']) ? (string)$params['SignerCommonName'] : null;
