@@ -1009,10 +1009,10 @@ class SignFileService {
 		$this->signRequestMapper->update($this->signRequest);
 
 		$this->sequentialSigningService
-			->setFile($this->libreSignFile)
+			->setFile($file)
 			->releaseNextOrder(
-				$this->signRequest->getFileId(),
-				$this->signRequest->getSigningOrder()
+				$request->getFileId(),
+				$request->getSigningOrder()
 			);
 	}
 
@@ -1837,21 +1837,26 @@ class SignFileService {
 			return;
 		}
 
-		$metadata = $this->libreSignFile->getMetadata() ?? [];
-
-		if (!isset($metadata['signature_attempts'])) {
-			$metadata['signature_attempts'] = [];
+		try {
+			// A failed publication may have mutated the active entity without
+			// saving it. Log only against the persisted document snapshot.
+			$file = $this->libreSignFile->hasParent()
+				? $this->fileMapper->getByIdUncached($this->libreSignFile->getId())
+				: $this->libreSignFile;
+			$metadata = $file->getMetadata() ?? [];
+			$metadata['signature_attempts'][] = [
+				'timestamp' => (new DateTime())->format(\DateTime::ATOM),
+				'engine' => $this->engine ? $this->engine::class : 'unknown',
+				'error_message' => $exception->getMessage(),
+				'error_code' => $exception->getCode(),
+			];
+			$file->setMetadata($metadata);
+			$this->fileMapper->update($file);
+		} catch (\Throwable $loggingError) {
+			if (!$this->libreSignFile->hasParent()) {
+				throw $loggingError;
+			}
+			$this->logger->warning('Could not record the failed signature attempt', ['exception' => $loggingError]);
 		}
-
-		$attempt = [
-			'timestamp' => (new DateTime())->format(\DateTime::ATOM),
-			'engine' => $this->engine ? $this->engine::class : 'unknown',
-			'error_message' => $exception->getMessage(),
-			'error_code' => $exception->getCode(),
-		];
-
-		$metadata['signature_attempts'][] = $attempt;
-		$this->libreSignFile->setMetadata($metadata);
-		$this->fileMapper->update($this->libreSignFile);
 	}
 }
