@@ -65,7 +65,7 @@ export async function cleanupRuntime(docker, checkout, { owner, timeout = 50_000
 	const filters = { label: labels }
 	let empty = 0
 	let errors = []
-	for (let round = 0; round < 4; round++) {
+	while (!deadline.aborted) {
 		let found = 0
 		errors = []
 		for (const network of [false, true]) {
@@ -96,8 +96,12 @@ export async function cleanupRuntime(docker, checkout, { owner, timeout = 50_000
 		if (empty === 2) {
 			return
 		}
-		if (round < 3) {
+		try {
 			await delay(retryDelay, undefined, { signal: deadline })
+		} catch (error) {
+			if (!deadline.aborted) {
+				throw error
+			}
 		}
 	}
 	throw new AggregateError(errors, 'Unable to verify removal of all owned Playwright Docker resources')

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { configureNextcloud, docker, runExec as execInNextcloud, runOcc as occInNextcloud, saveNextcloudLog } from '@nextcloud/e2e-test-server/docker'
+import { configureNextcloud, docker, runExec as execInNextcloud, runOcc as occInNextcloud } from '@nextcloud/e2e-test-server/docker'
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
@@ -222,7 +222,7 @@ async function configureLibreSign() {
 	}
 	const { stdout: pdftkPath } = await runOcc(['config:app:get', 'libresign', 'pdftk_path'])
 	await runExec([javaPath, '-jar', pdftkPath.trim(), '--version'], { verbose: true })
-	return reusedCache || await publishCacheSnapshot(
+	return !reusedCache && await publishCacheSnapshot(
 		() => saveBinaryCache(binaryCache, ownedContainer, controller.signal),
 		controller.signal,
 	)
@@ -298,7 +298,15 @@ async function shutdown(exitCode) {
 					await writeFile(resolve(logDirectory, 'docker.log'), await collectDiagnostic(() => container.logs({ stdout: true, stderr: true, timestamps: true })))
 				})
 				if (state.State.Running) {
-					await attempt(() => collectDiagnostic(() => saveNextcloudLog(resolve(logDirectory, 'nextcloud.log'), container)))
+					// Use a bounded CLI exec instead of the helper's stream-end
+					// callback, which can reject outside its promise.
+					await attempt(async () => {
+						const { stdout } = await execFileAsync('docker', [
+							'--host', dockerSocket, 'exec', '--user', 'www-data', state.Id,
+							'sh', '-ec', 'if [ -r /var/www/html/data/nextcloud.log ]; then cat /var/www/html/data/nextcloud.log; fi',
+						], { timeout: 5000, killSignal: 'SIGKILL', maxBuffer: 8 * 1024 * 1024 })
+						await writeFile(resolve(logDirectory, 'nextcloud.log'), stdout)
+					})
 				}
 			})
 		}
@@ -407,13 +415,13 @@ try {
 		'cp -R libresign-source/. apps-writable/libresign/',
 		'test -w apps-writable/libresign/appinfo',
 	].join('\n')])
-	const cacheAvailable = await configureLibreSign()
+	const cacheRebuilt = await configureLibreSign()
 	if (stopping) {
 		await shutdown(unexpectedExit ? 1 : 0)
 	}
-	if (cacheAvailable) {
+	if (cacheRebuilt) {
 		await mkdir(logDirectory, { recursive: true })
-		await writeFile(resolve(logDirectory, 'binary-cache-validated'), 'validated\n')
+		await writeFile(resolve(logDirectory, 'binary-cache-rebuilt'), 'validated\n')
 	}
 	controller.signal.throwIfAborted()
 	ready = true

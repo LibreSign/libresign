@@ -18,7 +18,7 @@ const name = 'libresign-playwright-' + owner
 const container = { Id: 'container-id', Names: ['/' + name + '-nextcloud'], Labels: runtimeLabels(checkout, owner) }
 const network = { Id: 'network-id', Name: name, Labels: runtimeLabels(checkout, owner) }
 
-function fixture({ containers = [container], networks = [network], listFailure = false, removeFailure = false } = {}) {
+function fixture({ containers = [container], networks = [network], listFailures = 0, removeFailure = false } = {}) {
 	let containerList = [...containers]
 	let networkList = [...networks]
 	const removed = []
@@ -27,8 +27,8 @@ function fixture({ containers = [container], networks = [network], listFailure =
 		async listContainers(options) {
 			filters.push(options.filters.label)
 			assert.equal(options.all, true)
-			if (listFailure) {
-				listFailure = false
+			if (listFailures > 0) {
+				listFailures--
 				throw Error('transient list failure')
 			}
 			return containerList
@@ -73,7 +73,13 @@ test('shutdown uses the exact run filter and retries a transient removal failure
 })
 
 test('a transient listing failure does not prevent recovery', async () => {
-	const { docker, removed } = fixture({ listFailure: true, networks: [] })
+	const { docker, removed } = fixture({ listFailures: 1, networks: [] })
+	await cleanupRuntime(docker, checkout, { retryDelay: 1 })
+	assert.deepEqual(removed, ['container-id'])
+})
+
+test('verifies removal after repeated transient listing failures', async () => {
+	const { docker, removed } = fixture({ listFailures: 3, networks: [] })
 	await cleanupRuntime(docker, checkout, { retryDelay: 1 })
 	assert.deepEqual(removed, ['container-id'])
 })
@@ -85,7 +91,7 @@ test('does not delete unrelated or differently owned resources even if returned 
 		}],
 		networks: [{ ...network, Name: 'unrelated-network' }],
 	})
-	await assert.rejects(cleanupRuntime(docker, checkout, { owner, retryDelay: 1 }), /Unable to verify/)
+	await assert.rejects(cleanupRuntime(docker, checkout, { owner, retryDelay: 1, timeout: 30 }), /Unable to verify/)
 	assert.deepEqual(removed, [])
 })
 
