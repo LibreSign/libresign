@@ -148,6 +148,17 @@
 					{{ t('libresign', 'Unable to sign.') }}
 				</p>
 			</div>
+			<NcButton
+				v-if="canRejectDocument"
+				class="reject-document-button"
+				data-test="reject-signature-button"
+				:wide="true"
+				:disabled="loading || rejecting"
+				variant="secondary"
+				@click="openRejectDialog">
+				<!-- TRANSLATORS Button allowing a signer to refuse signing the document. -->
+				{{ t('libresign', 'Reject') }}
+			</NcButton>
 		</div>
 		<NcDialog
 			v-if="signMethodsStore.modal.clickToSign"
@@ -297,6 +308,60 @@
 				</NcButton>
 			</template>
 		</NcDialog>
+		<NcDialog
+			v-if="showRejectDialog"
+			:no-close="rejecting"
+			:name="rejectDialogTitle"
+			size="small"
+			dialog-classes="libresign-dialog"
+			data-test="reject-signature-dialog"
+			@closing="closeRejectDialog">
+			<NcNoteCard
+				v-if="rejectionError"
+				type="error"
+				data-test="reject-signature-error">
+				{{ rejectionError }}
+			</NcNoteCard>
+			<p class="confirmation-text">
+				<!-- TRANSLATORS Confirmation message shown before a signer rejects a signature request. -->
+				{{ t('libresign', 'Confirm that you want to reject this signature request.') }}
+			</p>
+			<div v-if="showRejectionCommentField" class="reject-comment-fields">
+				<NcTextArea
+					v-model="rejectionComment"
+					:label="rejectionCommentLabel"
+					:required="rejectionCommentMode === 'required'"
+					:disabled="rejecting"
+					data-test="reject-signature-comment" />
+				<NcCheckboxRadioSwitch
+					v-model="rejectionPrivateComment"
+					:disabled="rejecting"
+					data-test="reject-signature-private-comment">
+					<!-- TRANSLATORS Checkbox letting the signer restrict their rejection comment to the requester only. -->
+					{{ t('libresign', 'Keep this comment private (visible only to the requester)') }}
+				</NcCheckboxRadioSwitch>
+			</div>
+			<template #actions>
+				<NcButton
+					:disabled="rejecting"
+					data-test="reject-signature-cancel"
+					@click="closeRejectDialog">
+					<!-- TRANSLATORS Button that closes the signature rejection confirmation dialog without rejecting. -->
+					{{ t('libresign', 'Cancel') }}
+				</NcButton>
+				<NcButton
+					variant="error"
+					:disabled="!canConfirmRejection"
+					data-test="reject-signature-confirm"
+					@click="confirmRejectDocument">
+					<template #icon>
+						<NcLoadingIcon v-if="rejecting" :size="20" />
+					</template>
+					<!-- TRANSLATORS Confirmation button that submits the signer's rejection of the document. -->
+					{{ t('libresign', 'Reject') }}
+				</NcButton>
+			</template>
+		</NcDialog>
 	</div>
 </template>
 
@@ -319,6 +384,7 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcPasswordField from '@nextcloud/vue/components/NcPasswordField'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
+import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 
 import ModalVerificationCode from './ModalVerificationCode.vue'
 import { NON_RETRIABLE_SIGN_ERROR_CODE, shouldCloseCurrentModalOnSignError } from './signErrorUtils'
@@ -335,7 +401,7 @@ import { useSignatureElementsStore } from '../../../store/signatureElements.js'
 import { useSignMethodsStore } from '../../../store/signMethods.js'
 import { useIdentificationDocumentStore } from '../../../store/identificationDocument.js'
 import { getSigningRouteUuid } from '../../../utils/signRequestUuid.ts'
-import type { operations } from '../../../types/openapi/openapi'
+import type { components, operations } from '../../../types/openapi/openapi'
 import type {
 	LibresignCapabilities,
 	SessionElementRecord,
@@ -363,6 +429,12 @@ import {
 	type CollectedGeolocation,
 	type GeolocationCollectionFailureReason,
 } from '../../../helpers/signerGeolocation'
+import {
+	buildSignatureRejectionPayload,
+	canSignerRejectDocument,
+	extractDocumentRejectionPolicySnapshot,
+	validateRejectionComment,
+} from '../../../helpers/signatureRejection'
 import {
 	getCurrentUserSignRequestIds,
 	hasVisibleElementsForCurrentUser,
@@ -473,6 +545,7 @@ const emit = defineEmits<{
 	(e: 'update:phone', value: string): void
 	(e: 'signing-started', payload: { signRequestUuid: string, async: boolean }): void
 	(e: 'signed', payload: Record<string, unknown> & { signRequestUuid: string }): void
+	(e: 'rejected', payload: Partial<SignatureRejectionOutcome> & { signRequestUuid: string }): void
 }>()
 
 type UserInfo = LibreSignAccountMe
@@ -509,6 +582,15 @@ type SignSubmissionError = {
 	errors?: SignError[]
 }
 
+type SignatureRejectionOutcome = components['schemas']['SignatureRejectionResponse']
+
+type SignRejectionError = {
+	type?: string
+	status?: number
+	message?: string
+	errors?: SignError[]
+}
+
 type SignStoreContract = ReturnType<typeof useSignStore> & {
 	document: SignDocument
 	errors: SignError[]
@@ -517,6 +599,12 @@ type SignStoreContract = ReturnType<typeof useSignStore> & {
 		signRequestUuid?: string,
 		options?: { documentId?: number },
 	) => Promise<SignResult>
+	submitRejection: (
+		payload: { comment: string, privateComment: boolean },
+		signRequestUuid?: string,
+		options?: { documentId?: number },
+	) => Promise<SignatureRejectionOutcome>
+	applyRejectionOutcome: (outcome: Partial<SignatureRejectionOutcome> | null | undefined) => void
 	setSigningErrors: (errors: SignError[]) => void
 }
 
@@ -633,6 +721,11 @@ const collectingGeolocation = ref(false)
 const geolocationFailureReason = ref<GeolocationCollectionFailureReason | null>(null)
 const pendingSignMethodConfig = ref<SignatureMethodConfig | null>(null)
 const collectedGeolocation = ref<CollectedGeolocation | null>(null)
+const showRejectDialog = ref(false)
+const rejecting = ref(false)
+const rejectionComment = ref('')
+const rejectionPrivateComment = ref(false)
+const rejectionError = ref('')
 let unwatchPendingAction: null | (() => void) = null
 let requirementValidator: SigningRequirementValidator | null = null
 let actionHandler: SignFlowHandler | null = null
@@ -723,6 +816,21 @@ const canUseSavedSignature = computed(() => needCreateSignature.value && Boolean
 const hasVisibleSignatureField = computed(() => hasVisibleElementsForCurrentUser(visibleElementsDocument.value))
 const needIdentificationDocuments = computed(() => identificationDocumentStore.showDocumentsComponent())
 const ableToSign = computed(() => signStore.ableToSign)
+const documentRejectionPolicy = computed(() => extractDocumentRejectionPolicySnapshot(currentDocument.value))
+const canRejectDocument = computed(() => canSignerRejectDocument(currentDocument.value, ableToSign.value, isApprovalRoute.value))
+const rejectionCommentMode = computed(() => documentRejectionPolicy.value.commentMode)
+const showRejectionCommentField = computed(() => rejectionCommentMode.value === 'optional' || rejectionCommentMode.value === 'required')
+const canConfirmRejection = computed(() => !rejecting.value && validateRejectionComment(rejectionComment.value, rejectionCommentMode.value))
+// TRANSLATORS Title of the dialog confirming that the signer wants to reject a signature request.
+const rejectDialogTitle = t('libresign', 'Reject signature request')
+const rejectionCommentLabel = computed(() => {
+	if (rejectionCommentMode.value === 'required') {
+		// TRANSLATORS Label for the mandatory text field where the signer explains why they reject.
+		return t('libresign', 'Reason for rejection')
+	}
+	// TRANSLATORS Label for the optional text field where the signer may explain why they reject.
+	return t('libresign', 'Reason for rejection (optional)')
+})
 const hasBlockingSignError = computed(() => signStore.errors.some((error) => Number(error?.code) === NON_RETRIABLE_SIGN_ERROR_CODE))
 
 function openModal(modalCode: string) {
@@ -1010,6 +1118,65 @@ function dismissGeolocationFailure() {
 	collectingGeolocation.value = false
 }
 
+function openRejectDialog() {
+	rejectionError.value = ''
+	rejectionComment.value = ''
+	rejectionPrivateComment.value = false
+	showRejectDialog.value = true
+}
+
+function closeRejectDialog() {
+	if (rejecting.value) {
+		return
+	}
+	rejectionError.value = ''
+	rejectionComment.value = ''
+	rejectionPrivateComment.value = false
+	showRejectDialog.value = false
+}
+
+async function confirmRejectDocument() {
+	if (!canConfirmRejection.value) {
+		return
+	}
+
+	rejecting.value = true
+	rejectionError.value = ''
+	signStore.clearSigningErrors()
+
+	try {
+		const payload = buildSignatureRejectionPayload(
+			rejectionComment.value,
+			rejectionPrivateComment.value,
+			rejectionCommentMode.value,
+		)
+		const outcome = await signStore.submitRejection(
+			payload,
+			signRequestUuid.value,
+			{
+				documentId: signStore.document?.id,
+			},
+		)
+
+		signStore.applyRejectionOutcome(outcome)
+		// TRANSLATORS Success message shown to the signer after rejecting a signature request.
+		showSuccess(outcome?.message || t('libresign', 'Signature request rejected.'))
+		showRejectDialog.value = false
+		rejectionComment.value = ''
+		rejectionPrivateComment.value = false
+		emit('rejected', {
+			...outcome,
+			signRequestUuid: signRequestUuid.value,
+		})
+	} catch (error: unknown) {
+		const rejectErr = typeof error === 'object' && error !== null ? error as SignRejectionError : {}
+		// TRANSLATORS Error shown when rejecting a signature request fails.
+		rejectionError.value = rejectErr.message || t('libresign', 'Unable to process signature rejection.')
+	} finally {
+		rejecting.value = false
+	}
+}
+
 function confirmSignDocument() {
 	ensureServices()
 	signStore.clearSigningErrors()
@@ -1145,6 +1312,18 @@ defineExpose({
 	cancelGeolocationPrivacyDialog,
 	retryGeolocationCollection,
 	dismissGeolocationFailure,
+	canRejectDocument,
+	rejectionCommentMode,
+	showRejectionCommentField,
+	showRejectDialog,
+	rejecting,
+	rejectionComment,
+	rejectionPrivateComment,
+	rejectionError,
+	canConfirmRejection,
+	openRejectDialog,
+	closeRejectDialog,
+	confirmRejectDocument,
 })
 </script>
 
@@ -1217,6 +1396,17 @@ defineExpose({
 
 .button-wrapper {
 	padding: calc(var(--default-grid-baseline, 4px)*2);
+}
+
+.reject-document-button {
+	margin-block-start: 8px;
+}
+
+.reject-comment-fields {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin-block-end: 12px;
 }
 
 .sign-elements {

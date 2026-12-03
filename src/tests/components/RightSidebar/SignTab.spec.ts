@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi, type MockedFunction } from 'vites
 import SignTab from '../../../components/RightSidebar/SignTab.vue'
 
 import { FILE_STATUS } from '../../../constants.js'
+import { useFilesStore } from '../../../store/files.js'
 import { useSidebarStore } from '../../../store/sidebar.js'
 import { useSignStore } from '../../../store/sign.js'
 import type { SignatureMethodsRecord } from '../../../types/index'
@@ -48,6 +49,7 @@ type SignTabVm = {
 	openSignDocument: () => Promise<void> | void
 	onSigned: (data: { signRequestUuid: string }) => Promise<void> | void
 	onSigningStarted: (data: { signRequestUuid: string }) => Promise<void> | void
+	onRejected: (outcome?: { workflowCanceled?: boolean }) => Promise<void> | void
 	shouldReviewBeforeSigning?: boolean
 	canOpenSignDocument?: boolean
 	showSidebar?: boolean
@@ -378,6 +380,72 @@ describe('SignTab', () => {
 
 			// Should not push when UUID is not available
 			expect(mockRouter.push).not.toHaveBeenCalled()
+		})
+	})
+
+	describe('RULE: signature rejection outcomes in SignTab', () => {
+		it('renders canceled notice when document status is CANCELED', async () => {
+			signStore.document = createDocument({
+				status: FILE_STATUS.CANCELED,
+				statusText: 'Canceled',
+			})
+			wrapper = await createWrapper('/f/sign/test-uuid')
+
+			expect(wrapper.text()).toContain('This signing request has been canceled.')
+			expect(wrapper.vm.signEnabled()).toBe(false)
+		})
+
+		it('refreshes authenticated file detail and hides sidebar on workflow-canceling rejection', async () => {
+			const filesStore = useFilesStore()
+			const sidebarStore = useSidebarStore()
+			const fetchFileDetailSpy = vi.spyOn(filesStore, 'fetchFileDetail').mockResolvedValue(null as never)
+			const hideSidebarSpy = vi.spyOn(sidebarStore, 'hideSidebar')
+
+			signStore.document = createDocument({
+				id: 55,
+				status: FILE_STATUS.ABLE_TO_SIGN,
+			})
+			wrapper = await createWrapper('/f/sign/test-uuid')
+			hideSidebarSpy.mockClear()
+
+			await wrapper.vm.onRejected({ workflowCanceled: true })
+
+			expect(fetchFileDetailSpy).toHaveBeenCalledWith({ fileId: 55, force: true })
+			expect(hideSidebarSpy).toHaveBeenCalledTimes(1)
+		})
+
+		it('refreshes authenticated file detail without hiding sidebar when workflow remains active', async () => {
+			const filesStore = useFilesStore()
+			const sidebarStore = useSidebarStore()
+			const fetchFileDetailSpy = vi.spyOn(filesStore, 'fetchFileDetail').mockResolvedValue(null as never)
+			const hideSidebarSpy = vi.spyOn(sidebarStore, 'hideSidebar')
+
+			signStore.document = createDocument({
+				id: 55,
+				status: FILE_STATUS.ABLE_TO_SIGN,
+			})
+			wrapper = await createWrapper('/f/sign/test-uuid')
+			hideSidebarSpy.mockClear()
+
+			await wrapper.vm.onRejected({ workflowCanceled: false })
+
+			expect(fetchFileDetailSpy).toHaveBeenCalledWith({ fileId: 55, force: true })
+			expect(hideSidebarSpy).not.toHaveBeenCalled()
+		})
+
+		it('does not fetch authenticated file detail on public signing routes', async () => {
+			const filesStore = useFilesStore()
+			const fetchFileDetailSpy = vi.spyOn(filesStore, 'fetchFileDetail').mockResolvedValue(null as never)
+
+			signStore.document = createDocument({
+				id: 55,
+				status: FILE_STATUS.ABLE_TO_SIGN,
+			})
+			wrapper = await createWrapper('/p/sign/public-uuid')
+
+			await wrapper.vm.onRejected({ workflowCanceled: false })
+
+			expect(fetchFileDetailSpy).not.toHaveBeenCalled()
 		})
 	})
 })
