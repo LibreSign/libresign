@@ -20,7 +20,13 @@
 				</p>
 			</div>
 			<div v-if="!signEnabled()">
-				{{ t('libresign', 'Document not available for signature.') }}
+				<template v-if="isWorkflowCanceled">
+					<!-- TRANSLATORS Message shown in the signing sidebar when a signature rejection canceled the signing workflow. -->
+					{{ t('libresign', 'This signing request has been canceled.') }}
+				</template>
+				<template v-else>
+					{{ t('libresign', 'Document not available for signature.') }}
+				</template>
 			</div>
 			<div v-else-if="shouldReviewBeforeSigning" class="sidebar-review-sign">
 				<p>
@@ -37,7 +43,8 @@
 			<Sign
 				v-else-if="signStore.mounted"
 				@signed="onSigned"
-				@signing-started="onSigningStarted" />
+				@signing-started="onSigningStarted"
+				@rejected="onRejected" />
 		</main>
 	</div>
 </template>
@@ -53,12 +60,18 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import Sign from '../../views/SignPDF/_partials/Sign.vue'
 
 import { FILE_STATUS } from '../../constants.js'
+import { useFilesStore } from '../../store/files.js'
 import { useSidebarStore } from '../../store/sidebar.js'
 import { useSignStore } from '../../store/sign.js'
 import { getSigningRouteUuid } from '../../utils/signRequestUuid.ts'
 
 type SignRoutePayload = {
 	signRequestUuid?: string | null
+}
+
+type RejectRoutePayload = {
+	signRequestUuid?: string | null
+	workflowCanceled?: boolean
 }
 
 type RouterLocation = {
@@ -86,11 +99,13 @@ defineOptions({
 
 const signStore = useSignStore()
 const sidebarStore = useSidebarStore()
+const filesStore = useFilesStore()
 const currentDocument = computed(() => signStore.document ?? {
 	status: null,
 	statusText: '',
 	signers: [],
 })
+const isWorkflowCanceled = computed(() => Number(currentDocument.value.status) === FILE_STATUS.CANCELED)
 const shouldReviewBeforeSigning = computed(() => getRoute()?.path?.startsWith('/f/filelist/sign') === true)
 const canOpenSignDocument = computed(() => Boolean(getSignRequestUuid()))
 const displayedStatusText = computed(() => {
@@ -187,6 +202,25 @@ function onSigningStarted(payload: SignRoutePayload): void {
 	})
 }
 
+async function onRejected(payload: RejectRoutePayload): Promise<void> {
+	const path = getRoute()?.path || ''
+	const documentId = 'id' in currentDocument.value ? currentDocument.value.id : undefined
+	if (!path.startsWith('/p/') && typeof documentId === 'number' && typeof filesStore.fetchFileDetail === 'function') {
+		try {
+			const refreshed = await filesStore.fetchFileDetail({ fileId: documentId, force: true })
+			if (refreshed) {
+				signStore.document = refreshed as typeof signStore.document
+			}
+		} catch {
+			// Keep the local state already updated from the rejection response.
+		}
+	}
+
+	if (payload?.workflowCanceled) {
+		sidebarStore.hideSidebar()
+	}
+}
+
 onMounted(() => {
 	if (currentDocument.value.status === FILE_STATUS.SIGNING_IN_PROGRESS) {
 		const signRequestUuid = getSignRequestUuid()
@@ -206,6 +240,8 @@ defineExpose({
 	openSignDocument,
 	onSigned,
 	onSigningStarted,
+	onRejected,
+	isWorkflowCanceled,
 })
 </script>
 

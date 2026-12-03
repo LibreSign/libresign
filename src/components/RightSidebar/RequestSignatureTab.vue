@@ -101,6 +101,15 @@
 			<!-- TRANSLATORS Switch to remember the selected PDF footer for future requests. -->
 			{{ t('libresign', 'Use this as my default footer template') }}
 		</NcCheckboxRadioSwitch>
+		<NcCheckboxRadioSwitch
+			v-if="showSignatureRejectionToggle && !isOriginalFileDeleted"
+			v-model="allowSignatureRejection"
+			type="switch"
+			data-test="request-signature-rejection-toggle"
+			@update:modelValue="onSignatureRejectionChange">
+			<!-- TRANSLATORS Switch allowing signers to reject this specific signature request. -->
+			{{ t('libresign', 'Allow signers to reject') }}
+		</NcCheckboxRadioSwitch>
 		<NcButton
 			v-if="showViewOrderButton && !isOriginalFileDeleted"
 			variant="tertiary"
@@ -638,6 +647,16 @@ import {
 	resolveSignatureFlowPayloadForRequest,
 } from '../../views/Settings/PolicyWorkbench/settings/signature-flow/model'
 import type { SignatureFlowMode } from '../../views/Settings/PolicyWorkbench/settings/signature-flow/model'
+import {
+	SIGNATURE_REJECTION_ENABLED_KEY,
+} from '../../views/Settings/PolicyWorkbench/settings/signature-rejection/model'
+import {
+	canRequesterConfigureSignatureRejection,
+	extractDocumentRejectionPolicySnapshot,
+	resolveInitialRequestSignatureRejectionChoice,
+	resolveSignatureRejectionPayloadForRequest,
+} from '../../helpers/signatureRejection'
+import type { DocumentWithRejectionMetadata } from '../../helpers/signatureRejection'
 import type { components, operations } from '../../types/openapi/openapi'
 import type {
 	IdentifyMethodRecord,
@@ -723,6 +742,7 @@ const preserveOrder = ref(false)
 const rememberSignatureFlow = ref(false)
 const rememberFooterTemplate = ref(false)
 const selectedFooterTemplateSource = ref<FooterTemplateSource>('effective')
+const allowSignatureRejection = ref(false)
 const showOrderDiagram = ref(false)
 const showEnvelopeFilesDialog = ref(false)
 const participantRoleToAdd = ref<ParticipantRole>(PARTICIPANT_ROLE.SIGNER)
@@ -733,10 +753,12 @@ const stopPollingFunction = ref<null | (() => void)>(null)
 
 const signatureFlowPolicy = computed(() => policiesStore.getPolicy('signature_flow'))
 const footerPolicy = computed(() => policiesStore.getPolicy('add_footer'))
+const signatureRejectionPolicy = computed(() => policiesStore.getPolicy(SIGNATURE_REJECTION_ENABLED_KEY))
 const observerProfilePolicy = computed(() => policiesStore.getPolicy('enable_observer_profile'))
 const observerProfileEnabled = computed(() => observerProfilePolicy.value?.effectiveValue === true)
 const canChooseSigningOrderAtRequestLevel = computed(() => policiesStore.canUseRequestOverride('signature_flow'))
 const canChooseFooterTemplateAtRequestLevel = computed(() => policiesStore.canUseRequestOverride('add_footer'))
+const canChooseSignatureRejectionAtRequestLevel = computed(() => canRequesterConfigureSignatureRejection(signatureRejectionPolicy.value))
 const isAdminFlowForced = computed(() => !canChooseSigningOrderAtRequestLevel.value)
 // Once sent, a request keeps its signature flow and footer even if it returns to draft, so the status alone does not tell.
 const isPolicySnapshotFrozen = computed(() => filesStore.getFile()?.policySnapshotFrozen === true)
@@ -909,6 +931,13 @@ const showFooterTemplateSelector = computed(() => {
 		&& footerTemplateSourceOptions.value.length > 1
 })
 const showRememberFooterTemplate = computed(() => showFooterTemplateSelector.value && canSaveFooterPreference.value)
+const showSignatureRejectionToggle = computed(() => {
+	return !isOriginalFileDeleted.value
+		&& (!shouldLoadDetail.value || isCurrentFileDetailed.value)
+		&& filesStore.canSave()
+		&& canChooseSignatureRejectionAtRequestLevel.value
+		&& !isPolicySnapshotFrozen.value
+})
 const isReadOnlyObserver = computed(() => filesStore.isObservingOnly())
 const participantListEvent = computed(() => {
 	if (isReadOnlyObserver.value || isOriginalFileDeleted.value) {
@@ -967,8 +996,16 @@ function getFooterPolicyPayloadForSave(): string | null {
 	)
 }
 
-function getPolicyPayloadForSave(): { overrides: Record<string, string> } | null {
-	const overrides: Record<string, string> = {}
+function getSignatureRejectionPayloadForSave(): boolean | null {
+	return resolveSignatureRejectionPayloadForRequest(
+		canChooseSignatureRejectionAtRequestLevel.value,
+		allowSignatureRejection.value,
+		isPolicySnapshotFrozen.value,
+	)
+}
+
+function getPolicyPayloadForSave(): { overrides: Record<string, string | boolean> } | null {
+	const overrides: Record<string, string | boolean> = {}
 	const signatureFlow = getSignatureFlowPayloadForSave()
 	if (signatureFlow) {
 		overrides.signature_flow = signatureFlow
@@ -976,6 +1013,10 @@ function getPolicyPayloadForSave(): { overrides: Record<string, string> } | null
 	const footerPolicyValue = getFooterPolicyPayloadForSave()
 	if (footerPolicyValue) {
 		overrides.add_footer = footerPolicyValue
+	}
+	const rejectionEnabled = getSignatureRejectionPayloadForSave()
+	if (rejectionEnabled !== null) {
+		overrides[SIGNATURE_REJECTION_ENABLED_KEY] = rejectionEnabled
 	}
 
 	return Object.keys(overrides).length > 0 ? { overrides } : null
@@ -1581,6 +1622,19 @@ function syncRememberFooterTemplateWithPolicy() {
 	rememberFooterTemplate.value = footerPolicy.value?.sourceScope === 'user'
 }
 
+function syncSignatureRejectionWithFile() {
+	allowSignatureRejection.value = resolveInitialRequestSignatureRejectionChoice(filesStore.getFile() as DocumentWithRejectionMetadata | null)
+}
+
+function onSignatureRejectionChange(value: boolean) {
+	if (isPolicySnapshotFrozen.value || !canChooseSignatureRejectionAtRequestLevel.value) {
+		return
+	}
+
+	allowSignatureRejection.value = Boolean(value)
+	debouncedSave()
+}
+
 async function ensureCurrentFileDetail(force = false) {
 	const file = currentFile.value
 	if (typeof file?.id !== 'number' || (!force && (!shouldLoadDetail.value || isCurrentFileDetailed.value))) {
@@ -1593,6 +1647,7 @@ async function ensureCurrentFileDetail(force = false) {
 		syncFileSignatureFlowWithPolicy()
 		syncPreserveOrderWithFile()
 		syncSelectedFooterTemplateSourceWithPolicy()
+		syncSignatureRejectionWithFile()
 	} catch (error: unknown) {
 		// TRANSLATORS Error when details of a signer cannot be retrieved.
 		showRequestError(error, t('libresign', 'Failed to load signer details'))
@@ -2121,6 +2176,7 @@ watch(() => filesStore.selectedFileId, (newFileId) => {
 		syncRememberSignatureFlowWithPolicy()
 		syncSelectedFooterTemplateSourceWithPolicy()
 		syncRememberFooterTemplateWithPolicy()
+		syncSignatureRejectionWithFile()
 		void ensureCurrentFileDetail()
 	}
 }, { immediate: true })
@@ -2135,6 +2191,18 @@ watch(footerPolicy, () => {
 	syncSelectedFooterTemplateSourceWithPolicy()
 	syncRememberFooterTemplateWithPolicy()
 })
+
+watch(
+	() => {
+		const snapshot = extractDocumentRejectionPolicySnapshot(currentFile.value as DocumentWithRejectionMetadata | null)
+		return snapshot.hasStoredEnabled ? snapshot.enabled : null
+	},
+	(storedRejectionEnabled) => {
+		if (typeof storedRejectionEnabled === 'boolean') {
+			allowSignatureRejection.value = storedRejectionEnabled
+		}
+	},
+)
 
 const handleEditSigner = ((event: NextcloudEvent) => {
 	editSigner((event as CustomEvent<EditableRequestSigner>).detail)
@@ -2158,6 +2226,7 @@ onMounted(() => {
 	syncRememberSignatureFlowWithPolicy()
 	syncSelectedFooterTemplateSourceWithPolicy()
 	syncRememberFooterTemplateWithPolicy()
+	syncSignatureRejectionWithFile()
 	void ensureCurrentFileDetail()
 })
 
@@ -2185,10 +2254,12 @@ defineExpose({
 	rememberSignatureFlow,
 	rememberFooterTemplate,
 	selectedFooterTemplateSource,
+	allowSignatureRejection,
 	showOrderDiagram,
 	showEnvelopeFilesDialog,
 	signatureFlowPolicy,
 	footerPolicy,
+	signatureRejectionPolicy,
 	debouncedSave,
 	debouncedTabChange,
 	signingProgress,
@@ -2198,12 +2269,16 @@ defineExpose({
 	signatureFlow,
 	isAdminFlowForced,
 	getSignatureFlowPayloadForSave,
+	getSignatureRejectionPayloadForSave,
+	getPolicyPayloadForSave,
+	onSignatureRejectionChange,
 	isOrderedNumeric,
 	showSigningOrderOptions,
 	showPreserveOrder,
 	showRememberSignatureFlow,
 	showFooterTemplateSelector,
 	showRememberFooterTemplate,
+	showSignatureRejectionToggle,
 	footerTemplateSourceOptions,
 	showSignatureFlowPreferenceClearedNotice,
 	showViewOrderButton,
