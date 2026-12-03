@@ -19,7 +19,7 @@
 # The default configuration would look like this:
 # ```js
 # export default {
-#   testDir: 'playwright/e2e', // path to your Playwright tests
+#   testDir: './e2e', // path to your Playwright tests
 #   reporter: [['html', { open: 'never' }]],
 # }
 # ```

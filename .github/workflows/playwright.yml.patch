@@ -20,7 +20,7 @@
  # ```js
  # export default {
 -#   testDir: 'tests/playwright/e2e', // path to your Playwright tests
-+#   testDir: 'playwright/e2e', // path to your Playwright tests
++#   testDir: './e2e', // path to your Playwright tests
  #   reporter: [['html', { open: 'never' }]],
  # }
  # ```
