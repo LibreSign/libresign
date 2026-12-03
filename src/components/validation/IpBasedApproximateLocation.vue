@@ -98,6 +98,7 @@ import {
 } from '@mdi/js'
 
 import {
+	type SignerIpGeolocationEvidence,
 	formatIpAccuracyRadius,
 	formatIpCoordinates,
 	hasIpGeolocationEvidence,
@@ -105,7 +106,6 @@ import {
 	ipGeolocationStatusLabel,
 	resolveIpGeolocationReason,
 	resolveIpGeolocationStatus,
-	type SignerIpGeolocationEvidence,
 } from '../../helpers/signerIpGeolocation'
 
 defineOptions({

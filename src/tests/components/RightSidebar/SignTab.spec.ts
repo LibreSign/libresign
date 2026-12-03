@@ -7,7 +7,7 @@ import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi, type MockedFunction } from 'vitest'
+import { type MockedFunction, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import SignTab from '../../../components/RightSidebar/SignTab.vue'
 

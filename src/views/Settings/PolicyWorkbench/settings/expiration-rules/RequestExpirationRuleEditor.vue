@@ -74,11 +74,11 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 
 import type { EffectivePolicyValue } from '../../../../../types/index'
 import {
+	type RequestExpirationDraftValue,
+	type TimeUnit,
 	durationToSeconds,
 	normalizeRequestExpirationDraftValue,
 	secondsToDuration,
-	type RequestExpirationDraftValue,
-	type TimeUnit,
 } from './model'
 
 defineOptions({

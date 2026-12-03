@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { interpolateL10n } from '../testHelpers/l10n.js'
 import { shallowMount } from '@vue/test-utils'
 import axios from '@nextcloud/axios'

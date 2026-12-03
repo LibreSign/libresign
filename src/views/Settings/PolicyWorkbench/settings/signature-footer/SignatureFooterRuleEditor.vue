@@ -154,9 +154,9 @@ import CodeEditor from '../../../../../components/CodeEditor.vue'
 import { ensurePdfWorker } from '../../../../../helpers/pdfWorker'
 import type { EffectivePolicyValue } from '../../../../../types/index'
 import {
+	type SignatureFooterPolicyConfig,
 	normalizeSignatureFooterPolicyConfig,
 	serializeSignatureFooterPolicyConfig,
-	type SignatureFooterPolicyConfig,
 } from './model'
 
 defineOptions({

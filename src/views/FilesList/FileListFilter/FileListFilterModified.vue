@@ -25,7 +25,7 @@
 
 <script setup lang="ts">
 import { t } from '@nextcloud/l10n'
-import { computed, ref, watch, onMounted } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
 import { mdiCalendarRange } from '@mdi/js'
 import calendarSvg from '@mdi/svg/svg/calendar.svg?raw'

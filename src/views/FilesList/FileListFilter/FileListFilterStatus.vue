@@ -39,7 +39,7 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import FileListFilter from './FileListFilter.vue'
 
 import { FILE_STATUS } from '../../../constants.js'
-import { getStatusLabel, getStatusIcon } from '../../../utils/fileStatus.js'
+import { getStatusIcon, getStatusLabel } from '../../../utils/fileStatus.js'
 import { useFiltersStore } from '../../../store/filters.js'
 
 defineOptions({

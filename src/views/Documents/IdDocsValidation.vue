@@ -274,8 +274,8 @@ import {
 	mdiAccount,
 	mdiCheckCircle,
 	mdiClockAlert,
-	mdiCloseCircleOutline,
 	mdiClose,
+	mdiCloseCircleOutline,
 	mdiDelete,
 	mdiEye,
 	mdiFileDocument,
@@ -292,7 +292,7 @@ import { FILE_STATUS } from '../../constants.js'
 import { openDocument } from '../../utils/viewer.js'
 import { useUserConfigStore } from '../../store/userconfig.js'
 import logger from '../../logger.js'
-import type { operations, components } from '../../types/openapi/openapi'
+import type { components, operations } from '../../types/openapi/openapi'
 
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'

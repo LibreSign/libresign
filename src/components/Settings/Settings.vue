@@ -70,8 +70,8 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import {
 	mdiAccount,
 	mdiCogOutline,
-	mdiStar,
 	mdiShieldCheckOutline,
+	mdiStar,
 	mdiTuneVariant,
 } from '@mdi/js'
 

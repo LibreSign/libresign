@@ -7,7 +7,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockedFunction } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import { ref, nextTick } from 'vue'
+import { nextTick, ref } from 'vue'
 import type { TranslationFunction } from '../../test-types'
 
 type SettingsComponent = typeof import('../../../components/Settings/Settings.vue').default

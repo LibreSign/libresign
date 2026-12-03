@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, type Page } from '@playwright/test'
+import { type Page, expect } from '@playwright/test'
 
 /**
  * Clicks the primary "Sign document" CTA in the sign sidebar.

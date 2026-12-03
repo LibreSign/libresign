@@ -4,7 +4,7 @@
  */
 
 import { createSharedComposable, useMutationObserver, usePreferredDark } from '@vueuse/core'
-import { ref, watch, type Ref } from '@vue/reactivity'
+import { type Ref, ref, watch } from '@vue/reactivity'
 
 import { checkIfDarkTheme } from '../utils/isDarkTheme'
 

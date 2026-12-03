@@ -4,14 +4,14 @@
  */
 
 import {
-	mdiCancel,
-	mdiFileDocument,
-	mdiClockOutline,
 	mdiAlert,
+	mdiCancel,
 	mdiCheckCircle,
+	mdiClockOutline,
 	mdiFileCancel,
-	mdiSync,
+	mdiFileDocument,
 	mdiHelpCircle,
+	mdiSync,
 } from '@mdi/js'
 import fileSvg from '@mdi/svg/svg/file.svg?raw'
 import signatureSvg from '@mdi/svg/svg/signature.svg?raw'

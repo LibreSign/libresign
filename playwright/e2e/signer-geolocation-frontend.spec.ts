@@ -7,13 +7,13 @@ import { expect, test } from '@playwright/test'
 
 import { login } from '../support/nc-login'
 import {
+	type SystemPolicySnapshot,
 	createAuthenticatedRequestContext,
 	getEffectivePolicy,
 	getSystemPolicySnapshot,
 	policyRequest,
 	restoreSystemPolicySnapshot,
 	setSystemPolicyEntry,
-	type SystemPolicySnapshot,
 } from '../support/policy-api'
 
 const adminUser = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'

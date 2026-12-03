@@ -4,11 +4,11 @@
  */
 
 import type { APIRequestContext, Page } from '@playwright/test'
-import { expect, test as base } from '@playwright/test'
+import { test as base, expect } from '@playwright/test'
 
-import { createMailpitClient, waitForEmailTo, extractSignLink } from '../support/mailpit'
+import { createMailpitClient, extractSignLink, waitForEmailTo } from '../support/mailpit'
 import { login } from '../support/nc-login'
-import { configureOpenSsl, deleteAppConfig, getAppConfig, setAppConfig, setCertificateEngine, getSystemPolicyValue, setSystemPolicy } from '../support/nc-provisioning'
+import { configureOpenSsl, deleteAppConfig, getAppConfig, getSystemPolicyValue, setAppConfig, setCertificateEngine, setSystemPolicy } from '../support/nc-provisioning'
 import { setSystemPolicyEntry } from '../support/policy-api'
 import { clickAddSigner, selectEmailSigner } from '../support/request-signature'
 import { clickSignDocumentButton } from '../support/sign-flow'

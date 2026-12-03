@@ -6,8 +6,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-	getStoredSignerGeolocation,
 	type SignerWithStoredGeolocation,
+	getStoredSignerGeolocation,
 } from '../../helpers/signerStoredGeolocation'
 
 describe('getStoredSignerGeolocation', () => {

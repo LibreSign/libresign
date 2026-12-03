@@ -197,7 +197,7 @@ import { useActionsMenuStore } from '../../store/actionsmenu.js'
 import { useFilesStore } from '../../store/files.js'
 import { useSidebarStore } from '../../store/sidebar.js'
 import type { EffectivePolicyValue, LibresignCapabilities } from '../../types/index'
-import { ENVELOPE_NAME_MIN_LENGTH, ENVELOPE_NAME_MAX_LENGTH } from '../../constants.js'
+import { ENVELOPE_NAME_MAX_LENGTH, ENVELOPE_NAME_MIN_LENGTH } from '../../constants.js'
 
 type UploadFile = {
 	name: string

@@ -6,7 +6,7 @@
 import { expect, test } from '@playwright/test'
 import { login } from '../support/nc-login'
 import { configureOpenSsl, setSystemPolicy } from '../support/nc-provisioning'
-import { createMailpitClient, waitForEmailTo, extractSignLink } from '../support/mailpit'
+import { createMailpitClient, extractSignLink, waitForEmailTo } from '../support/mailpit'
 import { clickAddSigner } from '../support/request-signature'
 import { useRequestSignPolicyGuard } from '../support/system-policies'
 

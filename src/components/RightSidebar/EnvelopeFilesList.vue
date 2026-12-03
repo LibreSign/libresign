@@ -173,7 +173,7 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import UploadProgress from '../UploadProgress.vue'
 import { useIsTouchDevice } from '../../composables/useIsTouchDevice.js'
 
-import { FILE_STATUS, ENVELOPE_NAME_MIN_LENGTH, ENVELOPE_NAME_MAX_LENGTH } from '../../constants.js'
+import { ENVELOPE_NAME_MAX_LENGTH, ENVELOPE_NAME_MIN_LENGTH, FILE_STATUS } from '../../constants.js'
 import { openDocument } from '../../utils/viewer.js'
 import { useFilesStore } from '../../store/files.js'
 import type { LibresignCapabilities } from '../../types/index'

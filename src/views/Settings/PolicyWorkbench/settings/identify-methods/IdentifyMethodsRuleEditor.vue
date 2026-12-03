@@ -101,12 +101,12 @@ import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwit
 import type { EffectivePoliciesResponse, EffectivePolicyValue } from '../../../../../types/index'
 
 import {
-	getEnabledIdentifyMethodNames,
 	type IdentifyMethodPolicyEntry,
 	type IdentifyMethodSignatureMethod,
+	getEnabledIdentifyMethodNames,
 	mergeIdentifyMethodsEntriesWithCatalog,
-	normalizeIdentifyMethodsPolicyConfig,
 	normalizeIdentifyMethodsPolicy,
+	normalizeIdentifyMethodsPolicyConfig,
 	serializeIdentifyMethodsPolicy,
 } from './model'
 

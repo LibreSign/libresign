@@ -357,21 +357,21 @@ import {
 import { FILE_STATUS } from '../../../constants.js'
 import { withCollectedDeviceGeolocation } from '../../../helpers/signGeolocationPayload'
 import {
+	type CollectedGeolocation,
+	type GeolocationCollectionFailureReason,
 	collectDeviceGeolocation,
 	isGeolocationRequired,
 	resolveFrozenGeolocationRequirement,
-	type CollectedGeolocation,
-	type GeolocationCollectionFailureReason,
 } from '../../../helpers/signerGeolocation'
 import {
 	getCurrentUserSignRequestIds,
-	hasVisibleElementsForCurrentUser,
 	getVisibleElementsFromDocument,
+	hasVisibleElementsForCurrentUser,
 } from '../../../services/visibleElementsService'
 import type {
+	SignatureMethodConfig,
 	SignResult,
 	SignSubmissionAttempt,
-	SignatureMethodConfig,
 	SubmitSignaturePayload,
 } from '../../../services/signSubmit'
 

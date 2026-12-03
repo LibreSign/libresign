@@ -29,9 +29,9 @@ import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwit
 
 import type { EffectivePolicyValue } from '../../../../../types/index'
 import {
+	type SignerIpGeolocationMode,
 	normalizeSignerIpGeolocationValue,
 	resolveSignerIpGeolocationMode,
-	type SignerIpGeolocationMode,
 } from './model'
 
 defineOptions({

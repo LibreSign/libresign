@@ -92,7 +92,6 @@ export default [
 
 			// Import sorting / extensions — large churn; needs dedicated PR
 			'perfectionist/sort-imports': 'off', // ~1216 hits
-			'perfectionist/sort-named-imports': 'off', // ~198 hits
 			'import-extensions/extensions': 'off', // ~558 hits
 			'import-extensions/ban-inline-type-imports': 'off', // ~68 hits; unsafe autofix vs type-only imports
 

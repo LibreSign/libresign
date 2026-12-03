@@ -14,10 +14,10 @@ import {
 	setSystemPolicy,
 } from '../support/nc-provisioning'
 import {
+	type SystemPolicySnapshot,
 	createAuthenticatedRequestContext,
 	getSystemPolicySnapshot,
 	restoreSystemPolicySnapshot,
-	type SystemPolicySnapshot,
 } from '../support/policy-api'
 import { clickAddObserver, clickAddSigner, selectEmailSigner } from '../support/request-signature'
 import { useRequestSignPolicyGuard } from '../support/system-policies'

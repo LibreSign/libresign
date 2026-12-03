@@ -46,10 +46,10 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 
 import {
-	geoIpStatusLabel,
-	resolveGeoIpDatabaseStatus,
 	type GeoIpConfig,
 	type GeoIpDatabaseStatus,
+	geoIpStatusLabel,
+	resolveGeoIpDatabaseStatus,
 } from '../../../../../helpers/geoipConfig'
 import { getGeoIpConfig } from '../../../../../services/geoip'
 import { usePoliciesStore } from '../../../../../store/policies'

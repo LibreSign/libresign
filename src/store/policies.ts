@@ -12,10 +12,10 @@ import { generateOcsUrl } from '@nextcloud/router'
 import logger from '../logger.js'
 
 import type {
-	EffectivePolicyState,
-	EffectivePolicyValue,
 	EffectivePoliciesResponse,
 	EffectivePoliciesState,
+	EffectivePolicyState,
+	EffectivePolicyValue,
 	GroupCompoundPolicyWritePayload,
 	GroupCompoundPolicyWriteResponse,
 	GroupPolicyListResponse,

@@ -5,7 +5,7 @@
 
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import { translate as t, translatePlural as n } from '@nextcloud/l10n'
+import { translatePlural as n, translate as t } from '@nextcloud/l10n'
 
 import Validation from './views/Validation.vue'
 import router from './router/router'

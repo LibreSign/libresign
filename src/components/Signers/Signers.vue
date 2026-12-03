@@ -45,11 +45,11 @@ import draggable from 'vuedraggable'
 import Signer from './Signer.vue'
 import { useFilesStore } from '../../store/files.js'
 import {
+	type ParticipantRole,
 	filterParticipantsByRole,
 	isObserverParticipant,
 	isSigningParticipant,
 	PARTICIPANT_ROLE,
-	type ParticipantRole,
 } from '../../utils/participantRole.ts'
 
 defineOptions({

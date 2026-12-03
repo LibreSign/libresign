@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { computed, nextTick, reactive, ref, type Ref } from 'vue'
+import { type Ref, computed, nextTick, reactive, ref } from 'vue'
 
 import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
@@ -22,18 +22,18 @@ import {
 	serializeRequestSignGroups,
 } from './settings/request-sign-groups/model'
 import {
-	buildSignatureStampDraftValue,
-	clearCompoundPolicyTarget,
-	clearCompoundUserPreferences,
-	hydrateCompoundPolicyRules,
-	isSignatureStampPolicyKey,
-	REQUEST_SIGN_GROUPS_POLICY_KEY,
-	saveCompoundPolicyValue,
-	COLLECT_METADATA_POLICY_KEY,
 	type CompoundPolicyMemberRecords,
 	type PersistedSystemPolicyRecord,
 	type PolicyRuleRecord,
 	type PolicyScope,
+	buildSignatureStampDraftValue,
+	clearCompoundPolicyTarget,
+	clearCompoundUserPreferences,
+	COLLECT_METADATA_POLICY_KEY,
+	hydrateCompoundPolicyRules,
+	isSignatureStampPolicyKey,
+	REQUEST_SIGN_GROUPS_POLICY_KEY,
+	saveCompoundPolicyValue,
 } from './policyWorkbenchCompoundPolicies'
 import logger from '../../../logger.js'
 import { usePoliciesStore } from '../../../store/policies'

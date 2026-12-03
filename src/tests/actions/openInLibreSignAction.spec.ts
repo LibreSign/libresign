@@ -4,7 +4,7 @@
  */
 
 import { emit } from '@nextcloud/event-bus'
-import { describe, expect, it, beforeEach, vi, afterEach } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@nextcloud/event-bus', () => ({ emit: vi.fn() }))
 

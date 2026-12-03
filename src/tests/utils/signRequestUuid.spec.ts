@@ -9,10 +9,10 @@ import {
 	getCurrentSigner,
 	getCurrentSignerSignRequestUuid,
 	getSigningRouteUuid,
-	markCurrentSignerFromRouteUuid,
-	mergeSignDocumentForRoute,
 	getValidationRouteUuid,
 	isIdDocApprovalContext,
+	markCurrentSignerFromRouteUuid,
+	mergeSignDocumentForRoute,
 } from '../../utils/signRequestUuid.ts'
 
 describe('signRequestUuid utils', () => {

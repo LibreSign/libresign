@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, beforeAll, beforeEach, vi, afterEach } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockedFunction } from 'vitest'
 import type {
 	RouteLocationNormalized,
-	RouteRecordNormalized,
 	Router,
+	RouteRecordNormalized,
 } from 'vue-router'
 
 // Mock @nextcloud packages that router components may import

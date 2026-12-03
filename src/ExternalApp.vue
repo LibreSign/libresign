@@ -18,7 +18,7 @@ defineOptions({ name: 'LibreSignExternal' })
 
 import DefaultPageError from './views/DefaultPageError.vue'
 import RightSidebar from './components/RightSidebar/RightSidebar.vue'
-import { initialActionCode, ACTION_CODES } from './helpers/ActionMapping'
+import { ACTION_CODES, initialActionCode } from './helpers/ActionMapping'
 
 const isDoNothingError = computed(() => initialActionCode.value === ACTION_CODES.DO_NOTHING)
 </script>

@@ -22,8 +22,8 @@ import { computed } from 'vue'
 
 import DeviceReportedLocation from './DeviceReportedLocation.vue'
 import IpBasedApproximateLocation from './IpBasedApproximateLocation.vue'
-import { formatDeviceReportedCoordinates, type DeviceReportedLocation as DeviceReportedLocationData } from '../../helpers/signerGeolocation'
-import { hasIpGeolocationEvidence, type SignerIpGeolocationEvidence } from '../../helpers/signerIpGeolocation'
+import { type DeviceReportedLocation as DeviceReportedLocationData, formatDeviceReportedCoordinates } from '../../helpers/signerGeolocation'
+import { type SignerIpGeolocationEvidence, hasIpGeolocationEvidence } from '../../helpers/signerIpGeolocation'
 
 defineOptions({
 	name: 'SignerGeolocationEvidence',

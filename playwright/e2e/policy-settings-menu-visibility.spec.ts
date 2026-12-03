@@ -18,7 +18,7 @@
  * session is needed, keeping the test as fast as possible.
  */
 
-import { expect, test as base, type APIRequestContext } from '@playwright/test'
+import { type APIRequestContext, test as base, expect } from '@playwright/test'
 
 import { login } from '../support/nc-login'
 import { expandSettingsMenu } from '../support/nc-navigation'
@@ -33,12 +33,12 @@ import {
 	setUserLanguage,
 } from '../support/nc-provisioning'
 import {
+	type SystemPolicySnapshot,
 	createAuthenticatedRequestContext,
 	getEffectivePolicy,
 	getSystemPolicySnapshot,
 	restoreSystemPolicySnapshot,
 	setSystemPolicyEntry,
-	type SystemPolicySnapshot,
 } from '../support/policy-api'
 
 const ADMIN_USER = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'

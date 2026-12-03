@@ -100,9 +100,9 @@ import {
 } from '@mdi/js'
 
 import {
+	type DeviceReportedLocation as DeviceReportedLocationData,
 	formatDeviceReportedCoordinates,
 	formatDeviceReportedLocationAccuracy,
-	type DeviceReportedLocation as DeviceReportedLocationData,
 } from '../../helpers/signerGeolocation'
 
 defineOptions({

@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 
-import { initialActionCode, ACTION_CODES } from '../helpers/ActionMapping'
+import { ACTION_CODES, initialActionCode } from '../helpers/ActionMapping'
 
 vi.mock('@nextcloud/initial-state', () => ({
 	loadState: vi.fn((app, key, defaultValue) => defaultValue),

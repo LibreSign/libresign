@@ -24,7 +24,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { computed, ref } from 'vue'
 
 defineOptions({ name: 'LibreSign' })
 
@@ -38,7 +38,7 @@ import LeftSidebar from './components/LeftSidebar/LeftSidebar.vue'
 import RightSidebar from './components/RightSidebar/RightSidebar.vue'
 import DefaultPageError from './views/DefaultPageError.vue'
 
-import { initialActionCode, ACTION_CODES } from './helpers/ActionMapping'
+import { ACTION_CODES, initialActionCode } from './helpers/ActionMapping'
 import LogoLibreSign from '../img/logo-gray.svg'
 
 const route = useRoute()

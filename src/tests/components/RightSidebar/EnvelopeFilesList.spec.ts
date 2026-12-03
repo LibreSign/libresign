@@ -10,8 +10,8 @@ import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import EnvelopeFilesList from '../../../components/RightSidebar/EnvelopeFilesList.vue'
 import { useFilesStore } from '../../../store/files.js'
-import { FILE_STATUS, ENVELOPE_NAME_MIN_LENGTH } from '../../../constants.js'
-import type { TranslationFunction, PluralTranslationFunction } from '../../test-types'
+import { ENVELOPE_NAME_MIN_LENGTH, FILE_STATUS } from '../../../constants.js'
+import type { PluralTranslationFunction, TranslationFunction } from '../../test-types'
 
 vi.mock('@nextcloud/axios')
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())

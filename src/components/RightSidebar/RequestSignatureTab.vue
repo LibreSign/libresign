@@ -565,7 +565,7 @@ import { getCurrentUser } from '@nextcloud/auth'
 import { getCapabilities } from '@nextcloud/capabilities'
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
-import type { Event as NextcloudEvent, EventHandler } from '@nextcloud/event-bus'
+import type { EventHandler, Event as NextcloudEvent } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { generateUrl } from '@nextcloud/router'
 
@@ -595,12 +595,12 @@ import svgTelegram from '../../../img/logo-telegram-app.svg?raw'
 import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../constants.js'
 import { getSignRequestStatusText } from '../../utils/getSignRequestStatusText.ts'
 import {
+	type ParticipantRole,
 	countSigningParticipants,
 	filterParticipantsByRole,
 	isObserverParticipant,
 	isSigningParticipant,
 	PARTICIPANT_ROLE,
-	type ParticipantRole,
 } from '../../utils/participantRole.ts'
 import { getSigningRouteUuid, getValidationRouteUuid, mergeSignDocumentForRoute } from '../../utils/signRequestUuid.ts'
 import { openDocument } from '../../utils/viewer.js'
@@ -612,28 +612,28 @@ import { useSidebarStore } from '../../store/sidebar.js'
 import { useSignStore } from '../../store/sign.js'
 import { useUserConfigStore } from '../../store/userconfig.js'
 import { startLongPolling } from '../../services/longPolling'
-import { newNotificationRequestId, submitAndWatchNotification, type NotificationStatus } from '../../services/notificationDeliveryStatus'
+import { type NotificationStatus, newNotificationRequestId, submitAndWatchNotification } from '../../services/notificationDeliveryStatus'
 import {
+	type DocumentLike,
 	getSignersWithoutVisibleSignatureElements,
 	getVisibleElementsFromDocument,
-	type DocumentLike,
 } from '../../services/visibleElementsService'
 import { useSigningOrder } from '../../composables/useSigningOrder.js'
 import logger from '../../logger.js'
 import {
-	normalizeIdentifyMethodsPolicy,
 	type IdentifyMethodPolicyEntry,
+	normalizeIdentifyMethodsPolicy,
 } from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model'
 import {
-	buildFooterTemplateSourceOptions,
-	resolveFooterPolicyPayloadForRequest,
 	type FooterTemplateSource,
 	type FooterTemplateSourceOption,
+	buildFooterTemplateSourceOptions,
+	resolveFooterPolicyPayloadForRequest,
 } from '../../views/Settings/PolicyWorkbench/settings/signature-footer/model'
 import {
+	type SignatureFlowMode,
 	resolveSignatureFlowMode,
 	resolveSignatureFlowPayloadForRequest,
-	type SignatureFlowMode,
 } from '../../views/Settings/PolicyWorkbench/settings/signature-flow/model'
 import type { components, operations } from '../../types/openapi/openapi'
 import type {

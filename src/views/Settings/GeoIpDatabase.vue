@@ -77,14 +77,14 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
 import {
+	type GeoIpConfig,
+	type GeoIpDatabaseStatus,
 	formatGeoIpBuildTime,
 	formatGeoIpModifiedAt,
 	geoIpStatusDescription,
 	geoIpStatusLabel,
 	geoIpStatusTone,
 	resolveGeoIpDatabaseStatus,
-	type GeoIpConfig,
-	type GeoIpDatabaseStatus,
 } from '../../helpers/geoipConfig'
 import { getGeoIpConfig, saveGeoIpConfig } from '../../services/geoip'
 

@@ -6,8 +6,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-	resolveSignatureFlowPayloadForRequest,
 	resolveSignatureFlowMode,
+	resolveSignatureFlowPayloadForRequest,
 	toRequestSignatureFlowOverride,
 } from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-flow/model'
 

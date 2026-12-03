@@ -7,7 +7,7 @@ import { loadState } from '@nextcloud/initial-state'
 import type { RouteLocationLike } from './isExternal'
 
 import { isExternal } from './isExternal'
-import { ACTION_CODES, ACTION_CODE_TO_ROUTE } from './ActionMapping'
+import { ACTION_CODE_TO_ROUTE, ACTION_CODES } from './ActionMapping'
 
 const redirectURL = loadState('libresign', 'redirect', 'Home')
 

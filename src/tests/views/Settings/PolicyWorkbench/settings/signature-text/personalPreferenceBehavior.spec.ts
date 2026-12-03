@@ -8,8 +8,8 @@ import { describe, expect, it, vi } from 'vitest'
 import type { EffectivePolicyState } from '../../../../../../views/Settings/PolicyWorkbench/settings/realTypes'
 import {
 	COLLECT_METADATA_POLICY_KEY,
-	SIGNATURE_STAMP_POLICY_KEY,
 	collectMetadataPersonalPreferenceBehavior,
+	SIGNATURE_STAMP_POLICY_KEY,
 	signatureStampPersonalPreferenceBehavior,
 } from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-text/personalPreferenceBehavior'
 
