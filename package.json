@@ -10,6 +10,7 @@
     "lint": "eslint && npm run lint:translator-hints",
     "lint:fix": "eslint --fix",
     "lint:translator-hints": "node scripts/check-translator-hints.mjs",
+    "preplaywright": "node --test playwright/tests/*.test.mjs",
     "playwright": "playwright test",
     "playwright:install-ci": "playwright install --with-deps chromium",
     "screenshots:compare": "node scripts/compare-screenshot.mjs",

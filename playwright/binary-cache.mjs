@@ -64,8 +64,9 @@ async function getPaths({ exec, occ }) {
 	return { architecture, target: 'data/appdata_' + instanceId + '/libresign/' + architecture }
 }
 
-// Run inside the test container, as its runtime user. An incomplete
-// entry is a cache miss before any payload or manifest is copied.
+// Check snapshot readability and required payload shape before copying.
+// The existing LibreSign installer verifies the complete signed file list
+// and repairs invalid or incomplete payloads before executing binaries.
 export const binaryCacheProbe = [
 	'cd "$1" || exit 1',
 	'shift',
@@ -73,6 +74,8 @@ export const binaryCacheProbe = [
 	'for directory in payload payload/linux payload/linux/java payload/jsignpdf payload/pdftk; do test -d "$directory" && test ! -L "$directory" && test -r "$directory" && test -x "$directory" || exit 1; done',
 	'bad="$(find payload \\( -type d \\( ! -readable -o ! -executable \\) -o -type f ! -readable \\) -print -quit)" || exit 1',
 	'test -z "$bad" || exit 1',
+	'test -n "$(find payload/jsignpdf -type f -name \'*.jar\' -print -quit)" || exit 1',
+	'test -f payload/pdftk/pdftk.jar && test ! -L payload/pdftk/pdftk.jar || exit 1',
 	'set -- payload/linux/java/jdk-*-jre/bin/java',
 	'test "$#" -eq 1 && test -f "$1" && test ! -L "$1" && test -x "$1"',
 ].join('\n')

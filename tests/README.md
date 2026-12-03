@@ -30,7 +30,9 @@ npm run playwright -- --workers=1 playwright/e2e/path/to/spec.ts
 ```
 
 The Playwright command starts a disposable Nextcloud instance and Mailpit on
-native rootful Linux Docker. Prepare the app dependencies and build first
+native rootful Linux Docker with util-linux `flock`. Use separate checkouts for
+concurrent managed runs to keep their binary cache and results independent.
+Prepare the app dependencies and build first
 (`git submodule update --init --recursive`, `composer install --no-dev --no-scripts`,
 `npm ci`, `TESTING=true npm run build` and `npx playwright install chromium`).
 The default Nextcloud port is 8042 (override with `NEXTCLOUD_PORT`) and local

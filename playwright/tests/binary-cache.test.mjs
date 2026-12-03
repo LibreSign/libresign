@@ -12,6 +12,8 @@ import { binaryCacheProbe } from '../binary-cache.mjs'
 
 const required = ['complete', 'root.crt', 'install-x86_64-linux-java.json', 'install-x86_64-jsignpdf.json', 'install-x86_64-pdftk.json']
 const java = 'payload/linux/java/jdk-test-jre/bin/java'
+const jsignpdf = 'payload/jsignpdf/jsignpdf-test/lib/jsignpdf-test.jar'
+const pdftk = 'payload/pdftk/pdftk.jar'
 
 async function fixture(t) {
 	const root = await realpath(tmpdir())
@@ -25,10 +27,12 @@ async function fixture(t) {
 	for (const file of required) {
 		await writeFile(join(directory, file), 'fixture')
 	}
-	for (const path of ['payload/linux/java/jdk-test-jre/bin', 'payload/jsignpdf', 'payload/pdftk']) {
+	for (const path of ['payload/linux/java/jdk-test-jre/bin', 'payload/jsignpdf/jsignpdf-test/lib', 'payload/pdftk']) {
 		await mkdir(join(directory, path), { recursive: true })
 	}
 	await writeFile(join(directory, java), 'fixture', { mode: 0o755 })
+	await writeFile(join(directory, jsignpdf), 'fixture')
+	await writeFile(join(directory, pdftk), 'fixture')
 	return directory
 }
 
@@ -44,6 +48,14 @@ test('accepts complete cache with executable Java launcher', async (t) => {
 })
 
 for (const file of required) {
+	test('rejects cache without ' + file, async (t) => {
+		const directory = await fixture(t)
+		await rm(join(directory, file))
+		assert.equal(probe(directory), 1)
+	})
+}
+
+for (const file of [jsignpdf, pdftk]) {
 	test('rejects cache without ' + file, async (t) => {
 		const directory = await fixture(t)
 		await rm(join(directory, file))

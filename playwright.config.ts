@@ -26,7 +26,8 @@ export default defineConfig({
 	// Do not use a port-only readiness check: occ setup runs after HTTP starts.
 	webServer: managedServer
 ? {
-		command: 'node playwright/start-nextcloud-server.mjs',
+		// A checkout shares its binary cache; reject overlapping managed servers.
+		command: 'flock --nonblock --no-fork playwright node playwright/start-nextcloud-server.mjs',
 		stdout: 'pipe',
 		stderr: 'pipe',
 		wait: { stdout: /LibreSign Nextcloud container ready for Playwright/ },
