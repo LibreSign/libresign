@@ -11,7 +11,7 @@ vi.mock('@nextcloud/l10n', () => ({
 	isRTL: () => false,
 }))
 
-import { signatureFooterRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-footer/realDefinition'
+import { signatureFooterRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-footer/realDefinition.ts'
 
 const SYSTEM_DEFAULT_TEMPLATE = 'SYSTEM_DEFAULT_TEMPLATE'
 const SYSTEM_DEFAULT_POLICY = '{"enabled":true,"writeQrcodeOnFooter":true,"validationSite":"","customizeFooterTemplate":false,"footerTemplate":"SYSTEM_DEFAULT_TEMPLATE","previewWidth":595,"previewHeight":100,"previewZoom":100}'

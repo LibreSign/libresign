@@ -24,8 +24,8 @@ import { expect, test as base } from '@playwright/test'
 import type { APIRequestContext } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 
-import { login } from '../support/nc-login'
-import { expandSettingsMenu } from '../support/nc-navigation'
+import { login } from '../support/nc-login.ts'
+import { expandSettingsMenu } from '../support/nc-navigation.ts'
 import {
 	deleteGroup,
 	deleteUser,
@@ -34,14 +34,14 @@ import {
 	ensureUserExists,
 	ensureUserInGroup,
 	setUserLanguage,
-} from '../support/nc-provisioning'
+} from '../support/nc-provisioning.ts'
 import {
 	createAuthenticatedRequestContext,
 	getSystemPolicySnapshot,
 	restoreSystemPolicySnapshot,
 	setSystemPolicyEntry,
-} from '../support/policy-api'
-import type { SystemPolicySnapshot } from '../support/policy-api'
+} from '../support/policy-api.ts'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 
 const ADMIN_USER = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || process.env.NEXTCLOUD_ADMIN_PASSWORD || 'admin'

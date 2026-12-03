@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 
-import { initialActionCode, ACTION_CODES } from '../helpers/ActionMapping'
+import { initialActionCode, ACTION_CODES } from '../helpers/ActionMapping.ts'
 
 type RouteState = {
 	path: string

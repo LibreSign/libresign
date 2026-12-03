@@ -15,7 +15,7 @@ import {
 	isGeolocationRequired,
 	mapGeolocationError,
 	resolveFrozenGeolocationRequirement,
-} from '../../helpers/signerGeolocation'
+} from '../../helpers/signerGeolocation.ts'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 

@@ -10,13 +10,13 @@ import {
 	ensureSubadminOfGroup,
 	ensureUserExists,
 	ensureUserInGroup,
-} from '../support/nc-provisioning'
+} from '../support/nc-provisioning.ts'
 import {
 	clearUserPolicyPreference,
 	createAuthenticatedRequestContext,
 	getEffectivePolicy,
 	policyRequest,
-} from '../support/policy-api'
+} from '../support/policy-api.ts'
 
 const ADMIN_USER = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
 const ADMIN_PASSWORD = process.env.NEXTCLOUD_ADMIN_PASSWORD ?? 'admin'

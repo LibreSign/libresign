@@ -5,7 +5,7 @@
 
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import type { MockedFunction } from 'vitest'
-import { generateOCSResponse } from '../test-helpers'
+import { generateOCSResponse } from '../test-helpers.ts'
 import type * as routerModule from '@nextcloud/router'
 
 type AxiosGet = (url: string, config?: { params?: { currentStatus?: number, timeout?: number }, timeout?: number }) => Promise<{ data: unknown }>

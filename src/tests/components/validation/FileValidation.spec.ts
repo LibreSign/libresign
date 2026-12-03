@@ -6,7 +6,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import type { LoadedValidationFileDocument } from '../../../types/index'
+import type { LoadedValidationFileDocument } from '../../../types/index.ts'
 import type * as fileValidationModule from '../../../components/validation/FileValidation.vue'
 
 type FileValidationComponent = typeof fileValidationModule.default

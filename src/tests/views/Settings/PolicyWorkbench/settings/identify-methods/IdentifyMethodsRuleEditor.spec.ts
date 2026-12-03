@@ -7,7 +7,7 @@ import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import IdentifyMethodsRuleEditor from '../../../../../../views/Settings/PolicyWorkbench/settings/identify-methods/IdentifyMethodsRuleEditor.vue'
-import type { EffectivePolicyValue } from '../../../../../../types/index'
+import type { EffectivePolicyValue } from '../../../../../../types/index.ts'
 
 type EffectivePoliciesState = {
 	policies: {

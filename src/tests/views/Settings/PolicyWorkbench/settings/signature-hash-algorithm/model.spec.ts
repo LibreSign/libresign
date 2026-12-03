@@ -9,7 +9,7 @@ import {
 	DEFAULT_HASH_ALGORITHM,
 	HASH_ALGORITHMS,
 	normalizeHashAlgorithm,
-} from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-hash-algorithm/model'
+} from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-hash-algorithm/model.ts'
 
 describe('signature-hash-algorithm model', () => {
 	it('keeps SHA256 as default while exposing the full supported algorithm list', () => {

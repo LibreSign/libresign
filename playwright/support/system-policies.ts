@@ -18,7 +18,7 @@ import {
 	deleteAppConfig,
 	getAppConfig,
 	setAppConfig,
-} from './nc-provisioning'
+} from './nc-provisioning.ts'
 
 // ---------------------------------------------------------------------------
 // Constants

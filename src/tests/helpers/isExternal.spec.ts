@@ -4,8 +4,8 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { isExternal } from '../../helpers/isExternal'
-import type { RouteLocationLike } from '../../helpers/isExternal'
+import { isExternal } from '../../helpers/isExternal.ts'
+import type { RouteLocationLike } from '../../helpers/isExternal.ts'
 
 const route = (path: string): RouteLocationLike => ({ path })
 

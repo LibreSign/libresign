@@ -5,22 +5,22 @@
 
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
-import { login } from '../support/nc-login'
+import { login } from '../support/nc-login.ts'
 import {
 	configureOpenSsl,
 	deleteUser,
 	ensureUserExists,
 	ensureUserInGroup,
 	setSystemPolicy,
-} from '../support/nc-provisioning'
+} from '../support/nc-provisioning.ts'
 import {
 	createAuthenticatedRequestContext,
 	getSystemPolicySnapshot,
 	restoreSystemPolicySnapshot,
-} from '../support/policy-api'
-import type { SystemPolicySnapshot } from '../support/policy-api'
-import { clickAddObserver, clickAddSigner, selectEmailSigner } from '../support/request-signature'
-import { useRequestSignPolicyGuard } from '../support/system-policies'
+} from '../support/policy-api.ts'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
+import { clickAddObserver, clickAddSigner, selectEmailSigner } from '../support/request-signature.ts'
+import { useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
 useRequestSignPolicyGuard()
 

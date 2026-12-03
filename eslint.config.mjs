@@ -107,6 +107,16 @@ export default [
 	},
 
 	{
+		// Explicit import extensions are enforced where they were already added.
+		// Remove this block when the rule is enabled for the whole app.
+		name: 'libresign/import-extensions-partial',
+		files: ['src/tests/**', 'playwright/**', 'tests/**'],
+		rules: {
+			'import-extensions/extensions': 'error',
+		},
+	},
+
+	{
 		name: 'libresign/playwright-indentation',
 		files: ['playwright/**/*.ts'],
 		rules: {

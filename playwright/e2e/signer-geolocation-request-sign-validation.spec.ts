@@ -8,11 +8,11 @@ import path from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
-import { login } from '../support/nc-login'
-import { configureOpenSsl, resetUserSigningCertificate, setSystemPolicy } from '../support/nc-provisioning'
-import { clickAddSigner, selectAccountSigner } from '../support/request-signature'
-import { clickSignDocumentButton } from '../support/sign-flow'
-import { getSmallValidPdfBuffer } from '../support/pdf-fixtures'
+import { login } from '../support/nc-login.ts'
+import { configureOpenSsl, resetUserSigningCertificate, setSystemPolicy } from '../support/nc-provisioning.ts'
+import { clickAddSigner, selectAccountSigner } from '../support/request-signature.ts'
+import { clickSignDocumentButton } from '../support/sign-flow.ts'
+import { getSmallValidPdfBuffer } from '../support/pdf-fixtures.ts'
 import {
 	createAuthenticatedRequestContext,
 	getEffectivePolicy,
@@ -20,9 +20,9 @@ import {
 	policyRequest,
 	restoreSystemPolicySnapshot,
 	setSystemPolicyEntry,
-} from '../support/policy-api'
-import type { SystemPolicySnapshot } from '../support/policy-api'
-import { useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies'
+} from '../support/policy-api.ts'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
+import { useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
 useFooterPolicyGuard()
 useRequestSignPolicyGuard()

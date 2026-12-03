@@ -5,8 +5,8 @@
 import * as assert from 'node:assert/strict'
 import axios, { AxiosError } from 'axios'
 import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios'
-import { AppearanceApi, CertificatesApi, DocumentsApi, IdentityApi, PoliciesApi, RequestsApi, SigningApi } from '../../build/sdk-generation/typescript/api'
-import { Configuration } from '../../build/sdk-generation/typescript/configuration'
+import { AppearanceApi, CertificatesApi, DocumentsApi, IdentityApi, PoliciesApi, RequestsApi, SigningApi } from '../../build/sdk-generation/typescript/api.js'
+import { Configuration } from '../../build/sdk-generation/typescript/configuration.js'
 
 async function run() {
   let last!: InternalAxiosRequestConfig

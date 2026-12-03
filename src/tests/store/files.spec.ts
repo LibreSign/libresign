@@ -9,8 +9,8 @@ import type { Mock } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import axios from '@nextcloud/axios'
 import { emit } from '@nextcloud/event-bus'
-import { generateOCSResponse } from '../test-helpers'
-import { usePoliciesStore } from '../../store/policies'
+import { generateOCSResponse } from '../test-helpers.ts'
+import { usePoliciesStore } from '../../store/policies.ts'
 import type * as filesModule from '../../store/files.js'
 
 type AxiosMock = Mock & {

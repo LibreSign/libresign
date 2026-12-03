@@ -6,11 +6,11 @@
 import { expect, test } from '@playwright/test'
 import type { BrowserContext } from '@playwright/test'
 
-import { createMailpitClient, extractSignLink, extractValidationLink, waitForEmailTo } from '../support/mailpit'
-import { login } from '../support/nc-login'
-import { configureOpenSsl, ensureUserExists, setSystemPolicy, setUserEmail } from '../support/nc-provisioning'
-import { clickAddObserver, clickAddSigner, selectAccountSigner, selectEmailSigner, selectIdentifyMethodTab } from '../support/request-signature'
-import { useRequestSignPolicyGuard } from '../support/system-policies'
+import { createMailpitClient, extractSignLink, extractValidationLink, waitForEmailTo } from '../support/mailpit.ts'
+import { login } from '../support/nc-login.ts'
+import { configureOpenSsl, ensureUserExists, setSystemPolicy, setUserEmail } from '../support/nc-provisioning.ts'
+import { clickAddObserver, clickAddSigner, selectAccountSigner, selectEmailSigner, selectIdentifyMethodTab } from '../support/request-signature.ts'
+import { useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
 useRequestSignPolicyGuard()
 

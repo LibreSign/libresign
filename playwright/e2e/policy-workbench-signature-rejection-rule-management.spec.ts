@@ -6,20 +6,20 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 
-import { bootstrapLibreSignAdmin, ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench'
+import { bootstrapLibreSignAdmin, ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench.ts'
 import {
 	createAuthenticatedRequestContext,
 	getEffectivePolicy,
 	policyRequest,
 	getSystemPolicySnapshot,
 	restoreSystemPolicySnapshot,
-} from '../support/policy-api'
-import type { SystemPolicySnapshot } from '../support/policy-api'
+} from '../support/policy-api.ts'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 import {
 	openEveryoneRuleFromRowAction,
 	openPolicyWorkbenchSystemRuleEditor,
 	waitForPolicyWorkbenchIdle,
-} from '../support/policy-workbench-rules'
+} from '../support/policy-workbench-rules.ts'
 
 const adminUser = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
 const adminPassword = process.env.NEXTCLOUD_ADMIN_PASSWORD ?? 'admin'

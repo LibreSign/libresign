@@ -110,7 +110,7 @@ describe('router business rules', () => {
 		isExternal = isExternalModule as MockedFunction<typeof isExternalModule>
 		selectAction = selectActionModule as MockedFunction<typeof selectActionModule>
 
-		const routerModule = await import('../../router/router')
+		const routerModule = await import('../../router/router.ts')
 		router = routerModule.default as Router
 	})
 

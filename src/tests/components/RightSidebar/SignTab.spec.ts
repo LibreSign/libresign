@@ -15,8 +15,8 @@ import SignTab from '../../../components/RightSidebar/SignTab.vue'
 import { FILE_STATUS } from '../../../constants.js'
 import { useSidebarStore } from '../../../store/sidebar.js'
 import { useSignStore } from '../../../store/sign.js'
-import type { SignatureMethodsRecord } from '../../../types/index'
-import type { TranslationFunction } from '../../test-types'
+import type { SignatureMethodsRecord } from '../../../types/index.ts'
+import type { TranslationFunction } from '../../test-types.ts'
 import type * as initialStateModule from '@nextcloud/initial-state'
 
 vi.mock('@nextcloud/initial-state', () => ({
