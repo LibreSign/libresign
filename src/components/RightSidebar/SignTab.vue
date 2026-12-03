@@ -70,6 +70,8 @@ type SignRoutePayload = {
 }
 
 type RejectRoutePayload = {
+	documentId?: number
+	documentUuid?: string | null
 	signRequestUuid?: string | null
 	workflowCanceled?: boolean
 }
@@ -204,11 +206,30 @@ function onSigningStarted(payload: SignRoutePayload): void {
 
 async function onRejected(payload: RejectRoutePayload): Promise<void> {
 	const path = getRoute()?.path || ''
-	const documentId = 'id' in currentDocument.value ? currentDocument.value.id : undefined
-	if (!path.startsWith('/p/') && typeof documentId === 'number' && typeof filesStore.fetchFileDetail === 'function') {
+	const expectedDocumentId = typeof payload?.documentId === 'number'
+		? payload.documentId
+		: ('id' in currentDocument.value ? currentDocument.value.id : undefined)
+	const expectedDocumentUuid = payload?.documentUuid !== undefined
+		? payload.documentUuid
+		: ('uuid' in currentDocument.value ? currentDocument.value.uuid : undefined)
+	const isSameCurrentDocument = () => {
+		const doc = signStore.document
+		if (!doc) {
+			return false
+		}
+		if (typeof expectedDocumentId === 'number' && doc.id !== expectedDocumentId) {
+			return false
+		}
+		if (expectedDocumentUuid && doc.uuid !== expectedDocumentUuid) {
+			return false
+		}
+		return true
+	}
+
+	if (!path.startsWith('/p/') && typeof expectedDocumentId === 'number' && typeof filesStore.fetchFileDetail === 'function') {
 		try {
-			const refreshed = await filesStore.fetchFileDetail({ fileId: documentId, force: true })
-			if (refreshed) {
+			const refreshed = await filesStore.fetchFileDetail({ fileId: expectedDocumentId, force: true })
+			if (refreshed && isSameCurrentDocument()) {
 				signStore.document = refreshed as typeof signStore.document
 			}
 		} catch {
@@ -216,7 +237,7 @@ async function onRejected(payload: RejectRoutePayload): Promise<void> {
 		}
 	}
 
-	if (payload?.workflowCanceled) {
+	if (payload?.workflowCanceled && isSameCurrentDocument()) {
 		sidebarStore.hideSidebar()
 	}
 }

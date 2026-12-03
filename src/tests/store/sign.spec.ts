@@ -835,8 +835,8 @@ describe('useSignStore', () => {
 			store.applyRejectionOutcome({
 				message: 'Signature request rejected.',
 				signRequestId: 10,
-				status: FILE_STATUS.CANCELED,
-				statusText: 'Canceled',
+				status: 6,
+				statusText: 'Rejected',
 				workflowCanceled: true,
 			})
 
@@ -846,6 +846,7 @@ describe('useSignStore', () => {
 			expect(store.document.canSign).toBe(false)
 			expect(store.ableToSign).toBe(false)
 			expect(store.document.signers?.[0]?.displayStatus).toBe('rejected')
+			expect(store.document.signers?.[0]?.statusText).toBe('Rejected')
 			expect(store.document.signers?.[1]?.displayStatus).toBe('ready_to_sign')
 		})
 
@@ -889,6 +890,12 @@ describe('useSignStore', () => {
 					status: FILE_STATUS.ABLE_TO_SIGN,
 					signers: [{ me: true }],
 					canSign: true,
+					metadata: {
+						policy_snapshot: {
+							rejection_enabled: { effectiveValue: true },
+							rejection_comment_mode: { effectiveValue: 'required' },
+						},
+					},
 				}
 				if (Object.hasOwn(values, key)) {
 					return values[key] as T
@@ -915,6 +922,12 @@ describe('useSignStore', () => {
 
 			expect(store.document!.settings).toEqual({ canSign: true })
 			expect(store.ableToSign).toBe(true)
+			expect(store.document!.metadata).toEqual({
+				policy_snapshot: {
+					rejection_enabled: { effectiveValue: true },
+					rejection_comment_mode: { effectiveValue: 'required' },
+				},
+			})
 		})
 
 		it('adds file to files store', async () => {

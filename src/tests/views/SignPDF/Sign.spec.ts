@@ -2711,4 +2711,55 @@ describe('Sign.vue - signature rejection flow (#8161)', () => {
 		expect(wrapper.find('[data-test="reject-signature-error"]').text()).toContain('Signature rejection is not allowed for this document.')
 		expect(wrapper.emitted('rejected')).toBeUndefined()
 	})
+
+	it('does not apply rejection outcome to a newly selected document when selection changes in flight', async () => {
+		const { wrapper, signStore } = await mountForRejection()
+		let resolveSubmit!: (value: unknown) => void
+		vi.spyOn(signStore, 'submitRejection').mockImplementation(() => new Promise((resolve) => {
+			resolveSubmit = resolve
+		}) as never)
+
+		await wrapper.find('[data-test="reject-signature-button"]').trigger('click')
+		const confirmPromise = wrapper.find('[data-test="reject-signature-confirm"]').trigger('click')
+
+		// User switches to a different document while rejection request is in flight
+		signStore.document = createSignDocument({
+			id: 999,
+			uuid: 'other-document-uuid',
+			status: FILE_STATUS.ABLE_TO_SIGN,
+			statusText: 'Ready to sign',
+			signers: [
+				{
+					signRequestId: 777,
+					me: true,
+					status: SIGN_REQUEST_STATUS.ABLE_TO_SIGN,
+					sign_request_uuid: 'other-signer-uuid',
+				},
+			],
+			settings: { canSign: true },
+		})
+
+		resolveSubmit({
+			message: 'Signature request rejected.',
+			signRequestId: 501,
+			status: 6,
+			statusText: 'Rejected',
+			rejectedAt: '2026-12-02T12:00:00+00:00',
+			workflowCanceled: true,
+		})
+		await confirmPromise
+		await flushPromises()
+
+		// Newly selected document must remain untouched
+		expect(signStore.document?.id).toBe(999)
+		expect(signStore.document?.status).toBe(FILE_STATUS.ABLE_TO_SIGN)
+		expect(signStore.ableToSign).toBe(true)
+		// Emitted event carries the originally rejected document identity and UUID
+		expect(wrapper.emitted('rejected')?.[0]?.[0]).toMatchObject({
+			documentId: 88,
+			documentUuid: 'test-file-uuid',
+			signRequestUuid: 'signer-rejection-uuid',
+			workflowCanceled: true,
+		})
+	})
 })

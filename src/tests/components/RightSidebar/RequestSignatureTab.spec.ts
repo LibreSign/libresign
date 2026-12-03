@@ -2734,7 +2734,7 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 				signers: [{ email: 'signer1@example.com', signed: [] }],
 				metadata: {
 					policy_snapshot: {
-						rejection_enabled: { effectiveValue: false },
+						rejection_enabled: { effectiveValue: false, sourceScope: 'request' },
 					},
 				},
 			})
@@ -2837,6 +2837,74 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 			expect(wrapper.vm.showSignatureRejectionToggle).toBe(true)
 			expect(wrapper.vm.allowSignatureRejection).toBe(true)
 			expect(wrapper.vm.getSignatureRejectionPayloadForSave()).toBe(true)
+		})
+
+		it('flushes a pending rejection toggle bound to the original file when switching selection quickly', async () => {
+			const saveSpy = vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({ id: 1 } as never)
+			await updateRejectionPolicy({ effectiveValue: true, canUseAsRequestOverride: true })
+			await updateFile({
+				id: 1,
+				status: FILE_STATUS.DRAFT,
+				signers: [{ email: 'signer1@example.com', signed: [] }],
+			})
+			await filesStore.addFile({
+				id: 2,
+				name: 'other.pdf',
+				status: FILE_STATUS.DRAFT,
+				detailsLoaded: true,
+				signers: [{ email: 'signer2@example.com', signed: [] }],
+				metadata: {
+					policy_snapshot: {
+						rejection_enabled: { effectiveValue: false, sourceScope: 'request' },
+					},
+				},
+			})
+
+			wrapper.vm.onSignatureRejectionChange(true)
+			expect(wrapper.vm.allowSignatureRejection).toBe(true)
+
+			// Immediately select another file before the 1s debounce expires
+			filesStore.selectFile(2)
+			await flushPromises()
+			await wrapper.vm.$nextTick()
+
+			expect(saveSpy).toHaveBeenCalledWith(expect.objectContaining({
+				fileId: 1,
+				policy: expect.objectContaining({
+					overrides: expect.objectContaining({
+						rejection_enabled: true,
+					}),
+				}),
+			}))
+			expect(wrapper.vm.allowSignatureRejection).toBe(false)
+		})
+
+		it('ignores a stale server snapshot when the requester already toggled rejection locally', async () => {
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({ id: 1 } as never)
+			await updateRejectionPolicy({ effectiveValue: true, canUseAsRequestOverride: true })
+			await updateFile({
+				id: 1,
+				status: FILE_STATUS.DRAFT,
+				signers: [{ email: 'signer1@example.com', signed: [] }],
+			})
+
+			// User enables then disables before an earlier save's snapshot arrives
+			wrapper.vm.onSignatureRejectionChange(true)
+			wrapper.vm.onSignatureRejectionChange(false)
+			expect(wrapper.vm.allowSignatureRejection).toBe(false)
+
+			// Stale server response from the earlier save arrives with rejection_enabled=true
+			await updateFile({
+				id: 1,
+				metadata: {
+					policy_snapshot: {
+						rejection_enabled: { effectiveValue: true },
+					},
+				},
+			})
+
+			expect(wrapper.vm.allowSignatureRejection).toBe(false)
+			expect(wrapper.vm.getSignatureRejectionPayloadForSave()).toBe(false)
 		})
 	})
 })

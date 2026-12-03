@@ -740,6 +740,9 @@ const rememberSignatureFlow = ref(false)
 const rememberFooterTemplate = ref(false)
 const selectedFooterTemplateSource = ref<FooterTemplateSource>('effective')
 const allowSignatureRejection = ref(false)
+const localRejectionChoices = new Map<number, { value: boolean, version: number }>()
+let rejectionEditVersion = 0
+let pendingRejectionSave: { fileId: number, version: number } | null = null
 const showOrderDiagram = ref(false)
 const showEnvelopeFilesDialog = ref(false)
 const participantRoleToAdd = ref<ParticipantRole>(PARTICIPANT_ROLE.SIGNER)
@@ -1454,19 +1457,82 @@ const disabledMethodName = computed(() => {
 })
 
 const debouncedSave = debounce(async () => {
+	const file = filesStore.getFile()
+	const fileId = typeof file?.id === 'number' ? file.id : null
+	const localRejectionVersion = fileId !== null ? localRejectionChoices.get(fileId)?.version : undefined
 	try {
-		const file = filesStore.getFile()
 		const signers = isOrderedNumeric.value ? file?.signers : null
 		const policy = getPolicyPayloadForSave()
 		await filesStore.saveOrUpdateSignatureRequest({
+			...(fileId !== null ? { fileId } : {}),
 			signers,
 			...(policy ? { policy } : {}),
 		})
+		if (fileId !== null && localRejectionVersion !== undefined) {
+			clearSettledRejectionChoice(fileId, localRejectionVersion)
+		}
 	} catch (error: unknown) {
 		// TRANSLATORS Error when the current signature request cannot be saved.
 		showRequestError(error, t('libresign', 'Failed to save signature request'))
 	}
 }, 1000)
+
+function clearSettledRejectionChoice(fileId: number, version: number): void {
+	const current = localRejectionChoices.get(fileId)
+	if (current && current.version === version) {
+		localRejectionChoices.delete(fileId)
+	}
+}
+
+const debouncedRejectionSave = debounce(() => {
+	void flushPendingRejectionSave()
+}, 1000)
+
+async function flushPendingRejectionSave(targetFileId?: number): Promise<void> {
+	const pending = pendingRejectionSave
+	if (!pending || (targetFileId !== undefined && pending.fileId !== targetFileId)) {
+		return
+	}
+	pendingRejectionSave = null
+	debouncedRejectionSave.clear()
+
+	const choice = localRejectionChoices.get(pending.fileId)
+	if (!choice) {
+		return
+	}
+
+	const file = filesStore.files[pending.fileId]
+	if (!file || file.policySnapshotFrozen === true || !canChooseSignatureRejectionAtRequestLevel.value) {
+		clearSettledRejectionChoice(pending.fileId, choice.version)
+		return
+	}
+
+	const overrides: Record<string, string | boolean> = {
+		[SIGNATURE_REJECTION_ENABLED_KEY]: choice.value,
+	}
+	if (filesStore.selectedFileId === pending.fileId) {
+		const currentPolicy = getPolicyPayloadForSave()
+		if (currentPolicy?.overrides) {
+			Object.assign(overrides, currentPolicy.overrides, {
+				[SIGNATURE_REJECTION_ENABLED_KEY]: choice.value,
+			})
+		}
+	}
+
+	try {
+		const response = await filesStore.saveOrUpdateSignatureRequest({
+			fileId: pending.fileId,
+			signers: null,
+			policy: { overrides },
+		})
+		if (!isSaveSignatureRequestFailure(response)) {
+			clearSettledRejectionChoice(pending.fileId, choice.version)
+		}
+	} catch (error: unknown) {
+		// TRANSLATORS Error when the current signature request cannot be saved.
+		showRequestError(error, t('libresign', 'Failed to save signature request'))
+	}
+}
 
 function onFooterTemplateSourceChange(): void {
 	if (rememberFooterTemplate.value && canSaveFooterPreference.value) {
@@ -1620,7 +1686,16 @@ function syncRememberFooterTemplateWithPolicy() {
 }
 
 function syncSignatureRejectionWithFile() {
-	allowSignatureRejection.value = resolveInitialRequestSignatureRejectionChoice(filesStore.getFile() as DocumentWithRejectionMetadata | null)
+	const file = filesStore.getFile()
+	const fileId = typeof file?.id === 'number' ? file.id : null
+	if (fileId !== null) {
+		const localChoice = localRejectionChoices.get(fileId)
+		if (localChoice) {
+			allowSignatureRejection.value = localChoice.value
+			return
+		}
+	}
+	allowSignatureRejection.value = resolveInitialRequestSignatureRejectionChoice(file as DocumentWithRejectionMetadata | null)
 }
 
 function onSignatureRejectionChange(value: boolean) {
@@ -1628,7 +1703,18 @@ function onSignatureRejectionChange(value: boolean) {
 		return
 	}
 
-	allowSignatureRejection.value = Boolean(value)
+	const nextValue = Boolean(value)
+	allowSignatureRejection.value = nextValue
+
+	const fileId = currentFile.value?.id
+	if (typeof fileId === 'number') {
+		const version = ++rejectionEditVersion
+		localRejectionChoices.set(fileId, { value: nextValue, version })
+		pendingRejectionSave = { fileId, version }
+		debouncedRejectionSave()
+		return
+	}
+
 	debouncedSave()
 }
 
@@ -2006,12 +2092,21 @@ async function sign() {
 
 async function save() {
 	await ensureCurrentFileDetail()
+	const fileId = typeof currentFile.value?.id === 'number' ? currentFile.value.id : null
+	const localRejectionVersion = fileId !== null ? localRejectionChoices.get(fileId)?.version : undefined
+	if (fileId !== null && pendingRejectionSave?.fileId === fileId) {
+		pendingRejectionSave = null
+		debouncedRejectionSave.clear()
+	}
 	hasLoading.value = true
 	try {
 		const policy = getPolicyPayloadForSave()
-		await filesStore.saveOrUpdateSignatureRequest({
+		const response = await filesStore.saveOrUpdateSignatureRequest({
 			...(policy ? { policy } : {}),
 		})
+		if (fileId !== null && localRejectionVersion !== undefined && !isSaveSignatureRequestFailure(response)) {
+			clearSettledRejectionChoice(fileId, localRejectionVersion)
+		}
 		emit('libresign:show-visible-elements', new CustomEvent('libresign:show-visible-elements'))
 	} catch (error: unknown) {
 		// TRANSLATORS Error when the current signature request cannot be saved.
@@ -2047,6 +2142,12 @@ async function confirmRequest() {
 		return
 	}
 
+	const fileId = typeof currentFile.value?.id === 'number' ? currentFile.value.id : null
+	const localRejectionVersion = fileId !== null ? localRejectionChoices.get(fileId)?.version : undefined
+	if (fileId !== null && pendingRejectionSave?.fileId === fileId) {
+		pendingRejectionSave = null
+		debouncedRejectionSave.clear()
+	}
 	hasLoading.value = true
 	try {
 		const policy = getPolicyPayloadForSave()
@@ -2058,6 +2159,9 @@ async function confirmRequest() {
 			// TRANSLATORS Error when creating signature requests for several signers fails.
 			showSaveSignatureRequestFailure(response, t('libresign', 'Failed to create signature requests'))
 			return
+		}
+		if (fileId !== null && localRejectionVersion !== undefined) {
+			clearSettledRejectionChoice(fileId, localRejectionVersion)
 		}
 		await saveMissingVisibleSignaturePreference()
 		// The updated signer status confirms success in the sidebar. A toast
@@ -2166,7 +2270,10 @@ function stopSigningProgressPolling() {
 	signingProgressStatusText.value = ''
 }
 
-watch(() => filesStore.selectedFileId, (newFileId) => {
+watch(() => filesStore.selectedFileId, (newFileId, oldFileId) => {
+	if (typeof oldFileId === 'number' && oldFileId !== newFileId) {
+		void flushPendingRejectionSave(oldFileId)
+	}
 	if (newFileId) {
 		syncFileSignatureFlowWithPolicy()
 		syncPreserveOrderWithFile()
@@ -2195,6 +2302,10 @@ watch(
 		return snapshot.hasStoredEnabled ? snapshot.enabled : null
 	},
 	(storedRejectionEnabled) => {
+		const fileId = currentFile.value?.id
+		if (typeof fileId === 'number' && localRejectionChoices.has(fileId)) {
+			return
+		}
 		if (typeof storedRejectionEnabled === 'boolean') {
 			allowSignatureRejection.value = storedRejectionEnabled
 		}
@@ -2231,6 +2342,7 @@ onBeforeUnmount(() => {
 	resetNotificationTracking()
 	unsubscribe('libresign:edit-signer', handleEditSigner)
 	debouncedSave.clear()
+	debouncedRejectionSave.clear()
 	debouncedTabChange.clear()
 	if (stopPollingFunction.value) {
 		stopSigningProgressPolling()

@@ -171,6 +171,7 @@ import { isCurrentUserObserver, isSigningParticipant } from '../utils/participan
 
 /**
  * @typedef {{
+ * 	fileId?: number | null
  * 	visibleElements?: RequestSignatureVisibleElementPayload[]
  * 	signers?: EditableSignerDraft[] | null
  * 	uuid?: string | null
@@ -1305,11 +1306,13 @@ const _filesStore = defineStore('files', () => {
 	 * @param {SaveSignatureRequestOptions} [payload]
 	 * @return {Promise<SaveSignatureRequestResponse>}
 	 */
-	async function saveOrUpdateSignatureRequest({ visibleElements = [], signers = null, uuid = null, status = 0, policy = null } = {}) {
+	async function saveOrUpdateSignatureRequest({ fileId = null, visibleElements = [], signers = null, uuid = null, status = 0, policy = null } = {}) {
 		const store = getStore()
 		const policiesStore = usePoliciesStore()
-		const currentFileKey = selectedFileId.value
-		const selectedFile = getFile()
+		const currentFileKey = fileId ?? selectedFileId.value
+		const selectedFile = fileId !== null && fileId !== undefined
+			? (files.value[fileId] || getFile())
+			: getFile()
 		const requestSigners = serializeRequestSigners(signers || selectedFile?.signers || [])
 		const requestVisibleElements = serializeVisibleElements(visibleElements)
 		const canUseSignatureFlowOverride = policiesStore.canUseRequestOverride('signature_flow')
@@ -1398,10 +1401,10 @@ const _filesStore = defineStore('files', () => {
 		}
 
 		if (selectedFile.nodeType === 'envelope' && typeof selectedFile.nodeId === 'string' && responseFile.nodeId !== selectedFile.nodeId) {
-			delete apiFiles.value[selectedFileId.value]
-			clearRequestDraft(selectedFileId.value)
-			delete files.value[selectedFileId.value]
-			const index = ordered.value.indexOf(selectedFileId.value)
+			delete apiFiles.value[currentFileKey]
+			clearRequestDraft(currentFileKey)
+			delete files.value[currentFileKey]
+			const index = ordered.value.indexOf(currentFileKey)
 			if (index !== -1) {
 				ordered.value.splice(index, 1)
 			}

@@ -15,6 +15,7 @@ import { useSidebarStore } from './sidebar.js'
 import { useSignMethodsStore } from './signMethods.js'
 import { useIdentificationDocumentStore } from './identificationDocument.js'
 import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../constants.js'
+import { getStatusLabel } from '../utils/fileStatus.js'
 import { isIdDocApprovalContext } from '../utils/signRequestUuid.ts'
 
 /** @typedef {import('../types/index').SignatureMethodsRecord} SignatureMethodsRecord */
@@ -187,6 +188,7 @@ export const useSignStore = defineStore('sign', () => {
 			uuid: loadState('libresign', 'uuid', null),
 			signers: loadState('libresign', 'signers', []),
 			visibleElements: loadState('libresign', 'visibleElements', []),
+			metadata: loadState('libresign', 'metadata', {}),
 			settings: { canSign: loadState('libresign', 'canSign', false) },
 		}
 
@@ -396,9 +398,7 @@ export const useSignStore = defineStore('sign', () => {
 
 		if (outcome.workflowCanceled === true) {
 			nextDoc.status = FILE_STATUS.CANCELED
-			if (outcome.statusText) {
-				nextDoc.statusText = outcome.statusText
-			}
+			nextDoc.statusText = getStatusLabel(FILE_STATUS.CANCELED)
 		}
 
 		document.value = nextDoc
