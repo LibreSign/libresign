@@ -66,6 +66,7 @@ OC.L10N.register(
     "Actions" : "Oberoù",
     "Revoke" : "Digargañ",
     "Type:" : "Seurt:",
+    "Reject" : "Nac'hañ",
     "Rename" : "Adenvel",
     "Modified" : "Cheñchet",
     "Created at" : "Krouet da",

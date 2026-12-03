@@ -755,6 +755,8 @@
     "Approved" : "Εγκρίθηκε",
     "Failed to load documents" : "Αποτυχία φόρτωσης εγγράφων",
     "Failed to delete document" : "Αποτυχία διαγραφής εγγράφου",
+    "Rejected by {user}" : "Απορρίφθηκε από {user}",
+    "Reject" : "Απόρριψη",
     "Load more" : "Φόρτωση περισσότερων",
     "Renamed \"{oldName}\" to \"{newName}\"" : "Μετονομασία του \"{oldName}\" σε \"{newName}\"",
     "The signature request will be deleted. Do you confirm this action?" : "Το αίτημα υπογραφής θα διαγραφεί. Επιβεβαιώνετε αυτήν την ενέργεια;",

@@ -62,6 +62,7 @@ OC.L10N.register(
     "Actions" : "Gweithredoedd",
     "Type:" : "Math:",
     "Page not found" : "Heb ganfod y dudalen",
+    "Reject" : "Gwrthod",
     "Ok" : "Iawn",
     "Rename" : "Ailenwi",
     "Modified" : "Addaswyd",

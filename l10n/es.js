@@ -615,6 +615,7 @@ OC.L10N.register(
     "Failed to load documents" : "Error al cargar los documentos",
     "Failed to delete document" : "Error al eliminar el documento",
     "Rejected by {user}" : "Rechazado por {user}",
+    "Reject" : "Rechazar",
     "Load more" : "Cargar más",
     "Renamed \"{oldName}\" to \"{newName}\"" : "Renombrado \"{oldName}\" a \"{newName}\"",
     "The signature request will be deleted. Do you confirm this action?" : "Se eliminará la solicitud de firma. ¿Confirma esta acción?",
