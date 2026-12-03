@@ -36,8 +36,8 @@ class PopplerSetupCheck implements ISetupCheck {
 
 		if ($pdfsigOk && $pdfinfoOk) {
 			return SetupResult::success(
-				// TRANSLATORS %s is the pdfsig version, the second %s is the pdfinfo version detected on the server.
-				$this->l10n->t('pdfsig version: %s, pdfinfo version: %s', [$pdfsigOk, $pdfinfoOk])
+				// TRANSLATORS %1$s is the pdfsig version, %2$s is the pdfinfo version detected on the server.
+				$this->l10n->t('pdfsig version: %1$s, pdfinfo version: %2$s', [$pdfsigOk, $pdfinfoOk])
 			);
 		}
 
