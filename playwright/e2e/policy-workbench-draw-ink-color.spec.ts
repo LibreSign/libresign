@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import { randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench'
 import { login } from '../support/nc-login'
@@ -17,15 +18,20 @@ const key = 'draw_ink_color'
 test('instance ink color is saved, used by signers, and reset independently of stamp rules', async ({ page }) => {
 	const admin = await createAuthenticatedRequestContext(adminUser, adminPassword)
 	const original = await getSystemPolicySnapshot(admin, key)
-	const userId = 'pw_ink_' + Date.now()
+	const userId = 'pw_ink_' + randomBytes(8).toString('hex')
 	const groupId = userId
-	const password = 'Test-ink-12345'
+	const password = randomBytes(24).toString('base64url')
 	const user = await createAuthenticatedRequestContext(userId, password)
+
+	let groupCreated = false
+	let userCreated = false
 
 	try {
 		await login(page.request, adminUser, adminPassword)
 		await ensureGroupExists(page.request, groupId)
+		groupCreated = true
 		await ensureUserExists(page.request, userId, password)
+		userCreated = true
 		await ensureUserInGroup(page.request, userId, groupId)
 		await setSystemPolicyEntry(admin, key, null, false)
 
@@ -73,15 +79,21 @@ test('instance ink color is saved, used by signers, and reset independently of s
 		await expect(setting.locator('code')).toHaveText('#000000')
 		expect((await getSystemPolicySnapshot(admin, key)).exists).toBe(false)
 	} finally {
-		await user.dispose()
 		try {
 			await restoreSystemPolicySnapshot(admin, key, original)
 		} finally {
 			try {
-				await deleteUser(admin, userId, adminUser, adminPassword)
-				await deleteGroup(admin, groupId, adminUser, adminPassword)
+				try {
+					if (userCreated) {
+						await deleteUser(admin, userId, adminUser, adminPassword)
+					}
+				} finally {
+					if (groupCreated) {
+						await deleteGroup(admin, groupId, adminUser, adminPassword)
+					}
+				}
 			} finally {
-				await admin.dispose()
+				await Promise.all([user.dispose(), admin.dispose()])
 			}
 		}
 	}

@@ -52,7 +52,7 @@ class Capabilities implements IPublicCapability {
 					'full-signature-height' => $this->signatureTextService->getFullSignatureHeight(),
 					'signature-width' => $this->signatureTextService->getSignatureWidth(),
 					'signature-height' => $this->signatureTextService->getSignatureHeight(),
-					'draw-ink-color' => (string)$this->policyService->resolve(DrawInkColorPolicy::KEY)->getEffectiveValue(),
+					'draw-ink-color' => DrawInkColorPolicy::colorOrDefault($this->policyService->getSystemPolicy(DrawInkColorPolicy::KEY)?->getValue()),
 				],
 				'envelope' => [
 					'is-available' => $this->envelopeService->isEnabled(),

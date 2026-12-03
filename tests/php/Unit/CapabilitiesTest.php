@@ -11,6 +11,7 @@ namespace OCA\Libresign\Tests\Unit;
 
 use OCA\Libresign\Capabilities;
 use OCA\Libresign\Service\Envelope\EnvelopeService;
+use OCA\Libresign\Service\Policy\Model\PolicyLayer;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\Confetti\ConfettiPolicy;
@@ -50,15 +51,15 @@ final class CapabilitiesTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		return $this->capabilities;
 	}
 
-	private function mockResolvedPolicies(bool $showConfetti = true, string $drawInkColor = '#000000'): void {
-		$values = [
-			ConfettiPolicy::KEY => $showConfetti,
-			DrawInkColorPolicy::KEY => $drawInkColor,
-		];
-		$this->policyService->method('resolve')
-			->willReturnCallback(fn (string $key): ResolvedPolicy => (new ResolvedPolicy())
-				->setPolicyKey($key)
-				->setEffectiveValue($values[$key]));
+	private function mockResolvedPolicies(bool $showConfetti = true, ?string $drawInkColor = '#000000'): void {
+		$this->policyService->expects($this->once())->method('resolve')
+			->with(ConfettiPolicy::KEY)
+			->willReturn((new ResolvedPolicy())
+				->setPolicyKey(ConfettiPolicy::KEY)
+				->setEffectiveValue($showConfetti));
+		$this->policyService->expects($this->once())->method('getSystemPolicy')
+			->with(DrawInkColorPolicy::KEY)
+			->willReturn($drawInkColor === null ? null : (new PolicyLayer())->setValue($drawInkColor));
 	}
 
 	#[DataProvider('providerSignElementsIsAvailable')]
@@ -90,9 +91,19 @@ final class CapabilitiesTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 
-	public function testDrawInkColor(): void {
-		$this->mockResolvedPolicies(drawInkColor: '#1f2a5a');
+	#[DataProvider('providerDrawInkColor')]
+	public function testDrawInkColorUsesOnlySystemPolicy(?string $storedColor, string $expected): void {
+		$this->mockResolvedPolicies(drawInkColor: $storedColor);
 		$capabilities = $this->getClass()->getCapabilities();
-		$this->assertSame('#1f2a5a', $capabilities['libresign']['config']['sign-elements']['draw-ink-color']);
+		$this->assertSame($expected, $capabilities['libresign']['config']['sign-elements']['draw-ink-color']);
+	}
+
+	public static function providerDrawInkColor(): array {
+		return [
+			'configured color' => ['#1f2a5a', '#1f2a5a'],
+			'implicit default' => ['#000000', '#000000'],
+			'missing system layer' => [null, '#000000'],
+			'invalid stored color' => ['invalid', '#000000'],
+		];
 	}
 }

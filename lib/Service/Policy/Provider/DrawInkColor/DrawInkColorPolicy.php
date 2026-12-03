@@ -23,6 +23,14 @@ final class DrawInkColorPolicy implements IPolicyDefinitionProvider {
 	public const DEFAULT_COLOR = '#000000';
 	private const COLOR_PATTERN = '/^#[0-9a-f]{6}$/';
 
+	public static function colorOrDefault(mixed $value): string {
+		return is_string($value) && self::isValidColor($value) ? $value : self::DEFAULT_COLOR;
+	}
+
+	private static function isValidColor(string $value): bool {
+		return preg_match(self::COLOR_PATTERN, $value) === 1;
+	}
+
 	#[\Override]
 	public function keys(): array {
 		return [
@@ -39,7 +47,7 @@ final class DrawInkColorPolicy implements IPolicyDefinitionProvider {
 				allowedValues: [],
 				normalizer: static fn (mixed $rawValue): string => is_string($rawValue) ? strtolower(trim($rawValue)) : '',
 				validator: static function (mixed $value): void {
-					if (!is_string($value) || preg_match(self::COLOR_PATTERN, $value) !== 1) {
+					if (!is_string($value) || !self::isValidColor($value)) {
 						throw new \InvalidArgumentException('Invalid value for ' . self::KEY);
 					}
 				},
