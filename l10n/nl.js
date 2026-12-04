@@ -268,6 +268,7 @@ OC.L10N.register(
     "Valid from" : "Geldig vanag",
     "Version" : "Versie",
     "Fingerprint" : "Vingerafdruk",
+    "Serial number" : "Serienummer",
     "Technical details" : "Technische details",
     "Allowed" : "Toegelaten",
     "Request Signatures" : "Aanvragen ondertekening",
