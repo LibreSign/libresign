@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import type {
-  SignFileSignByFileIdRequest,
-  SignFileSignBySignerUuidRequest,
   SignatureElementsCreateSignatureElementRequest,
   SignatureElementsPatchSignatureElementRequest,
+  SignFileSignByFileIdRequest,
+  SignFileSignBySignerUuidRequest,
 } from '../../build/sdk-generation/typescript/api'
 
 const sign: SignFileSignByFileIdRequest = {

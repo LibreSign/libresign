@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-import type { EffectivePolicyValue, EffectivePolicyState, IdDocFile, IdDocsListResponse } from '../../build/sdk-generation/typescript/api'
+import type { EffectivePolicyState, EffectivePolicyValue, IdDocFile, IdDocsListResponse } from '../../build/sdk-generation/typescript/api'
 // Regression guard for the former EffectivePolicyValue defect (empty generated
 // interface accepting arrays). Fixed by the disjoint oneOf contract; each
 // ts-expect-error below fails compilation if the generated type widens again.

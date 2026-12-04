@@ -63,25 +63,26 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { getCurrentUser } from '@nextcloud/auth'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import type { IdentifyAccountRecord } from '../../types'
+
 import svgAccount from '@mdi/svg/svg/account.svg?raw'
 import svgEmail from '@mdi/svg/svg/email.svg?raw'
 import svgSms from '@mdi/svg/svg/message-processing.svg?raw'
 import svgWhatsapp from '@mdi/svg/svg/whatsapp.svg?raw'
 import svgXmpp from '@mdi/svg/svg/xmpp.svg?raw'
-import debounce from 'debounce'
+import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
+import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
+import debounce from 'debounce'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
-import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcSelect from '@nextcloud/vue/components/NcSelect'
 import svgSignal from '../../../img/logo-signal-app.svg?raw'
 import svgTelegram from '../../../img/logo-telegram-app.svg?raw'
-import { PARTICIPANT_ROLE, type ParticipantRole } from '../../utils/participantRole.ts'
-import type { IdentifyAccountRecord } from '../../types'
+import { type ParticipantRole, PARTICIPANT_ROLE } from '../../utils/participantRole.ts'
 defineOptions({
 	name: 'SignerSelect',
 })

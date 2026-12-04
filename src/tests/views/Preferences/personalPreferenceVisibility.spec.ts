@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it } from 'vitest'
-
 import type { EffectivePolicyState } from '../../../types/index'
+
+import { describe, expect, it } from 'vitest'
 import { canRenderPersonalPreferencePolicy } from '../../../views/Preferences/personalPreferenceVisibility'
 
 function createAdminAssignedUserPolicy(policyKey: string, effectiveValue: EffectivePolicyState['effectiveValue']): EffectivePolicyState {

@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
-import { formatDeviceReportedCoordinates, formatLocationAccuracyMeters } from './signerGeolocation'
 import type { components } from '../types/openapi/openapi'
+
+import { t } from '@nextcloud/l10n'
+import { formatDeviceReportedCoordinates, formatLocationAccuracyMeters } from './signerGeolocation'
 
 export type SignerIpGeolocationEvidence = components['schemas']['SignerIpGeolocation']
 export type SignerIpGeolocationStatus = components['schemas']['SignerIpGeolocationStatus']

@@ -4,7 +4,6 @@
  */
 
 import { describe, expect, it, vi } from 'vitest'
-
 import { clickVisibleOptionOrFallback } from '../../../playwright/support/select-option'
 
 describe('clickVisibleOptionOrFallback', () => {

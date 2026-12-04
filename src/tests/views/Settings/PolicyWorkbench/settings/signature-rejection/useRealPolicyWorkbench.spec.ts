@@ -4,7 +4,6 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import {
 	clearGroupPolicy,
 	fetchEffectivePolicies,
@@ -15,6 +14,7 @@ import {
 	saveGroupPolicyCompound,
 	saveSystemPolicyCompound,
 } from '../workbenchTestUtils'
+// eslint-disable-next-line perfectionist/sort-imports -- workbenchTestUtils registers vi.mock() hooks that must evaluate before useRealPolicyWorkbench.
 import { createRealPolicyWorkbenchState } from '../../../../../../views/Settings/PolicyWorkbench/useRealPolicyWorkbench'
 
 const PARENT_KEY = 'rejection_enabled'

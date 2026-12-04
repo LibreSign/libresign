@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { computed, ref } from 'vue'
-import { t } from '@nextcloud/l10n'
-import { useUserConfigStore } from '../../../../../store/userconfig.js'
 import type { RealPolicySettingCategory } from '../../settings/realTypes'
+
+import { t } from '@nextcloud/l10n'
+import { computed, ref } from 'vue'
+import { useUserConfigStore } from '../../../../../store/userconfig.js'
 import { CATEGORY_ORDER } from './categoryOrder'
 
 const CATALOG_LAYOUT_CONFIG_KEY = 'policy_workbench_catalog_compact_view'

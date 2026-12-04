@@ -19,14 +19,13 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
+import type { LibresignCapabilities } from '../../types/index'
 
 import axios from '@nextcloud/axios'
 import { getCapabilities } from '@nextcloud/capabilities'
+import { t } from '@nextcloud/l10n'
 import { onMounted, ref, watch } from 'vue'
-
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-import type { LibresignCapabilities } from '../../types/index'
 
 type AxiosImageResponse = {
 	data: ArrayBuffer

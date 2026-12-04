@@ -3,11 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { loadState } from '@nextcloud/initial-state'
 import type { RouteLocationLike } from './isExternal'
 
+import { loadState } from '@nextcloud/initial-state'
+import { ACTION_CODE_TO_ROUTE, ACTION_CODES } from './ActionMapping'
 import { isExternal } from './isExternal'
-import { ACTION_CODES, ACTION_CODE_TO_ROUTE } from './ActionMapping'
 
 const redirectURL = loadState('libresign', 'redirect', 'Home')
 

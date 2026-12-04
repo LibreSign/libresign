@@ -3,12 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { createRouter, createWebHistory, type Router, type RouteRecordRaw } from 'vue-router'
-
 import { getCurrentUser } from '@nextcloud/auth'
 import { loadState } from '@nextcloud/initial-state'
-import { getRootUrl, generateUrl } from '@nextcloud/router'
-
+import { generateUrl, getRootUrl } from '@nextcloud/router'
+import { type Router, type RouteRecordRaw, createRouter, createWebHistory } from 'vue-router'
 import { initialActionCode } from '../helpers/ActionMapping'
 import { isExternal } from '../helpers/isExternal'
 import { selectAction } from '../helpers/SelectAction'

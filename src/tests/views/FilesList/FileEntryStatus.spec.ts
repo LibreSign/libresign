@@ -3,9 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
-
+import { describe, expect, it } from 'vitest'
 import FileEntryStatus from '../../../views/FilesList/FileEntry/FileEntryStatus.vue'
 
 function mountStatus(props: { status: number, statusText: string, signers?: unknown[] }) {

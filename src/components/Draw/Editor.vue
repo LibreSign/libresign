@@ -71,21 +71,18 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
+import type { LibresignCapabilities } from '../../types/index'
+
 import { mdiDelete } from '@mdi/js'
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-
-import SignaturePad from 'signature_pad'
-
 import { getCapabilities } from '@nextcloud/capabilities'
-
+import { t } from '@nextcloud/l10n'
+import SignaturePad from 'signature_pad'
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcColorPicker from '@nextcloud/vue/components/NcColorPicker'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-
 import PreviewSignature from '../PreviewSignature/PreviewSignature.vue'
-import type { LibresignCapabilities } from '../../types/index'
 
 defineOptions({
 	name: 'Editor',

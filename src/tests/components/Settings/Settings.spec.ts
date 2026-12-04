@@ -3,12 +3,13 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MockedFunction } from 'vitest'
-import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import { ref, nextTick } from 'vue'
+import type { MockedFunction } from 'vitest'
 import type { TranslationFunction } from '../../test-types'
+
+import { mount } from '@vue/test-utils'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, ref } from 'vue'
 
 type SettingsComponent = typeof import('../../../components/Settings/Settings.vue').default
 type AuthModule = typeof import('@nextcloud/auth')

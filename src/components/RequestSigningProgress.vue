@@ -70,11 +70,11 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-import { computed } from 'vue'
 import type { components } from '../types/openapi/openapi'
 
+import { t } from '@nextcloud/l10n'
+import { computed } from 'vue'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import { FILE_STATUS } from '../constants.js'
 import { getStatusIcon } from '../utils/fileStatus.js'
 

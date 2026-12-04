@@ -3,24 +3,22 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import { type Page, expect, test } from '@playwright/test'
 import path from 'node:path'
-
-import { expect, test, type Page } from '@playwright/test'
-
 import { login } from '../support/nc-login'
 import { configureOpenSsl, resetUserSigningCertificate, setSystemPolicy } from '../support/nc-provisioning'
-import { clickAddSigner, selectAccountSigner } from '../support/request-signature'
-import { clickSignDocumentButton } from '../support/sign-flow'
 import { getSmallValidPdfBuffer } from '../support/pdf-fixtures'
 import {
+	type SystemPolicySnapshot,
 	createAuthenticatedRequestContext,
 	getEffectivePolicy,
 	getSystemPolicySnapshot,
 	policyRequest,
 	restoreSystemPolicySnapshot,
 	setSystemPolicyEntry,
-	type SystemPolicySnapshot,
 } from '../support/policy-api'
+import { clickAddSigner, selectAccountSigner } from '../support/request-signature'
+import { clickSignDocumentButton } from '../support/sign-flow'
 import { useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies'
 
 useFooterPolicyGuard()

@@ -3,8 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test as base, type APIRequestContext } from '@playwright/test'
-
+import { type APIRequestContext, test as base, expect } from '@playwright/test'
 import { login } from '../support/nc-login'
 import { expandSettingsMenu } from '../support/nc-navigation'
 import {
@@ -15,6 +14,7 @@ import {
 	setSystemPolicy,
 } from '../support/nc-provisioning'
 import {
+	type SystemPolicySnapshot,
 	clearUserPolicyPreference,
 	createAuthenticatedRequestContext,
 	getEffectivePolicy,
@@ -22,7 +22,6 @@ import {
 	restoreSystemPolicySnapshot,
 	setGroupPolicyEntry,
 	setSystemPolicyEntry,
-	type SystemPolicySnapshot,
 	waitForPolicyCanSaveAsUserDefault,
 } from '../support/policy-api'
 

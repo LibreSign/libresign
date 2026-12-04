@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
 import type { EffectivePolicyValue } from '../../../../../types/index'
 import type { RealPolicySettingDefinition } from '../realTypes'
-import { collectMetadataPersonalPreferenceBehavior } from '../signature-text/personalPreferenceBehavior'
+
+import { t } from '@nextcloud/l10n'
 import CollectMetadataRuleEditor from './CollectMetadataRuleEditor.vue'
+import { collectMetadataPersonalPreferenceBehavior } from '../signature-text/personalPreferenceBehavior'
 
 function resolveCollectMetadata(value: EffectivePolicyValue): boolean | null {
 	if (typeof value === 'boolean') {

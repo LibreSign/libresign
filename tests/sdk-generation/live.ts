@@ -1,10 +1,10 @@
+import axios, { type AxiosInstance } from 'axios'
 /*
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import * as assert from 'node:assert/strict'
 import { Agent } from 'node:https'
-import axios, { type AxiosInstance } from 'axios'
 import { CertificatesApi, IdentityApi, PoliciesApi } from '../../build/sdk-generation/typescript/api'
 import { Configuration } from '../../build/sdk-generation/typescript/configuration'
 

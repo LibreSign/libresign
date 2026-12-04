@@ -4,7 +4,6 @@
  */
 
 import { expect, test } from '@playwright/test'
-
 import { bootstrapLibreSignAdmin, ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench'
 import { waitForPolicyWorkbenchIdle } from '../support/policy-workbench-rules'
 import { makeAdminContext } from '../support/system-policies'

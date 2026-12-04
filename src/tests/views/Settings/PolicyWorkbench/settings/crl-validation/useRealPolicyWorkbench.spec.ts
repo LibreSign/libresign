@@ -4,7 +4,6 @@
  */
 
 import { beforeEach, describe, expect, it } from 'vitest'
-
 import {
 	configState,
 	currentUserState,
@@ -12,6 +11,7 @@ import {
 	resetWorkbenchHarness,
 	saveGroupPolicy,
 } from '../workbenchTestUtils'
+// eslint-disable-next-line perfectionist/sort-imports -- workbenchTestUtils registers vi.mock() hooks that must evaluate before useRealPolicyWorkbench.
 import { createRealPolicyWorkbenchState } from '../../../../../../views/Settings/PolicyWorkbench/useRealPolicyWorkbench'
 
 describe('crl validation workbench', () => {

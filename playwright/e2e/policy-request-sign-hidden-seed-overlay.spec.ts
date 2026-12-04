@@ -3,8 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test as base, type APIRequestContext, type Locator, type Page } from '@playwright/test'
-
+import { type APIRequestContext, type Locator, type Page, test as base, expect } from '@playwright/test'
 import { login } from '../support/nc-login'
 import { expandSettingsMenu } from '../support/nc-navigation'
 import {

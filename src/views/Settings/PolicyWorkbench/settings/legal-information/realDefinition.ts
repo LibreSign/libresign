@@ -3,12 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
-import LegalInformationRuleEditor from './LegalInformationRuleEditor.vue'
-
 import type { EffectivePolicyValue } from '../../../../../types/index'
 import type { RealPolicySettingDefinition } from '../realTypes'
+
+import { t } from '@nextcloud/l10n'
+import LegalInformationRuleEditor from './LegalInformationRuleEditor.vue'
 import { normalizeLegalInformation } from './model'
 
 export const legalInformationRealDefinition: RealPolicySettingDefinition = {

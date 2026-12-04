@@ -46,19 +46,18 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
-
-import '@fontsource/dancing-script'
+import type { LibresignCapabilities } from '../../types/index'
 
 import { getCapabilities } from '@nextcloud/capabilities'
-
+import { t } from '@nextcloud/l10n'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import PreviewSignature from '../PreviewSignature/PreviewSignature.vue'
 import { resolveTextSignatureLayout } from '../../helpers/textSignatureFontSize'
-import type { LibresignCapabilities } from '../../types/index'
+
+import '@fontsource/dancing-script'
 
 defineOptions({
 	name: 'TextInput',

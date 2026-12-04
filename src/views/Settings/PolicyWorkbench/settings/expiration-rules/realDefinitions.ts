@@ -3,13 +3,13 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { n, t } from '@nextcloud/l10n'
-
 import type { EffectivePolicyValue } from '../../../../../types/index'
 import type { RealPolicySettingDefinition } from '../realTypes'
+
+import { n, t } from '@nextcloud/l10n'
 import ExpiryInDaysRuleEditor from './ExpiryInDaysRuleEditor.vue'
-import RequestExpirationRuleEditor from './RequestExpirationRuleEditor.vue'
 import RenewalIntervalRuleEditor from './RenewalIntervalRuleEditor.vue'
+import RequestExpirationRuleEditor from './RequestExpirationRuleEditor.vue'
 import {
 	DEFAULT_EXPIRY_IN_DAYS,
 	DEFAULT_MAXIMUM_VALIDITY,

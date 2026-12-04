@@ -1,18 +1,16 @@
+import SvgAccountCheck from '@mdi/svg/svg/account-check.svg?raw'
+import { getCapabilities } from '@nextcloud/capabilities'
+import { emit } from '@nextcloud/event-bus'
 /**
  * SPDX-FileCopyrightText: 2020-2024 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-import { registerFileAction, getSidebar } from '@nextcloud/files'
-import { getCapabilities } from '@nextcloud/capabilities'
-import { emit } from '@nextcloud/event-bus'
+import { getSidebar, registerFileAction } from '@nextcloud/files'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { spawnDialog } from '@nextcloud/vue/functions/dialog'
 import EditNameDialog from '../components/Common/EditNameDialog.vue'
-
 import SvgIcon from '../../img/app-dark.svg?raw'
-import SvgAccountCheck from '@mdi/svg/svg/account-check.svg?raw'
-
 import { isAccountIdentificationEnabled } from '../services/selfSigning.ts'
 
 /**

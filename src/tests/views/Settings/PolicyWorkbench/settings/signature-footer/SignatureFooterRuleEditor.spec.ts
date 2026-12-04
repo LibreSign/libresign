@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { defineComponent, nextTick } from 'vue'
-import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, nextTick } from 'vue'
 
 const axiosPostMock = vi.fn()
 const ensurePdfWorkerMock = vi.fn()
@@ -32,8 +32,9 @@ vi.mock('@libresign/pdf-elements', () => ({
 	},
 }))
 
-import SignatureFooterRuleEditor from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-footer/SignatureFooterRuleEditor.vue'
 import type { EffectivePolicyValue } from '../../../../../../types/index'
+
+import SignatureFooterRuleEditor from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-footer/SignatureFooterRuleEditor.vue'
 
 describe('SignatureFooterRuleEditor.vue', () => {
 	beforeEach(() => {

@@ -85,24 +85,22 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { showSuccess } from '@nextcloud/dialogs'
-import NcButton from '@nextcloud/vue/components/NcButton'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-import NcListItem from '@nextcloud/vue/components/NcListItem'
-import { computed, ref } from 'vue'
-
 import {
 	mdiCheck,
 	mdiContentCopy,
 	mdiUnfoldLessHorizontal,
 	mdiUnfoldMoreHorizontal,
 } from '@mdi/js'
-
+import { showSuccess } from '@nextcloud/dialogs'
+import { t } from '@nextcloud/l10n'
+import { computed, ref } from 'vue'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcListItem from '@nextcloud/vue/components/NcListItem'
 import {
+	type DeviceReportedLocation as DeviceReportedLocationData,
 	formatDeviceReportedCoordinates,
 	formatDeviceReportedLocationAccuracy,
-	type DeviceReportedLocation as DeviceReportedLocationData,
 } from '../../helpers/signerGeolocation'
 
 defineOptions({

@@ -4,7 +4,6 @@
  */
 
 import { describe, expect, it } from 'vitest'
-
 import { normalizeLegalInformation } from '../../../../../../views/Settings/PolicyWorkbench/settings/legal-information/model'
 
 describe('legal-information model', () => {

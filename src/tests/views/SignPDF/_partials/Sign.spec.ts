@@ -3,15 +3,15 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
 
-import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../../../constants.js'
-import { useSignMethodsStore } from '../../../../store/signMethods.js'
-import { useSignStore } from '../../../../store/sign.js'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import Sign from '../../../../views/SignPDF/_partials/Sign.vue'
+import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../../../constants.js'
+import { useSignStore } from '../../../../store/sign.js'
+import { useSignMethodsStore } from '../../../../store/signMethods.js'
 
 const currentRoute = vi.hoisted(() => ({
 	name: 'SignPDF',

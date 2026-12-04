@@ -3,13 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
-
+import axios from '@nextcloud/axios'
 import { emit } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
-import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
 import logger from '../helpers/logger'
 import { getTimePresetRange } from '../utils/timePresets.js'
 

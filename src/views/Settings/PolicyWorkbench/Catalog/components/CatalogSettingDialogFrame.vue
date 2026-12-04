@@ -47,7 +47,6 @@
 import { t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-
 import PolicyPrecedenceHint from '../../components/PolicyPrecedenceHint.vue'
 
 defineOptions({

@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { selectCustonOption, options } from '../../helpers/certification'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { options, selectCustonOption } from '../../helpers/certification'
 
 // Mock @nextcloud packages to avoid import-time errors
 vi.mock('@nextcloud/logger', () => ({

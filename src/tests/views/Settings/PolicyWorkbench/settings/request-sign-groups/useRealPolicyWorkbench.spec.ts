@@ -4,7 +4,6 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import {
 	axiosGet,
 	clearGroupPolicy,
@@ -19,6 +18,7 @@ import {
 	saveGroupPolicy,
 	saveSystemPolicy,
 } from '../workbenchTestUtils'
+// eslint-disable-next-line perfectionist/sort-imports -- workbenchTestUtils registers vi.mock() hooks that must evaluate before useRealPolicyWorkbench.
 import { createRealPolicyWorkbenchState } from '../../../../../../views/Settings/PolicyWorkbench/useRealPolicyWorkbench'
 
 describe('request sign groups workbench', () => {

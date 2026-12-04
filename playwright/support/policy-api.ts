@@ -6,7 +6,7 @@
  * policy-related spec files.
  */
 
-import { expect, request, type APIRequestContext } from '@playwright/test'
+import { type APIRequestContext, expect, request } from '@playwright/test'
 
 // ---------------------------------------------------------------------------
 // Types

@@ -56,22 +56,18 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed, ref } from 'vue'
 import {
 	mdiDelete,
 	mdiDraw,
 } from '@mdi/js'
-
 import { showError, showSuccess } from '@nextcloud/dialogs'
-
+import { t } from '@nextcloud/l10n'
+import { computed, ref } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcActions from '@nextcloud/vue/components/NcActions'
-
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import Draw from '../../../components/Draw/Draw.vue'
 import PreviewSignature from '../../../components/PreviewSignature/PreviewSignature.vue'
-
 import { useSignatureElementsStore } from '../../../store/signatureElements.js'
 
 defineOptions({

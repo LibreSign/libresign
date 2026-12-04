@@ -111,10 +111,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-import { t } from '@nextcloud/l10n'
 import type { EffectivePolicyValue } from '../../../types/index'
 
+import { t } from '@nextcloud/l10n'
+import { computed, useId } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'

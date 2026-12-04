@@ -3,11 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, beforeEach, vi } from 'vitest'
-import { shallowMount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
+
+import { shallowMount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import EditNameDialog from '../../../components/Common/EditNameDialog.vue'
-import { ENVELOPE_NAME_MIN_LENGTH, ENVELOPE_NAME_MAX_LENGTH } from '../../../constants.js'
+import { ENVELOPE_NAME_MAX_LENGTH, ENVELOPE_NAME_MIN_LENGTH } from '../../../constants.js'
 
 describe('EditNameDialog.vue - Business Logic', () => {
 	type DialogButton = {

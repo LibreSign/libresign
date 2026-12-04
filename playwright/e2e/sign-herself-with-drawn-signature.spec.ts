@@ -3,11 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 
+import { expect, test } from '@playwright/test'
 import { login } from '../support/nc-login'
-import { configureOpenSsl, clearSignatureElements, resetUserSigningCertificate, setSystemPolicy } from '../support/nc-provisioning'
+import { clearSignatureElements, configureOpenSsl, resetUserSigningCertificate, setSystemPolicy } from '../support/nc-provisioning'
 import { clickAddSigner, selectAccountSigner } from '../support/request-signature'
 import { clickSignDocumentButton } from '../support/sign-flow'
 import { useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies'

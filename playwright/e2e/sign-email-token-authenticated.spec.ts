@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { test, expect } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { createMailpitClient, extractSignLink, extractTokenFromEmail, waitForEmailTo } from '../support/mailpit'
 import { login } from '../support/nc-login'
 import { configureOpenSsl, deleteAppConfig, resetUserSigningCertificate, setCertificateEngine, setSystemPolicy } from '../support/nc-provisioning'
-import { createMailpitClient, waitForEmailTo, extractSignLink, extractTokenFromEmail } from '../support/mailpit'
 import { clickAddSigner, selectEmailSigner } from '../support/request-signature'
 import { useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies'
 

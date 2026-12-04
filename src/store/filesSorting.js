@@ -3,14 +3,13 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import axios from '@nextcloud/axios'
+import { emit } from '@nextcloud/event-bus'
+import { loadState } from '@nextcloud/initial-state'
+import { generateOcsUrl } from '@nextcloud/router'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import logger from '../logger.js'
-
-import { emit } from '@nextcloud/event-bus'
-import { loadState } from '@nextcloud/initial-state'
-import axios from '@nextcloud/axios'
-import { generateOcsUrl } from '@nextcloud/router'
 
 const DEFAULT_SORTING_DIRECTION = 'desc'
 

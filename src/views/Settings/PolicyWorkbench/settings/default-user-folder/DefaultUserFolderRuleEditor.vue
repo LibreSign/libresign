@@ -22,14 +22,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import type { EffectivePolicyValue } from '../../../../../types/index'
 
 import { t } from '@nextcloud/l10n'
-
+import { ref, watch } from 'vue'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-
-import type { EffectivePolicyValue } from '../../../../../types/index'
 import {
 	DEFAULT_USER_FOLDER,
 	isCustomDefaultUserFolder,

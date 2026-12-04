@@ -4,7 +4,6 @@
  */
 
 import { describe, expect, it, vi } from 'vitest'
-
 import { toRuntimeRenderMode } from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-text/model'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())

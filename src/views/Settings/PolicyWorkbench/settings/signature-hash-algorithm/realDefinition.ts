@@ -3,13 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
-import SignatureHashAlgorithmRuleEditor from './SignatureHashAlgorithmRuleEditor.vue'
-
 import type { EffectivePolicyValue } from '../../../../../types/index'
 import type { EffectivePolicyState } from '../realTypes'
 import type { RealPolicySettingDefinition } from '../realTypes'
+
+import { t } from '@nextcloud/l10n'
+import SignatureHashAlgorithmRuleEditor from './SignatureHashAlgorithmRuleEditor.vue'
 import { DEFAULT_HASH_ALGORITHM, HASH_ALGORITHMS, isHashAlgorithm, normalizeHashAlgorithm } from './model'
 
 export const signatureHashAlgorithmRealDefinition: RealPolicySettingDefinition = {

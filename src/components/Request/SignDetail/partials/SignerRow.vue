@@ -26,15 +26,14 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed } from 'vue'
+import type { SignerDetailRecord } from '../../../../types/index'
 
 import { emit } from '@nextcloud/event-bus'
+import { t } from '@nextcloud/l10n'
 import Moment from '@nextcloud/moment'
-
+import { computed } from 'vue'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
-import type { SignerDetailRecord } from '../../../../types/index'
 
 defineOptions({
 	name: 'SignerRow',

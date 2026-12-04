@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
+
+import { expect, test } from '@playwright/test'
 import { login } from '../support/nc-login'
 import {
 	configureOpenSsl,
@@ -14,10 +15,10 @@ import {
 	setSystemPolicy,
 } from '../support/nc-provisioning'
 import {
+	type SystemPolicySnapshot,
 	createAuthenticatedRequestContext,
 	getSystemPolicySnapshot,
 	restoreSystemPolicySnapshot,
-	type SystemPolicySnapshot,
 } from '../support/policy-api'
 import { clickAddObserver, clickAddSigner, selectEmailSigner } from '../support/request-signature'
 import { useRequestSignPolicyGuard } from '../support/system-policies'

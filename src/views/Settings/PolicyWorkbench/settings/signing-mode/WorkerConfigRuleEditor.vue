@@ -62,14 +62,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { t } from '@nextcloud/l10n'
-
-import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-import NcTextField from '@nextcloud/vue/components/NcTextField'
-
 import type { EffectivePolicyValue } from '../../../../../types/index'
 import type { WorkerTypeValue } from './model'
+
+import { t } from '@nextcloud/l10n'
+import { computed, ref, watch } from 'vue'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
+import NcTextField from '@nextcloud/vue/components/NcTextField'
 import {
 	getDefaultWorkerConfig,
 	normalizeWorkerConfig,

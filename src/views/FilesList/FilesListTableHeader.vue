@@ -49,11 +49,8 @@
 <script setup lang="ts">
 import { t } from '@nextcloud/l10n'
 import { computed, ref } from 'vue'
-
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-
 import FilesListTableHeaderButton from './FilesListTableHeaderButton.vue'
-
 import logger from '../../logger.js'
 import { useFilesStore } from '../../store/files.js'
 import { useFilesSortingStore } from '../../store/filesSorting.js'

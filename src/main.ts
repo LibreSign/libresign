@@ -3,10 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { createApp } from 'vue'
+import { translatePlural as n, translate as t } from '@nextcloud/l10n'
 import { createPinia } from 'pinia'
-import { translate as t, translatePlural as n } from '@nextcloud/l10n'
-
+import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router/router'
 

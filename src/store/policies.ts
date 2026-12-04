@@ -3,19 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
-
-import axios from '@nextcloud/axios'
-import { loadState } from '@nextcloud/initial-state'
-import { generateOcsUrl } from '@nextcloud/router'
-import logger from '../logger.js'
-
 import type {
-	EffectivePolicyState,
-	EffectivePolicyValue,
 	EffectivePoliciesResponse,
 	EffectivePoliciesState,
+	EffectivePolicyState,
+	EffectivePolicyValue,
 	GroupCompoundPolicyWritePayload,
 	GroupCompoundPolicyWriteResponse,
 	GroupPolicyListResponse,
@@ -35,6 +27,13 @@ import type {
 	UserPreferenceCompoundPolicyWritePayload,
 	UserPreferenceCompoundPolicyWriteResponse,
 } from '../types/index'
+
+import axios from '@nextcloud/axios'
+import { loadState } from '@nextcloud/initial-state'
+import { generateOcsUrl } from '@nextcloud/router'
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import logger from '../logger.js'
 
 function isEffectivePolicyState(value: unknown): value is EffectivePolicyState {
 	if (typeof value !== 'object' || value === null) {

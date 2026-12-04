@@ -3,8 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
-
+import { type APIRequestContext, type Locator, type Page, expect, test } from '@playwright/test'
 import { login } from '../support/nc-login'
 import { expandSettingsMenu } from '../support/nc-navigation'
 import {
@@ -16,6 +15,7 @@ import {
 	ensureUserInGroup,
 } from '../support/nc-provisioning'
 import {
+	type SystemPolicySnapshot,
 	clearUserPolicyPreference,
 	createAuthenticatedRequestContext,
 	getEffectivePolicy,
@@ -24,7 +24,6 @@ import {
 	restoreSystemPolicySnapshot,
 	setGroupPolicyEntry,
 	setSystemPolicyEntry,
-	type SystemPolicySnapshot,
 } from '../support/policy-api'
 
 const adminUser = 'admin'

@@ -4,7 +4,6 @@
  */
 
 import { describe, expect, it, vi } from 'vitest'
-
 import { crlValidationRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/crl-validation/realDefinition'
 
 vi.mock('@nextcloud/l10n', () => ({

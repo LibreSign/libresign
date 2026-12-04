@@ -7,7 +7,6 @@
  */
 
 import { expect, test } from '@playwright/test'
-
 import { bootstrapLibreSignAdmin, ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench'
 import { login } from '../support/nc-login'
 import { createAuthenticatedRequestContext, getEffectivePolicy } from '../support/policy-api'

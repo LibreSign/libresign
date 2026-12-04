@@ -3,18 +3,16 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import { type APIRequestContext, type Locator, type Page, expect, test } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
-
-import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
-
 import { login } from '../support/nc-login'
 import {
+	type SystemPolicySnapshot,
 	createAuthenticatedRequestContext,
 	getSystemPolicySnapshot,
 	policyRequest,
 	restoreSystemPolicySnapshot,
-	type SystemPolicySnapshot,
 } from '../support/policy-api'
 
 const POLICY_KEY = 'identification_documents'

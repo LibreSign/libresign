@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import type { IdentifyMethodPolicyEntry } from '../../../../views/Settings/PolicyWorkbench/settings/identify-methods/model'
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRealPolicyWorkbenchState } from '../../../../views/Settings/PolicyWorkbench/useRealPolicyWorkbench'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())

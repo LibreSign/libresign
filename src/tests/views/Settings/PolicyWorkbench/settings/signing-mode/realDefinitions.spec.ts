@@ -4,11 +4,6 @@
  */
 
 import { describe, expect, it } from 'vitest'
-
-import {
-	signingModeRealDefinition,
-	workerConfigRealDefinition,
-} from '../../../../../../views/Settings/PolicyWorkbench/settings/signing-mode/realDefinitions'
 import {
 	getDefaultWorkerConfig,
 	normalizeSigningExecutionSettings,
@@ -18,6 +13,10 @@ import {
 	resolveWorkerType,
 	serializeWorkerConfig,
 } from '../../../../../../views/Settings/PolicyWorkbench/settings/signing-mode/model'
+import {
+	signingModeRealDefinition,
+	workerConfigRealDefinition,
+} from '../../../../../../views/Settings/PolicyWorkbench/settings/signing-mode/realDefinitions'
 
 describe('signing-mode policy real definitions', () => {
 	it.each([

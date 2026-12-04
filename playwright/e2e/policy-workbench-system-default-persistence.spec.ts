@@ -3,11 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { randomBytes } from 'node:crypto'
-
-import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 
+import { expect, test } from '@playwright/test'
+import { randomBytes } from 'node:crypto'
 import { bootstrapLibreSignAdmin, ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench'
 import { deleteUser, ensureUserExists } from '../support/nc-provisioning'
 import { createAuthenticatedRequestContext, setSystemPolicyEntry } from '../support/policy-api'

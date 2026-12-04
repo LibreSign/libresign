@@ -4,11 +4,10 @@
  */
 
 import { describe, expect, it } from 'vitest'
-
 import {
 	DEFAULT_MAIL_SENDER_STRATEGY,
-	MAIL_SENDER_STRATEGIES,
 	isMailSenderStrategy,
+	MAIL_SENDER_STRATEGIES,
 	normalizeMailSenderStrategy,
 } from '../../../../../../views/Settings/PolicyWorkbench/settings/mail-sender-strategy/model'
 

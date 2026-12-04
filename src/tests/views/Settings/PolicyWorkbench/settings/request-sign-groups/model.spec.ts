@@ -4,7 +4,6 @@
  */
 
 import { describe, expect, it } from 'vitest'
-
 import {
 	DEFAULT_REQUEST_SIGN_DENY_GROUPS,
 	DEFAULT_REQUEST_SIGN_GROUPS,

@@ -88,17 +88,16 @@
 </template>
 
 <script setup lang="ts">
-import axios from '@nextcloud/axios'
+import type { EffectivePolicyValue } from '../../../../../types/index'
+
 import { getCurrentUser } from '@nextcloud/auth'
+import axios from '@nextcloud/axios'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
 import { computed, onMounted, ref, watch } from 'vue'
-
 import NcSelect from '@nextcloud/vue/components/NcSelect'
-
 import logger from '../../../../../logger.js'
-import type { EffectivePolicyValue } from '../../../../../types/index'
 import {
 	resolveDeniedRequestSignGroups,
 	resolveRequestSignGroups,

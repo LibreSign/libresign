@@ -4,7 +4,6 @@
  */
 
 import { describe, expect, it } from 'vitest'
-
 import { observerProfileRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/observer-profile/realDefinition'
 
 describe('observerProfileRealDefinition', () => {

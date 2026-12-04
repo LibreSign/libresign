@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RouteLocationNormalized } from 'vue-router'
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ACTION_CODES } from '../../helpers/ActionMapping'
 
 type LoadStateValue = string | boolean

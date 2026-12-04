@@ -3,17 +3,16 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test, type Page } from '@playwright/test'
-
+import { type Page, expect, test } from '@playwright/test'
 import { login } from '../support/nc-login'
 import {
+	type SystemPolicySnapshot,
 	createAuthenticatedRequestContext,
 	getEffectivePolicy,
 	getSystemPolicySnapshot,
 	policyRequest,
 	restoreSystemPolicySnapshot,
 	setSystemPolicyEntry,
-	type SystemPolicySnapshot,
 } from '../support/policy-api'
 
 type BooleanWorkbenchSetting = {

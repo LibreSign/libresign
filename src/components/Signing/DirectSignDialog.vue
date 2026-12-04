@@ -42,16 +42,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, unref } from 'vue'
-import { t } from '@nextcloud/l10n'
+import type { DirectSignInput } from '../../services/directSigning.ts'
+
 import { showError, showSuccess } from '@nextcloud/dialogs'
+import { t } from '@nextcloud/l10n'
+import { computed, onMounted, ref, unref } from 'vue'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-import { useUserConfigStore } from '../../store/userconfig.js'
-
 import { downloadSignedPdf, signPdfDirectly } from '../../services/directSigning.ts'
-import type { DirectSignInput } from '../../services/directSigning.ts'
+import { useUserConfigStore } from '../../store/userconfig.js'
 
 defineOptions({ name: 'DirectSignDialog' })
 

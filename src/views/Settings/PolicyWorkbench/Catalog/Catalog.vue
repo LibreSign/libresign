@@ -230,39 +230,38 @@
 </template>
 
 <script setup lang="ts">
+import type { GeoIpConfig } from '../../../../helpers/geoipConfig'
+import type { RealPolicySettingCategory } from '../settings/realTypes'
+import type { CreateRuleScope } from './composables/useCatalogRuleCreation'
+
 import {
 	mdiArrowUp,
 	mdiFilterVariant,
 	mdiPlus,
 } from '@mdi/js'
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useId, watch, watchPostEffect } from 'vue'
 import { t } from '@nextcloud/l10n'
-
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useId, watch, watchPostEffect } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
-
-import type { GeoIpConfig } from '../../../../helpers/geoipConfig'
-import { usePoliciesStore } from '../../../../store/policies'
-import { useUserConfigStore } from '../../../../store/userconfig.js'
+import PolicyRuleEditorPanel from '../PolicyRuleEditorPanel.vue'
 import CatalogCategoryNavigation from './components/CatalogCategoryNavigation.vue'
 import CatalogCategorySection from './components/CatalogCategorySection.vue'
 import CatalogCreateScopeSelector from './components/CatalogCreateScopeSelector.vue'
 import CatalogCrudRulesTable from './components/CatalogCrudRulesTable.vue'
-import { useCatalogRuleCreation } from './composables/useCatalogRuleCreation'
 import CatalogSettingDialogFrame from './components/CatalogSettingDialogFrame.vue'
 import CatalogToolbar from './components/CatalogToolbar.vue'
-import PolicyRuleEditorPanel from '../PolicyRuleEditorPanel.vue'
+import { usePoliciesStore } from '../../../../store/policies'
+import { useUserConfigStore } from '../../../../store/userconfig.js'
 import { createRealPolicyWorkbenchState } from '../useRealPolicyWorkbench'
 import { useCatalogCrudTable } from './composables/useCatalogCrudTable'
-import { useCatalogPresentation } from './composables/useCatalogPresentation'
-import { useCatalogState } from './composables/useCatalogState'
 import { useCatalogInteractions } from './composables/useCatalogInteractions'
+import { useCatalogPresentation } from './composables/useCatalogPresentation'
+import { useCatalogRuleCreation } from './composables/useCatalogRuleCreation'
+import { useCatalogState } from './composables/useCatalogState'
 import { useNavigation } from './composables/useNavigation'
-import type { RealPolicySettingCategory } from '../settings/realTypes'
-import type { CreateRuleScope } from './composables/useCatalogRuleCreation'
 
 type PolicyWorkbenchSaveStatus = 'idle' | 'saving' | 'saved'
 type PendingDiscardActionKey = 'back-create-rule' | 'cancel-create-rule' | 'cancel-editor' | 'close-setting'

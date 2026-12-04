@@ -4,6 +4,7 @@
  */
 
 import type { SignerDetailRecord, SignerSummaryRecord, VisibleElementRecord } from '../types/index'
+
 import { getFileSigners, getVisibleElementsFromDocument } from './visibleElementsService'
 
 export type VisibleElementsFileInput = Parameters<typeof getFileSigners>[0]

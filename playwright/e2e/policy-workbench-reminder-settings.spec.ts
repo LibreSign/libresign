@@ -4,7 +4,6 @@
  */
 
 import { expect, test } from '@playwright/test'
-
 import { login } from '../support/nc-login'
 import { setUserLanguage } from '../support/nc-provisioning'
 import { openPolicyWorkbenchSystemRuleEditor } from '../support/policy-workbench-rules'

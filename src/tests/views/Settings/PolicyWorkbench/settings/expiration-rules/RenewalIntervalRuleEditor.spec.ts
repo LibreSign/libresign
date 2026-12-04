@@ -5,7 +5,6 @@
 
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-
 import RenewalIntervalRuleEditor from '../../../../../../views/Settings/PolicyWorkbench/settings/expiration-rules/RenewalIntervalRuleEditor.vue'
 
 vi.mock('@nextcloud/l10n', () => ({

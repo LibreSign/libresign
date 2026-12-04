@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { interpolateL10n } from '../../testHelpers/l10n.js'
-import { mount } from '@vue/test-utils'
-
+// eslint-disable-next-line perfectionist/sort-imports -- testHelpers/l10n.js must initialize before modules that invoke hoisted vi.mock('@nextcloud/l10n').
 import CertificateCustonOptions from '../../../views/Settings/CertificateCustonOptions.vue'
 
 type CertificateOption = {

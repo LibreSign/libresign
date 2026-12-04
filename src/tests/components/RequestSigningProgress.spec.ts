@@ -3,9 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, vi } from 'vitest'
-import { shallowMount } from '@vue/test-utils'
 import type { components } from '../../types/openapi/openapi'
+
+import { shallowMount } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
 import RequestSigningProgress from '../../components/RequestSigningProgress.vue'
 
 vi.mock('../../utils/fileStatus.js', () => ({

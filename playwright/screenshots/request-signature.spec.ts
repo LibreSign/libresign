@@ -22,11 +22,10 @@
  * not depend on the fonts installed on the machine running the browser.
  */
 
-import path from 'node:path'
-
-import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
 
+import { expect, test } from '@playwright/test'
+import path from 'node:path'
 import { login } from '../support/nc-login'
 import { expandSettingsMenu } from '../support/nc-navigation'
 

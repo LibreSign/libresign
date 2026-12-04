@@ -110,25 +110,24 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
+import type { LibresignCapabilities } from '../../types/index'
 
 import {
 	mdiFitToPageOutline,
 	mdiMagnifyMinusOutline,
 	mdiMagnifyPlusOutline,
 } from '@mdi/js'
+import { getCapabilities } from '@nextcloud/capabilities'
+import { t } from '@nextcloud/l10n'
 import { computed, nextTick, ref, watch } from 'vue'
 import { Cropper } from 'vue-advanced-cropper'
-import { getCapabilities } from '@nextcloud/capabilities'
-
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
-import NcTextField from '@nextcloud/vue/components/NcTextField'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcTextField from '@nextcloud/vue/components/NcTextField'
+import logger from '../../logger.js'
 
 import 'vue-advanced-cropper/dist/style.css'
-import type { LibresignCapabilities } from '../../types/index'
-import logger from '../../logger.js'
 
 type CropperResult = {
 	canvas?: {

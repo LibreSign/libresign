@@ -38,13 +38,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import type { EffectivePolicyValue } from '../../../../../types/index'
 
 import { t } from '@nextcloud/l10n'
+import { computed } from 'vue'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-
-import type { EffectivePolicyValue } from '../../../../../types/index'
 import {
+	type SignatureRejectionDraftValue,
 	getSignatureRejectionBehaviorLabel,
 	getSignatureRejectionCommentModeLabel,
 	getSignatureRejectionVisibilityLabel,
@@ -52,7 +52,6 @@ import {
 	SIGNATURE_REJECTION_BEHAVIORS,
 	SIGNATURE_REJECTION_COMMENT_MODES,
 	SIGNATURE_REJECTION_VISIBILITIES,
-	type SignatureRejectionDraftValue,
 } from './model'
 
 defineOptions({

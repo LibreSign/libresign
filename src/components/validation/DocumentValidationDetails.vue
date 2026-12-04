@@ -68,27 +68,26 @@
 </template>
 
 <script setup lang="ts">
-import { generateUrl } from '@nextcloud/router'
+import type {
+	LoadedValidationFileDocument,
+	ValidatedChildFileRecord,
+} from '../../types/index'
+
+import {
+	mdiEye,
+} from '@mdi/js'
 import { t } from '@nextcloud/l10n'
+import { generateUrl } from '@nextcloud/router'
 import { computed, toRefs } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
-
-import {
-	mdiEye,
-} from '@mdi/js'
-
+import SignerDetails from './SignerDetails.vue'
 import { FILE_STATUS } from '../../constants.js'
 import { getStatusLabel } from '../../utils/fileStatus.js'
-import { openDocument } from '../../utils/viewer.js'
-import SignerDetails from './SignerDetails.vue'
 import { filterParticipantsByRole, PARTICIPANT_ROLE } from '../../utils/participantRole.ts'
-import type {
-	LoadedValidationFileDocument,
-	ValidatedChildFileRecord,
-} from '../../types/index'
+import { openDocument } from '../../utils/viewer.js'
 
 defineOptions({
 	name: 'DocumentValidationDetails',

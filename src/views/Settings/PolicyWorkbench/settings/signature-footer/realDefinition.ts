@@ -3,12 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
-import SignatureFooterRuleEditor from './SignatureFooterRuleEditor.vue'
-
 import type { EffectivePolicyMeta, EffectivePolicyState, EffectivePolicyValue } from '../../../../../types/index'
 import type { RealPolicySettingDefinition } from '../realTypes'
+
+import { t } from '@nextcloud/l10n'
+import SignatureFooterRuleEditor from './SignatureFooterRuleEditor.vue'
 import {
 	getDefaultSignatureFooterPolicyConfig,
 	normalizeSignatureFooterPolicyConfig,

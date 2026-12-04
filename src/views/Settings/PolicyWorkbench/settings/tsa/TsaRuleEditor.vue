@@ -50,16 +50,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import type { EffectivePolicyValue } from '../../../../../types/index'
+import type { TsaHashAlgorithm, TsaSettingsConfig } from './model'
 
 import { t } from '@nextcloud/l10n'
+import { computed } from 'vue'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import { DEFAULT_TSA_HASH_ALGORITHM, DEFAULT_TSA_SETTINGS, TSA_HASH_ALGORITHMS, normalizeTsaSettings, serializeTsaSettings } from './model'
-import type { TsaHashAlgorithm, TsaSettingsConfig } from './model'
+import { DEFAULT_TSA_HASH_ALGORITHM, DEFAULT_TSA_SETTINGS, normalizeTsaSettings, serializeTsaSettings, TSA_HASH_ALGORITHMS } from './model'
 
 defineOptions({
 	name: 'TsaRuleEditor',

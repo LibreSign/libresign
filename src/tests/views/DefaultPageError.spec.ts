@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi, type MockedFunction } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { type MockedFunction, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@nextcloud/initial-state', () => ({
 	loadState: vi.fn((app: string, key: string, defaultValue: unknown) => defaultValue),

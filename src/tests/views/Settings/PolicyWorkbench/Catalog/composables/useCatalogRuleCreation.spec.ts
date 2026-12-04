@@ -5,7 +5,6 @@
 
 import { describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
-
 import { useCatalogRuleCreation } from '../../../../../../views/Settings/PolicyWorkbench/Catalog/composables/useCatalogRuleCreation'
 
 vi.mock('@nextcloud/l10n', () => ({

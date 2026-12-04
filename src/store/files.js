@@ -3,26 +3,24 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { defineStore } from 'pinia'
-import { ref } from 'vue'
-
 import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
-import logger from '../logger.js'
 import { emit, subscribe } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import Moment from '@nextcloud/moment'
 import { generateOcsUrl } from '@nextcloud/router'
-
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
+import { FILE_STATUS } from '../constants.js'
+import logger from '../logger.js'
+import { isCurrentUserObserver, isSigningParticipant } from '../utils/participantRole.ts'
+import { getSigningRouteUuid } from '../utils/signRequestUuid.ts'
 import { useFilesSortingStore } from './filesSorting.js'
 import { useFiltersStore } from './filters.js'
 import { useIdentificationDocumentStore } from './identificationDocument.js'
 import { usePoliciesStore } from './policies'
 import { useSidebarStore } from './sidebar.js'
-import { FILE_STATUS } from '../constants.js'
-import { getSigningRouteUuid } from '../utils/signRequestUuid.ts'
-import { isCurrentUserObserver, isSigningParticipant } from '../utils/participantRole.ts'
 
 /** @typedef {import('../types/index').IdentifyMethodRecord} SignerMethodRecord */
 /** @typedef {import('../types/index').FileSettings} FileSettings */

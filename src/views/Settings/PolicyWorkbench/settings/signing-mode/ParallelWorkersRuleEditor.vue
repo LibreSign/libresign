@@ -19,11 +19,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { t } from '@nextcloud/l10n'
-
-import NcTextField from '@nextcloud/vue/components/NcTextField'
 import type { EffectivePolicyValue } from '../../../../../types/index'
+
+import { t } from '@nextcloud/l10n'
+import { ref, watch } from 'vue'
+import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { resolveParallelWorkers } from './model'
 
 defineOptions({

@@ -95,38 +95,6 @@
 </template>
 
 <script setup lang="ts">
-import axios from '@nextcloud/axios'
-import { getCapabilities } from '@nextcloud/capabilities'
-import { showSuccess, showError } from '@nextcloud/dialogs'
-import { subscribe, unsubscribe, type Event as NextcloudEvent, type EventHandler } from '@nextcloud/event-bus'
-import { loadState } from '@nextcloud/initial-state'
-import { t } from '@nextcloud/l10n'
-import { generateOcsUrl, generateUrl } from '@nextcloud/router'
-import NcButton from '@nextcloud/vue/components/NcButton'
-import NcChip from '@nextcloud/vue/components/NcChip'
-import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-import NcModal from '@nextcloud/vue/components/NcModal'
-import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, type ComponentPublicInstance } from 'vue'
-
-import PdfEditor from '../PdfEditor/PdfEditor.vue'
-import Signer from '../Signers/Signer.vue'
-
-import { FILE_STATUS } from '../../constants.js'
-import { isSigningParticipant } from '../../utils/participantRole.ts'
-import { getSigningRouteUuid } from '../../utils/signRequestUuid.ts'
-import { useFilesStore } from '../../store/files.js'
-import {
-	aggregateVisibleElementsByFiles,
-	findFileById,
-	getFileSigners,
-	getFileUrl,
-	getVisibleElementsFromDocument,
-	idsMatch,
-	type DocumentLike,
-	type FileLike,
-	type SignerLike,
-} from '../../services/visibleElementsService'
 import type {
 	IdentifyMethodRecord,
 	LibresignCapabilities,
@@ -135,6 +103,37 @@ import type {
 	ValidationMetadataRecord,
 	VisibleElementRecord,
 } from '../../types/index'
+
+import axios from '@nextcloud/axios'
+import { getCapabilities } from '@nextcloud/capabilities'
+import { showError, showSuccess } from '@nextcloud/dialogs'
+import { type EventHandler, type Event as NextcloudEvent, subscribe, unsubscribe } from '@nextcloud/event-bus'
+import { loadState } from '@nextcloud/initial-state'
+import { t } from '@nextcloud/l10n'
+import { generateOcsUrl, generateUrl } from '@nextcloud/router'
+import { type ComponentPublicInstance, computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcChip from '@nextcloud/vue/components/NcChip'
+import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import NcModal from '@nextcloud/vue/components/NcModal'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import PdfEditor from '../PdfEditor/PdfEditor.vue'
+import Signer from '../Signers/Signer.vue'
+import { FILE_STATUS } from '../../constants.js'
+import {
+	type DocumentLike,
+	type FileLike,
+	type SignerLike,
+	aggregateVisibleElementsByFiles,
+	findFileById,
+	getFileSigners,
+	getFileUrl,
+	getVisibleElementsFromDocument,
+	idsMatch,
+} from '../../services/visibleElementsService'
+import { useFilesStore } from '../../store/files.js'
+import { isSigningParticipant } from '../../utils/participantRole.ts'
+import { getSigningRouteUuid } from '../../utils/signRequestUuid.ts'
 
 type FilesStoreContract = ReturnType<typeof useFilesStore>
 type EditableRequestFile = ReturnType<FilesStoreContract['getEditableFile']>

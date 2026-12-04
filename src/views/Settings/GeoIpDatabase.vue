@@ -67,24 +67,22 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
-
+import { computed, onMounted, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-
 import {
+	type GeoIpConfig,
+	type GeoIpDatabaseStatus,
 	formatGeoIpBuildTime,
 	formatGeoIpModifiedAt,
 	geoIpStatusDescription,
 	geoIpStatusLabel,
 	geoIpStatusTone,
 	resolveGeoIpDatabaseStatus,
-	type GeoIpConfig,
-	type GeoIpDatabaseStatus,
 } from '../../helpers/geoipConfig'
 import { getGeoIpConfig, saveGeoIpConfig } from '../../services/geoip'
 

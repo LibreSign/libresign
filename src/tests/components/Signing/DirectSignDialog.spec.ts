@@ -3,15 +3,14 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { showSuccess } from '@nextcloud/dialogs'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { useUserConfigStore } from '../../../store/userconfig.js'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { showSuccess } from '@nextcloud/dialogs'
-
 import DirectSignDialog from '../../../components/Signing/DirectSignDialog.vue'
 import { downloadSignedPdf, signPdfDirectly } from '../../../services/directSigning.ts'
+import { useUserConfigStore } from '../../../store/userconfig.js'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 vi.mock('@nextcloud/initial-state', () => ({

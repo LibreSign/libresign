@@ -41,20 +41,26 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
+import type { SignerDetailRecord, SignerSummaryRecord, VisibleElementRecord } from '../../types/index'
+import type { operations } from '../../types/openapi/openapi'
 
 import axios from '@nextcloud/axios'
 import { loadState } from '@nextcloud/initial-state'
+import { t } from '@nextcloud/l10n'
 import { generateOcsUrl, generateUrl } from '@nextcloud/router'
+import { computed, getCurrentInstance, nextTick, onBeforeMount, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import { computed, getCurrentInstance, nextTick, onBeforeMount, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-
 import PdfEditor from '../../components/PdfEditor/PdfEditor.vue'
 import TopBar from '../../components/TopBar/TopBar.vue'
 import { FILE_STATUS } from '../../constants.js'
+import {
+	normalizeDocumentForVisibleElements,
+	normalizeFileForVisibleElements,
+	normalizeVisibleElementRecord,
+} from '../../services/signingDocumentAdapter'
 import {
 	aggregateVisibleElementsByFiles,
 	findFileById,
@@ -64,17 +70,10 @@ import {
 	idsMatch,
 	isCurrentUserSigner,
 } from '../../services/visibleElementsService'
-import {
-	normalizeDocumentForVisibleElements,
-	normalizeFileForVisibleElements,
-	normalizeVisibleElementRecord,
-} from '../../services/signingDocumentAdapter'
 import { useFilesStore } from '../../store/files.js'
 import { useSidebarStore } from '../../store/sidebar.js'
 import { useSignStore } from '../../store/sign.js'
 import { mergeSignDocumentForRoute } from '../../utils/signRequestUuid.ts'
-import type { operations } from '../../types/openapi/openapi'
-import type { SignerDetailRecord, SignerSummaryRecord, VisibleElementRecord } from '../../types/index'
 
 type ServiceVisibleElement = VisibleElementRecord
 

@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import type { MockedFunction } from 'vitest'
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { generateOCSResponse } from '../test-helpers'
 
 type AxiosGet = (url: string, config?: { params?: { currentStatus?: number, timeout?: number }, timeout?: number }) => Promise<{ data: unknown }>

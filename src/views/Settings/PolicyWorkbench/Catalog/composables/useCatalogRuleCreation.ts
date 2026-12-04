@@ -3,9 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { computed } from 'vue'
-import { t } from '@nextcloud/l10n'
 import type { RealPolicyScope } from '../../settings/realTypes'
+
+import { t } from '@nextcloud/l10n'
+import { computed } from 'vue'
 
 // TRANSLATORS Message shown in the LibreSign policy workbench when a policy cannot be created in the selected scope for this setting.
 const settingUnavailableForScopeMessage = t('libresign', 'Not available for this setting.')

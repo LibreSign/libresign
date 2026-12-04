@@ -3,13 +3,13 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest'
-import { interpolateL10n } from '../testHelpers/l10n.js'
-import { shallowMount } from '@vue/test-utils'
 import axios from '@nextcloud/axios'
 import { getCapabilities } from '@nextcloud/capabilities'
+import { shallowMount } from '@vue/test-utils'
 import JSConfetti from 'js-confetti'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Validation from '../../views/Validation.vue'
+import { interpolateL10n } from '../testHelpers/l10n.js'
 
 type ValidationVm = {
 	uuidToValidate: string

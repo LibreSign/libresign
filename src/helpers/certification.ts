@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import { Option } from '@marionebl/option'
-
 import { t } from '@nextcloud/l10n'
 
 interface CertificationOption {

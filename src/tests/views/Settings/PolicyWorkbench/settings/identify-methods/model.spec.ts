@@ -4,11 +4,10 @@
  */
 
 import { describe, expect, it } from 'vitest'
-
 import {
 	mergeIdentifyMethodsEntriesWithCatalog,
-	normalizeIdentifyMethodsPolicyConfig,
 	normalizeIdentifyMethodsPolicy,
+	normalizeIdentifyMethodsPolicyConfig,
 	serializeIdentifyMethodsPolicy,
 } from '../../../../../../views/Settings/PolicyWorkbench/settings/identify-methods/model'
 

@@ -90,23 +90,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import type { EffectivePoliciesResponse, EffectivePolicyValue } from '../../../../../types/index'
 
 import { getCurrentUser } from '@nextcloud/auth'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
-
+import { computed } from 'vue'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-
-import type { EffectivePoliciesResponse, EffectivePolicyValue } from '../../../../../types/index'
-
 import {
-	getEnabledIdentifyMethodNames,
 	type IdentifyMethodPolicyEntry,
 	type IdentifyMethodSignatureMethod,
+	getEnabledIdentifyMethodNames,
 	mergeIdentifyMethodsEntriesWithCatalog,
-	normalizeIdentifyMethodsPolicyConfig,
 	normalizeIdentifyMethodsPolicy,
+	normalizeIdentifyMethodsPolicyConfig,
 	serializeIdentifyMethodsPolicy,
 } from './model'
 

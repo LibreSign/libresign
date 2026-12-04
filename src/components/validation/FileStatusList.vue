@@ -37,20 +37,19 @@
 </template>
 
 <script setup lang="ts">
-import { mdiFilePdfBox } from '@mdi/js'
-import { t } from '@nextcloud/l10n'
-import { formatFileSize } from '@nextcloud/files'
-import axios from '@nextcloud/axios'
-import { generateOcsUrl } from '@nextcloud/router'
-import Moment from '@nextcloud/moment'
-import { onBeforeUnmount, onMounted, ref, watch, toRefs } from 'vue'
-
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-
-import { FILE_STATUS } from '../../constants.js'
 import type { ValidationFileRecord } from '../../types'
-import { getStatusLabel, getStatusIcon } from '../../utils/fileStatus.js'
+
+import { mdiFilePdfBox } from '@mdi/js'
+import axios from '@nextcloud/axios'
+import { formatFileSize } from '@nextcloud/files'
+import { t } from '@nextcloud/l10n'
+import Moment from '@nextcloud/moment'
+import { generateOcsUrl } from '@nextcloud/router'
+import { onBeforeUnmount, onMounted, ref, toRefs, watch } from 'vue'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import { FILE_STATUS } from '../../constants.js'
 import logger from '../../logger.js'
+import { getStatusIcon, getStatusLabel } from '../../utils/fileStatus.js'
 
 defineOptions({
 	name: 'FileStatusList',

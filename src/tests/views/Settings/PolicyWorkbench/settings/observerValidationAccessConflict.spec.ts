@@ -4,8 +4,8 @@
  */
 
 import { describe, expect, it, vi } from 'vitest'
-
 import { createL10nMock } from '../../../../testHelpers/l10n.js'
+// eslint-disable-next-line perfectionist/sort-imports -- testHelpers/l10n.js must initialize before modules that invoke hoisted vi.mock('@nextcloud/l10n').
 import { getObserverPrivateValidationWarningMessage } from '../../../../../views/Settings/PolicyWorkbench/settings/observerValidationAccessConflict'
 
 vi.mock('@nextcloud/l10n', () => createL10nMock())

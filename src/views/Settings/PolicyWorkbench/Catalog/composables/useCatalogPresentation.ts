@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { computed } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
-import { t } from '@nextcloud/l10n'
-
-import { realDefinitions } from '../../settings/realDefinitions'
 import type { RealPolicySettingCategory } from '../../settings/realTypes'
+
+import { t } from '@nextcloud/l10n'
+import { computed } from 'vue'
+import { realDefinitions } from '../../settings/realDefinitions'
 import { CATEGORY_ORDER } from './categoryOrder'
 
 export type CatalogLayout = 'cards' | 'compact'
