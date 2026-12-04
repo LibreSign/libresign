@@ -147,7 +147,10 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	/** @var list<string> */
 	private array $resolvedPolicyKeys = [];
 
+	private \OCA\Libresign\Service\IdDoc\IdDocApprovalGuard&MockObject $approvalGuard;
+
 	public function setUp(): void {
+		$this->approvalGuard = $this->createMock(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n
 			->method('t')
@@ -600,6 +603,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					$this->notificationDeliveries,
 					new SigningWorkflowStatusResolver($this->idDocsMapper, $this->signatureRejectionPolicyService),
 					$this->webhooks,
+					$this->approvalGuard,
 				])
 				->onlyMethods($methods)
 				->getMock();
@@ -649,6 +653,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->notificationDeliveries,
 			new SigningWorkflowStatusResolver($this->idDocsMapper, $this->signatureRejectionPolicyService),
 			$this->webhooks,
+			$this->approvalGuard,
 		);
 	}
 
@@ -2253,6 +2258,38 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 
+	#[DataProvider('approvalFailurePaths')]
+	public function testApprovalReservationIsReleasedWhenRecordingEngineFailureThrows(bool $singleFile): void {
+		$file = new \OCA\Libresign\Db\File();
+		$file->setId(12);
+		$file->setStatus(\OCA\Libresign\Enum\FileStatus::ABLE_TO_SIGN->value);
+		$request = new SignRequest();
+		$request->setId(20);
+		$request->setFileId(12);
+		$service = $this->getService(['getEngine', 'validateDocMdpAllowsSignatures']);
+		$engine = $this->createMock(Pkcs12Handler::class);
+		$engine->expects($this->once())->method('sign')->willThrowException(new \RuntimeException('Engine failed'));
+		$service->method('getEngine')->willReturn($engine);
+		$this->approvalGuard->expects($this->once())->method('beginSigning')
+			->with($file, $singleFile)->willReturn(\OCA\Libresign\Enum\FileStatus::ABLE_TO_SIGN->value);
+		$this->approvalGuard->expects($this->once())->method('releaseFailedSigning')
+			->with($file, \OCA\Libresign\Enum\FileStatus::ABLE_TO_SIGN->value, $singleFile ? $request : null);
+		$this->fileMapper->expects($this->once())->method('update')
+			->willThrowException(new \RuntimeException('Unable to record engine failure'));
+		$service->setLibreSignFile($file)->setSignRequest($request);
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('Unable to record engine failure');
+		if ($singleFile) {
+			$service->signSingleFile($file, $request);
+		} else {
+			$service->sign();
+		}
+	}
+
+	public static function approvalFailurePaths(): array {
+		return ['sequential' => [false], 'single file' => [true]];
+	}
+
 	public function testSignThrowsExceptionWhenDocMdpLevel1Detected(): void {
 		$this->expectException(LibresignException::class);
 		$service = $this->getService(['getNextcloudFiles', 'getEngine']);
@@ -2447,11 +2484,38 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->assertSame($signRequest, $result);
 	}
 
+	#[DataProvider('identificationDocumentRejectionSigningCases')]
+	public function testRejectedIdDocCannotBeSignedThroughAnyLookupRoute(bool $useUuid): void {
+		$service = $this->getService();
+		$file = new File();
+		$file->setId(10);
+		$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
+		$file->setNodeType('file');
+		$document = new IdDocs();
+		$document->setRejectedAt(new \DateTime('2026-11-12T12:00:00Z'));
+		$this->idDocsMapper->method('getByFileId')->with(10)->willReturn($document);
+		$this->signRequestService->expects($this->never())->method('createOrUpdateSignRequest');
+		$this->signRequestMapper->expects($this->never())->method('getByUuid');
+		$this->signRequestMapper->expects($this->never())->method('getByFileId');
+		$user = $this->createMock(\OCP\IUser::class);
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionMessage('Rejected identification documents cannot be signed.');
+		$service->getSignRequestToSign($file, $useUuid ? '123e4567-e89b-12d3-a456-426614174000' : null, $user);
+	}
+
+	public static function identificationDocumentRejectionSigningCases(): array {
+		return [
+			'file id' => [false],
+			'sign request uuid' => [true],
+		];
+	}
+
 	public function testGetSignRequestToSignCreatesApproverSignRequest(): void {
 		$service = $this->getService();
 
 		$file = new File();
 		$file->setId(10);
+		$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
 		$file->setNodeType('file');
 
 		$user = $this->createMock(\OCP\IUser::class);
@@ -2471,10 +2535,10 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('userCanApproveValidationDocuments')
 			->with($user, false)
 			->willReturn(true);
-		$this->idDocsMapper->expects($this->once())
-			->method('getByFileId')
-			->with(10)
-			->willReturn(new IdDocs());
+		$this->identityDocumentValidator->expects($this->once())
+			->method('canApproverSignIdDoc')
+			->with($user, 10, $file->getStatus())
+			->willReturn(true);
 		$this->sequentialSigningService->expects($this->exactly(2))
 			->method('setFile')
 			->with($file);
@@ -2608,6 +2672,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$file = new File();
 		$file->setId(10);
+		$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
 		$file->setNodeType('file');
 
 		$user = $this->createMock(\OCP\IUser::class);
@@ -2631,10 +2696,10 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('userCanApproveValidationDocuments')
 			->with($user, false)
 			->willReturn(true);
-		$this->idDocsMapper->expects($this->once())
-			->method('getByFileId')
-			->with(10)
-			->willThrowException(new \Exception('Missing id docs'));
+		$this->identityDocumentValidator->expects($this->once())
+			->method('canApproverSignIdDoc')
+			->with($user, 10, $file->getStatus())
+			->willReturn(false);
 		$this->signRequestService->expects($this->never())
 			->method('createOrUpdateSignRequest');
 		$this->signRequestMapper->expects($this->once())

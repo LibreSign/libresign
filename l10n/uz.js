@@ -81,6 +81,8 @@ OC.L10N.register(
     "Type:" : "Turi:",
     "Page not found" : "Sahifa topilmadi",
     "Approved" : "Tasdiqlangan",
+    "Rejected by {user}" : "{user} tomonidan rad etilgan",
+    "Reject" : "Rad etmoq",
     "Ok" : "Yaxshi",
     "Rename" : "Nomini o'zgartirish",
     "File name" : "Fayl nomi",

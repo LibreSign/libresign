@@ -25,7 +25,8 @@
 							{{ validationErrorMessage }}
 						</NcNoteCard>
 						<!-- TRANSLATORS Same meaning as the previous string: technical process of checking cryptographic integrity of signatures, NOT an approval. -->
-						<div class="upload-dropzone"
+						<div
+							class="upload-dropzone"
 							:class="{ 'upload-dropzone--dragover': isDraggingOver }"
 							@dragover.prevent="handleDragOver"
 							@dragleave.prevent="handleDragLeave"
@@ -54,16 +55,23 @@
 							</NcActions>
 						</div>
 						<!-- TRANSLATORS Same meaning as the first string in this section: technical process of checking cryptographic integrity of signatures, NOT an approval. -->
-						<NcDialog v-if="getUUID" :name="t('libresign', 'Validate signature')" is-form
+						<NcDialog
+							v-if="getUUID"
+							:name="t('libresign', 'Validate signature')"
+							is-form
 							@closing="getUUID = false">
 							<!-- TRANSLATORS Same meaning as the previous string: technical process of checking cryptographic integrity of signatures, NOT an approval. -->
 							<h1>{{ t('libresign', 'Validate signature') }}</h1>
-							<NcTextField v-model="uuidToValidate"
+							<NcTextField
+								v-model="uuidToValidate"
 								autofocus
 								:label="t('libresign', 'Enter the ID or UUID of the document to validate.')"
-								:helper-text="helperTextValidation" :error="!!uuidToValidate && !canValidate" />
+								:helper-text="helperTextValidation"
+								:error="!!uuidToValidate && !canValidate" />
 							<template #actions>
-								<NcButton variant="primary" :disabled="loading || !canValidate"
+								<NcButton
+									variant="primary"
+									:disabled="loading || !canValidate"
 									@click.prevent="validateAndProceed">
 									<template #icon>
 										<NcLoadingIcon v-if="loading" :size="20" />
@@ -90,7 +98,11 @@
 						:document-valid-message="documentValidMessage"
 						:document-valid-type="documentValidType"
 						:is-after-signed="isAfterSigned" />
-					<NcButton v-if="clickedValidate" class="change" variant="primary" @click="goBack()">
+					<NcButton
+						v-if="clickedValidate"
+						class="change"
+						variant="primary"
+						@click="goBack()">
 						<template #icon>
 							<NcIconSvgWrapper :path="mdiArrowLeft" />
 						</template>
@@ -127,14 +139,11 @@ import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
-import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import NcRichText from '@nextcloud/vue/components/NcRichText'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import EnvelopeValidation from '../components/validation/EnvelopeValidation.vue'
 import FileValidation from '../components/validation/FileValidation.vue'

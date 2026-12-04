@@ -131,11 +131,9 @@ async function getFooterEditorContext(scope: Locator): Promise<{
 
 async function replaceCodeMirrorContent(editorField: Locator, value: string): Promise<void> {
 	await editorField.click()
-	// Select the entire CodeMirror document, not just its rendered DOM text.
 	await editorField.press('ControlOrMeta+a')
 	await editorField.page().keyboard.insertText(value)
-	// Check line boundaries too: normalized text can hide a trailing blank line.
-	await expect(editorField.locator('.cm-line')).toHaveText(value.split('\n'))
+	await expect.poll(async () => (await editorField.locator('.cm-line').allTextContents()).join('\n')).toBe(value)
 }
 
 async function saveRule(ruleDialog: Locator): Promise<{ request: Request, response: Response }> {

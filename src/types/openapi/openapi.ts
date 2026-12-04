@@ -516,6 +516,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/ocs/v2.php/apps/libresign/api/{apiVersion}/id-docs/{nodeId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a submitted identification document, preserving the decision for audit. */
+        post: operations["id_docs-reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ocs/v2.php/apps/libresign/api/{apiVersion}/id-docs/approval/list": {
         parameters: {
             query?: never;
@@ -1193,7 +1210,7 @@ export type components = {
             /** Format: int64 */
             id: number;
             /** Format: int64 */
-            nodeId: number;
+            nodeId: number | null;
             uuid: string;
             name: string;
             /** Format: int64 */
@@ -1280,38 +1297,6 @@ export type components = {
         };
         ErrorsResponse: {
             errors: components["schemas"]["ErrorItem"][];
-        };
-        File: {
-            account: {
-                userId: string;
-                displayName: string;
-            };
-            file_type: {
-                type: string;
-                name: string;
-                description: string | null;
-            };
-            created_at: string;
-            file: {
-                name: string;
-                /**
-                 * Format: int64
-                 * @enum {integer}
-                 */
-                status: 0 | 1 | 2 | 3 | 4 | 6;
-                statusText: string;
-                created_at: string;
-                file: {
-                    type: string;
-                    /** Format: int64 */
-                    nodeId: number;
-                    /** Format: int64 */
-                    signedNodeId: number;
-                    url: string;
-                };
-                uuid: string;
-                signers: components["schemas"]["SignerDetail"][];
-            };
         };
         FileElementIdResponse: {
             /** Format: int64 */
@@ -1431,6 +1416,43 @@ export type components = {
             deletableByCurrentActor: boolean;
         };
         GroupPolicyWriteResponse: components["schemas"]["MessageResponse"] & components["schemas"]["GroupPolicyResponse"];
+        IdDocFile: {
+            account: {
+                userId: string;
+                displayName: string;
+            };
+            file_type: {
+                type: string;
+                name: string;
+                description: string | null;
+            };
+            created_at: string;
+            rejection: {
+                reason: string;
+                at: string;
+                by?: string;
+            } | null;
+            file: {
+                name: string;
+                /**
+                 * Format: int64
+                 * @enum {integer}
+                 */
+                status: 0 | 1 | 2 | 3 | 4 | 6;
+                statusText: string;
+                created_at: string;
+                file: {
+                    type: string;
+                    /** Format: int64 */
+                    nodeId: number;
+                    /** Format: int64 */
+                    signedNodeId: number;
+                    url: string;
+                };
+                uuid: string;
+                signers: components["schemas"]["SignerDetail"][];
+            };
+        };
         IdDocs: {
             file: components["schemas"]["NewFile"];
             name?: string;
@@ -1438,11 +1460,11 @@ export type components = {
         };
         IdDocsApprovalListResponse: {
             pagination: components["schemas"]["Pagination"];
-            data: components["schemas"]["File"][];
+            data: components["schemas"]["IdDocFile"][];
         };
         IdDocsListResponse: {
             pagination: components["schemas"]["Pagination"];
-            data: components["schemas"]["File"][];
+            data: components["schemas"]["IdDocFile"][];
         };
         IdDocsUploadErrorResponse: {
             /** Format: int64 */
@@ -1715,6 +1737,19 @@ export type components = {
             base64?: string;
             url?: string;
         };
+        SessionElement: {
+            type: string;
+            file: {
+                url: string;
+                /** Format: int64 */
+                nodeId: number;
+            };
+            starred: boolean;
+            createdAt: string;
+        };
+        SessionElementsResponse: {
+            elements: components["schemas"]["SessionElement"][];
+        };
         Settings: {
             canSign: boolean;
             canRequestSign: boolean;
@@ -1920,11 +1955,11 @@ export type components = {
             createdAt: string;
         };
         UserElementsMessageResponse: {
-            elements: components["schemas"]["UserElement"][];
+            elements: (components["schemas"]["UserElement"] | components["schemas"]["SessionElement"])[];
             message: string;
         };
         UserElementsResponse: {
-            elements: components["schemas"]["UserElement"][];
+            elements: (components["schemas"]["UserElement"] | components["schemas"]["SessionElement"])[];
         };
         UserPolicyResponse: {
             policy: components["schemas"]["UserPolicyState"];
@@ -1978,7 +2013,7 @@ export type components = {
             status: number;
             statusText: string;
             /** Format: int64 */
-            nodeId: number;
+            nodeId: number | null;
             /** Format: int64 */
             totalPages?: number;
             /** Format: int64 */
@@ -2003,7 +2038,7 @@ export type components = {
             status: 0 | 1 | 2 | 3 | 4 | 6;
             statusText: string;
             /** Format: int64 */
-            nodeId: number;
+            nodeId: number | null;
             /** @enum {string} */
             nodeType: "file" | "envelope";
             /** @enum {string} */
@@ -2119,7 +2154,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": string;
+                    "application/pkix-crl": string;
                 };
             };
             /** @description Failed to generate CRL */
@@ -2257,8 +2292,22 @@ export interface operations {
                     };
                 };
             };
-            /** @description Failure to create PFX file */
+            /** @description Current user is not logged in */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Invalid data to create the PFX file */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2268,10 +2317,19 @@ export interface operations {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["MessageResponse"];
                         };
-                    } | {
+                    };
+                };
+            };
+            /** @description Failure to create PFX file */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: unknown;
+                            data: components["schemas"]["MessageResponse"];
                         };
                     };
                 };
@@ -3387,7 +3445,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["MessageResponse"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
                         };
                     };
                 };
@@ -3475,7 +3533,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["MessageResponse"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
                         };
                     };
                 };
@@ -3515,18 +3573,13 @@ export interface operations {
                     };
                 };
             };
-            /** @description Failed */
+            /** @description Current user is not logged in */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        ocs: {
-                            meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["MessageResponse"];
-                        };
-                    } | {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: unknown;
@@ -3543,7 +3596,21 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["ActionErrorResponse"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Unexpected failure */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"];
                         };
                     };
                 };
@@ -4162,6 +4229,89 @@ export interface operations {
             };
         };
     };
+    "id_docs-reject": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required to be true for the API request to pass */
+                "OCS-APIRequest": boolean;
+            };
+            path: {
+                apiVersion: "v1";
+                /** @description ID of the submitted identification document node. */
+                nodeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Reason supplied by the authorized approver. */
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Rejection recorded; notification queued if the signer has a supported delivery channel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: {
+                                rejected: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Invalid reason, unauthorized reviewer, or document already reviewed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Failed to process the rejection due to an unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"];
+                        };
+                    };
+                };
+            };
+        };
+    };
     "id_docs-list-to-approval": {
         parameters: {
             query?: {
@@ -4280,6 +4430,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description User is not allowed to request signatures */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ActionErrorResponse"];
                         };
                     };
                 };
@@ -5811,18 +5975,13 @@ export interface operations {
                     };
                 };
             };
-            /** @description Failed */
+            /** @description Current user is not logged in */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        ocs: {
-                            meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["MessageResponse"];
-                        };
-                    } | {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: unknown;
@@ -5839,7 +5998,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["ActionErrorResponse"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
                         };
                     };
                 };
@@ -5954,18 +6113,13 @@ export interface operations {
                     };
                 };
             };
-            /** @description Failed */
+            /** @description Current user is not logged in */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        ocs: {
-                            meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["MessageResponse"];
-                        };
-                    } | {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: unknown;
@@ -5982,7 +6136,21 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["ActionErrorResponse"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Unexpected failure */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"];
                         };
                     };
                 };
@@ -6504,7 +6672,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["UserElementsResponse"];
+                            data: components["schemas"]["SessionElementsResponse"];
                         };
                     };
                 };

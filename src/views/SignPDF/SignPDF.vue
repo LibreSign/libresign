@@ -8,7 +8,8 @@
 			<TopBar
 				v-if="!isMobile"
 				:sidebar-toggle="true" />
-			<PdfEditor v-if="mounted && !hasPdfLoadError && pdfBlobs.length > 0"
+			<PdfEditor
+				v-if="mounted && !hasPdfLoadError && pdfBlobs.length > 0"
 				ref="pdfEditor"
 				width="100%"
 				height="100%"
@@ -28,7 +29,8 @@
 					{{ t('libresign', 'Sign') }}
 				</NcButton>
 			</div>
-			<NcNoteCard v-for="(error, index) in signStore.errors"
+			<NcNoteCard
+				v-for="(error, index) in signStore.errors"
 				:key="index"
 				:heading="error.title || ''"
 				type="error">
@@ -190,10 +192,6 @@ function isRouterLike(value: unknown): value is RouterLike {
 
 function isPdfEditorRef(value: unknown): value is PdfEditorRef {
 	return typeof value === 'object' && value !== null
-}
-
-function toRecord(value: unknown): Record<string, unknown> | null {
-	return typeof value === 'object' && value !== null ? value as Record<string, unknown> : null
 }
 
 function parsePdfFetchError(value: unknown): PdfFetchError {
@@ -434,6 +432,9 @@ async function fetchEnvelopeFiles(parentFileId: number | string): Promise<RawSig
 		length: '100',
 		parentFileId: parentFileId.toString(),
 		signer_uuid: getRouteUuid() || '',
+		// The summary payload has no PDF url for child files, so the envelope
+		// would fail with "Failed to load envelope files".
+		details: 'true',
 	})
 	const finalUrl = addIdDocApprovalParam(`${url}?${params.toString()}`) || `${url}?${params.toString()}`
 	const response = await axios.get<EnvelopeFileListResponse>(finalUrl)

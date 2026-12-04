@@ -105,6 +105,8 @@ OC.L10N.register(
     "Type:" : "Veids:",
     "Page not found" : "Lapa nav atrasta",
     "Approved" : "Apstiprināts",
+    "Reject" : "Noraidīt",
+    "Load more" : "Ielādēt vairāk",
     "Renamed \"{oldName}\" to \"{newName}\"" : "Pārdēvēja \"{oldName}\" par \"{newName}\"",
     "Ok" : "Labi",
     "Rename" : "Pārdēvēt",

@@ -26,11 +26,10 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 class InstallService {
 
-	public const JAVA_VERSION = 'openjdk version "21.0.8" 2025-07-15 LTS';
-	public const string JAVA_URL_PATH_NAME = '21.0.8+9';
+	public const string JAVA_URL_PATH_NAME = DependencyReleaseChecksums::JAVA_VERSION;
 	public const PDFTK_VERSION = '3.3.3'; /** @todo When update, verify the hash **/
 	private const string PDFTK_HASH = '59a28bed53b428595d165d52988bf4cf';
-	public const CFSSL_VERSION = '1.7.0';
+	public const CFSSL_VERSION = DependencyReleaseChecksums::CFSSL_VERSION;
 
 	private ?OutputInterface $output = null;
 	private string $resource = '';
@@ -231,14 +230,6 @@ class InstallService {
 				return;
 			}
 		}
-		/**
-		 * Steps to update:
-		 *     Check the compatible version of Java to use JSignPdf
-		 *     Update all the follow data
-		 *     Update the constants with java version
-		 * URL used to get the MD5 and URL to download:
-		 * https://jdk.java.net/java-se-ri/8-MR3
-		 */
 		$linuxDistribution = $this->getLinuxDistributionToDownloadJava();
 		$slugfyVersionNumber = str_replace('+', '_', self::JAVA_URL_PATH_NAME);
 		if ($this->target->architecture() === 'x86_64') {
@@ -248,6 +239,7 @@ class InstallService {
 			$compressedFileName = 'OpenJDK21U-jre_aarch64_' . $linuxDistribution . '_hotspot_' . $slugfyVersionNumber . '.tar.gz';
 			$url = 'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-' . self::JAVA_URL_PATH_NAME . '/' . $compressedFileName;
 		}
+		$hash = DependencyReleaseChecksums::sha256($compressedFileName);
 		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource, empty: true);
 		try {
 			$compressedFile = $folder->getFile($compressedFileName);
@@ -257,8 +249,6 @@ class InstallService {
 
 		$compressedInternalFileName = $this->dependencyStorage->pathOfFile($compressedFile);
 		$dependencyName = 'java ' . $this->target->architecture() . ' ' . $linuxDistribution;
-		$checksumUrl = $url . '.sha256.txt';
-		$hash = $this->dependencyDownloader->fetchChecksum($compressedFileName, $checksumUrl);
 		$this->download($url, $dependencyName, $compressedInternalFileName, $hash, 'sha256');
 
 		$extractor = new TAR($compressedInternalFileName);
@@ -320,15 +310,15 @@ class InstallService {
 				return;
 			}
 		}
-		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource, empty: true);
 		$compressedFileName = JSignPdfRelease::archiveName();
+		$hash = DependencyReleaseChecksums::sha256($compressedFileName);
+		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource, empty: true);
 		try {
 			$compressedFile = $folder->getFile($compressedFileName);
 		} catch (NotFoundException) {
 			$compressedFile = $folder->newFile($compressedFileName);
 		}
 		$compressedInternalFileName = $this->dependencyStorage->pathOfFile($compressedFile);
-		$hash = $this->dependencyDownloader->fetchChecksum($compressedFileName, JSignPdfRelease::checksumUrl());
 		$this->download(JSignPdfRelease::downloadUrl(), 'JSignPdf', $compressedInternalFileName, $hash, 'sha256');
 
 		$extractDir = $this->dependencyStorage->pathOfFolder($folder);
@@ -457,11 +447,10 @@ class InstallService {
 			}
 			return;
 		}
-		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource, empty: true);
 		$file = 'cfssl_' . self::CFSSL_VERSION . '_linux_' . $architecture;
 		$baseUrl = 'https://github.com/cloudflare/cfssl/releases/download/v' . self::CFSSL_VERSION . '/';
-		$checksumUrl = 'https://github.com/cloudflare/cfssl/releases/download/v' . self::CFSSL_VERSION . '/cfssl_' . self::CFSSL_VERSION . '_checksums.txt';
-		$hash = $this->dependencyDownloader->fetchChecksum($file, $checksumUrl);
+		$hash = DependencyReleaseChecksums::sha256($file);
+		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource, empty: true);
 
 		$fullPath = $this->dependencyStorage->pathOfFile($folder->newFile('cfssl'));
 

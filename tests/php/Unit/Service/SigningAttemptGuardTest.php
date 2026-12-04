@@ -57,6 +57,18 @@ class SigningAttemptGuardTest extends TestCase {
 		}));
 	}
 
+	public function testRetrySafeFailureReceiptSurvivesWorkerCompletion(): void {
+		$this->assertFalse($this->guard->execute(['signRequestId' => 42], 'first-job', function (): bool {
+			$metadata = $this->request->getMetadata();
+			$metadata[SigningAttemptGuard::METADATA_KEY]['phase'] = 'failed';
+			$this->request->setMetadata($metadata);
+			return false;
+		}));
+		$this->assertSame('failed', $this->request->getMetadata()[SigningAttemptGuard::METADATA_KEY]['phase']);
+		$this->assertTrue($this->guard->execute(['signRequestId' => 42], 'second-job', static fn (): bool => true));
+		$this->assertSame('finished', $this->request->getMetadata()[SigningAttemptGuard::METADATA_KEY]['phase']);
+	}
+
 	/** @return array<string, array{?string, array<string, mixed>}> */
 	public static function completedRequestCases(): array {
 		return [

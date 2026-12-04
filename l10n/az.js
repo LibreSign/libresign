@@ -57,6 +57,7 @@ OC.L10N.register(
     "Comment" : "Komentariya",
     "Actions" : "İşlər",
     "Type:" : "Tip:",
+    "Reject" : "İmtina et",
     "Ok" : "Oldu",
     "Rename" : "Adı dəyiş",
     "Modified" : "Dəyişdirildi",

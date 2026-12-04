@@ -124,6 +124,8 @@ OC.L10N.register(
     "Type:" : "Вид:",
     "Page not found" : "Страницата не е пронајдена",
     "Approved" : "Одобрен",
+    "Reject" : "Одбиј",
+    "Load more" : "Вчитај повеќе",
     "Renamed \"{oldName}\" to \"{newName}\"" : "Преименувано \"{oldName}\" во \"{newName}\"",
     "Ok" : "Во ред",
     "Rename" : "Преименувај",

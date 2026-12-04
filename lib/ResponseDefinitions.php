@@ -90,6 +90,52 @@ namespace OCA\Libresign;
  *     device?: LibresignSignerDeviceGeolocation,
  *     ip?: LibresignSignerIpGeolocation,
  * }
+ * @psalm-type LibresignExternalSigningField = array{
+ *     key: string,
+ *     label: string,
+ *     type: 'url'|'password',
+ *     required: bool,
+ *     secret: bool,
+ *     validation?: array{schemes?: list<string>, allowUserInfo?: bool},
+ * }
+ * @psalm-type LibresignExternalSigningDriver = array{
+ *     id: string,
+ *     name: string,
+ *     description: string,
+ *     experimental: bool,
+ *     available: bool,
+ *     unavailableReason: ?string,
+ *     fields: list<LibresignExternalSigningField>,
+ * }
+ * @psalm-type LibresignExternalSigningDriversResponse = array{
+ *     drivers: list<LibresignExternalSigningDriver>,
+ * }
+ * @psalm-type LibresignExternalIntegrationSecretField = array{
+ *     key: string,
+ *     isConfigured: bool,
+ * }
+ * @psalm-type LibresignExternalIntegrationSummary = array{
+ *     id: string,
+ *     driverId: string,
+ *     name: string,
+ *     configuration: object,
+ *     enabled: bool,
+ *     hasSecrets: bool,
+ *     revision: int,
+ *     createdAt: string,
+ *     updatedAt: string,
+ *     driverAvailable: bool,
+ * }
+ * @psalm-type LibresignExternalIntegrationResponse = LibresignExternalIntegrationSummary&array{
+ *     secretFields: list<LibresignExternalIntegrationSecretField>,
+ * }
+ * @psalm-type LibresignExternalIntegrationListResponse = array{
+ *     items: list<LibresignExternalIntegrationSummary>,
+ *     nextCursor: ?int,
+ * }
+ * @psalm-type LibresignExternalIntegrationDeletionResponse = array{
+ *     deleted: bool,
+ * }
  * @psalm-type LibresignGeoIpConfig = array{
  *     path: ?string,
  *     status: LibresignGeoIpDatabaseStatus,
@@ -657,7 +703,7 @@ namespace OCA\Libresign;
  *     name: string,
  *     status: int,
  *     statusText: string,
- *     nodeId: int,
+ *     nodeId: ?int,
  *     totalPages?: non-negative-int,
  *     size: non-negative-int,
  *     pdfVersion?: string,
@@ -671,7 +717,7 @@ namespace OCA\Libresign;
  *     name: string,
  *     status: 0|1|2|3|4|6,
  *     statusText: string,
- *     nodeId: non-negative-int,
+ *     nodeId: non-negative-int|null,
  *     nodeType: 'file'|'envelope',
  *     signatureFlow: 'none'|'parallel'|'ordered_numeric',
  *     policySnapshotFrozen?: bool,
@@ -778,7 +824,7 @@ namespace OCA\Libresign;
  *     files: list<LibresignFileListItem>,
  *     filesCount: int<0, max>,
  *     id: int,
- *     nodeId: int,
+ *     nodeId: ?int,
  *     uuid: string,
  *     name: non-falsy-string,
  *     status: int,
@@ -805,7 +851,7 @@ namespace OCA\Libresign;
  *
  * Account, elements, and ID document contracts
  *
- * @psalm-type LibresignFile = array{
+ * @psalm-type LibresignIdDocFile = array{
  *     account: array{
  *         userId: string,
  *         displayName: string,
@@ -816,6 +862,11 @@ namespace OCA\Libresign;
  *         description: ?string,
  *     },
  *     created_at: string,
+ *     rejection: ?array{
+ *         reason: string,
+ *         at: string,
+ *         by?: string,
+ *     },
  *     file: array{
  *         name: string,
  *         status: 0|1|2|3|4|6,
@@ -845,11 +896,23 @@ namespace OCA\Libresign;
  *     starred: bool,
  *     createdAt: string,
  * }
+ * @psalm-type LibresignSessionElement = array{
+ *     type: string,
+ *     file: array{
+ *         url: string,
+ *         nodeId: int,
+ *     },
+ *     starred: bool,
+ *     createdAt: string,
+ * }
+ * @psalm-type LibresignSessionElementsResponse = array{
+ *     elements: list<LibresignSessionElement>,
+ * }
  * @psalm-type LibresignUserElementsResponse = array{
- *     elements: list<LibresignUserElement>,
+ *     elements: list<LibresignUserElement|LibresignSessionElement>,
  * }
  * @psalm-type LibresignUserElementsMessageResponse = array{
- *     elements: list<LibresignUserElement>,
+ *     elements: list<LibresignUserElement|LibresignSessionElement>,
  *     message: string,
  * }
  * @psalm-type LibresignAccountMeResponse = array{
@@ -882,11 +945,11 @@ namespace OCA\Libresign;
  * }
  * @psalm-type LibresignIdDocsListResponse = array{
  *     pagination: LibresignPagination,
- *     data: list<LibresignFile>,
+ *     data: list<LibresignIdDocFile>,
  * }
  * @psalm-type LibresignIdDocsApprovalListResponse = array{
  *     pagination: LibresignPagination,
- *     data: list<LibresignFile>,
+ *     data: list<LibresignIdDocFile>,
  * }
  * @psalm-type LibresignCreateToSignPdfReference = array{
  *     url: string,
