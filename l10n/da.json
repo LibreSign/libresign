@@ -1650,6 +1650,8 @@
     "Invalid id-doc request" : "Ugyldig anmodning om id-dokument",
     "Notification sent with success." : "Notifikationen er sendt.",
     "From: %s • Date: %s" : "Fra: %s • Dato: %s",
+    "Could not read the signing certificate." : "Certifikatet til underskrift kunne ikke læses.",
+    "The signing certificate uses unsupported encryption. Re-export it as a PKCS#12 file with modern encryption." : "Certifikatet til underskrift bruger en kryptering, der ikke understøttes. Eksportér det igen som en PKCS#12-fil med moderne kryptering.",
     "The configured footer template is not supported. Ask an administrator to review the footer template." : "Den konfigurerede sidefodsskabelon understøttes ikke. Bed en administrator om at gennemgå sidefodsskabelonen.",
     "Cannot read file" : "Kan ikke læse filen",
     "visible element" : "synligt element",
