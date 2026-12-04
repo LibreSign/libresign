@@ -34,6 +34,38 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		self::assertDirectoryExists($userFilesDirectory . '/LibreSign');
 	}
 
+	public function testPreparedSignatureReplacementUsesNextcloudStorageLock(): void {
+		$user = $this->createAccount('prepared-signature-writer', 'test-password');
+		$folder = \OCP\Server::get(\OCP\Files\IRootFolder::class)->getUserFolder($user->getUID());
+		$file = $folder->newFile('prepared-signature.pdf', 'original PDF');
+		$service = \OCP\Server::get(FolderService::class);
+		$stream = $file->fopen('r+');
+		$this->assertIsResource($stream);
+		try {
+			try {
+				$file->putContent('concurrent owner edit');
+				$this->fail('The writable stream must exclude concurrent writers');
+			} catch (\OCP\Lock\LockedException) {
+				$this->assertSame('original PDF', stream_get_contents($stream));
+			}
+		} finally {
+			fclose($stream);
+		}
+
+		$service->replacePreparedSignature($file, 'original PDF|signed', hash('sha256', 'original PDF'));
+		$this->assertSame('original PDF|signed', $file->getContent());
+		$this->assertSame(strlen('original PDF|signed'), $folder->get('prepared-signature.pdf')->getSize());
+
+		$file->putContent('owner edit');
+		try {
+			$service->replacePreparedSignature($file, 'original PDF|second signature', hash('sha256', 'original PDF|signed'));
+			$this->fail('A stale prepared output must not replace the owner edit');
+		} catch (\RuntimeException $exception) {
+			$this->assertSame('PDF changed during an interrupted signature; manual recovery is required', $exception->getMessage());
+		}
+		$this->assertSame('owner edit', $file->getContent());
+	}
+
 	private function removeDirectory(string $path): void {
 		if (!is_dir($path)) {
 			return;

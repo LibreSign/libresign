@@ -59,14 +59,16 @@ class SignJobCoordinator {
 				$this->releaseBeforeSigning($file, $signRequest);
 			}
 			$this->signRequestErrorReporter->error('SignFileJob failed', [
-				'exception' => $e,
+				'exception' => $this->rethrowDeferred($e),
 				'fileId' => $file?->getId() ?? ($argument['fileId'] ?? null),
 				'signRequestId' => $signRequest?->getId() ?? ($argument['signRequestId'] ?? null),
 				'signRequestUuid' => $signRequest?->getUuid() ?? ($argument['signRequestUuid'] ?? null),
 			]);
 			return false;
 		} finally {
-			$this->deleteCredentials($argument);
+			if (!isset($e) || !$e instanceof \OCA\Libresign\Exception\SigningDeferredException) {
+				$this->deleteCredentials($argument);
+			}
 		}
 	}
 
@@ -99,14 +101,16 @@ class SignJobCoordinator {
 				$this->releaseBeforeSigning($file, $signRequest);
 			}
 			$this->signRequestErrorReporter->error('SignSingleFileJob failed for file {fileId}', [
-				'exception' => $e,
+				'exception' => $this->rethrowDeferred($e),
 				'fileId' => $file?->getId() ?? ($argument['fileId'] ?? null),
 				'signRequestId' => $signRequest?->getId() ?? ($argument['signRequestId'] ?? null),
 				'signRequestUuid' => $signRequest?->getUuid() ?? ($argument['signRequestUuid'] ?? null),
 			]);
 			return false;
 		} finally {
-			$this->deleteCredentials($argument);
+			if (!isset($e) || !$e instanceof \OCA\Libresign\Exception\SigningDeferredException) {
+				$this->deleteCredentials($argument);
+			}
 		}
 	}
 
@@ -193,7 +197,19 @@ class SignJobCoordinator {
 			->setVisibleElements($argument['visibleElements'] ?? []);
 	}
 
+	private function rethrowDeferred(\Exception $e): \Exception {
+		if ($e instanceof \OCA\Libresign\Exception\SigningDeferredException) {
+			throw $e;
+		}
+		return $e;
+	}
+
 	private function markInProgress(FileEntity $file): void {
+		// Child jobs use the document signing lock. Do not publish a stale
+		// in-progress parent aggregate before acquiring it.
+		if ($file->hasParent()) {
+			return;
+		}
 		$statusBefore = $file->getStatus();
 		if ($statusBefore === FileStatus::SIGNING_IN_PROGRESS->value) {
 			return;

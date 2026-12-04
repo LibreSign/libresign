@@ -181,6 +181,9 @@ final class SignatureFlowFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit
 			$this->createMock(SignRequestMapper::class),
 			$this->createMock(IdentifyMethodService::class),
 			$this->createMock(LoggerInterface::class),
+			$this->createMock(\OCP\IDBConnection::class),
+			$this->createMock(\OCP\EventDispatcher\IEventDispatcher::class),
+			$this->createMock(\OCA\Libresign\Service\NotificationDeliveryService::class),
 		);
 		$sequentialSigning->setFile($file);
 		$this->assertSame([1, 2], [

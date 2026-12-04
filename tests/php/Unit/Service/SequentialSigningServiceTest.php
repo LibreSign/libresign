@@ -14,9 +14,13 @@ use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\ParticipantRole;
 use OCA\Libresign\Enum\SignatureFlow;
 use OCA\Libresign\Enum\SignRequestStatus;
+use OCA\Libresign\Events\SendSignNotificationEvent;
 use OCA\Libresign\Service\IdentifyMethodService;
+use OCA\Libresign\Service\NotificationDeliveryService;
 use OCA\Libresign\Service\SequentialSigningService;
 use OCA\Libresign\Tests\Unit\TestCase;
+use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IDBConnection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
@@ -26,17 +30,26 @@ final class SequentialSigningServiceTest extends TestCase {
 	private IdentifyMethodService&MockObject $identifyMethodService;
 	private LoggerInterface&MockObject $logger;
 	private SequentialSigningService $service;
+	private IDBConnection&MockObject $db;
+	private IEventDispatcher&MockObject $eventDispatcher;
+	private NotificationDeliveryService&MockObject $notifications;
 
 	public function setUp(): void {
 		parent::setUp();
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
 		$this->identifyMethodService = $this->createMock(IdentifyMethodService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->db = $this->createMock(IDBConnection::class);
+		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$this->notifications = $this->createMock(NotificationDeliveryService::class);
 
 		$this->service = new SequentialSigningService(
 			$this->signRequestMapper,
 			$this->identifyMethodService,
-			$this->logger
+			$this->logger,
+			$this->db,
+			$this->eventDispatcher,
+			$this->notifications,
 		);
 	}
 
@@ -129,7 +142,7 @@ final class SequentialSigningServiceTest extends TestCase {
 		$this->service->setFile($file);
 
 		$this->signRequestMapper->expects($this->never())
-			->method('getByFileId');
+			->method('getByFileIdForUpdate');
 
 		$this->service->releaseNextOrder(10, 1);
 	}
@@ -182,39 +195,152 @@ final class SequentialSigningServiceTest extends TestCase {
 	#[DataProvider('releaseNextOrderProvider')]
 	public function testReleaseNextOrderOrderedFlow(array $requests, int $completedOrder, int $expectedActivations): void {
 		$file = $this->createMock(FileEntity::class);
+		$file->method('hasParent')->willReturn(true);
 		$file->method('getSignatureFlowEnum')
 			->willReturn(SignatureFlow::ORDERED_NUMERIC);
 		$this->service->setFile($file);
 
 		$signRequests = $this->buildSignRequests($requests);
 		$this->signRequestMapper->expects($this->once())
-			->method('getByFileId')
+			->method('getByFileIdForUpdate')
 			->with(99)
 			->willReturn($signRequests);
 
 		if ($expectedActivations > 0) {
 			$this->signRequestMapper->expects($this->exactly($expectedActivations))
-				->method('update')
+				->method('updateWithoutCache')
 				->with($this->callback(fn (SignRequest $request): bool => $request->getStatusEnum() === SignRequestStatus::ABLE_TO_SIGN));
 
 			$identifyMethod = $this->createMock(\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod::class);
-			$identifyMethod->expects($this->exactly($expectedActivations))
-				->method('willNotifyUser')
-				->with(true);
-			$identifyMethod->expects($this->exactly($expectedActivations))
-				->method('notify');
+			$identifyMethod->expects($this->never())->method('notify');
+			$this->eventDispatcher->expects($this->exactly($expectedActivations))
+				->method('dispatchTyped')
+				->with($this->callback(fn (SendSignNotificationEvent $event): bool
+					=> $event->getSignRequest()->getStatusEnum() === SignRequestStatus::ABLE_TO_SIGN
+					&& $event->getLibreSignFile() === $file
+					&& $event->getIdentifyMethod() === $identifyMethod));
 
 			$this->identifyMethodService->expects($this->exactly($expectedActivations))
 				->method('getIdentifyMethodsFromSignRequestId')
 				->willReturn([[$identifyMethod]]);
 		} else {
 			$this->signRequestMapper->expects($this->never())
-				->method('update');
+				->method('updateWithoutCache');
 			$this->identifyMethodService->expects($this->never())
 				->method('getIdentifyMethodsFromSignRequestId');
 		}
 
 		$this->service->releaseNextOrder(99, $completedOrder);
+	}
+
+	public function testReleaseNextOrderRollsBackAllActivationsBeforeInvitingAnyone(): void {
+		$file = new FileEntity();
+		$file->setId(99);
+		$file->setParentFileId(1);
+		$file->setSignatureFlowEnum(SignatureFlow::ORDERED_NUMERIC);
+		$this->service->setFile($file);
+		$persisted = $this->buildSignRequests([
+			[1, SignRequestStatus::SIGNED, 1],
+			[2, SignRequestStatus::DRAFT, 2],
+			[3, SignRequestStatus::DRAFT, 2],
+		]);
+		$staged = [];
+		$this->db->expects($this->exactly(2))->method('beginTransaction')
+			->willReturnCallback(function () use (&$persisted, &$staged): void {
+				$staged = array_map(static fn (SignRequest $request): SignRequest => clone $request, $persisted);
+			});
+		$this->db->expects($this->once())->method('rollBack')
+			->willReturnCallback(function () use (&$staged): void {
+				$staged = [];
+			});
+		$this->db->expects($this->once())->method('commit')
+			->willReturnCallback(function () use (&$persisted, &$staged): void {
+				$persisted = $staged;
+				$staged = [];
+			});
+		$this->signRequestMapper->method('getByFileIdForUpdate')
+			->with(99)
+			->willReturnCallback(function () use (&$staged): array {
+				return array_map(static fn (SignRequest $request): SignRequest => clone $request, $staged);
+			});
+		$fail = true;
+		$this->signRequestMapper->expects($this->exactly(4))->method('updateWithoutCache')
+			->willReturnCallback(function (SignRequest $request) use (&$staged, &$fail): SignRequest {
+				if ($request->getId() === 3 && $fail) {
+					throw new \RuntimeException('second activation failed');
+				}
+				$staged[$request->getId() - 1] = clone $request;
+				return $request;
+			});
+		$registered = [];
+		$invited = [];
+		$this->identifyMethodService->expects($this->exactly(2))->method('getIdentifyMethodsFromSignRequestId')
+			->willReturn([[$this->createMock(\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod::class)]]);
+		$this->eventDispatcher->expects($this->exactly(2))->method('dispatchTyped')
+			->willReturnCallback(function (SendSignNotificationEvent $event) use (&$persisted, &$registered, &$staged): void {
+				$id = $event->getSignRequest()->getId();
+				$this->assertNotEmpty($staged);
+				$this->assertSame(SignRequestStatus::DRAFT, $persisted[$id - 1]->getStatusEnum());
+				$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $staged[$id - 1]->getStatusEnum());
+				$registered[] = $id;
+			});
+		$this->notifications->expects($this->once())->method('flushCommitted')
+			->willReturnCallback(function () use (&$staged, &$registered, &$invited, &$persisted): void {
+				$this->assertSame([], $staged);
+				foreach ($registered as $id) {
+					$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $persisted[$id - 1]->getStatusEnum());
+				}
+				$invited = $registered;
+			});
+
+		try {
+			$this->service->releaseNextOrder(99, 1);
+			$this->fail('Expected the second activation to fail');
+		} catch (\RuntimeException $e) {
+			$this->assertSame('second activation failed', $e->getMessage());
+		}
+		$this->assertSame(SignRequestStatus::DRAFT, $persisted[1]->getStatusEnum());
+		$this->assertSame(SignRequestStatus::DRAFT, $persisted[2]->getStatusEnum());
+		$this->assertSame([], $invited);
+
+		$fail = false;
+		$this->service->releaseNextOrder(99, 1);
+		$this->assertSame([2, 3], $invited);
+		$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $persisted[1]->getStatusEnum());
+		$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $persisted[2]->getStatusEnum());
+	}
+
+	public function testStandaloneHandoffSurvivesIdentificationLookupFailure(): void {
+		$file = new FileEntity();
+		$file->setId(99);
+		$file->setSignatureFlowEnum(SignatureFlow::ORDERED_NUMERIC);
+		$this->service->setFile($file);
+		$requests = $this->buildSignRequests([
+			[1, SignRequestStatus::SIGNED, 1],
+			[2, SignRequestStatus::DRAFT, 2],
+			[3, SignRequestStatus::DRAFT, 2],
+		]);
+		$this->signRequestMapper->method('getByFileIdForUpdate')->with(99)->willReturn($requests);
+		$this->signRequestMapper->expects($this->exactly(2))->method('updateWithoutCache')->willReturnArgument(0);
+		$committed = false;
+		$this->db->expects($this->once())->method('commit')->willReturnCallback(function () use (&$committed): void {
+			$committed = true;
+		});
+		$this->db->expects($this->never())->method('rollBack');
+		$method = $this->createMock(\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod::class);
+		$method->expects($this->once())->method('notify');
+		$this->identifyMethodService->expects($this->exactly(2))->method('getIdentifyMethodsFromSignRequestId')
+			->willReturnCallback(function (int $id) use (&$committed, $method): array {
+				$this->assertTrue($committed);
+				if ($id === 2) {
+					throw new \RuntimeException('identification unavailable');
+				}
+				$this->assertSame(3, $id);
+				return [[$method]];
+			});
+		$this->service->releaseNextOrder(99, 1);
+		$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $requests[1]->getStatusEnum());
+		$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $requests[2]->getStatusEnum());
 	}
 
 	public function testActivateNextOrderReturnsTheActivatedSignersWithoutNotifyingThem(): void {
@@ -229,12 +355,12 @@ final class SequentialSigningServiceTest extends TestCase {
 			[3, SignRequestStatus::DRAFT, 2],
 		]);
 		$this->signRequestMapper->expects($this->once())
-			->method('getByFileId')
+			->method('getByFileIdForUpdate')
 			->with(99)
 			->willReturn($signRequests);
 
 		$this->signRequestMapper->expects($this->exactly(2))
-			->method('update')
+			->method('updateWithoutCache')
 			->with($this->callback(fn (SignRequest $request): bool => $request->getStatusEnum() === SignRequestStatus::ABLE_TO_SIGN));
 
 		$this->identifyMethodService->expects($this->never())->method('getIdentifyMethodsFromSignRequestId');
@@ -251,7 +377,7 @@ final class SequentialSigningServiceTest extends TestCase {
 			->willReturn(SignatureFlow::PARALLEL);
 		$this->service->setFile($file);
 
-		$this->signRequestMapper->expects($this->never())->method('getByFileId');
+		$this->signRequestMapper->expects($this->never())->method('getByFileIdForUpdate');
 		$this->identifyMethodService->expects($this->never())->method('getIdentifyMethodsFromSignRequestId');
 
 		$this->assertSame([], $this->service->activateNextOrder(99, 1));
@@ -326,8 +452,8 @@ final class SequentialSigningServiceTest extends TestCase {
 
 		$this->identifyMethodService->method('getIdentifyMethodsFromSignRequestId')
 			->willReturnCallback(fn (int $signRequestId): array => $signRequestId === 2
-				? [[$failing, $delivered]]
-				: [[$delivered]]);
+				? ['email' => [$failing, $delivered]]
+				: ['email' => [$delivered]]);
 
 		$this->logger->expects($this->once())->method('error')->with(
 			$this->stringContains('the mail server is unreachable'),
@@ -386,8 +512,15 @@ final class SequentialSigningServiceTest extends TestCase {
 		$broken->expects($this->once())->method('notify')
 			->willThrowException(new \TypeError('a listener is calling the wrong method'));
 
+		$invalidated = [];
+		$this->signRequestMapper->method('invalidateCachedEntity')->willReturnCallback(function (SignRequest $request) use (&$invalidated): void {
+			$invalidated[] = $request->getId();
+		});
 		$this->identifyMethodService->method('getIdentifyMethodsFromSignRequestId')
-			->willReturn([[$broken]]);
+			->willReturnCallback(function () use (&$invalidated, $broken): array {
+				$this->assertSame([2, 3], $invalidated);
+				return [[$broken]];
+			});
 
 		$this->logger->expects($this->never())->method('error');
 
@@ -396,6 +529,7 @@ final class SequentialSigningServiceTest extends TestCase {
 
 		$this->service->notifyActivatedSigners($this->buildSignRequests([
 			[2, SignRequestStatus::ABLE_TO_SIGN, 2],
+			[3, SignRequestStatus::ABLE_TO_SIGN, 2],
 		]));
 	}
 

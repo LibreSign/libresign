@@ -13,9 +13,15 @@ use OCA\Libresign\Db\SignRequest as SignRequestEntity;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\SignatureFlow;
 use OCA\Libresign\Enum\SignRequestStatus;
+use OCA\Libresign\Events\SendSignNotificationEvent;
+use OCP\AppFramework\Db\TTransactional;
+use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IDBConnection;
 use Psr\Log\LoggerInterface;
 
 class SequentialSigningService {
+	use TTransactional;
+
 	private int $currentOrder = 1;
 	private ?FileEntity $file = null;
 
@@ -23,6 +29,9 @@ class SequentialSigningService {
 		private SignRequestMapper $signRequestMapper,
 		private IdentifyMethodService $identifyMethodService,
 		private LoggerInterface $logger,
+		private IDBConnection $db,
+		private IEventDispatcher $eventDispatcher,
+		private NotificationDeliveryService $notifications,
 	) {
 	}
 
@@ -72,17 +81,39 @@ class SequentialSigningService {
 	 * @param int $completedOrder The order that was just completed
 	 */
 	public function releaseNextOrder(int $fileId, int $completedOrder): void {
-		$this->notifyActivatedSigners($this->activateNextOrder($fileId, $completedOrder));
+		if (!$this->isOrderedNumericFlow()) {
+			return;
+		}
+		$activated = [];
+		$recoverableHandoff = $this->file->hasParent();
+		try {
+			$this->atomic(function () use ($fileId, $completedOrder, &$activated, $recoverableHandoff): void {
+				$activated = $this->activateNextOrder($fileId, $completedOrder);
+				if ($recoverableHandoff) {
+					$this->registerActivatedSignerNotifications($this->file, $activated);
+				}
+			}, $this->db);
+		} finally {
+			$this->invalidateActivatedSigners($activated);
+		}
+		if ($recoverableHandoff) {
+			$this->flushActivatedSignerNotifications();
+		} else {
+			// Standalone signatures already committed their signed timestamp.
+			// Preserve their best-effort invitations after activation commits.
+			foreach ($activated as $signer) {
+				$this->notifySigner($signer);
+			}
+		}
 	}
 
 	/**
 	 * Same as releaseNextOrder(), but it only persists the activation and returns
 	 * the signers it activated instead of notifying them.
 	 *
-	 * A caller running inside a transaction must collect the returned signers and
-	 * call notifyActivatedSigners() only after the commit: a notification sent
-	 * before the commit is already delivered when a rollback reverts the
-	 * activation it announced.
+	 * A caller running inside a transaction may register notification intents
+	 * before commit and flush them afterward, or notify signers after commit.
+	 * Never submit a notification before activation is committed.
 	 *
 	 * @return list<SignRequestEntity> The signers moved to ABLE_TO_SIGN.
 	 */
@@ -91,7 +122,7 @@ class SequentialSigningService {
 			return [];
 		}
 
-		$allSignRequests = $this->signRequestMapper->getByFileId($fileId);
+		$allSignRequests = $this->signRequestMapper->getByFileIdForUpdate($fileId);
 
 		if (!$this->isOrderFullyCompleted($allSignRequests, $completedOrder)) {
 			return [];
@@ -102,13 +133,42 @@ class SequentialSigningService {
 			return [];
 		}
 
-		return $this->activateSignersForOrder($allSignRequests, $nextOrder);
+		return $this->activateSignersForOrder($allSignRequests, $nextOrder, transactional: true);
+	}
+
+	/**
+	 * Register delivery intents in the same transaction as activation, using
+	 * the updated request and file snapshots rather than cached DRAFT rows.
+	 * NotificationDeliveryService submits or wakes workers only after commit.
+	 *
+	 * @param list<SignRequestEntity> $signers
+	 */
+	public function registerActivatedSignerNotifications(FileEntity $file, array $signers): void {
+		foreach ($signers as $signer) {
+			foreach ($this->identifyMethodService->getIdentifyMethodsFromSignRequestId($signer->getId()) as $methodGroup) {
+				foreach ($methodGroup as $identifyMethod) {
+					$this->eventDispatcher->dispatchTyped(new SendSignNotificationEvent($signer, $file, $identifyMethod));
+				}
+			}
+		}
+	}
+
+	/** @param list<SignRequestEntity> $signers */
+	public function invalidateActivatedSigners(array $signers): void {
+		foreach ($signers as $signer) {
+			$this->signRequestMapper->invalidateCachedEntity($signer);
+		}
+	}
+
+	public function flushActivatedSignerNotifications(): void {
+		$this->notifications->flushCommitted();
 	}
 
 	/**
 	 * @param list<SignRequestEntity> $signers
 	 */
 	public function notifyActivatedSigners(array $signers): void {
+		$this->invalidateActivatedSigners($signers);
 		foreach ($signers as $signer) {
 			$this->notifySigner($signer);
 		}
@@ -129,7 +189,7 @@ class SequentialSigningService {
 			return;
 		}
 
-		foreach ($identifyMethods as $methodGroup) {
+		foreach ($identifyMethods as $methodKey => $methodGroup) {
 			foreach ($methodGroup as $identifyMethod) {
 				try {
 					$identifyMethod->willNotifyUser(true);
@@ -138,7 +198,7 @@ class SequentialSigningService {
 					$this->logger->error('Error notifying an activated signer: ' . $e->getMessage(), [
 						'exception' => $e,
 						'signRequestId' => $signer->getId(),
-						'identifyMethod' => $identifyMethod->getName(),
+						'identifyMethod' => $methodKey,
 					]);
 				}
 			}
@@ -226,7 +286,7 @@ class SequentialSigningService {
 	 * @param list<SignRequestEntity> $signRequests
 	 * @return list<SignRequestEntity> The signers moved to ABLE_TO_SIGN.
 	 */
-	private function activateSignersForOrder(array $signRequests, int $order): array {
+	private function activateSignersForOrder(array $signRequests, int $order, bool $transactional = false): array {
 		$activated = [];
 		$signersToActivate = array_filter(
 			$signRequests,
@@ -237,7 +297,11 @@ class SequentialSigningService {
 		foreach ($signersToActivate as $signer) {
 			if ($signer->getStatusEnum() === SignRequestStatus::DRAFT) {
 				$signer->setStatusEnum(SignRequestStatus::ABLE_TO_SIGN);
-				$this->signRequestMapper->update($signer);
+				if ($transactional) {
+					$this->signRequestMapper->updateWithoutCache($signer);
+				} else {
+					$this->signRequestMapper->update($signer);
+				}
 				$activated[] = $signer;
 			}
 		}

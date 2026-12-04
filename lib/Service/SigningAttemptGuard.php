@@ -10,6 +10,7 @@ namespace OCA\Libresign\Service;
 
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Exception\SigningDeferredException;
 use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCP\BackgroundJob\IJobList;
 use OCP\Lock\ILockingProvider;
@@ -44,8 +45,20 @@ class SigningAttemptGuard {
 
 		// Do not hold a lock during PDF signing. A crash deliberately leaves
 		// a running receipt so the operation cannot be repeated blindly.
-		$completed = $run() !== false;
-		$this->completeAttempt($id, $jobId, $completed);
+		try {
+			$completed = $run() !== false;
+		} catch (SigningDeferredException $e) {
+			try {
+				$this->completeAttempt($id, $jobId, 'deferred');
+			} catch (\Exception $exception) {
+				// Retry the acknowledgement using a fresh read. If storage
+				// remains unavailable, the running receipt still fails closed.
+				$this->logger->warning('Could not save signing deferral; retrying acknowledgement', ['exception' => $exception]);
+				$this->completeAttempt($id, $jobId, 'deferred');
+			}
+			throw $e;
+		}
+		$this->completeAttempt($id, $jobId, $completed ? 'finished' : 'uncertain');
 		return $completed;
 	}
 
@@ -54,7 +67,8 @@ class SigningAttemptGuard {
 		$this->lockingProvider->acquireLock($key, ILockingProvider::LOCK_EXCLUSIVE);
 		try {
 			$request = $this->signRequestMapper->getByIdUncached($id);
-			if ($request->getSignedHash() || $request->getSigned() !== null
+			$hasRecoveryReceipt = $request->hasPendingSignaturePublication();
+			if ((!$hasRecoveryReceipt && ($request->getSignedHash() || $request->getSigned() !== null))
 				|| $this->shouldRejectPriorAttempt($request, $jobId, $argument)) {
 				return false;
 			}
@@ -91,6 +105,12 @@ class SigningAttemptGuard {
 			// Another queued job still owns the running attempt.
 			return true;
 		}
+		if ($phase === 'running' && $previousJobId === $jobId
+			&& $request->hasPendingSignaturePublication()) {
+			// The document lock and receipt validation in SignFileService
+			// reconcile the exact prepared bytes, never a blind re-sign.
+			return false;
+		}
 		$metadata[self::METADATA_KEY]['phase'] = 'uncertain';
 		$request->setMetadata($metadata);
 		$this->signRequestMapper->update($request);
@@ -104,7 +124,7 @@ class SigningAttemptGuard {
 		return true;
 	}
 
-	private function completeAttempt(int $id, string $jobId, bool $completed): void {
+	private function completeAttempt(int $id, string $jobId, string $phase): void {
 		$key = 'libresign:sign-attempt:' . $id;
 		$this->lockingProvider->acquireLock($key, ILockingProvider::LOCK_EXCLUSIVE);
 		try {
@@ -114,7 +134,7 @@ class SigningAttemptGuard {
 				|| ($metadata[self::METADATA_KEY]['phase'] ?? null) !== 'running') {
 				return;
 			}
-			$metadata[self::METADATA_KEY]['phase'] = $completed ? 'finished' : 'uncertain';
+			$metadata[self::METADATA_KEY]['phase'] = $phase;
 			$metadata[self::METADATA_KEY]['finishedAt'] = time();
 			$request->setMetadata($metadata);
 			$this->signRequestMapper->update($request);

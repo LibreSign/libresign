@@ -388,4 +388,29 @@ class SignJobCoordinatorTest extends TestCase {
 		$this->assertTrue($this->coordinator->runSignFile($argument));
 		$this->assertSame(['browser-request-storage', null], $contexts);
 	}
+	public function testContendedSigningPreservesCredentialsForRetry(): void {
+		$file = new File();
+		$file->setId(10);
+		$file->setStatus(FileStatus::SIGNING_IN_PROGRESS->value);
+		$request = new SignRequest();
+		$request->setId(20);
+		$request->setFileId(10);
+		$request->setUuid('request-uuid');
+		$this->fileMapper->method('getById')->with(10)->willReturn($file);
+		$this->signRequestMapper->method('getById')->with(20)->willReturn($request);
+		foreach (['setLibreSignFile', 'setSignRequest', 'setCurrentUser', 'storeUserMetadata', 'setVisibleElements'] as $method) {
+			$this->signFileService->method($method)->willReturnSelf();
+		}
+		$this->signFileService->method('signSingleFile')->willThrowException(new \OCA\Libresign\Exception\SigningDeferredException('contended'));
+		$this->credentialsManager->expects($this->never())->method('delete');
+		$this->expectException(\OCA\Libresign\Exception\SigningDeferredException::class);
+		$this->coordinator->runSignSingleFile([
+			'fileId' => 10,
+			'signRequestId' => 20,
+			'userId' => 'owner',
+			'isExternalSigner' => true,
+			'credentialsId' => 'keep',
+		]);
+	}
+
 }
