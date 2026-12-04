@@ -10,10 +10,12 @@ namespace OCA\Libresign\Service\Policy\Provider\ObserverProfile\FilePolicy;
 
 use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Enum\ParticipantRole;
+use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\Policy\AbstractFilePolicyApplier;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\Provider\ObserverProfile\ObserverProfilePolicy;
 use OCA\Libresign\Service\Policy\Provider\ObserverProfile\ObserverProfilePolicyValue;
+use OCP\AppFramework\Http;
 use OCP\IUser;
 
 final class ObserverProfileFilePolicyApplier extends AbstractFilePolicyApplier {
@@ -25,6 +27,11 @@ final class ObserverProfileFilePolicyApplier extends AbstractFilePolicyApplier {
 			ObserverProfilePolicy::KEY,
 			ObserverProfilePolicyValue::normalize(...),
 		);
+		if ($this->inheritFrozenEnvelopeSnapshot($file, ObserverProfilePolicy::KEY)) {
+			$this->assertFrozenObserverProfileIsKept($file, $data);
+			return;
+		}
+
 		$activeContext = $this->extractActiveContext($data);
 		$resolvedPolicy = $activeContext === null
 			? $this->policyService->resolveForUser(ObserverProfilePolicy::KEY, $user, $requestOverrides)
@@ -35,6 +42,15 @@ final class ObserverProfileFilePolicyApplier extends AbstractFilePolicyApplier {
 
 	#[\Override]
 	public function sync(FileEntity $file, array $data): void {
+		// A request saved before the observer profile was stored has no value to
+		// keep, so it still adopts the live policy below.
+		if ($this->isPolicySnapshotFrozen($file, ObserverProfilePolicy::KEY)
+			&& ObserverProfilePolicyValue::getSnapshotEffectiveValue($file) !== null
+		) {
+			$this->assertFrozenObserverProfileIsKept($file, $data);
+			return;
+		}
+
 		if (!$this->requestContainsObserver($data)) {
 			return;
 		}
@@ -66,6 +82,29 @@ final class ObserverProfileFilePolicyApplier extends AbstractFilePolicyApplier {
 	/** @param array<string, mixed> $requestOverrides */
 	private function assertOverrideAllowed(array $requestOverrides, ResolvedPolicy $resolvedPolicy): void {
 		$this->assertRequestOverrideAllowed($requestOverrides, $resolvedPolicy, 'Observer profile override is blocked by %s.');
+	}
+
+	/**
+	 * A frozen request keeps the observer profile it was sent with, so it neither
+	 * accepts another value nor an observer it was not sent with, whatever the
+	 * live policy now allows. A client may still send the stored value along an
+	 * unrelated update, which changes nothing.
+	 */
+	private function assertFrozenObserverProfileIsKept(FileEntity $file, array $data): void {
+		$storedValue = ObserverProfilePolicyValue::getSnapshotEffectiveValue($file);
+		$submittedValue = $this->extractSubmittedPolicyValue($data, ObserverProfilePolicy::KEY);
+		if (($submittedValue === null || ObserverProfilePolicyValue::normalize($submittedValue) === $storedValue)
+			&& ($storedValue === true || !$this->requestContainsObserver($data))
+		) {
+			return;
+		}
+
+		throw new LibresignException(
+			// TRANSLATORS Error shown when someone tries to change the observer profile of a request, or to add an observer to a request that was sent without it, after the signing flow already started.
+			$this->l10n?->t('The observer profile cannot be changed after the signing flow has started.')
+				?? 'The observer profile cannot be changed after the signing flow has started.',
+			Http::STATUS_UNPROCESSABLE_ENTITY,
+		);
 	}
 
 	private function storeObserverProfilePolicySnapshot(FileEntity $file, ResolvedPolicy $resolvedPolicy): void {

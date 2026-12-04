@@ -54,9 +54,15 @@ final class AbstractFilePolicyApplierTestDouble extends \OCA\Libresign\Service\P
 	public function exposeIsPolicySnapshotFrozen(FileEntity $file, string $policyKey): bool {
 		return $this->isPolicySnapshotFrozen($file, $policyKey);
 	}
+
+	public function exposeInheritFrozenEnvelopeSnapshot(FileEntity $file, string ...$policyKeys): bool {
+		return $this->inheritFrozenEnvelopeSnapshot($file, ...$policyKeys);
+	}
 }
 
 final class AbstractFilePolicyApplierTest extends TestCase {
+	use FrozenEnvelopeFixture;
+
 	private PolicyService&MockObject $policyService;
 	private FileService&MockObject $fileService;
 	private IL10N&MockObject $l10n;
@@ -272,6 +278,143 @@ final class AbstractFilePolicyApplierTest extends TestCase {
 		$this->expectException(\LogicException::class);
 
 		$this->createApplier()->exposeIsPolicySnapshotFrozen(new FileEntity(), 'runtime_policy');
+	}
+
+	public function testADocumentInheritsTheSnapshotOfAFrozenEnvelope(): void {
+		$this->policyService->method('getRequestLifecycle')->willReturn(PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT);
+		$file = new FileEntity();
+		$file->setMetadata(['extension' => 'pdf']);
+		$this->addToEnvelope($this->fileMapper, $file, [
+			'snapshot_policy' => ['effectiveValue' => ['mode' => 'required'], 'sourceScope' => 'request'],
+			'other_policy' => ['effectiveValue' => 'other', 'sourceScope' => 'group'],
+		]);
+		$this->fileMapper->expects($this->never())->method('getChildrenFiles');
+
+		self::assertTrue($this->createApplier()->exposeInheritFrozenEnvelopeSnapshot($file, 'snapshot_policy'));
+
+		self::assertSame([
+			'extension' => 'pdf',
+			'policy_snapshot' => [
+				'snapshot_policy' => ['effectiveValue' => ['mode' => 'required'], 'sourceScope' => 'request'],
+			],
+		], $file->getMetadata());
+	}
+
+	public function testADocumentInheritsFromTheOldestDocumentWhenTheEnvelopeStoresNothing(): void {
+		$this->policyService->method('getRequestLifecycle')->willReturn(PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT);
+		$file = new FileEntity();
+		$this->addToEnvelope($this->fileMapper, $file, []);
+		$this->fileMapper->method('getChildrenFiles')->with(10)->willReturn([
+			// The mapper lists the documents by id.
+			$this->createChild(5, []),
+			$this->createChild(6, ['snapshot_policy' => ['effectiveValue' => 'oldest', 'sourceScope' => 'group']]),
+			$this->createChild(7, ['snapshot_policy' => ['effectiveValue' => 'newer', 'sourceScope' => 'system']]),
+		]);
+
+		self::assertTrue($this->createApplier()->exposeInheritFrozenEnvelopeSnapshot($file, 'snapshot_policy'));
+
+		self::assertSame(
+			['effectiveValue' => 'oldest', 'sourceScope' => 'group'],
+			$file->getMetadata()['policy_snapshot']['snapshot_policy'],
+		);
+	}
+
+	public function testTheEnvelopeAnswersBeforeItsDocumentsForEachPolicy(): void {
+		$this->policyService->method('getRequestLifecycle')->willReturn(PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT);
+		$file = new FileEntity();
+		$this->addToEnvelope($this->fileMapper, $file, [
+			'first_policy' => ['effectiveValue' => 'from envelope', 'sourceScope' => 'request'],
+		]);
+		$this->fileMapper->method('getChildrenFiles')->with(10)->willReturn([
+			$this->createChild(5, [
+				'first_policy' => ['effectiveValue' => 'from document', 'sourceScope' => 'system'],
+				'second_policy' => ['effectiveValue' => 'second from document', 'sourceScope' => 'system'],
+			]),
+		]);
+
+		self::assertTrue($this->createApplier()->exposeInheritFrozenEnvelopeSnapshot($file, 'first_policy', 'second_policy'));
+
+		self::assertSame([
+			'first_policy' => ['effectiveValue' => 'from envelope', 'sourceScope' => 'request'],
+			'second_policy' => ['effectiveValue' => 'second from document', 'sourceScope' => 'system'],
+		], $file->getMetadata()['policy_snapshot']);
+	}
+
+	public function testAnEnvelopeSentBeforeTheFreezeWasRecordedStillFreezesItsDocuments(): void {
+		$this->policyService->method('getRequestLifecycle')->willReturn(PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT);
+		$file = new FileEntity();
+		$this->addToEnvelope(
+			$this->fileMapper,
+			$file,
+			['snapshot_policy' => ['effectiveValue' => 'stored', 'sourceScope' => 'system']],
+			[],
+			FileStatus::ABLE_TO_SIGN->value,
+		);
+
+		self::assertTrue($this->createApplier()->exposeInheritFrozenEnvelopeSnapshot($file, 'snapshot_policy'));
+	}
+
+	/**
+	 * @param array<string, mixed> $envelopeSnapshot
+	 * @param array<string, mixed> $envelopeMetadata
+	 * @param list<string> $policyKeys
+	 */
+	#[DataProvider('provideSnapshotsThatCannotBeInherited')]
+	public function testNothingIsInheritedWhenTheEnvelopeCannotAnswerForEveryPolicy(
+		bool $hasEnvelope,
+		array $envelopeMetadata,
+		array $envelopeSnapshot,
+		array $policyKeys,
+	): void {
+		$this->policyService->method('getRequestLifecycle')->willReturn(PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT);
+		$file = new FileEntity();
+		$file->setMetadata(['extension' => 'pdf']);
+		if ($hasEnvelope) {
+			$this->addToEnvelope($this->fileMapper, $file, $envelopeSnapshot, $envelopeMetadata);
+		}
+
+		self::assertFalse($this->createApplier()->exposeInheritFrozenEnvelopeSnapshot($file, ...$policyKeys));
+
+		self::assertSame(['extension' => 'pdf'], $file->getMetadata());
+	}
+
+	/** @return array<string, array{bool, array<string, mixed>, array<string, mixed>, list<string>}> */
+	public static function provideSnapshotsThatCannotBeInherited(): array {
+		$entry = ['effectiveValue' => 'stored', 'sourceScope' => 'system'];
+		$frozen = ['policy_snapshot_frozen_at' => '2026-01-01T00:00:00+00:00'];
+		return [
+			'not part of an envelope' => [false, [], [], ['snapshot_policy']],
+			'envelope that never entered the signing flow' => [true, [], ['snapshot_policy' => $entry], ['snapshot_policy']],
+			'envelope and documents store nothing' => [true, $frozen, [], ['snapshot_policy']],
+			'one policy of several is missing' => [true, $frozen, ['first_policy' => $entry], ['first_policy', 'second_policy']],
+		];
+	}
+
+	public function testNothingIsInheritedWithoutAFileMapper(): void {
+		$this->policyService->method('getRequestLifecycle')->willReturn(PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT);
+		$file = new FileEntity();
+		$file->setParentFileId(10);
+
+		$applier = new AbstractFilePolicyApplierTestDouble($this->policyService, $this->fileService, $this->l10n);
+
+		self::assertFalse($applier->exposeInheritFrozenEnvelopeSnapshot($file, 'snapshot_policy'));
+		self::assertNull($file->getMetadata());
+	}
+
+	public function testOnlyAPolicyStoredOnTheRequestCanBeInherited(): void {
+		$this->policyService->method('getRequestLifecycle')->with('runtime_policy')->willReturn(PolicySpec::LIFECYCLE_RUNTIME);
+
+		$this->expectException(\LogicException::class);
+
+		$this->createApplier()->exposeInheritFrozenEnvelopeSnapshot(new FileEntity(), 'runtime_policy');
+	}
+
+	/** @param array<string, mixed> $snapshot */
+	private function createChild(int $id, array $snapshot): FileEntity {
+		$child = new FileEntity();
+		$child->setId($id);
+		$child->setMetadata($snapshot === [] ? [] : ['policy_snapshot' => $snapshot]);
+		return $child;
 	}
 
 	private function createResolvedPolicy(
