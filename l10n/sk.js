@@ -1652,6 +1652,8 @@ OC.L10N.register(
     "Invalid id-doc request" : "Neplatná požiadavka id-doc",
     "Notification sent with success." : "Oznámenie bolo úspešne odoslané.",
     "From: %s • Date: %s" : "Od: %s • Dátum: %s",
+    "Could not read the signing certificate." : "Podpisový certifikát sa nepodarilo prečítať.",
+    "The signing certificate uses unsupported encryption. Re-export it as a PKCS#12 file with modern encryption." : "Podpisový certifikát používa nepodporované šifrovanie. Exportujte ho znova ako súbor PKCS#12 s moderným šifrovaním.",
     "The configured footer template is not supported. Ask an administrator to review the footer template." : "Nakonfigurovaná šablóna päty nie je podporovaná. Požiadajte správcu, aby skontroloval šablónu päty.",
     "Cannot read file" : "Nemožno čítať súbor",
     "visible element" : "viditeľný prvok",
