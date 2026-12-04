@@ -23,7 +23,7 @@
 				<h3 id="external-signing-admin-title">
 					{{ t('libresign', 'Digital signature services') }}
 				</h3>
-				<p>{{ t('libresign', 'Choose which digital signature services people covered by this rule can use.') }}</p>
+				<p>{{ t('libresign', 'Choose which digital signature services are available in this instance.') }}</p>
 				<p
 					v-if="!adapter"
 					id="external-signing-admin-unavailable"
@@ -61,7 +61,7 @@
 				</div>
 				<template v-else>
 					<p v-if="!instances.length" role="status">
-						{{ t('libresign', 'No signing services have been added for this rule.') }}
+						{{ t('libresign', 'No signing services have been added yet.') }}
 					</p>
 					<ul class="external-signing-admin__instances">
 						<li v-for="instance in instances" :key="instance.id">

@@ -332,6 +332,16 @@ describe('ExternalSigningAdmin', () => {
 		expect(wrapper.text()).not.toContain('Manage CSC connections')
 	})
 
+	it('describes signing services as shared by the whole instance, not by a policy rule', async () => {
+		const wrapper = mountAdmin({ adapter })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		expect(wrapper.text()).toContain('Choose which digital signature services are available in this instance.')
+		expect(wrapper.text()).toContain('No signing services have been added yet.')
+		expect(wrapper.text()).not.toContain('this rule')
+	})
+
 	it('uses compact presentation without introducing policy semantics', async () => {
 		const wrapper = mountAdmin({ layout: 'compact' })
 		await flushPromises()
