@@ -2638,4 +2638,273 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 			expect(showError).not.toHaveBeenCalled()
 		})
 	})
+
+	describe('RULE: request-level signature rejection control (#8161)', () => {
+		const updateRejectionPolicy = async (policyOverrides: Record<string, unknown> = {}) => {
+			const policiesStore = usePoliciesStore()
+			const policies = mockEffectivePoliciesAxios()
+			policiesStore.setPolicies({
+				...policies,
+				rejection_enabled: {
+					policyKey: 'rejection_enabled',
+					effectiveValue: true,
+					sourceScope: 'global',
+					visible: true,
+					editableByCurrentActor: false,
+					allowedValues: [false, true],
+					canSaveAsUserDefault: false,
+					canUseAsRequestOverride: true,
+					preferenceWasCleared: false,
+					blockedBy: null,
+					...policyOverrides,
+				},
+			})
+			await flushPromises()
+			await wrapper.vm.$nextTick()
+		}
+
+		it('hides the request-level toggle and omits rejection override when administrative policy is disabled', async () => {
+			await updateRejectionPolicy({ effectiveValue: false, canUseAsRequestOverride: true })
+			await updateFile({
+				status: FILE_STATUS.DRAFT,
+				signers: [{ email: 'signer@example.com', signed: [] }],
+			})
+
+			expect(wrapper.vm.showSignatureRejectionToggle).toBe(false)
+			expect(wrapper.find('[data-test="request-signature-rejection-toggle"]').exists()).toBe(false)
+			expect(wrapper.vm.getSignatureRejectionPayloadForSave()).toBeNull()
+			expect(wrapper.vm.getPolicyPayloadForSave()?.overrides?.rejection_enabled).toBeUndefined()
+		})
+
+		it('hides the request-level toggle when administrative policy blocks request overrides', async () => {
+			await updateRejectionPolicy({ effectiveValue: true, canUseAsRequestOverride: false })
+			await updateFile({
+				status: FILE_STATUS.DRAFT,
+				signers: [{ email: 'signer@example.com', signed: [] }],
+			})
+
+			expect(wrapper.vm.showSignatureRejectionToggle).toBe(false)
+			expect(wrapper.vm.getSignatureRejectionPayloadForSave()).toBeNull()
+		})
+
+		it('shows the toggle defaulted to false for new requests when admin allows rejection, and sends only rejection_enabled', async () => {
+			await updateRejectionPolicy({ effectiveValue: true, canUseAsRequestOverride: true })
+			await updateFile({
+				status: FILE_STATUS.DRAFT,
+				signers: [{ email: 'signer@example.com', signed: [] }],
+			})
+
+			expect(wrapper.vm.showSignatureRejectionToggle).toBe(true)
+			expect(wrapper.find('[data-test="request-signature-rejection-toggle"]').exists()).toBe(true)
+			expect(wrapper.vm.allowSignatureRejection).toBe(false)
+			expect(wrapper.vm.getSignatureRejectionPayloadForSave()).toBe(false)
+
+			const payload = wrapper.vm.getPolicyPayloadForSave()
+			expect(payload?.overrides?.rejection_enabled).toBe(false)
+			expect(payload?.overrides).not.toHaveProperty('rejection_behavior')
+			expect(payload?.overrides).not.toHaveProperty('rejection_comment_mode')
+			expect(payload?.overrides).not.toHaveProperty('rejection_visibility')
+			expect(payload?.overrides).not.toHaveProperty('rejection_comment_visibility')
+		})
+
+		it('enabling the toggle updates rejection_enabled to true while preserving other overrides', async () => {
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({ success: true } as never)
+			await updateRejectionPolicy({ effectiveValue: true, canUseAsRequestOverride: true })
+			await updateFile({
+				status: FILE_STATUS.DRAFT,
+				signatureFlow: 'ordered_numeric',
+				signers: [{ email: 'signer@example.com', signed: [] }],
+			})
+
+			await wrapper.vm.onSignatureRejectionChange(true)
+			await wrapper.vm.$nextTick()
+
+			expect(wrapper.vm.allowSignatureRejection).toBe(true)
+			expect(wrapper.vm.getSignatureRejectionPayloadForSave()).toBe(true)
+
+			const payload = wrapper.vm.getPolicyPayloadForSave()
+			expect(payload?.overrides?.rejection_enabled).toBe(true)
+			expect(payload?.overrides?.add_footer).toBeDefined()
+		})
+
+		it('preserves stored draft choice rejection_enabled=false across unrelated edits even when admin policy is true', async () => {
+			await updateRejectionPolicy({ effectiveValue: true, canUseAsRequestOverride: true })
+			await updateFile({
+				status: FILE_STATUS.DRAFT,
+				signers: [{ email: 'signer1@example.com', signed: [] }],
+				metadata: {
+					policy_snapshot: {
+						rejection_enabled: { effectiveValue: false, sourceScope: 'request' },
+					},
+				},
+			})
+
+			expect(wrapper.vm.allowSignatureRejection).toBe(false)
+
+			// Unrelated edit (e.g., adding another signer)
+			await updateFile({
+				signers: [
+					{ email: 'signer1@example.com', signed: [] },
+					{ email: 'signer2@example.com', signed: [] },
+				],
+			})
+
+			expect(wrapper.vm.allowSignatureRejection).toBe(false)
+			expect(wrapper.vm.getSignatureRejectionPayloadForSave()).toBe(false)
+		})
+
+		it('preserves stored draft choice rejection_enabled=true across unrelated edits and allows explicit toggle before signing starts', async () => {
+			const saveSpy = vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({ success: true } as never)
+			await updateRejectionPolicy({ effectiveValue: true, canUseAsRequestOverride: true })
+			await updateFile({
+				id: 1,
+				uuid: 'existing-draft-uuid',
+				status: FILE_STATUS.DRAFT,
+				signers: [{ email: 'signer1@example.com', signed: [] }],
+				metadata: {
+					policy_snapshot: {
+						rejection_enabled: { effectiveValue: true },
+					},
+				},
+			})
+
+			expect(wrapper.vm.allowSignatureRejection).toBe(true)
+
+			// Unrelated edit keeps stored choice
+			await updateFile({
+				signers: [
+					{ email: 'signer1@example.com', signed: [] },
+					{ email: 'signer2@example.com', signed: [] },
+				],
+			})
+			expect(wrapper.vm.allowSignatureRejection).toBe(true)
+
+			// Explicit toggle before signing starts updates local choice and persists on save
+			await wrapper.vm.onSignatureRejectionChange(false)
+			await wrapper.vm.save()
+			await flushPromises()
+
+			expect(wrapper.vm.allowSignatureRejection).toBe(false)
+			expect(saveSpy).toHaveBeenCalledWith(expect.objectContaining({
+				policy: expect.objectContaining({
+					overrides: expect.objectContaining({
+						rejection_enabled: false,
+					}),
+				}),
+			}))
+		})
+
+		it('hides the toggle and prevents changes once the policy snapshot is frozen', async () => {
+			const saveSpy = vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({ success: true } as never)
+			await updateRejectionPolicy({ effectiveValue: true, canUseAsRequestOverride: true })
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				policySnapshotFrozen: true,
+				signers: [{ email: 'signer@example.com', signed: [] }],
+				metadata: {
+					policy_snapshot: {
+						rejection_enabled: { effectiveValue: true },
+					},
+				},
+			})
+
+			expect(wrapper.vm.showSignatureRejectionToggle).toBe(false)
+			expect(wrapper.vm.getSignatureRejectionPayloadForSave()).toBeNull()
+
+			await wrapper.vm.onSignatureRejectionChange(false)
+			expect(saveSpy).not.toHaveBeenCalled()
+		})
+
+		it('reads stored draft rejection choice from envelope child file snapshots', async () => {
+			await updateRejectionPolicy({ effectiveValue: true, canUseAsRequestOverride: true })
+			await updateFile({
+				nodeType: 'envelope',
+				status: FILE_STATUS.DRAFT,
+				signers: [{ email: 'signer@example.com', signed: [] }],
+				files: [
+					{
+						id: 10,
+						name: 'part1.pdf',
+						metadata: {
+							policy_snapshot: {
+								rejection_enabled: { effectiveValue: true },
+							},
+						},
+					},
+				],
+			})
+
+			expect(wrapper.vm.showSignatureRejectionToggle).toBe(true)
+			expect(wrapper.vm.allowSignatureRejection).toBe(true)
+			expect(wrapper.vm.getSignatureRejectionPayloadForSave()).toBe(true)
+		})
+
+		it('flushes a pending rejection toggle bound to the original file when switching selection quickly', async () => {
+			const saveSpy = vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({ id: 1 } as never)
+			await updateRejectionPolicy({ effectiveValue: true, canUseAsRequestOverride: true })
+			await updateFile({
+				id: 1,
+				status: FILE_STATUS.DRAFT,
+				signers: [{ email: 'signer1@example.com', signed: [] }],
+			})
+			await filesStore.addFile({
+				id: 2,
+				name: 'other.pdf',
+				status: FILE_STATUS.DRAFT,
+				detailsLoaded: true,
+				signers: [{ email: 'signer2@example.com', signed: [] }],
+				metadata: {
+					policy_snapshot: {
+						rejection_enabled: { effectiveValue: false, sourceScope: 'request' },
+					},
+				},
+			})
+
+			wrapper.vm.onSignatureRejectionChange(true)
+			expect(wrapper.vm.allowSignatureRejection).toBe(true)
+
+			// Immediately select another file before the 1s debounce expires
+			filesStore.selectFile(2)
+			await flushPromises()
+			await wrapper.vm.$nextTick()
+
+			expect(saveSpy).toHaveBeenCalledWith(expect.objectContaining({
+				fileId: 1,
+				policy: expect.objectContaining({
+					overrides: expect.objectContaining({
+						rejection_enabled: true,
+					}),
+				}),
+			}))
+			expect(wrapper.vm.allowSignatureRejection).toBe(false)
+		})
+
+		it('ignores a stale server snapshot when the requester already toggled rejection locally', async () => {
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({ id: 1 } as never)
+			await updateRejectionPolicy({ effectiveValue: true, canUseAsRequestOverride: true })
+			await updateFile({
+				id: 1,
+				status: FILE_STATUS.DRAFT,
+				signers: [{ email: 'signer1@example.com', signed: [] }],
+			})
+
+			// User enables then disables before an earlier save's snapshot arrives
+			wrapper.vm.onSignatureRejectionChange(true)
+			wrapper.vm.onSignatureRejectionChange(false)
+			expect(wrapper.vm.allowSignatureRejection).toBe(false)
+
+			// Stale server response from the earlier save arrives with rejection_enabled=true
+			await updateFile({
+				id: 1,
+				metadata: {
+					policy_snapshot: {
+						rejection_enabled: { effectiveValue: true },
+					},
+				},
+			})
+
+			expect(wrapper.vm.allowSignatureRejection).toBe(false)
+			expect(wrapper.vm.getSignatureRejectionPayloadForSave()).toBe(false)
+		})
+	})
 })

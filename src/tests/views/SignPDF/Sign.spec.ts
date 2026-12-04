@@ -2420,3 +2420,346 @@ describe('Sign.vue - no visible signature notice', () => {
 		expect(wrapper.text()).toContain('Sign document')
 	})
 })
+
+describe('Sign.vue - signature rejection flow (#8161)', () => {
+	const createInteractiveMountOptions = () => {
+		const base = createSignMountOptions()
+		return {
+			...base,
+			global: {
+				...base.global,
+				stubs: {
+					...base.global.stubs,
+					NcButton: {
+						props: ['disabled', 'variant'],
+						emits: ['click'],
+						template: '<button :disabled="disabled" :data-variant="variant" @click="$emit(\'click\', $event)"><slot /><slot name="icon" /></button>',
+					},
+					NcCheckboxRadioSwitch: {
+						props: ['modelValue', 'disabled'],
+						emits: ['update:modelValue'],
+						template: '<label class="nc-checkbox-stub"><input type="checkbox" :checked="modelValue" :disabled="disabled" @change="$emit(\'update:modelValue\', $event.target.checked)" /><slot /></label>',
+					},
+					NcDialog: {
+						props: ['name'],
+						emits: ['closing'],
+						template: '<div class="nc-dialog-stub" :data-dialog-name="name"><slot /><div class="nc-dialog-actions"><slot name="actions" /></div></div>',
+					},
+					NcNoteCard: {
+						props: ['type'],
+						template: '<div class="nc-note-card-stub" :data-note-type="type"><slot /></div>',
+					},
+					NcTextArea: {
+						props: ['modelValue', 'disabled', 'label', 'placeholder'],
+						emits: ['update:modelValue'],
+						template: '<textarea :value="modelValue" :disabled="disabled" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+					},
+				},
+			},
+		}
+	}
+
+	const mountForRejection = async (docOverrides: Partial<SignDocument> = {}, routeOverrides: Record<string, unknown> = {}) => {
+		setActivePinia(createPinia())
+		const { useRoute } = await import('vue-router')
+		vi.mocked(useRoute).mockReturnValue({
+			params: { uuid: 'signer-rejection-uuid' },
+			query: {},
+			name: 'SignPDF',
+			path: '/f/sign/signer-rejection-uuid/pdf',
+			...routeOverrides,
+		} as unknown as ReturnType<typeof useRoute>)
+
+		const SignComponent = await getRealSignComponentModule()
+		const { useSignStore } = await import('../../../store/sign.js')
+		const signStore = useSignStore()
+
+		signStore.document = createSignDocument({
+			id: 88,
+			status: FILE_STATUS.ABLE_TO_SIGN,
+			statusText: 'Ready to sign',
+			signers: [
+				{
+					signRequestId: 501,
+					me: true,
+					status: SIGN_REQUEST_STATUS.ABLE_TO_SIGN,
+					sign_request_uuid: 'signer-rejection-uuid',
+				},
+			],
+			settings: { canSign: true },
+			metadata: {
+				policy_snapshot: {
+					rejection_enabled: { effectiveValue: true },
+					rejection_comment_mode: { effectiveValue: 'optional' },
+				},
+			},
+			...docOverrides,
+		})
+
+		const wrapper = mount(SignComponent.default, createInteractiveMountOptions())
+		await flushPromises()
+		return { wrapper, signStore }
+	}
+
+	it('hides the Reject button when rejection_enabled is false in the frozen snapshot', async () => {
+		const { wrapper } = await mountForRejection({
+			metadata: {
+				policy_snapshot: {
+					rejection_enabled: { effectiveValue: false },
+				},
+			},
+		})
+
+		expect(wrapper.find('[data-test="reject-signature-button"]').exists()).toBe(false)
+		expect(wrapper.text()).toContain('Sign document')
+	})
+
+	it('hides the Reject button when no rejection policy snapshot exists', async () => {
+		const { wrapper } = await mountForRejection({
+			metadata: {},
+		})
+
+		expect(wrapper.find('[data-test="reject-signature-button"]').exists()).toBe(false)
+	})
+
+	it('hides the Reject button on the ID document approval route', async () => {
+		const { wrapper } = await mountForRejection({}, {
+			name: 'IdDocsApprove',
+			path: '/f/id-docs/approve/file-uuid',
+		})
+
+		expect(wrapper.find('[data-test="reject-signature-button"]').exists()).toBe(false)
+	})
+
+	it('requires explicit confirmation before rejecting and closes cleanly on Cancel', async () => {
+		const { wrapper, signStore } = await mountForRejection()
+		const submitRejectionSpy = vi.spyOn(signStore, 'submitRejection')
+
+		const rejectBtn = wrapper.find('[data-test="reject-signature-button"]')
+		expect(rejectBtn.exists()).toBe(true)
+
+		await rejectBtn.trigger('click')
+		expect(wrapper.find('[data-test="reject-signature-dialog"]').exists()).toBe(true)
+		expect(submitRejectionSpy).not.toHaveBeenCalled()
+
+		await wrapper.find('[data-test="reject-signature-cancel"]').trigger('click')
+		expect(wrapper.find('[data-test="reject-signature-dialog"]').exists()).toBe(false)
+		expect(submitRejectionSpy).not.toHaveBeenCalled()
+	})
+
+	it('hides comment and private comment controls when rejection_comment_mode is disabled', async () => {
+		const { wrapper, signStore } = await mountForRejection({
+			metadata: {
+				policy_snapshot: {
+					rejection_enabled: { effectiveValue: true },
+					rejection_comment_mode: { effectiveValue: 'disabled' },
+				},
+			},
+		})
+		const submitRejectionSpy = vi.spyOn(signStore, 'submitRejection').mockResolvedValue({
+			message: 'Signature request rejected.',
+			signRequestId: 501,
+			status: FILE_STATUS.CANCELED,
+			statusText: 'Canceled',
+			rejectedAt: '2026-12-02T12:00:00+00:00',
+			workflowCanceled: true,
+		})
+
+		await wrapper.find('[data-test="reject-signature-button"]').trigger('click')
+
+		expect(wrapper.find('[data-test="reject-signature-comment"]').exists()).toBe(false)
+		expect(wrapper.find('[data-test="reject-signature-private-comment"]').exists()).toBe(false)
+
+		await wrapper.find('[data-test="reject-signature-confirm"]').trigger('click')
+		await flushPromises()
+
+		expect(submitRejectionSpy).toHaveBeenCalledWith(
+			{ comment: '', privateComment: false },
+			'signer-rejection-uuid',
+			{ documentId: 88 },
+		)
+	})
+
+	it('supports optional comments and private comment toggle when rejection_comment_mode is optional', async () => {
+		const { wrapper, signStore } = await mountForRejection({
+			metadata: {
+				policy_snapshot: {
+					rejection_enabled: { effectiveValue: true },
+					rejection_comment_mode: { effectiveValue: 'optional' },
+				},
+			},
+		})
+		const submitRejectionSpy = vi.spyOn(signStore, 'submitRejection').mockResolvedValue({
+			message: 'Signature request rejected.',
+			signRequestId: 501,
+			status: FILE_STATUS.ABLE_TO_SIGN,
+			statusText: 'Ready to sign',
+			rejectedAt: '2026-12-02T12:00:00+00:00',
+			workflowCanceled: false,
+		})
+
+		await wrapper.find('[data-test="reject-signature-button"]').trigger('click')
+
+		expect(wrapper.find('[data-test="reject-signature-comment"]').exists()).toBe(true)
+		expect(wrapper.find('[data-test="reject-signature-private-comment"]').exists()).toBe(true)
+
+		// Can confirm with empty optional comment or with comment + privateComment
+		const confirmBtn = wrapper.find('[data-test="reject-signature-confirm"]')
+		expect(confirmBtn.attributes('disabled')).toBeUndefined()
+
+		await wrapper.find('[data-test="reject-signature-comment"]').setValue('  Clause 4 needs revision  ')
+		await wrapper.find('[data-test="reject-signature-private-comment"] input').setValue(true)
+		await confirmBtn.trigger('click')
+		await flushPromises()
+
+		expect(submitRejectionSpy).toHaveBeenCalledWith(
+			{ comment: 'Clause 4 needs revision', privateComment: true },
+			'signer-rejection-uuid',
+			{ documentId: 88 },
+		)
+		// Keeps document non-canceled when backend reports workflowCanceled: false
+		expect(signStore.document?.status).toBe(FILE_STATUS.ABLE_TO_SIGN)
+		expect(signStore.ableToSign).toBe(false)
+		expect(wrapper.emitted('rejected')?.[0]?.[0]).toMatchObject({ workflowCanceled: false })
+	})
+
+	it('requires a non-empty comment when rejection_comment_mode is required', async () => {
+		const { wrapper, signStore } = await mountForRejection({
+			metadata: {
+				policy_snapshot: {
+					rejection_enabled: { effectiveValue: true },
+					rejection_comment_mode: { effectiveValue: 'required' },
+				},
+			},
+		})
+		const submitRejectionSpy = vi.spyOn(signStore, 'submitRejection').mockResolvedValue({
+			message: 'Signature request rejected.',
+			signRequestId: 501,
+			status: FILE_STATUS.CANCELED,
+			statusText: 'Canceled',
+			rejectedAt: '2026-12-02T12:00:00+00:00',
+			workflowCanceled: true,
+		})
+
+		await wrapper.find('[data-test="reject-signature-button"]').trigger('click')
+
+		const confirmBtn = wrapper.find('[data-test="reject-signature-confirm"]')
+		expect(confirmBtn.attributes('disabled')).toBeDefined()
+
+		await wrapper.find('[data-test="reject-signature-comment"]').setValue('   ')
+		expect(confirmBtn.attributes('disabled')).toBeDefined()
+
+		await wrapper.find('[data-test="reject-signature-comment"]').setValue('Incorrect amount')
+		expect(confirmBtn.attributes('disabled')).toBeUndefined()
+
+		await confirmBtn.trigger('click')
+		await flushPromises()
+
+		expect(submitRejectionSpy).toHaveBeenCalledWith(
+			{ comment: 'Incorrect amount', privateComment: false },
+			'signer-rejection-uuid',
+			{ documentId: 88 },
+		)
+		expect(signStore.document?.status).toBe(FILE_STATUS.CANCELED)
+		expect(wrapper.find('[data-test="reject-signature-button"]').exists()).toBe(false)
+		expect(wrapper.emitted('rejected')?.[0]?.[0]).toMatchObject({ workflowCanceled: true })
+	})
+
+	it('uses the file_id endpoint for authenticated signers when no signRequestUuid is present', async () => {
+		const { wrapper, signStore } = await mountForRejection({
+			id: 91,
+			signers: [
+				{
+					signRequestId: 501,
+					me: true,
+					status: SIGN_REQUEST_STATUS.ABLE_TO_SIGN,
+				},
+			],
+		}, {
+			params: {},
+			path: '/f/filelist/sign',
+		})
+		const submitRejectionSpy = vi.spyOn(signStore, 'submitRejection').mockResolvedValue({
+			message: 'Signature request rejected.',
+			signRequestId: 501,
+			status: FILE_STATUS.CANCELED,
+			statusText: 'Canceled',
+			rejectedAt: '2026-12-02T12:00:00+00:00',
+			workflowCanceled: true,
+		})
+
+		await wrapper.find('[data-test="reject-signature-button"]').trigger('click')
+		await wrapper.find('[data-test="reject-signature-confirm"]').trigger('click')
+		await flushPromises()
+
+		expect(submitRejectionSpy).toHaveBeenCalledWith(
+			{ comment: '', privateComment: false },
+			'',
+			{ documentId: 91 },
+		)
+	})
+
+	it('displays backend error message inside the dialog when rejection fails', async () => {
+		const { wrapper, signStore } = await mountForRejection()
+		vi.spyOn(signStore, 'submitRejection').mockRejectedValue(new Error('Signature rejection is not allowed for this document.'))
+
+		await wrapper.find('[data-test="reject-signature-button"]').trigger('click')
+		await wrapper.find('[data-test="reject-signature-confirm"]').trigger('click')
+		await flushPromises()
+
+		expect(wrapper.find('[data-test="reject-signature-dialog"]').exists()).toBe(true)
+		expect(wrapper.find('[data-test="reject-signature-error"]').text()).toContain('Signature rejection is not allowed for this document.')
+		expect(wrapper.emitted('rejected')).toBeUndefined()
+	})
+
+	it('does not apply rejection outcome to a newly selected document when selection changes in flight', async () => {
+		const { wrapper, signStore } = await mountForRejection()
+		let resolveSubmit!: (value: unknown) => void
+		vi.spyOn(signStore, 'submitRejection').mockImplementation(() => new Promise((resolve) => {
+			resolveSubmit = resolve
+		}) as never)
+
+		await wrapper.find('[data-test="reject-signature-button"]').trigger('click')
+		const confirmPromise = wrapper.find('[data-test="reject-signature-confirm"]').trigger('click')
+
+		// User switches to a different document while rejection request is in flight
+		signStore.document = createSignDocument({
+			id: 999,
+			uuid: 'other-document-uuid',
+			status: FILE_STATUS.ABLE_TO_SIGN,
+			statusText: 'Ready to sign',
+			signers: [
+				{
+					signRequestId: 777,
+					me: true,
+					status: SIGN_REQUEST_STATUS.ABLE_TO_SIGN,
+					sign_request_uuid: 'other-signer-uuid',
+				},
+			],
+			settings: { canSign: true },
+		})
+
+		resolveSubmit({
+			message: 'Signature request rejected.',
+			signRequestId: 501,
+			status: 6,
+			statusText: 'Rejected',
+			rejectedAt: '2026-12-02T12:00:00+00:00',
+			workflowCanceled: true,
+		})
+		await confirmPromise
+		await flushPromises()
+
+		// Newly selected document must remain untouched
+		expect(signStore.document?.id).toBe(999)
+		expect(signStore.document?.status).toBe(FILE_STATUS.ABLE_TO_SIGN)
+		expect(signStore.ableToSign).toBe(true)
+		// Emitted event carries the originally rejected document identity and UUID
+		expect(wrapper.emitted('rejected')?.[0]?.[0]).toMatchObject({
+			documentId: 88,
+			documentUuid: 'test-file-uuid',
+			signRequestUuid: 'signer-rejection-uuid',
+			workflowCanceled: true,
+		})
+	})
+})

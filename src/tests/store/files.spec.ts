@@ -1602,6 +1602,191 @@ describe('files store - critical business rules', () => {
 			expect(config.data.policy?.overrides?.signature_flow).toBe('parallel')
 		})
 
+		it('sends boolean rejection_enabled override when request overrides are allowed and preserves other overrides and activeContext', async () => {
+			const store = useFilesStore()
+			const footerPolicyValue = '{"enabled":true,"writeQrcodeOnFooter":true,"validationSite":"","customizeFooterTemplate":true,"footerTemplate":"<p>Footer A</p>","previewWidth":595,"previewHeight":100,"previewZoom":100}'
+			allowRequestOverrides('signature_flow', 'add_footer', 'rejection_enabled')
+			store.selectedFileId = 1
+			store.files[1] = {
+				id: 1,
+				nodeId: 99,
+				name: 'contract.pdf',
+				signatureFlow: 'parallel',
+				signers: [],
+			}
+			axiosMock.mockResolvedValue({
+				data: { ocs: { data: { id: 1, nodeId: 99, signatureFlow: 'parallel', signers: [] } } },
+			})
+
+			await store.saveOrUpdateSignatureRequest({
+				status: 1,
+				policy: {
+					activeContext: { type: 'group', id: 'team-a' },
+					overrides: {
+						add_footer: footerPolicyValue,
+						rejection_enabled: true,
+					},
+				},
+			})
+
+			const config = axiosMock.mock.calls[0][0]
+			expect(config.data.policy).toEqual({
+				activeContext: { type: 'group', id: 'team-a' },
+				overrides: {
+					signature_flow: 'parallel',
+					add_footer: footerPolicyValue,
+					rejection_enabled: true,
+				},
+			})
+		})
+
+		it('sends rejection_enabled: false explicitly when requester keeps rejection disabled', async () => {
+			const store = useFilesStore()
+			allowRequestOverrides('rejection_enabled')
+			store.selectedFileId = 1
+			store.files[1] = {
+				id: 1,
+				nodeId: 99,
+				name: 'contract.pdf',
+				signatureFlow: 'parallel',
+				signers: [],
+			}
+			axiosMock.mockResolvedValue({
+				data: { ocs: { data: { id: 1, nodeId: 99, signatureFlow: 'parallel', signers: [] } } },
+			})
+
+			await store.saveOrUpdateSignatureRequest({
+				status: 1,
+				policy: {
+					overrides: {
+						rejection_enabled: false,
+					},
+				},
+			})
+
+			const config = axiosMock.mock.calls[0][0]
+			expect(config.data.policy?.overrides).toEqual({
+				rejection_enabled: false,
+			})
+		})
+
+		it('omits rejection_enabled when policy blocks request overrides while preserving allowed overrides', async () => {
+			const store = useFilesStore()
+			const policiesStore = usePoliciesStore()
+			allowRequestOverrides('signature_flow')
+			policiesStore.setPolicies({
+				...policiesStore.policies,
+				rejection_enabled: {
+					policyKey: 'rejection_enabled',
+					effectiveValue: true,
+					sourceScope: 'global',
+					visible: true,
+					editableByCurrentActor: false,
+					allowedValues: [false, true],
+					canSaveAsUserDefault: false,
+					canUseAsRequestOverride: false,
+					preferenceWasCleared: false,
+					blockedBy: 'global',
+				},
+			})
+			store.selectedFileId = 1
+			store.files[1] = {
+				id: 1,
+				nodeId: 99,
+				name: 'contract.pdf',
+				signatureFlow: 'parallel',
+				signers: [],
+			}
+			axiosMock.mockResolvedValue({
+				data: { ocs: { data: { id: 1, nodeId: 99, signatureFlow: 'parallel', signers: [] } } },
+			})
+
+			await store.saveOrUpdateSignatureRequest({
+				status: 1,
+				policy: {
+					overrides: {
+						rejection_enabled: true,
+					},
+				},
+			})
+
+			const config = axiosMock.mock.calls[0][0]
+			expect(config.data.policy?.overrides?.rejection_enabled).toBeUndefined()
+			expect(config.data.policy?.overrides?.signature_flow).toBe('parallel')
+		})
+
+		it('sends rejection_enabled override for envelope requests', async () => {
+			const store = useFilesStore()
+			allowRequestOverrides('rejection_enabled')
+			store.selectedFileId = -1
+			store.files[-1] = {
+				id: -1,
+				nodeType: 'envelope',
+				name: 'Envelope',
+				files: [
+					{ id: -7, nodeId: 70, name: 'first.pdf' },
+					{ id: -8, nodeId: 80, name: 'second.pdf' },
+				],
+				signatureFlow: 'parallel',
+				signers: [{ email: 'signer@example.com' }],
+			}
+			axiosMock.mockResolvedValue({
+				data: { ocs: { data: { id: 12, nodeId: 'real-envelope', signatureFlow: 'parallel', signers: [] } } },
+			})
+
+			await store.saveOrUpdateSignatureRequest({
+				status: 1,
+				policy: {
+					overrides: {
+						rejection_enabled: true,
+					},
+				},
+			})
+
+			const config = axiosMock.mock.calls[0][0]
+			expect(config.data.files).toEqual([{ nodeId: 70 }, { nodeId: 80 }])
+			expect(config.data.policy?.overrides).toEqual({
+				rejection_enabled: true,
+			})
+		})
+
+		it('saves the explicitly targeted fileId even when another file is already selected', async () => {
+			const store = useFilesStore()
+			allowRequestOverrides('rejection_enabled')
+			store.files[1] = {
+				id: 1,
+				uuid: 'file-1-uuid',
+				name: 'first.pdf',
+				signatureFlow: 'parallel',
+				signers: [],
+			}
+			store.files[2] = {
+				id: 2,
+				uuid: 'file-2-uuid',
+				name: 'second.pdf',
+				signatureFlow: 'parallel',
+				signers: [],
+			}
+			store.selectedFileId = 2
+			axiosMock.mockResolvedValue({
+				data: { ocs: { data: { id: 1, uuid: 'file-1-uuid', name: 'first.pdf', signatureFlow: 'parallel', signers: [] } } },
+			})
+
+			await store.saveOrUpdateSignatureRequest({
+				fileId: 1,
+				policy: {
+					overrides: {
+						rejection_enabled: true,
+					},
+				},
+			})
+
+			const config = axiosMock.mock.calls[0][0]
+			expect(config.data.uuid).toBe('file-1-uuid')
+			expect(config.data.policy?.overrides?.rejection_enabled).toBe(true)
+			expect(store.selectedFileId).toBe(2)
+		})
+
 		it('sorts ordered_numeric signers by signingOrder', async () => {
 			const store = useFilesStore()
 			store.selectedFileId = 1
