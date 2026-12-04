@@ -5,6 +5,8 @@
 
 import { describe, expect, it, beforeEach, vi, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { getCapabilities } from '@nextcloud/capabilities'
+import SignaturePad from 'signature_pad'
 import Editor from '../../../components/Draw/Editor.vue'
 import type { TranslationFunction } from '../../test-types'
 
@@ -105,6 +107,31 @@ describe('Editor.vue - Drawing Signature Editor', () => {
 		})
 
 		expect(wrapper.vm.color).toBe('#000000')
+	})
+
+	it.each([
+		['#1F2A5A', '#1f2a5a'],
+		['unexpected', '#000000'],
+		[undefined, '#000000'],
+	])('initializes the pen and color picker from capability %s', async (configuredColor, expected) => {
+		vi.mocked(getCapabilities).mockReturnValueOnce({
+			libresign: {
+				config: {
+					'sign-elements': {
+						'signature-width': 700,
+						'signature-height': 200,
+						'draw-ink-color': configuredColor,
+					},
+				},
+			},
+		})
+		const wrapper = mount(Editor, { global: { mocks: { t } } })
+		await wrapper.vm.$nextTick()
+		await wrapper.vm.$nextTick()
+
+		expect(wrapper.vm.color).toBe(expected)
+		expect(SignaturePad).toHaveBeenCalledWith(expect.anything(), { penColor: expected })
+		wrapper.unmount()
 	})
 
 	it('has predefined color palette', () => {
