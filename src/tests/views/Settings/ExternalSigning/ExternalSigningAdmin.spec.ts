@@ -284,7 +284,7 @@ describe('ExternalSigningAdmin', () => {
 		expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ revision: 2 }))
 	})
 
-	it('refreshes the scoped list rather than retrying an unconfirmed create', async () => {
+	it('refreshes the list rather than retrying an unconfirmed create', async () => {
 		const created = {
 			id: '1'.repeat(32), driverId: driver.id, name: 'New service', configuration: {},
 			enabled: false, configuredSecretFields: [], revision: 1,

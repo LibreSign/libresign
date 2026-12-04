@@ -13,18 +13,14 @@
 				<p>{{ enableHelp }}</p>
 			</div>
 		</NcCheckboxRadioSwitch>
-		<p v-if="editorMode === 'create'" class="external-signing-enabled-editor__help">
-			{{ saveFirstHelp }}
-		</p>
-		<p v-else-if="editorScope !== 'system' && scopeTargetIds.length !== 1" class="external-signing-enabled-editor__help">
-			{{ selectSingleScopeHelp }}
-		</p>
 		<ExternalSigningAdmin
-			v-else-if="adminAdapter"
-			:key="scopeKey"
+			v-if="adminAdapter"
 			:adapter="adminAdapter"
 			embedded
 			layout="compact" />
+		<p v-else class="external-signing-enabled-editor__help">
+			{{ globalServicesHelp }}
+		</p>
 	</div>
 </template>
 
@@ -33,19 +29,14 @@ import { computed } from 'vue'
 import { t } from '@nextcloud/l10n'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { ExternalSigningScope } from '../../../../../services/externalSigningAdmin'
 import { createExternalSigningAdminOcsAdapter } from '../../../../../services/externalSigningAdminOcs'
 import ExternalSigningAdmin from '../../../ExternalSigning/ExternalSigningAdmin.vue'
 
 const props = withDefaults(defineProps<{
 	modelValue: EffectivePolicyValue
 	editorScope?: 'system' | 'group' | 'user'
-	editorMode?: 'create' | 'edit' | null
-	scopeTargetIds?: string[]
 }>(), {
 	editorScope: 'system',
-	editorMode: null,
-	scopeTargetIds: () => [],
 })
 const emit = defineEmits<{ 'update:modelValue': [value: EffectivePolicyValue] }>()
 
@@ -53,26 +44,11 @@ const emit = defineEmits<{ 'update:modelValue': [value: EffectivePolicyValue] }>
 const enableLabel = t('libresign', 'Allow external signing providers')
 // TRANSLATORS Policy editor help for account/group signer access, which requires separate backend checks.
 const enableHelp = t('libresign', 'Control whether the selected accounts or groups can use external signing connections.')
-// TRANSLATORS Help explaining that a policy rule must be created before provider credentials can be configured for its scope.
-const saveFirstHelp = t('libresign', 'Save the policy rule first, then edit it to configure CSC connections for this scope.')
-// TRANSLATORS Help when multiple group or account targets are selected in a rule editor.
-const selectSingleScopeHelp = t('libresign', 'Edit one group or account rule at a time to configure its CSC connections.')
+// TRANSLATORS Help in a group or account rule: signing services are shared by the whole instance and managed in the rule for everyone.
+const globalServicesHelp = t('libresign', 'Signing services are shared by the whole instance. Manage them in the rule that applies to everyone.')
 
 const enabled = computed(() => props.modelValue === true || props.modelValue === 1 || props.modelValue === 'true' || props.modelValue === '1')
-const scope = computed<ExternalSigningScope | null>(() => {
-	if (props.editorMode !== 'edit') {
-		return null
-	}
-	if (props.editorScope === 'system') {
-		return { scopeType: 'system', scopeId: '' }
-	}
-	if (props.scopeTargetIds.length !== 1 || !props.scopeTargetIds[0]) {
-		return null
-	}
-	return { scopeType: props.editorScope, scopeId: props.scopeTargetIds[0] }
-})
-const scopeKey = computed(() => `${scope.value?.scopeType ?? ''}:${scope.value?.scopeId ?? ''}`)
-const adminAdapter = computed(() => scope.value ? createExternalSigningAdminOcsAdapter(scope.value) : null)
+const adminAdapter = computed(() => props.editorScope === 'system' ? createExternalSigningAdminOcsAdapter() : null)
 function onChange(value: boolean) {
 	emit('update:modelValue', value)
 }

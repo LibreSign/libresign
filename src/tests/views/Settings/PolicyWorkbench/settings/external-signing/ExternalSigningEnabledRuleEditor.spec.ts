@@ -10,7 +10,7 @@ import ExternalSigningEnabledRuleEditor from '../../../../../../views/Settings/P
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 vi.mock('../../../../../../views/Settings/ExternalSigning/ExternalSigningAdmin.vue', () => ({
-	default: { name: 'ExternalSigningAdmin', props: ['adapter'], template: '<div class="scoped-admin" />' },
+	default: { name: 'ExternalSigningAdmin', props: ['adapter'], template: '<div class="integrations-admin" />' },
 }))
 vi.mock('../../../../../../services/externalSigningAdminOcs', () => ({
 	createExternalSigningAdminOcsAdapter: vi.fn(() => ({ list: vi.fn() })),
@@ -21,14 +21,12 @@ function mountEditor(overrides: Record<string, unknown> = {}) {
 		props: {
 			modelValue: true,
 			editorScope: 'system',
-			editorMode: 'edit',
-			scopeTargetIds: [],
 			...overrides,
 		},
 		global: {
 			stubs: {
-				NcCheckboxRadioSwitch: { template: '<div><slot /></div>' },
-				ExternalSigningAdmin: { template: '<div class="scoped-admin" />', props: ['adapter'] },
+				NcCheckboxRadioSwitch: { name: 'NcCheckboxRadioSwitch', template: '<div><slot /></div>', emits: ['update:modelValue'] },
+				ExternalSigningAdmin: { template: '<div class="integrations-admin" />', props: ['adapter'] },
 			},
 		},
 	})
@@ -36,33 +34,23 @@ function mountEditor(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => vi.clearAllMocks())
 
-describe('CSC scoped rule editor', () => {
-	it('configures a connection for the system rule only after the rule is saved', () => {
-		const create = mountEditor({ editorMode: 'create' })
-		expect(create.find('.scoped-admin').exists()).toBe(false)
-		expect(create.text()).toContain('Save the policy rule first')
-		expect(createExternalSigningAdminOcsAdapter).not.toHaveBeenCalled()
-
-		const edit = mountEditor()
-		expect(edit.find('.scoped-admin').exists()).toBe(true)
-		expect(createExternalSigningAdminOcsAdapter).toHaveBeenCalledWith({ scopeType: 'system', scopeId: '' })
+describe('external signing policy rule editor', () => {
+	it('manages the instance-wide integrations from the rule for everyone', () => {
+		const editor = mountEditor()
+		expect(editor.find('.integrations-admin').exists()).toBe(true)
+		expect(createExternalSigningAdminOcsAdapter).toHaveBeenCalledWith()
 	})
 
-	it('configures only the chosen group rule, never a global connection', () => {
-		const editor = mountEditor({ editorScope: 'group', scopeTargetIds: ['client-a'] })
-		expect(editor.find('.scoped-admin').exists()).toBe(true)
-		expect(createExternalSigningAdminOcsAdapter).toHaveBeenCalledWith({ scopeType: 'group', scopeId: 'client-a' })
+	it.each(['group', 'user'])('only allows or denies external signing in a %s rule', editorScope => {
+		const editor = mountEditor({ editorScope })
+		expect(editor.find('.integrations-admin').exists()).toBe(false)
+		expect(editor.text()).toContain('Signing services are shared by the whole instance')
+		expect(createExternalSigningAdminOcsAdapter).not.toHaveBeenCalled()
 	})
 
-	it('supports personal user rules and blocks ambiguous multi-target rules', () => {
-		const personal = mountEditor({ editorScope: 'user', scopeTargetIds: ['alice'] })
-		expect(personal.find('.scoped-admin').exists()).toBe(true)
-		expect(createExternalSigningAdminOcsAdapter).toHaveBeenCalledWith({ scopeType: 'user', scopeId: 'alice' })
-
-		vi.mocked(createExternalSigningAdminOcsAdapter).mockClear()
-		const multi = mountEditor({ editorScope: 'group', scopeTargetIds: ['client-a', 'client-b'] })
-		expect(multi.find('.scoped-admin').exists()).toBe(false)
-		expect(multi.text()).toContain('Edit one group or account rule at a time')
-		expect(createExternalSigningAdminOcsAdapter).not.toHaveBeenCalled()
+	it('emits the allow/deny value', async () => {
+		const editor = mountEditor({ modelValue: false })
+		await editor.findComponent({ name: 'NcCheckboxRadioSwitch' }).vm.$emit('update:modelValue', true)
+		expect(editor.emitted('update:modelValue')).toEqual([[true]])
 	})
 })

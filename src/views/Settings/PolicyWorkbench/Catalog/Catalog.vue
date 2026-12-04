@@ -452,11 +452,7 @@ const activeEditorProps = computed<Record<string, unknown>>(() => {
 	const baseEditorProps = state.activeDefinition.editorProps ?? {}
 	const activePolicy = policiesStore.getPolicy(state.activeDefinition.key)
 
-    const resolved = state.activeDefinition.resolveEditorProps?.(activePolicy, baseEditorProps) ?? baseEditorProps
-    if (state.activeDefinition.key === 'external_signing_enabled') {
-        return { ...resolved, scopeTargetIds: state.editorDraft?.targetIds ?? [] }
-    }
-    return resolved
+	return state.activeDefinition.resolveEditorProps?.(activePolicy, baseEditorProps) ?? baseEditorProps
 })
 
 const selectedTargetOptions = computed(() => {
