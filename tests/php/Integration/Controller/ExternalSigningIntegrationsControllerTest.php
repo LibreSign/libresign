@@ -10,19 +10,29 @@ namespace OCA\Libresign\Tests\Integration\Controller;
 
 use OCA\Libresign\Controller\ExternalSigningIntegrationsController;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
+use OCA\Libresign\Service\Policy\Model\PolicyLayer;
+use OCA\Libresign\Service\Policy\PolicyService;
+use OCA\Libresign\Service\Signing\External\IntegrationScopeAccess;
 use OCA\Libresign\Service\Signing\ExternalIntegrationAdministration;
 use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscDriver;
+use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscProviderProbe;
 use OCA\Libresign\Service\Signing\Provider\ExternalSigningDriverCatalog;
 use OCP\AppFramework\Http;
+use OCP\Group\ISubAdmin;
+use OCP\Http\Client\IClientService;
+use OCP\IConfig;
 use OCP\IDBConnection;
+use OCP\IGroup;
 use OCP\IGroupManager;
 use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUser;
+use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
-/** @group DB */
+#[Group('DB')]
 final class ExternalSigningIntegrationsControllerTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private ExternalSigningIntegrationsController $controller;
 	private IDBConnection $db;
@@ -49,6 +59,12 @@ final class ExternalSigningIntegrationsControllerTest extends \OCA\Libresign\Tes
 			$features,
 			new ExternalSigningDriverCatalog($features, new CscDriver($this->createMock(IL10N::class))),
 			Server::get(ExternalIntegrationAdministration::class),
+			new IntegrationScopeAccess(
+				Server::get(PolicyService::class), $groups,
+				Server::get(IUserManager::class), $session,
+				Server::get(ISubAdmin::class),
+			),
+			new CscProviderProbe($this->createMock(IClientService::class), $this->createMock(IConfig::class)),
 			Server::get(\Psr\Log\LoggerInterface::class),
 		);
 	}
@@ -64,6 +80,77 @@ final class ExternalSigningIntegrationsControllerTest extends \OCA\Libresign\Tes
 		} finally {
 			parent::tearDown();
 		}
+	}
+
+	/**
+	 * A subadmin delegated Client A must not list or mutate Client B connections,
+	 * even when they know the opaque ID. The database access remains scoped.
+	 */
+	public function testDelegatedGroupAdministratorCannotAccessOtherClientConnections(): void {
+		$first = $this->create('Client A', 'a', 'sensitive-a');
+		$second = $this->create('Client B', 'b', 'sensitive-b');
+		$administration = Server::get(ExternalIntegrationAdministration::class);
+		$firstRecord = $administration->get($first['id']);
+		$secondRecord = $administration->get($second['id']);
+		// Existing system-scoped fixtures are not mutable from a delegated group.
+		// Create genuine group-scoped connections for the two clients.
+		// Use real driver metadata through the admin OCS boundary. Forging
+		// incomplete test fields would bypass the actual validation contract.
+		$createA = $this->controller->create(
+			'csc-v1', 'Scoped Client A', ['baseUrl' => 'https://example.org'], [], 'group', 'client-a',
+		);
+		self::assertSame(Http::STATUS_CREATED, $createA->getStatus());
+		$this->created[] = $createA->getData()['id'];
+		$createB = $this->controller->create(
+			'csc-v1', 'Scoped Client B', ['baseUrl' => 'https://example.org'], [], 'group', 'client-b',
+		);
+		self::assertSame(Http::STATUS_CREATED, $createB->getStatus());
+		$this->created[] = $createB->getData()['id'];
+		$createdA = $administration->get($createA->getData()['id']);
+		$createdB = $administration->get($createB->getData()['id']);
+
+		$actor = $this->createMock(IUser::class);
+		$actor->method('getUID')->willReturn('subadmin-a');
+		$session = $this->createMock(IUserSession::class);
+		$session->method('getUser')->willReturn($actor);
+		$groups = $this->createMock(IGroupManager::class);
+		$groups->method('isAdmin')->willReturn(false);
+		$subAdmin = $this->createMock(ISubAdmin::class);
+		$subAdmin->method('isSubAdmin')->willReturn(true);
+		$group = $this->createMock(IGroup::class);
+		$group->method('getGID')->willReturn('client-a');
+		$subAdmin->method('getSubAdminsGroups')->willReturn([$group]);
+		$policies = $this->createMock(PolicyService::class);
+		$policies->method('getGroupPolicy')->willReturnCallback(
+			fn (string $key, string $scope): ?PolicyLayer => $scope === 'client-a'
+				? (new PolicyLayer())->setValue(true)->setVisibleToChild(true)->setAllowChildOverride(true)
+				: null,
+		);
+		$features = $this->createMock(ExperimentalFeaturesService::class);
+		$features->method('isEnabled')->willReturn(true);
+		$delegated = new ExternalSigningIntegrationsController(
+			$this->createMock(IRequest::class), $session, $groups, $features,
+			new ExternalSigningDriverCatalog($features, new CscDriver($this->createMock(IL10N::class))),
+			$administration,
+			new IntegrationScopeAccess(
+				$policies, $groups, Server::get(IUserManager::class), $session, $subAdmin,
+			),
+			new CscProviderProbe($this->createMock(IClientService::class), $this->createMock(IConfig::class)),
+			Server::get(\Psr\Log\LoggerInterface::class),
+		);
+
+		self::assertSame(Http::STATUS_OK, $delegated->index(0, 50, 'group', 'client-a')->getStatus());
+		$visible = $delegated->index(0, 50, 'group', 'client-a')->getData()['items'];
+		$visibleIds = array_column($visible, 'id');
+		self::assertContains($createdA->id, $visibleIds);
+		self::assertNotContains($createdB->id, $visibleIds);
+		self::assertSame(Http::STATUS_FORBIDDEN, $delegated->index(0, 50, 'group', 'client-b')->getStatus());
+		self::assertSame(Http::STATUS_NOT_FOUND, $delegated->show($createdB->id)->getStatus());
+		self::assertSame(Http::STATUS_NOT_FOUND, $delegated->update($createdB->id, 1, 'hijacked')->getStatus());
+		self::assertSame(Http::STATUS_NOT_FOUND, $delegated->destroy($createdB->id, 1)->getStatus());
+		self::assertSame(Http::STATUS_NOT_FOUND, $delegated->show($firstRecord->id)->getStatus());
+		self::assertSame(Http::STATUS_NOT_FOUND, $delegated->show($secondRecord->id)->getStatus());
+		self::assertSame(Http::STATUS_OK, $delegated->show($createdA->id)->getStatus());
 	}
 
 	/**

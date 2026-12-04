@@ -204,6 +204,14 @@ final class NativeWebhookEventPublisherTest extends TestCase {
 		$this->publisher->requestCompleted($root, $before->value);
 	}
 
+	#[DataProvider('completionStates')]
+	public function testCompletionUsesCommittedSnapshot(FileStatus $before, FileStatus $after, bool $shouldPublish): void {
+		$root = self::file(13, 'request-uuid', $after);
+		$this->files->expects($this->never())->method('getById');
+		$this->dispatcher->expects($shouldPublish ? $this->once() : $this->never())->method('dispatchTyped');
+		$this->publisher->requestCompletedFromCommittedStatus($root, $before->value);
+	}
+
 	public function testUnpersistedRequestDoesNotPublishCompletion(): void {
 		$request = new File();
 		$request->setUuid('uuid');

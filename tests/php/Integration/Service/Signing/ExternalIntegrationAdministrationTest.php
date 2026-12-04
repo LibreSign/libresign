@@ -14,8 +14,9 @@ use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
 use OCP\IDBConnection;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 
-/** @group DB */
+#[Group('DB')]
 final class ExternalIntegrationAdministrationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private IDBConnection $db;
 	private ExternalIntegrationAdministration $administration;
@@ -119,7 +120,8 @@ final class ExternalIntegrationAdministrationTest extends \OCA\Libresign\Tests\I
 		$this->assertSame([['key' => 'accessToken', 'isConfigured' => false]], $view['secretFields']);
 		$this->assertTrue($view['hasSecrets']); // Ciphertext exists, but is unusable.
 		$disabled = $this->administration->setEnabled(self::driver(), $created->id, $created->revision, false);
-		$this->assertSame($created->revision + 1, $disabled->revision);
+		$this->assertFalse($disabled->enabled);
+		$this->assertSame($created->revision, $disabled->revision);
 		$replaced = $this->administration->update(
 			self::driver(), $created->id, $disabled->revision, null, null,
 			['accessToken' => 'recovered-synthetic-secret'],
