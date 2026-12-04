@@ -4,7 +4,7 @@
  */
 
 import type { APIRequestContext } from '@playwright/test'
-import { ensureLibresignAppEnabled } from './nc-provisioning'
+import { ensureLibresignAppEnabled } from './nc-provisioning.ts'
 
 /**
  * Authenticate a Playwright browser context as a specific Nextcloud account.

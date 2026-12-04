@@ -8,19 +8,22 @@ import type { MockedFunction } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { ref, nextTick } from 'vue'
-import type { TranslationFunction } from '../../test-types'
+import type { TranslationFunction } from '../../test-types.ts'
+import type * as NextcloudAuth from '@nextcloud/auth'
+import type * as NextcloudInitialState from '@nextcloud/initial-state'
+import type SettingsVue from '../../../components/Settings/Settings.vue'
 
-type SettingsComponent = typeof import('../../../components/Settings/Settings.vue').default
-type AuthModule = typeof import('@nextcloud/auth')
-type InitialStateModule = typeof import('@nextcloud/initial-state')
+type SettingsComponent = typeof SettingsVue
+type AuthModule = typeof NextcloudAuth
+type InitialStateModule = typeof NextcloudInitialState
 
 const t: TranslationFunction = (_app, text) => text
 
 let Settings: SettingsComponent
 let auth: AuthModule
 let initialState: InitialStateModule
-let getCurrentUserMock: MockedFunction<typeof import('@nextcloud/auth').getCurrentUser>
-let loadStateMock: MockedFunction<typeof import('@nextcloud/initial-state').loadState>
+let getCurrentUserMock: MockedFunction<typeof NextcloudAuth.getCurrentUser>
+let loadStateMock: MockedFunction<typeof NextcloudInitialState.loadState>
 const mockPolicies = ref<Record<string, unknown>>({})
 
 type SettingsVm = {

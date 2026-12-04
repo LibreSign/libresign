@@ -48,9 +48,8 @@ import {
 	filterParticipantsByRole,
 	isObserverParticipant,
 	isSigningParticipant,
-	PARTICIPANT_ROLE,
-	type ParticipantRole,
-} from '../../utils/participantRole.ts'
+	PARTICIPANT_ROLE	} from '../../utils/participantRole.ts'
+import type {ParticipantRole} from '../../utils/participantRole.ts'
 
 defineOptions({
 	name: 'Signers',

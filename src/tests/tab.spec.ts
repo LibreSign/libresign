@@ -58,7 +58,7 @@ async function loadTabModule(readyState: DocumentReadyState = 'complete') {
 		configurable: true,
 	})
 
-	await import('../tab')
+	await import('../tab.ts')
 }
 
 function getRegisteredTabConfig<T = { id: string, tagName: string }>() {

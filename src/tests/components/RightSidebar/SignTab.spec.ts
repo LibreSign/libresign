@@ -7,15 +7,17 @@ import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi, type MockedFunction } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type {MockedFunction} from 'vitest'
 
 import SignTab from '../../../components/RightSidebar/SignTab.vue'
 
 import { FILE_STATUS } from '../../../constants.js'
 import { useSidebarStore } from '../../../store/sidebar.js'
 import { useSignStore } from '../../../store/sign.js'
-import type { SignatureMethodsRecord } from '../../../types/index'
-import type { TranslationFunction } from '../../test-types'
+import type { SignatureMethodsRecord } from '../../../types/index.ts'
+import type { TranslationFunction } from '../../test-types.ts'
+import type { loadState as LoadStateFn } from '@nextcloud/initial-state'
 
 vi.mock('@nextcloud/initial-state', () => ({
 	loadState: vi.fn(),
@@ -84,7 +86,7 @@ const createDocument = (overrides: Partial<SignDocument> = {}): SignDocument => 
 
 describe('SignTab', () => {
 	let wrapper: SignTabWrapper | null
-	let loadStateMock: MockedFunction<typeof import('@nextcloud/initial-state').loadState>
+	let loadStateMock: MockedFunction<typeof LoadStateFn>
 	let signStore: ReturnType<typeof useSignStore>
 	let mockRouter: {
 		push: MockedFunction<(location: unknown) => Promise<unknown>>
@@ -129,7 +131,7 @@ describe('SignTab', () => {
 
 	beforeEach(async () => {
 		const { loadState } = await import('@nextcloud/initial-state')
-		loadStateMock = loadState as MockedFunction<typeof import('@nextcloud/initial-state').loadState>
+		loadStateMock = loadState as MockedFunction<typeof LoadStateFn>
 		loadStateMock.mockReset()
 		loadStateMock.mockReturnValue(null)
 

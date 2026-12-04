@@ -86,7 +86,7 @@ import NcListItem from '@nextcloud/vue/components/NcListItem'
 import Moment from '@nextcloud/moment'
 import { ref } from 'vue'
 
-import type { CertificateChainEntry } from '../../types/index'
+import type { CertificateChainEntry } from '../../types/index.ts'
 
 import {
 	mdiUnfoldLessHorizontal,

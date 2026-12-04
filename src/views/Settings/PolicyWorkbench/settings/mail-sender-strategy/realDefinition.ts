@@ -7,9 +7,9 @@ import { t } from '@nextcloud/l10n'
 
 import MailSenderStrategyRuleEditor from './MailSenderStrategyRuleEditor.vue'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { EffectivePolicyState, RealPolicySettingDefinition } from '../realTypes'
-import { DEFAULT_MAIL_SENDER_STRATEGY, normalizeMailSenderStrategy } from './model'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { EffectivePolicyState, RealPolicySettingDefinition } from '../realTypes.ts'
+import { DEFAULT_MAIL_SENDER_STRATEGY, normalizeMailSenderStrategy } from './model.ts'
 
 export const mailSenderStrategyRealDefinition: RealPolicySettingDefinition = {
 	key: 'mail_sender_strategy',

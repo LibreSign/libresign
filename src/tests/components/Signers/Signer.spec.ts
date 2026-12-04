@@ -9,10 +9,10 @@ import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { mdiCheckCircle, mdiClockOutline, mdiCircleOutline } from '@mdi/js'
-import type { TranslationFunction, PluralTranslationFunction } from '../../test-types'
+import type { TranslationFunction, PluralTranslationFunction } from '../../test-types.ts'
 import Signer from '../../../components/Signers/Signer.vue'
 import { useFilesStore } from '../../../store/files.js'
-import { usePoliciesStore } from '../../../store/policies'
+import { usePoliciesStore } from '../../../store/policies.ts'
 
 type FileSigner = {
 	signed?: boolean

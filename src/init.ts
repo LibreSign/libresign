@@ -5,7 +5,8 @@
 
 import axios from '@nextcloud/axios'
 import { emit } from '@nextcloud/event-bus'
-import { addNewFileMenuEntry, Permission, getSidebar, getSidebarTabs, type IFolder } from '@nextcloud/files'
+import { addNewFileMenuEntry, Permission, getSidebar, getSidebarTabs } from '@nextcloud/files'
+import type {IFolder} from '@nextcloud/files'
 import { getClient, getDefaultPropfind, getRootPath, registerDavProperty, resultToNode } from '@nextcloud/files/dav'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
@@ -16,7 +17,7 @@ import './actions/openInLibreSignAction.js'
 import './actions/showStatusInlineAction.js'
 import LibreSignLogoSvg from '../img/app-colored.svg?raw'
 import LibreSignLogoDarkSvg from '../img/app-dark.svg?raw'
-import { useIsDarkTheme } from './helpers/useIsDarkTheme'
+import { useIsDarkTheme } from './helpers/useIsDarkTheme.ts'
 
 const libresignSidebarTabId = 'libresign'
 

@@ -6,6 +6,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
+import type DocumentsVue from '../../../../views/Account/partials/Documents.vue'
 
 const loadStateMock = vi.fn()
 const getCurrentUserMock = vi.fn()
@@ -38,7 +39,7 @@ vi.mock('@nextcloud/dialogs', () => ({
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 
-type DocumentsComponent = typeof import('../../../../views/Account/partials/Documents.vue').default
+type DocumentsComponent = typeof DocumentsVue
 
 type DocumentsVm = {
 	mdiFolder: string

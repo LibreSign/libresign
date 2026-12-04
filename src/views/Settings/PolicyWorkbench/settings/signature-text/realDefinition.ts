@@ -7,16 +7,16 @@ import { t } from '@nextcloud/l10n'
 
 import SignatureTextRuleEditor from './SignatureTextRuleEditor.vue'
 
-import type { CompoundPolicyWriteValues, EffectivePolicyMeta, EffectivePolicyState, EffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
+import type { CompoundPolicyWriteValues, EffectivePolicyMeta, EffectivePolicyState, EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
 import {
 	getDefaultSignatureTextPolicyConfig,
 	normalizeSignatureStampDraftValue,
 	normalizeSignatureTextPolicyConfig,
 	resolveCollectMetadataValue,
 	serializeSignatureTextPolicyConfig,
-} from './model'
-import { signatureStampPersonalPreferenceBehavior } from './personalPreferenceBehavior'
+} from './model.ts'
+import { signatureStampPersonalPreferenceBehavior } from './personalPreferenceBehavior.ts'
 
 type SignatureTextPolicyState = EffectivePolicyState & {
 	inheritedValue?: EffectivePolicyValue

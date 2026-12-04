@@ -6,11 +6,11 @@
 import { t } from '@nextcloud/l10n'
 
 import SignerGeolocationRuleEditor from './SignerGeolocationRuleEditor.vue'
-import { normalizeSignerGeolocationValue, resolveSignerGeolocationMode } from './model'
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
+import { normalizeSignerGeolocationValue, resolveSignerGeolocationMode } from './model.ts'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
 
-export { normalizeSignerGeolocationValue, resolveSignerGeolocationMode } from './model'
+export { normalizeSignerGeolocationValue, resolveSignerGeolocationMode } from './model.ts'
 
 export const signerGeolocationRealDefinition: RealPolicySettingDefinition = {
 	key: 'signer_device_geolocation',

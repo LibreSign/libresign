@@ -80,8 +80,9 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import svgSignal from '../../../img/logo-signal-app.svg?raw'
 import svgTelegram from '../../../img/logo-telegram-app.svg?raw'
-import { PARTICIPANT_ROLE, type ParticipantRole } from '../../utils/participantRole.ts'
-import type { IdentifyAccountRecord } from '../../types'
+import { PARTICIPANT_ROLE } from '../../utils/participantRole.ts'
+import type {ParticipantRole} from '../../utils/participantRole.ts'
+import type { IdentifyAccountRecord } from '../../types/index.ts'
 defineOptions({
 	name: 'SignerSelect',
 })

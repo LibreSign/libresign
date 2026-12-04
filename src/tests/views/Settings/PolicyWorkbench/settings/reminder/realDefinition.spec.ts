@@ -11,7 +11,7 @@ vi.mock('@nextcloud/l10n', () => ({
 	isRTL: () => false,
 }))
 
-import { reminderRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/reminder/realDefinition'
+import { reminderRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/reminder/realDefinition.ts'
 
 describe('reminderRealDefinition', () => {
 	it('supports instance, group, and account rule scopes', () => {

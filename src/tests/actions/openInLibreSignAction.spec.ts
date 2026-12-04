@@ -5,6 +5,8 @@
 
 import { emit } from '@nextcloud/event-bus'
 import { describe, expect, it, beforeEach, vi, afterEach } from 'vitest'
+import type { spawnDialog as SpawnDialogFn } from '@nextcloud/vue/functions/dialog'
+import type { signMyselfAction as SignMyselfAction } from '../../actions/openInLibreSignAction.js'
 
 vi.mock('@nextcloud/event-bus', () => ({ emit: vi.fn() }))
 
@@ -147,7 +149,7 @@ describe('openInLibreSignAction rules', () => {
 	})
 
 	describe('self-sign Files context action', () => {
-		let selfAction: typeof import('../../actions/openInLibreSignAction.js')['signMyselfAction']
+		let selfAction: typeof SignMyselfAction
 		beforeEach(async () => {
 			selfAction = (await import('../../actions/openInLibreSignAction.js')).signMyselfAction
 			window.OCA = { Libresign: {} }
@@ -395,7 +397,7 @@ describe('openInLibreSignAction rules', () => {
 	})
 
 	describe('execBatch execution for multiple files', () => {
-let spawnDialog: typeof import('@nextcloud/vue/functions/dialog').spawnDialog
+let spawnDialog: typeof SpawnDialogFn
 
 	beforeEach(async () => {
 		loadState.mockReturnValue(true)

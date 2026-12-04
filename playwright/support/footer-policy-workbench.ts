@@ -3,9 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, type Locator, type Page } from '@playwright/test'
-import { login } from './nc-login'
-import { configureOpenSsl, setSystemPolicy } from './nc-provisioning'
+import { expect } from '@playwright/test'
+import type {Locator, Page} from '@playwright/test'
+import { login } from './nc-login.ts'
+import { configureOpenSsl, setSystemPolicy } from './nc-provisioning.ts'
 
 async function clickSwitchContent(switchContainer: Locator): Promise<void> {
 	await switchContainer.locator('.checkbox-radio-switch__content').first().click()

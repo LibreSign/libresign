@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import {
 	normalizeSignerGeolocationValue,
 	resolveSignerGeolocationMode,
-} from '../../../../../../views/Settings/PolicyWorkbench/settings/signer-geolocation/model'
+} from '../../../../../../views/Settings/PolicyWorkbench/settings/signer-geolocation/model.ts'
 
 describe('signer-geolocation model', () => {
 	it('resolves mode from object values', () => {

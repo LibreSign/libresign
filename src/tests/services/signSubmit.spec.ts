@@ -10,7 +10,7 @@ import {
 	createBaseSubmitSignaturePayload,
 	getEnvelopeSubmitRequests,
 	resolveSignSubmissionOutcome,
-} from '../../services/signSubmit'
+} from '../../services/signSubmit.ts'
 
 describe('signSubmit service', () => {
 	it('builds payload elements with profileNodeId only when signature creation is enabled', () => {

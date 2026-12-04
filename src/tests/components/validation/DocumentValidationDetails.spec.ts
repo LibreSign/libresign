@@ -6,12 +6,15 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import type { TranslationFunction, PluralTranslationFunction } from '../../test-types'
-import type { LoadedValidationFileDocument } from '../../../types/index'
+import type { TranslationFunction, PluralTranslationFunction } from '../../test-types.ts'
+import type { LoadedValidationFileDocument } from '../../../types/index.ts'
+import type DocumentValidationDetailsVue from '../../../components/validation/DocumentValidationDetails.vue'
+import type * as FileStatusUtils from '../../../utils/fileStatus.js'
+import type * as ViewerUtils from '../../../utils/viewer.js'
 
-type DocumentValidationComponent = typeof import('../../../components/validation/DocumentValidationDetails.vue').default
-type FileStatusModule = typeof import('../../../utils/fileStatus.js')
-type ViewerModule = typeof import('../../../utils/viewer.js')
+type DocumentValidationComponent = typeof DocumentValidationDetailsVue
+type FileStatusModule = typeof FileStatusUtils
+type ViewerModule = typeof ViewerUtils
 
 type WrapperProps = Partial<{
 	document: Record<string, unknown>

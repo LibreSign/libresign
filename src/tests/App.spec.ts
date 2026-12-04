@@ -6,7 +6,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 
-import { initialActionCode, ACTION_CODES } from '../helpers/ActionMapping'
+import { initialActionCode, ACTION_CODES } from '../helpers/ActionMapping.ts'
+import type * as VueRouter from 'vue-router'
 
 type RouteState = {
 	path: string
@@ -23,7 +24,7 @@ const routeState: RouteState = {
 }
 
 vi.mock('vue-router', async () => {
-	const actual = await vi.importActual<typeof import('vue-router')>('vue-router')
+	const actual = await vi.importActual<typeof VueRouter>('vue-router')
 	return {
 		...actual,
 		useRoute: () => routeState,

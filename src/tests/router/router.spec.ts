@@ -10,6 +10,11 @@ import type {
 	RouteRecordNormalized,
 	Router,
 } from 'vue-router'
+import type { getCurrentUser as GetCurrentUserFn } from '@nextcloud/auth'
+import type { loadState as LoadStateFn } from '@nextcloud/initial-state'
+import type { generateUrl as GenerateUrlFn, getRootUrl as GetRootUrlFn } from '@nextcloud/router'
+import type { isExternal as IsExternalFn } from '../../helpers/isExternal.js'
+import type { selectAction as SelectActionFn } from '../../helpers/SelectAction.js'
 
 // Mock @nextcloud packages that router components may import
 vi.mock('@nextcloud/axios', () => ({
@@ -83,12 +88,12 @@ const makeRoute = (overrides: Partial<RouteLocationNormalized>): RouteLocationNo
 
 describe('router business rules', () => {
 	let router: Router
-	let loadState: MockedFunction<typeof import('@nextcloud/initial-state').loadState>
-	let generateUrl: MockedFunction<typeof import('@nextcloud/router').generateUrl>
-	let getRootUrl: MockedFunction<typeof import('@nextcloud/router').getRootUrl>
-	let getCurrentUser: MockedFunction<typeof import('@nextcloud/auth').getCurrentUser>
-	let isExternal: MockedFunction<typeof import('../../helpers/isExternal.js').isExternal>
-	let selectAction: MockedFunction<typeof import('../../helpers/SelectAction.js').selectAction>
+	let loadState: MockedFunction<typeof LoadStateFn>
+	let generateUrl: MockedFunction<typeof GenerateUrlFn>
+	let getRootUrl: MockedFunction<typeof GetRootUrlFn>
+	let getCurrentUser: MockedFunction<typeof GetCurrentUserFn>
+	let isExternal: MockedFunction<typeof IsExternalFn>
+	let selectAction: MockedFunction<typeof SelectActionFn>
 	const getRoutes = (): RouteRecordNormalized[] => router.getRoutes()
 
 	beforeAll(async () => {
@@ -105,7 +110,7 @@ describe('router business rules', () => {
 		isExternal = isExternalModule as MockedFunction<typeof isExternalModule>
 		selectAction = selectActionModule as MockedFunction<typeof selectActionModule>
 
-		const routerModule = await import('../../router/router')
+		const routerModule = await import('../../router/router.ts')
 		router = routerModule.default as Router
 	})
 

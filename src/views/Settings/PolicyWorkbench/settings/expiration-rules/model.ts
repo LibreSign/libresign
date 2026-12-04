@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 
 export const DEFAULT_MAXIMUM_VALIDITY = 0
 export const DEFAULT_RENEWAL_INTERVAL = 0

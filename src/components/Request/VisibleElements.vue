@@ -98,7 +98,8 @@
 import axios from '@nextcloud/axios'
 import { getCapabilities } from '@nextcloud/capabilities'
 import { showSuccess, showError } from '@nextcloud/dialogs'
-import { subscribe, unsubscribe, type Event as NextcloudEvent, type EventHandler } from '@nextcloud/event-bus'
+import { subscribe, unsubscribe } from '@nextcloud/event-bus'
+import type {Event as NextcloudEvent, EventHandler} from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl, generateUrl } from '@nextcloud/router'
@@ -107,7 +108,8 @@ import NcChip from '@nextcloud/vue/components/NcChip'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcModal from '@nextcloud/vue/components/NcModal'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, type ComponentPublicInstance } from 'vue'
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import type {ComponentPublicInstance} from 'vue'
 
 import PdfEditor from '../PdfEditor/PdfEditor.vue'
 import Signer from '../Signers/Signer.vue'
@@ -122,11 +124,8 @@ import {
 	getFileSigners,
 	getFileUrl,
 	getVisibleElementsFromDocument,
-	idsMatch,
-	type DocumentLike,
-	type FileLike,
-	type SignerLike,
-} from '../../services/visibleElementsService'
+	idsMatch } from '../../services/visibleElementsService.ts'
+import type {DocumentLike, FileLike, SignerLike} from '../../services/visibleElementsService.ts'
 import type {
 	IdentifyMethodRecord,
 	LibresignCapabilities,
@@ -134,7 +133,7 @@ import type {
 	SignerSummaryRecord,
 	ValidationMetadataRecord,
 	VisibleElementRecord,
-} from '../../types/index'
+} from '../../types/index.ts'
 
 type FilesStoreContract = ReturnType<typeof useFilesStore>
 type EditableRequestFile = ReturnType<FilesStoreContract['getEditableFile']>

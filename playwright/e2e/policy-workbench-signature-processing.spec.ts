@@ -3,11 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import type {Page} from '@playwright/test'
 
-import { login } from '../support/nc-login'
-import { setUserLanguage } from '../support/nc-provisioning'
-import { openPolicyWorkbenchSystemRuleEditor } from '../support/policy-workbench-rules'
+import { login } from '../support/nc-login.ts'
+import { setUserLanguage } from '../support/nc-provisioning.ts'
+import { openPolicyWorkbenchSystemRuleEditor } from '../support/policy-workbench-rules.ts'
 
 test.describe.configure({ mode: 'serial', retries: 0, timeout: 90000 })
 

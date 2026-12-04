@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, type Page } from '@playwright/test'
+import { expect } from '@playwright/test'
+import type {Page} from '@playwright/test'
 
 /** Accessible name of the admin option in the account signer search list. */
 export const ADMIN_SIGNER_OPTION = /admin.*admin@email\.tld/i

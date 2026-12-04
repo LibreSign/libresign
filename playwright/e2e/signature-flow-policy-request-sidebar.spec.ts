@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test as base, type APIRequestContext, type Page } from '@playwright/test'
-import { login } from '../support/nc-login'
+import { expect, test as base } from '@playwright/test'
+import type {APIRequestContext, Page} from '@playwright/test'
+import { login } from '../support/nc-login.ts'
 import {
 	configureOpenSsl,
 	ensureGroupExists,
@@ -12,14 +13,14 @@ import {
 	ensureUserExists,
 	ensureUserInGroup,
 	setSystemPolicy,
-} from '../support/nc-provisioning'
+} from '../support/nc-provisioning.ts'
 import {
 	clearUserPolicyPreference,
 	createAuthenticatedRequestContext,
 	setSystemPolicyEntry,
-} from '../support/policy-api'
-import { clickAddSigner, selectEmailSigner } from '../support/request-signature'
-import { useRequestSignPolicyGuard } from '../support/system-policies'
+} from '../support/policy-api.ts'
+import { clickAddSigner, selectEmailSigner } from '../support/request-signature.ts'
+import { useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
 useRequestSignPolicyGuard()
 

@@ -41,14 +41,13 @@ import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwit
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 import {
 	DEFAULT_RENEWAL_INTERVAL,
 	durationToSeconds,
 	normalizeExpirationDraftInt,
-	secondsToDuration,
-	type TimeUnit,
-} from './model'
+	secondsToDuration	} from './model.ts'
+import type {TimeUnit} from './model.ts'
 
 defineOptions({
 	name: 'RenewalIntervalRuleEditor',

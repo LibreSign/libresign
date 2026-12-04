@@ -108,8 +108,9 @@ import { useFilesStore } from '../../store/files.js'
 import { usePoliciesStore } from '../../store/policies.ts'
 import { resolveSignerGeolocationMode } from '../../views/Settings/PolicyWorkbench/settings/signer-geolocation/model.ts'
 import { getSignRequestStatusText } from '../../utils/getSignRequestStatusText.ts'
-import { isObserverParticipant, PARTICIPANT_ROLE, type ParticipantRole } from '../../utils/participantRole.ts'
-import type { IdentifyAccountRecord } from '../../types'
+import { isObserverParticipant, PARTICIPANT_ROLE } from '../../utils/participantRole.ts'
+import type {ParticipantRole} from '../../utils/participantRole.ts'
+import type { IdentifyAccountRecord } from '../../types/index.ts'
 
 defineOptions({
 	name: 'IdentifySigner',

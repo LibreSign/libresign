@@ -5,7 +5,7 @@
 
 import { loadState } from '@nextcloud/initial-state'
 
-import type { EffectivePoliciesResponse } from '../../../../../types/index'
+import type { EffectivePoliciesResponse } from '../../../../../types/index.ts'
 
 export interface SignatureTextPolicyConfig {
 	template: string

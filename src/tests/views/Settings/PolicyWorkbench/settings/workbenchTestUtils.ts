@@ -5,7 +5,7 @@
 
 import { vi } from 'vitest'
 
-import type { IdentifyMethodPolicyEntry } from '../../../../../views/Settings/PolicyWorkbench/settings/identify-methods/model'
+import type { IdentifyMethodPolicyEntry } from '../../../../../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 

@@ -53,7 +53,8 @@ import { addCurrentAccountAsSigner } from '../../services/selfSigning.ts'
 import type {
 	EditableFileSettingsDraft,
 	FileListItemRecord,
-} from '../../types/index'
+} from '../../types/index.ts'
+import type { EffectivePolicyValue } from '../../types/index.ts'
 
 defineOptions({
 	name: 'AppFilesTab',
@@ -117,7 +118,7 @@ const canSignImmediately = computed(() => {
 		|| !loadState('libresign', 'can_request_sign', false)) {
 		return false
 	}
-	const policies = loadState<{ policies?: { identify_methods?: { effectiveValue?: import('../../types/index').EffectivePolicyValue } } }>('libresign', 'effective_policies', { policies: {} })
+	const policies = loadState<{ policies?: { identify_methods?: { effectiveValue?: EffectivePolicyValue } } }>('libresign', 'effective_policies', { policies: {} })
 	return canSignDirectly(policies?.policies?.identify_methods?.effectiveValue ?? null)
 })
 

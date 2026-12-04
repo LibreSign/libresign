@@ -43,7 +43,7 @@ import { computed } from 'vue'
 import { t } from '@nextcloud/l10n'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 import {
 	getSignatureRejectionBehaviorLabel,
 	getSignatureRejectionCommentModeLabel,
@@ -51,9 +51,8 @@ import {
 	normalizeSignatureRejectionDraftValue,
 	SIGNATURE_REJECTION_BEHAVIORS,
 	SIGNATURE_REJECTION_COMMENT_MODES,
-	SIGNATURE_REJECTION_VISIBILITIES,
-	type SignatureRejectionDraftValue,
-} from './model'
+	SIGNATURE_REJECTION_VISIBILITIES	} from './model.ts'
+import type {SignatureRejectionDraftValue} from './model.ts'
 
 defineOptions({
 	name: 'SignatureRejectionRuleEditor',
