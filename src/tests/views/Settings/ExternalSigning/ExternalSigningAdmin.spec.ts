@@ -295,6 +295,50 @@ describe('ExternalSigningAdmin', () => {
 		expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ revision: 2 }))
 	})
 
+	it('keeps the typed draft and explains a conflict when creating a service', async () => {
+		const list = vi.fn().mockResolvedValue([])
+		const save = vi.fn().mockRejectedValue(new ExternalSigningAdminError(409))
+		const wrapper = mountAdmin({ adapter: { ...adapter, list, save } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		;[...document.body.querySelectorAll('button')].find(button => button.textContent?.includes('Add signing service'))!.click()
+		await flushPromises()
+		const form = wrapper.findComponent(ExternalSigningIntegrationForm)
+		await form.find('input').setValue('Typed name')
+		await form.find('form').trigger('submit')
+		await flushPromises()
+
+		expect(save).toHaveBeenCalledOnce()
+		expect(list).toHaveBeenCalledOnce()
+		expect(wrapper.findComponent(ExternalSigningIntegrationForm).find<HTMLInputElement>('input').element.value).toBe('Typed name')
+		expect(document.body.querySelector('.external-signing-admin__dialog p[role="alert"]')?.textContent).toContain('changed elsewhere or has unfinished signatures')
+	})
+
+	it('does not blame another administrator when the conflict was not a newer revision', async () => {
+		const instance = {
+			id: 'c'.repeat(32), driverId: driver.id, name: 'Blocked service', configuration: {},
+			enabled: false, configuredSecretFields: [], revision: 3,
+		}
+		const list = vi.fn().mockResolvedValue([instance])
+		const get = vi.fn().mockImplementation(async () => ({ ...instance }))
+		const save = vi.fn().mockRejectedValue(new ExternalSigningAdminError(409))
+		const wrapper = mountAdmin({ adapter: { ...adapter, list, get, save } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		await openActionMenu(wrapper.findComponent({ name: 'NcActions' }))
+		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Edit')!.find('button').trigger('click')
+		await flushPromises()
+		await wrapper.findComponent(ExternalSigningIntegrationForm).find('form').trigger('submit')
+		await flushPromises()
+
+		expect(get).toHaveBeenCalledTimes(2)
+		const alert = document.body.querySelector('.external-signing-admin__dialog p[role="alert"]')?.textContent
+		expect(alert).toContain('changed elsewhere or has unfinished signatures')
+		expect(alert).not.toContain('The latest version was loaded')
+	})
+
 	it('keeps the dialog blocked while reconciling a save conflict and does not claim a reload that failed', async () => {
 		const first = {
 			id: 'e'.repeat(32), driverId: driver.id, name: 'Original', configuration: {},
