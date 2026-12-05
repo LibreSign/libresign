@@ -332,6 +332,19 @@ describe('ExternalSigningAdmin', () => {
 		expect(wrapper.text()).not.toContain('Manage CSC connections')
 	})
 
+	it('labels an unavailable driver through a translatable string without an em dash', async () => {
+		const wrapper = mountAdmin({ adapter, catalogLoader: async () => [driver, { ...driver, id: 'other-v1', name: 'Other' }] })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		const add = [...document.body.querySelectorAll('button')].find(button => button.textContent?.includes('Add signing service'))
+		add!.click()
+		await flushPromises()
+		const options = [...document.body.querySelectorAll('#external-signing-driver option')].map(option => option.textContent?.trim())
+		expect(options).toContain('CSC (unavailable)')
+		expect(options.join('')).not.toContain('—')
+	})
+
 	it('describes signing services as shared by the whole instance, not by a policy rule', async () => {
 		const wrapper = mountAdmin({ adapter })
 		await flushPromises()

@@ -142,7 +142,7 @@
 								v-for="driver in drivers"
 								:key="driver.id"
 								:value="driver.id">
-								{{ driver.name }}{{ driver.available ? '' : ` — ${t('libresign', 'Unavailable')}` }}
+								{{ getDriverOptionLabel(driver) }}
 							</option>
 						</select>
 						<NcButton variant="secondary" :disabled="busy" @click="resetForm">
@@ -195,6 +195,13 @@ let editGeneration = 0
 const formGeneration = ref(0)
 const selectedDriver = computed(() => driverById(selectedDriverId.value))
 
+function getDriverOptionLabel(driver: ExternalSigningDriver): string {
+	if (driver.available) {
+		return driver.name
+	}
+	// TRANSLATORS Option for a signing service type that cannot be used right now. {name} is the service type name.
+	return t('libresign', '{name} (unavailable)', { name: driver.name })
+}
 function driverById(id: string) {
 	return drivers.value.find(driver => driver.id === id)
 }
