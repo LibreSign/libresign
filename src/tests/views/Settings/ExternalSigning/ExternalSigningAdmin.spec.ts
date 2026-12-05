@@ -330,10 +330,14 @@ describe('ExternalSigningAdmin', () => {
 		await openActionMenu(wrapper.findComponent({ name: 'NcActions' }))
 		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Edit')!.find('button').trigger('click')
 		await flushPromises()
-		await wrapper.findComponent(ExternalSigningIntegrationForm).find('form').trigger('submit')
+		const form = wrapper.findComponent(ExternalSigningIntegrationForm)
+		await form.find('input').setValue('Typed name')
+		await form.find('form').trigger('submit')
 		await flushPromises()
 
 		expect(get).toHaveBeenCalledTimes(2)
+		expect(list).toHaveBeenCalledOnce()
+		expect(wrapper.findComponent(ExternalSigningIntegrationForm).find<HTMLInputElement>('input').element.value).toBe('Typed name')
 		const alert = document.body.querySelector('.external-signing-admin__dialog p[role="alert"]')?.textContent
 		expect(alert).toContain('changed elsewhere or has unfinished signatures')
 		expect(alert).not.toContain('The latest version was loaded')
@@ -348,7 +352,7 @@ describe('ExternalSigningAdmin', () => {
 		const list = vi.fn().mockResolvedValueOnce([first]).mockReturnValueOnce(new Promise((_resolve, reject) => {
 			failReload = reject
 		}))
-		const get = vi.fn().mockResolvedValue(first)
+		const get = vi.fn().mockResolvedValueOnce(first).mockResolvedValue({ ...first, revision: 2 })
 		const save = vi.fn().mockRejectedValue(new ExternalSigningAdminError(409))
 		const wrapper = mountAdmin({ adapter: { ...adapter, list, get, save } })
 		await flushPromises()
@@ -364,7 +368,7 @@ describe('ExternalSigningAdmin', () => {
 		expect(wrapper.find('.dialog-close').exists()).toBe(false)
 		failReload(new ExternalSigningAdminError(503))
 		await flushPromises()
-		expect(get).toHaveBeenCalledOnce()
+		expect(get).toHaveBeenCalledTimes(2)
 		expect(wrapper.text()).not.toContain('The latest version was loaded')
 		expect(wrapper.find('.dialog-close').exists()).toBe(true)
 	})

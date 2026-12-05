@@ -265,6 +265,12 @@ function closeDialog() {
 		resetForm()
 	}
 }
+function openForm(detail: ExternalSigningInstance, generation: number) {
+	selectedInstance.value = detail
+	formGeneration.value = generation
+	selectedDriverId.value = detail.driverId
+	creating.value = false
+}
 async function edit(instance: ExternalSigningInstance) {
 	if (!props.adapter || busy.value) {
 		return
@@ -280,10 +286,7 @@ async function edit(instance: ExternalSigningInstance) {
 			// TRANSLATORS The signing service type of this service is no longer installed, so its settings cannot be changed.
 			operationError.value = t('libresign', 'This signing service cannot be edited because its type is no longer available.')
 		} else if (current === editGeneration && dialogOpen.value) {
-			selectedInstance.value = detail
-			formGeneration.value = current
-			selectedDriverId.value = detail.driverId
-			creating.value = false
+			openForm(detail, current)
 		}
 	} catch (error) {
 		if (current === editGeneration && dialogOpen.value) {
@@ -347,7 +350,27 @@ async function saveDraft(draft: ExternalSigningDraft): Promise<ExternalSigningIn
 async function onSaveConflict() {
 	const conflicted = selectedInstance.value
 	const conflictMessage = administrationErrorMessage(new ExternalSigningAdminError(409))
-	if (!conflicted) {
+	if (!conflicted || !props.adapter?.get) {
+		operationError.value = conflictMessage
+		return
+	}
+	busy.value = true
+	let latest: ExternalSigningInstance
+	try {
+		latest = await props.adapter.get(conflicted)
+	} catch (error) {
+		operationError.value = administrationErrorMessage(error)
+		if (isStaleListError(error)) {
+			await load()
+		}
+		return
+	} finally {
+		busy.value = false
+	}
+	if (!dialogOpen.value) {
+		return
+	}
+	if (latest.revision === conflicted.revision) {
 		operationError.value = conflictMessage
 		return
 	}
@@ -357,16 +380,9 @@ async function onSaveConflict() {
 	if (!reloaded || !dialogOpen.value) {
 		return
 	}
-	await edit(conflicted)
-	if (operationError.value) {
-		return
-	}
-	if (selectedInstance.value?.revision !== conflicted.revision) {
-		// TRANSLATORS Another administrator changed the signing service while it was being edited; the form now shows their version.
-		operationError.value = t('libresign', 'Another administrator changed this service. The latest version was loaded. Review it and save again.')
-	} else {
-		operationError.value = conflictMessage
-	}
+	openForm(latest, ++editGeneration)
+	// TRANSLATORS Another administrator changed the signing service while it was being edited; the form now shows their version.
+	operationError.value = t('libresign', 'Another administrator changed this service. The latest version was loaded. Review it and save again.')
 }
 async function onSaved() {
 	resetForm()
