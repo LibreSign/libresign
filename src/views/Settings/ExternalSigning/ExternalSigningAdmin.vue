@@ -161,7 +161,7 @@
 				<p v-if="operationError" role="alert">
 					{{ operationError }}
 				</p>
-				<a href="https://docs.libresign.coop/" target="_blank" rel="noopener noreferrer">
+				<a href="https://docs.libresign.coop/main/admin_manual/" target="_blank" rel="noopener noreferrer">
 					{{ t('libresign', 'Administration documentation') }}
 				</a>
 			</div>

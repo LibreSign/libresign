@@ -116,6 +116,16 @@ describe('ExternalSigningAdmin', () => {
 		expect(list).toHaveBeenCalledOnce()
 	})
 
+	it('links to the administration manual of the development version', async () => {
+		const wrapper = mountAdmin({ adapter: { ...adapter, list: vi.fn().mockResolvedValue([]) } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+
+		const link = wrapper.findAll('a').find(anchor => anchor.text() === 'Administration documentation')
+		expect(link?.attributes('href')).toBe('https://docs.libresign.coop/main/admin_manual/')
+	})
+
 	it('reports unfinished signatures using the actual server conflict response', async () => {
 		const instance = {
 			id: 'a'.repeat(32),
