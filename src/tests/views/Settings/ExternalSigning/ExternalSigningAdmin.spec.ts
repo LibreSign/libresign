@@ -292,6 +292,34 @@ describe('ExternalSigningAdmin', () => {
 		expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ revision: 2 }))
 	})
 
+	it('blocks the list and the dialog while the form is saving', async () => {
+		const instance = {
+			id: '7'.repeat(32), driverId: driver.id, name: 'Saving service', configuration: {},
+			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: true,
+		}
+		let finishSave: (saved: typeof instance) => void = () => {}
+		const save = vi.fn().mockReturnValue(new Promise(resolve => {
+			finishSave = resolve
+		}))
+		const wrapper = mountAdmin({ adapter: { ...adapter, list: async () => [instance], get: async () => instance, save } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		await wrapper.findComponent({ name: 'NcActions' }).find('button').trigger('click')
+		await flushPromises()
+		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Edit')!.find('button').trigger('click')
+		await flushPromises()
+		await wrapper.findComponent(ExternalSigningIntegrationForm).find('form').trigger('submit')
+		await flushPromises()
+
+		expect(save).toHaveBeenCalledOnce()
+		expect(wrapper.find('.dialog-close').exists()).toBe(false)
+		expect(wrapper.findAllComponents({ name: 'NcActionButton' }).every(action => action.props('disabled'))).toBe(true)
+		finishSave(instance)
+		await flushPromises()
+		expect(wrapper.find('.dialog-close').exists()).toBe(true)
+	})
+
 	it('refreshes the list rather than retrying an unconfirmed create', async () => {
 		const created = {
 			id: '1'.repeat(32), driverId: driver.id, name: 'New service', configuration: {},

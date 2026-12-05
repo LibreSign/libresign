@@ -129,7 +129,7 @@
 							:key="selectedInstance ? `${selectedInstance.id}-${formGeneration}` : `new-${selectedDriver.id}`"
 							:driver="selectedDriver"
 							:existing="selectedInstance"
-							:save="adapter.save"
+							:save="saveDraft"
 							@saved="onSaved"
 							@uncertain="onUncertainSave"
 							@cancel="resetForm" />
@@ -175,7 +175,7 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import { administrationErrorMessage } from './administrationErrorMessage'
 import { useExternalSigningDiscovery } from './useExternalSigningDiscovery'
 import { ExternalSigningAdminError, isExternalSigningMutationOutcomeUnknown } from '../../../services/externalSigningAdminOcs'
-import type { ExternalSigningAdminAdapter, ExternalSigningDriver, ExternalSigningInstance } from '../../../services/externalSigningAdmin'
+import type { ExternalSigningAdminAdapter, ExternalSigningDraft, ExternalSigningDriver, ExternalSigningInstance } from '../../../services/externalSigningAdmin'
 import ExternalSigningIntegrationForm from './ExternalSigningIntegrationForm.vue'
 
 const props = defineProps<{ adapter?: ExternalSigningAdminAdapter, catalogLoader?: () => Promise<ExternalSigningDriver[]>, layout?: 'cards' | 'compact', embedded?: boolean }>()
@@ -325,6 +325,14 @@ function handleReloadResult(reloaded: boolean, savedMessage: string) {
 	} else if (dialogOpen.value) {
 		// TRANSLATORS The mutation succeeded but the refreshed list could not be retrieved.
 		loadErrorMessage.value = t('libresign', 'The change was saved, but the service list could not be refreshed. Try again.')
+	}
+}
+async function saveDraft(draft: ExternalSigningDraft): Promise<ExternalSigningInstance> {
+	busy.value = true
+	try {
+		return await props.adapter!.save(draft)
+	} finally {
+		busy.value = false
 	}
 }
 async function onSaved() {
