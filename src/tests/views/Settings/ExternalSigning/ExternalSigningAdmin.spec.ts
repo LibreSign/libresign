@@ -321,6 +321,44 @@ describe('ExternalSigningAdmin', () => {
 		expect(wrapper.find('.dialog-close').exists()).toBe(true)
 	})
 
+	it.each([404, 409])('reloads the list when Edit fails with %i', async status => {
+		const instance = {
+			id: '8'.repeat(32), driverId: driver.id, name: 'Stale service', configuration: {},
+			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: true,
+		}
+		const list = vi.fn().mockResolvedValueOnce([instance]).mockResolvedValue([])
+		const get = vi.fn().mockRejectedValue(new ExternalSigningAdminError(status))
+		const wrapper = mountAdmin({ adapter: { ...adapter, list, get } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		await wrapper.findComponent({ name: 'NcActions' }).find('button').trigger('click')
+		await flushPromises()
+		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Edit')!.find('button').trigger('click')
+		await flushPromises()
+		expect(list).toHaveBeenCalledTimes(2)
+		expect(wrapper.text()).not.toContain('Stale service')
+		expect(document.body.querySelector('.external-signing-admin__dialog p[role="alert"]')).not.toBeNull()
+	})
+
+	it('reloads the list when enabling or disabling finds the service already removed', async () => {
+		const instance = {
+			id: '9'.repeat(32), driverId: driver.id, name: 'Removed elsewhere', configuration: {},
+			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: true,
+		}
+		const list = vi.fn().mockResolvedValueOnce([instance]).mockResolvedValue([])
+		const setEnabled = vi.fn().mockRejectedValue(new ExternalSigningAdminError(404))
+		const wrapper = mountAdmin({ adapter: { ...adapter, list, setEnabled } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		await wrapper.findComponent({ name: 'NcActions' }).find('button').trigger('click')
+		await flushPromises()
+		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text().includes('Disable'))!.find('button').trigger('click')
+		await flushPromises()
+		expect(list).toHaveBeenCalledTimes(2)
+		expect(wrapper.text()).not.toContain('Removed elsewhere')
+	})
 	it('refreshes the list rather than retrying an unconfirmed create', async () => {
 		const created = {
 			id: '1'.repeat(32), driverId: driver.id, name: 'New service', configuration: {},

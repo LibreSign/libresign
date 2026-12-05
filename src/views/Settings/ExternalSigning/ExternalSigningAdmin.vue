@@ -286,6 +286,9 @@ async function edit(instance: ExternalSigningInstance) {
 	} catch (error) {
 		if (current === editGeneration && dialogOpen.value) {
 			operationError.value = administrationErrorMessage(error)
+			if (isStaleListError(error)) {
+				await load()
+			}
 		}
 	} finally {
 		if (current === editGeneration) {
@@ -327,6 +330,9 @@ function handleReloadResult(reloaded: boolean, savedMessage: string) {
 		// TRANSLATORS The mutation succeeded but the refreshed list could not be retrieved.
 		loadErrorMessage.value = t('libresign', 'The change was saved, but the service list could not be refreshed. Try again.')
 	}
+}
+function isStaleListError(error: unknown): boolean {
+	return error instanceof ExternalSigningAdminError && (error.status === 404 || error.status === 409)
 }
 async function saveDraft(draft: ExternalSigningDraft): Promise<ExternalSigningInstance> {
 	busy.value = true
@@ -387,7 +393,7 @@ async function mutate(action: () => Promise<unknown>) {
 			await reconcileUncertainMutation()
 		} else {
 			operationError.value = administrationErrorMessage(error)
-			if (error instanceof ExternalSigningAdminError && error.status === 409) {
+			if (isStaleListError(error)) {
 				await load()
 			}
 		}
