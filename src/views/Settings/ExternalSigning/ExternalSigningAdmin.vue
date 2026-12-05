@@ -73,7 +73,7 @@
 							</div>
 							<div class="external-signing-admin__actions">
 								<NcActions :aria-label="getActionsLabel(instance)">
-									<NcActionButton :close-after-click="true" :disabled="busy" @click="edit(instance)">
+									<NcActionButton :close-after-click="true" :disabled="busy || formOpen" @click="edit(instance)">
 										<template #icon>
 											<NcIconSvgWrapper :path="mdiPencil" :size="20" />
 										</template>

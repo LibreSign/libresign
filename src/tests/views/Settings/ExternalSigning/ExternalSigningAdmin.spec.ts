@@ -632,29 +632,7 @@ describe('ExternalSigningAdmin', () => {
 		expect(wrapper.text()).not.toContain('You do not have permission')
 	})
 
-	it('closes the open form when the next service cannot be edited', async () => {
-		const editable = {
-			id: 'd1'.repeat(16), driverId: driver.id, name: 'Editable service', configuration: {},
-			enabled: false, configuredSecretFields: [], revision: 1, driverAvailable: true,
-		}
-		const orphan = { ...editable, id: 'd2'.repeat(16), driverId: 'removed-v1', name: 'Orphan service', driverAvailable: false }
-		const wrapper = mountAdmin({ adapter: { ...adapter, list: async () => [editable, orphan], get: async (instance: typeof editable) => instance } })
-		await flushPromises()
-		await wrapper.find('.external-signing-admin__footer button').trigger('click')
-		await flushPromises()
-		await openActionMenu(wrapper.findAllComponents({ name: 'NcActions' })[0])
-		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Edit')!.find('button').trigger('click')
-		await flushPromises()
-		expect(wrapper.findComponent(ExternalSigningIntegrationForm).exists()).toBe(true)
-
-		await openActionMenu(wrapper.findAllComponents({ name: 'NcActions' })[1])
-		await wrapper.findAllComponents({ name: 'NcActionButton' }).filter(action => action.text() === 'Edit').at(-1)!.find('button').trigger('click')
-		await flushPromises()
-		expect(document.body.querySelector('.external-signing-admin__dialog p[role="alert"]')?.textContent).toContain('cannot be edited')
-		expect(wrapper.findComponent(ExternalSigningIntegrationForm).exists()).toBe(false)
-	})
-
-	it('blocks enabling, disabling and removing other services while a form is open', async () => {
+	it('blocks every action on other services while a form is open', async () => {
 		const edited = {
 			id: 'e1'.repeat(16), driverId: driver.id, name: 'Edited service', configuration: {},
 			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: true,
@@ -674,7 +652,7 @@ describe('ExternalSigningAdmin', () => {
 		const actions = otherMenu.findAllComponents({ name: 'NcActionButton' })
 		expect(actions.find(action => action.text() === 'Disable')!.props('disabled')).toBe(true)
 		expect(actions.find(action => action.text() === 'Remove')!.props('disabled')).toBe(true)
-		expect(actions.find(action => action.text() === 'Edit')!.props('disabled')).toBe(false)
+		expect(actions.find(action => action.text() === 'Edit')!.props('disabled')).toBe(true)
 	})
 
 	it('clears an old conflict alert after a later save succeeds', async () => {
