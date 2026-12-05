@@ -32,6 +32,10 @@ export const isWorkbenchPolicyKey = (policyKey: string): boolean => {
 	return getWorkbenchDefinition(policyKey) !== null
 }
 
+export const isPolicyVisibleWithExperimentalFeatures = (policyKey: string, experimentalFeaturesEnabled: boolean): boolean => {
+	return policyKey !== 'external_signing_enabled' || experimentalFeaturesEnabled
+}
+
 export const canRenderWorkbenchPolicyForGroupAdmin = (
 	policyKey: string,
 	policy: Pick<EffectivePolicyState, 'editableByCurrentActor' | 'canSaveAsUserDefault' | 'meta'> | null | undefined,
