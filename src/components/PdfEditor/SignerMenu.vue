@@ -4,7 +4,6 @@
 -->
 <template>
 	<NcActions
-		v-if="show !== false"
 		class="signer-menu"
 		:force-menu="true"
 		menu-name=""
@@ -56,12 +55,10 @@ const props = withDefaults(defineProps<{
 	signers?: Signer[]
 	currentSigner?: Signer | null
 	getSignerLabel?: ((signer: Signer | null | undefined) => string) | null
-	show?: boolean
 }>(), {
 	signers: () => [],
 	currentSigner: null,
 	getSignerLabel: null,
-	show: undefined,
 })
 
 const emit = defineEmits<{
