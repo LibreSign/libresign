@@ -5,8 +5,8 @@
 
 import { t } from '@nextcloud/l10n'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { EffectivePolicyState, RealPolicySettingDefinition } from '../realTypes'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { EffectivePolicyState, RealPolicySettingDefinition } from '../realTypes.ts'
 import ValidationAccessRuleEditor from './ValidationAccessRuleEditor.vue'
 
 function resolveValidationAccess(value: EffectivePolicyValue): boolean | null {

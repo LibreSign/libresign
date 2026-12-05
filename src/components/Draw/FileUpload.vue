@@ -127,7 +127,7 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 
 import 'vue-advanced-cropper/dist/style.css'
-import type { LibresignCapabilities } from '../../types/index'
+import type { LibresignCapabilities } from '../../types/index.ts'
 import logger from '../../logger.js'
 
 type CropperResult = {

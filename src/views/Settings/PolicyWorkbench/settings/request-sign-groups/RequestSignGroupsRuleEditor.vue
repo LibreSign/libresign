@@ -98,12 +98,12 @@ import { computed, onMounted, ref, watch } from 'vue'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 
 import logger from '../../../../../logger.js'
-import type { EffectivePolicyValue } from '../../../../../types/index'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 import {
 	resolveDeniedRequestSignGroups,
 	resolveRequestSignGroups,
 	serializeRequestSignGroups,
-} from './model'
+} from './model.ts'
 
 type GroupRow = {
 	id: string
