@@ -285,6 +285,7 @@ async function edit(instance: ExternalSigningInstance) {
 		if (current === editGeneration && dialogOpen.value && !driverById(detail.driverId)) {
 			// TRANSLATORS The signing service type of this service is no longer installed, so its settings cannot be changed.
 			operationError.value = t('libresign', 'This signing service cannot be edited because its type is no longer available.')
+			resetForm()
 		} else if (current === editGeneration && dialogOpen.value) {
 			openForm(detail, current)
 		}
