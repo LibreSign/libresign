@@ -368,7 +368,7 @@ async function onSaveConflict() {
 	} finally {
 		busy.value = false
 	}
-	if (!dialogOpen.value) {
+	if (!dialogOpen.value || selectedInstance.value !== conflicted) {
 		return
 	}
 	if (latest.revision === conflicted.revision) {
@@ -378,7 +378,7 @@ async function onSaveConflict() {
 	busy.value = true
 	const reloaded = await load()
 	busy.value = false
-	if (!reloaded || !dialogOpen.value) {
+	if (!reloaded || !dialogOpen.value || selectedInstance.value !== conflicted) {
 		return
 	}
 	openForm(latest, ++editGeneration)

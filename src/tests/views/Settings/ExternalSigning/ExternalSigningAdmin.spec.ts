@@ -343,6 +343,37 @@ describe('ExternalSigningAdmin', () => {
 		expect(alert).not.toContain('The latest version was loaded')
 	})
 
+	it('does not reopen a form that was cancelled while a save conflict was being checked', async () => {
+		const first = {
+			id: 'ab'.repeat(16), driverId: driver.id, name: 'Original', configuration: {},
+			enabled: false, configuredSecretFields: [], revision: 1,
+		}
+		let finishCheck: (instance: typeof first) => void = () => {}
+		const get = vi.fn().mockResolvedValueOnce(first).mockReturnValueOnce(new Promise(resolve => {
+			finishCheck = resolve
+		}))
+		const list = vi.fn().mockResolvedValue([first])
+		const save = vi.fn().mockRejectedValue(new ExternalSigningAdminError(409))
+		const wrapper = mountAdmin({ adapter: { ...adapter, list, get, save } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		await openActionMenu(wrapper.findComponent({ name: 'NcActions' }))
+		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Edit')!.find('button').trigger('click')
+		await flushPromises()
+		const form = wrapper.findComponent(ExternalSigningIntegrationForm)
+		await form.find('form').trigger('submit')
+		await flushPromises()
+		form.vm.$emit('cancel')
+		await flushPromises()
+		expect(wrapper.findComponent(ExternalSigningIntegrationForm).exists()).toBe(false)
+
+		finishCheck({ ...first, revision: 2 })
+		await flushPromises()
+		expect(wrapper.findComponent(ExternalSigningIntegrationForm).exists()).toBe(false)
+		expect(wrapper.text()).not.toContain('The latest version was loaded')
+	})
+
 	it('keeps the dialog blocked while reconciling a save conflict and does not claim a reload that failed', async () => {
 		const first = {
 			id: 'e'.repeat(32), driverId: driver.id, name: 'Original', configuration: {},
