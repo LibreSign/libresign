@@ -54,6 +54,16 @@ describe('ExternalSigningIntegrationForm', () => {
 		await flushPromises()
 		expect(save).toHaveBeenCalledWith(expect.objectContaining({ secretReplacements: {}, revision: 4 }))
 	})
+	it('does not save or cancel while the parent is busy', async () => {
+		const save = vi.fn().mockResolvedValue(existing)
+		const wrapper = createWrapper(save)
+		await wrapper.setProps({ locked: true })
+		await wrapper.find('form').trigger('submit')
+		await flushPromises()
+		expect(save).not.toHaveBeenCalled()
+		expect(wrapper.findAll('button').every(button => button.attributes('disabled') !== undefined)).toBe(true)
+	})
+
 	it('sends only explicitly replaced secrets', async () => {
 		const save = vi.fn().mockResolvedValue(existing)
 		const wrapper = createWrapper(save)

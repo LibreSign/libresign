@@ -52,10 +52,10 @@
 			{{ saveError }}
 		</p>
 		<div class="external-signing-form__actions">
-			<NcButton type="submit" variant="primary" :disabled="saving || outcomeUnknown">
+			<NcButton type="submit" variant="primary" :disabled="saving || outcomeUnknown || locked">
 				{{ getSaveButtonLabel() }}
 			</NcButton>
-			<NcButton variant="secondary" :disabled="saving" @click="$emit('cancel')">
+			<NcButton variant="secondary" :disabled="saving || locked" @click="$emit('cancel')">
 				{{ t('libresign', 'Cancel') }}
 			</NcButton>
 		</div>
@@ -72,7 +72,7 @@ import { ExternalSigningAdminError, isExternalSigningMutationOutcomeUnknown } fr
 import { administrationErrorMessage } from './administrationErrorMessage'
 import type { ExternalSigningDriver, ExternalSigningDraft, ExternalSigningField, ExternalSigningInstance } from '../../../services/externalSigningAdmin'
 
-const props = defineProps<{ driver: ExternalSigningDriver, existing?: ExternalSigningInstance, save: (draft: ExternalSigningDraft) => Promise<ExternalSigningInstance> }>()
+const props = defineProps<{ driver: ExternalSigningDriver, existing?: ExternalSigningInstance, save: (draft: ExternalSigningDraft) => Promise<ExternalSigningInstance>, locked?: boolean }>()
 const emit = defineEmits<{ saved: [instance: ExternalSigningInstance], cancel: [], uncertain: [], conflict: [] }>()
 const draft = reactive<ExternalSigningDraft>({
 	id: props.existing?.id,
@@ -132,7 +132,7 @@ function onSecretClear(key: string, event: Event) {
 }
 
 async function submit() {
-	if (saving.value || outcomeUnknown.value) {
+	if (saving.value || outcomeUnknown.value || props.locked) {
 		return
 	}
 	errors.value = validateExternalSigningDraft(props.driver, draft, props.existing)

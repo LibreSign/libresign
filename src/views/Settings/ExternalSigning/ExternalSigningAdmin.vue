@@ -130,6 +130,7 @@
 							:driver="selectedDriver"
 							:existing="selectedInstance"
 							:save="saveDraft"
+							:locked="busy"
 							@saved="onSaved"
 							@uncertain="onUncertainSave"
 							@conflict="onSaveConflict"

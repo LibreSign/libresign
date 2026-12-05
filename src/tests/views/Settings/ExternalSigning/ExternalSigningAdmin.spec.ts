@@ -700,6 +700,36 @@ describe('ExternalSigningAdmin', () => {
 		expect(wrapper.text()).not.toContain('changed elsewhere or has unfinished signatures')
 	})
 
+	it('keeps the dialog locked when Save is pressed again during a conflict check', async () => {
+		const first = {
+			id: 'ac'.repeat(16), driverId: driver.id, name: 'Original', configuration: {},
+			enabled: false, configuredSecretFields: [], revision: 1,
+		}
+		let finishCheck: (instance: typeof first) => void = () => {}
+		const get = vi.fn().mockResolvedValueOnce(first).mockReturnValueOnce(new Promise(resolve => {
+			finishCheck = resolve
+		}))
+		const save = vi.fn().mockRejectedValue(new ExternalSigningAdminError(409))
+		const wrapper = mountAdmin({ adapter: { ...adapter, list: async () => [first], get, save } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		await openActionMenu(wrapper.findComponent({ name: 'NcActions' }))
+		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Edit')!.find('button').trigger('click')
+		await flushPromises()
+		const form = wrapper.findComponent(ExternalSigningIntegrationForm)
+		await form.find('form').trigger('submit')
+		await flushPromises()
+		await form.find('form').trigger('submit')
+		await flushPromises()
+
+		expect(save).toHaveBeenCalledOnce()
+		expect(wrapper.find('.dialog-close').exists()).toBe(false)
+		finishCheck(first)
+		await flushPromises()
+		expect(wrapper.find('.dialog-close').exists()).toBe(true)
+	})
+
 	it('removes the actions while the list reloads after a save', async () => {
 		const saved = {
 			id: '2'.repeat(32), driverId: driver.id, name: 'Saved service', configuration: {},
