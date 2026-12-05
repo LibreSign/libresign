@@ -332,6 +332,24 @@ describe('ExternalSigningAdmin', () => {
 		expect(wrapper.text()).not.toContain('Manage CSC connections')
 	})
 
+	it('explains why a service whose driver left the catalog cannot be edited', async () => {
+		const orphan = {
+			id: '3'.repeat(32), driverId: 'removed-v1', name: 'Orphan service', configuration: {},
+			enabled: false, configuredSecretFields: [], revision: 1, driverAvailable: false,
+		}
+		const wrapper = mountAdmin({ adapter: { ...adapter, list: async () => [orphan], get: async () => orphan } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		await wrapper.findComponent({ name: 'NcActions' }).find('button').trigger('click')
+		await flushPromises()
+		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Edit')!.find('button').trigger('click')
+		await flushPromises()
+		expect(wrapper.findComponent(ExternalSigningIntegrationForm).exists()).toBe(false)
+		expect(document.body.querySelector('.external-signing-admin__dialog p[role="alert"]')?.textContent).toContain('cannot be edited')
+		expect([...document.body.querySelectorAll('button')].some(button => button.textContent?.includes('Add signing service'))).toBe(true)
+	})
+
 	it('labels an unavailable driver through a translatable string without an em dash', async () => {
 		const wrapper = mountAdmin({ adapter, catalogLoader: async () => [driver, { ...driver, id: 'other-v1', name: 'Other' }] })
 		await flushPromises()

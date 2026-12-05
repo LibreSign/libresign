@@ -291,7 +291,10 @@ async function edit(instance: ExternalSigningInstance) {
 	operationSuccess.value = ''
 	try {
 		const detail = props.adapter.get ? await props.adapter.get(instance) : instance
-		if (current === editGeneration && dialogOpen.value) {
+		if (current === editGeneration && dialogOpen.value && !driverById(detail.driverId)) {
+			// TRANSLATORS The signing service type of this service is no longer installed, so its settings cannot be changed.
+			operationError.value = t('libresign', 'This signing service cannot be edited because its type is no longer available.')
+		} else if (current === editGeneration && dialogOpen.value) {
 			selectedInstance.value = detail
 			formGeneration.value = current
 			selectedDriverId.value = detail.driverId
