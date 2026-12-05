@@ -44,8 +44,8 @@ const emit = defineEmits<{ 'update:modelValue': [value: EffectivePolicyValue] }>
 const enableLabel = t('libresign', 'Allow external signing providers')
 // TRANSLATORS Policy editor help for account/group signer access, which requires separate backend checks.
 const enableHelp = t('libresign', 'Control whether the selected accounts or groups can use external signing connections.')
-// TRANSLATORS Help in a group or account rule: signing services are shared by the whole instance and managed in the rule for everyone.
-const globalServicesHelp = t('libresign', 'Signing services are shared by the whole instance. Manage them in the rule that applies to everyone.')
+// TRANSLATORS Help in a group or account rule: signing services are shared by the whole instance and only system administrators manage them.
+const globalServicesHelp = t('libresign', 'Signing services are shared by the whole instance and are managed by system administrators.')
 
 const enabled = computed(() => props.modelValue === true || props.modelValue === 1 || props.modelValue === 'true' || props.modelValue === '1')
 const adminAdapter = computed(() => props.editorScope === 'system' ? createExternalSigningAdminOcsAdapter() : null)
