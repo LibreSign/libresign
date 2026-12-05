@@ -79,13 +79,13 @@
 										</template>
 										{{ t('libresign', 'Edit') }}
 									</NcActionButton>
-									<NcActionButton :close-after-click="true" :disabled="busy || (!instance.enabled && !isDriverAvailable(instance))" @click="toggle(instance)">
+									<NcActionButton :close-after-click="true" :disabled="busy || formOpen || (!instance.enabled && !isDriverAvailable(instance))" @click="toggle(instance)">
 										<template #icon>
 											<NcIconSvgWrapper :path="instance.enabled ? mdiPowerOff : mdiPower" :size="20" />
 										</template>
 										{{ getToggleLabel(instance) }}
 									</NcActionButton>
-									<NcActionButton :close-after-click="true" :disabled="busy" @click="requestRemoval(instance)">
+									<NcActionButton :close-after-click="true" :disabled="busy || formOpen" @click="requestRemoval(instance)">
 										<template #icon>
 											<NcIconSvgWrapper :path="mdiDelete" :size="20" />
 										</template>
@@ -197,6 +197,7 @@ let loadGeneration = 0
 let editGeneration = 0
 const formGeneration = ref(0)
 const selectedDriver = computed(() => driverById(selectedDriverId.value))
+const formOpen = computed(() => Boolean(selectedDriver.value) || creating.value)
 
 function getDriverOptionLabel(driver: ExternalSigningDriver): string {
 	if (driver.available) {

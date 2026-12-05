@@ -654,6 +654,29 @@ describe('ExternalSigningAdmin', () => {
 		expect(wrapper.findComponent(ExternalSigningIntegrationForm).exists()).toBe(false)
 	})
 
+	it('blocks enabling, disabling and removing other services while a form is open', async () => {
+		const edited = {
+			id: 'e1'.repeat(16), driverId: driver.id, name: 'Edited service', configuration: {},
+			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: true,
+		}
+		const other = { ...edited, id: 'e2'.repeat(16), name: 'Other service' }
+		const wrapper = mountAdmin({ adapter: { ...adapter, list: async () => [edited, other], get: async (instance: typeof edited) => instance } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		await openActionMenu(wrapper.findAllComponents({ name: 'NcActions' })[0])
+		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Edit')!.find('button').trigger('click')
+		await flushPromises()
+		expect(wrapper.findComponent(ExternalSigningIntegrationForm).exists()).toBe(true)
+
+		const otherMenu = wrapper.findAllComponents({ name: 'NcActions' })[1]
+		await openActionMenu(otherMenu)
+		const actions = otherMenu.findAllComponents({ name: 'NcActionButton' })
+		expect(actions.find(action => action.text() === 'Disable')!.props('disabled')).toBe(true)
+		expect(actions.find(action => action.text() === 'Remove')!.props('disabled')).toBe(true)
+		expect(actions.find(action => action.text() === 'Edit')!.props('disabled')).toBe(false)
+	})
+
 	it('removes the actions while the list reloads after a save', async () => {
 		const saved = {
 			id: '2'.repeat(32), driverId: driver.id, name: 'Saved service', configuration: {},
