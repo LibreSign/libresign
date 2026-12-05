@@ -1,0 +1,139 @@
+<?php
+
+declare(strict_types=1);
+/**
+ * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Libresign\Service\Signing\Provider\Drivers\Csc;
+
+use GuzzleHttp\Psr7\FnStream;
+use GuzzleHttp\Psr7\Utils;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Contract\HttpClientInterface;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\ValueObject\HttpResponse;
+use OCP\Http\Client\IClient;
+use OCP\Http\Client\IClientService;
+use OCP\Http\Client\IResponse;
+use OCP\IConfig;
+use Psr\Http\Message\StreamInterface;
+
+final class NextcloudHttpTransport implements HttpClientInterface {
+	private const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
+
+	public function __construct(
+		private readonly IClientService $clientService,
+		private readonly IConfig $systemConfig,
+		private readonly int $maxResponseBytes = self::MAX_RESPONSE_BYTES,
+	) {
+	}
+
+	/** @param array<int, string> $headers */
+	#[\Override]
+	public function request(
+		string $method,
+		string $url,
+		array $headers = [],
+		string $body = '',
+		int $timeoutSeconds = 10,
+		bool $followRedirects = false,
+	): HttpResponse {
+		$this->assertSafeRequest($method, $timeoutSeconds, $followRedirects);
+		$httpHeaders = self::parseHeaders($headers);
+		$client = $this->clientService->newClient();
+		$body = $body === '[]' ? '{}' : $body;
+		$stream = Utils::streamFor();
+		$limit = $this->maxResponseBytes;
+		$written = 0;
+		$overflow = false;
+		$sink = FnStream::decorate($stream, [
+			'write' => static function (string $chunk) use ($stream, $limit, &$written, &$overflow): int {
+				if (strlen($chunk) > $limit - $written) {
+					$overflow = true;
+					return 0;
+				}
+				$count = $stream->write($chunk);
+				$written += $count;
+				return $count;
+			},
+		]);
+		try {
+			$response = $this->send($client, $url, $body, $timeoutSeconds, $httpHeaders, $sink);
+			if ($overflow) {
+				return new HttpResponse(0, '', 'CSC response exceeded its size limit.');
+			}
+			return $this->toResponse($response);
+		} finally {
+			$sink->close();
+		}
+	}
+
+	private function assertSafeRequest(string $method, int $timeoutSeconds, bool $followRedirects): void {
+		if (strtoupper($method) !== 'POST' || $followRedirects || $timeoutSeconds < 1) {
+			throw new \InvalidArgumentException('CSC transport only supports non-redirecting POST requests.');
+		}
+		if ($this->systemConfig->getSystemValueBool('allow_local_remote_servers', false)
+			|| !$this->systemConfig->getSystemValueBool('dns_pinning', true)) {
+			throw new \LogicException('CSC transport requires local-address blocking and DNS pinning.');
+		}
+	}
+
+	/** @param array<int, string> $headers
+	 * @return array<string, string>
+	 */
+	private static function parseHeaders(array $headers): array {
+		$parsed = [];
+		foreach ($headers as $header) {
+			if (!is_string($header) || !str_contains($header, ':') || preg_match('/[\r\n]/', $header)) {
+				throw new \InvalidArgumentException('Invalid CSC HTTP header.');
+			}
+			[$name, $value] = explode(':', $header, 2);
+			if (!preg_match('/^[A-Za-z0-9-]+$/D', $name)) {
+				throw new \InvalidArgumentException('Invalid CSC HTTP header name.');
+			}
+			$parsed[$name] = ltrim($value);
+		}
+		return $parsed;
+	}
+
+	/** @param array<string, string> $headers */
+	private function send(IClient $client, string $url, string $body, int $timeoutSeconds, array $headers, StreamInterface $sink): ?IResponse {
+		try {
+			return $client->post($url, [
+				'headers' => $headers,
+				'body' => $body,
+				'sink' => $sink,
+				'timeout' => $timeoutSeconds,
+				'connect_timeout' => $timeoutSeconds,
+				'allow_redirects' => false,
+				'http_errors' => false,
+				'nextcloud' => ['allow_local_address' => false],
+			]);
+		} catch (\Throwable $e) {
+			try {
+				return $client->getResponseFromThrowable($e);
+			} catch (\Throwable) {
+				return null;
+			}
+		}
+	}
+
+	private function toResponse(?IResponse $response): HttpResponse {
+		if ($response === null) {
+			return new HttpResponse(0, '', 'CSC transport failed.');
+		}
+		try {
+			$statusCode = $response->getStatusCode();
+			$body = $response->getBody();
+		} catch (\Throwable) {
+			return new HttpResponse(0, '', 'CSC transport failed.');
+		}
+		if (is_string($body) && strlen($body) > $this->maxResponseBytes) {
+			return new HttpResponse(0, '', 'CSC response exceeded its size limit.');
+		}
+		if (!is_string($body)) {
+			return new HttpResponse($statusCode, '', 'CSC response body is not a string.');
+		}
+		return new HttpResponse($statusCode, $body);
+	}
+}
