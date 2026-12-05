@@ -6,7 +6,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import CatalogCategorySection from '../../../../../../views/Settings/PolicyWorkbench/Catalog/components/CatalogCategorySection.vue'
-import type { CatalogCategorySection as Category } from '../../../../../../views/Settings/PolicyWorkbench/Catalog/composables/useCatalogPresentation'
+import type { CatalogCategorySection as Category } from '../../../../../../views/Settings/PolicyWorkbench/Catalog/composables/useCatalogPresentation.ts'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 

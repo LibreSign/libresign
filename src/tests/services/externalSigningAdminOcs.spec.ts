@@ -5,8 +5,8 @@
 
 import axios from '@nextcloud/axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createExternalSigningAdminOcsAdapter, ExternalSigningAdminError } from '../../services/externalSigningAdminOcs'
-import type { ExternalSigningDraft } from '../../services/externalSigningAdmin'
+import { createExternalSigningAdminOcsAdapter, ExternalSigningAdminError } from '../../services/externalSigningAdminOcs.ts'
+import type { ExternalSigningDraft } from '../../services/externalSigningAdmin.ts'
 
 vi.mock('@nextcloud/axios', () => ({
 	default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },

@@ -5,14 +5,14 @@
 
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createExternalSigningAdminOcsAdapter } from '../../../../../../services/externalSigningAdminOcs'
+import { createExternalSigningAdminOcsAdapter } from '../../../../../../services/externalSigningAdminOcs.ts'
 import ExternalSigningEnabledRuleEditor from '../../../../../../views/Settings/PolicyWorkbench/settings/external-signing/ExternalSigningEnabledRuleEditor.vue'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 vi.mock('../../../../../../views/Settings/ExternalSigning/ExternalSigningAdmin.vue', () => ({
 	default: { name: 'ExternalSigningAdmin', props: ['adapter'], template: '<div class="integrations-admin" />' },
 }))
-vi.mock('../../../../../../services/externalSigningAdminOcs', () => ({
+vi.mock('../../../../../../services/externalSigningAdminOcs.ts', () => ({
 	createExternalSigningAdminOcsAdapter: vi.fn(() => ({ list: vi.fn() })),
 }))
 

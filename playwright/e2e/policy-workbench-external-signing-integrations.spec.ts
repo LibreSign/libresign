@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
 
-import { ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench'
-import { login } from '../support/nc-login'
+import { ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench.ts'
+import { login } from '../support/nc-login.ts'
 import {
 	configureOpenSsl,
 	deleteAppConfig,
@@ -19,15 +20,15 @@ import {
 	getAppConfig,
 	setAppConfig,
 	setUserLanguage,
-} from '../support/nc-provisioning'
+} from '../support/nc-provisioning.ts'
 import {
 	createAuthenticatedRequestContext,
 	getSystemPolicySnapshot,
 	restoreSystemPolicySnapshot,
 	setSystemPolicyEntry,
-	type SystemPolicySnapshot,
-} from '../support/policy-api'
-import { openPolicyWorkbenchSystemRuleEditor, waitForPolicyWorkbenchIdle } from '../support/policy-workbench-rules'
+} from '../support/policy-api.ts'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
+import { openPolicyWorkbenchSystemRuleEditor, waitForPolicyWorkbenchIdle } from '../support/policy-workbench-rules.ts'
 
 const adminUser = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
 const adminPassword = process.env.NEXTCLOUD_ADMIN_PASSWORD ?? 'admin'

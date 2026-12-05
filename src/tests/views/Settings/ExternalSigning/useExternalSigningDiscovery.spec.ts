@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest'
-import { useExternalSigningDiscovery } from '../../../../views/Settings/ExternalSigning/useExternalSigningDiscovery'
+import { useExternalSigningDiscovery } from '../../../../views/Settings/ExternalSigning/useExternalSigningDiscovery.ts'
 
 describe('external signing discovery', () => {
 	it.each([401, 403, 404])('hides the feature on authoritative HTTP %s', async status => {

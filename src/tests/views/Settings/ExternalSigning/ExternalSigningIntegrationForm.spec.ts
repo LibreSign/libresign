@@ -5,8 +5,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import ExternalSigningIntegrationForm from '../../../../views/Settings/ExternalSigning/ExternalSigningIntegrationForm.vue'
-import { ExternalSigningAdminError } from '../../../../services/externalSigningAdminOcs'
-import type { ExternalSigningDriver, ExternalSigningInstance } from '../../../../services/externalSigningAdmin'
+import { ExternalSigningAdminError } from '../../../../services/externalSigningAdminOcs.ts'
+import type { ExternalSigningDriver, ExternalSigningInstance } from '../../../../services/externalSigningAdmin.ts'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 
