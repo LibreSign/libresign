@@ -44,6 +44,8 @@
 		</div>
 		<NcDialog
 			v-if="adapter && dialogOpen"
+			v-model:open="dialogOpen"
+			:no-close="busy"
 			:name="t('libresign', 'Digital signature services')"
 			size="normal"
 			@closing="closeDialog">

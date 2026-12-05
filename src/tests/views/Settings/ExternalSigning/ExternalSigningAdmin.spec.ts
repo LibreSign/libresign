@@ -62,7 +62,18 @@ function mountAdmin(options: { adapter?: ExternalSigningAdminAdapter, layout?: '
 					template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>',
 				},
 				NcDialog: {
-					template: '<div role="dialog"><slot /></div>',
+					props: { open: { type: Boolean, default: true }, noClose: Boolean },
+					emits: ['closing', 'update:open'],
+					data: () => ({ shown: true }),
+					watch: { open(value: boolean) { this.shown = value } },
+					methods: {
+						close() {
+							this.shown = false
+							this.$emit('closing')
+							this.$emit('update:open', false)
+						},
+					},
+					template: '<div v-if="shown" role="dialog"><button v-if="!noClose" class="dialog-close" @click="close">Close</button><slot /></div>',
 				},
 			},
 		},
@@ -348,6 +359,36 @@ describe('ExternalSigningAdmin', () => {
 		expect(wrapper.findComponent(ExternalSigningIntegrationForm).exists()).toBe(false)
 		expect(document.body.querySelector('.external-signing-admin__dialog p[role="alert"]')?.textContent).toContain('cannot be edited')
 		expect([...document.body.querySelectorAll('button')].some(button => button.textContent?.includes('Add signing service'))).toBe(true)
+	})
+
+	it('cannot be dismissed while an operation is pending and opens again after closing', async () => {
+		const instance = {
+			id: '4'.repeat(32), driverId: driver.id, name: 'Pending service', configuration: {},
+			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: true,
+		}
+		let finishToggle: () => void = () => {}
+		const setEnabled = vi.fn().mockReturnValue(new Promise<void>(resolve => {
+			finishToggle = resolve
+		}))
+		const wrapper = mountAdmin({ adapter: { ...adapter, list: async () => [instance], setEnabled } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		await wrapper.findComponent({ name: 'NcActions' }).find('button').trigger('click')
+		await flushPromises()
+		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text().includes('Disable'))!.find('button').trigger('click')
+		await flushPromises()
+
+		expect(setEnabled).toHaveBeenCalledOnce()
+		expect(wrapper.find('.dialog-close').exists()).toBe(false)
+		finishToggle()
+		await flushPromises()
+		await wrapper.find('.dialog-close').trigger('click')
+		await flushPromises()
+		expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
 	})
 
 	it('removes the actions while the list reloads after a save', async () => {
