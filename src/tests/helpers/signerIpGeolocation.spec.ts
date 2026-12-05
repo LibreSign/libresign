@@ -18,7 +18,7 @@ import {
 	ipGeolocationStatusLabel,
 	resolveIpGeolocationReason,
 	resolveIpGeolocationStatus,
-} from '../../helpers/signerIpGeolocation'
+} from '../../helpers/signerIpGeolocation.ts'
 
 describe('signerIpGeolocation', () => {
 	it('treats any IP evidence object as displayable historical data', () => {

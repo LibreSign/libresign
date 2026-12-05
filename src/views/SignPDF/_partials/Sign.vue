@@ -360,9 +360,8 @@ import {
 	collectDeviceGeolocation,
 	isGeolocationRequired,
 	resolveFrozenGeolocationRequirement,
-	type CollectedGeolocation,
-	type GeolocationCollectionFailureReason,
 } from '../../../helpers/signerGeolocation'
+import type { CollectedGeolocation, GeolocationCollectionFailureReason } from '../../../helpers/signerGeolocation'
 import {
 	getCurrentUserSignRequestIds,
 	hasVisibleElementsForCurrentUser,

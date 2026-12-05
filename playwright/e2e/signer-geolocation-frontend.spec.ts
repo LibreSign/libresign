@@ -5,7 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 
-import { login } from '../support/nc-login'
+import { login } from '../support/nc-login.ts'
 import {
 	createAuthenticatedRequestContext,
 	getEffectivePolicy,
@@ -13,8 +13,9 @@ import {
 	policyRequest,
 	restoreSystemPolicySnapshot,
 	setSystemPolicyEntry,
-	type SystemPolicySnapshot,
-} from '../support/policy-api'
+} from '../support/policy-api.ts'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
+import type { Page } from '@playwright/test'
 
 const adminUser = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
 const adminPassword = process.env.NEXTCLOUD_ADMIN_PASSWORD ?? 'admin'
@@ -52,7 +53,7 @@ test.afterEach(async () => {
 	originalGeoIpPath = null
 })
 
-async function openGeolocationCategory(page: import('@playwright/test').Page) {
+async function openGeolocationCategory(page: Page) {
 	const section = page.locator('[data-category-key="signer-geolocation"]')
 	const toggle = section.locator('.policy-workbench__category-toggle')
 	await expect(toggle).toHaveAttribute('aria-expanded', /^(true|false)$/)
@@ -86,7 +87,7 @@ test('Policy Workbench groups device and IP geolocation as independent cards', a
 	await expect(page.getByRole('heading', { name: 'GeoIP database' })).toHaveCount(0)
 })
 
-async function openIpGeolocationSettingDialog(page: import('@playwright/test').Page) {
+async function openIpGeolocationSettingDialog(page: Page) {
 	const geolocationSection = await openGeolocationCategory(page)
 	const ipCard = geolocationSection.locator('article').filter({
 		has: page.getByRole('heading', { name: 'IP-based approximate location' }),

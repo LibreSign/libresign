@@ -6,6 +6,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
+import type * as managePasswordModule from '../../../../views/Account/partials/ManagePassword.vue'
 
 const loadStateMock = vi.fn()
 const hasSignatureFileMock = vi.fn()
@@ -26,7 +27,7 @@ vi.mock('../../../../store/signMethods.js', () => ({
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 
-type ManagePasswordComponent = typeof import('../../../../views/Account/partials/ManagePassword.vue').default
+type ManagePasswordComponent = typeof managePasswordModule.default
 
 type ManagePasswordVm = {
 	$nextTick: () => Promise<void>

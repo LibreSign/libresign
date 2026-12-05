@@ -5,9 +5,9 @@
 
 import { expect, test } from '@playwright/test'
 import type { Locator, Page, Request } from '@playwright/test'
-import { login } from '../support/nc-login'
-import { setSystemPolicy } from '../support/nc-provisioning'
-import { ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench'
+import { login } from '../support/nc-login.ts'
+import { setSystemPolicy } from '../support/nc-provisioning.ts'
+import { ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench.ts'
 
 test.describe.configure({ mode: 'serial', retries: 0, timeout: 90000 })
 

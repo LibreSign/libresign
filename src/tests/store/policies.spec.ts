@@ -62,7 +62,7 @@ describe('policies store', () => {
 			},
 		})
 
-		const { usePoliciesStore } = await import('../../store/policies')
+		const { usePoliciesStore } = await import('../../store/policies.ts')
 		const store = usePoliciesStore()
 		await store.fetchEffectivePolicies()
 
@@ -93,7 +93,7 @@ describe('policies store', () => {
 			},
 		})
 
-		const { usePoliciesStore } = await import('../../store/policies')
+		const { usePoliciesStore } = await import('../../store/policies.ts')
 		const store = usePoliciesStore()
 		await store.fetchEffectivePolicies()
 
@@ -123,7 +123,7 @@ describe('policies store', () => {
 			},
 		})
 
-		const { usePoliciesStore } = await import('../../store/policies')
+		const { usePoliciesStore } = await import('../../store/policies.ts')
 		const store = usePoliciesStore()
 		const policy = await store.saveSystemPolicy('signature_flow', 'ordered_numeric')
 
@@ -157,7 +157,7 @@ describe('policies store', () => {
 			},
 		})
 
-		const { usePoliciesStore } = await import('../../store/policies')
+		const { usePoliciesStore } = await import('../../store/policies.ts')
 		const store = usePoliciesStore()
 		await store.saveSystemPolicy('signature_flow', 'ordered_numeric', true)
 
@@ -189,7 +189,7 @@ describe('policies store', () => {
 			},
 		})
 
-		const { usePoliciesStore } = await import('../../store/policies')
+		const { usePoliciesStore } = await import('../../store/policies.ts')
 		const store = usePoliciesStore()
 		const policy = await store.saveUserPreference('signature_flow', 'parallel')
 
@@ -219,7 +219,7 @@ describe('policies store', () => {
 			},
 		})
 
-		const { usePoliciesStore } = await import('../../store/policies')
+		const { usePoliciesStore } = await import('../../store/policies.ts')
 		const store = usePoliciesStore()
 		const policy = await store.fetchGroupPolicy('finance', 'signature_flow')
 
@@ -246,7 +246,7 @@ describe('policies store', () => {
 			},
 		})
 
-		const { usePoliciesStore } = await import('../../store/policies')
+		const { usePoliciesStore } = await import('../../store/policies.ts')
 		const store = usePoliciesStore()
 		const policy = await store.fetchSystemPolicy('signature_flow')
 
@@ -272,7 +272,7 @@ describe('policies store', () => {
 			},
 		})
 
-		const { usePoliciesStore } = await import('../../store/policies')
+		const { usePoliciesStore } = await import('../../store/policies.ts')
 		const store = usePoliciesStore()
 		const policy = await store.fetchUserPolicyForUser('user1', 'signature_flow')
 
@@ -300,7 +300,7 @@ describe('policies store', () => {
 			},
 		})
 
-		const { usePoliciesStore } = await import('../../store/policies')
+		const { usePoliciesStore } = await import('../../store/policies.ts')
 		const store = usePoliciesStore()
 		const policy = await store.saveGroupPolicy('finance', 'signature_flow', 'ordered_numeric', false)
 
@@ -329,7 +329,7 @@ describe('policies store', () => {
 			},
 		})
 
-		const { usePoliciesStore } = await import('../../store/policies')
+		const { usePoliciesStore } = await import('../../store/policies.ts')
 		const store = usePoliciesStore()
 		const policy = await store.saveUserPolicyForUser('user1', 'signature_flow', 'ordered_numeric', false)
 
@@ -359,7 +359,7 @@ describe('policies store', () => {
 			},
 		})
 
-		const { usePoliciesStore } = await import('../../store/policies')
+		const { usePoliciesStore } = await import('../../store/policies.ts')
 		const store = usePoliciesStore()
 		const policy = await store.clearUserPolicyForUser('user1', 'signature_flow')
 
@@ -395,7 +395,7 @@ it('saves a compound system policy through the compound endpoint', async () => {
 		},
 	})
 
-	const { usePoliciesStore } = await import('../../store/policies')
+	const { usePoliciesStore } = await import('../../store/policies.ts')
 	const store = usePoliciesStore()
 	const policies = await store.saveSystemPolicyCompound('signature_rejection', { rejection_enabled: true })
 
@@ -412,7 +412,7 @@ it('saves compound system allowChildOverride when provided', async () => {
 		data: { ocs: { data: { message: 'Settings saved', policies: {} } } },
 	})
 
-	const { usePoliciesStore } = await import('../../store/policies')
+	const { usePoliciesStore } = await import('../../store/policies.ts')
 	const store = usePoliciesStore()
 	await store.saveSystemPolicyCompound(
 		'signature_rejection',
@@ -451,7 +451,7 @@ it('saves a compound group policy through the compound endpoint', async () => {
 		},
 	})
 
-	const { usePoliciesStore } = await import('../../store/policies')
+	const { usePoliciesStore } = await import('../../store/policies.ts')
 	const store = usePoliciesStore()
 	const policies = await store.saveGroupPolicyCompound(
 		'finance',
@@ -493,7 +493,7 @@ it('saves a compound user preference without allowChildOverride', async () => {
 		},
 	})
 
-	const { usePoliciesStore } = await import('../../store/policies')
+	const { usePoliciesStore } = await import('../../store/policies.ts')
 	const store = usePoliciesStore()
 	const policies = await store.saveUserPreferenceCompound('signature_rejection', { rejection_comment_mode: 'required' })
 
@@ -524,7 +524,7 @@ it('saves a compound user policy for a target user through the admin endpoint', 
 		},
 	})
 
-	const { usePoliciesStore } = await import('../../store/policies')
+	const { usePoliciesStore } = await import('../../store/policies.ts')
 	const store = usePoliciesStore()
 	const policies = await store.saveUserPolicyForUserCompound(
 		'user1',
@@ -561,7 +561,7 @@ describe('canUseRequestOverride', () => {
 	})
 
 	it('denies request overrides when no policy state was provided', async () => {
-		const { usePoliciesStore } = await import('../../store/policies')
+		const { usePoliciesStore } = await import('../../store/policies.ts')
 		const store = usePoliciesStore()
 
 		expect(store.canUseRequestOverride('signature_flow')).toBe(false)
@@ -571,7 +571,7 @@ describe('canUseRequestOverride', () => {
 	it('denies request overrides when loading effective policies fails', async () => {
 		vi.mocked(axios.get).mockRejectedValueOnce(new Error('Network Error'))
 
-		const { usePoliciesStore } = await import('../../store/policies')
+		const { usePoliciesStore } = await import('../../store/policies.ts')
 		const store = usePoliciesStore()
 		await store.fetchEffectivePolicies()
 
@@ -586,7 +586,7 @@ describe('canUseRequestOverride', () => {
 	])('revokes a previously granted request override when %s', async (_label, failRefresh) => {
 		vi.mocked(loadState).mockReturnValueOnce({ policies: { signature_flow: loadedPolicy(true) } })
 
-		const { usePoliciesStore } = await import('../../store/policies')
+		const { usePoliciesStore } = await import('../../store/policies.ts')
 		const store = usePoliciesStore()
 		expect(store.canUseRequestOverride('signature_flow')).toBe(true)
 
@@ -601,7 +601,7 @@ describe('canUseRequestOverride', () => {
 	it('allows request overrides again after a later successful refresh', async () => {
 		vi.mocked(loadState).mockReturnValueOnce({ policies: { signature_flow: loadedPolicy(true) } })
 
-		const { usePoliciesStore } = await import('../../store/policies')
+		const { usePoliciesStore } = await import('../../store/policies.ts')
 		const store = usePoliciesStore()
 
 		vi.mocked(axios.get).mockRejectedValueOnce(new Error('Network Error'))
@@ -623,7 +623,7 @@ describe('canUseRequestOverride', () => {
 	])('denies request overrides when the loaded entry has a %s flag', async (_label, flag) => {
 		vi.mocked(loadState).mockReturnValueOnce({ policies: { signature_flow: loadedPolicy(flag) } })
 
-		const { usePoliciesStore } = await import('../../store/policies')
+		const { usePoliciesStore } = await import('../../store/policies.ts')
 		const store = usePoliciesStore()
 
 		expect(store.canUseRequestOverride('signature_flow')).toBe(false)
@@ -632,7 +632,7 @@ describe('canUseRequestOverride', () => {
 	it('denies request overrides when the backend explicitly disallows them', async () => {
 		vi.mocked(loadState).mockReturnValueOnce({ policies: { signature_flow: loadedPolicy(false) } })
 
-		const { usePoliciesStore } = await import('../../store/policies')
+		const { usePoliciesStore } = await import('../../store/policies.ts')
 		const store = usePoliciesStore()
 
 		expect(store.canUseRequestOverride('signature_flow')).toBe(false)
@@ -641,7 +641,7 @@ describe('canUseRequestOverride', () => {
 	it('allows request overrides only when the backend explicitly grants them', async () => {
 		vi.mocked(loadState).mockReturnValueOnce({ policies: { signature_flow: loadedPolicy(true) } })
 
-		const { usePoliciesStore } = await import('../../store/policies')
+		const { usePoliciesStore } = await import('../../store/policies.ts')
 		const store = usePoliciesStore()
 
 		expect(store.canUseRequestOverride('signature_flow')).toBe(true)

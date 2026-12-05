@@ -4,9 +4,9 @@
  */
 import { expect, test } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
-import { login } from '../support/nc-login'
-import { configureOpenSsl, setSystemPolicy } from '../support/nc-provisioning'
-import { getSmallValidPdfBuffer } from '../support/pdf-fixtures'
+import { login } from '../support/nc-login.ts'
+import { configureOpenSsl, setSystemPolicy } from '../support/nc-provisioning.ts'
+import { getSmallValidPdfBuffer } from '../support/pdf-fixtures.ts'
 
 const endpoint = './ocs/v2.php/apps/libresign/api/v1/sign/direct'
 if (process.env.PLAYWRIGHT_CHROME_BIN) {

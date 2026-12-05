@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
 	getSignatureTextUiDefaults,
 	useSignatureTextPolicy,
-} from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-text/useSignatureTextPolicy'
+} from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-text/useSignatureTextPolicy.ts'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 

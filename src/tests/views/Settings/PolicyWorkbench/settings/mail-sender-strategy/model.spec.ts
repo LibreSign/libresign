@@ -10,7 +10,7 @@ import {
 	MAIL_SENDER_STRATEGIES,
 	isMailSenderStrategy,
 	normalizeMailSenderStrategy,
-} from '../../../../../../views/Settings/PolicyWorkbench/settings/mail-sender-strategy/model'
+} from '../../../../../../views/Settings/PolicyWorkbench/settings/mail-sender-strategy/model.ts'
 
 describe('mail-sender-strategy model', () => {
 	it('exposes the supported strategies and defaults to the system mailer', () => {

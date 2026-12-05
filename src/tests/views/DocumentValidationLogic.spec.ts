@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import type { mount } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 
 vi.mock('@nextcloud/axios', () => ({

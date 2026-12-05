@@ -9,7 +9,7 @@ vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 import { mount } from '@vue/test-utils'
 import { t } from '@nextcloud/l10n'
 import IdentificationDocumentsRuleEditor from '../../../../../../views/Settings/PolicyWorkbench/settings/identification-documents/IdentificationDocumentsRuleEditor.vue'
-import type { IdentificationDocumentsPayload } from '../../../../../../views/Settings/PolicyWorkbench/settings/identification-documents/realDefinition'
+import type { IdentificationDocumentsPayload } from '../../../../../../views/Settings/PolicyWorkbench/settings/identification-documents/realDefinition.ts'
 
 const NcSelectStub = {
 	name: 'NcSelect',

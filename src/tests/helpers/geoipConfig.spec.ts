@@ -18,7 +18,7 @@ import {
 	geoIpStatusLabel,
 	geoIpStatusTone,
 	resolveGeoIpDatabaseStatus,
-} from '../../helpers/geoipConfig'
+} from '../../helpers/geoipConfig.ts'
 
 describe('geoipConfig', () => {
 	it('resolves every backend database status', () => {

@@ -31,8 +31,8 @@ import type { EffectivePolicyValue } from '../../../../../types/index'
 import {
 	normalizeSignerIpGeolocationValue,
 	resolveSignerIpGeolocationMode,
-	type SignerIpGeolocationMode,
 } from './model'
+import type { SignerIpGeolocationMode } from './model'
 
 defineOptions({
 	name: 'SignerIpGeolocationRuleEditor',
