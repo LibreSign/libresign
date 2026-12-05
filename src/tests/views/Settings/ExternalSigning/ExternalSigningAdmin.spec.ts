@@ -754,6 +754,7 @@ describe('ExternalSigningAdmin', () => {
 
 	it.each([
 		['the save', 404, undefined],
+		['the conflict check', 409, 404],
 	])('closes the form and reloads the list when the edited service was deleted elsewhere, found by %s', async (_step, saveStatus, checkStatus) => {
 		const deleted = {
 			id: 'af'.repeat(16), driverId: driver.id, name: 'Deleted elsewhere', configuration: {},

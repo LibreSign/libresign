@@ -378,6 +378,7 @@ async function onSaveConflict() {
 	} catch (error) {
 		operationError.value = administrationErrorMessage(error)
 		if (isStaleListError(error)) {
+			resetForm()
 			await load()
 		}
 		return
