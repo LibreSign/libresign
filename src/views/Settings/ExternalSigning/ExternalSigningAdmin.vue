@@ -76,13 +76,13 @@
 							</div>
 							<div class="external-signing-admin__actions">
 								<NcActions :aria-label="getActionsLabel(instance)">
-									<NcActionButton :close-after-click="true" :disabled="busy || formOpen" @click="edit(instance)">
+									<NcActionButton :close-after-click="true" :disabled="busy || formOpen || !isDriverInstalled(instance)" @click="edit(instance)">
 										<template #icon>
 											<NcIconSvgWrapper :path="mdiPencil" :size="20" />
 										</template>
 										{{ t('libresign', 'Edit') }}
 									</NcActionButton>
-									<NcActionButton :close-after-click="true" :disabled="busy || formOpen || (!instance.enabled && !isDriverAvailable(instance))" @click="toggle(instance)">
+									<NcActionButton :close-after-click="true" :disabled="busy || formOpen || !isDriverInstalled(instance) || (!instance.enabled && !isDriverAvailable(instance))" @click="toggle(instance)">
 										<template #icon>
 											<NcIconSvgWrapper :path="instance.enabled ? mdiPowerOff : mdiPower" :size="20" />
 										</template>
@@ -217,15 +217,22 @@ function getDriverOptionLabel(driver: ExternalSigningDriver): string {
 function driverById(id: string) {
 	return drivers.value.find(driver => driver.id === id)
 }
+function isDriverInstalled(instance: ExternalSigningInstance): boolean {
+	return Boolean(driverById(instance.driverId))
+}
 function isDriverAvailable(instance: ExternalSigningInstance): boolean {
 	return instance.driverAvailable ?? driverById(instance.driverId)?.available ?? false
 }
 function getDriverStatusLabel(instance: ExternalSigningInstance): string {
+	if (!isDriverInstalled(instance)) {
+		// TRANSLATORS The signing driver of this service was uninstalled; the server can only delete the service.
+		return t('libresign', 'Connector no longer installed. The service can only be removed.')
+	}
 	if (isDriverAvailable(instance)) {
 		// TRANSLATORS The installed signing driver can be used for signing.
 		return t('libresign', 'Connector installed')
 	}
-	// TRANSLATORS The installed signing driver is missing or not operational.
+	// TRANSLATORS The installed signing driver is not operational.
 	return t('libresign', 'Connector unavailable')
 }
 function getInstanceStatusLabel(instance: ExternalSigningInstance): string {
@@ -291,11 +298,7 @@ async function edit(instance: ExternalSigningInstance) {
 	operationSuccess.value = ''
 	try {
 		const detail = props.adapter.get ? await props.adapter.get(instance) : instance
-		if (current === editGeneration && dialogOpen.value && !driverById(detail.driverId)) {
-			// TRANSLATORS The signing service type of this service is no longer installed, so its settings cannot be changed.
-			operationError.value = t('libresign', 'This signing service cannot be edited because its type is no longer available.')
-			resetForm()
-		} else if (current === editGeneration && dialogOpen.value) {
+		if (current === editGeneration && dialogOpen.value) {
 			openForm(detail, current)
 		}
 	} catch (error) {

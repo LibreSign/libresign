@@ -541,23 +541,6 @@ describe('ExternalSigningAdmin', () => {
 		expect(wrapper.text()).not.toContain('Manage CSC connections')
 	})
 
-	it('explains why a service whose driver left the catalog cannot be edited', async () => {
-		const orphan = {
-			id: '3'.repeat(32), driverId: 'removed-v1', name: 'Orphan service', configuration: {},
-			enabled: false, configuredSecretFields: [], revision: 1, driverAvailable: false,
-		}
-		const wrapper = mountAdmin({ adapter: { ...adapter, list: async () => [orphan], get: async () => orphan } })
-		await flushPromises()
-		await wrapper.find('.external-signing-admin__footer button').trigger('click')
-		await flushPromises()
-		await openActionMenu(wrapper.findComponent({ name: 'NcActions' }))
-		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Edit')!.find('button').trigger('click')
-		await flushPromises()
-		expect(wrapper.findComponent(ExternalSigningIntegrationForm).exists()).toBe(false)
-		expect(document.body.querySelector('.external-signing-admin__dialog p[role="alert"]')?.textContent).toContain('cannot be edited')
-		expect([...document.body.querySelectorAll('button')].some(button => button.textContent?.includes('Add signing service'))).toBe(true)
-	})
-
 	it('cannot be dismissed while an operation is pending and opens again after closing', async () => {
 		const instance = {
 			id: '4'.repeat(32), driverId: driver.id, name: 'Pending service', configuration: {},
@@ -777,6 +760,26 @@ describe('ExternalSigningAdmin', () => {
 		expect(wrapper.findComponent(ExternalSigningIntegrationForm).exists()).toBe(false)
 		expect(wrapper.text()).toContain('This signing service is unavailable.')
 		expect(wrapper.text()).not.toContain('Deleted elsewhere')
+	})
+
+	it('only offers removal for a service whose type is no longer installed', async () => {
+		const orphan = {
+			id: 'b1'.repeat(16), driverId: 'removed-v1', name: 'Orphan service', configuration: {},
+			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: false,
+		}
+		const get = vi.fn()
+		const setEnabled = vi.fn()
+		const wrapper = mountAdmin({ adapter: { ...adapter, list: async () => [orphan], get, setEnabled } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		await openActionMenu(wrapper.findComponent({ name: 'NcActions' }))
+		const actions = wrapper.findAllComponents({ name: 'NcActionButton' })
+
+		expect(actions.find(action => action.text() === 'Edit')!.props('disabled')).toBe(true)
+		expect(actions.find(action => action.text() === 'Disable')!.props('disabled')).toBe(true)
+		expect(actions.find(action => action.text() === 'Remove')!.props('disabled')).toBe(false)
+		expect(wrapper.text()).toContain('Connector no longer installed. The service can only be removed.')
 	})
 
 	it('removes the actions while the list reloads after a save', async () => {
