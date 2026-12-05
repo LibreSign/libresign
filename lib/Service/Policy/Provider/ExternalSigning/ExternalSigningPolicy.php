@@ -16,13 +16,6 @@ use OCA\Libresign\Service\Policy\Model\PolicySpec;
 use OCA\Libresign\Service\Policy\Provider\Helper\DelegationLayerHelper;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
-/**
- * Account and group policy for whether external signing is permitted.
- *
- * A configured CSC connection is never proof of signer authorization.
- * Actual signing still requires request access, an enabled integration and
- * provider-specific consent checks on the server.
- */
 final class ExternalSigningPolicy implements IPolicyDefinitionProvider {
 	public const KEY = 'external_signing_enabled';
 
