@@ -344,12 +344,14 @@ async function saveDraft(draft: ExternalSigningDraft): Promise<ExternalSigningIn
 }
 async function onSaveConflict() {
 	const conflicted = selectedInstance.value
-	await load()
-	if (!conflicted || !dialogOpen.value) {
+	busy.value = true
+	const reloaded = await load()
+	busy.value = false
+	if (!reloaded || !conflicted || !dialogOpen.value) {
 		return
 	}
 	await edit(conflicted)
-	if (!operationError.value) {
+	if (!operationError.value && selectedInstance.value !== conflicted) {
 		// TRANSLATORS Another administrator changed the signing service while it was being edited; the form now shows their version.
 		operationError.value = t('libresign', 'Another administrator changed this service. The latest version was loaded. Review it and save again.')
 	}
