@@ -18,6 +18,7 @@ use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class ExternalSigningPolicy implements IPolicyDefinitionProvider {
 	public const KEY = 'external_signing_enabled';
+	public const SYSTEM_APP_CONFIG_KEY = self::KEY;
 
 	#[\Override]
 	public function keys(): array {
@@ -38,7 +39,7 @@ final class ExternalSigningPolicy implements IPolicyDefinitionProvider {
 						default => $value,
 					};
 				},
-				appConfigKey: 'policy.external_signing_enabled.system',
+				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
 				supportsRequestOverride: false,
 				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 				supportsUserPreference: false,

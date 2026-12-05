@@ -22,6 +22,12 @@ final class ExternalSigningPolicyTest extends TestCase {
 		self::assertSame(ExternalSigningPolicy::class, PolicyProviders::BY_KEY[ExternalSigningPolicy::KEY]);
 	}
 
+	public function testStoresTheSystemValueUnderThePolicyKeyLikeOtherProviders(): void {
+		$definition = (new ExternalSigningPolicy())->get(ExternalSigningPolicy::KEY);
+		self::assertSame(ExternalSigningPolicy::KEY, ExternalSigningPolicy::SYSTEM_APP_CONFIG_KEY);
+		self::assertSame(ExternalSigningPolicy::SYSTEM_APP_CONFIG_KEY, $definition->getAppConfigKey());
+	}
+
 	public function testUsesDefaultDenyAcrossAllStandardScopes(): void {
 		$definition = (new ExternalSigningPolicy())->get(ExternalSigningPolicy::KEY);
 		self::assertFalse($definition->defaultSystemValue());
