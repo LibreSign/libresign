@@ -101,9 +101,7 @@ vi.mock('@nextcloud/vue/components/NcDialog', () => ({
 	default: { name: 'NcDialog', template: '<div class="dialog-stub"><slot /><slot name="actions" /></div>' },
 }))
 vi.mock('@nextcloud/vue/components/NcTextArea', () => ({
-	default: { name: 'NcTextArea', props: ['modelValue'], emits: ['update:modelValue'],
-		template: '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
-	},
+	default: { name: 'NcTextArea', props: ['modelValue'], emits: ['update:modelValue'], template: '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />' },
 }))
 vi.mock('@nextcloud/vue/components/NcButton', () => ({
 	default: { name: 'NcButton', template: '<button @click="$emit(\'click\')"><slot /></button>', emits: ['click'] },
@@ -300,7 +298,7 @@ describe('IdDocsValidation.vue', () => {
 		const wrapper = createWrapper()
 		await flushPromises()
 
-		const actionLabels = wrapper.findAll('.nc-action-button-stub').map(action => action.text().trim())
+		const actionLabels = wrapper.findAll('.nc-action-button-stub').map((action) => action.text().trim())
 		expect(actionLabels).toContain('Review and approve')
 		expect(actionLabels).not.toContain('Sign')
 		expect(wrapper.text()).toContain('Approved')
@@ -325,7 +323,7 @@ describe('IdDocsValidation.vue', () => {
 		expect(row.text()).toContain('waiting for approval')
 		expect(row.text()).not.toContain('Partially signed')
 		const approveAction = row.findAll('.nc-action-button-stub')
-			.find(action => action.text().trim() === 'Review and approve')
+			.find((action) => action.text().trim() === 'Review and approve')
 		expect(approveAction).toBeDefined()
 		await approveAction!.trigger('click')
 		expect(routerPushMock).toHaveBeenCalledWith({
@@ -351,7 +349,7 @@ describe('IdDocsValidation.vue', () => {
 		expect(wrapper.find('tbody tr').text()).toContain('Expired document')
 		expect(wrapper.vm.filteredDocuments).toEqual([rejectedDoc])
 		expect(wrapper.text()).toContain('Expired document')
-		expect(wrapper.find('tbody tr').findAll('button').map(button => button.text().trim())).not.toContain('Reject')
+		expect(wrapper.find('tbody tr').findAll('button').map((button) => button.text().trim())).not.toContain('Reject')
 
 		wrapper.vm.setStatusFilter('pending', true)
 		expect(wrapper.vm.filteredDocuments).toEqual([pendingDoc])
@@ -375,7 +373,7 @@ describe('IdDocsValidation.vue', () => {
 		wrapper.vm.setStatusFilter('rejected', true)
 		await wrapper.vm.$nextTick()
 		expect(wrapper.findAll('tbody tr')).toHaveLength(0)
-		const loadMore = wrapper.findAll('button').find(button => button.text().trim() === 'Load more')
+		const loadMore = wrapper.findAll('button').find((button) => button.text().trim() === 'Load more')
 		expect(loadMore).toBeDefined()
 		await loadMore!.trigger('click')
 		await flushPromises()
@@ -384,7 +382,7 @@ describe('IdDocsValidation.vue', () => {
 		})
 		expect(wrapper.findAll('tbody tr')).toHaveLength(1)
 		expect(wrapper.find('tbody tr').text()).toContain('Expired document')
-		expect(wrapper.findAll('button').some(button => button.text().trim() === 'Load more')).toBe(false)
+		expect(wrapper.findAll('button').some((button) => button.text().trim() === 'Load more')).toBe(false)
 		wrapper.unmount()
 	})
 
@@ -393,7 +391,7 @@ describe('IdDocsValidation.vue', () => {
 			...pendingDoc,
 			file: { ...pendingDoc.file, uuid: `original-${index}` },
 		}))
-		const sortedPage = firstPage.map(doc => ({ ...doc, file: { ...doc.file, uuid: `sorted-${doc.file.uuid}` } }))
+		const sortedPage = firstPage.map((doc) => ({ ...doc, file: { ...doc.file, uuid: `sorted-${doc.file.uuid}` } }))
 		const lastPage = [signedDoc]
 		const expected = [...sortedPage, ...lastPage]
 		const response = (data: IdDocEntry[]) => ({ data: { ocs: { data: { data, pagination: { total: 51 } } } } })
@@ -407,7 +405,7 @@ describe('IdDocsValidation.vue', () => {
 			.mockResolvedValueOnce(response(lastPage))
 		const wrapper = createWrapper()
 		await flushPromises()
-		const loadMore = () => wrapper.findAll('button').find(button => button.text().trim() === 'Load more')!
+		const loadMore = () => wrapper.findAll('button').find((button) => button.text().trim() === 'Load more')!
 		await loadMore().trigger('click')
 		wrapper.vm.sortColumn('owner')
 		await flushPromises()
@@ -456,7 +454,7 @@ describe('IdDocsValidation.vue', () => {
 		expect(rejectedRow.find('.rejection-reviewer').text()).toBe('Rejected by reviewer-17')
 		expect(rejectedRow.find('.rejection-timestamp').text()).toBe(new Date('2026-11-10T10:00:00Z').toLocaleString())
 		expect(rejectedRow.text()).toContain('The identification document has expired')
-		expect(rejectedRow.findAll('.nc-action-button-stub').map(button => button.text().trim()))
+		expect(rejectedRow.findAll('.nc-action-button-stub').map((button) => button.text().trim()))
 			.not.toContain('Review and approve')
 	})
 

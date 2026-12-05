@@ -476,10 +476,10 @@ describe('TextInput.vue - Text Signature Component', () => {
 	it('waits for the intended font and never exports a stale signature', async () => {
 		let finishFirstLoad!: (faces: FontFace[]) => void
 		let finishSecondLoad!: (faces: FontFace[]) => void
-		const firstLoad = new Promise<FontFace[]>(resolve => {
+		const firstLoad = new Promise<FontFace[]>((resolve) => {
 			finishFirstLoad = resolve
 		})
-		const secondLoad = new Promise<FontFace[]>(resolve => {
+		const secondLoad = new Promise<FontFace[]>((resolve) => {
 			finishSecondLoad = resolve
 		})
 		const load = vi.fn().mockReturnValueOnce(firstLoad).mockReturnValueOnce(secondLoad)
