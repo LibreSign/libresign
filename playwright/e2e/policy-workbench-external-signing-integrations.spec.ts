@@ -51,17 +51,25 @@ let originalExperimentalFeatures: string | null
 let originalExternalSigningPolicy: SystemPolicySnapshot
 
 async function listIntegrations(): Promise<IntegrationSummary[]> {
-	const response = await adminRequest.get(integrationsPath, { params: { pageSize: 200 } })
-	if (response.status() !== 200) {
-		return []
+	const integrations: IntegrationSummary[] = []
+	let cursor = 0
+	for (;;) {
+		const response = await adminRequest.get(integrationsPath, { params: { afterId: cursor, pageSize: 200 } })
+		expect(response.status(), 'listing external signing integrations').toBe(200)
+		const page = (await response.json()).ocs.data as { items: IntegrationSummary[], nextCursor: number | null }
+		integrations.push(...page.items)
+		if (page.nextCursor === null) {
+			return integrations
+		}
+		cursor = page.nextCursor
 	}
-	return (await response.json()).ocs.data.items as IntegrationSummary[]
 }
 
 async function removeIntegrationsCreatedByThisRun(): Promise<void> {
 	for (const integration of await listIntegrations()) {
 		if (integration.name.endsWith(runId)) {
-			await adminRequest.delete(`${integrationsPath}/${integration.id}`, { params: { revision: integration.revision } })
+			const deletion = await adminRequest.delete(`${integrationsPath}/${integration.id}`, { params: { revision: integration.revision } })
+			expect(deletion.status(), `removing ${integration.name}`).toBe(200)
 		}
 	}
 }
