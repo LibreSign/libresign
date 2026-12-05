@@ -54,6 +54,9 @@
 					{{ t('libresign', 'Loading signing services…') }}
 				</p>
 				<div v-else-if="loadError">
+					<p v-if="changeSavedBeforeReloadFailed" role="status">
+						{{ savedButNotRefreshedMessage }}
+					</p>
 					<p role="alert">
 						{{ loadErrorMessage }}
 					</p>
@@ -187,6 +190,9 @@ const instances = ref<ExternalSigningInstance[]>([])
 const loading = ref(false)
 const loadError = ref(false)
 const loadErrorMessage = ref('')
+const changeSavedBeforeReloadFailed = ref(false)
+// TRANSLATORS The mutation succeeded but the refreshed list could not be retrieved; the reason is shown below.
+const savedButNotRefreshedMessage = t('libresign', 'The change was saved, but the service list could not be refreshed.')
 const busy = ref(false)
 const operationError = ref('')
 const operationSuccess = ref('')
@@ -312,6 +318,7 @@ async function load(): Promise<boolean> {
 	loading.value = true
 	loadError.value = false
 	loadErrorMessage.value = ''
+	changeSavedBeforeReloadFailed.value = false
 	try {
 		const result = await props.adapter.list()
 		if (current !== loadGeneration || !dialogOpen.value) {
@@ -335,8 +342,7 @@ function handleReloadResult(reloaded: boolean, savedMessage: string) {
 	if (reloaded) {
 		operationSuccess.value = savedMessage
 	} else if (dialogOpen.value) {
-		// TRANSLATORS The mutation succeeded but the refreshed list could not be retrieved.
-		loadErrorMessage.value = t('libresign', 'The change was saved, but the service list could not be refreshed. Try again.')
+		changeSavedBeforeReloadFailed.value = true
 	}
 }
 function isStaleListError(error: unknown): boolean {

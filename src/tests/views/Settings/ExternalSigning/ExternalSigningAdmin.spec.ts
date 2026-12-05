@@ -733,6 +733,25 @@ describe('ExternalSigningAdmin', () => {
 		expect(remove).toHaveBeenCalledWith(expect.objectContaining({ id: target.id, revision: 2 }))
 	})
 
+	it('keeps the reason when the list cannot be refreshed after a change was saved', async () => {
+		const target = {
+			id: 'ae'.repeat(16), driverId: driver.id, name: 'Refreshed service', configuration: {},
+			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: true,
+		}
+		const list = vi.fn().mockResolvedValueOnce([target]).mockRejectedValue(new ExternalSigningAdminError(403))
+		const setEnabled = vi.fn().mockResolvedValue({ ...target, enabled: false, revision: 2 })
+		const wrapper = mountAdmin({ adapter: { ...adapter, list, setEnabled } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		await openActionMenu(wrapper.findComponent({ name: 'NcActions' }))
+		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Disable')!.find('button').trigger('click')
+		await flushPromises()
+
+		expect(wrapper.text()).toContain('The change was saved, but the service list could not be refreshed.')
+		expect(wrapper.text()).toContain('You do not have permission to manage signing services.')
+	})
+
 	it('removes the actions while the list reloads after a save', async () => {
 		const saved = {
 			id: '2'.repeat(32), driverId: driver.id, name: 'Saved service', configuration: {},
