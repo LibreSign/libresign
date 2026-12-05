@@ -10,7 +10,7 @@ import {
 	normalizeFileForVisibleElements,
 	normalizeVisibleElementList,
 	normalizeVisibleElementRecord,
-} from '../../services/signingDocumentAdapter'
+} from '../../services/signingDocumentAdapter.ts'
 
 describe('signingDocumentAdapter', () => {
 	it('normalizes visible element ids and coordinate numbers', () => {

@@ -1,0 +1,111 @@
+# SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+name: StrykerJs
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stryker-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  stryker:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read package.json node and npm engines version
+        uses: nextcloud-libraries/parse-package-engines-action@39fcc545a815c353dd0a3fd8fd2ef6e59fd02b92 # v0.2.0
+        id: versions
+
+      - name: Set up node ${{ steps.versions.outputs.node-version }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ steps.versions.outputs.node-version || '^24' }}
+
+      - name: Set up npm ${{ steps.versions.outputs.package-manager-version }}
+        env:
+          NPM_VERSION: ${{ steps.versions.outputs.package-manager-name == 'npm' && steps.versions.outputs.package-manager-version || '^11.3' }}
+        run: npm i -g "npm@${NPM_VERSION}"
+
+      - name: Install dependencies
+        env:
+          CYPRESS_INSTALL_BINARY: 0
+        run: npm ci
+
+      - name: Run mutation tests
+        run: |
+          echo "STRYKER_START=$(date +%s)" >> "$GITHUB_ENV"
+          npm run test:mutation
+          echo "STRYKER_END=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Upload mutation reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stryker-report
+          path: |
+            reports/mutation/mutation.html
+            reports/mutation/mutation.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Summarize mutation run
+        if: always()
+        env:
+          REPORT: reports/mutation/mutation.json
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          if [ ! -f "$REPORT" ]; then
+            echo "::error::Mutation JSON report not found at $REPORT"
+            exit 1
+          fi
+
+          count() {
+            jq --arg s "$1" '[.files[].mutants[] | select(.status == $s)] | length' "$REPORT"
+          }
+
+          killed=$(count Killed)
+          survived=$(count Survived)
+          no_cov=$(count NoCoverage)
+          timeout=$(count Timeout)
+          runtime_err=$(count RuntimeError)
+          compile_err=$(count CompileError)
+          ignored=$(count Ignored)
+          total=$(jq '[.files[].mutants[]] | length' "$REPORT")
+          timeout_error=$((timeout + runtime_err + compile_err))
+
+          detected=$((killed + timeout))
+          valid=$((detected + survived + no_cov))
+          score=$(awk -v d="$detected" -v v="$valid" 'BEGIN { if (v > 0) printf "%.2f", d * 100 / v; else print "n/a" }')
+          elapsed=$(( STRYKER_END - STRYKER_START ))
+          stryker_version=$(npm ls @stryker-mutator/core --depth=0 --json | jq -r '.dependencies["@stryker-mutator/core"].version')
+
+          {
+            echo "### StrykerJS run"
+            echo ""
+            echo "| Metric | Value |"
+            echo "| --- | --- |"
+            echo "| Runtime (s) | ${elapsed} |"
+            echo "| Generated mutants | ${total} |"
+            echo "| Killed | ${killed} |"
+            echo "| Survived | ${survived} |"
+            echo "| No coverage | ${no_cov} |"
+            echo "| Timeout/error mutants | ${timeout_error} |"
+            echo "| Timeout | ${timeout} |"
+            echo "| Runtime errors | ${runtime_err} |"
+            echo "| Compile errors | ${compile_err} |"
+            echo "| Ignored | ${ignored} |"
+            echo "| Mutation score (%) | ${score} |"
+            echo "| StrykerJS | ${stryker_version} |"
+            echo "| Node | $(node --version) |"
+            echo "| Commit | ${COMMIT_SHA} |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"

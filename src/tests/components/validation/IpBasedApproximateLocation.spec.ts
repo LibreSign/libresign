@@ -8,7 +8,7 @@ import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 
 import IpBasedApproximateLocation from '../../../components/validation/IpBasedApproximateLocation.vue'
-import type { SignerIpGeolocationEvidence } from '../../../helpers/signerIpGeolocation'
+import type { SignerIpGeolocationEvidence } from '../../../helpers/signerIpGeolocation.ts'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 

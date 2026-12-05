@@ -8,8 +8,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createL10nMock } from '../../../../../testHelpers/l10n.js'
 import ValidationAccessRuleEditor from '../../../../../../views/Settings/PolicyWorkbench/settings/validation-access/ValidationAccessRuleEditor.vue'
-import { getObserverPrivateValidationWarningMessage } from '../../../../../../views/Settings/PolicyWorkbench/settings/observerValidationAccessConflict'
-import { validationAccessRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/validation-access/realDefinition'
+import { getObserverPrivateValidationWarningMessage } from '../../../../../../views/Settings/PolicyWorkbench/settings/observerValidationAccessConflict.ts'
+import { validationAccessRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/validation-access/realDefinition.ts'
 
 vi.mock('@nextcloud/l10n', () => createL10nMock())
 

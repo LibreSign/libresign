@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
-import type { SignerSummaryRecord } from '../../../types/index'
+import type { SignerSummaryRecord } from '../../../types/index.ts'
 
 import SignerMenu from '../../../components/PdfEditor/SignerMenu.vue'
 

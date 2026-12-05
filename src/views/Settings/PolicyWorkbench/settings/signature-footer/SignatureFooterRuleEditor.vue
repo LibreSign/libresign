@@ -156,8 +156,8 @@ import type { EffectivePolicyValue } from '../../../../../types/index'
 import {
 	normalizeSignatureFooterPolicyConfig,
 	serializeSignatureFooterPolicyConfig,
-	type SignatureFooterPolicyConfig,
 } from './model'
+import type { SignatureFooterPolicyConfig } from './model'
 
 defineOptions({
 	name: 'SignatureFooterRuleEditor',

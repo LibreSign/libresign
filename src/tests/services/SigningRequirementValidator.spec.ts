@@ -4,8 +4,8 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { SigningRequirementValidator } from '../../services/SigningRequirementValidator'
-import { ACTION_CODES } from '../../helpers/ActionMapping'
+import { SigningRequirementValidator } from '../../services/SigningRequirementValidator.ts'
+import { ACTION_CODES } from '../../helpers/ActionMapping.ts'
 
 describe('SigningRequirementValidator', () => {
 	type SigningMethodsStoreOverrides = Partial<{

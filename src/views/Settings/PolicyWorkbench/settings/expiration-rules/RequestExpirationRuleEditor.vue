@@ -77,9 +77,8 @@ import {
 	durationToSeconds,
 	normalizeRequestExpirationDraftValue,
 	secondsToDuration,
-	type RequestExpirationDraftValue,
-	type TimeUnit,
 } from './model'
+import type { RequestExpirationDraftValue, TimeUnit } from './model'
 
 defineOptions({
 	name: 'RequestExpirationRuleEditor',

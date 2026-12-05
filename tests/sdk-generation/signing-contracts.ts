@@ -7,7 +7,7 @@ import type {
   SignFileSignBySignerUuidRequest,
   SignatureElementsCreateSignatureElementRequest,
   SignatureElementsPatchSignatureElementRequest,
-} from '../../build/sdk-generation/typescript/api'
+} from '../../build/sdk-generation/typescript/api.js'
 
 const sign: SignFileSignByFileIdRequest = {
   method: 'clickToSign',
