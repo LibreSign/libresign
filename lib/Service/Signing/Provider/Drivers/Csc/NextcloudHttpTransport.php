@@ -18,11 +18,6 @@ use OCP\Http\Client\IResponse;
 use OCP\IConfig;
 use Psr\Http\Message\StreamInterface;
 
-/**
- * Thin adaptation of Nextcloud's SSRF-aware HTTP client to SignerPHP's
- * existing HTTP contract. Bound decoded response bytes at the HTTP sink and
- * normalize the upstream empty parameter object. Never retry or redirect.
- */
 final class NextcloudHttpTransport implements HttpClientInterface {
 	private const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
 
@@ -46,8 +41,6 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 		$this->assertSafeRequest($method, $timeoutSeconds, $followRedirects);
 		$httpHeaders = self::parseHeaders($headers);
 		$client = $this->clientService->newClient();
-		// CSC request parameters are JSON objects, including the empty info
-		// request encoded as [] by the pinned SignerPHP version.
 		$body = $body === '[]' ? '{}' : $body;
 		$stream = Utils::streamFor();
 		$limit = $this->maxResponseBytes;
@@ -57,8 +50,6 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 			'write' => static function (string $chunk) use ($stream, $limit, &$written, &$overflow): int {
 				if (strlen($chunk) > $limit - $written) {
 					$overflow = true;
-					// A short write aborts cURL, including chunked or decoded
-					// compressed responses, without buffering the excess.
 					return 0;
 				}
 				$count = $stream->write($chunk);
@@ -81,7 +72,6 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 		if (strtoupper($method) !== 'POST' || $followRedirects || $timeoutSeconds < 1) {
 			throw new \InvalidArgumentException('CSC transport only supports non-redirecting POST requests.');
 		}
-		// The global settings can override request-level SSRF restrictions.
 		if ($this->systemConfig->getSystemValueBool('allow_local_remote_servers', false)
 			|| !$this->systemConfig->getSystemValueBool('dns_pinning', true)) {
 			throw new \LogicException('CSC transport requires local-address blocking and DNS pinning.');
@@ -123,7 +113,6 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 			try {
 				return $client->getResponseFromThrowable($e);
 			} catch (\Throwable) {
-				// No raw transport diagnostics may escape with credentials.
 				return null;
 			}
 		}
