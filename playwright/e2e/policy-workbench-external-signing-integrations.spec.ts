@@ -119,17 +119,23 @@ test.beforeAll(async () => {
 })
 
 test.afterAll(async () => {
-	await setAppConfig(adminRequest, 'libresign', 'experimental_features', '1')
-	await removeIntegrationsCreatedByThisRun()
-	await restoreSystemPolicySnapshot(adminRequest, 'external_signing_enabled', originalExternalSigningPolicy)
-	await deleteUser(adminRequest, groupAdminUser, adminUser, adminPassword).catch(() => {})
-	await deleteGroup(adminRequest, groupId, adminUser, adminPassword).catch(() => {})
-	if (originalExperimentalFeatures === null || originalExperimentalFeatures === '') {
-		await deleteAppConfig(adminRequest, 'libresign', 'experimental_features')
-	} else {
-		await setAppConfig(adminRequest, 'libresign', 'experimental_features', originalExperimentalFeatures)
+	try {
+		await setAppConfig(adminRequest, 'libresign', 'experimental_features', '1')
+		await removeIntegrationsCreatedByThisRun()
+	} finally {
+		try {
+			await restoreSystemPolicySnapshot(adminRequest, 'external_signing_enabled', originalExternalSigningPolicy)
+		} finally {
+			await deleteUser(adminRequest, groupAdminUser, adminUser, adminPassword).catch(() => {})
+			await deleteGroup(adminRequest, groupId, adminUser, adminPassword).catch(() => {})
+			if (originalExperimentalFeatures === null || originalExperimentalFeatures === '') {
+				await deleteAppConfig(adminRequest, 'libresign', 'experimental_features')
+			} else {
+				await setAppConfig(adminRequest, 'libresign', 'experimental_features', originalExperimentalFeatures)
+			}
+			await adminRequest.dispose()
+		}
 	}
-	await adminRequest.dispose()
 })
 
 test('external signing administration stays hidden while experimental features are off', async ({ page }) => {
