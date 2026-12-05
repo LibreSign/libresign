@@ -68,7 +68,7 @@ export function validateExternalSigningDraft(driver: ExternalSigningDriver, draf
 		}
 		if (field.secret && value && !value.trim()) {
 			errors[field.key] = 'blank'
-		} else if (field.secret && value && value.length > 8192) {
+		} else if (field.secret && value && new TextEncoder().encode(value).length > 8192) {
 			errors[field.key] = 'invalid'
 		}
 		if (value && field.type === 'url') {
@@ -79,10 +79,11 @@ export function validateExternalSigningDraft(driver: ExternalSigningDriver, draf
 					|| host.includes('[') || host.includes(']')
 					|| /^[0-9.]+$/.test(host)
 					|| /\.(local|localhost|internal)$/.test(host)
+					|| /(?:^|\.)0x[0-9a-f]+(?:\.|$)/.test(host)
 					|| host.split('.').some(label => !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label))
 				if ((field.validation.schemes?.length && !field.validation.schemes.includes(url.protocol.slice(0, -1)))
 					|| (!field.validation.allowUserInfo && (url.username || url.password))
-					|| value.length > 2048 || Array.from(value).some(char => char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127)
+					|| value.length > 2048 || /[^\x21-\x7e]/.test(value)
 					|| /[?#]/.test(value) || unsafeHost) {
 					errors[field.key] = 'invalid'
 				}

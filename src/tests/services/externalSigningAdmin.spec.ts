@@ -37,6 +37,8 @@ describe('external signing administration: driver metadata and synthetic instanc
 		'https://csc.example.org/api?token=visible',
 		'https://csc.example.org/api#fragment',
 		'https://csc.example.org/api?',
+		'https://exámple.org/api',
+		'https://0x1f.example.org/api',
 		'https://csc.example.org/api#',
 		'https://csc.example.org/contains space',
 		'https://csc.example.org/' + 'a'.repeat(2050),
@@ -50,6 +52,11 @@ describe('external signing administration: driver metadata and synthetic instanc
 
 	it('rejects oversized secret replacement without exposing its value', () => {
 		expect(validateExternalSigningDraft(driver, draft({ secretReplacements: { accessToken: 'x'.repeat(8193) } }))).toEqual({ accessToken: 'invalid' })
+	})
+
+	it('measures the secret limit in bytes, as the server does', () => {
+		expect(validateExternalSigningDraft(driver, draft({ secretReplacements: { accessToken: 'é'.repeat(4100) } }))).toEqual({ accessToken: 'invalid' })
+		expect(validateExternalSigningDraft(driver, draft({ secretReplacements: { accessToken: 'é'.repeat(4096) } }))).toEqual({})
 	})
 
 	it.each([
