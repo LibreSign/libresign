@@ -11,6 +11,7 @@ namespace OCA\Libresign\Controller;
 use InvalidArgumentException;
 use OCA\Files_Sharing\SharedStorage;
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Controller\Attribute\RequestFile;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
@@ -177,6 +178,7 @@ class FileController extends AEnvironmentAwareOCSController {
 	#[NoCSRFRequired]
 	#[PublicPage]
 	#[OpenAPI(tags: ['verification'])]
+	#[RequestFile('file', required: true)]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/file/validate/', requirements: ['apiVersion' => '(v1)'])]
 	public function validateBinary(): DataResponse {
 		try {
@@ -571,15 +573,9 @@ class FileController extends AEnvironmentAwareOCSController {
 	 * Send a file
 	 *
 	 * Send a new file to Nextcloud and return the fileId used to create a signature request.
-	 * File references can be sent as JSON using 'file' (single) or 'files' (list).
-	 * Binary files use multipart/form-data: 'file' for one file, 'files[]' for several;
-	 * the legacy 'file[]' field is also accepted. Do not combine these input forms.
-	 * Multipart clients can send optional expectedFilesCount to reject incomplete batches.
-	 *
-	 * **Note on multiple file uploads:**
-	 * PHP has a limit on the number of files that can be uploaded in a single request (max_file_uploads directive, default 20).
-	 * When uploading many files (more than 20), consider uploading them sequentially in multiple requests
-	 * or use individual file uploads like the Files app does.
+	 * File references are sent as JSON using 'file' (single) or 'files' (list).
+	 * To send binary files use the multipart/form-data endpoint "Upload files". This route
+	 * still accepts multipart requests for existing clients, but they are not part of its contract.
 	 *
 	 * @param LibresignNewFile $file File to save
 	 * @param string $name The name of file to sign
@@ -601,6 +597,52 @@ class FileController extends AEnvironmentAwareOCSController {
 		array $settings = [],
 		array $files = [],
 	): DataResponse {
+		return $this->saveFromRequest($file, $name, $settings, $files);
+	}
+
+	/**
+	 * Upload files
+	 *
+	 * Send binary files to Nextcloud and return the fileId used to create a signature request.
+	 * Use multipart/form-data: 'file' for one file, 'files[]' for several; the legacy 'file[]'
+	 * field is also accepted. Do not combine these input forms.
+	 * Send expectedFilesCount to reject incomplete batches.
+	 *
+	 * **Note on multiple file uploads:**
+	 * PHP has a limit on the number of files that can be uploaded in a single request (max_file_uploads directive, default 20).
+	 * When uploading many files (more than 20), consider uploading them sequentially in multiple requests
+	 * or use individual file uploads like the Files app does.
+	 *
+	 * @param string $name The name of file to sign
+	 * @param LibresignFolderSettings $settings Settings to define how and where the file should be stored
+	 * @param string|null $expectedFilesCount Number of files the client sent
+	 * @return DataResponse<Http::STATUS_OK, LibresignDetailedFileResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>
+	 *
+	 * 200: OK
+	 * 422: Failed to save data
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[RequireManager]
+	#[OpenAPI(tags: ['documents'])]
+	#[RequestFile('file', indirect: true)]
+	#[RequestFile('files', fieldName: 'files[]', multiple: true, indirect: true)]
+	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/file/upload', requirements: ['apiVersion' => '(v1)'])]
+	public function upload(
+		string $name = '',
+		array $settings = [],
+		?string $expectedFilesCount = null,
+	): DataResponse {
+		return $this->saveFromRequest([], $name, $settings, []);
+	}
+
+	/**
+	 * @param array<string, mixed> $file
+	 * @param array<string, mixed> $settings
+	 * @param array<int, mixed> $files
+	 * @return DataResponse<Http::STATUS_OK, LibresignDetailedFileResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>
+	 */
+	private function saveFromRequest(array $file, string $name, array $settings, array $files): DataResponse {
 		try {
 			$this->signingRequestValidator->canRequestSign($this->userSession->getUser());
 
@@ -630,6 +672,7 @@ class FileController extends AEnvironmentAwareOCSController {
 	 * Multipart clients can send optional expectedFilesCount to reject incomplete batches.
 	 *
 	 * @param string $uuid The UUID of the envelope
+	 * @param string|null $expectedFilesCount Number of files the client sent
 	 * @return DataResponse<Http::STATUS_OK, LibresignDetailedFileResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_NOT_FOUND, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: Files added successfully
@@ -641,8 +684,9 @@ class FileController extends AEnvironmentAwareOCSController {
 	#[NoCSRFRequired]
 	#[RequireManager]
 	#[OpenAPI(tags: ['documents'])]
+	#[RequestFile('files', fieldName: 'files[]', multiple: true, required: true)]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/file/{uuid}/add-file', requirements: ['apiVersion' => '(v1)'])]
-	public function addFileToEnvelope(string $uuid): DataResponse {
+	public function addFileToEnvelope(string $uuid, ?string $expectedFilesCount = null): DataResponse {
 		try {
 			$this->signingRequestValidator->canRequestSign($this->userSession->getUser());
 

@@ -1,0 +1,14 @@
+{
+	"patches": {
+		"nextcloud/openapi-extractor": [
+			{
+				"description": "Map array<string, mixed> to unrestricted objects and keep schema keywords outside $ref",
+				"url": "../../.patches/openapi-extractor-mixed-object.diff"
+			},
+			{
+				"description": "Describe uploaded files with the RequestFile attribute (nextcloud/openapi-extractor#405)",
+				"url": "../../.patches/openapi-extractor-request-file.diff"
+			}
+		]
+	}
+}

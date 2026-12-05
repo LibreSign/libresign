@@ -330,10 +330,30 @@ export type paths = {
         put?: never;
         /**
          * Send a file
-         * @description Send a new file to Nextcloud and return the fileId used to create a signature request. File references can be sent as JSON using 'file' (single) or 'files' (list). Binary files use multipart/form-data: 'file' for one file, 'files[]' for several; the legacy 'file[]' field is also accepted. Do not combine these input forms. Multipart clients can send optional expectedFilesCount to reject incomplete batches.
-         *     **Note on multiple file uploads:** PHP has a limit on the number of files that can be uploaded in a single request (max_file_uploads directive, default 20). When uploading many files (more than 20), consider uploading them sequentially in multiple requests or use individual file uploads like the Files app does.
+         * @description Send a new file to Nextcloud and return the fileId used to create a signature request. File references are sent as JSON using 'file' (single) or 'files' (list). To send binary files use the multipart/form-data endpoint "Upload files". This route still accepts multipart requests for existing clients, but they are not part of its contract.
          */
         post: operations["file-save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ocs/v2.php/apps/libresign/api/{apiVersion}/file/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload files
+         * @description Send binary files to Nextcloud and return the fileId used to create a signature request. Use multipart/form-data: 'file' for one file, 'files[]' for several; the legacy 'file[]' field is also accepted. Do not combine these input forms. Send expectedFilesCount to reject incomplete batches.
+         *     **Note on multiple file uploads:** PHP has a limit on the number of files that can be uploaded in a single request (max_file_uploads directive, default 20). When uploading many files (more than 20), consider uploading them sequentially in multiple requests or use individual file uploads like the Files app does.
+         */
+        post: operations["file-upload"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1286,7 +1306,7 @@ export type components = {
             everyoneCount: number;
         };
         EffectivePolicyValue: (boolean | number | string | {
-            [key: string]: Record<string, never>;
+            [key: string]: unknown;
         }) | null;
         ErrorItem: {
             message: string;
@@ -1939,7 +1959,7 @@ export type components = {
             };
         };
         UserConfigValue: string | boolean | number | Record<string, never>[] | {
-            [key: string]: Record<string, never>;
+            [key: string]: unknown;
         };
         UserElement: {
             /** Format: int64 */
@@ -2460,7 +2480,14 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
         responses: {
             /** @description Certificate saved with success */
             202: {
@@ -2803,7 +2830,7 @@ export interface operations {
                      * @default null
                      */
                     policy?: {
-                        [key: string]: Record<string, never>;
+                        [key: string]: unknown;
                     } | null;
                 };
             };
@@ -3046,7 +3073,14 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -3384,26 +3418,98 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    /**
-                     * @description File to save
-                     * @default []
-                     */
+                    /** @description File to save */
                     file?: components["schemas"]["NewFile"];
                     /**
                      * @description The name of file to sign
                      * @default
                      */
                     name?: string;
-                    /**
-                     * @description Settings to define how and where the file should be stored
-                     * @default []
-                     */
+                    /** @description Settings to define how and where the file should be stored */
                     settings?: components["schemas"]["FolderSettings"];
                     /**
                      * @description Multiple files to create an envelope (optional, use either file or files)
                      * @default []
                      */
                     files?: components["schemas"]["NewFile"][];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["DetailedFileResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Failed to save data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    "file-upload": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required to be true for the API request to pass */
+                "OCS-APIRequest": boolean;
+            };
+            path: {
+                apiVersion: "v1";
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * @description The name of file to sign
+                     * @default
+                     */
+                    name?: string;
+                    /** @description Settings to define how and where the file should be stored */
+                    settings?: components["schemas"]["FolderSettings"];
+                    /**
+                     * @description Number of files the client sent
+                     * @default null
+                     */
+                    expectedFilesCount?: string | null;
+                    /** Format: binary */
+                    file?: string;
+                    "files[]"?: string[];
                 };
             };
         };
@@ -3466,7 +3572,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * @description Number of files the client sent
+                     * @default null
+                     */
+                    expectedFilesCount?: string | null;
+                    "files[]": string[];
+                };
+            };
+        };
         responses: {
             /** @description Files added successfully */
             200: {
@@ -3661,10 +3778,7 @@ export interface operations {
                      * @default {}
                      */
                     metadata?: Record<string, never>;
-                    /**
-                     * @description Coortinates of a visible element on PDF
-                     * @default []
-                     */
+                    /** @description Coortinates of a visible element on PDF */
                     coordinates?: components["schemas"]["Coordinate"];
                 };
             };
@@ -3816,10 +3930,7 @@ export interface operations {
                      * @default {}
                      */
                     metadata?: Record<string, never>;
-                    /**
-                     * @description Coortinates of a visible element on PDF
-                     * @default []
-                     */
+                    /** @description Coortinates of a visible element on PDF */
                     coordinates?: components["schemas"]["Coordinate"];
                 };
             };
@@ -5371,10 +5482,7 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    /**
-                     * @description Values to persist for the group, keyed by policy identifier.
-                     * @default []
-                     */
+                    /** @description Values to persist for the group, keyed by policy identifier. */
                     values?: components["schemas"]["PolicyValueMap"];
                     /**
                      * @description Whether users and requests below this group may override each saved value, keyed by policy identifier.
@@ -5462,10 +5570,7 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    /**
-                     * @description Values to persist as the current user's defaults, keyed by policy identifier.
-                     * @default []
-                     */
+                    /** @description Values to persist as the current user's defaults, keyed by policy identifier. */
                     values?: components["schemas"]["PolicyValueMap"];
                 };
             };
@@ -5534,10 +5639,7 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    /**
-                     * @description Values to persist for the target user, keyed by policy identifier.
-                     * @default []
-                     */
+                    /** @description Values to persist for the target user, keyed by policy identifier. */
                     values?: components["schemas"]["PolicyValueMap"];
                     /**
                      * @description Whether the target user may still override each assigned value, keyed by policy identifier.
@@ -5760,15 +5862,9 @@ export interface operations {
                      * @default
                      */
                     name?: string;
-                    /**
-                     * @description Settings to define how and where the file should be stored
-                     * @default []
-                     */
+                    /** @description Settings to define how and where the file should be stored */
                     settings?: components["schemas"]["FolderSettings"];
-                    /**
-                     * @description File object. Supports nodeId (a non-negative integer or its canonical decimal string, as Nextcloud node ids can exceed a JavaScript number), url, base64 or path.
-                     * @default []
-                     */
+                    /** @description File object. Supports nodeId (a non-negative integer or its canonical decimal string, as Nextcloud node ids can exceed a JavaScript number), url, base64 or path. */
                     file?: components["schemas"]["NewFile"];
                     /**
                      * @description Multiple files to create an envelope (optional, use either file or files). Each file supports nodeId, url, base64 or path.
@@ -5885,10 +5981,7 @@ export interface operations {
                      * @default null
                      */
                     name?: string | null;
-                    /**
-                     * @description Settings to define how and where the file should be stored
-                     * @default []
-                     */
+                    /** @description Settings to define how and where the file should be stored */
                     settings?: components["schemas"]["FolderSettings"];
                     /**
                      * @description Multiple files to create an envelope (optional, use either file or files). Each file supports nodeId, url, base64 or path.
@@ -6868,10 +6961,7 @@ export interface operations {
                      * @default
                      */
                     type?: string;
-                    /**
-                     * @description Signature image supplied as base64 or URL
-                     * @default []
-                     */
+                    /** @description Signature image supplied as base64 or URL */
                     file?: components["schemas"]["SavedSignatureFile"];
                 };
             };
