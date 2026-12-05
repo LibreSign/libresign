@@ -93,6 +93,10 @@ function getFieldErrorMessage(key: string): string {
 		// TRANSLATORS Validation message for a required external signing field.
 		return t('libresign', 'This field is required.')
 	}
+	if (errors.value[key] === 'blank') {
+		// TRANSLATORS Validation message when an external signing secret was typed with spaces only.
+		return t('libresign', 'This value cannot contain only spaces.')
+	}
 	if (props.driver.fields.find(field => field.key === key)?.secret) {
 		// TRANSLATORS Validation message for an external signing secret longer than the permitted limit.
 		return t('libresign', 'The secret exceeds the allowed length.')

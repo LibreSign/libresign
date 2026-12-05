@@ -82,6 +82,16 @@ describe('ExternalSigningIntegrationForm', () => {
 		expect(wrapper.text()).not.toContain('Check the information and try again')
 	})
 
+	it('explains that a secret cannot be only spaces instead of replacing the saved one', async () => {
+		const save = vi.fn().mockResolvedValue(existing)
+		const wrapper = createWrapper(save)
+		await wrapper.find('input[type="password"]').setValue('   ')
+		await wrapper.find('form').trigger('submit')
+		await flushPromises()
+		expect(save).not.toHaveBeenCalled()
+		expect(wrapper.text()).toContain('cannot contain only spaces')
+	})
+
 	it('clears an optional stored secret only after explicit confirmation', async () => {
 		const save = vi.fn().mockResolvedValue(existing)
 		const wrapper = createWrapper(save)

@@ -66,7 +66,9 @@ export function validateExternalSigningDraft(driver: ExternalSigningDriver, draf
 			errors[field.key] = 'required'
 			continue
 		}
-		if (field.secret && value && value.length > 8192) {
+		if (field.secret && value && !value.trim()) {
+			errors[field.key] = 'blank'
+		} else if (field.secret && value && value.length > 8192) {
 			errors[field.key] = 'invalid'
 		}
 		if (value && field.type === 'url') {

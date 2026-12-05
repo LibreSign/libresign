@@ -52,6 +52,13 @@ describe('external signing administration: driver metadata and synthetic instanc
 		expect(validateExternalSigningDraft(driver, draft({ secretReplacements: { accessToken: 'x'.repeat(8193) } }))).toEqual({ accessToken: 'invalid' })
 	})
 
+	it.each([
+		['creating', undefined],
+		['replacing a configured secret', first],
+	])('rejects a secret made only of spaces when %s', (_case, existing) => {
+		expect(validateExternalSigningDraft(driver, draft({ secretReplacements: { accessToken: '   ' } }), existing)).toEqual({ accessToken: 'blank' })
+	})
+
 	it('preserves configured secret on editing without reading it', () => {
 		expect(validateExternalSigningDraft(driver, draft(), first)).toEqual({})
 		expect(JSON.stringify(first)).not.toContain('my-secret')
