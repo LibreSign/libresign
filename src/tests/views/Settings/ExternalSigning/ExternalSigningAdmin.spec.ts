@@ -416,6 +416,28 @@ describe('ExternalSigningAdmin', () => {
 		expect(setEnabled).toHaveBeenLastCalledWith(current, false)
 	})
 
+	it('does not show messages from a previous session when the dialog opens again', async () => {
+		const instance = {
+			id: '6'.repeat(32), driverId: driver.id, name: 'Failing service', configuration: {},
+			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: true,
+		}
+		const setEnabled = vi.fn().mockRejectedValue(new ExternalSigningAdminError(403))
+		const wrapper = mountAdmin({ adapter: { ...adapter, list: async () => [instance], setEnabled } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		await wrapper.findComponent({ name: 'NcActions' }).find('button').trigger('click')
+		await flushPromises()
+		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text().includes('Disable'))!.find('button').trigger('click')
+		await flushPromises()
+		expect(wrapper.text()).toContain('You do not have permission')
+		await wrapper.find('.dialog-close').trigger('click')
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		expect(wrapper.text()).not.toContain('You do not have permission')
+	})
+
 	it('removes the actions while the list reloads after a save', async () => {
 		const saved = {
 			id: '2'.repeat(32), driverId: driver.id, name: 'Saved service', configuration: {},

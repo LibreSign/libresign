@@ -278,6 +278,8 @@ function closeDialog() {
 		loadGeneration++
 		editGeneration++
 		pendingRemoval.value = null
+		operationError.value = ''
+		operationSuccess.value = ''
 		resetForm()
 	}
 }
