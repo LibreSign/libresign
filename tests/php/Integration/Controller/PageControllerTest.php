@@ -17,6 +17,7 @@ use OCA\Libresign\Middleware\Attribute\RequireSetupOk;
 use OCA\Libresign\Service\AccountService;
 use OCA\Libresign\Service\EmailSignerElementsService;
 use OCA\Libresign\Service\File\FileListService;
+use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\FileService;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Policy\PolicyAuthorizationService;
@@ -57,6 +58,7 @@ final class PageControllerTest extends TestCase {
 	private SignFileService&MockObject $signFileService;
 	private SignerElementsService&MockObject $signerElementsService;
 	private IInitialState&MockObject $initialState;
+	private ExperimentalFeaturesService&MockObject $experimentalFeatures;
 	private IGroupManager&MockObject $groupManager;
 	private ISubAdmin&MockObject $subAdmin;
 	private PolicyService&MockObject $policyService;
@@ -123,6 +125,7 @@ final class PageControllerTest extends TestCase {
 		$this->signerElementsService->method('getUserElements')->willReturn([]);
 
 		$this->initialState = $this->createMock(IInitialState::class);
+		$this->experimentalFeatures = $this->createMock(ExperimentalFeaturesService::class);
 		$this->groupManager = $this->createMock(IGroupManager::class);
 		$this->groupManager->method('isAdmin')->willReturn(false);
 		$this->subAdmin = $this->createMock(ISubAdmin::class);
@@ -173,7 +176,26 @@ final class PageControllerTest extends TestCase {
 			eventDispatcher: $this->createMock(IEventDispatcher::class),
 			urlGenerator: $this->urlGenerator,
 			emailSignerElementsService: $this->emailSignerElementsService,
+			experimentalFeatures: $this->experimentalFeatures,
 		);
+	}
+
+	#[DataProvider('provideExperimentalFeaturesStates')]
+	public function testIndexProvidesTheExperimentalFeaturesGate(bool $enabled): void {
+		$this->experimentalFeatures->method('isEnabled')->willReturn($enabled);
+		$provided = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(static function (string $key, mixed $value) use (&$provided): void {
+				$provided[$key] = $value;
+			});
+
+		$this->controller->index();
+
+		self::assertSame($enabled, $provided['experimental_features'] ?? null);
+	}
+
+	public static function provideExperimentalFeaturesStates(): array {
+		return ['enabled' => [true], 'disabled' => [false]];
 	}
 
 	public function testIndexAllowsSelfWorkerSrcDomain(): void {
@@ -405,6 +427,7 @@ final class PageControllerTest extends TestCase {
 			eventDispatcher: $this->createMock(IEventDispatcher::class),
 			urlGenerator: $this->urlGenerator,
 			emailSignerElementsService: $this->createMock(EmailSignerElementsService::class),
+			experimentalFeatures: $this->experimentalFeatures,
 		);
 
 		$response = $controller->validationFilePublic('validation-file-uuid');

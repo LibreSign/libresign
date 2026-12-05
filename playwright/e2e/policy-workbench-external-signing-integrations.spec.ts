@@ -7,8 +7,26 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '@
 
 import { ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench'
 import { login } from '../support/nc-login'
-import { deleteAppConfig, getAppConfig, setAppConfig } from '../support/nc-provisioning'
-import { createAuthenticatedRequestContext } from '../support/policy-api'
+import {
+	configureOpenSsl,
+	deleteAppConfig,
+	deleteGroup,
+	deleteUser,
+	ensureGroupExists,
+	ensureSubadminOfGroup,
+	ensureUserExists,
+	ensureUserInGroup,
+	getAppConfig,
+	setAppConfig,
+	setUserLanguage,
+} from '../support/nc-provisioning'
+import {
+	createAuthenticatedRequestContext,
+	getSystemPolicySnapshot,
+	restoreSystemPolicySnapshot,
+	setSystemPolicyEntry,
+	type SystemPolicySnapshot,
+} from '../support/policy-api'
 import { openPolicyWorkbenchSystemRuleEditor, waitForPolicyWorkbenchIdle } from '../support/policy-workbench-rules'
 
 const adminUser = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
@@ -19,6 +37,9 @@ const runId = Date.now().toString(36)
 const productionName = `E2E production ${runId}`
 const homologationName = `E2E homologation ${runId}`
 const accessToken = `e2e-synthetic-token-${runId}`
+const groupId = `e2e-external-signing-${runId}`
+const groupAdminUser = `e2e-external-signing-admin-${runId}`
+const groupAdminPassword = '123456'
 
 type IntegrationSummary = { id: string, name: string, revision: number }
 
@@ -26,6 +47,7 @@ test.describe.configure({ mode: 'serial', retries: 0, timeout: 120000 })
 
 let adminRequest: APIRequestContext
 let originalExperimentalFeatures: string | null
+let originalExternalSigningPolicy: SystemPolicySnapshot
 
 async function listIntegrations(): Promise<IntegrationSummary[]> {
 	const response = await adminRequest.get(integrationsPath, { params: { pageSize: 200 } })
@@ -84,11 +106,15 @@ async function chooseAction(page: Page, servicesDialog: Locator, name: string, a
 test.beforeAll(async () => {
 	adminRequest = await createAuthenticatedRequestContext(adminUser, adminPassword)
 	originalExperimentalFeatures = await getAppConfig(adminRequest, 'libresign', 'experimental_features')
+	originalExternalSigningPolicy = await getSystemPolicySnapshot(adminRequest, 'external_signing_enabled')
 })
 
 test.afterAll(async () => {
 	await setAppConfig(adminRequest, 'libresign', 'experimental_features', '1')
 	await removeIntegrationsCreatedByThisRun()
+	await restoreSystemPolicySnapshot(adminRequest, 'external_signing_enabled', originalExternalSigningPolicy)
+	await deleteUser(adminRequest, groupAdminUser, adminUser, adminPassword).catch(() => {})
+	await deleteGroup(adminRequest, groupId, adminUser, adminPassword).catch(() => {})
 	if (originalExperimentalFeatures === null || originalExperimentalFeatures === '') {
 		await deleteAppConfig(adminRequest, 'libresign', 'experimental_features')
 	} else {
@@ -140,4 +166,28 @@ test('administrator manages two instance-wide CSC services without the saved tok
 	expect(deletion.status()).toBe(200)
 	await expect(servicesDialog.getByText(homologationName, { exact: true })).toHaveCount(0)
 	await expect(servicesDialog.getByText(productionName, { exact: true })).toBeVisible()
+})
+
+test('group administrator sees the delegated policy without querying the administrator driver catalog', async ({ page }) => {
+	await setAppConfig(adminRequest, 'libresign', 'experimental_features', '1')
+	await configureOpenSsl(adminRequest, 'LibreSign Test')
+	await ensureUserExists(adminRequest, groupAdminUser, groupAdminPassword)
+	await ensureGroupExists(adminRequest, groupId)
+	await ensureUserInGroup(adminRequest, groupAdminUser, groupId)
+	await ensureSubadminOfGroup(adminRequest, groupAdminUser, groupId)
+	await setUserLanguage(adminRequest, groupAdminUser, 'en')
+	await setSystemPolicyEntry(adminRequest, 'external_signing_enabled', JSON.stringify(false), true)
+
+	const driverRequests: string[] = []
+	page.on('request', request => {
+		if (request.url().includes('/apps/libresign/api/v1/admin/signing/drivers')) {
+			driverRequests.push(request.url())
+		}
+	})
+	await login(page.request, groupAdminUser, groupAdminPassword)
+	await page.goto('./apps/libresign/f/policies', { waitUntil: 'domcontentloaded' })
+	await waitForPolicyWorkbenchIdle(page)
+
+	await expect(await ensureCatalogSettingCardVisible(page, /Signing with a digital certificate/i, 'digital certificate')).toBeVisible()
+	expect(driverRequests).toEqual([])
 })
