@@ -1122,6 +1122,7 @@ OC.L10N.register(
     "Invalid id-doc request" : "Vigane id-doc päring",
     "Notification sent with success." : "Teavituse saatmine õnnestus.",
     "From: %s • Date: %s" : "Saatja: %s • Kuupäev: %s",
+    "Could not read the signing certificate." : "Allkirjastamise sertifikaadi lugemine ei õnnestunud.",
     "Cannot read file" : "Faili lugemine ei õnnestu",
     "visible element" : "nähtav element",
     "There is a document for you to sign. Access the link below:" : "Üks dokument on sinu allkirja ootel. Ava järgnev link:",
