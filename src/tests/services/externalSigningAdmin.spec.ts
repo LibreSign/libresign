@@ -36,6 +36,8 @@ describe('external signing administration: driver metadata and synthetic instanc
 		'https://[::1]/api',
 		'https://csc.example.org/api?token=visible',
 		'https://csc.example.org/api#fragment',
+		'https://csc.example.org/api?',
+		'https://csc.example.org/api#',
 		'https://csc.example.org/contains space',
 		'https://csc.example.org/' + 'a'.repeat(2050),
 	])('rejects endpoint values that the administrative API rejects: %s', value => {

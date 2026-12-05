@@ -74,14 +74,14 @@ export function validateExternalSigningDraft(driver: ExternalSigningDriver, draf
 				const url = new URL(value)
 				const host = url.hostname.toLowerCase().replace(/\.$/, '')
 				const unsafeHost = !host.includes('.')
-					|| host.includes('[') || host.includes(']') || host.includes(':')
+					|| host.includes('[') || host.includes(']')
 					|| /^[0-9.]+$/.test(host)
 					|| /\.(local|localhost|internal)$/.test(host)
 					|| host.split('.').some(label => !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label))
 				if ((field.validation.schemes?.length && !field.validation.schemes.includes(url.protocol.slice(0, -1)))
 					|| (!field.validation.allowUserInfo && (url.username || url.password))
 					|| value.length > 2048 || Array.from(value).some(char => char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127)
-					|| Boolean(url.search || url.hash) || unsafeHost) {
+					|| /[?#]/.test(value) || unsafeHost) {
 					errors[field.key] = 'invalid'
 				}
 			} catch {
