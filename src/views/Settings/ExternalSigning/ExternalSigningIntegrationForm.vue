@@ -69,6 +69,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { validateExternalSigningDraft } from '../../../services/externalSigningAdmin'
 import { ExternalSigningAdminError, isExternalSigningMutationOutcomeUnknown } from '../../../services/externalSigningAdminOcs'
+import { administrationErrorMessage } from './administrationErrorMessage'
 import type { ExternalSigningDriver, ExternalSigningDraft, ExternalSigningField, ExternalSigningInstance } from '../../../services/externalSigningAdmin'
 
 const props = defineProps<{ driver: ExternalSigningDriver, existing?: ExternalSigningInstance, save: (draft: ExternalSigningDraft) => Promise<ExternalSigningInstance> }>()
@@ -149,6 +150,8 @@ async function submit() {
 			// TRANSLATORS The result of an external signing service save is unknown; check the service list before trying again.
 			saveError.value = t('libresign', 'Could not save the signing service with a confirmed result. Check the service list before trying again.')
 			emit('uncertain')
+		} else if (error instanceof ExternalSigningAdminError && [401, 403, 404].includes(error.status ?? 0)) {
+			saveError.value = administrationErrorMessage(error)
 		} else {
 			// TRANSLATORS Recoverable error when saving an external signing integration failed.
 			saveError.value = t('libresign', 'Could not save the signing service. Check the information and try again.')

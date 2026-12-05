@@ -70,6 +70,18 @@ describe('ExternalSigningIntegrationForm', () => {
 		expect(wrapper.emitted('saved')).toBeUndefined()
 	})
 
+	it.each([
+		[401, 'You do not have permission to manage signing services.'],
+		[403, 'You do not have permission to manage signing services.'],
+		[404, 'This signing service is unavailable. Refresh to check again.'],
+	])('does not suggest retrying when saving fails with %i', async (status, message) => {
+		const wrapper = createWrapper(vi.fn().mockRejectedValue(new ExternalSigningAdminError(status)))
+		await wrapper.find('form').trigger('submit')
+		await flushPromises()
+		expect(wrapper.text()).toContain(message)
+		expect(wrapper.text()).not.toContain('Check the information and try again')
+	})
+
 	it('clears an optional stored secret only after explicit confirmation', async () => {
 		const save = vi.fn().mockResolvedValue(existing)
 		const wrapper = createWrapper(save)

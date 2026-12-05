@@ -172,6 +172,7 @@ import NcActions from '@nextcloud/vue/components/NcActions'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import { administrationErrorMessage } from './administrationErrorMessage'
 import { useExternalSigningDiscovery } from './useExternalSigningDiscovery'
 import { ExternalSigningAdminError, isExternalSigningMutationOutcomeUnknown } from '../../../services/externalSigningAdminOcs'
 import type { ExternalSigningAdminAdapter, ExternalSigningDriver, ExternalSigningInstance } from '../../../services/externalSigningAdmin'
@@ -224,27 +225,6 @@ function getInstanceStatusLabel(instance: ExternalSigningInstance): string {
 	}
 	// TRANSLATORS Status of an administratively disabled signing integration.
 	return t('libresign', 'Disabled')
-}
-function administrationErrorMessage(error: unknown): string {
-	const status = error instanceof ExternalSigningAdminError ? error.status : null
-	switch (status) {
-	case 400:
-		// TRANSLATORS External signing configuration validation failed on the server.
-		return t('libresign', 'The service settings could not be saved. Check the information and try again.')
-	case 401:
-	case 403:
-		// TRANSLATORS External signing administration is restricted to system administrators.
-		return t('libresign', 'You do not have permission to manage signing services.')
-	case 404:
-		// TRANSLATORS The external signing integration or experimental feature is unavailable.
-		return t('libresign', 'This signing service is unavailable. Refresh to check again.')
-	case 409:
-		// TRANSLATORS The integration was updated elsewhere or cannot change while remote signing sessions are unresolved.
-		return t('libresign', 'This service was changed elsewhere or has unfinished signatures. Refresh before trying again.')
-	default:
-		// TRANSLATORS An external signing administration operation failed.
-		return t('libresign', 'The operation could not be completed. Refresh and try again.')
-	}
 }
 function getActionsLabel(instance: ExternalSigningInstance): string {
 	// TRANSLATORS Label for the actions menu of a configured external signing integration.
