@@ -137,6 +137,7 @@
 							@saved="onSaved"
 							@uncertain="onUncertainSave"
 							@conflict="onSaveConflict"
+							@unavailable="onSaveUnavailable"
 							@cancel="resetForm" />
 					</template>
 					<template v-else-if="creating">
@@ -355,6 +356,13 @@ async function saveDraft(draft: ExternalSigningDraft): Promise<ExternalSigningIn
 	} finally {
 		busy.value = false
 	}
+}
+async function onSaveUnavailable() {
+	resetForm()
+	operationError.value = administrationErrorMessage(new ExternalSigningAdminError(404))
+	busy.value = true
+	await load()
+	busy.value = false
 }
 async function onSaveConflict() {
 	const conflicted = selectedInstance.value

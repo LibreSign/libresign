@@ -73,7 +73,7 @@ import { administrationErrorMessage } from './administrationErrorMessage'
 import type { ExternalSigningDriver, ExternalSigningDraft, ExternalSigningField, ExternalSigningInstance } from '../../../services/externalSigningAdmin'
 
 const props = defineProps<{ driver: ExternalSigningDriver, existing?: ExternalSigningInstance, save: (draft: ExternalSigningDraft) => Promise<ExternalSigningInstance>, locked?: boolean }>()
-const emit = defineEmits<{ saved: [instance: ExternalSigningInstance], cancel: [], uncertain: [], conflict: [] }>()
+const emit = defineEmits<{ saved: [instance: ExternalSigningInstance], cancel: [], uncertain: [], conflict: [], unavailable: [] }>()
 const draft = reactive<ExternalSigningDraft>({
 	id: props.existing?.id,
 	driverId: props.driver.id,
@@ -147,12 +147,14 @@ async function submit() {
 	} catch (error) {
 		if (error instanceof ExternalSigningAdminError && error.status === 409) {
 			emit('conflict')
+		} else if (error instanceof ExternalSigningAdminError && error.status === 404) {
+			emit('unavailable')
 		} else if (isExternalSigningMutationOutcomeUnknown(error)) {
 			outcomeUnknown.value = true
 			// TRANSLATORS The result of an external signing service save is unknown; check the service list before trying again.
 			saveError.value = t('libresign', 'Could not save the signing service with a confirmed result. Check the service list before trying again.')
 			emit('uncertain')
-		} else if (error instanceof ExternalSigningAdminError && [401, 403, 404].includes(error.status ?? 0)) {
+		} else if (error instanceof ExternalSigningAdminError && [401, 403].includes(error.status ?? 0)) {
 			saveError.value = administrationErrorMessage(error)
 		} else {
 			// TRANSLATORS Recoverable error when saving an external signing integration failed.

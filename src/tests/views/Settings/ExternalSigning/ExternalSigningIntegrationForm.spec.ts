@@ -83,7 +83,6 @@ describe('ExternalSigningIntegrationForm', () => {
 	it.each([
 		[401, 'You do not have permission to manage signing services.'],
 		[403, 'You do not have permission to manage signing services.'],
-		[404, 'This signing service is unavailable. Refresh to check again.'],
 	])('does not suggest retrying when saving fails with %i', async (status, message) => {
 		const wrapper = createWrapper(vi.fn().mockRejectedValue(new ExternalSigningAdminError(status)))
 		await wrapper.find('form').trigger('submit')
@@ -121,5 +120,14 @@ describe('ExternalSigningIntegrationForm', () => {
 		expect(wrapper.emitted('conflict')).toHaveLength(1)
 		expect(wrapper.emitted('saved')).toBeUndefined()
 		expect(wrapper.text()).not.toContain('Refresh before saving again')
+	})
+
+	it('hands a service that no longer exists to the parent so it can refresh the list', async () => {
+		const wrapper = createWrapper(vi.fn().mockRejectedValue(new ExternalSigningAdminError(404)))
+		await wrapper.find('form').trigger('submit')
+		await flushPromises()
+		expect(wrapper.emitted('unavailable')).toHaveLength(1)
+		expect(wrapper.emitted('saved')).toBeUndefined()
+		expect(wrapper.emitted('uncertain')).toBeUndefined()
 	})
 })

@@ -752,6 +752,32 @@ describe('ExternalSigningAdmin', () => {
 		expect(wrapper.text()).toContain('You do not have permission to manage signing services.')
 	})
 
+	it.each([
+		['the save', 404, undefined],
+	])('closes the form and reloads the list when the edited service was deleted elsewhere, found by %s', async (_step, saveStatus, checkStatus) => {
+		const deleted = {
+			id: 'af'.repeat(16), driverId: driver.id, name: 'Deleted elsewhere', configuration: {},
+			enabled: false, configuredSecretFields: [], revision: 1,
+		}
+		const list = vi.fn().mockResolvedValueOnce([deleted]).mockResolvedValue([])
+		const get = vi.fn().mockResolvedValueOnce(deleted).mockRejectedValue(new ExternalSigningAdminError(checkStatus ?? 404))
+		const save = vi.fn().mockRejectedValue(new ExternalSigningAdminError(saveStatus))
+		const wrapper = mountAdmin({ adapter: { ...adapter, list, get, save } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		await openActionMenu(wrapper.findComponent({ name: 'NcActions' }))
+		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Edit')!.find('button').trigger('click')
+		await flushPromises()
+		await wrapper.findComponent(ExternalSigningIntegrationForm).find('form').trigger('submit')
+		await flushPromises()
+
+		expect(list).toHaveBeenCalledTimes(2)
+		expect(wrapper.findComponent(ExternalSigningIntegrationForm).exists()).toBe(false)
+		expect(wrapper.text()).toContain('This signing service is unavailable.')
+		expect(wrapper.text()).not.toContain('Deleted elsewhere')
+	})
+
 	it('removes the actions while the list reloads after a save', async () => {
 		const saved = {
 			id: '2'.repeat(32), driverId: driver.id, name: 'Saved service', configuration: {},
