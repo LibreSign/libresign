@@ -12,6 +12,7 @@ use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Service\AccountService;
 use OCA\Libresign\Service\CertificatePolicyService;
+use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\TemplateResponse;
@@ -32,6 +33,7 @@ class Admin implements ISettings {
 		private CertificatePolicyService $certificatePolicyService,
 		private IAppConfig $appConfig,
 		private PolicyService $policyService,
+		private ExperimentalFeaturesService $experimentalFeatures,
 	) {
 	}
 	#[\Override]
@@ -50,6 +52,7 @@ class Admin implements ISettings {
 			),
 		]);
 		$this->initialState->provideInitialState('ldap_extension_available', function_exists('ldap_connect'));
+		$this->initialState->provideInitialState('experimental_features', $this->experimentalFeatures->isEnabled());
 
 		$response = new TemplateResponse(Application::APP_ID, 'admin_settings');
 		$policy = new ContentSecurityPolicy();
