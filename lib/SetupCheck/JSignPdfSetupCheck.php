@@ -126,7 +126,7 @@ class JSignPdfSetupCheck implements ISetupCheck {
 			// TRANSLATORS JSignPdf is an optional external signing backend.
 			// LibreSign is tested/validated with a specific JSignPdf version.
 			// The first %s is the currently installed JSignPdf version; the second %s is the required supported version.
-			$msg = $this->l10n->t('JSignPdf must be updated from version %s to %s', [$currentVersion, JSignPdfRelease::VERSION]);
+			$msg = $this->l10n->t('JSignPdf must be updated from version %1$s to %2$s', [$currentVersion, JSignPdfRelease::VERSION]);
 			// TRANSLATORS Command to run into terminal using Nextcloud occ to configure LibreSign using CLI when the sysadmin want to do this by CLI.
 			return SetupResult::error($msg, $this->l10n->t('Run %s', ['occ libresign:install --jsignpdf']));
 		}
@@ -137,7 +137,7 @@ class JSignPdfSetupCheck implements ISetupCheck {
 				// LibreSign is tested/validated with a specific JSignPdf version.
 				// The first %s is the currently installed JSignPdf version; the second %s is the required supported version.
 				$this->l10n->t(
-					'JSignPdf must be downgraded from version %s to %s',
+					'JSignPdf must be downgraded from version %1$s to %2$s',
 					[$currentVersion, JSignPdfRelease::VERSION],
 				),
 				// TRANSLATORS Command to run into terminal using Nextcloud occ to configure LibreSign using CLI when the sysadmin want to do this by CLI.
