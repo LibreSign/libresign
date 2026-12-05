@@ -73,7 +73,7 @@ import { administrationErrorMessage } from './administrationErrorMessage'
 import type { ExternalSigningDriver, ExternalSigningDraft, ExternalSigningField, ExternalSigningInstance } from '../../../services/externalSigningAdmin'
 
 const props = defineProps<{ driver: ExternalSigningDriver, existing?: ExternalSigningInstance, save: (draft: ExternalSigningDraft) => Promise<ExternalSigningInstance> }>()
-const emit = defineEmits<{ saved: [instance: ExternalSigningInstance], cancel: [], uncertain: [] }>()
+const emit = defineEmits<{ saved: [instance: ExternalSigningInstance], cancel: [], uncertain: [], conflict: [] }>()
 const draft = reactive<ExternalSigningDraft>({
 	id: props.existing?.id,
 	driverId: props.driver.id,
@@ -143,8 +143,7 @@ async function submit() {
 		emit('saved', saved)
 	} catch (error) {
 		if (error instanceof ExternalSigningAdminError && error.status === 409) {
-			// TRANSLATORS Another administrator changed the external integration while it was being edited.
-			saveError.value = t('libresign', 'Another administrator changed this service. Refresh before saving again.')
+			emit('conflict')
 		} else if (isExternalSigningMutationOutcomeUnknown(error)) {
 			outcomeUnknown.value = true
 			// TRANSLATORS The result of an external signing service save is unknown; check the service list before trying again.

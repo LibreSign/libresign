@@ -94,11 +94,12 @@ describe('ExternalSigningIntegrationForm', () => {
 		expect(save).toHaveBeenCalledWith(expect.objectContaining({ secretReplacements: { accessToken: null }, revision: 4 }))
 	})
 
-	it('reports a real revision conflict without claiming a successful save', async () => {
+	it('hands a revision conflict to the parent instead of asking for a refresh it cannot do', async () => {
 		const wrapper = createWrapper(vi.fn().mockRejectedValue(new ExternalSigningAdminError(409)))
 		await wrapper.find('form').trigger('submit')
 		await flushPromises()
-		expect(wrapper.text()).toContain('Another administrator changed this service')
+		expect(wrapper.emitted('conflict')).toHaveLength(1)
 		expect(wrapper.emitted('saved')).toBeUndefined()
+		expect(wrapper.text()).not.toContain('Refresh before saving again')
 	})
 })

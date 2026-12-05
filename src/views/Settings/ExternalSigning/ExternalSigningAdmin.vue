@@ -132,6 +132,7 @@
 							:save="saveDraft"
 							@saved="onSaved"
 							@uncertain="onUncertainSave"
+							@conflict="onSaveConflict"
 							@cancel="resetForm" />
 					</template>
 					<template v-else-if="creating">
@@ -333,6 +334,18 @@ async function saveDraft(draft: ExternalSigningDraft): Promise<ExternalSigningIn
 		return await props.adapter!.save(draft)
 	} finally {
 		busy.value = false
+	}
+}
+async function onSaveConflict() {
+	const conflicted = selectedInstance.value
+	await load()
+	if (!conflicted || !dialogOpen.value) {
+		return
+	}
+	await edit(conflicted)
+	if (!operationError.value) {
+		// TRANSLATORS Another administrator changed the signing service while it was being edited; the form now shows their version.
+		operationError.value = t('libresign', 'Another administrator changed this service. The latest version was loaded. Review it and save again.')
 	}
 }
 async function onSaved() {

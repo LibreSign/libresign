@@ -260,33 +260,34 @@ describe('ExternalSigningAdmin', () => {
 		expect(document.body.querySelector('form.external-signing-form')).not.toBeNull()
 	})
 
-	it('replaces the draft when Edit explicitly loads a new revision', async () => {
+	it('loads the latest revision into the form after a save conflict', async () => {
 		const first = {
 			id: 'f'.repeat(32), driverId: driver.id, name: 'Original', configuration: {},
 			enabled: false, configuredSecretFields: [], revision: 1,
 		}
 		const latest = { ...first, revision: 2, name: 'Updated elsewhere' }
-		const get = vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(latest)
+		const list = vi.fn().mockResolvedValueOnce([first]).mockResolvedValue([latest])
+		const get = vi.fn().mockResolvedValueOnce(first).mockResolvedValue(latest)
 		const save = vi.fn().mockRejectedValueOnce(new ExternalSigningAdminError(409)).mockResolvedValueOnce(latest)
-		const wrapper = mountAdmin({ adapter: { ...adapter, list: async () => [first], get, save } })
+		const wrapper = mountAdmin({ adapter: { ...adapter, list, get, save } })
 		await flushPromises()
 		await wrapper.find('.external-signing-admin__footer button').trigger('click')
 		await flushPromises()
-		async function edit() {
-			await wrapper.findComponent({ name: 'NcActions' }).find('button').trigger('click')
-			await flushPromises()
-			await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Edit')!.find('button').trigger('click')
-			await flushPromises()
-		}
-		await edit()
+		await wrapper.findComponent({ name: 'NcActions' }).find('button').trigger('click')
+		await flushPromises()
+		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Edit')!.find('button').trigger('click')
+		await flushPromises()
 		let form = wrapper.findComponent(ExternalSigningIntegrationForm)
 		await form.find('input').setValue('Unsaved name')
 		await form.find('form').trigger('submit')
 		await flushPromises()
+
 		expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ revision: 1, name: 'Unsaved name' }))
-		await edit()
+		expect(list).toHaveBeenCalledTimes(2)
+		expect(get).toHaveBeenCalledTimes(2)
 		form = wrapper.findComponent(ExternalSigningIntegrationForm)
 		expect(form.find<HTMLInputElement>('input').element.value).toBe('Updated elsewhere')
+		expect(document.body.querySelector('.external-signing-admin__dialog p[role="alert"]')?.textContent).toContain('latest version')
 		await form.find('form').trigger('submit')
 		await flushPromises()
 		expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ revision: 2 }))
