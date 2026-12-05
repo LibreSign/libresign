@@ -350,6 +350,37 @@ describe('ExternalSigningAdmin', () => {
 		expect([...document.body.querySelectorAll('button')].some(button => button.textContent?.includes('Add signing service'))).toBe(true)
 	})
 
+	it('removes the actions while the list reloads after a save', async () => {
+		const saved = {
+			id: '2'.repeat(32), driverId: driver.id, name: 'Saved service', configuration: {},
+			enabled: false, configuredSecretFields: [], revision: 1,
+		}
+		let finishReload: (instances: typeof saved[]) => void = () => {}
+		const list = vi.fn()
+			.mockResolvedValueOnce([])
+			.mockReturnValueOnce(new Promise(resolve => { finishReload = resolve }))
+		const wrapper = mountAdmin({ adapter: { ...adapter, list, save: vi.fn().mockResolvedValue(saved) } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		const addButton = () => [...document.body.querySelectorAll('button')].find(button => button.textContent?.includes('Add signing service'))
+		addButton()!.click()
+		await flushPromises()
+		const form = wrapper.findComponent(ExternalSigningIntegrationForm)
+		await form.find('input').setValue('Saved service')
+		await form.find('form').trigger('submit')
+		await flushPromises()
+
+		expect(list).toHaveBeenCalledTimes(2)
+		expect(addButton()).toBeUndefined()
+		expect(wrapper.findComponent({ name: 'NcActions' }).exists()).toBe(false)
+		expect(document.body.textContent).toContain('Loading signing services')
+		finishReload([saved])
+		await flushPromises()
+		expect(addButton()).toBeDefined()
+		expect(wrapper.findComponent({ name: 'NcActions' }).exists()).toBe(true)
+	})
+
 	it('labels an unavailable driver through a translatable string without an em dash', async () => {
 		const wrapper = mountAdmin({ adapter, catalogLoader: async () => [driver, { ...driver, id: 'other-v1', name: 'Other' }] })
 		await flushPromises()
