@@ -324,6 +324,34 @@ describe('ExternalSigningAdmin', () => {
 		expect(wrapper.find('.dialog-close').exists()).toBe(true)
 	})
 
+	it.each(['Edit', 'Add signing service'])('forgets a pending removal when %s is chosen', async action => {
+		const target = {
+			id: 'a1'.repeat(16), driverId: driver.id, name: 'Service A', configuration: {},
+			enabled: false, configuredSecretFields: [], revision: 1, driverAvailable: true,
+		}
+		const other = { ...target, id: 'b2'.repeat(16), name: 'Service B' }
+		const wrapper = mountAdmin({ adapter: { ...adapter, list: async () => [target, other], get: async () => other }, catalogLoader: async () => [{ ...driver, available: true }] })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		await wrapper.findAllComponents({ name: 'NcActions' })[0].find('button').trigger('click')
+		await flushPromises()
+		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(button => button.text() === 'Remove')!.find('button').trigger('click')
+		await flushPromises()
+		expect(wrapper.text()).toContain('Remove Service A?')
+
+		if (action === 'Edit') {
+			await wrapper.findAllComponents({ name: 'NcActions' })[1].find('button').trigger('click')
+			await flushPromises()
+			await wrapper.findAllComponents({ name: 'NcActionButton' }).filter(button => button.text() === 'Edit').at(-1)!.find('button').trigger('click')
+		} else {
+			[...document.body.querySelectorAll('button')].find(button => button.textContent?.includes('Add signing service'))!.click()
+		}
+		await flushPromises()
+		expect(wrapper.findComponent(ExternalSigningIntegrationForm).exists()).toBe(true)
+		expect(wrapper.text()).not.toContain('Remove Service A?')
+	})
+
 	it('blocks the list and the dialog while the form is saving', async () => {
 		const instance = {
 			id: '7'.repeat(32), driverId: driver.id, name: 'Saving service', configuration: {},

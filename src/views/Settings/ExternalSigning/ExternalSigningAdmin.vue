@@ -246,6 +246,7 @@ function resetForm() {
 }
 function beginCreate() {
 	resetForm()
+	pendingRemoval.value = null
 	operationError.value = ''
 	operationSuccess.value = ''
 	creating.value = true
@@ -270,6 +271,7 @@ async function edit(instance: ExternalSigningInstance) {
 	}
 	const current = ++editGeneration
 	busy.value = true
+	pendingRemoval.value = null
 	operationError.value = ''
 	operationSuccess.value = ''
 	try {
