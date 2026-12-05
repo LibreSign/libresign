@@ -227,6 +227,8 @@ OC.L10N.register(
     "Delete certificate" : "Ezabatu ziurtagiria",
     "Create certificate" : "Sortu ziurtagiria",
     "Change password" : "Pasahitza aldatu",
+    "Delete {type}" : "Ezabatu {type}",
+    "Edit {type}" : "Editatu {type}",
     "Your signatures" : "Zure sinadurak",
     "Signature" : "Sinadura",
     "Initials" : "Inizialak",

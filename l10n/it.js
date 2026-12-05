@@ -417,6 +417,7 @@ OC.L10N.register(
     "Disabled" : "Disabilitata",
     "Folder name" : "Nome della cartella",
     "Maximum validity" : "Validità massima",
+    "Time unit" : "Unità di tempo",
     "seconds" : "secondi",
     "minutes" : "minuti",
     "hours" : "ore",
