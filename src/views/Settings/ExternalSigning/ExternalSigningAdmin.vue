@@ -384,6 +384,9 @@ async function mutate(action: () => Promise<unknown>) {
 			await reconcileUncertainMutation()
 		} else {
 			operationError.value = administrationErrorMessage(error)
+			if (error instanceof ExternalSigningAdminError && error.status === 409) {
+				await load()
+			}
 		}
 	} finally {
 		busy.value = false

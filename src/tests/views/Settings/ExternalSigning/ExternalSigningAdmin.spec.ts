@@ -391,6 +391,31 @@ describe('ExternalSigningAdmin', () => {
 		expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
 	})
 
+	it('reloads the list after a revision conflict so the next attempt uses the current revision', async () => {
+		const stale = {
+			id: '5'.repeat(32), driverId: driver.id, name: 'Conflicted service', configuration: {},
+			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: true,
+		}
+		const current = { ...stale, revision: 2 }
+		const list = vi.fn().mockResolvedValueOnce([stale]).mockResolvedValue([current])
+		const setEnabled = vi.fn().mockRejectedValueOnce(new ExternalSigningAdminError(409)).mockResolvedValue(undefined)
+		const wrapper = mountAdmin({ adapter: { ...adapter, list, setEnabled } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		async function disable() {
+			await wrapper.findComponent({ name: 'NcActions' }).find('button').trigger('click')
+			await flushPromises()
+			await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text().includes('Disable'))!.find('button').trigger('click')
+			await flushPromises()
+		}
+		await disable()
+		expect(list).toHaveBeenCalledTimes(2)
+		expect(document.body.querySelector('.external-signing-admin__dialog p[role="alert"]')?.textContent).toContain('changed elsewhere')
+		await disable()
+		expect(setEnabled).toHaveBeenLastCalledWith(current, false)
+	})
+
 	it('removes the actions while the list reloads after a save', async () => {
 		const saved = {
 			id: '2'.repeat(32), driverId: driver.id, name: 'Saved service', configuration: {},
