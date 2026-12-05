@@ -387,6 +387,7 @@ async function onSaveConflict() {
 	operationError.value = t('libresign', 'Another administrator changed this service. The latest version was loaded. Review it and save again.')
 }
 async function onSaved() {
+	operationError.value = ''
 	resetForm()
 	const reloaded = await load()
 	// TRANSLATORS Status after an external signing integration was saved on the server.

@@ -677,6 +677,29 @@ describe('ExternalSigningAdmin', () => {
 		expect(actions.find(action => action.text() === 'Edit')!.props('disabled')).toBe(false)
 	})
 
+	it('clears an old conflict alert after a later save succeeds', async () => {
+		const instance = {
+			id: 'f1'.repeat(16), driverId: driver.id, name: 'Retried service', configuration: {},
+			enabled: false, configuredSecretFields: [], revision: 1,
+		}
+		const save = vi.fn().mockRejectedValueOnce(new ExternalSigningAdminError(409)).mockResolvedValue(instance)
+		const wrapper = mountAdmin({ adapter: { ...adapter, list: async () => [instance], get: async () => ({ ...instance }), save } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		await openActionMenu(wrapper.findComponent({ name: 'NcActions' }))
+		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Edit')!.find('button').trigger('click')
+		await flushPromises()
+		await wrapper.findComponent(ExternalSigningIntegrationForm).find('form').trigger('submit')
+		await flushPromises()
+		expect(wrapper.text()).toContain('changed elsewhere or has unfinished signatures')
+
+		await wrapper.findComponent(ExternalSigningIntegrationForm).find('form').trigger('submit')
+		await flushPromises()
+		expect(wrapper.text()).toContain('Signing service saved.')
+		expect(wrapper.text()).not.toContain('changed elsewhere or has unfinished signatures')
+	})
+
 	it('removes the actions while the list reloads after a save', async () => {
 		const saved = {
 			id: '2'.repeat(32), driverId: driver.id, name: 'Saved service', configuration: {},
