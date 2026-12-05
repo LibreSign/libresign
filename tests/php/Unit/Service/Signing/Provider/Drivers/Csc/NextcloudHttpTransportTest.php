@@ -160,9 +160,45 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$this->assertSame('temporarily unavailable', $result->body);
 	}
 
-	private function config(): IConfig {
+	/** @return array<string, array{array<string, bool>}> */
+	public static function unsafeSystemSettings(): array {
+		return [
+			'local remote servers allowed' => [['allow_local_remote_servers' => true]],
+			'dns pinning disabled' => [['dns_pinning' => false]],
+		];
+	}
+
+	/** @param array<string, bool> $systemValues */
+	#[DataProvider('unsafeSystemSettings')]
+	public function testRefusesToRunWhenSystemSettingsWeakenSsrfProtection(array $systemValues): void {
+		$service = $this->createMock(IClientService::class);
+		$service->expects($this->never())->method('newClient');
+		$this->expectException(\LogicException::class);
+		(new NextcloudHttpTransport($service, $this->config($systemValues)))->request('POST', 'https://csc.example.org', [], '{}');
+	}
+
+	/** @return array<string, array{string, int}> */
+	public static function unsupportedRequestShapes(): array {
+		return [
+			'GET method' => ['GET', 10],
+			'zero timeout' => ['POST', 0],
+		];
+	}
+
+	#[DataProvider('unsupportedRequestShapes')]
+	public function testRejectsUnsupportedRequestShapeBeforeNetwork(string $method, int $timeoutSeconds): void {
+		$service = $this->createMock(IClientService::class);
+		$service->expects($this->never())->method('newClient');
+		$this->expectException(\InvalidArgumentException::class);
+		(new NextcloudHttpTransport($service, $this->config()))->request($method, 'https://csc.example.org', [], '{}', $timeoutSeconds);
+	}
+
+	/** @param array<string, bool> $systemValues */
+	private function config(array $systemValues = []): IConfig {
 		$config = $this->createMock(IConfig::class);
-		$config->method('getSystemValueBool')->willReturnCallback(static fn (string $key, bool $default = false): bool => $default);
+		$config->method('getSystemValueBool')->willReturnCallback(
+			static fn (string $key, bool $default = false): bool => $systemValues[$key] ?? $default,
+		);
 		return $config;
 	}
 }
