@@ -54,6 +54,11 @@ export interface ExternalSigningAdminAdapter {
 	remove(instance: ExternalSigningInstance): Promise<void>
 }
 
+export function pendingSecretChanges(draft: ExternalSigningDraft): Record<string, string | null> {
+	return Object.fromEntries(Object.entries(draft.secretReplacements)
+		.filter(([, value]) => value === null || (typeof value === 'string' && value.length > 0)))
+}
+
 export function validateExternalSigningDraft(driver: ExternalSigningDriver, draft: ExternalSigningDraft, existing?: ExternalSigningInstance): Record<string, string> {
 	const errors: Record<string, string> = {}
 	if (!draft.name.trim()) {

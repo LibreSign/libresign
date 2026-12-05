@@ -67,7 +67,7 @@ import { reactive, ref } from 'vue'
 import { t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import { validateExternalSigningDraft } from '../../../services/externalSigningAdmin'
+import { pendingSecretChanges, validateExternalSigningDraft } from '../../../services/externalSigningAdmin'
 import { ExternalSigningAdminError, isExternalSigningMutationOutcomeUnknown } from '../../../services/externalSigningAdminOcs'
 import { administrationErrorMessage } from './administrationErrorMessage'
 import type { ExternalSigningDriver, ExternalSigningDraft, ExternalSigningField, ExternalSigningInstance } from '../../../services/externalSigningAdmin'
@@ -142,8 +142,7 @@ async function submit() {
 	saving.value = true
 	saveError.value = ''
 	try {
-		const replacements = Object.fromEntries(Object.entries(draft.secretReplacements).filter(([, value]) => value === null || value.length > 0))
-		const saved = await props.save({ ...draft, secretReplacements: replacements })
+		const saved = await props.save({ ...draft, secretReplacements: pendingSecretChanges(draft) })
 		emit('saved', saved)
 	} catch (error) {
 		if (error instanceof ExternalSigningAdminError && error.status === 409) {

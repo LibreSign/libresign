@@ -5,7 +5,8 @@
 
 import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
-import type { ExternalSigningAdminAdapter, ExternalSigningDraft, ExternalSigningInstance } from './externalSigningAdmin'
+import { pendingSecretChanges } from './externalSigningAdmin'
+import type { ExternalSigningAdminAdapter, ExternalSigningInstance } from './externalSigningAdmin'
 
 const ROOT = '/apps/libresign/api/v1/admin/signing/integrations'
 const PAGE_SIZE = 50
@@ -104,11 +105,6 @@ async function getDetail(id: string): Promise<ExternalSigningInstance> {
 	return toModel(detail, detail)
 }
 
-function secretChanges(draft: ExternalSigningDraft): Record<string, string | null> {
-	return Object.fromEntries(Object.entries(draft.secretReplacements)
-		.filter(([, value]) => value === null || (typeof value === 'string' && value.length > 0)))
-}
-
 export function createExternalSigningAdminOcsAdapter(): ExternalSigningAdminAdapter {
 	return {
 		async list() {
@@ -134,7 +130,7 @@ export function createExternalSigningAdminOcsAdapter(): ExternalSigningAdminAdap
 		},
 		get: instance => getDetail(instance.id),
 		async save(draft) {
-			const secrets = secretChanges(draft)
+			const secrets = pendingSecretChanges(draft)
 			if (draft.id) {
 				if (!Number.isSafeInteger(draft.revision) || !draft.revision || draft.revision < 1) {
 					throw new Error('External integration revision is required')
