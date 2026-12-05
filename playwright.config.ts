@@ -4,8 +4,19 @@
  */
 
 import { defineConfig, devices } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import { managedPorts } from './playwright/managed-ports.mjs'
 
 const isCI = !!process.env.CI
+process.env.PLAYWRIGHT_MANAGED_SERVER ??= process.env.PLAYWRIGHT_BASE_URL ? '0' : '1'
+const managedServer = process.env.PLAYWRIGHT_MANAGED_SERVER === '1'
+const runId = randomUUID()
+
+if (managedServer) {
+	const ports = managedPorts(process.env)
+	process.env.PLAYWRIGHT_BASE_URL = 'http://localhost:' + ports.nextcloud
+	process.env.MAILPIT_URL ??= 'http://localhost:' + ports.mailpit
+}
 const forceFastFail = process.env.PLAYWRIGHT_FAST_FAIL === '1'
 const isDevelopmentFastFail = forceFastFail || (!isCI && process.env.PLAYWRIGHT_FAST_FAIL !== '0')
 
@@ -14,6 +25,21 @@ const isDevelopmentFastFail = forceFastFail || (!isCI && process.env.PLAYWRIGHT_
  */
 export default defineConfig({
 	testDir: './playwright/e2e',
+
+	// An explicit external base URL remains available for development and A/B comparison.
+	// Do not use a port-only readiness check: occ setup runs after HTTP starts.
+	webServer: managedServer
+? {
+		command: 'node playwright/start-nextcloud-server.mjs',
+		env: { LIBRESIGN_PLAYWRIGHT_RUN_ID: runId },
+		stdout: 'pipe',
+		stderr: 'pipe',
+		wait: { stdout: /LibreSign Nextcloud container ready for Playwright/ },
+		timeout: 600_000,
+		reuseExistingServer: false,
+		gracefulShutdown: { signal: 'SIGTERM', timeout: 120_000 },
+	}
+: undefined,
 
 	/* Run tests in files in parallel */
 	fullyParallel: true,
@@ -24,7 +50,9 @@ export default defineConfig({
 	/* Opt out of parallel tests on CI. */
 	workers: isCI ? 1 : undefined,
 	/* Reporter to use. See https://playwright.dev/docs/test-reporters */
-	reporter: isCI ? [['list'], ['github']] : 'list',
+	reporter: managedServer
+		? [['./playwright/infrastructure-reporter.mjs', { runId }], ['list'], ...(isCI ? [['github'], ['blob']] as const : [])]
+		: (isCI ? [['list'], ['github']] : 'list'),
 	/* Keep CI stable but allow fast-fail debugging locally via PLAYWRIGHT_FAST_FAIL=1. */
 	timeout: isDevelopmentFastFail ? 30000 : 60000,
 

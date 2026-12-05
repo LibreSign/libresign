@@ -256,6 +256,11 @@ test('chip navigation expands target category when catalog is collapsed', async 
 
 	await page.goto('./settings/admin/libresign')
 
+	// The configured root certificate and setup report are rendered above the
+	// catalog after asynchronous requests. Measure navigation only after that
+	// layout is present, otherwise its insertion moves the target independently.
+	await expect(page.getByRole('button', { name: 'Regenerate root certificate', exact: true })).toBeVisible({ timeout: 20000 })
+
 	const searchField = page.getByRole('textbox', { name: /Search settings/i }).first()
 	await expect(searchField).toBeVisible({ timeout: 20000 })
 
