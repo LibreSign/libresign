@@ -452,7 +452,8 @@ function confirmRemoval() {
 		return
 	}
 	pendingRemoval.value = null
-	void mutate(() => props.adapter!.remove(target))
+	const current = instances.value.find(instance => instance.id === target.id) ?? target
+	void mutate(() => props.adapter!.remove(current))
 }
 watch(dialogOpen, isOpen => {
 	if (isOpen) {

@@ -708,6 +708,31 @@ describe('ExternalSigningAdmin', () => {
 		expect(wrapper.find('.dialog-close').exists()).toBe(true)
 	})
 
+	it('removes a service with its current revision after it changed while the confirmation was open', async () => {
+		const target = {
+			id: 'ad'.repeat(16), driverId: driver.id, name: 'Changing service', configuration: {},
+			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: true,
+		}
+		const disabled = { ...target, enabled: false, revision: 2 }
+		const list = vi.fn().mockResolvedValueOnce([target]).mockResolvedValue([disabled])
+		const setEnabled = vi.fn().mockResolvedValue(disabled)
+		const remove = vi.fn().mockResolvedValue(undefined)
+		const wrapper = mountAdmin({ adapter: { ...adapter, list, setEnabled, remove } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		await openActionMenu(wrapper.findComponent({ name: 'NcActions' }))
+		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Remove')!.find('button').trigger('click')
+		await flushPromises()
+		await openActionMenu(wrapper.findComponent({ name: 'NcActions' }))
+		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Disable')!.find('button').trigger('click')
+		await flushPromises()
+		;[...document.body.querySelectorAll('button')].find(button => button.textContent?.includes('Remove service'))?.click()
+		await flushPromises()
+
+		expect(remove).toHaveBeenCalledWith(expect.objectContaining({ id: target.id, revision: 2 }))
+	})
+
 	it('removes the actions while the list reloads after a save', async () => {
 		const saved = {
 			id: '2'.repeat(32), driverId: driver.id, name: 'Saved service', configuration: {},
