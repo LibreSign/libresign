@@ -10,8 +10,8 @@ import {
 	ensureFooterTemplateEnabled,
 	fillTemplateEditor,
 	openSystemFooterRuleEditor,
-} from '../support/footer-policy-workbench'
-import { useRequestSignPolicyGuard } from '../support/system-policies'
+} from '../support/footer-policy-workbench.ts'
+import { useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
 test.describe.configure({ mode: 'serial', retries: 0, timeout: 90000 })
 

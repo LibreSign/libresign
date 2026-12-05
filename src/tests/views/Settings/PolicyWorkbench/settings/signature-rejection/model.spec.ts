@@ -11,7 +11,7 @@ import {
 	DEFAULT_SIGNATURE_REJECTION,
 	normalizeSignatureRejectionDraftValue,
 	summarizeSignatureRejectionDraftValue,
-} from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-rejection/model'
+} from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-rejection/model.ts'
 
 const tFn = (_app: string, text: string, vars?: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_match, key: string) => vars?.[key] ?? `{${key}}`)
 

@@ -6,9 +6,9 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 
-import { ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench'
-import { login } from '../support/nc-login'
-import { openPolicyWorkbenchSystemRuleEditor } from '../support/policy-workbench-rules'
+import { ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench.ts'
+import { login } from '../support/nc-login.ts'
+import { openPolicyWorkbenchSystemRuleEditor } from '../support/policy-workbench-rules.ts'
 
 test.describe.configure({ mode: 'serial', retries: 0, timeout: 90000 })
 

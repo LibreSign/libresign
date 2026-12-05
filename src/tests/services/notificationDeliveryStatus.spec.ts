@@ -9,8 +9,8 @@ import {
 	newNotificationRequestId,
 	submitAndWatchNotification,
 	watchNotificationStatus,
-} from '../../services/notificationDeliveryStatus'
-import type { NotificationStatus } from '../../services/notificationDeliveryStatus'
+} from '../../services/notificationDeliveryStatus.ts'
+import type { NotificationStatus } from '../../services/notificationDeliveryStatus.ts'
 
 vi.mock('@nextcloud/axios', () => ({
 	default: { get: vi.fn(), post: vi.fn() },

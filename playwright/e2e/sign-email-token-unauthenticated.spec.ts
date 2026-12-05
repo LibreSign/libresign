@@ -4,11 +4,11 @@
  */
 
 import { test, expect } from '@playwright/test'
-import { login } from '../support/nc-login'
-import { configureOpenSsl, setAppConfig, setCertificateEngine, setSystemPolicy } from '../support/nc-provisioning'
-import { createMailpitClient, waitForEmailTo, extractSignLink, extractTokenFromEmail } from '../support/mailpit'
-import { getSmallValidPdfBase64 } from '../support/pdf-fixtures'
-import { useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies'
+import { login } from '../support/nc-login.ts'
+import { configureOpenSsl, setAppConfig, setCertificateEngine, setSystemPolicy } from '../support/nc-provisioning.ts'
+import { createMailpitClient, waitForEmailTo, extractSignLink, extractTokenFromEmail } from '../support/mailpit.ts'
+import { getSmallValidPdfBase64 } from '../support/pdf-fixtures.ts'
+import { useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
 useFooterPolicyGuard()
 useRequestSignPolicyGuard()

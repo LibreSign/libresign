@@ -2,25 +2,97 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "enabledManagers": ["custom.regex"],
+  "enabledManagers": [
+    "custom.regex"
+  ],
   "timezone": "America/Sao_Paulo",
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^\\.devcontainer\\/prepare\\.sh$/"],
-      "matchStrings": ["ncdd_commit=\"(?<currentDigest>[0-9a-f]{40})\""],
+      "managerFilePatterns": [
+        "/^\\.devcontainer\\/prepare\\.sh$/"
+      ],
+      "matchStrings": [
+        "ncdd_commit=\"(?<currentDigest>[0-9a-f]{40})\""
+      ],
       "datasourceTemplate": "github-digest",
       "depNameTemplate": "LibreCodeCoop/nextcloud-docker-development",
       "currentValueTemplate": "main",
       "versioningTemplate": "exact"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^lib\\/Service\\/Install\\/DependencyReleaseChecksums\\.php$/"
+      ],
+      "matchStrings": [
+        "// renovate: datasource=(?<datasource>custom\\.(?:temurin21|cfssl|jsignpdf)) depName=(?<depName>[^\\s]+)\\s+public const string [A-Z]+_VERSION = '(?<currentValue>[^']+)';\\s+private const string [A-Z]+_SHA256 = '(?<currentDigest>[a-f0-9]{64}(?::[a-f0-9]{64})*)';"
+      ],
+      "versioningTemplate": "semver"
     }
   ],
   "packageRules": [
     {
-      "matchDatasources": ["github-digest"],
-      "matchPackageNames": ["LibreCodeCoop/nextcloud-docker-development"],
-      "schedule": ["* * * * 1"],
+      "matchDatasources": [
+        "github-digest"
+      ],
+      "matchPackageNames": [
+        "LibreCodeCoop/nextcloud-docker-development"
+      ],
+      "schedule": [
+        "* * * * 1"
+      ],
       "automerge": false
+    },
+    {
+      "matchDatasources": [
+        "custom.temurin21"
+      ],
+      "versioning": "pep440"
+    },
+    {
+      "matchDatasources": [
+        "custom.temurin21",
+        "custom.cfssl",
+        "custom.jsignpdf"
+      ],
+      "automerge": false,
+      "minimumReleaseAge": "3 days"
+    },
+    {
+      "matchDatasources": [
+        "custom.temurin21",
+        "custom.cfssl",
+        "custom.jsignpdf"
+      ],
+      "matchUpdateTypes": [
+        "digest",
+        "pinDigest"
+      ],
+      "enabled": false
     }
-  ]
+  ],
+  "customDatasources": {
+    "temurin21": {
+      "defaultRegistryUrlTemplate": "https://api.github.com/repos/{{packageName}}/releases?per_page=20",
+      "format": "json",
+      "transformTemplates": [
+        "( $valid := function($release, $names) { $map($names, function($name) { ($assets := $release.assets[name = $name and $type(digest) = \"string\" and $contains(digest, /^sha256:[a-f0-9]{64}$/)]; $count($assets) = 1 ? $substringAfter($assets.digest, \"sha256:\") : \"\") }) }; {\"releases\": [$filter($map($[draft = false and prerelease = false and $contains(tag_name, /^jdk-21\\.\\d+\\.\\d+(?:\\.\\d+)?\\+\\d+$/)], function($r) { ($version := $substringAfter($r.tag_name, \"jdk-\"); $names := $map([\"x64_linux\", \"x64_alpine-linux\", \"aarch64_linux\", \"aarch64_alpine-linux\"], function($platform) {\"OpenJDK21U-jre_\" & $platform & \"_hotspot_\" & $replace($version, \"+\", \"_\") & \".tar.gz\"}); $hashes := $valid($r, $names); $count($distinct($hashes[$ != \"\"])) = $count($names) ? {\"version\": $version, \"digest\": $join($hashes, \":\"), \"releaseTimestamp\": $r.published_at, \"changelogUrl\": $r.html_url} : null) }), function($r) {$r != null})], \"sourceUrl\": \"https://github.com/{{packageName}}\"} )"
+      ]
+    },
+    "cfssl": {
+      "defaultRegistryUrlTemplate": "https://api.github.com/repos/{{packageName}}/releases?per_page=20",
+      "format": "json",
+      "transformTemplates": [
+        "( $valid := function($release, $names) { $map($names, function($name) { ($assets := $release.assets[name = $name and $type(digest) = \"string\" and $contains(digest, /^sha256:[a-f0-9]{64}$/)]; $count($assets) = 1 ? $substringAfter($assets.digest, \"sha256:\") : \"\") }) }; {\"releases\": [$filter($map($[draft = false and prerelease = false and $contains(tag_name, /^v\\d+\\.\\d+\\.\\d+$/)], function($r) { ($version := $substringAfter($r.tag_name, \"v\"); $names := $map([\"amd64\", \"arm64\"], function($arch) {\"cfssl_\" & $version & \"_linux_\" & $arch}); $hashes := $valid($r, $names); $count($distinct($hashes[$ != \"\"])) = $count($names) ? {\"version\": $version, \"digest\": $join($hashes, \":\"), \"releaseTimestamp\": $r.published_at, \"changelogUrl\": $r.html_url} : null) }), function($r) {$r != null})], \"sourceUrl\": \"https://github.com/{{packageName}}\"} )"
+      ]
+    },
+    "jsignpdf": {
+      "defaultRegistryUrlTemplate": "https://api.github.com/repos/{{packageName}}/releases?per_page=20",
+      "format": "json",
+      "transformTemplates": [
+        "( $valid := function($release, $names) { $map($names, function($name) { ($assets := $release.assets[name = $name and $type(digest) = \"string\" and $contains(digest, /^sha256:[a-f0-9]{64}$/)]; $count($assets) = 1 ? $substringAfter($assets.digest, \"sha256:\") : \"\") }) }; {\"releases\": [$filter($map($[draft = false and prerelease = false and $contains(tag_name, /^JSignPdf_\\d+_\\d+_\\d+$/)], function($r) { ($version := $replace($substringAfter($r.tag_name, \"JSignPdf_\"), \"_\", \".\"); $names := [\"jsignpdf-\" & $version & \"-minimal.zip\"]; $hashes := $valid($r, $names); $count($distinct($hashes[$ != \"\"])) = $count($names) ? {\"version\": $version, \"digest\": $join($hashes, \":\"), \"releaseTimestamp\": $r.published_at, \"changelogUrl\": $r.html_url} : null) }), function($r) {$r != null})], \"sourceUrl\": \"https://github.com/{{packageName}}\"} )"
+      ]
+    }
+  }
 }

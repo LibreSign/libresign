@@ -11,8 +11,8 @@ import {
 	getPolicy,
 	identifyMethodsInitialState,
 	resetWorkbenchHarness,
-} from '../workbenchTestUtils'
-import { createRealPolicyWorkbenchState } from '../../../../../../views/Settings/PolicyWorkbench/useRealPolicyWorkbench'
+} from '../workbenchTestUtils.ts'
+import { createRealPolicyWorkbenchState } from '../../../../../../views/Settings/PolicyWorkbench/useRealPolicyWorkbench.ts'
 
 describe('identify methods workbench', () => {
 	beforeEach(() => {

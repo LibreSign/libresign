@@ -5,9 +5,9 @@
 
 import { expect, test } from '@playwright/test'
 import type { Locator, Page, Request, Response } from '@playwright/test'
-import { login } from '../support/nc-login'
-import { configureOpenSsl, setSystemPolicy } from '../support/nc-provisioning'
-import { ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench'
+import { login } from '../support/nc-login.ts'
+import { configureOpenSsl, setSystemPolicy } from '../support/nc-provisioning.ts'
+import { ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench.ts'
 
 test.describe.configure({ mode: 'serial', retries: 0, timeout: 90000 })
 
@@ -131,9 +131,9 @@ async function getFooterEditorContext(scope: Locator): Promise<{
 
 async function replaceCodeMirrorContent(editorField: Locator, value: string): Promise<void> {
 	await editorField.click()
-	await editorField.selectText()
+	await editorField.press('ControlOrMeta+a')
 	await editorField.page().keyboard.insertText(value)
-	await expect(editorField).toHaveText(value)
+	await expect.poll(async () => (await editorField.locator('.cm-line').allTextContents()).join('\n')).toBe(value)
 }
 
 async function saveRule(ruleDialog: Locator): Promise<{ request: Request, response: Response }> {

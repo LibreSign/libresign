@@ -9,7 +9,7 @@ import {
 	DEFAULT_USER_FOLDER,
 	isCustomDefaultUserFolder,
 	normalizeDefaultUserFolder,
-} from '../../../../../../views/Settings/PolicyWorkbench/settings/default-user-folder/model'
+} from '../../../../../../views/Settings/PolicyWorkbench/settings/default-user-folder/model.ts'
 
 describe('default-user-folder model', () => {
 	it('exposes LibreSign as the default folder name', () => {

@@ -8,10 +8,11 @@
 // interceptor run unmodified. No real Nextcloud server is contacted.
 import * as assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios'
+import { AxiosError } from 'axios'
+import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios'
 import { JSDOM } from 'jsdom'
-import { IdentityApi } from '../../build/sdk-generation/typescript/api'
-import { Configuration } from '../../build/sdk-generation/typescript/configuration'
+import { IdentityApi } from '../../build/sdk-generation/typescript/api.js'
+import { Configuration } from '../../build/sdk-generation/typescript/configuration.js'
 
 const dom = new JSDOM('<!doctype html><html data-requesttoken="initial-token"><head data-requesttoken="initial-token"></head><body></body></html>', { url: 'https://example.test/nextcloud/' })
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, location: dom.window.location, localStorage: dom.window.localStorage, sessionStorage: dom.window.sessionStorage })

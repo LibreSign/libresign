@@ -6,7 +6,7 @@
 import { describe, expect, it, beforeEach, vi, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import Editor from '../../../components/Draw/Editor.vue'
-import type { TranslationFunction } from '../../test-types'
+import type { TranslationFunction } from '../../test-types.ts'
 
 type SignaturePadInstance = {
 	penColor: string

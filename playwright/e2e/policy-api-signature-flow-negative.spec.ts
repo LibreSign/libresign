@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test'
 import {
 	createAuthenticatedRequestContext,
 	policyRequest,
-} from '../support/policy-api'
+} from '../support/policy-api.ts'
 
 const adminUser = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
 const adminPassword = process.env.NEXTCLOUD_ADMIN_PASSWORD ?? 'admin'

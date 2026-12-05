@@ -91,7 +91,6 @@ export default [
 			'perfectionist/sort-imports': 'off', // ~1216 hits
 			'perfectionist/sort-named-imports': 'off', // ~198 hits
 			'import-extensions/extensions': 'off', // ~558 hits
-			'import-extensions/ban-inline-type-imports': 'off', // ~68 hits; unsafe autofix vs type-only imports
 
 			// Documentation debt
 			'jsdoc/require-jsdoc': 'off', // ~1144 hits; needs real docs not stubs
@@ -99,9 +98,18 @@ export default [
 			'jsdoc/require-param-description': 'off', // ~18 hits; follow require-jsdoc work
 
 			// Semantic cleanup needing focused PRs
-			'@typescript-eslint/consistent-type-imports': 'off', // ~66 hits; mostly typeof import() in Vitest mocks
 			'antfu/top-level-function': 'off', // ~114 hits; style preference, large churn
 			'vue/no-unused-properties': 'off', // ~11 hits; public API / shared editor props
+		},
+	},
+
+	{
+		// Explicit import extensions are enforced where they were already added.
+		// Remove this block when the rule is enabled for the whole app.
+		name: 'libresign/import-extensions-partial',
+		files: ['src/tests/**', 'playwright/**', 'tests/**'],
+		rules: {
+			'import-extensions/extensions': 'error',
 		},
 	},
 

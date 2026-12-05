@@ -11,7 +11,7 @@ vi.mock('@nextcloud/l10n', () => ({
 	isRTL: () => false,
 }))
 
-import { signatureFlowRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-flow/realDefinition'
+import { signatureFlowRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-flow/realDefinition.ts'
 
 describe('signatureFlowRealDefinition', () => {
 	it('allows delegated group admins to create descendant rules', () => {

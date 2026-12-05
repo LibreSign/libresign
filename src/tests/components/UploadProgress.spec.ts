@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import UploadProgress from '../../components/UploadProgress.vue'
-import type { TranslationFunction } from '../test-types'
+import type { TranslationFunction } from '../test-types.ts'
 
 type L10nVars = Record<string, string | number>
 

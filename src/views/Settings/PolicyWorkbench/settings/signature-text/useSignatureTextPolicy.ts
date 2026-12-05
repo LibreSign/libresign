@@ -3,13 +3,14 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { computed, type ComputedRef } from 'vue'
+import { computed } from 'vue'
+import type { ComputedRef } from 'vue'
 import { usePoliciesStore } from '../../../../../store/policies'
 import {
 	getDefaultSignatureTextPolicyConfig,
 	normalizeSignatureTextPolicyConfig,
-	type SignatureTextPolicyConfig,
 } from './model'
+import type { SignatureTextPolicyConfig } from './model'
 
 const SIGNATURE_TEXT_DEFAULTS = getDefaultSignatureTextPolicyConfig()
 

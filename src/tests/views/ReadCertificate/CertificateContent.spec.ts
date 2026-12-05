@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { interpolateL10n } from '../../testHelpers/l10n.js'
 import { mount } from '@vue/test-utils'
 
@@ -93,10 +93,16 @@ describe('CertificateContent.vue', () => {
 	})
 
 	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ['Date'] })
+		vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
 		selectCustonOptionMock.mockReset()
 		selectCustonOptionMock.mockReturnValue({
 			isSome: () => false,
 		})
+	})
+
+	afterEach(() => {
+		vi.useRealTimers()
 	})
 
 	it('shows purposes only for the root certificate entry', async () => {

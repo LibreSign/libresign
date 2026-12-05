@@ -30,6 +30,12 @@ final class NotificationEnvelopeCodec {
 
 	public function encode(NotificationMessage $message): string {
 		$payload = match (true) {
+			$message->payload instanceof IdDocRejectionPayload => [
+				'type' => 'id_doc_rejection',
+				'reason' => $message->payload->reason,
+				'accountSigner' => $message->payload->accountSigner,
+				'recipientUserId' => $message->payload->recipientUserId,
+			],
 			$message->payload instanceof MailPayload => [
 				'type' => 'mail',
 				'displayName' => $message->payload->displayName,
@@ -66,11 +72,11 @@ final class NotificationEnvelopeCodec {
 				'fileId' => $message->signRequest->getFileId(),
 				'uuid' => $message->signRequest->getUuid(),
 				'displayName' => $message->signRequest->getDisplayName(),
-				'description' => $message->signRequest->getDescription(),
+				'description' => $message->eventType === 'id_doc_rejected' ? null : $message->signRequest->getDescription(),
 				'participantRole' => $message->signRequest->getParticipantRole(),
 			],
 			'payload' => $payload,
-		], JSON_THROW_ON_ERROR);
+		], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
 		if (strlen($encoded) > self::MAX_BODY_BYTES) {
 			throw new \LogicException('Notification handoff exceeds the allowed size');
 		}
@@ -135,6 +141,11 @@ final class NotificationEnvelopeCodec {
 
 	private function restorePayload(array $payload): NotificationPayload {
 		return match ($payload['type'] ?? null) {
+			'id_doc_rejection' => new IdDocRejectionPayload(
+				(string)$payload['reason'],
+				(bool)$payload['accountSigner'],
+				isset($payload['recipientUserId']) ? (string)$payload['recipientUserId'] : null,
+			),
 			'mail' => new MailPayload(
 				isset($payload['displayName']) ? (string)$payload['displayName'] : null,
 				$payload['firstNotification'] === true,

@@ -11,7 +11,7 @@ vi.mock('@nextcloud/l10n', () => ({
 	isRTL: () => false,
 }))
 
-import { realDefinitions } from '../../../../../views/Settings/PolicyWorkbench/settings/realDefinitions'
+import { realDefinitions } from '../../../../../views/Settings/PolicyWorkbench/settings/realDefinitions.ts'
 
 const expectedTopLevelKeys = [
 	'groups_request_sign',

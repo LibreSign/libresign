@@ -102,8 +102,8 @@ import {
 import {
 	formatDeviceReportedCoordinates,
 	formatDeviceReportedLocationAccuracy,
-	type DeviceReportedLocation as DeviceReportedLocationData,
 } from '../../helpers/signerGeolocation'
+import type { DeviceReportedLocation as DeviceReportedLocationData } from '../../helpers/signerGeolocation'
 
 defineOptions({
 	name: 'DeviceReportedLocation',

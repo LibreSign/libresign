@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import type { SignerSummaryRecord } from '../../../types/index'
+import type { SignerSummaryRecord } from '../../../types/index.ts'
 
 import {
 	buildPdfEditorSignerPayload,
@@ -15,7 +15,7 @@ import {
 	getPdfEditorSignerId,
 	getPdfEditorSignerLabel,
 	resolvePdfEditorSignerChange,
-} from '../../../components/PdfEditor/pdfEditorModel'
+} from '../../../components/PdfEditor/pdfEditorModel.ts'
 
 const createSigner = (overrides: Partial<SignerSummaryRecord> = {}): SignerSummaryRecord => ({
 	signRequestId: 0,

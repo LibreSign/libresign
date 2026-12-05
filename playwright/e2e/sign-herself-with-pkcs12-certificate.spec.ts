@@ -4,10 +4,10 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { login } from '../support/nc-login'
-import { configureOpenSsl, deleteUserPfx, setSystemPolicy } from '../support/nc-provisioning'
-import { clickAddSigner, selectAccountSigner } from '../support/request-signature'
-import { useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies'
+import { login } from '../support/nc-login.ts'
+import { configureOpenSsl, deleteUserPfx, setSystemPolicy } from '../support/nc-provisioning.ts'
+import { clickAddSigner, selectAccountSigner } from '../support/request-signature.ts'
+import { useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
 useFooterPolicyGuard()
 useRequestSignPolicyGuard()

@@ -144,6 +144,8 @@ OC.L10N.register(
     "Type:" : "Anaw:",
     "Page not found" : "Ulac asebter",
     "Approved" : "Yettwaqbel",
+    "Reject" : "Agwi",
+    "Load more" : "Sali-d ugar",
     "Ok" : "Ih",
     "Rename" : "Beddel isem",
     "File name" : "Isem n ufaylu",
