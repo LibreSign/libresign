@@ -123,7 +123,6 @@ function onFieldInput(field: ExternalSigningField, input: string | number) {
 function onSecretClear(key: string, event: Event) {
 	const shouldClear = (event.target as HTMLInputElement).checked
 	secretClears[key] = shouldClear
-	// Explicit null removes an optional secret; an omitted key preserves it.
 	draft.secretReplacements[key] = shouldClear ? null : ''
 }
 
@@ -138,7 +137,6 @@ async function submit() {
 	saving.value = true
 	saveError.value = ''
 	try {
-		// Never round-trip stored secret values. Empty secret input is omitted.
 		const replacements = Object.fromEntries(Object.entries(draft.secretReplacements).filter(([, value]) => value === null || value.length > 0))
 		const saved = await props.save({ ...draft, secretReplacements: replacements })
 		emit('saved', saved)

@@ -6,7 +6,6 @@
 import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
 
-/** Read-only driver catalog contract. Do not extend this with speculative fields. */
 export interface ExternalSigningField {
 	key: string
 	label: string
@@ -26,7 +25,6 @@ export interface ExternalSigningDriver {
 	fields: ExternalSigningField[]
 }
 
-/** Frontend instance model; persistence must be supplied by the administrative adapter. */
 export interface ExternalSigningInstance {
 	id: string
 	driverId: string
@@ -94,7 +92,6 @@ export function validateExternalSigningDraft(driver: ExternalSigningDriver, draf
 	return errors
 }
 
-/** The server enforces administrator access and the experimental feature gate. */
 export async function fetchExternalSigningDrivers(): Promise<ExternalSigningDriver[]> {
 	const response = await axios.get<{ ocs?: { data?: { drivers?: ExternalSigningDriver[] } } }>(generateOcsUrl('/apps/libresign/api/v1/admin/signing/drivers'))
 	const drivers = response.data?.ocs?.data?.drivers

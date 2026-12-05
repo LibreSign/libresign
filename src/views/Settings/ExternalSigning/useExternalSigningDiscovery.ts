@@ -7,7 +7,6 @@ import { ref } from 'vue'
 import { fetchExternalSigningDrivers } from '../../../services/externalSigningAdmin'
 import type { ExternalSigningDriver } from '../../../services/externalSigningAdmin'
 
-/** A successful administrator-only response establishes the server-owned gate. */
 export function useExternalSigningDiscovery(loader: () => Promise<ExternalSigningDriver[]> = fetchExternalSigningDrivers) {
 	const drivers = ref<ExternalSigningDriver[]>([])
 	const visible = ref(false)
@@ -30,7 +29,6 @@ export function useExternalSigningDiscovery(loader: () => Promise<ExternalSignin
 				drivers.value = []
 				discoveryError.value = false
 			} else {
-				// Do not revoke previously verified access because discovery is temporarily unavailable.
 				discoveryError.value = true
 			}
 		} finally {

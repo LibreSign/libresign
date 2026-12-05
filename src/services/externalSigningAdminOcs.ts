@@ -39,7 +39,6 @@ export class ExternalSigningAdminError extends Error {
 	}
 }
 
-/** Unconfirmed responses must not be treated as proof that a mutation failed. */
 export function isExternalSigningMutationOutcomeUnknown(error: unknown): boolean {
 	return !(error instanceof ExternalSigningAdminError)
 		|| error.status === null

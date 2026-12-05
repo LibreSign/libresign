@@ -175,7 +175,6 @@ import { ExternalSigningAdminError, isExternalSigningMutationOutcomeUnknown } fr
 import type { ExternalSigningAdminAdapter, ExternalSigningDriver, ExternalSigningInstance } from '../../../services/externalSigningAdmin'
 import ExternalSigningIntegrationForm from './ExternalSigningIntegrationForm.vue'
 
-/** A production adapter is not supplied until the administrative CRUD API is available. */
 const props = defineProps<{ adapter?: ExternalSigningAdminAdapter, catalogLoader?: () => Promise<ExternalSigningDriver[]>, layout?: 'cards' | 'compact', embedded?: boolean }>()
 const { drivers, visible, discoveryError, discovering, discover } = useExternalSigningDiscovery(props.catalogLoader)
 const dialogOpen = ref(false)
@@ -267,7 +266,6 @@ function beginCreate() {
 	operationError.value = ''
 	operationSuccess.value = ''
 	creating.value = true
-	// A provider type should only be a choice when there are alternatives.
 	if (drivers.value.length === 1) {
 		selectedDriverId.value = drivers.value[0].id
 	}
