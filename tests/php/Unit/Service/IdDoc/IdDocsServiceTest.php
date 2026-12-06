@@ -96,17 +96,30 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	#[DataProvider('batchSigners')]
 	public function testCA01CA02CA06QueuesOneNoticePerDocumentAndFlushesAfterwards(bool $authenticated): void {
 		$this->fileTypeMapper->method('getTypes')->willReturn(['IDENTIFICATION' => [], 'ADDRESS' => []]);
-		$saved = new \OCA\Libresign\Db\File();
-		$saved->setId(31);
-		$this->requestSignatureService->method('saveFile')->willReturn($saved);
+		$nextFileId = 31;
+		$this->requestSignatureService->method('saveFile')->willReturnCallback(
+			static function () use (&$nextFileId): \OCA\Libresign\Db\File {
+				$saved = new \OCA\Libresign\Db\File();
+				$saved->setId($nextFileId++);
+				return $saved;
+			},
+		);
 		$this->signRequestMapper->method('insert')->willReturnCallback(static function (SignRequest $request): SignRequest {
 			$request->setId(90);
 			return $request;
 		});
+		$this->idDocsMapper->method('save')->willReturnCallback(
+			static function (int $fileId, int $signRequestId, ?string $uid, string $type): IdDocs {
+				$document = new IdDocs();
+				$document->setFileId($fileId);
+				$document->setFileType($type);
+				return $document;
+			},
+		);
 		$calls = [];
 		$this->submissionNotifier->method('queue')->willReturnCallback(
 			function (IdDocs $document, $file, SignRequest $request, ?string $uploader) use (&$calls): void {
-				$calls[] = 'queue:' . ($uploader ?? 'guest');
+				$calls[] = sprintf('queue:%s:%s:%d:%d', $uploader ?? 'guest', $document->getFileType(), $file->getId(), $document->getFileId());
 			},
 		);
 		$this->submissionNotifier->method('flushCommitted')->willReturnCallback(function () use (&$calls): void {
@@ -115,8 +128,12 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->upload($authenticated, [['type' => 'IDENTIFICATION'], ['type' => 'ADDRESS']]);
 
-		$uploader = $authenticated ? 'queue:maria' : 'queue:guest';
-		$this->assertSame([$uploader, $uploader, 'flush'], $calls);
+		$uploader = $authenticated ? 'maria' : 'guest';
+		$this->assertSame([
+			"queue:$uploader:IDENTIFICATION:31:31",
+			"queue:$uploader:ADDRESS:32:32",
+			'flush',
+		], $calls);
 	}
 
 	#[DataProvider('batchSigners')]
