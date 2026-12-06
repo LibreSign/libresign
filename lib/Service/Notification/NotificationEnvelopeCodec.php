@@ -36,6 +36,11 @@ final class NotificationEnvelopeCodec {
 				'accountSigner' => $message->payload->accountSigner,
 				'recipientUserId' => $message->payload->recipientUserId,
 			],
+			$message->payload instanceof IdDocEventPayload => [
+				'type' => 'id_doc_event',
+				'accountRecipient' => $message->payload->accountRecipient,
+				'recipientUserId' => $message->payload->recipientUserId,
+			],
 			$message->payload instanceof MailPayload => [
 				'type' => 'mail',
 				'displayName' => $message->payload->displayName,
@@ -72,7 +77,7 @@ final class NotificationEnvelopeCodec {
 				'fileId' => $message->signRequest->getFileId(),
 				'uuid' => $message->signRequest->getUuid(),
 				'displayName' => $message->signRequest->getDisplayName(),
-				'description' => $message->eventType === 'id_doc_rejected' ? null : $message->signRequest->getDescription(),
+				'description' => str_starts_with($message->eventType, 'id_doc_') ? null : $message->signRequest->getDescription(),
 				'participantRole' => $message->signRequest->getParticipantRole(),
 			],
 			'payload' => $payload,
@@ -144,6 +149,10 @@ final class NotificationEnvelopeCodec {
 			'id_doc_rejection' => new IdDocRejectionPayload(
 				(string)$payload['reason'],
 				(bool)$payload['accountSigner'],
+				isset($payload['recipientUserId']) ? (string)$payload['recipientUserId'] : null,
+			),
+			'id_doc_event' => new IdDocEventPayload(
+				(bool)$payload['accountRecipient'],
 				isset($payload['recipientUserId']) ? (string)$payload['recipientUserId'] : null,
 			),
 			'mail' => new MailPayload(
