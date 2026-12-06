@@ -14,6 +14,7 @@ use OCA\Libresign\Db\IdDocsMapper;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\IdDocEvent;
+use OCA\Libresign\Enum\SignRequestStatus;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\IDBConnection;
@@ -41,6 +42,11 @@ class IdDocApprovalNotifier {
 		if ($document === null || $signRequestId === null || $document->getRejectedAt() !== null) {
 			return;
 		}
+		// With a rejection policy that lets the workflow continue, the file can
+		// reach SIGNED although one approver rejected: that is not an approval.
+		if ($this->hasRejectingApprover($file)) {
+			return;
+		}
 
 		// Register every intent first: a transport failure during delivery
 		// must not stop the other channel or recipient.
@@ -55,6 +61,15 @@ class IdDocApprovalNotifier {
 				IdDocEvent::Approved, $document, $file, $signRequest, $recipient['uid'], $recipient['email'],
 			);
 		}
+	}
+
+	private function hasRejectingApprover(File $file): bool {
+		foreach ($this->signRequests->getByFileId($file->getId()) as $signRequest) {
+			if ($signRequest->getStatusEnum() === SignRequestStatus::REJECTED) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private function findDocument(File $file): ?IdDocs {
