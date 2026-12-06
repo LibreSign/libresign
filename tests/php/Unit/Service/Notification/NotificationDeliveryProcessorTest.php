@@ -27,6 +27,7 @@ use OCA\Libresign\Service\Notification\NotificationTransportRegistry;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Notification\IManager;
 use OCP\Security\ICrypto;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -137,6 +138,69 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		(new NotificationDeliveryProcessor(
 			$mapper, $requests, $codec, $this->registry(), $submission, $this->createMock(LoggerInterface::class),
 		))->process(31);
+	}
+
+	#[DataProvider('idDocEvents')]
+	public function testPendingIdDocNoticeForRemovedRequestIsCanceledBeforeTransport(string $eventType): void {
+		$delivery = $this->delivery();
+		$delivery->setEventType($eventType);
+		$mapper = $this->createMock(NotificationDeliveryMapper::class);
+		$mapper->method('findById')->willReturn($delivery);
+		$mapper->expects($this->once())->method('cancelPending')->with(31)->willReturn(true);
+		$mapper->expects($this->never())->method('cancelPendingInvitations');
+		$requests = $this->createMock(SignRequestMapper::class);
+		$requests->method('getByIdUncached')->willThrowException(new DoesNotExistException('Removed signer'));
+		$submission = $this->createMock(NotificationSubmissionService::class);
+		$submission->expects($this->never())->method('submit');
+		(new NotificationDeliveryProcessor(
+			$mapper, $requests, $this->codec(), $this->registry(), $submission, $this->createMock(LoggerInterface::class),
+		))->process(31);
+	}
+
+	#[DataProvider('idDocEvents')]
+	public function testPendingIdDocNoticeForRejectedRequestIsCanceledBeforeTransport(string $eventType): void {
+		$delivery = $this->delivery();
+		$delivery->setEventType($eventType);
+		$mapper = $this->createMock(NotificationDeliveryMapper::class);
+		$mapper->method('findById')->willReturn($delivery);
+		$mapper->expects($this->once())->method('cancelPending')->with(31)->willReturn(true);
+		$signRequest = new SignRequest();
+		$signRequest->setStatusEnum(SignRequestStatus::REJECTED);
+		$requests = $this->createMock(SignRequestMapper::class);
+		$requests->method('getByIdUncached')->willReturn($signRequest);
+		$submission = $this->createMock(NotificationSubmissionService::class);
+		$submission->expects($this->never())->method('submit');
+		(new NotificationDeliveryProcessor(
+			$mapper, $requests, $this->codec(), $this->registry(), $submission, $this->createMock(LoggerInterface::class),
+		))->process(31);
+	}
+
+	/** An approved notice can follow a signature, so only removal or rejection makes it stale. */
+	#[DataProvider('idDocEvents')]
+	public function testPendingIdDocNoticeForLiveRequestCanSubmit(string $eventType): void {
+		$codec = $this->codec();
+		$delivery = $this->delivery();
+		$delivery->setEventType($eventType);
+		$this->enqueueSnapshot($delivery, $codec);
+		$mapper = $this->createMock(NotificationDeliveryMapper::class);
+		$mapper->method('findById')->willReturn($delivery);
+		$mapper->expects($this->never())->method('cancelPending');
+		$signRequest = new SignRequest();
+		$signRequest->setStatusEnum(SignRequestStatus::SIGNED);
+		$requests = $this->createMock(SignRequestMapper::class);
+		$requests->method('getByIdUncached')->willReturn($signRequest);
+		$submission = $this->createMock(NotificationSubmissionService::class);
+		$submission->expects($this->once())->method('submit')->willReturn(true);
+		(new NotificationDeliveryProcessor(
+			$mapper, $requests, $codec, $this->registry(), $submission, $this->createMock(LoggerInterface::class),
+		))->process(31);
+	}
+
+	public static function idDocEvents(): array {
+		return [
+			'submitted' => ['id_doc_submitted'],
+			'approved' => ['id_doc_approved'],
+		];
 	}
 
 	public function testDueTemporaryFailureIsEligibleForDelivery(): void {
