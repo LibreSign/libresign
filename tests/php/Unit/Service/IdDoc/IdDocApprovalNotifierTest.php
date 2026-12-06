@@ -15,6 +15,7 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\IdDocEvent;
+use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Service\IdDoc\IdDocApprovalNotifier;
 use OCA\Libresign\Service\IdDoc\IdDocEventDispatcher;
 use OCA\Libresign\Service\IdDoc\IdDocRejectionRecipientResolver;
@@ -85,12 +86,20 @@ final class IdDocApprovalNotifierTest extends TestCase {
 			}
 			$documents->method('getByFileId')->willReturn($document);
 		}
+		$requests = $this->createMock(SignRequestMapper::class);
+		if ($case === 'approver rejected') {
+			$rejecting = new SignRequest();
+			$rejecting->setStatusEnum(SignRequestStatus::REJECTED);
+			$requests->method('getByFileId')->with(31)->willReturn([new SignRequest(), $rejecting]);
+		}
+		$resolver = $this->createMock(IdDocRejectionRecipientResolver::class);
+		$resolver->method('resolve')->willReturn([['uid' => 'maria', 'email' => 'maria@example.test']]);
 		$dispatcher = $this->createMock(IdDocEventDispatcher::class);
 		$dispatcher->expects($this->never())->method('dispatch');
 
 		(new IdDocApprovalNotifier(
-			$documents, $this->createMock(SignRequestMapper::class),
-			$this->createMock(IdDocRejectionRecipientResolver::class), $dispatcher,
+			$documents, $requests,
+			$resolver, $dispatcher,
 			$this->createMock(IDBConnection::class),
 		))->notify($this->file($status));
 	}
@@ -99,6 +108,7 @@ final class IdDocApprovalNotifierTest extends TestCase {
 		return [
 			'CA08: partial approval' => [FileStatus::PARTIAL_SIGNED, 'partial'],
 			'CA10: rejected document' => [FileStatus::SIGNED, 'rejected'],
+			'approver rejected while the workflow continued' => [FileStatus::SIGNED, 'approver rejected'],
 			'ordinary file' => [FileStatus::SIGNED, 'ordinary file'],
 		];
 	}
