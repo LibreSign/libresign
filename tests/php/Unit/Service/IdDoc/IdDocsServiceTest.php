@@ -104,14 +104,16 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				return $saved;
 			},
 		);
-		$this->signRequestMapper->method('insert')->willReturnCallback(static function (SignRequest $request): SignRequest {
-			$request->setId(90);
+		$nextRequestId = 90;
+		$this->signRequestMapper->method('insert')->willReturnCallback(static function (SignRequest $request) use (&$nextRequestId): SignRequest {
+			$request->setId($nextRequestId++);
 			return $request;
 		});
 		$this->idDocsMapper->method('save')->willReturnCallback(
 			static function (int $fileId, int $signRequestId, ?string $uid, string $type): IdDocs {
 				$document = new IdDocs();
 				$document->setFileId($fileId);
+				$document->setSignRequestId($signRequestId);
 				$document->setFileType($type);
 				return $document;
 			},
@@ -119,7 +121,11 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$calls = [];
 		$this->submissionNotifier->method('queue')->willReturnCallback(
 			function (IdDocs $document, $file, SignRequest $request, ?string $uploader) use (&$calls): void {
-				$calls[] = sprintf('queue:%s:%s:%d:%d', $uploader ?? 'guest', $document->getFileType(), $file->getId(), $document->getFileId());
+				$calls[] = sprintf(
+					'queue:%s:%s:file%d:doc%d:request%d:doc%d',
+					$uploader ?? 'guest', $document->getFileType(), $file->getId(), $document->getFileId(),
+					$request->getId(), $document->getSignRequestId(),
+				);
 			},
 		);
 		$this->submissionNotifier->method('flushCommitted')->willReturnCallback(function () use (&$calls): void {
@@ -128,10 +134,13 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->upload($authenticated, [['type' => 'IDENTIFICATION'], ['type' => 'ADDRESS']]);
 
+		// Account uploads get one new sign request per file; a guest upload
+		// reuses the sign request it was given.
+		[$first, $second] = $authenticated ? [90, 91] : [55, 55];
 		$uploader = $authenticated ? 'maria' : 'guest';
 		$this->assertSame([
-			"queue:$uploader:IDENTIFICATION:31:31",
-			"queue:$uploader:ADDRESS:32:32",
+			"queue:$uploader:IDENTIFICATION:file31:doc31:request$first:doc$first",
+			"queue:$uploader:ADDRESS:file32:doc32:request$second:doc$second",
 			'flush',
 		], $calls);
 	}
