@@ -94,12 +94,35 @@ final class NextcloudHttpTransportTest extends TestCase {
 		);
 		$service = $this->createMock(IClientService::class);
 		$service->method('newClient')->willReturn($client);
-		$result = $this->transport($service)->request('POST', 'https://csc.example.org');
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())->method('warning')->with(
+			'External signing provider response exceeded {limitBytes} bytes',
+			['limitBytes' => 4 * 1024 * 1024],
+		);
+		$result = $this->transport($service, logger: $logger)->request('POST', 'https://csc.example.org');
 		self::assertSame([strlen($chunk), strlen($chunk), strlen($chunk), strlen($chunk), 0], $writeResults);
 		self::assertSame(4 * 1024 * 1024, $sinkSize);
 		self::assertSame(0, $result->statusCode);
 		self::assertSame('', $result->body);
 		self::assertSame('CSC response exceeded its size limit.', $result->transportError);
+	}
+
+	public function testLogsTheSizeLimitWhenTheClientAbortsAnOversizedResponse(): void {
+		$client = $this->createMock(IClient::class);
+		$client->method('post')->willReturnCallback(static function (string $url, array $options): never {
+			$options['sink']->write(str_repeat('x', 4 * 1024 * 1024 + 1));
+			throw new RequestException('cURL error 23', new Request('POST', $url), null, null, ['errno' => 23]);
+		});
+		$service = $this->createMock(IClientService::class);
+		$service->method('newClient')->willReturn($client);
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())->method('warning')->with(
+			'External signing provider response exceeded {limitBytes} bytes',
+			['limitBytes' => 4 * 1024 * 1024],
+		);
+		$result = $this->transport($service, logger: $logger)->request('POST', 'https://csc.example.org', [], '{}');
+		$this->assertSame(0, $result->statusCode);
+		$this->assertSame('CSC response exceeded its size limit.', $result->transportError);
 	}
 
 	public function testNeverExposesTransportErrorSecrets(): void {
@@ -172,7 +195,12 @@ final class NextcloudHttpTransportTest extends TestCase {
 		);
 		$service = $this->createMock(IClientService::class);
 		$service->method('newClient')->willReturn($client);
-		$result = $this->transport($service)->request('POST', 'https://csc.example.org', [], '{}');
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())->method('warning')->with(
+			'External signing provider request failed with {exceptionClass}, cURL error {curlErrno}',
+			['exceptionClass' => ConnectException::class, 'curlErrno' => 28],
+		);
+		$result = $this->transport($service, logger: $logger)->request('POST', 'https://csc.example.org', [], '{}');
 		$this->assertSame(0, $result->statusCode);
 		$this->assertSame('CSC transport failed.', $result->transportError);
 	}

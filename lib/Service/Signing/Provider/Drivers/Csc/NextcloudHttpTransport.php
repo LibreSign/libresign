@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Signing\Provider\Drivers\Csc;
 
 use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Psr7\FnStream;
 use GuzzleHttp\Psr7\Utils;
 use OCA\Libresign\Exception\ExternalSigningRequestNotSentException;
@@ -63,9 +64,20 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 			},
 		]);
 		try {
-			$response = $this->send($client, $url, $body, $timeoutSeconds, $httpHeaders, $sink);
+			try {
+				$response = $this->send($client, $url, $body, $timeoutSeconds, $httpHeaders, $sink);
+			} catch (\Exception $exception) {
+				if ($overflow) {
+					return $this->sizeLimitExceeded();
+				}
+				$this->logFailure($exception);
+				if (self::failedBeforeSending($exception)) {
+					throw new ExternalSigningRequestNotSentException('External signing request was not sent.');
+				}
+				return new HttpResponse(0, '', 'CSC transport failed.');
+			}
 			if ($overflow) {
-				return new HttpResponse(0, '', 'CSC response exceeded its size limit.');
+				return $this->sizeLimitExceeded();
 			}
 			return $this->toResponse($response);
 		} finally {
@@ -102,36 +114,33 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 	}
 
 	/** @param array<string, string> $headers */
-	private function send(IClient $client, string $url, string $body, int $timeoutSeconds, array $headers, StreamInterface $sink): ?IResponse {
-		try {
-			return $client->post($url, [
-				'headers' => $headers,
-				'body' => $body,
-				'sink' => $sink,
-				'timeout' => $timeoutSeconds,
-				'connect_timeout' => $timeoutSeconds,
-				'allow_redirects' => false,
-				'http_errors' => false,
-				'nextcloud' => ['allow_local_address' => false],
-			]);
-		} catch (\Exception $exception) {
-			$this->logFailure($exception);
-			if (self::failedBeforeSending($exception)) {
-				throw new ExternalSigningRequestNotSentException('External signing request was not sent.');
-			}
-			return null;
-		}
+	private function send(IClient $client, string $url, string $body, int $timeoutSeconds, array $headers, StreamInterface $sink): IResponse {
+		return $client->post($url, [
+			'headers' => $headers,
+			'body' => $body,
+			'sink' => $sink,
+			'timeout' => $timeoutSeconds,
+			'connect_timeout' => $timeoutSeconds,
+			'allow_redirects' => false,
+			'http_errors' => false,
+			'nextcloud' => ['allow_local_address' => false],
+		]);
 	}
 
 	private static function failedBeforeSending(\Exception $exception): bool {
 		return $exception instanceof LocalServerException
-			|| ($exception instanceof ConnectException && ($exception->getHandlerContext()['errno'] ?? null) === CURLE_COULDNT_CONNECT);
+			|| ($exception instanceof ConnectException && self::curlErrno($exception) === CURLE_COULDNT_CONNECT);
 	}
 
-	private function toResponse(?IResponse $response): HttpResponse {
-		if ($response === null) {
-			return new HttpResponse(0, '', 'CSC transport failed.');
+	private static function curlErrno(\Exception $exception): ?int {
+		if (!$exception instanceof RequestException && !$exception instanceof ConnectException) {
+			return null;
 		}
+		$errno = $exception->getHandlerContext()['errno'] ?? null;
+		return is_int($errno) ? $errno : null;
+	}
+
+	private function toResponse(IResponse $response): HttpResponse {
 		try {
 			$statusCode = $response->getStatusCode();
 			$body = $response->getBody();
@@ -148,9 +157,24 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 		return new HttpResponse($statusCode, $body);
 	}
 
+	private function sizeLimitExceeded(): HttpResponse {
+		$this->logger->warning('External signing provider response exceeded {limitBytes} bytes', [
+			'limitBytes' => $this->maxResponseBytes,
+		]);
+		return new HttpResponse(0, '', 'CSC response exceeded its size limit.');
+	}
+
 	private function logFailure(\Exception $exception): void {
-		$this->logger->warning('External signing provider request failed with {exceptionClass}', [
+		$errno = self::curlErrno($exception);
+		if ($errno === null) {
+			$this->logger->warning('External signing provider request failed with {exceptionClass}', [
+				'exceptionClass' => $exception::class,
+			]);
+			return;
+		}
+		$this->logger->warning('External signing provider request failed with {exceptionClass}, cURL error {curlErrno}', [
 			'exceptionClass' => $exception::class,
+			'curlErrno' => $errno,
 		]);
 	}
 }
