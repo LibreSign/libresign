@@ -148,11 +148,8 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 			$this->logFailure($exception);
 			return new HttpResponse(0, '', 'CSC transport failed.');
 		}
-		if (is_string($body) && strlen($body) > $this->maxResponseBytes) {
-			return new HttpResponse(0, '', 'CSC response exceeded its size limit.');
-		}
 		if (!is_string($body)) {
-			return new HttpResponse($statusCode, '', 'CSC response body is not a string.');
+			return new HttpResponse(0, '', 'CSC transport failed.');
 		}
 		return new HttpResponse($statusCode, $body);
 	}

@@ -221,6 +221,19 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$this->transport($service)->request('POST', 'https://csc.example.org', [], '', 10, true);
 	}
 
+	public function testTreatsAStreamedBodyAsTransportFailure(): void {
+		$response = $this->createMock(IResponse::class);
+		$response->method('getStatusCode')->willReturn(200);
+		$response->method('getBody')->willReturn(fopen('php://memory', 'rb'));
+		$client = $this->createMock(IClient::class);
+		$client->method('post')->willReturn($response);
+		$service = $this->createMock(IClientService::class);
+		$service->method('newClient')->willReturn($client);
+		$result = $this->transport($service)->request('POST', 'https://csc.example.org', [], '{}');
+		$this->assertSame(0, $result->statusCode);
+		$this->assertSame('CSC transport failed.', $result->transportError);
+	}
+
 	public function testDoesNotRetryHttp503(): void {
 		$response = $this->createMock(IResponse::class);
 		$response->method('getStatusCode')->willReturn(503);
