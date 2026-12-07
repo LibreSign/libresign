@@ -204,13 +204,21 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$this->assertSame(503, $this->transport($service)->request('POST', 'https://csc.example.org')->statusCode);
 	}
 
-	public function testRejectsInvalidHeadersBeforeNetwork(): void {
+	/** @return array<string, array{string}> */
+	public static function invalidHeaders(): array {
+		return [
+			'header injection' => ["Authorization: Bearer secret\r\nX-Extra: injected"],
+			'control character in the value' => ["Authorization: Bearer sec\x01ret"],
+			'delete character in the value' => ["Authorization: Bearer sec\x7Fret"],
+		];
+	}
+
+	#[DataProvider('invalidHeaders')]
+	public function testRejectsInvalidHeadersBeforeNetwork(string $header): void {
 		$service = $this->createMock(IClientService::class);
 		$service->expects($this->never())->method('newClient');
 		$this->expectException(\InvalidArgumentException::class);
-		$this->transport($service)->request(
-			'POST', 'https://csc.example.org', ["Authorization: Bearer secret\r\nX-Extra: injected"],
-		);
+		$this->transport($service)->request('POST', 'https://csc.example.org', [$header]);
 	}
 
 	public function testTreatsTransferInterruptedAfterSuccessHeadersAsTransportFailure(): void {

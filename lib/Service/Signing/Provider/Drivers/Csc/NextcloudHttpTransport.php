@@ -89,7 +89,7 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 	private static function parseHeaders(array $headers): array {
 		$parsed = [];
 		foreach ($headers as $header) {
-			if (!is_string($header) || !str_contains($header, ':') || preg_match('/[\r\n]/', $header)) {
+			if (!is_string($header) || !str_contains($header, ':') || preg_match('/[\x00-\x08\x0A-\x1F\x7F]/', $header)) {
 				throw new \InvalidArgumentException('Invalid CSC HTTP header.');
 			}
 			[$name, $value] = explode(':', $header, 2);
