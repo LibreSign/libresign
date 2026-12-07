@@ -179,6 +179,9 @@ final class NextcloudHttpTransportTest extends TestCase {
 			'unresolvable host' => [new ConnectException('cURL error 6', $request, null, ['errno' => 6])],
 			'TLS handshake failure' => [new ConnectException('cURL error 35', $request, null, ['errno' => 35])],
 			'rejected server certificate' => [new RequestException('cURL error 60', $request, null, null, ['errno' => 60])],
+			'unsupported protocol' => [new RequestException('cURL error 1', $request, null, null, ['errno' => 1])],
+			'malformed URL' => [new RequestException('cURL error 3', $request, null, null, ['errno' => 3])],
+			'request rejected while being built' => [new \InvalidArgumentException('"Bearer secret" is not valid header value')],
 		];
 	}
 
@@ -190,6 +193,22 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$service->method('newClient')->willReturn($client);
 		$this->expectException(ExternalSigningRequestNotSentException::class);
 		$this->transport($service)->request('POST', 'https://csc.example.org', [], '{}');
+	}
+
+	public function testKeepsAnInvalidResponseHeaderAsATransportFailure(): void {
+		$client = $this->createMock(IClient::class);
+		$client->method('post')->willThrowException(new RequestException(
+			'An error was encountered while creating the response',
+			new Request('POST', 'https://csc.example.org'),
+			null,
+			new \InvalidArgumentException('Header name must be an RFC 7230 compatible string'),
+			['errno' => 23],
+		));
+		$service = $this->createMock(IClientService::class);
+		$service->method('newClient')->willReturn($client);
+		$result = $this->transport($service)->request('POST', 'https://csc.example.org', [], '{}');
+		$this->assertSame(0, $result->statusCode);
+		$this->assertSame('CSC transport failed.', $result->transportError);
 	}
 
 	public function testKeepsATimeoutAfterSendingAsATransportFailure(): void {
