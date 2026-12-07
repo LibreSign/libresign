@@ -128,8 +128,9 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 	}
 
 	private static function failedBeforeSending(\Exception $exception): bool {
+		$errno = self::curlErrno($exception);
 		return $exception instanceof LocalServerException
-			|| ($exception instanceof ConnectException && self::curlErrno($exception) === CURLE_COULDNT_CONNECT);
+			|| ($exception instanceof ConnectException && $errno === CURLE_COULDNT_CONNECT);
 	}
 
 	private static function curlErrno(\Exception $exception): ?int {
