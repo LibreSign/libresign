@@ -331,7 +331,7 @@ final class NextcloudHttpTransportTest extends TestCase {
 		);
 		$client = $this->createMock(IClient::class);
 		$client->expects($this->once())->method('post')->willThrowException($interrupted);
-		$client->method('getResponseFromThrowable')->willReturn($this->createConfiguredMock(IResponse::class, ['getStatusCode' => 200, 'getBody' => '']));
+		$client->expects($this->never())->method('getResponseFromThrowable');
 		$service = $this->createMock(IClientService::class);
 		$service->method('newClient')->willReturn($client);
 		$result = $this->transport($service)->request('POST', 'https://csc.example.org');
