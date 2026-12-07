@@ -21,6 +21,7 @@ use OCP\Http\Client\LocalServerException;
 use OCP\IConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\StreamInterface;
 use Psr\Log\LoggerInterface;
 
 final class NextcloudHttpTransportTest extends TestCase {
@@ -36,8 +37,9 @@ final class NextcloudHttpTransportTest extends TestCase {
 				&& $options['allow_redirects'] === false
 				&& $options['nextcloud']['allow_local_address'] === false
 				&& $options['http_errors'] === false
+				&& $options['expect'] === false
 				&& !array_key_exists('verify', $options)
-				&& $options['body'] === '{}'),
+				&& (string)$options['body'] === '{}'),
 		)->willReturn($response);
 		$service = $this->createMock(IClientService::class);
 		$service->method('newClient')->willReturn($client);
@@ -65,7 +67,7 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$client = $this->createMock(IClient::class);
 		$client->expects($this->once())->method('post')->with(
 			'https://csc.example.org/csc/v1/info',
-			$this->callback(static fn (array $options): bool => $options['body'] === $expected),
+			$this->callback(static fn (array $options): bool => (string)$options['body'] === $expected),
 		)->willReturn($response);
 		$service = $this->createMock(IClientService::class);
 		$service->method('newClient')->willReturn($client);
@@ -255,6 +257,23 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$result = $this->transport($service)->request('POST', 'https://csc.example.org', [], '{}');
 		$this->assertSame(0, $result->statusCode);
 		$this->assertSame('CSC transport failed.', $result->transportError);
+	}
+
+	public function testSendsABodyThatGuzzleCannotRewindToResendTheRequest(): void {
+		$sentBody = null;
+		$client = $this->createMock(IClient::class);
+		$client->expects($this->once())->method('post')->willReturnCallback(
+			function (string $url, array $options) use (&$sentBody): IResponse {
+				$sentBody = $options['body'];
+				return $this->createConfiguredMock(IResponse::class, ['getStatusCode' => 200, 'getBody' => '{}']);
+			},
+		);
+		$service = $this->createMock(IClientService::class);
+		$service->method('newClient')->willReturn($client);
+		$this->transport($service)->request('POST', 'https://csc.example.org', [], '{"hashes":["x"]}');
+		$this->assertInstanceOf(StreamInterface::class, $sentBody);
+		$this->assertFalse($sentBody->isSeekable());
+		$this->assertSame('{"hashes":["x"]}', $sentBody->getContents());
 	}
 
 	public function testUsesAFreshClientForEveryRequestSoNoConnectionIsReused(): void {

@@ -11,6 +11,7 @@ namespace OCA\Libresign\Service\Signing\Provider\Drivers\Csc;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Psr7\FnStream;
+use GuzzleHttp\Psr7\NoSeekStream;
 use GuzzleHttp\Psr7\Utils;
 use OCA\Libresign\Exception\ExternalSigningRequestNotSentException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Contract\HttpClientInterface;
@@ -56,7 +57,7 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 		$this->assertSafeRequest($method, $timeoutSeconds, $followRedirects);
 		$httpHeaders = self::parseHeaders($headers);
 		$client = $this->clientService->newClient();
-		$body = $body === '[]' ? '{}' : $body;
+		$requestBody = new NoSeekStream(Utils::streamFor($body === '[]' ? '{}' : $body));
 		$stream = Utils::streamFor();
 		$limit = $this->maxResponseBytes;
 		$written = 0;
@@ -74,7 +75,7 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 		]);
 		try {
 			try {
-				$response = $this->send($client, $url, $body, $timeoutSeconds, $httpHeaders, $sink);
+				$response = $this->send($client, $url, $requestBody, $timeoutSeconds, $httpHeaders, $sink);
 			} catch (\Exception $exception) {
 				if ($overflow) {
 					return $this->sizeLimitExceeded();
@@ -123,7 +124,7 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 	}
 
 	/** @param array<string, string> $headers */
-	private function send(IClient $client, string $url, string $body, int $timeoutSeconds, array $headers, StreamInterface $sink): IResponse {
+	private function send(IClient $client, string $url, NoSeekStream $body, int $timeoutSeconds, array $headers, StreamInterface $sink): IResponse {
 		return $client->post($url, [
 			'headers' => $headers,
 			'body' => $body,
@@ -132,6 +133,7 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 			'connect_timeout' => $timeoutSeconds,
 			'allow_redirects' => false,
 			'http_errors' => false,
+			'expect' => false,
 			'nextcloud' => ['allow_local_address' => false],
 		]);
 	}
