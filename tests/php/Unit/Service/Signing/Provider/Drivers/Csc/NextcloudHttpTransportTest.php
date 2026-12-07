@@ -8,9 +8,11 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Unit\Service\Signing\Provider\Drivers\Csc;
 
+use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use OCA\Libresign\Exception\ExternalSigningRequestNotSentException;
 use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\NextcloudHttpTransport;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
@@ -130,7 +132,7 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$this->assertStringNotContainsString('private-token', $result->transportError);
 	}
 
-	public function testLogsTheBlockedRequestWithoutTheExceptionMessage(): void {
+	public function testReportsABlockedRequestAsNotSentAndLogsWithoutTheExceptionMessage(): void {
 		$client = $this->createMock(IClient::class);
 		$client->method('post')->willThrowException(new LocalServerException('Host "secret.example.org" violates local access rules'));
 		$service = $this->createMock(IClientService::class);
@@ -140,7 +142,37 @@ final class NextcloudHttpTransportTest extends TestCase {
 			$this->logicalNot($this->stringContains('secret')),
 			['exceptionClass' => LocalServerException::class],
 		);
-		$result = $this->transport($service, logger: $logger)->request('POST', 'https://secret.example.org', [], '{}');
+		$this->expectException(ExternalSigningRequestNotSentException::class);
+		$this->transport($service, logger: $logger)->request('POST', 'https://secret.example.org', [], '{}');
+	}
+
+	/** @return array<string, array{\Exception}> */
+	public static function failuresBeforeTheRequestLeaves(): array {
+		$request = new Request('POST', 'https://csc.example.org');
+		return [
+			'blocked or unresolvable host' => [new LocalServerException('No DNS record found for csc.example.org')],
+			'connection refused' => [new ConnectException('cURL error 7', $request, null, ['errno' => 7])],
+		];
+	}
+
+	#[DataProvider('failuresBeforeTheRequestLeaves')]
+	public function testReportsFailuresBeforeTheRequestLeavesAsNotSent(\Exception $failure): void {
+		$client = $this->createMock(IClient::class);
+		$client->method('post')->willThrowException($failure);
+		$service = $this->createMock(IClientService::class);
+		$service->method('newClient')->willReturn($client);
+		$this->expectException(ExternalSigningRequestNotSentException::class);
+		$this->transport($service)->request('POST', 'https://csc.example.org', [], '{}');
+	}
+
+	public function testKeepsATimeoutAfterSendingAsATransportFailure(): void {
+		$client = $this->createMock(IClient::class);
+		$client->method('post')->willThrowException(
+			new ConnectException('cURL error 28', new Request('POST', 'https://csc.example.org'), null, ['errno' => 28]),
+		);
+		$service = $this->createMock(IClientService::class);
+		$service->method('newClient')->willReturn($client);
+		$result = $this->transport($service)->request('POST', 'https://csc.example.org', [], '{}');
 		$this->assertSame(0, $result->statusCode);
 		$this->assertSame('CSC transport failed.', $result->transportError);
 	}
@@ -210,7 +242,7 @@ final class NextcloudHttpTransportTest extends TestCase {
 	public function testRefusesToRunWhenSystemSettingsWeakenSsrfProtection(array $systemValues): void {
 		$service = $this->createMock(IClientService::class);
 		$service->expects($this->never())->method('newClient');
-		$this->expectException(\LogicException::class);
+		$this->expectException(ExternalSigningRequestNotSentException::class);
 		$this->transport($service, $this->config($systemValues))->request('POST', 'https://csc.example.org', [], '{}');
 	}
 

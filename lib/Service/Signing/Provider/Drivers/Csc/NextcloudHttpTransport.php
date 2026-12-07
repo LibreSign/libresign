@@ -8,13 +8,16 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\Provider\Drivers\Csc;
 
+use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Psr7\FnStream;
 use GuzzleHttp\Psr7\Utils;
+use OCA\Libresign\Exception\ExternalSigningRequestNotSentException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Contract\HttpClientInterface;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\ValueObject\HttpResponse;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
+use OCP\Http\Client\LocalServerException;
 use OCP\IConfig;
 use Psr\Http\Message\StreamInterface;
 use Psr\Log\LoggerInterface;
@@ -76,7 +79,7 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 		}
 		if ($this->systemConfig->getSystemValueBool('allow_local_remote_servers', false)
 			|| !$this->systemConfig->getSystemValueBool('dns_pinning', true)) {
-			throw new \LogicException('CSC transport requires local-address blocking and DNS pinning.');
+			throw new ExternalSigningRequestNotSentException('CSC transport requires local-address blocking and DNS pinning.');
 		}
 	}
 
@@ -113,8 +116,16 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 			]);
 		} catch (\Exception $exception) {
 			$this->logFailure($exception);
+			if (self::failedBeforeSending($exception)) {
+				throw new ExternalSigningRequestNotSentException('External signing request was not sent.');
+			}
 			return null;
 		}
+	}
+
+	private static function failedBeforeSending(\Exception $exception): bool {
+		return $exception instanceof LocalServerException
+			|| ($exception instanceof ConnectException && ($exception->getHandlerContext()['errno'] ?? null) === CURLE_COULDNT_CONNECT);
 	}
 
 	private function toResponse(?IResponse $response): HttpResponse {
