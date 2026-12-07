@@ -176,13 +176,13 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$request = new Request('POST', 'https://csc.example.org');
 		return [
 			'blocked or unresolvable host' => [new LocalServerException('No DNS record found for csc.example.org')],
-			'connection refused' => [new ConnectException('cURL error 7', $request, null, ['errno' => 7])],
-			'unresolvable proxy' => [new ConnectException('cURL error 5', $request, null, ['errno' => 5])],
-			'unresolvable host' => [new ConnectException('cURL error 6', $request, null, ['errno' => 6])],
-			'TLS handshake failure' => [new ConnectException('cURL error 35', $request, null, ['errno' => 35])],
-			'rejected server certificate' => [new RequestException('cURL error 60', $request, null, null, ['errno' => 60])],
-			'unsupported protocol' => [new RequestException('cURL error 1', $request, null, null, ['errno' => 1])],
-			'malformed URL' => [new RequestException('cURL error 3', $request, null, null, ['errno' => 3])],
+			'connection refused' => [new ConnectException('cURL error 7', $request, null, ['errno' => 7, 'pretransfer_time' => 0.0, 'request_size' => 0])],
+			'unresolvable proxy' => [new ConnectException('cURL error 5', $request, null, ['errno' => 5, 'pretransfer_time' => 0.0, 'request_size' => 0])],
+			'unresolvable host' => [new ConnectException('cURL error 6', $request, null, ['errno' => 6, 'pretransfer_time' => 0.0, 'request_size' => 0])],
+			'TLS handshake failure' => [new ConnectException('cURL error 35', $request, null, ['errno' => 35, 'pretransfer_time' => 0.0, 'request_size' => 0])],
+			'rejected server certificate' => [new RequestException('cURL error 60', $request, null, null, ['errno' => 60, 'pretransfer_time' => 0.0, 'request_size' => 0])],
+			'unsupported protocol' => [new RequestException('cURL error 1', $request, null, null, ['errno' => 1, 'pretransfer_time' => 0.0, 'request_size' => 0])],
+			'malformed URL' => [new RequestException('cURL error 3', $request, null, null, ['errno' => 3, 'pretransfer_time' => 0.0, 'request_size' => 0])],
 			'request rejected while being built' => [new \InvalidArgumentException('"Bearer secret" is not valid header value')],
 			'connection timed out before anything was written' => [new ConnectException('cURL error 28', $request, null, ['errno' => 28, 'pretransfer_time' => 0.0, 'request_size' => 0])],
 		];
@@ -196,6 +196,22 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$service->method('newClient')->willReturn($client);
 		$this->expectException(ExternalSigningRequestNotSentException::class);
 		$this->transport($service)->request('POST', 'https://csc.example.org', [], '{}');
+	}
+
+	public function testKeepsAnUnsupportedStatusLineAfterTheRequestWasWrittenAsATransportFailure(): void {
+		$client = $this->createMock(IClient::class);
+		$client->method('post')->willThrowException(new RequestException(
+			'cURL error 1: Unsupported HTTP version in response',
+			new Request('POST', 'https://csc.example.org'),
+			null,
+			null,
+			['errno' => 1, 'pretransfer_time' => 0.000154, 'request_size' => 154],
+		));
+		$service = $this->createMock(IClientService::class);
+		$service->method('newClient')->willReturn($client);
+		$result = $this->transport($service)->request('POST', 'https://csc.example.org', [], '{}');
+		$this->assertSame(0, $result->statusCode);
+		$this->assertSame('CSC transport failed.', $result->transportError);
 	}
 
 	public function testKeepsAnInvalidResponseHeaderAsATransportFailure(): void {

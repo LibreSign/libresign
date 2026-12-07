@@ -32,6 +32,7 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 		CURLE_COULDNT_RESOLVE_PROXY,
 		CURLE_COULDNT_RESOLVE_HOST,
 		CURLE_COULDNT_CONNECT,
+		CURLE_OPERATION_TIMEDOUT,
 		CURLE_SSL_CONNECT_ERROR,
 		CURLE_SSL_CACERT,
 	];
@@ -141,13 +142,12 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 	private static function failedBeforeSending(\Exception $exception): bool {
 		return $exception instanceof LocalServerException
 			|| $exception instanceof \InvalidArgumentException
-			|| in_array(self::curlErrorNumber($exception), self::CURL_ERRORS_BEFORE_SENDING, true)
-			|| self::timedOutBeforeWritingTheRequest($exception);
+			|| self::curlFailedWithoutWritingTheRequest($exception);
 	}
 
-	private static function timedOutBeforeWritingTheRequest(\Exception $exception): bool {
+	private static function curlFailedWithoutWritingTheRequest(\Exception $exception): bool {
 		$context = self::handlerContext($exception);
-		return ($context['errno'] ?? null) === CURLE_OPERATION_TIMEDOUT
+		return in_array(self::curlErrorNumber($exception), self::CURL_ERRORS_BEFORE_SENDING, true)
 			&& ($context['request_size'] ?? null) === 0
 			&& in_array($context['pretransfer_time'] ?? null, [0, 0.0], true);
 	}
