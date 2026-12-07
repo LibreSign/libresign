@@ -15,9 +15,11 @@ use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\NextcloudHttpTransport;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
+use OCP\Http\Client\LocalServerException;
 use OCP\IConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 
 final class NextcloudHttpTransportTest extends TestCase {
 	public function testUsesSsrfSafeNextcloudOptionsAndNeverRedirects(): void {
@@ -37,7 +39,7 @@ final class NextcloudHttpTransportTest extends TestCase {
 		)->willReturn($response);
 		$service = $this->createMock(IClientService::class);
 		$service->method('newClient')->willReturn($client);
-		$received = (new NextcloudHttpTransport($service, $this->config()))->request(
+		$received = $this->transport($service)->request(
 			'POST', 'https://csc.example.org/csc/v1/info', ['Authorization: Bearer synthetic-token'], '{}',
 		);
 		$this->assertSame(200, $received->statusCode);
@@ -65,7 +67,7 @@ final class NextcloudHttpTransportTest extends TestCase {
 		)->willReturn($response);
 		$service = $this->createMock(IClientService::class);
 		$service->method('newClient')->willReturn($client);
-		self::assertSame(200, (new NextcloudHttpTransport($service, $this->config()))->request(
+		self::assertSame(200, $this->transport($service)->request(
 			'POST', 'https://csc.example.org/csc/v1/info', [], $input,
 		)->statusCode);
 	}
@@ -90,7 +92,7 @@ final class NextcloudHttpTransportTest extends TestCase {
 		);
 		$service = $this->createMock(IClientService::class);
 		$service->method('newClient')->willReturn($client);
-		$result = (new NextcloudHttpTransport($service, $this->config()))->request('POST', 'https://csc.example.org');
+		$result = $this->transport($service)->request('POST', 'https://csc.example.org');
 		self::assertSame([strlen($chunk), strlen($chunk), strlen($chunk), strlen($chunk), 0], $writeResults);
 		self::assertSame(4 * 1024 * 1024, $sinkSize);
 		self::assertSame(0, $result->statusCode);
@@ -103,7 +105,7 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$client->method('post')->willThrowException(new \RuntimeException('leaked-secret'));
 		$service = $this->createMock(IClientService::class);
 		$service->method('newClient')->willReturn($client);
-		$received = (new NextcloudHttpTransport($service, $this->config()))->request('POST', 'https://csc.example.org', [], '{}');
+		$received = $this->transport($service)->request('POST', 'https://csc.example.org', [], '{}');
 		$this->assertSame(0, $received->statusCode);
 		$this->assertSame('CSC transport failed.', $received->transportError);
 		$this->assertStringNotContainsString('leaked-secret', $received->transportError);
@@ -117,17 +119,46 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$client->expects($this->once())->method('post')->willReturn($response);
 		$service = $this->createMock(IClientService::class);
 		$service->method('newClient')->willReturn($client);
-		$result = (new NextcloudHttpTransport($service, $this->config()))->request('POST', 'https://csc.example.org');
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())->method('warning')->with(
+			$this->isType('string'),
+			['exceptionClass' => \RuntimeException::class],
+		);
+		$result = $this->transport($service, logger: $logger)->request('POST', 'https://csc.example.org');
 		$this->assertSame(0, $result->statusCode);
 		$this->assertSame('CSC transport failed.', $result->transportError);
 		$this->assertStringNotContainsString('private-token', $result->transportError);
+	}
+
+	public function testLogsTheBlockedRequestWithoutTheExceptionMessage(): void {
+		$client = $this->createMock(IClient::class);
+		$client->method('post')->willThrowException(new LocalServerException('Host "secret.example.org" violates local access rules'));
+		$service = $this->createMock(IClientService::class);
+		$service->method('newClient')->willReturn($client);
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())->method('warning')->with(
+			$this->logicalNot($this->stringContains('secret')),
+			['exceptionClass' => LocalServerException::class],
+		);
+		$result = $this->transport($service, logger: $logger)->request('POST', 'https://secret.example.org', [], '{}');
+		$this->assertSame(0, $result->statusCode);
+		$this->assertSame('CSC transport failed.', $result->transportError);
+	}
+
+	public function testPropagatesProgrammingErrorsFromTheClient(): void {
+		$client = $this->createMock(IClient::class);
+		$client->method('post')->willThrowException(new \TypeError('unexpected argument'));
+		$service = $this->createMock(IClientService::class);
+		$service->method('newClient')->willReturn($client);
+		$this->expectException(\TypeError::class);
+		$this->transport($service)->request('POST', 'https://csc.example.org', [], '{}');
 	}
 
 	public function testRefusesFollowingRedirectBeforeNetwork(): void {
 		$service = $this->createMock(IClientService::class);
 		$service->expects($this->never())->method('newClient');
 		$this->expectException(\InvalidArgumentException::class);
-		(new NextcloudHttpTransport($service, $this->config()))->request('POST', 'https://csc.example.org', [], '', 10, true);
+		$this->transport($service)->request('POST', 'https://csc.example.org', [], '', 10, true);
 	}
 
 	public function testDoesNotRetryHttp503(): void {
@@ -138,14 +169,14 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$client->expects($this->once())->method('post')->willReturn($response);
 		$service = $this->createMock(IClientService::class);
 		$service->method('newClient')->willReturn($client);
-		$this->assertSame(503, (new NextcloudHttpTransport($service, $this->config()))->request('POST', 'https://csc.example.org')->statusCode);
+		$this->assertSame(503, $this->transport($service)->request('POST', 'https://csc.example.org')->statusCode);
 	}
 
 	public function testRejectsInvalidHeadersBeforeNetwork(): void {
 		$service = $this->createMock(IClientService::class);
 		$service->expects($this->never())->method('newClient');
 		$this->expectException(\InvalidArgumentException::class);
-		(new NextcloudHttpTransport($service, $this->config()))->request(
+		$this->transport($service)->request(
 			'POST', 'https://csc.example.org', ["Authorization: Bearer secret\r\nX-Extra: injected"],
 		);
 	}
@@ -161,7 +192,7 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$client->method('getResponseFromThrowable')->willReturn($this->createConfiguredMock(IResponse::class, ['getStatusCode' => 200, 'getBody' => '']));
 		$service = $this->createMock(IClientService::class);
 		$service->method('newClient')->willReturn($client);
-		$result = (new NextcloudHttpTransport($service, $this->config()))->request('POST', 'https://csc.example.org');
+		$result = $this->transport($service)->request('POST', 'https://csc.example.org');
 		$this->assertSame(0, $result->statusCode);
 		$this->assertSame('CSC transport failed.', $result->transportError);
 	}
@@ -180,7 +211,7 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$service = $this->createMock(IClientService::class);
 		$service->expects($this->never())->method('newClient');
 		$this->expectException(\LogicException::class);
-		(new NextcloudHttpTransport($service, $this->config($systemValues)))->request('POST', 'https://csc.example.org', [], '{}');
+		$this->transport($service, $this->config($systemValues))->request('POST', 'https://csc.example.org', [], '{}');
 	}
 
 	/** @return array<string, array{string, int}> */
@@ -196,7 +227,11 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$service = $this->createMock(IClientService::class);
 		$service->expects($this->never())->method('newClient');
 		$this->expectException(\InvalidArgumentException::class);
-		(new NextcloudHttpTransport($service, $this->config()))->request($method, 'https://csc.example.org', [], '{}', $timeoutSeconds);
+		$this->transport($service)->request($method, 'https://csc.example.org', [], '{}', $timeoutSeconds);
+	}
+
+	private function transport(IClientService $service, ?IConfig $config = null, ?LoggerInterface $logger = null): NextcloudHttpTransport {
+		return new NextcloudHttpTransport($service, $config ?? $this->config(), $logger ?? $this->createMock(LoggerInterface::class));
 	}
 
 	/** @param array<string, bool> $systemValues */

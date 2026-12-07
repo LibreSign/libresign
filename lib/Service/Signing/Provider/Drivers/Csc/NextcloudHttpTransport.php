@@ -17,6 +17,7 @@ use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
 use OCP\IConfig;
 use Psr\Http\Message\StreamInterface;
+use Psr\Log\LoggerInterface;
 
 final class NextcloudHttpTransport implements HttpClientInterface {
 	private const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
@@ -24,6 +25,7 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 	public function __construct(
 		private readonly IClientService $clientService,
 		private readonly IConfig $systemConfig,
+		private readonly LoggerInterface $logger,
 		private readonly int $maxResponseBytes = self::MAX_RESPONSE_BYTES,
 	) {
 	}
@@ -109,7 +111,8 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 				'http_errors' => false,
 				'nextcloud' => ['allow_local_address' => false],
 			]);
-		} catch (\Throwable) {
+		} catch (\Exception $exception) {
+			$this->logFailure($exception);
 			return null;
 		}
 	}
@@ -121,7 +124,8 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 		try {
 			$statusCode = $response->getStatusCode();
 			$body = $response->getBody();
-		} catch (\Throwable) {
+		} catch (\Exception $exception) {
+			$this->logFailure($exception);
 			return new HttpResponse(0, '', 'CSC transport failed.');
 		}
 		if (is_string($body) && strlen($body) > $this->maxResponseBytes) {
@@ -131,5 +135,11 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 			return new HttpResponse($statusCode, '', 'CSC response body is not a string.');
 		}
 		return new HttpResponse($statusCode, $body);
+	}
+
+	private function logFailure(\Exception $exception): void {
+		$this->logger->warning('External signing provider request failed with {exceptionClass}', [
+			'exceptionClass' => $exception::class,
+		]);
 	}
 }
