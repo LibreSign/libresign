@@ -184,6 +184,7 @@ final class NextcloudHttpTransportTest extends TestCase {
 			'unsupported protocol' => [new RequestException('cURL error 1', $request, null, null, ['errno' => 1])],
 			'malformed URL' => [new RequestException('cURL error 3', $request, null, null, ['errno' => 3])],
 			'request rejected while being built' => [new \InvalidArgumentException('"Bearer secret" is not valid header value')],
+			'connection timed out before anything was written' => [new ConnectException('cURL error 28', $request, null, ['errno' => 28, 'pretransfer_time' => 0.0, 'request_size' => 0])],
 		];
 	}
 
@@ -216,7 +217,7 @@ final class NextcloudHttpTransportTest extends TestCase {
 	public function testKeepsATimeoutAfterSendingAsATransportFailure(): void {
 		$client = $this->createMock(IClient::class);
 		$client->method('post')->willThrowException(
-			new ConnectException('cURL error 28', new Request('POST', 'https://csc.example.org'), null, ['errno' => 28]),
+			new ConnectException('cURL error 28', new Request('POST', 'https://csc.example.org'), null, ['errno' => 28, 'pretransfer_time' => 0.000178, 'request_size' => 154]),
 		);
 		$service = $this->createMock(IClientService::class);
 		$service->method('newClient')->willReturn($client);

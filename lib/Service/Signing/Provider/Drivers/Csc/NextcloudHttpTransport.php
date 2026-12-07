@@ -141,15 +141,28 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 	private static function failedBeforeSending(\Exception $exception): bool {
 		return $exception instanceof LocalServerException
 			|| $exception instanceof \InvalidArgumentException
-			|| in_array(self::curlErrorNumber($exception), self::CURL_ERRORS_BEFORE_SENDING, true);
+			|| in_array(self::curlErrorNumber($exception), self::CURL_ERRORS_BEFORE_SENDING, true)
+			|| self::timedOutBeforeWritingTheRequest($exception);
+	}
+
+	private static function timedOutBeforeWritingTheRequest(\Exception $exception): bool {
+		$context = self::handlerContext($exception);
+		return ($context['errno'] ?? null) === CURLE_OPERATION_TIMEDOUT
+			&& ($context['request_size'] ?? null) === 0
+			&& in_array($context['pretransfer_time'] ?? null, [0, 0.0], true);
 	}
 
 	private static function curlErrorNumber(\Exception $exception): ?int {
-		if (!$exception instanceof RequestException && !$exception instanceof ConnectException) {
-			return null;
-		}
-		$curlErrorNumber = $exception->getHandlerContext()['errno'] ?? null;
+		$curlErrorNumber = self::handlerContext($exception)['errno'] ?? null;
 		return is_int($curlErrorNumber) ? $curlErrorNumber : null;
+	}
+
+	/** @return array<string, mixed> */
+	private static function handlerContext(\Exception $exception): array {
+		if (!$exception instanceof RequestException && !$exception instanceof ConnectException) {
+			return [];
+		}
+		return $exception->getHandlerContext();
 	}
 
 	private function toResponse(IResponse $response): HttpResponse {
