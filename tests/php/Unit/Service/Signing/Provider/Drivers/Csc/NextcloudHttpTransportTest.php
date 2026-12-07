@@ -238,6 +238,19 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$this->assertSame('CSC transport failed.', $result->transportError);
 	}
 
+	public function testUsesAFreshClientForEveryRequestSoNoConnectionIsReused(): void {
+		$response = $this->createConfiguredMock(IResponse::class, ['getStatusCode' => 200, 'getBody' => '{}']);
+		$firstClient = $this->createMock(IClient::class);
+		$firstClient->expects($this->once())->method('post')->willReturn($response);
+		$secondClient = $this->createMock(IClient::class);
+		$secondClient->expects($this->once())->method('post')->willReturn($response);
+		$service = $this->createMock(IClientService::class);
+		$service->expects($this->exactly(2))->method('newClient')->willReturnOnConsecutiveCalls($firstClient, $secondClient);
+		$transport = $this->transport($service);
+		$transport->request('POST', 'https://csc.example.org', [], '{}');
+		$transport->request('POST', 'https://csc.example.org', [], '{}');
+	}
+
 	public function testDoesNotRetryHttp503(): void {
 		$response = $this->createMock(IResponse::class);
 		$response->method('getStatusCode')->willReturn(503);
@@ -255,6 +268,9 @@ final class NextcloudHttpTransportTest extends TestCase {
 			'header injection' => ["Authorization: Bearer secret\r\nX-Extra: injected"],
 			'control character in the value' => ["Authorization: Bearer sec\x01ret"],
 			'delete character in the value' => ["Authorization: Bearer sec\x7Fret"],
+			'space in the name' => ['Bad Name: value'],
+			'underscore in the name' => ['Bad_Name: value'],
+			'missing colon' => ['Authorization'],
 		];
 	}
 
@@ -271,6 +287,8 @@ final class NextcloudHttpTransportTest extends TestCase {
 			'cURL error 18: transfer closed with outstanding read data remaining',
 			new Request('POST', 'https://csc.example.org'),
 			new Response(200),
+			null,
+			['errno' => 18],
 		);
 		$client = $this->createMock(IClient::class);
 		$client->expects($this->once())->method('post')->willThrowException($interrupted);
