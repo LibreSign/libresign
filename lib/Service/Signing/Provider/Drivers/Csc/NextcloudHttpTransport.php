@@ -136,15 +136,15 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 
 	private static function failedBeforeSending(\Exception $exception): bool {
 		return $exception instanceof LocalServerException
-			|| in_array(self::curlErrno($exception), self::CURL_ERRORS_BEFORE_SENDING, true);
+			|| in_array(self::curlErrorNumber($exception), self::CURL_ERRORS_BEFORE_SENDING, true);
 	}
 
-	private static function curlErrno(\Exception $exception): ?int {
+	private static function curlErrorNumber(\Exception $exception): ?int {
 		if (!$exception instanceof RequestException && !$exception instanceof ConnectException) {
 			return null;
 		}
-		$errno = $exception->getHandlerContext()['errno'] ?? null;
-		return is_int($errno) ? $errno : null;
+		$curlErrorNumber = $exception->getHandlerContext()['errno'] ?? null;
+		return is_int($curlErrorNumber) ? $curlErrorNumber : null;
 	}
 
 	private function toResponse(IResponse $response): HttpResponse {
@@ -169,16 +169,16 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 	}
 
 	private function logFailure(\Exception $exception): void {
-		$errno = self::curlErrno($exception);
-		if ($errno === null) {
+		$curlErrorNumber = self::curlErrorNumber($exception);
+		if ($curlErrorNumber === null) {
 			$this->logger->warning('External signing provider request failed with {exceptionClass}', [
 				'exceptionClass' => $exception::class,
 			]);
 			return;
 		}
-		$this->logger->warning('External signing provider request failed with {exceptionClass}, cURL error {curlErrno}', [
+		$this->logger->warning('External signing provider request failed with {exceptionClass}, cURL error {curlErrorNumber}', [
 			'exceptionClass' => $exception::class,
-			'curlErrno' => $errno,
+			'curlErrorNumber' => $curlErrorNumber,
 		]);
 	}
 }

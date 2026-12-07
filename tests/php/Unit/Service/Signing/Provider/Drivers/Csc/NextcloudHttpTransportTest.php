@@ -84,7 +84,7 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$client->expects($this->once())->method('post')->willReturnCallback(
 			function (string $url, array $options) use ($response, $chunk, &$writeResults, &$sinkSize): IResponse {
 				$sink = $options['sink'];
-				for ($i = 0; $i < 4; $i++) {
+				for ($chunkIndex = 0; $chunkIndex < 4; $chunkIndex++) {
 					$writeResults[] = $sink->write($chunk);
 				}
 				$writeResults[] = $sink->write('x');
@@ -201,8 +201,8 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$service->method('newClient')->willReturn($client);
 		$logger = $this->createMock(LoggerInterface::class);
 		$logger->expects($this->once())->method('warning')->with(
-			'External signing provider request failed with {exceptionClass}, cURL error {curlErrno}',
-			['exceptionClass' => ConnectException::class, 'curlErrno' => 28],
+			'External signing provider request failed with {exceptionClass}, cURL error {curlErrorNumber}',
+			['exceptionClass' => ConnectException::class, 'curlErrorNumber' => 28],
 		);
 		$result = $this->transport($service, logger: $logger)->request('POST', 'https://csc.example.org', [], '{}');
 		$this->assertSame(0, $result->statusCode);
