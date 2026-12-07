@@ -25,6 +25,13 @@ use Psr\Log\LoggerInterface;
 
 final class NextcloudHttpTransport implements HttpClientInterface {
 	private const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
+	private const CURL_ERRORS_BEFORE_SENDING = [
+		CURLE_COULDNT_RESOLVE_PROXY,
+		CURLE_COULDNT_RESOLVE_HOST,
+		CURLE_COULDNT_CONNECT,
+		CURLE_SSL_CONNECT_ERROR,
+		CURLE_SSL_CACERT,
+	];
 
 	public function __construct(
 		private readonly IClientService $clientService,
@@ -128,9 +135,8 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 	}
 
 	private static function failedBeforeSending(\Exception $exception): bool {
-		$errno = self::curlErrno($exception);
 		return $exception instanceof LocalServerException
-			|| ($exception instanceof ConnectException && $errno === CURLE_COULDNT_CONNECT);
+			|| in_array(self::curlErrno($exception), self::CURL_ERRORS_BEFORE_SENDING, true);
 	}
 
 	private static function curlErrno(\Exception $exception): ?int {

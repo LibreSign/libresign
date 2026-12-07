@@ -175,6 +175,10 @@ final class NextcloudHttpTransportTest extends TestCase {
 		return [
 			'blocked or unresolvable host' => [new LocalServerException('No DNS record found for csc.example.org')],
 			'connection refused' => [new ConnectException('cURL error 7', $request, null, ['errno' => 7])],
+			'unresolvable proxy' => [new ConnectException('cURL error 5', $request, null, ['errno' => 5])],
+			'unresolvable host' => [new ConnectException('cURL error 6', $request, null, ['errno' => 6])],
+			'TLS handshake failure' => [new ConnectException('cURL error 35', $request, null, ['errno' => 35])],
+			'rejected server certificate' => [new RequestException('cURL error 60', $request, null, null, ['errno' => 60])],
 		];
 	}
 
