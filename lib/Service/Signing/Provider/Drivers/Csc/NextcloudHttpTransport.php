@@ -109,12 +109,8 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 				'http_errors' => false,
 				'nextcloud' => ['allow_local_address' => false],
 			]);
-		} catch (\Throwable $e) {
-			try {
-				return $client->getResponseFromThrowable($e);
-			} catch (\Throwable) {
-				return null;
-			}
+		} catch (\Throwable) {
+			return null;
 		}
 	}
 

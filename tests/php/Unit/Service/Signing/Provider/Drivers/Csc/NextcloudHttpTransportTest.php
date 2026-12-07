@@ -8,6 +8,9 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Unit\Service\Signing\Provider\Drivers\Csc;
 
+use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\Psr7\Request;
+use GuzzleHttp\Psr7\Response;
 use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\NextcloudHttpTransport;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
@@ -98,7 +101,6 @@ final class NextcloudHttpTransportTest extends TestCase {
 	public function testNeverExposesTransportErrorSecrets(): void {
 		$client = $this->createMock(IClient::class);
 		$client->method('post')->willThrowException(new \RuntimeException('leaked-secret'));
-		$client->method('getResponseFromThrowable')->willThrowException(new \RuntimeException('leaked-secret'));
 		$service = $this->createMock(IClientService::class);
 		$service->method('newClient')->willReturn($client);
 		$received = (new NextcloudHttpTransport($service, $this->config()))->request('POST', 'https://csc.example.org', [], '{}');
@@ -148,18 +150,20 @@ final class NextcloudHttpTransportTest extends TestCase {
 		);
 	}
 
-	public function testReturnsHttpErrorResponseFromTransportExceptionWithoutRetry(): void {
-		$response = $this->createMock(IResponse::class);
-		$response->method('getStatusCode')->willReturn(503);
-		$response->method('getBody')->willReturn('temporarily unavailable');
+	public function testTreatsTransferInterruptedAfterSuccessHeadersAsTransportFailure(): void {
+		$interrupted = new RequestException(
+			'cURL error 18: transfer closed with outstanding read data remaining',
+			new Request('POST', 'https://csc.example.org'),
+			new Response(200),
+		);
 		$client = $this->createMock(IClient::class);
-		$client->expects($this->once())->method('post')->willThrowException(new \RuntimeException('upstream error'));
-		$client->expects($this->once())->method('getResponseFromThrowable')->willReturn($response);
+		$client->expects($this->once())->method('post')->willThrowException($interrupted);
+		$client->method('getResponseFromThrowable')->willReturn($this->createConfiguredMock(IResponse::class, ['getStatusCode' => 200, 'getBody' => '']));
 		$service = $this->createMock(IClientService::class);
 		$service->method('newClient')->willReturn($client);
 		$result = (new NextcloudHttpTransport($service, $this->config()))->request('POST', 'https://csc.example.org');
-		$this->assertSame(503, $result->statusCode);
-		$this->assertSame('temporarily unavailable', $result->body);
+		$this->assertSame(0, $result->statusCode);
+		$this->assertSame('CSC transport failed.', $result->transportError);
 	}
 
 	/** @return array<string, array{array<string, bool>}> */
