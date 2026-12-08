@@ -25,6 +25,12 @@ final class SessionStore {
 	private const PRIVATE_TABLE = 'libresign_ext_sign_private';
 	private const AUDIT_TABLE = 'libresign_ext_sign_audit';
 	private const ATTEMPT_TABLE = 'libresign_ext_sign_attempt';
+	private const METADATA_COLUMNS = [
+		'id', 'public_id', 'attempt_key', 'signer_slot', 'actor_id', 'sign_request_id', 'active_request_id',
+		'signing_profile', 'integration_id', 'integration_revision', 'credential_id', 'certificate_sha256',
+		'document_revision', 'document_sha256', 'payload_version', 'status', 'revision', 'expires_at',
+		'created_at', 'updated_at',
+	];
 
 	public function __construct(
 		private IDBConnection $db,
@@ -165,7 +171,7 @@ final class SessionStore {
 
 	private function releaseInactiveRequestHolder(int $signRequestId, string $actorId): void {
 		$qb = $this->db->getQueryBuilder();
-		$row = $qb->select('*')->from(self::TABLE)
+		$row = $qb->select(...self::METADATA_COLUMNS)->from(self::TABLE)
 			->where($qb->expr()->eq('active_request_id', $qb->createNamedParameter($signRequestId, IQueryBuilder::PARAM_INT)))
 			->executeQuery()->fetchAssociative();
 		if ($row === false || $row['actor_id'] === $actorId || !$this->isInactiveUnsubmitted($row)) {
@@ -282,7 +288,7 @@ final class SessionStore {
 			throw new \OutOfBoundsException('Signing session not found');
 		}
 		$qb = $this->db->getQueryBuilder();
-		$row = $qb->select('*')->from(self::TABLE)
+		$row = $qb->select(...self::METADATA_COLUMNS)->from(self::TABLE)
 			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
 			->executeQuery()->fetchAssociative();
 		if ($row === false) {
@@ -308,7 +314,7 @@ final class SessionStore {
 	/** @return array<string, mixed>|null */
 	private function findBySlot(string $slot, string $actorId): ?array {
 		$qb = $this->db->getQueryBuilder();
-		$row = $qb->select('*')->from(self::TABLE)
+		$row = $qb->select(...self::METADATA_COLUMNS)->from(self::TABLE)
 			->where($qb->expr()->eq('signer_slot', $qb->createNamedParameter($slot)))
 			->andWhere($qb->expr()->eq('actor_id', $qb->createNamedParameter($actorId)))
 			->executeQuery()->fetchAssociative();
@@ -368,7 +374,7 @@ final class SessionStore {
 		], true)) {
 			throw new ExternalSigningRevisionConflictException('Signing session is terminal');
 		}
-		return $this->restorePrepared((string)$row['prepared_enc']);
+		return $this->restorePrepared($this->protectedColumn($id, 'prepared_enc'));
 	}
 
 	public function preparedForCompletion(
@@ -381,7 +387,7 @@ final class SessionStore {
 		if (!in_array($row['status'], [SessionState::SIGNATURE_RECEIVED->value, SessionState::COMPLETING->value], true)) {
 			throw new \DomainException('Completion preparation unavailable');
 		}
-		return $this->restorePrepared((string)$row['prepared_enc']);
+		return $this->restorePrepared($this->protectedColumn($id, 'prepared_enc'));
 	}
 
 	/** @return array<string, int|string> */
@@ -482,7 +488,7 @@ final class SessionStore {
 				&& $revision > $reservation->revision) {
 				$operation = $this->receivedOperationId($reservation->sessionId);
 				if ($operation === null || !hash_equals($operation, $reservation->operationId)
-					|| !hash_equals($this->decodeStoredSignature($row), $signature)) {
+					|| !hash_equals($this->decodeStoredSignature($reservation->sessionId), $signature)) {
 					throw new ExternalSigningRevisionConflictException('Stored signing result does not match the reservation');
 				}
 				return;
@@ -636,7 +642,7 @@ final class SessionStore {
 		}
 		$this->assertIntegration((string)$row['integration_id'], (int)$row['integration_revision'], submitted: true);
 		try {
-			$pem = PreparedStateCodec::pinnedCertificate($this->unprotect((string)$row['prepared_enc']));
+			$pem = PreparedStateCodec::pinnedCertificate($this->unprotect($this->protectedColumn($id, 'prepared_enc')));
 			if (!hash_equals((string)$row['certificate_sha256'], $this->certificateFingerprint($pem))) {
 				throw new \UnexpectedValueException('Stored certificate fingerprint changed');
 			}
@@ -655,19 +661,27 @@ final class SessionStore {
 		], true)) {
 			throw new \DomainException('No authenticated external signature available');
 		}
-		return $this->decodeStoredSignature($row);
+		return $this->decodeStoredSignature($id);
 	}
 
-	/** @param array<string, mixed> $row */
-	private function decodeStoredSignature(array $row): string {
-		if (!is_string($row['signature_enc']) || $row['signature_enc'] === '') {
+	private function decodeStoredSignature(string $id): string {
+		$encryptedSignature = $this->protectedColumn($id, 'signature_enc');
+		if ($encryptedSignature === '') {
 			throw new \DomainException('No authenticated external signature available');
 		}
-		$signature = base64_decode($this->unprotect($row['signature_enc']), true);
+		$signature = base64_decode($this->unprotect($encryptedSignature), true);
 		if (!is_string($signature) || $signature === '') {
 			throw new \UnexpectedValueException('Malformed stored external signature');
 		}
 		return $signature;
+	}
+
+	private function protectedColumn(string $id, string $column): string {
+		$qb = $this->db->getQueryBuilder();
+		$value = $qb->select($column)->from(self::TABLE)
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+			->executeQuery()->fetchOne();
+		return is_string($value) ? $value : '';
 	}
 
 	/**
@@ -835,7 +849,7 @@ final class SessionStore {
 			throw new \OutOfBoundsException('Signing session not found');
 		}
 		$qb = $this->db->getQueryBuilder();
-		$row = $qb->select('*')->from(self::TABLE)
+		$row = $qb->select(...self::METADATA_COLUMNS)->from(self::TABLE)
 			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
 			->andWhere($qb->expr()->eq('actor_id', $qb->createNamedParameter($actorId)))
 			->executeQuery()->fetchAssociative();
