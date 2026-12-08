@@ -485,7 +485,7 @@ final class SessionStore {
 				}
 				return;
 			}
-			if ($state === SessionState::SIGNING_PENDING && $revision === $reservation->revision) {
+			if ($state === SessionState::SIGNING_PENDING && $revision >= $reservation->revision) {
 				$attemptStatus = 'reserved';
 			} elseif ($state === SessionState::UNCERTAIN && $revision > $reservation->revision) {
 				$attemptStatus = 'uncertain';
@@ -505,7 +505,10 @@ final class SessionStore {
 				throw new ExternalSigningRevisionConflictException('Signing reservation is no longer pending');
 			}
 			$next = $failure === SubmissionFailure::NOT_SUBMITTED ? SessionState::REJECTED : SessionState::UNCERTAIN;
-			$this->assertRevisionAndBump($row, $reservation->revision, $reservation->actorId, $next);
+			if ((int)$row['revision'] < $reservation->revision) {
+				throw new ExternalSigningRevisionConflictException('Signing reservation is no longer pending');
+			}
+			$this->assertRevisionAndBump($row, (int)$row['revision'], $reservation->actorId, $next);
 			$this->settleReservedAttempt($reservation, 'reserved', $failure->value);
 			if ($failure === SubmissionFailure::NOT_SUBMITTED) {
 				$this->releaseUnusedPreparation($reservation->sessionId);

@@ -1107,4 +1107,27 @@ PHP);
 			'synthetic-source-pdf', $this->prepared('synthetic-source-pdf'), new \DateTimeImmutable('+1 hour'),
 		);
 	}
+
+	public function testContinuationSavedWhileSigningPendingDoesNotLoseTheReservedResult(): void {
+		$row = $this->advance($this->create(), SessionState::READY_TO_SIGN);
+		$reservation = $this->sessions->claimSigning((string)$row['id'], 'synthetic-user', (int)$row['revision'],
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		$this->sessions->saveContinuation($reservation->sessionId, 'synthetic-user', $reservation->revision, ['pollingToken' => 'synthetic-token']);
+
+		$this->sessions->recordReservedSignature($reservation, 'synthetic-signature');
+
+		self::assertSame('signature_received', $this->sessions->get($reservation->sessionId, 'synthetic-user')['status']);
+		self::assertSame('synthetic-signature', $this->sessions->readSignature($reservation->sessionId, 'synthetic-user'));
+	}
+
+	public function testContinuationSavedWhileSigningPendingStillSettlesAFailure(): void {
+		$row = $this->advance($this->create(), SessionState::READY_TO_SIGN);
+		$reservation = $this->sessions->claimSigning((string)$row['id'], 'synthetic-user', (int)$row['revision'],
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		$this->sessions->saveContinuation($reservation->sessionId, 'synthetic-user', $reservation->revision, ['pollingToken' => 'synthetic-token']);
+
+		$this->sessions->recordReservedFailure($reservation, \OCA\Libresign\Service\Signing\External\SubmissionFailure::UNCERTAIN);
+
+		self::assertSame('uncertain', $this->sessions->get($reservation->sessionId, 'synthetic-user')['status']);
+	}
 }
