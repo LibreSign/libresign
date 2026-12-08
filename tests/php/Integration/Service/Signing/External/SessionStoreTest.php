@@ -1044,4 +1044,67 @@ PHP);
 
 		self::assertSame($expiresAt->getTimestamp(), (new \DateTimeImmutable($stored, new \DateTimeZone('UTC')))->getTimestamp());
 	}
+
+	private function moveExpiryToThePast(string $id): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('libresign_ext_sign_session')
+			->set('expires_at', $qb->createNamedParameter(new \DateTime('-1 minute', new \DateTimeZone('UTC')), \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_DATETIME_MUTABLE))
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+			->executeStatement();
+	}
+
+	/** @return array<string, array{SessionState}> */
+	public static function closedBeforeSubmission(): array {
+		return [
+			'rejected' => [SessionState::REJECTED],
+			'failed' => [SessionState::FAILED],
+		];
+	}
+
+	#[DataProvider('closedBeforeSubmission')]
+	public function testSessionClosedBeforeSubmissionReleasesTheSignRequest(SessionState $closedState): void {
+		$integration = $this->integration();
+		$closed = $this->advance($this->advance($this->create($integration), SessionState::READY_TO_SIGN), $closedState);
+		self::assertSame($closedState->value, $closed['status']);
+
+		self::assertNull($this->sessions->findForSignRequest(12345, 'synthetic-user'));
+		$new = $this->sessions->create(
+			'synthetic-user', 12345, 'retry-after-closed-attempt', $integration,
+			'synthetic-credential', $this->certificate, 'file-123-etag-456',
+			'synthetic-source-pdf', $this->prepared('synthetic-source-pdf'), new \DateTimeImmutable('+1 hour'),
+		);
+		$this->createdSessions[] = (string)$new['id'];
+
+		self::assertSame('preparing', $new['status']);
+		self::assertSame($new['id'], $this->sessions->findForSignRequest(12345, 'synthetic-user')['id']);
+		self::assertSame($closedState->value, $this->sessions->get((string)$closed['id'], 'synthetic-user')['status']);
+	}
+
+	public function testInactiveSessionOfAnotherActorDoesNotBlockTheSignRequest(): void {
+		$integration = $this->integration();
+		$stale = $this->create($integration);
+		$this->moveExpiryToThePast((string)$stale['id']);
+
+		$new = $this->sessions->create(
+			'synthetic-account-user', 12345, 'attempt-from-another-identity', $integration,
+			'synthetic-credential', $this->certificate, 'file-123-etag-456',
+			'synthetic-source-pdf', $this->prepared('synthetic-source-pdf'), new \DateTimeImmutable('+1 hour'),
+		);
+		$this->createdSessions[] = (string)$new['id'];
+
+		self::assertSame('preparing', $new['status']);
+		self::assertSame('expired', $this->sessions->get((string)$stale['id'], 'synthetic-user')['status']);
+	}
+
+	public function testLiveSessionOfAnotherActorStillBlocksTheSignRequest(): void {
+		$integration = $this->integration();
+		$this->create($integration);
+
+		$this->expectExceptionMessage('Another signing actor already occupies this SignRequest');
+		$this->sessions->create(
+			'synthetic-account-user', 12345, 'attempt-from-another-identity', $integration,
+			'synthetic-credential', $this->certificate, 'file-123-etag-456',
+			'synthetic-source-pdf', $this->prepared('synthetic-source-pdf'), new \DateTimeImmutable('+1 hour'),
+		);
+	}
 }

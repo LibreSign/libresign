@@ -70,6 +70,7 @@ final class SessionStore {
 				$this->integrations->lockIntegrationRow($integration->id, $integration->revision);
 				$this->assertIntegration($integration->id, $integration->revision);
 				$this->releaseInactiveSlot($slot, $actorId, $attemptKey);
+				$this->releaseInactiveRequestHolder($signRequestId, $actorId);
 				$qb = $this->db->getQueryBuilder();
 				$qb->insert(self::TABLE)->values([
 					'public_id' => $qb->createNamedParameter($id),
@@ -133,11 +134,11 @@ final class SessionStore {
 
 	/** @param array<string, mixed> $row */
 	private function isInactiveUnsubmitted(array $row): bool {
-		if (!in_array($row['status'], ['preparing', 'interaction_required', 'authorization_pending', 'ready_to_sign', 'expired'], true)) {
+		if (!in_array($row['status'], ['preparing', 'interaction_required', 'authorization_pending', 'ready_to_sign', 'expired', 'rejected', 'failed'], true)) {
 			return false;
 		}
-		if ($row['status'] !== SessionState::EXPIRED->value
-			&& (new \DateTimeImmutable((string)$row['expires_at']))->getTimestamp() > time()) {
+		if (!in_array($row['status'], ['expired', 'rejected', 'failed'], true)
+			&& $this->expiryTimestamp($row) > time()) {
 			$integration = $this->integrations->find((string)$row['integration_id']);
 			if ($integration !== null && $integration->enabled
 				&& $integration->revision === (int)$row['integration_revision']) {
@@ -158,10 +159,27 @@ final class SessionStore {
 		if (hash_equals((string)$row['attempt_key'], $attemptKey)) {
 			throw new \DomainException('Inactive signing attempt requires a new attempt identifier');
 		}
-		$this->assertRevisionAndBump($row, (int)$row['revision'], $actorId, SessionState::EXPIRED);
+		$this->releaseInactive($row, $actorId);
+	}
+
+	private function releaseInactiveRequestHolder(int $signRequestId, string $actorId): void {
+		$qb = $this->db->getQueryBuilder();
+		$row = $qb->select('*')->from(self::TABLE)
+			->where($qb->expr()->eq('active_request_id', $qb->createNamedParameter($signRequestId, IQueryBuilder::PARAM_INT)))
+			->executeQuery()->fetchAssociative();
+		if ($row === false || $row['actor_id'] === $actorId || !$this->isInactiveUnsubmitted($row)) {
+			return;
+		}
+		$this->releaseInactive($row, $actorId);
+	}
+
+	/** @param array<string, mixed> $row */
+	private function releaseInactive(array $row, string $releasingActorId): void {
+		$closedState = in_array($row['status'], ['expired', 'rejected', 'failed'], true) ? null : SessionState::EXPIRED;
+		$this->assertRevisionAndBump($row, (int)$row['revision'], (string)$row['actor_id'], $closedState);
 		$id = (string)$row['public_id'];
 		$this->releaseUnusedPreparation($id);
-		$this->audit($id, $actorId, 'inactive_slot_released');
+		$this->audit($id, $releasingActorId, 'inactive_slot_released');
 	}
 
 	private function releaseUnusedPreparation(string $id): void {
