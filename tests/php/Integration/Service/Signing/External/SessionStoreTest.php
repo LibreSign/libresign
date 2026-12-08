@@ -1032,4 +1032,16 @@ PHP);
 		$this->expectException(\DomainException::class);
 		$this->create($integration);
 	}
+
+	public function testExpiryIsStoredAsTheSameInstantWhateverTheTimezone(): void {
+		$expiresAt = new \DateTimeImmutable('+2 hours', new \DateTimeZone('America/Sao_Paulo'));
+		$row = $this->create(null, 'synthetic-source-pdf', $expiresAt);
+
+		$qb = $this->db->getQueryBuilder();
+		$stored = (string)$qb->select('expires_at')->from('libresign_ext_sign_session')
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($row['id'])))
+			->executeQuery()->fetchOne();
+
+		self::assertSame($expiresAt->getTimestamp(), (new \DateTimeImmutable($stored, new \DateTimeZone('UTC')))->getTimestamp());
+	}
 }

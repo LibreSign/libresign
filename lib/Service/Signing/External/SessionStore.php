@@ -89,7 +89,7 @@ final class SessionStore {
 					'prepared_enc' => $qb->createNamedParameter($encrypted),
 					'status' => $qb->createNamedParameter(SessionState::PREPARING->value),
 					'revision' => $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT),
-					'expires_at' => $qb->createNamedParameter(\DateTime::createFromImmutable($expiresAt), IQueryBuilder::PARAM_DATETIME_MUTABLE),
+					'expires_at' => $qb->createNamedParameter(\DateTime::createFromImmutable($expiresAt->setTimezone(new \DateTimeZone('UTC'))), IQueryBuilder::PARAM_DATETIME_MUTABLE),
 					'created_at' => $qb->createNamedParameter($now, IQueryBuilder::PARAM_DATETIME_MUTABLE),
 					'updated_at' => $qb->createNamedParameter($now, IQueryBuilder::PARAM_DATETIME_MUTABLE),
 				])->executeStatement();
@@ -627,7 +627,7 @@ final class SessionStore {
 		$json = ContinuationCodec::encode($secrets);
 		$row = $this->load($id, $actorId);
 		if (in_array($row['status'], ['completed', 'rejected', 'expired', 'failed'], true)
-			|| (new \DateTimeImmutable((string)$row['expires_at']))->getTimestamp() <= time()) {
+			|| $this->expiryTimestamp($row) <= time()) {
 			throw new \DomainException('Expired or terminal signing session cannot change');
 		}
 		$this->atomic(function () use ($row, $expectedRevision, $actorId, $id, $json): void {
@@ -667,7 +667,7 @@ final class SessionStore {
 
 	public function expire(string $id, string $actorId, int $expectedRevision): array {
 		$row = $this->load($id, $actorId);
-		if (time() < (new \DateTimeImmutable((string)$row['expires_at']))->getTimestamp()) {
+		if (time() < $this->expiryTimestamp($row)) {
 			throw new \DomainException('Session has not expired');
 		}
 		$state = SessionState::from((string)$row['status']);
@@ -800,7 +800,7 @@ final class SessionStore {
 		if (!hash_equals((string)$row['certificate_sha256'], $this->certificateFingerprint($expectedCertificatePem))) {
 			throw new \DomainException('External signer certificate changed');
 		}
-		$expires = (new \DateTimeImmutable((string)$row['expires_at']))->getTimestamp();
+		$expires = $this->expiryTimestamp($row);
 		if ($expires <= time() && !in_array($row['status'], ['signing_pending', 'uncertain', 'signature_received', 'completing'], true)) {
 			throw new \DomainException('External signing session expired');
 		}
@@ -890,6 +890,11 @@ final class SessionStore {
 			'event' => $qb->createNamedParameter($event),
 			'created_at' => $qb->createNamedParameter($this->now(), IQueryBuilder::PARAM_DATETIME_MUTABLE),
 		])->executeStatement();
+	}
+
+	/** @param array<string, mixed> $row */
+	private function expiryTimestamp(array $row): int {
+		return (new \DateTimeImmutable((string)$row['expires_at'], new \DateTimeZone('UTC')))->getTimestamp();
 	}
 
 	private function now(): \DateTime {
