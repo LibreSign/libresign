@@ -8,6 +8,5 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Exception;
 
-/** A concurrent session update won the compare-and-swap. */
 final class ExternalSigningRevisionConflictException extends \DomainException {
 }

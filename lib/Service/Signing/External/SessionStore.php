@@ -18,25 +18,12 @@ use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\Security\ICrypto;
 
-/**
- * Durable, server-authoritative signing state, not a public API or a provider.
- *
- * #9603 MUST authenticate the actor, authorize the SignRequest and obtain the
- * latest revision and PDF bytes from trusted storage before every operation.
- * A session ID is a lookup identifier, NEVER a bearer authorization token.
- * #9603 also owns publication; this service only reserves it exactly once.
- *
- * SIGNING_PENDING is persisted BEFORE calling the private-key operation.
- * A crash in that window is indeterminate: it must never be replayed. There is
- * deliberately no method to return SIGNING_PENDING/UNCERTAIN to READY_TO_SIGN.
- */
 final class SessionStore {
 	use TTransactional;
 	private const TABLE = 'libresign_ext_sign_session';
 	private const PRIVATE_TABLE = 'libresign_ext_sign_private';
 	private const AUDIT_TABLE = 'libresign_ext_sign_audit';
 	private const ATTEMPT_TABLE = 'libresign_ext_sign_attempt';
-	// Fail closed instead of accidentally overflowing MySQL TEXT or exhausting memory.
 
 	public function __construct(
 		private IDBConnection $db,
@@ -46,14 +33,7 @@ final class SessionStore {
 	) {
 	}
 
-	/**
-	 * The caller has already authenticated/authorized $actorId against the
-	 * SignRequest; $pdfBytes and $documentRevision come from trusted storage.
-	 * An enabled integration and a public certificate known in advance are
-	 * mandatory. The payload and opaque state are never taken from a client.
-	 *
-	 * @return array<string, int|string>
-	 */
+	/** @return array<string, int|string> */
 	public function create(
 		string $actorId,
 		int $signRequestId,
@@ -121,7 +101,6 @@ final class SessionStore {
 				$this->audit($id, $actorId, 'created');
 			}, $this->db);
 		} catch (\OCP\DB\Exception $e) {
-			// Only uniqueness conflicts permit idempotent recovery.
 			if ($e->getReason() !== \OCP\DB\Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
 				throw $e;
 			}
@@ -137,9 +116,6 @@ final class SessionStore {
 				$this->assertContext($existing, $documentRevision, $pdfBytes, $certificatePem);
 				return $this->metadata($existing);
 			}
-			// A unique SignRequest constraint also rejects a second actor
-			// (for example after switching from guest to Nextcloud login).
-			// Do not reveal the existing actor/session identity to the caller.
 			if ($this->findBySignRequestId($signRequestId) !== null) {
 				throw new \DomainException('Another signing actor already occupies this SignRequest', 0, $e);
 			}
@@ -168,9 +144,6 @@ final class SessionStore {
 				return false;
 			}
 		}
-		// A stale or expired preparation is replaceable only when no durable
-		// submission exists. The conditional revision update below also
-		// prevents releasing a slot concurrently claimed by another worker.
 		$qb = $this->db->getQueryBuilder();
 		return $qb->select('session_id')->from(self::ATTEMPT_TABLE)
 			->where($qb->expr()->eq('session_id', $qb->createNamedParameter((string)$row['public_id'])))
@@ -191,7 +164,6 @@ final class SessionStore {
 		$this->audit($id, $actorId, 'inactive_slot_released');
 	}
 
-	/** Release only after a transaction proves that no private-key call occurred. */
 	private function releaseUnusedPreparation(string $id): void {
 		$qb = $this->db->getQueryBuilder();
 		$qb->update(self::TABLE)
@@ -207,11 +179,7 @@ final class SessionStore {
 			->executeStatement();
 	}
 
-	/**
-	 * Bounded, operator-only listing of submissions needing reconciliation.
-	 *
-	 * @return array{items:list<array{id:string,signRequestId:int,integrationId:string,revision:int,status:string}>,nextCursor:?int}
-	 */
+	/** @return array{items:list<array{id:string,signRequestId:int,integrationId:string,revision:int,status:string}>,nextCursor:?int} */
 	public function listForOperator(?string $integrationId, int $after): array {
 		if ($after < 0 || ($integrationId !== null && preg_match('/^[a-f0-9]{32}$/D', $integrationId) !== 1)) {
 			throw new \InvalidArgumentException('Invalid integration ID or pagination cursor');
@@ -246,12 +214,7 @@ final class SessionStore {
 		return ['items' => $items, 'nextCursor' => count($rows) > 100 ? $nextCursor : null];
 	}
 
-	/**
-	 * Operator-only inspection, deliberately available with the feature off.
-	 * Never expose preparation, signature, continuation secrets or actor identity.
-	 *
-	 * @return array{id:string,signRequestId:int,integrationId:string,revision:int,status:string,operationId:?string,attemptStatus:?string}
-	 */
+	/** @return array{id:string,signRequestId:int,integrationId:string,revision:int,status:string,operationId:?string,attemptStatus:?string} */
 	public function inspectForOperator(string $id): array {
 		$row = $this->loadForOperator($id);
 		$qb = $this->db->getQueryBuilder();
@@ -269,13 +232,6 @@ final class SessionStore {
 		];
 	}
 
-	/**
-	 * Close an irrecoverable attempt without asserting that the provider did
-	 * not sign. Only the operator reconciliation command may call this.
-	 * Keep the submission ledger, exclusive SignRequest slot and encrypted
-	 * cryptographic evidence; discard continuation authorization material.
-	 * The caller must hold the session side-effect lock.
-	 */
 	public function abandonForOperator(string $id, int $expectedRevision): void {
 		$row = $this->loadForOperator($id);
 		if ((int)$row['revision'] !== $expectedRevision) {
@@ -314,12 +270,7 @@ final class SessionStore {
 		return $row;
 	}
 
-	/**
-	 * Internal conflict lookup only, never exposed as an API: a foreign
-	 * actor must not discover another signer's credential or session ID.
-	 *
-	 * @return array<string, mixed>|null
-	 */
+	/** @return array<string, mixed>|null */
 	private function findBySignRequestId(int $signRequestId): ?array {
 		$qb = $this->db->getQueryBuilder();
 		$row = $qb->select('id')->from(self::TABLE)
@@ -329,10 +280,6 @@ final class SessionStore {
 		return $row === false ? null : $row;
 	}
 
-	/**
-	 * A stable, per-actor SignRequest slot permits safe session recovery on a
-	 * subsequent request or PHP worker without client-supplied prepared state.
-	 */
 	private static function signerSlot(int $signRequestId, string $actorId): string {
 		return hash('sha256', $signRequestId . ':' . strlen($actorId) . ':' . $actorId);
 	}
@@ -347,26 +294,13 @@ final class SessionStore {
 		return $row === false ? null : $row;
 	}
 
-	/**
-	 * Public metadata read. Does not return protected payload/signature/SAD.
-	 *
-	 * @return array<string, int|string>
-	 */
+	/** @return array<string, int|string> */
 	public function get(string $id, string $actorId): array {
 		$row = $this->load($id, $actorId);
 		return $this->metadata($row);
 	}
 
-	/**
-	 * Find the sole durable session for the server-authorized signer and
-	 * SignRequest, including terminal or uncertain states. No secret material
-	 * or trusted prepared state is returned. An API caller MUST first resolve
-	 * the current authenticated or invited signer, authorize the SignRequest,
-	 * then supply the server-derived actor ID. This method is NOT an access
-	 * policy or permission to submit another private-key operation.
-	 *
-	 * @return array<string, int|string>|null
-	 */
+	/** @return array<string, int|string>|null */
 	public function findForSignRequest(int $signRequestId, string $actorId): ?array {
 		$this->assertFeatureEnabled();
 		$this->validateSignerContext($signRequestId, $actorId);
@@ -374,12 +308,7 @@ final class SessionStore {
 		return $row === null || $this->isInactiveUnsubmitted($row) ? null : $this->metadata($row);
 	}
 
-	/**
-	 * Read one session only if it belongs to the expected server-authorized
-	 * actor AND SignRequest. A session ID is never a bearer access token.
-	 *
-	 * @return array<string, int|string>
-	 */
+	/** @return array<string, int|string> */
 	public function getForSignRequest(string $sessionId, int $signRequestId, string $actorId): array {
 		$this->assertFeatureEnabled();
 		$this->validateSignerContext($signRequestId, $actorId);
@@ -396,10 +325,6 @@ final class SessionStore {
 		}
 	}
 
-	/**
-	 * Revalidate the *current* trusted document and certificate before
-	 * accessing the prepared operation, not only at session creation.
-	 */
 	public function resume(
 		string $id,
 		string $actorId,
@@ -424,7 +349,6 @@ final class SessionStore {
 		return $this->restorePrepared((string)$row['prepared_enc']);
 	}
 
-	/** Only for #9603 PDF completion, never for a new remote key submission. */
 	public function preparedForCompletion(
 		string $id, string $actorId, string $documentRevision,
 		#[\SensitiveParameter] string $currentPdfBytes, string $expectedCertificatePem,
@@ -438,12 +362,7 @@ final class SessionStore {
 		return $this->restorePrepared((string)$row['prepared_enc']);
 	}
 
-	/**
-	 * Compare-and-swap transition. The expected revision is mandatory.
-	 * Every request, including duplicate callbacks, competes at DB level.
-	 *
-	 * @return array<string, int|string>
-	 */
+	/** @return array<string, int|string> */
 	public function advance(
 		string $id,
 		string $actorId,
@@ -463,23 +382,16 @@ final class SessionStore {
 		if (!$previous->allows($next)) {
 			throw new \DomainException('Invalid external signing session transition');
 		}
-		// A submitted operation can only be resolved by explicit, authenticated
-		// reconciliation; a network timeout is never proof of failure.
 		if (in_array($previous, [SessionState::SIGNING_PENDING, SessionState::UNCERTAIN], true)
 			&& in_array($next, [SessionState::FAILED, SessionState::REJECTED], true)) {
 			throw new \DomainException('Submitted operation requires explicit reconciliation');
 		}
-		// Transitions with protected side effects have dedicated atomic APIs.
 		if (in_array($next, [SessionState::SIGNING_PENDING, SessionState::SIGNATURE_RECEIVED, SessionState::COMPLETING, SessionState::COMPLETED], true)) {
 			throw new \DomainException('Use the protected signing result or completion API');
 		}
 		return $this->cas($row, $actorId, $expectedRevision, $next);
 	}
 
-	/**
-	 * Durable write-ahead reservation BEFORE invoking any external private key.
-	 * An ambiguous crash window never creates another reservation or retry.
-	 */
 	public function claimSigning(
 		string $id, string $actorId, int $expectedRevision,
 		string $documentRevision, #[\SensitiveParameter] string $currentPdfBytes,
@@ -498,8 +410,6 @@ final class SessionStore {
 		$this->atomic(function () use ($row, $expectedRevision, $actorId, $id, $operationId): void {
 			$this->integrations->lockIntegrationRow((string)$row['integration_id'], (int)$row['integration_revision']);
 			$this->assertIntegration((string)$row['integration_id'], (int)$row['integration_revision']);
-			// Take the session write lock before sampling expiry. The guarded
-			// update cannot then wait past the deadline on another session writer.
 			$qb = $this->db->getQueryBuilder();
 			$qb->update(self::TABLE)
 				->set('revision', $qb->createFunction('revision'))
@@ -517,16 +427,10 @@ final class SessionStore {
 			])->executeStatement();
 			$this->audit($id, $actorId, 'signing_reserved');
 		}, $this->db);
-		// All receipt fields originate from the committed reservation. Do not
-		// introduce a post-commit read that could fail before the provider call.
 		return new SubmissionReservation($id, $actorId, $expectedRevision + 1, $operationId);
 	}
 
-	/**
-	 * Reserve one publication transition; #9603 owns actual PDF publication.
-	 * A crash after this reservation requires reconciliation, not a new write.
-	 * @return array<string, int|string>
-	 */
+	/** @return array<string, int|string> */
 	public function reservePublication(
 		string $id, string $actorId, int $expectedRevision,
 		string $documentRevision, #[\SensitiveParameter] string $currentPdfBytes,
@@ -544,12 +448,6 @@ final class SessionStore {
 		return $this->cas($row, $actorId, $expectedRevision, SessionState::COMPLETING);
 	}
 
-	/**
-	 * Finish recording the result of an operation that was already reserved
-	 * and authorized. This is not an entry point for signing or publication.
-	 * The receipt must match the pending session AND its durable attempt.
-	 * A feature toggle must not discard a valid in-flight provider response.
-	 */
 	public function recordReservedSignature(SubmissionReservation $reservation, #[\SensitiveParameter] string $signature): void {
 		$encrypted = $this->encryptSignature($signature);
 		$this->atomic(function () use ($reservation, $encrypted, $signature): void {
@@ -558,8 +456,6 @@ final class SessionStore {
 			$revision = (int)$row['revision'];
 			if (in_array($state, [SessionState::SIGNATURE_RECEIVED, SessionState::COMPLETING], true)
 				&& $revision > $reservation->revision) {
-				// A previous commit may have succeeded without its acknowledgement.
-				// Accept only the original receipt and exactly the stored signature.
 				$qb = $this->db->getQueryBuilder();
 				$operation = $qb->select('operation_id')->from(self::ATTEMPT_TABLE)
 					->where($qb->expr()->eq('session_id', $qb->createNamedParameter($reservation->sessionId)))
@@ -584,12 +480,6 @@ final class SessionStore {
 		}, $this->db);
 	}
 
-	/**
-	 * Settle the exact committed reservation with the adapter's failure
-	 * classification. An ambiguous or interrupted attempt remains exclusive.
-	 * The adapter must prove a definite failure before the private-key call
-	 * to classify it as NOT_SUBMITTED.
-	 */
 	public function recordReservedFailure(SubmissionReservation $reservation, SubmissionFailure $failure): void {
 		$this->atomic(function () use ($reservation, $failure): void {
 			$row = $this->load($reservation->sessionId, $reservation->actorId);
@@ -606,7 +496,6 @@ final class SessionStore {
 		}, $this->db);
 	}
 
-	/** Match the operation identity inside the same transaction as the state transition. */
 	private function settleReservedAttempt(SubmissionReservation $reservation, string $expected, string $next): void {
 		$qb = $this->db->getQueryBuilder();
 		$changed = $qb->update(self::ATTEMPT_TABLE)
@@ -628,14 +517,7 @@ final class SessionStore {
 		return $this->protect(base64_encode($signature));
 	}
 
-	/**
-	 * Atomically store an authenticated provider result. The consuming
-	 * workflow MUST validate provider authenticity and the raw signature
-	 * against the expected certificate before accepting or publishing it.
-	 * A late authentic response may resolve an UNCERTAIN outcome.
-	 *
-	 * @return array<string, int|string>
-	 */
+	/** @return array<string, int|string> */
 	public function receiveSignature(
 		string $id,
 		string $actorId,
@@ -664,14 +546,7 @@ final class SessionStore {
 		return $this->get($id, $actorId);
 	}
 
-	/**
-	 * Complete the publication reservation exactly once. The caller MUST first
-	 * publish a validated PDF through an idempotent, revision-checked workflow
-	 * transaction. A repeated call returns the completed metadata, but never
-	 * grants a second publication reservation.
-	 *
-	 * @return array<string, int|string>
-	 */
+	/** @return array<string, int|string> */
 	public function markCompleted(
 		string $id,
 		string $actorId,
@@ -714,7 +589,6 @@ final class SessionStore {
 		}
 	}
 
-	/** A signature is accessible only to the original server-authorized actor. */
 	public function readSignature(string $id, string $actorId): string {
 		$this->assertFeatureEnabled();
 		$row = $this->load($id, $actorId);
@@ -740,9 +614,6 @@ final class SessionStore {
 	}
 
 	/**
-	 * Protected provider continuation data: no plaintext stored on the
-	 * session row, and no public session read can access the secret table.
-	 *
 	 * @param array<string, string> $secrets
 	 * @return array<string, int|string>
 	 */
@@ -794,21 +665,12 @@ final class SessionStore {
 		return ContinuationCodec::decode($this->unprotect($cipher));
 	}
 
-	/**
-	 * Termination/expiry removes token material, not audit history.
-	 * The prepared state is no longer returned to a terminal caller.
-	 *
-	 * This does not retry an operation and is safe if two cleaners compete.
-	 */
 	public function expire(string $id, string $actorId, int $expectedRevision): array {
 		$row = $this->load($id, $actorId);
 		if (time() < (new \DateTimeImmutable((string)$row['expires_at']))->getTimestamp()) {
 			throw new \DomainException('Session has not expired');
 		}
 		$state = SessionState::from((string)$row['status']);
-		// Once a private-key submission or document publication starts,
-		// expiry is not proof that the side effect did not happen.
-		// Neither state may be reopened or silently retried.
 		if (in_array($state, [SessionState::UNCERTAIN, SessionState::SIGNATURE_RECEIVED, SessionState::COMPLETING], true)) {
 			return $this->metadata($row);
 		}
@@ -822,9 +684,6 @@ final class SessionStore {
 	}
 
 	/**
-	 * Conditional DB update linearizes concurrent requests; no SELECT-then-
-	 * UPDATE race and no new cryptographic call on an expired signing claim.
-	 *
 	 * @param array<string, mixed> $row
 	 * @return array<string, int|string>
 	 */
@@ -976,7 +835,6 @@ final class SessionStore {
 		try {
 			return PreparedStateCodec::decode($this->unprotect($encrypted));
 		} catch (\Throwable) {
-			// The API never exposes decryption or stored-format details.
 			throw new \UnexpectedValueException('Prepared signing session cannot be restored');
 		}
 	}
@@ -997,7 +855,10 @@ final class SessionStore {
 		}
 	}
 
-	/** @param array<string, mixed> $row @return array<string, int|string> */
+	/**
+	 * @param array<string, mixed> $row
+	 * @return array<string, int|string>
+	 */
 	private function metadata(array $row): array {
 		return [
 			'id' => (string)$row['public_id'],

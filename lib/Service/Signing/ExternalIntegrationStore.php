@@ -199,13 +199,6 @@ final class ExternalIntegrationStore {
 		}
 	}
 
-	/**
-	 * Acquire a database write lock on the integration row for the duration of
-	 * the caller's transaction. A no-op UPDATE is portable across SQLite,
-	 * PostgreSQL, MariaDB and MySQL (unlike SELECT FOR UPDATE on SQLite).
-	 * The caller must hold an open transaction until session insertion or the
-	 * guarded administrative change has committed.
-	 */
 	public function lockIntegrationRow(string $publicId, int $expectedRevision): void {
 		$qb = $this->db->getQueryBuilder();
 		$qb->update(self::TABLE)

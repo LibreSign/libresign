@@ -29,13 +29,7 @@ use OCP\Security\ICrypto;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-/**
- * @group DB
- *
- * Must run on a disposable, migration-upgraded Nextcloud test installation.
- * Every inserted session and integration is individually tracked and cleaned;
- * no shared signing, workflow or provider state is modified.
- */
+/** @group DB */
 final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private IDBConnection $db;
 	private ExternalIntegrationStore $integrations;
@@ -194,10 +188,6 @@ final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		return $config;
 	}
 
-	/**
-	 * The child boots a new Nextcloud PHP process and restores persisted state.
-	 * It shares only the disposable test DB, not PHP objects or HTTP sessions.
-	 */
 	public function testResumeInSeparatePhpProcess(): void {
 		$row = $this->create();
 		$script = tempnam(sys_get_temp_dir(), 'ls-session-');
@@ -236,11 +226,6 @@ PHP);
 		}
 	}
 
-	/**
-	 * Two real PHP processes take the same pre-submission snapshot before
-	 * racing for the single signing claim. The losing process may observe
-	 * a CAS conflict or an SQLite lock, but must never obtain a claim.
-	 */
 	public function testConcurrentPhpProcessesHaveOnlyOneSigningClaim(): void {
 		$row = $this->create();
 		$row = $this->advance($row, SessionState::READY_TO_SIGN);
@@ -299,7 +284,6 @@ PHP);
 		}
 	}
 
-	/** Start workers with the same configuration as the PHPUnit bootstrap. */
 	private function sessionWorker(string $script, string $id, string $certificate, ?InputStream $input = null): Process {
 		return new Process([
 			PHP_BINARY, $script, dirname(__DIR__, 8), $id, $certificate,
@@ -318,8 +302,6 @@ PHP);
 				$worker->start();
 			}
 			foreach ($workers as [$worker]) {
-				// start() may already have buffered the marker. Poll the complete
-				// output rather than relying on the timing of a callback.
 				while (!str_contains($worker->getOutput(), "READY\n") && $worker->isRunning()) {
 					$worker->checkTimeout();
 					usleep(10_000);
@@ -464,7 +446,6 @@ PHP);
 		$this->assertSame($upstream->payload->signatureAlgorithm, $restored->upstream->payload->signatureAlgorithm);
 	}
 
-	/** Two independent Nextcloud PHP workers compete for session creation. */
 	public function testConcurrentStartsOnlyCreateOneSession(): void {
 		$integration = $this->integration();
 		$script = tempnam(sys_get_temp_dir(), 'ls-start-');
@@ -664,7 +645,6 @@ PHP);
 		} catch (\OCA\Libresign\Exception\ExternalSigningRevisionConflictException) {
 			self::assertSame($before, $this->sessions->inspectForOperator($reservation->sessionId));
 		}
-		// The ordinary callback still requires the experimental feature.
 		try {
 			$this->sessions->receiveSignature($reservation->sessionId, $reservation->actorId, $reservation->revision,
 				'synthetic-signature', 'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);

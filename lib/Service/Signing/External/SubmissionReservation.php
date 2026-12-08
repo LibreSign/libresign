@@ -8,11 +8,6 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
-/**
- * Internal receipt of a committed private-key reservation. A receipt is not
- * signer authorization and is never included in a controller response.
- * Settlement must verify its operation ID against the durable ledger.
- */
 final readonly class SubmissionReservation {
 	public function __construct(
 		public string $sessionId,

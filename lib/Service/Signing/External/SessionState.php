@@ -8,13 +8,6 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
-/**
- * Persistent, deliberately non-retryable external private-key operation.
- *
- * Once SIGNING_PENDING has been acquired, losing the PHP worker or timing out
- * NEVER returns the session to READY_TO_SIGN. In particular, an expired lease
- * is not evidence that the private-key operation was not performed.
- */
 enum SessionState: string {
 	case PREPARING = 'preparing';
 	case INTERACTION_REQUIRED = 'interaction_required';

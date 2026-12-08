@@ -8,7 +8,6 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
-/** Pure, bounded serialization of encrypted provider continuation attributes. */
 final class ContinuationCodec {
 	private const MAX_SECRET_JSON = 64 * 1024;
 

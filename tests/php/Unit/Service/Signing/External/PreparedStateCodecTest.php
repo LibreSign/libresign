@@ -63,9 +63,7 @@ final class PreparedStateCodecTest extends TestCase {
 		self::assertSame(self::CERTIFICATE, PreparedStateCodec::pinnedCertificate($json));
 	}
 
-	/**
-	 * @return array<string, array{string}>
-	 */
+	/** @return array<string, array{string}> */
 	public static function invalidStates(): array {
 		$valid = self::validData();
 		$cases = [
