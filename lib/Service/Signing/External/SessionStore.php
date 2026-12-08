@@ -432,12 +432,7 @@ final class SessionStore {
 		$this->atomic(function () use ($row, $expectedRevision, $actorId, $id, $operationId): void {
 			$this->lockIntegration((string)$row['integration_id'], (int)$row['integration_revision']);
 			$this->assertIntegration((string)$row['integration_id'], (int)$row['integration_revision']);
-			$qb = $this->db->getQueryBuilder();
-			$qb->update(self::TABLE)
-				->set('revision', $qb->createFunction('revision'))
-				->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
-				->andWhere($qb->expr()->eq('actor_id', $qb->createNamedParameter($actorId)))
-				->executeStatement();
+			$this->lockSessionRow($id, $actorId);
 			$this->assertRevisionAndBump($row, $expectedRevision, $actorId, SessionState::SIGNING_PENDING, requireUnexpired: true);
 			$qb = $this->db->getQueryBuilder();
 			$qb->insert(self::ATTEMPT_TABLE)->values([
@@ -473,6 +468,7 @@ final class SessionStore {
 	public function recordReservedSignature(SubmissionReservation $reservation, #[\SensitiveParameter] string $signature): void {
 		$encrypted = $this->encryptSignature($signature);
 		$this->atomic(function () use ($reservation, $encrypted, $signature): void {
+			$this->lockSessionRow($reservation->sessionId, $reservation->actorId);
 			$row = $this->load($reservation->sessionId, $reservation->actorId);
 			$state = SessionState::from((string)$row['status']);
 			$revision = (int)$row['revision'];
@@ -515,6 +511,7 @@ final class SessionStore {
 
 	public function recordReservedFailure(SubmissionReservation $reservation, SubmissionFailure $failure): void {
 		$this->atomic(function () use ($reservation, $failure): void {
+			$this->lockSessionRow($reservation->sessionId, $reservation->actorId);
 			$row = $this->load($reservation->sessionId, $reservation->actorId);
 			$revision = (int)$row['revision'];
 			if ($row['status'] === SessionState::UNCERTAIN->value && $revision > $reservation->revision
@@ -536,6 +533,15 @@ final class SessionStore {
 			}
 			$this->audit($reservation->sessionId, $reservation->actorId, $failure->value);
 		}, $this->db);
+	}
+
+	private function lockSessionRow(string $id, string $actorId): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update(self::TABLE)
+			->set('revision', $qb->createFunction('revision'))
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+			->andWhere($qb->expr()->eq('actor_id', $qb->createNamedParameter($actorId)))
+			->executeStatement();
 	}
 
 	private function attemptStatus(SubmissionReservation $reservation): ?string {

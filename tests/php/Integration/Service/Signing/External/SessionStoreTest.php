@@ -1377,4 +1377,48 @@ PHP);
 
 		self::assertSame(['pollingToken' => 'synthetic-token'], $this->sessions->readContinuation($reservation->sessionId, 'synthetic-user'));
 	}
+
+	public function testProviderResultWaitsForAConcurrentSessionWriteInsteadOfConflicting(): void {
+		$row = $this->advance($this->create(), SessionState::READY_TO_SIGN);
+		$reservation = $this->sessions->claimSigning((string)$row['id'], 'synthetic-user', (int)$row['revision'],
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		$script = tempnam(sys_get_temp_dir(), 'ls-concurrent-write-');
+		self::assertIsString($script);
+		try {
+			file_put_contents($script, <<<'PHP'
+<?php
+declare(strict_types=1);
+define('PHPUNIT_RUN', 1);
+if ($argv[4] !== '') {
+	define('PHPUNIT_CONFIG_DIR', $argv[4]);
+}
+require $argv[1] . '/lib/base.php';
+$db = \OCP\Server::get(\OCP\IDBConnection::class);
+$db->beginTransaction();
+$qb = $db->getQueryBuilder();
+$qb->update('libresign_ext_sign_session')
+	->set('revision', $qb->createFunction('revision + 1'))
+	->where($qb->expr()->eq('public_id', $qb->createNamedParameter($argv[2])))
+	->executeStatement();
+echo "LOCKED\n";
+fflush(STDOUT);
+usleep(2_000_000);
+$db->commit();
+PHP);
+			$worker = $this->sessionWorker($script, $reservation->sessionId, '');
+			$worker->start();
+			while (!str_contains($worker->getOutput(), "LOCKED\n") && $worker->isRunning()) {
+				$worker->checkTimeout();
+				usleep(10_000);
+			}
+			self::assertSame("LOCKED\n", $worker->getOutput(), $worker->getErrorOutput());
+
+			$this->sessions->recordReservedSignature($reservation, 'synthetic-signature');
+
+			self::assertSame(0, $worker->wait(), $worker->getErrorOutput());
+			self::assertSame('signature_received', $this->sessions->get($reservation->sessionId, 'synthetic-user')['status']);
+		} finally {
+			@unlink($script);
+		}
+	}
 }
