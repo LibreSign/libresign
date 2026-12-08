@@ -520,6 +520,10 @@ final class SessionStore {
 				&& $this->attemptStatus($reservation) === 'uncertain') {
 				return;
 			}
+			if ($row['status'] === SessionState::REJECTED->value && $failure === SubmissionFailure::NOT_SUBMITTED
+				&& $this->attemptStatus($reservation) === SubmissionFailure::NOT_SUBMITTED->value) {
+				return;
+			}
 			if ($row['status'] !== SessionState::SIGNING_PENDING->value || $revision < $reservation->revision) {
 				throw new ExternalSigningRevisionConflictException('Signing reservation is no longer pending');
 			}

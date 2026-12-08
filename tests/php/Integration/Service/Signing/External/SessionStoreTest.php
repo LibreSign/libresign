@@ -1340,4 +1340,15 @@ PHP);
 		self::assertSame(\Symfony\Component\Console\Command\Command::INVALID, $tester->execute(['--integration' => 'ABC']));
 	}
 
+	public function testRepeatedNotSubmittedResultIsADuplicate(): void {
+		$row = $this->advance($this->create(), SessionState::READY_TO_SIGN);
+		$reservation = $this->sessions->claimSigning((string)$row['id'], 'synthetic-user', (int)$row['revision'],
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		$this->sessions->recordReservedFailure($reservation, \OCA\Libresign\Service\Signing\External\SubmissionFailure::NOT_SUBMITTED);
+		$rejected = $this->sessions->get($reservation->sessionId, 'synthetic-user');
+
+		$this->sessions->recordReservedFailure($reservation, \OCA\Libresign\Service\Signing\External\SubmissionFailure::NOT_SUBMITTED);
+
+		self::assertSame($rejected, $this->sessions->get($reservation->sessionId, 'synthetic-user'));
+	}
 }
