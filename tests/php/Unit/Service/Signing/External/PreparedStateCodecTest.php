@@ -118,11 +118,11 @@ final class PreparedStateCodecTest extends TestCase {
 
 	public function testDecodingRejectsOversizedStateBeforeParsing(): void {
 		$this->expectException(\UnexpectedValueException::class);
-		PreparedStateCodec::decode(str_repeat('x', 8 * 1024 * 1024 + 1));
+		PreparedStateCodec::decode(str_repeat('x', PreparedStateCodec::MAX_JSON_BYTES + 1));
 	}
 
 	public function testEncodingRejectsOversizedOpaquePreparation(): void {
 		$this->expectException(\InvalidArgumentException::class);
-		PreparedStateCodec::encode(self::prepared(str_repeat('x', 8 * 1024 * 1024)), self::CERTIFICATE);
+		PreparedStateCodec::encode(self::prepared(str_repeat('x', PreparedStateCodec::MAX_JSON_BYTES)), self::CERTIFICATE);
 	}
 }

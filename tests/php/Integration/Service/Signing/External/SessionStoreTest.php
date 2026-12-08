@@ -1182,4 +1182,24 @@ PHP);
 
 		self::assertSame([], $this->sessions->readContinuation((string)$row['id'], 'synthetic-user'));
 	}
+
+	public function testLargestAcceptedPreparedStateIsStoredAndRestored(): void {
+		$pdf = 'synthetic-source-pdf';
+		$sized = fn (string $state): PreparedExternalOperation => new PreparedExternalOperation(
+			new PreparedExternalSignature($this->prepared($pdf)->upstream->payload, $state),
+			hash('sha256', $pdf),
+		);
+		$baseLength = strlen(PreparedStateCodec::encode($sized('x'), $this->certificate));
+		$largest = $sized(str_repeat('x', PreparedStateCodec::MAX_JSON_BYTES - $baseLength + 1));
+		self::assertSame(PreparedStateCodec::MAX_JSON_BYTES, strlen(PreparedStateCodec::encode($largest, $this->certificate)));
+
+		$session = $this->sessions->create(
+			'synthetic-user', 12345, 'largest-prepared-state', $this->integration(),
+			'synthetic-credential', $this->certificate, 'file-123-etag-456', $pdf, $largest, new \DateTimeImmutable('+1 hour'),
+		);
+		$this->createdSessions[] = (string)$session['id'];
+
+		$restored = $this->sessions->resume((string)$session['id'], 'synthetic-user', 'file-123-etag-456', $pdf, $this->certificate);
+		self::assertSame($largest->upstream->state, $restored->upstream->state);
+	}
 }

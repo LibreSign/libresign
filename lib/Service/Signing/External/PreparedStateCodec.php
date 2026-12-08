@@ -18,7 +18,7 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningInputType;
 
 final class PreparedStateCodec {
 	public const FORMAT = 1;
-	private const MAX_JSON_BYTES = 8 * 1024 * 1024;
+	public const MAX_JSON_BYTES = 8 * 1024 * 1024 - 1024;
 	private const MAX_CERTIFICATE_BYTES = 16384;
 	private const KEYS = [
 		'version', 'inputBase64', 'inputType', 'digestAlgorithm', 'signatureAlgorithm',
