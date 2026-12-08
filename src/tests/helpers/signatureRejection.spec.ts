@@ -77,6 +77,22 @@ describe('signatureRejection helpers', () => {
 				commentMode: 'optional',
 			})
 		})
+
+		it('reads projected frozen rejection snapshot from effective_policies when policy_snapshot is stripped', () => {
+			expect(extractDocumentRejectionPolicySnapshot({
+				metadata: {},
+				effective_policies: {
+					policies: {
+						rejection_enabled: { effectiveValue: true },
+						rejection_comment_mode: { effectiveValue: 'required' },
+					},
+				},
+			})).toEqual({
+				hasStoredEnabled: true,
+				enabled: true,
+				commentMode: 'required',
+			})
+		})
 	})
 
 	describe('canRequesterConfigureSignatureRejection', () => {

@@ -29,6 +29,9 @@ export type DocumentWithRejectionMetadata = {
 	metadata?: {
 		policy_snapshot?: DocumentPolicySnapshot
 	} | Record<string, unknown> | null
+	effective_policies?: {
+		policies?: DocumentPolicySnapshot | Record<string, unknown>
+	} | null
 	files?: Array<{
 		metadata?: {
 			policy_snapshot?: DocumentPolicySnapshot
@@ -55,6 +58,19 @@ function readPolicySnapshot(metadata: unknown): DocumentPolicySnapshot | null {
 	return snapshot as DocumentPolicySnapshot
 }
 
+function readEffectivePoliciesSnapshot(effectivePolicies: unknown): DocumentPolicySnapshot | null {
+	if (!effectivePolicies || typeof effectivePolicies !== 'object' || Array.isArray(effectivePolicies)) {
+		return null
+	}
+
+	const policies = (effectivePolicies as Record<string, unknown>).policies
+	if (!policies || typeof policies !== 'object' || Array.isArray(policies)) {
+		return null
+	}
+
+	return policies as DocumentPolicySnapshot
+}
+
 function findDocumentPolicySnapshot(document: DocumentWithRejectionMetadata | null | undefined): DocumentPolicySnapshot | null {
 	if (!document || typeof document !== 'object') {
 		return null
@@ -63,6 +79,11 @@ function findDocumentPolicySnapshot(document: DocumentWithRejectionMetadata | nu
 	const topLevelSnapshot = readPolicySnapshot(document.metadata)
 	if (topLevelSnapshot && (topLevelSnapshot.rejection_enabled !== undefined || topLevelSnapshot.rejection_comment_mode !== undefined)) {
 		return topLevelSnapshot
+	}
+
+	const projectedSnapshot = readEffectivePoliciesSnapshot(document.effective_policies)
+	if (projectedSnapshot && (projectedSnapshot.rejection_enabled !== undefined || projectedSnapshot.rejection_comment_mode !== undefined)) {
+		return projectedSnapshot
 	}
 
 	if (Array.isArray(document.files)) {
@@ -74,7 +95,7 @@ function findDocumentPolicySnapshot(document: DocumentWithRejectionMetadata | nu
 		}
 	}
 
-	return topLevelSnapshot
+	return topLevelSnapshot ?? projectedSnapshot
 }
 
 /**

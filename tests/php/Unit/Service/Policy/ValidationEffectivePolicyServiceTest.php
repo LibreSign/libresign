@@ -10,6 +10,7 @@ namespace OCA\Libresign\Tests\Unit\Service\Policy;
 
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\LegalInformation\LegalInformationPolicy;
+use OCA\Libresign\Service\Policy\Provider\SignatureRejection\SignatureRejectionPolicy;
 use OCA\Libresign\Service\Policy\ValidationEffectivePolicyService;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -193,5 +194,142 @@ final class ValidationEffectivePolicyServiceTest extends TestCase {
 				'effectiveValue' => 'System legal copy',
 			],
 		], $result['effective_policies']['policies']);
+	}
+
+	public function testAppendEffectivePoliciesOmitsFrozenRejectionSnapshotOnPublicValidationByDefault(): void {
+		$this->policyService
+			->expects($this->once())
+			->method('resolveKnownPolicyStatesForUserIdWithoutUserScope')
+			->with('admin')
+			->willReturn([]);
+
+		$result = $this->service->appendEffectivePolicies([
+			'requested_by' => ['userId' => 'admin'],
+			'metadata' => [
+				'policy_snapshot' => [
+					SignatureRejectionPolicy::KEY_ENABLED => [
+						'effectiveValue' => true,
+						'sourceScope' => 'request',
+					],
+					SignatureRejectionPolicy::KEY_COMMENT_MODE => [
+						'effectiveValue' => 'required',
+						'sourceScope' => 'system',
+					],
+				],
+			],
+		]);
+
+		$this->assertSame([], $result['effective_policies']['policies']);
+		$this->assertArrayNotHasKey('policy_snapshot', $result['metadata']);
+	}
+
+	public function testAppendEffectivePoliciesProjectsFrozenRejectionSnapshotWithoutLeakingOtherRejectionKeys(): void {
+		$this->policyService
+			->expects($this->once())
+			->method('resolveKnownPolicyStatesForUserIdWithoutUserScope')
+			->with('admin')
+			->willReturn([
+				SignatureRejectionPolicy::KEY_ENABLED => [
+					'policyKey' => SignatureRejectionPolicy::KEY_ENABLED,
+					'effectiveValue' => false,
+				],
+			]);
+
+		$result = $this->service->appendEffectivePolicies([
+			'requested_by' => ['userId' => 'admin'],
+			'metadata' => [
+				'policy_snapshot' => [
+					SignatureRejectionPolicy::KEY_ENABLED => [
+						'effectiveValue' => true,
+						'sourceScope' => 'request',
+					],
+					SignatureRejectionPolicy::KEY_COMMENT_MODE => [
+						'effectiveValue' => 'required',
+						'sourceScope' => 'system',
+					],
+					SignatureRejectionPolicy::KEY_BEHAVIOR => [
+						'effectiveValue' => 'cancel',
+						'sourceScope' => 'system',
+					],
+				],
+			],
+		], true);
+
+		$this->assertSame([
+			SignatureRejectionPolicy::KEY_ENABLED => [
+				'policyKey' => SignatureRejectionPolicy::KEY_ENABLED,
+				'effectiveValue' => true,
+			],
+			SignatureRejectionPolicy::KEY_COMMENT_MODE => [
+				'policyKey' => SignatureRejectionPolicy::KEY_COMMENT_MODE,
+				'effectiveValue' => 'required',
+			],
+		], $result['effective_policies']['policies']);
+		$this->assertArrayNotHasKey('policy_snapshot', $result['metadata']);
+	}
+
+	public function testAppendEffectivePoliciesDoesNotProjectLiveRejectionPolicyWhenSnapshotMissing(): void {
+		$this->policyService
+			->expects($this->once())
+			->method('resolveKnownPolicyStatesForUserIdWithoutUserScope')
+			->with('admin')
+			->willReturn([
+				SignatureRejectionPolicy::KEY_ENABLED => [
+					'policyKey' => SignatureRejectionPolicy::KEY_ENABLED,
+					'effectiveValue' => true,
+				],
+				SignatureRejectionPolicy::KEY_COMMENT_MODE => [
+					'policyKey' => SignatureRejectionPolicy::KEY_COMMENT_MODE,
+					'effectiveValue' => 'required',
+				],
+			]);
+
+		$result = $this->service->appendEffectivePolicies([
+			'requested_by' => ['userId' => 'admin'],
+			'metadata' => [],
+		], true);
+
+		$this->assertSame([], $result['effective_policies']['policies']);
+	}
+
+	public function testAppendEffectivePoliciesProjectsEnvelopeChildFrozenRejectionSnapshot(): void {
+		$this->policyService
+			->expects($this->once())
+			->method('resolveKnownPolicyStatesForUserIdWithoutUserScope')
+			->with('admin')
+			->willReturn([]);
+
+		$result = $this->service->appendEffectivePolicies([
+			'requested_by' => ['userId' => 'admin'],
+			'metadata' => [],
+			'files' => [
+				[
+					'metadata' => [
+						'policy_snapshot' => [
+							SignatureRejectionPolicy::KEY_ENABLED => [
+								'effectiveValue' => true,
+								'sourceScope' => 'request',
+							],
+							SignatureRejectionPolicy::KEY_COMMENT_MODE => [
+								'effectiveValue' => 'optional',
+								'sourceScope' => 'system',
+							],
+						],
+					],
+				],
+			],
+		], true);
+
+		$this->assertSame([
+			SignatureRejectionPolicy::KEY_ENABLED => [
+				'policyKey' => SignatureRejectionPolicy::KEY_ENABLED,
+				'effectiveValue' => true,
+			],
+			SignatureRejectionPolicy::KEY_COMMENT_MODE => [
+				'policyKey' => SignatureRejectionPolicy::KEY_COMMENT_MODE,
+				'effectiveValue' => 'optional',
+			],
+		], $result['effective_policies']['policies']);
+		$this->assertArrayNotHasKey('policy_snapshot', $result['files'][0]['metadata']);
 	}
 }

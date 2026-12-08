@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Policy;
 
 use OCA\Libresign\Service\Policy\Provider\LegalInformation\LegalInformationPolicy;
+use OCA\Libresign\Service\Policy\Provider\SignatureRejection\SignatureRejectionPolicy;
 
 final class ValidationEffectivePolicyService {
 	public function __construct(
@@ -20,8 +21,8 @@ final class ValidationEffectivePolicyService {
 	 * @param array<string, mixed> $payload
 	 * @return array<string, mixed>
 	 */
-	public function appendEffectivePolicies(array $payload): array {
-		$effectivePolicies = $this->getPublicValidationEffectivePolicies($payload);
+	public function appendEffectivePolicies(array $payload, bool $includeFrozenRejectionPolicies = false): array {
+		$effectivePolicies = $this->getPublicValidationEffectivePolicies($payload, $includeFrozenRejectionPolicies);
 		$payload = $this->removePolicySnapshots($payload);
 		$payload['effective_policies'] = $effectivePolicies;
 
@@ -32,7 +33,7 @@ final class ValidationEffectivePolicyService {
 	 * @param array<string, mixed> $payload
 	 * @return array{policies: array<string, array<string, mixed>>}
 	 */
-	public function getPublicValidationEffectivePolicies(array $payload): array {
+	public function getPublicValidationEffectivePolicies(array $payload, bool $includeFrozenRejectionPolicies = false): array {
 		$requesterUserId = $this->extractRequesterUserId($payload);
 		$resolvedPolicyStates = $requesterUserId !== null
 			? $this->policyService->resolveKnownPolicyStatesForUserIdWithoutUserScope($requesterUserId)
@@ -40,9 +41,93 @@ final class ValidationEffectivePolicyService {
 
 		$resolvedPolicyStates = $this->preferPolicySnapshotWhenAvailable($resolvedPolicyStates, $payload);
 
+		$policies = $this->projectPublicValidationPolicies($resolvedPolicyStates);
+		if ($includeFrozenRejectionPolicies) {
+			$policies = array_merge(
+				$policies,
+				$this->projectFrozenRejectionPolicies($payload),
+			);
+		}
+
 		return [
-			'policies' => $this->projectPublicValidationPolicies($resolvedPolicyStates),
+			'policies' => $policies,
 		];
+	}
+
+	/**
+	 * Project only the signer-facing frozen rejection settings from the document snapshot.
+	 *
+	 * Never falls back to live administrative policies so existing requests keep the exact
+	 * rules frozen when the request was saved or sent.
+	 *
+	 * @param array<string, mixed> $payload
+	 * @return array<string, array<string, mixed>>
+	 */
+	private function projectFrozenRejectionPolicies(array $payload): array {
+		$snapshot = $this->findRejectionPolicySnapshot($payload);
+		if ($snapshot === null) {
+			return [];
+		}
+
+		$projected = [];
+		foreach ([SignatureRejectionPolicy::KEY_ENABLED, SignatureRejectionPolicy::KEY_COMMENT_MODE] as $policyKey) {
+			$entry = $snapshot[$policyKey] ?? null;
+			if (is_array($entry) && array_key_exists('effectiveValue', $entry)) {
+				$projected[$policyKey] = [
+					'policyKey' => $policyKey,
+					'effectiveValue' => $entry['effectiveValue'],
+				];
+			}
+		}
+
+		return $projected;
+	}
+
+	/**
+	 * @param array<string, mixed> $payload
+	 * @return array<array-key, mixed>|null
+	 */
+	private function findRejectionPolicySnapshot(array $payload): ?array {
+		$topLevel = $this->extractPolicySnapshotFromMetadata($payload['metadata'] ?? null);
+		if ($topLevel !== null && $this->hasRejectionKeys($topLevel)) {
+			return $topLevel;
+		}
+
+		$files = $payload['files'] ?? null;
+		if (is_array($files)) {
+			foreach ($files as $child) {
+				if (!is_array($child)) {
+					continue;
+				}
+				$childSnapshot = $this->extractPolicySnapshotFromMetadata($child['metadata'] ?? null);
+				if ($childSnapshot !== null && $this->hasRejectionKeys($childSnapshot)) {
+					return $childSnapshot;
+				}
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * @return array<array-key, mixed>|null
+	 */
+	private function extractPolicySnapshotFromMetadata(mixed $metadata): ?array {
+		if (!is_array($metadata)) {
+			return null;
+		}
+
+		$policySnapshot = $metadata['policy_snapshot'] ?? null;
+
+		return is_array($policySnapshot) ? $policySnapshot : null;
+	}
+
+	/**
+	 * @param array<array-key, mixed> $policySnapshot
+	 */
+	private function hasRejectionKeys(array $policySnapshot): bool {
+		return array_key_exists(SignatureRejectionPolicy::KEY_ENABLED, $policySnapshot)
+			|| array_key_exists(SignatureRejectionPolicy::KEY_COMMENT_MODE, $policySnapshot);
 	}
 
 	/**
