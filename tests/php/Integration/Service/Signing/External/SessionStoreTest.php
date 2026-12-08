@@ -1320,4 +1320,10 @@ PHP);
 		$this->sessions->recordReservedSignature(new SubmissionReservation($reservation->sessionId, $reservation->actorId,
 			$reservation->revision, str_repeat('f', 32)), 'synthetic-signature');
 	}
+
+	public function testMalformedIntegrationFilterIsAUsageError(): void {
+		$tester = new \Symfony\Component\Console\Tester\CommandTester(new \OCA\Libresign\Command\Signing\ReconcileExternal($this->sessions));
+
+		self::assertSame(\Symfony\Component\Console\Command\Command::INVALID, $tester->execute(['--integration' => 'ABC']));
+	}
 }

@@ -89,8 +89,11 @@ final class ReconcileExternal extends Command {
 			$this->sessions->abandonForOperator($id, $revision);
 			$io->success('Session closed without authorizing a new submission.');
 			return self::SUCCESS;
-		} catch (\DomainException|\OutOfBoundsException|\InvalidArgumentException $e) {
-			$io->error($e->getMessage());
+		} catch (\InvalidArgumentException $exception) {
+			$io->error($exception->getMessage());
+			return self::INVALID;
+		} catch (\DomainException|\OutOfBoundsException $exception) {
+			$io->error($exception->getMessage());
 			return self::FAILURE;
 		}
 	}
