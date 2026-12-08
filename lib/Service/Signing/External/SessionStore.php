@@ -703,6 +703,10 @@ final class SessionStore {
 		if (in_array($row['status'], ['completed', 'rejected', 'expired', 'failed'], true)) {
 			throw new \DomainException('Terminal session continuation is unavailable');
 		}
+		if (!in_array($row['status'], ['signing_pending', 'uncertain', 'signature_received', 'completing'], true)
+			&& $this->expiryTimestamp($row) <= time()) {
+			throw new \DomainException('Expired session continuation is unavailable');
+		}
 		$qb = $this->db->getQueryBuilder();
 		$cipher = $qb->select('secrets_enc')->from(self::PRIVATE_TABLE)
 			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))

@@ -1358,4 +1358,23 @@ PHP);
 		$this->expectException(\OCA\Libresign\Exception\ExternalSigningRevisionConflictException::class);
 		$this->sessions->resume((string)$row['id'], 'synthetic-user', 'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
 	}
+
+	public function testExpiredUnsubmittedSessionNoLongerReturnsItsContinuation(): void {
+		$row = $this->create();
+		$this->sessions->saveContinuation((string)$row['id'], 'synthetic-user', (int)$row['revision'], ['sad' => 'synthetic-authorization']);
+		$this->moveExpiryToThePast((string)$row['id']);
+
+		$this->expectException(\DomainException::class);
+		$this->sessions->readContinuation((string)$row['id'], 'synthetic-user');
+	}
+
+	public function testExpiredSubmittedSessionStillReturnsItsContinuation(): void {
+		$row = $this->advance($this->create(), SessionState::READY_TO_SIGN);
+		$reservation = $this->sessions->claimSigning((string)$row['id'], 'synthetic-user', (int)$row['revision'],
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		$this->sessions->saveContinuation($reservation->sessionId, 'synthetic-user', $reservation->revision, ['pollingToken' => 'synthetic-token']);
+		$this->moveExpiryToThePast($reservation->sessionId);
+
+		self::assertSame(['pollingToken' => 'synthetic-token'], $this->sessions->readContinuation($reservation->sessionId, 'synthetic-user'));
+	}
 }
