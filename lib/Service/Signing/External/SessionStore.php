@@ -359,6 +359,7 @@ final class SessionStore {
 		if (in_array($row['status'], [
 			SessionState::SIGNING_PENDING->value,
 			SessionState::UNCERTAIN->value,
+			SessionState::SIGNATURE_RECEIVED->value,
 			SessionState::COMPLETING->value,
 			SessionState::COMPLETED->value,
 			SessionState::REJECTED->value,

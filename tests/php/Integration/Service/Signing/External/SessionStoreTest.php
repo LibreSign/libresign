@@ -1351,4 +1351,11 @@ PHP);
 
 		self::assertSame($rejected, $this->sessions->get($reservation->sessionId, 'synthetic-user'));
 	}
+
+	public function testSessionWithAReceivedSignatureCannotResumeTheAuthorizationFlow(): void {
+		$row = $this->submittedSession(SessionState::SIGNATURE_RECEIVED);
+
+		$this->expectException(\OCA\Libresign\Exception\ExternalSigningRevisionConflictException::class);
+		$this->sessions->resume((string)$row['id'], 'synthetic-user', 'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+	}
 }
