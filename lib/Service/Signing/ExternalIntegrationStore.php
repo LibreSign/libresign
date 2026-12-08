@@ -200,6 +200,27 @@ final class ExternalIntegrationStore {
 	}
 
 	/**
+	 * Acquire a database write lock on the integration row for the duration of
+	 * the caller's transaction. A no-op UPDATE is portable across SQLite,
+	 * PostgreSQL, MariaDB and MySQL (unlike SELECT FOR UPDATE on SQLite).
+	 * The caller must hold an open transaction until session insertion or the
+	 * guarded administrative change has committed.
+	 */
+	public function lockIntegrationRow(string $publicId, int $expectedRevision): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update(self::TABLE)
+			->set('revision', $qb->createFunction('revision'))
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($publicId)))
+			->andWhere($qb->expr()->isNull('deleted_at'))
+			->andWhere($qb->expr()->eq('revision', $qb->createNamedParameter($expectedRevision, IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+		$current = $this->find($publicId);
+		if ($current === null || $current->revision !== $expectedRevision) {
+			throw new ExternalIntegrationConflictException();
+		}
+	}
+
+	/**
 	 * Internal diagnostic of a tombstone's persisted reference, not an API method.
 	 * This returns no plaintext secret material even for deleted entries.
 	 */
