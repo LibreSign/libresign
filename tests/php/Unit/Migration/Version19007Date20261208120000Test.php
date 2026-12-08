@@ -69,6 +69,8 @@ final class Version19007Date20261208120000Test extends TestCase {
 		self::assertFalse($session->getColumn('active_request_id')->getNotnull());
 		self::assertTrue($session->getColumn('signing_profile')->getNotnull());
 		self::assertFalse($session->hasColumn('publication_artifact'));
+		self::assertFalse($session->getColumn('prepared_enc')->getNotnull());
+		self::assertFalse($schema->getTable('oc_libresign_ext_sign_private')->getColumn('secrets_enc')->getNotnull());
 		self::assertFalse($session->hasIndex('ls_ext_ss_req_uidx'));
 		foreach ([
 			'ls_ext_ss_public_uidx' => ['public_id'],

@@ -1174,4 +1174,15 @@ PHP);
 
 		self::assertSame('failed', $this->sessions->get((string)$row['id'], 'synthetic-user')['status']);
 	}
+
+	public function testUnsetContinuationStoredAsNullReadsAsEmpty(): void {
+		$row = $this->create();
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('libresign_ext_sign_private')
+			->set('secrets_enc', $qb->createNamedParameter(null))
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($row['id'])))
+			->executeStatement();
+
+		self::assertSame([], $this->sessions->readContinuation((string)$row['id'], 'synthetic-user'));
+	}
 }

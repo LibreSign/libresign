@@ -41,7 +41,7 @@ final class Version19007Date20261208120000 extends SimpleMigrationStep {
 			$table->addColumn('document_revision', Types::STRING, ['length' => 128, 'notnull' => true, 'comment' => 'Trusted document revision identifier']);
 			$table->addColumn('document_sha256', Types::STRING, ['length' => 64, 'notnull' => true, 'comment' => 'SHA-256 fingerprint of exact input PDF bytes']);
 			$table->addColumn('payload_version', Types::SMALLINT, ['notnull' => true, 'default' => 1, 'comment' => 'Version of encrypted preparation envelope']);
-			$table->addColumn('prepared_enc', Types::TEXT, ['length' => 16777215, 'notnull' => true, 'comment' => 'Encrypted exact SignerPHP cryptographic payload and opaque preparation']);
+			$table->addColumn('prepared_enc', Types::TEXT, ['length' => 16777215, 'notnull' => false, 'comment' => 'Encrypted exact SignerPHP cryptographic payload and opaque preparation']);
 			$table->addColumn('signature_enc', Types::TEXT, ['length' => 16777215, 'notnull' => false, 'comment' => 'Encrypted external signature bytes awaiting publication']);
 			$table->addColumn('status', Types::STRING, ['length' => 32, 'notnull' => true, 'comment' => 'Explicit durable signing state']);
 			$table->addColumn('revision', Types::INTEGER, ['notnull' => true, 'default' => 1, 'comment' => 'Compare-and-swap session revision']);
@@ -60,7 +60,7 @@ final class Version19007Date20261208120000 extends SimpleMigrationStep {
 		if (!$schema->hasTable('libresign_ext_sign_private')) {
 			$table = $schema->createTable('libresign_ext_sign_private');
 			$table->addColumn('session_id', Types::STRING, ['length' => 32, 'notnull' => true, 'comment' => 'Non-secret public session reference']);
-			$table->addColumn('secrets_enc', Types::TEXT, ['length' => 16777215, 'notnull' => true, 'comment' => 'Encrypted protocol continuation data and authorization tokens']);
+			$table->addColumn('secrets_enc', Types::TEXT, ['length' => 16777215, 'notnull' => false, 'comment' => 'Encrypted protocol continuation data and authorization tokens']);
 			$table->setPrimaryKey(['session_id']);
 			$changed = true;
 		}

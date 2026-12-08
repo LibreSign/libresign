@@ -676,10 +676,10 @@ final class SessionStore {
 		$cipher = $qb->select('secrets_enc')->from(self::PRIVATE_TABLE)
 			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
 			->executeQuery()->fetchOne();
-		if (!is_string($cipher)) {
+		if ($cipher === false) {
 			throw new \UnexpectedValueException('Private session record missing');
 		}
-		if ($cipher === '') {
+		if ($cipher === null || $cipher === '') {
 			return [];
 		}
 		return ContinuationCodec::decode($this->unprotect($cipher));
