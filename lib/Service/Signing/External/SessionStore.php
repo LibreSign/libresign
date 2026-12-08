@@ -108,9 +108,9 @@ final class SessionStore {
 				])->executeStatement();
 				$this->audit($id, $actorId, 'created');
 			}, $this->db);
-		} catch (\OCP\DB\Exception $e) {
-			if ($e->getReason() !== \OCP\DB\Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
-				throw $e;
+		} catch (\OCP\DB\Exception $exception) {
+			if ($exception->getReason() !== \OCP\DB\Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
+				throw $exception;
 			}
 			$existing = $this->findBySlot($slot, $actorId);
 			if ($existing !== null) {
@@ -125,16 +125,16 @@ final class SessionStore {
 				return $this->metadata($existing);
 			}
 			if ($this->findBySignRequestId($signRequestId) !== null) {
-				throw new \DomainException('Another signing actor already occupies this SignRequest', 0, $e);
+				throw new \DomainException('Another signing actor already occupies this SignRequest', 0, $exception);
 			}
 			$qb = $this->db->getQueryBuilder();
 			if ($qb->select('id')->from(self::TABLE)
 				->where($qb->expr()->eq('attempt_key', $qb->createNamedParameter($attemptKey)))
 				->andWhere($qb->expr()->eq('actor_id', $qb->createNamedParameter($actorId)))
 				->executeQuery()->fetchOne() !== false) {
-				throw new \DomainException('Inactive signing attempt requires a new attempt identifier', 0, $e);
+				throw new \DomainException('Inactive signing attempt requires a new attempt identifier', 0, $exception);
 			}
-			throw $e;
+			throw $exception;
 		}
 		return $this->get($id, $actorId);
 	}
