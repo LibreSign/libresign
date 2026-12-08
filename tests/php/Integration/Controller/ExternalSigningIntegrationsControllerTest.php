@@ -195,19 +195,30 @@ final class ExternalSigningIntegrationsControllerTest extends \OCA\Libresign\Tes
 	public function testSubmittedSigningSessionNeverBlocksIntegrationAdministration(SessionState $state): void {
 		$created = $this->create('In use', 'in-use', 'synthetic-token');
 		$enabled = $this->controller->enable($created['id'], $created['revision'])->getData();
-		$this->startSubmittedSession($enabled['id'], $state);
+		$sessionId = $this->startSubmittedSession($enabled['id'], $state);
 
 		$updated = $this->controller->update($enabled['id'], $enabled['revision'], 'Rotated', null, ['accessToken' => 'rotated-token']);
 		self::assertSame(Http::STATUS_OK, $updated->getStatus());
+		self::assertSame($state->value, $this->sessionStatus($sessionId));
 		$disabled = $this->controller->disable($enabled['id'], $updated->getData()['revision']);
 		self::assertSame(Http::STATUS_OK, $disabled->getStatus());
+		self::assertSame($state->value, $this->sessionStatus($sessionId));
 		$reenabled = $this->controller->enable($enabled['id'], $disabled->getData()['revision']);
 		self::assertSame(Http::STATUS_OK, $reenabled->getStatus());
+		self::assertSame($state->value, $this->sessionStatus($sessionId));
 		$deleted = $this->controller->destroy($enabled['id'], $reenabled->getData()['revision']);
 		self::assertSame(Http::STATUS_OK, $deleted->getStatus());
+		self::assertSame($state->value, $this->sessionStatus($sessionId));
 	}
 
-	private function startSubmittedSession(string $integrationId, SessionState $state): void {
+	private function sessionStatus(string $sessionId): string {
+		$qb = $this->db->getQueryBuilder();
+		return (string)$qb->select('status')->from('libresign_ext_sign_session')
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($sessionId)))
+			->executeQuery()->fetchOne();
+	}
+
+	private function startSubmittedSession(string $integrationId, SessionState $state): string {
 		$sessions = new SessionStore($this->db, Server::get(ICrypto::class), $this->features, Server::get(ExternalIntegrationStore::class));
 		$certificate = $this->syntheticCertificate();
 		$pdf = 'synthetic-source-pdf';
@@ -245,6 +256,7 @@ final class ExternalSigningIntegrationsControllerTest extends \OCA\Libresign\Tes
 			$session = $sessions->reservePublication((string)$session['id'], 'synthetic-user', (int)$session['revision'], ...$context);
 		}
 		self::assertSame($state->value, $session['status']);
+		return (string)$session['id'];
 	}
 
 	private function syntheticCertificate(): string {
