@@ -8,46 +8,106 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
-use OCA\Libresign\Service\Signing\ExternalIntegrationAvailability;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
-use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
-use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscCredentialEligibility;
-use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscDriver;
-use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscIntegration;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\Contract\RemoteCertificateDiscoveryInterface;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 
-/**
- * Provider-neutral signer-facing discovery, restricted to synthetic CSC v1.
- *
- * The real-provider path deliberately remains closed until individual CSC
- * authentication and hash-bound private-key authorization are implemented.
- * An administrator token alone cannot satisfy this requirement.
- *
- * No method accepts a client-provided actor ID, certificate or preparation.
- */
 final class CredentialSelection {
-	/**
-	 * Resolve a server-discovered credential and its permitted PDF profile.
-	 *
-	 * Keep this pure: the caller must authorize and refresh discovery first.
-	 * No database, HTTP client or signer identity is required to test this
-	 * decision. Never accept a client-submitted list of eligible credentials.
-	 *
-	 * @param list<array<string, mixed>> $choices
-	 * @return array<string, mixed>
-	 */
-	public static function requireEligibleCredential(array $choices, string $credentialId, string $profile): array {
-		foreach ($choices as $choice) {
-			if (($choice['id'] ?? null) !== $credentialId) {
-				continue;
-			}
-			if (is_array($choice['profiles'] ?? null)
-				&& in_array($profile, $choice['profiles'], true)
-				&& is_string($choice['certificateSha256'] ?? null)) {
-				return $choice;
-			}
-			break;
-		}
-		throw new \DomainException('Selected CSC credential or PDF profile is not eligible');
+	private const MAX_CREDENTIALS = 32;
+	private const MAX_IDENTIFIER_LENGTH = 255;
+
+	public function __construct(
+		private Authorization $authorization,
+		private IntegrationAccess $integrationAccess,
+		private CredentialEligibility $eligibility,
+	) {
 	}
 
+	/**
+	 * @return list<array{id: string, name: string, driverId: string}>
+	 */
+	public function listIntegrations(
+		string $signRequestUuid,
+		string $signatureMethod,
+		string $identifyValue,
+		#[\SensitiveParameter] string $signingToken,
+	): array {
+		$request = $this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
+		return array_map(
+			static fn (ExternalIntegrationRecord $integration): array => [
+				'id' => $integration->id,
+				'name' => $integration->name,
+				'driverId' => $integration->driverId,
+			],
+			$this->integrationAccess->listUsable($request),
+		);
+	}
+
+	/**
+	 * @return list<array{id: string, certificateSha256: string, subject: string, keyType: 'rsa'|'ec', validTo: string}>
+	 */
+	public function discover(
+		string $signRequestUuid,
+		string $signatureMethod,
+		string $identifyValue,
+		#[\SensitiveParameter] string $signingToken,
+		string $integrationId,
+		RemoteCertificateDiscoveryInterface $discovery,
+	): array {
+		$request = $this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
+		$this->integrationAccess->requireUsable($request, $integrationId);
+		$remoteCredentials = $discovery->certificates();
+		if (count($remoteCredentials) > self::MAX_CREDENTIALS) {
+			throw new \DomainException('Remote signing provider returned too many credentials');
+		}
+		$eligible = [];
+		$seenIdentifiers = [];
+		foreach ($remoteCredentials as $remoteCredential) {
+			$this->assertValidIdentifier($remoteCredential->identifier);
+			if (isset($seenIdentifiers[$remoteCredential->identifier])) {
+				throw new \DomainException('Remote signing provider returned a duplicate credential');
+			}
+			$seenIdentifiers[$remoteCredential->identifier] = true;
+			try {
+				$eligible[] = $this->eligibility->describe($remoteCredential);
+			} catch (\DomainException) {
+				continue;
+			}
+		}
+		return $eligible;
+	}
+
+	public function requireCredentialForSigning(
+		string $signRequestUuid,
+		string $signatureMethod,
+		string $identifyValue,
+		#[\SensitiveParameter] string $signingToken,
+		string $integrationId,
+		RemoteCertificateDiscoveryInterface $discovery,
+		string $credentialId,
+		string $expectedCertificateSha256,
+		ExternalSigningPayload $payload,
+	): RemoteCertificate {
+		$request = $this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
+		$this->integrationAccess->requireUsable($request, $integrationId);
+		$this->assertValidIdentifier($credentialId);
+		$matches = $discovery->certificates($credentialId);
+		if (count($matches) !== 1 || !hash_equals($credentialId, $matches[0]->identifier)) {
+			throw new \DomainException('Remote signing credential is not available');
+		}
+		$credential = $matches[0];
+		$description = $this->eligibility->describe($credential);
+		if (!hash_equals($expectedCertificateSha256, $description['certificateSha256'])) {
+			throw new \DomainException('Remote signing credential certificate has changed');
+		}
+		$this->eligibility->assertCompatible($credential, $payload);
+		return $credential;
+	}
+
+	private function assertValidIdentifier(string $identifier): void {
+		if ($identifier === '' || strlen($identifier) > self::MAX_IDENTIFIER_LENGTH) {
+			throw new \DomainException('Remote signing credential identifier is invalid');
+		}
+	}
 }
