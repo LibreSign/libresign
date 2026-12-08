@@ -915,14 +915,14 @@ PHP);
 		$before = $this->sessions->inspectForOperator($id);
 		self::assertSame('uncertain', $before['attemptStatus']);
 		self::assertNotNull($before['operationId']);
-		self::assertNull($before['artifact']);
+		self::assertSame(['id', 'signRequestId', 'integrationId', 'revision', 'status', 'operationId', 'attemptStatus'], array_keys($before));
 		$this->enabled = false;
 		$service = new \OCA\Libresign\Service\Signing\External\OperatorReconciliation(
 			$this->sessions, Server::get(\OCA\Libresign\Service\Signing\External\SessionLock::class),
-			Server::get(\OCA\Libresign\Db\FileMapper::class), Server::get(\OCA\Libresign\Service\FolderService::class),
-			Server::get(\OCP\IUserManager::class), Server::get(\OCP\IUserSession::class),
 		);
-		$tester = new \Symfony\Component\Console\Tester\CommandTester(new \OCA\Libresign\Command\Signing\ReconcileExternal($service));
+		$command = new \OCA\Libresign\Command\Signing\ReconcileExternal($service);
+		self::assertFalse($command->getDefinition()->hasOption('writers-stopped'));
+		$tester = new \Symfony\Component\Console\Tester\CommandTester($command);
 		self::assertSame(0, $tester->execute(['--integration' => $integration->id]));
 		self::assertStringContainsString($id, $tester->getDisplay());
 		self::assertSame(0, $tester->execute(['session' => $id]));
@@ -936,6 +936,8 @@ PHP);
 		self::assertSame($before['operationId'], $after['operationId']);
 		self::assertSame('uncertain', $after['attemptStatus']);
 		self::assertSame($before['revision'] + 1, $after['revision']);
+		self::assertSame(1, $tester->execute(['session' => $id, '--abandon' => (string)$after['revision']]));
+		self::assertSame($after, $this->sessions->inspectForOperator($id));
 		$qb = $this->db->getQueryBuilder();
 		self::assertSame('system:occ', $qb->select('actor_id')->from('libresign_ext_sign_audit')
 			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))

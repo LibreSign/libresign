@@ -26,18 +26,15 @@ final class ReconcileExternal extends Command {
 	#[\Override]
 	protected function configure(): void {
 		$this->setName('libresign:external-signing:reconcile')
-			->setDescription('Inspect a CSC session or explicitly close an irrecoverable submission')
-			->addArgument('session', InputArgument::OPTIONAL, 'Public CSC session ID (omit to list unresolved submissions)')
+			->setDescription('Inspect an external signing session or explicitly close an irrecoverable submission')
+			->addArgument('session', InputArgument::OPTIONAL, 'Public signing session ID (omit to list unresolved submissions)')
 			->addOption('integration', null, InputOption::VALUE_REQUIRED, 'Filter unresolved submissions by integration ID')
 			->addOption('after', null, InputOption::VALUE_REQUIRED, 'List the next page using the printed cursor', '0')
-			->addOption('abandon', null, InputOption::VALUE_REQUIRED, 'Close the session at the inspected revision; never permits another CSC submission')
-			->addOption('writers-stopped', null, InputOption::VALUE_NONE, 'Confirm that HTTP, background jobs and external storage writers are stopped')
+			->addOption('abandon', null, InputOption::VALUE_REQUIRED, 'Close the session at the inspected revision; never permits another submission')
 			->setHelp(
 				"Read-only unless --abandon=REVISION is supplied. First try normal signer recovery.\n"
 				. "Abandonment is irreversible: it does not establish whether the remote provider signed.\n"
-				. "The submission ledger, exclusive request slot and encrypted signing evidence are retained.\n"
-				. "A recorded, unchanged, unreferenced publication artifact is removed only when all writers are stopped.\n"
-				. 'Never remove legacy or modified artifacts automatically. Inspect them manually.'
+				. 'The submission ledger, exclusive request slot and encrypted signing evidence are retained.'
 			);
 	}
 
@@ -47,7 +44,7 @@ final class ReconcileExternal extends Command {
 		$id = $input->getArgument('session');
 		try {
 			if ($id === null) {
-				if ($input->getOption('abandon') !== null || $input->getOption('writers-stopped')) {
+				if ($input->getOption('abandon') !== null) {
 					$io->error('Select an individual session before abandonment.');
 					return self::INVALID;
 				}
@@ -78,9 +75,6 @@ final class ReconcileExternal extends Command {
 				['Status' => $state['status']],
 				['Local operation' => $state['operationId'] ?? '-'],
 				['Attempt status' => $state['attemptStatus'] ?? '-'],
-				['Recorded artifact node' => $state['artifact'] === null ? '-' : (string)$state['artifact']->nodeId],
-				['Artifact SHA-256' => $state['artifact']?->sha256 ?? '-'],
-				['Artifact removal confirmed' => $state['artifactRemoved'] ? 'yes' : 'no'],
 			);
 			$abandon = $input->getOption('abandon');
 			if ($abandon === null) {
@@ -92,18 +86,8 @@ final class ReconcileExternal extends Command {
 				$io->error('--abandon requires the inspected positive revision');
 				return self::INVALID;
 			}
-			$result = $this->reconciliation->abandon($id, $revision, (bool)$input->getOption('writers-stopped'));
-			$io->success('Session closed without authorizing a new CSC submission.');
-			if ($result === 'removed') {
-				$io->writeln('Recorded unpublished artifact removed.');
-			} elseif ($result === 'already_removed') {
-				$io->writeln('Recorded unpublished artifact was already removed.');
-			} elseif ($result === 'absent_or_unreadable') {
-				$io->warning('Recorded artifact is absent or unreadable; no file was deleted. Verify storage manually.');
-				return self::FAILURE;
-			} else {
-				$io->note('No artifact journal. No file was deleted; inspect any legacy artifacts manually.');
-			}
+			$this->reconciliation->abandon($id, $revision);
+			$io->success('Session closed without authorizing a new submission.');
 			return self::SUCCESS;
 		} catch (\DomainException|\OutOfBoundsException|\InvalidArgumentException $e) {
 			$io->error($e->getMessage());

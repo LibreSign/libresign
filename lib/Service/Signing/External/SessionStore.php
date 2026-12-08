@@ -9,7 +9,6 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Signing\External;
 
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
-use OCA\Libresign\Exception\PublicationArtifactNotRecordedException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signature\PreparedExternalOperation;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
@@ -208,56 +207,6 @@ final class SessionStore {
 			->executeStatement();
 	}
 
-	/** Internal publication journal; never part of a signer API response. */
-	public function publicationArtifact(string $id, string $actorId): ?PublicationArtifact {
-		$row = $this->load($id, $actorId);
-		return PublicationArtifact::decode($row['publication_artifact'] === null ? null : (string)$row['publication_artifact']);
-	}
-
-	/**
-	 * Persist the freshly staged node identity before the filesystem move. Bump
-	 * the revision so a competing terminal transition cannot commit this artifact.
-	 *
-	 * @throws PublicationArtifactNotRecordedException Only when no journal
-	 *                                                 write was attempted or the transaction was successfully rolled back
-	 *                                                 before attempting commit. Any other exception leaves the outcome unknown.
-	 * @return array<string, int|string>
-	 */
-	public function recordPublicationArtifact(string $id, string $actorId, int $expectedRevision, PublicationArtifact $artifact): array {
-		$enteredTransaction = false;
-		try {
-			$row = $this->load($id, $actorId);
-			if ($row['status'] !== SessionState::COMPLETING->value || $row['publication_artifact'] !== null) {
-				throw new ExternalSigningRevisionConflictException('Publication artifact already recorded or session closed');
-			}
-			$this->atomic(function () use ($id, $row, $actorId, $expectedRevision, $artifact, &$enteredTransaction): void {
-				$enteredTransaction = true;
-				try {
-					$this->assertRevisionAndBump($row, $expectedRevision, $actorId);
-					$qb = $this->db->getQueryBuilder();
-					$qb->update(self::TABLE)
-						->set('publication_artifact', $qb->createNamedParameter(json_encode($artifact, JSON_THROW_ON_ERROR)))
-						->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
-						->executeStatement();
-					$this->audit($id, $actorId, 'publication_artifact_recorded');
-				} catch (\Throwable $e) {
-					// TTransactional rethrows this marker only after rollback.
-					// A rollback failure replaces it with the database error.
-					throw new PublicationArtifactNotRecordedException($e);
-				}
-			}, $this->db);
-		} catch (\Throwable $e) {
-			if (!$enteredTransaction) {
-				// Initial read, precondition or transaction start failed.
-				throw new PublicationArtifactNotRecordedException($e);
-			}
-			// A commit or rollback error is not proof that the journal is absent.
-			throw $e;
-		}
-		// A read failure after committing must also retain the recorded node.
-		return $this->get($id, $actorId);
-	}
-
 	/**
 	 * Bounded, operator-only listing of submissions needing reconciliation.
 	 *
@@ -301,7 +250,7 @@ final class SessionStore {
 	 * Operator-only inspection, deliberately available with the feature off.
 	 * Never expose preparation, signature, continuation secrets or actor identity.
 	 *
-	 * @return array{id:string,signRequestId:int,integrationId:string,revision:int,status:string,operationId:?string,attemptStatus:?string,artifact:?PublicationArtifact,artifactRemoved:bool}
+	 * @return array{id:string,signRequestId:int,integrationId:string,revision:int,status:string,operationId:?string,attemptStatus:?string}
 	 */
 	public function inspectForOperator(string $id): array {
 		$row = $this->loadForOperator($id);
@@ -309,11 +258,6 @@ final class SessionStore {
 		$attempt = $qb->select('operation_id', 'status')->from(self::ATTEMPT_TABLE)
 			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
 			->executeQuery()->fetchAssociative();
-		$qb = $this->db->getQueryBuilder();
-		$removed = $qb->select('event')->from(self::AUDIT_TABLE)
-			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
-			->andWhere($qb->expr()->eq('event', $qb->createNamedParameter('operator_artifact_removed')))
-			->setMaxResults(1)->executeQuery()->fetchOne() !== false;
 		return [
 			'id' => $id,
 			'signRequestId' => (int)$row['sign_request_id'],
@@ -322,8 +266,6 @@ final class SessionStore {
 			'status' => (string)$row['status'],
 			'operationId' => $attempt === false ? null : (string)$attempt['operation_id'],
 			'attemptStatus' => $attempt === false ? null : (string)$attempt['status'],
-			'artifact' => PublicationArtifact::decode($row['publication_artifact'] === null ? null : (string)$row['publication_artifact']),
-			'artifactRemoved' => $removed,
 		];
 	}
 
@@ -338,10 +280,6 @@ final class SessionStore {
 		$row = $this->loadForOperator($id);
 		if ((int)$row['revision'] !== $expectedRevision) {
 			throw new ExternalSigningRevisionConflictException('Signing session changed concurrently');
-		}
-		if ($row['status'] === SessionState::FAILED->value) {
-			// Allow a subsequent artifact cleanup after a crash or storage error.
-			return;
 		}
 		if (!in_array($row['status'], ['signing_pending', 'uncertain', 'signature_received', 'completing'], true)) {
 			throw new \DomainException('Only an unresolved submitted signing session can be abandoned');
@@ -359,15 +297,6 @@ final class SessionStore {
 				->executeStatement();
 			$this->audit($id, 'system:occ', 'operator_abandoned');
 		}, $this->db);
-	}
-
-	/** Record confirmed removal without erasing the historical artifact identity. */
-	public function auditOperatorArtifactRemoval(string $id): void {
-		$row = $this->loadForOperator($id);
-		if ($row['status'] !== SessionState::FAILED->value || $row['publication_artifact'] === null) {
-			throw new \DomainException('No abandoned CSC publication artifact');
-		}
-		$this->audit($id, 'system:occ', 'operator_artifact_removed');
 	}
 
 	/** @return array<string, mixed> */
