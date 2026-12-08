@@ -21,15 +21,16 @@ use OCP\AppFramework\Utility\ITimeFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class CredentialEligibilityTest extends TestCase {
-	private int $now;
+	use SyntheticCertificates;
+
+	private int $clockOffset = 0;
 	private CredentialEligibility $eligibility;
 
 	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
-		$this->now = time();
 		$clock = $this->createMock(ITimeFactory::class);
-		$clock->method('getTime')->willReturnCallback(fn (): int => $this->now);
+		$clock->method('getTime')->willReturnCallback(fn (): int => time() + $this->clockOffset);
 		$this->eligibility = new CredentialEligibility($clock);
 	}
 
@@ -54,7 +55,7 @@ final class CredentialEligibilityTest extends TestCase {
 
 	public function testExpiredCertificateIsNotEligible(): void {
 		$remote = self::remote(self::certificate('rsa', 'Expiring Signer', 'digitalSignature'));
-		$this->now += 3 * 86400;
+		$this->clockOffset = 3 * 86400;
 
 		$this->expectException(\DomainException::class);
 		$this->eligibility->describe($remote);
@@ -62,7 +63,7 @@ final class CredentialEligibilityTest extends TestCase {
 
 	public function testCertificateNotValidYetIsNotEligible(): void {
 		$remote = self::remote(self::certificate('rsa', 'Future Signer', 'digitalSignature'));
-		$this->now -= 86400;
+		$this->clockOffset = -86400;
 
 		$this->expectException(\DomainException::class);
 		$this->eligibility->describe($remote);
@@ -123,25 +124,5 @@ final class CredentialEligibilityTest extends TestCase {
 
 	private static function remote(string $pem): RemoteCertificate {
 		return new RemoteCertificate('credential', new SigningCertificateDto($pem));
-	}
-
-	private static function certificate(string $keyType, string $commonName, string $keyUsage): string {
-		$key = openssl_pkey_new($keyType === 'ec'
-			? ['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']
-			: ['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
-		self::assertNotFalse($key);
-		$configuration = tempnam(sys_get_temp_dir(), 'remote-credential-');
-		self::assertIsString($configuration);
-		try {
-			file_put_contents($configuration, "[req]\ndistinguished_name = dn\n[dn]\n[signer]\nbasicConstraints = critical,CA:FALSE\nkeyUsage = critical,{$keyUsage}\n");
-			$request = openssl_csr_new(['commonName' => $commonName], $key, ['config' => $configuration]);
-			self::assertNotFalse($request);
-			$certificate = openssl_csr_sign($request, null, $key, 1, ['config' => $configuration, 'x509_extensions' => 'signer', 'digest_alg' => 'sha256']);
-			self::assertNotFalse($certificate);
-			self::assertTrue(openssl_x509_export($certificate, $pem));
-			return $pem;
-		} finally {
-			unlink($configuration);
-		}
 	}
 }
