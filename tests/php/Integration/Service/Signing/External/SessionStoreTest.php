@@ -1421,4 +1421,36 @@ PHP);
 			@unlink($script);
 		}
 	}
+
+	/** @return array<string, array{array<string, string>, int}> */
+	public static function reconcileCommandUsageErrors(): array {
+		return [
+			'abandon without a session' => [['--abandon' => '1'], \Symfony\Component\Console\Command\Command::INVALID],
+			'negative cursor' => [['--after' => '-1'], \Symfony\Component\Console\Command\Command::INVALID],
+			'non numeric cursor' => [['--after' => 'next'], \Symfony\Component\Console\Command\Command::INVALID],
+			'integration filter with a session' => [['session' => str_repeat('a', 32), '--integration' => str_repeat('b', 32)], \Symfony\Component\Console\Command\Command::INVALID],
+			'cursor with a session' => [['session' => str_repeat('a', 32), '--after' => '5'], \Symfony\Component\Console\Command\Command::INVALID],
+			'unknown session' => [['session' => str_repeat('a', 32)], \Symfony\Component\Console\Command\Command::FAILURE],
+			'malformed session' => [['session' => 'not-a-session'], \Symfony\Component\Console\Command\Command::FAILURE],
+		];
+	}
+
+	/** @param array<string, string> $input */
+	#[DataProvider('reconcileCommandUsageErrors')]
+	public function testReconcileCommandRefusesInvalidUsage(array $input, int $exitCode): void {
+		$tester = new \Symfony\Component\Console\Tester\CommandTester(new \OCA\Libresign\Command\Signing\ReconcileExternal($this->sessions));
+
+		self::assertSame($exitCode, $tester->execute($input));
+	}
+
+	public function testReconcileCommandRefusesANonPositiveRevisionWithoutChangingTheSession(): void {
+		$row = $this->advance($this->create(), SessionState::READY_TO_SIGN);
+		$row = $this->advance($this->claim($row), SessionState::UNCERTAIN);
+		$this->moveExpiryToThePast((string)$row['id']);
+		$before = $this->sessions->inspectForOperator((string)$row['id']);
+		$tester = new \Symfony\Component\Console\Tester\CommandTester(new \OCA\Libresign\Command\Signing\ReconcileExternal($this->sessions));
+
+		self::assertSame(\Symfony\Component\Console\Command\Command::INVALID, $tester->execute(['session' => (string)$row['id'], '--abandon' => '0']));
+		self::assertSame($before, $this->sessions->inspectForOperator((string)$row['id']));
+	}
 }
