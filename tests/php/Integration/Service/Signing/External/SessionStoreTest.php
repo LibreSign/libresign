@@ -1209,24 +1209,37 @@ PHP);
 		return $this->sessions->expire($reservation->sessionId, 'synthetic-user', (int)$current['revision']);
 	}
 
-	public function testDefiniteNotSubmittedAfterExpiryReleasesTheSignRequest(): void {
+	/** @return array<string, array{string}> */
+	public static function reasonsForUncertainty(): array {
+		return [
+			'expired while pending' => ['expiry'],
+			'provider timed out' => ['timeout'],
+		];
+	}
+
+	#[DataProvider('reasonsForUncertainty')]
+	public function testLaterNotSubmittedNeverReleasesAnUncertainSession(string $reason): void {
 		$integration = $this->integration();
 		$row = $this->advance($this->create($integration), SessionState::READY_TO_SIGN);
 		$reservation = $this->sessions->claimSigning((string)$row['id'], 'synthetic-user', (int)$row['revision'],
 			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
-		self::assertSame('uncertain', $this->expiredDuringSubmission($reservation)['status']);
+		if ($reason === 'expiry') {
+			$this->expiredDuringSubmission($reservation);
+		} else {
+			$this->sessions->recordReservedFailure($reservation, \OCA\Libresign\Service\Signing\External\SubmissionFailure::UNCERTAIN);
+		}
+		$uncertain = $this->sessions->get($reservation->sessionId, 'synthetic-user');
+		self::assertSame('uncertain', $uncertain['status']);
 
 		$this->sessions->recordReservedFailure($reservation, \OCA\Libresign\Service\Signing\External\SubmissionFailure::NOT_SUBMITTED);
 
-		self::assertSame('rejected', $this->sessions->get($reservation->sessionId, 'synthetic-user')['status']);
-		self::assertSame('not_submitted', $this->sessions->inspectForOperator($reservation->sessionId)['attemptStatus']);
-		$retry = $this->sessions->create(
-			'synthetic-user', 12345, 'retry-after-late-not-submitted', $integration,
+		self::assertSame($uncertain, $this->sessions->get($reservation->sessionId, 'synthetic-user'));
+		$this->expectExceptionMessage('Another signing attempt already occupies this SignRequest');
+		$this->sessions->create(
+			'synthetic-user', 12345, 'retry-after-uncertain-outcome', $integration,
 			'synthetic-credential', $this->certificate, 'file-123-etag-456',
 			'synthetic-source-pdf', $this->prepared('synthetic-source-pdf'), new \DateTimeImmutable('+1 hour'),
 		);
-		$this->createdSessions[] = (string)$retry['id'];
-		self::assertSame('preparing', $retry['status']);
 	}
 
 	public function testUnknownOutcomeAfterExpiryKeepsTheSessionUncertain(): void {
@@ -1326,4 +1339,5 @@ PHP);
 
 		self::assertSame(\Symfony\Component\Console\Command\Command::INVALID, $tester->execute(['--integration' => 'ABC']));
 	}
+
 }

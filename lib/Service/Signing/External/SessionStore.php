@@ -516,24 +516,30 @@ final class SessionStore {
 		$this->atomic(function () use ($reservation, $failure): void {
 			$row = $this->load($reservation->sessionId, $reservation->actorId);
 			$revision = (int)$row['revision'];
-			if ($row['status'] === SessionState::SIGNING_PENDING->value && $revision >= $reservation->revision) {
-				$attemptStatus = 'reserved';
-			} elseif ($row['status'] === SessionState::UNCERTAIN->value && $revision > $reservation->revision) {
-				$attemptStatus = 'uncertain';
-			} else {
-				throw new ExternalSigningRevisionConflictException('Signing reservation is no longer pending');
-			}
-			if ($attemptStatus === 'uncertain' && $failure === SubmissionFailure::UNCERTAIN) {
+			if ($row['status'] === SessionState::UNCERTAIN->value && $revision > $reservation->revision
+				&& $this->attemptStatus($reservation) === 'uncertain') {
 				return;
+			}
+			if ($row['status'] !== SessionState::SIGNING_PENDING->value || $revision < $reservation->revision) {
+				throw new ExternalSigningRevisionConflictException('Signing reservation is no longer pending');
 			}
 			$next = $failure === SubmissionFailure::NOT_SUBMITTED ? SessionState::REJECTED : SessionState::UNCERTAIN;
 			$this->assertRevisionAndBump($row, $revision, $reservation->actorId, $next);
-			$this->settleReservedAttempt($reservation, $attemptStatus, $failure->value);
+			$this->settleReservedAttempt($reservation, 'reserved', $failure->value);
 			if ($failure === SubmissionFailure::NOT_SUBMITTED) {
 				$this->releaseUnusedPreparation($reservation->sessionId);
 			}
 			$this->audit($reservation->sessionId, $reservation->actorId, $failure->value);
 		}, $this->db);
+	}
+
+	private function attemptStatus(SubmissionReservation $reservation): ?string {
+		$qb = $this->db->getQueryBuilder();
+		$status = $qb->select('status')->from(self::ATTEMPT_TABLE)
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($reservation->sessionId)))
+			->andWhere($qb->expr()->eq('operation_id', $qb->createNamedParameter($reservation->operationId)))
+			->executeQuery()->fetchOne();
+		return is_string($status) ? $status : null;
 	}
 
 	private function settleReservedAttempt(SubmissionReservation $reservation, string $expected, string $next): void {
