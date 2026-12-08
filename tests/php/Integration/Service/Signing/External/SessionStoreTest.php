@@ -355,7 +355,7 @@ PHP);
 		try {
 			$this->reserve($before);
 			$this->fail('Repeated publication reservation was granted');
-		} catch (\DomainException|\RuntimeException) {
+		} catch (\OCA\Libresign\Exception\ExternalSigningRevisionConflictException) {
 			$this->assertSame('completing', $this->sessions->get((string)$row['id'], 'synthetic-user')['status']);
 		}
 		$completed = $this->sessions->markCompleted((string)$row['id'], 'synthetic-user', (int)$row['revision'],
@@ -686,7 +686,7 @@ PHP);
 			$this->sessions->receiveSignature((string)$pending['id'], 'synthetic-user', (int)$pending['revision'],
 				'synthetic-signature', 'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
 			$this->fail('Duplicate callback was incorrectly accepted');
-		} catch (\DomainException|\RuntimeException) {
+		} catch (\OCA\Libresign\Exception\ExternalSigningRevisionConflictException) {
 			$this->assertSame($row['revision'], $this->sessions->get((string)$row['id'], 'synthetic-user')['revision']);
 		}
 	}
