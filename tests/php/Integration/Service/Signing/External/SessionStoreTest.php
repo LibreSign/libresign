@@ -10,6 +10,7 @@ namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signature\PreparedExternalOperation;
+use OCA\Libresign\Service\Signing\External\PreparedStateCodec;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\External\SubmissionReservation;
@@ -409,21 +410,21 @@ PHP);
 		$this->sessions->certificateForCompletion((string)$row['id'], 12346, 'synthetic-user');
 	}
 
-	public function testLegacySessionWithoutPinnedCertificateUsesCompatibleFallback(): void {
+	public function testStateWithoutPinnedCertificateCannotBeRecovered(): void {
 		$row = $this->create();
 		$row = $this->advance($row, SessionState::READY_TO_SIGN);
 		$row = $this->claim($row);
 		$row = $this->sessions->receiveSignature((string)$row['id'], 'synthetic-user', (int)$row['revision'],
 			'synthetic-raw-rsa-signature', 'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
-		$legacy = \OCA\Libresign\Service\Signing\External\PreparedStateCodec::encode(
-			$this->prepared('synthetic-source-pdf'));
+		$withoutCertificate = json_decode(PreparedStateCodec::encode($this->prepared('synthetic-source-pdf'), $this->certificate), true);
+		unset($withoutCertificate['certificatePem']);
 		$qb = $this->db->getQueryBuilder();
 		$qb->update('libresign_ext_sign_session')
-			->set('prepared_enc', $qb->createNamedParameter(Server::get(ICrypto::class)->encrypt($legacy)))
-			->set('payload_version', $qb->createNamedParameter(1, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT))
+			->set('prepared_enc', $qb->createNamedParameter(Server::get(ICrypto::class)->encrypt(json_encode($withoutCertificate))))
 			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($row['id'])))
 			->executeStatement();
-		self::assertNull($this->sessions->certificateForCompletion((string)$row['id'], 12345, 'synthetic-user'));
+		$this->expectException(\UnexpectedValueException::class);
+		$this->sessions->certificateForCompletion((string)$row['id'], 12345, 'synthetic-user');
 	}
 
 	public function testRecoveryCertificateRejectsFingerprintSubstitution(): void {

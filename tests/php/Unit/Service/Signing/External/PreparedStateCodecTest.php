@@ -19,10 +19,9 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningInputType;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/**
- * Pure unit tests: no database, Nextcloud server or mocked infrastructure.
- */
 final class PreparedStateCodecTest extends TestCase {
+	private const CERTIFICATE = "-----BEGIN CERTIFICATE-----\nsynthetic-public-data\n-----END CERTIFICATE-----";
+
 	/** @return array<string, int|string> */
 	private static function validData(): array {
 		return [
@@ -34,12 +33,13 @@ final class PreparedStateCodecTest extends TestCase {
 			'signatureEncoding' => SignatureEncoding::RsaPkcs1->value,
 			'state' => 'opaque-server-side-preparation',
 			'preparationInputSha256' => hash('sha256', 'synthetic-pdf'),
+			'certificatePem' => self::CERTIFICATE,
 		];
 	}
 
-	public function testRoundTripPreservesExactlyThePreparedOperation(): void {
+	private static function prepared(string $state = 'opaque-server-side-preparation'): PreparedExternalOperation {
 		$data = self::validData();
-		$prepared = new PreparedExternalOperation(
+		return new PreparedExternalOperation(
 			new PreparedExternalSignature(
 				new ExternalSigningPayload(
 					(string)$data['inputBase64'],
@@ -48,15 +48,19 @@ final class PreparedStateCodecTest extends TestCase {
 					SignatureAlgorithm::RsaPkcs1V15,
 					SignatureEncoding::RsaPkcs1,
 				),
-				(string)$data['state'],
+				$state,
 			),
 			(string)$data['preparationInputSha256'],
 		);
+	}
 
-		$json = PreparedStateCodec::encode($prepared);
-		self::assertSame($data, json_decode($json, true, 16, JSON_THROW_ON_ERROR));
-		$restored = PreparedStateCodec::decode($json);
-		self::assertEquals($prepared, $restored);
+	public function testRoundTripPreservesExactlyThePreparedOperationAndPinnedCertificate(): void {
+		$prepared = self::prepared();
+
+		$json = PreparedStateCodec::encode($prepared, self::CERTIFICATE);
+		self::assertSame(self::validData(), json_decode($json, true, 16, JSON_THROW_ON_ERROR));
+		self::assertEquals($prepared, PreparedStateCodec::decode($json));
+		self::assertSame(self::CERTIFICATE, PreparedStateCodec::pinnedCertificate($json));
 	}
 
 	/**
@@ -67,6 +71,9 @@ final class PreparedStateCodecTest extends TestCase {
 		$cases = [
 			'unsupported schema version' => array_replace($valid, ['version' => 2]),
 			'missing state' => array_diff_key($valid, ['state' => true]),
+			'missing pinned certificate' => array_diff_key($valid, ['certificatePem' => true]),
+			'empty pinned certificate' => array_replace($valid, ['certificatePem' => '']),
+			'oversized pinned certificate' => array_replace($valid, ['certificatePem' => str_repeat('c', 16385)]),
 			'field order changed' => array_reverse($valid, true),
 			'non-string state' => array_replace($valid, ['state' => 123]),
 			'empty opaque state' => array_replace($valid, ['state' => '']),
@@ -92,35 +99,23 @@ final class PreparedStateCodecTest extends TestCase {
 		PreparedStateCodec::decode($json);
 	}
 
-	public function testRecoveryCertificateIsStoredOnlyInVersionTwoAndDoesNotChangePreparedOperation(): void {
-		$data = self::validData();
-		$prepared = new PreparedExternalOperation(
-			new PreparedExternalSignature(
-				new ExternalSigningPayload(
-					(string)$data['inputBase64'],
-					SigningInputType::Digest,
-					HashAlgorithm::Sha256,
-					SignatureAlgorithm::RsaPkcs1V15,
-					SignatureEncoding::RsaPkcs1,
-				),
-				(string)$data['state'],
-			),
-			(string)$data['preparationInputSha256'],
-		);
-		$pem = "-----BEGIN CERTIFICATE-----\nsynthetic-public-data\n-----END CERTIFICATE-----";
-		$encoded = PreparedStateCodec::encode($prepared, $pem);
-		$fields = json_decode($encoded, true, 16, JSON_THROW_ON_ERROR);
-		self::assertSame(PreparedStateCodec::RECOVERY_FORMAT, $fields['version']);
-		self::assertSame($pem, PreparedStateCodec::recoveryCertificate($encoded));
-		self::assertEquals($prepared, PreparedStateCodec::decode($encoded));
-		self::assertNull(PreparedStateCodec::recoveryCertificate(PreparedStateCodec::encode($prepared)));
+	public function testPinnedCertificateIsRejectedFromUntrustedState(): void {
+		$this->expectException(\UnexpectedValueException::class);
+		PreparedStateCodec::pinnedCertificate(json_encode(array_diff_key(self::validData(), ['certificatePem' => true]), JSON_THROW_ON_ERROR));
 	}
 
-	public function testRecoveryFormatRejectsMissingOrMalformedCertificateField(): void {
-		$versionTwo = array_replace(self::validData(), ['version' => PreparedStateCodec::RECOVERY_FORMAT]);
-		$versionTwo['certificatePem'] = '';
-		$this->expectException(\UnexpectedValueException::class);
-		PreparedStateCodec::recoveryCertificate(json_encode($versionTwo, JSON_THROW_ON_ERROR));
+	#[DataProvider('invalidCertificates')]
+	public function testEncodingRejectsInvalidPinnedCertificate(string $certificatePem): void {
+		$this->expectException(\InvalidArgumentException::class);
+		PreparedStateCodec::encode(self::prepared(), $certificatePem);
+	}
+
+	/** @return array<string, array{string}> */
+	public static function invalidCertificates(): array {
+		return [
+			'empty' => [''],
+			'oversized' => [str_repeat('c', 16385)],
+		];
 	}
 
 	public function testDecodingRejectsOversizedStateBeforeParsing(): void {
@@ -129,21 +124,7 @@ final class PreparedStateCodecTest extends TestCase {
 	}
 
 	public function testEncodingRejectsOversizedOpaquePreparation(): void {
-		$valid = self::validData();
-		$prepared = new PreparedExternalOperation(
-			new PreparedExternalSignature(
-				new ExternalSigningPayload(
-					(string)$valid['inputBase64'],
-					SigningInputType::Digest,
-					HashAlgorithm::Sha256,
-					SignatureAlgorithm::RsaPkcs1V15,
-					SignatureEncoding::RsaPkcs1,
-				),
-				str_repeat('x', 8 * 1024 * 1024),
-			),
-			(string)$valid['preparationInputSha256'],
-		);
 		$this->expectException(\InvalidArgumentException::class);
-		PreparedStateCodec::encode($prepared);
+		PreparedStateCodec::encode(self::prepared(str_repeat('x', 8 * 1024 * 1024)), self::CERTIFICATE);
 	}
 }
