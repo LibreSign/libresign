@@ -403,7 +403,7 @@ final class SessionStore {
 		if (!$previous->allows($next)) {
 			throw new \DomainException('Invalid external signing session transition');
 		}
-		if (in_array($previous, [SessionState::SIGNING_PENDING, SessionState::UNCERTAIN], true)
+		if (in_array($previous, [SessionState::SIGNING_PENDING, SessionState::UNCERTAIN, SessionState::SIGNATURE_RECEIVED, SessionState::COMPLETING], true)
 			&& in_array($next, [SessionState::FAILED, SessionState::REJECTED], true)) {
 			throw new \DomainException('Submitted operation requires explicit reconciliation');
 		}

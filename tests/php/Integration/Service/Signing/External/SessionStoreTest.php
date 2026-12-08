@@ -1262,4 +1262,26 @@ PHP);
 		$this->expectExceptionMessage('External signing integration has changed or was disabled');
 		$this->create($integration);
 	}
+
+	/** @return array<string, array{SessionState, SessionState}> */
+	public static function receivedSignatureClosures(): array {
+		return [
+			'received to failed' => [SessionState::SIGNATURE_RECEIVED, SessionState::FAILED],
+			'completing to failed' => [SessionState::COMPLETING, SessionState::FAILED],
+		];
+	}
+
+	#[DataProvider('receivedSignatureClosures')]
+	public function testGenericTransitionCannotDiscardAReceivedSignature(SessionState $state, SessionState $closedState): void {
+		$row = $this->submittedSession($state);
+
+		try {
+			$this->advance($row, $closedState);
+			self::fail('A received provider signature must not be discarded by a generic transition');
+		} catch (\DomainException $exception) {
+			self::assertStringContainsString('explicit reconciliation', $exception->getMessage());
+		}
+		self::assertSame($state->value, $this->sessions->get((string)$row['id'], 'synthetic-user')['status']);
+		self::assertSame('synthetic-signature', $this->sessions->readSignature((string)$row['id'], 'synthetic-user'));
+	}
 }
