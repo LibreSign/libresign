@@ -909,7 +909,7 @@ final class SessionStore {
 			'documentSha256' => (string)$row['document_sha256'],
 			'status' => (string)$row['status'],
 			'revision' => (int)$row['revision'],
-			'expiresAt' => (string)$row['expires_at'],
+			'expiresAt' => (new \DateTimeImmutable((string)$row['expires_at'], new \DateTimeZone('UTC')))->format(DATE_ATOM),
 		];
 	}
 

@@ -1284,4 +1284,12 @@ PHP);
 		self::assertSame($state->value, $this->sessions->get((string)$row['id'], 'synthetic-user')['status']);
 		self::assertSame('synthetic-signature', $this->sessions->readSignature((string)$row['id'], 'synthetic-user'));
 	}
+
+	public function testExpiryIsReportedAsAnIsoInstantInUtc(): void {
+		$expiresAt = new \DateTimeImmutable('2030-01-02 03:04:05', new \DateTimeZone('America/Sao_Paulo'));
+
+		$row = $this->create(null, 'synthetic-source-pdf', $expiresAt);
+
+		self::assertSame('2030-01-02T06:04:05+00:00', $row['expiresAt']);
+	}
 }
