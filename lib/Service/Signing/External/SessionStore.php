@@ -840,8 +840,8 @@ final class SessionStore {
 	}
 
 	private function certificateFingerprint(string $pem): string {
-		$cert = @openssl_x509_read($pem);
-		if ($cert === false || !openssl_x509_export($cert, $normalized)) {
+		$certificate = @openssl_x509_read($pem);
+		if ($certificate === false || !openssl_x509_export($certificate, $normalized)) {
 			throw new \InvalidArgumentException('Expected certificate must be valid X.509');
 		}
 		$der = base64_decode((string)preg_replace('/-----[^-]+-----|\s+/', '', $normalized), true);
