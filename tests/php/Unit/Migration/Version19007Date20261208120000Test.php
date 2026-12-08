@@ -66,6 +66,9 @@ final class Version19007Date20261208120000Test extends TestCase {
 		}
 		$session = $schema->getTable('oc_libresign_ext_sign_session');
 		self::assertTrue($session->hasColumn('active_request_id'));
+		foreach (['sign_request_id', 'active_request_id'] as $signRequestColumn) {
+			self::assertInstanceOf(\Doctrine\DBAL\Types\BigIntType::class, $session->getColumn($signRequestColumn)->getType(), $signRequestColumn);
+		}
 		self::assertFalse($session->getColumn('active_request_id')->getNotnull());
 		self::assertTrue($session->getColumn('signing_profile')->getNotnull());
 		self::assertFalse($session->hasColumn('publication_artifact'));

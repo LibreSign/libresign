@@ -31,8 +31,8 @@ final class Version19007Date20261208120000 extends SimpleMigrationStep {
 			$table->addColumn('attempt_key', Types::STRING, ['length' => 64, 'notnull' => true, 'comment' => 'Server-side idempotency key digest for the authorized attempt']);
 			$table->addColumn('signer_slot', Types::STRING, ['length' => 64, 'notnull' => true, 'comment' => 'Unique actor and SignRequest slot preventing duplicate session creation']);
 			$table->addColumn('actor_id', Types::STRING, ['length' => 255, 'notnull' => true, 'comment' => 'Authorized signing actor identifier']);
-			$table->addColumn('sign_request_id', Types::INTEGER, ['notnull' => true, 'comment' => 'Authoritative LibreSign SignRequest identifier']);
-			$table->addColumn('active_request_id', Types::INTEGER, ['notnull' => false, 'comment' => 'Exclusive active SignRequest slot; null for released historical sessions']);
+			$table->addColumn('sign_request_id', Types::BIGINT, ['notnull' => true, 'comment' => 'Authoritative LibreSign SignRequest identifier']);
+			$table->addColumn('active_request_id', Types::BIGINT, ['notnull' => false, 'comment' => 'Exclusive active SignRequest slot; null for released historical sessions']);
 			$table->addColumn('signing_profile', Types::STRING, ['length' => 32, 'notnull' => true, 'comment' => 'Signature profile requested for the prepared document']);
 			$table->addColumn('integration_id', Types::STRING, ['length' => 32, 'notnull' => true, 'comment' => 'Configured integration public identifier']);
 			$table->addColumn('integration_revision', Types::INTEGER, ['notnull' => true, 'comment' => 'Pinned integration configuration revision']);
