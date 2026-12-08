@@ -1292,4 +1292,32 @@ PHP);
 
 		self::assertSame('2030-01-02T06:04:05+00:00', $row['expiresAt']);
 	}
+
+	private function completedReservation(): SubmissionReservation {
+		$row = $this->advance($this->create(), SessionState::READY_TO_SIGN);
+		$reservation = $this->sessions->claimSigning((string)$row['id'], 'synthetic-user', (int)$row['revision'],
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		$this->sessions->recordReservedSignature($reservation, 'synthetic-signature');
+		$completing = $this->reserve($this->sessions->get($reservation->sessionId, 'synthetic-user'));
+		$this->sessions->markCompleted($reservation->sessionId, 'synthetic-user', (int)$completing['revision'],
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		return $reservation;
+	}
+
+	public function testRepeatedProviderResultAfterCompletionIsADuplicate(): void {
+		$reservation = $this->completedReservation();
+		$completed = $this->sessions->get($reservation->sessionId, 'synthetic-user');
+
+		$this->sessions->recordReservedSignature($reservation, 'synthetic-signature');
+
+		self::assertSame($completed, $this->sessions->get($reservation->sessionId, 'synthetic-user'));
+	}
+
+	public function testProviderResultForAnotherOperationAfterCompletionIsAConflict(): void {
+		$reservation = $this->completedReservation();
+
+		$this->expectException(\OCA\Libresign\Exception\ExternalSigningRevisionConflictException::class);
+		$this->sessions->recordReservedSignature(new SubmissionReservation($reservation->sessionId, $reservation->actorId,
+			$reservation->revision, str_repeat('f', 32)), 'synthetic-signature');
+	}
 }

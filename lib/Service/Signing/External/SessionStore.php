@@ -475,14 +475,16 @@ final class SessionStore {
 			$row = $this->load($reservation->sessionId, $reservation->actorId);
 			$state = SessionState::from((string)$row['status']);
 			$revision = (int)$row['revision'];
+			if ($state === SessionState::COMPLETED && $revision > $reservation->revision) {
+				if (!hash_equals((string)$this->receivedOperationId($reservation->sessionId), $reservation->operationId)) {
+					throw new ExternalSigningRevisionConflictException('Stored signing result does not match the reservation');
+				}
+				return;
+			}
 			if (in_array($state, [SessionState::SIGNATURE_RECEIVED, SessionState::COMPLETING], true)
 				&& $revision > $reservation->revision) {
-				$qb = $this->db->getQueryBuilder();
-				$operation = $qb->select('operation_id')->from(self::ATTEMPT_TABLE)
-					->where($qb->expr()->eq('session_id', $qb->createNamedParameter($reservation->sessionId)))
-					->andWhere($qb->expr()->eq('status', $qb->createNamedParameter('received')))
-					->executeQuery()->fetchOne();
-				if (!is_string($operation) || !hash_equals($operation, $reservation->operationId)
+				$operation = $this->receivedOperationId($reservation->sessionId);
+				if ($operation === null || !hash_equals($operation, $reservation->operationId)
 					|| !hash_equals($this->decodeStoredSignature($row), $signature)) {
 					throw new ExternalSigningRevisionConflictException('Stored signing result does not match the reservation');
 				}
@@ -499,6 +501,15 @@ final class SessionStore {
 			$this->settleReservedAttempt($reservation, $attemptStatus, 'received');
 			$this->audit($reservation->sessionId, $reservation->actorId, 'signature_received');
 		}, $this->db);
+	}
+
+	private function receivedOperationId(string $sessionId): ?string {
+		$qb = $this->db->getQueryBuilder();
+		$operation = $qb->select('operation_id')->from(self::ATTEMPT_TABLE)
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($sessionId)))
+			->andWhere($qb->expr()->eq('status', $qb->createNamedParameter('received')))
+			->executeQuery()->fetchOne();
+		return is_string($operation) ? $operation : null;
 	}
 
 	public function recordReservedFailure(SubmissionReservation $reservation, SubmissionFailure $failure): void {
