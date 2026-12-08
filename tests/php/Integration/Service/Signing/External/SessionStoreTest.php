@@ -898,10 +898,7 @@ PHP);
 		self::assertNotNull($before['operationId']);
 		self::assertSame(['id', 'signRequestId', 'integrationId', 'revision', 'status', 'operationId', 'attemptStatus'], array_keys($before));
 		$this->enabled = false;
-		$service = new \OCA\Libresign\Service\Signing\External\OperatorReconciliation(
-			$this->sessions, Server::get(\OCA\Libresign\Service\Signing\External\SessionLock::class),
-		);
-		$command = new \OCA\Libresign\Command\Signing\ReconcileExternal($service);
+		$command = new \OCA\Libresign\Command\Signing\ReconcileExternal($this->sessions);
 		self::assertFalse($command->getDefinition()->hasOption('writers-stopped'));
 		$tester = new \Symfony\Component\Console\Tester\CommandTester($command);
 		self::assertSame(0, $tester->execute(['--integration' => $integration->id]));

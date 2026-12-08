@@ -8,7 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Command\Signing;
 
-use OCA\Libresign\Service\Signing\External\OperatorReconciliation;
+use OCA\Libresign\Service\Signing\External\SessionStore;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -18,7 +18,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 
 final class ReconcileExternal extends Command {
 	public function __construct(
-		private OperatorReconciliation $reconciliation,
+		private SessionStore $sessions,
 	) {
 		parent::__construct();
 	}
@@ -54,7 +54,7 @@ final class ReconcileExternal extends Command {
 					return self::INVALID;
 				}
 				$integration = $input->getOption('integration');
-				$page = $this->reconciliation->list($integration === null ? null : (string)$integration, $after);
+				$page = $this->sessions->listForOperator($integration === null ? null : (string)$integration, $after);
 				$io->table(['Session', 'SignRequest', 'Integration', 'Revision', 'Status'], array_map('array_values', $page['items']));
 				if ($page['nextCursor'] !== null) {
 					$io->note('Next page: --after=' . $page['nextCursor']);
@@ -66,7 +66,7 @@ final class ReconcileExternal extends Command {
 				return self::INVALID;
 			}
 			$id = (string)$id;
-			$state = $this->reconciliation->inspect($id);
+			$state = $this->sessions->inspectForOperator($id);
 			$io->definitionList(
 				['Session' => $state['id']],
 				['SignRequest' => (string)$state['signRequestId']],
@@ -86,7 +86,7 @@ final class ReconcileExternal extends Command {
 				$io->error('--abandon requires the inspected positive revision');
 				return self::INVALID;
 			}
-			$this->reconciliation->abandon($id, $revision);
+			$this->sessions->abandonForOperator($id, $revision);
 			$io->success('Session closed without authorizing a new submission.');
 			return self::SUCCESS;
 		} catch (\DomainException|\OutOfBoundsException|\InvalidArgumentException $e) {
