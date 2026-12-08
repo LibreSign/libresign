@@ -8,6 +8,5 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Exception;
 
-/** Authentication failure: a signing session conflict is a separate condition. */
 final class ExternalSigningAccessDeniedException extends \DomainException {
 }

@@ -21,22 +21,6 @@ use OCA\Libresign\Service\Validation\SigningRequestValidator;
 use OCP\IUser;
 use OCP\IUserSession;
 
-/**
- * Signer authorization boundary for external signing.
- *
- * A guest's invitation UUID is NOT evidence of signer consent. Guests must
- * prove a specific bound identification method with their signing token;
- * authenticated account signers must match the bound Nextcloud UID. Both
- * paths use the existing LibreSign signing policy and identity validators.
- *
- * This authorizes an operation in LibreSign, NOT a private key at the CSC
- * provider. The CSC adapter must separately prove operation-bound SAD;
- * production personal signing remains disabled until consent is demonstrated.
- *
- * Call again immediately before sensitive discovery, submission, status
- * recovery or publication. API endpoints must not accept an actorId from
- * client input and should map denied access to a nondisclosing response.
- */
 final class Authorization {
 	public function __construct(
 		private ExperimentalFeaturesService $experimentalFeatures,

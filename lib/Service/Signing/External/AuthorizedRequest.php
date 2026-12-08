@@ -11,10 +11,6 @@ namespace OCA\Libresign\Service\Signing\External;
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\SignRequest;
 
-/**
- * Server-trusted proof that the current request passed the existing signing
- * identity checks. Never accept or deserialize this object from client input.
- */
 final readonly class AuthorizedRequest {
 	public function __construct(
 		public File $file,
