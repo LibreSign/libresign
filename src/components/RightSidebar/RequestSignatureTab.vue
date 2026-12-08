@@ -1466,11 +1466,16 @@ const debouncedSave = debounce(async () => {
 	try {
 		const signers = isOrderedNumeric.value ? file?.signers : null
 		const policy = getPolicyPayloadForSave()
-		await filesStore.saveOrUpdateSignatureRequest({
+		const response = await filesStore.saveOrUpdateSignatureRequest({
 			...(fileId !== null ? { fileId } : {}),
 			signers,
 			...(policy ? { policy } : {}),
 		})
+		if (isSaveSignatureRequestFailure(response)) {
+			// TRANSLATORS Error when the current signature request cannot be saved.
+			showSaveSignatureRequestFailure(response, t('libresign', 'Failed to save signature request'))
+			return
+		}
 		if (fileId !== null && localRejectionVersion !== undefined) {
 			clearSettledRejectionChoice(fileId, localRejectionVersion)
 		}
@@ -2345,7 +2350,7 @@ onBeforeUnmount(() => {
 	resetNotificationTracking()
 	unsubscribe('libresign:edit-signer', handleEditSigner)
 	debouncedSave.clear()
-	debouncedRejectionSave.clear()
+	void flushPendingRejectionSave()
 	debouncedTabChange.clear()
 	if (stopPollingFunction.value) {
 		stopSigningProgressPolling()

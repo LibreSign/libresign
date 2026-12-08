@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { EffectivePolicyState } from '../types/index'
+import type { EffectivePolicyState } from '../types/index.ts'
 import {
 	normalizeSignatureRejectionCommentMode,
 	normalizeSignatureRejectionEnabled,
-	type SignatureRejectionCommentMode,
-} from '../views/Settings/PolicyWorkbench/settings/signature-rejection/model'
+} from '../views/Settings/PolicyWorkbench/settings/signature-rejection/model.ts'
+import type { SignatureRejectionCommentMode } from '../views/Settings/PolicyWorkbench/settings/signature-rejection/model.ts'
 
 type PolicySnapshotBooleanEntry = {
 	effectiveValue?: unknown

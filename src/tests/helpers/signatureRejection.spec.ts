@@ -13,8 +13,8 @@ import {
 	resolveInitialRequestSignatureRejectionChoice,
 	resolveSignatureRejectionPayloadForRequest,
 	validateRejectionComment,
-} from '../../helpers/signatureRejection'
-import type { EffectivePolicyState } from '../../types/index'
+} from '../../helpers/signatureRejection.ts'
+import type { EffectivePolicyState } from '../../types/index.ts'
 
 const createPolicy = (overrides: Partial<EffectivePolicyState> = {}): EffectivePolicyState => ({
 	policyKey: 'rejection_enabled',

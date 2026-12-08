@@ -2906,5 +2906,63 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 			expect(wrapper.vm.allowSignatureRejection).toBe(false)
 			expect(wrapper.vm.getSignatureRejectionPayloadForSave()).toBe(false)
 		})
+
+		it('flushes a pending rejection choice before unmounting so navigation does not drop it', async () => {
+			const saveSpy = vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({ id: 1 } as never)
+			await updateRejectionPolicy({ effectiveValue: true, canUseAsRequestOverride: true })
+			await updateFile({
+				id: 1,
+				status: FILE_STATUS.DRAFT,
+				signers: [{ email: 'signer1@example.com', signed: [] }],
+			})
+
+			wrapper.vm.onSignatureRejectionChange(true)
+			expect(saveSpy).not.toHaveBeenCalled()
+
+			wrapper.unmount()
+			await flushPromises()
+
+			expect(saveSpy).toHaveBeenCalledWith(expect.objectContaining({
+				fileId: 1,
+				policy: expect.objectContaining({
+					overrides: expect.objectContaining({
+						rejection_enabled: true,
+					}),
+				}),
+			}))
+		})
+
+		it('retains local rejection choice when debouncedSave returns a failure response', async () => {
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({ success: false, message: 'Temporary error' } as never)
+			await updateRejectionPolicy({ effectiveValue: true, canUseAsRequestOverride: true })
+			await updateFile({
+				id: 1,
+				status: FILE_STATUS.DRAFT,
+				signers: [{ email: 'signer1@example.com', signed: [] }],
+				metadata: {
+					policy_snapshot: {
+						rejection_enabled: { effectiveValue: false, sourceScope: 'request' },
+					},
+				},
+			})
+
+			wrapper.vm.onSignatureRejectionChange(true)
+			wrapper.vm.debouncedSave()
+			wrapper.vm.debouncedSave.flush()
+			await flushPromises()
+
+			// A stale snapshot update must still not revert the unsaved choice
+			await updateFile({
+				id: 1,
+				metadata: {
+					policy_snapshot: {
+						rejection_enabled: { effectiveValue: false, sourceScope: 'request' },
+					},
+				},
+			})
+
+			expect(wrapper.vm.allowSignatureRejection).toBe(true)
+			expect(showError).toHaveBeenCalledWith('Temporary error')
+		})
 	})
 })

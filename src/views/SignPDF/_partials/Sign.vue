@@ -1294,6 +1294,13 @@ watch(signRequestUuid, (newUuid, oldUuid) => {
 	}
 })
 
+watch([() => signStore.document?.id, () => signStore.document?.uuid], () => {
+	showRejectDialog.value = false
+	rejectionComment.value = ''
+	rejectionPrivateComment.value = false
+	rejectionError.value = ''
+})
+
 onBeforeUnmount(() => {
 	resetSignMethodsState()
 	if (unwatchPendingAction) {

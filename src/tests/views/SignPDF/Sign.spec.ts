@@ -2764,4 +2764,46 @@ describe('Sign.vue - signature rejection flow (#8161)', () => {
 			workflowCanceled: true,
 		})
 	})
+
+	it('resets rejection dialog state when signStore.document changes to another document', async () => {
+		const { wrapper, signStore } = await mountForRejection()
+
+		await wrapper.find('[data-test="reject-signature-button"]').trigger('click')
+		await wrapper.find('[data-test="reject-signature-comment"]').setValue('Draft reason for doc 88')
+		await wrapper.find('[data-test="reject-signature-private-comment"] input').setValue(true)
+		expect(wrapper.find('[data-test="reject-signature-dialog"]').exists()).toBe(true)
+
+		// Switch to another document while dialog is open
+		signStore.document = createSignDocument({
+			id: 999,
+			uuid: 'other-doc-uuid',
+			status: FILE_STATUS.ABLE_TO_SIGN,
+			statusText: 'Ready to sign',
+			signers: [
+				{
+					signRequestId: 777,
+					me: true,
+					status: SIGN_REQUEST_STATUS.ABLE_TO_SIGN,
+					sign_request_uuid: 'other-signer-uuid',
+				},
+			],
+			settings: { canSign: true },
+			metadata: {
+				policy_snapshot: {
+					rejection_enabled: { effectiveValue: true },
+					rejection_comment_mode: { effectiveValue: 'optional' },
+				},
+			},
+		})
+		await flushPromises()
+
+		expect(wrapper.find('[data-test="reject-signature-dialog"]').exists()).toBe(false)
+
+		// Re-opening dialog on the new document starts clean
+		await wrapper.find('[data-test="reject-signature-button"]').trigger('click')
+		const textarea = wrapper.find('[data-test="reject-signature-comment"]')
+		const checkbox = wrapper.find('[data-test="reject-signature-private-comment"] input')
+		expect((textarea.element as HTMLTextAreaElement).value).toBe('')
+		expect((checkbox.element as HTMLInputElement).checked).toBe(false)
+	})
 })

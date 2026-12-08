@@ -1415,16 +1415,18 @@ const _filesStore = defineStore('files', () => {
 		if (newFileKey !== currentFileKey) {
 			clearRequestDraft(newFileKey)
 		}
-		if (selectedFileId.value !== null && selectedFileId.value !== newFileKey) {
-			if (store.isTemporaryId(selectedFileId.value) && files.value[selectedFileId.value]) {
-				delete apiFiles.value[selectedFileId.value]
-				clearRequestDraft(selectedFileId.value)
-				delete files.value[selectedFileId.value]
-				const index = ordered.value.indexOf(selectedFileId.value)
+		if (currentFileKey !== null && currentFileKey !== newFileKey) {
+			if (store.isTemporaryId(currentFileKey) && files.value[currentFileKey]) {
+				delete apiFiles.value[currentFileKey]
+				clearRequestDraft(currentFileKey)
+				delete files.value[currentFileKey]
+				const index = ordered.value.indexOf(currentFileKey)
 				if (index !== -1) {
 					ordered.value[index] = newFileKey
 				}
-				selectedFileId.value = newFileKey
+				if (selectedFileId.value === currentFileKey) {
+					selectedFileId.value = newFileKey
+				}
 			}
 		}
 

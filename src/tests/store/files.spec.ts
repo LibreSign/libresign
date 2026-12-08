@@ -1788,6 +1788,44 @@ describe('files store - critical business rules', () => {
 			expect(store.selectedFileId).toBe(2)
 		})
 
+		it('does not delete an unrelated selected temporary draft when a background fileId save finishes', async () => {
+			const store = useFilesStore()
+			allowRequestOverrides('rejection_enabled')
+			store.files[1] = {
+				id: 1,
+				uuid: 'file-1-uuid',
+				name: 'first.pdf',
+				signatureFlow: 'parallel',
+				signers: [],
+			}
+			store.files[-99] = {
+				id: -99,
+				nodeId: 99,
+				name: 'unsaved-temp.pdf',
+				signatureFlow: 'parallel',
+				signers: [{ email: 'temp@example.com' }],
+			}
+			store.ordered = [1, -99]
+			store.selectedFileId = -99
+			axiosMock.mockResolvedValue({
+				data: { ocs: { data: { id: 1, uuid: 'file-1-uuid', name: 'first.pdf', signatureFlow: 'parallel', signers: [] } } },
+			})
+
+			await store.saveOrUpdateSignatureRequest({
+				fileId: 1,
+				policy: {
+					overrides: {
+						rejection_enabled: true,
+					},
+				},
+			})
+
+			expect(store.selectedFileId).toBe(-99)
+			expect(store.files[-99]).toBeDefined()
+			expect(store.files[-99]?.name).toBe('unsaved-temp.pdf')
+			expect(store.ordered).toContain(-99)
+		})
+
 		it('sorts ordered_numeric signers by signingOrder', async () => {
 			const store = useFilesStore()
 			store.selectedFileId = 1
