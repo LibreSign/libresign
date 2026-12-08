@@ -44,6 +44,11 @@ final class PreparedStateCodec {
 		if (strlen($json) > self::MAX_JSON_BYTES) {
 			throw new \InvalidArgumentException('Prepared signing state exceeds safe storage limit');
 		}
+		try {
+			self::decode($json);
+		} catch (\UnexpectedValueException $exception) {
+			throw new \InvalidArgumentException('Prepared signing state could not be restored', 0, $exception);
+		}
 		return $json;
 	}
 

@@ -125,4 +125,23 @@ final class PreparedStateCodecTest extends TestCase {
 		$this->expectException(\InvalidArgumentException::class);
 		PreparedStateCodec::encode(self::prepared(str_repeat('x', PreparedStateCodec::MAX_JSON_BYTES)), self::CERTIFICATE);
 	}
+
+	/** @return array<string, array{PreparedExternalOperation}> */
+	public static function unrestorablePreparations(): array {
+		$valid = self::validData();
+		$payload = static fn (string $inputBase64): ExternalSigningPayload => new ExternalSigningPayload(
+			$inputBase64, SigningInputType::Digest, HashAlgorithm::Sha256, SignatureAlgorithm::RsaPkcs1V15, SignatureEncoding::RsaPkcs1,
+		);
+		return [
+			'empty opaque state' => [new PreparedExternalOperation(new PreparedExternalSignature($payload((string)$valid['inputBase64']), ''), (string)$valid['preparationInputSha256'])],
+			'invalid base64 input' => [new PreparedExternalOperation(new PreparedExternalSignature($payload('***'), 'opaque'), (string)$valid['preparationInputSha256'])],
+			'invalid document hash' => [new PreparedExternalOperation(new PreparedExternalSignature($payload((string)$valid['inputBase64']), 'opaque'), str_repeat('z', 64))],
+		];
+	}
+
+	#[DataProvider('unrestorablePreparations')]
+	public function testEncodingRefusesAPreparationThatCouldNotBeRestored(PreparedExternalOperation $prepared): void {
+		$this->expectException(\InvalidArgumentException::class);
+		PreparedStateCodec::encode($prepared, self::CERTIFICATE);
+	}
 }
