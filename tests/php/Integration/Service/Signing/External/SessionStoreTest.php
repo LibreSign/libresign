@@ -1134,7 +1134,6 @@ PHP);
 		return [
 			'uncertain' => [SessionState::UNCERTAIN],
 			'signature received' => [SessionState::SIGNATURE_RECEIVED],
-			'completing' => [SessionState::COMPLETING],
 		];
 	}
 
@@ -1239,5 +1238,19 @@ PHP);
 		$this->sessions->recordReservedFailure($reservation, \OCA\Libresign\Service\Signing\External\SubmissionFailure::UNCERTAIN);
 
 		self::assertSame($expired, $this->sessions->get($reservation->sessionId, 'synthetic-user'));
+	}
+
+	public function testOperatorCannotAbandonAPublicationInProgressEvenAfterExpiry(): void {
+		$row = $this->submittedSession(SessionState::COMPLETING);
+		$this->moveExpiryToThePast((string)$row['id']);
+
+		try {
+			$this->sessions->abandonForOperator((string)$row['id'], (int)$row['revision']);
+			self::fail('A session whose publication is in progress must not be abandoned');
+		} catch (\DomainException $exception) {
+			self::assertStringContainsString('publication', $exception->getMessage());
+		}
+		self::assertSame('completed', $this->sessions->markCompleted((string)$row['id'], 'synthetic-user', (int)$row['revision'],
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate)['status']);
 	}
 }

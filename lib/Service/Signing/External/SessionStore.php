@@ -255,7 +255,10 @@ final class SessionStore {
 		if ((int)$row['revision'] !== $expectedRevision) {
 			throw new ExternalSigningRevisionConflictException('Signing session changed concurrently');
 		}
-		if (!in_array($row['status'], ['signing_pending', 'uncertain', 'signature_received', 'completing'], true)) {
+		if ($row['status'] === SessionState::COMPLETING->value) {
+			throw new \DomainException('A session whose publication is in progress cannot be abandoned');
+		}
+		if (!in_array($row['status'], ['signing_pending', 'uncertain', 'signature_received'], true)) {
 			throw new \DomainException('Only an unresolved submitted signing session can be abandoned');
 		}
 		if ($this->expiryTimestamp($row) > time()) {
