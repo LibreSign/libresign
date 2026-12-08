@@ -58,10 +58,10 @@ final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		self::assertNotFalse($key);
 		$csr = openssl_csr_new(['commonName' => 'Synthetic signing session'], $key);
 		self::assertNotFalse($csr);
-		$cert = openssl_csr_sign($csr, null, $key, 1);
-		self::assertNotFalse($cert);
+		$signedCertificate = openssl_csr_sign($csr, null, $key, 1);
+		self::assertNotFalse($signedCertificate);
 		$pem = '';
-		self::assertTrue(openssl_x509_export($cert, $pem));
+		self::assertTrue(openssl_x509_export($signedCertificate, $pem));
 		$this->certificate = $pem;
 	}
 
@@ -474,7 +474,7 @@ $store = new \OCA\Libresign\Service\Signing\External\SessionStore(
 );
 $integrations = \OCP\Server::get(\OCA\Libresign\Service\Signing\ExternalIntegrationStore::class);
 $integration = $integrations->get($argv[2]);
-$cert = file_get_contents($argv[3]);
+$certificatePem = file_get_contents($argv[3]);
 $pdf = 'parallel-source-pdf';
 $prepared = new \OCA\Libresign\Service\Signature\PreparedExternalOperation(
 	new \OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\PreparedExternalSignature(
@@ -493,10 +493,10 @@ echo "READY\n";
 fflush(STDOUT);
 if (fgets(STDIN) !== "GO\n") { exit(9); }
 try {
-	$r = $store->create('parallel-actor', 12347, 'parallel-attempt', $integration,
-		'parallel-credential', $cert, 'parallel-document-revision', $pdf,
+	$session = $store->create('parallel-actor', 12347, 'parallel-attempt', $integration,
+		'parallel-credential', $certificatePem, 'parallel-document-revision', $pdf,
 		$prepared, new \DateTimeImmutable('+1 hour'));
-	echo 'OK:' . $r['id'] . "\n";
+	echo 'OK:' . $session['id'] . "\n";
 } catch (\OCA\Libresign\Exception\ExternalSigningRevisionConflictException) {
 	echo "CONFLICT\n";
 } catch (\OCP\DB\Exception $e) {
@@ -510,10 +510,10 @@ try {
 }
 PHP);
 			$outcomes = $this->raceWorkers($script, $integration->id, $certFile);
-			$successes = array_values(array_filter($outcomes, static fn (string $v): bool => str_starts_with($v, 'OK:')));
+			$successes = array_values(array_filter($outcomes, static fn (string $outcome): bool => str_starts_with($outcome, 'OK:')));
 			self::assertNotEmpty($successes, 'At least one worker must create or read the session');
-			self::assertCount(2, array_filter($outcomes, static fn (string $v): bool => str_starts_with($v, 'OK:') || $v === 'CONTENTION'));
-			self::assertCount(1, array_unique(array_map(static fn (string $v): string => substr($v, 3), $successes)));
+			self::assertCount(2, array_filter($outcomes, static fn (string $outcome): bool => str_starts_with($outcome, 'OK:') || $outcome === 'CONTENTION'));
+			self::assertCount(1, array_unique(array_map(static fn (string $outcome): string => substr($outcome, 3), $successes)));
 			$publicId = substr($successes[0], 3);
 			$this->createdSessions[] = $publicId;
 			$qb = $this->db->getQueryBuilder();
@@ -697,9 +697,9 @@ PHP);
 		self::assertNotFalse($key);
 		$csr = openssl_csr_new(['commonName' => 'Synthetic replaced certificate'], $key);
 		self::assertNotFalse($csr);
-		$cert = openssl_csr_sign($csr, null, $key, 1);
-		self::assertNotFalse($cert);
-		self::assertTrue(openssl_x509_export($cert, $replacementPem));
+		$signedCertificate = openssl_csr_sign($csr, null, $key, 1);
+		self::assertNotFalse($signedCertificate);
+		self::assertTrue(openssl_x509_export($signedCertificate, $replacementPem));
 		$this->expectException(\DomainException::class);
 		$this->sessions->resume((string)$row['id'], 'synthetic-user', 'file-123-etag-456', 'synthetic-source-pdf', $replacementPem);
 	}
