@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
+use OCA\Libresign\Exception\ExternalIntegrationConflictException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signature\PreparedExternalOperation;
@@ -67,7 +68,7 @@ final class SessionStore {
 		$now = $this->now();
 		try {
 			$this->atomic(function () use ($integration, $id, $attemptKey, $slot, $actorId, $signRequestId, $credentialId, $certificateHash, $documentRevision, $documentHash, $encrypted, $expiresAt, $now, $profile): void {
-				$this->integrations->lockIntegrationRow($integration->id, $integration->revision);
+				$this->lockIntegration($integration->id, $integration->revision);
 				$this->assertIntegration($integration->id, $integration->revision);
 				$this->releaseInactiveSlot($slot, $actorId, $attemptKey);
 				$this->releaseInactiveRequestHolder($signRequestId, $actorId);
@@ -428,7 +429,7 @@ final class SessionStore {
 		}
 		$operationId = bin2hex(random_bytes(16));
 		$this->atomic(function () use ($row, $expectedRevision, $actorId, $id, $operationId): void {
-			$this->integrations->lockIntegrationRow((string)$row['integration_id'], (int)$row['integration_revision']);
+			$this->lockIntegration((string)$row['integration_id'], (int)$row['integration_revision']);
 			$this->assertIntegration((string)$row['integration_id'], (int)$row['integration_revision']);
 			$qb = $this->db->getQueryBuilder();
 			$qb->update(self::TABLE)
@@ -831,6 +832,14 @@ final class SessionStore {
 		$expires = $this->expiryTimestamp($row);
 		if ($expires <= time() && !in_array($row['status'], ['signing_pending', 'uncertain', 'signature_received', 'completing'], true)) {
 			throw new \DomainException('External signing session expired');
+		}
+	}
+
+	private function lockIntegration(string $id, int $revision): void {
+		try {
+			$this->integrations->lockIntegrationRow($id, $revision);
+		} catch (ExternalIntegrationConflictException $exception) {
+			throw new \DomainException('External signing integration has changed or was disabled', 0, $exception);
 		}
 	}
 

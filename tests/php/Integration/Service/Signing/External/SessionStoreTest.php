@@ -1253,4 +1253,13 @@ PHP);
 		self::assertSame('completed', $this->sessions->markCompleted((string)$row['id'], 'synthetic-user', (int)$row['revision'],
 			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate)['status']);
 	}
+
+	public function testStaleIntegrationRecordIsReportedAsAChangedIntegration(): void {
+		$integration = $this->integration();
+		$this->integrations->update($integration->id, $integration->revision, 'Renamed CSC', ['serviceUrl' => 'https://example.invalid']);
+
+		$this->expectException(\DomainException::class);
+		$this->expectExceptionMessage('External signing integration has changed or was disabled');
+		$this->create($integration);
+	}
 }
