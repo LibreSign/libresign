@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-import type { components, operations } from '../../src/types/openapi/openapi-full'
+import type { components, operations } from '../../src/types/openapi/openapi-full.js'
 
 type Individual = 'policy-set-system' | 'policy-set-group' | 'policy-set-user-preference' | 'policy-set-user-policy-for-user'
 type Compound = 'policy-set-system-compound' | 'policy-set-group-compound' | 'policy-set-user-preference-compound' | 'policy-set-user-policy-for-user-compound'
