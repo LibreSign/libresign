@@ -892,6 +892,7 @@ PHP);
 		$row = $this->claim($this->advance($this->create($integration), SessionState::READY_TO_SIGN));
 		$row = $this->advance($row, SessionState::UNCERTAIN);
 		$id = (string)$row['id'];
+		$this->moveExpiryToThePast($id);
 		$before = $this->sessions->inspectForOperator($id);
 		self::assertSame('uncertain', $before['attemptStatus']);
 		self::assertNotNull($before['operationId']);
@@ -1129,5 +1130,48 @@ PHP);
 		$this->sessions->recordReservedFailure($reservation, \OCA\Libresign\Service\Signing\External\SubmissionFailure::UNCERTAIN);
 
 		self::assertSame('uncertain', $this->sessions->get($reservation->sessionId, 'synthetic-user')['status']);
+	}
+
+	/** @return array<string, array{SessionState}> */
+	public static function abandonableStates(): array {
+		return [
+			'uncertain' => [SessionState::UNCERTAIN],
+			'signature received' => [SessionState::SIGNATURE_RECEIVED],
+			'completing' => [SessionState::COMPLETING],
+		];
+	}
+
+	/** @return array<string, int|string> */
+	private function submittedSession(SessionState $state): array {
+		$row = $this->claim($this->advance($this->create(), SessionState::READY_TO_SIGN));
+		if ($state === SessionState::UNCERTAIN) {
+			return $this->advance($row, SessionState::UNCERTAIN);
+		}
+		$row = $this->sessions->receiveSignature((string)$row['id'], 'synthetic-user', (int)$row['revision'],
+			'synthetic-signature', 'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		return $state === SessionState::COMPLETING ? $this->reserve($row) : $row;
+	}
+
+	#[DataProvider('abandonableStates')]
+	public function testOperatorCannotAbandonASubmittedSessionBeforeItExpires(SessionState $state): void {
+		$row = $this->submittedSession($state);
+
+		try {
+			$this->sessions->abandonForOperator((string)$row['id'], (int)$row['revision']);
+			self::fail('An unexpired submitted session must not be abandoned');
+		} catch (\DomainException $exception) {
+			self::assertStringContainsString('must reach its expiry', $exception->getMessage());
+		}
+		self::assertSame($state->value, $this->sessions->get((string)$row['id'], 'synthetic-user')['status']);
+	}
+
+	#[DataProvider('abandonableStates')]
+	public function testOperatorAbandonsAnExpiredSubmittedSession(SessionState $state): void {
+		$row = $this->submittedSession($state);
+		$this->moveExpiryToThePast((string)$row['id']);
+
+		$this->sessions->abandonForOperator((string)$row['id'], (int)$row['revision']);
+
+		self::assertSame('failed', $this->sessions->get((string)$row['id'], 'synthetic-user')['status']);
 	}
 }

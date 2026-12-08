@@ -258,9 +258,8 @@ final class SessionStore {
 		if (!in_array($row['status'], ['signing_pending', 'uncertain', 'signature_received', 'completing'], true)) {
 			throw new \DomainException('Only an unresolved submitted signing session can be abandoned');
 		}
-		if ($row['status'] === SessionState::SIGNING_PENDING->value
-			&& (new \DateTimeImmutable((string)$row['expires_at']))->getTimestamp() > time()) {
-			throw new \DomainException('A pending submission must reach its expiry before operator abandonment');
+		if ($this->expiryTimestamp($row) > time()) {
+			throw new \DomainException('A submitted session must reach its expiry before operator abandonment');
 		}
 		$this->atomic(function () use ($row, $id, $expectedRevision): void {
 			$this->assertRevisionAndBump($row, $expectedRevision, (string)$row['actor_id'], SessionState::FAILED);
