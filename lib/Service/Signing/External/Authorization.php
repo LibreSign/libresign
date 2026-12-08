@@ -13,6 +13,8 @@ use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
+use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
+use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Validation\SignerValidator;
 use OCA\Libresign\Service\Validation\SigningRequestValidator;
@@ -49,11 +51,11 @@ final class Authorization {
 
 	public function authorize(
 		string $signRequestUuid,
-		string $identificationMethod,
+		string $signatureMethod,
 		string $identifyValue,
 		#[\SensitiveParameter] string $signingToken = '',
 	): AuthorizedRequest {
-		$this->assertValidContext($signRequestUuid, $identificationMethod, $identifyValue, $signingToken);
+		$this->assertValidContext($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 		$currentUser = $this->userSession->getUser();
 		try {
 			$this->signerValidator->validateSigner($signRequestUuid, $currentUser);
@@ -69,11 +71,11 @@ final class Authorization {
 		}
 		$file = $this->files->getById($fileId);
 		$this->signingRequestValidator->fileCanBeSigned($file);
-		$identifyValue = $this->resolveBoundIdentity($signRequestId, $identificationMethod, $identifyValue);
-		$this->assertVerifiedIdentity($currentUser, $identificationMethod, $identifyValue, $signingToken);
+		$factor = $this->resolveBoundFactor($signRequestId, $signatureMethod, $identifyValue);
+		$this->assertVerifiedIdentity($currentUser, $signatureMethod, $factor, $signingToken);
 		try {
 			$this->signerValidator->validateCredentials(
-				$signRequest, $identificationMethod, $identifyValue, $signingToken,
+				$signRequest, $signatureMethod, $factor->getEntity()->getIdentifierValue(), $signingToken,
 			);
 		} catch (\DomainException|LibresignException $e) {
 			throw new ExternalSigningAccessDeniedException('External signing authorization denied', 0, $e);
@@ -92,33 +94,48 @@ final class Authorization {
 		}
 	}
 
-	/** Return the exact persisted identifier for the existing credential validator. */
-	private function resolveBoundIdentity(int $signRequestId, string $method, string $identity): string {
-		$methods = $this->identificationMethods->getIdentifyMethodsFromSignRequestId($signRequestId);
+	private function resolveBoundFactor(int $signRequestId, string $signatureMethod, string $identity): IIdentifyMethod {
+		$exactMatches = [];
 		$emailMatches = [];
-		foreach ($methods[$method] ?? [] as $candidate) {
-			$bound = $candidate->getEntity()->getIdentifierValue();
-			if (hash_equals($bound, $identity)) {
-				return $bound;
-			}
-			if ($method === IdentifyMethodService::IDENTIFY_EMAIL && strcasecmp($bound, $identity) === 0) {
-				$emailMatches[$bound] = $bound;
+		foreach ($this->identificationMethods->getIdentifyMethodsFromSignRequestId($signRequestId) as $factorName => $factors) {
+			foreach ($factors as $factor) {
+				if (!$this->hasEnabledSignatureMethod($factor, $signatureMethod)) {
+					continue;
+				}
+				$bound = $factor->getEntity()->getIdentifierValue();
+				if (hash_equals($bound, $identity)) {
+					$exactMatches[] = $factor;
+				} elseif ($factorName === IdentifyMethodService::IDENTIFY_EMAIL && strcasecmp($bound, $identity) === 0) {
+					$emailMatches[] = $factor;
+				}
 			}
 		}
-		if (count($emailMatches) === 1) {
-			return reset($emailMatches);
+		$matches = $exactMatches !== [] ? $exactMatches : $emailMatches;
+		if (count($matches) !== 1) {
+			throw new ExternalSigningAccessDeniedException('External signing identity is not authorized');
 		}
-		throw new ExternalSigningAccessDeniedException('External signing identity is not authorized');
+		return $matches[0];
 	}
 
-	private function assertVerifiedIdentity(?IUser $user, string $method, string $identity, string $token): void {
-		if ($method === IdentifyMethodService::IDENTIFY_ACCOUNT) {
-			if (!$user instanceof IUser || !hash_equals($user->getUID(), $identity)) {
+	private function hasEnabledSignatureMethod(IIdentifyMethod $factor, string $signatureMethod): bool {
+		$candidate = $factor->getSignatureMethods()[$signatureMethod] ?? null;
+		return $candidate instanceof ISignatureMethod && $candidate->isEnabled();
+	}
+
+	private function assertVerifiedIdentity(?IUser $user, string $signatureMethod, IIdentifyMethod $factor, string $token): void {
+		if ($signatureMethod === ISignatureMethod::SIGNATURE_METHOD_PASSWORD) {
+			throw new ExternalSigningAccessDeniedException('External signing requires verified signer authorization');
+		}
+		$entity = $factor->getEntity();
+		if ($entity->getIdentifierKey() === IdentifyMethodService::IDENTIFY_ACCOUNT) {
+			if (!$user instanceof IUser || !hash_equals($user->getUID(), $entity->getIdentifierValue())) {
 				throw new ExternalSigningAccessDeniedException('External signing account identity is not authorized');
 			}
-			return;
+			if ($signatureMethod === ISignatureMethod::SIGNATURE_METHOD_CLICK_TO_SIGN) {
+				return;
+			}
 		}
-		if ($method === IdentifyMethodService::IDENTIFY_CLICK_TO_SIGN || $token === '') {
+		if ($signatureMethod === ISignatureMethod::SIGNATURE_METHOD_CLICK_TO_SIGN || $token === '') {
 			throw new ExternalSigningAccessDeniedException('External signing requires verified signer authorization');
 		}
 	}
