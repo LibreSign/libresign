@@ -1202,4 +1202,42 @@ PHP);
 		$restored = $this->sessions->resume((string)$session['id'], 'synthetic-user', 'file-123-etag-456', $pdf, $this->certificate);
 		self::assertSame($largest->upstream->state, $restored->upstream->state);
 	}
+
+	/** @return array<string, int|string> */
+	private function expiredDuringSubmission(SubmissionReservation $reservation): array {
+		$this->moveExpiryToThePast($reservation->sessionId);
+		$current = $this->sessions->get($reservation->sessionId, 'synthetic-user');
+		return $this->sessions->expire($reservation->sessionId, 'synthetic-user', (int)$current['revision']);
+	}
+
+	public function testDefiniteNotSubmittedAfterExpiryReleasesTheSignRequest(): void {
+		$integration = $this->integration();
+		$row = $this->advance($this->create($integration), SessionState::READY_TO_SIGN);
+		$reservation = $this->sessions->claimSigning((string)$row['id'], 'synthetic-user', (int)$row['revision'],
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		self::assertSame('uncertain', $this->expiredDuringSubmission($reservation)['status']);
+
+		$this->sessions->recordReservedFailure($reservation, \OCA\Libresign\Service\Signing\External\SubmissionFailure::NOT_SUBMITTED);
+
+		self::assertSame('rejected', $this->sessions->get($reservation->sessionId, 'synthetic-user')['status']);
+		self::assertSame('not_submitted', $this->sessions->inspectForOperator($reservation->sessionId)['attemptStatus']);
+		$retry = $this->sessions->create(
+			'synthetic-user', 12345, 'retry-after-late-not-submitted', $integration,
+			'synthetic-credential', $this->certificate, 'file-123-etag-456',
+			'synthetic-source-pdf', $this->prepared('synthetic-source-pdf'), new \DateTimeImmutable('+1 hour'),
+		);
+		$this->createdSessions[] = (string)$retry['id'];
+		self::assertSame('preparing', $retry['status']);
+	}
+
+	public function testUnknownOutcomeAfterExpiryKeepsTheSessionUncertain(): void {
+		$row = $this->advance($this->create(), SessionState::READY_TO_SIGN);
+		$reservation = $this->sessions->claimSigning((string)$row['id'], 'synthetic-user', (int)$row['revision'],
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		$expired = $this->expiredDuringSubmission($reservation);
+
+		$this->sessions->recordReservedFailure($reservation, \OCA\Libresign\Service\Signing\External\SubmissionFailure::UNCERTAIN);
+
+		self::assertSame($expired, $this->sessions->get($reservation->sessionId, 'synthetic-user'));
+	}
 }

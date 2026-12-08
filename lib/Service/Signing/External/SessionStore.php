@@ -500,15 +500,20 @@ final class SessionStore {
 	public function recordReservedFailure(SubmissionReservation $reservation, SubmissionFailure $failure): void {
 		$this->atomic(function () use ($reservation, $failure): void {
 			$row = $this->load($reservation->sessionId, $reservation->actorId);
-			if ($row['status'] !== SessionState::SIGNING_PENDING->value) {
+			$revision = (int)$row['revision'];
+			if ($row['status'] === SessionState::SIGNING_PENDING->value && $revision >= $reservation->revision) {
+				$attemptStatus = 'reserved';
+			} elseif ($row['status'] === SessionState::UNCERTAIN->value && $revision > $reservation->revision) {
+				$attemptStatus = 'uncertain';
+			} else {
 				throw new ExternalSigningRevisionConflictException('Signing reservation is no longer pending');
+			}
+			if ($attemptStatus === 'uncertain' && $failure === SubmissionFailure::UNCERTAIN) {
+				return;
 			}
 			$next = $failure === SubmissionFailure::NOT_SUBMITTED ? SessionState::REJECTED : SessionState::UNCERTAIN;
-			if ((int)$row['revision'] < $reservation->revision) {
-				throw new ExternalSigningRevisionConflictException('Signing reservation is no longer pending');
-			}
-			$this->assertRevisionAndBump($row, (int)$row['revision'], $reservation->actorId, $next);
-			$this->settleReservedAttempt($reservation, 'reserved', $failure->value);
+			$this->assertRevisionAndBump($row, $revision, $reservation->actorId, $next);
+			$this->settleReservedAttempt($reservation, $attemptStatus, $failure->value);
 			if ($failure === SubmissionFailure::NOT_SUBMITTED) {
 				$this->releaseUnusedPreparation($reservation->sessionId);
 			}
