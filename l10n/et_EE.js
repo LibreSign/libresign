@@ -316,6 +316,8 @@ OC.L10N.register(
     "Run %s" : "Käivita: %s",
     "Necessary Java to run JSignPdf" : "JSignPdf-i käivitamiseks on vajalik Java olemasolu",
     "Necessary install the version %s" : "Vajalik on %s versiooni olemasolu",
+    "JSignPdf must be updated from version %1$s to %2$s" : "JSignPdf peab olema uuendatud %1$s versioonist %2$s versioonini",
+    "JSignPdf must be downgraded from version %1$s to %2$s" : "JSignPdf vajab varasema versiooni paigaldamist: %1$s versiooni asemel peab olema %2$s versioon",
     "JSignPdf version: %s" : "JSignPdf-i versioon: %s",
     "JSignPdf path: %s" : "JSignPdf-i asukoht: %s",
     "Java not installed" : "Java pole serverisse paigaldatud",
