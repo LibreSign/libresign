@@ -19,7 +19,8 @@ npm run test:anyof --prefix tests/sdk-generation
 ```
 
 `test:anyof` has two parts. `anyof-defect.ts` is a regression guard: the generated
-`EffectivePolicyValue` must keep rejecting arrays and `undefined`. `union-defects.ts`
+`EffectivePolicyValue` must accept objects with mixed property types and keep
+rejecting arrays and `undefined`. `union-defects.ts`
 **passes while known defects exist**: a `@ts-expect-error` marks a valid contract
 value that the generated model rejects, and a plain assignment marks an invalid
 value that it accepts. When a defect is fixed, compilation fails: TS2578 for an
@@ -33,7 +34,14 @@ specification. This does not prove every operation's runtime serialization.
 
 The generator validates the full specification first and never uses
 `--skip-validate-spec`. Its Docker image digest pins OpenAPI Generator 7.27.0;
-`useSingleRequestParameter=true` is enabled. npm dependencies are pinned by
+`useSingleRequestParameter=true` is enabled. A `typescript-axios` SDK generated
+from this contract also needs `--type-mappings any=unknown`: with the default
+`any`, an open object such as the one in `EffectivePolicyValue` also accepts
+arrays and functions. Consumers must narrow `unknown` properties before using
+them, and a value typed as an `interface` without an index signature is not
+assignable to such an object (a type alias or an object literal is).
+`--language-specific-primitives unknown` stops the generated documentation from
+linking `unknown` as a model. npm dependencies are pinned by
 `package-lock.json`. After validating the input, the script clears only the
 selected output subdirectory before generation. It rejects the build root,
 symlinked output paths and inputs inside the output directory. Generated code
