@@ -14,18 +14,7 @@ use OCP\DB\Types;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
-/**
- * Final CSC v1 schema, following the integration table introduced by 19006.
- *
- * The signing session, private continuation, audit and attempt tables are
- * created together. A SignRequest is limited to one session regardless of
- * actor identity.
- *
- * Each change is guarded because development installations may already have
- * applied the earlier, unpublished 19007/19008 steps. Existing rows and
- * encrypted credentials must not be discarded on upgrade.
- */
-final class Version19009Date20261124223000 extends SimpleMigrationStep {
+final class Version19007Date20261208120000 extends SimpleMigrationStep {
 	/** @param Closure(): ISchemaWrapper $schemaClosure */
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {
@@ -43,6 +32,8 @@ final class Version19009Date20261124223000 extends SimpleMigrationStep {
 			$table->addColumn('signer_slot', Types::STRING, ['length' => 64, 'notnull' => true, 'comment' => 'Unique actor and SignRequest slot preventing duplicate session creation']);
 			$table->addColumn('actor_id', Types::STRING, ['length' => 255, 'notnull' => true, 'comment' => 'Authorized signing actor identifier']);
 			$table->addColumn('sign_request_id', Types::INTEGER, ['notnull' => true, 'comment' => 'Authoritative LibreSign SignRequest identifier']);
+			$table->addColumn('active_request_id', Types::INTEGER, ['notnull' => false, 'comment' => 'Exclusive active SignRequest slot; null for released historical sessions']);
+			$table->addColumn('signing_profile', Types::STRING, ['length' => 32, 'notnull' => true, 'comment' => 'Signature profile requested for the prepared document']);
 			$table->addColumn('integration_id', Types::STRING, ['length' => 32, 'notnull' => true, 'comment' => 'Configured integration public identifier']);
 			$table->addColumn('integration_revision', Types::INTEGER, ['notnull' => true, 'comment' => 'Pinned integration configuration revision']);
 			$table->addColumn('credential_id', Types::STRING, ['length' => 255, 'notnull' => true, 'comment' => 'Selected external signing credential identifier']);
@@ -61,20 +52,11 @@ final class Version19009Date20261124223000 extends SimpleMigrationStep {
 			$table->addUniqueIndex(['public_id'], 'ls_ext_ss_public_uidx');
 			$table->addUniqueIndex(['attempt_key'], 'ls_ext_ss_attempt_uidx');
 			$table->addUniqueIndex(['signer_slot'], 'ls_ext_ss_slot_uidx');
-			$table->addUniqueIndex(['sign_request_id'], 'ls_ext_ss_req_uidx');
+			$table->addUniqueIndex(['active_request_id'], 'ls_ext_ss_active_req_uidx');
 			$table->addIndex(['actor_id', 'sign_request_id'], 'ls_ext_ss_actor_req_idx');
 			$table->addIndex(['status', 'expires_at'], 'ls_ext_ss_expiry_idx');
 			$changed = true;
-		} else {
-			$table = $schema->getTable('libresign_ext_sign_session');
-			if (!$table->hasIndex('ls_ext_ss_req_uidx')) {
-				// The previous 19008 step added this constraint separately.
-				// Duplicate sessions must be reconciled, never silently deleted.
-				$table->addUniqueIndex(['sign_request_id'], 'ls_ext_ss_req_uidx');
-				$changed = true;
-			}
 		}
-
 		if (!$schema->hasTable('libresign_ext_sign_private')) {
 			$table = $schema->createTable('libresign_ext_sign_private');
 			$table->addColumn('session_id', Types::STRING, ['length' => 32, 'notnull' => true, 'comment' => 'Non-secret public session reference']);
@@ -106,7 +88,6 @@ final class Version19009Date20261124223000 extends SimpleMigrationStep {
 			$table->addUniqueIndex(['operation_id'], 'ls_ext_ss_op_uidx');
 			$changed = true;
 		}
-
 		return $changed ? $schema : null;
 	}
 }
