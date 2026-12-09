@@ -8,12 +8,15 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Unit\Service\Notification;
 
+use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\IdDocs;
 use OCA\Libresign\Db\IdDocsMapper;
 use OCA\Libresign\Db\NotificationDelivery;
 use OCA\Libresign\Db\NotificationDeliveryMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Service\Notification\IdDocStaleNoticeGuard;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -45,10 +48,15 @@ final class IdDocStaleNoticeGuardTest extends TestCase {
 			? $documents->method('getByFileId')->willThrowException(new DoesNotExistException(''))
 			: $documents->method('getByFileId')->with(12)->willReturn($document);
 
+		$file = new File();
+		$file->setStatus(($case === 'file approved' ? FileStatus::SIGNED : FileStatus::ABLE_TO_SIGN)->value);
+		$files = $this->createMock(FileMapper::class);
+		$files->method('getByIdForUpdate')->with(12)->willReturn($file);
+
 		$deliveries = $this->createMock(NotificationDeliveryMapper::class);
 		$deliveries->expects($this->exactly($stale ? 1 : 0))->method('cancelPending')->with(31)->willReturn(true);
 
-		$guard = new IdDocStaleNoticeGuard($requests, $documents, $deliveries);
+		$guard = new IdDocStaleNoticeGuard($requests, $documents, $files, $deliveries);
 
 		$this->assertSame($stale, $guard->cancelIfStale($delivery));
 	}
@@ -62,6 +70,9 @@ final class IdDocStaleNoticeGuardTest extends TestCase {
 			// A signature alone does not make the notice stale.
 			$cases["$event: signed but live"] = [$event, 'live', false];
 		}
+		// Nothing is left to review, but the signer still has to hear about it.
+		$cases['id_doc_submitted: file approved'] = ['id_doc_submitted', 'file approved', true];
+		$cases['id_doc_approved: file approved'] = ['id_doc_approved', 'file approved', false];
 		$cases['other events are left alone'] = ['id_doc_rejected', 'document rejected', false];
 		return $cases;
 	}

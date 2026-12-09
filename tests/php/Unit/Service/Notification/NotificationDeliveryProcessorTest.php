@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\Notification;
 
 use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\IdDocs;
 use OCA\Libresign\Db\IdDocsMapper;
 use OCA\Libresign\Db\NotificationDelivery;
@@ -45,9 +46,11 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 	): NotificationDeliveryProcessor {
 		$documents = $this->createMock(IdDocsMapper::class);
 		$documents->method('getByFileId')->willReturn(new IdDocs());
+		$files = $this->createMock(FileMapper::class);
+		$files->method('getByIdForUpdate')->willReturn(new File());
 		return new NotificationDeliveryProcessor(
 			$mapper, $requests, $codec, $registry, $submission, $logger,
-			new IdDocStaleNoticeGuard($requests, $documents, $mapper),
+			new IdDocStaleNoticeGuard($requests, $documents, $files, $mapper),
 		);
 	}
 
