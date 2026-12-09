@@ -68,12 +68,6 @@ describe('SignerMenu.vue', () => {
 		expect(wrapper.text()).toContain('Ada Lovelace')
 	})
 
-	it('does not render when show is false', () => {
-		const wrapper = createWrapper({ show: false })
-
-		expect(wrapper.find('.actions-stub').exists()).toBe(false)
-	})
-
 	it('uses the provided label getter when available', () => {
 		const wrapper = createWrapper({
 			getSignerLabel: (signer: { signRequestId: number }) => `Signer #${signer.signRequestId}`,

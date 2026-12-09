@@ -67,7 +67,7 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import type { VNodeRef } from 'vue'
 
-import type { CatalogLayout } from '../composables/useCatalogPresentation'
+import type { CatalogLayout } from '../composables/useCatalogPresentation.ts'
 
 defineOptions({
 	name: 'CatalogToolbar',

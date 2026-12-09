@@ -6,11 +6,11 @@
 import { t } from '@nextcloud/l10n'
 
 import SignatureFlowScalarRuleEditor from './SignatureFlowScalarRuleEditor.vue'
-import { resolveSignatureFlowMode } from './model'
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
+import { resolveSignatureFlowMode } from './model.ts'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
 
-export { resolveSignatureFlowMode } from './model'
+export { resolveSignatureFlowMode } from './model.ts'
 
 export const signatureFlowRealDefinition: RealPolicySettingDefinition = {
 	key: 'signature_flow',

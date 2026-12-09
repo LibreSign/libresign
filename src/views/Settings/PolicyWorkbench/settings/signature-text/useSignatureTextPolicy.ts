@@ -5,12 +5,12 @@
 
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
-import { usePoliciesStore } from '../../../../../store/policies'
+import { usePoliciesStore } from '../../../../../store/policies.ts'
 import {
 	getDefaultSignatureTextPolicyConfig,
 	normalizeSignatureTextPolicyConfig,
-} from './model'
-import type { SignatureTextPolicyConfig } from './model'
+} from './model.ts'
+import type { SignatureTextPolicyConfig } from './model.ts'
 
 const SIGNATURE_TEXT_DEFAULTS = getDefaultSignatureTextPolicyConfig()
 

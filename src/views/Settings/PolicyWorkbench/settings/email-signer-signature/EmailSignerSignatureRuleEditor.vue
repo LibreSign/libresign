@@ -23,8 +23,8 @@ import { computed } from 'vue'
 import { t } from '@nextcloud/l10n'
 
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import { resolveEmailSignerSignature } from './model'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import { resolveEmailSignerSignature } from './model.ts'
 
 defineOptions({
 	name: 'EmailSignerSignatureRuleEditor',

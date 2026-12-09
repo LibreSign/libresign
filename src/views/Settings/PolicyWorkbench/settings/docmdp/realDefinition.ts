@@ -7,8 +7,8 @@ import { t } from '@nextcloud/l10n'
 
 import DocMdpScalarRuleEditor from './DocMdpScalarRuleEditor.vue'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
 
 /**
  * Normalizes known DocMDP levels from numeric or string inputs.

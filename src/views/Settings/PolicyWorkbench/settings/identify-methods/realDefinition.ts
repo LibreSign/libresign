@@ -8,9 +8,9 @@ import { n, t } from '@nextcloud/l10n'
 
 import IdentifyMethodsRuleEditor from './IdentifyMethodsRuleEditor.vue'
 
-import { normalizeIdentifyMethodsPolicy, serializeIdentifyMethodsPolicy } from './model'
-import type { EffectivePoliciesResponse, EffectivePolicyValue, IdentifyMethodsEffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
+import { normalizeIdentifyMethodsPolicy, serializeIdentifyMethodsPolicy } from './model.ts'
+import type { EffectivePoliciesResponse, EffectivePolicyValue, IdentifyMethodsEffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
 
 /**
  * Runtime guard for the backend identify_methods effective policy payload.

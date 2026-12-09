@@ -8,7 +8,7 @@ import type {
 	SignerDetailRecord,
 	ValidatedChildFileRecord,
 	ValidationFileRecord,
-} from '../types/index'
+} from '../types/index.ts'
 
 type ValidationStatus = ValidationFileRecord['status']
 type UnknownRecord = Record<string, unknown>

@@ -36,14 +36,14 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
 
 import logger from '../../logger.js'
-import { usePoliciesStore } from '../../store/policies'
+import { usePoliciesStore } from '../../store/policies.ts'
 import {
 	DEFAULT_REQUEST_SIGN_DENY_GROUPS,
 	DEFAULT_REQUEST_SIGN_GROUPS,
 	resolveDeniedRequestSignGroups,
 	resolveRequestSignGroups,
 	serializeRequestSignGroups,
-} from './PolicyWorkbench/settings/request-sign-groups/model'
+} from './PolicyWorkbench/settings/request-sign-groups/model.ts'
 
 import '@nextcloud/password-confirmation/style.css'
 
