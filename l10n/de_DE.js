@@ -1765,7 +1765,7 @@ OC.L10N.register(
     "Number of parallel workers" : "Anzahl der parallel ausgeführten Worker",
     "Default: {workers} workers" : "Standard: {workers} Worker",
     "Invalid URL" : "Ungültige URL",
-    "Format: https://example.com/tsa" : "Format: https://beispiel.de/tsa",
+    "Format: https://example.com/tsa" : "Format: https://example.org/tsa",
     "Example: 1.2.3.4.1 or leave empty for default" : "Beispiel: 1.2.3.4.1 oder leer lassen für Standard",
     "Name is mandatory" : "Name ist erforderlich",
     "Timestamp Authority (TSA) settings for digitally signing documents." : "Zeitstempelaussteller (TSA)-Einstellungen zum digitalen Signieren von Dokumenten.",
