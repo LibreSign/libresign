@@ -161,22 +161,22 @@ final class NotificationDeliveryServiceTest extends TestCase {
 
 	#[\PHPUnit\Framework\Attributes\TestWith([true, 0])]
 	#[\PHPUnit\Framework\Attributes\TestWith([false, 1])]
-	public function testSynchronousFlushSubmitsOnlyLiveNotices(bool $stale, int $submissions): void {
+	public function testSynchronousFlushDeliversOnlyLiveNotices(bool $stale, int $expected): void {
 		$this->insideTransaction = true;
-		$delivery = new NotificationDelivery();
-		$delivery->setId(31);
-		$delivery->setEventKey('event-key');
-		$delivery->setAttemptCount(1);
-		$this->deliveries->method('register')->willReturn($delivery);
-		$this->deliveries->method('findById')->willReturn($delivery);
-		$this->staleNotices->method('cancelIfStale')->with($delivery)->willReturn($stale);
-		$this->deliveries->expects($this->exactly($submissions))->method('claim')->willReturn(false);
+		$this->expectFreshDelivery();
+		$this->staleNotices->method('cancelIfStale')->willReturn($stale);
+		$delivered = 0;
 		$this->send('transactional', 'id_doc_submitted', $this->file, $this->request,
-			'signer@example.invalid', static function (): void {
+			'signer@example.invalid', static function () use (&$delivered): void {
+				$delivered++;
 			},
 		);
+		$this->assertSame(0, $delivered, 'Nothing is delivered before commit');
+
 		$this->insideTransaction = false;
 		$this->service->flushCommitted();
+
+		$this->assertSame($expected, $delivered);
 	}
 
 	public function testRolledBackAsyncDeliveryDoesNotStartWorker(): void {
