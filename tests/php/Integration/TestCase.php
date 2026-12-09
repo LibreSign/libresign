@@ -15,6 +15,7 @@ use OCP\IConfig;
 
 class TestCase extends \Test\TestCase {
 	private array $users = [];
+	private static ?AppConfigOverwrite $sharedAppConfig = null;
 
 	public static function getMockAppConfig(): IAppConfig {
 		return \OCP\Server::get(IAppConfig::class);
@@ -120,7 +121,7 @@ class TestCase extends \Test\TestCase {
 		if (!$connection instanceof \OCP\IDBConnection) {
 			return;
 		}
-		$this->overwriteService(IAppConfig::class, new AppConfigOverwrite(
+		self::$sharedAppConfig ??= new AppConfigOverwrite(
 			$connection,
 			\OCP\Server::get(IConfig::class),
 			\OCP\Server::get(\OC\Config\ConfigManager::class),
@@ -128,7 +129,8 @@ class TestCase extends \Test\TestCase {
 			\OCP\Server::get(\Psr\Log\LoggerInterface::class),
 			\OCP\Server::get(\OCP\Security\ICrypto::class),
 			\OCP\Server::get(CacheFactory::class),
-		));
+		);
+		$this->overwriteService(IAppConfig::class, self::$sharedAppConfig->reset());
 	}
 
 	private function getDbConnection(): ?\OCP\IDBConnection {
