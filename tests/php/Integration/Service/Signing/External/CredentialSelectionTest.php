@@ -36,6 +36,9 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Server;
 
+/**
+ * @group DB
+ */
 final class CredentialSelectionTest extends AppDataTestCase {
 	use SignRequestFixtures;
 	use SyntheticCertificates;

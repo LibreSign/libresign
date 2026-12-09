@@ -27,6 +27,9 @@ use OCP\IGroupManager;
 use OCP\IUserSession;
 use OCP\Server;
 
+/**
+ * @group DB
+ */
 final class IntegrationAccessTest extends TestCase {
 	private const ADMIN = 'external-signing-policy-admin';
 	private const OWNER_IN_ENABLED_GROUP = 'external-signing-owner-enabled';

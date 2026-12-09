@@ -14,13 +14,13 @@ use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Service\FolderService;
 use OCP\IUser;
-use OCP\IUserManager;
 use OCP\Security\IHasher;
 use OCP\Server;
 
 trait SignRequestFixtures {
-	private const OWNER = 'external-signing-owner';
+	private ?string $requestOwnerId = null;
 
 	private function enableExternalSigningIdentification(): void {
 		$this->getMockAppConfig()->setValueArray(Application::APP_ID, 'identify_methods', [
@@ -37,7 +37,7 @@ trait SignRequestFixtures {
 	}
 
 	private function account(string $userId): IUser {
-		return Server::get(IUserManager::class)->get($userId) ?? $this->createAccount($userId, 'password');
+		return $this->createAccount($userId, 'password');
 	}
 
 	private function accountSignRequest(string $userId): SignRequest {
@@ -67,13 +67,22 @@ trait SignRequestFixtures {
 
 	/** @param array{method: string, value: string, mandatory: int} $identifyMethod */
 	private function signRequestFor(array $identifyMethod, string $name): SignRequest {
-		$file = $this->requestSignFile([
-			'file' => ['base64' => base64_encode((string)file_get_contents(__DIR__ . '/../../../../fixtures/pdfs/small_valid.pdf'))],
-			'name' => 'external signing ' . $name,
-			'status' => FileStatus::ABLE_TO_SIGN->value,
-			'signers' => [['identifyMethods' => [$identifyMethod]]],
-			'userManager' => $this->account(self::OWNER),
-		]);
+		$this->requestOwnerId ??= 'external-signing-owner-' . bin2hex(random_bytes(4));
+		$owner = $this->account($this->requestOwnerId);
+		$folders = Server::get(FolderService::class);
+		$previousFolderUser = $folders->getUserId();
+		$folders->setUserId($owner->getUID());
+		try {
+			$file = $this->requestSignFile([
+				'file' => ['base64' => base64_encode((string)file_get_contents(__DIR__ . '/../../../../fixtures/pdfs/small_valid.pdf'))],
+				'name' => 'external signing ' . $name,
+				'status' => FileStatus::ABLE_TO_SIGN->value,
+				'signers' => [['identifyMethods' => [$identifyMethod]]],
+				'userManager' => $owner,
+			]);
+		} finally {
+			$folders->setUserId($previousFolderUser);
+		}
 		self::assertInstanceOf(File::class, $file);
 		$signRequests = Server::get(SignRequestMapper::class)->getByFileId($file->getId());
 		self::assertCount(1, $signRequests);

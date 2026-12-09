@@ -15,6 +15,9 @@ use OCA\Libresign\Tests\Integration\AppDataTestCase;
 use OCP\IUserSession;
 use OCP\Server;
 
+/**
+ * @group DB
+ */
 final class AuthorizationTest extends AppDataTestCase {
 	use SignRequestFixtures;
 
