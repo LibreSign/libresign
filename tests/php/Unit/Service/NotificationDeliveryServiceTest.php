@@ -18,6 +18,7 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Enum\NotificationDeliveryState;
 use OCA\Libresign\Exception\MailTransportException;
 use OCA\Libresign\Exception\NotificationPreparationException;
+use OCA\Libresign\Service\Notification\IdDocStaleNoticeGuard;
 use OCA\Libresign\Service\Notification\MailPayload;
 use OCA\Libresign\Service\Notification\NotificationChannel;
 use OCA\Libresign\Service\Notification\NotificationDeliveryKeyFactory;
@@ -46,6 +47,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 	private NotificationDeliveryModeResolver&MockObject $mode;
 	private IJobList&MockObject $jobs;
 	private WorkerActivationService&MockObject $activation;
+	private IdDocStaleNoticeGuard&MockObject $staleNotices;
 	private NotificationDeliveryService $service;
 	private bool $insideTransaction = false;
 	private bool $asyncMode = false;
@@ -63,6 +65,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 		$this->mode->method('isAsync')->willReturnCallback(fn (): bool => $this->asyncMode);
 		$this->jobs = $this->createMock(IJobList::class);
 		$this->activation = $this->createMock(WorkerActivationService::class);
+		$this->staleNotices = $this->createMock(IdDocStaleNoticeGuard::class);
 		$crypto = $this->createMock(ICrypto::class);
 		$crypto->method('encrypt')->with('signer@example.invalid')->willReturn('encrypted-mail');
 		$config = $this->createMock(IConfig::class);
@@ -87,6 +90,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 			$this->db,
 			$this->deliveries,
 			$this->activation,
+			$this->staleNotices,
 		);
 		$this->file = new File();
 		$this->file->setId(12);
@@ -151,6 +155,26 @@ final class NotificationDeliveryServiceTest extends TestCase {
 			},
 		);
 		$this->service->flushCommitted();
+		$this->insideTransaction = false;
+		$this->service->flushCommitted();
+	}
+
+	#[\PHPUnit\Framework\Attributes\TestWith([true, 0])]
+	#[\PHPUnit\Framework\Attributes\TestWith([false, 1])]
+	public function testSynchronousFlushSubmitsOnlyLiveNotices(bool $stale, int $submissions): void {
+		$this->insideTransaction = true;
+		$delivery = new NotificationDelivery();
+		$delivery->setId(31);
+		$delivery->setEventKey('event-key');
+		$delivery->setAttemptCount(1);
+		$this->deliveries->method('register')->willReturn($delivery);
+		$this->deliveries->method('findById')->willReturn($delivery);
+		$this->staleNotices->method('cancelIfStale')->with($delivery)->willReturn($stale);
+		$this->deliveries->expects($this->exactly($submissions))->method('claim')->willReturn(false);
+		$this->send('transactional', 'id_doc_submitted', $this->file, $this->request,
+			'signer@example.invalid', static function (): void {
+			},
+		);
 		$this->insideTransaction = false;
 		$this->service->flushCommitted();
 	}
