@@ -9,12 +9,15 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\Notification;
 
 use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\IdDocs;
+use OCA\Libresign\Db\IdDocsMapper;
 use OCA\Libresign\Db\NotificationDelivery;
 use OCA\Libresign\Db\NotificationDeliveryMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\NotificationDeliveryState;
 use OCA\Libresign\Enum\SignRequestStatus;
+use OCA\Libresign\Service\Notification\IdDocStaleNoticeGuard;
 use OCA\Libresign\Service\Notification\MailPayload;
 use OCA\Libresign\Service\Notification\NotificationChannel;
 use OCA\Libresign\Service\Notification\NotificationDeliveryProcessor;
@@ -32,6 +35,22 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 final class NotificationDeliveryProcessorTest extends TestCase {
+	private function processor(
+		NotificationDeliveryMapper $mapper,
+		SignRequestMapper $requests,
+		NotificationEnvelopeCodec $codec,
+		NotificationTransportRegistry $registry,
+		NotificationSubmissionService $submission,
+		LoggerInterface $logger,
+	): NotificationDeliveryProcessor {
+		$documents = $this->createMock(IdDocsMapper::class);
+		$documents->method('getByFileId')->willReturn(new IdDocs());
+		return new NotificationDeliveryProcessor(
+			$mapper, $requests, $codec, $registry, $submission, $logger,
+			new IdDocStaleNoticeGuard($requests, $documents, $mapper),
+		);
+	}
+
 	private function delivery(): NotificationDelivery {
 		$delivery = new NotificationDelivery();
 		$delivery->setId(31);
@@ -87,9 +106,9 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 			->with($delivery, $this->callback(static fn (NotificationMessage $msg): bool => $msg->recipient === 'signer@example.invalid'),
 				$this->isInstanceOf(NotificationChannel::class))
 			->willReturn(true);
-		(new NotificationDeliveryProcessor(
+		$this->processor(
 			$mapper, $this->createMock(SignRequestMapper::class), $codec, $this->registry(), $submission, $this->createMock(LoggerInterface::class),
-		))->process(31);
+		)->process(31);
 	}
 
 	public function testPendingInviteForRemovedSignerIsCanceledBeforeTransport(): void {
@@ -101,9 +120,9 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$requests->method('getByIdUncached')->willThrowException(new DoesNotExistException('Removed signer'));
 		$submission = $this->createMock(NotificationSubmissionService::class);
 		$submission->expects($this->never())->method('submit');
-		(new NotificationDeliveryProcessor(
+		$this->processor(
 			$mapper, $requests, $this->codec(), $this->registry(), $submission, $this->createMock(LoggerInterface::class),
-		))->process(31);
+		)->process(31);
 	}
 
 	public function testPendingInviteForSignedSignerIsCanceledBeforeTransport(): void {
@@ -117,9 +136,9 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$requests->method('getByIdUncached')->willReturn($signRequest);
 		$submission = $this->createMock(NotificationSubmissionService::class);
 		$submission->expects($this->never())->method('submit');
-		(new NotificationDeliveryProcessor(
+		$this->processor(
 			$mapper, $requests, $this->codec(), $this->registry(), $submission, $this->createMock(LoggerInterface::class),
-		))->process(31);
+		)->process(31);
 	}
 
 	public function testPendingInviteForActiveSignerCanSubmit(): void {
@@ -135,9 +154,9 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$requests->method('getByIdUncached')->willReturn($signRequest);
 		$submission = $this->createMock(NotificationSubmissionService::class);
 		$submission->expects($this->once())->method('submit')->willReturn(true);
-		(new NotificationDeliveryProcessor(
+		$this->processor(
 			$mapper, $requests, $codec, $this->registry(), $submission, $this->createMock(LoggerInterface::class),
-		))->process(31);
+		)->process(31);
 	}
 
 	#[DataProvider('idDocEvents')]
@@ -152,9 +171,9 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$requests->method('getByIdUncached')->willThrowException(new DoesNotExistException('Removed signer'));
 		$submission = $this->createMock(NotificationSubmissionService::class);
 		$submission->expects($this->never())->method('submit');
-		(new NotificationDeliveryProcessor(
+		$this->processor(
 			$mapper, $requests, $this->codec(), $this->registry(), $submission, $this->createMock(LoggerInterface::class),
-		))->process(31);
+		)->process(31);
 	}
 
 	#[DataProvider('idDocEvents')]
@@ -170,9 +189,9 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$requests->method('getByIdUncached')->willReturn($signRequest);
 		$submission = $this->createMock(NotificationSubmissionService::class);
 		$submission->expects($this->never())->method('submit');
-		(new NotificationDeliveryProcessor(
+		$this->processor(
 			$mapper, $requests, $this->codec(), $this->registry(), $submission, $this->createMock(LoggerInterface::class),
-		))->process(31);
+		)->process(31);
 	}
 
 	/** An approved notice can follow a signature, so only removal or rejection makes it stale. */
@@ -191,9 +210,9 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$requests->method('getByIdUncached')->willReturn($signRequest);
 		$submission = $this->createMock(NotificationSubmissionService::class);
 		$submission->expects($this->once())->method('submit')->willReturn(true);
-		(new NotificationDeliveryProcessor(
+		$this->processor(
 			$mapper, $requests, $codec, $this->registry(), $submission, $this->createMock(LoggerInterface::class),
-		))->process(31);
+		)->process(31);
 	}
 
 	public static function idDocEvents(): array {
@@ -217,7 +236,7 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$requests->method('getByIdUncached')->willReturn($request);
 		$submission = $this->createMock(NotificationSubmissionService::class);
 		$submission->expects($this->once())->method('submit')->willReturn(true);
-		(new NotificationDeliveryProcessor($mapper, $requests, $codec, $this->registry(), $submission, $this->createMock(LoggerInterface::class)))->process(31);
+		$this->processor($mapper, $requests, $codec, $this->registry(), $submission, $this->createMock(LoggerInterface::class))->process(31);
 	}
 
 	public function testFutureTemporaryFailureIsNotSentEarly(): void {
@@ -228,7 +247,7 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$mapper->method('findById')->willReturn($delivery);
 		$submission = $this->createMock(NotificationSubmissionService::class);
 		$submission->expects($this->never())->method('submit');
-		(new NotificationDeliveryProcessor($mapper, $this->createMock(SignRequestMapper::class), $this->codec(), $this->registry(), $submission, $this->createMock(LoggerInterface::class)))->process(31);
+		$this->processor($mapper, $this->createMock(SignRequestMapper::class), $this->codec(), $this->registry(), $submission, $this->createMock(LoggerInterface::class))->process(31);
 	}
 
 	public function testCompletedDeliveryIsNeverSubmittedAgain(): void {
@@ -238,9 +257,9 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$mapper->method('findById')->willReturn($delivery);
 		$submission = $this->createMock(NotificationSubmissionService::class);
 		$submission->expects($this->never())->method('submit');
-		(new NotificationDeliveryProcessor(
+		$this->processor(
 			$mapper, $this->createMock(SignRequestMapper::class), $this->codec(), $this->registry(), $submission, $this->createMock(LoggerInterface::class),
-		))->process(31);
+		)->process(31);
 	}
 
 	public function testMalformedHandoffIsMarkedFailedBeforeAnyTransport(): void {
@@ -254,9 +273,9 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$requests->method('getByIdUncached')->willReturn($valid);
 		$submission = $this->createMock(NotificationSubmissionService::class);
 		$submission->expects($this->never())->method('submit');
-		(new NotificationDeliveryProcessor(
+		$this->processor(
 			$mapper, $requests, $this->codec(), $this->registry(), $submission, $this->createMock(LoggerInterface::class),
-		))->process(31);
+		)->process(31);
 	}
 
 	public function testNewModuleCanSupplyTransportWithoutChangingDispatcher(): void {

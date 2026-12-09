@@ -8,10 +8,8 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Notification;
 
-use OCA\Libresign\Db\NotificationDelivery;
 use OCA\Libresign\Db\NotificationDeliveryMapper;
 use OCA\Libresign\Db\SignRequestMapper;
-use OCA\Libresign\Enum\IdDocEvent;
 use OCA\Libresign\Enum\NotificationDeliveryState;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -29,6 +27,7 @@ final class NotificationDeliveryProcessor {
 		private NotificationTransportRegistry $transports,
 		private NotificationSubmissionService $submission,
 		private LoggerInterface $logger,
+		private IdDocStaleNoticeGuard $staleNotices,
 	) {
 	}
 
@@ -65,8 +64,7 @@ final class NotificationDeliveryProcessor {
 				return;
 			}
 		}
-		if ($this->isStaleIdDocNotice($delivery)) {
-			$this->deliveries->cancelPending($deliveryId);
+		if ($this->staleNotices->cancelIfStale($delivery)) {
 			return;
 		}
 		try {
@@ -90,22 +88,5 @@ final class NotificationDeliveryProcessor {
 				'exceptionType' => get_debug_type($error),
 			]);
 		}
-	}
-
-	/**
-	 * A queued identification document notice names the file and may link to the
-	 * request, so it must not go out once the request was removed or rejected.
-	 * A signature does not make it stale: approval precedes the signer's turn.
-	 */
-	private function isStaleIdDocNotice(NotificationDelivery $delivery): bool {
-		if (!in_array($delivery->getEventType(), [IdDocEvent::Submitted->value, IdDocEvent::Approved->value], true)) {
-			return false;
-		}
-		try {
-			$request = $this->signRequests->getByIdUncached($delivery->getSignRequestId());
-		} catch (DoesNotExistException) {
-			return true;
-		}
-		return $request->getStatusEnum() === SignRequestStatus::REJECTED;
 	}
 }

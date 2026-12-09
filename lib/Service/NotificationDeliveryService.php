@@ -11,6 +11,7 @@ namespace OCA\Libresign\Service;
 use OCA\Libresign\BackgroundJob\DeliverNotification;
 use OCA\Libresign\Db\NotificationDelivery;
 use OCA\Libresign\Db\NotificationDeliveryMapper;
+use OCA\Libresign\Service\Notification\IdDocStaleNoticeGuard;
 use OCA\Libresign\Service\Notification\NotificationChannel;
 use OCA\Libresign\Service\Notification\NotificationDeliveryModeResolver;
 use OCA\Libresign\Service\Notification\NotificationDeliveryRegistrar;
@@ -41,6 +42,7 @@ class NotificationDeliveryService {
 		private IDBConnection $db,
 		private NotificationDeliveryMapper $deliveries,
 		private WorkerActivationService $workerActivationService,
+		private IdDocStaleNoticeGuard $staleNotices,
 	) {
 	}
 
@@ -104,7 +106,8 @@ class NotificationDeliveryService {
 				// A rolled-back transaction can reuse an auto-increment ID. Never
 				// submit its former message for a new event with the same ID.
 				$current = $this->deliveries->findById($delivery->getId());
-				if ($current->getEventKey() !== $delivery->getEventKey()) {
+				if ($current->getEventKey() !== $delivery->getEventKey()
+					|| $this->staleNotices->cancelIfStale($current)) {
 					continue;
 				}
 				$this->submission->submit($delivery, $message, $channel);

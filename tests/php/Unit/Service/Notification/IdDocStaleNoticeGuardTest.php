@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+/**
+ * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Libresign\Tests\Unit\Service\Notification;
+
+use OCA\Libresign\Db\IdDocs;
+use OCA\Libresign\Db\IdDocsMapper;
+use OCA\Libresign\Db\NotificationDelivery;
+use OCA\Libresign\Db\NotificationDeliveryMapper;
+use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\SignRequestStatus;
+use OCA\Libresign\Service\Notification\IdDocStaleNoticeGuard;
+use OCP\AppFramework\Db\DoesNotExistException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class IdDocStaleNoticeGuardTest extends TestCase {
+	#[DataProvider('cases')]
+	public function testCancelsOnlyStaleIdentificationDocumentNotices(string $eventType, string $case, bool $stale): void {
+		$delivery = new NotificationDelivery();
+		$delivery->setId(31);
+		$delivery->setFileId(12);
+		$delivery->setSignRequestId(23);
+		$delivery->setEventType($eventType);
+
+		$request = new SignRequest();
+		$request->setStatusEnum($case === 'request rejected' ? SignRequestStatus::REJECTED : SignRequestStatus::SIGNED);
+		$requests = $this->createMock(SignRequestMapper::class);
+		$case === 'request removed'
+			? $requests->method('getByIdUncached')->willThrowException(new DoesNotExistException(''))
+			: $requests->method('getByIdUncached')->with(23)->willReturn($request);
+
+		$document = new IdDocs();
+		if ($case === 'document rejected') {
+			$document->setRejectedAt(new \DateTime());
+		}
+		$documents = $this->createMock(IdDocsMapper::class);
+		$case === 'document removed'
+			? $documents->method('getByFileId')->willThrowException(new DoesNotExistException(''))
+			: $documents->method('getByFileId')->with(12)->willReturn($document);
+
+		$deliveries = $this->createMock(NotificationDeliveryMapper::class);
+		$deliveries->expects($this->exactly($stale ? 1 : 0))->method('cancelPending')->with(31)->willReturn(true);
+
+		$guard = new IdDocStaleNoticeGuard($requests, $documents, $deliveries);
+
+		$this->assertSame($stale, $guard->cancelIfStale($delivery));
+	}
+
+	public static function cases(): array {
+		$cases = [];
+		foreach (['id_doc_submitted', 'id_doc_approved'] as $event) {
+			foreach (['request removed', 'request rejected', 'document removed', 'document rejected'] as $case) {
+				$cases["$event: $case"] = [$event, $case, true];
+			}
+			// A signature alone does not make the notice stale.
+			$cases["$event: signed but live"] = [$event, 'live', false];
+		}
+		$cases['other events are left alone'] = ['id_doc_rejected', 'document rejected', false];
+		return $cases;
+	}
+}
