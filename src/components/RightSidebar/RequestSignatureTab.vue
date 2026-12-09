@@ -101,6 +101,15 @@
 			<!-- TRANSLATORS Switch to remember the selected PDF footer for future requests. -->
 			{{ t('libresign', 'Use this as my default footer template') }}
 		</NcCheckboxRadioSwitch>
+		<NcCheckboxRadioSwitch
+			v-if="showSignatureRejectionToggle && !isOriginalFileDeleted"
+			v-model="allowSignatureRejection"
+			type="switch"
+			data-test="request-signature-rejection-toggle"
+			@update:modelValue="onSignatureRejectionChange">
+			<!-- TRANSLATORS Switch allowing signers to reject this specific signature request. -->
+			{{ t('libresign', 'Allow signers to reject') }}
+		</NcCheckboxRadioSwitch>
 		<NcButton
 			v-if="showViewOrderButton && !isOriginalFileDeleted"
 			variant="tertiary"
@@ -638,6 +647,16 @@ import {
 	resolveSignatureFlowPayloadForRequest,
 } from '../../views/Settings/PolicyWorkbench/settings/signature-flow/model'
 import type { SignatureFlowMode } from '../../views/Settings/PolicyWorkbench/settings/signature-flow/model'
+import {
+	SIGNATURE_REJECTION_ENABLED_KEY,
+} from '../../views/Settings/PolicyWorkbench/settings/signature-rejection/model'
+import {
+	canRequesterConfigureSignatureRejection,
+	extractDocumentRejectionPolicySnapshot,
+	resolveInitialRequestSignatureRejectionChoice,
+	resolveSignatureRejectionPayloadForRequest,
+} from '../../helpers/signatureRejection'
+import type { DocumentWithRejectionMetadata } from '../../helpers/signatureRejection'
 import type { components, operations } from '../../types/openapi/openapi'
 import type {
 	IdentifyMethodRecord,
@@ -723,6 +742,10 @@ const preserveOrder = ref(false)
 const rememberSignatureFlow = ref(false)
 const rememberFooterTemplate = ref(false)
 const selectedFooterTemplateSource = ref<FooterTemplateSource>('effective')
+const allowSignatureRejection = ref(false)
+const localRejectionChoices = new Map<number, { value: boolean, version: number }>()
+let rejectionEditVersion = 0
+let pendingRejectionSave: { fileId: number, version: number } | null = null
 const showOrderDiagram = ref(false)
 const showEnvelopeFilesDialog = ref(false)
 const participantRoleToAdd = ref<ParticipantRole>(PARTICIPANT_ROLE.SIGNER)
@@ -733,10 +756,12 @@ const stopPollingFunction = ref<null | (() => void)>(null)
 
 const signatureFlowPolicy = computed(() => policiesStore.getPolicy('signature_flow'))
 const footerPolicy = computed(() => policiesStore.getPolicy('add_footer'))
+const signatureRejectionPolicy = computed(() => policiesStore.getPolicy(SIGNATURE_REJECTION_ENABLED_KEY))
 const observerProfilePolicy = computed(() => policiesStore.getPolicy('enable_observer_profile'))
 const observerProfileEnabled = computed(() => observerProfilePolicy.value?.effectiveValue === true)
 const canChooseSigningOrderAtRequestLevel = computed(() => policiesStore.canUseRequestOverride('signature_flow'))
 const canChooseFooterTemplateAtRequestLevel = computed(() => policiesStore.canUseRequestOverride('add_footer'))
+const canChooseSignatureRejectionAtRequestLevel = computed(() => canRequesterConfigureSignatureRejection(signatureRejectionPolicy.value))
 const isAdminFlowForced = computed(() => !canChooseSigningOrderAtRequestLevel.value)
 // Once sent, a request keeps its signature flow and footer even if it returns to draft, so the status alone does not tell.
 const isPolicySnapshotFrozen = computed(() => filesStore.getFile()?.policySnapshotFrozen === true)
@@ -909,6 +934,13 @@ const showFooterTemplateSelector = computed(() => {
 		&& footerTemplateSourceOptions.value.length > 1
 })
 const showRememberFooterTemplate = computed(() => showFooterTemplateSelector.value && canSaveFooterPreference.value)
+const showSignatureRejectionToggle = computed(() => {
+	return !isOriginalFileDeleted.value
+		&& (!shouldLoadDetail.value || isCurrentFileDetailed.value)
+		&& filesStore.canSave()
+		&& canChooseSignatureRejectionAtRequestLevel.value
+		&& !isPolicySnapshotFrozen.value
+})
 const isReadOnlyObserver = computed(() => filesStore.isObservingOnly())
 const participantListEvent = computed(() => {
 	if (isReadOnlyObserver.value || isOriginalFileDeleted.value) {
@@ -967,8 +999,16 @@ function getFooterPolicyPayloadForSave(): string | null {
 	)
 }
 
-function getPolicyPayloadForSave(): { overrides: Record<string, string> } | null {
-	const overrides: Record<string, string> = {}
+function getSignatureRejectionPayloadForSave(): boolean | null {
+	return resolveSignatureRejectionPayloadForRequest(
+		canChooseSignatureRejectionAtRequestLevel.value,
+		allowSignatureRejection.value,
+		isPolicySnapshotFrozen.value,
+	)
+}
+
+function getPolicyPayloadForSave(): { overrides: Record<string, string | boolean> } | null {
+	const overrides: Record<string, string | boolean> = {}
 	const signatureFlow = getSignatureFlowPayloadForSave()
 	if (signatureFlow) {
 		overrides.signature_flow = signatureFlow
@@ -976,6 +1016,10 @@ function getPolicyPayloadForSave(): { overrides: Record<string, string> } | null
 	const footerPolicyValue = getFooterPolicyPayloadForSave()
 	if (footerPolicyValue) {
 		overrides.add_footer = footerPolicyValue
+	}
+	const rejectionEnabled = getSignatureRejectionPayloadForSave()
+	if (rejectionEnabled !== null) {
+		overrides[SIGNATURE_REJECTION_ENABLED_KEY] = rejectionEnabled
 	}
 
 	return Object.keys(overrides).length > 0 ? { overrides } : null
@@ -1416,19 +1460,87 @@ const disabledMethodName = computed(() => {
 })
 
 const debouncedSave = debounce(async () => {
+	const file = filesStore.getFile()
+	const fileId = typeof file?.id === 'number' ? file.id : null
+	const localRejectionVersion = fileId !== null ? localRejectionChoices.get(fileId)?.version : undefined
 	try {
-		const file = filesStore.getFile()
 		const signers = isOrderedNumeric.value ? file?.signers : null
 		const policy = getPolicyPayloadForSave()
-		await filesStore.saveOrUpdateSignatureRequest({
+		const response = await filesStore.saveOrUpdateSignatureRequest({
+			...(fileId !== null ? { fileId } : {}),
 			signers,
 			...(policy ? { policy } : {}),
 		})
+		if (isSaveSignatureRequestFailure(response)) {
+			// TRANSLATORS Error when the current signature request cannot be saved.
+			showSaveSignatureRequestFailure(response, t('libresign', 'Failed to save signature request'))
+			return
+		}
+		if (fileId !== null && localRejectionVersion !== undefined) {
+			clearSettledRejectionChoice(fileId, localRejectionVersion)
+		}
 	} catch (error: unknown) {
 		// TRANSLATORS Error when the current signature request cannot be saved.
 		showRequestError(error, t('libresign', 'Failed to save signature request'))
 	}
 }, 1000)
+
+function clearSettledRejectionChoice(fileId: number, version: number): void {
+	const current = localRejectionChoices.get(fileId)
+	if (current && current.version === version) {
+		localRejectionChoices.delete(fileId)
+	}
+}
+
+const debouncedRejectionSave = debounce(() => {
+	void flushPendingRejectionSave()
+}, 1000)
+
+async function flushPendingRejectionSave(targetFileId?: number): Promise<void> {
+	const pending = pendingRejectionSave
+	if (!pending || (targetFileId !== undefined && pending.fileId !== targetFileId)) {
+		return
+	}
+	pendingRejectionSave = null
+	debouncedRejectionSave.clear()
+
+	const choice = localRejectionChoices.get(pending.fileId)
+	if (!choice) {
+		return
+	}
+
+	const file = filesStore.files[pending.fileId]
+	if (!file || file.policySnapshotFrozen === true || !canChooseSignatureRejectionAtRequestLevel.value) {
+		clearSettledRejectionChoice(pending.fileId, choice.version)
+		return
+	}
+
+	const overrides: Record<string, string | boolean> = {
+		[SIGNATURE_REJECTION_ENABLED_KEY]: choice.value,
+	}
+	if (filesStore.selectedFileId === pending.fileId) {
+		const currentPolicy = getPolicyPayloadForSave()
+		if (currentPolicy?.overrides) {
+			Object.assign(overrides, currentPolicy.overrides, {
+				[SIGNATURE_REJECTION_ENABLED_KEY]: choice.value,
+			})
+		}
+	}
+
+	try {
+		const response = await filesStore.saveOrUpdateSignatureRequest({
+			fileId: pending.fileId,
+			signers: null,
+			policy: { overrides },
+		})
+		if (!isSaveSignatureRequestFailure(response)) {
+			clearSettledRejectionChoice(pending.fileId, choice.version)
+		}
+	} catch (error: unknown) {
+		// TRANSLATORS Error when the current signature request cannot be saved.
+		showRequestError(error, t('libresign', 'Failed to save signature request'))
+	}
+}
 
 function onFooterTemplateSourceChange(): void {
 	if (rememberFooterTemplate.value && canSaveFooterPreference.value) {
@@ -1581,6 +1693,39 @@ function syncRememberFooterTemplateWithPolicy() {
 	rememberFooterTemplate.value = footerPolicy.value?.sourceScope === 'user'
 }
 
+function syncSignatureRejectionWithFile() {
+	const file = filesStore.getFile()
+	const fileId = typeof file?.id === 'number' ? file.id : null
+	if (fileId !== null) {
+		const localChoice = localRejectionChoices.get(fileId)
+		if (localChoice) {
+			allowSignatureRejection.value = localChoice.value
+			return
+		}
+	}
+	allowSignatureRejection.value = resolveInitialRequestSignatureRejectionChoice(file as DocumentWithRejectionMetadata | null)
+}
+
+function onSignatureRejectionChange(value: boolean) {
+	if (isPolicySnapshotFrozen.value || !canChooseSignatureRejectionAtRequestLevel.value) {
+		return
+	}
+
+	const nextValue = Boolean(value)
+	allowSignatureRejection.value = nextValue
+
+	const fileId = currentFile.value?.id
+	if (typeof fileId === 'number') {
+		const version = ++rejectionEditVersion
+		localRejectionChoices.set(fileId, { value: nextValue, version })
+		pendingRejectionSave = { fileId, version }
+		debouncedRejectionSave()
+		return
+	}
+
+	debouncedSave()
+}
+
 async function ensureCurrentFileDetail(force = false) {
 	const file = currentFile.value
 	if (typeof file?.id !== 'number' || (!force && (!shouldLoadDetail.value || isCurrentFileDetailed.value))) {
@@ -1593,6 +1738,7 @@ async function ensureCurrentFileDetail(force = false) {
 		syncFileSignatureFlowWithPolicy()
 		syncPreserveOrderWithFile()
 		syncSelectedFooterTemplateSourceWithPolicy()
+		syncSignatureRejectionWithFile()
 	} catch (error: unknown) {
 		// TRANSLATORS Error when details of a signer cannot be retrieved.
 		showRequestError(error, t('libresign', 'Failed to load signer details'))
@@ -1954,12 +2100,21 @@ async function sign() {
 
 async function save() {
 	await ensureCurrentFileDetail()
+	const fileId = typeof currentFile.value?.id === 'number' ? currentFile.value.id : null
+	const localRejectionVersion = fileId !== null ? localRejectionChoices.get(fileId)?.version : undefined
+	if (fileId !== null && pendingRejectionSave?.fileId === fileId) {
+		pendingRejectionSave = null
+		debouncedRejectionSave.clear()
+	}
 	hasLoading.value = true
 	try {
 		const policy = getPolicyPayloadForSave()
-		await filesStore.saveOrUpdateSignatureRequest({
+		const response = await filesStore.saveOrUpdateSignatureRequest({
 			...(policy ? { policy } : {}),
 		})
+		if (fileId !== null && localRejectionVersion !== undefined && !isSaveSignatureRequestFailure(response)) {
+			clearSettledRejectionChoice(fileId, localRejectionVersion)
+		}
 		emit('libresign:show-visible-elements', new CustomEvent('libresign:show-visible-elements'))
 	} catch (error: unknown) {
 		// TRANSLATORS Error when the current signature request cannot be saved.
@@ -1995,6 +2150,12 @@ async function confirmRequest() {
 		return
 	}
 
+	const fileId = typeof currentFile.value?.id === 'number' ? currentFile.value.id : null
+	const localRejectionVersion = fileId !== null ? localRejectionChoices.get(fileId)?.version : undefined
+	if (fileId !== null && pendingRejectionSave?.fileId === fileId) {
+		pendingRejectionSave = null
+		debouncedRejectionSave.clear()
+	}
 	hasLoading.value = true
 	try {
 		const policy = getPolicyPayloadForSave()
@@ -2006,6 +2167,9 @@ async function confirmRequest() {
 			// TRANSLATORS Error when creating signature requests for several signers fails.
 			showSaveSignatureRequestFailure(response, t('libresign', 'Failed to create signature requests'))
 			return
+		}
+		if (fileId !== null && localRejectionVersion !== undefined) {
+			clearSettledRejectionChoice(fileId, localRejectionVersion)
 		}
 		await saveMissingVisibleSignaturePreference()
 		// The updated signer status confirms success in the sidebar. A toast
@@ -2114,13 +2278,17 @@ function stopSigningProgressPolling() {
 	signingProgressStatusText.value = ''
 }
 
-watch(() => filesStore.selectedFileId, (newFileId) => {
+watch(() => filesStore.selectedFileId, (newFileId, oldFileId) => {
+	if (typeof oldFileId === 'number' && oldFileId !== newFileId) {
+		void flushPendingRejectionSave(oldFileId)
+	}
 	if (newFileId) {
 		syncFileSignatureFlowWithPolicy()
 		syncPreserveOrderWithFile()
 		syncRememberSignatureFlowWithPolicy()
 		syncSelectedFooterTemplateSourceWithPolicy()
 		syncRememberFooterTemplateWithPolicy()
+		syncSignatureRejectionWithFile()
 		void ensureCurrentFileDetail()
 	}
 }, { immediate: true })
@@ -2135,6 +2303,22 @@ watch(footerPolicy, () => {
 	syncSelectedFooterTemplateSourceWithPolicy()
 	syncRememberFooterTemplateWithPolicy()
 })
+
+watch(
+	() => {
+		const snapshot = extractDocumentRejectionPolicySnapshot(currentFile.value as DocumentWithRejectionMetadata | null)
+		return snapshot.hasStoredEnabled ? snapshot.enabled : null
+	},
+	(storedRejectionEnabled) => {
+		const fileId = currentFile.value?.id
+		if (typeof fileId === 'number' && localRejectionChoices.has(fileId)) {
+			return
+		}
+		if (typeof storedRejectionEnabled === 'boolean') {
+			allowSignatureRejection.value = storedRejectionEnabled
+		}
+	},
+)
 
 const handleEditSigner = ((event: NextcloudEvent) => {
 	editSigner((event as CustomEvent<EditableRequestSigner>).detail)
@@ -2158,6 +2342,7 @@ onMounted(() => {
 	syncRememberSignatureFlowWithPolicy()
 	syncSelectedFooterTemplateSourceWithPolicy()
 	syncRememberFooterTemplateWithPolicy()
+	syncSignatureRejectionWithFile()
 	void ensureCurrentFileDetail()
 })
 
@@ -2165,6 +2350,7 @@ onBeforeUnmount(() => {
 	resetNotificationTracking()
 	unsubscribe('libresign:edit-signer', handleEditSigner)
 	debouncedSave.clear()
+	void flushPendingRejectionSave()
 	debouncedTabChange.clear()
 	if (stopPollingFunction.value) {
 		stopSigningProgressPolling()
@@ -2185,10 +2371,12 @@ defineExpose({
 	rememberSignatureFlow,
 	rememberFooterTemplate,
 	selectedFooterTemplateSource,
+	allowSignatureRejection,
 	showOrderDiagram,
 	showEnvelopeFilesDialog,
 	signatureFlowPolicy,
 	footerPolicy,
+	signatureRejectionPolicy,
 	debouncedSave,
 	debouncedTabChange,
 	signingProgress,
@@ -2198,12 +2386,16 @@ defineExpose({
 	signatureFlow,
 	isAdminFlowForced,
 	getSignatureFlowPayloadForSave,
+	getSignatureRejectionPayloadForSave,
+	getPolicyPayloadForSave,
+	onSignatureRejectionChange,
 	isOrderedNumeric,
 	showSigningOrderOptions,
 	showPreserveOrder,
 	showRememberSignatureFlow,
 	showFooterTemplateSelector,
 	showRememberFooterTemplate,
+	showSignatureRejectionToggle,
 	footerTemplateSourceOptions,
 	showSignatureFlowPreferenceClearedNotice,
 	showViewOrderButton,

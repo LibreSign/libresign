@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Controller;
 
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
@@ -27,6 +28,7 @@ use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\TokenService;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Policy\PolicyAuthorizationService;
 use OCA\Libresign\Service\Policy\PolicyService;
+use OCA\Libresign\Service\Policy\Provider\SignatureRejection\SignatureRejectionPolicy;
 use OCA\Libresign\Service\Policy\ValidationEffectivePolicyService;
 use OCA\Libresign\Service\RequestSignatureService;
 use OCA\Libresign\Service\SessionService;
@@ -411,6 +413,7 @@ class PageController extends AEnvironmentPageAwareController {
 		$this->initialState->provideInitialState('statusText', $file['statusText']);
 		$this->initialState->provideInitialState('signers', $file['signers']);
 		$this->initialState->provideInitialState('canSign', $file['settings']['canSign'] ?? false);
+		$this->initialState->provideInitialState('metadata', $this->buildPublicSignMetadata($this->getFileEntity()));
 		$this->initialState->provideInitialState('visibleElements', $file['visibleElements'] ?? []);
 		$this->initialState->provideInitialState('sign_request_uuid', $uuid);
 		$this->provideSignerSignatues();
@@ -741,5 +744,56 @@ class PageController extends AEnvironmentPageAwareController {
 			'signers' => [],
 			'messages' => [],
 		]);
+	}
+
+	/**
+	 * Build the minimal frozen policy snapshot metadata needed on the public signing route.
+	 *
+	 * Only exposes the signer-facing rejection rules (`rejection_enabled` and
+	 * `rejection_comment_mode`) from the frozen document snapshot (or the oldest
+	 * child document for envelopes without a top-level snapshot).
+	 *
+	 * @return array{policy_snapshot?: array<string, array<string, mixed>>}
+	 */
+	private function buildPublicSignMetadata(?FileEntity $file): array {
+		if (!$file instanceof FileEntity) {
+			return [];
+		}
+
+		$snapshot = $this->extractPublicRejectionSnapshot($file->getMetadata() ?? []);
+		$envelopeId = $file->getId();
+		if ($snapshot === [] && $file->isEnvelope() && $envelopeId !== null) {
+			$children = $this->fileMapper->getChildrenFiles($envelopeId);
+			usort($children, static fn (FileEntity $a, FileEntity $b): int => ($a->getId() ?? 0) <=> ($b->getId() ?? 0));
+			foreach ($children as $child) {
+				$snapshot = $this->extractPublicRejectionSnapshot($child->getMetadata() ?? []);
+				if ($snapshot !== []) {
+					break;
+				}
+			}
+		}
+
+		return $snapshot === [] ? [] : ['policy_snapshot' => $snapshot];
+	}
+
+	/**
+	 * @param array<string, mixed> $metadata
+	 * @return array<string, array<string, mixed>>
+	 */
+	private function extractPublicRejectionSnapshot(array $metadata): array {
+		$policySnapshot = $metadata['policy_snapshot'] ?? null;
+		if (!is_array($policySnapshot)) {
+			return [];
+		}
+
+		$result = [];
+		foreach ([SignatureRejectionPolicy::KEY_ENABLED, SignatureRejectionPolicy::KEY_COMMENT_MODE] as $key) {
+			$entry = $policySnapshot[$key] ?? null;
+			if (is_array($entry) && array_key_exists('effectiveValue', $entry)) {
+				$result[$key] = ['effectiveValue' => $entry['effectiveValue']];
+			}
+		}
+
+		return $result;
 	}
 }

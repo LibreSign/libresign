@@ -710,6 +710,174 @@ describe('useSignStore', () => {
 		})
 	})
 
+	describe('buildRejectUrl', () => {
+		it('uses /sign/uuid/{uuid}/reject when signRequestUuid is provided', () => {
+			const store = useSignStore()
+			const url = store.buildRejectUrl('abc-123-def-456', { documentId: 999 })
+
+			expect(url).toContain('/api/v1/sign/uuid/abc-123-def-456/reject')
+			expect(url).not.toContain('/sign/file_id/')
+		})
+
+		it('uses /sign/file_id/{fileId}/reject when signRequestUuid is absent', () => {
+			const store = useSignStore()
+			const url = store.buildRejectUrl(null, { documentId: 271 })
+
+			expect(url).toContain('/api/v1/sign/file_id/271/reject')
+			expect(url).not.toContain('/sign/uuid/')
+		})
+
+		it('falls back to document.id when documentId option is omitted', () => {
+			const store = useSignStore()
+			store.document = createDocument({ id: 512 })
+			const url = store.buildRejectUrl(undefined)
+
+			expect(url).toContain('/api/v1/sign/file_id/512/reject')
+		})
+	})
+
+	describe('submitRejection', () => {
+		beforeEach(() => {
+			vi.clearAllMocks()
+		})
+
+		it('posts rejection payload to uuid endpoint and returns backend response', async () => {
+			const { default: axios } = await import('@nextcloud/axios')
+			const store = useSignStore()
+			const responseData = {
+				message: 'Signature request rejected.',
+				signRequestId: 42,
+				status: FILE_STATUS.CANCELED,
+				statusText: 'Canceled',
+				rejectedAt: '2026-12-02T12:00:00+00:00',
+				workflowCanceled: true,
+			}
+			const axiosPost = vi.mocked(axios.post)
+			axiosPost.mockResolvedValue({
+				data: { ocs: { data: responseData } },
+			})
+
+			const payload = { comment: 'Wrong terms', privateComment: true }
+			const result = await store.submitRejection(payload, 'uuid-123')
+
+			expect(axiosPost).toHaveBeenCalledWith(
+				expect.stringContaining('/api/v1/sign/uuid/uuid-123/reject'),
+				payload,
+			)
+			expect(result).toEqual(responseData)
+		})
+
+		it('posts rejection payload to file_id endpoint when no uuid is provided', async () => {
+			const { default: axios } = await import('@nextcloud/axios')
+			const store = useSignStore()
+			const responseData = {
+				message: 'Signature request rejected.',
+				signRequestId: 42,
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				statusText: 'Ready to sign',
+				rejectedAt: '2026-12-02T12:00:00+00:00',
+				workflowCanceled: false,
+			}
+			const axiosPost = vi.mocked(axios.post)
+			axiosPost.mockResolvedValue({
+				data: { ocs: { data: responseData } },
+			})
+
+			const payload = { comment: '', privateComment: false }
+			const result = await store.submitRejection(payload, null, { documentId: 77 })
+
+			expect(axiosPost).toHaveBeenCalledWith(
+				expect.stringContaining('/api/v1/sign/file_id/77/reject'),
+				payload,
+			)
+			expect(result).toEqual(responseData)
+		})
+
+		it('surfaces backend error message when rejection fails with 422', async () => {
+			const { default: axios } = await import('@nextcloud/axios')
+			const store = useSignStore()
+			const axiosPost = vi.mocked(axios.post)
+			axiosPost.mockRejectedValue({
+				response: {
+					status: 422,
+					data: {
+						ocs: {
+							data: {
+								message: 'A rejection comment is required.',
+							},
+						},
+					},
+				},
+			})
+
+			await expect(store.submitRejection({ comment: '', privateComment: false }, 'uuid-123'))
+				.rejects.toMatchObject({
+					type: 'rejectError',
+					status: 422,
+					message: 'A rejection comment is required.',
+				})
+		})
+	})
+
+	describe('applyRejectionOutcome', () => {
+		it('marks document canceled and disables signing when backend reports workflowCanceled true', () => {
+			const store = useSignStore()
+			store.document = createDocument({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				statusText: 'Ready to sign',
+				signers: [
+					{ me: true, signRequestId: 10, status: 1, displayStatus: 'ready_to_sign' },
+					{ me: false, signRequestId: 11, status: 1, displayStatus: 'ready_to_sign' },
+				],
+				settings: { canSign: true },
+			})
+
+			store.applyRejectionOutcome({
+				message: 'Signature request rejected.',
+				signRequestId: 10,
+				status: 6,
+				statusText: 'Rejected',
+				workflowCanceled: true,
+			})
+
+			expect(store.document.status).toBe(FILE_STATUS.CANCELED)
+			expect(store.document.statusText).toBe('Canceled')
+			expect(store.document.settings?.canSign).toBe(false)
+			expect(store.document.canSign).toBe(false)
+			expect(store.ableToSign).toBe(false)
+			expect(store.document.signers?.[0]?.displayStatus).toBe('rejected')
+			expect(store.document.signers?.[0]?.statusText).toBe('Rejected')
+			expect(store.document.signers?.[1]?.displayStatus).toBe('ready_to_sign')
+		})
+
+		it('keeps document active while disabling current signer actions when backend reports workflowCanceled false', () => {
+			const store = useSignStore()
+			store.document = createDocument({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				statusText: 'Ready to sign',
+				signers: [
+					{ me: true, signRequestId: 10, status: 1, displayStatus: 'ready_to_sign' },
+				],
+				settings: { canSign: true },
+			})
+
+			store.applyRejectionOutcome({
+				message: 'Signature request rejected.',
+				signRequestId: 10,
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				statusText: 'Ready to sign',
+				workflowCanceled: false,
+			})
+
+			expect(store.document.status).toBe(FILE_STATUS.ABLE_TO_SIGN)
+			expect(store.document.statusText).toBe('Ready to sign')
+			expect(store.document.settings?.canSign).toBe(false)
+			expect(store.document.canSign).toBe(false)
+			expect(store.ableToSign).toBe(false)
+			expect(store.document.signers?.[0]?.displayStatus).toBe('rejected')
+		})
+	})
+
 	describe('initFromState', () => {
 		beforeEach(async () => {
 			const { loadState } = await import('@nextcloud/initial-state')
@@ -722,6 +890,12 @@ describe('useSignStore', () => {
 					status: FILE_STATUS.ABLE_TO_SIGN,
 					signers: [{ me: true }],
 					canSign: true,
+					metadata: {
+						policy_snapshot: {
+							rejection_enabled: { effectiveValue: true },
+							rejection_comment_mode: { effectiveValue: 'required' },
+						},
+					},
 				}
 				if (Object.hasOwn(values, key)) {
 					return values[key] as T
@@ -748,6 +922,12 @@ describe('useSignStore', () => {
 
 			expect(store.document!.settings).toEqual({ canSign: true })
 			expect(store.ableToSign).toBe(true)
+			expect(store.document!.metadata).toEqual({
+				policy_snapshot: {
+					rejection_enabled: { effectiveValue: true },
+					rejection_comment_mode: { effectiveValue: 'required' },
+				},
+			})
 		})
 
 		it('adds file to files store', async () => {

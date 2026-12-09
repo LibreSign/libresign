@@ -171,12 +171,13 @@ import { isCurrentUserObserver, isSigningParticipant } from '../utils/participan
 
 /**
  * @typedef {{
+ * 	fileId?: number | null
  * 	visibleElements?: RequestSignatureVisibleElementPayload[]
  * 	signers?: EditableSignerDraft[] | null
  * 	uuid?: string | null
  * 	status?: number | null
  * 	policy?: {
- * 		overrides?: Record<string, string | number | Record<string, unknown>>
+ * 		overrides?: Record<string, string | number | boolean | Record<string, unknown>>
  * 		activeContext?: { type: 'group', id: string }
  * 	}
  * }} SaveSignatureRequestOptions
@@ -1305,20 +1306,23 @@ const _filesStore = defineStore('files', () => {
 	 * @param {SaveSignatureRequestOptions} [payload]
 	 * @return {Promise<SaveSignatureRequestResponse>}
 	 */
-	async function saveOrUpdateSignatureRequest({ visibleElements = [], signers = null, uuid = null, status = 0, policy = null } = {}) {
+	async function saveOrUpdateSignatureRequest({ fileId = null, visibleElements = [], signers = null, uuid = null, status = 0, policy = null } = {}) {
 		const store = getStore()
 		const policiesStore = usePoliciesStore()
-		const currentFileKey = selectedFileId.value
-		const selectedFile = getFile()
+		const currentFileKey = fileId ?? selectedFileId.value
+		const selectedFile = fileId !== null && fileId !== undefined
+			? (files.value[fileId] || getFile())
+			: getFile()
 		const requestSigners = serializeRequestSigners(signers || selectedFile?.signers || [])
 		const requestVisibleElements = serializeVisibleElements(visibleElements)
 		const canUseSignatureFlowOverride = policiesStore.canUseRequestOverride('signature_flow')
 		const canUseFooterOverride = policiesStore.canUseRequestOverride('add_footer')
+		const canUseRejectionOverride = policiesStore.canUseRequestOverride('rejection_enabled')
 
 		const rawPolicyOverrides = policy?.overrides && typeof policy.overrides === 'object' && !Array.isArray(policy.overrides)
 			? policy.overrides
 			: {}
-		const policyOverrides = Object.fromEntries(Object.entries(rawPolicyOverrides).filter(([key]) => key !== 'signature_flow' && key !== 'add_footer'))
+		const policyOverrides = Object.fromEntries(Object.entries(rawPolicyOverrides).filter(([key]) => key !== 'signature_flow' && key !== 'add_footer' && key !== 'rejection_enabled'))
 		const requestedSignatureFlow = rawPolicyOverrides.signature_flow ?? selectedFile?.signatureFlow ?? null
 		if (canUseSignatureFlowOverride && (requestedSignatureFlow === 'none' || requestedSignatureFlow === 'parallel' || requestedSignatureFlow === 'ordered_numeric')) {
 			policyOverrides.signature_flow = requestedSignatureFlow
@@ -1326,6 +1330,10 @@ const _filesStore = defineStore('files', () => {
 		const requestedFooterPolicy = rawPolicyOverrides.add_footer
 		if (canUseFooterOverride && typeof requestedFooterPolicy === 'string' && requestedFooterPolicy.trim() !== '') {
 			policyOverrides.add_footer = requestedFooterPolicy
+		}
+		const requestedRejectionEnabled = rawPolicyOverrides.rejection_enabled
+		if (canUseRejectionOverride && typeof requestedRejectionEnabled === 'boolean') {
+			policyOverrides.rejection_enabled = requestedRejectionEnabled
 		}
 
 		const policyPayload = {
@@ -1393,10 +1401,10 @@ const _filesStore = defineStore('files', () => {
 		}
 
 		if (selectedFile.nodeType === 'envelope' && typeof selectedFile.nodeId === 'string' && responseFile.nodeId !== selectedFile.nodeId) {
-			delete apiFiles.value[selectedFileId.value]
-			clearRequestDraft(selectedFileId.value)
-			delete files.value[selectedFileId.value]
-			const index = ordered.value.indexOf(selectedFileId.value)
+			delete apiFiles.value[currentFileKey]
+			clearRequestDraft(currentFileKey)
+			delete files.value[currentFileKey]
+			const index = ordered.value.indexOf(currentFileKey)
 			if (index !== -1) {
 				ordered.value.splice(index, 1)
 			}
@@ -1407,16 +1415,18 @@ const _filesStore = defineStore('files', () => {
 		if (newFileKey !== currentFileKey) {
 			clearRequestDraft(newFileKey)
 		}
-		if (selectedFileId.value !== null && selectedFileId.value !== newFileKey) {
-			if (store.isTemporaryId(selectedFileId.value) && files.value[selectedFileId.value]) {
-				delete apiFiles.value[selectedFileId.value]
-				clearRequestDraft(selectedFileId.value)
-				delete files.value[selectedFileId.value]
-				const index = ordered.value.indexOf(selectedFileId.value)
+		if (currentFileKey !== null && currentFileKey !== newFileKey) {
+			if (store.isTemporaryId(currentFileKey) && files.value[currentFileKey]) {
+				delete apiFiles.value[currentFileKey]
+				clearRequestDraft(currentFileKey)
+				delete files.value[currentFileKey]
+				const index = ordered.value.indexOf(currentFileKey)
 				if (index !== -1) {
 					ordered.value[index] = newFileKey
 				}
-				selectedFileId.value = newFileKey
+				if (selectedFileId.value === currentFileKey) {
+					selectedFileId.value = newFileKey
+				}
 			}
 		}
 

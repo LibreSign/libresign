@@ -282,8 +282,14 @@ class FileController extends AEnvironmentAwareOCSController {
 				$this->userSession->getUser(),
 			);
 
+			$includeFrozenRejectionPolicies = $signRequest !== null
+				|| ($this->userSession->getUser() !== null && ($type === 'FileId' || (bool)$this->request->getParam('fileId')));
+
 			/** @var LibresignValidatedFileResponse $response */
-			$response = $this->validationEffectivePolicyService->appendEffectivePolicies($validatedFile);
+			$response = $this->validationEffectivePolicyService->appendEffectivePolicies(
+				$validatedFile,
+				$includeFrozenRejectionPolicies,
+			);
 
 			return new DataResponse($response, Http::STATUS_OK);
 		} catch (LibresignException $e) {

@@ -14,7 +14,8 @@ import { useFilesStore } from './files.js'
 import { useSidebarStore } from './sidebar.js'
 import { useSignMethodsStore } from './signMethods.js'
 import { useIdentificationDocumentStore } from './identificationDocument.js'
-import { FILE_STATUS } from '../constants.js'
+import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../constants.js'
+import { getStatusLabel } from '../utils/fileStatus.js'
 import { isIdDocApprovalContext } from '../utils/signRequestUuid.ts'
 
 /** @typedef {import('../types/index').SignatureMethodsRecord} SignatureMethodsRecord */
@@ -87,6 +88,8 @@ import { isIdDocApprovalContext } from '../utils/signRequestUuid.ts'
  * 	status?: number | string
  * 	statusText?: string
  * 	url?: string
+ * 	metadata?: Record<string, unknown> | null
+ * 	canSign?: boolean
  * 	signatureMethods?: SignatureMethodsRecord
  * 	settings?: SignDocumentSettings
  * 	files?: SignDocumentFile[]
@@ -185,6 +188,7 @@ export const useSignStore = defineStore('sign', () => {
 			uuid: loadState('libresign', 'uuid', null),
 			signers: loadState('libresign', 'signers', []),
 			visibleElements: loadState('libresign', 'visibleElements', []),
+			metadata: loadState('libresign', 'metadata', {}),
 			settings: { canSign: loadState('libresign', 'canSign', false) },
 		}
 
@@ -295,6 +299,111 @@ export const useSignStore = defineStore('sign', () => {
 		}
 	}
 
+	/**
+	 * Build the reject endpoint URL for either the public signer UUID flow or the authenticated file flow.
+	 *
+	 * @param {string | null | undefined} signRequestUuid
+	 * @param {{ documentId?: number | string | null }} [options]
+	 * @return {string}
+	 */
+	const buildRejectUrl = (signRequestUuid, options = {}) => {
+		const { documentId = document.value?.id } = options
+
+		if (signRequestUuid) {
+			return generateOcsUrl('/apps/libresign/api/v1/sign/uuid/{uuid}/reject', { uuid: signRequestUuid })
+		}
+
+		return generateOcsUrl('/apps/libresign/api/v1/sign/file_id/{fileId}/reject', { fileId: documentId })
+	}
+
+	/**
+	 * Submit a signature rejection to the backend.
+	 *
+	 * @param {{ comment?: string, privateComment?: boolean }} payload
+	 * @param {string | null | undefined} signRequestUuid
+	 * @param {{ documentId?: number | string | null }} [options]
+	 * @return {Promise<{ message: string, signRequestId: number, status: number, statusText: string, rejectedAt: string, workflowCanceled: boolean }>}
+	 */
+	const submitRejection = async (payload, signRequestUuid, options = {}) => {
+		const url = buildRejectUrl(signRequestUuid, options)
+		try {
+			const response = await axios.post(url, {
+				comment: typeof payload?.comment === 'string' ? payload.comment : '',
+				privateComment: Boolean(payload?.privateComment),
+			})
+			return response.data?.ocs?.data
+		} catch (error) {
+			const message = error?.response?.data?.ocs?.data?.message
+				|| error?.response?.data?.ocs?.meta?.message
+				|| error?.message
+				|| ''
+			throw {
+				type: 'rejectError',
+				status: error?.response?.status,
+				message,
+				errors: message ? [{ message }] : [],
+			}
+		}
+	}
+
+	/**
+	 * Update local signing document state strictly from the backend rejection outcome.
+	 *
+	 * @param {{ message?: string, signRequestId?: number, status?: number, statusText?: string, rejectedAt?: string, workflowCanceled?: boolean } | null | undefined} outcome
+	 */
+	const applyRejectionOutcome = (outcome) => {
+		if (!document.value || !outcome) {
+			return
+		}
+
+		const nextSignerStatus = typeof outcome.status === 'number'
+			? outcome.status
+			: SIGN_REQUEST_STATUS.REJECTED
+		const updateSigners = (signers) => {
+			if (!Array.isArray(signers)) {
+				return signers
+			}
+			return signers.map((signer) => {
+				const matches = (typeof outcome.signRequestId === 'number' && signer?.signRequestId === outcome.signRequestId)
+					|| signer?.me === true
+				if (!matches) {
+					return signer
+				}
+				return {
+					...signer,
+					status: nextSignerStatus,
+					statusText: outcome.statusText ?? signer.statusText,
+					displayStatus: 'rejected',
+				}
+			})
+		}
+
+		const nextDoc = {
+			...document.value,
+			canSign: false,
+			settings: {
+				...(document.value.settings || {}),
+				canSign: false,
+			},
+			signers: updateSigners(document.value.signers),
+		}
+
+		if (Array.isArray(document.value.files)) {
+			nextDoc.files = document.value.files.map((childFile) => ({
+				...childFile,
+				...(outcome.workflowCanceled === true ? { status: FILE_STATUS.CANCELED } : {}),
+				signers: updateSigners(childFile.signers),
+			}))
+		}
+
+		if (outcome.workflowCanceled === true) {
+			nextDoc.status = FILE_STATUS.CANCELED
+			nextDoc.statusText = getStatusLabel(FILE_STATUS.CANCELED)
+		}
+
+		document.value = nextDoc
+	}
+
 	const clearSigningErrors = () => {
 		errors.value = []
 	}
@@ -318,6 +427,9 @@ export const useSignStore = defineStore('sign', () => {
 		submitSignature,
 		buildSignUrl,
 		buildRequestCodeUrl,
+		buildRejectUrl,
+		submitRejection,
+		applyRejectionOutcome,
 		parseSignResponse,
 		parseSignError,
 		clearSigningErrors,
