@@ -136,6 +136,7 @@ OC.L10N.register(
     "Code block" : "Code blok",
     "Link" : "Link",
     "Undo" : "Ongedaan maken",
+    "Redo" : "Opnieuw uitvoeren",
     "{currentPage} of {totalPages}" : "{currentPage} van {totalPages}",
     "Duplicate" : "Duplicaat",
     "Loading …" : "Laden …",
