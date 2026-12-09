@@ -13,9 +13,11 @@ use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
+use OCA\Libresign\Service\File\SettingsLoader;
 use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
 use OCA\Libresign\Service\IdentifyMethodService;
+use OCA\Libresign\Service\Validation\IdentityDocumentValidator;
 use OCA\Libresign\Service\Validation\SignerValidator;
 use OCA\Libresign\Service\Validation\SigningRequestValidator;
 use OCP\IUser;
@@ -30,6 +32,8 @@ final class Authorization {
 		private SigningRequestValidator $signingRequestValidator,
 		private IdentifyMethodService $identificationMethods,
 		private IUserSession $userSession,
+		private IdentityDocumentValidator $identityDocuments,
+		private SettingsLoader $settings,
 	) {
 	}
 
@@ -58,6 +62,10 @@ final class Authorization {
 		$factor = $this->resolveBoundFactor($signRequestId, $signatureMethod, $identifyValue);
 		$this->assertVerifiedIdentity($currentUser, $signatureMethod, $factor, $signingToken);
 		try {
+			$this->identityDocuments->canSignWithIdentificationDocumentStatus(
+				$currentUser,
+				$this->settings->getIdentificationDocumentsStatus($currentUser, $signRequest),
+			);
 			$this->signerValidator->validateCredentials(
 				$signRequest, $signatureMethod, $factor->getEntity()->getIdentifierValue(), $signingToken,
 			);

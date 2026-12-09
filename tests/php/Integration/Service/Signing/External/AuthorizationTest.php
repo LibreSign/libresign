@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
+use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signing\External\Authorization;
@@ -41,6 +42,14 @@ final class AuthorizationTest extends AppDataTestCase {
 
 		self::assertSame($signRequest->getId(), $authorized->signRequest->getId());
 		self::assertSame('sign-request:' . $signRequest->getId(), $authorized->actorId);
+	}
+
+	public function testGuestWithoutAnApprovedIdentificationDocumentIsDenied(): void {
+		$this->getMockAppConfig()->setValueArray(Application::APP_ID, 'identification_documents', ['enabled' => true]);
+		$signRequest = $this->emailSignRequest('guest-without-document@example.org', self::SIGNING_CODE);
+
+		$this->expectException(ExternalSigningAccessDeniedException::class);
+		$this->authorization->authorize($signRequest->getUuid(), 'emailToken', 'guest-without-document@example.org', self::SIGNING_CODE);
 	}
 
 	public function testGuestWithAWrongSigningCodeIsDenied(): void {

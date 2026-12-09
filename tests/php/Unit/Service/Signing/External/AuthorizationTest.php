@@ -17,10 +17,12 @@ use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
+use OCA\Libresign\Service\File\SettingsLoader;
 use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Signing\External\Authorization;
+use OCA\Libresign\Service\Validation\IdentityDocumentValidator;
 use OCA\Libresign\Service\Validation\SignerValidator;
 use OCA\Libresign\Service\Validation\SigningRequestValidator;
 use OCA\Libresign\Tests\Unit\TestCase;
@@ -72,6 +74,7 @@ final class AuthorizationTest extends TestCase {
 		$this->authorization = new Authorization(
 			$features, $requests, $files, $this->signerValidator, $workflow,
 			$identification, $userSession,
+			$this->createMock(IdentityDocumentValidator::class), $this->createMock(SettingsLoader::class),
 		);
 		$this->bind('email', self::GUEST_EMAIL, 'emailToken', 'clickToSign');
 	}
