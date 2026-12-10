@@ -83,10 +83,9 @@ import {
 	geoIpStatusLabel,
 	geoIpStatusTone,
 	resolveGeoIpDatabaseStatus,
-	type GeoIpConfig,
-	type GeoIpDatabaseStatus,
-} from '../../helpers/geoipConfig'
-import { getGeoIpConfig, saveGeoIpConfig } from '../../services/geoip'
+} from '../../helpers/geoipConfig.ts'
+import type { GeoIpConfig, GeoIpDatabaseStatus } from '../../helpers/geoipConfig.ts'
+import { getGeoIpConfig, saveGeoIpConfig } from '../../services/geoip.ts'
 
 defineOptions({
 	name: 'GeoIpDatabase',

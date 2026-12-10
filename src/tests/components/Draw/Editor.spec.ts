@@ -8,7 +8,7 @@ import { mount } from '@vue/test-utils'
 import { getCapabilities } from '@nextcloud/capabilities'
 import SignaturePad from 'signature_pad'
 import Editor from '../../../components/Draw/Editor.vue'
-import type { TranslationFunction } from '../../test-types'
+import type { TranslationFunction } from '../../test-types.ts'
 
 type SignaturePadInstance = {
 	penColor: string

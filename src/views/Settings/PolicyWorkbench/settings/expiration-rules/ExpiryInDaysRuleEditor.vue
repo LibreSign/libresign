@@ -25,8 +25,8 @@ import { t } from '@nextcloud/l10n'
 
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import { DEFAULT_EXPIRY_IN_DAYS, normalizePositiveInt } from './model'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import { DEFAULT_EXPIRY_IN_DAYS, normalizePositiveInt } from './model.ts'
 
 defineOptions({
 	name: 'ExpiryInDaysRuleEditor',

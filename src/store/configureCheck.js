@@ -12,8 +12,8 @@ import logger from '../logger.js'
 import { loadState } from '@nextcloud/initial-state'
 import { generateOcsUrl } from '@nextcloud/router'
 
-import { usePoliciesStore } from './policies'
-import { normalizeIdentifyMethodsPolicy } from '../views/Settings/PolicyWorkbench/settings/identify-methods/model'
+import { usePoliciesStore } from './policies.ts'
+import { normalizeIdentifyMethodsPolicy } from '../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
 
 const normalizeIdentifyMethods = (value) => normalizeIdentifyMethodsPolicy(value)
 

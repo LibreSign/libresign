@@ -5,15 +5,16 @@
 
 import { expect, test } from '@playwright/test'
 
-import { login } from '../support/nc-login'
-import { configureOpenSsl, setSystemPolicy } from '../support/nc-provisioning'
-import { ensureFilesHomeInitialized, uploadFileToFilesApp, waitForFilesAction } from '../support/nc-files'
-import { getSmallValidPdfBuffer } from '../support/pdf-fixtures'
-import { useRequestSignPolicyGuard } from '../support/system-policies'
+import { login } from '../support/nc-login.ts'
+import { configureOpenSsl, setSystemPolicy } from '../support/nc-provisioning.ts'
+import { ensureFilesHomeInitialized, uploadFileToFilesApp, waitForFilesAction } from '../support/nc-files.ts'
+import { getSmallValidPdfBuffer } from '../support/pdf-fixtures.ts'
+import { useRequestSignPolicyGuard } from '../support/system-policies.ts'
+import type { Page } from '@playwright/test'
 
 useRequestSignPolicyGuard()
 
-async function enableDirectSigning(page: import('@playwright/test').Page) {
+async function enableDirectSigning(page: Page) {
 	await login(page.request, 'admin', 'admin')
 	await configureOpenSsl(page.request, 'LibreSign E2E', { C: 'BR', O: 'LibreSign' })
 	await setSystemPolicy(page.request, 'identify_methods', JSON.stringify({
@@ -26,7 +27,7 @@ async function enableDirectSigning(page: import('@playwright/test').Page) {
 	expect(reset.ok()).toBe(true)
 }
 
-async function confirmSigningAndDownload(page: import('@playwright/test').Page, filename: string, remember = false) {
+async function confirmSigningAndDownload(page: Page, filename: string, remember = false) {
 	const dialog = page.getByRole('dialog', { name: 'Sign PDF now' })
 	await expect(dialog).toBeVisible()
 	await expect(dialog).toContainText('No visible signature field will be added.')
@@ -44,7 +45,7 @@ async function confirmSigningAndDownload(page: import('@playwright/test').Page, 
 	await expect(dialog).toHaveCount(0)
 }
 
-async function pickPdfFromRequestMenu(page: import('@playwright/test').Page, filename: string) {
+async function pickPdfFromRequestMenu(page: Page, filename: string) {
 	const menu = page.locator('.files-list__header').getByRole('button', { name: 'Request', exact: true })
 	await menu.click()
 	const chooserPromise = page.waitForEvent('filechooser')

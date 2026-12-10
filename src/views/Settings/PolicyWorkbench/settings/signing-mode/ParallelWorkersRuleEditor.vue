@@ -23,8 +23,8 @@ import { ref, watch } from 'vue'
 import { t } from '@nextcloud/l10n'
 
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import { resolveParallelWorkers } from './model'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import { resolveParallelWorkers } from './model.ts'
 
 defineOptions({
 	name: 'ParallelWorkersRuleEditor',

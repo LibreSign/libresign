@@ -14,8 +14,8 @@ import {
 	resetWorkbenchHarness,
 	saveGroupPolicyCompound,
 	saveSystemPolicyCompound,
-} from '../workbenchTestUtils'
-import { createRealPolicyWorkbenchState } from '../../../../../../views/Settings/PolicyWorkbench/useRealPolicyWorkbench'
+} from '../workbenchTestUtils.ts'
+import { createRealPolicyWorkbenchState } from '../../../../../../views/Settings/PolicyWorkbench/useRealPolicyWorkbench.ts'
 
 const PARENT_KEY = 'rejection_enabled'
 const HELPER_KEYS = [

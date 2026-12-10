@@ -52,8 +52,8 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcColorPicker from '@nextcloud/vue/components/NcColorPicker'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 
-import { DEFAULT_DRAW_INK_COLOR, resolveDrawInkColor } from '../../../../../helpers/drawInkColor'
-import { usePoliciesStore } from '../../../../../store/policies'
+import { DEFAULT_DRAW_INK_COLOR, resolveDrawInkColor } from '../../../../../helpers/drawInkColor.ts'
+import { usePoliciesStore } from '../../../../../store/policies.ts'
 
 defineOptions({ name: 'DrawInkColorSettings' })
 

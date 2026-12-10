@@ -11,7 +11,7 @@ import type { Pinia } from 'pinia'
 import Signers from '../../../components/Signers/Signers.vue'
 import { useFilesStore } from '../../../store/files.js'
 import { PARTICIPANT_ROLE } from '../../../utils/participantRole.ts'
-import type { SignatureFlowValue } from '../../../types/index'
+import type { SignatureFlowValue } from '../../../types/index.ts'
 
 type FilesStore = ReturnType<typeof useFilesStore>
 type StoreFile = FilesStore['getFile'] extends (...args: any[]) => infer TResult ? TResult : never

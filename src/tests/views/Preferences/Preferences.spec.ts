@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, nextTick } from 'vue'
 
-import type { EffectivePolicyState, SignatureFlowMode } from '../../../types/index'
+import type { EffectivePolicyState, SignatureFlowMode } from '../../../types/index.ts'
 import { createL10nMock } from '../../testHelpers/l10n.js'
 
 const fetchEffectivePoliciesMock = vi.fn()

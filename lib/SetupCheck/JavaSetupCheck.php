@@ -114,7 +114,7 @@ class JavaSetupCheck implements ISetupCheck {
 			|| !str_starts_with($javaVersion, 'openjdk version "' . $expectedVersion . '" ')) {
 			return SetupResult::error(
 				// TRANSLATORS Warning shown in Nextcloud administration overview when the installed Java version does not match the required one. First %s is found; second %s is expected.
-				$this->l10n->t('Invalid java version. Found: %s expected: %s', [$runtimeVersion ?: $javaVersion, InstallService::JAVA_URL_PATH_NAME]),
+				$this->l10n->t('Invalid java version. Found: %1$s expected: %2$s', [$runtimeVersion ?: $javaVersion, InstallService::JAVA_URL_PATH_NAME]),
 				// TRANSLATORS Tip under a Nextcloud administration overview error. Instructs the administrator to install Java for LibreSign via occ.
 				$this->l10n->t('Run occ libresign:install --java')
 			);

@@ -6,8 +6,9 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
+import type * as signerTimestampModule from '../../../components/validation/SignerTimestamp.vue'
 
-type SignerTimestampComponent = typeof import('../../../components/validation/SignerTimestamp.vue').default
+type SignerTimestampComponent = typeof signerTimestampModule.default
 
 type SignerTimestampData = {
 	genTime?: string

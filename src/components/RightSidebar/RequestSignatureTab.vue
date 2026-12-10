@@ -600,46 +600,49 @@ import {
 	isObserverParticipant,
 	isSigningParticipant,
 	PARTICIPANT_ROLE,
-	type ParticipantRole,
 } from '../../utils/participantRole.ts'
+import type { ParticipantRole } from '../../utils/participantRole.ts'
 import { getSigningRouteUuid, getValidationRouteUuid, mergeSignDocumentForRoute } from '../../utils/signRequestUuid.ts'
 import { openDocument } from '../../utils/viewer.js'
-import router from '../../router/router'
+import router from '../../router/router.ts'
 import { useFilesStore } from '../../store/files.js'
 import { canIncludeCurrentAccount } from '../../services/selfSigning.ts'
-import { usePoliciesStore } from '../../store/policies'
+import { usePoliciesStore } from '../../store/policies.ts'
 import { useSidebarStore } from '../../store/sidebar.js'
 import { useSignStore } from '../../store/sign.js'
 import { useUserConfigStore } from '../../store/userconfig.js'
-import { startLongPolling } from '../../services/longPolling'
-import { newNotificationRequestId, submitAndWatchNotification, type NotificationStatus } from '../../services/notificationDeliveryStatus'
+import { startLongPolling } from '../../services/longPolling.ts'
+import { newNotificationRequestId, submitAndWatchNotification } from '../../services/notificationDeliveryStatus.ts'
+import type { NotificationStatus } from '../../services/notificationDeliveryStatus.ts'
 import {
 	getSignersWithoutVisibleSignatureElements,
 	getVisibleElementsFromDocument,
-	type DocumentLike,
-} from '../../services/visibleElementsService'
+} from '../../services/visibleElementsService.ts'
+import type { DocumentLike } from '../../services/visibleElementsService.ts'
 import { useSigningOrder } from '../../composables/useSigningOrder.js'
 import logger from '../../logger.js'
 import {
 	normalizeIdentifyMethodsPolicy,
-	type IdentifyMethodPolicyEntry,
-} from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model'
+} from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
+import type { IdentifyMethodPolicyEntry } from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
 import {
 	buildFooterTemplateSourceOptions,
 	resolveFooterPolicyPayloadForRequest,
-	type FooterTemplateSource,
-	type FooterTemplateSourceOption,
-} from '../../views/Settings/PolicyWorkbench/settings/signature-footer/model'
+} from '../../views/Settings/PolicyWorkbench/settings/signature-footer/model.ts'
+import type {
+	FooterTemplateSource,
+	FooterTemplateSourceOption,
+} from '../../views/Settings/PolicyWorkbench/settings/signature-footer/model.ts'
 import {
 	resolveSignatureFlowMode,
 	resolveSignatureFlowPayloadForRequest,
-	type SignatureFlowMode,
-} from '../../views/Settings/PolicyWorkbench/settings/signature-flow/model'
-import type { components, operations } from '../../types/openapi/openapi'
+} from '../../views/Settings/PolicyWorkbench/settings/signature-flow/model.ts'
+import type { SignatureFlowMode } from '../../views/Settings/PolicyWorkbench/settings/signature-flow/model.ts'
+import type { components, operations } from '../../types/openapi/openapi.ts'
 import type {
 	IdentifyMethodRecord,
 	LibresignCapabilities as RequestSignatureTabCapabilities,
-} from '../../types/index'
+} from '../../types/index.ts'
 
 type FilesStoreContract = ReturnType<typeof useFilesStore>
 type EditableRequestFile = ReturnType<FilesStoreContract['getEditableFile']>

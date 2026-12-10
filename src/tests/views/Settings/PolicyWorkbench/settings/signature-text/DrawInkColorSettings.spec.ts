@@ -15,7 +15,7 @@ const saveSystemPolicy = vi.fn()
 const fetchSystemPolicy = vi.fn()
 const policy = ref({ effectiveValue: '#000000', sourceScope: 'system' })
 const serverPolicy = ref({ effectiveValue: '#000000', sourceScope: 'system' })
-vi.mock('../../../../../../store/policies', () => ({
+vi.mock('../../../../../../store/policies.ts', () => ({
 	usePoliciesStore: () => ({
 		getPolicy: () => policy.value,
 		saveSystemPolicy,

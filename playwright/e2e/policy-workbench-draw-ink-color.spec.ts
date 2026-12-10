@@ -5,11 +5,11 @@
 
 import { randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench'
-import { login } from '../support/nc-login'
-import { deleteGroup, deleteUser, ensureGroupExists, ensureSubadminOfGroup, ensureUserExists, ensureUserInGroup } from '../support/nc-provisioning'
-import { createAuthenticatedRequestContext, getEffectivePolicy, getSystemPolicySnapshot, policyRequest, restoreSystemPolicySnapshot, setSystemPolicyEntry } from '../support/policy-api'
-import { waitForPolicyWorkbenchIdle } from '../support/policy-workbench-rules'
+import { ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench.ts'
+import { login } from '../support/nc-login.ts'
+import { deleteGroup, deleteUser, ensureGroupExists, ensureSubadminOfGroup, ensureUserExists, ensureUserInGroup } from '../support/nc-provisioning.ts'
+import { createAuthenticatedRequestContext, getEffectivePolicy, getSystemPolicySnapshot, policyRequest, restoreSystemPolicySnapshot, setSystemPolicyEntry } from '../support/policy-api.ts'
+import { waitForPolicyWorkbenchIdle } from '../support/policy-workbench-rules.ts'
 
 const adminUser = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
 const adminPassword = process.env.NEXTCLOUD_ADMIN_PASSWORD ?? 'admin'

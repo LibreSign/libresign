@@ -106,9 +106,9 @@ import { computed, ref, watch } from 'vue'
 import { t } from '@nextcloud/l10n'
 
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { SigningModeValue, WorkerTypeValue } from './model'
-import { getDefaultWorkerConfig, normalizeSigningExecutionSettings, resolveParallelWorkers } from './model'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { SigningModeValue, WorkerTypeValue } from './model.ts'
+import { getDefaultWorkerConfig, normalizeSigningExecutionSettings, resolveParallelWorkers } from './model.ts'
 
 defineOptions({
 	name: 'SigningModeRuleEditor',

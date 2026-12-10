@@ -7,9 +7,9 @@ import { t } from '@nextcloud/l10n'
 
 import DefaultUserFolderRuleEditor from './DefaultUserFolderRuleEditor.vue'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
-import { DEFAULT_USER_FOLDER, normalizeDefaultUserFolder } from './model'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
+import { DEFAULT_USER_FOLDER, normalizeDefaultUserFolder } from './model.ts'
 
 export const defaultUserFolderRealDefinition: RealPolicySettingDefinition = {
 	key: 'default_user_folder',

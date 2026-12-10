@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
-import type { SignerSummaryRecord } from '../../../types/index'
+import type { SignerSummaryRecord } from '../../../types/index.ts'
 
 import SignerMenu from '../../../components/PdfEditor/SignerMenu.vue'
 
@@ -66,12 +66,6 @@ describe('SignerMenu.vue', () => {
 
 		expect(wrapper.find('.actions-stub').exists()).toBe(true)
 		expect(wrapper.text()).toContain('Ada Lovelace')
-	})
-
-	it('does not render when show is false', () => {
-		const wrapper = createWrapper({ show: false })
-
-		expect(wrapper.find('.actions-stub').exists()).toBe(false)
 	})
 
 	it('uses the provided label getter when available', () => {

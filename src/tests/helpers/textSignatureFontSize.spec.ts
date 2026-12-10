@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { resolveTextSignatureLayout } from '../../helpers/textSignatureFontSize'
+import { resolveTextSignatureLayout } from '../../helpers/textSignatureFontSize.ts'
 
 const measureText = (text: string, size: number) => ({
 	actualBoundingBoxLeft: size * 0.1,
