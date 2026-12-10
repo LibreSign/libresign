@@ -19,7 +19,6 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\File as NextcloudFile;
 use Psr\Log\LoggerInterface;
 
-/** Best-effort side effects, never executed before the signing transaction commits. */
 final class PublicationEvents implements PublicationNotifications {
 	public function __construct(
 		private FileStatusService $fileStatuses,
@@ -41,7 +40,6 @@ final class PublicationEvents implements PublicationNotifications {
 		int $previousStatus,
 		array $activated,
 	): void {
-		// A failure of one channel must not suppress all other channels.
 		$steps = [
 			'file-status-cache' => fn () => $this->fileStatuses->onQueuedJobCommitted($file),
 			'signer-cache' => fn () => $this->signRequests->invalidateEntityCache($request),
@@ -61,13 +59,11 @@ final class PublicationEvents implements PublicationNotifications {
 			try {
 				$action();
 			} catch (\Throwable $e) {
-				// Exceptions may contain signer tokens or remote credentials.
 				try {
-					$this->logger->error('CSC post-commit action failed', [
+					$this->logger->error('Publication follow-up action failed', [
 						'step' => $step, 'exceptionClass' => $e::class, 'signRequestId' => $request->getId(),
 					]);
 				} catch (\Throwable) {
-					// A logging failure must not prevent the remaining notifications.
 				}
 			}
 		}

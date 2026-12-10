@@ -103,6 +103,12 @@ final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		}
 	}
 
+	private function artifactCleanup(): \OCA\Libresign\Service\Signing\External\PublicationArtifactCleanup {
+		return new \OCA\Libresign\Service\Signing\External\PublicationArtifactCleanup($this->db, $this->sessions,
+			Server::get(\OCA\Libresign\Db\FileMapper::class), Server::get(\OCA\Libresign\Db\SignRequestMapper::class),
+			Server::get(\OCP\Files\IRootFolder::class), Server::get(\OCP\IUserManager::class), Server::get(\OCP\IUserSession::class));
+	}
+
 	private function integration(): ExternalIntegrationRecord {
 		$record = $this->integrations->create('csc', 'Synthetic CSC', ['serviceUrl' => 'https://example.invalid'], []);
 		$this->createdIntegrations[] = $record->id;
@@ -900,7 +906,7 @@ PHP);
 		self::assertNotNull($before['operationId']);
 		self::assertSame(['id', 'signRequestId', 'integrationId', 'revision', 'status', 'operationId', 'attemptStatus', 'artifact', 'artifactRemoved'], array_keys($before));
 		$this->enabled = false;
-		$command = new \OCA\Libresign\Command\Signing\ReconcileExternal($this->sessions);
+		$command = new \OCA\Libresign\Command\Signing\ReconcileExternal($this->sessions, $this->artifactCleanup());
 		self::assertFalse($command->getDefinition()->hasOption('writers-stopped'));
 		$tester = new \Symfony\Component\Console\Tester\CommandTester($command);
 		self::assertSame(0, $tester->execute(['--integration' => $integration->id]));
@@ -1424,7 +1430,7 @@ PHP);
 	}
 
 	public function testMalformedIntegrationFilterIsAUsageError(): void {
-		$tester = new \Symfony\Component\Console\Tester\CommandTester(new \OCA\Libresign\Command\Signing\ReconcileExternal($this->sessions));
+		$tester = new \Symfony\Component\Console\Tester\CommandTester(new \OCA\Libresign\Command\Signing\ReconcileExternal($this->sessions, $this->artifactCleanup()));
 
 		self::assertSame(\Symfony\Component\Console\Command\Command::INVALID, $tester->execute(['--integration' => 'ABC']));
 	}
@@ -1527,7 +1533,7 @@ PHP);
 	/** @param array<string, string> $input */
 	#[DataProvider('reconcileCommandUsageErrors')]
 	public function testReconcileCommandRefusesInvalidUsage(array $input, int $exitCode): void {
-		$tester = new \Symfony\Component\Console\Tester\CommandTester(new \OCA\Libresign\Command\Signing\ReconcileExternal($this->sessions));
+		$tester = new \Symfony\Component\Console\Tester\CommandTester(new \OCA\Libresign\Command\Signing\ReconcileExternal($this->sessions, $this->artifactCleanup()));
 
 		self::assertSame($exitCode, $tester->execute($input));
 	}
@@ -1537,7 +1543,7 @@ PHP);
 		$row = $this->advance($this->claim($row), SessionState::UNCERTAIN);
 		$this->moveExpiryToThePast((string)$row['id']);
 		$before = $this->sessions->inspectForOperator((string)$row['id']);
-		$tester = new \Symfony\Component\Console\Tester\CommandTester(new \OCA\Libresign\Command\Signing\ReconcileExternal($this->sessions));
+		$tester = new \Symfony\Component\Console\Tester\CommandTester(new \OCA\Libresign\Command\Signing\ReconcileExternal($this->sessions, $this->artifactCleanup()));
 
 		self::assertSame(\Symfony\Component\Console\Command\Command::INVALID, $tester->execute(['session' => (string)$row['id'], '--abandon' => '0']));
 		self::assertSame($before, $this->sessions->inspectForOperator((string)$row['id']));

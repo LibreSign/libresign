@@ -12,7 +12,6 @@ use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\SignRequest;
 use OCP\Files\File as NextcloudFile;
 
-/** Execute non-transactional follow-up actions only after commit succeeds. */
 interface PublicationNotifications {
 	/** @param list<SignRequest> $activated */
 	public function dispatch(

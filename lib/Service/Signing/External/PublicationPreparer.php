@@ -8,65 +8,83 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
+use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\FileMapper;
-use OCA\Libresign\Service\Signing\SyntheticCscSigningOperation;
+use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
+use OCA\Libresign\Service\Signature\Exception\ExternalSigningException;
+use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
+use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\SignerException;
 
-/** Assemble a validated publication from server-owned state and an immutable PDF. */
 final class PublicationPreparer implements PublicationPreparation {
 	public function __construct(
 		private SessionStore $sessions,
-		private SyntheticCscSigningOperation $signing,
 		private FileMapper $files,
 		private DocumentSource $documents,
 		private ImmutableArtifactStore $artifacts,
+		private ExternalPdfSigningService $pdfSigning,
+		private ExternalIntegrationStore $integrations,
+		private PublicationEligibility $eligibility,
 	) {
 	}
 
-	/**
-	 * Reconcile a previously submitted signature without calling signHash.
-	 * Authorization and certificate binding must be verified by the caller.
-	 */
 	#[\Override]
 	public function prepare(
-		AuthorizedRequest $authorized,
+		FileEntity $file,
+		SignRequest $signRequest,
+		string $actorId,
 		string $sessionId,
 		#[\SensitiveParameter] string $expectedCertificatePem,
 	): PublicationContext {
-		$request = $authorized->signRequest;
-		$requestId = $request->getId();
-		$fileId = $authorized->file->getId();
+		$requestId = $signRequest->getId();
+		$fileId = $file->getId();
 		if ($requestId === null || $requestId < 1 || $fileId === null || $fileId < 1
-			|| $request->getFileId() !== $fileId) {
-			throw new \DomainException('CSC signing request context is invalid');
+			|| $signRequest->getFileId() !== $fileId) {
+			throw new \DomainException('Signing request context is invalid');
 		}
-		$session = $this->sessions->getForSignRequest($sessionId, $requestId, $authorized->actorId);
+		$session = $this->sessions->getForSignRequest($sessionId, $requestId, $actorId);
 		if ($session['status'] !== SessionState::COMPLETING->value) {
-			throw new \DomainException('CSC signature has not reserved publication');
+			throw new \DomainException('Publication has not been reserved');
+		}
+		$current = $this->files->getById($fileId);
+		$this->eligibility->assertOpen($current);
+		$document = $this->documents->get($current);
+		if ($document->revision !== $session['documentRevision']
+			|| !hash_equals((string)$session['documentSha256'], hash('sha256', $document->pdf))) {
+			throw new ExternalSigningPublicationClosedException('Source document changed after signing');
+		}
+		$prepared = $this->sessions->preparedForCompletion($sessionId, $actorId,
+			$document->revision, $document->pdf, $expectedCertificatePem);
+		$signature = $this->sessions->readSignature($sessionId, $actorId);
+		try {
+			$signedPdf = $this->pdfSigning->complete($prepared, $signature, $document->pdf, $expectedCertificatePem);
+		} catch (ExternalSigningException|SignerException $exception) {
+			throw new ExternalSigningPublicationClosedException('Returned signature failed validation', 0, $exception);
+		}
+		$this->assertUnchanged($document);
+		$integration = $this->integrations->findRetainedReference((string)$session['integrationId']);
+		if ($integration === null) {
+			throw new \DomainException('External signing integration reference is unavailable');
 		}
 
-		// Resolve the source exclusively from current LibreSign storage. Never
-		// accept a source PDF, document revision or resulting PDF from the UI.
-		$file = $this->files->getById($fileId);
-		$document = $this->documents->get($file);
-		$validatedPdf = $this->signing->reconstructForReconciliation(
-			$sessionId, $requestId, $authorized->actorId,
-			$document->revision, $document->pdf, $expectedCertificatePem,
-		);
-		$document->assertUnchanged();
-		$hash = hash('sha256', $validatedPdf);
 		$revision = (int)$session['revision'];
-		$output = $this->artifacts->ensure($document->node, $sessionId, $fileId, $requestId, $validatedPdf, $hash,
-			$this->sessions->publicationArtifact($sessionId, $authorized->actorId),
-			function (PublicationArtifact $artifact) use ($sessionId, $authorized, &$revision): void {
-				$recorded = $this->sessions->recordPublicationArtifact($sessionId, $authorized->actorId, $revision, $artifact);
-				$revision = (int)$recorded['revision'];
+		$output = $this->artifacts->ensure($document->node, $fileId, $requestId, $signedPdf,
+			$this->sessions->publicationArtifact($sessionId, $actorId),
+			function (PublicationArtifact $artifact) use ($sessionId, $actorId, &$revision): void {
+				$revision = (int)$this->sessions->recordPublicationArtifact($sessionId, $actorId, $revision, $artifact)['revision'];
 			});
-		$document->assertUnchanged();
+		$this->assertUnchanged($document);
 
-		$context = new PublicationContext(
-			$authorized, $revision, $file, $document,
-			$output, $hash, $expectedCertificatePem, $sessionId,
-		);
-		return $context;
+		return new PublicationContext($current, $signRequest, $actorId, $sessionId, $revision, $document,
+			$output, hash('sha256', $signedPdf), $expectedCertificatePem, $integration->driverId);
+	}
+
+	private function assertUnchanged(DocumentRevision $document): void {
+		try {
+			$document->assertUnchanged();
+		} catch (\DomainException $exception) {
+			throw new ExternalSigningPublicationClosedException($exception->getMessage(), 0, $exception);
+		}
 	}
 }

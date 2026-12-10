@@ -8,10 +8,14 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
-/** Prepare a validated, immutable CSC publication without a database commit. */
+use OCA\Libresign\Db\File as FileEntity;
+use OCA\Libresign\Db\SignRequest;
+
 interface PublicationPreparation {
 	public function prepare(
-		AuthorizedRequest $authorized,
+		FileEntity $file,
+		SignRequest $signRequest,
+		string $actorId,
 		string $sessionId,
 		#[\SensitiveParameter] string $expectedCertificatePem,
 	): PublicationContext;

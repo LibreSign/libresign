@@ -1,0 +1,589 @@
+<?php
+
+declare(strict_types=1);
+/**
+ * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
+
+use OCA\Libresign\Command\Signing\ReconcileExternal;
+use OCA\Libresign\Db\File as FileEntity;
+use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Db\IdDocs;
+use OCA\Libresign\Db\IdDocsMapper;
+use OCA\Libresign\Db\NotificationDeliveryMapper;
+use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Enum\SignRequestStatus;
+use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
+use OCA\Libresign\Handler\DocMdpHandler;
+use OCA\Libresign\Service\ExperimentalFeaturesService;
+use OCA\Libresign\Service\File\SigningWorkflowStatusResolver;
+use OCA\Libresign\Service\FileStatusService;
+use OCA\Libresign\Service\IdDoc\IdDocApprovalGuard;
+use OCA\Libresign\Service\SequentialSigningService;
+use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
+use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
+use OCA\Libresign\Service\Signing\External\DocumentRevision;
+use OCA\Libresign\Service\Signing\External\DocumentSource;
+use OCA\Libresign\Service\Signing\External\ImmutableArtifactStore;
+use OCA\Libresign\Service\Signing\External\Publication;
+use OCA\Libresign\Service\Signing\External\PublicationArtifactCleanup;
+use OCA\Libresign\Service\Signing\External\PublicationCommitter;
+use OCA\Libresign\Service\Signing\External\PublicationContext;
+use OCA\Libresign\Service\Signing\External\PublicationEligibility;
+use OCA\Libresign\Service\Signing\External\PublicationNotifications;
+use OCA\Libresign\Service\Signing\External\PublicationPreparer;
+use OCA\Libresign\Service\Signing\External\PublicationTransaction;
+use OCA\Libresign\Service\Signing\External\SessionState;
+use OCA\Libresign\Service\Signing\External\SessionStore;
+use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
+use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\PdfContentDto;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureActorDto;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureMetadataDto;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureProfile;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateDto;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningContextDto;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningOptionsDto;
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\Files\File;
+use OCP\Files\Folder;
+use OCP\Files\IRootFolder;
+use OCP\IDBConnection;
+use OCP\IUserManager;
+use OCP\IUserSession;
+use OCP\L10N\IFactory;
+use OCP\Security\ICrypto;
+use OCP\Server;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\Console\Tester\CommandTester;
+
+/** @group DB */
+final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
+	private const DIGEST_INFO_SHA256 = '3031300d060960864801650304020105000420';
+
+	private IDBConnection $db;
+	private ExternalIntegrationStore $integrations;
+	private SessionStore $sessions;
+	private ExternalPdfSigningService $pdfSigning;
+	private PdfSignatureValidationService $signatureValidation;
+	private bool $enabled = true;
+	/** @var list<string> */
+	private array $createdSessions = [];
+	/** @var list<string> */
+	private array $createdIntegrations = [];
+	private string $certificate;
+	private \OpenSSLAsymmetricKey $key;
+	private Folder $folder;
+	private File $source;
+	private FileEntity $file;
+	private SignRequest $request;
+	private string $actor;
+	private PublicationNotifications $notifications;
+
+	#[\Override]
+	public function setUp(): void {
+		parent::setUp();
+		$this->db = Server::get(IDBConnection::class);
+		$this->integrations = Server::get(ExternalIntegrationStore::class);
+		$features = $this->createMock(ExperimentalFeaturesService::class);
+		$features->method('isEnabled')->willReturnCallback(fn (): bool => $this->enabled);
+		$this->sessions = new SessionStore($this->db, Server::get(ICrypto::class), $features, $this->integrations);
+		$l10n = Server::get(IFactory::class)->get('libresign');
+		$this->signatureValidation = new PdfSignatureValidationService(
+			$this->getMockAppConfigWithReset(), $l10n, Server::get(LoggerInterface::class));
+		$this->pdfSigning = new ExternalPdfSigningService($this->signatureValidation, new DocMdpHandler($l10n));
+		[$this->certificate, $this->key] = $this->signer();
+		$this->notifications = new class() implements PublicationNotifications {
+			/** @var list<array{int, ?int}> */
+			public array $dispatched = [];
+
+			#[\Override]
+			public function dispatch(FileEntity $file, SignRequest $request, File $output, int $previousStatus, array $activated): void {
+				$qb = Server::get(IDBConnection::class)->getQueryBuilder();
+				$status = $qb->select('status')->from('libresign_sign_request')
+					->where($qb->expr()->eq('id', $qb->createNamedParameter((int)$request->getId(), IQueryBuilder::PARAM_INT)))
+					->executeQuery()->fetchOne();
+				$this->dispatched[] = [(int)$status, $output->getId()];
+			}
+		};
+		$this->persistRequest();
+	}
+
+	#[\Override]
+	public function tearDown(): void {
+		try {
+			foreach ($this->createdSessions as $id) {
+				foreach (['libresign_ext_sign_private', 'libresign_ext_sign_audit', 'libresign_ext_sign_attempt'] as $table) {
+					$qb = $this->db->getQueryBuilder();
+					$qb->delete($table)->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))->executeStatement();
+				}
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete('libresign_ext_sign_session')
+					->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))->executeStatement();
+			}
+			foreach ($this->createdIntegrations as $id) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete('libresign_signing_integration')
+					->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))->executeStatement();
+			}
+		} finally {
+			parent::tearDown();
+		}
+	}
+
+	/** @return array{string, \OpenSSLAsymmetricKey} */
+	private function signer(): array {
+		$key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
+		self::assertInstanceOf(\OpenSSLAsymmetricKey::class, $key);
+		$config = tempnam(sys_get_temp_dir(), 'ls-publication-cert-');
+		self::assertIsString($config);
+		try {
+			file_put_contents($config, "[req]\ndistinguished_name = dn\n[dn]\n[v3_signer]\nbasicConstraints = critical,CA:FALSE\nkeyUsage = critical,digitalSignature,nonRepudiation\nsubjectKeyIdentifier = hash\n");
+			$csr = openssl_csr_new(['commonName' => 'Synthetic external signer'], $key);
+			self::assertNotFalse($csr);
+			$certificate = openssl_csr_sign($csr, null, $key, 1, [
+				'config' => $config, 'x509_extensions' => 'v3_signer', 'digest_alg' => 'sha256',
+			]);
+			self::assertNotFalse($certificate);
+			self::assertTrue(openssl_x509_export($certificate, $pem));
+			return [$pem, $key];
+		} finally {
+			@unlink($config);
+		}
+	}
+
+	private function pdf(): string {
+		$pdf = file_get_contents(dirname(__DIR__, 4) . '/fixtures/pdfs/small_valid.pdf');
+		self::assertIsString($pdf);
+		return $pdf;
+	}
+
+	private function persistRequest(): void {
+		$user = $this->createAccount('publication-owner-' . bin2hex(random_bytes(5)), 'discard-after-test');
+		$this->folder = Server::get(IRootFolder::class)->getUserFolder($user->getUID())->newFolder('contracts');
+		$this->source = $this->folder->newFile('contract.pdf', $this->pdf());
+		$file = new FileEntity();
+		$file->setUuid(bin2hex(random_bytes(16)));
+		$file->setName($this->source->getName());
+		$file->setNodeId($this->source->getId());
+		$file->setUserId($user->getUID());
+		$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
+		$file->setCreatedAt(new \DateTime('now', new \DateTimeZone('UTC')));
+		$this->file = Server::get(FileMapper::class)->insert($file);
+		$request = new SignRequest();
+		$request->setUuid(bin2hex(random_bytes(16)));
+		$request->setFileId($this->file->getId());
+		$request->setStatusEnum(SignRequestStatus::ABLE_TO_SIGN);
+		$request->setDisplayName('Synthetic external signer');
+		$request->setCreatedAt(new \DateTime('now', new \DateTimeZone('UTC')));
+		$this->request = Server::get(SignRequestMapper::class)->insert($request);
+		$this->actor = 'sign-request:' . $this->request->getId();
+	}
+
+	private function integration(): ExternalIntegrationRecord {
+		$record = $this->integrations->create('csc', 'Synthetic provider', ['serviceUrl' => 'https://example.invalid'], []);
+		$this->createdIntegrations[] = $record->id;
+		return $this->integrations->setEnabled($record->id, $record->revision, true);
+	}
+
+	private function context(string $pdf): SigningContextDto {
+		return new SigningContextDto(new PdfContentDto($pdf), new SigningOptionsDto(
+			metadata: new SignatureMetadataDto(actor: new SignatureActorDto(name: 'Synthetic external signer')),
+			signatureProfile: SignatureProfile::PdfBasic, useDefaultAppearance: false,
+		), new SigningCertificateDto($this->certificate));
+	}
+
+	/** @return array<string, int|string> */
+	private function completingSession(?\OpenSSLAsymmetricKey $signingKey = null): array {
+		$pdf = $this->source->getContent();
+		$etag = DocumentRevision::freshEntry($this->source)->getEtag();
+		$prepared = $this->pdfSigning->prepare($this->context($pdf));
+		$session = $this->sessions->create($this->actor, $this->request->getId(), 'publication-attempt',
+			$this->integration(), 'synthetic-credential', $this->certificate, $etag, $pdf, $prepared,
+			new \DateTimeImmutable('+1 hour'));
+		$this->createdSessions[] = (string)$session['id'];
+		$session = $this->sessions->advance((string)$session['id'], $this->actor, (int)$session['revision'],
+			SessionState::READY_TO_SIGN, $etag, $pdf, $this->certificate);
+		$reservation = $this->sessions->claimSigning((string)$session['id'], $this->actor, (int)$session['revision'],
+			$etag, $pdf, $this->certificate);
+		self::assertTrue(openssl_private_encrypt(hex2bin(self::DIGEST_INFO_SHA256) . $prepared->upstream->payload->input(),
+			$signature, $signingKey ?? $this->key, OPENSSL_PKCS1_PADDING));
+		$this->sessions->recordReservedSignature($reservation, $signature);
+		$received = $this->sessions->get((string)$session['id'], $this->actor);
+		return $this->sessions->reservePublication((string)$session['id'], $this->actor, (int)$received['revision'],
+			$etag, $pdf, $this->certificate);
+	}
+
+	private function preparer(): PublicationPreparer {
+		return new PublicationPreparer($this->sessions, Server::get(FileMapper::class),
+			Server::get(DocumentSource::class), Server::get(ImmutableArtifactStore::class),
+			$this->pdfSigning, $this->integrations, Server::get(PublicationEligibility::class));
+	}
+
+	private function committer(): PublicationCommitter {
+		return new PublicationCommitter($this->db, $this->sessions, Server::get(FileMapper::class),
+			Server::get(SignRequestMapper::class), Server::get(FileStatusService::class),
+			Server::get(SigningWorkflowStatusResolver::class), Server::get(SequentialSigningService::class),
+			Server::get(NotificationDeliveryMapper::class), Server::get(PublicationEligibility::class),
+			Server::get(IdDocApprovalGuard::class), Server::get(LoggerInterface::class));
+	}
+
+	private function cleanup(): PublicationArtifactCleanup {
+		return new PublicationArtifactCleanup($this->db, $this->sessions, Server::get(FileMapper::class),
+			Server::get(SignRequestMapper::class), Server::get(IRootFolder::class),
+			Server::get(IUserManager::class), Server::get(IUserSession::class));
+	}
+
+	private function publication(?PublicationTransaction $transaction = null): Publication {
+		return new Publication($this->preparer(), $transaction ?? $this->committer(),
+			$this->notifications, $this->cleanup(), $this->sessions,
+			Server::get(LoggerInterface::class));
+	}
+
+	/** @return list<string> */
+	private function names(): array {
+		$names = array_map(static fn ($node): string => $node->getName(), $this->folder->getDirectoryListing());
+		sort($names);
+		return $names;
+	}
+
+	private function storedRequest(): SignRequest {
+		Server::get(SignRequestMapper::class)->invalidateEntityCache($this->request);
+		return Server::get(SignRequestMapper::class)->getById($this->request->getId());
+	}
+
+	private function storedFile(): FileEntity {
+		Server::get(FileMapper::class)->invalidateEntityCache($this->file);
+		return Server::get(FileMapper::class)->getById($this->file->getId());
+	}
+
+	private function assertNothingWasPublished(): void {
+		self::assertSame([], $this->notifications->dispatched);
+		self::assertSame(SignRequestStatus::ABLE_TO_SIGN, $this->storedRequest()->getStatusEnum());
+		self::assertNull($this->storedRequest()->getSignedHash());
+		self::assertNull($this->storedFile()->getSignedNodeId());
+		self::assertSame(['contract.pdf'], $this->names());
+	}
+
+	public function testTheApplicationContainerBuildsThePublication(): void {
+		self::assertInstanceOf(Publication::class, Server::get(Publication::class));
+	}
+
+	public function testTheSignedPdfIsPublishedIntoTheSigningRequestExactlyOnce(): void {
+		$session = $this->completingSession();
+		$original = $this->source->getContent();
+
+		$published = $this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+
+		self::assertSame('completed', $published['status']);
+		self::assertSame('completed', $this->sessions->get((string)$session['id'], $this->actor)['status']);
+		$stored = $this->storedRequest();
+		self::assertSame(SignRequestStatus::SIGNED, $stored->getStatusEnum());
+		self::assertSame($published['signedHash'], $stored->getSignedHash());
+		self::assertSame($published['signedNodeId'], $this->storedFile()->getSignedNodeId());
+		self::assertSame(FileStatus::SIGNED->value, $this->storedFile()->getStatus());
+		self::assertSame($original, $this->source->getContent());
+		$output = $this->folder->getFirstNodeById($published['signedNodeId']);
+		self::assertInstanceOf(File::class, $output);
+		self::assertSame($published['signedHash'], hash('sha256', $output->getContent()));
+		$validations = $this->signatureValidation->validateFromString($output->getContent());
+		self::assertCount(1, $validations);
+		self::assertTrue($validations[0]['signatureValidation']['isValid']);
+		self::assertSame([[SignRequestStatus::SIGNED->value, $published['signedNodeId']]], $this->notifications->dispatched);
+
+		try {
+			$this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+			self::fail('A completed publication must not publish again');
+		} catch (\DomainException $exception) {
+			self::assertStringContainsString('has not been reserved', $exception->getMessage());
+		}
+		self::assertCount(2, $this->names());
+	}
+
+	public function testTheSignerCertificateIsStoredLikeTheNativeSigningFlow(): void {
+		$session = $this->completingSession();
+
+		$this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+
+		$parsed = openssl_x509_parse($this->certificate);
+		self::assertIsArray($parsed);
+		$metadata = $this->storedRequest()->getMetadata();
+		self::assertEquals([
+			'serialNumber' => $parsed['serialNumber'],
+			'serialNumberHex' => $parsed['serialNumberHex'],
+			'hash' => $parsed['hash'],
+			'subject' => $parsed['subject'],
+		], $metadata['certificate_info']);
+		self::assertEquals(['sessionId' => (string)$session['id'], 'driver' => 'csc'], $metadata['external_signing']);
+	}
+
+	public function testAChangedSourceClosesThePublicationWithoutPublishing(): void {
+		$session = $this->completingSession();
+		$this->source->putContent($this->pdf() . "\n% changed after signing");
+
+		try {
+			$this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+			self::fail('A changed document must never be published as signed');
+		} catch (ExternalSigningPublicationClosedException) {
+		}
+
+		self::assertSame('failed', $this->sessions->get((string)$session['id'], $this->actor)['status']);
+		self::assertSame(SignRequestStatus::ABLE_TO_SIGN, $this->storedRequest()->getStatusEnum());
+		self::assertNull($this->storedFile()->getSignedNodeId());
+	}
+
+	public function testASignatureThatFailsValidationClosesThePublicationWithoutPublishing(): void {
+		[, $otherKey] = $this->signer();
+		$session = $this->completingSession($otherKey);
+
+		try {
+			$this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+			self::fail('An invalid signature must never be published');
+		} catch (ExternalSigningPublicationClosedException) {
+		}
+
+		self::assertSame('failed', $this->sessions->get((string)$session['id'], $this->actor)['status']);
+		$this->assertNothingWasPublished();
+	}
+
+	/** @return array<string, array{\Closure(self): void}> */
+	public static function closedRequests(): array {
+		return [
+			'canceled document' => [static function (self $test): void {
+				$test->setFileStatus(FileStatus::CANCELED);
+			}],
+			'deleted document' => [static function (self $test): void {
+				$test->setFileStatus(FileStatus::DELETED);
+			}],
+			'document inside an envelope' => [static function (self $test): void {
+				$test->placeInsideAnEnvelope();
+			}],
+			'rejected identification document' => [static function (self $test): void {
+				$test->rejectAsIdentificationDocument();
+			}],
+		];
+	}
+
+	public function setFileStatus(FileStatus $status): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('libresign_file')
+			->set('status', $qb->createNamedParameter($status->value, IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($this->file->getId(), IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+		Server::get(FileMapper::class)->invalidateEntityCache($this->file);
+	}
+
+	public function placeInsideAnEnvelope(): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('libresign_file')
+			->set('parent_file_id', $qb->createNamedParameter($this->file->getId(), IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($this->file->getId(), IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+		Server::get(FileMapper::class)->invalidateEntityCache($this->file);
+	}
+
+	public function rejectAsIdentificationDocument(): void {
+		$document = new IdDocs();
+		$document->setFileId($this->file->getId());
+		$document->setSignRequestId($this->request->getId());
+		$document->setFileType('IDENTIFICATION');
+		$document->setRejectedAt(new \DateTime('now', new \DateTimeZone('UTC')));
+		$document->setRejectedBy('approver');
+		Server::get(IdDocsMapper::class)->insert($document);
+	}
+
+	/** @param \Closure(self): void $close */
+	#[\PHPUnit\Framework\Attributes\DataProvider('closedRequests')]
+	public function testARequestThatCanNoLongerBeSignedIsNeverPublished(\Closure $close): void {
+		$session = $this->completingSession();
+		$close($this);
+
+		try {
+			$this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+			self::fail('A closed request must never be published');
+		} catch (ExternalSigningPublicationClosedException) {
+		}
+
+		self::assertSame('failed', $this->sessions->get((string)$session['id'], $this->actor)['status']);
+		self::assertNull($this->sessions->inspectForOperator((string)$session['id'])['artifact']);
+		self::assertSame(SignRequestStatus::ABLE_TO_SIGN, $this->storedRequest()->getStatusEnum());
+		self::assertNull($this->storedFile()->getSignedNodeId());
+		self::assertSame(['contract.pdf'], $this->names());
+	}
+
+	public function testAStaleNativeSigningReservationIsClearedWhenPublishing(): void {
+		$session = $this->completingSession();
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('libresign_file')
+			->set('metadata', $qb->createNamedParameter(json_encode(['id_doc_approval_previous_status' => FileStatus::ABLE_TO_SIGN->value])))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($this->file->getId(), IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+		Server::get(FileMapper::class)->invalidateEntityCache($this->file);
+
+		$this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+
+		self::assertArrayNotHasKey('id_doc_approval_previous_status', $this->storedFile()->getMetadata() ?? []);
+	}
+
+	public function testARequestSignedElsewhereClosesThePublicationAndRemovesItsFile(): void {
+		$session = $this->completingSession();
+		$transaction = new class($this->committer(), $this->db, $this->request->getId()) implements PublicationTransaction {
+			public function __construct(
+				private PublicationTransaction $inner,
+				private IDBConnection $db,
+				private int $requestId,
+			) {
+			}
+
+			#[\Override]
+			public function commit(PublicationContext $context): array {
+				$qb = $this->db->getQueryBuilder();
+				$qb->update('libresign_sign_request')
+					->set('status', $qb->createNamedParameter(SignRequestStatus::SIGNED->value, IQueryBuilder::PARAM_INT))
+					->where($qb->expr()->eq('id', $qb->createNamedParameter($this->requestId, IQueryBuilder::PARAM_INT)))
+					->executeStatement();
+				return $this->inner->commit($context);
+			}
+		};
+
+		try {
+			$this->publication($transaction)->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+			self::fail('A request completed elsewhere must not be published again');
+		} catch (ExternalSigningPublicationClosedException) {
+		}
+
+		$state = $this->sessions->inspectForOperator((string)$session['id']);
+		self::assertSame('failed', $state['status']);
+		self::assertNotNull($state['artifact']);
+		self::assertTrue($state['artifactRemoved']);
+		self::assertSame(['contract.pdf'], $this->names());
+		self::assertNull($this->storedFile()->getSignedNodeId());
+	}
+
+	public function testARolledBackPublicationRemovesItsFileAndARetryPublishesTheSameBytes(): void {
+		$session = $this->completingSession();
+		$transaction = new class($this->committer(), $this->enabled) implements PublicationTransaction {
+			public function __construct(
+				private PublicationTransaction $inner,
+				private bool &$enabled,
+			) {
+			}
+
+			#[\Override]
+			public function commit(PublicationContext $context): array {
+				$this->enabled = false;
+				try {
+					return $this->inner->commit($context);
+				} finally {
+					$this->enabled = true;
+				}
+			}
+		};
+
+		try {
+			$this->publication($transaction)->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+			self::fail('The publication transaction should have been rolled back');
+		} catch (\DomainException $exception) {
+			self::assertSame('External signing is not enabled', $exception->getMessage());
+		}
+
+		$journal = $this->sessions->publicationArtifact((string)$session['id'], $this->actor);
+		self::assertNotNull($journal);
+		self::assertSame('completing', $this->sessions->get((string)$session['id'], $this->actor)['status']);
+		self::assertSame(['contract.pdf'], $this->names());
+		$this->assertNothingWasPublished();
+
+		$published = $this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+
+		self::assertSame($journal->sha256, $published['signedHash']);
+		self::assertSame($journal->name, $this->folder->getFirstNodeById($published['signedNodeId'])?->getName());
+	}
+
+	public function testACommitNeverReferencesAFileRemovedAfterItWasPrepared(): void {
+		$session = $this->completingSession();
+		$context = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+
+		self::assertSame('removed', $this->cleanup()->discard((string)$session['id']));
+		try {
+			$this->committer()->commit($context);
+			self::fail('A removed file must not be published');
+		} catch (\RuntimeException) {
+		}
+
+		$this->assertNothingWasPublished();
+		self::assertSame('completing', $this->sessions->get((string)$session['id'], $this->actor)['status']);
+	}
+
+	public function testACompletedPublicationKeepsItsFile(): void {
+		$session = $this->completingSession();
+		$published = $this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+
+		self::assertSame('preserved', $this->cleanup()->discard((string)$session['id']));
+
+		self::assertInstanceOf(File::class, $this->folder->getFirstNodeById($published['signedNodeId']));
+	}
+
+	private function expire(string $sessionId): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('libresign_ext_sign_session')
+			->set('expires_at', $qb->createNamedParameter(new \DateTime('-1 minute', new \DateTimeZone('UTC')), IQueryBuilder::PARAM_DATETIME_MUTABLE))
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($sessionId)))
+			->executeStatement();
+	}
+
+	/** @return array<string, array{string, bool}> */
+	public static function orphans(): array {
+		return [
+			'unchanged orphan' => ['unchanged', true],
+			'orphan changed by a user' => ['modified', false],
+			'orphan referenced by another document' => ['referenced', false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('orphans')]
+	public function testTheOperatorRemovesOnlyAnUnchangedUnreferencedOrphan(string $change, bool $removed): void {
+		$session = $this->completingSession();
+		$context = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+		$orphan = $context->output;
+		if ($change === 'modified') {
+			$orphan->putContent('changed by a user');
+		} elseif ($change === 'referenced') {
+			$other = new FileEntity();
+			$other->setUuid(bin2hex(random_bytes(16)));
+			$other->setName('other.pdf');
+			$other->setNodeId($orphan->getId());
+			$other->setUserId($this->file->getUserId());
+			$other->setStatus(FileStatus::ABLE_TO_SIGN->value);
+			$other->setCreatedAt(new \DateTime('now', new \DateTimeZone('UTC')));
+			Server::get(FileMapper::class)->insert($other);
+		}
+		$this->expire((string)$session['id']);
+		$revision = $this->sessions->inspectForOperator((string)$session['id'])['revision'];
+		$command = new CommandTester(new ReconcileExternal($this->sessions, $this->cleanup()));
+
+		self::assertSame(0, $command->execute(['session' => (string)$session['id'], '--abandon' => (string)$revision]));
+
+		$state = $this->sessions->inspectForOperator((string)$session['id']);
+		self::assertSame('failed', $state['status']);
+		self::assertSame($removed, $state['artifactRemoved']);
+		self::assertSame(!$removed, $this->folder->nodeExists($orphan->getName()));
+		$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $this->storedRequest()->getStatusEnum());
+	}
+
+	public function testTheOperatorCanRetryTheRemovalOfAFailedPublication(): void {
+		$session = $this->completingSession();
+		$context = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+		$failed = $this->sessions->failPublication((string)$session['id'], $this->actor, $context->sessionRevision);
+		$command = new CommandTester(new ReconcileExternal($this->sessions, $this->cleanup()));
+
+		self::assertSame(0, $command->execute(['session' => (string)$session['id'], '--abandon' => (string)$failed['revision']]));
+
+		self::assertTrue($this->sessions->inspectForOperator((string)$session['id'])['artifactRemoved']);
+		self::assertSame(['contract.pdf'], $this->names());
+	}
+}

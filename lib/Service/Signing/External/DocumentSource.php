@@ -14,7 +14,6 @@ use OCA\Libresign\Service\FolderService;
 use OCP\Files\File as NextcloudFile;
 use OCP\Lock\ILockingProvider;
 
-/** Read the authoritative current PDF revision from LibreSign-owned storage. */
 final class DocumentSource {
 	private const MAX_INPUT_BYTES = 25 * 1024 * 1024;
 
@@ -25,14 +24,6 @@ final class DocumentSource {
 	}
 
 	public function get(LibreSignFile $file): DocumentRevision {
-		return $this->read($file, false);
-	}
-
-	public function forPreparation(LibreSignFile $file): DocumentRevision {
-		return $this->read($file, true);
-	}
-
-	private function read(LibreSignFile $file, bool $preparing): DocumentRevision {
 		$sourceNodeId = $file->getSignedNodeId() ?: $file->getNodeId();
 		if ($sourceNodeId === null || $sourceNodeId < 1) {
 			throw new \DomainException('Authoritative source PDF is unavailable');
@@ -45,16 +36,10 @@ final class DocumentSource {
 		$node->lock(ILockingProvider::LOCK_SHARED);
 		try {
 			$entry = DocumentRevision::freshEntry($node);
-			if ($preparing) {
-				PreparedStateCodec::assertSourceSize($entry->getSize());
-			}
 			if ($entry->getSize() > self::MAX_INPUT_BYTES) {
 				throw new \DomainException('Authoritative PDF source or revision is invalid');
 			}
 			$pdf = $node->getContent();
-			if ($preparing) {
-				PreparedStateCodec::assertSourceSize(strlen($pdf));
-			}
 			$revision = $entry->getEtag();
 			if ($revision === '' || strlen($revision) > 128 || strlen($pdf) > self::MAX_INPUT_BYTES
 				|| !str_starts_with($pdf, '%PDF-')

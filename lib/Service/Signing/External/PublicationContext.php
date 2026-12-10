@@ -9,19 +9,21 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Signing\External;
 
 use OCA\Libresign\Db\File as FileEntity;
+use OCA\Libresign\Db\SignRequest;
 use OCP\Files\File as NextcloudFile;
 
-/** Validated PDF revision and immutable artifact handed to the database committer. */
 final readonly class PublicationContext {
 	public function __construct(
-		public AuthorizedRequest $authorized,
-		public int $sessionRevision,
 		public FileEntity $file,
+		public SignRequest $signRequest,
+		public string $actorId,
+		public string $sessionId,
+		public int $sessionRevision,
 		public DocumentRevision $document,
 		public NextcloudFile $output,
 		public string $signedHash,
 		#[\SensitiveParameter] public string $certificatePem,
-		public string $sessionId,
+		public string $driverId,
 	) {
 	}
 }

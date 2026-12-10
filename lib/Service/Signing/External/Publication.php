@@ -8,37 +8,43 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
-/**
- * Publish an already validated CSC signature with a single database commit.
- *
- * No signing operation is submitted here. Failed database work leaves the
- * immutable document available for safe recovery, while notifications run
- * only after the transaction commits.
- */
+use OCA\Libresign\Db\File as FileEntity;
+use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
+use OCA\Libresign\Exception\ExternalSigningPublicationRolledBackException;
+use Psr\Log\LoggerInterface;
+
 final class Publication {
 	public function __construct(
 		private PublicationPreparation $preparer,
 		private PublicationTransaction $committer,
 		private PublicationNotifications $events,
-		private SessionLock $lock,
+		private PublicationArtifactCleanup $cleanup,
+		private SessionStore $sessions,
+		private LoggerInterface $logger,
 	) {
 	}
 
 	/** @return array{status:string,sessionId:string,signedNodeId:int,signedHash:string,session:array<string,int|string>} */
 	public function publish(
-		AuthorizedRequest $authorized,
+		FileEntity $file,
+		SignRequest $signRequest,
+		string $actorId,
 		string $sessionId,
 		#[\SensitiveParameter] string $expectedCertificatePem,
 	): array {
-		return $this->lock->run($sessionId, fn (): array => $this->publishLocked($authorized, $sessionId, $expectedCertificatePem));
-	}
-
-	/** @return array{status:string,sessionId:string,signedNodeId:int,signedHash:string,session:array<string,int|string>} */
-	private function publishLocked(AuthorizedRequest $authorized, string $sessionId, #[\SensitiveParameter] string $expectedCertificatePem): array {
-		$context = $this->preparer->prepare($authorized, $sessionId, $expectedCertificatePem);
-		$committed = $this->committer->commit($context);
+		try {
+			$context = $this->preparer->prepare($file, $signRequest, $actorId, $sessionId, $expectedCertificatePem);
+			$committed = $this->committer->commit($context);
+		} catch (ExternalSigningPublicationClosedException $exception) {
+			$this->close($sessionId, $actorId);
+			throw $exception;
+		} catch (ExternalSigningPublicationRolledBackException $exception) {
+			$this->removeArtifact($sessionId);
+			throw $exception->getPrevious() ?? $exception;
+		}
 		$this->events->dispatch(
-			$committed['file'], $authorized->signRequest, $context->output,
+			$committed['file'], $signRequest, $context->output,
 			$committed['previousStatus'], $committed['activated'],
 		);
 		return [
@@ -48,5 +54,30 @@ final class Publication {
 			'signedHash' => $context->signedHash,
 			'session' => $committed['session'],
 		];
+	}
+
+	private function close(string $sessionId, string $actorId): void {
+		try {
+			$session = $this->sessions->get($sessionId, $actorId);
+			if ($session['status'] === SessionState::COMPLETING->value) {
+				$this->sessions->failPublication($sessionId, $actorId, (int)$session['revision']);
+			}
+		} catch (\Throwable $exception) {
+			$this->logger->warning('A publication that can no longer finish could not be closed', [
+				'sessionId' => $sessionId, 'exceptionClass' => $exception::class,
+			]);
+			return;
+		}
+		$this->removeArtifact($sessionId);
+	}
+
+	private function removeArtifact(string $sessionId): void {
+		try {
+			$this->cleanup->discard($sessionId);
+		} catch (\Throwable $exception) {
+			$this->logger->warning('Publication artifact could not be removed', [
+				'sessionId' => $sessionId, 'exceptionClass' => $exception::class,
+			]);
+		}
 	}
 }

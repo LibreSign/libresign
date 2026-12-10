@@ -52,7 +52,7 @@ final class PublicationEventsTest extends TestCase {
 			->dispatch($file, $request, $output, 1, []);
 		self::assertCount(2, $contexts);
 		foreach ($contexts as [$message, $context]) {
-			self::assertSame('CSC post-commit action failed', $message);
+			self::assertSame('Publication follow-up action failed', $message);
 			self::assertStringNotContainsString('private-secret', json_encode($context, JSON_THROW_ON_ERROR));
 			self::assertArrayNotHasKey('exception', $context);
 			self::assertArrayHasKey('exceptionClass', $context);

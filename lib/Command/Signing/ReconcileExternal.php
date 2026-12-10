@@ -8,6 +8,9 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Command\Signing;
 
+use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
+use OCA\Libresign\Service\Signing\External\PublicationArtifactCleanup;
+use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -19,6 +22,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 final class ReconcileExternal extends Command {
 	public function __construct(
 		private SessionStore $sessions,
+		private PublicationArtifactCleanup $artifacts,
 	) {
 		parent::__construct();
 	}
@@ -34,7 +38,9 @@ final class ReconcileExternal extends Command {
 			->setHelp(
 				"Read-only unless --abandon=REVISION is supplied. First try normal signer recovery.\n"
 				. "Abandonment is irreversible: it does not establish whether the remote provider signed.\n"
-				. 'The submission ledger, exclusive request slot and encrypted signing evidence are retained.'
+				. "The submission ledger, exclusive request slot and encrypted signing evidence are retained.\n"
+				. 'An unpublished signed PDF left by the session is removed when it is unchanged and no document uses it;'
+				. ' run again with the new revision on a failed session to retry that removal.'
 			);
 	}
 
@@ -75,6 +81,7 @@ final class ReconcileExternal extends Command {
 				['Status' => $state['status']],
 				['Local operation' => $state['operationId'] ?? '-'],
 				['Attempt status' => $state['attemptStatus'] ?? '-'],
+				['Unpublished signed PDF' => $state['artifact'] === null ? '-' : ($state['artifactRemoved'] ? 'removed' : $state['artifact']->name)],
 			);
 			$abandon = $input->getOption('abandon');
 			if ($abandon === null) {
@@ -86,8 +93,20 @@ final class ReconcileExternal extends Command {
 				$io->error('--abandon requires the inspected positive revision');
 				return self::INVALID;
 			}
-			$this->sessions->abandonForOperator($id, $revision);
-			$io->success('Session closed without authorizing a new submission.');
+			if ($state['status'] === SessionState::FAILED->value && $state['artifact'] !== null && !$state['artifactRemoved']) {
+				if ($revision !== $state['revision']) {
+					throw new ExternalSigningRevisionConflictException('Signing session changed concurrently');
+				}
+			} else {
+				$this->sessions->abandonForOperator($id, $revision);
+				$io->success('Session closed without authorizing a new submission.');
+			}
+			$removal = $this->artifacts->discard($id);
+			if ($removal === 'preserved') {
+				$io->warning('The unpublished signed PDF was changed, moved or is used by a document; it was kept.');
+			} elseif ($removal === 'removed') {
+				$io->success('The unpublished signed PDF was removed.');
+			}
 			return self::SUCCESS;
 		} catch (\InvalidArgumentException $exception) {
 			$io->error($exception->getMessage());

@@ -15,25 +15,20 @@ use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\NotificationDeliveryMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
-use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\SignRequestStatus;
+use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
+use OCA\Libresign\Exception\ExternalSigningPublicationRolledBackException;
 use OCA\Libresign\Service\File\SigningWorkflowStatusResolver;
 use OCA\Libresign\Service\FileStatusService;
+use OCA\Libresign\Service\IdDoc\IdDocApprovalGuard;
 use OCA\Libresign\Service\SequentialSigningService;
-use OCP\AppFramework\Db\TTransactional;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\File as NextcloudFile;
 use OCP\IDBConnection;
 use OCP\Lock\ILockingProvider;
 use Psr\Log\LoggerInterface;
 
-/**
- * Commit the signed request, document pointer, next-signer state and durable
- * CSC session completion in one database transaction.
- */
 final class PublicationCommitter implements PublicationTransaction {
-	use TTransactional;
-
 	public function __construct(
 		private IDBConnection $db,
 		private SessionStore $sessions,
@@ -43,6 +38,8 @@ final class PublicationCommitter implements PublicationTransaction {
 		private SigningWorkflowStatusResolver $statusResolver,
 		private SequentialSigningService $sequential,
 		private NotificationDeliveryMapper $notificationDeliveries,
+		private PublicationEligibility $eligibility,
+		private IdDocApprovalGuard $identificationDocuments,
 		private LoggerInterface $logger,
 	) {
 	}
@@ -54,36 +51,8 @@ final class PublicationCommitter implements PublicationTransaction {
 		try {
 			$context->output->lock(ILockingProvider::LOCK_SHARED);
 			try {
-				// Never expose an uncommitted SIGNED state through a cached request entity.
-				$signedRequest = clone $context->authorized->signRequest;
-				$committed = $this->atomic(function () use ($context, $signedRequest): array {
-					$request = $signedRequest;
-					$requestId = (int)$request->getId();
-					$fileId = (int)$context->file->getId();
-					$locked = $this->files->getByIdForUpdate($fileId);
-					$previousStatus = $locked->getStatus();
-					$this->assertCurrentSource($locked, $context);
-					$signers = $this->signRequests->getByFileIdForUpdate($fileId);
-					$now = new DateTime('now', new DateTimeZone('UTC'));
-					$this->claimSignRequest($requestId, $fileId, $context->signedHash, $now);
-					$this->storeSignerCertificate($requestId, $context->certificatePem, $context->sessionId);
-					$request->setSigned($now);
-					$request->setSignedHash($context->signedHash);
-					$request->setStatusEnum(SignRequestStatus::SIGNED);
-					$activated = $this->advanceSigners($locked, $request, $context, $signers);
-					$session = $this->sessions->markCompleted(
-						$context->sessionId, $context->authorized->actorId,
-						$context->sessionRevision, $context->document->revision,
-						$context->document->pdf, $context->certificatePem,
-					);
-					return [
-						'file' => $locked,
-						'activated' => $activated,
-						'previousStatus' => $previousStatus,
-						'signedAt' => $now,
-						'session' => $session,
-					];
-				}, $this->db);
+				$signedRequest = clone $context->signRequest;
+				$committed = $this->transaction(fn (): array => $this->publish($context, $signedRequest));
 			} finally {
 				$this->releaseSharedLock($context->output, 'output');
 			}
@@ -91,7 +60,7 @@ final class PublicationCommitter implements PublicationTransaction {
 			$this->releaseSharedLock($context->document->node, 'source');
 		}
 
-		$request = $context->authorized->signRequest;
+		$request = $context->signRequest;
 		$request->setSigned($committed['signedAt']);
 		$request->setSignedHash($context->signedHash);
 		$request->setStatusEnum(SignRequestStatus::SIGNED);
@@ -99,32 +68,81 @@ final class PublicationCommitter implements PublicationTransaction {
 		return $committed;
 	}
 
+	/**
+	 * @template T
+	 * @param callable(): T $operation
+	 * @return T
+	 */
+	private function transaction(callable $operation): mixed {
+		$this->db->beginTransaction();
+		try {
+			$result = $operation();
+		} catch (\Throwable $exception) {
+			$this->db->rollBack();
+			if ($exception instanceof ExternalSigningPublicationClosedException) {
+				throw $exception;
+			}
+			throw new ExternalSigningPublicationRolledBackException($exception);
+		}
+		$this->db->commit();
+		return $result;
+	}
+
+	/** @return array{file:FileEntity,activated:list<SignRequest>,previousStatus:int,signedAt:DateTime,session:array<string,int|string>} */
+	private function publish(PublicationContext $context, SignRequest $request): array {
+		$requestId = (int)$request->getId();
+		$fileId = (int)$context->file->getId();
+		$locked = $this->files->getByIdForUpdate($fileId);
+		$previousStatus = $locked->getStatus();
+		$this->eligibility->assertOpen($locked);
+		$this->assertCurrentSource($locked, $context);
+		$signers = $this->signRequests->getByFileIdForUpdate($fileId);
+		$now = new DateTime('now', new DateTimeZone('UTC'));
+		$this->claimSignRequest($requestId, $fileId, $context->signedHash, $now);
+		$this->storeSignerCertificate($requestId, $context);
+		$request->setSigned($now);
+		$request->setSignedHash($context->signedHash);
+		$request->setStatusEnum(SignRequestStatus::SIGNED);
+		$activated = $this->advanceSigners($locked, $request, $context, $signers);
+		$session = $this->sessions->markCompleted(
+			$context->sessionId, $context->actorId, $context->sessionRevision,
+			$context->document->revision, $context->document->pdf, $context->certificatePem,
+		);
+		return [
+			'file' => $locked,
+			'activated' => $activated,
+			'previousStatus' => $previousStatus,
+			'signedAt' => $now,
+			'session' => $session,
+		];
+	}
+
 	private function releaseSharedLock(NextcloudFile $node, string $role): void {
 		try {
 			$node->unlock(ILockingProvider::LOCK_SHARED);
-		} catch (\Throwable $e) {
-			// Both releases must be attempted independently and cleanup
-			// must not change the already committed database outcome.
+		} catch (\Throwable $exception) {
 			try {
-				$this->logger->error('CSC publication lock release failed', [
-					'role' => $role, 'exceptionClass' => $e::class,
+				$this->logger->error('Publication lock release failed', [
+					'role' => $role, 'exceptionClass' => $exception::class,
 				]);
 			} catch (\Throwable) {
-				// Logging is best effort, too.
 			}
 		}
 	}
 
 	private function assertCurrentSource(FileEntity $locked, PublicationContext $context): void {
 		if ($locked->getSignedNodeId() !== $context->file->getSignedNodeId()
-			|| $locked->getStatus() === FileStatus::SIGNED->value
 			|| $locked->getNodeId() !== $context->file->getNodeId()) {
-			throw new \DomainException('Document revision or workflow changed during publication');
+			throw new ExternalSigningPublicationClosedException('Document revision changed during publication');
 		}
-		$context->document->assertUnchanged();
+		try {
+			$context->document->assertUnchanged();
+		} catch (\DomainException $exception) {
+			throw new ExternalSigningPublicationClosedException($exception->getMessage(), 0, $exception);
+		}
 		DocumentRevision::freshEntry($context->output);
 		if (!hash_equals($context->signedHash, hash('sha256', $context->output->getContent()))) {
-			throw new \DomainException('Signed PDF changed during CSC publication');
+			throw new \DomainException('Signed PDF changed during publication');
 		}
 	}
 
@@ -141,7 +159,7 @@ final class PublicationCommitter implements PublicationTransaction {
 			->andWhere($qb->expr()->isNull('signed_hash'))
 			->executeStatement();
 		if ($claimed !== 1) {
-			throw new \DomainException('Signing request already completed or changed concurrently');
+			throw new ExternalSigningPublicationClosedException('Signing request already completed or changed concurrently');
 		}
 	}
 
@@ -162,17 +180,17 @@ final class PublicationCommitter implements PublicationTransaction {
 		if ($newStatus !== null) {
 			$locked->setStatus($newStatus->value);
 		}
+		$this->identificationDocuments->clearCompletedReservation($locked);
 		$this->fileStatuses->updateForQueuedJob($locked);
 		$this->notificationDeliveries->cancelPendingInvitations((int)$request->getId());
 		$this->sequential->setFile($locked);
-		return $this->sequential->activateNextOrder($fileId, $request->getSigningOrder(), true);
+		return $this->sequential->activateNextOrder($fileId, $request->getSigningOrder());
 	}
 
-	/** Keep concurrent signer metadata; do not overwrite the request's JSON snapshot. */
-	private function storeSignerCertificate(int $requestId, string $pem, string $sessionId): void {
-		$certificate = @openssl_x509_parse($pem);
+	private function storeSignerCertificate(int $requestId, PublicationContext $context): void {
+		$certificate = openssl_x509_parse($context->certificatePem);
 		if (!is_array($certificate)) {
-			throw new \DomainException('Invalid CSC signing certificate');
+			throw new \DomainException('Invalid external signing certificate');
 		}
 		$qb = $this->db->getQueryBuilder();
 		$raw = $qb->select('metadata')->from('libresign_sign_request')
@@ -182,12 +200,13 @@ final class PublicationCommitter implements PublicationTransaction {
 		if (!is_array($metadata) || (array_is_list($metadata) && $metadata !== [])) {
 			throw new \DomainException('Malformed signer metadata');
 		}
-		$metadata['certificate_info'] = [
-			'serialNumberHex' => $certificate['serialNumberHex'] ?? '',
-			'subject' => $certificate['subject'] ?? [],
-			'hash' => openssl_x509_fingerprint($pem, 'sha256'),
-		];
-		$metadata['external_signing'] = ['sessionId' => $sessionId, 'driver' => 'csc-v1', 'laboratory' => true];
+		$metadata['certificate_info'] = [];
+		foreach (['serialNumber', 'serialNumberHex', 'hash', 'subject'] as $field) {
+			if (isset($certificate[$field])) {
+				$metadata['certificate_info'][$field] = $certificate[$field];
+			}
+		}
+		$metadata['external_signing'] = ['sessionId' => $context->sessionId, 'driver' => $context->driverId];
 		$qb = $this->db->getQueryBuilder();
 		$qb->update('libresign_sign_request')
 			->set('metadata', $qb->createNamedParameter(json_encode($metadata, JSON_THROW_ON_ERROR)))
