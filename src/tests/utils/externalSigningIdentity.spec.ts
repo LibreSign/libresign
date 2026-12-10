@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { externalVerificationMethod, isSupportedExternalIdentity } from '../../utils/externalSigningIdentity'
+import { externalVerificationMethod, isSupportedExternalIdentity } from '../../utils/externalSigningIdentity.ts'
 
 describe('external signing identity choices', () => {
 	it.each([
