@@ -58,9 +58,6 @@ class EnvelopeService {
 		}
 	}
 
-	/**
-	 * @param array $policyData
-	 */
 	public function createEnvelope(
 		string $name,
 		string $userId,
@@ -151,9 +148,6 @@ class EnvelopeService {
 		return $this->appConfig->getValueInt(Application::APP_ID, 'envelope_max_files', 50);
 	}
 
-	/**
-	 * @param array $policyData
-	 */
 	private function storeObserverProfilePolicySnapshot(FileEntity $envelope, array $policyData): void {
 		$user = ($policyData['userManager'] ?? null) instanceof IUser ? $policyData['userManager'] : null;
 		$requestOverrides = [];
@@ -181,7 +175,6 @@ class EnvelopeService {
 	}
 
 	/**
-	 * @param array $policyData
 	 * @return array{type: string, id: string}|null
 	 */
 	private function extractPolicyActiveContext(array $policyData): ?array {

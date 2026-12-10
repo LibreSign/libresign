@@ -82,7 +82,6 @@ interface IEngineHandler {
 	 * Scope certificate validation policy resolution to a specific user.
 	 *
 	 * @param string|null $userId User identifier used to resolve validation policies
-	 * @return self
 	 */
 	public function setPolicyUserIdForValidation(?string $userId): self;
 

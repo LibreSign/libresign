@@ -456,7 +456,6 @@ class IdDocsMapper extends QBMapper {
 	}
 
 	/**
-	 * @param array $files
 	 * @param SignRequest[] $signers
 	 */
 	private function assocFileToSignRequestAndFormat(array $files, array $signers): array {
