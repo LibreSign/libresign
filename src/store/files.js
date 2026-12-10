@@ -1185,7 +1185,7 @@ const _filesStore = defineStore('files', () => {
 		}
 
 		if (payload instanceof FormData) {
-			const response = await axios.post(generateOcsUrl('/apps/libresign/api/v1/file'), payload, {
+			const response = await axios.post(generateOcsUrl('/apps/libresign/api/v1/file/upload'), payload, {
 				...axiosConfig,
 				headers: {
 					'Content-Type': 'multipart/form-data',
