@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
 use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Db\IdDocsMapper;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
@@ -67,6 +68,16 @@ final class AuthorizationTest extends AppDataTestCase {
 
 		$this->expectException(ExternalSigningAccessDeniedException::class);
 		$this->authorization->authorize($signRequest->getUuid(), 'emailToken', 'guest-without-document@example.org', self::SIGNING_CODE);
+	}
+
+	public function testRejectedIdentificationDocumentIsDenied(): void {
+		$signRequest = $this->emailSignRequest('guest-on-rejected-document@example.org', self::SIGNING_CODE);
+		$identificationDocuments = Server::get(IdDocsMapper::class);
+		$identificationDocument = $identificationDocuments->save((int)$signRequest->getFileId(), null, $this->requestOwnerId, 'IDENTIFICATION');
+		self::assertTrue($identificationDocuments->rejectIfPending($identificationDocument, 'admin', 'Unreadable document', new \DateTime()));
+
+		$this->expectException(ExternalSigningAccessDeniedException::class);
+		$this->authorization->authorize($signRequest->getUuid(), 'emailToken', 'guest-on-rejected-document@example.org', self::SIGNING_CODE);
 	}
 
 	public function testGuestWhoRejectedTheDocumentIsDenied(): void {

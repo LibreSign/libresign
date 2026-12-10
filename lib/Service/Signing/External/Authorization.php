@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Signing\External;
 
 use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Db\IdDocsMapper;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
@@ -21,6 +22,7 @@ use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Validation\IdentityDocumentValidator;
 use OCA\Libresign\Service\Validation\SignerValidator;
 use OCA\Libresign\Service\Validation\SigningRequestValidator;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\IUser;
 use OCP\IUserSession;
 
@@ -35,6 +37,7 @@ final class Authorization {
 		private IUserSession $userSession,
 		private IdentityDocumentValidator $identityDocuments,
 		private SettingsLoader $settings,
+		private IdDocsMapper $identificationDocuments,
 	) {
 	}
 
@@ -61,6 +64,7 @@ final class Authorization {
 		}
 		$file = $this->files->getById($fileId);
 		$this->signingRequestValidator->fileCanBeSigned($file);
+		$this->assertIsNotARejectedIdentificationDocument($fileId);
 		$factor = $this->resolveBoundFactor($signRequestId, $signatureMethod, $identifyValue);
 		$this->assertVerifiedIdentity($currentUser, $signatureMethod, $factor, $signingToken);
 		try {
@@ -131,6 +135,17 @@ final class Authorization {
 		}
 		if ($signatureMethod === ISignatureMethod::SIGNATURE_METHOD_CLICK_TO_SIGN || $token === '') {
 			throw new ExternalSigningAccessDeniedException('External signing requires verified signer authorization');
+		}
+	}
+
+	private function assertIsNotARejectedIdentificationDocument(int $fileId): void {
+		try {
+			$identificationDocument = $this->identificationDocuments->getByFileId($fileId);
+		} catch (DoesNotExistException) {
+			return;
+		}
+		if ($identificationDocument->getRejectedAt() !== null) {
+			throw new ExternalSigningAccessDeniedException('External signing request is unavailable');
 		}
 	}
 }

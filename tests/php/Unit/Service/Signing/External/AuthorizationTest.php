@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Unit\Service\Signing\External;
 
+use OCA\Libresign\Db\IdDocsMapper;
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\IdentifyMethod;
@@ -74,7 +75,7 @@ final class AuthorizationTest extends TestCase {
 		$this->authorization = new Authorization(
 			$features, $requests, $files, $this->signerValidator, $workflow,
 			$identification, $userSession,
-			$this->createMock(IdentityDocumentValidator::class), $this->createMock(SettingsLoader::class),
+			$this->createMock(IdentityDocumentValidator::class), $this->createMock(SettingsLoader::class), $this->createMock(IdDocsMapper::class),
 		);
 		$this->bind('email', self::GUEST_EMAIL, 'emailToken', 'clickToSign');
 	}
