@@ -97,6 +97,8 @@ export async function restoreBinaryCache(container, signal) {
 	await exec(['cp', ...manifestNames.map((file) => cache + '/' + file), app + '/appinfo/'])
 	await exec(['cp', cache + '/root.crt', app + '/build/tools/certificates/local/root.crt'])
 	// Restored app-data files were written outside the Nextcloud filesystem API.
+	// If indexing fails, abort this disposable instance rather than execute
+	// binaries with an incomplete index or treat the partial restore as a miss.
 	await occ(['files:scan-app-data'])
 	process.stdout.write('Restored LibreSign binary payload cache\n')
 	return true
@@ -108,7 +110,7 @@ export async function saveBinaryCache(path, container, signal) {
 	const { stdout } = await exec(['mktemp', '-d', '/tmp/libresign-binaries.XXXXXX'])
 	const staging = stdout.trim()
 	const destination = await mkdtemp(resolve(root, 'staging-'))
-	try {
+	await withSnapshotStaging(async () => {
 		await exec(['mkdir', '-p', staging + '/payload/linux'])
 		await exec(['cp', '-a', target + '/linux/java', staging + '/payload/linux/'])
 		await exec(['cp', '-a', target + '/jsignpdf', target + '/pdftk', staging + '/payload/'])
@@ -129,11 +131,40 @@ export async function saveBinaryCache(path, container, signal) {
 		await rm(path, { recursive: true, force: true })
 		await rename(destination, path)
 		process.stdout.write('Saved LibreSign binary payload cache\n')
-	} finally {
-		await rm(destination, { recursive: true, force: true })
-		if (!signal.aborted) {
-			await exec(['rm', '-rf', staging])
+	}, async () => {
+		try {
+			await rm(destination, { recursive: true, force: true })
+		} finally {
+			if (!signal.aborted) {
+				await exec(['rm', '-rf', staging])
+			}
 		}
+	}, signal)
+}
+
+// The publication commit point is the successful rename, not staging cleanup.
+// Preserve a published snapshot even if removing temporary data fails.
+export async function withSnapshotStaging(publish, cleanup, signal) {
+	let published = false
+	let publicationError
+	try {
+		await publish()
+		published = true
+	} catch (error) {
+		publicationError = error
+	}
+	try {
+		await cleanup()
+	} catch (error) {
+		signal.throwIfAborted()
+		if (!published) {
+			throw new AggregateError([publicationError, error], 'Binary cache publication and cleanup failed', { cause: error })
+		}
+		process.stderr.write('Unable to clean published LibreSign binary cache staging: ' + String(error) + '\n')
+	}
+	signal.throwIfAborted()
+	if (!published) {
+		throw publicationError
 	}
 }
 
