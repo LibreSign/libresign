@@ -1,0 +1,167 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Libresign\Tests\Unit\Controller;
+
+use InvalidArgumentException;
+use OCA\Libresign\Controller\FileController;
+use OCA\Libresign\Exception\LibresignException;
+use OCA\Libresign\Service\FileService;
+use OCA\Libresign\Service\RequestSignatureService;
+use OCA\Libresign\Service\Validation\SigningRequestValidator;
+use OCP\AppFramework\Http;
+use OCP\IL10N;
+use OCP\IRequest;
+use OCP\IUser;
+use OCP\IUserSession;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use ReflectionClass;
+use ReflectionMethod;
+
+final class FileControllerUploadSettingsTest extends TestCase {
+	private string $partPath = '';
+
+	protected function tearDown(): void {
+		if ($this->partPath !== '' && file_exists($this->partPath)) {
+			unlink($this->partPath);
+		}
+		parent::tearDown();
+	}
+
+	private function part(string $content): array {
+		$this->partPath = (string)tempnam(sys_get_temp_dir(), 'libresign-settings-');
+		file_put_contents($this->partPath, $content);
+
+		return [
+			'name' => 'blob',
+			'tmp_name' => $this->partPath,
+			'type' => 'application/json',
+			'size' => strlen($content),
+			'error' => UPLOAD_ERR_OK,
+		];
+	}
+
+	/**
+	 * @param array<string, mixed> $collaborators
+	 */
+	private function controller(?array $settingsPart, array $collaborators = []): FileController {
+		$request = $this->createMock(IRequest::class);
+		$request->method('getUploadedFile')->willReturnCallback(
+			static fn (string $key): ?array => $key === 'settings' ? $settingsPart : null,
+		);
+
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnCallback(static fn (string $message): string => $message);
+
+		$reflection = new ReflectionClass(FileController::class);
+		/** @var FileController $controller */
+		$controller = $reflection->newInstanceWithoutConstructor();
+		$collaborators += [
+			'request' => $request,
+			'l10n' => $l10n,
+			'fileService' => $this->createMock(FileService::class),
+		];
+		foreach ($collaborators as $property => $value) {
+			$reflection->getProperty($property)->setValue($controller, $value);
+		}
+
+		return $controller;
+	}
+
+	private function resolve(FileController $controller, array $settings): array {
+		return (new ReflectionMethod(FileController::class, 'resolveUploadSettings'))
+			->invoke($controller, $settings);
+	}
+
+	public function testKeepsFormFieldsWhenThereIsNoSettingsPart(): void {
+		self::assertSame(
+			['folderName' => 'from-fields'],
+			$this->resolve($this->controller(null), ['folderName' => 'from-fields']),
+		);
+	}
+
+	public static function validParts(): array {
+		return [
+			'folder name' => ['{"folderName":"contracts"}', ['folderName' => 'contracts']],
+			'nested object' => ['{"folderPatterns":{"name":"date"}}', ['folderPatterns' => ['name' => 'date']]],
+			'empty object' => ['{}', []],
+		];
+	}
+
+	#[DataProvider('validParts')]
+	public function testReadsSettingsSentAsJsonPart(string $content, array $expected): void {
+		self::assertSame($expected, $this->resolve($this->controller($this->part($content)), []));
+	}
+
+	public static function invalidParts(): array {
+		return [
+			'not JSON' => ['folderName=contracts'],
+			'empty' => [''],
+			'string' => ['"contracts"'],
+			'list' => ['["contracts"]'],
+			'null' => ['null'],
+		];
+	}
+
+	#[DataProvider('invalidParts')]
+	public function testRejectsPartThatIsNotAJsonObject(string $content): void {
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionMessage('Invalid settings');
+		$this->resolve($this->controller($this->part($content)), []);
+	}
+
+	public function testRejectsRepeatedSettingsParts(): void {
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionMessage('Invalid settings');
+		$this->resolve($this->controller(['tmp_name' => ['/tmp/a', '/tmp/b']]), []);
+	}
+
+	public function testRejectsPartThatFailsUploadValidation(): void {
+		$fileService = $this->createMock(FileService::class);
+		$fileService->expects($this->once())
+			->method('validateUploadedFile')
+			->willThrowException(new InvalidArgumentException('The uploaded file is invalid'));
+
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionMessage('Invalid settings');
+		$this->resolve($this->controller($this->part('{}'), ['fileService' => $fileService]), []);
+	}
+
+	public function testUploadWithInvalidSettingsReturns422WithoutSaving(): void {
+		$requestSignatureService = $this->createMock(RequestSignatureService::class);
+		$requestSignatureService->expects($this->never())->method('saveFiles');
+
+		$response = $this->controller($this->part('nope'), [
+			'requestSignatureService' => $requestSignatureService,
+		])->upload();
+
+		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
+		self::assertSame('Invalid settings', $response->getData()['message']);
+	}
+
+	public function testUploadWithoutFileReturns422WithoutSaving(): void {
+		$user = $this->createMock(IUser::class);
+		$userSession = $this->createMock(IUserSession::class);
+		$userSession->method('getUser')->willReturn($user);
+		$signingValidator = $this->createMock(SigningRequestValidator::class);
+		$signingValidator->expects($this->once())->method('canRequestSign')->with($user);
+		$requestSignatureService = $this->createMock(RequestSignatureService::class);
+		$requestSignatureService->expects($this->never())->method('saveFiles');
+
+		$response = $this->controller(null, [
+			'userSession' => $userSession,
+			'signingRequestValidator' => $signingValidator,
+			'requestSignatureService' => $requestSignatureService,
+		])->upload();
+
+		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
+		self::assertSame('File or files parameter is required', $response->getData()['message']);
+	}
+}

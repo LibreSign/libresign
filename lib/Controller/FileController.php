@@ -633,7 +633,52 @@ class FileController extends AEnvironmentAwareOCSController {
 		array $settings = [],
 		?string $expectedFilesCount = null,
 	): DataResponse {
+		try {
+			$settings = $this->resolveUploadSettings($settings);
+		} catch (LibresignException $e) {
+			return new DataResponse(
+				[
+					'message' => $e->getMessage(),
+				],
+				Http::STATUS_UNPROCESSABLE_ENTITY,
+			);
+		}
 		return $this->saveFromRequest([], $name, $settings, []);
+	}
+
+	/**
+	 * Generated clients send `settings` as an application/json part, which PHP
+	 * exposes as an uploaded file instead of a request parameter.
+	 *
+	 * @param array<string, mixed> $settings Settings sent as form fields
+	 * @return array<string, mixed>
+	 * @throws LibresignException
+	 */
+	private function resolveUploadSettings(array $settings): array {
+		$part = $this->request->getUploadedFile('settings');
+		if (!$part) {
+			return $settings;
+		}
+
+		// TRANSLATORS Error shown when the storage settings sent with an uploaded document cannot be read.
+		$invalid = $this->l10n->t('Invalid settings');
+		// Several parts under the same name give a list of paths, not one part.
+		if (!is_string($part['tmp_name'] ?? null)) {
+			throw new LibresignException($invalid);
+		}
+
+		try {
+			$this->fileService->validateUploadedFile($part);
+			$decoded = json_decode((string)file_get_contents($part['tmp_name']), false, 512, JSON_THROW_ON_ERROR);
+		} catch (InvalidArgumentException|\JsonException) {
+			throw new LibresignException($invalid);
+		}
+
+		if (!$decoded instanceof \stdClass) {
+			throw new LibresignException($invalid);
+		}
+
+		return json_decode(json_encode($decoded, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
 	}
 
 	/**
