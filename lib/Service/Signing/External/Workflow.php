@@ -183,8 +183,9 @@ final class Workflow {
 		$signaturePem = $this->sessions->certificateForCompletion($sessionId, $actor->signRequest->getId(), $actor->actorId);
 		if ($signaturePem === null) {
 			// Only legacy preparations lack the pinned certificate.
-			$lab = $this->laboratories->resolve($record->id);
-			$certificate = $this->certificate($lab['laboratory'], (string)$session['credentialId'], (string)$session['certificateSha256']);
+			$certificate = $this->laboratories->certificateForLegacyRecovery($record->id,
+				(int)$session['integrationRevision'], (string)$session['credentialId']);
+			$this->assertCertificateFingerprint($certificate, (string)$session['certificateSha256']);
 			$signaturePem = $certificate->certificate->certificatePem;
 		}
 		if ($session['status'] === SessionState::SIGNATURE_RECEIVED->value) {
@@ -253,10 +254,14 @@ final class Workflow {
 		if (count($matches) !== 1 || !hash_equals($credentialId, $matches[0]->identifier)) {
 			throw new \DomainException('CSC signing credential is not available for this request');
 		}
-		$actual = @openssl_x509_fingerprint($matches[0]->certificate->certificatePem, 'sha256');
+		$this->assertCertificateFingerprint($matches[0], $fingerprint);
+		return $matches[0];
+	}
+
+	private function assertCertificateFingerprint(RemoteCertificate $certificate, string $fingerprint): void {
+		$actual = @openssl_x509_fingerprint($certificate->certificate->certificatePem, 'sha256');
 		if (!is_string($actual) || !hash_equals($fingerprint, strtolower($actual))) {
 			throw new \DomainException('CSC signing credential certificate has changed');
 		}
-		return $matches[0];
 	}
 }

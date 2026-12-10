@@ -299,6 +299,42 @@ final class WorkflowTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	 * A received and reserved signature must publish without re-contacting CSC.
 	 * The raw hash signature has already been submitted exactly once.
 	 */
+	public function testLegacyReservedPublicationSurvivesAdministrativeDisable(): void {
+		$started = $this->service->start($this->uuid(), 'email', self::EMAIL,
+			self::TOKEN, $this->integrationId, self::CREDENTIAL, 'legacy-recovery', 'pdf-basic');
+		$lab = $this->wiring->laboratories->resolve($this->integrationId);
+		$source = $this->wiring->documents->get($this->file);
+		$id = (string)$started['id'];
+		$this->wiring->operation->sign($lab['laboratory'], $lab['record'], $id,
+			$this->request->getId(), 'sign-request:' . $this->request->getId(), $source->revision, $source->pdf);
+		$db = Server::get(IDBConnection::class);
+		$crypto = Server::get(\OCP\Security\ICrypto::class);
+		$qb = $db->getQueryBuilder();
+		$encrypted = $qb->select('prepared_enc')->from('libresign_ext_sign_session')
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+			->executeQuery()->fetchOne();
+		$prepared = \OCA\Libresign\Service\Signing\External\PreparedStateCodec::decode($crypto->decrypt((string)$encrypted));
+		$legacy = \OCA\Libresign\Service\Signing\External\PreparedStateCodec::encode($prepared);
+		$qb = $db->getQueryBuilder();
+		$qb->update('libresign_ext_sign_session')
+			->set('prepared_enc', $qb->createNamedParameter($crypto->encrypt($legacy)))
+			->set('payload_version', $qb->createNamedParameter(1, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+			->executeStatement();
+		$record = $this->wiring->integrations->get($this->integrationId);
+		$disabled = $this->wiring->integrations->setEnabled($record->id, $record->revision, false);
+		self::assertFalse($disabled->enabled);
+		try {
+			$this->wiring->laboratories->resolve($record->id);
+			self::fail('Disabled integration must not permit new submissions');
+		} catch (\DomainException) {
+			self::assertSame(1, $this->csc->submissions());
+		}
+		$result = $this->service->continue($this->uuid(), 'email', self::EMAIL, self::TOKEN, $id);
+		self::assertSame('completed', $result['session']['status']);
+		self::assertSame(1, $this->csc->submissions());
+	}
+
 	public function testReservedPublicationSurvivesProviderDeletionAndDiscoveryOutage(): void {
 		$started = $this->service->start($this->uuid(), 'email', self::EMAIL,
 			self::TOKEN, $this->integrationId, self::CREDENTIAL, 'recover-without-csc', 'pdf-basic');

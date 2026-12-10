@@ -35,9 +35,9 @@ final class LaboratoryFactoryTest extends \OCA\Libresign\Tests\Integration\TestC
 	public function setUp(): void {
 		parent::setUp();
 		$this->store = Server::get(ExternalIntegrationStore::class);
-		$created = $this->store->create(CscDriver::ID, 'Pinned synthetic CSC',
+		$this->record = $this->store->create(CscDriver::ID, 'Pinned synthetic CSC',
 			['baseUrl' => self::ENDPOINT], []);
-		$this->record = $this->store->setEnabled($created->id, $created->revision, true);
+		$this->record = $this->store->setEnabled($this->record->id, $this->record->revision, true);
 	}
 
 	#[\Override]
@@ -79,6 +79,7 @@ final class LaboratoryFactoryTest extends \OCA\Libresign\Tests\Integration\TestC
 		$other = $this->store->create(CscDriver::ID, 'Unpinned provider',
 			['baseUrl' => 'https://other-csc.example.org'], []);
 		try {
+			$other = $this->store->setEnabled($other->id, $other->revision, true);
 			$items = $this->factory()->listEligible();
 			self::assertCount(1, $items);
 			self::assertSame($this->record->id, $items[0]['id']);

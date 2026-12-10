@@ -13,6 +13,7 @@ use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
 use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscDriver;
 use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscIntegration;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 use OCP\Http\Client\IClientService;
 use OCP\IConfig;
 
@@ -88,13 +89,45 @@ final class LaboratoryFactory {
 
 	/** @return array{record: ExternalIntegrationRecord, laboratory: CscIntegration} */
 	public function resolve(string $integrationId): array {
+		$record = $this->loadIntegration($integrationId);
+		if (!$this->availability->canStartSigning($record, $this->driverAvailable())) {
+			throw new \DomainException('No eligible configured synthetic signing laboratory');
+		}
+		return ['record' => $record, 'laboratory' => $this->buildLaboratory($record)];
+	}
+
+	/**
+	 * Legacy preparations lack the certificate snapshot. Permit only
+	 * certificate discovery at the unchanged original integration revision
+	 * (or its immediate administrative disable revision). Never expose a
+	 * signing-capable adapter to the recovery caller.
+	 */
+	public function certificateForLegacyRecovery(string $integrationId, int $revision, string $credentialId): RemoteCertificate {
+		$record = $this->loadIntegration($integrationId);
+		if (!$this->availability->canRecoverSigning($this->driverAvailable())
+			|| $record->revision !== ($record->enabled ? $revision : $revision + 1)) {
+			throw new \DomainException('Original external signing integration is unavailable');
+		}
+		$matches = $this->buildLaboratory($record)->certificates($credentialId);
+		if (count($matches) !== 1 || !hash_equals($credentialId, $matches[0]->identifier)) {
+			throw new \DomainException('CSC signing credential is not available for this request');
+		}
+		return $matches[0];
+	}
+
+	private function loadIntegration(string $integrationId): ExternalIntegrationRecord {
 		if (preg_match('/^[a-f0-9]{32}$/D', $integrationId) !== 1) {
 			throw new \OutOfBoundsException('External signing integration not found');
 		}
-		$integration = $this->store->get($integrationId);
-		$driver = $this->driver->metadata();
+		return $this->store->get($integrationId);
+	}
+
+	private function driverAvailable(): bool {
+		return ($this->driver->metadata()['available'] ?? false) === true;
+	}
+
+	private function buildLaboratory(ExternalIntegrationRecord $integration): CscIntegration {
 		if ($integration->driverId !== CscDriver::ID
-			|| !$this->availability->canStartSigning($integration, ($driver['available'] ?? false) === true)
 			|| $integration->hasSecrets
 			|| array_keys($integration->configuration) !== ['baseUrl']
 			|| !is_string($integration->configuration['baseUrl'])) {
@@ -104,6 +137,6 @@ final class LaboratoryFactory {
 		$laboratory = CscIntegration::fromConfiguredSyntheticLab(
 			$this->clientService, $this->systemConfig, $configuration);
 		$laboratory->assertSyntheticLaboratory($configuration['baseUrl']);
-		return ['record' => $integration, 'laboratory' => $laboratory];
+		return $laboratory;
 	}
 }
