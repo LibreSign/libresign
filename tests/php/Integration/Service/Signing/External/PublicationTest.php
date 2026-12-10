@@ -229,8 +229,8 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 			$this->pdfSigning, $this->integrations, Server::get(PublicationEligibility::class));
 	}
 
-	private function committer(): PublicationCommitter {
-		return new PublicationCommitter($this->db, $this->sessions, Server::get(FileMapper::class),
+	private function committer(?IDBConnection $db = null): PublicationCommitter {
+		return new PublicationCommitter($db ?? $this->db, $this->sessions, Server::get(FileMapper::class),
 			Server::get(SignRequestMapper::class), Server::get(FileStatusService::class),
 			Server::get(SigningWorkflowStatusResolver::class), Server::get(SequentialSigningService::class),
 			Server::get(NotificationDeliveryMapper::class), Server::get(PublicationEligibility::class),
@@ -274,12 +274,13 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		return Server::get(FileMapper::class)->getById($this->file->getId());
 	}
 
-	private function assertNothingWasPublished(): void {
+	/** @param list<string> $files */
+	private function assertNothingWasPublished(array $files = ['contract.pdf']): void {
 		self::assertSame([], $this->notifications->dispatched);
 		self::assertSame(SignRequestStatus::ABLE_TO_SIGN, $this->storedRequest()->getStatusEnum());
 		self::assertNull($this->storedRequest()->getSignedHash());
 		self::assertNull($this->storedFile()->getSignedNodeId());
-		self::assertSame(['contract.pdf'], $this->names());
+		self::assertSame($files, $this->names());
 	}
 
 	public function testTheApplicationContainerBuildsThePublication(): void {
@@ -581,6 +582,106 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		$this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
 
 		self::assertSame(SignRequestStatus::SIGNED, $this->storedRequest()->getStatusEnum());
+	}
+
+	private function connectionThatFailsToCommit(): IDBConnection {
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('getQueryBuilder')->willReturnCallback(fn () => $this->db->getQueryBuilder());
+		$connection->method('beginTransaction')->willReturnCallback(fn () => $this->db->beginTransaction());
+		$connection->method('rollBack')->willReturnCallback(fn () => $this->db->rollBack());
+		$connection->method('commit')->willReturnCallback(function (): never {
+			$this->db->rollBack();
+			throw new \RuntimeException('Commit outcome unknown');
+		});
+		return $connection;
+	}
+
+	/** @return array{0: string, 1: \OCA\Libresign\Service\Signing\External\PublicationArtifact} */
+	private function publicationWhoseCommitOutcomeIsUnknown(): array {
+		$sessionId = (string)$this->completingSession()['id'];
+		try {
+			$this->publication($this->committer($this->connectionThatFailsToCommit()))
+				->publish($this->file, $this->request, $this->actor, $sessionId, $this->certificate);
+			self::fail('The commit should have failed');
+		} catch (\RuntimeException $exception) {
+			self::assertSame('Commit outcome unknown', $exception->getMessage());
+		}
+		$journal = $this->sessions->publicationArtifact($sessionId, $this->actor);
+		self::assertNotNull($journal);
+		return [$sessionId, $journal];
+	}
+
+	public function testAnUnknownCommitOutcomeKeepsTheSignedPdfAndTheReservation(): void {
+		[$sessionId, $journal] = $this->publicationWhoseCommitOutcomeIsUnknown();
+
+		self::assertSame('completing', $this->sessions->get($sessionId, $this->actor)['status']);
+		self::assertSame(['contract.pdf', $journal->name], $this->names());
+		self::assertSame(SignRequestStatus::ABLE_TO_SIGN, $this->storedRequest()->getStatusEnum());
+		$this->assertNothingWasPublished(['contract.pdf', $journal->name]);
+
+		$published = $this->publication()->publish($this->file, $this->request, $this->actor, $sessionId, $this->certificate);
+		self::assertSame($journal->name, $this->folder->getFirstNodeById($published['signedNodeId'])?->getName());
+	}
+
+	public function testAnUnpublishedSignedPdfEditedBeforeTheRetryClosesThePublicationAndIsKept(): void {
+		[$sessionId, $journal] = $this->publicationWhoseCommitOutcomeIsUnknown();
+		$edited = $this->folder->get($journal->name);
+		self::assertInstanceOf(File::class, $edited);
+		$edited->putContent('edited by the owner');
+
+		try {
+			$this->publication()->publish($this->file, $this->request, $this->actor, $sessionId, $this->certificate);
+			self::fail('An edited signed PDF must not be published');
+		} catch (ExternalSigningPublicationClosedException) {
+		}
+
+		self::assertSame('failed', $this->sessions->get($sessionId, $this->actor)['status']);
+		self::assertSame(['contract.pdf', $journal->name], $this->names());
+		self::assertSame('edited by the owner', $edited->getContent());
+		$this->assertNothingWasPublished(['contract.pdf', $journal->name]);
+	}
+
+	public function testASourceMovedBeforeTheRetryClosesThePublicationAndRemovesItsSignedPdf(): void {
+		[$sessionId] = $this->publicationWhoseCommitOutcomeIsUnknown();
+		$this->source->move($this->folder->getParent()->getPath() . '/contract.pdf');
+
+		try {
+			$this->publication()->publish($this->file, $this->request, $this->actor, $sessionId, $this->certificate);
+			self::fail('A signed PDF recorded for another folder must not be published');
+		} catch (ExternalSigningPublicationClosedException) {
+		}
+
+		self::assertSame('failed', $this->sessions->get($sessionId, $this->actor)['status']);
+		self::assertSame([], $this->names());
+		$this->assertNothingWasPublished([]);
+	}
+
+	public function testASignedPdfChangedDuringTheCommitClosesThePublicationAndIsKept(): void {
+		$session = $this->completingSession();
+		$transaction = new class($this->committer()) implements PublicationTransaction {
+			public function __construct(
+				private PublicationTransaction $inner,
+			) {
+			}
+
+			#[\Override]
+			public function commit(PublicationContext $context): array {
+				$context->output->putContent('edited during publication');
+				return $this->inner->commit($context);
+			}
+		};
+
+		try {
+			$this->publication($transaction)->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+			self::fail('A signed PDF changed during the commit must not be published');
+		} catch (ExternalSigningPublicationClosedException) {
+		}
+
+		$journal = $this->sessions->publicationArtifact((string)$session['id'], $this->actor);
+		self::assertNotNull($journal);
+		self::assertSame('failed', $this->sessions->get((string)$session['id'], $this->actor)['status']);
+		self::assertSame(['contract.pdf', $journal->name], $this->names());
+		$this->assertNothingWasPublished(['contract.pdf', $journal->name]);
 	}
 
 	public function testARolledBackPublicationRemovesItsFileAndARetryPublishesTheSameBytes(): void {

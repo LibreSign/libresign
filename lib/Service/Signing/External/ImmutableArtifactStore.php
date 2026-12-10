@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
+use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
 use OCP\Files\File as NextcloudFile;
 use OCP\Files\Folder;
 use OCP\IUserSession;
@@ -43,7 +44,7 @@ final class ImmutableArtifactStore {
 			$record($journal);
 		} elseif ($journal->folderId !== $folder->getId() || $journal->ownerUid !== $ownerUid
 			|| !hash_equals($journal->sha256, $hash)) {
-			throw new \DomainException('Recorded publication artifact does not belong to this document');
+			throw new ExternalSigningPublicationClosedException('Recorded publication artifact does not belong to this document');
 		}
 
 		$lock = 'libresign/publication-artifact/' . $folder->getId() . '/' . $journal->name;
@@ -69,7 +70,7 @@ final class ImmutableArtifactStore {
 	private function recorded(Folder $folder, PublicationArtifact $journal): NextcloudFile {
 		$node = $folder->get($journal->name);
 		if (!$node instanceof NextcloudFile || !$journal->matches($node)) {
-			throw new \DomainException('Another file already uses the recorded publication artifact name');
+			throw new ExternalSigningPublicationClosedException('Another file already uses the recorded publication artifact name');
 		}
 		return $node;
 	}

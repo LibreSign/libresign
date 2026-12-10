@@ -165,7 +165,7 @@ final class PublicationCommitter implements PublicationTransaction {
 		}
 		DocumentRevision::freshEntry($context->output);
 		if (!hash_equals($context->signedHash, hash('sha256', $context->output->getContent()))) {
-			throw new \DomainException('Signed PDF changed during publication');
+			throw new ExternalSigningPublicationClosedException('Signed PDF changed during publication');
 		}
 	}
 
