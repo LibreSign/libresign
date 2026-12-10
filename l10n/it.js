@@ -203,6 +203,7 @@ OC.L10N.register(
     "Link" : "Collegamento",
     "Undo" : "Annulla",
     "Redo" : "Rifai",
+    "{currentPage} of {totalPages}" : "{currentPage} su {totalPages}",
     "Duplicate" : "Duplicato",
     "Loading …" : "Caricamento …",
     "Name" : "Nome",

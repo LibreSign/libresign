@@ -947,7 +947,7 @@ OC.L10N.register(
     "Yes, revoke CA" : "Ja, CA widerrufen",
     "Revoke Certificate" : "Zertifikat widerrufen",
     "This action cannot be undone. The certificate will be permanently revoked." : "Diese Aktion kann nicht rückgängig gemacht werden. Das Zertifikat wird endgültig widerrufen.",
-    "WARNING: This is a CERTIFICATE AUTHORITY! Revoking it will affect the certificate chain and may invalidate certificates issued by this CA." : "WARNUNG: Dies ist eine ZERTIFIZIERUNGSSTELLE! Eine Sperrung wirkt sich auf die Zertifikatskette aus und kann dazu führen, dass von dieser Zertifizierungsstelle ausgestellte Zertifikate ungültig werden.",
+    "WARNING: This is a CERTIFICATE AUTHORITY! Revoking it will affect the certificate chain and may invalidate certificates issued by this CA." : "ACHTUNG: Dies ist eine ZERTIFIZIERUNGSSTELLE! Eine Sperrung wirkt sich auf die Zertifikatskette aus und kann dazu führen, dass von dieser Zertifizierungsstelle ausgestellte Zertifikate ungültig werden.",
     "Page not found" : "Seite nicht gefunden",
     "Sorry but the page you are looking for does not exist, has been removed, moved or is temporarily unavailable." : "Leider existiert die gesuchte Seite nicht, wurde entfernt, verschoben oder ist vorübergehend nicht verfügbar.",
     "No documents to validate" : "Keine Dokumente zum Überprüfen",

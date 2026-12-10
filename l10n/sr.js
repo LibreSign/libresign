@@ -210,6 +210,7 @@ OC.L10N.register(
     "Link" : "Веза",
     "Undo" : "Опозови",
     "Redo" : "Понови",
+    "{currentPage} of {totalPages}" : "{currentPage} од {totalPages}",
     "Duplicate" : "Дупликат",
     "Loading …" : "Учитавање…",
     "Name" : "Име",

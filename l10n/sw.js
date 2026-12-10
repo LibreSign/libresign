@@ -246,6 +246,7 @@ OC.L10N.register(
     "Horizontal rule" : "Sheria ya ulalo",
     "Undo" : "Tendua",
     "Redo" : "Rudia",
+    "{currentPage} of {totalPages}" : "{currentPage} kati ya {totalPages}",
     "Duplicate" : "Zalisha",
     "Loading …" : "Inapakia",
     "Name" : "Jina",
