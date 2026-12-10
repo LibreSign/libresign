@@ -15,6 +15,7 @@ import { prepareBinaryCache, publishCacheSnapshot, restoreBinaryCache, saveBinar
 import { assertMakePath, assertNativeDocker, assertOwnedContainer, nextcloudContainerOptions, waitForNextcloud } from './runtime-guards.mjs'
 import { managedPorts } from './managed-ports.mjs'
 import { acquireCheckoutLock, cleanupRuntime, runtimeLabels } from './runtime-cleanup.mjs'
+import { writeCommandLog } from './runtime-diagnostics.mjs'
 
 const branch = process.env.BRANCH ?? 'master'
 const { nextcloud: port, mailpit: mailpitPort } = managedPorts(process.env)
@@ -246,20 +247,6 @@ async function prepareAppSource() {
 	return await realpath(resolve(artifacts, 'sign/libresign'))
 }
 
-async function collectDiagnostic(operation) {
-	let timer
-	try {
-		return await Promise.race([
-			operation(),
-			new Promise((_, reject) => {
-				timer = setTimeout(() => reject(new Error('Nextcloud diagnostic collection timed out')), 5000)
-			}),
-		])
-	} finally {
-		clearTimeout(timer)
-	}
-}
-
 async function shutdown(exitCode) {
 	if (shutdownPromise) {
 		return shutdownPromise
@@ -288,25 +275,23 @@ async function shutdown(exitCode) {
 					return
 				}
 				assertOwnedContainer(state, owner, appSource)
-				const container = docker.getContainer(state.Id)
 				if (started && !state.State.Running) {
 					fail(new Error('Nextcloud stopped unexpectedly: ' + state.State.ExitCode))
 				}
 				await attempt(async () => {
 					await mkdir(logDirectory, { recursive: true })
 					await writeFile(resolve(logDirectory, 'container-state.json'), JSON.stringify(state.State, null, 2))
-					await writeFile(resolve(logDirectory, 'docker.log'), await collectDiagnostic(() => container.logs({ stdout: true, stderr: true, timestamps: true })))
+					await writeCommandLog(resolve(logDirectory, 'docker.log'), 'docker', [
+						'--host', dockerSocket, 'logs', '--timestamps', state.Id,
+					])
 				})
 				if (state.State.Running) {
-					// Use a bounded CLI exec instead of the helper's stream-end
-					// callback, which can reject outside its promise.
-					await attempt(async () => {
-						const { stdout } = await execFileAsync('docker', [
-							'--host', dockerSocket, 'exec', '--user', 'www-data', state.Id,
-							'sh', '-ec', 'if [ -r /var/www/html/data/nextcloud.log ]; then cat /var/www/html/data/nextcloud.log; fi',
-						], { timeout: 5000, killSignal: 'SIGKILL', maxBuffer: 8 * 1024 * 1024 })
-						await writeFile(resolve(logDirectory, 'nextcloud.log'), stdout)
-					})
+					// The full browser suite can produce many MiB of log output.
+					// Stream it to the diagnostic artifact, never through maxBuffer.
+					await attempt(() => writeCommandLog(resolve(logDirectory, 'nextcloud.log'), 'docker', [
+						'--host', dockerSocket, 'exec', '--user', 'www-data', state.Id,
+						'sh', '-ec', 'if [ -r /var/www/html/data/nextcloud.log ]; then cat /var/www/html/data/nextcloud.log; fi',
+					]))
 				}
 			})
 		}

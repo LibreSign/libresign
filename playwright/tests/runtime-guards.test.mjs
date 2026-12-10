@@ -14,9 +14,9 @@ test('native rootful Docker is supported', () => {
 })
 
 test('rootless Docker and other platforms are rejected before startup', () => {
-	assert.throws(() => assertNativeDocker('linux', { SecurityOptions: ['name=rootless'] }), /PLAYWRIGHT_BASE_URL/)
-	assert.throws(() => assertNativeDocker('darwin', {}), /PLAYWRIGHT_BASE_URL/)
-	assert.throws(() => assertNativeDocker('linux', { OperatingSystem: 'Docker Desktop' }), /PLAYWRIGHT_BASE_URL/)
+	assert.throws(() => assertNativeDocker('linux', { ServerVersion: '28.0.0', SecurityOptions: ['name=rootless'] }), /PLAYWRIGHT_BASE_URL/)
+	assert.throws(() => assertNativeDocker('darwin', { ServerVersion: '28.0.0' }), /PLAYWRIGHT_BASE_URL/)
+	assert.throws(() => assertNativeDocker('linux', { ServerVersion: '28.0.0', OperatingSystem: 'Docker Desktop' }), /PLAYWRIGHT_BASE_URL/)
 })
 
 test('managed runtime requires a Docker version with loopback isolation', () => {
