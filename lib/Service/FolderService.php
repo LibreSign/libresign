@@ -25,6 +25,7 @@ use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Lock\LockedException;
+use OCP\Security\ICrypto;
 
 class FolderService {
 	private const PREPARED_SIGNATURE_FOLDER = 'prepared-signatures';
@@ -38,6 +39,7 @@ class FolderService {
 		private ISetupManager $setupManager,
 		private IUserManager $userManager,
 		private ?string $userId,
+		private ICrypto $crypto,
 	) {
 		$this->userId = $userId;
 		$this->appData = $appDataFactory->get('libresign');
@@ -56,8 +58,10 @@ class FolderService {
 		}
 		$name = $this->preparedSignatureName($requestId);
 		$file = $folder->fileExists($name) ? $folder->getFile($name) : $folder->newFile($name);
-		$file->putContent($content);
-		if (hash('sha256', $file->getContent()) !== hash('sha256', $content)) {
+		// App data is outside the Nextcloud server-side encryption boundary.
+		// Use the same authenticated encryption service as notification storage.
+		$file->putContent($this->crypto->encrypt($content));
+		if (hash('sha256', $this->crypto->decrypt($file->getContent())) !== hash('sha256', $content)) {
 			throw new \RuntimeException('Prepared PDF staging write did not preserve its hash');
 		}
 	}
@@ -68,6 +72,12 @@ class FolderService {
 	 * plus putContent() would deadlock against Nextcloud's mandatory locks.
 	 */
 	public function replacePreparedSignature(File $file, string $content, string $inputHash): void {
+		// Keep the conservative full-content quota check of putContent().
+		// A writable quota stream may otherwise accept only part of the PDF.
+		$free = $file->getStorage()->free_space($file->getInternalPath());
+		if ($free === false || ($free >= 0 && strlen($content) >= $free)) {
+			throw new \RuntimeException('Insufficient storage space for prepared PDF revision');
+		}
 		$stream = $file->fopen('r+');
 		if (!is_resource($stream)) {
 			throw new \RuntimeException('Unable to open PDF for conditional writing');
@@ -94,6 +104,10 @@ class FolderService {
 			if (fwrite($stream, $output) !== strlen($output)
 				|| ($length < $inputLength && !ftruncate($stream, $length))
 				|| !fflush($stream)) {
+				if ($offset === $inputLength && !$file->isEncrypted()) {
+					ftruncate($stream, $inputLength);
+					fflush($stream);
+				}
 				throw new \RuntimeException('Unable to write prepared PDF revision');
 			}
 		} finally {
@@ -107,8 +121,8 @@ class FolderService {
 	}
 
 	public function readPreparedSignature(int $requestId): string {
-		return $this->appData->getFolder(self::PREPARED_SIGNATURE_FOLDER)
-			->getFile($this->preparedSignatureName($requestId))->getContent();
+		return $this->crypto->decrypt($this->appData->getFolder(self::PREPARED_SIGNATURE_FOLDER)
+			->getFile($this->preparedSignatureName($requestId))->getContent());
 	}
 
 	public function deletePreparedSignature(int $requestId): void {

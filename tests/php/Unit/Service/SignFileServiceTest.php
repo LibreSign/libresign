@@ -3128,7 +3128,8 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->assertSame('browser-request-storage', $service->getJobArgumentsWithoutCredentials()['signatureSessionId']);
 	}
 
-	public function testCreateSignedFileRunsAsOwnerAndRestoresSession(): void {
+	#[DataProvider('provideSignedCopyPaths')]
+	public function testCreateSignedFileRunsAsOwnerAndRestoresSession(bool $child, bool $existing, string $expectedFilename): void {
 		$service = $this->getService();
 
 		$currentUser = $this->createMock(\OCP\IUser::class);
@@ -3144,13 +3145,20 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$libreSignFile = new File();
 		$libreSignFile->setId(61);
+		if ($child) {
+			$libreSignFile->setParentFileId(1);
+		}
 		$service->setLibreSignFile($libreSignFile);
 
 		$createdFile = $this->createMock(\OCP\Files\File::class);
 		$parentFolder = $this->createMock(\OCP\Files\Folder::class);
+		$parentFolder->expects($child ? $this->once() : $this->never())
+			->method('nodeExists')->with('Document.signed_61.pdf')->willReturn($existing);
+		$parentFolder->expects($child && $existing ? $this->once() : $this->never())
+			->method('getNonExistingName')->with('Document.signed_61.pdf')->willReturn($expectedFilename);
 		$parentFolder->expects($this->once())
 			->method('newFile')
-			->with('Document.signed_61.pdf', 'signed-content')
+			->with($expectedFilename, 'signed-content')
 			->willReturn($createdFile);
 
 		$originalFile->expects($this->once())
@@ -3176,6 +3184,14 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$result = self::invokePrivate($service, 'createSignedFile', [$originalFile, 'signed-content']);
 
 		$this->assertSame($createdFile, $result);
+	}
+
+	public static function provideSignedCopyPaths(): array {
+		return [
+			'standalone' => [false, false, 'Document.signed_61.pdf'],
+			'new child copy' => [true, false, 'Document.signed_61.pdf'],
+			'preserve edited child copy' => [true, true, 'Document.signed_61 (2).pdf'],
+		];
 	}
 
 	public function testSignSequentiallyRunsEngineSignAsOwnerAndRestoresSession(): void {
@@ -3755,8 +3771,9 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			try {
 				$service->sign();
 				$this->fail('Expected interrupted publication');
-			} catch (\RuntimeException $e) {
+			} catch (\Exception $e) {
 				$this->assertSame($failure === 'revocation' ? 'Unable to revoke temporary signing certificate' : 'injected publication failure', $e->getMessage());
+				$this->assertSame($failure === 'revocation', $e instanceof \OCA\Libresign\Exception\SigningDeferredException);
 			}
 			$this->assertSame(FileStatus::ABLE_TO_SIGN, $files[1]->getStatusEnum());
 			$this->assertNull($requests[10]->getSigned());
@@ -4244,7 +4261,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->fail('expected failed first receipt write');
 		} catch (\Exception $e) {
 			$this->assertSame($failure === 'pre-write-conflict' ? 'PDF changed while preparing the signature' : 'injected publication failure', $e->getMessage());
-			$this->assertSame(in_array($failure, ['pdf-write', 'owner-edit-after-write-failure', 'damaged-stage'], true), $e instanceof \OCA\Libresign\Exception\SigningDeferredException);
+			$this->assertSame(in_array($failure, ['pdf-write', 'owner-edit-after-write-failure', 'damaged-stage', 'signed-write'], true), $e instanceof \OCA\Libresign\Exception\SigningDeferredException);
 		}
 		$this->assertNull($persistedRequest->getSigned());
 		$this->assertSame(hash('sha256', $initialBytes), $persistedChild->getSignedHash());
@@ -4480,7 +4497,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$interrupted = new SignRequest();
 		$interrupted->setId(20);
 		$interrupted->setFileId(2);
-		$interrupted->setMetadata([$receiptKey => ['node_id' => 102]]);
+		$interrupted->setMetadata([$receiptKey => ['node_id' => 102, 'previous_hash' => null, 'signed_without_password' => false]]);
 		if ($receiptKey === SignRequest::PENDING_SIGNATURE_PUBLICATION) {
 			$interrupted->setSigned(new DateTime('2026-01-01T10:00:00Z'));
 			$interrupted->setSignedHash(hash('sha256', 'first signed bytes'));

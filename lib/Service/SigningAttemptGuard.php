@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service;
 
+use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Exception\SigningDeferredException;
@@ -29,6 +30,7 @@ class SigningAttemptGuard {
 		private IJobList $jobList,
 		private SignRequestErrorReporter $errorReporter,
 		private LoggerInterface $logger,
+		private FileMapper $fileMapper,
 	) {
 	}
 
@@ -67,9 +69,9 @@ class SigningAttemptGuard {
 		$this->lockingProvider->acquireLock($key, ILockingProvider::LOCK_EXCLUSIVE);
 		try {
 			$request = $this->signRequestMapper->getByIdUncached($id);
-			$hasRecoveryReceipt = $request->hasPendingSignaturePublication();
+			$hasRecoveryReceipt = $this->hasRecoverableWork($request, $jobId, $argument);
 			if ((!$hasRecoveryReceipt && ($request->getSignedHash() || $request->getSigned() !== null))
-				|| $this->shouldRejectPriorAttempt($request, $jobId, $argument)) {
+				|| $this->shouldRejectPriorAttempt($request, $jobId, $argument, $hasRecoveryReceipt)) {
 				return false;
 			}
 			$metadata = $request->getMetadata() ?? [];
@@ -86,7 +88,41 @@ class SigningAttemptGuard {
 		}
 	}
 
-	private function shouldRejectPriorAttempt(SignRequest $request, string $jobId, array $argument): bool {
+	/**
+	 * Only the original retained job may recover a completed child or use
+	 * progress of its envelope's children as evidence. An unrelated or
+	 * ambiguous attempt without durable signing evidence remains blocked.
+	 */
+	private function hasRecoverableWork(SignRequest $request, string $jobId, array $argument): bool {
+		if ($request->hasPendingSignaturePublication()) {
+			return true;
+		}
+		$previous = ($request->getMetadata() ?? [])[self::METADATA_KEY] ?? [];
+		if (($previous['jobId'] ?? null) !== $jobId
+			|| !in_array($previous['phase'] ?? null, ['running', 'deferred'], true)
+			|| !is_int($argument['fileId'] ?? null)
+			|| $argument['fileId'] !== $request->getFileId()) {
+			return false;
+		}
+		$file = $this->fileMapper->getByIdUncached($argument['fileId']);
+		if ($file->hasParent()) {
+			// The child will verify the published bytes and resume the parent
+			// aggregate without invoking the engine again.
+			return $request->getSigned() !== null && (bool)$request->getSignedHash();
+		}
+		if (!$file->isEnvelope() || $request->getSigned() !== null) {
+			return false;
+		}
+		foreach ($this->signRequestMapper->getByEnvelopeChildrenAndIdentifyMethod($file->getId(), $request->getId()) as $child) {
+			if ($child->hasPendingSignaturePublication()
+				|| ($child->getSigned() !== null && $child->getSignedHash())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private function shouldRejectPriorAttempt(SignRequest $request, string $jobId, array $argument, bool $hasRecoverableWork): bool {
 		$metadata = $request->getMetadata() ?? [];
 		$previous = $metadata[self::METADATA_KEY] ?? null;
 		if (!is_array($previous)) {
@@ -106,7 +142,7 @@ class SigningAttemptGuard {
 			return true;
 		}
 		if ($phase === 'running' && $previousJobId === $jobId
-			&& $request->hasPendingSignaturePublication()) {
+			&& $hasRecoverableWork) {
 			// The document lock and receipt validation in SignFileService
 			// reconcile the exact prepared bytes, never a blind re-sign.
 			return false;

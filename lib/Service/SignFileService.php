@@ -1083,21 +1083,40 @@ class SignFileService {
 	}
 
 	private function completePreparedSignature(File $file, DateTime $date, string $hash, bool $withoutPassword): void {
-		$metadata = $this->signRequest->getMetadata() ?? [];
-		unset($metadata[SignRequestEntity::PREPARED_SIGNATURE_WRITE]);
-		$metadata[self::PENDING_SIGNATURE_PUBLICATION] = [
-			'node_id' => $file->getId(),
-			'previous_hash' => $this->libreSignFile->getSignedHash(),
-			'signed_without_password' => $withoutPassword,
-		];
-		$this->signRequest->setMetadata($metadata);
-		$this->signRequest->setSigned($date);
-		$this->signRequest->setSignedHash($hash);
-		$this->signRequest->setStatusEnum(SignRequestStatus::SIGNED);
-		$this->signRequestMapper->update($this->signRequest);
-		// The durable publication receipt now identifies the complete signed node.
-		$this->discardPreparedSignature();
-		$this->publishSequentialChild($this->libreSignFile, $file->getId(), $hash);
+		$file->lock(ILockingProvider::LOCK_SHARED);
+		try {
+			if ($this->computeHash($file) !== $hash) {
+				throw new RuntimeException('Signed PDF does not match its prepared hash');
+			}
+			$metadata = $this->signRequest->getMetadata() ?? [];
+			unset($metadata[SignRequestEntity::PREPARED_SIGNATURE_WRITE]);
+			$metadata[self::PENDING_SIGNATURE_PUBLICATION] = [
+				'node_id' => $file->getId(),
+				'previous_hash' => $this->libreSignFile->getSignedHash(),
+				'signed_without_password' => $withoutPassword,
+			];
+			$this->signRequest->setMetadata($metadata);
+			$this->signRequest->setSigned($date);
+			$this->signRequest->setSignedHash($hash);
+			$this->signRequest->setStatusEnum(SignRequestStatus::SIGNED);
+			try {
+				$this->signRequestMapper->update($this->signRequest);
+			} catch (Exception $exception) {
+				// A durable prepared receipt preceded this write. If the
+				// acknowledgement was lost, the signed publication receipt
+				// is also recoverable. Neither case requires a new signature.
+				throw new SigningDeferredException(
+					$exception->getMessage(),
+					AppFrameworkHttp::STATUS_SERVICE_UNAVAILABLE,
+					$exception,
+				);
+			}
+			// The durable publication receipt now identifies the complete signed node.
+			$this->discardPreparedSignature();
+			$this->publishSequentialChild($this->libreSignFile, $file->getId(), $hash);
+		} finally {
+			$file->unlock(ILockingProvider::LOCK_SHARED);
+		}
 		$this->finishChildPublication($file);
 	}
 
@@ -1516,7 +1535,7 @@ class SignFileService {
 			throw new RuntimeException('Unable to resolve temporary signing certificate serial number');
 		}
 		if (!$this->crlService->revokeClickToSignCertificate($serialNumber)) {
-			throw new RuntimeException('Unable to revoke temporary signing certificate');
+			throw new SigningDeferredException('Unable to revoke temporary signing certificate', AppFrameworkHttp::STATUS_SERVICE_UNAVAILABLE);
 		}
 	}
 
@@ -2251,7 +2270,12 @@ class SignFileService {
 
 			$this->createdSignedFile = $this->runWithVolatileActiveUser(
 				$owner,
-				fn (): File => $parentFolder->newFile($uniqueFilename, $content),
+				fn (): File => $parentFolder->newFile(
+					$this->libreSignFile->hasParent() && $parentFolder->nodeExists($uniqueFilename)
+						? $parentFolder->getNonExistingName($uniqueFilename)
+						: $uniqueFilename,
+					$content,
+				),
 			);
 
 			return $this->createdSignedFile;

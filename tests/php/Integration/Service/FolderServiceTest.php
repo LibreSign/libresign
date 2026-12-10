@@ -66,6 +66,52 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		$this->assertSame('owner edit', $file->getContent());
 	}
 
+	public function testPreparedSignatureStagingEncryptsAndAuthenticatesPdfBytes(): void {
+		$service = \OCP\Server::get(FolderService::class);
+		$appData = \OCP\Server::get(\OCP\Files\AppData\IAppDataFactory::class)->get('libresign');
+		$requestId = random_int(1000000000, 2000000000);
+		$bytes = "%PDF-1.7\n" . random_bytes(32);
+		try {
+			$service->stagePreparedSignature($requestId, $bytes);
+			$stage = $appData->getFolder('prepared-signatures')->getFile($requestId . '.pdf');
+			$ciphertext = $stage->getContent();
+			$this->assertNotSame($bytes, $ciphertext);
+			$this->assertSame($bytes, $service->readPreparedSignature($requestId));
+			$stage->putContent('corrupted ciphertext');
+			$this->expectException(\Exception::class);
+			$service->readPreparedSignature($requestId);
+		} finally {
+			$service->deletePreparedSignature($requestId);
+		}
+	}
+
+	public function testInsufficientQuotaDoesNotModifyPublishedPdf(): void {
+		$user = $this->createAccount('prepared-signature-quota', 'test-password');
+		$user->setQuota('5 MB');
+		$folder = \OCP\Server::get(\OCP\Files\IRootFolder::class)->getUserFolder($user->getUID());
+		$original = str_repeat('a', 32768);
+		$prepared = $original . str_repeat('b', 65536);
+		$file = $folder->newFile('quota-signature.pdf', $original);
+		$free = $file->getStorage()->free_space($file->getInternalPath());
+		$this->assertGreaterThan(strlen($prepared) + 32768, $free);
+		$filler = $folder->newFile('quota-filler.txt', str_repeat('q', (int)$free - 16384));
+		$service = \OCP\Server::get(FolderService::class);
+		try {
+			$this->assertLessThan(strlen($prepared), $file->getStorage()->free_space($file->getInternalPath()));
+			try {
+				$service->replacePreparedSignature($file, $prepared, hash('sha256', $original));
+				$this->fail('A quota failure must reject the replacement before writing');
+			} catch (\RuntimeException $exception) {
+				$this->assertSame('Insufficient storage space for prepared PDF revision', $exception->getMessage());
+			}
+			$this->assertSame($original, $file->getContent());
+		} finally {
+			$filler->delete();
+		}
+		$service->replacePreparedSignature($file, $prepared, hash('sha256', $original));
+		$this->assertSame($prepared, $file->getContent());
+	}
+
 	private function removeDirectory(string $path): void {
 		if (!is_dir($path)) {
 			return;

@@ -78,6 +78,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IL10N&MockObject $l10n;
 	private ISetupManager&MockObject $setupManager;
 	private IUserManager&MockObject $userManager;
+	private \OCP\Security\ICrypto&MockObject $crypto;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -89,6 +90,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->l10n->method('t')->willReturnArgument(0);
 		$this->setupManager = $this->createMock(ISetupManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
+		$this->crypto = $this->createMock(\OCP\Security\ICrypto::class);
 	}
 
 	private function getInstance(?string $userId = '171'): FolderService {
@@ -101,6 +103,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->setupManager,
 			$this->userManager,
 			$userId,
+			$this->crypto,
 		);
 	}
 
@@ -732,8 +735,16 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$folder->method('fileExists')->with('42.pdf')->willReturn(false);
 		$folder->expects($this->once())->method('newFile')->with('42.pdf')->willReturn($file);
 		$folder->method('getFile')->with('42.pdf')->willReturn($file);
-		$file->expects($this->once())->method('putContent')->with('signed PDF');
-		$file->method('getContent')->willReturn('signed PDF');
+		$persisted = '';
+		$this->crypto->expects($this->once())->method('encrypt')->with('signed PDF')->willReturn('authenticated ciphertext');
+		$this->crypto->expects($this->exactly(2))->method('decrypt')->with('authenticated ciphertext')->willReturn('signed PDF');
+		$file->expects($this->once())->method('putContent')->with('authenticated ciphertext')
+			->willReturnCallback(function (string $content) use (&$persisted): void {
+				$persisted = $content;
+			});
+		$file->method('getContent')->willReturnCallback(function () use (&$persisted): string {
+			return $persisted;
+		});
 		$file->expects($this->once())->method('delete');
 		$this->root->expects($this->never())->method('getUserFolder');
 		$service = $this->getInstance();
@@ -750,6 +761,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$storage = $this->createMock(\OCP\Files\Storage\IStorage::class);
 		$updater = $this->createMock(\OCP\Files\Cache\IUpdater::class);
 		$storage->method('getUpdater')->willReturn($updater);
+		$storage->method('free_space')->willReturn(1024 * 1024);
 		$file->method('getStorage')->willReturn($storage);
 		$file->method('getInternalPath')->willReturn('files/document.pdf');
 		$updater->expects($conflict ? $this->never() : $this->once())->method('update')->with('files/document.pdf');
@@ -783,6 +795,17 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			'owner changed after initial check' => ['owner edit', 'original', 'original|signed', false, true],
 			'do not truncate encrypted plaintext' => ['original', 'original', 'signed', true, true],
 		];
+	}
+
+	public function testQuotaFailureNeverOpensThePublishedPdfForWriting(): void {
+		$file = $this->createMock(\OCP\Files\File::class);
+		$storage = $this->createMock(\OCP\Files\Storage\IStorage::class);
+		$file->method('getStorage')->willReturn($storage);
+		$file->method('getInternalPath')->willReturn('files/document.pdf');
+		$storage->method('free_space')->with('files/document.pdf')->willReturn(5);
+		$file->expects($this->never())->method('fopen');
+		$this->expectExceptionMessage('Insufficient storage space for prepared PDF revision');
+		$this->getInstance()->replacePreparedSignature($file, 'original|signed', hash('sha256', 'original'));
 	}
 
 }
