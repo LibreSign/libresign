@@ -86,6 +86,7 @@ final class CredentialSelectionTest extends AppDataTestCase {
 	#[\Override]
 	public function tearDown(): void {
 		try {
+			$this->restoreReplacedConfiguration();
 			Server::get(IUserSession::class)->setUser(Server::get(IUserManager::class)->get(self::ADMIN));
 			$this->policies->clearSystem(ExternalSigningPolicy::KEY);
 			foreach ($this->createdIntegrations as $publicId) {

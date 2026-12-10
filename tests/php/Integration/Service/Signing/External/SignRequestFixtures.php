@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
+use OC\AppConfig;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\IdentifyMethodMapper;
@@ -15,15 +16,22 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Service\FolderService;
+use OCA\Libresign\Service\IdentifyMethod\Account;
+use OCA\Libresign\Service\IdentifyMethod\Email;
+use OCA\Libresign\Service\IdentifyMethod\IdentifyService;
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\Security\IHasher;
 use OCP\Server;
 
 trait SignRequestFixtures {
 	private ?string $requestOwnerId = null;
+	/** @var array<string, array{configvalue: string, type: int, lazy: int}|null> */
+	private array $replacedConfiguration = [];
 
 	private function enableExternalSigningIdentification(): void {
-		$this->getMockAppConfig()->setValueArray(Application::APP_ID, 'identify_methods', [
+		$this->configureForEveryService('identify_methods', [
 			['name' => 'email', 'enabled' => true, 'requirement' => 'required', 'signatureMethods' => [
 				'emailToken' => ['enabled' => true],
 				'clickToSign' => ['enabled' => true],
@@ -33,7 +41,71 @@ trait SignRequestFixtures {
 				'password' => ['enabled' => true],
 			]],
 		]);
-		$this->getMockAppConfig()->setValueBool(Application::APP_ID, 'experimental_features', true);
+		$this->configureForEveryService('experimental_features', true);
+		$appContainer = \OC::$server->getRegisteredAppContainer(Application::APP_ID);
+		foreach ([IdentifyService::class, Account::class, Email::class] as $serviceCachingIdentificationSettings) {
+			$this->overwriteService($serviceCachingIdentificationSettings, $appContainer->resolve($serviceCachingIdentificationSettings));
+		}
+	}
+
+	private function configureForEveryService(string $key, array|bool $value): void {
+		if (!array_key_exists($key, $this->replacedConfiguration)) {
+			$this->replacedConfiguration[$key] = $this->storedConfiguration($key);
+		}
+		$this->deleteStoredConfiguration($key);
+		$installedConfiguration = Server::get(AppConfig::class);
+		$installedConfiguration->clearCache();
+		foreach ([$installedConfiguration, $this->getMockAppConfig()] as $configuration) {
+			if (is_array($value)) {
+				$configuration->setValueArray(Application::APP_ID, $key, $value);
+			} else {
+				$configuration->setValueBool(Application::APP_ID, $key, $value);
+			}
+		}
+	}
+
+	private function restoreReplacedConfiguration(): void {
+		foreach ($this->replacedConfiguration as $key => $row) {
+			$this->deleteStoredConfiguration($key);
+			if ($row !== null) {
+				$insert = Server::get(IDBConnection::class)->getQueryBuilder();
+				$insert->insert('appconfig')
+					->values([
+						'appid' => $insert->createNamedParameter(Application::APP_ID),
+						'configkey' => $insert->createNamedParameter($key),
+						'configvalue' => $insert->createNamedParameter($row['configvalue']),
+						'type' => $insert->createNamedParameter($row['type'], IQueryBuilder::PARAM_INT),
+						'lazy' => $insert->createNamedParameter($row['lazy'], IQueryBuilder::PARAM_INT),
+					])
+					->executeStatement();
+			}
+		}
+		$this->replacedConfiguration = [];
+		Server::get(AppConfig::class)->clearCache();
+	}
+
+	/** @return array{configvalue: string, type: int, lazy: int}|null */
+	private function storedConfiguration(string $key): ?array {
+		$select = Server::get(IDBConnection::class)->getQueryBuilder();
+		$select->select('configvalue', 'type', 'lazy')
+			->from('appconfig')
+			->where($select->expr()->eq('appid', $select->createNamedParameter(Application::APP_ID)))
+			->andWhere($select->expr()->eq('configkey', $select->createNamedParameter($key)));
+		$result = $select->executeQuery();
+		$row = $result->fetch();
+		$result->closeCursor();
+		if (!is_array($row)) {
+			return null;
+		}
+		return ['configvalue' => (string)$row['configvalue'], 'type' => (int)$row['type'], 'lazy' => (int)$row['lazy']];
+	}
+
+	private function deleteStoredConfiguration(string $key): void {
+		$delete = Server::get(IDBConnection::class)->getQueryBuilder();
+		$delete->delete('appconfig')
+			->where($delete->expr()->eq('appid', $delete->createNamedParameter(Application::APP_ID)))
+			->andWhere($delete->expr()->eq('configkey', $delete->createNamedParameter($key)))
+			->executeStatement();
 	}
 
 	private function account(string $userId): IUser {
