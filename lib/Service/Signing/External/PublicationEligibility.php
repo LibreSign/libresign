@@ -24,6 +24,9 @@ final class PublicationEligibility {
 		if ($file->hasParent() || $file->isEnvelope()) {
 			throw new ExternalSigningPublicationClosedException('Envelope documents cannot be published by external signing');
 		}
+		if ($file->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value) {
+			throw new \DomainException('The document is being signed by another request');
+		}
 		if (!in_array($file->getStatus(), [FileStatus::ABLE_TO_SIGN->value, FileStatus::PARTIAL_SIGNED->value], true)) {
 			throw new ExternalSigningPublicationClosedException('The document can no longer be signed');
 		}

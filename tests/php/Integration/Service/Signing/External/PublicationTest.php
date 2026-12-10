@@ -528,6 +528,61 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		self::assertSame([[(int)$next->getId()]], $this->notifications->activated);
 	}
 
+	public function testADocumentBeingSignedElsewhereKeepsThePublicationRetriable(): void {
+		$session = $this->completingSession();
+		$this->setFileStatus(FileStatus::SIGNING_IN_PROGRESS);
+
+		try {
+			$this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+			self::fail('A document being signed elsewhere must not be published');
+		} catch (\DomainException $exception) {
+			self::assertNotInstanceOf(ExternalSigningPublicationClosedException::class, $exception);
+		}
+
+		self::assertSame('completing', $this->sessions->get((string)$session['id'], $this->actor)['status']);
+		self::assertNull($this->sessions->publicationArtifact((string)$session['id'], $this->actor));
+		self::assertSame(['contract.pdf'], $this->names());
+		$this->assertNothingWasPublished();
+
+		$this->setFileStatus(FileStatus::ABLE_TO_SIGN);
+		$this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+
+		self::assertSame(SignRequestStatus::SIGNED, $this->storedRequest()->getStatusEnum());
+	}
+
+	public function testADocumentThatStartsBeingSignedElsewhereDuringCommitKeepsThePublicationRetriable(): void {
+		$session = $this->completingSession();
+		$transaction = new class($this->committer(), fn () => $this->setFileStatus(FileStatus::SIGNING_IN_PROGRESS)) implements PublicationTransaction {
+			public function __construct(
+				private PublicationTransaction $inner,
+				private \Closure $beforeCommit,
+			) {
+			}
+
+			#[\Override]
+			public function commit(PublicationContext $context): array {
+				($this->beforeCommit)();
+				return $this->inner->commit($context);
+			}
+		};
+
+		try {
+			$this->publication($transaction)->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+			self::fail('A document being signed elsewhere must not be published');
+		} catch (\DomainException $exception) {
+			self::assertNotInstanceOf(ExternalSigningPublicationClosedException::class, $exception);
+		}
+
+		self::assertSame('completing', $this->sessions->get((string)$session['id'], $this->actor)['status']);
+		self::assertNotNull($this->sessions->publicationArtifact((string)$session['id'], $this->actor));
+		self::assertSame(['contract.pdf'], $this->names());
+
+		$this->setFileStatus(FileStatus::ABLE_TO_SIGN);
+		$this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+
+		self::assertSame(SignRequestStatus::SIGNED, $this->storedRequest()->getStatusEnum());
+	}
+
 	public function testARolledBackPublicationRemovesItsFileAndARetryPublishesTheSameBytes(): void {
 		$session = $this->completingSession();
 		$transaction = new class($this->committer(), $this->enabled) implements PublicationTransaction {
