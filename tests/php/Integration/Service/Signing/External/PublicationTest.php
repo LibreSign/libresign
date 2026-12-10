@@ -878,6 +878,34 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		self::assertFalse($this->folder->nodeExists($orphan->getName()));
 	}
 
+	/** @return array<string, array{bool}> */
+	public static function removedRequests(): array {
+		return [
+			'signer removed from the request' => [false],
+			'whole request deleted' => [true],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('removedRequests')]
+	public function testTheOperatorRemovesTheOrphanOfARequestThatNoLongerExists(bool $deleteFile): void {
+		$session = $this->completingSession();
+		$orphan = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate)->output;
+		Server::get(SignRequestMapper::class)->delete($this->request);
+		if ($deleteFile) {
+			Server::get(FileMapper::class)->delete($this->file);
+		}
+		$this->expire((string)$session['id']);
+		$revision = $this->sessions->inspectForOperator((string)$session['id'])['revision'];
+		$command = new CommandTester(new ReconcileExternal($this->sessions, $this->cleanup()));
+
+		self::assertSame(0, $command->execute(['session' => (string)$session['id'], '--abandon' => (string)$revision]));
+
+		$state = $this->sessions->inspectForOperator((string)$session['id']);
+		self::assertSame('failed', $state['status']);
+		self::assertTrue($state['artifactRemoved']);
+		self::assertFalse($this->folder->nodeExists($orphan->getName()));
+	}
+
 	public function testTheOperatorCanRetryTheRemovalOfAFailedPublication(): void {
 		$session = $this->completingSession();
 		$context = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);

@@ -10,6 +10,7 @@ namespace OCA\Libresign\Service\Signing\External;
 
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\Files\File as NextcloudFile;
 use OCP\Files\Folder;
@@ -42,9 +43,11 @@ final class PublicationArtifactCleanup {
 		if ($state['artifactRemoved']) {
 			return 'already_removed';
 		}
-		$fileId = (int)$this->signRequests->getById($state['signRequestId'])->getFileId();
+		$fileId = $this->requestFileId($state['signRequestId']);
 		return $this->atomic(function () use ($sessionId, $fileId): string {
-			$this->files->getByIdForUpdate($fileId);
+			if ($fileId !== null) {
+				$this->files->getByIdForUpdate($fileId);
+			}
 			$state = $this->sessions->inspectForOperator($sessionId);
 			$artifact = $state['artifact'];
 			if ($artifact === null || $state['artifactRemoved']
@@ -57,6 +60,14 @@ final class PublicationArtifactCleanup {
 			}
 			return $result;
 		}, $this->db);
+	}
+
+	private function requestFileId(int $signRequestId): ?int {
+		try {
+			return (int)$this->signRequests->getById($signRequestId)->getFileId();
+		} catch (DoesNotExistException) {
+			return null;
+		}
 	}
 
 	/** @return 'absent'|'preserved'|'removed' */
