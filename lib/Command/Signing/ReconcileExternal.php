@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Command\Signing;
 
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
+use OCA\Libresign\Service\Signing\External\PublicationArtifact;
 use OCA\Libresign\Service\Signing\External\PublicationArtifactCleanup;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
@@ -42,6 +43,13 @@ final class ReconcileExternal extends Command {
 				. 'An unpublished signed PDF left by the session is removed when it is unchanged and no document uses it;'
 				. ' run again with the new revision on a failed session to retry that removal.'
 			);
+	}
+
+	private function unpublishedArtifact(?PublicationArtifact $artifact, string $status, bool $removed): string {
+		if ($artifact === null || $status === SessionState::COMPLETED->value) {
+			return '-';
+		}
+		return $removed ? 'removed' : $artifact->name;
 	}
 
 	#[\Override]
@@ -81,7 +89,7 @@ final class ReconcileExternal extends Command {
 				['Status' => $state['status']],
 				['Local operation' => $state['operationId'] ?? '-'],
 				['Attempt status' => $state['attemptStatus'] ?? '-'],
-				['Unpublished signed PDF' => $state['artifact'] === null ? '-' : ($state['artifactRemoved'] ? 'removed' : $state['artifact']->name)],
+				['Unpublished signed PDF' => $this->unpublishedArtifact($state['artifact'], $state['status'], $state['artifactRemoved'])],
 			);
 			$abandon = $input->getOption('abandon');
 			if ($abandon === null) {
@@ -101,7 +109,14 @@ final class ReconcileExternal extends Command {
 				$this->sessions->abandonForOperator($id, $revision);
 				$io->success('Session closed without authorizing a new submission.');
 			}
-			$removal = $this->artifacts->discard($id);
+			try {
+				$removal = $this->artifacts->discard($id);
+			} catch (\Throwable $exception) {
+				$current = $this->sessions->inspectForOperator($id);
+				$io->error('The unpublished signed PDF could not be removed (' . $exception::class . '). '
+					. 'Retry with --abandon=' . $current['revision'] . '.');
+				return self::FAILURE;
+			}
 			if ($removal === 'preserved') {
 				$io->warning('The unpublished signed PDF was changed, moved or is used by a document; it was kept.');
 			} elseif ($removal === 'removed') {

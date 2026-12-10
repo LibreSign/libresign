@@ -840,6 +840,40 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		$this->assertNothingWasPublished();
 	}
 
+	public function testTheOperatorDoesNotListThePublishedPdfOfACompletedSessionAsUnpublished(): void {
+		$session = $this->completingSession();
+		$this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+		$journal = $this->sessions->publicationArtifact((string)$session['id'], $this->actor);
+		self::assertNotNull($journal);
+		$command = new CommandTester(new ReconcileExternal($this->sessions, $this->cleanup()));
+
+		self::assertSame(0, $command->execute(['session' => (string)$session['id']]));
+
+		self::assertStringNotContainsString($journal->name, $command->getDisplay());
+	}
+
+	public function testTheOperatorIsToldToRetryWhenTheOrphanCannotBeRemovedYet(): void {
+		$session = $this->completingSession();
+		$orphan = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate)->output;
+		$this->expire((string)$session['id']);
+		$revision = $this->sessions->inspectForOperator((string)$session['id'])['revision'];
+		$command = new CommandTester(new ReconcileExternal($this->sessions, $this->cleanup()));
+		$orphan->lock(\OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE);
+		try {
+			self::assertSame(1, $command->execute(['session' => (string)$session['id'], '--abandon' => (string)$revision]));
+		} finally {
+			$orphan->unlock(\OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE);
+		}
+
+		$state = $this->sessions->inspectForOperator((string)$session['id']);
+		self::assertSame('failed', $state['status']);
+		self::assertFalse($state['artifactRemoved']);
+		self::assertStringContainsString('--abandon=' . $state['revision'], $command->getDisplay());
+
+		self::assertSame(0, $command->execute(['session' => (string)$session['id'], '--abandon' => (string)$state['revision']]));
+		self::assertFalse($this->folder->nodeExists($orphan->getName()));
+	}
+
 	public function testTheOperatorCanRetryTheRemovalOfAFailedPublication(): void {
 		$session = $this->completingSession();
 		$context = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
