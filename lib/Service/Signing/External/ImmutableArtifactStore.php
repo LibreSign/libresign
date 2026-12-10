@@ -47,7 +47,7 @@ final class ImmutableArtifactStore {
 			throw new ExternalSigningPublicationClosedException('Recorded publication artifact does not belong to this document');
 		}
 
-		$lock = 'libresign/publication-artifact/' . $folder->getId() . '/' . $journal->name;
+		$lock = 'libresign/publication-artifact/' . md5($folder->getId() . '/' . $journal->name);
 		$this->locking->acquireLock($lock, ILockingProvider::LOCK_EXCLUSIVE);
 		$currentUser = $this->userSession->getUser();
 		$owner = $source->getOwner();

@@ -8,11 +8,14 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
+use OC\Lock\DBLockingProvider;
 use OCA\Libresign\Service\Signing\External\ImmutableArtifactStore;
 use OCA\Libresign\Service\Signing\External\PublicationArtifact;
+use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\IDBConnection;
 use OCP\IUserSession;
 use OCP\Lock\ILockingProvider;
 use OCP\Server;
@@ -59,6 +62,23 @@ final class ImmutableArtifactStoreTest extends \OCA\Libresign\Tests\Integration\
 		self::assertSame($this->source->getOwner()->getUID(), $recorded->ownerUid);
 		self::assertSame(hash('sha256', self::SIGNED), $recorded->sha256);
 		self::assertSame(self::SIGNED, $output->getContent());
+	}
+
+	public function testTheSignedFileCanBeWrittenAgainWithTheDatabaseLockingProvider(): void {
+		$store = new ImmutableArtifactStore(Server::get(IUserSession::class), new DBLockingProvider(
+			Server::get(IDBConnection::class), Server::get(ITimeFactory::class)));
+		$recorded = null;
+
+		$store->ensure($this->source, 7, 9, self::SIGNED, null,
+			function (PublicationArtifact $artifact) use (&$recorded): void {
+				$recorded = $artifact;
+			});
+		self::assertInstanceOf(PublicationArtifact::class, $recorded);
+		$output = $store->ensure($this->source, 7, 9, self::SIGNED, $recorded, static function (): never {
+			throw new \LogicException('A recorded name must not be recorded again');
+		});
+
+		self::assertSame($recorded->name, $output->getName());
 	}
 
 	public function testNothingIsCreatedWhenTheNameCannotBeRecorded(): void {
