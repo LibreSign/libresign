@@ -184,6 +184,7 @@ class AppConfigOverwrite extends AppConfig {
 	public function reset(): self {
 		$this->overWrite = [];
 		$this->deleted = [];
+		$this->clearCache();
 		return $this;
 	}
 
