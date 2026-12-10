@@ -206,6 +206,7 @@ OC.L10N.register(
     "Horizontal rule" : "ເສັ້ນຂັ້ນແນວນອນ",
     "Undo" : "ກັບຄືນ",
     "Redo" : "ເຮັດຄືນ",
+    "{currentPage} of {totalPages}" : "{currentPage} ຈາກ {totalPages}",
     "Duplicate" : "ສຳເນົາ",
     "Loading …" : "ກຳລັງໂຫຼດ...",
     "Name" : "ຊື່",

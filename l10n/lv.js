@@ -47,6 +47,7 @@ OC.L10N.register(
     "Link" : "Saite",
     "Undo" : "Atsaukt",
     "Redo" : "Atcelt atsaukšanu",
+    "{currentPage} of {totalPages}" : "{currentPage} no {totalPages}",
     "Duplicate" : "Pavairot",
     "Loading …" : "Ielādē…",
     "Name" : "Vārds",
