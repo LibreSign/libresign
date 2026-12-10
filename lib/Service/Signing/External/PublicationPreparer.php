@@ -73,6 +73,11 @@ final class PublicationPreparer implements PublicationPreparation {
 			$this->sessions->publicationArtifact($sessionId, $actorId),
 			function (PublicationArtifact $artifact) use ($sessionId, $actorId, &$revision): void {
 				$revision = (int)$this->sessions->recordPublicationArtifact($sessionId, $actorId, $revision, $artifact)['revision'];
+			},
+			function () use ($sessionId, $actorId): void {
+				if ($this->sessions->get($sessionId, $actorId)['status'] !== SessionState::COMPLETING->value) {
+					throw new ExternalSigningPublicationClosedException('Publication was closed while its file was being created');
+				}
 			});
 		$this->assertUnchanged($document);
 

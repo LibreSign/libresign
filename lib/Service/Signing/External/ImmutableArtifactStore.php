@@ -20,7 +20,10 @@ final class ImmutableArtifactStore {
 	) {
 	}
 
-	/** @param callable(PublicationArtifact): void $record */
+	/**
+	 * @param callable(PublicationArtifact): void $record
+	 * @param null|callable(): void $assertStillPublishing
+	 */
 	public function ensure(
 		NextcloudFile $source,
 		int $fileId,
@@ -28,6 +31,7 @@ final class ImmutableArtifactStore {
 		#[\SensitiveParameter] string $content,
 		?PublicationArtifact $journal,
 		callable $record,
+		?callable $assertStillPublishing = null,
 	): NextcloudFile {
 		$folder = $source->getParent();
 		$ownerUid = $source->getOwner()?->getUID() ?? '';
@@ -53,7 +57,7 @@ final class ImmutableArtifactStore {
 			if ($folder->nodeExists($journal->name)) {
 				return $this->recorded($folder, $journal);
 			}
-			return $this->create($folder, $journal, $content);
+			return $this->create($folder, $journal, $content, $assertStillPublishing);
 		} finally {
 			if ($owner !== null && $currentUser?->getUID() !== $owner->getUID()) {
 				$this->userSession->setVolatileActiveUser($currentUser);
@@ -70,11 +74,19 @@ final class ImmutableArtifactStore {
 		return $node;
 	}
 
-	private function create(Folder $folder, PublicationArtifact $journal, #[\SensitiveParameter] string $content): NextcloudFile {
+	private function create(
+		Folder $folder,
+		PublicationArtifact $journal,
+		#[\SensitiveParameter] string $content,
+		?callable $assertStillPublishing,
+	): NextcloudFile {
 		try {
 			$created = $folder->newFile($journal->name, $content);
 			if (!$journal->matches($created)) {
 				throw new \DomainException('New publication artifact failed integrity verification');
+			}
+			if ($assertStillPublishing !== null) {
+				$assertStillPublishing();
 			}
 			return $created;
 		} catch (\Throwable $exception) {

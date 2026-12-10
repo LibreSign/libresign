@@ -575,6 +575,37 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $this->storedRequest()->getStatusEnum());
 	}
 
+	public function testAnOperatorClosingThePublicationWhileItsFileIsBeingCreatedLeavesNoFileBehind(): void {
+		$session = $this->completingSession();
+		$sessionId = (string)$session['id'];
+		$armed = true;
+		$discardedWhileCreating = null;
+		Server::get(IRootFolder::class)->listen('\\OC\\Files', 'preCreate',
+			function (\OCP\Files\Node $node) use (&$armed, &$discardedWhileCreating, $sessionId): void {
+				if (!$armed || !str_contains($node->getName(), '_signed_')) {
+					return;
+				}
+				$armed = false;
+				$this->expire($sessionId);
+				$this->sessions->abandonForOperator($sessionId, $this->sessions->inspectForOperator($sessionId)['revision']);
+				$discardedWhileCreating = $this->cleanup()->discard($sessionId);
+			});
+
+		try {
+			$this->publication()->publish($this->file, $this->request, $this->actor, $sessionId, $this->certificate);
+			self::fail('A publication closed by the operator must not complete');
+		} catch (\Throwable $exception) {
+			self::assertNotInstanceOf(\PHPUnit\Framework\AssertionFailedError::class, $exception);
+		} finally {
+			$armed = false;
+		}
+
+		self::assertSame('absent', $discardedWhileCreating);
+		self::assertSame('failed', $this->sessions->inspectForOperator($sessionId)['status']);
+		self::assertSame(['contract.pdf'], $this->names());
+		$this->assertNothingWasPublished();
+	}
+
 	public function testTheOperatorCanRetryTheRemovalOfAFailedPublication(): void {
 		$session = $this->completingSession();
 		$context = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
