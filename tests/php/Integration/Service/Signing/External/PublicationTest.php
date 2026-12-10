@@ -554,6 +554,23 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		self::assertSame(SignRequestStatus::SIGNED, $this->storedRequest()->getStatusEnum());
 	}
 
+	public function testAnIdentificationDocumentThatStartsBeingSignedAfterItWasReadKeepsThePublicationRetriable(): void {
+		$document = new IdDocs();
+		$document->setFileId($this->file->getId());
+		$document->setSignRequestId($this->request->getId());
+		$document->setFileType('IDENTIFICATION');
+		Server::get(IdDocsMapper::class)->insert($document);
+		$readBeforeSigningStarted = Server::get(FileMapper::class)->getById((int)$this->file->getId());
+		$this->setFileStatus(FileStatus::SIGNING_IN_PROGRESS);
+
+		try {
+			Server::get(PublicationEligibility::class)->assertOpen($readBeforeSigningStarted);
+			self::fail('A document being signed elsewhere must not be published');
+		} catch (\DomainException $exception) {
+			self::assertNotInstanceOf(ExternalSigningPublicationClosedException::class, $exception);
+		}
+	}
+
 	public function testADocumentThatStartsBeingSignedElsewhereDuringCommitKeepsThePublicationRetriable(): void {
 		$session = $this->completingSession();
 		$transaction = new class($this->committer(), fn () => $this->setFileStatus(FileStatus::SIGNING_IN_PROGRESS)) implements PublicationTransaction {

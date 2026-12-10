@@ -49,10 +49,11 @@ class IdDocApprovalGuard {
 		}
 	}
 
-	public function assertSignable(File $file): void {
+	public function assertSignable(File $file): File {
 		if ($this->isIdentificationDocument($file)) {
-			$this->lockAndValidate($file, false);
+			return $this->lockAndValidate($file, true);
 		}
+		return $file;
 	}
 
 	/** Called inside the queue transaction before persisting its job and status. */
