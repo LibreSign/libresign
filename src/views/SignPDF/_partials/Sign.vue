@@ -370,7 +370,7 @@ import { useIdentificationDocumentStore } from '../../../store/identificationDoc
 import { getSigningRouteUuid } from '../../../utils/signRequestUuid.ts'
 import { requestedSigningMethod } from '../../../utils/requestedSigningMethod.ts'
 import { isSupportedExternalIdentity } from '../../../utils/externalSigningIdentity.ts'
-import type { operations } from '../../../types/openapi/openapi'
+import type { operations } from '../../../types/openapi/openapi.ts'
 import type {
 	LibresignCapabilities,
 	SignatureMethodsRecord,
