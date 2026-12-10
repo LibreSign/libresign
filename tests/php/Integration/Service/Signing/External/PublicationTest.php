@@ -51,9 +51,12 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateD
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningContextDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningOptionsDto;
 use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\EventDispatcher\GenericEvent;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\Node;
 use OCP\IDBConnection;
 use OCP\IUserManager;
 use OCP\IUserSession;
@@ -814,9 +817,10 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		$sessionId = (string)$session['id'];
 		$armed = true;
 		$discardedWhileCreating = null;
-		Server::get(IRootFolder::class)->listen('\\OC\\Files', 'preCreate',
-			function (\OCP\Files\Node $node) use (&$armed, &$discardedWhileCreating, $sessionId): void {
-				if (!$armed || !str_contains($node->getName(), '_signed_')) {
+		Server::get(IEventDispatcher::class)->addListener('\\OCP\\Files::preCreate',
+			function (GenericEvent $event) use (&$armed, &$discardedWhileCreating, $sessionId): void {
+				$node = $event->getSubject();
+				if (!$armed || !$node instanceof Node || !str_contains($node->getName(), '_signed_')) {
 					return;
 				}
 				$armed = false;
