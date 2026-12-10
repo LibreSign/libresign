@@ -1591,6 +1591,9 @@ export type components = {
         ExternalSigningSessionResponse: {
             session: components["schemas"]["ExternalSigningNullableSession"];
         };
+        ExternalSigningStartResponse: {
+            session: components["schemas"]["ExternalSigningSession"];
+        };
         FileElementIdResponse: {
             /** Format: int64 */
             fileElementId: number;
@@ -4521,7 +4524,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["ExternalSigningSessionResponse"];
+                            data: components["schemas"]["ExternalSigningStartResponse"];
                         };
                     };
                 };
@@ -4778,6 +4781,16 @@ export interface operations {
                     identifyValue: string;
                     /** @description Empty for account authentication, otherwise the verified signer code; never sent in a URL */
                     token: string;
+                    /**
+                     * @description Optional original server-issued session reference
+                     * @default
+                     */
+                    sessionId?: string;
+                    /**
+                     * @description Optional original preparation key; use only when no session reference is available
+                     * @default
+                     */
+                    attemptId?: string;
                 };
             };
         };

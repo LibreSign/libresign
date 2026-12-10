@@ -176,15 +176,49 @@ final class WorkflowTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		self::assertSame(0, $this->csc->submissions());
 		$status = $controller->status($this->uuid(), 'email', self::EMAIL, self::TOKEN);
 		self::assertNull($status->getData()['session']);
+		$original = $controller->status($this->uuid(), 'email', self::EMAIL, self::TOKEN, $id);
+		self::assertSame(Http::STATUS_OK, $original->getStatus());
+		self::assertSame('rejected', $original->getData()['session']['status']);
+		self::assertSame($id, $original->getData()['session']['id']);
+		self::assertSame(0, $this->csc->submissions());
 		$fresh = $controller->start($this->uuid(), 'email', self::EMAIL, self::TOKEN,
 			$this->integrationId, self::CREDENTIAL, 'fresh-authorized-attempt', 'pdf-basic');
 		self::assertSame(Http::STATUS_OK, $fresh->getStatus());
 		self::assertNotSame($id, $fresh->getData()['session']['id']);
+		self::assertSame($fresh->getData()['session'], $controller->status(
+			$this->uuid(), 'email', self::EMAIL, self::TOKEN, $id)->getData()['session']);
 		$completed = $controller->continue($this->uuid(), 'email', self::EMAIL, self::TOKEN,
 			(string)$fresh->getData()['session']['id']);
 		self::assertSame(Http::STATUS_OK, $completed->getStatus());
 		self::assertSame('completed', $completed->getData()['session']['status']);
 		self::assertSame(1, $this->csc->submissions());
+	}
+
+	public function testStatusRetiresExpiredPreparationByOriginalAttemptKey(): void {
+		$controller = $this->controller();
+		$started = $controller->start($this->uuid(), 'email', self::EMAIL, self::TOKEN,
+			$this->integrationId, self::CREDENTIAL, 'lost-preparation', 'pdf-basic');
+		self::assertSame(Http::STATUS_OK, $started->getStatus());
+		$id = (string)$started->getData()['session']['id'];
+		$qb = Server::get(IDBConnection::class)->getQueryBuilder();
+		$qb->update('libresign_ext_sign_session')
+			->set('expires_at', $qb->createNamedParameter(new \DateTime('-1 minute'), \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_DATETIME_MUTABLE))
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+			->executeStatement();
+		self::assertNull($controller->status($this->uuid(), 'email', self::EMAIL, self::TOKEN)->getData()['session']);
+		$recovered = $controller->status($this->uuid(), 'email', self::EMAIL, self::TOKEN, '', 'lost-preparation');
+		self::assertSame(Http::STATUS_OK, $recovered->getStatus());
+		self::assertSame('expired', $recovered->getData()['session']['status']);
+		self::assertSame($id, $recovered->getData()['session']['id']);
+		self::assertSame($recovered->getData(), $controller->status(
+			$this->uuid(), 'email', self::EMAIL, self::TOKEN, '', 'lost-preparation')->getData());
+		self::assertNull($controller->status($this->uuid(), 'email', self::EMAIL, self::TOKEN, '', 'unknown-attempt')->getData()['session']);
+		self::assertSame(0, $this->csc->submissions());
+		$fresh = $controller->start($this->uuid(), 'email', self::EMAIL, self::TOKEN,
+			$this->integrationId, self::CREDENTIAL, 'replacement-preparation', 'pdf-basic');
+		self::assertSame(Http::STATUS_OK, $fresh->getStatus());
+		self::assertNotSame($id, $fresh->getData()['session']['id']);
+		self::assertSame(0, $this->csc->submissions());
 	}
 
 	public function testUnknownRemoteOutcomeIsAcceptedNotRetriedByPublicController(): void {

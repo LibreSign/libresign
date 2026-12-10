@@ -10,7 +10,8 @@ import type { operations } from '../types/openapi/openapi'
 
 type OcsData<T> = { ocs: { data: T } }
 type AvailabilityResponse = operations['external_signing_workflow-availability']['responses'][200]['content']['application/json']['ocs']['data']
-type SessionResponse = operations['external_signing_workflow-start']['responses'][200]['content']['application/json']['ocs']['data']
+type StartResponse = operations['external_signing_workflow-start']['responses'][200]['content']['application/json']['ocs']['data']
+type SessionResponse = operations['external_signing_workflow-status']['responses'][200]['content']['application/json']['ocs']['data']
 type ContinueResponse = operations['external_signing_workflow-continue']['responses'][200]['content']['application/json']['ocs']['data']
 
 type Session = NonNullable<SessionResponse['session']>
@@ -59,7 +60,7 @@ export async function startExternalSigning(
 	attemptId: string,
 	profile: 'pdf-basic' | 'pades-baseline-b',
 ): Promise<ExternalSigningSession> {
-	const result = await post<SessionResponse>(identity, 'sessions', { integrationId, credentialId, attemptId, profile })
+	const result = await post<StartResponse>(identity, 'sessions', { integrationId, credentialId, attemptId, profile })
 	if (!result.session) {
 		throw new Error('Signing session was not created')
 	}
@@ -70,8 +71,8 @@ export function continueExternalSigning(identity: ExternalSigningIdentity, sessi
 	return post(identity, 'continue', { sessionId })
 }
 
-export async function statusExternalSigning(identity: ExternalSigningIdentity): Promise<ExternalSigningSession | null> {
-	const result = await post<SessionResponse>(identity, 'status')
+export async function statusExternalSigning(identity: ExternalSigningIdentity, reference?: { sessionId: string } | { attemptId: string }): Promise<ExternalSigningSession | null> {
+	const result = await post<SessionResponse>(identity, 'status', reference)
 	return result.session
 }
 

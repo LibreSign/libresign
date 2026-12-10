@@ -292,10 +292,7 @@
 						<p>{{ t('libresign', 'Recommended: PAdES B-B. Basic: PDF Basic.') }}</p>
 					</details>
 				</details>
-				<NcNoteCard v-if="syntheticOnly && selectedCredential" type="warning">
-					<!-- TRANSLATORS Caution only for a CSC laboratory credential: it must not be mistaken for a person's real certificate. -->
-					{{ t('libresign', 'This service uses sample certificates. The signature does not verify your personal identity.') }}
-				</NcNoteCard>
+
 				<NcButton
 					v-if="selectedCredential"
 					variant="primary"
@@ -305,6 +302,10 @@
 					{{ t('libresign', 'Continue to sign') }}
 				</NcButton>
 			</template>
+			<NcNoteCard v-if="syntheticOnly && ((!session && selectedCredential) || canContinue)" type="warning">
+				<!-- TRANSLATORS Caution only for a CSC laboratory credential: it must not be mistaken for a person's real certificate. -->
+				{{ t('libresign', 'This service uses sample certificates. The signature does not verify your personal identity.') }}
+			</NcNoteCard>
 			<div v-if="(mustRefreshBeforeContinue || submissionUnresolved) && !session" class="external-signing__status">
 				<NcNoteCard type="warning">
 					<template v-if="submissionUnresolved">
@@ -347,6 +348,13 @@
 					@click="continueSigning">
 					<!-- TRANSLATORS Button to continue an already prepared remote signing session. -->
 					{{ t('libresign', 'Sign this document') }}
+				</NcButton>
+				<NcButton
+					v-if="['expired', 'rejected'].includes(session.status)"
+					:disabled="busy"
+					@click="restartPreparation">
+					<!-- TRANSLATORS Button to prepare again after a confirmed non-submission or expired preparation. -->
+					{{ t('libresign', 'Start another attempt') }}
 				</NcButton>
 				<NcButton :disabled="busy" @click="refreshSession">
 					<!-- TRANSLATORS Button to refresh the current remote signing session status without resubmitting a signature. -->
@@ -473,6 +481,7 @@ const submissionUnresolved = ref(false)
 let signedNotified = false
 watch(submissionUnresolved, locked => emit('submission-lock', locked), { flush: 'sync' })
 let attemptId = ''
+let lastSessionId = ''
 
 const selectedIdentity = computed(() => identityChoices.value.find(choice => choice.method === identityMethod.value))
 // The native email token may also belong to an account identity. Only use
@@ -571,14 +580,11 @@ function resetSigningContext() {
 	syntheticOnly.value = false
 	selectedIntegrationId.value = ''
 	selectedCredentialId.value = ''
-	if (session.value && !submissionUnresolved.value && !mustRefreshBeforeContinue.value) {
-		attemptId = ''
-	}
 	session.value = null
 	errorMessage.value = ''
 	// Reauthentication changes credentials, not the request's submission
 	// history. Preserve the reconciliation requirement and preparation key.
-	mustRefreshBeforeContinue.value ||= submissionUnresolved.value
+	mustRefreshBeforeContinue.value ||= submissionUnresolved.value || Boolean(lastSessionId)
 }
 
 watch(() => props.signRequestUuid, () => {
@@ -586,6 +592,7 @@ watch(() => props.signRequestUuid, () => {
 	signedNotified = false
 	mustRefreshBeforeContinue.value = false
 	attemptId = ''
+	lastSessionId = ''
 })
 watch([() => props.signRequestUuid, () => props.emailMethod, () => props.boundEmailHash, () => props.boundIdentities], () => {
 	resetSigningContext()
@@ -701,7 +708,7 @@ async function loadIntegrations() {
 		integrations.value = overview.integrations
 		syntheticOnly.value = selection?.syntheticOnly ?? overview.syntheticOnly
 		applySession(selection?.session ?? overview.session, true)
-		mustRefreshBeforeContinue.value = !session.value && submissionUnresolved.value
+		mustRefreshBeforeContinue.value = !session.value && (submissionUnresolved.value || Boolean(lastSessionId) || (mustRefreshBeforeContinue.value && Boolean(attemptId)))
 		if (overview.session) {
 			selectedIntegrationId.value = overview.session.integrationId
 		} else if (selection && providerId) {
@@ -748,6 +755,7 @@ function applySession(result: ExternalSigningSession | null, publicationConfirme
 	if (!result) {
 		return
 	}
+	lastSessionId = result.id
 	const state = result.status
 	if (state === 'completed' && publicationConfirmed) {
 		submissionUnresolved.value = false
@@ -755,9 +763,9 @@ function applySession(result: ExternalSigningSession | null, publicationConfirme
 			signedNotified = true
 			emit('signed', { signRequestUuid: props.signRequestUuid })
 		}
-	} else if (['expired', 'rejected', 'failed'].includes(state)) {
+	} else if (['expired', 'rejected'].includes(state)) {
 		submissionUnresolved.value = false
-	} else if (['signing_pending', 'uncertain', 'signature_received', 'completing', 'completed', 'authorization_pending'].includes(state)) {
+	} else if (['signing_pending', 'uncertain', 'signature_received', 'completing', 'completed', 'authorization_pending', 'failed'].includes(state)) {
 		submissionUnresolved.value = true
 	}
 }
@@ -777,7 +785,7 @@ async function startSigning() {
 	await execute(
 		'prepare',
 		() => startExternalSigning(identity, integration, credential, attemptId, selectedProfile.value),
-		(result) => { session.value = result },
+		(result) => { applySession(result, false) },
 	)
 }
 
@@ -797,17 +805,29 @@ async function continueSigning() {
 	})
 }
 
+async function restartPreparation() {
+	if (busy.value || !session.value || !['expired', 'rejected'].includes(session.value.status)) {
+		return
+	}
+	attemptId = ''
+	lastSessionId = ''
+	session.value = null
+	mustRefreshBeforeContinue.value = false
+	submissionUnresolved.value = false
+	await loadIntegrations()
+}
+
 async function refreshSession() {
 	if (!identityAuthorized.value || busy.value) {
 		return
 	}
 	const identity = authorizedIdentity()
-	await execute('status', () => statusExternalSigning(identity), (result) => {
-		if (!result && session.value && !submissionUnresolved.value) {
-			attemptId = ''
-		}
+	const reference = lastSessionId ? { sessionId: lastSessionId } : attemptId ? { attemptId } : undefined
+	await execute('status', () => reference ? statusExternalSigning(identity, reference) : statusExternalSigning(identity), (result) => {
 		applySession(result, true)
-		mustRefreshBeforeContinue.value = !result && submissionUnresolved.value
+		// An absent lookup does not release a known session. A lost prepare
+		// response with no session ID may retry only with its original key.
+		mustRefreshBeforeContinue.value = !result && (submissionUnresolved.value || Boolean(lastSessionId))
 	})
 }
 </script>

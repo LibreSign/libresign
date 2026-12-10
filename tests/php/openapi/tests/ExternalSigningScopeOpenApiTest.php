@@ -85,6 +85,8 @@ final class ExternalSigningScopeOpenApiTest extends TestCase {
 			unset($nullableSession['nullable']);
 			self::assertSame($schemas['ExternalSigningSession'], $nullableSession);
 			self::assertArrayNotHasKey('nullable', $schemas['ExternalSigningSession']);
+			self::assertSame(['$ref' => '#/components/schemas/ExternalSigningSession'],
+				$schemas['ExternalSigningStartResponse']['properties']['session']);
 		}
 	}
 

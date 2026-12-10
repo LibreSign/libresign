@@ -1350,6 +1350,17 @@
                     }
                 }
             },
+            "ExternalSigningStartResponse": {
+                "type": "object",
+                "required": [
+                    "session"
+                ],
+                "properties": {
+                    "session": {
+                        "$ref": "#/components/schemas/ExternalSigningSession"
+                    }
+                }
+            },
             "FileElementIdResponse": {
                 "type": "object",
                 "required": [
@@ -9062,7 +9073,7 @@
                                                     "$ref": "#/components/schemas/OCSMeta"
                                                 },
                                                 "data": {
-                                                    "$ref": "#/components/schemas/ExternalSigningSessionResponse"
+                                                    "$ref": "#/components/schemas/ExternalSigningStartResponse"
                                                 }
                                             }
                                         }
@@ -9620,6 +9631,16 @@
                                     "token": {
                                         "type": "string",
                                         "description": "Empty for account authentication, otherwise the verified signer code; never sent in a URL"
+                                    },
+                                    "sessionId": {
+                                        "type": "string",
+                                        "default": "",
+                                        "description": "Optional original server-issued session reference"
+                                    },
+                                    "attemptId": {
+                                        "type": "string",
+                                        "default": "",
+                                        "description": "Optional original preparation key; use only when no session reference is available"
                                     }
                                 }
                             }

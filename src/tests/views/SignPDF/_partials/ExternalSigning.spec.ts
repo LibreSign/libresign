@@ -587,7 +587,7 @@ describe('external signing within the existing signer UI', () => {
 	})
 
 	it('requires a status read and reuses the attempt after a preparation timeout', async () => {
-		vi.stubGlobal('crypto', { randomUUID: () => 'retry-safe-attempt' })
+		vi.stubGlobal('crypto', { randomUUID: vi.fn().mockReturnValueOnce('retry-safe-attempt').mockReturnValueOnce('wrong-new-attempt') })
 		vi.mocked(discoverExternalSigning).mockImplementation(async (_identity, integrationId) => integrationId
 			? { integrations, integration: integrations[0], credentials, syntheticOnly: true, personalSignerAuthorization: false, session: null }
 			: { integrations, integration: null, credentials: [], syntheticOnly: true, personalSignerAuthorization: false, session: null })
@@ -609,6 +609,45 @@ describe('external signing within the existing signer UI', () => {
 		expect(startExternalSigning).toHaveBeenCalledTimes(2)
 		expect(vi.mocked(startExternalSigning).mock.calls[0][3]).toBe('retry-safe-attempt')
 		expect(vi.mocked(startExternalSigning).mock.calls[1][3]).toBe('retry-safe-attempt')
+		wrapper.unmount()
+	})
+
+	it.each(['expired', 'rejected'] as const)('allows a new preparation only after recovering %s from the original reference', async (state) => {
+		const randomUUID = vi.fn().mockReturnValueOnce('original-attempt').mockReturnValueOnce('replacement-attempt')
+		vi.stubGlobal('crypto', { randomUUID })
+		vi.mocked(discoverExternalSigning).mockImplementation(async (_identity, integrationId) => ({
+			integrations, integration: integrationId ? integrations[0] : null,
+			credentials: integrationId ? credentials : [], syntheticOnly: true,
+			personalSignerAuthorization: false, session: null,
+		}))
+		if (state === 'expired') {
+			vi.mocked(startExternalSigning).mockRejectedValueOnce(new Error('lost preparation response'))
+		} else {
+			vi.mocked(startExternalSigning).mockResolvedValueOnce(baseSession)
+			vi.mocked(continueExternalSigning).mockRejectedValueOnce(new Error('lost signing response'))
+		}
+		vi.mocked(startExternalSigning).mockResolvedValueOnce({ ...baseSession, id: 'replacement-session' })
+		vi.mocked(statusExternalSigning).mockResolvedValueOnce({ ...baseSession, status: state })
+		const lockChanged = vi.fn()
+		const wrapper = mountSigner({ onSubmissionLock: lockChanged })
+		await authorize(wrapper)
+		await clickButton(wrapper, 'Continue to sign')
+		if (state === 'rejected') {
+			await clickButton(wrapper, 'Sign this document')
+			expect(lockChanged.mock.calls).toEqual([[true]])
+		}
+		await clickButton(wrapper, 'Check status')
+		expect(statusExternalSigning).toHaveBeenCalledExactlyOnceWith(
+			{ uuid: 'request-one', method: 'email', identifyValue: 'guest@example.org', token: '123456' },
+			state === 'expired' ? { attemptId: 'original-attempt' } : { sessionId: baseSession.id },
+		)
+		if (state === 'rejected') {
+			expect(lockChanged.mock.calls).toEqual([[true], [false]])
+		}
+		await clickButton(wrapper, 'Start another attempt')
+		await clickButton(wrapper, 'Continue to sign')
+		expect(vi.mocked(startExternalSigning).mock.calls.map(call => call[3])).toEqual(['original-attempt', 'replacement-attempt'])
+		expect(continueExternalSigning).toHaveBeenCalledTimes(state === 'rejected' ? 1 : 0)
 		wrapper.unmount()
 	})
 
@@ -684,12 +723,14 @@ describe('external signing within the existing signer UI', () => {
 		vi.mocked(startExternalSigning).mockResolvedValueOnce(baseSession).mockResolvedValueOnce({
 			...baseSession, id: 'replacement-session',
 		})
-		vi.mocked(statusExternalSigning).mockRejectedValueOnce({ response: { status: 403 } })
+		vi.mocked(statusExternalSigning).mockRejectedValueOnce({ response: { status: 403 } }).mockResolvedValueOnce({ ...baseSession, status: 'expired' })
 		const wrapper = mountSigner()
 		await authorize(wrapper)
 		await clickButton(wrapper, 'Continue to sign')
 		await clickButton(wrapper, 'Check status')
 		await authorize(wrapper)
+		await clickButton(wrapper, 'Check status')
+		await clickButton(wrapper, 'Start another attempt')
 		await clickButton(wrapper, 'Continue to sign')
 		expect(vi.mocked(startExternalSigning).mock.calls.map(call => call[3])).toEqual(['old-attempt', 'new-attempt'])
 		wrapper.unmount()
@@ -801,7 +842,7 @@ describe('external signing within the existing signer UI', () => {
 		await refresh!.trigger('click')
 		expect(statusExternalSigning).toHaveBeenCalledExactlyOnceWith({
 			uuid: 'request-one', method: 'email', identifyValue: 'guest@example.org', token: '123456',
-		})
+		}, { sessionId: baseSession.id })
 		await wrapper.setProps({ signRequestUuid: 'request-two' })
 		finishOld({ ...baseSession, status: 'completed' })
 		await flushPromises()

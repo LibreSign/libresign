@@ -1066,6 +1066,9 @@ namespace OCA\Libresign;
  *     personalSignerAuthorization: bool,
  *     session: LibresignExternalSigningNullableSession,
  * }
+ * @psalm-type LibresignExternalSigningStartResponse = array{
+ *     session: LibresignExternalSigningSession,
+ * }
  * @psalm-type LibresignExternalSigningSessionResponse = array{
  *     session: LibresignExternalSigningNullableSession,
  * }

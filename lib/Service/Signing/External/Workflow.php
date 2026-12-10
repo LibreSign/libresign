@@ -206,12 +206,21 @@ final class Workflow {
 		string $method,
 		string $identity,
 		#[\SensitiveParameter] string $token,
+		string $sessionId = '',
+		string $attemptId = '',
 	): ?array {
 		$actor = $this->authorization->authorize($signRequestUuid, $method, $identity, $token, statusOnly: true);
-		$session = $this->sessions->findForSignRequest($actor->signRequest->getId(), $actor->actorId);
+		$requestId = $actor->signRequest->getId();
+		$explicit = $sessionId !== '' || $attemptId !== '';
+		$session = $explicit
+			? $this->sessions->findForStatus($requestId, $actor->actorId, $sessionId, $attemptId)
+			: $this->sessions->findForSignRequest($requestId, $actor->actorId);
 		if ($session !== null) {
 			$record = $this->laboratories->recordForRecovery((string)$session['integrationId']);
 			$this->assertCanUseIntegration($record, $actor, $method, $identity, recoveryOnly: true);
+			if ($explicit) {
+				return $this->sessions->reconcileStatus((string)$session['id'], $requestId, $actor->actorId);
+			}
 		}
 		return $session;
 	}

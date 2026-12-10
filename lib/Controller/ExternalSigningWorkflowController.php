@@ -35,6 +35,7 @@ use Psr\Log\LoggerInterface;
  *
  * @psalm-import-type LibresignErrorResponse from ResponseDefinitions
  * @psalm-import-type LibresignExternalSigningAvailabilityResponse from ResponseDefinitions
+ * @psalm-import-type LibresignExternalSigningStartResponse from ResponseDefinitions
  * @psalm-import-type LibresignExternalSigningSessionResponse from ResponseDefinitions
  * @psalm-import-type LibresignExternalSigningContinueResponse from ResponseDefinitions
  */
@@ -93,7 +94,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	 * @param string $credentialId Eligible synthetic credential identifier
 	 * @param string $attemptId Caller idempotency identifier (not an authorization token)
 	 * @param string $profile Supported profile: pdf-basic or pades-baseline-b
-	 * @return DataResponse<Http::STATUS_OK, LibresignExternalSigningSessionResponse, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_REQUEST|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>|DataResponse<Http::STATUS_TOO_MANY_REQUESTS, array{}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignExternalSigningStartResponse, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_REQUEST|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>|DataResponse<Http::STATUS_TOO_MANY_REQUESTS, array{}, array{}>
 	 *
 	 * 200: Session prepared or safely reused
 	 * 400: Invalid credential or request parameters
@@ -112,10 +113,14 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/signing/external/{uuid}/sessions', requirements: ['apiVersion' => '(v1)'])]
 	public function start(string $uuid, string $method, string $identifyValue, #[\SensitiveParameter] string $token,
 		string $integrationId, string $credentialId, string $attemptId, string $profile = 'pdf-basic'): DataResponse {
-		return $this->execute(fn (): array => ['session' => $this->publicSession(
-			$this->workflow->start($uuid, $method, $identifyValue, $token,
-				$integrationId, $credentialId, $attemptId, $profile),
-		)], false);
+		return $this->execute(function () use ($uuid, $method, $identifyValue, $token, $integrationId, $credentialId, $attemptId, $profile): array {
+			$session = $this->publicSession($this->workflow->start($uuid, $method, $identifyValue, $token,
+				$integrationId, $credentialId, $attemptId, $profile));
+			if ($session === null) {
+				throw new \DomainException('External signing session metadata is missing');
+			}
+			return ['session' => $session];
+		}, false);
 	}
 
 	/**
@@ -167,6 +172,8 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	 * @param string $method Bound LibreSign identity method
 	 * @param string $identifyValue Exact bound signer identity
 	 * @param string $token Empty for account authentication, otherwise the verified signer code; never sent in a URL
+	 * @param string $sessionId Optional original server-issued session reference
+	 * @param string $attemptId Optional original preparation key; use only when no session reference is available
 	 * @return DataResponse<Http::STATUS_OK, LibresignExternalSigningSessionResponse, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_REQUEST|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>|DataResponse<Http::STATUS_TOO_MANY_REQUESTS, array{}, array{}>
 	 *
 	 * 200: Current session, if any
@@ -184,9 +191,10 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	#[UserRateLimit(limit: 90, period: 60)]
 	#[OpenAPI(tags: ['signing'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/signing/external/{uuid}/status', requirements: ['apiVersion' => '(v1)'])]
-	public function status(string $uuid, string $method, string $identifyValue, #[\SensitiveParameter] string $token): DataResponse {
+	public function status(string $uuid, string $method, string $identifyValue, #[\SensitiveParameter] string $token,
+		string $sessionId = '', string $attemptId = ''): DataResponse {
 		return $this->execute(fn (): array => ['session' => $this->publicSession(
-			$this->workflow->status($uuid, $method, $identifyValue, $token),
+			$this->workflow->status($uuid, $method, $identifyValue, $token, $sessionId, $attemptId),
 		)], false);
 	}
 

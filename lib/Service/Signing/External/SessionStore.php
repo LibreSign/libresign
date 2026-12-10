@@ -186,6 +186,11 @@ final class SessionStore {
 		if (hash_equals((string)$row['attempt_key'], $attemptKey)) {
 			throw new \DomainException('Inactive signing attempt requires a new attempt identifier');
 		}
+		$this->retireUnsubmittedPreparation($row, $actorId);
+	}
+
+	/** @param array<string, mixed> $row */
+	private function retireUnsubmittedPreparation(array $row, string $actorId): void {
 		$this->assertRevisionAndBump($row, (int)$row['revision'], $actorId, SessionState::EXPIRED);
 		$id = (string)$row['public_id'];
 		$this->releaseUnusedPreparation($id);
@@ -443,6 +448,67 @@ final class SessionStore {
 		$this->validateSignerContext($signRequestId, $actorId);
 		$row = $this->findBySlot(self::signerSlot($signRequestId, $actorId), $actorId);
 		return $row === null || $this->isInactiveUnsubmitted($row) ? null : $this->metadata($row);
+	}
+
+	/**
+	 * Lookup for explicit status recovery. Prefer the current slot, otherwise
+	 * resolve the original preparation key or session ID within this actor
+	 * and request. A missing result is never proof of non-submission.
+	 *
+	 * @return array<string, int|string>|null
+	 */
+	public function findForStatus(int $signRequestId, string $actorId, string $sessionId, string $attemptId): ?array {
+		$this->assertFeatureEnabled();
+		$this->validateSignerContext($signRequestId, $actorId);
+		if (($sessionId !== '' && preg_match('/^[a-f0-9]{32}$/D', $sessionId) !== 1)
+			|| strlen($attemptId) > 128 || ($sessionId !== '' && $attemptId !== '')) {
+			throw new \InvalidArgumentException('Invalid signing status reference');
+		}
+		$current = $this->findBySlot(self::signerSlot($signRequestId, $actorId), $actorId);
+		if ($current !== null) {
+			return $this->metadata($current);
+		}
+		// Never disclose a different actor's session or make an old terminal
+		// result look like proof that a competing active attempt is absent.
+		if ($this->findBySignRequestId($signRequestId) !== null) {
+			return null;
+		}
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from(self::TABLE)
+			->where($qb->expr()->eq('sign_request_id', $qb->createNamedParameter($signRequestId, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('actor_id', $qb->createNamedParameter($actorId)));
+		if ($sessionId !== '') {
+			$qb->andWhere($qb->expr()->eq('public_id', $qb->createNamedParameter($sessionId)));
+		} elseif ($attemptId !== '') {
+			$key = hash('sha256', $signRequestId . ':' . strlen($actorId) . ':' . $actorId . ':' . $attemptId);
+			$qb->andWhere($qb->expr()->eq('attempt_key', $qb->createNamedParameter($key)));
+		} else {
+			return null;
+		}
+		$row = $qb->executeQuery()->fetchAssociative();
+		return $row === false ? null : $this->metadata($row);
+	}
+
+	/**
+	 * Once the workflow has rechecked the retained integration scope, retire
+	 * a stale preparation atomically. A racing claim wins or loses the CAS;
+	 * the client never receives an expired result for a submitted signature.
+	 *
+	 * @return array<string, int|string>
+	 */
+	public function reconcileStatus(string $id, int $signRequestId, string $actorId): array {
+		$this->assertFeatureEnabled();
+		$row = $this->load($id, $actorId);
+		if ((int)$row['sign_request_id'] !== $signRequestId) {
+			throw new \OutOfBoundsException('Signing session not found');
+		}
+		if ($row['active_request_id'] !== null && $this->isInactiveUnsubmitted($row)) {
+			$this->atomic(function () use ($row, $actorId): void {
+				$this->retireUnsubmittedPreparation($row, $actorId);
+			}, $this->db);
+			return $this->get($id, $actorId);
+		}
+		return $this->metadata($row);
 	}
 
 	/**
