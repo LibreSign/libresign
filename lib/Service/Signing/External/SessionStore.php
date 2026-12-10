@@ -25,11 +25,12 @@ final class SessionStore {
 	private const PRIVATE_TABLE = 'libresign_ext_sign_private';
 	private const AUDIT_TABLE = 'libresign_ext_sign_audit';
 	private const ATTEMPT_TABLE = 'libresign_ext_sign_attempt';
+	private const ARTIFACT_REMOVED = 'publication_artifact_removed';
 	private const METADATA_COLUMNS = [
 		'id', 'public_id', 'attempt_key', 'signer_slot', 'actor_id', 'sign_request_id', 'active_request_id',
 		'signing_profile', 'integration_id', 'integration_revision', 'credential_id', 'certificate_sha256',
 		'document_revision', 'document_sha256', 'payload_version', 'status', 'revision', 'expires_at',
-		'created_at', 'updated_at',
+		'created_at', 'updated_at', 'publication_artifact',
 	];
 
 	public function __construct(
@@ -239,13 +240,18 @@ final class SessionStore {
 		return ['items' => $items, 'nextCursor' => count($rows) > 100 ? $nextCursor : null];
 	}
 
-	/** @return array{id:string,signRequestId:int,integrationId:string,revision:int,status:string,operationId:?string,attemptStatus:?string} */
+	/** @return array{id:string,signRequestId:int,integrationId:string,revision:int,status:string,operationId:?string,attemptStatus:?string,artifact:?PublicationArtifact,artifactRemoved:bool} */
 	public function inspectForOperator(string $id): array {
 		$row = $this->loadForOperator($id);
 		$qb = $this->db->getQueryBuilder();
 		$attempt = $qb->select('operation_id', 'status')->from(self::ATTEMPT_TABLE)
 			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
 			->executeQuery()->fetchAssociative();
+		$qb = $this->db->getQueryBuilder();
+		$removed = $qb->select('id')->from(self::AUDIT_TABLE)
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
+			->andWhere($qb->expr()->eq('event', $qb->createNamedParameter(self::ARTIFACT_REMOVED)))
+			->setMaxResults(1)->executeQuery()->fetchOne();
 		return [
 			'id' => $id,
 			'signRequestId' => (int)$row['sign_request_id'],
@@ -254,7 +260,56 @@ final class SessionStore {
 			'status' => (string)$row['status'],
 			'operationId' => $attempt === false ? null : (string)$attempt['operation_id'],
 			'attemptStatus' => $attempt === false ? null : (string)$attempt['status'],
+			'artifact' => $this->storedArtifact($row),
+			'artifactRemoved' => $removed !== false,
 		];
+	}
+
+	public function publicationArtifact(string $id, string $actorId): ?PublicationArtifact {
+		return $this->storedArtifact($this->load($id, $actorId));
+	}
+
+	/** @return array<string, int|string> */
+	public function recordPublicationArtifact(string $id, string $actorId, int $expectedRevision, PublicationArtifact $artifact): array {
+		$this->assertFeatureEnabled();
+		$row = $this->load($id, $actorId);
+		if ($row['status'] !== SessionState::COMPLETING->value || $this->storedArtifact($row) !== null) {
+			throw new ExternalSigningRevisionConflictException('Publication artifact already recorded or publication not reserved');
+		}
+		$this->atomic(function () use ($row, $id, $actorId, $expectedRevision, $artifact): void {
+			$this->assertRevisionAndBump($row, $expectedRevision, $actorId);
+			$qb = $this->db->getQueryBuilder();
+			$qb->update(self::TABLE)
+				->set('publication_artifact', $qb->createNamedParameter(json_encode($artifact, JSON_THROW_ON_ERROR)))
+				->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+				->andWhere($qb->expr()->isNull('publication_artifact'))
+				->executeStatement();
+			$this->audit($id, $actorId, 'publication_artifact_recorded');
+		}, $this->db);
+		return $this->get($id, $actorId);
+	}
+
+	public function recordArtifactRemoval(string $id): void {
+		$row = $this->loadForOperator($id);
+		if ($this->storedArtifact($row) === null) {
+			throw new \DomainException('No publication artifact was recorded');
+		}
+		$this->audit($id, 'system', self::ARTIFACT_REMOVED);
+	}
+
+	/** @return array<string, int|string> */
+	public function failPublication(string $id, string $actorId, int $expectedRevision): array {
+		$row = $this->load($id, $actorId);
+		if ($row['status'] !== SessionState::COMPLETING->value) {
+			throw new \DomainException('Only a reserved publication can fail');
+		}
+		return $this->cas($row, $actorId, $expectedRevision, SessionState::FAILED);
+	}
+
+	/** @param array<string, mixed> $row */
+	private function storedArtifact(array $row): ?PublicationArtifact {
+		$stored = $row['publication_artifact'] ?? null;
+		return PublicationArtifact::decode(is_string($stored) ? $stored : null);
 	}
 
 	public function abandonForOperator(string $id, int $expectedRevision): void {
@@ -262,10 +317,7 @@ final class SessionStore {
 		if ((int)$row['revision'] !== $expectedRevision) {
 			throw new ExternalSigningRevisionConflictException('Signing session changed concurrently');
 		}
-		if ($row['status'] === SessionState::COMPLETING->value) {
-			throw new \DomainException('A session whose publication is in progress cannot be abandoned');
-		}
-		if (!in_array($row['status'], ['signing_pending', 'uncertain', 'signature_received'], true)) {
+		if (!in_array($row['status'], ['signing_pending', 'uncertain', 'signature_received', 'completing'], true)) {
 			throw new \DomainException('Only an unresolved submitted signing session can be abandoned');
 		}
 		if ($this->expiryTimestamp($row) > time()) {

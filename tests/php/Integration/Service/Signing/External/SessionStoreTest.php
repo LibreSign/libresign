@@ -8,9 +8,11 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
+use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signature\PreparedExternalOperation;
 use OCA\Libresign\Service\Signing\External\PreparedStateCodec;
+use OCA\Libresign\Service\Signing\External\PublicationArtifact;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\External\SubmissionReservation;
@@ -896,7 +898,7 @@ PHP);
 		$before = $this->sessions->inspectForOperator($id);
 		self::assertSame('uncertain', $before['attemptStatus']);
 		self::assertNotNull($before['operationId']);
-		self::assertSame(['id', 'signRequestId', 'integrationId', 'revision', 'status', 'operationId', 'attemptStatus'], array_keys($before));
+		self::assertSame(['id', 'signRequestId', 'integrationId', 'revision', 'status', 'operationId', 'attemptStatus', 'artifact', 'artifactRemoved'], array_keys($before));
 		$this->enabled = false;
 		$command = new \OCA\Libresign\Command\Signing\ReconcileExternal($this->sessions);
 		self::assertFalse($command->getDefinition()->hasOption('writers-stopped'));
@@ -1253,18 +1255,105 @@ PHP);
 		self::assertSame($expired, $this->sessions->get($reservation->sessionId, 'synthetic-user'));
 	}
 
-	public function testOperatorCannotAbandonAPublicationInProgressEvenAfterExpiry(): void {
+	public function testOperatorCannotAbandonAPublicationInProgressBeforeItExpires(): void {
 		$row = $this->submittedSession(SessionState::COMPLETING);
-		$this->moveExpiryToThePast((string)$row['id']);
 
 		try {
 			$this->sessions->abandonForOperator((string)$row['id'], (int)$row['revision']);
-			self::fail('A session whose publication is in progress must not be abandoned');
+			self::fail('An unexpired publication must not be abandoned');
 		} catch (\DomainException $exception) {
-			self::assertStringContainsString('publication', $exception->getMessage());
+			self::assertStringContainsString('must reach its expiry', $exception->getMessage());
 		}
 		self::assertSame('completed', $this->sessions->markCompleted((string)$row['id'], 'synthetic-user', (int)$row['revision'],
 			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate)['status']);
+	}
+
+	public function testOperatorAbandonsAnExpiredPublicationAndAnInFlightCompletionCannotCommit(): void {
+		$row = $this->submittedSession(SessionState::COMPLETING);
+		$this->moveExpiryToThePast((string)$row['id']);
+
+		$this->sessions->abandonForOperator((string)$row['id'], (int)$row['revision']);
+
+		self::assertSame('failed', $this->sessions->get((string)$row['id'], 'synthetic-user')['status']);
+		$this->expectException(\DomainException::class);
+		$this->sessions->markCompleted((string)$row['id'], 'synthetic-user', (int)$row['revision'],
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+	}
+
+	private function artifact(string $marker = 'a'): PublicationArtifact {
+		return new PublicationArtifact(42, 'synthetic-owner', 'contract_signed_7_9_' . str_repeat($marker, 32) . '.pdf', hash('sha256', $marker));
+	}
+
+	public function testPublicationArtifactIsRecordedOnceBeforeTheFileExists(): void {
+		$row = $this->submittedSession(SessionState::COMPLETING);
+		self::assertNull($this->sessions->publicationArtifact((string)$row['id'], 'synthetic-user'));
+
+		$recorded = $this->sessions->recordPublicationArtifact((string)$row['id'], 'synthetic-user', (int)$row['revision'], $this->artifact());
+
+		self::assertSame((int)$row['revision'] + 1, $recorded['revision']);
+		self::assertSame('completing', $recorded['status']);
+		self::assertEquals($this->artifact(), $this->sessions->publicationArtifact((string)$row['id'], 'synthetic-user'));
+		try {
+			$this->sessions->recordPublicationArtifact((string)$row['id'], 'synthetic-user', (int)$recorded['revision'], $this->artifact('b'));
+			self::fail('A recorded artifact must never be replaced');
+		} catch (ExternalSigningRevisionConflictException) {
+		}
+		self::assertEquals($this->artifact(), $this->sessions->publicationArtifact((string)$row['id'], 'synthetic-user'));
+		self::assertSame('completed', $this->sessions->markCompleted((string)$row['id'], 'synthetic-user', (int)$recorded['revision'],
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate)['status']);
+	}
+
+	public function testPublicationArtifactRequiresAReservedPublicationAndTheCurrentRevision(): void {
+		$received = $this->submittedSession(SessionState::SIGNATURE_RECEIVED);
+		try {
+			$this->sessions->recordPublicationArtifact((string)$received['id'], 'synthetic-user', (int)$received['revision'], $this->artifact());
+			self::fail('An artifact needs a reserved publication');
+		} catch (ExternalSigningRevisionConflictException) {
+		}
+		$completing = $this->reserve($received);
+		try {
+			$this->sessions->recordPublicationArtifact((string)$completing['id'], 'synthetic-user', (int)$completing['revision'] - 1, $this->artifact());
+			self::fail('A stale revision must not record an artifact');
+		} catch (ExternalSigningRevisionConflictException) {
+		}
+		self::assertNull($this->sessions->publicationArtifact((string)$completing['id'], 'synthetic-user'));
+	}
+
+	public function testInspectionReportsTheRecordedArtifactUntilItsRemovalIsRecorded(): void {
+		$row = $this->submittedSession(SessionState::COMPLETING);
+		self::assertNull($this->sessions->inspectForOperator((string)$row['id'])['artifact']);
+		$this->sessions->recordPublicationArtifact((string)$row['id'], 'synthetic-user', (int)$row['revision'], $this->artifact());
+
+		$inspected = $this->sessions->inspectForOperator((string)$row['id']);
+		self::assertEquals($this->artifact(), $inspected['artifact']);
+		self::assertFalse($inspected['artifactRemoved']);
+
+		$this->sessions->recordArtifactRemoval((string)$row['id']);
+		self::assertTrue($this->sessions->inspectForOperator((string)$row['id'])['artifactRemoved']);
+		self::assertEquals($this->artifact(), $this->sessions->inspectForOperator((string)$row['id'])['artifact']);
+	}
+
+	public function testPublicationThatCanNoLongerHappenFailsTheSessionAndDropsTheSignature(): void {
+		$row = $this->submittedSession(SessionState::COMPLETING);
+
+		$failed = $this->sessions->failPublication((string)$row['id'], 'synthetic-user', (int)$row['revision']);
+
+		self::assertSame('failed', $failed['status']);
+		try {
+			$this->sessions->readSignature((string)$row['id'], 'synthetic-user');
+			self::fail('A failed publication must not keep the signature readable');
+		} catch (\DomainException) {
+		}
+		$this->expectException(\DomainException::class);
+		$this->sessions->markCompleted((string)$row['id'], 'synthetic-user', (int)$failed['revision'],
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+	}
+
+	public function testOnlyAReservedPublicationCanBeFailedByThePublisher(): void {
+		$row = $this->submittedSession(SessionState::SIGNATURE_RECEIVED);
+
+		$this->expectException(\DomainException::class);
+		$this->sessions->failPublication((string)$row['id'], 'synthetic-user', (int)$row['revision']);
 	}
 
 	public function testStaleIntegrationRecordIsReportedAsAChangedIntegration(): void {
