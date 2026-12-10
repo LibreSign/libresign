@@ -53,9 +53,10 @@ type alias for the renamed schema and a type predicate in
 
 ## Results for the unmodified input
 
-The [inventory](inventory.md) covers 90 operations (69 default, 21
+At the evaluated base the inventory covered 90 operations (69 default, 21
 administration) across the ten functional tags: 90 matched, zero inventory
-errors. Tag counts: appearance 17, certificates 12, documents 6, identity 14,
+errors. The checked-in [inventory](inventory.md) follows the current
+specification. Tag counts at the evaluated base: appearance 17, certificates 12, documents 6, identity 14,
 notifications 4, policies 17, requests 5, signing 8, system 3, verification 4.
 This differs from the 88 operations and per-tag counts of the original issue
 (appearance +1, notifications +1) because operations were added after it was
@@ -228,6 +229,13 @@ exercised in this run. Tests sample models and do not validate runtime JSON or
 numerical limits. No production SDK or frontend migration is included.
 
 ## Multipart limitations
+
+Resolved after this evaluation: the six uploads now have a
+`multipart/form-data` request body. Binary uploads of documents are described by
+`file-upload`, and `file-save` stays a JSON operation. The extractor comes from a
+fork carrying `nextcloud/openapi-extractor` #405 (see
+`vendor-bin/openapi-extractor/composer.json`). The rest of this section
+describes the evaluated base.
 
 The contract still has no `multipart/form-data` request body for the six
 operations tracked in #9435, which is closed on GitHub although no generated
