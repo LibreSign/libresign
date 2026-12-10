@@ -9,6 +9,15 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Integration\Service;
 
 use OCA\Libresign\Service\FolderService;
+use OCP\Files\AppData\IAppDataFactory;
+use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
+use OCP\IAppConfig;
+use OCP\IGroupManager;
+use OCP\IUserManager;
+use OCP\L10N\IFactory as L10NFactory;
+use OCP\Security\ICrypto;
+use OCP\Server;
 
 /**
  * @internal
@@ -67,8 +76,22 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Integration\TestCase 
 	}
 
 	public function testPreparedSignatureStagingEncryptsAndAuthenticatesPdfBytes(): void {
-		$service = \OCP\Server::get(FolderService::class);
-		$appData = \OCP\Server::get(\OCP\Files\AppData\IAppDataFactory::class)->get('libresign');
+		// Use a test-owned namespace: earlier integration tests replace or
+		// delete the shared LibreSign appdata directory and its file cache.
+		$appData = Server::get(IAppDataFactory::class)->get('libresign-test-' . bin2hex(random_bytes(8)));
+		$factory = $this->createMock(IAppDataFactory::class);
+		$factory->method('get')->with('libresign')->willReturn($appData);
+		$service = new FolderService(
+			Server::get(IRootFolder::class),
+			$factory,
+			Server::get(IGroupManager::class),
+			new \OC\AppFramework\Services\AppConfig(Server::get(\OCP\IConfig::class), Server::get(IAppConfig::class), 'libresign'),
+			Server::get(L10NFactory::class)->get('libresign'),
+			Server::get(ISetupManager::class),
+			Server::get(IUserManager::class),
+			null,
+			Server::get(ICrypto::class),
+		);
 		$requestId = random_int(1000000000, 2000000000);
 		$bytes = "%PDF-1.7\n" . random_bytes(32);
 		try {
@@ -82,6 +105,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Integration\TestCase 
 			$service->readPreparedSignature($requestId);
 		} finally {
 			$service->deletePreparedSignature($requestId);
+			$appData->getFolder('/')->delete();
 		}
 	}
 
