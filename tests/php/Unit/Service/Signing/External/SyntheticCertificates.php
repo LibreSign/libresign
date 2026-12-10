@@ -11,7 +11,7 @@ namespace OCA\Libresign\Tests\Unit\Service\Signing\External;
 use PHPUnit\Framework\Assert;
 
 trait SyntheticCertificates {
-	private static function certificate(string $keyType, string $commonName, string $keyUsage): string {
+	private static function certificate(string $keyType, string $commonName, string $keyUsage, string $basicConstraints = 'critical,CA:FALSE', ?string $extendedKeyUsage = null): string {
 		$key = openssl_pkey_new($keyType === 'ec'
 			? ['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']
 			: ['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
@@ -19,7 +19,11 @@ trait SyntheticCertificates {
 		$configuration = tempnam(sys_get_temp_dir(), 'remote-credential-');
 		Assert::assertIsString($configuration);
 		try {
-			file_put_contents($configuration, "[req]\ndistinguished_name = dn\n[dn]\n[signer]\nbasicConstraints = critical,CA:FALSE\nkeyUsage = critical,{$keyUsage}\n");
+			$extensions = "basicConstraints = {$basicConstraints}\nkeyUsage = critical,{$keyUsage}\n";
+			if ($extendedKeyUsage !== null) {
+				$extensions .= "extendedKeyUsage = {$extendedKeyUsage}\n";
+			}
+			file_put_contents($configuration, "[req]\ndistinguished_name = dn\n[dn]\n[signer]\n{$extensions}");
 			$request = openssl_csr_new(['commonName' => $commonName], $key, ['config' => $configuration]);
 			Assert::assertNotFalse($request);
 			$certificate = openssl_csr_sign($request, null, $key, 1, ['config' => $configuration, 'x509_extensions' => 'signer', 'digest_alg' => 'sha256']);

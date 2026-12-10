@@ -74,6 +74,45 @@ final class CredentialEligibilityTest extends TestCase {
 		$this->eligibility->describe(self::remote(self::certificate('rsa', 'Encryption Only', 'keyEncipherment')));
 	}
 
+	public function testCertificateAuthorityIsNotEligible(): void {
+		$this->expectException(\DomainException::class);
+		$this->eligibility->describe(self::remote(self::certificate('rsa', 'Issuing Authority', 'digitalSignature,keyCertSign', 'critical,CA:TRUE')));
+	}
+
+	/** @return array<string, array{string}> */
+	public static function extendedUsagesWithoutDocumentSigning(): array {
+		return [
+			'server authentication only' => ['serverAuth'],
+			'client and server authentication' => ['serverAuth,clientAuth'],
+			'time stamping only' => ['critical,timeStamping'],
+		];
+	}
+
+	#[DataProvider('extendedUsagesWithoutDocumentSigning')]
+	public function testExtendedUsageWithoutDocumentSigningIsNotEligible(string $extendedKeyUsage): void {
+		$this->expectException(\DomainException::class);
+		$this->eligibility->describe(self::remote(self::certificate('rsa', 'Web Server', 'digitalSignature', 'critical,CA:FALSE', $extendedKeyUsage)));
+	}
+
+	/** @return array<string, array{string}> */
+	public static function extendedUsagesWithDocumentSigning(): array {
+		return [
+			'email protection' => ['emailProtection'],
+			'document signing' => ['1.3.6.1.5.5.7.3.36'],
+			'Adobe PDF signing' => ['1.2.840.113583.1.1.5'],
+			'Microsoft document signing' => ['1.3.6.1.4.1.311.10.3.12'],
+			'any extended usage' => ['anyExtendedKeyUsage'],
+			'server authentication with email protection' => ['serverAuth,emailProtection'],
+		];
+	}
+
+	#[DataProvider('extendedUsagesWithDocumentSigning')]
+	public function testExtendedUsageThatAllowsDocumentSigningIsEligible(string $extendedKeyUsage): void {
+		$description = $this->eligibility->describe(self::remote(self::certificate('rsa', 'Document Signer', 'digitalSignature', 'critical,CA:FALSE', $extendedKeyUsage)));
+
+		self::assertSame('Document Signer', $description['subject']);
+	}
+
 	public function testInvalidCertificateIsNotEligible(): void {
 		$this->expectException(\DomainException::class);
 		$this->eligibility->describe(self::remote("-----BEGIN CERTIFICATE-----\nbm90IGEgY2VydGlmaWNhdGU=\n-----END CERTIFICATE-----\n"));

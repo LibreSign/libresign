@@ -15,6 +15,15 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate
 use OCP\AppFramework\Utility\ITimeFactory;
 
 final class CredentialEligibility {
+	private const DOCUMENT_SIGNING_EXTENDED_USAGES = [
+		'E-mail Protection',
+		'Document Signing',
+		'1.3.6.1.5.5.7.3.36',
+		'1.2.840.113583.1.1.5',
+		'1.3.6.1.4.1.311.10.3.12',
+		'Any Extended Key Usage',
+	];
+
 	private const KEY_TYPES = [
 		OPENSSL_KEYTYPE_RSA => 'rsa',
 		OPENSSL_KEYTYPE_EC => 'ec',
@@ -43,6 +52,15 @@ final class CredentialEligibility {
 		$keyUsage = $parsed['extensions']['keyUsage'] ?? null;
 		if ($keyUsage !== null && (!is_string($keyUsage)
 			|| (!str_contains($keyUsage, 'Digital Signature') && !str_contains($keyUsage, 'Non Repudiation')))) {
+			throw new \DomainException('Remote signing certificate does not permit document signatures');
+		}
+		$basicConstraints = $parsed['extensions']['basicConstraints'] ?? null;
+		if ($basicConstraints !== null && (!is_string($basicConstraints) || str_contains($basicConstraints, 'CA:TRUE'))) {
+			throw new \DomainException('Remote signing certificate is a certificate authority');
+		}
+		$extendedKeyUsage = $parsed['extensions']['extendedKeyUsage'] ?? null;
+		if ($extendedKeyUsage !== null && (!is_string($extendedKeyUsage)
+			|| array_intersect(array_map('trim', explode(',', $extendedKeyUsage)), self::DOCUMENT_SIGNING_EXTENDED_USAGES) === [])) {
 			throw new \DomainException('Remote signing certificate does not permit document signatures');
 		}
 		$fingerprint = openssl_x509_fingerprint($certificate, 'sha256');
