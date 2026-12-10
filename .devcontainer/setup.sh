@@ -53,6 +53,12 @@ environment_summary() {
 	printf '└──────────────────────────────────────────────────────────\n'
 }
 
+install_php_dependencies() {
+	composer install --no-interaction
+	rm -rf vendor/nextcloud/ocp
+	composer dump-autoload -o
+}
+
 main() {
 	wait_for_nextcloud
 	add_safe_directory /var/www/html
@@ -61,7 +67,7 @@ main() {
 	cd "$app_dir"
 	git submodule update --init --recursive
 
-	composer install --no-interaction
+	install_php_dependencies
 	npm ci
 
 	occ app:enable libresign

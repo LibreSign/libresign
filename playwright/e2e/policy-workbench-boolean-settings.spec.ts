@@ -3,9 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
-import { login } from '../support/nc-login'
+import { login } from '../support/nc-login.ts'
 import {
 	createAuthenticatedRequestContext,
 	getEffectivePolicy,
@@ -13,8 +14,8 @@ import {
 	policyRequest,
 	restoreSystemPolicySnapshot,
 	setSystemPolicyEntry,
-	type SystemPolicySnapshot,
-} from '../support/policy-api'
+} from '../support/policy-api.ts'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 
 type BooleanWorkbenchSetting = {
 	policyKey: 'envelope_enabled' | 'crl_external_validation_enabled' | 'show_confetti_after_signing'

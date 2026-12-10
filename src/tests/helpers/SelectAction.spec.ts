@@ -5,7 +5,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RouteLocationNormalized } from 'vue-router'
-import { ACTION_CODES } from '../../helpers/ActionMapping'
+import { ACTION_CODES } from '../../helpers/ActionMapping.ts'
 
 type LoadStateValue = string | boolean
 type LoadStateFn = (app: string, key: string, defaultValue: LoadStateValue) => LoadStateValue

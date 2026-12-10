@@ -16,7 +16,7 @@
 import { t } from '@nextcloud/l10n'
 import { usernameToColor } from '@nextcloud/vue/functions/usernameToColor'
 import { computed } from 'vue'
-import type { SignerDetailRecord, SignerSummaryRecord } from '../../types/index'
+import type { SignerDetailRecord, SignerSummaryRecord } from '../../types/index.ts'
 
 defineOptions({
 	name: 'SignatureBox',

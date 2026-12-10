@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { interpolateL10n } from '../../testHelpers/l10n.js'
 import { mount } from '@vue/test-utils'
-import type { SignerSummaryRecord } from '../../../types/index'
+import type { SignerSummaryRecord } from '../../../types/index.ts'
 
 import SignatureBox from '../../../components/PdfEditor/SignatureBox.vue'
 

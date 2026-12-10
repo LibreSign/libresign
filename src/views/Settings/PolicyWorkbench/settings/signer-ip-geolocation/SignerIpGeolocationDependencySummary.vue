@@ -48,12 +48,11 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import {
 	geoIpStatusLabel,
 	resolveGeoIpDatabaseStatus,
-	type GeoIpConfig,
-	type GeoIpDatabaseStatus,
-} from '../../../../../helpers/geoipConfig'
-import { getGeoIpConfig } from '../../../../../services/geoip'
-import { usePoliciesStore } from '../../../../../store/policies'
-import { resolveSignerIpGeolocationMode } from './model'
+} from '../../../../../helpers/geoipConfig.ts'
+import type { GeoIpConfig, GeoIpDatabaseStatus } from '../../../../../helpers/geoipConfig.ts'
+import { getGeoIpConfig } from '../../../../../services/geoip.ts'
+import { usePoliciesStore } from '../../../../../store/policies.ts'
+import { resolveSignerIpGeolocationMode } from './model.ts'
 
 defineOptions({
 	name: 'SignerIpGeolocationDependencySummary',

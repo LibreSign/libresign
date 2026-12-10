@@ -133,6 +133,7 @@ OC.L10N.register(
     "Owner:" : "Уладальнік:",
     "Type:" : "Тып:",
     "Page not found" : "Старонка не знойдзена",
+    "Reject" : "Адхіліць",
     "Renamed \"{oldName}\" to \"{newName}\"" : "\"{oldName}\" перайменаваны ў \"{newName}\"",
     "Ok" : "ОК",
     "Rename" : "Перайменаваць",

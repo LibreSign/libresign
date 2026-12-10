@@ -8,7 +8,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 
 import IdDocsValidation from '../../../views/Documents/IdDocsValidation.vue'
 import { FILE_STATUS } from '../../../constants.js'
-import type { components } from '../../../types/openapi/openapi'
+import type { components } from '../../../types/openapi/openapi.ts'
 
 const axiosGetMock = vi.fn()
 const axiosDeleteMock = vi.fn()

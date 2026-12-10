@@ -12,7 +12,7 @@ import {
 	resolveRequestSignGroups,
 	resolveRequestSignGroupsPolicy,
 	serializeRequestSignGroups,
-} from '../../../../../../views/Settings/PolicyWorkbench/settings/request-sign-groups/model'
+} from '../../../../../../views/Settings/PolicyWorkbench/settings/request-sign-groups/model.ts'
 
 describe('request-sign-groups model', () => {
 	it('exposes canonical defaults', () => {

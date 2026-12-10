@@ -85,7 +85,7 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 
 import PreviewSignature from '../PreviewSignature/PreviewSignature.vue'
-import type { LibresignCapabilities } from '../../types/index'
+import type { LibresignCapabilities } from '../../types/index.ts'
 
 defineOptions({
 	name: 'Editor',

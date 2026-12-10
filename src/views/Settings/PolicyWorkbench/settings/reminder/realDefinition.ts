@@ -7,13 +7,13 @@ import { t } from '@nextcloud/l10n'
 
 import ReminderRuleEditor from './ReminderRuleEditor.vue'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
 import {
 	normalizeReminderPolicyConfig,
 	REMINDER_POLICY_DEFAULTS,
 	serializeReminderPolicyConfig,
-} from './model'
+} from './model.ts'
 
 export const reminderRealDefinition: RealPolicySettingDefinition = {
 	key: 'reminder_settings',

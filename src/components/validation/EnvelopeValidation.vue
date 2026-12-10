@@ -229,13 +229,13 @@ import SignerGeolocationEvidence from './SignerGeolocationEvidence.vue'
 import {
 	getStoredDeviceGeolocation,
 	getStoredIpGeolocation,
-} from '../../helpers/signerStoredGeolocation'
+} from '../../helpers/signerStoredGeolocation.ts'
 import DocumentValidationDetails from './DocumentValidationDetails.vue'
 import { isObserverParticipant, filterParticipantsByRole, PARTICIPANT_ROLE } from '../../utils/participantRole.ts'
 import type {
 	LoadedValidationEnvelopeDocument,
 	SignerDetailRecord,
-} from '../../types/index'
+} from '../../types/index.ts'
 
 defineOptions({
 	name: 'EnvelopeValidation',

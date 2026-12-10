@@ -11,7 +11,7 @@ vi.mock('@nextcloud/l10n', () => ({
 	isRTL: () => false,
 }))
 
-import { confettiRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/confetti/realDefinition'
+import { confettiRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/confetti/realDefinition.ts'
 
 describe('confettiRealDefinition', () => {
 	it('allows delegated group admins to create descendant rules', () => {
