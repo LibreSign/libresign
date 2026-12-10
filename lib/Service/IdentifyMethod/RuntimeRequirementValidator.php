@@ -125,7 +125,6 @@ class RuntimeRequirementValidator {
 	/**
 	 * Pure logic: validates that total identified factors meet minimum requirement.
 	 * @param array{requiredFactors:int, identifiedRequiredFactors:int, identifiedFactors:int, hasOptionalFactor:bool, methodNames:list<string>} $summary
-	 * @param int $minimumTotalVerifiedFactors
 	 * @throws LibresignException
 	 */
 	public function validateMinimumFactorsCompleted(array $summary, int $minimumTotalVerifiedFactors): void {
@@ -193,7 +192,6 @@ class RuntimeRequirementValidator {
 	}
 
 	/**
-	 * @param mixed $setting
 	 * @param array<string, true> $methodSet
 	 */
 	private function resolveMinimumCandidate(mixed $setting, array $methodSet): ?int {

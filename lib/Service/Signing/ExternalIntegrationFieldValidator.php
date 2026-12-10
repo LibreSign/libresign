@@ -101,7 +101,6 @@ final class ExternalIntegrationFieldValidator {
 		}
 	}
 
-	/** @param mixed $value */
 	private function validateHttpsUrl(#[\SensitiveParameter] mixed $value): void {
 		if (!is_string($value) || $value === '' || strlen($value) > 2048
 			|| preg_match('/[\x00-\x20\x7f]/', $value) === 1

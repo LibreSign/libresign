@@ -21,9 +21,7 @@ use OCP\Migration\SimpleMigrationStep;
  */
 class Version18004Date20260906000000 extends SimpleMigrationStep {
 	/**
-	 * @param IOutput $output
 	 * @param Closure(): ISchemaWrapper $schemaClosure
-	 * @param array $options
 	 * @return ISchemaWrapper|null
 	 */
 	#[\Override]

@@ -240,11 +240,9 @@ class FileListService {
 	 * Format a single file with its signers, identifyMethods and visibleElements.
 	 * Core formatting used by list and single file operations.
 	 *
-	 * @param File $fileEntity
 	 * @param SignRequest[] $signers
 	 * @param array<int, array<string, Entity&IdentifyMethod>> $identifyMethods
 	 * @param array<int, FileElement[]> $visibleElements
-	 * @param IUser|null $user
 	 * @return LibresignDetailedFile
 	 */
 	private function formatSingleFileData(
@@ -412,10 +410,8 @@ class FileListService {
 	/**
 	 * Format a single signer with its identify methods and visible elements
 	 *
-	 * @param SignRequest $signer
 	 * @param array<int, array<string, Entity&IdentifyMethod>> $identifyMethods
 	 * @param array<int, FileElement[]> $visibleElements
-	 * @param array $metadata
 	 * @param IUser $user
 	 * @return LibresignSignerDetail
 	 */
@@ -696,7 +692,6 @@ class FileListService {
 	/**
 	 * Format signer data without user context
 	 * Used when $user is null to still include basic signer information
-	 * @param SignRequest $signer
 	 * @param array<int, array<string, Entity&IdentifyMethod>> $identifyMethods
 	 * @param array<int, FileElement[]> $visibleElements
 	 * @return array
@@ -757,7 +752,6 @@ class FileListService {
 	/**
 	 * Prefer the sign request display name, with safe fallbacks from identify methods.
 	 *
-	 * @param SignRequest $signer
 	 * @param IdentifyMethod[] $identifyMethodsOfSigner
 	 */
 	private function resolveSignerDisplayName(SignRequest $signer, array $identifyMethodsOfSigner): string {
@@ -824,7 +818,6 @@ class FileListService {
 	/**
 	 * Format file with children for response
 	 *
-	 * @param File $mainEntity
 	 * @param File[] $childFiles
 	 * @param IUser|null $user Optional user for formatting signers
 	 * @return LibresignDetailedFileResponse

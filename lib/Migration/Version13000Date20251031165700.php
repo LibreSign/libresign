@@ -45,9 +45,7 @@ class Version13000Date20251031165700 extends SimpleMigrationStep {
 	/**
 	 * Prepare operations before schema changes
 	 *
-	 * @param IOutput $output
 	 * @param Closure(): ISchemaWrapper $schemaClosure
-	 * @param array $options
 	 */
 	#[Override]
 	public function preSchemaChange(IOutput $output, Closure $schemaClosure, array $options): void {
@@ -58,9 +56,7 @@ class Version13000Date20251031165700 extends SimpleMigrationStep {
 	/**
 	 * Apply schema changes to the database
 	 *
-	 * @param IOutput $output
 	 * @param Closure(): ISchemaWrapper $schemaClosure
-	 * @param array $options
 	 * @return null|ISchemaWrapper
 	 */
 	#[Override]
@@ -117,9 +113,7 @@ class Version13000Date20251031165700 extends SimpleMigrationStep {
 	/**
 	 * Execute operations that depend on the new schema
 	 *
-	 * @param IOutput $output
 	 * @param Closure(): ISchemaWrapper $schemaClosure
-	 * @param array $options
 	 */
 	#[Override]
 	public function postSchemaChange(IOutput $output, Closure $schemaClosure, array $options): void {

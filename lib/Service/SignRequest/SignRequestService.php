@@ -184,7 +184,6 @@ class SignRequestService {
 
 	/**
 	 * @param IIdentifyMethod[] $identifyMethodsInstances
-	 * @param string $displayName
 	 * @return string
 	 */
 	private function getDisplayNameFromIdentifyMethodIfEmpty(array $identifyMethodsInstances, string $displayName): string {

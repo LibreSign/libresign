@@ -273,7 +273,6 @@ class SignSetupService {
 	/**
 	 * Enumerates all files belonging to the folder. Sensible defaults are excluded.
 	 *
-	 * @param string $folderToIterate
 	 * @param string $root
 	 * @return \RecursiveIteratorIterator
 	 * @throws \Exception
@@ -334,7 +333,6 @@ class SignSetupService {
 	/**
 	 * Creates the signature data
 	 *
-	 * @param array $hashes
 	 * @param X509 $certificate
 	 * @param RSA $privateKey
 	 * @return array
