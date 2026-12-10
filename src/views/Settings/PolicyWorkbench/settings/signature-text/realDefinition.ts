@@ -5,6 +5,7 @@
 
 import { t } from '@nextcloud/l10n'
 
+import DrawInkColorSettings from './DrawInkColorSettings.vue'
 import SignatureTextRuleEditor from './SignatureTextRuleEditor.vue'
 
 import type { CompoundPolicyWriteValues, EffectivePolicyMeta, EffectivePolicyState, EffectivePolicyValue } from '../../../../../types/index.ts'
@@ -37,7 +38,7 @@ function resolveSignatureStampSystemDefault(policyState?: SignatureTextPolicySta
 }
 
 // TRANSLATORS Policy setting title for signature stamp text configuration.
-const signatureStampTextTitle = t('libresign', 'Signature stamp text')
+const signatureStampTextTitle = t('libresign', 'Signature appearance')
 // TRANSLATORS Policy setting description for signature stamp template and rendering options.
 const signatureStampTextDescription = t('libresign', 'Configure signature stamp template, dimensions, render mode, and background.')
 // TRANSLATORS Summary option for render mode combining signature image and descriptive text.
@@ -67,6 +68,7 @@ export const signatureTextRealDefinition: RealPolicySettingDefinition = {
 		allowGroupRuleCreationFromDescendantDelegation: true,
 	},
 	personalPreferenceBehavior: signatureStampPersonalPreferenceBehavior,
+	settingDialogExtras: DrawInkColorSettings,
 	compound: {
 		includeChildOnlyRules: false,
 		compose: (valuesByPolicyKey) => normalizeSignatureStampDraftValue(

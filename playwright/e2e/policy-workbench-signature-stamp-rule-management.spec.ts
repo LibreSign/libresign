@@ -27,11 +27,11 @@ test.describe('P06: signature_stamp persists a system rule from the workbench UI
 		await waitForPolicyWorkbenchIdle(page)
 
 		// Ensure the policy card is visible
-		const card = await ensureCatalogSettingCardVisible(page, /Signature stamp text/i, 'stamp')
+		const card = await ensureCatalogSettingCardVisible(page, /Signature appearance/i, 'appearance')
 		await card.click()
 
 		// Open the rule editor
-		const dialog = page.getByRole('dialog').filter({ hasText: /Signature stamp text/i }).first()
+		const dialog = page.getByRole('dialog').filter({ hasText: /Signature appearance/i }).first()
 		await expect(dialog).toBeVisible({ timeout: 10000 })
 		await page.getByText(/Loading rules/i).waitFor({ state: 'hidden', timeout: 20000 }).catch(() => {})
 		const ruleDialog = await openPolicyWorkbenchSystemRuleEditor(dialog)
@@ -91,11 +91,11 @@ test.describe('P06: signature_stamp persists a system rule from the workbench UI
 		await waitForPolicyWorkbenchIdle(page)
 
 		// Re-open the same policy to verify the value persisted
-		const cardReopen = await ensureCatalogSettingCardVisible(page, /Signature stamp text/i, 'stamp')
+		const cardReopen = await ensureCatalogSettingCardVisible(page, /Signature appearance/i, 'appearance')
 		await cardReopen.click()
 
 		// Verify that the dialog opens (indicating persistence was successful)
-		const dialogReopen = page.getByRole('dialog').filter({ hasText: /Signature stamp text/i }).first()
+		const dialogReopen = page.getByRole('dialog').filter({ hasText: /Signature appearance/i }).first()
 		await expect(dialogReopen).toBeVisible({ timeout: 10000 })
 
 		// Both compound members keep the values that were sent in the compound write
