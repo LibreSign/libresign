@@ -49,6 +49,13 @@ class SignatureRejectionPersistence {
 
 		$this->db->beginTransaction();
 		try {
+			$envelopeId = $libreSignFile->isEnvelope()
+				? $libreSignFile->getId()
+				: $libreSignFile->getParentFileId();
+			if ($envelopeId !== null) {
+				// Match the root-request lock order used by signature finalization.
+				$this->signRequestMapper->getByFileIdForUpdate($envelopeId);
+			}
 			foreach ($signRequests as $each) {
 				$each->setStatusEnum(SignRequestStatus::REJECTED);
 				$each->setRejectedAt($rejectedAt);
