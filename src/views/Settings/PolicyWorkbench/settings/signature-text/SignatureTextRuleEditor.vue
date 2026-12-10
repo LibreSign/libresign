@@ -91,7 +91,7 @@ import SignatureTextBackgroundSection from './SignatureTextBackgroundSection.vue
 import SignatureTextDimensionsSection from './SignatureTextDimensionsSection.vue'
 import SignatureTextPreviewSection from './SignatureTextPreviewSection.vue'
 import SignatureTextTemplateSection from './SignatureTextTemplateSection.vue'
-import { ensurePdfWorker } from '../../../../../helpers/pdfWorker'
+import { ensurePdfWorker } from '../../../../../helpers/pdfWorker.ts'
 import {
 	getDefaultSignatureTextPolicyConfig,
 	normalizeSignatureStampDraftValue,
@@ -99,7 +99,7 @@ import {
 	resolveCollectMetadataValue,
 	serializeSignatureTextPolicyConfig,
 	toRuntimeRenderMode,
-} from './model'
+} from './model.ts'
 
 type BackgroundType = 'default' | 'custom' | 'deleted'
 type DisplayMode = 'default' | 'graphic' | 'text' | 'description_only'

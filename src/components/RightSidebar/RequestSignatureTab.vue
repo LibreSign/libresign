@@ -547,7 +547,6 @@ import {
 	mdiEyeOutline,
 	mdiFileDocument,
 	mdiFileMultiple,
-	mdiFilePlus,
 	mdiInformation,
 	mdiMessageText,
 	mdiOrderNumericAscending,
@@ -562,14 +561,13 @@ import svgSms from '@mdi/svg/svg/message-processing.svg?raw'
 import svgWhatsapp from '@mdi/svg/svg/whatsapp.svg?raw'
 import svgXmpp from '@mdi/svg/svg/xmpp.svg?raw'
 
-import axios from '@nextcloud/axios'
 import { getCurrentUser } from '@nextcloud/auth'
 import { getCapabilities } from '@nextcloud/capabilities'
-import { showError, showSuccess, showWarning } from '@nextcloud/dialogs'
+import { showError, showSuccess } from '@nextcloud/dialogs'
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
 import type { Event as NextcloudEvent, EventHandler } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
-import { generateOcsUrl, generateUrl } from '@nextcloud/router'
+import { generateUrl } from '@nextcloud/router'
 
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionInput from '@nextcloud/vue/components/NcActionInput'
@@ -602,46 +600,49 @@ import {
 	isObserverParticipant,
 	isSigningParticipant,
 	PARTICIPANT_ROLE,
-	type ParticipantRole,
 } from '../../utils/participantRole.ts'
+import type { ParticipantRole } from '../../utils/participantRole.ts'
 import { getSigningRouteUuid, getValidationRouteUuid, mergeSignDocumentForRoute } from '../../utils/signRequestUuid.ts'
 import { openDocument } from '../../utils/viewer.js'
-import router from '../../router/router'
+import router from '../../router/router.ts'
 import { useFilesStore } from '../../store/files.js'
 import { canIncludeCurrentAccount } from '../../services/selfSigning.ts'
-import { usePoliciesStore } from '../../store/policies'
+import { usePoliciesStore } from '../../store/policies.ts'
 import { useSidebarStore } from '../../store/sidebar.js'
 import { useSignStore } from '../../store/sign.js'
 import { useUserConfigStore } from '../../store/userconfig.js'
-import { startLongPolling } from '../../services/longPolling'
-import { newNotificationRequestId, submitAndWatchNotification, type NotificationStatus } from '../../services/notificationDeliveryStatus'
+import { startLongPolling } from '../../services/longPolling.ts'
+import { newNotificationRequestId, submitAndWatchNotification } from '../../services/notificationDeliveryStatus.ts'
+import type { NotificationStatus } from '../../services/notificationDeliveryStatus.ts'
 import {
 	getSignersWithoutVisibleSignatureElements,
 	getVisibleElementsFromDocument,
-	type DocumentLike,
-} from '../../services/visibleElementsService'
+} from '../../services/visibleElementsService.ts'
+import type { DocumentLike } from '../../services/visibleElementsService.ts'
 import { useSigningOrder } from '../../composables/useSigningOrder.js'
 import logger from '../../logger.js'
 import {
 	normalizeIdentifyMethodsPolicy,
-	type IdentifyMethodPolicyEntry,
-} from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model'
+} from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
+import type { IdentifyMethodPolicyEntry } from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
 import {
 	buildFooterTemplateSourceOptions,
 	resolveFooterPolicyPayloadForRequest,
-	type FooterTemplateSource,
-	type FooterTemplateSourceOption,
-} from '../../views/Settings/PolicyWorkbench/settings/signature-footer/model'
+} from '../../views/Settings/PolicyWorkbench/settings/signature-footer/model.ts'
+import type {
+	FooterTemplateSource,
+	FooterTemplateSourceOption,
+} from '../../views/Settings/PolicyWorkbench/settings/signature-footer/model.ts'
 import {
 	resolveSignatureFlowMode,
 	resolveSignatureFlowPayloadForRequest,
-	type SignatureFlowMode,
-} from '../../views/Settings/PolicyWorkbench/settings/signature-flow/model'
-import type { components, operations } from '../../types/openapi/openapi'
+} from '../../views/Settings/PolicyWorkbench/settings/signature-flow/model.ts'
+import type { SignatureFlowMode } from '../../views/Settings/PolicyWorkbench/settings/signature-flow/model.ts'
+import type { components, operations } from '../../types/openapi/openapi.ts'
 import type {
 	IdentifyMethodRecord,
 	LibresignCapabilities as RequestSignatureTabCapabilities,
-} from '../../types/index'
+} from '../../types/index.ts'
 
 type FilesStoreContract = ReturnType<typeof useFilesStore>
 type EditableRequestFile = ReturnType<FilesStoreContract['getEditableFile']>
@@ -675,7 +676,6 @@ type RequestSignatureErrorData = operations['request_signature-request-signature
 type UpdateSignatureErrorData = operations['request_signature-update-signature-request']['responses'][422]['content']['application/json']['ocs']['data']
 type DeleteRequestSignatureErrorData = operations['request_signature-remove-signer']['responses'][422]['content']['application/json']['ocs']['data']
 type NotifySignerErrorData = operations['notify-signer']['responses'][422 | 502 | 500]['content']['application/json']['ocs']['data']
-type NotifySignerSuccess = operations['notify-signer']['responses'][200]['content']['application/json']
 type OcsErrorData = RequestSignatureErrorData | UpdateSignatureErrorData | DeleteRequestSignatureErrorData | NotifySignerErrorData
 
 defineOptions({
@@ -1015,17 +1015,6 @@ async function onRememberFooterTemplateChange(value: boolean): Promise<void> {
 		showRequestError(error, t('libresign', 'Failed to clear footer template preference'))
 		rememberFooterTemplate.value = previousValue
 	}
-}
-
-function onFooterTemplateSourceChange(): void {
-	if (rememberFooterTemplate.value && canSaveFooterPreference.value) {
-		const footerPolicyValue = getFooterPolicyPayloadForSave()
-		if (footerPolicyValue) {
-			void saveFooterTemplatePreference(footerPolicyValue)
-		}
-	}
-
-	debouncedSave()
 }
 
 function getSignerMethod(signer: { identifyMethods?: Array<Pick<IdentifyMethodRecord, 'method'>> }): string | undefined {
@@ -1441,6 +1430,17 @@ const debouncedSave = debounce(async () => {
 	}
 }, 1000)
 
+function onFooterTemplateSourceChange(): void {
+	if (rememberFooterTemplate.value && canSaveFooterPreference.value) {
+		const footerPolicyValue = getFooterPolicyPayloadForSave()
+		if (footerPolicyValue) {
+			void saveFooterTemplatePreference(footerPolicyValue)
+		}
+	}
+
+	debouncedSave()
+}
+
 const debouncedTabChange = debounce((tabId: string) => {
 	userConfigStore.update('files_list_signer_identify_tab', tabId)
 }, 500)
@@ -1634,7 +1634,6 @@ function closeModal() {
 }
 
 function getValidationFileUuid() {
-	const file = filesStore.getFile()
 	return getValidationRouteUuid(filesStore.getFile())
 }
 

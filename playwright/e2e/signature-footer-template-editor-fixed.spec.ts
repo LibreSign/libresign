@@ -10,7 +10,7 @@ import {
 	ensureFooterTemplateEnabled,
 	fillTemplateEditor,
 	openSystemFooterRuleEditor,
-} from '../support/footer-policy-workbench'
+} from '../support/footer-policy-workbench.ts'
 
 test.describe.configure({ mode: 'serial', retries: 0, timeout: 90000 })
 

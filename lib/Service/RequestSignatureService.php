@@ -148,11 +148,7 @@ class RequestSignatureService {
 
 		// Creating a storage node cannot be rolled back by the database transaction.
 		// Resolve new content first, but leave already supplied node references alone.
-		if (empty($data['uuid'])
-			&& !isset($data['file']['fileNode'])
-			&& empty($data['file']['nodeId'])
-			&& !isset($data['file']['path'])
-			&& !isset($data['file']['fileId'])) {
+		if ($this->hasNewStorageInput($data)) {
 			$createdNode = $this->fileService->getNodeFromData($data);
 			$data['file'] = ['fileNode' => $createdNode];
 			unset($data['uploadedFile']);
@@ -252,9 +248,9 @@ class RequestSignatureService {
 				$node = $this->processFileData($fileData, $userManager, $envelopeSettings);
 				$createdNodes[] = $node;
 
-				$fileData['node'] = $node;
 				$fileEntity = $this->createFileForEnvelope(
-					$fileData,
+					$node,
+					(string)($fileData['name'] ?? $node->getName()),
 					$userManager,
 					$envelopeSettings,
 					$data['policyOverrides'] ?? [],
@@ -382,20 +378,19 @@ class RequestSignatureService {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $settings
+	 * @param array<string, mixed> $policyOverrides
+	 * @param array<string, mixed>|null $policyActiveContext
+	 */
 	private function createFileForEnvelope(
-		array $fileData,
+		Node $node,
+		string $fileName,
 		?IUser $userManager,
 		array $settings,
 		array $policyOverrides = [],
 		?array $policyActiveContext = null,
 	): FileEntity {
-		if (!isset($fileData['node'])) {
-			throw new \InvalidArgumentException('Node not provided in file data');
-		}
-
-		$node = $fileData['node'];
-		$fileName = $fileData['name'] ?? $node->getName();
-
 		return $this->saveFile([
 			'file' => ['fileNode' => $node],
 			'name' => $fileName,
@@ -411,7 +406,7 @@ class RequestSignatureService {
 	 * Save file data
 	 *
 	 * @param array{
-	 *     userManager?: IUser,
+	 *     userManager?: IUser|null,
 	 *     signRequest?: SignRequestEntity,
 	 *     name?: string,
 	 *     uuid?: ?string,
@@ -426,6 +421,29 @@ class RequestSignatureService {
 	 */
 	public function saveFile(array $data): FileEntity {
 		return $this->persistFile($data)['file'];
+	}
+
+	/**
+	 * Resolve newly supplied content before a caller's record transaction.
+	 * Existing file references are never registered as owned storage nodes.
+	 * @param callable(Node):void $trackNode
+	 */
+	public function prepareStorageForSave(array $data, callable $trackNode): array {
+		if ($this->hasNewStorageInput($data)) {
+			$node = $this->fileService->getNodeFromData($data);
+			$trackNode($node);
+			$data['file'] = ['fileNode' => $node];
+			unset($data['uploadedFile']);
+		}
+		return $data;
+	}
+
+	private function hasNewStorageInput(array $data): bool {
+		return empty($data['uuid'])
+			&& !isset($data['file']['fileNode'])
+			&& empty($data['file']['nodeId'])
+			&& !isset($data['file']['path'])
+			&& !isset($data['file']['fileId']);
 	}
 
 	/** @return array{file: FileEntity, becameReady: bool} */

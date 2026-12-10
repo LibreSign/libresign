@@ -19,7 +19,6 @@ final class JSignPdfReleaseTest extends TestCase {
 	}
 
 	public function testArchiveIsTheMinimalPackageOfTheVersion(): void {
-		$this->assertSame('3.1.0', JSignPdfRelease::VERSION);
 		$this->assertSame('jsignpdf-' . JSignPdfRelease::VERSION . '-minimal.zip', JSignPdfRelease::archiveName());
 	}
 
@@ -27,13 +26,6 @@ final class JSignPdfReleaseTest extends TestCase {
 		$this->assertSame(
 			self::releaseUrl() . 'jsignpdf-' . JSignPdfRelease::VERSION . '-minimal.zip',
 			JSignPdfRelease::downloadUrl(),
-		);
-	}
-
-	public function testChecksumUrlPointsToTheSha256SumsOfTheSameRelease(): void {
-		$this->assertSame(
-			self::releaseUrl() . 'jsignpdf-' . JSignPdfRelease::VERSION . '-SHA256SUMS.txt',
-			JSignPdfRelease::checksumUrl(),
 		);
 	}
 

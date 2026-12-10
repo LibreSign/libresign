@@ -10,7 +10,7 @@ import { emit } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
-import logger from '../helpers/logger'
+import logger from '../helpers/logger.ts'
 import { getTimePresetRange } from '../utils/timePresets.js'
 
 /**
@@ -28,7 +28,7 @@ export const useFiltersStore = defineStore('filter', () => {
 	const filterStatusArray = computed(() => {
 		try {
 			return filter_status.value !== '' ? JSON.parse(filter_status.value) : []
-		} catch (e) {
+		} catch {
 			return []
 		}
 	})

@@ -196,7 +196,7 @@ import { usePoliciesStore } from '../../store/policies.ts'
 import { useActionsMenuStore } from '../../store/actionsmenu.js'
 import { useFilesStore } from '../../store/files.js'
 import { useSidebarStore } from '../../store/sidebar.js'
-import type { EffectivePolicyValue, LibresignCapabilities } from '../../types/index'
+import type { EffectivePolicyValue, LibresignCapabilities } from '../../types/index.ts'
 import { ENVELOPE_NAME_MIN_LENGTH, ENVELOPE_NAME_MAX_LENGTH } from '../../constants.js'
 
 type UploadFile = {
@@ -300,7 +300,7 @@ const canUploadFronUrl = computed(() => {
 	try {
 		new URL(pdfUrl.value)
 		return true
-	} catch (error) {
+	} catch {
 		return false
 	}
 })

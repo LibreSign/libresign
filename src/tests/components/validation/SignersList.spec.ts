@@ -4,7 +4,8 @@
  */
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount, VueWrapper } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
+import type { VueWrapper } from '@vue/test-utils'
 
 type Signer = {
 	displayName?: string
@@ -31,7 +32,7 @@ vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 
 vi.mock('@nextcloud/moment', () => ({
 	default: vi.fn((date) => ({
-		format: vi.fn((fmt) => `Formatted: ${date}`),
+		format: vi.fn(() => `Formatted: ${date}`),
 	})),
 }))
 

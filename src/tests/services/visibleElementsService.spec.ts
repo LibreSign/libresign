@@ -10,7 +10,7 @@ import {
 	getSignersWithoutVisibleSignatureElements,
 	getVisibleElementsFromDocument,
 	hasVisibleElementsForCurrentUser,
-} from '../../services/visibleElementsService'
+} from '../../services/visibleElementsService.ts'
 
 describe('visibleElementsService', () => {
 	describe('getFileUrl', () => {

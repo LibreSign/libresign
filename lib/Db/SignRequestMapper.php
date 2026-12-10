@@ -231,6 +231,24 @@ class SignRequestMapper extends CachedQBMapper {
 		return $this->findEntities($qb);
 	}
 
+	/** Lock the parent request before checking and inserting its active identification documents. */
+	public function lockForIdDocUpload(int $signRequestId): void {
+		$qb = $this->db->getQueryBuilder();
+		if ($this->db->getDatabaseProvider() === IDBConnection::PLATFORM_SQLITE) {
+			$qb->update($this->getTableName())
+				->set('id', 'id')
+				->where($qb->expr()->eq('id', $qb->createNamedParameter($signRequestId, IQueryBuilder::PARAM_INT)));
+			$qb->executeStatement();
+			$this->getByIdUncached($signRequestId);
+			return;
+		}
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($signRequestId, IQueryBuilder::PARAM_INT)))
+			->forUpdate();
+		$this->findEntity($qb);
+	}
+
 	/**
 	 * Get all signers by fileId
 	 *

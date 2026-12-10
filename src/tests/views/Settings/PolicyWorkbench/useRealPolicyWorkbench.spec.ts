@@ -5,8 +5,8 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { IdentifyMethodPolicyEntry } from '../../../../views/Settings/PolicyWorkbench/settings/identify-methods/model'
-import { createRealPolicyWorkbenchState } from '../../../../views/Settings/PolicyWorkbench/useRealPolicyWorkbench'
+import type { IdentifyMethodPolicyEntry } from '../../../../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
+import { createRealPolicyWorkbenchState } from '../../../../views/Settings/PolicyWorkbench/useRealPolicyWorkbench.ts'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 

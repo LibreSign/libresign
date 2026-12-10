@@ -14,8 +14,14 @@
 			ref="input"
 			v-model="value"
 			:label="t('libresign', 'Enter your Full Name or Initials to create Signature')" />
+		<p v-if="fitFailed" role="status">
+			{{ t('libresign', 'The text is too long to fit in the signature area.') }}
+		</p>
+		<p v-if="exportFailed" role="alert">
+			{{ t('libresign', 'Could not create the signature image.') }}
+		</p>
 		<div class="action-buttons">
-			<NcButton :disabled="!isValid" variant="primary" @click="confirmSignature">
+			<NcButton :disabled="!canSave" variant="primary" @click="confirmSignature">
 				{{ t('libresign', 'Save') }}
 			</NcButton>
 			<NcButton @click="close">
@@ -51,7 +57,8 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import PreviewSignature from '../PreviewSignature/PreviewSignature.vue'
-import type { LibresignCapabilities } from '../../types/index'
+import { resolveTextSignatureLayout } from '../../helpers/textSignatureFontSize.ts'
+import type { LibresignCapabilities } from '../../types/index.ts'
 
 defineOptions({
 	name: 'TextInput',
@@ -77,58 +84,85 @@ const input = ref<{ focus: () => void } | null>(null)
 const normalizedValue = computed(() => value.value.trim())
 const isValid = computed(() => normalizedValue.value.length > 0)
 
-watch(value, (newValue) => {
+const renderedText = ref('')
+const fitFailed = ref(false)
+const exportFailed = ref(false)
+// Bound both pixel count and search cost, independent of the viewport.
+const MAX_CANVAS_EDGE = 2048
+const canSave = computed(() => isValid.value && renderedText.value === normalizedValue.value)
+let renderVersion = 0
+
+async function renderSignature(text: string) {
+	const version = ++renderVersion
+	renderedText.value = ''
+	fitFailed.value = false
+	exportFailed.value = false
 	const currentCanvas = canvas.value
-	if (!currentCanvas) {
-		return
-	}
-	const context = currentCanvas.getContext('2d')
-	if (!context) {
+	const context = currentCanvas?.getContext('2d')
+	if (!currentCanvas || !context) {
 		return
 	}
 	context.clearRect(0, 0, currentCanvas.width, currentCanvas.height)
-	context.fillStyle = 'black'
-	context.font = "30px 'Dancing Script'"
-	const paddingX = 15
-	const maxWidth = Math.max(0, currentCanvas.width - (paddingX * 2))
-	const lineHeight = 36
-	const words = String(newValue).trim().split(/\s+/).filter(Boolean)
+	if (!text) {
+		return
+	}
 
-	const lines: string[] = []
-	let line = ''
-	for (const word of words) {
-		const testLine = line ? `${line} ${word}` : word
-		if (context.measureText(testLine).width <= maxWidth || !line) {
-			line = testLine
-		} else {
-			lines.push(line)
-			line = word
+	// Loading with the actual text also requests any required Unicode subsets.
+	let fontFamily = 'sans-serif'
+	try {
+		const faces = await document.fonts?.load("16px 'Dancing Script'", text)
+		if (faces?.length) {
+			fontFamily = "'Dancing Script', sans-serif"
 		}
+	} catch {
+		// Render and measure with the same explicit fallback if loading fails.
 	}
-	if (line) {
-		lines.push(line)
+	if (version !== renderVersion || canvas.value !== currentCanvas || normalizedValue.value !== text) {
+		return
 	}
 
-	context.textAlign = 'center'
-	context.textBaseline = 'middle'
-
-	const totalHeight = lines.length * lineHeight
-	const startY = (currentCanvas.height / 2) - ((totalHeight - lineHeight) / 2)
-	const centerX = currentCanvas.width / 2
-
-	lines.forEach((text, index) => {
-		context.fillText(text, centerX, startY + (index * lineHeight))
+	context.textAlign = 'left'
+	context.textBaseline = 'alphabetic'
+	const layout = resolveTextSignatureLayout({
+		text,
+		canvasWidth: currentCanvas.width,
+		canvasHeight: currentCanvas.height,
+		measureText: (line, size) => {
+			context.font = `${size}px ${fontFamily}`
+			return context.measureText(line)
+		},
 	})
-})
+	if (!layout) {
+		fitFailed.value = true
+		return
+	}
+
+	context.fillStyle = 'black'
+	context.font = `${layout.fontSize}px ${fontFamily}`
+	for (const line of layout.lines) {
+		context.fillText(line.text, line.x, line.y)
+	}
+	renderedText.value = text
+}
+
+watch(normalizedValue, renderSignature)
 
 function applyCanvasSize() {
 	if (!canvasWrapper.value || !canvas.value) {
 		return
 	}
+	if (!Number.isFinite(canvasWidth) || !Number.isFinite(canvasHeight) || canvasWidth <= 0 || canvasHeight <= 0) {
+		canvas.value.width = 0
+		canvas.value.height = 0
+		return
+	}
+	const maxScale = MAX_CANVAS_EDGE / Math.max(canvasWidth, canvasHeight)
+	const backingScale = Math.min(1, maxScale)
+	const backingWidth = Math.round(canvasWidth * backingScale)
+	const backingHeight = Math.round(canvasHeight * backingScale)
 	const padding = 12
 	const wrapperWidth = canvasWrapper.value.offsetWidth || 0
-	const maxScaleWidth = wrapperWidth ? (wrapperWidth - padding) / canvasWidth : 1
-	const maxScale = maxScaleWidth
+	const maxScaleWidth = wrapperWidth ? Math.max(0, wrapperWidth - padding) / canvasWidth : 1
 
 	const minDisplayWidth = 420
 	const minDisplayHeight = 220
@@ -136,13 +170,18 @@ function applyCanvasSize() {
 	const minScaleHeight = minDisplayHeight / canvasHeight
 	const minScale = Math.max(1, minScaleWidth, minScaleHeight)
 
-	scale.value = Math.min(maxScale || 1, minScale)
+	scale.value = Math.min(maxScaleWidth, minScale, maxScale)
 
 	const finalWidth = Math.round(canvasWidth * scale.value)
 	const finalHeight = Math.round(canvasHeight * scale.value)
 
-	canvas.value.width = finalWidth
-	canvas.value.height = finalHeight
+	// Keep the backing image independent from the display scale.
+	if (canvas.value.width !== backingWidth) {
+		canvas.value.width = backingWidth
+	}
+	if (canvas.value.height !== backingHeight) {
+		canvas.value.height = backingHeight
+	}
 	canvas.value.style.width = `${finalWidth}px`
 	canvas.value.style.height = `${finalHeight}px`
 }
@@ -170,7 +209,9 @@ function clearCanvas() {
 	if (!context || !canvas.value) {
 		return
 	}
-	context.clearRect(0, 0, canvasWidth, canvasHeight)
+	renderVersion++
+	renderedText.value = ''
+	context.clearRect(0, 0, canvas.value.width, canvas.value.height)
 	imageData.value = ''
 }
 
@@ -180,27 +221,42 @@ function handleModal(status: boolean) {
 
 function cancelConfirm() {
 	handleModal(false)
-	clearCanvas()
+	imageData.value = ''
 }
 
 function stringToImage() {
-	if (!canvas.value) {
+	imageData.value = ''
+	exportFailed.value = false
+	if (!canvas.value || !canSave.value) {
 		return
 	}
-	imageData.value = canvas.value.toDataURL('image/png').replace(/^data:image\/[^;]/, 'data:application/octet-stream')
+	const prefix = 'data:image/png;base64,'
+	try {
+		const data = canvas.value.toDataURL('image/png')
+		if (data.startsWith(prefix) && data.length > prefix.length) {
+			imageData.value = 'data:application/octet-stream;base64,' + data.slice(prefix.length)
+			return
+		}
+	} catch {
+		// Serialization may fail even when the canvas was successfully drawn.
+	}
+	exportFailed.value = true
 }
 
 function confirmSignature() {
-	if (!isValid.value || !canvas.value) {
+	if (!canSave.value || !canvas.value) {
 		return
 	}
 	stringToImage()
-	handleModal(true)
+	if (imageData.value) {
+		handleModal(true)
+	}
 }
 
 onMounted(() => {
 	nextTick(() => {
 		applyCanvasSize()
+		void renderSignature(normalizedValue.value)
 	})
 	setFocus()
 })
@@ -214,6 +270,7 @@ defineExpose({
 	imageData,
 	scale,
 	isValid,
+	canSave,
 	applyCanvasSize,
 	saveSignature,
 	setFocus,

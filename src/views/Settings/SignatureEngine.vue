@@ -26,7 +26,7 @@ import { computed, ref } from 'vue'
 
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
-import type { AdminInitialState, SignatureEngineId } from '../../types'
+import type { AdminInitialState, SignatureEngineId } from '../../types/index.ts'
 
 defineOptions({
 	name: 'SignatureEngine',

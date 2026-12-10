@@ -18,10 +18,11 @@
  * session is needed, keeping the test as fast as possible.
  */
 
-import { expect, test as base, type APIRequestContext } from '@playwright/test'
+import { expect, test as base } from '@playwright/test'
+import type { APIRequestContext } from '@playwright/test'
 
-import { login } from '../support/nc-login'
-import { expandSettingsMenu } from '../support/nc-navigation'
+import { login } from '../support/nc-login.ts'
+import { expandSettingsMenu } from '../support/nc-navigation.ts'
 import {
 	deleteGroup,
 	deleteUser,
@@ -31,15 +32,20 @@ import {
 	ensureUserInGroup,
 	setSystemPolicy,
 	setUserLanguage,
-} from '../support/nc-provisioning'
+} from '../support/nc-provisioning.ts'
 import {
 	createAuthenticatedRequestContext,
 	getEffectivePolicy,
 	getSystemPolicySnapshot,
 	restoreSystemPolicySnapshot,
 	setSystemPolicyEntry,
-	type SystemPolicySnapshot,
-} from '../support/policy-api'
+} from '../support/policy-api.ts'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
+
+const ADMIN_USER = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || process.env.NEXTCLOUD_ADMIN_PASSWORD || 'admin'
+const GROUP_ADMIN = 'policy-menu-visibility-admin'
+const GROUP_ADMIN_PASSWORD = '123456'
 
 // One serial block: a single browser session for the group admin
 // across both phases avoids repeated login overhead.
@@ -67,12 +73,7 @@ const test = base.extend<{
 
 test.describe.configure({ mode: 'serial', retries: 0, timeout: 90000 })
 
-const ADMIN_USER = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || process.env.NEXTCLOUD_ADMIN_PASSWORD || 'admin'
-const GROUP_ADMIN_PASSWORD = '123456'
-
 const GROUP_ID = 'policy-menu-visibility-group'
-const GROUP_ADMIN = 'policy-menu-visibility-admin'
 
 const POLICY_KEY = 'add_footer'
 const REQUEST_SIGN_GROUPS = JSON.stringify({ allowGroups: ['admin', GROUP_ID], denyGroups: [] })

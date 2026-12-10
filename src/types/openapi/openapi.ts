@@ -701,6 +701,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/ocs/v2.php/apps/libresign/api/{apiVersion}/id-docs/{nodeId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a submitted identification document, preserving the decision for audit. */
+        post: operations["id_docs-reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ocs/v2.php/apps/libresign/api/{apiVersion}/id-docs/approval/list": {
         parameters: {
             query?: never;
@@ -1723,6 +1740,11 @@ export type components = {
                 description: string | null;
             };
             created_at: string;
+            rejection: {
+                reason: string;
+                at: string;
+                by?: string;
+            } | null;
             file: {
                 name: string;
                 /**
@@ -2033,6 +2055,19 @@ export type components = {
             base64?: string;
             url?: string;
         };
+        SessionElement: {
+            type: string;
+            file: {
+                url: string;
+                /** Format: int64 */
+                nodeId: number;
+            };
+            starred: boolean;
+            createdAt: string;
+        };
+        SessionElementsResponse: {
+            elements: components["schemas"]["SessionElement"][];
+        };
         Settings: {
             canSign: boolean;
             canRequestSign: boolean;
@@ -2240,11 +2275,11 @@ export type components = {
             createdAt: string;
         };
         UserElementsMessageResponse: {
-            elements: components["schemas"]["UserElement"][];
+            elements: (components["schemas"]["UserElement"] | components["schemas"]["SessionElement"])[];
             message: string;
         };
         UserElementsResponse: {
-            elements: components["schemas"]["UserElement"][];
+            elements: (components["schemas"]["UserElement"] | components["schemas"]["SessionElement"])[];
         };
         UserPolicyResponse: {
             policy: components["schemas"]["UserPolicyState"];
@@ -6210,6 +6245,89 @@ export interface operations {
             };
         };
     };
+    "id_docs-reject": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required to be true for the API request to pass */
+                "OCS-APIRequest": boolean;
+            };
+            path: {
+                apiVersion: "v1";
+                /** @description ID of the submitted identification document node. */
+                nodeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Reason supplied by the authorized approver. */
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Rejection recorded; notification queued if the signer has a supported delivery channel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: {
+                                rejected: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Invalid reason, unauthorized reviewer, or document already reviewed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Failed to process the rejection due to an unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"];
+                        };
+                    };
+                };
+            };
+        };
+    };
     "id_docs-list-to-approval": {
         parameters: {
             query?: {
@@ -8570,7 +8688,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["UserElementsResponse"];
+                            data: components["schemas"]["SessionElementsResponse"];
                         };
                     };
                 };

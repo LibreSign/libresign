@@ -869,6 +869,11 @@ namespace OCA\Libresign;
  *         description: ?string,
  *     },
  *     created_at: string,
+ *     rejection: ?array{
+ *         reason: string,
+ *         at: string,
+ *         by?: string,
+ *     },
  *     file: array{
  *         name: string,
  *         status: 0|1|2|3|4|6,
@@ -898,11 +903,23 @@ namespace OCA\Libresign;
  *     starred: bool,
  *     createdAt: string,
  * }
+ * @psalm-type LibresignSessionElement = array{
+ *     type: string,
+ *     file: array{
+ *         url: string,
+ *         nodeId: int,
+ *     },
+ *     starred: bool,
+ *     createdAt: string,
+ * }
+ * @psalm-type LibresignSessionElementsResponse = array{
+ *     elements: list<LibresignSessionElement>,
+ * }
  * @psalm-type LibresignUserElementsResponse = array{
- *     elements: list<LibresignUserElement>,
+ *     elements: list<LibresignUserElement|LibresignSessionElement>,
  * }
  * @psalm-type LibresignUserElementsMessageResponse = array{
- *     elements: list<LibresignUserElement>,
+ *     elements: list<LibresignUserElement|LibresignSessionElement>,
  *     message: string,
  * }
  * @psalm-type LibresignAccountMeResponse = array{

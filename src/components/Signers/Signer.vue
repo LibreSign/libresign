@@ -70,16 +70,16 @@ import NcChip from '@nextcloud/vue/components/NcChip'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import { SIGN_REQUEST_STATUS } from '../../constants.js'
 import { useFilesStore } from '../../store/files.js'
-import { usePoliciesStore } from '../../store/policies'
+import { usePoliciesStore } from '../../store/policies.ts'
 import {
 	countSigningParticipants,
 	isObserverParticipant,
 } from '../../utils/participantRole.ts'
 import {
 	normalizeIdentifyMethodsPolicy,
-	type IdentifyMethodPolicyEntry,
-} from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model'
-import type { SignatureFlowMode } from '../../types/index'
+} from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
+import type { IdentifyMethodPolicyEntry } from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
+import type { SignatureFlowMode } from '../../types/index.ts'
 defineOptions({
 	name: 'Signer',
 })
@@ -97,8 +97,6 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
 	(event: 'select', signer: SignerViewModel): void
 }>()
-type FilesStoreContract = ReturnType<typeof useFilesStore>
-type SelectedFile = ReturnType<FilesStoreContract['getFile']>
 type SignerViewModel = {
 	signed?: string | null | boolean | unknown[]
 	identifyMethods?: Array<{ method: string }>
@@ -111,7 +109,9 @@ type SignerViewModel = {
 
 const filesStore = useFilesStore()
 const policiesStore = usePoliciesStore()
-const listItem = ref<any | null>(null)
+type ListItemRef = { $refs?: { actions?: { closeMenu?: () => void } } } | null
+
+const listItem = ref<ListItemRef>(null)
 
 const canRequestSign = loadState('libresign', 'can_request_sign', false)
 const methods = computed<IdentifyMethodPolicyEntry[]>(() => {

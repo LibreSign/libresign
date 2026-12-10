@@ -11,7 +11,7 @@ vi.mock('@nextcloud/l10n', () => ({
 	isRTL: () => false,
 }))
 
-import { tsaRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/tsa/realDefinition'
+import { tsaRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/tsa/realDefinition.ts'
 
 describe('tsaRealDefinition', () => {
 	it('supports only the system scope and hides the workbench card for group admins', () => {

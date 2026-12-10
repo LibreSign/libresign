@@ -31,8 +31,9 @@ import { t } from '@nextcloud/l10n'
 
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import { normalizeMailSenderStrategy, type MailSenderStrategy } from './model'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import { normalizeMailSenderStrategy } from './model.ts'
+import type { MailSenderStrategy } from './model.ts'
 
 defineOptions({
 	name: 'MailSenderStrategyRuleEditor',

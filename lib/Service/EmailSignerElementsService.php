@@ -26,7 +26,7 @@ use OCP\IL10N;
  * documents. Saved images are released only after the signer satisfies the
  * confirm method configured for the Email identification factor.
  *
- * @psalm-import-type LibresignUserElement from ResponseDefinitions
+ * @psalm-import-type LibresignSessionElement from ResponseDefinitions
  */
 class EmailSignerElementsService {
 	public const STORAGE_FOLDER = 'email_signer_elements';
@@ -79,7 +79,7 @@ class EmailSignerElementsService {
 	/**
 	 * Copy the saved elements into the current signing session
 	 *
-	 * @return LibresignUserElement[]
+	 * @return list<LibresignSessionElement>
 	 * @throws LibresignException
 	 */
 	public function unlock(SignRequest $signRequest, string $token): array {

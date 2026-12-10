@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import axios, { type AxiosResponse } from '@nextcloud/axios'
+import axios from '@nextcloud/axios'
+import type { AxiosResponse } from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
 
 import logger from '../logger.js'
@@ -30,6 +31,15 @@ export const waitForFileStatusChange = async (fileId: number, currentStatus: num
 	})
 
 	return response.data.ocs.data
+}
+
+const isTerminalStatus = (status: number): boolean => {
+	const TERMINAL_STATUSES = [3, 4, 1]
+	return TERMINAL_STATUSES.includes(status)
+}
+
+const sleep = (ms: number): Promise<void> => {
+	return new Promise(resolve => setTimeout(resolve, ms))
 }
 
 export const createLongPolling = (options: LongPollingOptions = {}) => {
@@ -102,13 +112,4 @@ export const startLongPolling = (
 	options: LongPollingOptions = {},
 ): (() => void) => {
 	return createLongPolling(options)(fileId, initialStatus, onUpdate, shouldStop, onError)
-}
-
-const isTerminalStatus = (status: number): boolean => {
-	const TERMINAL_STATUSES = [3, 4, 1]
-	return TERMINAL_STATUSES.includes(status)
-}
-
-const sleep = (ms: number): Promise<void> => {
-	return new Promise(resolve => setTimeout(resolve, ms))
 }

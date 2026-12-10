@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { selectCustonOption, options } from '../../helpers/certification'
+import { selectCustonOption, options } from '../../helpers/certification.ts'
 
 // Mock @nextcloud packages to avoid import-time errors
 vi.mock('@nextcloud/logger', () => ({

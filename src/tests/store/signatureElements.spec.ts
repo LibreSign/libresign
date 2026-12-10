@@ -8,6 +8,7 @@ import type { Mock, MockedFunction } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import axios from '@nextcloud/axios'
 import { loadState } from '@nextcloud/initial-state'
+import type * as signatureElementsModule from '../../store/signatureElements.js'
 
 type AxiosMock = Mock & {
 	get: Mock
@@ -80,7 +81,7 @@ vi.mock('vue', async () => {
 describe('signatureElements store - signature business rules', () => {
 	const axiosMock = axios as unknown as AxiosMock
 	const loadStateMock = loadState as MockedFunction<typeof loadState>
-	let useSignatureElementsStore: typeof import('../../store/signatureElements.js').useSignatureElementsStore
+	let useSignatureElementsStore: typeof signatureElementsModule.useSignatureElementsStore
 
 	beforeAll(async () => {
 		const module = await import('../../store/signatureElements.js')
@@ -383,7 +384,8 @@ describe('signatureElements store - signature business rules', () => {
 				},
 			})
 
-			const store = useSignatureElementsStore()
+			// Instantiating the store is what triggers the initial fetch.
+			useSignatureElementsStore()
 
 			expect(axiosMock).toHaveBeenCalledWith(expect.objectContaining({
 					method: 'get',

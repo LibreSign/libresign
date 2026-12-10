@@ -7,13 +7,16 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockedFunction } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import type { ValidationFileRecord } from '../../../types'
+import type { ValidationFileRecord } from '../../../types/index.ts'
+import type * as fileStatusListModule from '../../../components/validation/FileStatusList.vue'
+import type * as fileStatusModule from '../../../utils/fileStatus.js'
+import type * as constantsModule from '../../../constants.js'
 
 type TranslationFn = (app: string, text: string) => string
 
-type FileStatusListComponent = typeof import('../../../components/validation/FileStatusList.vue').default
-type FileStatusModule = typeof import('../../../utils/fileStatus.js')
-type FileStatusConstants = typeof import('../../../constants.js').FILE_STATUS
+type FileStatusListComponent = typeof fileStatusListModule.default
+type FileStatusModule = typeof fileStatusModule
+type FileStatusConstants = typeof constantsModule.FILE_STATUS
 
 type FileStatusListVm = {
 	files: ValidationFileRecord[]
@@ -89,7 +92,7 @@ vi.mock('@nextcloud/files', () => ({
 }))
 vi.mock('@nextcloud/moment', () => ({
 	default: vi.fn((date) => ({
-		format: vi.fn((fmt) => `Formatted Date: ${date}`),
+		format: vi.fn(() => `Formatted Date: ${date}`),
 	})),
 }))
 vi.mock('@nextcloud/axios', () => ({
@@ -110,7 +113,7 @@ vi.mock('../../../utils/fileStatus.js', () => ({
 		}
 		return labels[String(status)] ?? 'Unknown'
 	}),
-	getStatusIcon: vi.fn((status: number) => 'mdiFileStatus'),
+	getStatusIcon: vi.fn(() => 'mdiFileStatus'),
 }))
 
 vi.mock('../../../constants.js', () => ({
@@ -357,8 +360,7 @@ describe('FileStatusList', () => {
 		it('calls getStatusIcon utility function', () => {
 			wrapper = createWrapper()
 
-			const icon = wrapper.vm.getStatusIcon(FILE_STATUS.SIGNED)
-
+			expect(wrapper.vm.getStatusIcon(FILE_STATUS.SIGNED)).toBe('mdiFileStatus')
 			expect(fileStatus.getStatusIcon).toHaveBeenCalledWith(FILE_STATUS.SIGNED)
 		})
 

@@ -69,7 +69,7 @@ import Documents from './partials/Documents.vue'
 import ManagePassword from './partials/ManagePassword.vue'
 import Signatures from './partials/Signatures.vue'
 import UserImage from './partials/UserImage.vue'
-import type { components } from '../../types/openapi/openapi'
+import type { components } from '../../types/openapi/openapi.ts'
 
 defineOptions({
 	name: 'Account',

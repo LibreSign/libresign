@@ -5,6 +5,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
+import type * as sidebarModule from '../../store/sidebar.js'
 
 vi.mock('vue', async () => {
 	const actual = await vi.importActual('vue')
@@ -20,7 +21,7 @@ vi.mock('vue', async () => {
 })
 
 describe('sidebar store - visibility rules', () => {
-	let useSidebarStore: typeof import('../../store/sidebar.js').useSidebarStore
+	let useSidebarStore: typeof sidebarModule.useSidebarStore
 
 	beforeEach(async () => {
 		setActivePinia(createPinia())

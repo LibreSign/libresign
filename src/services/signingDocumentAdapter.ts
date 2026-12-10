@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { SignerDetailRecord, SignerSummaryRecord, VisibleElementRecord } from '../types/index'
-import { getFileSigners, getVisibleElementsFromDocument } from './visibleElementsService'
+import type { SignerDetailRecord, SignerSummaryRecord, VisibleElementRecord } from '../types/index.ts'
+import type { getFileSigners, getVisibleElementsFromDocument } from './visibleElementsService.ts'
 
 export type VisibleElementsFileInput = Parameters<typeof getFileSigners>[0]
 export type VisibleElementsDocumentInput = Parameters<typeof getVisibleElementsFromDocument>[0]
@@ -114,8 +114,8 @@ export function normalizeVisibleElementList(elements: unknown): VisibleElementRe
 }
 
 export function normalizeFileForVisibleElements(file: NormalizableFile): NormalizedVisibleElementsFile {
-	const normalizedId = typeof file.id === 'number' ? file.id : toFiniteNumber(file.id)
-	const { id: _ignoredId, file: rawFile, metadata, signers, visibleElements, files, ...rest } = file
+	const { id: rawId, file: rawFile, metadata, signers, visibleElements, files, ...rest } = file
+	const normalizedId = typeof rawId === 'number' ? rawId : toFiniteNumber(rawId)
 	const normalizedFile = rawFile === undefined
 		? undefined
 		: typeof rawFile === 'string'

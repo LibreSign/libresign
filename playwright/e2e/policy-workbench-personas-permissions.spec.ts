@@ -3,19 +3,23 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test as base, type APIRequestContext } from '@playwright/test'
+import { expect, test as base } from '@playwright/test'
+import type { APIRequestContext } from '@playwright/test'
 import {
 	ensureGroupExists,
 	ensureSubadminOfGroup,
 	ensureUserExists,
 	ensureUserInGroup,
-} from '../support/nc-provisioning'
+} from '../support/nc-provisioning.ts'
 import {
 	clearUserPolicyPreference,
 	createAuthenticatedRequestContext,
 	getEffectivePolicy,
 	policyRequest,
-} from '../support/policy-api'
+} from '../support/policy-api.ts'
+
+const ADMIN_USER = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
+const ADMIN_PASSWORD = process.env.NEXTCLOUD_ADMIN_PASSWORD ?? 'admin'
 
 const test = base.extend<{
 	adminRequestContext: APIRequestContext
@@ -29,8 +33,6 @@ const test = base.extend<{
 
 test.describe.configure({ retries: 0, timeout: 90000 })
 
-const ADMIN_USER = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
-const ADMIN_PASSWORD = process.env.NEXTCLOUD_ADMIN_PASSWORD ?? 'admin'
 const DEFAULT_TEST_PASSWORD = '123456'
 
 const GROUP_ID = 'policy-e2e-group'

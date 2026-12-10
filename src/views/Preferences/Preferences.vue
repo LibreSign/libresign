@@ -148,12 +148,12 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
 
-import { usePoliciesStore } from '../../store/policies'
+import { usePoliciesStore } from '../../store/policies.ts'
 import { useUserConfigStore } from '../../store/userconfig.js'
-import type { EffectivePolicyValue, SignatureFlowMode } from '../../types/index'
-import { realDefinitions } from '../Settings/PolicyWorkbench/settings/realDefinitions'
-import type { RealPolicyPersonalPreferenceContext } from '../Settings/PolicyWorkbench/settings/realTypes'
-import { canRenderPersonalPreferencePolicy } from './personalPreferenceVisibility'
+import type { EffectivePolicyValue, SignatureFlowMode } from '../../types/index.ts'
+import { realDefinitions } from '../Settings/PolicyWorkbench/settings/realDefinitions.ts'
+import type { RealPolicyPersonalPreferenceContext } from '../Settings/PolicyWorkbench/settings/realTypes.ts'
+import { canRenderPersonalPreferencePolicy } from './personalPreferenceVisibility.ts'
 import logger from '../../logger.js'
 
 defineOptions({

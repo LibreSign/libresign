@@ -139,14 +139,11 @@ import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
-import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import NcRichText from '@nextcloud/vue/components/NcRichText'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import EnvelopeValidation from '../components/validation/EnvelopeValidation.vue'
 import FileValidation from '../components/validation/FileValidation.vue'
@@ -164,8 +161,8 @@ import {
 	MODIFICATION_UNMODIFIED,
 	MODIFICATION_VIOLATION,
 	toValidationDocument,
-} from '../services/validationDocument'
-import { ACTION_CODES } from '../helpers/ActionMapping'
+} from '../services/validationDocument.ts'
+import { ACTION_CODES } from '../helpers/ActionMapping.ts'
 import { normalizeRouteRecord } from '../services/routeNormalization.js'
 import logger from '../logger.js'
 import { useFilesStore } from '../store/files.js'
@@ -176,14 +173,14 @@ import type {
 	SignerDetailRecord,
 	ValidatedChildFileRecord,
 	ValidationFileRecord,
-} from '../types/index'
+} from '../types/index.ts'
 import type {
 	LoadedValidationEnvelopeDocumentState,
 	LoadedValidationFileDocumentState,
 	ValidationDocumentState,
 	ValidationModificationInfo,
 	ValidationStatusInfo,
-} from '../services/validationDocument'
+} from '../services/validationDocument.ts'
 
 defineOptions({
 	name: 'Validation',

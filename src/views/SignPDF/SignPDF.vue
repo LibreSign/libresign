@@ -63,18 +63,18 @@ import {
 	getVisibleElementsFromDocument,
 	idsMatch,
 	isCurrentUserSigner,
-} from '../../services/visibleElementsService'
+} from '../../services/visibleElementsService.ts'
 import {
 	normalizeDocumentForVisibleElements,
 	normalizeFileForVisibleElements,
 	normalizeVisibleElementRecord,
-} from '../../services/signingDocumentAdapter'
+} from '../../services/signingDocumentAdapter.ts'
 import { useFilesStore } from '../../store/files.js'
 import { useSidebarStore } from '../../store/sidebar.js'
 import { useSignStore } from '../../store/sign.js'
 import { mergeSignDocumentForRoute } from '../../utils/signRequestUuid.ts'
-import type { operations } from '../../types/openapi/openapi'
-import type { SignerDetailRecord, SignerSummaryRecord, VisibleElementRecord } from '../../types/index'
+import type { operations } from '../../types/openapi/openapi.ts'
+import type { SignerDetailRecord, SignerSummaryRecord, VisibleElementRecord } from '../../types/index.ts'
 
 type ServiceVisibleElement = VisibleElementRecord
 
@@ -192,10 +192,6 @@ function isRouterLike(value: unknown): value is RouterLike {
 
 function isPdfEditorRef(value: unknown): value is PdfEditorRef {
 	return typeof value === 'object' && value !== null
-}
-
-function toRecord(value: unknown): Record<string, unknown> | null {
-	return typeof value === 'object' && value !== null ? value as Record<string, unknown> : null
 }
 
 function parsePdfFetchError(value: unknown): PdfFetchError {
@@ -436,6 +432,9 @@ async function fetchEnvelopeFiles(parentFileId: number | string): Promise<RawSig
 		length: '100',
 		parentFileId: parentFileId.toString(),
 		signer_uuid: getRouteUuid() || '',
+		// The summary payload has no PDF url for child files, so the envelope
+		// would fail with "Failed to load envelope files".
+		details: 'true',
 	})
 	const finalUrl = addIdDocApprovalParam(`${url}?${params.toString()}`) || `${url}?${params.toString()}`
 	const response = await axios.get<EnvelopeFileListResponse>(finalUrl)

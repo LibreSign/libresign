@@ -20,11 +20,12 @@
  * 4. Regular user without group management → Policies menu NOT visible
  */
 
-import { expect, test as base, type APIRequestContext } from '@playwright/test'
+import { expect, test as base } from '@playwright/test'
+import type { APIRequestContext } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 
-import { login } from '../support/nc-login'
-import { expandSettingsMenu } from '../support/nc-navigation'
+import { login } from '../support/nc-login.ts'
+import { expandSettingsMenu } from '../support/nc-navigation.ts'
 import {
 	deleteGroup,
 	deleteUser,
@@ -33,14 +34,17 @@ import {
 	ensureUserExists,
 	ensureUserInGroup,
 	setUserLanguage,
-} from '../support/nc-provisioning'
+} from '../support/nc-provisioning.ts'
 import {
 	createAuthenticatedRequestContext,
 	getSystemPolicySnapshot,
 	restoreSystemPolicySnapshot,
 	setSystemPolicyEntry,
-	type SystemPolicySnapshot,
-} from '../support/policy-api'
+} from '../support/policy-api.ts'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
+
+const ADMIN_USER = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || process.env.NEXTCLOUD_ADMIN_PASSWORD || 'admin'
 
 const test = base.extend<{
 	adminRequestContext: APIRequestContext
@@ -56,9 +60,6 @@ const test = base.extend<{
 })
 
 test.describe.configure({ mode: 'serial', retries: 0, timeout: 90000 })
-
-const ADMIN_USER = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || process.env.NEXTCLOUD_ADMIN_PASSWORD || 'admin'
 
 const TEST_NAMESPACE = randomBytes(6).toString('hex')
 const GROUP_1 = `policy-sidebar-group-1-${TEST_NAMESPACE}`
@@ -148,7 +149,7 @@ test.afterAll(async () => {
 })
 
 test.describe('Policies menu sidebar visibility', () => {
-	test('instance admin sees Policies menu in sidebar', async ({ page, adminRequestContext }) => {
+	test('instance admin sees Policies menu in sidebar', async ({ page }) => {
 		// Test instance admin
 		await login(page.request, ADMIN_USER, ADMIN_PASSWORD)
 		await page.goto('./apps/libresign/f/preferences')

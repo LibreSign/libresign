@@ -129,6 +129,8 @@ OC.L10N.register(
     "Type:" : "Tegund:",
     "Page not found" : "Síða fannst ekki",
     "Approved" : "Samþykkt",
+    "Reject" : "Hafna",
+    "Load more" : "Hlaða inn fleiri",
     "Renamed \"{oldName}\" to \"{newName}\"" : "Endurnefndi \"{oldName}\" sem \"{newName}\"",
     "Ok" : "Í lagi",
     "Rename" : "Endurnefna",

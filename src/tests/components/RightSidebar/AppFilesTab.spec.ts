@@ -75,6 +75,8 @@ vi.mock('vue-select', () => ({
 import { emit } from '@nextcloud/event-bus'
 import { getClient } from '@nextcloud/files/dav'
 import { getNavigation } from '@nextcloud/files'
+import type { WebDAVClient } from 'webdav'
+import type { Navigation } from '@nextcloud/files'
 
 type TitleObserver = {
 	disconnect: () => void
@@ -428,7 +430,7 @@ describe('AppFilesTab', () => {
 			const mockStat = vi.fn().mockResolvedValue({
 				data: { id: 123, name: 'Test.pdf' },
 			})
-			getClientMock.mockReturnValue({ stat: mockStat } as Partial<import('webdav').WebDAVClient> as import('webdav').WebDAVClient)
+			getClientMock.mockReturnValue({ stat: mockStat } as Partial<WebDAVClient> as WebDAVClient)
 			wrapper = createWrapper()
 
 			await wrapper.vm.handleLibreSignFileChangeWithPath('/Documents/Test.pdf', 'created')
@@ -444,7 +446,7 @@ describe('AppFilesTab', () => {
 			const mockStat = vi.fn().mockResolvedValue({
 				data: { id: 456 },
 			})
-			getClientMock.mockReturnValue({ stat: mockStat } as Partial<import('webdav').WebDAVClient> as import('webdav').WebDAVClient)
+			getClientMock.mockReturnValue({ stat: mockStat } as Partial<WebDAVClient> as WebDAVClient)
 			wrapper = createWrapper()
 
 			await wrapper.vm.handleLibreSignFileChangeWithPath('/path/file.pdf', 'updated')
@@ -458,13 +460,10 @@ describe('AppFilesTab', () => {
 			const mockStat = vi.fn().mockResolvedValue({
 				data: { id: 789, type: 'folder' },
 			})
-			getClientMock.mockReturnValue({ stat: mockStat } as Partial<import('webdav').WebDAVClient> as import('webdav').WebDAVClient)
-			type NavView = import('@nextcloud/files').View
-			type NavActive = { id: string, name: string, getContents: () => void, icon: string, params: { dir?: string } }
-			type PartialNav = Partial<import('@nextcloud/files').Navigation> & { active?: Partial<NavActive> }
+			getClientMock.mockReturnValue({ stat: mockStat } as Partial<WebDAVClient> as WebDAVClient)
 			getNavigationMock.mockReturnValue({
 				active: { params: { dir: '/Documents' } },
-			} as unknown as import('@nextcloud/files').Navigation)
+			} as unknown as Navigation)
 			wrapper = createWrapper()
 
 			await wrapper.vm.handleLibreSignFileChangeAtCurretntFolder()
@@ -478,8 +477,8 @@ describe('AppFilesTab', () => {
 
 		it('defaults to root when no active params', async () => {
 			const mockStat = vi.fn().mockResolvedValue({ data: {} })
-			getClientMock.mockReturnValue({ stat: mockStat } as Partial<import('webdav').WebDAVClient> as import('webdav').WebDAVClient)
-			getNavigationMock.mockReturnValue({ active: { params: {} } } as Partial<import('@nextcloud/files').Navigation> as import('@nextcloud/files').Navigation)
+			getClientMock.mockReturnValue({ stat: mockStat } as Partial<WebDAVClient> as WebDAVClient)
+			getNavigationMock.mockReturnValue({ active: { params: {} } } as Partial<Navigation> as Navigation)
 			wrapper = createWrapper()
 
 			await wrapper.vm.handleLibreSignFileChangeAtCurretntFolder()
@@ -496,7 +495,7 @@ describe('AppFilesTab', () => {
 			const mockStat = vi.fn().mockResolvedValue({
 				data: { id: 321, name: 'Path.pdf' },
 			})
-			getClientMock.mockReturnValue({ stat: mockStat } as Partial<import('webdav').WebDAVClient> as import('webdav').WebDAVClient)
+			getClientMock.mockReturnValue({ stat: mockStat } as Partial<WebDAVClient> as WebDAVClient)
 			wrapper = createWrapper()
 
 			await wrapper.vm.handleLibreSignFileChange(
@@ -515,7 +514,7 @@ describe('AppFilesTab', () => {
 			const mockStat = vi.fn().mockResolvedValue({
 				data: { id: 123, type: 'folder' },
 			})
-			getClientMock.mockReturnValue({ stat: mockStat } as Partial<import('webdav').WebDAVClient> as import('webdav').WebDAVClient)
+			getClientMock.mockReturnValue({ stat: mockStat } as Partial<WebDAVClient> as WebDAVClient)
 			wrapper = createWrapper()
 
 			await wrapper.vm.handleLibreSignFileChange({ nodeId: 123 }, 'updated')
@@ -530,7 +529,7 @@ describe('AppFilesTab', () => {
 				writable: true,
 			})
 			const mockStat = vi.fn().mockResolvedValue({ data: { id: 1 } })
-			getClientMock.mockReturnValue({ stat: mockStat } as Partial<import('webdav').WebDAVClient> as import('webdav').WebDAVClient)
+			getClientMock.mockReturnValue({ stat: mockStat } as Partial<WebDAVClient> as WebDAVClient)
 			wrapper = createWrapper()
 
 			await wrapper.vm.handleLibreSignFileChange({ path: '/file.pdf' }, 'created')

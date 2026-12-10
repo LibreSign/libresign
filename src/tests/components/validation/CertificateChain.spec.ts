@@ -6,8 +6,9 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
+import type * as certificateChainModule from '../../../components/validation/CertificateChain.vue'
 
-type CertificateChainComponent = typeof import('../../../components/validation/CertificateChain.vue').default
+type CertificateChainComponent = typeof certificateChainModule.default
 
 type CertificateRecord = {
 	subject?: { CN?: string }
@@ -39,7 +40,7 @@ vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 vi.mock('@nextcloud/moment', () => ({
 	default: {
 		unix: vi.fn((timestamp) => ({
-			format: vi.fn((fmt) => `Formatted: ${timestamp}`),
+			format: vi.fn(() => `Formatted: ${timestamp}`),
 		})),
 	},
 }))
