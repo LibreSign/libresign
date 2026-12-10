@@ -138,6 +138,7 @@ OC.L10N.register(
     "Link" : "Odnośnik",
     "Undo" : "Cofnij",
     "Redo" : "Powtórzenie",
+    "{currentPage} of {totalPages}" : "{currentPage} z {totalPages}",
     "Duplicate" : "Zduplikuj",
     "Loading …" : "Wczytywanie…",
     "Name" : "Nazwa",

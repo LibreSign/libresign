@@ -146,6 +146,7 @@ OC.L10N.register(
     "Link" : "Връзка",
     "Undo" : "Отмяна",
     "Redo" : "Повторение",
+    "{currentPage} of {totalPages}" : "{currentPage} от {totalPages}",
     "Duplicate" : "Дубликат",
     "Loading …" : "Зареждане …",
     "Name" : "Име",

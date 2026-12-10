@@ -179,6 +179,7 @@ OC.L10N.register(
     "Link" : "رابط",
     "Undo" : "تراجع",
     "Redo" : "إعادة",
+    "{currentPage} of {totalPages}" : "{currentPage} من {totalPages}",
     "Duplicate" : "تكرار",
     "Loading …" : "التحميل جارٍ ...",
     "Name" : "الاسم",

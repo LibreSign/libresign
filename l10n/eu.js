@@ -149,6 +149,7 @@ OC.L10N.register(
     "Link" : "Esteka",
     "Undo" : "Desegin",
     "Redo" : "Berregin",
+    "{currentPage} of {totalPages}" : "{currentPage} / {totalPages}",
     "Duplicate" : "Bikoiztu",
     "Loading …" : "Kargatzen …",
     "Name" : "Izena",
