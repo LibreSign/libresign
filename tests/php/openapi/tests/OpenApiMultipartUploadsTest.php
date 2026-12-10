@@ -18,9 +18,9 @@ use PHPUnit\Framework\TestCase;
  * request media type per operation.
  */
 final class OpenApiMultipartUploadsTest extends TestCase {
-	// TODO(#9087): Remove .patches/openapi-extractor-request-file.diff and the
-	// RequestFile attribute when a nextcloud/openapi-extractor release contains
-	// nextcloud/openapi-extractor#405 and OCP ships the attribute.
+	// TODO(#9087): Point vendor-bin/openapi-extractor back to
+	// nextcloud/openapi-extractor when it contains nextcloud/openapi-extractor#405,
+	// and remove the RequestFile attribute when OCP ships it.
 	private const BINARY = ['type' => 'string', 'format' => 'binary'];
 
 	public static function uploadProvider(): array {
