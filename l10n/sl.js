@@ -162,6 +162,7 @@ OC.L10N.register(
     "Link" : "Povezava",
     "Undo" : "Razveljavi",
     "Redo" : "Ponovno uveljavi",
+    "{currentPage} of {totalPages}" : "{currentPage} od {totalPages}",
     "Duplicate" : "Podvoji",
     "Loading …" : "Poteka nalaganje …",
     "Name" : "Ime podpisnika",

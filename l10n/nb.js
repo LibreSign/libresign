@@ -165,6 +165,7 @@ OC.L10N.register(
     "Link" : "Lenke",
     "Undo" : "Angre",
     "Redo" : "Gjør om",
+    "{currentPage} of {totalPages}" : "{currentPage} av {totalPages}",
     "Duplicate" : "Duplikat",
     "Loading …" : "Laster ...",
     "Name" : "Navn",
