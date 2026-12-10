@@ -8,10 +8,12 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
+use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
+use OCA\Libresign\Service\Policy\Provider\IdentificationDocuments\IdentificationDocumentsPolicy;
 use OCA\Libresign\Service\Signing\External\Authorization;
 use OCA\Libresign\Tests\Integration\AppDataTestCase;
 use OCP\IUserSession;
@@ -55,8 +57,13 @@ final class AuthorizationTest extends AppDataTestCase {
 	}
 
 	public function testGuestWithoutAnApprovedIdentificationDocumentIsDenied(): void {
-		$this->configureForEveryService('identification_documents', ['enabled' => true]);
 		$signRequest = $this->emailSignRequest('guest-without-document@example.org', self::SIGNING_CODE);
+		$files = Server::get(FileMapper::class);
+		$file = $files->getById($signRequest->getFileId());
+		$metadata = $file->getMetadata() ?? [];
+		$metadata['policy_snapshot'][IdentificationDocumentsPolicy::KEY] = ['effectiveValue' => ['enabled' => true, 'approvers' => ['admin']]];
+		$file->setMetadata($metadata);
+		$files->update($file);
 
 		$this->expectException(ExternalSigningAccessDeniedException::class);
 		$this->authorization->authorize($signRequest->getUuid(), 'emailToken', 'guest-without-document@example.org', self::SIGNING_CODE);
