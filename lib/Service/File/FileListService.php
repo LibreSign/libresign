@@ -699,7 +699,6 @@ class FileListService {
 	 * @param SignRequest $signer
 	 * @param array<int, array<string, Entity&IdentifyMethod>> $identifyMethods
 	 * @param array<int, FileElement[]> $visibleElements
-	 * @return array
 	 */
 	private function formatSignerDataBasic(
 		SignRequest $signer,

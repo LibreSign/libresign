@@ -275,7 +275,6 @@ class SignSetupService {
 	 *
 	 * @param string $folderToIterate
 	 * @param string $root
-	 * @return \RecursiveIteratorIterator
 	 * @throws \Exception
 	 */
 	private function getFolderIterator(string $folderToIterate): \RecursiveIteratorIterator {
@@ -337,7 +336,6 @@ class SignSetupService {
 	 * @param array $hashes
 	 * @param X509 $certificate
 	 * @param RSA $privateKey
-	 * @return array
 	 */
 	private function createSignatureData(array $hashes): array {
 		ksort($hashes);
