@@ -45,6 +45,7 @@ final class CredentialSelection {
 	}
 
 	/**
+	 * @param \Closure(ExternalIntegrationRecord): RemoteCertificateDiscoveryInterface $discoveryForIntegration
 	 * @return list<array{id: string, certificateSha256: string, subject: string, keyType: 'rsa'|'ec', validTo: string}>
 	 */
 	public function discover(
@@ -53,11 +54,11 @@ final class CredentialSelection {
 		string $identifyValue,
 		#[\SensitiveParameter] string $signingToken,
 		string $integrationId,
-		RemoteCertificateDiscoveryInterface $discovery,
+		\Closure $discoveryForIntegration,
 	): array {
 		$request = $this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
-		$this->integrationAccess->requireUsable($request, $integrationId);
-		$remoteCredentials = $discovery->certificates();
+		$integration = $this->integrationAccess->requireUsable($request, $integrationId);
+		$remoteCredentials = $discoveryForIntegration($integration)->certificates();
 		if (count($remoteCredentials) > self::MAX_CREDENTIALS) {
 			throw new \DomainException('Remote signing provider returned too many credentials');
 		}
@@ -78,21 +79,24 @@ final class CredentialSelection {
 		return $eligible;
 	}
 
+	/**
+	 * @param \Closure(ExternalIntegrationRecord): RemoteCertificateDiscoveryInterface $discoveryForIntegration
+	 */
 	public function requireCredentialForSigning(
 		string $signRequestUuid,
 		string $signatureMethod,
 		string $identifyValue,
 		#[\SensitiveParameter] string $signingToken,
 		string $integrationId,
-		RemoteCertificateDiscoveryInterface $discovery,
+		\Closure $discoveryForIntegration,
 		string $credentialId,
 		string $expectedCertificateSha256,
 		ExternalSigningPayload $payload,
 	): RemoteCertificate {
 		$request = $this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
-		$this->integrationAccess->requireUsable($request, $integrationId);
+		$integration = $this->integrationAccess->requireUsable($request, $integrationId);
 		$this->assertValidIdentifier($credentialId);
-		$matches = $discovery->certificates($credentialId);
+		$matches = $discoveryForIntegration($integration)->certificates($credentialId);
 		if (count($matches) !== 1 || !hash_equals($credentialId, $matches[0]->identifier)) {
 			throw new \DomainException('Remote signing credential is not available');
 		}
