@@ -11,6 +11,7 @@ namespace OCA\Libresign\Service\Signing;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
 use OCA\Libresign\Service\Signing\External\CscSubmissionExecutor;
+use OCA\Libresign\Service\Signing\External\PreparedStateCodec;
 use OCA\Libresign\Service\Signing\External\SessionLock;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
@@ -65,6 +66,7 @@ final class SyntheticCscSigningOperation {
 		string $documentRevision,
 		\DateTimeImmutable $expiresAt,
 	): array {
+		PreparedStateCodec::assertSourceSize(strlen($trustedContext->pdf->content));
 		$this->assertLaboratory($laboratory, $integration);
 		$certificate = $this->selectCertificate($laboratory, $credentialId);
 		$this->assertExpectedCertificate($trustedContext, $certificate);

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
+use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signature\PreparedExternalOperation;
 use OCA\Libresign\Service\Signing\External\SessionState;
@@ -164,6 +165,25 @@ final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 			(string)$row['id'], 'synthetic-user', (int)$row['revision'], $state,
 			'file-123-etag-456', $pdf, $this->certificate,
 		);
+	}
+
+	public function testOversizedCiphertextIsRejectedBeforePersistingASession(): void {
+		$record = $this->integration();
+		$crypto = $this->createMock(ICrypto::class);
+		// One byte above the migration's MEDIUMTEXT capacity, regardless of
+		// the current implementation's encryption expansion.
+		$crypto->method('encrypt')->willReturn(str_repeat('x', 16777216));
+		$this->sessions = new SessionStore(
+			$this->db, $crypto,
+			new ExperimentalFeaturesService($this->createEnabledAppConfig()),
+			$this->integrations,
+		);
+		try {
+			$this->create($record);
+			self::fail('Oversized encrypted state was persisted');
+		} catch (ExternalSigningPreparationTooLargeException) {
+			self::assertNull($this->sessions->findForSignRequest(12345, 'synthetic-user'));
+		}
 	}
 
 	public function testEncryptedPreparedDataSurvivesNewServiceInstanceWithoutUnserialize(): void {

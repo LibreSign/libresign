@@ -613,6 +613,25 @@ describe('external signing within the existing signer UI', () => {
 		wrapper.unmount()
 	})
 
+	it('explains a rejected oversized preparation without displaying raw backend errors', async () => {
+		vi.stubGlobal('crypto', { randomUUID: () => 'size-limit-attempt' })
+		vi.mocked(discoverExternalSigning).mockImplementation(async (_identity, integrationId) => ({
+			integrations, integration: integrationId ? integrations[0] : null,
+			credentials: integrationId ? credentials : [], syntheticOnly: true,
+			personalSignerAuthorization: false, session: null,
+		}))
+		vi.mocked(startExternalSigning).mockRejectedValueOnce({
+			response: { status: 400, data: { ocs: { data: { error: 'external_signing_preparation_too_large' } } } },
+		})
+		const wrapper = mountSigner()
+		await authorize(wrapper)
+		await clickButton(wrapper, 'Continue to sign')
+		expect(wrapper.text()).toContain('This document is too large for this signing service.')
+		expect(wrapper.text()).not.toContain('external_signing_preparation_too_large')
+		expect(continueExternalSigning).not.toHaveBeenCalled()
+		wrapper.unmount()
+	})
+
 	it.each(['expired', 'rejected'] as const)('allows a new preparation only after recovering %s from the original reference', async (state) => {
 		const randomUUID = vi.fn().mockReturnValueOnce('original-attempt').mockReturnValueOnce('replacement-attempt')
 		vi.stubGlobal('crypto', { randomUUID })

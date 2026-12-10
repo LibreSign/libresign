@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
+use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
 use OCA\Libresign\Service\Signature\PreparedExternalOperation;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\HashAlgorithm;
@@ -26,7 +27,20 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningInputType;
 final class PreparedStateCodec {
 	public const FORMAT = 1;
 	public const RECOVERY_FORMAT = 2;
+	// The upstream prepared state embeds a base64 PDF. Reserve room for
+	// CMS data, JSON escaping and the Nextcloud authenticated ciphertext.
+	// This budget applies only to new synthetic laboratory preparations.
+	public const MAX_SOURCE_BYTES = 4 * 1024 * 1024;
 	private const MAX_JSON_BYTES = 8 * 1024 * 1024;
+	// Leave room for the native ICrypto hex-encoded IV, HMAC and block padding.
+	private const MAX_NEW_JSON_BYTES = self::MAX_JSON_BYTES - 512;
+	public const MAX_STORED_BYTES = 16777215;
+
+	public static function assertSourceSize(int $bytes): void {
+		if ($bytes > self::MAX_SOURCE_BYTES) {
+			throw new ExternalSigningPreparationTooLargeException('New CSC preparations support PDF files up to 4 MiB');
+		}
+	}
 
 	public static function encode(PreparedExternalOperation $prepared, ?string $certificatePem = null): string {
 		$payload = $prepared->upstream->payload;
@@ -46,9 +60,9 @@ final class PreparedStateCodec {
 			}
 			$data['certificatePem'] = $certificatePem;
 		}
-		$json = json_encode($data, JSON_THROW_ON_ERROR);
-		if (strlen($json) > self::MAX_JSON_BYTES) {
-			throw new \InvalidArgumentException('Prepared signing state exceeds safe storage limit');
+		$json = json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+		if (strlen($json) > self::MAX_NEW_JSON_BYTES) {
+			throw new ExternalSigningPreparationTooLargeException('Prepared signing state exceeds safe storage limit');
 		}
 		return $json;
 	}

@@ -104,6 +104,7 @@ final class Workflow {
 		$actor = $this->authorization->authorize($signRequestUuid, $method, $identity, $token);
 		$lab = $this->laboratories->resolve($integrationId);
 		$this->assertCanUseIntegration($lab['record'], $actor, $method, $identity);
+		$source = $this->documents->forPreparation($actor->file);
 		$selection = $this->selection->discoverSynthetic($signRequestUuid, $method, $identity,
 			$token, $integrationId, $lab['laboratory']);
 		$chosen = CredentialSelection::requireEligibleCredential(
@@ -111,7 +112,6 @@ final class Workflow {
 		);
 		$certificate = $this->certificate($lab['laboratory'], $credentialId,
 			(string)$chosen['certificateSha256']);
-		$source = $this->documents->get($actor->file);
 		$context = ContextFactory::create($source->pdf, (string)$actor->signRequest->getDisplayName(),
 			$profile, $certificate->certificate->certificatePem);
 		// The signing helper and the persisted session both independently

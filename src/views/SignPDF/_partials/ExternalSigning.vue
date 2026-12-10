@@ -627,8 +627,14 @@ function handleActionError(action: SigningAction, error: unknown) {
 	if (action === 'prepare') {
 		mustRefreshBeforeContinue.value = true
 	}
-	const status = (error as { response?: { status?: number } } | null)?.response?.status
-	switch (status) {
+	const response = (error as { response?: { status?: number, data?: { ocs?: { data?: { error?: string } } } } } | null)?.response
+	if (action === 'prepare' && response?.status === 400
+		&& response.data?.ocs?.data?.error === 'external_signing_preparation_too_large') {
+		// TRANSLATORS The PDF or its prepared representation exceeds the safe limit for external signing.
+		errorMessage.value = t('libresign', 'This document is too large for this signing service. Ask the sender for a smaller PDF.')
+		return
+	}
+	switch (response?.status) {
 	case 403:
 		if (identityMethod.value !== 'account' && action !== 'code') {
 			identityAuthorized.value = false

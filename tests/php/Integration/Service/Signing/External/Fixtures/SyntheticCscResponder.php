@@ -19,6 +19,7 @@ final class SyntheticCscResponder {
 	public readonly string $certificatePem;
 	private readonly \OpenSSLAsymmetricKey $privateKey;
 	private int $submissions = 0;
+	private int $requests = 0;
 	private bool $unknownSigningOutcome = false;
 	private bool $discoveryUnavailable = false;
 	private bool $authorizationRejected = false;
@@ -46,6 +47,10 @@ final class SyntheticCscResponder {
 		}
 	}
 
+	public function requests(): int {
+		return $this->requests;
+	}
+
 	public function submissions(): int {
 		return $this->submissions;
 	}
@@ -64,6 +69,7 @@ final class SyntheticCscResponder {
 
 	/** @param array<string, mixed> $options */
 	public function respond(string $url, array $options): IResponse {
+		$this->requests++;
 		TestCase::assertFalse($options['allow_redirects']);
 		TestCase::assertArrayNotHasKey('Authorization', $options['headers']);
 		$operation = substr((string)parse_url($url, PHP_URL_PATH), strlen('/csc/v1/'));

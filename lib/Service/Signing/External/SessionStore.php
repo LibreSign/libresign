@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
+use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCA\Libresign\Exception\PublicationArtifactNotRecordedException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
@@ -82,6 +83,9 @@ final class SessionStore {
 		}
 		$certificateHash = $this->certificateFingerprint($certificatePem);
 		$encrypted = $this->protect(PreparedStateCodec::encode($prepared, $certificatePem));
+		if (strlen($encrypted) > PreparedStateCodec::MAX_STORED_BYTES) {
+			throw new ExternalSigningPreparationTooLargeException('Encrypted signing preparation exceeds safe storage limit');
+		}
 		$id = bin2hex(random_bytes(16));
 		$attemptKey = hash('sha256', $signRequestId . ':' . strlen($actorId) . ':' . $actorId . ':' . $attemptId);
 		$slot = self::signerSlot($signRequestId, $actorId);

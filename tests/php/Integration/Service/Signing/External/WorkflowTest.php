@@ -90,6 +90,24 @@ final class WorkflowTest extends \OCA\Libresign\Tests\Integration\TestCase {
 			Server::get(LoggerInterface::class));
 	}
 
+	public function testNewPreparationRejectsLargeSourceBeforeDiscoveringCredentials(): void {
+		$source = Server::get(FolderService::class)->getReadableNodeById(
+			$this->file->getUserId(), $this->file->getNodeId());
+		self::assertInstanceOf(\OCP\Files\File::class, $source);
+		$pdf = $source->getContent();
+		$source->putContent($pdf . str_repeat(' ', 4 * 1024 * 1024));
+		$controller = $this->controller();
+		$result = $controller->start($this->uuid(), 'email', self::EMAIL, self::TOKEN,
+			$this->integrationId, self::CREDENTIAL, 'oversized-source', 'pdf-basic');
+		self::assertSame(Http::STATUS_BAD_REQUEST, $result->getStatus());
+		self::assertSame(['error' => 'external_signing_preparation_too_large'], $result->getData());
+		self::assertSame(0, $this->csc->requests());
+		self::assertSame(0, $this->csc->submissions());
+		self::assertNull($controller->status($this->uuid(), 'email', self::EMAIL, self::TOKEN)->getData()['session']);
+		// Recovery retains the old, larger read budget.
+		self::assertSame($source->getContent(), $this->wiring->documents->get($this->file)->pdf);
+	}
+
 	public function testPublicApiRoutesCompleteSyntheticGuestSigningWithoutExposingSecrets(): void {
 		$controller = $this->controller();
 		$available = $controller->availability($this->uuid(), 'email', self::EMAIL,

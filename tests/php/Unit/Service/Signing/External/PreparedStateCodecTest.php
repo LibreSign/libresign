@@ -128,6 +128,13 @@ final class PreparedStateCodecTest extends TestCase {
 		PreparedStateCodec::decode(str_repeat('x', 8 * 1024 * 1024 + 1));
 	}
 
+	public function testNewSourceBudgetRejectsOversizedPdfBeforePreparation(): void {
+		PreparedStateCodec::assertSourceSize(4 * 1024 * 1024);
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionMessage('New CSC preparations support PDF files up to 4 MiB');
+		PreparedStateCodec::assertSourceSize(4 * 1024 * 1024 + 1);
+	}
+
 	public function testEncodingRejectsOversizedOpaquePreparation(): void {
 		$valid = self::validData();
 		$prepared = new PreparedExternalOperation(
