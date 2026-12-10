@@ -1,10 +1,16 @@
 # SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# Detects when .patches/openapi-extractor-mixed-object.diff is obsolete.
+# Detects when a local change to nextcloud/openapi-extractor is obsolete: the
+# fork that adds the RequestFile attribute (nextcloud/openapi-extractor#405) or
+# the patch .patches/openapi-extractor-mixed-object.diff.
 #
-# The regression tests are run against a pristine, unpatched install of the
-# newest allowed nextcloud/openapi-extractor. This job is red when:
+# Both checks use a pristine, unpatched install of the upstream main branch.
+#
+# RequestFile fork: the job is red when the upstream source mentions RequestFile.
+#
+# mixed-object: the regression tests are run against that install. This job is
+# red when:
 #   - the tests pass (the upstream release fixed the issue: remove the patch);
 #   - the installation or the test run itself breaks (never counted as success).
 # It is green only when the unpatched extractor still fails the assertions.
@@ -64,14 +70,24 @@ jobs:
           set -euo pipefail
           dir="$RUNNER_TEMP/openapi-extractor-unpatched"
           mkdir -p "$dir"
-          # The patched install pins a commit of the extractor main branch, so
-          # the pristine install follows the branch head instead of that pin.
-          jq 'del(.extra) | del(.["require-dev"]["cweagans/composer-patches"]) | del(.config["allow-plugins"]) | .["require-dev"]["nextcloud/openapi-extractor"] = "dev-main"' \
+          # The patched install pins a commit of a fork, so the pristine
+          # install follows the head of the upstream main branch instead.
+          jq 'del(.extra) | del(.["require-dev"]["cweagans/composer-patches"]) | del(.config["allow-plugins"]) | .repositories = [{"type": "vcs", "url": "https://github.com/nextcloud/openapi-extractor"}] | .["require-dev"]["nextcloud/openapi-extractor"] = "dev-main"' \
             vendor-bin/openapi-extractor/composer.json > "$dir/composer.json"
           composer update --working-dir="$dir" --no-interaction --no-progress --prefer-dist
           test -f "$dir/vendor/autoload.php"
           echo "OPENAPI_EXTRACTOR_AUTOLOAD=$dir/vendor/autoload.php" >> "$GITHUB_ENV"
           composer show --working-dir="$dir" nextcloud/openapi-extractor
+
+      - name: Check that upstream still lacks the RequestFile attribute
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/openapi-extractor-unpatched/vendor/nextcloud/openapi-extractor"
+          test -f "$src/generate-spec.php"
+          if grep -rq 'RequestFile' "$src/generate-spec.php" "$src/src"; then
+            echo "::error::Upstream supports RequestFile. Point vendor-bin/openapi-extractor/composer.json back to nextcloud/openapi-extractor and remove the TODO(#9087) in OpenApiMultipartUploadsTest."
+            exit 1
+          fi
 
       - name: Run the regression tests against the unpatched extractor
         run: |

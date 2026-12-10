@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8853e2a45e7a729a02583b7d5ed4a6fb",
+    "content-hash": "8a6fb42c4110dcfd6e12ba8e90e6e85d",
     "packages": [],
     "packages-dev": [
         {
@@ -208,16 +208,16 @@
         },
         {
             "name": "nextcloud/openapi-extractor",
-            "version": "dev-main",
+            "version": "dev-feat/request-file-attribute",
             "source": {
                 "type": "git",
-                "url": "git@github.com:nextcloud/openapi-extractor.git",
-                "reference": "01b273dd28148a647aee601452b90061012162eb"
+                "url": "https://github.com/lfals/openapi-extractor.git",
+                "reference": "09ef491004673976d99eedc6a932549899501bb8"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nextcloud/openapi-extractor/zipball/01b273dd28148a647aee601452b90061012162eb",
-                "reference": "01b273dd28148a647aee601452b90061012162eb",
+                "url": "https://api.github.com/repos/lfals/openapi-extractor/zipball/09ef491004673976d99eedc6a932549899501bb8",
+                "reference": "09ef491004673976d99eedc6a932549899501bb8",
                 "shasum": ""
             },
             "require": {
@@ -232,7 +232,6 @@
                 "nextcloud/ocp": "dev-master",
                 "rector/rector": "^2.2.8"
             },
-            "default-branch": true,
             "bin": [
                 "bin/generate-spec",
                 "bin/merge-specs"
@@ -264,7 +263,10 @@
                 "AGPL-3.0-or-later"
             ],
             "description": "A tool for extracting OpenAPI specifications from Nextcloud source code",
-            "time": "2026-12-01T11:44:47+00:00"
+            "support": {
+                "source": "https://github.com/lfals/openapi-extractor/tree/feat/request-file-attribute"
+            },
+            "time": "2026-12-01T13:32:20+00:00"
         },
         {
             "name": "nikic/php-parser",
