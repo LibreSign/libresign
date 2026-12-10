@@ -145,7 +145,6 @@ class RuntimeRequirementValidator {
 	 * Pure logic: resolves maximum minimum requirement from settings array.
 	 * @param list<mixed> $settings
 	 * @param array<string, true> $methodSet
-	 * @return int|null
 	 */
 	public function resolveMinimumFromSettingsList(array $settings, array $methodSet): ?int {
 		return $this->resolveMinimumFromSettings($settings, $methodSet);

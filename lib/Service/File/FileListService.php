@@ -694,7 +694,6 @@ class FileListService {
 	 * Used when $user is null to still include basic signer information
 	 * @param array<int, array<string, Entity&IdentifyMethod>> $identifyMethods
 	 * @param array<int, FileElement[]> $visibleElements
-	 * @return array
 	 */
 	private function formatSignerDataBasic(
 		SignRequest $signer,

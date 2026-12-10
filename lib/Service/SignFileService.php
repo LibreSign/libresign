@@ -1371,7 +1371,6 @@ class SignFileService {
 
 	/**
 	 * @param SignRequestEntity[] $signRequests
-	 * @return SignRequestEntity|null
 	 */
 	private function findSignRequestByIdentifyMethod(array $signRequests, IUser $user): ?SignRequestEntity {
 		foreach ($signRequests as $signRequest) {

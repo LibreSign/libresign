@@ -50,7 +50,6 @@ class SignRequestService {
 	 * @param ParticipantRole $participantRole Participant role (signer or observer)
 	 * @param callable(SignRequestEntity): void|null $afterPersist Callback invoked after the sign request is persisted and before identify methods are saved
 	 * @param string|null $deliveryEventId Shared identity for the explicit request operation, if supplied by its caller
-	 * @return SignRequestEntity
 	 */
 	public function createOrUpdateSignRequest(
 		array $identifyMethods,
@@ -184,7 +183,6 @@ class SignRequestService {
 
 	/**
 	 * @param IIdentifyMethod[] $identifyMethodsInstances
-	 * @return string
 	 */
 	private function getDisplayNameFromIdentifyMethodIfEmpty(array $identifyMethodsInstances, string $displayName): string {
 		if (!empty($displayName)) {

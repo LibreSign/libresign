@@ -274,7 +274,6 @@ class SignSetupService {
 	 * Enumerates all files belonging to the folder. Sensible defaults are excluded.
 	 *
 	 * @param string $root
-	 * @return \RecursiveIteratorIterator
 	 * @throws \Exception
 	 */
 	private function getFolderIterator(string $folderToIterate): \RecursiveIteratorIterator {
@@ -335,7 +334,6 @@ class SignSetupService {
 	 *
 	 * @param X509 $certificate
 	 * @param RSA $privateKey
-	 * @return array
 	 */
 	private function createSignatureData(array $hashes): array {
 		ksort($hashes);

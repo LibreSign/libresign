@@ -423,7 +423,6 @@ class InjectionMiddleware extends Middleware {
 	 * @param Controller $controller
 	 * @param string $methodName
 	 * @throws \Exception
-	 * @return Response
 	 */
 	#[\Override]
 	public function afterException($controller, $methodName, \Exception $exception): Response {
