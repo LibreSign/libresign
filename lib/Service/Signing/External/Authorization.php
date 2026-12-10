@@ -10,6 +10,7 @@ namespace OCA\Libresign\Service\Signing\External;
 
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
@@ -54,8 +55,9 @@ final class Authorization {
 		$signRequestId = $signRequest->getId();
 		$fileId = $signRequest->getFileId();
 		if ($signRequestId < 1 || $fileId === null || $fileId < 1 || $signRequest->hasCompletedSigning()
+			|| $signRequest->getStatusEnum() === SignRequestStatus::REJECTED
 			|| !$signRequest->getParticipantRoleEnum()->canSign()) {
-			throw new \DomainException('External signing request is unavailable');
+			throw new ExternalSigningAccessDeniedException('External signing request is unavailable');
 		}
 		$file = $this->files->getById($fileId);
 		$this->signingRequestValidator->fileCanBeSigned($file);
