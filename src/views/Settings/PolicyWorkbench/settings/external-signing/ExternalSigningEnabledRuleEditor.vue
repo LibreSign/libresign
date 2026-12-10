@@ -40,10 +40,10 @@ const props = withDefaults(defineProps<{
 })
 const emit = defineEmits<{ 'update:modelValue': [value: EffectivePolicyValue] }>()
 
-// TRANSLATORS Policy editor toggle that permits the selected scope to use external signing.
+// TRANSLATORS Policy editor toggle that permits signature requests sent by the selected scope to be signed through external signing.
 const enableLabel = t('libresign', 'Allow external signing providers')
-// TRANSLATORS Policy editor help for account/group signer access, which requires separate backend checks.
-const enableHelp = t('libresign', 'Control whether the selected accounts or groups can use external signing connections.')
+// TRANSLATORS Policy editor help: the rule follows the account that sent the signature request, not the signer.
+const enableHelp = t('libresign', 'Control whether signature requests sent by the selected accounts or groups can be signed through external signing connections.')
 // TRANSLATORS Help in a group or account rule: signing services are shared by the whole instance and only system administrators manage them.
 const globalServicesHelp = t('libresign', 'Signing services are shared by the whole instance and are managed by system administrators.')
 

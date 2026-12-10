@@ -23,10 +23,10 @@ function resolveEnabled(value: EffectivePolicyValue): boolean | null {
 
 export const externalSigningRealDefinition: RealPolicySettingDefinition = {
 	key: 'external_signing_enabled',
-	// TRANSLATORS Policy card title for rules allowing accounts and groups to use external signature services.
+	// TRANSLATORS Policy card title for rules allowing signature requests sent by accounts and groups to be signed through external signature services.
 	title: t('libresign', 'Signing with a digital certificate'),
-	// TRANSLATORS Policy card description: scopes control external signing authorization, while connections are configured separately.
-	description: t('libresign', 'Choose who can sign with a digital certificate and manage the services they can use.'),
+	// TRANSLATORS Policy card description: the rule follows the account that sent the signature request, not the signer; connections are configured separately.
+	description: t('libresign', 'Choose whose signature requests can be signed with a digital certificate and manage the services available to signers.'),
 	supportedScopes: ['system', 'group', 'user'],
 	groupAdminBehavior: {
 		allowGroupRuleCreationFromDescendantDelegation: true,
