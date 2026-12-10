@@ -8,7 +8,10 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
+use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Policy\PolicyService;
@@ -282,6 +285,39 @@ final class CredentialSelectionTest extends AppDataTestCase {
 		try {
 			$this->requireForSigning($discovery, 'signing-credential', self::fingerprint(self::$signerPem), self::rsaPayload());
 			self::fail('A revoked policy must block signing');
+		} catch (ExternalSigningAccessDeniedException) {
+		}
+		self::assertSame(1, $discovery->calls);
+	}
+
+	public static function signerAccessLostAfterDiscovery(): array {
+		return [
+			'signer rejected the document' => ['rejected'],
+			'signer identification was withdrawn' => ['unidentified'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('signerAccessLostAfterDiscovery')]
+	public function testSignerWhoLostAccessAfterDiscoveryNeverReachesTheProviderForSigning(string $lostAccess): void {
+		$discovery = new SyntheticCredentialDiscovery([$this->remote('signing-credential', self::$signerPem)]);
+		$this->selection->discover($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $this->integration->id, $this->providedBy($discovery));
+		self::assertSame(1, $discovery->calls);
+
+		if ($lostAccess === 'rejected') {
+			$signRequests = Server::get(SignRequestMapper::class);
+			$signRequest = $signRequests->getByUuid($this->signRequest->getUuid());
+			$signRequest->setStatusEnum(SignRequestStatus::REJECTED);
+			$signRequests->update($signRequest);
+		} else {
+			$identifyMethods = Server::get(IdentifyMethodMapper::class);
+			$identifyMethod = $identifyMethods->getIdentifyMethodsFromSignRequestId($this->signRequest->getId())[0];
+			$identifyMethod->setIdentifiedAtDate(null);
+			$identifyMethods->update($identifyMethod);
+		}
+
+		try {
+			$this->requireForSigning($discovery, 'signing-credential', self::fingerprint(self::$signerPem), self::rsaPayload());
+			self::fail('A signer who lost access after discovery must not reach the provider for signing');
 		} catch (ExternalSigningAccessDeniedException) {
 		}
 		self::assertSame(1, $discovery->calls);
