@@ -684,6 +684,21 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		$this->assertNothingWasPublished(['contract.pdf', $journal->name]);
 	}
 
+	public function testAStaleCachedDocumentStateDoesNotCloseThePublication(): void {
+		$session = $this->completingSession();
+		$this->setFileStatus(FileStatus::DELETED);
+		Server::get(FileMapper::class)->getById((int)$this->file->getId());
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('libresign_file')
+			->set('status', $qb->createNamedParameter(FileStatus::ABLE_TO_SIGN->value, IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($this->file->getId(), IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+
+		$this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+
+		self::assertSame(SignRequestStatus::SIGNED, $this->storedRequest()->getStatusEnum());
+	}
+
 	public function testARolledBackPublicationRemovesItsFileAndARetryPublishesTheSameBytes(): void {
 		$session = $this->completingSession();
 		$transaction = new class($this->committer(), $this->enabled) implements PublicationTransaction {

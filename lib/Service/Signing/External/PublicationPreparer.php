@@ -47,6 +47,7 @@ final class PublicationPreparer implements PublicationPreparation {
 		if ($session['status'] !== SessionState::COMPLETING->value) {
 			throw new \DomainException('Publication has not been reserved');
 		}
+		$this->files->invalidateEntityCache($file);
 		$current = $this->files->getById($fileId);
 		$this->eligibility->assertOpen($current);
 		$document = $this->documents->get($current);
