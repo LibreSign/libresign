@@ -17,6 +17,7 @@ use OCA\Libresign\Db\NotificationDeliveryMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Enum\SignatureFlow;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
 use OCA\Libresign\Handler\DocMdpHandler;
@@ -101,9 +102,12 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		$this->notifications = new class() implements PublicationNotifications {
 			/** @var list<array{int, ?int}> */
 			public array $dispatched = [];
+			/** @var list<list<int>> */
+			public array $activated = [];
 
 			#[\Override]
 			public function dispatch(FileEntity $file, SignRequest $request, File $output, int $previousStatus, array $activated): void {
+				$this->activated[] = array_map(static fn (SignRequest $signer): int => (int)$signer->getId(), $activated);
 				$qb = Server::get(IDBConnection::class)->getQueryBuilder();
 				$status = $qb->select('status')->from('libresign_sign_request')
 					->where($qb->expr()->eq('id', $qb->createNamedParameter((int)$request->getId(), IQueryBuilder::PARAM_INT)))
@@ -255,6 +259,14 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private function storedRequest(): SignRequest {
 		Server::get(SignRequestMapper::class)->invalidateEntityCache($this->request);
 		return Server::get(SignRequestMapper::class)->getById($this->request->getId());
+	}
+
+	private function storedSignRequest(int $id): SignRequest {
+		$signRequests = Server::get(SignRequestMapper::class);
+		$signRequest = new SignRequest();
+		$signRequest->setId($id);
+		$signRequests->invalidateEntityCache($signRequest);
+		return $signRequests->getById($id);
 	}
 
 	private function storedFile(): FileEntity {
@@ -463,6 +475,57 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		self::assertTrue($state['artifactRemoved']);
 		self::assertSame(['contract.pdf'], $this->names());
 		self::assertNull($this->storedFile()->getSignedNodeId());
+	}
+
+	public function testARolledBackPublicationLeavesNoSignerStateBehindAndARetryActivatesTheNextSigner(): void {
+		$files = Server::get(FileMapper::class);
+		$signRequests = Server::get(SignRequestMapper::class);
+		$this->file->setSignatureFlowEnum(SignatureFlow::ORDERED_NUMERIC);
+		$this->file = $files->update($this->file);
+		$next = new SignRequest();
+		$next->setUuid(bin2hex(random_bytes(16)));
+		$next->setFileId($this->file->getId());
+		$next->setSigningOrder(2);
+		$next->setStatusEnum(SignRequestStatus::DRAFT);
+		$next->setDisplayName('Next signer');
+		$next->setCreatedAt(new \DateTime('now', new \DateTimeZone('UTC')));
+		$next = $signRequests->insert($next);
+		$session = $this->completingSession();
+		$rollback = new class($this->committer(), $this->enabled) implements PublicationTransaction {
+			public function __construct(
+				private PublicationTransaction $inner,
+				private bool &$enabled,
+			) {
+			}
+
+			#[\Override]
+			public function commit(PublicationContext $context): array {
+				$this->enabled = false;
+				try {
+					return $this->inner->commit($context);
+				} finally {
+					$this->enabled = true;
+				}
+			}
+		};
+
+		try {
+			$this->publication($rollback)->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+			self::fail('The publication transaction should have been rolled back');
+		} catch (\DomainException $exception) {
+			self::assertSame('External signing is not enabled', $exception->getMessage());
+		}
+
+		self::assertSame(SignRequestStatus::ABLE_TO_SIGN, $signRequests->getById((int)$this->request->getId())->getStatusEnum());
+		self::assertSame(SignRequestStatus::DRAFT, $signRequests->getById((int)$next->getId())->getStatusEnum());
+		self::assertSame(SignRequestStatus::DRAFT, $signRequests->getByUuid($next->getUuid())->getStatusEnum());
+		self::assertSame(FileStatus::ABLE_TO_SIGN->value, $files->getById((int)$this->file->getId())->getStatus());
+
+		$this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+
+		self::assertSame(SignRequestStatus::ABLE_TO_SIGN, $this->storedSignRequest((int)$next->getId())->getStatusEnum());
+		self::assertSame(FileStatus::PARTIAL_SIGNED->value, $this->storedFile()->getStatus());
+		self::assertSame([[(int)$next->getId()]], $this->notifications->activated);
 	}
 
 	public function testARolledBackPublicationRemovesItsFileAndARetryPublishesTheSameBytes(): void {

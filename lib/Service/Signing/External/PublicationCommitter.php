@@ -52,7 +52,15 @@ final class PublicationCommitter implements PublicationTransaction {
 			$context->output->lock(ILockingProvider::LOCK_SHARED);
 			try {
 				$signedRequest = clone $context->signRequest;
-				$committed = $this->transaction(fn (): array => $this->publish($context, $signedRequest));
+				$signers = [];
+				try {
+					$committed = $this->transaction(function () use ($context, $signedRequest, &$signers): array {
+						return $this->publish($context, $signedRequest, $signers);
+					});
+				} catch (\Throwable $exception) {
+					$this->forgetUncommittedSigners($signers);
+					throw $exception;
+				}
 			} finally {
 				$this->releaseSharedLock($context->output, 'output');
 			}
@@ -89,7 +97,8 @@ final class PublicationCommitter implements PublicationTransaction {
 	}
 
 	/** @return array{file:FileEntity,activated:list<SignRequest>,previousStatus:int,signedAt:DateTime,session:array<string,int|string>} */
-	private function publish(PublicationContext $context, SignRequest $request): array {
+	/** @param list<SignRequest> $signers */
+	private function publish(PublicationContext $context, SignRequest $request, array &$signers): array {
 		$requestId = (int)$request->getId();
 		$fileId = (int)$context->file->getId();
 		$locked = $this->files->getByIdForUpdate($fileId);
@@ -115,6 +124,20 @@ final class PublicationCommitter implements PublicationTransaction {
 			'signedAt' => $now,
 			'session' => $session,
 		];
+	}
+
+	/** @param list<SignRequest> $signers */
+	private function forgetUncommittedSigners(array $signers): void {
+		try {
+			foreach ($signers as $signer) {
+				$this->signRequests->invalidateEntityCache($signer);
+			}
+		} catch (\Throwable $exception) {
+			try {
+				$this->logger->error('Publication cache cleanup failed', ['exceptionClass' => $exception::class]);
+			} catch (\Throwable) {
+			}
+		}
 	}
 
 	private function releaseSharedLock(NextcloudFile $node, string $role): void {
