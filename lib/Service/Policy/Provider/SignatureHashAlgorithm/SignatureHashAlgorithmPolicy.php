@@ -21,7 +21,7 @@ final class SignatureHashAlgorithmPolicy implements IPolicyDefinitionProvider {
 	public const SYSTEM_APP_CONFIG_KEY = 'signature_hash_algorithm';
 
 	/** @var string[] */
-	private const ALGORITHMS = [
+	private const array ALGORITHMS = [
 		'SHA1',
 		'SHA256',
 		'SHA384',

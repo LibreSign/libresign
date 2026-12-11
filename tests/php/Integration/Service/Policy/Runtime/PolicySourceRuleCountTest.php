@@ -27,12 +27,12 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
  * @group DB
  */
 final class PolicySourceRuleCountTest extends \Test\TestCase {
-	private const LEGAL_INFORMATION = LegalInformationPolicy::SYSTEM_APP_CONFIG_KEY;
-	private const LEGAL_INFORMATION_OVERRIDE = LegalInformationPolicy::SYSTEM_APP_CONFIG_KEY . '.allow_child_override';
+	private const string LEGAL_INFORMATION = LegalInformationPolicy::SYSTEM_APP_CONFIG_KEY;
+	private const string LEGAL_INFORMATION_OVERRIDE = LegalInformationPolicy::SYSTEM_APP_CONFIG_KEY . '.allow_child_override';
 	private const SIGNING_MODE = SigningModePolicy::SYSTEM_APP_CONFIG_KEY_SIGNING_MODE;
-	private const SIGNING_MODE_OVERRIDE = SigningModePolicy::SYSTEM_APP_CONFIG_KEY_SIGNING_MODE . '.allow_child_override';
+	private const string SIGNING_MODE_OVERRIDE = SigningModePolicy::SYSTEM_APP_CONFIG_KEY_SIGNING_MODE . '.allow_child_override';
 
-	private const TOUCHED_KEYS = [
+	private const array TOUCHED_KEYS = [
 		self::LEGAL_INFORMATION,
 		self::LEGAL_INFORMATION_OVERRIDE,
 		self::SIGNING_MODE,

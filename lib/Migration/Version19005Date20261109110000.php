@@ -22,8 +22,8 @@ use OCP\Migration\SimpleMigrationStep;
  * Remove legacy callback destinations after preserving any configured values.
  */
 final class Version19005Date20261109110000 extends SimpleMigrationStep {
-	private const FILE_BACKUP = 'backup-table-libresign_file_callback_Version19005Date20261109110000.csv';
-	private const CONFIG_BACKUP = 'backup-config-webhook_sign_url_Version19005Date20261109110000.json';
+	private const string FILE_BACKUP = 'backup-table-libresign_file_callback_Version19005Date20261109110000.csv';
+	private const string CONFIG_BACKUP = 'backup-config-webhook_sign_url_Version19005Date20261109110000.json';
 
 	private IAppData $appData;
 

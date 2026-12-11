@@ -13,7 +13,7 @@ namespace OCA\Libresign\Service\Install;
  * The progress store remains the cross-process source of truth (cache or AppData).
  */
 final class DownloadProgressReporter {
-	private const UPDATE_INTERVAL_SECONDS = 0.5;
+	private const float UPDATE_INTERVAL_SECONDS = 0.5;
 	private readonly \Closure $clock;
 	/** @var array{download_size: int, downloaded: int}|null */
 	private ?array $pending = null;

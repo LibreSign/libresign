@@ -27,7 +27,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
 final class SignSetupServiceTest extends \OCA\Libresign\Tests\Integration\AppDataTestCase {
-	private const JAVA_RELEASE_DIR = 'jdk-' . InstallService::JAVA_URL_PATH_NAME . '-jre';
+	private const string JAVA_RELEASE_DIR = 'jdk-' . InstallService::JAVA_URL_PATH_NAME . '-jre';
 	private EnvironmentHelper&MockObject $environmentHelper;
 	private FileAccessHelper $fileAccessHelper;
 	private IConfig&MockObject $config;

@@ -10,7 +10,7 @@ namespace OCA\Libresign\Service\Policy\Provider\IdentificationDocuments;
 
 final class IdentificationDocumentsPolicyValue {
 	/** @var list<string> */
-	private const DEFAULT_APPROVERS = ['admin'];
+	private const array DEFAULT_APPROVERS = ['admin'];
 
 	/**
 	 * Normalize payload structure.
