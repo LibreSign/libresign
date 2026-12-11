@@ -1404,6 +1404,7 @@ echo "LOCKED\n";
 fflush(STDOUT);
 usleep(2_000_000);
 $db->commit();
+echo 'COMMITTED ' . microtime(true) . "\n";
 PHP);
 			$worker = $this->sessionWorker($script, $reservation->sessionId, '');
 			$worker->start();
@@ -1413,9 +1414,13 @@ PHP);
 			}
 			self::assertSame("LOCKED\n", $worker->getOutput(), $worker->getErrorOutput());
 
+			$recordingStartedAt = microtime(true);
 			$this->sessions->recordReservedSignature($reservation, 'synthetic-signature');
 
 			self::assertSame(0, $worker->wait(), $worker->getErrorOutput());
+			self::assertMatchesRegularExpression('/^LOCKED\nCOMMITTED ([0-9.]+)\n$/', $worker->getOutput());
+			$committedAt = (float)substr($worker->getOutput(), strlen("LOCKED\nCOMMITTED "));
+			self::assertLessThan($committedAt, $recordingStartedAt, 'The result was recorded after the concurrent write had already committed');
 			self::assertSame('signature_received', $this->sessions->get($reservation->sessionId, 'synthetic-user')['status']);
 		} finally {
 			@unlink($script);
