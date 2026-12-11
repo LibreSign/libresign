@@ -1643,16 +1643,19 @@
                         "type": "string"
                     },
                     "folderPatterns": {
-                        "type": "object",
-                        "required": [
-                            "name"
-                        ],
-                        "properties": {
-                            "name": {
-                                "type": "string"
-                            },
-                            "setting": {
-                                "type": "string"
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "name"
+                            ],
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "setting": {
+                                    "type": "string"
+                                }
                             }
                         }
                     },
@@ -6026,16 +6029,19 @@
                                                 "type": "string"
                                             },
                                             "folderPatterns": {
-                                                "type": "object",
-                                                "required": [
-                                                    "name"
-                                                ],
-                                                "properties": {
-                                                    "name": {
-                                                        "type": "string"
-                                                    },
-                                                    "setting": {
-                                                        "type": "string"
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "name"
+                                                    ],
+                                                    "properties": {
+                                                        "name": {
+                                                            "type": "string"
+                                                        },
+                                                        "setting": {
+                                                            "type": "string"
+                                                        }
                                                     }
                                                 }
                                             },

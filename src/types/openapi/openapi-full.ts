@@ -1973,7 +1973,7 @@ export type components = {
             folderPatterns?: {
                 name: string;
                 setting?: string;
-            };
+            }[];
             /** Format: int64 */
             envelopeFolderId?: number;
         };
@@ -3459,7 +3459,7 @@ export interface operations {
                         folderPatterns?: {
                             name: string;
                             setting?: string;
-                        };
+                        }[];
                         /** Format: int64 */
                         envelopeFolderId?: number;
                     };
