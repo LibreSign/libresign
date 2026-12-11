@@ -1518,4 +1518,17 @@ PHP);
 		self::assertSame($this->prepared('synthetic-source-pdf')->upstream->state, $prepared->upstream->state);
 	}
 
+	public function testContinuationIsNotSavedForASessionThatExpiresBeforeTheWrite(): void {
+		$row = $this->claim($this->advance($this->create(), SessionState::READY_TO_SIGN));
+		$store = $this->storeWithConcurrentChangeBeforeQuery(2, fn () => $this->moveExpiryToThePast((string)$row['id']));
+
+		try {
+			$store->saveContinuation((string)$row['id'], 'synthetic-user', (int)$row['revision'], ['pollingToken' => 'synthetic-token']);
+			$this->fail('A continuation was saved for an expired session');
+		} catch (\OCA\Libresign\Exception\ExternalSigningRevisionConflictException) {
+		}
+
+		self::assertSame([], $this->sessions->readContinuation((string)$row['id'], 'synthetic-user'));
+		self::assertSame((int)$row['revision'], (int)$this->sessions->get((string)$row['id'], 'synthetic-user')['revision']);
+	}
 }
