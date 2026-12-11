@@ -355,9 +355,6 @@ class IdDocsMapper extends QBMapper {
 			}
 
 			$qb->addGroupBy('owner_display_name');
-		}
-
-		if (!$count) {
 			if (!empty($filter['sort'])) {
 				foreach ($filter['sort'] as $field => $direction) {
 					$direction = strtoupper((string)$direction) === 'ASC' ? 'ASC' : 'DESC';
