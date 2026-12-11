@@ -311,7 +311,20 @@ export async function deleteGroup(
 	adminUser = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin',
 	adminPassword = process.env.NEXTCLOUD_ADMIN_PASSWORD ?? 'admin',
 ): Promise<void> {
-	await ocsRequest(request, 'DELETE', `/cloud/groups/${groupId}`, adminUser, adminPassword)
+	const response = await request.delete(`./ocs/v2.php/cloud/groups/${encodeURIComponent(groupId)}`, {
+		headers: buildOcsHeaders(adminUser, adminPassword),
+		failOnStatusCode: false,
+	})
+	const text = await response.text()
+	const result = JSON.parse(text) as OcsResponse<unknown>
+	const statusCode = result.ocs?.meta?.statuscode
+	// Nextcloud's GroupsController uses OCS 101 / HTTP 400 for an absent group.
+	// Do not ignore 102 (cannot delete the group) or unrelated failures.
+	if ((response.ok() && statusCode === 200)
+		|| (response.status() === 400 && statusCode === 101)) {
+		return
+	}
+	throw new Error(`Failed to delete group "${groupId}": HTTP ${response.status()}, OCS ${statusCode} - ${result.ocs?.meta?.message ?? ''}`)
 }
 
 /**

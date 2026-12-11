@@ -10,9 +10,9 @@ import { getCurrentUser } from '@nextcloud/auth'
 import { loadState } from '@nextcloud/initial-state'
 import { getRootUrl, generateUrl } from '@nextcloud/router'
 
-import { initialActionCode } from '../helpers/ActionMapping'
-import { isExternal } from '../helpers/isExternal'
-import { selectAction } from '../helpers/SelectAction'
+import { initialActionCode } from '../helpers/ActionMapping.ts'
+import { isExternal } from '../helpers/isExternal.ts'
+import { selectAction } from '../helpers/SelectAction.ts'
 
 /**
  * Generate Vue Router base url

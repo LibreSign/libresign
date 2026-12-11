@@ -15,6 +15,7 @@ use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ApprovalGroups\ApprovalGroupsPolicy;
 use OCA\Libresign\Service\Policy\Provider\Confetti\ConfettiPolicy;
 use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
+use OCA\Libresign\Service\Policy\Provider\DrawInkColor\DrawInkColorPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicyValue;
 use OCA\Libresign\Service\Policy\Provider\IdentifyMethods\IdentifyMethodsPolicy;
@@ -136,6 +137,7 @@ final class PolicyServiceTest extends TestCase {
 					SignatureFlowPolicy::class => new SignatureFlowPolicy(),
 					SignatureTextPolicy::class => new SignatureTextPolicy($this->l10n),
 					DocMdpPolicy::class => new DocMdpPolicy(),
+					DrawInkColorPolicy::class => new DrawInkColorPolicy(),
 					SigningModePolicy::class => new SigningModePolicy(),
 					SignatureRejectionPolicy::class => new SignatureRejectionPolicy(new SignatureRejectionPolicyValidator()),
 					WorkerConfigPolicy::class => new WorkerConfigPolicy(),
@@ -152,6 +154,7 @@ final class PolicyServiceTest extends TestCase {
 			SignatureFlowPolicy::class,
 			SignatureTextPolicy::class,
 			DocMdpPolicy::class,
+			DrawInkColorPolicy::class,
 			SigningModePolicy::class,
 			SignatureRejectionPolicy::class,
 			WorkerConfigPolicy::class,
@@ -774,6 +777,7 @@ final class PolicyServiceTest extends TestCase {
 	public static function provideSystemOnlyPolicyKeys(): iterable {
 		yield 'signing_mode card' => [SigningModePolicy::KEY_SIGNING_MODE];
 		yield 'worker_config helper' => [WorkerConfigPolicy::KEY];
+		yield 'draw ink color' => [DrawInkColorPolicy::KEY];
 	}
 
 	public function testSaveSystemIgnoresCurrentActorUserPolicyInReturnedState(): void {

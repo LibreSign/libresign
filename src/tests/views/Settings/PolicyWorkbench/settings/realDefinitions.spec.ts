@@ -60,6 +60,7 @@ describe('realDefinitions', () => {
 		expect(realDefinitions).not.toHaveProperty('approval_group')
 		expect(realDefinitions).not.toHaveProperty('renewal_interval')
 		expect(realDefinitions).not.toHaveProperty('worker_config')
+		expect(realDefinitions).not.toHaveProperty('draw_ink_color')
 		expect(realDefinitions).not.toHaveProperty('signature_background_type')
 		expect(realDefinitions).not.toHaveProperty('rejection_behavior')
 		expect(realDefinitions).not.toHaveProperty('rejection_comment_mode')

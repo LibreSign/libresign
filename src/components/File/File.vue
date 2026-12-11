@@ -25,7 +25,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { FileStatus } from '../../types/index'
+import type { FileStatus } from '../../types/index.ts'
 
 import { mdiFile } from '@mdi/js'
 

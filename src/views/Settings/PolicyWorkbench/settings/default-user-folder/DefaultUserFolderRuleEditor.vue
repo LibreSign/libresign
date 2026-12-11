@@ -29,12 +29,12 @@ import { t } from '@nextcloud/l10n'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 import {
 	DEFAULT_USER_FOLDER,
 	isCustomDefaultUserFolder,
 	normalizeDefaultUserFolder,
-} from './model'
+} from './model.ts'
 
 defineOptions({
 	name: 'DefaultUserFolderRuleEditor',

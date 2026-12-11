@@ -4,7 +4,7 @@
  */
 
 import { t } from '@nextcloud/l10n'
-import { ExternalSigningAdminError } from '../../../services/externalSigningAdminOcs'
+import { ExternalSigningAdminError } from '../../../services/externalSigningAdminOcs.ts'
 
 export function administrationErrorMessage(error: unknown): string {
 	const status = error instanceof ExternalSigningAdminError ? error.status : null
