@@ -67,7 +67,7 @@ final class IdentificationDocumentsPolicyValue {
 
 		if (isset($rawValue['approvers']) && is_array($rawValue['approvers'])) {
 			$filtered = array_filter(
-				array_map('strval', $rawValue['approvers']),
+				array_map(strval(...), $rawValue['approvers']),
 				static fn (string $v): bool => $v !== ''
 			);
 			if (!empty($filtered)) {
