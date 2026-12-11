@@ -256,11 +256,12 @@ class FolderService {
 			return $data['settings']['folderName'];
 		}
 
+		$defaultDateFormat = 'Y-m-d\TH-i-s-u';
 		if (!isset($data['settings']['folderPatterns'])) {
 			$data['settings']['separator'] = '_';
 			$data['settings']['folderPatterns'][] = [
 				'name' => 'date',
-				'setting' => 'Y-m-d\TH-i-s-u'
+				'setting' => $defaultDateFormat
 			];
 			$data['settings']['folderPatterns'][] = [
 				'name' => 'name'
@@ -273,7 +274,7 @@ class FolderService {
 		foreach ($data['settings']['folderPatterns'] as $pattern) {
 			switch ($pattern['name']) {
 				case 'date':
-					$folderName[] = (new \DateTime('now', new \DateTimeZone('UTC')))->format($pattern['setting']);
+					$folderName[] = (new \DateTime('now', new \DateTimeZone('UTC')))->format($pattern['setting'] ?? $defaultDateFormat);
 					break;
 				case 'name':
 					if (!empty($data['name'])) {
@@ -289,7 +290,7 @@ class FolderService {
 					break;
 			}
 		}
-		return implode($data['settings']['separator'], $folderName);
+		return implode($data['settings']['separator'] ?? '_', $folderName);
 	}
 
 	public function getFileByPath(string $path, ?string $userId = null): Node {
