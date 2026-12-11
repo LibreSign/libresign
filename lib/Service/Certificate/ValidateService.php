@@ -86,7 +86,7 @@ class ValidateService {
 			);
 		}
 
-		foreach ($values as $index => $value) {
+		foreach ($values as $value) {
 			if (!is_string($value)) {
 				throw new InvalidArgumentException(
 					// TRANSLATORS Error shown when generating a signing certificate and a required subject field value is invalid. %s is the field name.

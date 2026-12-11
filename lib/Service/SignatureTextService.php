@@ -344,7 +344,7 @@ class SignatureTextService {
 		$middle = (int)($length / 2);
 		$results = [];
 
-		foreach (['backward' => -1, 'forward' => 1] as $directionName => $direction) {
+		foreach (['backward' => -1, 'forward' => 1] as $direction) {
 			$index = $middle;
 
 			while (

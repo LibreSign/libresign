@@ -660,7 +660,7 @@ class SignFileService {
 			: $this->libreSignFile;
 		$previousCompletionStatus = $completionTarget->getStatus();
 
-		foreach ($signRequests as $index => $signRequestData) {
+		foreach ($signRequests as $signRequestData) {
 			$this->libreSignFile = $signRequestData['file'];
 			if ($this->libreSignFile->getStatus() === FileStatus::SIGNED->value) {
 				continue;
