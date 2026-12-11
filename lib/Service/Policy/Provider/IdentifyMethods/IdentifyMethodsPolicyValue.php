@@ -410,7 +410,6 @@ final class IdentifyMethodsPolicyValue {
 			return null;
 		}
 
-		$normalizedSignatureMethod = [];
 		$normalizedSignatureMethod = $signatureMethodConfig;
 		if (array_key_exists('enabled', $signatureMethodConfig)) {
 			$normalizedSignatureMethod['enabled'] = (bool)$signatureMethodConfig['enabled'];
