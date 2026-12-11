@@ -462,7 +462,7 @@ class FileListService {
 		];
 
 		if ($data['me'] && !empty($identifyMethodsOfSigner)) {
-			$temp = array_map(function (IdentifyMethod $identifyMethodEntity) use ($signer): array {
+			$temp = array_map(function (IdentifyMethod $identifyMethodEntity): array {
 				$this->identifyMethodService->setCurrentIdentifyMethod($identifyMethodEntity);
 				$identifyMethod = $this->identifyMethodService
 					->setIsRequest(false)
