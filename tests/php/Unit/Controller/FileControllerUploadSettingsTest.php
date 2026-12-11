@@ -87,6 +87,49 @@ final class FileControllerUploadSettingsTest extends TestCase {
 		);
 	}
 
+	public function testRejectsEmptySettingsWhenDocumentsFillTheUploadLimit(): void {
+		$limit = (int)ini_get('max_file_uploads');
+		if ($limit < 1) {
+			self::markTestSkipped('max_file_uploads is unlimited');
+		}
+		$files = ['tmp_name' => array_fill(0, $limit, '/tmp/doc')];
+		$controller = $this->controller(null, ['request' => $this->requestWithFiles($files)]);
+
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionMessage('The upload reached the file limit of the server. Send "settings" as a form field.');
+		$this->resolve($controller, []);
+	}
+
+	public function testKeepsSettingsSentAsFieldWhenDocumentsFillTheUploadLimit(): void {
+		$limit = (int)ini_get('max_file_uploads');
+		if ($limit < 1) {
+			self::markTestSkipped('max_file_uploads is unlimited');
+		}
+		$files = ['tmp_name' => array_fill(0, $limit, '/tmp/doc')];
+		$controller = $this->controller(null, ['request' => $this->requestWithFiles($files)]);
+
+		self::assertSame([], $this->resolve($controller, '{}'));
+	}
+
+	public function testAcceptsEmptySettingsBelowTheUploadLimit(): void {
+		$limit = (int)ini_get('max_file_uploads');
+		if ($limit < 2) {
+			self::markTestSkipped('max_file_uploads leaves no room for the check');
+		}
+		$files = ['tmp_name' => array_fill(0, $limit - 1, '/tmp/doc')];
+		$controller = $this->controller(null, ['request' => $this->requestWithFiles($files)]);
+
+		self::assertSame([], $this->resolve($controller, []));
+	}
+
+	private function requestWithFiles(array $files): IRequest {
+		$request = $this->createMock(IRequest::class);
+		$request->method('getUploadedFile')->willReturnCallback(
+			static fn (string $key): ?array => $key === 'files' ? $files : null,
+		);
+		return $request;
+	}
+
 	public static function validParts(): array {
 		return [
 			'folder name' => ['{"folderName":"contracts"}', ['folderName' => 'contracts']],
