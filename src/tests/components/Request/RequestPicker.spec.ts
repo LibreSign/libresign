@@ -704,6 +704,8 @@ describe('RequestPicker component rules', () => {
 			const [formData] = filesStore.upload.mock.calls[0] as [FormData, { onUploadProgress?: (event: { loaded: number, total: number }) => void } | undefined]
 			expect(formData.get('name')).toBe('document')
 			expect(formData.get('expectedFilesCount')).toBe('1')
+			// Sent as text, not as a file part, so it does not use a max_file_uploads slot.
+			expect(formData.get('settings')).toBe('{}')
 		})
 
 		it('sets upload progress when receiving upload events', async () => {
@@ -771,6 +773,7 @@ describe('RequestPicker component rules', () => {
 			const [formData] = filesStore.upload.mock.calls[0] as [FormData, { onUploadProgress?: (event: { loaded: number, total: number }) => void } | undefined]
 			expect(formData.get('name')).toBe('My Envelope')
 			expect(formData.get('expectedFilesCount')).toBe('2')
+			expect(formData.get('settings')).toBe('{}')
 			expect(formData.getAll('files[]')).toHaveLength(2)
 		})
 
