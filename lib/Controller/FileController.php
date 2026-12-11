@@ -630,7 +630,7 @@ class FileController extends AEnvironmentAwareOCSController {
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/file/upload', requirements: ['apiVersion' => '(v1)'])]
 	public function upload(
 		string $name = '',
-		array $settings = [],
+		array|string $settings = [],
 		?string $expectedFilesCount = null,
 	): DataResponse {
 		try {
@@ -647,29 +647,33 @@ class FileController extends AEnvironmentAwareOCSController {
 	}
 
 	/**
-	 * Generated clients send `settings` as an application/json part, which PHP
-	 * exposes as an uploaded file instead of a request parameter.
+	 * Besides form fields, `settings` can be a JSON object in one multipart part.
+	 * PHP exposes that part as an uploaded file when it has a filename, as
+	 * generated clients send it, and as a string when it has none.
 	 *
-	 * @param array<string, mixed> $settings Settings sent as form fields
+	 * @param array<string, mixed>|string $settings Settings sent as form fields or as a JSON string
 	 * @return array<string, mixed>
 	 * @throws LibresignException
 	 */
-	private function resolveUploadSettings(array $settings): array {
+	private function resolveUploadSettings(array|string $settings): array {
 		$part = $this->request->getUploadedFile('settings');
-		if (!$part) {
+		if (!$part && is_array($settings)) {
 			return $settings;
 		}
 
 		// TRANSLATORS Error shown when the storage settings sent with an uploaded document cannot be read.
 		$invalid = $this->l10n->t('Invalid settings');
-		// Several parts under the same name give a list of paths, not one part.
-		if (!is_string($part['tmp_name'] ?? null)) {
-			throw new LibresignException($invalid);
-		}
 
 		try {
-			$this->fileService->validateUploadedFile($part);
-			$decoded = json_decode((string)file_get_contents($part['tmp_name']), false, 512, JSON_THROW_ON_ERROR);
+			if ($part) {
+				// Several parts under the same name give a list of paths, not one part.
+				if (!is_string($part['tmp_name'] ?? null)) {
+					throw new LibresignException($invalid);
+				}
+				$this->fileService->validateUploadedFile($part);
+				$settings = (string)file_get_contents($part['tmp_name']);
+			}
+			$decoded = json_decode($settings, false, 512, JSON_THROW_ON_ERROR);
 		} catch (InvalidArgumentException|\JsonException) {
 			throw new LibresignException($invalid);
 		}
