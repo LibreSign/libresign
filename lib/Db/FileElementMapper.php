@@ -20,7 +20,7 @@ use OCP\IDBConnection;
  */
 class FileElementMapper extends QBMapper {
 	/** @var FileElement[][] */
-	private $cache = [];
+	private array $cache = [];
 
 	public function __construct(IDBConnection $db) {
 		parent::__construct($db, 'libresign_file_element');
