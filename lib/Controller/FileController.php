@@ -658,6 +658,7 @@ class FileController extends AEnvironmentAwareOCSController {
 	private function resolveUploadSettings(array|string $settings): array {
 		$part = $this->request->getUploadedFile('settings');
 		if (!$part && is_array($settings)) {
+			$this->assertSettingsWereNotDropped($settings);
 			return $settings;
 		}
 
@@ -683,6 +684,38 @@ class FileController extends AEnvironmentAwareOCSController {
 		}
 
 		return json_decode($settings, true, 512, JSON_THROW_ON_ERROR);
+	}
+
+	/**
+	 * PHP drops, without any signal, the parts that exceed max_file_uploads. A
+	 * settings part with a filename counts as an upload, so when the documents
+	 * alone fill the limit, empty settings may be the result of that drop.
+	 * Settings sent as a form field are not counted and avoid the limit.
+	 *
+	 * @param array<string, mixed> $settings
+	 * @throws LibresignException
+	 */
+	private function assertSettingsWereNotDropped(array $settings): void {
+		if ($settings !== []) {
+			return;
+		}
+		$limit = (int)ini_get('max_file_uploads');
+		if ($limit > 0 && $this->countUploadedDocuments() >= $limit) {
+			// TRANSLATORS Error shown when the upload reached the server limit of files per request and the storage settings may have been discarded. "settings" is a field name and must not be translated.
+			throw new LibresignException($this->l10n->t('The upload reached the file limit of the server. Send "settings" as a form field.'));
+		}
+	}
+
+	private function countUploadedDocuments(): int {
+		$count = 0;
+		foreach (['file', 'files'] as $key) {
+			$uploaded = $this->request->getUploadedFile($key);
+			if (!$uploaded) {
+				continue;
+			}
+			$count += is_array($uploaded['tmp_name'] ?? null) ? count($uploaded['tmp_name']) : 1;
+		}
+		return $count;
 	}
 
 	/**
