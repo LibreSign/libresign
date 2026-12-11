@@ -312,6 +312,7 @@ OC.L10N.register(
     "Legal information" : "Informacje prawne",
     "Search groups" : "Szukaj grup",
     "Validation URL" : "Walidacja adresu URL",
+    "Retry" : "Powtórz",
     "Remove background" : "Usuń tło",
     "Zoom" : "Powiększ",
     "Custom" : "Dowolnie",

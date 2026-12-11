@@ -272,6 +272,7 @@ OC.L10N.register(
     "Legal information" : "Pravne informacije",
     "Search groups" : "Pretraži grupe",
     "Validation URL" : "URL za potvrdu",
+    "Retry" : "Pokušaj ponovno",
     "Zoom" : "Uvećaj",
     "Custom" : "Prilagođeno",
     "None" : "Nema",

@@ -297,6 +297,7 @@ OC.L10N.register(
     "Legal information" : "法律信息",
     "Search groups" : "搜索分组",
     "Validation URL" : "验证用 URL",
+    "Retry" : "重试",
     "Zoom" : "放大",
     "Custom" : "自定义",
     "None" : "无",

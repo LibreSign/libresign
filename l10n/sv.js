@@ -1229,6 +1229,7 @@ OC.L10N.register(
     "Rejection comment" : "Avvisningskommentar",
     "Who can see the rejection" : "Vem kan se avvisningen",
     "Who can read the comment" : "Vem kan läsa kommentaren",
+    "Retry" : "Försök igen",
     "Background" : "Bakgrund",
     "Background source" : "Bakgrundskälla",
     "Upload background image" : "Ladda upp bakgrundsbild",
@@ -1541,7 +1542,6 @@ OC.L10N.register(
     "Hash algorithm used for signature." : "Hash-algoritm som används för signatur.",
     "Signature rejection" : "Avvisning av signatur",
     "Let signers reject a signing request and choose what happens next, whether they must explain why, and who is told." : "Låt undertecknare avvisa en signeringsbegäran och bestäm vad som ska hända sedan, om de måste ange en anledning och vem som informeras.",
-    "Signature stamp text" : "Text för signaturstämpel",
     "Configure signature stamp template, dimensions, render mode, and background." : "Konfigurera mall, mått, återgivningsläge och bakgrund för signaturstämpeln.",
     "Signature + description" : "Signatur + beskrivning",
     "Signer name + description" : "Undertecknarens namn + beskrivning",
@@ -1706,6 +1706,7 @@ OC.L10N.register(
     "Maximum validity (seconds)" : "Högsta giltighetstid (sekunder)",
     "Leave empty to disable expiration." : "Lämna tomt för att inaktivera utgångstid.",
     "Renewal interval (seconds)" : "Förnyelseintervall (sekunder)",
-    "Leave empty to disable renewal." : "Lämna tomt för att inaktivera förnyelse."
+    "Leave empty to disable renewal." : "Lämna tomt för att inaktivera förnyelse.",
+    "Signature stamp text" : "Text för signaturstämpel"
 },
 "nplurals=2; plural=(n != 1);");

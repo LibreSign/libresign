@@ -961,6 +961,7 @@ OC.L10N.register(
     "Sequential" : "Järjestikuline",
     "Validation URL" : "Tervikluse kontrolli võrguaadress",
     "Add visible footer with signature details" : "Lisa nähtav jalus allkirja andmetega",
+    "Retry" : "Proovi uuesti",
     "Background" : "Taust",
     "Background source" : "Taustapildi allikas",
     "Remove background" : "Eemalda taust",
@@ -1117,7 +1118,6 @@ OC.L10N.register(
     "Custom template" : "Kohendatud mall",
     "Signature hash algorithm" : "Allkirja räsialgoritm",
     "Hash algorithm used for signature." : "Allkirja räsimisel kasutatud algoritm.",
-    "Signature stamp text" : "Allkirjatempli tekst",
     "Configure signature stamp template, dimensions, render mode, and background." : "Seadista allkirjatempli malli, mõõte, renderdusviisi ja tausta.",
     "Signature + description" : "Allkiri + kirjeldus",
     "Signer name + description" : "Allkirjastaja nimi + kirjeldus",
@@ -1210,6 +1210,7 @@ OC.L10N.register(
     "Timestamp Authority (TSA) settings for digitally signing documents." : "Ajatempliallika (TSA) seadistused dokumentide digitaalseks allkirjastamiseks.",
     "{method} is not configured. Please contact your administrator." : "{method} pole seadistatud. Palun võta ühendust oma serveri haldajaga.",
     "Sign the document." : "Allkirjasta dokument.",
-    "Renew signer access after (seconds)" : "Uuenda ligipääsu antud aja möödumisel (sekundites)"
+    "Renew signer access after (seconds)" : "Uuenda ligipääsu antud aja möödumisel (sekundites)",
+    "Signature stamp text" : "Allkirjatempli tekst"
 },
 "nplurals=2; plural=(n != 1);");
