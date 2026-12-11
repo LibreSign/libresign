@@ -1032,6 +1032,7 @@
     "Customize footer template" : "Tinkinkite poraštės šabloną",
     "Use {algorithm} as a supported legacy signature digest algorithm." : "Naudoti {algorithm} kaip palaikomą senąjį parašo santraukos algoritmą.",
     "Use {algorithm} as the signature digest algorithm." : "Naudoti {algorithm} kaip parašo santraukos algoritmą.",
+    "Retry" : "Bandyti dar kartą",
     "Background" : "Fonas",
     "Background source" : "Fono išteklis",
     "Upload background image" : "Įkelti fono paveikslėlį",
@@ -1271,7 +1272,6 @@
     "Custom template" : "Pasirinktinis šablonas",
     "Signature hash algorithm" : "Parašo maišos algoritmas",
     "Hash algorithm used for signature." : "Pasirašymui naudojamas maišos algoritmas.",
-    "Signature stamp text" : "Parašo spaudo tekstas",
     "Configure signature stamp template, dimensions, render mode, and background." : "Konfigūruokite parašo spaudo šabloną, matmenis, atvaizdavimo režimą ir foną.",
     "Signature + description" : "Parašas ir aprašymas",
     "Signer name + description" : "Pasirašančiojo vardas ir pavardė bei aprašymas",
@@ -1431,6 +1431,7 @@
     "Maximum validity (seconds)" : "Maksimali galiojimo trukmė (sekundėmis)",
     "Leave empty to disable expiration." : "Palikite tuščią, jei norite išjungti galiojimo pabaigos datą.",
     "Renewal interval (seconds)" : "Atnaujinimo intervalas (sekundėmis)",
-    "Leave empty to disable renewal." : "Palikite tuščią, kad išjungtumėte pratęsimą."
+    "Leave empty to disable renewal." : "Palikite tuščią, kad išjungtumėte pratęsimą.",
+    "Signature stamp text" : "Parašo spaudo tekstas"
 },"pluralForm" :"nplurals=4; plural=(n % 10 == 1 && (n % 100 > 19 || n % 100 < 11) ? 0 : (n % 10 >= 2 && n % 10 <=9) && (n % 100 > 19 || n % 100 < 11) ? 1 : n % 1 != 0 ? 2: 3);"
 }

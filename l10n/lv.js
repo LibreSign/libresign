@@ -150,6 +150,7 @@ OC.L10N.register(
     "Admin" : "Pārvaldītājs",
     "Search groups" : "Meklēt grupas",
     "Customize footer template" : "Pielāgot kājenes sagatavi",
+    "Retry" : "Mēģināt vēlreiz",
     "Custom" : "Pielāgots",
     "None" : "Nekas",
     "Optional" : "Neobligāts",

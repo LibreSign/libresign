@@ -756,6 +756,7 @@ OC.L10N.register(
     "Write QR code on footer with validation URL" : "نوشتن کد QR روی پاورقی با آدرس URL اعتبارسنجی",
     "To validate the signature of the documents. Only change this value if you want to replace the default validation URL with a different one." : "برای اعتبارسنجی امضای اسناد. این مقدار را فقط در صورت تمایل به جایگزینی آدرس URL پیش‌فرض اعتبارسنجی با آدرسی دیگر تغییر دهید.",
     "Customize footer template" : "سفارشی‌سازی قالب پاورقی",
+    "Retry" : "تلاش مجدد",
     "Background" : "پس‌زمینه",
     "Remove background" : "حذف پس‌زمینه",
     "Zoom" : "بزرگنمایی",

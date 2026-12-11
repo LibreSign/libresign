@@ -133,6 +133,7 @@ OC.L10N.register(
     "hours" : "horojn",
     "days" : "tagojn",
     "Admin" : "Administranto",
+    "Retry" : "Reprovi",
     "Custom" : "Propra",
     "None" : "Nenio",
     "Optional" : "Malnepra",

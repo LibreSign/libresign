@@ -100,6 +100,7 @@ OC.L10N.register(
     "Folder name" : "Mappenamn",
     "days" : "dagar",
     "Admin" : "Administrer",
+    "Retry" : "Forsøk att",
     "Custom" : "Sjølvvald",
     "None" : "Ingen",
     "Optional" : "Valfritt",
