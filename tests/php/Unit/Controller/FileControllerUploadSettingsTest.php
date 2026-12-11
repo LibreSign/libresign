@@ -75,7 +75,7 @@ final class FileControllerUploadSettingsTest extends TestCase {
 		return $controller;
 	}
 
-	private function resolve(FileController $controller, array $settings): array {
+	private function resolve(FileController $controller, array|string $settings): array {
 		return (new ReflectionMethod(FileController::class, 'resolveUploadSettings'))
 			->invoke($controller, $settings);
 	}
@@ -90,7 +90,7 @@ final class FileControllerUploadSettingsTest extends TestCase {
 	public static function validParts(): array {
 		return [
 			'folder name' => ['{"folderName":"contracts"}', ['folderName' => 'contracts']],
-			'nested object' => ['{"folderPatterns":{"name":"date"}}', ['folderPatterns' => ['name' => 'date']]],
+			'nested list' => ['{"folderPatterns":[{"name":"name"}]}', ['folderPatterns' => [['name' => 'name']]]],
 			'empty object' => ['{}', []],
 		];
 	}
@@ -115,6 +115,18 @@ final class FileControllerUploadSettingsTest extends TestCase {
 		$this->expectException(LibresignException::class);
 		$this->expectExceptionMessage('Invalid settings');
 		$this->resolve($this->controller($this->part($content)), []);
+	}
+
+	#[DataProvider('validParts')]
+	public function testReadsSettingsSentAsJsonPartWithoutFilename(string $content, array $expected): void {
+		self::assertSame($expected, $this->resolve($this->controller(null), $content));
+	}
+
+	#[DataProvider('invalidParts')]
+	public function testRejectsStringThatIsNotAJsonObject(string $content): void {
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionMessage('Invalid settings');
+		$this->resolve($this->controller(null), $content);
 	}
 
 	public function testRejectsRepeatedSettingsParts(): void {
