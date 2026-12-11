@@ -20,7 +20,7 @@ class TSATest extends TestCase {
 	}
 
 	public function testConstructorLoadsOIDs(): void {
-		$tsa = new TSA();
+		new TSA();
 
 		$this->assertEquals('2.16.840.1.101.3.4.2.1', ASN1::getOIDFromName('id-sha256'));
 		$this->assertEquals('1.3.14.3.2.26', ASN1::getOIDFromName('id-sha1'));
