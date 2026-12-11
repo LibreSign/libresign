@@ -12,6 +12,7 @@ use InvalidArgumentException;
 use OC\Authentication\Login\Chain;
 use OC\Authentication\Login\LoginData;
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Controller\Attribute\RequestFile;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Helper\JSActions;
@@ -315,6 +316,7 @@ class AccountController extends AEnvironmentAwareOCSController implements ISigna
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[OpenAPI(tags: ['identity'])]
+	#[RequestFile('file', required: true)]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/account/pfx', requirements: ['apiVersion' => '(v1)'])]
 	public function uploadPfx(): DataResponse {
 		$file = $this->request->getUploadedFile('file');

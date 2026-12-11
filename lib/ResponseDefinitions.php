@@ -36,10 +36,10 @@ namespace OCA\Libresign;
  *     folderName?: string,
  *     path?: string,
  *     separator?: string,
- *     folderPatterns?: array{
+ *     folderPatterns?: list<array{
  *         name: string,
  *         setting?: string,
- *     },
+ *     }>,
  *     envelopeFolderId?: int,
  * }
  * @psalm-type LibresignParticipantRole = 'signer'|'observer'

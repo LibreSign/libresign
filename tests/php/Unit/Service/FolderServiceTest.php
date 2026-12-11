@@ -426,6 +426,20 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$defaultDateRegex = '[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{6}';
 
 		return [
+			'patterns-without-separator-and-date-format' => [
+				'data' => [
+					'name' => 'Doc',
+					'settings' => [
+						'folderPatterns' => [
+							['name' => 'date'],
+							['name' => 'name'],
+						],
+					],
+				],
+				'identifier' => '',
+				'expectExact' => null,
+				'expectRegex' => '/^' . $defaultDateRegex . '_Doc$/',
+			],
 			'string-id-empty-defaults' => [
 				'data' => [
 					'name' => 'Doc',
