@@ -874,7 +874,7 @@ class InMemoryCache implements ICache {
 		return true;
 	}
 
-	public function hasKey($key) {
+	public function hasKey($key): bool {
 		return array_key_exists($key, $this->data);
 	}
 
