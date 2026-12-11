@@ -238,42 +238,6 @@ class GeneratedCrlStorageService {
 		return $scopeFolder;
 	}
 
-	private function getFileNode(Folder $folder, string $fileName): ?File {
-		if (!$folder->nodeExists($fileName)) {
-			return null;
-		}
-
-		$file = $folder->get($fileName);
-		if (!$file instanceof File) {
-			return null;
-		}
-
-		return $file;
-	}
-
-	private function writeScopeFile(string $relativePath, ISimpleFolder $simpleFolder, string $fileName, string $content): void {
-		try {
-			$this->writeFileAtomically($this->getScopeFolderNode($relativePath), $fileName, $content);
-		} catch (NotFoundException $exception) {
-			// Some unit-test/bootstrap environments cannot resolve AppData root nodes,
-			// so fall back to the SimpleFS handle we already created for this scope.
-			$this->writeFileWithSimpleFolder($simpleFolder, $fileName, $content);
-		} catch (\TypeError $exception) {
-			if (!$this->isKnownAppDataBootstrapFailure($exception)) {
-				throw $exception;
-			}
-
-			// Some unit-test/bootstrap environments cannot resolve AppData root nodes,
-			// so fall back to the SimpleFS handle we already created for this scope.
-			$this->writeFileWithSimpleFolder($simpleFolder, $fileName, $content);
-		} catch (\Exception) {
-			// The atomic write path can fail in environments where AppData is exposed
-			// through a wrapped storage (e.g. Files_Trashbin) whose file-cache does
-			// not track the temporary file created here. Fall back to a simple write.
-			$this->writeFileWithSimpleFolder($simpleFolder, $fileName, $content);
-		}
-	}
-
 	private function writeFileWithSimpleFolder(ISimpleFolder $folder, string $fileName, string $content): void {
 		if ($folder->fileExists($fileName)) {
 			$folder->getFile($fileName)->putContent($content);
