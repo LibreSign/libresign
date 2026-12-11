@@ -409,7 +409,6 @@ class InjectionMiddleware extends Middleware {
 		}
 		$attribute = current($attribute);
 		if (!$this->certificateEngineFactory->getEngine()->isSetupOk()) {
-			/** @var RequireSetupOk $requirement */
 			$requireSetupOk = $attribute->newInstance();
 			throw new LibresignException(json_encode([
 				'action' => JSActions::ACTION_INCOMPLETE_SETUP,
