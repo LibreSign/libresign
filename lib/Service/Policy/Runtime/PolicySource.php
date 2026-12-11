@@ -757,35 +757,6 @@ class PolicySource implements IPolicySource {
 		$this->appConfig->setAppValueString($key, (string)$value);
 	}
 
-	/**
-	 * Deserialize a raw appconfig value string based on the expected type.
-	 * Does not perform any database queries - pure local deserialization.
-	 */
-	private function deserializeStoredValueWithType(string $storedValueRaw, mixed $defaultValue): mixed {
-		if (is_int($defaultValue)) {
-			return (int)$storedValueRaw;
-		}
-
-		if (is_bool($defaultValue)) {
-			return in_array(strtolower(trim($storedValueRaw)), ['1', 'true', 'yes', 'on'], true);
-		}
-
-		if (is_float($defaultValue)) {
-			return (float)$storedValueRaw;
-		}
-
-		if (is_array($defaultValue)) {
-			try {
-				$decoded = json_decode($storedValueRaw, true, flags: JSON_THROW_ON_ERROR);
-				return is_array($decoded) ? $decoded : [];
-			} catch (\JsonException) {
-				return [];
-			}
-		}
-
-		return $storedValueRaw;
-	}
-
 	private function getSystemAllowOverrideConfigKey(string $policyConfigKey): string {
 		return $policyConfigKey . '.allow_child_override';
 	}
