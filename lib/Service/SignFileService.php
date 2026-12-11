@@ -1646,8 +1646,6 @@ class SignFileService {
 		} catch (NotPermittedException) {
 			// TRANSLATORS Permission error shown when the current user cannot perform the requested signing action.
 			throw new LibresignException($this->l10n->t('You do not have permission for this action.'));
-		} catch (\Exception $e) {
-			throw $e;
 		}
 	}
 
