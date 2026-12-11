@@ -126,6 +126,34 @@ final class PreparedStateCodecTest extends TestCase {
 		PreparedStateCodec::encode(self::prepared(str_repeat('x', PreparedStateCodec::MAX_JSON_BYTES)), self::CERTIFICATE);
 	}
 
+	public function testEncodingRejectsAnOversizedPreparationWithoutSerializingIt(): void {
+		$script = <<<'PHP'
+			require $argv[1];
+			$payload = new OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload(
+				base64_encode('synthetic-digest'),
+				OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningInputType::Digest,
+				OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\HashAlgorithm::Sha256,
+				OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureAlgorithm::RsaPkcs1V15,
+				OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureEncoding::RsaPkcs1,
+			);
+			$prepared = new OCA\Libresign\Service\Signature\PreparedExternalOperation(
+				new OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\PreparedExternalSignature($payload, str_repeat('x', 40 * 1024 * 1024)),
+				hash('sha256', 'synthetic-pdf'),
+			);
+			try {
+				OCA\Libresign\Service\Signing\External\PreparedStateCodec::encode($prepared, 'synthetic-certificate');
+			} catch (InvalidArgumentException) {
+				echo 'rejected';
+			}
+			PHP;
+		$process = new \Symfony\Component\Process\Process([
+			PHP_BINARY, '-d', 'memory_limit=64M', '-r', $script, dirname(__DIR__, 6) . '/vendor/autoload.php',
+		]);
+		$process->run();
+
+		$this->assertSame('rejected', $process->getOutput(), $process->getErrorOutput());
+	}
+
 	/** @return array<string, array{PreparedExternalOperation}> */
 	public static function unrestorablePreparations(): array {
 		$valid = self::validData();
