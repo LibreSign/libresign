@@ -135,9 +135,9 @@ final class CertificateSignersMergeServiceTest extends TestCase {
 			$certData,
 			'example.com',
 			'Signed',
-			fn (array $cert, string $host): ?string => 'resolved:uid',
+			fn (array $cert, string $host): string => 'resolved:uid',
 			fn (string $method, string $rawValue): string => $method . ':' . $rawValue,
-			fn (string $accountId): ?string => 'Overwritten Name',
+			fn (string $accountId): string => 'Overwritten Name',
 		);
 
 		$this->assertCount(1, $fileData->signers);
