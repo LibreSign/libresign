@@ -20,12 +20,12 @@ use OCP\IUserSession;
 class TwofactorGateway extends AbstractIdentifyMethod {
 	public function __construct(
 		protected IdentifyService $identifyService,
-		private IdentifyMethodMapper $identifyMethodMapper,
-		private IRootFolder $root,
-		private ITimeFactory $timeFactory,
-		private SessionService $sessionService,
-		private FileElementMapper $fileElementMapper,
-		private IUserSession $userSession,
+		IdentifyMethodMapper $identifyMethodMapper,
+		IRootFolder $root,
+		ITimeFactory $timeFactory,
+		SessionService $sessionService,
+		FileElementMapper $fileElementMapper,
+		IUserSession $userSession,
 		private TwofactorGatewayService $twofactorGatewayService,
 	) {
 		parent::__construct(

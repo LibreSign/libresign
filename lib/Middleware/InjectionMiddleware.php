@@ -68,7 +68,7 @@ class InjectionMiddleware extends Middleware {
 		private FileMapper $fileMapper,
 		private IInitialState $initialState,
 		private FileAccessService $fileAccessService,
-		private SignFileService $signFileService,
+		SignFileService $signFileService,
 		private UuidResolverService $uuidResolverService,
 		private PolicyService $policyService,
 		private IL10N $l10n,
