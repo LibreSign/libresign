@@ -152,11 +152,6 @@ class SignersLoader {
 							}
 							break;
 						case 'signatureinit':
-							$fileData->signers[$index]->signatureMethod = 'password';
-							if (!isset($fileData->signers[$index]->email)) {
-								$fileData->signers[$index]->email = '';
-							}
-							break;
 						case 'password':
 							$fileData->signers[$index]->signatureMethod = 'password';
 							if (!isset($fileData->signers[$index]->email)) {

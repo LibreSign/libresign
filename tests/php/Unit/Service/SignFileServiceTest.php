@@ -744,7 +744,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					$totalCalls++;
 					break;
 				case 'getFileId':
-					return 1;
 				case 'getSigningOrder':
 					return 1;
 				case 'getDocmdpLevelEnum':
