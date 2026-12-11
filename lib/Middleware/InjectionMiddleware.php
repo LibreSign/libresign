@@ -83,7 +83,7 @@ class InjectionMiddleware extends Middleware {
 	 * @throws \Exception
 	 */
 	#[\Override]
-	public function beforeController(Controller $controller, string $methodName) {
+	public function beforeController(Controller $controller, string $methodName): void {
 		$this->isLoggedIn = null;
 		$this->isValidationUrlPrivate = null;
 
