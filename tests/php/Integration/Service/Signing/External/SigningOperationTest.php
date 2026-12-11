@@ -161,6 +161,16 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		}
 	}
 
+	public function testAnEllipticCurveCredentialIsPreparedWithTheAlgorithmOfItsCertificate(): void {
+		[$pem] = $this->signer(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+		$this->certificate = new RemoteCertificate('synthetic-ec-credential', new SigningCertificateDto($pem));
+
+		[, , $session] = $this->prepared();
+
+		self::assertSame(SessionState::PREPARING->value, $session['status']);
+		self::assertSame('synthetic-ec-credential', $session['credentialId']);
+	}
+
 	public function testACertificateThatDoesNotMatchThePreparedSignerIsRefusedBeforePreparing(): void {
 		[$otherPem] = $this->signer();
 		$operation = $this->operation();
@@ -199,9 +209,12 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		return $this->integrations->setEnabled($record->id, $record->revision, true);
 	}
 
-	/** @return array{string, \OpenSSLAsymmetricKey} */
-	private function signer(): array {
-		$key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
+	/**
+	 * @param array<string, int|string> $keyOptions
+	 * @return array{string, \OpenSSLAsymmetricKey}
+	 */
+	private function signer(array $keyOptions = ['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]): array {
+		$key = openssl_pkey_new($keyOptions);
 		self::assertInstanceOf(\OpenSSLAsymmetricKey::class, $key);
 		$config = tempnam(sys_get_temp_dir(), 'ls-operation-cert-');
 		self::assertIsString($config);

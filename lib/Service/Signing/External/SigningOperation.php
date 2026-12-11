@@ -11,12 +11,7 @@ namespace OCA\Libresign\Service\Signing\External;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\HashAlgorithm;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureAlgorithm;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureEncoding;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningContextDto;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningInputType;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\Contract\RemoteSignatureProviderInterface;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 
@@ -41,7 +36,6 @@ final class SigningOperation {
 	): array {
 		$this->assertExpectedCertificate($trustedContext, $certificate);
 		$prepared = $this->pdfSigning->prepare($trustedContext);
-		$this->assertSupportedPayload($prepared->upstream->payload);
 
 		return $this->sessions->create(
 			$actorId, $signRequestId, $attemptId, $integration,
@@ -66,7 +60,6 @@ final class SigningOperation {
 		$this->assertSessionIntegration($session, $integration);
 		$certificatePem = $certificate->certificate->certificatePem;
 		$prepared = $this->sessions->resume($sessionId, $actorId, $documentRevision, $currentPdfBytes, $certificatePem);
-		$this->assertSupportedPayload($prepared->upstream->payload);
 
 		if ($session['status'] === SessionState::PREPARING->value) {
 			$session = $this->sessions->advance($sessionId, $actorId, (int)$session['revision'],
@@ -118,16 +111,6 @@ final class SigningOperation {
 		$prepared = openssl_x509_fingerprint($context->certificate->certificatePem, 'sha256');
 		if (!is_string($selected) || !is_string($prepared) || !hash_equals($selected, $prepared)) {
 			throw new \DomainException('Signing certificate does not match the prepared signer');
-		}
-	}
-
-	private function assertSupportedPayload(ExternalSigningPayload $payload): void {
-		if ($payload->inputType !== SigningInputType::Digest
-			|| $payload->digestAlgorithm !== HashAlgorithm::Sha256
-			|| $payload->signatureAlgorithm !== SignatureAlgorithm::RsaPkcs1V15
-			|| $payload->signatureEncoding !== SignatureEncoding::RsaPkcs1
-			|| strlen($payload->input()) !== 32) {
-			throw new \DomainException('Only exact SHA-256 RSA PKCS#1 v1.5 digests are supported');
 		}
 	}
 }
