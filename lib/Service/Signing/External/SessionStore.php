@@ -360,7 +360,7 @@ final class SessionStore {
 		string $expectedCertificatePem,
 	): PreparedExternalOperation {
 		$this->assertFeatureEnabled();
-		$row = $this->load($id, $actorId);
+		$row = $this->loadWithProtected($id, $actorId, 'prepared_enc');
 		$this->assertContext($row, $documentRevision, $currentPdfBytes, $expectedCertificatePem);
 		if (in_array($row['status'], [
 			SessionState::SIGNING_PENDING->value,
@@ -374,7 +374,7 @@ final class SessionStore {
 		], true)) {
 			throw new ExternalSigningRevisionConflictException('Signing session is terminal');
 		}
-		return $this->restorePrepared($this->protectedColumn($id, 'prepared_enc'));
+		return $this->restorePrepared((string)$row['prepared_enc']);
 	}
 
 	public function preparedForCompletion(
@@ -382,12 +382,12 @@ final class SessionStore {
 		#[\SensitiveParameter] string $currentPdfBytes, string $expectedCertificatePem,
 	): PreparedExternalOperation {
 		$this->assertFeatureEnabled();
-		$row = $this->load($id, $actorId);
+		$row = $this->loadWithProtected($id, $actorId, 'prepared_enc');
 		$this->assertContext($row, $documentRevision, $currentPdfBytes, $expectedCertificatePem);
 		if (!in_array($row['status'], [SessionState::SIGNATURE_RECEIVED->value, SessionState::COMPLETING->value], true)) {
 			throw new \DomainException('Completion preparation unavailable');
 		}
-		return $this->restorePrepared($this->protectedColumn($id, 'prepared_enc'));
+		return $this->restorePrepared((string)$row['prepared_enc']);
 	}
 
 	/** @return array<string, int|string> */
@@ -488,7 +488,7 @@ final class SessionStore {
 				&& $revision > $reservation->revision) {
 				$operation = $this->receivedOperationId($reservation->sessionId);
 				if ($operation === null || !hash_equals($operation, $reservation->operationId)
-					|| !hash_equals($this->decodeStoredSignature($reservation->sessionId), $signature)) {
+					|| !hash_equals($this->decodeStoredSignature($this->protectedColumn($reservation->sessionId, 'signature_enc')), $signature)) {
 					throw new ExternalSigningRevisionConflictException('Stored signing result does not match the reservation');
 				}
 				return;
@@ -632,7 +632,7 @@ final class SessionStore {
 
 	public function certificateForCompletion(string $id, int $signRequestId, string $actorId): string {
 		$this->assertFeatureEnabled();
-		$row = $this->load($id, $actorId);
+		$row = $this->loadWithProtected($id, $actorId, 'prepared_enc');
 		if ((int)$row['sign_request_id'] !== $signRequestId
 			|| !in_array($row['status'], [
 				SessionState::SIGNATURE_RECEIVED->value,
@@ -642,7 +642,7 @@ final class SessionStore {
 		}
 		$this->assertIntegration((string)$row['integration_id'], (int)$row['integration_revision'], submitted: true);
 		try {
-			$pem = PreparedStateCodec::pinnedCertificate($this->unprotect($this->protectedColumn($id, 'prepared_enc')));
+			$pem = PreparedStateCodec::pinnedCertificate($this->unprotect((string)$row['prepared_enc']));
 			if (!hash_equals((string)$row['certificate_sha256'], $this->certificateFingerprint($pem))) {
 				throw new \UnexpectedValueException('Stored certificate fingerprint changed');
 			}
@@ -654,18 +654,17 @@ final class SessionStore {
 
 	public function readSignature(string $id, string $actorId): string {
 		$this->assertFeatureEnabled();
-		$row = $this->load($id, $actorId);
+		$row = $this->loadWithProtected($id, $actorId, 'signature_enc');
 		if (!in_array($row['status'], [
 			SessionState::SIGNATURE_RECEIVED->value,
 			SessionState::COMPLETING->value,
 		], true)) {
 			throw new \DomainException('No authenticated external signature available');
 		}
-		return $this->decodeStoredSignature($id);
+		return $this->decodeStoredSignature((string)$row['signature_enc']);
 	}
 
-	private function decodeStoredSignature(string $id): string {
-		$encryptedSignature = $this->protectedColumn($id, 'signature_enc');
+	private function decodeStoredSignature(string $encryptedSignature): string {
 		if ($encryptedSignature === '') {
 			throw new \DomainException('No authenticated external signature available');
 		}
@@ -845,11 +844,26 @@ final class SessionStore {
 
 	/** @return array<string, mixed> */
 	private function load(string $id, string $actorId): array {
+		return $this->loadColumns($id, $actorId, self::METADATA_COLUMNS);
+	}
+
+	/** @return array<string, mixed> */
+	private function loadWithProtected(string $id, string $actorId, string $protectedColumn): array {
+		$row = $this->loadColumns($id, $actorId, [...self::METADATA_COLUMNS, $protectedColumn]);
+		$row[$protectedColumn] = is_string($row[$protectedColumn]) ? $row[$protectedColumn] : '';
+		return $row;
+	}
+
+	/**
+	 * @param list<string> $columns
+	 * @return array<string, mixed>
+	 */
+	private function loadColumns(string $id, string $actorId, array $columns): array {
 		if (preg_match('/^[a-f0-9]{32}$/D', $id) !== 1 || $actorId === '') {
 			throw new \OutOfBoundsException('Signing session not found');
 		}
 		$qb = $this->db->getQueryBuilder();
-		$row = $qb->select(...self::METADATA_COLUMNS)->from(self::TABLE)
+		$row = $qb->select(...$columns)->from(self::TABLE)
 			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
 			->andWhere($qb->expr()->eq('actor_id', $qb->createNamedParameter($actorId)))
 			->executeQuery()->fetchAssociative();
