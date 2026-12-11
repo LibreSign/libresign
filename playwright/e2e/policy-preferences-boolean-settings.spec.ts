@@ -133,7 +133,7 @@ test.describe('Policy preferences: boolean settings', () => {
 		await expandSettingsMenu(page)
 
 		const docMdpSection = await sectionByTitle(page, 'PDF certification')
-		const signatureTextSection = await sectionByTitle(page, /Signature stamp text|Signature text|Signature stamp/i)
+		const signatureTextSection = await sectionByTitle(page, /Signature appearance|Signature text|Signature stamp/i)
 
 		await expect(page.getByRole('heading', { name: 'Collect signer metadata' })).toHaveCount(0)
 		expect(await docMdpSection.isVisible()).toBe(true)

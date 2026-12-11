@@ -34,7 +34,7 @@ import { t } from '@nextcloud/l10n'
 import { getCapabilities } from '@nextcloud/capabilities'
 
 import Signature from './Signature.vue'
-import type { LibresignCapabilities } from '../../../types/index'
+import type { LibresignCapabilities } from '../../../types/index.ts'
 
 defineOptions({
 	name: 'Signatures',

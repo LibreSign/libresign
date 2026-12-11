@@ -1286,6 +1286,7 @@ OC.L10N.register(
     "Rejection comment" : "Trácht ar dhiúltú",
     "Who can see the rejection" : "Cé a fheiceann an diúltú",
     "Who can read the comment" : "Cé atá in ann an trácht a léamh",
+    "Retry" : "Bain triail eile as",
     "Background" : "Cúlra",
     "Background source" : "Foinse chúlra",
     "Upload background image" : "Uaslódáil íomhá chúlra",
@@ -1602,7 +1603,6 @@ OC.L10N.register(
     "Hash algorithm used for signature." : "Algartam hash a úsáidtear le haghaidh síniú.",
     "Signature rejection" : "Diúltú síniúcháin",
     "Let signers reject a signing request and choose what happens next, whether they must explain why, and who is told." : "Lig do shínitheoirí diúltú d’iarratas sínithe agus a roghnú cad a tharlóidh ina dhiaidh sin — cibé acu an gcaithfidh siad an chúis a mhíniú, agus cé a chuirfear ar an eolas.",
-    "Signature stamp text" : "Téacs stampa sínithe",
     "Configure signature stamp template, dimensions, render mode, and background." : "Cumraigh teimpléad stampa sínithe, toisí, modh rindreála agus cúlra.",
     "Signature + description" : "Síniú + cur síos",
     "Signer name + description" : "Ainm sínitheoir + cur síos an tsínitheora",
@@ -1770,6 +1770,7 @@ OC.L10N.register(
     "Maximum validity (seconds)" : "Bailíocht uasta (soicindí)",
     "Leave empty to disable expiration." : "Fág folamh chun an dul in éag a dhíchumasú.",
     "Renewal interval (seconds)" : "Eatramh athnuachana (soicindí)",
-    "Leave empty to disable renewal." : "Fág folamh chun athnuachan a dhíchumasú."
+    "Leave empty to disable renewal." : "Fág folamh chun athnuachan a dhíchumasú.",
+    "Signature stamp text" : "Téacs stampa sínithe"
 },
 "nplurals=5; plural=(n==1 ? 0 : n==2 ? 1 : n<7 ? 2 : n<11 ? 3 : 4);");

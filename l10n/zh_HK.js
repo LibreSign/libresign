@@ -1292,6 +1292,7 @@ OC.L10N.register(
     "Rejection comment" : "拒絕原因",
     "Who can see the rejection" : "誰可以查看拒絕簽署的情況",
     "Who can read the comment" : "誰可以閱讀拒絕原因",
+    "Retry" : "重試",
     "Background" : "背景",
     "Background source" : "背景來源",
     "Upload background image" : "上載背景圖片",
@@ -1608,7 +1609,6 @@ OC.L10N.register(
     "Hash algorithm used for signature." : "用於簽名的雜湊算法。",
     "Signature rejection" : "拒絕簽署",
     "Let signers reject a signing request and choose what happens next, whether they must explain why, and who is told." : "允許簽署者拒絕簽署請求，並設定拒絕後的處理方式、是否必須說明原因，以及通知哪些人。",
-    "Signature stamp text" : "簽章圖章文字",
     "Configure signature stamp template, dimensions, render mode, and background." : "設定簽章圖章範本、尺寸、呈現模式及背景。",
     "Signature + description" : "簽章 + 描述",
     "Signer name + description" : "簽署者姓名 + 描述",
@@ -1776,6 +1776,7 @@ OC.L10N.register(
     "Maximum validity (seconds)" : "最長有效期（秒）",
     "Leave empty to disable expiration." : "留空以停用到期機制。",
     "Renewal interval (seconds)" : "續期間隔（秒）",
-    "Leave empty to disable renewal." : "留空以停用續期功能。"
+    "Leave empty to disable renewal." : "留空以停用續期功能。",
+    "Signature stamp text" : "簽章圖章文字"
 },
 "nplurals=1; plural=0;");

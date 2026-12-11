@@ -132,7 +132,6 @@ final class UpgradeSafeAutoloader {
 	}
 
 	/**
-	 * @param mixed $paths
 	 * @return list<string>
 	 */
 	private static function normalizePathList(mixed $paths): array {

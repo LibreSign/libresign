@@ -166,7 +166,7 @@ import PDFElements from '@libresign/pdf-elements'
 import '@libresign/pdf-elements/dist/index.css'
 
 import CodeEditor from './CodeEditor.vue'
-import { ensurePdfWorker } from '../helpers/pdfWorker'
+import { ensurePdfWorker } from '../helpers/pdfWorker.ts'
 import logger from '../logger.js'
 
 import {

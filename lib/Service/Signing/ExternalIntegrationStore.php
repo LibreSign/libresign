@@ -68,7 +68,6 @@ final class ExternalIntegrationStore {
 		return $row === null ? null : $this->toRecord($row);
 	}
 
-	/** @return ExternalIntegrationRecord */
 	public function get(string $publicId): ExternalIntegrationRecord {
 		return $this->find($publicId) ?? throw new \OutOfBoundsException('Integration not found');
 	}

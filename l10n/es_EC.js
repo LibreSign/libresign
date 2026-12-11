@@ -300,6 +300,7 @@ OC.L10N.register(
     "Validation URL" : "URL de validación",
     "Add visible footer with signature details" : "Agregar pie de página visible con detalles de la firma",
     "Write QR code on footer with validation URL" : "Escribir código QR en el pie de página con la URL de validación",
+    "Retry" : "Reintentar",
     "Background" : "Fondo",
     "Zoom" : "Zoom",
     "Custom" : "Personalizado",

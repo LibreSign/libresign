@@ -1292,6 +1292,7 @@ OC.L10N.register(
     "Rejection comment" : "Kommentar zur Ablehnung",
     "Who can see the rejection" : "Wer kann die Ablehnung sehen",
     "Who can read the comment" : "Wer kann den Kommentar lesen",
+    "Retry" : "Wiederholen",
     "Background" : "Hintergrund",
     "Background source" : "Hintergrundquelle",
     "Upload background image" : "Hintergrundbild hochladen",
@@ -1608,7 +1609,6 @@ OC.L10N.register(
     "Hash algorithm used for signature." : "Zur Signatur verwendeter Hash-Algorithmus.",
     "Signature rejection" : "Signaturablehnung",
     "Let signers reject a signing request and choose what happens next, whether they must explain why, and who is told." : "Unterzeichnern ermöglichen, eine Signaturanfrage abzulehnen und zu entscheiden, was als nächstes passiert, ob sie die Ablehnung erklären müssen und wem dies mitgeteilt wird.",
-    "Signature stamp text" : "Signaturstempeltext",
     "Configure signature stamp template, dimensions, render mode, and background." : "Signaturstempelvorlage, Abmessungen, Darstellungsmodus und Hintergrund konfigurieren.",
     "Signature + description" : "Signatur und Beschreibung",
     "Signer name + description" : "Name des Unterzeichners und Beschreibung ",
@@ -1765,7 +1765,7 @@ OC.L10N.register(
     "Number of parallel workers" : "Anzahl der parallel ausgeführten Worker",
     "Default: {workers} workers" : "Standard: {workers} Worker",
     "Invalid URL" : "Ungültige URL",
-    "Format: https://example.com/tsa" : "Format: https://beispiel.de/tsa",
+    "Format: https://example.com/tsa" : "Format: https://example.org/tsa",
     "Example: 1.2.3.4.1 or leave empty for default" : "Beispiel: 1.2.3.4.1 oder leer lassen für Standard",
     "Name is mandatory" : "Name ist erforderlich",
     "Timestamp Authority (TSA) settings for digitally signing documents." : "Zeitstempelaussteller (TSA)-Einstellungen zum digitalen Signieren von Dokumenten.",
@@ -1776,6 +1776,7 @@ OC.L10N.register(
     "Maximum validity (seconds)" : "Maximale Gültigkeit (Sekunden)",
     "Leave empty to disable expiration." : "Leer lassen, um das Ablaufdatum zu deaktivieren.",
     "Renewal interval (seconds)" : "Erneuerungsintervall (Sekunden)",
-    "Leave empty to disable renewal." : "Leer lassen, um die Erneuerung zu deaktivieren."
+    "Leave empty to disable renewal." : "Leer lassen, um die Erneuerung zu deaktivieren.",
+    "Signature stamp text" : "Signaturstempeltext"
 },
 "nplurals=2; plural=(n != 1);");

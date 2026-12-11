@@ -28,8 +28,8 @@
 import { computed } from 'vue'
 import { t } from '@nextcloud/l10n'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import { createExternalSigningAdminOcsAdapter } from '../../../../../services/externalSigningAdminOcs'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import { createExternalSigningAdminOcsAdapter } from '../../../../../services/externalSigningAdminOcs.ts'
 import ExternalSigningAdmin from '../../../ExternalSigning/ExternalSigningAdmin.vue'
 
 const props = withDefaults(defineProps<{

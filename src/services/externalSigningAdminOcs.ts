@@ -5,8 +5,8 @@
 
 import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
-import { pendingSecretChanges } from './externalSigningAdmin'
-import type { ExternalSigningAdminAdapter, ExternalSigningInstance } from './externalSigningAdmin'
+import { pendingSecretChanges } from './externalSigningAdmin.ts'
+import type { ExternalSigningAdminAdapter, ExternalSigningInstance } from './externalSigningAdmin.ts'
 
 const ROOT = '/apps/libresign/api/v1/admin/signing/integrations'
 const PAGE_SIZE = 50

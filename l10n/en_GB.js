@@ -1292,6 +1292,7 @@ OC.L10N.register(
     "Rejection comment" : "Rejection comment",
     "Who can see the rejection" : "Who can see the rejection",
     "Who can read the comment" : "Who can read the comment",
+    "Retry" : "Retry",
     "Background" : "Background",
     "Background source" : "Background source",
     "Upload background image" : "Upload background image",
@@ -1608,7 +1609,6 @@ OC.L10N.register(
     "Hash algorithm used for signature." : "Hash algorithm used for signature.",
     "Signature rejection" : "Signature rejection",
     "Let signers reject a signing request and choose what happens next, whether they must explain why, and who is told." : "Let signers reject a signing request and choose what happens next, whether they must explain why, and who is told.",
-    "Signature stamp text" : "Signature stamp text",
     "Configure signature stamp template, dimensions, render mode, and background." : "Configure signature stamp template, dimensions, render mode, and background.",
     "Signature + description" : "Signature + description",
     "Signer name + description" : "Signer name + description",
@@ -1776,6 +1776,7 @@ OC.L10N.register(
     "Maximum validity (seconds)" : "Maximum validity (seconds)",
     "Leave empty to disable expiration." : "Leave empty to disable expiration.",
     "Renewal interval (seconds)" : "Renewal interval (seconds)",
-    "Leave empty to disable renewal." : "Leave empty to disable renewal."
+    "Leave empty to disable renewal." : "Leave empty to disable renewal.",
+    "Signature stamp text" : "Signature stamp text"
 },
 "nplurals=2; plural=(n != 1);");

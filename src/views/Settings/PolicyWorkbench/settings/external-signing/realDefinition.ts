@@ -4,8 +4,8 @@
  */
 
 import { t } from '@nextcloud/l10n'
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
 import ExternalSigningEnabledRuleEditor from './ExternalSigningEnabledRuleEditor.vue'
 
 function resolveEnabled(value: EffectivePolicyValue): boolean | null {

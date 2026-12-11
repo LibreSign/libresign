@@ -57,9 +57,9 @@ import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwit
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import { DEFAULT_TSA_HASH_ALGORITHM, DEFAULT_TSA_SETTINGS, TSA_HASH_ALGORITHMS, normalizeTsaSettings, serializeTsaSettings } from './model'
-import type { TsaHashAlgorithm, TsaSettingsConfig } from './model'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import { DEFAULT_TSA_HASH_ALGORITHM, DEFAULT_TSA_SETTINGS, TSA_HASH_ALGORITHMS, normalizeTsaSettings, serializeTsaSettings } from './model.ts'
+import type { TsaHashAlgorithm, TsaSettingsConfig } from './model.ts'
 
 defineOptions({
 	name: 'TsaRuleEditor',
