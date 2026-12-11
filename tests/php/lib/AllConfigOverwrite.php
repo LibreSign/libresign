@@ -29,7 +29,7 @@ class AllConfigOverwrite extends AllConfig {
 		return parent::getAppValue($appName, $key, $default);
 	}
 
-	public function setAppValue($appName, $key, $value) {
+	public function setAppValue($appName, $key, $value): void {
 		$this->overWrite[$appName][$key] = $value;
 	}
 }
