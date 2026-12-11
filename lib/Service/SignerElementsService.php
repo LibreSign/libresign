@@ -221,12 +221,12 @@ class SignerElementsService {
 
 	private function saveFileOfVisibleElementUsingSession(array $data, string $sessionId): File {
 		if (!empty($data['nodeId'])) {
-			return $this->updateFileOfVisibleElementUsingSession($data, $sessionId);
+			return $this->updateFileOfVisibleElementUsingSession($data);
 		}
 		return $this->createFileOfVisibleElementUsingSession($data, $sessionId);
 	}
 
-	private function updateFileOfVisibleElementUsingSession(array $data, string $sessionId): File {
+	private function updateFileOfVisibleElementUsingSession(array $data): File {
 		$fileList = $this->getElementsFromSession();
 		$element = array_filter($fileList, fn (File $element) => $element->getId() === $data['nodeId']);
 		$element = current($element);
