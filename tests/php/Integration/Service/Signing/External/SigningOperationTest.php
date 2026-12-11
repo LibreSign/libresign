@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
+use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
 use OCA\Libresign\Exception\ExternalSigningOutcomeUncertainException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCA\Libresign\Handler\DocMdpHandler;
@@ -23,6 +24,7 @@ use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\RemoteSigningOutcomeUnknownException;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\SignProcessException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 use OCP\IDBConnection;
 use OCP\L10N\IFactory;
@@ -122,6 +124,40 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 				self::SIGN_REQUEST_ID, self::ACTOR, self::DOCUMENT_REVISION, $this->pdf);
 		} finally {
 			self::assertSame(1, $provider->calls);
+		}
+	}
+
+	public function testAProviderThatConfirmsNothingWasSentRejectsTheSession(): void {
+		$provider = new SyntheticRemoteSigner($this->key, new ExternalSigningNotSubmittedException('refused before sending'));
+		[$operation, $integration, $session] = $this->prepared();
+
+		$this->expectException(ExternalSigningNotSubmittedException::class);
+		try {
+			$operation->sign($provider, $this->certificate, $integration, (string)$session['id'],
+				self::SIGN_REQUEST_ID, self::ACTOR, self::DOCUMENT_REVISION, $this->pdf);
+		} finally {
+			self::assertSame(SessionState::REJECTED->value, $this->sessions->get((string)$session['id'], self::ACTOR)['status']);
+		}
+	}
+
+	public static function failuresThatDoNotProveNothingWasSent(): array {
+		return [
+			'signing library failure' => [new SignProcessException('provider error')],
+			'unexpected failure' => [new \RuntimeException('provider error')],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('failuresThatDoNotProveNothingWasSent')]
+	public function testAFailureThatDoesNotProveNothingWasSentLeavesTheOutcomeUncertain(\Throwable $failure): void {
+		$provider = new SyntheticRemoteSigner($this->key, $failure);
+		[$operation, $integration, $session] = $this->prepared();
+
+		$this->expectException(ExternalSigningOutcomeUncertainException::class);
+		try {
+			$operation->sign($provider, $this->certificate, $integration, (string)$session['id'],
+				self::SIGN_REQUEST_ID, self::ACTOR, self::DOCUMENT_REVISION, $this->pdf);
+		} finally {
+			self::assertSame(SessionState::UNCERTAIN->value, $this->sessions->get((string)$session['id'], self::ACTOR)['status']);
 		}
 	}
 

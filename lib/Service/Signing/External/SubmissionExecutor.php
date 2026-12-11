@@ -11,8 +11,6 @@ namespace OCA\Libresign\Service\Signing\External;
 use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
 use OCA\Libresign\Exception\ExternalSigningOutcomeUncertainException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\RemoteSigningOutcomeUnknownException;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\SignerException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\Contract\RemoteSignatureProviderInterface;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 use OCP\DB\Exception as DatabaseException;
@@ -30,9 +28,7 @@ final class SubmissionExecutor {
 			$documentRevision, $currentPdfBytes, $certificate->certificate->certificatePem);
 		try {
 			$signature = $provider->sign($payload, $certificate);
-		} catch (RemoteSigningOutcomeUnknownException $e) {
-			$this->recordFailure($reservation, SubmissionFailure::UNCERTAIN, $e);
-		} catch (SignerException $e) {
+		} catch (ExternalSigningNotSubmittedException $e) {
 			$this->recordFailure($reservation, SubmissionFailure::NOT_SUBMITTED, $e);
 		} catch (\Throwable $e) {
 			$this->recordFailure($reservation, SubmissionFailure::UNCERTAIN, $e);
