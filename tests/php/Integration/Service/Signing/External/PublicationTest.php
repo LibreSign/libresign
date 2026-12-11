@@ -206,23 +206,26 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	}
 
 	/** @return array<string, int|string> */
-	private function completingSession(?\OpenSSLAsymmetricKey $signingKey = null): array {
-		$pdf = $this->source->getContent();
-		$etag = DocumentRevision::freshEntry($this->source)->getEtag();
+	private function completingSession(?\OpenSSLAsymmetricKey $signingKey = null, ?SignRequest $request = null, ?File $source = null): array {
+		$request ??= $this->request;
+		$source ??= $this->source;
+		$actor = 'sign-request:' . $request->getId();
+		$pdf = $source->getContent();
+		$etag = DocumentRevision::freshEntry($source)->getEtag();
 		$prepared = $this->pdfSigning->prepare($this->context($pdf));
-		$session = $this->sessions->create($this->actor, $this->request->getId(), 'publication-attempt',
+		$session = $this->sessions->create($actor, $request->getId(), 'publication-attempt',
 			$this->integration(), 'synthetic-credential', $this->certificate, $etag, $pdf, $prepared,
 			new \DateTimeImmutable('+1 hour'));
 		$this->createdSessions[] = (string)$session['id'];
-		$session = $this->sessions->advance((string)$session['id'], $this->actor, (int)$session['revision'],
+		$session = $this->sessions->advance((string)$session['id'], $actor, (int)$session['revision'],
 			SessionState::READY_TO_SIGN, $etag, $pdf, $this->certificate);
-		$reservation = $this->sessions->claimSigning((string)$session['id'], $this->actor, (int)$session['revision'],
+		$reservation = $this->sessions->claimSigning((string)$session['id'], $actor, (int)$session['revision'],
 			$etag, $pdf, $this->certificate);
 		self::assertTrue(openssl_private_encrypt(hex2bin(self::DIGEST_INFO_SHA256) . $prepared->upstream->payload->input(),
 			$signature, $signingKey ?? $this->key, OPENSSL_PKCS1_PADDING));
 		$this->sessions->recordReservedSignature($reservation, $signature);
-		$received = $this->sessions->get((string)$session['id'], $this->actor);
-		return $this->sessions->reservePublication((string)$session['id'], $this->actor, (int)$received['revision'],
+		$received = $this->sessions->get((string)$session['id'], $actor);
+		return $this->sessions->reservePublication((string)$session['id'], $actor, (int)$received['revision'],
 			$etag, $pdf, $this->certificate);
 	}
 
@@ -237,7 +240,7 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 			Server::get(SignRequestMapper::class), Server::get(FileStatusService::class),
 			Server::get(SigningWorkflowStatusResolver::class), Server::get(SequentialSigningService::class),
 			Server::get(NotificationDeliveryMapper::class), Server::get(PublicationEligibility::class),
-			Server::get(IdDocApprovalGuard::class), Server::get(LoggerInterface::class));
+			Server::get(IdDocApprovalGuard::class), Server::get(LoggerInterface::class), Server::get(IUserSession::class));
 	}
 
 	private function cleanup(): PublicationArtifactCleanup {
@@ -319,6 +322,156 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 			self::assertStringContainsString('has not been reserved', $exception->getMessage());
 		}
 		self::assertCount(2, $this->names());
+	}
+
+	private function secondSigner(): SignRequest {
+		$second = new SignRequest();
+		$second->setUuid(bin2hex(random_bytes(16)));
+		$second->setFileId($this->file->getId());
+		$second->setStatusEnum(SignRequestStatus::ABLE_TO_SIGN);
+		$second->setDisplayName('Second synthetic signer');
+		$second->setCreatedAt(new \DateTime('now', new \DateTimeZone('UTC')));
+		return Server::get(SignRequestMapper::class)->insert($second);
+	}
+
+	public function testALaterSignerSignsTheSameSignedPdfLikeTheNativeSigningFlow(): void {
+		$second = $this->secondSigner();
+		$first = $this->publication()->publish($this->file, $this->request, $this->actor,
+			(string)$this->completingSession()['id'], $this->certificate);
+		$signed = $this->folder->getFirstNodeById($first['signedNodeId']);
+		self::assertInstanceOf(File::class, $signed);
+		$secondActor = 'sign-request:' . $second->getId();
+		$session = $this->completingSession(null, $second, $signed);
+
+		$published = $this->publication()->publish($this->storedFile(), $second, $secondActor, (string)$session['id'], $this->certificate);
+
+		self::assertSame($first['signedNodeId'], $published['signedNodeId']);
+		self::assertSame($first['signedNodeId'], $this->storedFile()->getSignedNodeId());
+		self::assertSame(FileStatus::SIGNED->value, $this->storedFile()->getStatus());
+		self::assertCount(2, $this->names());
+		$content = $this->folder->getFirstNodeById($first['signedNodeId'])->getContent();
+		self::assertSame($published['signedHash'], hash('sha256', $content));
+		self::assertSame($published['signedHash'], $this->storedSignRequest((int)$second->getId())->getSignedHash());
+		$validations = $this->signatureValidation->validateFromString($content);
+		self::assertCount(2, $validations);
+		self::assertTrue($validations[0]['signatureValidation']['isValid']);
+		self::assertTrue($validations[1]['signatureValidation']['isValid']);
+		self::assertSame('completed', $this->sessions->get((string)$session['id'], $secondActor)['status']);
+	}
+
+	/** @return array{SignRequest, string, array<string, int|string>, File, string} */
+	private function laterSignerSession(): array {
+		$second = $this->secondSigner();
+		$first = $this->publication()->publish($this->file, $this->request, $this->actor,
+			(string)$this->completingSession()['id'], $this->certificate);
+		$signed = $this->folder->getFirstNodeById($first['signedNodeId']);
+		self::assertInstanceOf(File::class, $signed);
+		$previous = $signed->getContent();
+		$session = $this->completingSession(null, $second, $signed);
+		return [$second, 'sign-request:' . $second->getId(), $session, $signed, $previous];
+	}
+
+	private function disablingTransaction(): PublicationTransaction {
+		return new class($this->committer(), $this->enabled) implements PublicationTransaction {
+			public function __construct(
+				private PublicationTransaction $inner,
+				private bool &$enabled,
+			) {
+			}
+
+			#[\Override]
+			public function commit(PublicationContext $context): array {
+				$this->enabled = false;
+				try {
+					return $this->inner->commit($context);
+				} finally {
+					$this->enabled = true;
+				}
+			}
+		};
+	}
+
+	public function testARolledBackUpdateRestoresTheSignedPdfAndARetryPublishesTheSameBytes(): void {
+		[$second, $secondActor, $session, $signed, $previous] = $this->laterSignerSession();
+
+		try {
+			$this->publication($this->disablingTransaction())->publish($this->storedFile(), $second, $secondActor, (string)$session['id'], $this->certificate);
+			self::fail('The publication transaction should have been rolled back');
+		} catch (\DomainException $exception) {
+			self::assertSame('External signing is not enabled', $exception->getMessage());
+		}
+
+		self::assertSame($previous, $signed->getContent());
+		self::assertSame(SignRequestStatus::ABLE_TO_SIGN, $this->storedSignRequest((int)$second->getId())->getStatusEnum());
+		self::assertSame('completing', $this->sessions->get((string)$session['id'], $secondActor)['status']);
+		$journal = $this->sessions->publicationArtifact((string)$session['id'], $secondActor);
+		self::assertNotNull($journal);
+
+		$published = $this->publication()->publish($this->storedFile(), $second, $secondActor, (string)$session['id'], $this->certificate);
+
+		self::assertSame($journal->sha256, $published['signedHash']);
+		self::assertSame($published['signedHash'], hash('sha256', $signed->getContent()));
+	}
+
+	public function testAnUpdateWrittenBeforeAnInterruptedCommitIsPublishedByTheRetry(): void {
+		[$second, $secondActor, $session, $signed] = $this->laterSignerSession();
+		$context = $this->preparer()->prepare($this->storedFile(), $second, $secondActor, (string)$session['id'], $this->certificate);
+		self::assertNotNull($context->pendingContent);
+		$signed->putContent($context->pendingContent);
+
+		$published = $this->publication()->publish($this->storedFile(), $second, $secondActor, (string)$session['id'], $this->certificate);
+
+		self::assertSame($context->signedHash, $published['signedHash']);
+		self::assertSame(SignRequestStatus::SIGNED, $this->storedSignRequest((int)$second->getId())->getStatusEnum());
+		self::assertCount(2, $this->signatureValidation->validateFromString($signed->getContent()));
+		self::assertSame('completed', $this->sessions->get((string)$session['id'], $secondActor)['status']);
+	}
+
+	/** @return array<string, array{bool, string}> */
+	public static function unpublishedUpdates(): array {
+		return [
+			'unchanged update' => [false, 'removed'],
+			'update edited by a user' => [true, 'preserved'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('unpublishedUpdates')]
+	public function testTheOperatorRestoresTheSignedPdfOfAnUnpublishedUpdate(bool $editedAfterwards, string $result): void {
+		[$second, $secondActor, $session, $signed, $previous] = $this->laterSignerSession();
+		$context = $this->preparer()->prepare($this->storedFile(), $second, $secondActor, (string)$session['id'], $this->certificate);
+		self::assertNotNull($context->pendingContent);
+		$written = $editedAfterwards ? $context->pendingContent . "\n%edited" : $context->pendingContent;
+		$signed->putContent($written);
+
+		self::assertSame($result, $this->cleanup()->discard((string)$session['id']));
+
+		self::assertSame($editedAfterwards ? $written : $previous, $signed->getContent());
+	}
+
+	public function testTheOperatorSeesWhichSignedPdfAnUnpublishedUpdateChanged(): void {
+		[$second, $secondActor, $session, $signed] = $this->laterSignerSession();
+		$this->preparer()->prepare($this->storedFile(), $second, $secondActor, (string)$session['id'], $this->certificate);
+		$command = new CommandTester(new ReconcileExternal($this->sessions, $this->cleanup()));
+
+		self::assertSame(0, $command->execute(['session' => (string)$session['id']]));
+
+		self::assertStringContainsString('update of file ' . $signed->getId(), $command->getDisplay());
+	}
+
+	public function testASignedPdfEditedBeforeTheUpdateIsCommittedClosesThePublicationAndKeepsTheEdit(): void {
+		[$second, $secondActor, $session, $signed, $previous] = $this->laterSignerSession();
+		$context = $this->preparer()->prepare($this->storedFile(), $second, $secondActor, (string)$session['id'], $this->certificate);
+		$edited = $previous . "\n%edited";
+		$signed->putContent($edited);
+
+		try {
+			$this->committer()->commit($context);
+			self::fail('An edited signed PDF must not be overwritten');
+		} catch (ExternalSigningPublicationClosedException) {
+		}
+
+		self::assertSame($edited, $signed->getContent());
+		self::assertSame(SignRequestStatus::ABLE_TO_SIGN, $this->storedSignRequest((int)$second->getId())->getStatusEnum());
 	}
 
 	public function testTheSignerCertificateIsStoredLikeTheNativeSigningFlow(): void {

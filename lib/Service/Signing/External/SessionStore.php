@@ -240,7 +240,7 @@ final class SessionStore {
 		return ['items' => $items, 'nextCursor' => count($rows) > 100 ? $nextCursor : null];
 	}
 
-	/** @return array{id:string,signRequestId:int,integrationId:string,revision:int,status:string,operationId:?string,attemptStatus:?string,artifact:?PublicationArtifact,artifactRemoved:bool} */
+	/** @return array{id:string,signRequestId:int,integrationId:string,revision:int,status:string,operationId:?string,attemptStatus:?string,artifact:PublicationArtifact|SignedFileUpdate|null,artifactRemoved:bool} */
 	public function inspectForOperator(string $id): array {
 		$row = $this->loadForOperator($id);
 		$qb = $this->db->getQueryBuilder();
@@ -265,12 +265,12 @@ final class SessionStore {
 		];
 	}
 
-	public function publicationArtifact(string $id, string $actorId): ?PublicationArtifact {
+	public function publicationArtifact(string $id, string $actorId): PublicationArtifact|SignedFileUpdate|null {
 		return $this->storedArtifact($this->load($id, $actorId));
 	}
 
 	/** @return array<string, int|string> */
-	public function recordPublicationArtifact(string $id, string $actorId, int $expectedRevision, PublicationArtifact $artifact): array {
+	public function recordPublicationArtifact(string $id, string $actorId, int $expectedRevision, PublicationArtifact|SignedFileUpdate $artifact): array {
 		$this->assertFeatureEnabled();
 		$row = $this->load($id, $actorId);
 		if ($row['status'] !== SessionState::COMPLETING->value || $this->storedArtifact($row) !== null) {
@@ -307,9 +307,16 @@ final class SessionStore {
 	}
 
 	/** @param array<string, mixed> $row */
-	private function storedArtifact(array $row): ?PublicationArtifact {
+	private function storedArtifact(array $row): PublicationArtifact|SignedFileUpdate|null {
 		$stored = $row['publication_artifact'] ?? null;
-		return PublicationArtifact::decode(is_string($stored) ? $stored : null);
+		if (!is_string($stored) || $stored === '') {
+			return null;
+		}
+		$data = json_decode($stored, true, 4, JSON_THROW_ON_ERROR);
+		if (is_array($data) && array_key_exists('nodeId', $data)) {
+			return SignedFileUpdate::fromArray($data);
+		}
+		return PublicationArtifact::decode($stored);
 	}
 
 	public function abandonForOperator(string $id, int $expectedRevision): void {

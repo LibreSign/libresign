@@ -54,7 +54,7 @@ final class PublicationArtifactCleanup {
 				|| !in_array($state['status'], [SessionState::COMPLETING->value, SessionState::FAILED->value], true)) {
 				return 'preserved';
 			}
-			$result = $this->removeAsOwner($artifact);
+			$result = $artifact instanceof SignedFileUpdate ? $this->restoreAsOwner($artifact) : $this->removeAsOwner($artifact);
 			if ($state['status'] === SessionState::FAILED->value && in_array($result, ['absent', 'removed'], true)) {
 				$this->sessions->recordArtifactRemoval($sessionId);
 			}
@@ -67,6 +67,34 @@ final class PublicationArtifactCleanup {
 			return (int)$this->signRequests->getById($signRequestId)->getFileId();
 		} catch (DoesNotExistException) {
 			return null;
+		}
+	}
+
+	/** @return 'absent'|'preserved'|'removed' */
+	private function restoreAsOwner(SignedFileUpdate $update): string {
+		$owner = $this->users->get($update->ownerUid);
+		if ($owner === null) {
+			return 'preserved';
+		}
+		$currentUser = $this->userSession->getUser();
+		$this->userSession->setVolatileActiveUser($owner);
+		try {
+			$node = $this->rootFolder->getUserFolder($update->ownerUid)->getFirstNodeById($update->nodeId);
+			if (!$node instanceof NextcloudFile) {
+				return 'absent';
+			}
+			$content = $node->getContent();
+			if (hash_equals($update->previousSha256, hash('sha256', $content))) {
+				return 'absent';
+			}
+			$previous = $update->previousContent($content);
+			if ($previous === null) {
+				return 'preserved';
+			}
+			$node->putContent($previous);
+			return 'removed';
+		} finally {
+			$this->userSession->setVolatileActiveUser($currentUser);
 		}
 	}
 

@@ -24,6 +24,8 @@ final readonly class PublicationContext {
 		public string $signedHash,
 		#[\SensitiveParameter] public string $certificatePem,
 		public string $driverId,
+		public ?SignedFileUpdate $update = null,
+		#[\SensitiveParameter] public ?string $pendingContent = null,
 	) {
 	}
 }

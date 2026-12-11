@@ -25,6 +25,7 @@ use OCA\Libresign\Service\SequentialSigningService;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\File as NextcloudFile;
 use OCP\IDBConnection;
+use OCP\IUserSession;
 use OCP\Lock\ILockingProvider;
 use Psr\Log\LoggerInterface;
 
@@ -41,32 +42,14 @@ final class PublicationCommitter implements PublicationTransaction {
 		private PublicationEligibility $eligibility,
 		private IdDocApprovalGuard $identificationDocuments,
 		private LoggerInterface $logger,
+		private IUserSession $userSession,
 	) {
 	}
 
 	/** @return array{file:FileEntity,activated:list<SignRequest>,previousStatus:int,session:array<string,int|string>} */
 	#[\Override]
 	public function commit(PublicationContext $context): array {
-		$context->document->node->lock(ILockingProvider::LOCK_SHARED);
-		try {
-			$context->output->lock(ILockingProvider::LOCK_SHARED);
-			try {
-				$signedRequest = clone $context->signRequest;
-				$signers = [];
-				try {
-					$committed = $this->transaction(function () use ($context, $signedRequest, &$signers): array {
-						return $this->publish($context, $signedRequest, $signers);
-					});
-				} catch (\Throwable $exception) {
-					$this->forgetUncommittedSigners($signers);
-					throw $exception;
-				}
-			} finally {
-				$this->releaseSharedLock($context->output, 'output');
-			}
-		} finally {
-			$this->releaseSharedLock($context->document->node, 'source');
-		}
+		$committed = $context->update === null ? $this->commitNewFile($context) : $this->commitInTransaction($context);
 
 		$request = $context->signRequest;
 		$request->setSigned($committed['signedAt']);
@@ -74,6 +57,35 @@ final class PublicationCommitter implements PublicationTransaction {
 		$request->setStatusEnum(SignRequestStatus::SIGNED);
 		unset($committed['signedAt']);
 		return $committed;
+	}
+
+	/** @return array{file:FileEntity,activated:list<SignRequest>,previousStatus:int,signedAt:DateTime,session:array<string,int|string>} */
+	private function commitNewFile(PublicationContext $context): array {
+		$context->document->node->lock(ILockingProvider::LOCK_SHARED);
+		try {
+			$context->output->lock(ILockingProvider::LOCK_SHARED);
+			try {
+				return $this->commitInTransaction($context);
+			} finally {
+				$this->releaseSharedLock($context->output, 'output');
+			}
+		} finally {
+			$this->releaseSharedLock($context->document->node, 'source');
+		}
+	}
+
+	/** @return array{file:FileEntity,activated:list<SignRequest>,previousStatus:int,signedAt:DateTime,session:array<string,int|string>} */
+	private function commitInTransaction(PublicationContext $context): array {
+		$signedRequest = clone $context->signRequest;
+		$signers = [];
+		try {
+			return $this->transaction(function () use ($context, $signedRequest, &$signers): array {
+				return $this->publish($context, $signedRequest, $signers);
+			});
+		} catch (\Throwable $exception) {
+			$this->forgetUncommittedSigners($signers);
+			throw $exception;
+		}
 	}
 
 	/**
@@ -113,6 +125,7 @@ final class PublicationCommitter implements PublicationTransaction {
 		$request->setSignedHash($context->signedHash);
 		$request->setStatusEnum(SignRequestStatus::SIGNED);
 		$activated = $this->advanceSigners($locked, $request, $context, $signers);
+		$this->writeSignedFileUpdate($context);
 		$session = $this->sessions->markCompleted(
 			$context->sessionId, $context->actorId, $context->sessionRevision,
 			$context->document->revision, $context->document->pdf, $context->certificatePem,
@@ -158,6 +171,13 @@ final class PublicationCommitter implements PublicationTransaction {
 			|| $locked->getNodeId() !== $context->file->getNodeId()) {
 			throw new ExternalSigningPublicationClosedException('Document revision changed during publication');
 		}
+		if ($context->update !== null) {
+			$expected = $context->pendingContent === null ? $context->signedHash : $context->update->previousSha256;
+			if (!hash_equals($expected, hash('sha256', $context->output->getContent()))) {
+				throw new ExternalSigningPublicationClosedException('Signed PDF changed during publication');
+			}
+			return;
+		}
 		try {
 			$context->document->assertUnchanged();
 		} catch (\DomainException $exception) {
@@ -166,6 +186,28 @@ final class PublicationCommitter implements PublicationTransaction {
 		DocumentRevision::freshEntry($context->output);
 		if (!hash_equals($context->signedHash, hash('sha256', $context->output->getContent()))) {
 			throw new ExternalSigningPublicationClosedException('Signed PDF changed during publication');
+		}
+	}
+
+	private function writeSignedFileUpdate(PublicationContext $context): void {
+		if ($context->update === null || $context->pendingContent === null) {
+			return;
+		}
+		$owner = $context->output->getOwner();
+		$currentUser = $this->userSession->getUser();
+		$switchUser = $owner !== null && $currentUser?->getUID() !== $owner->getUID();
+		if ($switchUser) {
+			$this->userSession->setVolatileActiveUser($owner);
+		}
+		try {
+			$context->output->putContent($context->pendingContent);
+		} finally {
+			if ($switchUser) {
+				$this->userSession->setVolatileActiveUser($currentUser);
+			}
+		}
+		if (!hash_equals($context->signedHash, hash('sha256', $context->output->getContent()))) {
+			throw new \DomainException('Signed PDF failed integrity verification');
 		}
 	}
 

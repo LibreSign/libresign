@@ -51,12 +51,23 @@ final class PublicationPreparer implements PublicationPreparation {
 		$current = $this->files->getById($fileId);
 		$this->eligibility->assertOpen($current);
 		$document = $this->documents->get($current);
-		if ($document->revision !== $session['documentRevision']
+		$journal = $this->sessions->publicationArtifact($sessionId, $actorId);
+		if ($journal instanceof SignedFileUpdate && $this->updatesSignedFile($current, $document)) {
+			$previous = $journal->previousContent($document->pdf);
+			if ($previous !== null) {
+				return $this->writtenUpdate($current, $signRequest, $actorId, $sessionId, $session,
+					$document, $previous, $journal, $expectedCertificatePem);
+			}
+		}
+		$restored = $journal instanceof SignedFileUpdate && $this->updatesSignedFile($current, $document)
+			&& hash_equals($journal->previousSha256, hash('sha256', $document->pdf));
+		$sessionRevision = $restored ? (string)$session['documentRevision'] : $document->revision;
+		if ($sessionRevision !== $session['documentRevision']
 			|| !hash_equals((string)$session['documentSha256'], hash('sha256', $document->pdf))) {
 			throw new ExternalSigningPublicationClosedException('Source document changed after signing');
 		}
 		$prepared = $this->sessions->preparedForCompletion($sessionId, $actorId,
-			$document->revision, $document->pdf, $expectedCertificatePem);
+			$sessionRevision, $document->pdf, $expectedCertificatePem);
 		$signature = $this->sessions->readSignature($sessionId, $actorId);
 		try {
 			$signedPdf = $this->pdfSigning->complete($prepared, $signature, $document->pdf, $expectedCertificatePem);
@@ -70,8 +81,17 @@ final class PublicationPreparer implements PublicationPreparation {
 		}
 
 		$revision = (int)$session['revision'];
-		$output = $this->artifacts->ensure($document->node, $fileId, $requestId, $signedPdf,
-			$this->sessions->publicationArtifact($sessionId, $actorId),
+		if ($this->updatesSignedFile($current, $document)) {
+			$update = $this->recordUpdate($sessionId, $actorId, $revision, $journal, $document, $signedPdf);
+			$source = new DocumentRevision($document->node, $document->pdf, $sessionRevision);
+			return new PublicationContext($current, $signRequest, $actorId, $sessionId, $update['revision'], $source,
+				$document->node, hash('sha256', $signedPdf), $expectedCertificatePem, $integration->driverId,
+				$update['journal'], $signedPdf);
+		}
+		if ($journal instanceof SignedFileUpdate) {
+			throw new ExternalSigningPublicationClosedException('Recorded publication does not belong to this document');
+		}
+		$output = $this->artifacts->ensure($document->node, $fileId, $requestId, $signedPdf, $journal,
 			function (PublicationArtifact $artifact) use ($sessionId, $actorId, &$revision): void {
 				$revision = (int)$this->sessions->recordPublicationArtifact($sessionId, $actorId, $revision, $artifact)['revision'];
 			},
@@ -84,6 +104,52 @@ final class PublicationPreparer implements PublicationPreparation {
 
 		return new PublicationContext($current, $signRequest, $actorId, $sessionId, $revision, $document,
 			$output, hash('sha256', $signedPdf), $expectedCertificatePem, $integration->driverId);
+	}
+
+	private function updatesSignedFile(FileEntity $file, DocumentRevision $document): bool {
+		return $file->getSignedNodeId() !== null && $document->node->getId() === $file->getSignedNodeId();
+	}
+
+	/** @return array{journal: SignedFileUpdate, revision: int} */
+	private function recordUpdate(
+		string $sessionId,
+		string $actorId,
+		int $revision,
+		PublicationArtifact|SignedFileUpdate|null $journal,
+		DocumentRevision $document,
+		#[\SensitiveParameter] string $signedPdf,
+	): array {
+		$update = new SignedFileUpdate($document->node->getId(), $document->node->getOwner()?->getUID() ?? '',
+			strlen($document->pdf), hash('sha256', $document->pdf), hash('sha256', $signedPdf));
+		if ($journal === null) {
+			$revision = (int)$this->sessions->recordPublicationArtifact($sessionId, $actorId, $revision, $update)['revision'];
+			return ['journal' => $update, 'revision' => $revision];
+		}
+		if ($journal != $update) {
+			throw new ExternalSigningPublicationClosedException('Recorded publication does not belong to this document');
+		}
+		return ['journal' => $journal, 'revision' => $revision];
+	}
+
+	/** @param array<string, int|string> $session */
+	private function writtenUpdate(
+		FileEntity $file,
+		SignRequest $signRequest,
+		string $actorId,
+		string $sessionId,
+		array $session,
+		DocumentRevision $written,
+		#[\SensitiveParameter] string $previous,
+		SignedFileUpdate $journal,
+		#[\SensitiveParameter] string $expectedCertificatePem,
+	): PublicationContext {
+		$integration = $this->integrations->findRetainedReference((string)$session['integrationId']);
+		if ($integration === null) {
+			throw new \DomainException('External signing integration reference is unavailable');
+		}
+		$document = new DocumentRevision($written->node, $previous, (string)$session['documentRevision']);
+		return new PublicationContext($file, $signRequest, $actorId, $sessionId, (int)$session['revision'], $document,
+			$written->node, $journal->sha256, $expectedCertificatePem, $integration->driverId, $journal);
 	}
 
 	private function assertUnchanged(DocumentRevision $document): void {

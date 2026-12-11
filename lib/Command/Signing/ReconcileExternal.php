@@ -13,6 +13,7 @@ use OCA\Libresign\Service\Signing\External\PublicationArtifact;
 use OCA\Libresign\Service\Signing\External\PublicationArtifactCleanup;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
+use OCA\Libresign\Service\Signing\External\SignedFileUpdate;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -40,16 +41,20 @@ final class ReconcileExternal extends Command {
 				"Read-only unless --abandon=REVISION is supplied. First try normal signer recovery.\n"
 				. "Abandonment is irreversible: it does not establish whether the remote provider signed.\n"
 				. "The submission ledger, exclusive request slot and encrypted signing evidence are retained.\n"
-				. 'An unpublished signed PDF left by the session is removed when it is unchanged and no document uses it;'
+				. 'An unpublished signed PDF left by the session is removed when it is unchanged and no document uses it,'
+				. ' and an unpublished update of a signed PDF is undone when the file still holds exactly that update;'
 				. ' run again with the new revision on a failed session to retry that removal.'
 			);
 	}
 
-	private function unpublishedArtifact(?PublicationArtifact $artifact, string $status, bool $removed): string {
+	private function unpublishedArtifact(PublicationArtifact|SignedFileUpdate|null $artifact, string $status, bool $removed): string {
 		if ($artifact === null || $status === SessionState::COMPLETED->value) {
 			return '-';
 		}
-		return $removed ? 'removed' : $artifact->name;
+		if ($removed) {
+			return 'removed';
+		}
+		return $artifact instanceof SignedFileUpdate ? 'update of file ' . $artifact->nodeId : $artifact->name;
 	}
 
 	#[\Override]
