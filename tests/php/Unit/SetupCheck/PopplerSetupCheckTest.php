@@ -34,7 +34,7 @@ class PopplerSetupCheckTest extends TestCase {
 
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')
-			->willReturnCallback(fn ($text, $params = []) => vsprintf($text, $params));
+			->willReturnCallback(fn ($text, $params = []): string => vsprintf($text, $params));
 
 		$this->check = new PopplerSetupCheck($this->l10n);
 	}

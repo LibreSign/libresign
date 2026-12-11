@@ -36,12 +36,12 @@ class PdfSignatureDetectionServiceTest extends TestCase {
 		return [
 			'signed PDF from catalog' => [fn () => $signedPdf, true],
 			'unsigned PDF from catalog' => [fn () => $unsignedPdf, false],
-			'synthetic PDF with DocMDP level 1' => [fn () => PdfGenerator::createPdfWithDocMdp(1), false],
-			'synthetic PDF with DocMDP level 2' => [fn () => PdfGenerator::createPdfWithDocMdp(2), false],
-			'synthetic PDF with DocMDP level 3' => [fn () => PdfGenerator::createPdfWithDocMdp(3), false],
+			'synthetic PDF with DocMDP level 1' => [fn (): string => PdfGenerator::createPdfWithDocMdp(1), false],
+			'synthetic PDF with DocMDP level 2' => [fn (): string => PdfGenerator::createPdfWithDocMdp(2), false],
+			'synthetic PDF with DocMDP level 3' => [fn (): string => PdfGenerator::createPdfWithDocMdp(3), false],
 			'synthetic minimal PDF unsigned' => [PdfGenerator::createMinimalPdf(...), false],
-			'empty string' => [fn () => '', false],
-			'invalid content' => [fn () => 'not a valid pdf content', false],
+			'empty string' => [fn (): string => '', false],
+			'invalid content' => [fn (): string => 'not a valid pdf content', false],
 		];
 	}
 

@@ -202,7 +202,7 @@ class AdminController extends AEnvironmentAwareOCSController {
 			foreach ($rootCert['names'] as $item) {
 				if (is_array($item['value'])) {
 					$trimmedValues = array_map(trim(...), $item['value']);
-					$names[$item['id']]['value'] = array_filter($trimmedValues, fn ($val) => $val !== '');
+					$names[$item['id']]['value'] = array_filter($trimmedValues, fn ($val): bool => $val !== '');
 				} else {
 					$names[$item['id']]['value'] = trim((string)$item['value']);
 				}

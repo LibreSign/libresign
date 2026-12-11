@@ -26,7 +26,7 @@ final class PdfValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->pdfParser = $this->createMock(PdfParser::class);
 		$this->docMdp = $this->createMock(DocMdpHandler::class);
 		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnCallback(fn ($text, array $params = []) => vsprintf($text, $params));
+		$this->l10n->method('t')->willReturnCallback(fn ($text, array $params = []): string => vsprintf($text, $params));
 	}
 
 	private function getService(): PdfValidator {

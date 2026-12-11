@@ -225,6 +225,6 @@ final class EnvironmentCollectorTest extends TestCase {
 	 * @return array<string, int|bool|string|null>
 	 */
 	private function values(array $values): array {
-		return array_map(static fn (MetricValue $value) => $value->value(), $values);
+		return array_map(static fn (MetricValue $value): int|bool|string|null => $value->value(), $values);
 	}
 }

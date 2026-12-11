@@ -195,7 +195,7 @@ class SequentialSigningService {
 	private function isOrderFullyCompleted(array $signRequests, int $order): bool {
 		$pendingSigners = array_filter(
 			$signRequests,
-			fn ($sr) => $this->isSigningParticipant($sr)
+			fn ($sr): bool => $this->isSigningParticipant($sr)
 				&& $sr->getSigningOrder() === $order
 				&& $sr->getStatusEnum() !== SignRequestStatus::SIGNED
 				&& $sr->getStatusEnum() !== SignRequestStatus::REJECTED
@@ -209,7 +209,7 @@ class SequentialSigningService {
 			fn ($sr) => $this->isSigningParticipant($sr) ? $sr->getSigningOrder() : null,
 			$signRequests,
 		));
-		$allOrders = array_values(array_filter($allOrders, static fn (?int $order) => $order !== null && $order > 0));
+		$allOrders = array_values(array_filter($allOrders, static fn (?int $order): bool => $order !== null && $order > 0));
 		sort($allOrders);
 
 		foreach ($allOrders as $order) {
@@ -229,7 +229,7 @@ class SequentialSigningService {
 		$activated = [];
 		$signersToActivate = array_filter(
 			$signRequests,
-			fn ($sr) => $this->isSigningParticipant($sr)
+			fn ($sr): bool => $this->isSigningParticipant($sr)
 				&& $sr->getSigningOrder() === $order
 		);
 

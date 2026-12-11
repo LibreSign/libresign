@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Api\Controller;
 
+use OCA\Libresign\Db\File;
 use OCA\Libresign\Service\Envelope\EnvelopeService;
 use OCA\Libresign\Service\FileElementService;
 use OCA\Libresign\Tests\Api\ApiTestCase;
@@ -41,7 +42,7 @@ final class VisibleElementAuthorizationApiTest extends ApiTestCase {
 		$otherOwner = $this->createAccount('element_owner_b', 'password');
 		$otherOwner->setEMailAddress('element-b@test.coop');
 
-		$createFile = fn ($user, string $email, string $name) => $this->requestSignFile([
+		$createFile = fn ($user, string $email, string $name): File => $this->requestSignFile([
 			'file' => ['base64' => base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'))],
 			'name' => $name,
 			'signers' => [[

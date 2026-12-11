@@ -101,7 +101,7 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->l10n->expects($this->any())
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -132,7 +132,7 @@ class JavaSetupCheckTest extends TestCase {
 			'result_code' => 0,
 		];
 		$this->signSetupService->method('verify')->willReturn([]);
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 		$result = $this->getInstance()->run();
 		$this->assertSame('error', $result->getSeverity());
 		$this->assertStringContainsString($wrongBuild, $result->getDescription());
@@ -157,7 +157,7 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->l10n->expects($this->any())
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -184,7 +184,7 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->l10n->expects($this->any())
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -213,7 +213,7 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->l10n->expects($this->any())
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -237,7 +237,7 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->l10n->expects($this->any())
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -261,7 +261,7 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->l10n->expects($this->any())
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -290,7 +290,7 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->l10n->expects($this->any())
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -319,7 +319,7 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->l10n->expects($this->any())
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -350,7 +350,7 @@ class JavaSetupCheckTest extends TestCase {
 			->with(php_uname('m'), 'java', SetupTrustMode::Production)
 			->willReturn($verifyResult);
 
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -371,7 +371,7 @@ class JavaSetupCheckTest extends TestCase {
 			->with(php_uname('m'), 'java', SetupTrustMode::Production)
 			->willReturn($verifyResult);
 
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -400,7 +400,7 @@ class JavaSetupCheckTest extends TestCase {
 			'result_code' => 0
 		];
 
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -431,7 +431,7 @@ class JavaSetupCheckTest extends TestCase {
 			->willReturn([]);
 
 		$this->l10n->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$result = $this->getInstance()->run();
 
@@ -468,7 +468,7 @@ class JavaSetupCheckTest extends TestCase {
 			);
 
 		$this->l10n->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$result = $this->getInstance()->run();
 
@@ -499,7 +499,7 @@ class JavaSetupCheckTest extends TestCase {
 			->willReturn($verifyResult);
 
 		$this->l10n->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$result = $this->getInstance()->run();
 
@@ -536,7 +536,7 @@ class JavaSetupCheckTest extends TestCase {
 			);
 
 		$this->l10n->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$result = $this->getInstance()->run();
 
@@ -562,7 +562,7 @@ class JavaSetupCheckTest extends TestCase {
 				}
 			);
 
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -594,7 +594,7 @@ class JavaSetupCheckTest extends TestCase {
 			->method('error')
 			->with('Unable to verify binary integrity', $this->anything());
 
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -621,7 +621,7 @@ class JavaSetupCheckTest extends TestCase {
 			->method('error')
 			->with('Unable to verify binary integrity', $this->anything());
 
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();

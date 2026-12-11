@@ -112,7 +112,7 @@ class UserDeletedTest extends TestCase {
 				->method('error')
 				->with(
 					'Failed to revoke certificates for deleted user {user}: {error}',
-					$this->callback(fn ($context) => isset($context['user']) && isset($context['error']))
+					$this->callback(fn ($context): bool => isset($context['user']) && isset($context['error']))
 				);
 		} else {
 			$this->logger->expects($this->never())

@@ -52,7 +52,7 @@ class SignersLoader {
 		if (empty($signers)) {
 			return;
 		}
-		$signRequestIds = array_column(array_map(fn ($s) => ['id' => $s->getId()], $signers), 'id');
+		$signRequestIds = array_column(array_map(fn ($s): array => ['id' => $s->getId()], $signers), 'id');
 		$identifyMethodsBatch = $this->identifyMethodService
 			->setIsRequest(false)
 			->getIdentifyMethodsFromSignRequestIds($signRequestIds);

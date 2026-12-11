@@ -482,9 +482,9 @@ class ProgressService {
 			return $this->mapSignRequestFileProgressWithContext($child, $signRequest, $childSignRequest);
 		}, $children);
 		$total = count($files);
-		$signed = count(array_filter($files, fn (array $file) => $file['status'] === FileStatus::SIGNED->value));
-		$inProgress = count(array_filter($files, fn (array $file) => $file['status'] === FileStatus::SIGNING_IN_PROGRESS->value));
-		$errors = count(array_filter($files, fn (array $file) => !empty($file['error'])));
+		$signed = count(array_filter($files, fn (array $file): bool => $file['status'] === FileStatus::SIGNED->value));
+		$inProgress = count(array_filter($files, fn (array $file): bool => $file['status'] === FileStatus::SIGNING_IN_PROGRESS->value));
+		$errors = count(array_filter($files, fn (array $file): bool => !empty($file['error'])));
 		$pending = max(0, $total - $signed - $inProgress - $errors);
 
 		return [
