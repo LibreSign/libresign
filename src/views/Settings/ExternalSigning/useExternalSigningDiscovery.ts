@@ -4,8 +4,8 @@
  */
 
 import { ref } from 'vue'
-import { fetchExternalSigningDrivers } from '../../../services/externalSigningAdmin'
-import type { ExternalSigningDriver } from '../../../services/externalSigningAdmin'
+import { fetchExternalSigningDrivers } from '../../../services/externalSigningAdmin.ts'
+import type { ExternalSigningDriver } from '../../../services/externalSigningAdmin.ts'
 
 export function useExternalSigningDiscovery(loader: () => Promise<ExternalSigningDriver[]> = fetchExternalSigningDrivers) {
 	const drivers = ref<ExternalSigningDriver[]>([])
