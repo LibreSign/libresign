@@ -43,8 +43,8 @@ use Psr\Log\LoggerInterface;
 class CfsslHandler extends AEngineHandler implements IEngineHandler {
 	public const CFSSL_URI = 'http://127.0.0.1:8888/api/v1/cfssl/';
 	private const string PROCESS_SOURCE = 'cfssl';
-	private const STARTUP_POLL_INTERVAL_MICROSECONDS = 250000;
-	private const STARTUP_MAX_POLLS = 40;
+	private const int STARTUP_POLL_INTERVAL_MICROSECONDS = 250000;
+	private const int STARTUP_MAX_POLLS = 40;
 
 	/** @var Client */
 	protected $client;

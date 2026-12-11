@@ -16,7 +16,7 @@ use RuntimeException;
  * This helper does not boot Nextcloud or open a database connection.
  */
 final class OpenApiFunctionalTags {
-	public const APPROVED_TAGS = [
+	public const array APPROVED_TAGS = [
 		'appearance',
 		'certificates',
 		'documents',
@@ -29,7 +29,7 @@ final class OpenApiFunctionalTags {
 		'verification',
 	];
 
-	private const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'trace'];
+	private const array HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'trace'];
 
 	/**
 	 * @return list<array{operationId: string, method: string, path: string, tags: list<string>, raw: array<string, mixed>}>

@@ -32,7 +32,7 @@ use Psr\Container\ContainerInterface;
  * describe the most recent closed month.
  */
 class UsageReportBuilder {
-	private const MAX_STRING_BYTES = 1024;
+	private const int MAX_STRING_BYTES = 1024;
 
 	/**
 	 * @param list<string> $collectorClasses

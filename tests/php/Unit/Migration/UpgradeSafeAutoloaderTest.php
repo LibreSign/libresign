@@ -13,15 +13,15 @@ use OCA\Libresign\Migration\UpgradeSafeAutoloader;
 use PHPUnit\Framework\TestCase;
 
 final class UpgradeSafeAutoloaderTest extends TestCase {
-	private const AUTOLOAD_COUNTER_KEY = 'libresign_upgrade_safe_autoloader_boot_count';
-	private const HELPER_CLASS = 'OCA\\Libresign\\Service\\FreshHelper';
-	private const HELPER_FILE = '/lib/Service/FreshHelper.php';
-	private const MIGRATION_CLASS = 'OCA\\Libresign\\Migration\\Version99999Date20260713000000';
-	private const MIGRATION_FILE = '/lib/Migration/Version99999Date20260713000000.php';
-	private const PROBE_FUNCTION = 'libresign_upgrade_safe_probe_function';
-	private const PROBE_FUNCTION_FILE = '/support/runtime-functions.php';
-	private const VENDOR_CLASS = 'OCA\\Libresign\\Vendor\\Demo\\Widget';
-	private const VENDOR_FILE = '/vendor-prefixed/Demo/Widget.php';
+	private const string AUTOLOAD_COUNTER_KEY = 'libresign_upgrade_safe_autoloader_boot_count';
+	private const string HELPER_CLASS = 'OCA\\Libresign\\Service\\FreshHelper';
+	private const string HELPER_FILE = '/lib/Service/FreshHelper.php';
+	private const string MIGRATION_CLASS = 'OCA\\Libresign\\Migration\\Version99999Date20260713000000';
+	private const string MIGRATION_FILE = '/lib/Migration/Version99999Date20260713000000.php';
+	private const string PROBE_FUNCTION = 'libresign_upgrade_safe_probe_function';
+	private const string PROBE_FUNCTION_FILE = '/support/runtime-functions.php';
+	private const string VENDOR_CLASS = 'OCA\\Libresign\\Vendor\\Demo\\Widget';
+	private const string VENDOR_FILE = '/vendor-prefixed/Demo/Widget.php';
 
 	/**
 	 * @runInSeparateProcess

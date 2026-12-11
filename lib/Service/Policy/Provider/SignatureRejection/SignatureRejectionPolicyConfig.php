@@ -45,7 +45,7 @@ final class SignatureRejectionPolicyConfig {
 	 * comment can carry personal or legal information, so the choice belongs to
 	 * the signer who writes it, never to an administrator.
 	 */
-	public const DEFAULT_ENABLED = false;
+	public const bool DEFAULT_ENABLED = false;
 	public const DEFAULT_BEHAVIOR = SignatureRejectionBehavior::CANCEL;
 	public const DEFAULT_COMMENT_MODE = SignatureRejectionCommentMode::DISABLED;
 	public const DEFAULT_VISIBILITY = SignatureRejectionVisibility::REQUESTER;
