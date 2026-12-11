@@ -57,7 +57,7 @@ class RevokeClickToSignCertificateListenerTest extends TestCase {
 	}
 
 	#[DataProvider('provideScenariosThatShouldNotRevokeCertificate')]
-	public function testDoNotRevokeCertificate($eventConfig, bool $expectWarning): void {
+	public function testDoNotRevokeCertificate(?array $eventConfig, bool $expectWarning): void {
 		if ($eventConfig === null) {
 			$event = $this->createMock(Event::class);
 		} else {
