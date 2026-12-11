@@ -20,6 +20,9 @@ return RectorConfig::configure()
 		__DIR__ . '/tests/php',
 	])
 	->withPhpSets(php83: true)
+	->withRules([
+		\Rector\CodeQuality\Rector\FunctionLike\SimplifyUselessVariableRector::class,
+	])
 	->withSets([
 		NextcloudSets::NEXTCLOUD_30,
 	])
