@@ -19,6 +19,11 @@ return RectorConfig::configure()
 		__DIR__ . '/templates',
 		__DIR__ . '/tests/php',
 	])
+	->withRules([
+		\Rector\TypeDeclaration\Rector\ArrowFunction\AddArrowFunctionReturnTypeRector::class,
+		\Rector\TypeDeclaration\Rector\Closure\ClosureReturnTypeRector::class,
+		\Rector\DeadCode\Rector\FunctionLike\NarrowWideUnionReturnTypeRector::class,
+	])
 	->withPhpSets(php83: true)
 	->withSets([
 		NextcloudSets::NEXTCLOUD_30,
