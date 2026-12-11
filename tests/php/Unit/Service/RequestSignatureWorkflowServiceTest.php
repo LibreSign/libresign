@@ -95,11 +95,9 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 
 		$this->requestSignatureService->expects($this->once())
 			->method('validateNewRequestToFile')
-			->with($this->callback(static function (array $payload): bool {
-				return $payload['settings'] === ['path' => '/contracts']
-					&& ($payload['policyOverrides']['signature_flow'] ?? null) === 'parallel'
-					&& ($payload['policyActiveContext'] ?? null) === ['type' => 'group', 'id' => 'board'];
-			}));
+			->with($this->callback(static fn (array $payload): bool => $payload['settings'] === ['path' => '/contracts']
+				&& ($payload['policyOverrides']['signature_flow'] ?? null) === 'parallel'
+				&& ($payload['policyActiveContext'] ?? null) === ['type' => 'group', 'id' => 'board']));
 
 		$this->requestSignatureService->expects($this->once())
 			->method('save')
@@ -133,11 +131,9 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 
 		$this->requestSignatureService->expects($this->once())
 			->method('validateNewRequestToFile')
-			->with($this->callback(static function (array $payload): bool {
-				return isset($payload['files'], $payload['visibleElements'])
-					&& $payload['settings'] === ['path' => '/bundle']
-					&& $payload['visibleElements'] === [['fileId' => 31]];
-			}));
+			->with($this->callback(static fn (array $payload): bool => isset($payload['files'], $payload['visibleElements'])
+				&& $payload['settings'] === ['path' => '/bundle']
+				&& $payload['visibleElements'] === [['fileId' => 31]]));
 
 		$this->requestSignatureService->expects($this->once())
 			->method('saveFiles')
@@ -307,11 +303,9 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 
 		$this->requestSignatureService->expects($this->once())
 			->method('save')
-			->with($this->callback(static function (array $payload): bool {
-				return $payload['uuid'] === 'uuid-1'
-					&& $payload['status'] === 2
-					&& ($payload['policyOverrides']['docmdp'] ?? null) === 2;
-			}))
+			->with($this->callback(static fn (array $payload): bool => $payload['uuid'] === 'uuid-1'
+				&& $payload['status'] === 2
+				&& ($payload['policyOverrides']['docmdp'] ?? null) === 2))
 			->willReturn($fileEntity);
 
 		$this->fileMapper->expects($this->once())
@@ -348,9 +342,7 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 
 		$this->requestSignatureService->expects($this->once())
 			->method('save')
-			->with($this->callback(static function (array $payload): bool {
-				return $payload['uuid'] === 'uuid-2' && !array_key_exists('status', $payload);
-			}))
+			->with($this->callback(static fn (array $payload): bool => $payload['uuid'] === 'uuid-2' && !array_key_exists('status', $payload)))
 			->willReturn($fileEntity);
 
 		$this->fileMapper->expects($this->never())->method('getChildrenFiles');

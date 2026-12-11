@@ -715,10 +715,8 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 		$service->expects($this->once())
 			->method('saveEnvelope')
-			->with($this->callback(function (array $payload): bool {
-				return $payload['policyOverrides'] === ['signature_flow' => 'parallel']
-					&& $payload['policyActiveContext'] === ['type' => 'group', 'id' => 'finance'];
-			}))
+			->with($this->callback(fn (array $payload): bool => $payload['policyOverrides'] === ['signature_flow' => 'parallel']
+				&& $payload['policyActiveContext'] === ['type' => 'group', 'id' => 'finance']))
 			->willReturn([
 				'envelope' => $envelope,
 				'files' => [$fileA, $fileB],

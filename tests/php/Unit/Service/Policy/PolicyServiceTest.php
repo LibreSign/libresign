@@ -126,23 +126,21 @@ final class PolicyServiceTest extends TestCase {
 		$container = $this->createMock(ContainerInterface::class);
 		$container
 			->method('get')
-			->willReturnCallback(function (string $class): object {
-				return match ($class) {
-					ApprovalGroupsPolicy::class => new ApprovalGroupsPolicy(),
-					ConfettiPolicy::class => new ConfettiPolicy(),
-					FooterPolicy::class => new FooterPolicy(),
-					IdentifyMethodsPolicy::class => new IdentifyMethodsPolicy($this->identifyMethodService),
-					LegalInformationPolicy::class => new LegalInformationPolicy(),
-					RequestSignGroupsPolicy::class => new RequestSignGroupsPolicy(),
-					SignatureFlowPolicy::class => new SignatureFlowPolicy(),
-					SignatureTextPolicy::class => new SignatureTextPolicy($this->l10n),
-					DocMdpPolicy::class => new DocMdpPolicy(),
-					DrawInkColorPolicy::class => new DrawInkColorPolicy(),
-					SigningModePolicy::class => new SigningModePolicy(),
-					SignatureRejectionPolicy::class => new SignatureRejectionPolicy(new SignatureRejectionPolicyValidator()),
-					WorkerConfigPolicy::class => new WorkerConfigPolicy(),
-					default => throw new \RuntimeException('Unexpected provider class: ' . $class),
-				};
+			->willReturnCallback(fn (string $class): object => match ($class) {
+				ApprovalGroupsPolicy::class => new ApprovalGroupsPolicy(),
+				ConfettiPolicy::class => new ConfettiPolicy(),
+				FooterPolicy::class => new FooterPolicy(),
+				IdentifyMethodsPolicy::class => new IdentifyMethodsPolicy($this->identifyMethodService),
+				LegalInformationPolicy::class => new LegalInformationPolicy(),
+				RequestSignGroupsPolicy::class => new RequestSignGroupsPolicy(),
+				SignatureFlowPolicy::class => new SignatureFlowPolicy(),
+				SignatureTextPolicy::class => new SignatureTextPolicy($this->l10n),
+				DocMdpPolicy::class => new DocMdpPolicy(),
+				DrawInkColorPolicy::class => new DrawInkColorPolicy(),
+				SigningModePolicy::class => new SigningModePolicy(),
+				SignatureRejectionPolicy::class => new SignatureRejectionPolicy(new SignatureRejectionPolicyValidator()),
+				WorkerConfigPolicy::class => new WorkerConfigPolicy(),
+				default => throw new \RuntimeException('Unexpected provider class: ' . $class),
 			});
 		$this->registry = new PolicyRegistry($container, [
 			ApprovalGroupsPolicy::class,
@@ -187,9 +185,7 @@ final class PolicyServiceTest extends TestCase {
 
 		$this->source
 			->method('loadGroupPolicies')
-			->with(DocMdpPolicy::KEY, $this->callback(static function ($context): bool {
-				return $context->getUserId() === 'john' && $context->getGroups() === ['finance'];
-			}))
+			->with(DocMdpPolicy::KEY, $this->callback(static fn ($context): bool => $context->getUserId() === 'john' && $context->getGroups() === ['finance']))
 			->willReturn([(new PolicyLayer())
 				->setScope('group')
 				->setValue(2)
@@ -391,9 +387,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('saveUserPolicy')
 			->with(
 				SignatureFlowPolicy::KEY,
-				$this->callback(static function ($context): bool {
-					return $context->getUserId() === 'user1';
-				}),
+				$this->callback(static fn ($context): bool => $context->getUserId() === 'user1'),
 				'ordered_numeric',
 				true,
 			);
@@ -468,9 +462,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('saveUserPolicy')
 			->with(
 				SignatureFlowPolicy::KEY,
-				$this->callback(static function ($context): bool {
-					return $context->getUserId() === 'user1';
-				}),
+				$this->callback(static fn ($context): bool => $context->getUserId() === 'user1'),
 				'ordered_numeric',
 				false,
 			);
@@ -537,9 +529,7 @@ final class PolicyServiceTest extends TestCase {
 			->method('saveUserPolicy')
 			->with(
 				SignatureFlowPolicy::KEY,
-				$this->callback(static function ($context): bool {
-					return $context->getUserId() === 'user1';
-				}),
+				$this->callback(static fn ($context): bool => $context->getUserId() === 'user1'),
 				'ordered_numeric',
 				false,
 			);
