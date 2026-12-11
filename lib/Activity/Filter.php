@@ -54,7 +54,7 @@ class Filter implements IFilter {
 	}
 
 	#[\Override]
-	public function allowedApps() {
+	public function allowedApps(): array {
 		return [
 			Application::APP_ID,
 		];
