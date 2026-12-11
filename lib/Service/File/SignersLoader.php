@@ -71,7 +71,7 @@ class SignersLoader {
 		foreach ($signers as $signer) {
 			$identifyMethods = $identifyMethodsBatch[$signer->getId()] ?? [];
 			if (!empty($fileData->signers)) {
-				$found = array_filter($fileData->signers, function (\stdClass $found) use ($identifyMethods) {
+				$found = array_filter($fileData->signers, function (\stdClass $found) use ($identifyMethods): bool {
 					if (!isset($found->uid)) {
 						return false;
 					}

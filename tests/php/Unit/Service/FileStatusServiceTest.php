@@ -158,7 +158,7 @@ class FileStatusServiceTest extends TestCase {
 
 		$this->fileMapper->expects($this->once())
 			->method('update')
-			->with($this->callback(function (FileEntity $updated) {
+			->with($this->callback(function (FileEntity $updated): bool {
 				$this->assertStatusChangedAtSet($updated);
 				return true;
 			}));
@@ -172,7 +172,7 @@ class FileStatusServiceTest extends TestCase {
 
 		$this->fileMapper->expects($this->once())
 			->method('update')
-			->with($this->callback(function (FileEntity $updated) {
+			->with($this->callback(function (FileEntity $updated): bool {
 				$this->assertStatusChangedAtSet($updated);
 				return true;
 			}));
@@ -250,7 +250,7 @@ class FileStatusServiceTest extends TestCase {
 
 		$this->fileMapper->expects($this->once())
 			->method('update')
-			->with($this->callback(function (FileEntity $updated) {
+			->with($this->callback(function (FileEntity $updated): bool {
 				$this->assertStatusChangedAtSet($updated);
 				$this->assertEquals(FileStatus::PARTIAL_SIGNED->value, $updated->getStatus());
 				return true;
@@ -429,7 +429,7 @@ class FileStatusServiceTest extends TestCase {
 		$updatedIds = [];
 		$this->fileMapper->expects($this->exactly(2))
 			->method('update')
-			->willReturnCallback(function (FileEntity $file) use (&$updatedIds) {
+			->willReturnCallback(function (FileEntity $file) use (&$updatedIds): FileEntity {
 				$this->assertStatusChangedAtSet($file);
 				$updatedIds[] = $file->getId();
 				return $file;
@@ -549,7 +549,7 @@ class FileStatusServiceTest extends TestCase {
 		$updateCount = 0;
 		$this->fileMapper->expects($this->exactly(2))
 			->method('update')
-			->with($this->callback(function (FileEntity $file) use (&$updateCount) {
+			->with($this->callback(function (FileEntity $file) use (&$updateCount): bool {
 				$updateCount++;
 				// Verify status is updated correctly
 				$this->assertEquals(FileStatus::ABLE_TO_SIGN->value, $file->getStatus());
@@ -591,7 +591,7 @@ class FileStatusServiceTest extends TestCase {
 
 		$updatedFiles = [];
 		$this->fileMapper->method('update')
-			->willReturnCallback(function (FileEntity $file) use (&$updatedFiles) {
+			->willReturnCallback(function (FileEntity $file) use (&$updatedFiles): FileEntity {
 				$updatedFiles[] = [
 					'id' => $file->getId(),
 					'status' => $file->getStatus(),
