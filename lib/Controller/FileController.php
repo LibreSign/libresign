@@ -682,7 +682,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			throw new LibresignException($invalid);
 		}
 
-		return json_decode(json_encode($decoded, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+		return json_decode($settings, true, 512, JSON_THROW_ON_ERROR);
 	}
 
 	/**

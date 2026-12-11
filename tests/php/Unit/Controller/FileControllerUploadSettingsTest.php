@@ -92,6 +92,7 @@ final class FileControllerUploadSettingsTest extends TestCase {
 			'folder name' => ['{"folderName":"contracts"}', ['folderName' => 'contracts']],
 			'nested list' => ['{"folderPatterns":[{"name":"name"}]}', ['folderPatterns' => [['name' => 'name']]]],
 			'empty object' => ['{}', []],
+			'number that overflows' => ['{"envelopeFolderId":1e309}', ['envelopeFolderId' => INF]],
 		];
 	}
 
