@@ -128,7 +128,7 @@ final class PublicationPreparer implements PublicationPreparation {
 		if ($journal != $update) {
 			throw new ExternalSigningPublicationClosedException('Recorded publication does not belong to this document');
 		}
-		return ['journal' => $journal, 'revision' => $revision];
+		return ['journal' => $update, 'revision' => $revision];
 	}
 
 	/** @param array<string, int|string> $session */
