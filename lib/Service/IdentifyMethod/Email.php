@@ -88,7 +88,6 @@ class Email extends AbstractIdentifyMethod {
 				// TRANSLATORS This signalize that the identification method by email is disabled and the signer can't be identified
 				'errors' => [['message' => $this->identifyService->getL10n()->t('Invalid identification method')]],
 			]));
-			return;
 		}
 		if (!$settings['can_create_account']) {
 			return;
