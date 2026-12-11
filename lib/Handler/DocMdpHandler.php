@@ -527,7 +527,7 @@ class DocMdpHandler {
 	 * @return array Certifying signatures with /Filter, /ByteRange, /Contents, /Reference
 	 */
 	private function filterCertifyingSignatures(array $objects): array {
-		return array_filter($objects, function ($obj) {
+		return array_filter($objects, function ($obj): bool {
 			$dict = $obj['dict'];
 			return preg_match('/\/Filter\s*\//', $dict)
 				&& preg_match('/\/ByteRange\s*\[/', $dict)
