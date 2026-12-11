@@ -145,7 +145,7 @@ class SigningErrorHandlerTest extends TestCase {
 			->method('error')
 			->with(
 				'Database connection failed',
-				$this->callback(fn ($context) => isset($context['exception']))
+				$this->callback(fn ($context): bool => isset($context['exception']))
 			);
 
 		$result = $this->handler->handleException($exception);

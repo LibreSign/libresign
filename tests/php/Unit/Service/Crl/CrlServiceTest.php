@@ -256,7 +256,7 @@ class CrlServiceTest extends TestCase {
 				->method('warning')
 				->with(
 					'Failed to revoke certificate {serial}',
-					$this->callback(fn ($context) => isset($context['serial']) && isset($context['error']))
+					$this->callback(fn ($context): bool => isset($context['serial']) && isset($context['error']))
 				);
 		} else {
 			$this->logger->expects($this->never())

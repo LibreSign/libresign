@@ -71,7 +71,7 @@ class ContactPhonePluginTest extends TestCase {
 			->with(
 				'+12025551234',
 				['TEL', 'FN'],
-				$this->callback(fn (array $options) => $options['limit'] === 11 // offset(0) + limit(10) + 1
+				$this->callback(fn (array $options): bool => $options['limit'] === 11 // offset(0) + limit(10) + 1
 					&& $options['offset'] === 0
 					&& $options['types'] === true)
 			)
@@ -91,7 +91,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$searchNormalizer = $this->createMock(SearchNormalizer::class);
 		$searchNormalizer->method('tryNormalizePhoneNumber')
-			->willReturnCallback(fn (string $input) => $input);
+			->willReturnCallback(fn (string $input): string => $input);
 
 		$plugin = new ContactPhonePlugin(
 			$appConfig,
@@ -160,7 +160,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$searchNormalizer = $this->createMock(SearchNormalizer::class);
 		$searchNormalizer->method('tryNormalizePhoneNumber')
-			->willReturnCallback(fn (string $input) => $input);
+			->willReturnCallback(fn (string $input): string => $input);
 
 		$plugin = new ContactPhonePlugin(
 			$appConfig,
@@ -248,7 +248,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$searchNormalizer = $this->createMock(SearchNormalizer::class);
 		$searchNormalizer->method('tryNormalizePhoneNumber')
-			->willReturnCallback(fn (string $input) => $input);
+			->willReturnCallback(fn (string $input): string => $input);
 
 		$plugin = new ContactPhonePlugin(
 			$appConfig,
@@ -321,7 +321,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$searchNormalizer = $this->createMock(SearchNormalizer::class);
 		$searchNormalizer->method('tryNormalizePhoneNumber')
-			->willReturnCallback(fn (string $input) => $input);
+			->willReturnCallback(fn (string $input): string => $input);
 
 		$plugin = new ContactPhonePlugin(
 			$appConfig,
@@ -408,7 +408,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$searchNormalizer = $this->createMock(SearchNormalizer::class);
 		$searchNormalizer->method('tryNormalizePhoneNumber')
-			->willReturnCallback(fn (string $input) => $input);
+			->willReturnCallback(fn (string $input): string => $input);
 
 		$plugin = new ContactPhonePlugin(
 			$appConfig,
@@ -482,7 +482,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$searchNormalizer = $this->createMock(SearchNormalizer::class);
 		$searchNormalizer->method('tryNormalizePhoneNumber')
-			->willReturnCallback(fn (string $input) => $input);
+			->willReturnCallback(fn (string $input): string => $input);
 
 		$plugin = new ContactPhonePlugin(
 			$appConfig,
@@ -823,7 +823,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$searchNormalizer = $this->createMock(SearchNormalizer::class);
 		$searchNormalizer->method('tryNormalizePhoneNumber')
-			->willReturnCallback(fn (string $number) => $number);
+			->willReturnCallback(fn (string $number): string => $number);
 
 		$plugin1 = new ContactPhonePlugin(
 			$appConfig1,

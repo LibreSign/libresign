@@ -284,7 +284,7 @@ class DocMdpHandler {
 		}
 
 		return [
-			'modified' => array_reduce($modifications, fn ($carry, $item) => $carry || $item['modified'], false),
+			'modified' => array_reduce($modifications, fn ($carry, $item): bool => $carry || $item['modified'], false),
 			'revisionCount' => count($coveredEnds),
 			'details' => $modifications,
 		];
@@ -515,7 +515,7 @@ class DocMdpHandler {
 			return false;
 		}
 
-		usort($certifyingSignatures, fn ($a, $b) => $a['position'] <=> $b['position']);
+		usort($certifyingSignatures, fn ($a, $b): int => $a['position'] <=> $b['position']);
 
 		return $this->signatureHasDocMdp($content, $certifyingSignatures[0]['dict']);
 	}
