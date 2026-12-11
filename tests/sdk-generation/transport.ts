@@ -98,6 +98,13 @@ async function run() {
   await new AppearanceApi(configuration, undefined, instance).adminSignatureBackgroundSave({ apiVersion: 'v1', oCSAPIRequest: true, image: new File(['png'], 'background.png') })
   assert.ok(last.data instanceof FormData)
   assert.equal((last.data.get('image') as File).name, 'background.png')
+  // `settings` goes before the files, so PHP's max_file_uploads drops a document rather than the settings.
+  await new DocumentsApi(configuration, undefined, instance).fileUpload({ apiVersion: 'v1', oCSAPIRequest: true, settings: { folderName: 'contracts' }, file: new File(['pdf'], 'contract.pdf') })
+  assert.ok(last.data instanceof FormData)
+  assert.deepEqual([...last.data.keys()].filter(key => key === 'settings' || key === 'file'), ['settings', 'file'])
+  assert.equal((last.data.get('settings') as File).type, 'application/json')
+  assert.deepEqual(JSON.parse(await (last.data.get('settings') as File).text()), { folderName: 'contracts' })
+  assert.equal((last.data.get('file') as File).name, 'contract.pdf')
   await new DocumentsApi(configuration, undefined, instance).fileSave({ apiVersion: 'v1', oCSAPIRequest: true, fileSaveRequest: { file: { nodeId: 123 } } })
   assert.match(String(last.headers.get('Content-Type')), /application\/json/)
   assert.deepEqual(JSON.parse(String(last.data)), { file: { nodeId: 123 } })
