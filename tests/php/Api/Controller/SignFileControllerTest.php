@@ -298,7 +298,7 @@ final class SignFileControllerTest extends ApiTestCase {
 	 * @runInSeparateProcess
 	 */
 	public function testDeleteSignFileIdSignRequestIdWithError():void {
-		$user = $this->createAccount('username', 'password');
+		$this->createAccount('username', 'password');
 
 		$this->request
 			->withMethod('DELETE')
@@ -347,7 +347,7 @@ final class SignFileControllerTest extends ApiTestCase {
 	 * @runInSeparateProcess
 	 */
 	public function testDeleteUsingSignFileIdWithInvalidSignRequestGroup():void {
-		$user = $this->createAccount('username', 'password');
+		$this->createAccount('username', 'password');
 
 		$this->request
 			->withMethod('DELETE')
@@ -364,7 +364,7 @@ final class SignFileControllerTest extends ApiTestCase {
 	 * @runInSeparateProcess
 	 */
 	public function testDeleteUsingSignFileIdWithInvalidFile():void {
-		$user = $this->createAccount('username', 'password');
+		$this->createAccount('username', 'password');
 		$this->getMockAppConfig()->setValueString(Application::APP_ID, 'groups_request_sign', '{"allowGroups":["admin","testGroup"],"denyGroups":[]}');
 
 		$this->request
