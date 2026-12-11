@@ -17,7 +17,7 @@ import './actions/openInLibreSignAction.js'
 import './actions/showStatusInlineAction.js'
 import LibreSignLogoSvg from '../img/app-colored.svg?raw'
 import LibreSignLogoDarkSvg from '../img/app-dark.svg?raw'
-import { useIsDarkTheme } from './helpers/useIsDarkTheme'
+import { useIsDarkTheme } from './helpers/useIsDarkTheme.ts'
 
 const libresignSidebarTabId = 'libresign'
 

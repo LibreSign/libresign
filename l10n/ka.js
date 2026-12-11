@@ -155,6 +155,7 @@ OC.L10N.register(
     "days" : "days",
     "Admin" : "ადმინი",
     "Search groups" : "Search groups",
+    "Retry" : "თავიდან ცდა",
     "Background" : "Background",
     "Zoom" : "Zoom",
     "Custom" : "Custom",

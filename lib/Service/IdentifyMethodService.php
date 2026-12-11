@@ -394,7 +394,6 @@ class IdentifyMethodService {
 	}
 
 	/**
-	 * @return array
 	 * @psalm-return list<LibresignIdentifyMethodAdminSetting>
 	 */
 	public function getIdentifyMethodsCatalogSettings(): array {
@@ -434,7 +433,6 @@ class IdentifyMethodService {
 	}
 
 	/**
-	 * @return array
 	 * @psalm-return list<LibresignIdentifyMethodAdminSetting>
 	 */
 	public function getIdentifyMethodsSettings(): array {
@@ -503,7 +501,6 @@ class IdentifyMethodService {
 
 	/**
 	 * @param LibresignIdentifyMethodAdminSetting $settings
-	 * @return array
 	 * @psalm-return LibresignPolicySnapshotIdentifyMethodFactor
 	 */
 	private function buildDefaultPolicyFactorFromSettings(array $settings): array {

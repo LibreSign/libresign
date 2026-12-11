@@ -5,8 +5,8 @@
 
 import { t } from '@nextcloud/l10n'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
 import ConfettiRuleEditor from './ConfettiRuleEditor.vue'
 
 function resolveConfetti(value: EffectivePolicyValue): boolean | null {

@@ -31,8 +31,8 @@ import { t } from '@nextcloud/l10n'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import { DEFAULT_MAXIMUM_VALIDITY, normalizeNonNegativeInt } from './model'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import { DEFAULT_MAXIMUM_VALIDITY, normalizeNonNegativeInt } from './model.ts'
 
 defineOptions({
 	name: 'MaximumValidityRuleEditor',

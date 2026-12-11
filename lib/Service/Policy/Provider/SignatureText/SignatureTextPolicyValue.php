@@ -36,7 +36,6 @@ final class SignatureTextPolicyValue {
 	];
 
 	/**
-	 * @param mixed $rawValue
 	 * @param null|array{
 	 *     template: string,
 	 *     template_font_size: float,

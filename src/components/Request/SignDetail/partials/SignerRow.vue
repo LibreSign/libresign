@@ -34,7 +34,7 @@ import Moment from '@nextcloud/moment'
 
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
-import type { SignerDetailRecord } from '../../../../types/index'
+import type { SignerDetailRecord } from '../../../../types/index.ts'
 
 defineOptions({
 	name: 'SignerRow',

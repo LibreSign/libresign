@@ -5,9 +5,9 @@
 
 import { t } from '@nextcloud/l10n'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
-import { collectMetadataPersonalPreferenceBehavior } from '../signature-text/personalPreferenceBehavior'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
+import { collectMetadataPersonalPreferenceBehavior } from '../signature-text/personalPreferenceBehavior.ts'
 import CollectMetadataRuleEditor from './CollectMetadataRuleEditor.vue'
 
 function resolveCollectMetadata(value: EffectivePolicyValue): boolean | null {
