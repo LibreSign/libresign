@@ -116,9 +116,25 @@ final class PreparedStateCodecTest extends TestCase {
 		];
 	}
 
-	public function testDecodingRejectsOversizedStateBeforeParsing(): void {
+	private static function validJsonOfLength(int $bytes): string {
+		$data = self::validData();
+		$data['state'] = '';
+		$data['state'] = str_repeat('x', $bytes - strlen(json_encode($data, JSON_THROW_ON_ERROR)));
+		return json_encode($data, JSON_THROW_ON_ERROR);
+	}
+
+	public function testDecodingAcceptsAValidStateAtTheSizeLimit(): void {
+		$json = self::validJsonOfLength(PreparedStateCodec::MAX_JSON_BYTES);
+
+		$this->assertSame(PreparedStateCodec::MAX_JSON_BYTES, strlen($json));
+		$this->assertSame(json_decode($json, true)['state'], PreparedStateCodec::decode($json)->upstream->state);
+	}
+
+	public function testDecodingRejectsAValidStateOneByteOverTheSizeLimit(): void {
+		$json = self::validJsonOfLength(PreparedStateCodec::MAX_JSON_BYTES + 1);
+
 		$this->expectException(\UnexpectedValueException::class);
-		PreparedStateCodec::decode(str_repeat('x', PreparedStateCodec::MAX_JSON_BYTES + 1));
+		PreparedStateCodec::decode($json);
 	}
 
 	public function testEncodingRejectsOversizedOpaquePreparation(): void {
