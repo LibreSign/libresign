@@ -152,7 +152,7 @@ final class IdentifyServiceTest extends TestCase {
 		$this->identifyMethodMapper
 			->expects($this->once())
 			->method('update')
-			->with($this->callback(fn (IdentifyMethod $updated) => $updated->getSignRequestId() === $siblingIdentifyMethod->getSignRequestId()
+			->with($this->callback(fn (IdentifyMethod $updated): bool => $updated->getSignRequestId() === $siblingIdentifyMethod->getSignRequestId()
 					&& $updated->getIdentifiedAtDate() == $identifyMethod->getIdentifiedAtDate()));
 
 		$this->service->save($identifyMethod);

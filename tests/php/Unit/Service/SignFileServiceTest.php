@@ -2346,37 +2346,37 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	public static function provideValidateDocMdpAllowsSignaturesScenarios(): array {
 		return [
 			'Unsigned PDF - should NOT throw exception' => [
-				'pdfContentGenerator' => fn (self $test) => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createMinimalPdf(),
+				'pdfContentGenerator' => fn (self $test): string => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createMinimalPdf(),
 				'fileDocMdpLevel' => DocMdpLevel::NOT_CERTIFIED,
 				'shouldThrowException' => false,
 			],
 			'Stored level 1, unsigned PDF - should NOT throw exception' => [
-				'pdfContentGenerator' => fn (self $test) => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createMinimalPdf(),
+				'pdfContentGenerator' => fn (self $test): string => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createMinimalPdf(),
 				'fileDocMdpLevel' => DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED,
 				'shouldThrowException' => false,
 			],
 			'DocMDP level 0 (not certified) - should NOT throw exception' => [
-				'pdfContentGenerator' => fn (self $test) => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createPdfWithDocMdp(0, false),
+				'pdfContentGenerator' => fn (self $test): string => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createPdfWithDocMdp(0, false),
 				'fileDocMdpLevel' => DocMdpLevel::NOT_CERTIFIED,
 				'shouldThrowException' => false,
 			],
 			'DocMDP level 1 (no changes allowed) - SHOULD throw exception' => [
-				'pdfContentGenerator' => fn (self $test) => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createPdfWithDocMdp(1, false),
+				'pdfContentGenerator' => fn (self $test): string => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createPdfWithDocMdp(1, false),
 				'fileDocMdpLevel' => DocMdpLevel::NOT_CERTIFIED,
 				'shouldThrowException' => true,
 			],
 			'DocMDP level 2 (form filling allowed) - should NOT throw exception' => [
-				'pdfContentGenerator' => fn (self $test) => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createPdfWithDocMdp(2, false),
+				'pdfContentGenerator' => fn (self $test): string => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createPdfWithDocMdp(2, false),
 				'fileDocMdpLevel' => DocMdpLevel::NOT_CERTIFIED,
 				'shouldThrowException' => false,
 			],
 			'DocMDP level 3 (annotations allowed) - should NOT throw exception' => [
-				'pdfContentGenerator' => fn (self $test) => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createPdfWithDocMdp(3, false),
+				'pdfContentGenerator' => fn (self $test): string => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createPdfWithDocMdp(3, false),
 				'fileDocMdpLevel' => DocMdpLevel::NOT_CERTIFIED,
 				'shouldThrowException' => false,
 			],
 			'DocMDP level 1 with modifications - SHOULD throw exception' => [
-				'pdfContentGenerator' => fn (self $test) => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createPdfWithDocMdp(1, true),
+				'pdfContentGenerator' => fn (self $test): string => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createPdfWithDocMdp(1, true),
 				'fileDocMdpLevel' => DocMdpLevel::NOT_CERTIFIED,
 				'shouldThrowException' => true,
 			],

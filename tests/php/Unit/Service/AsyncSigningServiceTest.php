@@ -129,14 +129,14 @@ class AsyncSigningServiceTest extends TestCase {
 			->with(
 				$userId ?? '',
 				$expectedCredentialsId,
-				$this->callback(fn ($credentials) => $credentials['signWithoutPassword'] === $signWithoutPassword
+				$this->callback(fn ($credentials): bool => $credentials['signWithoutPassword'] === $signWithoutPassword
 						&& $credentials['password'] === $password
 						&& isset($credentials['timestamp']))
 			);
 
 		$this->fileStatusService->expects($this->once())
 			->method('updateForQueuedJob')
-			->with($this->callback(fn ($updatedFile) => $updatedFile->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
+			->with($this->callback(fn ($updatedFile): bool => $updatedFile->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
 			->willReturnArgument(0);
 
 		$signatureMethod = 'clickToSign';
@@ -144,7 +144,7 @@ class AsyncSigningServiceTest extends TestCase {
 			->method('add')
 			->with(
 				SignFileJob::class,
-				$this->callback(fn ($args) => $args['fileId'] === $fileId
+				$this->callback(fn ($args): bool => $args['fileId'] === $fileId
 						&& $args['signRequestId'] === $signRequestId
 						&& ($userId === null ? $args['userId'] === '' : $args['userId'] === $userId)
 						&& $args['credentialsId'] === $expectedCredentialsId
@@ -183,7 +183,7 @@ class AsyncSigningServiceTest extends TestCase {
 
 		$this->fileStatusService->expects($this->once())
 			->method('updateForQueuedJob')
-			->with($this->callback(fn ($updatedFile) => $updatedFile->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
+			->with($this->callback(fn ($updatedFile): bool => $updatedFile->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
 			->willReturnArgument(0);
 
 		$signRequest = new SignRequest();
@@ -214,7 +214,7 @@ class AsyncSigningServiceTest extends TestCase {
 
 		$this->fileStatusService->expects($this->once())
 			->method('updateForQueuedJob')
-			->with($this->callback(fn ($updatedFile) => $updatedFile->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
+			->with($this->callback(fn ($updatedFile): bool => $updatedFile->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
 			->willReturnArgument(0);
 
 		$signRequest = new SignRequest();
