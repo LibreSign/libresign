@@ -71,11 +71,9 @@ class ContactPhonePluginTest extends TestCase {
 			->with(
 				'+12025551234',
 				['TEL', 'FN'],
-				$this->callback(function (array $options) {
-					return $options['limit'] === 11 // offset(0) + limit(10) + 1
-						&& $options['offset'] === 0
-						&& $options['types'] === true;
-				})
+				$this->callback(fn (array $options) => $options['limit'] === 11 // offset(0) + limit(10) + 1
+					&& $options['offset'] === 0
+					&& $options['types'] === true)
 			)
 			->willReturn([
 				array_filter([
@@ -794,9 +792,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$knownUserService = $this->createMock(KnownUserService::class);
 		$knownUserService->method('isKnownToUser')
-			->willReturnCallback(function (string $currentUid, string $targetUid): bool {
-				return $targetUid !== 'contactUser2';
-			});
+			->willReturnCallback(fn (string $currentUid, string $targetUid): bool => $targetUid !== 'contactUser2');
 
 		$contactsManager = $this->createMock(IManager::class);
 		$contactsManager->method('isEnabled')->willReturn(true);

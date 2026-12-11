@@ -986,9 +986,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 
 		$this->appConfig
 			->method('getValueFloat')
-			->willReturnCallback(static function (string $app, string $key, float $default) use ($floatValues): float {
-				return $floatValues[$key] ?? $default;
-			});
+			->willReturnCallback(static fn (string $app, string $key, float $default): float => $floatValues[$key] ?? $default);
 
 		$savedStrings = [];
 		$this->appConfig
