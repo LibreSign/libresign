@@ -21,12 +21,12 @@ use OCA\Libresign\Vendor\LibreSign\XObjectTemplate\Pdf\SinglePagePdfExporter;
 use OCP\Files\NotFoundException;
 
 class SignatureStampPreviewNativeService {
-	private const PREVIEW_DOCUMENT_UUID = '11111111-2222-4333-8444-555555555555';
-	private const PREVIEW_ISSUER_COMMON_NAME = 'Preview Issuer';
-	private const PREVIEW_SIGNER_EMAIL = 'preview.signer@libresign.test';
-	private const PREVIEW_SIGNER_IDENTIFIER = 'preview-signer';
-	private const PREVIEW_SIGNER_IP = '192.0.2.10';
-	private const PREVIEW_SIGNER_USER_AGENT = 'LibreSign Preview Browser';
+	private const string PREVIEW_DOCUMENT_UUID = '11111111-2222-4333-8444-555555555555';
+	private const string PREVIEW_ISSUER_COMMON_NAME = 'Preview Issuer';
+	private const string PREVIEW_SIGNER_EMAIL = 'preview.signer@libresign.test';
+	private const string PREVIEW_SIGNER_IDENTIFIER = 'preview-signer';
+	private const string PREVIEW_SIGNER_IP = '192.0.2.10';
+	private const string PREVIEW_SIGNER_USER_AGENT = 'LibreSign Preview Browser';
 
 	public function __construct(
 		private SignatureStampAppearanceBuilder $appearanceBuilder,

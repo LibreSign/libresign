@@ -27,19 +27,19 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
  * @group DB
  */
 final class Version19004Date20261027180000Test extends \Test\TestCase {
-	private const VALUES = [
+	private const array VALUES = [
 		'add_footer' => '{ "enabled": true, "writeQrcodeOnFooter": false }',
 		'identification_documents' => '{"enabled":true,"approvers":["legal"]}',
 		'groups_request_sign' => '{"allowGroups":["legal"],"denyGroups":[]}',
 	];
 
-	private const OVERRIDE_KEYS = [
+	private const array OVERRIDE_KEYS = [
 		'add_footer.allow_child_override',
 		'identification_documents.allow_child_override',
 		'groups_request_sign.allow_child_override',
 	];
 
-	private const EXPECTED_TYPES = [
+	private const array EXPECTED_TYPES = [
 		'add_footer' => IAppConfig::VALUE_STRING,
 		'identification_documents' => IAppConfig::VALUE_ARRAY,
 		'groups_request_sign' => IAppConfig::VALUE_STRING,

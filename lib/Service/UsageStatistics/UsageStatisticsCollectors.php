@@ -16,7 +16,7 @@ use OCA\Libresign\Service\UsageStatistics\Collector\SigningActivityCollector;
 
 final class UsageStatisticsCollectors {
 	/** @var list<class-string<Contract\IMetricCollector>> */
-	public const ALL = [
+	public const array ALL = [
 		EnvironmentCollector::class,
 		LibreSignConfigurationCollector::class,
 		CertificateActivityCollector::class,

@@ -21,7 +21,7 @@ use OCP\Migration\SimpleMigrationStep;
  * AppConfig type metadata. Keep the original configvalue and lazy flag.
  */
 class Version19001Date20261022200000 extends SimpleMigrationStep {
-	private const EXPECTED_TYPES = [
+	private const array EXPECTED_TYPES = [
 		'add_footer' => IAppConfig::VALUE_STRING,
 		'identification_documents' => IAppConfig::VALUE_ARRAY,
 		'groups_request_sign' => IAppConfig::VALUE_STRING,
