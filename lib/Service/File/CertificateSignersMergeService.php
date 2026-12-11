@@ -169,9 +169,7 @@ class CertificateSignersMergeService {
 	}
 
 	private function ensureSignerSlotExists(\stdClass $fileData, int $targetIndex): void {
-		if (!isset($fileData->signers[$targetIndex])) {
-			$fileData->signers[$targetIndex] = new \stdClass();
-		}
+		$fileData->signers[$targetIndex] ??= new \stdClass();
 	}
 
 	/**

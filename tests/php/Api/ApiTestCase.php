@@ -86,9 +86,7 @@ class ApiTestCase extends AppDataTestCase {
 	 * @return AbstractRequester
 	 */
 	protected function getRequester():?AbstractRequester {
-		if (is_null($this->requester)) {
-			$this->requester = new ApiRequester();
-		}
+		$this->requester ??= new ApiRequester();
 		return $this->requester;
 	}
 

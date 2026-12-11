@@ -27,9 +27,7 @@ final class SignerGeolocationPolicyValue {
 		}
 
 		$mode = SignerGeolocationMode::tryFrom((string)($rawValue['mode'] ?? ''));
-		if ($mode === null) {
-			$mode = SignerGeolocationMode::DISABLED;
-		}
+		$mode ??= SignerGeolocationMode::DISABLED;
 
 		return [
 			'mode' => $mode->value,

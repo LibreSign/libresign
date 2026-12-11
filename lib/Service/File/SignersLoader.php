@@ -94,9 +94,7 @@ class SignersLoader {
 			} else {
 				$index = 0;
 			}
-			if (!isset($fileData->signers[$index])) {
-				$fileData->signers[$index] = new \stdClass();
-			}
+			$fileData->signers[$index] ??= new \stdClass();
 			$fileData->signers[$index]->signRequestId = $signer->getId();
 			$fileData->signers[$index]->signed = $signer->getSigned()?->format(DateTimeInterface::ATOM);
 			$this->signatureRejectionVisibilityService->presentSigner(

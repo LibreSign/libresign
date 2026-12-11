@@ -1794,9 +1794,7 @@ class SignFileService {
 
 		$metadata = $this->libreSignFile->getMetadata() ?? [];
 
-		if (!isset($metadata['signature_attempts'])) {
-			$metadata['signature_attempts'] = [];
-		}
+		$metadata['signature_attempts'] ??= [];
 
 		$attempt = [
 			'timestamp' => (new DateTime())->format(\DateTime::ATOM),
