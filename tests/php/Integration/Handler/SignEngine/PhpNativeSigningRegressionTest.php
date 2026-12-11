@@ -54,8 +54,6 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 	private array $cleanupResources = [];
 	/** @var string[] */
 	private array $cleanupPaths = [];
-	/** @var array<string, string> */
-	private array $nodeContents = [];
 	/** @var list<SignRequest> */
 	private array $testSignRequests = [];
 	/** @var list<LibreSignFile> */
