@@ -758,6 +758,7 @@ OC.L10N.register(
     "Write QR code on footer with validation URL" : "Escriba o código QR no rodapé co URL de validación",
     "To validate the signature of the documents. Only change this value if you want to replace the default validation URL with a different one." : "Para validar a sinatura dos documentos. Cambie só este valor se quere substituír o URL de validación predeterminado por outro.",
     "Customize footer template" : "Personalizar o modelo de rodapé",
+    "Retry" : "Volver tentar",
     "Background" : "Fondo",
     "Remove background" : "Retirar o fondo",
     "Zoom" : "Achegar",

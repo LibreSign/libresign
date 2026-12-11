@@ -102,6 +102,7 @@ OC.L10N.register(
     "days" : "Deeg",
     "Admin" : "Admin",
     "Search groups" : "Sich Gruppen",
+    "Retry" : "Widderhuelen",
     "Custom" : "Individualiséier",
     "None" : "Keng",
     "Optional" : "Fräiwëlleg",

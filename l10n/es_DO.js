@@ -114,6 +114,7 @@ OC.L10N.register(
     "days" : "días",
     "Admin" : "Admin",
     "Search groups" : "Buscar grupos",
+    "Retry" : "Reintentar",
     "Custom" : "Personalizado",
     "None" : "Ninguno",
     "Optional" : "Opcional",

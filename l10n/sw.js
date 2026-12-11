@@ -556,6 +556,7 @@ OC.L10N.register(
     "Write QR code on footer with validation URL" : "Write QR code on footer with validation URL",
     "To validate the signature of the documents. Only change this value if you want to replace the default validation URL with a different one." : "To validate the signature of the documents. Only change this value if you want to replace the default validation URL with a different one.",
     "Customize footer template" : "Customize footer template",
+    "Retry" : "Jaribu tena",
     "Remove background" : "Remove background",
     "Zoom" : "Kuza",
     "Custom" : "Mteja",

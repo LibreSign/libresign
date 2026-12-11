@@ -341,6 +341,7 @@ OC.L10N.register(
     "Validation URL" : "Ellenőrzési URL",
     "Add visible footer with signature details" : "Látható lábléc hozzáadása az aláírás részleteivel",
     "Write QR code on footer with validation URL" : "QR-kód írása a láblécre az érvényesítési webcímmel",
+    "Retry" : "Újra",
     "Remove background" : "Háttér eltávolítása",
     "Zoom" : "Nagyítás",
     "Custom" : "Egyéni",

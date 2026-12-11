@@ -325,6 +325,7 @@ OC.L10N.register(
     "Validation URL" : "URL de validació",
     "Add visible footer with signature details" : "Afegiu un peu de pàgina visible amb els detalls de la signatura",
     "Write QR code on footer with validation URL" : "Escriu el codi QR al peu de pàgina amb l'URL de validació",
+    "Retry" : "Torna-ho a provar",
     "Background" : "Fons",
     "Remove background" : "Elimina el fons",
     "Zoom" : "Apropa/Allunya",

@@ -1290,6 +1290,7 @@
     "Rejection comment" : "Komentár k odmietnutiu",
     "Who can see the rejection" : "Kto môže vidieť odmietnutie",
     "Who can read the comment" : "Kto môže čítať komentár",
+    "Retry" : "Skúsiť znova",
     "Background" : "Pozadie",
     "Background source" : "Zdroj pozadia",
     "Upload background image" : "Nahrať obrázok pozadia",
@@ -1606,7 +1607,6 @@
     "Hash algorithm used for signature." : "Hashovací algoritmus použitý pre podpis.",
     "Signature rejection" : "Odmietnutie podpisu",
     "Let signers reject a signing request and choose what happens next, whether they must explain why, and who is told." : "Umožnite signatárom odmietnuť žiadosť o podpis a zvoľte, čo sa stane potom, či musia uviesť dôvod a kto bude informovaný.",
-    "Signature stamp text" : "Text podpisovej pečiatky",
     "Configure signature stamp template, dimensions, render mode, and background." : "Nakonfigurujte šablónu podpisovej pečiatky, rozmery, režim vykresľovania a pozadie.",
     "Signature + description" : "Podpis + opis",
     "Signer name + description" : "Meno podpisujúceho + popis",
@@ -1774,6 +1774,7 @@
     "Maximum validity (seconds)" : "Maximálna platnosť (sekundy)",
     "Leave empty to disable expiration." : "Ak chcete deaktivovať vypršanie platnosti, nechajte prázdne.",
     "Renewal interval (seconds)" : "Interval obnovy (sekundy)",
-    "Leave empty to disable renewal." : "Ak chcete obnovenie deaktivovať, nechajte prázdne."
+    "Leave empty to disable renewal." : "Ak chcete obnovenie deaktivovať, nechajte prázdne.",
+    "Signature stamp text" : "Text podpisovej pečiatky"
 },"pluralForm" :"nplurals=4; plural=(n % 1 == 0 && n == 1 ? 0 : n % 1 == 0 && n >= 2 && n <= 4 ? 1 : n % 1 != 0 ? 2: 3);"
 }
