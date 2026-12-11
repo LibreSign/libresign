@@ -19,7 +19,7 @@ use OCP\IL10N;
  * @template-extends QBMapper<FileType>
  */
 class FileTypeMapper extends QBMapper {
-	private $types = [];
+	private array $types = [];
 
 	public function __construct(
 		IDBConnection $db,
