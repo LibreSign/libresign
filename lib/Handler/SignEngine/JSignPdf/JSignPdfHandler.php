@@ -63,9 +63,9 @@ class JSignPdfHandler extends Pkcs12Handler {
 	}
 
 	public function getJSignPdf(): JSignPDF {
-		if (!$this->jSignPdf) {
+		if (!$this->jSignPdf instanceof JSignPDF) {
 			// @codeCoverageIgnoreStart
-			$this->setJSignPdf(new JSignPDF());
+			$this->jSignPdf = new JSignPDF();
 			// @codeCoverageIgnoreEnd
 		}
 		return $this->jSignPdf;
