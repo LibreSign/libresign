@@ -76,7 +76,6 @@ class InjectionMiddleware extends Middleware {
 		private LoggerInterface $logger,
 		protected ?string $userId,
 	) {
-		$this->request = $request;
 	}
 
 	/**
