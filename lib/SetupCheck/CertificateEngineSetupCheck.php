@@ -43,7 +43,7 @@ class CertificateEngineSetupCheck implements ISetupCheck {
 		try {
 			$engine = $this->certificateEngineFactory->getEngine();
 			$checkResults = $engine->configureCheck();
-		} catch (LibresignException $e) {
+		} catch (LibresignException) {
 			$engineName = $this->certificateEngineFactory->getEngine()->getName() ?? 'unknown';
 			return SetupResult::error(
 				// TRANSLATORS Warning shown in Nextcloud administration overview when LibreSign has no certificate engine configured.

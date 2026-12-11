@@ -372,7 +372,7 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		try {
 			$this->service->complete($prepared, '', $pdf, $identity['certificate']);
 			$this->fail('Empty signature must not complete.');
-		} catch (SignerException $exception) {
+		} catch (SignerException) {
 			$this->addToAssertionCount(1);
 		}
 	}
