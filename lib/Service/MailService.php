@@ -42,7 +42,7 @@ class MailService {
 		private FileMapper $fileMapper,
 		private IL10N $l10n,
 		private IURLGenerator $urlGenerator,
-		private IAppConfig $appConfig,
+		IAppConfig $appConfig,
 		private PolicyService $policyService,
 		private IMailProviderManager $mailProviderManager,
 		private IUserManager $userManager,

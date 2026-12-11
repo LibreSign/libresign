@@ -22,7 +22,7 @@ class Pagination extends Pagerfanta {
 	public function __construct(
 		IQueryBuilder $queryBuilder,
 		private IURLGenerator $urlGenerator,
-		private IQueryBuilder $countQueryBuilder,
+		IQueryBuilder $countQueryBuilder,
 	) {
 		$adapter = new PagerFantaQueryAdapter($queryBuilder, $countQueryBuilder);
 		parent::__construct($adapter);
