@@ -299,7 +299,6 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 		} catch (ConnectException) {
 			// Port not yet accepting connections — server still starting
 			return false;
-			return false;
 		} catch (RequestException $th) {
 			switch ($th->getCode()) {
 				case 404:
@@ -313,7 +312,6 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 					}
 					return false;
 			}
-			return false;
 		}
 
 		$responseDecoded = json_decode((string)$response->getBody(), true);
