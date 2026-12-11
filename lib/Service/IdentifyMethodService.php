@@ -514,7 +514,7 @@ class IdentifyMethodService {
 				: [];
 			$normalizedSignatureMethod['enabled'] = $isEnabled;
 			$normalizedSignatureMethod['name'] = $signatureMethodName;
-			$normalizedSignatureMethod['label'] = $normalizedSignatureMethod['label'] ?? $signatureMethodName;
+			$normalizedSignatureMethod['label'] ??= $signatureMethodName;
 
 			/** @var LibresignPolicySnapshotSignatureMethodSetting $normalizedSignatureMethod */
 			$signatureMethods[$signatureMethodName] = $normalizedSignatureMethod;
