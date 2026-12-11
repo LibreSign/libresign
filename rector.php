@@ -48,6 +48,15 @@ return RectorConfig::configure()
 		\Rector\DeadCode\Rector\Assign\RemoveUnusedVariableAssignRector::class,
 		\Rector\DeadCode\Rector\Foreach_\RemoveUnusedForeachKeyRector::class,
 		\Rector\DeadCode\Rector\Closure\RemoveUnusedClosureVariableUseRector::class,
+		\Rector\TypeDeclaration\Rector\Property\TypedPropertyFromAssignsRector::class,
+		\Rector\TypeDeclaration\Rector\ClassMethod\ReturnTypeFromReturnNewRector::class,
+		\Rector\TypeDeclaration\Rector\ClassMethod\ReturnTypeFromStrictNativeCallRector::class,
+		\Rector\TypeDeclaration\Rector\ClassLike\AddVoidReturnTypeWhereNoReturnRector::class,
+		\Rector\TypeDeclaration\Rector\ClassMethod\BoolReturnTypeFromBooleanConstReturnsRector::class,
+		\Rector\TypeDeclaration\Rector\ClassMethod\ReturnTypeFromReturnDirectArrayRector::class,
+		\Rector\TypeDeclaration\Rector\ClassMethod\ReturnTypeFromStrictNewArrayRector::class,
+		\Rector\TypeDeclaration\Rector\ClassMethod\BoolReturnTypeFromBooleanStrictReturnsRector::class,
+		\Rector\TypeDeclaration\Rector\ClassMethod\AddParamTypeBasedOnPHPUnitDataProviderRector::class,
 	])
 	->withTypeCoverageLevel(0)
 	->withRules([
