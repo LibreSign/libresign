@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+/**
+ * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Libresign\Service\Signing\External;
+
+use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
+use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
+use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\HashAlgorithm;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureAlgorithm;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureEncoding;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningContextDto;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningInputType;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\Contract\RemoteSignatureProviderInterface;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
+
+final class SigningOperation {
+	public function __construct(
+		private ExternalPdfSigningService $pdfSigning,
+		private SessionStore $sessions,
+		private SubmissionExecutor $submissions,
+	) {
+	}
+
+	/** @return array<string, int|string> */
+	public function prepare(
+		RemoteCertificate $certificate,
+		ExternalIntegrationRecord $integration,
+		SigningContextDto $trustedContext,
+		string $actorId,
+		int $signRequestId,
+		string $attemptId,
+		string $documentRevision,
+		\DateTimeImmutable $expiresAt,
+	): array {
+		$this->assertExpectedCertificate($trustedContext, $certificate);
+		$prepared = $this->pdfSigning->prepare($trustedContext);
+		$this->assertSupportedPayload($prepared->upstream->payload);
+
+		return $this->sessions->create(
+			$actorId, $signRequestId, $attemptId, $integration,
+			$certificate->identifier, $certificate->certificate->certificatePem,
+			$documentRevision, $trustedContext->pdf->content, $prepared, $expiresAt,
+			$trustedContext->options->signatureProfile->value,
+		);
+	}
+
+	/** @return array{session: array<string, int|string>, pdf: string} */
+	public function sign(
+		RemoteSignatureProviderInterface $provider,
+		RemoteCertificate $certificate,
+		ExternalIntegrationRecord $integration,
+		string $sessionId,
+		int $signRequestId,
+		string $actorId,
+		string $documentRevision,
+		#[\SensitiveParameter] string $currentPdfBytes,
+	): array {
+		$session = $this->sessions->getForSignRequest($sessionId, $signRequestId, $actorId);
+		$this->assertSessionIntegration($session, $integration);
+		$certificatePem = $certificate->certificate->certificatePem;
+		$prepared = $this->sessions->resume($sessionId, $actorId, $documentRevision, $currentPdfBytes, $certificatePem);
+		$this->assertSupportedPayload($prepared->upstream->payload);
+
+		if ($session['status'] === SessionState::PREPARING->value) {
+			$session = $this->sessions->advance($sessionId, $actorId, (int)$session['revision'],
+				SessionState::READY_TO_SIGN, $documentRevision, $currentPdfBytes, $certificatePem);
+		}
+		if ($session['status'] !== SessionState::READY_TO_SIGN->value) {
+			throw new ExternalSigningRevisionConflictException('Signing session is not available for a new signing submission');
+		}
+
+		$this->submissions->execute($sessionId, $actorId, (int)$session['revision'],
+			$documentRevision, $currentPdfBytes, $provider, $prepared->upstream->payload, $certificate);
+		return $this->completeAndReserve($sessionId, $signRequestId, $actorId,
+			$documentRevision, $currentPdfBytes, $certificatePem);
+	}
+
+	/** @return array{session: array<string, int|string>, pdf: string} */
+	public function completeAndReserve(
+		string $sessionId,
+		int $signRequestId,
+		string $actorId,
+		string $documentRevision,
+		#[\SensitiveParameter] string $currentPdfBytes,
+		string $expectedCertificatePem,
+	): array {
+		$metadata = $this->sessions->getForSignRequest($sessionId, $signRequestId, $actorId);
+		if ($metadata['status'] !== SessionState::SIGNATURE_RECEIVED->value) {
+			throw new \DomainException('Publication already reserved or signing result unavailable');
+		}
+		$prepared = $this->sessions->preparedForCompletion($sessionId, $actorId,
+			$documentRevision, $currentPdfBytes, $expectedCertificatePem);
+		$signature = $this->sessions->readSignature($sessionId, $actorId);
+		$validatedPdf = $this->pdfSigning->complete($prepared, $signature,
+			$currentPdfBytes, $expectedCertificatePem);
+		$session = $this->sessions->reservePublication($sessionId, $actorId, (int)$metadata['revision'],
+			$documentRevision, $currentPdfBytes, $expectedCertificatePem);
+		return ['session' => $session, 'pdf' => $validatedPdf];
+	}
+
+	/** @param array<string, int|string> $session */
+	private function assertSessionIntegration(array $session, ExternalIntegrationRecord $integration): void {
+		if ($session['integrationId'] !== $integration->id
+			|| (int)$session['integrationRevision'] !== $integration->revision) {
+			throw new \DomainException('Signing session integration context changed');
+		}
+	}
+
+	private function assertExpectedCertificate(SigningContextDto $context, RemoteCertificate $certificate): void {
+		$selected = openssl_x509_fingerprint($certificate->certificate->certificatePem, 'sha256');
+		$prepared = openssl_x509_fingerprint($context->certificate->certificatePem, 'sha256');
+		if (!is_string($selected) || !is_string($prepared) || !hash_equals($selected, $prepared)) {
+			throw new \DomainException('Signing certificate does not match the prepared signer');
+		}
+	}
+
+	private function assertSupportedPayload(ExternalSigningPayload $payload): void {
+		if ($payload->inputType !== SigningInputType::Digest
+			|| $payload->digestAlgorithm !== HashAlgorithm::Sha256
+			|| $payload->signatureAlgorithm !== SignatureAlgorithm::RsaPkcs1V15
+			|| $payload->signatureEncoding !== SignatureEncoding::RsaPkcs1
+			|| strlen($payload->input()) !== 32) {
+			throw new \DomainException('Only exact SHA-256 RSA PKCS#1 v1.5 digests are supported');
+		}
+	}
+}

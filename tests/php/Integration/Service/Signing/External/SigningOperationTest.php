@@ -1,0 +1,186 @@
+<?php
+
+declare(strict_types=1);
+/**
+ * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
+
+use OCA\Libresign\Exception\ExternalSigningOutcomeUncertainException;
+use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
+use OCA\Libresign\Handler\DocMdpHandler;
+use OCA\Libresign\Service\ExperimentalFeaturesService;
+use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
+use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
+use OCA\Libresign\Service\Signing\External\ContextFactory;
+use OCA\Libresign\Service\Signing\External\SessionState;
+use OCA\Libresign\Service\Signing\External\SessionStore;
+use OCA\Libresign\Service\Signing\External\SigningOperation;
+use OCA\Libresign\Service\Signing\External\SubmissionExecutor;
+use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
+use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateDto;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\RemoteSigningOutcomeUnknownException;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
+use OCP\IDBConnection;
+use OCP\L10N\IFactory;
+use OCP\Security\ICrypto;
+use OCP\Server;
+use Psr\Log\LoggerInterface;
+
+/** @group DB */
+final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCase {
+	private const SIGN_REQUEST_ID = 917_000_001;
+	private const ACTOR = 'sign-request:917000001';
+	private const DOCUMENT_REVISION = 'synthetic-etag';
+
+	private IDBConnection $db;
+	private ExternalIntegrationStore $integrations;
+	private SessionStore $sessions;
+	private ExternalPdfSigningService $pdfSigning;
+	/** @var list<string> */
+	private array $createdSessions = [];
+	/** @var list<string> */
+	private array $createdIntegrations = [];
+	private RemoteCertificate $certificate;
+	private \OpenSSLAsymmetricKey $key;
+	private string $pdf;
+
+	#[\Override]
+	public function setUp(): void {
+		parent::setUp();
+		$this->db = Server::get(IDBConnection::class);
+		$this->integrations = Server::get(ExternalIntegrationStore::class);
+		$features = $this->createMock(ExperimentalFeaturesService::class);
+		$features->method('isEnabled')->willReturn(true);
+		$this->sessions = new SessionStore($this->db, Server::get(ICrypto::class), $features, $this->integrations);
+		$l10n = Server::get(IFactory::class)->get('libresign');
+		$this->pdfSigning = new ExternalPdfSigningService(
+			new PdfSignatureValidationService($this->getMockAppConfigWithReset(), $l10n, Server::get(LoggerInterface::class)),
+			new DocMdpHandler($l10n),
+		);
+		[$pem, $this->key] = $this->signer();
+		$this->certificate = new RemoteCertificate('synthetic-credential', new SigningCertificateDto($pem));
+		$pdf = file_get_contents(dirname(__DIR__, 4) . '/fixtures/pdfs/small_valid.pdf');
+		self::assertIsString($pdf);
+		$this->pdf = $pdf;
+	}
+
+	#[\Override]
+	public function tearDown(): void {
+		try {
+			foreach ($this->createdSessions as $id) {
+				foreach (['libresign_ext_sign_private', 'libresign_ext_sign_audit', 'libresign_ext_sign_attempt'] as $table) {
+					$qb = $this->db->getQueryBuilder();
+					$qb->delete($table)->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))->executeStatement();
+				}
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete('libresign_ext_sign_session')
+					->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))->executeStatement();
+			}
+			foreach ($this->createdIntegrations as $id) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete('libresign_signing_integration')
+					->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))->executeStatement();
+			}
+		} finally {
+			parent::tearDown();
+		}
+	}
+
+	public function testOneProviderSubmissionProducesAValidatedPdfAndReservesThePublication(): void {
+		$provider = new SyntheticRemoteSigner($this->key);
+		[$operation, $integration, $session] = $this->prepared();
+
+		$result = $operation->sign($provider, $this->certificate, $integration, (string)$session['id'],
+			self::SIGN_REQUEST_ID, self::ACTOR, self::DOCUMENT_REVISION, $this->pdf);
+
+		self::assertSame(1, $provider->calls);
+		self::assertSame(SessionState::COMPLETING->value, $result['session']['status']);
+		self::assertStringStartsWith($this->pdf, $result['pdf']);
+		self::assertGreaterThan(strlen($this->pdf), strlen($result['pdf']));
+	}
+
+	public function testAnUncertainOutcomeIsNeverSubmittedAgain(): void {
+		$provider = new SyntheticRemoteSigner($this->key, new RemoteSigningOutcomeUnknownException('timeout after sending'));
+		[$operation, $integration, $session] = $this->prepared();
+
+		try {
+			$operation->sign($provider, $this->certificate, $integration, (string)$session['id'],
+				self::SIGN_REQUEST_ID, self::ACTOR, self::DOCUMENT_REVISION, $this->pdf);
+			self::fail('An unknown outcome must not look like a result');
+		} catch (ExternalSigningOutcomeUncertainException) {
+		}
+		self::assertSame(SessionState::UNCERTAIN->value, $this->sessions->get((string)$session['id'], self::ACTOR)['status']);
+
+		$provider->failure = null;
+		$this->expectException(ExternalSigningRevisionConflictException::class);
+		try {
+			$operation->sign($provider, $this->certificate, $integration, (string)$session['id'],
+				self::SIGN_REQUEST_ID, self::ACTOR, self::DOCUMENT_REVISION, $this->pdf);
+		} finally {
+			self::assertSame(1, $provider->calls);
+		}
+	}
+
+	public function testACertificateThatDoesNotMatchThePreparedSignerIsRefusedBeforePreparing(): void {
+		[$otherPem] = $this->signer();
+		$operation = $this->operation();
+		$integration = $this->integration();
+
+		$this->expectException(\DomainException::class);
+		try {
+			$operation->prepare($this->certificate, $integration,
+				ContextFactory::create($this->pdf, 'Synthetic signer', 'pdf-basic', $otherPem),
+				self::ACTOR, self::SIGN_REQUEST_ID, 'attempt-' . bin2hex(random_bytes(4)), self::DOCUMENT_REVISION,
+				new \DateTimeImmutable('+15 minutes'));
+		} finally {
+			self::assertNull($this->sessions->findForSignRequest(self::SIGN_REQUEST_ID, self::ACTOR));
+		}
+	}
+
+	/** @return array{SigningOperation, ExternalIntegrationRecord, array<string, int|string>} */
+	private function prepared(): array {
+		$operation = $this->operation();
+		$integration = $this->integration();
+		$session = $operation->prepare($this->certificate, $integration,
+			ContextFactory::create($this->pdf, 'Synthetic signer', 'pdf-basic', $this->certificate->certificate->certificatePem),
+			self::ACTOR, self::SIGN_REQUEST_ID, 'attempt-' . bin2hex(random_bytes(4)), self::DOCUMENT_REVISION,
+			new \DateTimeImmutable('+15 minutes'));
+		$this->createdSessions[] = (string)$session['id'];
+		return [$operation, $integration, $session];
+	}
+
+	private function operation(): SigningOperation {
+		return new SigningOperation($this->pdfSigning, $this->sessions, new SubmissionExecutor($this->sessions));
+	}
+
+	private function integration(): ExternalIntegrationRecord {
+		$record = $this->integrations->create('csc', 'Synthetic provider', ['serviceUrl' => 'https://example.invalid'], []);
+		$this->createdIntegrations[] = $record->id;
+		return $this->integrations->setEnabled($record->id, $record->revision, true);
+	}
+
+	/** @return array{string, \OpenSSLAsymmetricKey} */
+	private function signer(): array {
+		$key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
+		self::assertInstanceOf(\OpenSSLAsymmetricKey::class, $key);
+		$config = tempnam(sys_get_temp_dir(), 'ls-operation-cert-');
+		self::assertIsString($config);
+		try {
+			file_put_contents($config, "[req]\ndistinguished_name = dn\n[dn]\n[v3_signer]\nbasicConstraints = critical,CA:FALSE\nkeyUsage = critical,digitalSignature,nonRepudiation\nsubjectKeyIdentifier = hash\n");
+			$csr = openssl_csr_new(['commonName' => 'Synthetic external signer'], $key);
+			self::assertNotFalse($csr);
+			$certificate = openssl_csr_sign($csr, null, $key, 1, [
+				'config' => $config, 'x509_extensions' => 'v3_signer', 'digest_alg' => 'sha256',
+			]);
+			self::assertNotFalse($certificate);
+			self::assertTrue(openssl_x509_export($certificate, $pem));
+			return [$pem, $key];
+		} finally {
+			@unlink($config);
+		}
+	}
+}
