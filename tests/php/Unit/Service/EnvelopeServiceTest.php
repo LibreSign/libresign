@@ -38,9 +38,7 @@ final class EnvelopeServiceTest extends TestCase {
 	public function setUp(): void {
 		$this->fileMapper = $this->createMock(FileMapper::class);
 		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnCallback(static function (string $text, array $parameters = []): string {
-			return $parameters === [] ? $text : vsprintf($text, $parameters);
-		});
+		$this->l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
 		$this->policyService = $this->createMock(PolicyService::class);
 		$resolved = (new ResolvedPolicy())
 			->setPolicyKey(EnvelopePolicy::KEY)
@@ -49,12 +47,10 @@ final class EnvelopeServiceTest extends TestCase {
 			->with(EnvelopePolicy::KEY)
 			->willReturn($resolved);
 		$this->policyService->method('resolveForUser')
-			->willReturnCallback(function (): ResolvedPolicy {
-				return (new ResolvedPolicy())
-					->setPolicyKey(ObserverProfilePolicy::KEY)
-					->setEffectiveValue($this->observerPolicyEffectiveValue)
-					->setSourceScope('system');
-			});
+			->willReturnCallback(fn (): ResolvedPolicy => (new ResolvedPolicy())
+				->setPolicyKey(ObserverProfilePolicy::KEY)
+				->setEffectiveValue($this->observerPolicyEffectiveValue)
+				->setSourceScope('system'));
 		$this->appConfig = $this->getMockAppConfigWithReset();
 		$this->folderService = $this->createMock(FolderService::class);
 

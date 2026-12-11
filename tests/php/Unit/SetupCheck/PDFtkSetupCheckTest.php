@@ -62,9 +62,7 @@ class PDFtkSetupCheckTest extends TestCase {
 		$this->javaHelper = $this->createMock(JavaHelper::class);
 
 		$this->l10n->method('t')
-			->willReturnCallback(function ($text, $parameters = []) {
-				return vsprintf($text, $parameters);
-			});
+			->willReturnCallback(fn ($text, $parameters = []) => vsprintf($text, $parameters));
 
 		FileSystemMock::$files = [];
 		ExecMock::$commands = [];

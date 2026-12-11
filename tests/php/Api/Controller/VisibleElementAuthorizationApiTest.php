@@ -41,20 +41,18 @@ final class VisibleElementAuthorizationApiTest extends ApiTestCase {
 		$otherOwner = $this->createAccount('element_owner_b', 'password');
 		$otherOwner->setEMailAddress('element-b@test.coop');
 
-		$createFile = function ($user, string $email, string $name) {
-			return $this->requestSignFile([
-				'file' => ['base64' => base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'))],
-				'name' => $name,
-				'signers' => [[
-					'identifyMethods' => [[
-						'method' => 'email',
-						'mandatory' => 0,
-						'value' => $email,
-					]],
+		$createFile = fn ($user, string $email, string $name) => $this->requestSignFile([
+			'file' => ['base64' => base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'))],
+			'name' => $name,
+			'signers' => [[
+				'identifyMethods' => [[
+					'method' => 'email',
+					'mandatory' => 0,
+					'value' => $email,
 				]],
-				'userManager' => $user,
-			]);
-		};
+			]],
+			'userManager' => $user,
+		]);
 
 		$firstFile = $createFile($owner, 'element-a@test.coop', 'document A');
 		$secondFile = $createFile($otherOwner, 'element-b@test.coop', 'document B');

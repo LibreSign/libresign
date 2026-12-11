@@ -2237,12 +2237,10 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->expectExceptionMessageMatches($exceptionMessage);
 		}
 		$leaf = $this->createMock($typeOfNode);
-		$this->folderService->method('getReadableNodeById')->willReturnCallback(function () use ($leaf, $exceptionMessage) {
-			return match ($exceptionMessage) {
-				'/User not found/' => throw new UserNotFoundException(),
-				'/not have permission/' => throw new NotPermittedException(),
-				default => $leaf,
-			};
+		$this->folderService->method('getReadableNodeById')->willReturnCallback(fn () => match ($exceptionMessage) {
+			'/User not found/' => throw new UserNotFoundException(),
+			'/not have permission/' => throw new NotPermittedException(),
+			default => $leaf,
 		});
 
 		$actual = $this->invokePrivate($service, 'getNodeByIdUsingUid', ['', 1]);

@@ -254,9 +254,7 @@ class AsyncSigningServiceTest extends TestCase {
 		$this->db->expects($this->never())->method('commit');
 		$this->db->expects($this->once())->method('rollBack');
 		$this->fileStatusService->expects($this->once())->method('updateForQueuedJob')
-			->willReturnCallback(function (LibreSignFile $current): LibreSignFile {
-				return $current;
-			});
+			->willReturnCallback(fn (LibreSignFile $current): LibreSignFile => $current);
 		$this->fileStatusService->method('discardQueuedJobStatus')
 			->willReturnCallback(static function (LibreSignFile $file, int $status, ?array $metadata): void {
 				$file->setStatus($status);
