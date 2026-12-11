@@ -110,7 +110,7 @@ class SignSetup extends Base {
 	 * @param string $filename
 	 * @return string|false
 	 */
-	private function fileGetContents(string $path) {
+	private function fileGetContents(string $path): string|false {
 		$filename = $path;
 		$isRelative = false;
 		if (!str_starts_with($filename, '/')) {
