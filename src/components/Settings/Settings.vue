@@ -60,6 +60,7 @@ import type { EffectivePolicyState } from '../../types/index'
 import {
 	canRenderPersonalPreferencePolicy,
 	canRenderWorkbenchPolicyForGroupAdmin,
+	isPolicyVisibleWithExperimentalFeatures,
 	isWorkbenchPolicyKey,
 } from '../../views/Preferences/personalPreferenceVisibility'
 import { realDefinitions } from '../../views/Settings/PolicyWorkbench/settings/realDefinitions'
@@ -81,6 +82,7 @@ defineOptions({
 
 const isAdmin = getCurrentUser()?.isAdmin ?? false
 const config = loadState<{ can_manage_group_policies?: boolean }>('libresign', 'config', {})
+const experimentalFeaturesEnabled = loadState<boolean>('libresign', 'experimental_features', false)
 const canManageGroupPolicies = config.can_manage_group_policies === true
 const initialEffectivePolicies = loadState('libresign', 'effective_policies', { policies: {} }) as {
 	policies?: Record<string, {
@@ -109,6 +111,7 @@ function hasManageableWorkbenchPolicy(policies: Record<string, {
 
 	return Object.entries(policies).some(([policyKey, policy]) => {
 		return isWorkbenchPolicyKey(policyKey)
+			&& isPolicyVisibleWithExperimentalFeatures(policyKey, experimentalFeaturesEnabled)
 			&& canRenderWorkbenchPolicyForGroupAdmin(
 				policyKey,
 				policy as Pick<EffectivePolicyState, 'editableByCurrentActor' | 'canSaveAsUserDefault'>,

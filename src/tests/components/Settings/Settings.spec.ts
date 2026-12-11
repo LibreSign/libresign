@@ -120,6 +120,7 @@ describe('Settings', () => {
 				meta: { supportsUserPreference: true },
 			},
 		},
+		experimentalFeatures = false,
 	): SettingsWrapper => {
 		const user = { isAdmin } as ReturnType<typeof auth.getCurrentUser>
 		getCurrentUserMock.mockReturnValue(user)
@@ -139,6 +140,9 @@ describe('Settings', () => {
 			}
 			if (key === 'can_request_sign') {
 				return canRequestSign
+			}
+			if (key === 'experimental_features') {
+				return experimentalFeatures
 			}
 			return defaults
 		})
@@ -580,6 +584,21 @@ describe('Settings', () => {
 			const policiesItem = expectItem(findItemByName(items, 'Policies'))
 
 			expect(policiesItem.props('to')).toEqual({ name: 'Policies' })
+		})
+
+		it.each([
+			[false, false],
+			[true, true],
+		])('with experimental features %s, a group admin who can only manage the external signing policy sees Policies: %s', (experimentalFeatures, visible) => {
+			wrapper = createWrapper(false, true, true, {
+				external_signing_enabled: {
+					editableByCurrentActor: true,
+					canSaveAsUserDefault: false,
+				},
+			}, experimentalFeatures)
+			const items = getItems()
+
+			expect(Boolean(findItemByName(items, 'Policies'))).toBe(visible)
 		})
 
 		it('hides Policies for non-admin users with group policy capability but no editable policies', () => {
