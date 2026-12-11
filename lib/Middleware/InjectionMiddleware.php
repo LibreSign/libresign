@@ -153,18 +153,14 @@ class InjectionMiddleware extends Middleware {
 	}
 
 	private function isLoggedIn(): bool {
-		if ($this->isLoggedIn === null) {
-			$this->isLoggedIn = $this->userSession->isLoggedIn();
-		}
+		$this->isLoggedIn ??= $this->userSession->isLoggedIn();
 		return $this->isLoggedIn;
 	}
 
 	private function isValidationUrlPrivate(): bool {
-		if ($this->isValidationUrlPrivate === null) {
-			$this->isValidationUrlPrivate = $this->policyService
-				->resolve(ValidationAccessPolicy::KEY)
-				->getEffectiveValueAsBool();
-		}
+		$this->isValidationUrlPrivate ??= $this->policyService
+			->resolve(ValidationAccessPolicy::KEY)
+			->getEffectiveValueAsBool();
 
 		return $this->isValidationUrlPrivate;
 	}

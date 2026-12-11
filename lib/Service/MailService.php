@@ -54,9 +54,7 @@ class MailService {
 	 * @psalm-suppress MixedReturnStatement
 	 */
 	private function getFileById(int $fileId): File {
-		if (!isset($this->files[$fileId])) {
-			$this->files[$fileId] = $this->fileMapper->getById($fileId);
-		}
+		$this->files[$fileId] ??= $this->fileMapper->getById($fileId);
 		return $this->files[$fileId];
 	}
 

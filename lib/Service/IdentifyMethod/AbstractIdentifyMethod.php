@@ -388,9 +388,7 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 		$this->removeKeysThatDontExists($default);
 		$this->overrideImmutable($immutable);
 		$this->settings = $this->applyDefault($this->settings, $default);
-		if (!isset($this->settings['requirement'])) {
-			$this->settings['requirement'] = IdentifyMethodRequirement::REQUIRED->value;
-		}
+		$this->settings['requirement'] ??= IdentifyMethodRequirement::REQUIRED->value;
 		return $this->settings;
 	}
 
