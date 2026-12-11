@@ -17,21 +17,13 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningContextDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningOptionsDto;
 
 final class ContextFactory {
-	public static function create(string $pdf, string $signerName, string $profile, string $certificatePem): SigningContextDto {
+	public static function create(string $pdf, string $signerName, string $certificatePem): SigningContextDto {
 		$name = trim($signerName);
-		if ($name === '') {
-			$name = 'Synthetic CSC signer';
-		}
-		$signatureProfile = match ($profile) {
-			'pdf-basic' => SignatureProfile::PdfBasic,
-			'pades-baseline-b' => SignatureProfile::PadesBaselineB,
-			default => throw new \DomainException('Unsupported external signing PDF profile'),
-		};
 		return new SigningContextDto(
 			new PdfContentDto($pdf),
 			new SigningOptionsDto(
-				metadata: new SignatureMetadataDto(actor: new SignatureActorDto(name: mb_substr($name, 0, 128))),
-				signatureProfile: $signatureProfile,
+				metadata: new SignatureMetadataDto(actor: $name === '' ? null : new SignatureActorDto(name: mb_substr($name, 0, 128))),
+				signatureProfile: SignatureProfile::PdfBasic,
 				useDefaultAppearance: false,
 			),
 			new SigningCertificateDto($certificatePem),

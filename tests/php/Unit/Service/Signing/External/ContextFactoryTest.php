@@ -13,17 +13,25 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureProfile;
 use PHPUnit\Framework\TestCase;
 
 final class ContextFactoryTest extends TestCase {
-	public function testBuildsExpectedPadesContextWithoutInfrastructure(): void {
-		$context = ContextFactory::create('%PDF-1.4', '  ', 'pades-baseline-b', 'synthetic-certificate');
+	public function testSignsWithTheBasicPdfProfileOfTheNativeFlow(): void {
+		$context = ContextFactory::create('%PDF-1.4', 'Signer', 'synthetic-certificate');
+
 		self::assertSame('%PDF-1.4', $context->pdf->content);
 		self::assertSame('synthetic-certificate', $context->certificate->certificatePem);
-		self::assertSame(SignatureProfile::PadesBaselineB, $context->options->signatureProfile);
-		self::assertSame('Synthetic CSC signer', $context->options->metadata->actor->name);
+		self::assertSame(SignatureProfile::PdfBasic, $context->options->signatureProfile);
+		self::assertSame('Signer', $context->options->metadata?->actor?->name);
 		self::assertFalse($context->options->useDefaultAppearance);
 	}
 
-	public function testUnsupportedProfileCannotCreateContext(): void {
-		$this->expectException(\DomainException::class);
-		ContextFactory::create('%PDF-1.4', 'Signer', 'unknown', 'synthetic-certificate');
+	public function testABlankSignerNameLeavesTheSignerOutOfTheMetadataLikeTheNativeFlow(): void {
+		$context = ContextFactory::create('%PDF-1.4', '  ', 'synthetic-certificate');
+
+		self::assertNull($context->options->metadata?->actor);
+	}
+
+	public function testALongSignerNameIsShortened(): void {
+		$context = ContextFactory::create('%PDF-1.4', str_repeat('é', 200), 'synthetic-certificate');
+
+		self::assertSame(str_repeat('é', 128), $context->options->metadata?->actor?->name);
 	}
 }

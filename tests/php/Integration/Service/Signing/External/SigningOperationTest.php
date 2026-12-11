@@ -179,7 +179,7 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		$this->expectException(\DomainException::class);
 		try {
 			$operation->prepare($this->certificate, $integration,
-				ContextFactory::create($this->pdf, 'Synthetic signer', 'pdf-basic', $otherPem),
+				ContextFactory::create($this->pdf, 'Synthetic signer', $otherPem),
 				self::ACTOR, self::SIGN_REQUEST_ID, 'attempt-' . bin2hex(random_bytes(4)), self::DOCUMENT_REVISION,
 				new \DateTimeImmutable('+15 minutes'));
 		} finally {
@@ -192,7 +192,7 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		$operation = $this->operation();
 		$integration = $this->integration();
 		$session = $operation->prepare($this->certificate, $integration,
-			ContextFactory::create($this->pdf, 'Synthetic signer', 'pdf-basic', $this->certificate->certificate->certificatePem),
+			ContextFactory::create($this->pdf, 'Synthetic signer', $this->certificate->certificate->certificatePem),
 			self::ACTOR, self::SIGN_REQUEST_ID, 'attempt-' . bin2hex(random_bytes(4)), self::DOCUMENT_REVISION,
 			new \DateTimeImmutable('+15 minutes'));
 		$this->createdSessions[] = (string)$session['id'];
