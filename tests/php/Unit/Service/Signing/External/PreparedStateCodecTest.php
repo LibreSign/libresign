@@ -116,14 +116,58 @@ final class PreparedStateCodecTest extends TestCase {
 		];
 	}
 
-	public function testDecodingRejectsOversizedStateBeforeParsing(): void {
+	private static function validJsonOfLength(int $bytes): string {
+		$data = self::validData();
+		$data['state'] = '';
+		$data['state'] = str_repeat('x', $bytes - strlen(json_encode($data, JSON_THROW_ON_ERROR)));
+		return json_encode($data, JSON_THROW_ON_ERROR);
+	}
+
+	public function testDecodingAcceptsAValidStateAtTheSizeLimit(): void {
+		$json = self::validJsonOfLength(PreparedStateCodec::MAX_JSON_BYTES);
+
+		$this->assertSame(PreparedStateCodec::MAX_JSON_BYTES, strlen($json));
+		$this->assertSame(json_decode($json, true)['state'], PreparedStateCodec::decode($json)->upstream->state);
+	}
+
+	public function testDecodingRejectsAValidStateOneByteOverTheSizeLimit(): void {
+		$json = self::validJsonOfLength(PreparedStateCodec::MAX_JSON_BYTES + 1);
+
 		$this->expectException(\UnexpectedValueException::class);
-		PreparedStateCodec::decode(str_repeat('x', PreparedStateCodec::MAX_JSON_BYTES + 1));
+		PreparedStateCodec::decode($json);
 	}
 
 	public function testEncodingRejectsOversizedOpaquePreparation(): void {
 		$this->expectException(\InvalidArgumentException::class);
 		PreparedStateCodec::encode(self::prepared(str_repeat('x', PreparedStateCodec::MAX_JSON_BYTES)), self::CERTIFICATE);
+	}
+
+	public function testEncodingRejectsAnOversizedPreparationWithoutSerializingIt(): void {
+		$script = <<<'PHP'
+			require $argv[1];
+			$payload = new OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload(
+				base64_encode('synthetic-digest'),
+				OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningInputType::Digest,
+				OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\HashAlgorithm::Sha256,
+				OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureAlgorithm::RsaPkcs1V15,
+				OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureEncoding::RsaPkcs1,
+			);
+			$prepared = new OCA\Libresign\Service\Signature\PreparedExternalOperation(
+				new OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\PreparedExternalSignature($payload, str_repeat('x', 40 * 1024 * 1024)),
+				hash('sha256', 'synthetic-pdf'),
+			);
+			try {
+				OCA\Libresign\Service\Signing\External\PreparedStateCodec::encode($prepared, 'synthetic-certificate');
+			} catch (InvalidArgumentException) {
+				echo 'rejected';
+			}
+			PHP;
+		$process = new \Symfony\Component\Process\Process([
+			PHP_BINARY, '-d', 'memory_limit=64M', '-r', $script, dirname(__DIR__, 6) . '/vendor/autoload.php',
+		]);
+		$process->run();
+
+		$this->assertSame('rejected', $process->getOutput(), $process->getErrorOutput());
 	}
 
 	/** @return array<string, array{PreparedExternalOperation}> */

@@ -1499,6 +1499,7 @@ echo "LOCKED\n";
 fflush(STDOUT);
 usleep(2_000_000);
 $db->commit();
+echo 'COMMITTED ' . microtime(true) . "\n";
 PHP);
 			$worker = $this->sessionWorker($script, $reservation->sessionId, '');
 			$worker->start();
@@ -1508,9 +1509,13 @@ PHP);
 			}
 			self::assertSame("LOCKED\n", $worker->getOutput(), $worker->getErrorOutput());
 
+			$recordingStartedAt = microtime(true);
 			$this->sessions->recordReservedSignature($reservation, 'synthetic-signature');
 
 			self::assertSame(0, $worker->wait(), $worker->getErrorOutput());
+			self::assertMatchesRegularExpression('/^LOCKED\nCOMMITTED ([0-9.]+)\n$/', $worker->getOutput());
+			$committedAt = (float)substr($worker->getOutput(), strlen("LOCKED\nCOMMITTED "));
+			self::assertLessThan($committedAt, $recordingStartedAt, 'The result was recorded after the concurrent write had already committed');
 			self::assertSame('signature_received', $this->sessions->get($reservation->sessionId, 'synthetic-user')['status']);
 		} finally {
 			@unlink($script);
@@ -1547,5 +1552,83 @@ PHP);
 
 		self::assertSame(\Symfony\Component\Console\Command\Command::INVALID, $tester->execute(['session' => (string)$row['id'], '--abandon' => '0']));
 		self::assertSame($before, $this->sessions->inspectForOperator((string)$row['id']));
+	}
+
+	private function storeWithConcurrentChangeBeforeQuery(int $queryNumber, \Closure $concurrentChange): SessionStore {
+		$queries = 0;
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('getQueryBuilder')->willReturnCallback(function () use (&$queries, $queryNumber, $concurrentChange) {
+			if (++$queries === $queryNumber) {
+				$concurrentChange();
+			}
+			return $this->db->getQueryBuilder();
+		});
+		$features = $this->createMock(ExperimentalFeaturesService::class);
+		$features->method('isEnabled')->willReturn(true);
+		return new SessionStore($connection, Server::get(ICrypto::class), $features, $this->integrations);
+	}
+
+	/** @return array<string, int|string> */
+	private function completing(): array {
+		$row = $this->advance($this->create(), SessionState::READY_TO_SIGN);
+		$reservation = $this->sessions->claimSigning((string)$row['id'], 'synthetic-user', (int)$row['revision'],
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		$this->sessions->recordReservedSignature($reservation, 'synthetic-signature');
+		return $this->reserve($this->sessions->get($reservation->sessionId, 'synthetic-user'));
+	}
+
+	private function completeConcurrently(array $completing): \Closure {
+		return fn () => $this->sessions->markCompleted((string)$completing['id'], 'synthetic-user', (int)$completing['revision'],
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+	}
+
+	public function testCompletionPreparationIsReadFromTheSameRowAsItsStatus(): void {
+		$completing = $this->completing();
+		$store = $this->storeWithConcurrentChangeBeforeQuery(2, $this->completeConcurrently($completing));
+
+		$prepared = $store->preparedForCompletion((string)$completing['id'], 'synthetic-user',
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+
+		self::assertSame($this->prepared('synthetic-source-pdf')->upstream->state, $prepared->upstream->state);
+	}
+
+	public function testCompletionCertificateIsReadFromTheSameRowAsItsStatus(): void {
+		$completing = $this->completing();
+		$store = $this->storeWithConcurrentChangeBeforeQuery(2, $this->completeConcurrently($completing));
+
+		self::assertSame($this->certificate, $store->certificateForCompletion((string)$completing['id'], 12345, 'synthetic-user'));
+	}
+
+	public function testReceivedSignatureIsReadFromTheSameRowAsItsStatus(): void {
+		$completing = $this->completing();
+		$store = $this->storeWithConcurrentChangeBeforeQuery(2, $this->completeConcurrently($completing));
+
+		self::assertSame('synthetic-signature', $store->readSignature((string)$completing['id'], 'synthetic-user'));
+	}
+
+	public function testResumedPreparationIsReadFromTheSameRowAsItsStatus(): void {
+		$row = $this->advance($this->create(), SessionState::READY_TO_SIGN);
+		$store = $this->storeWithConcurrentChangeBeforeQuery(2, function () use ($row): void {
+			$this->moveExpiryToThePast((string)$row['id']);
+			$this->sessions->expire((string)$row['id'], 'synthetic-user', (int)$row['revision']);
+		});
+
+		$prepared = $store->resume((string)$row['id'], 'synthetic-user', 'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+
+		self::assertSame($this->prepared('synthetic-source-pdf')->upstream->state, $prepared->upstream->state);
+	}
+
+	public function testContinuationIsNotSavedForASessionThatExpiresBeforeTheWrite(): void {
+		$row = $this->claim($this->advance($this->create(), SessionState::READY_TO_SIGN));
+		$store = $this->storeWithConcurrentChangeBeforeQuery(2, fn () => $this->moveExpiryToThePast((string)$row['id']));
+
+		try {
+			$store->saveContinuation((string)$row['id'], 'synthetic-user', (int)$row['revision'], ['pollingToken' => 'synthetic-token']);
+			$this->fail('A continuation was saved for an expired session');
+		} catch (\OCA\Libresign\Exception\ExternalSigningRevisionConflictException) {
+		}
+
+		self::assertSame([], $this->sessions->readContinuation((string)$row['id'], 'synthetic-user'));
+		self::assertSame((int)$row['revision'], (int)$this->sessions->get((string)$row['id'], 'synthetic-user')['revision']);
 	}
 }

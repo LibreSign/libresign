@@ -30,6 +30,11 @@ final class PreparedStateCodec {
 			throw new \InvalidArgumentException('Invalid pinned signing certificate');
 		}
 		$payload = $prepared->upstream->payload;
+		$rawBytes = strlen($payload->inputBase64) + strlen($prepared->upstream->state)
+			+ strlen($prepared->preparationInputSha256) + strlen($certificatePem);
+		if ($rawBytes > self::MAX_JSON_BYTES) {
+			throw new \InvalidArgumentException('Prepared signing state exceeds safe storage limit');
+		}
 		$json = json_encode([
 			'version' => self::FORMAT,
 			'inputBase64' => $payload->inputBase64,
