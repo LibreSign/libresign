@@ -112,8 +112,7 @@ class IdentifyMethodService {
 		if ($identifyValue && isset($this->identifyMethods[$name])) {
 			foreach ($this->identifyMethods[$name] as $identifyMethod) {
 				if ($identifyMethod->getEntity()->getIdentifierValue() === $identifyValue) {
-					$identifyMethod = $this->mergeWithCurrentIdentifyMethod($identifyMethod);
-					return $identifyMethod;
+					return $this->mergeWithCurrentIdentifyMethod($identifyMethod);
 				}
 			}
 		}

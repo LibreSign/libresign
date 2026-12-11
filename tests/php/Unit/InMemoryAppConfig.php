@@ -67,28 +67,23 @@ final class InMemoryAppConfig implements IAppConfig {
 	}
 
 	public function getValueString(string $app, string $key, string $default = '', bool $lazy = false): string {
-		$value = $this->getTypedValue($app, $key, $default, 'string');
-		return $value;
+		return $this->getTypedValue($app, $key, $default, 'string');
 	}
 
 	public function getValueInt(string $app, string $key, int $default = 0, bool $lazy = false): int {
-		$value = $this->getTypedValue($app, $key, $default, 'integer');
-		return $value;
+		return $this->getTypedValue($app, $key, $default, 'integer');
 	}
 
 	public function getValueFloat(string $app, string $key, float $default = 0, bool $lazy = false): float {
-		$value = $this->getTypedValue($app, $key, $default, 'double');
-		return $value;
+		return $this->getTypedValue($app, $key, $default, 'double');
 	}
 
 	public function getValueBool(string $app, string $key, bool $default = false, bool $lazy = false): bool {
-		$value = $this->getTypedValue($app, $key, $default, 'boolean');
-		return $value;
+		return $this->getTypedValue($app, $key, $default, 'boolean');
 	}
 
 	public function getValueArray(string $app, string $key, array $default = [], bool $lazy = false): array {
-		$value = $this->getTypedValue($app, $key, $default, 'array');
-		return $value;
+		return $this->getTypedValue($app, $key, $default, 'array');
 	}
 
 	public function getValueType(string $app, string $key, ?bool $lazy = null): int {
