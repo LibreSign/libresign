@@ -58,8 +58,7 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 
 	#[\Override]
 	public static function getId(): string {
-		$id = lcfirst(substr(strrchr(static::class, '\\'), 1));
-		return $id;
+		return lcfirst(substr(strrchr(static::class, '\\'), 1));
 	}
 
 	#[\Override]

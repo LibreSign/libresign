@@ -1018,8 +1018,7 @@ class SignFileService {
 		$certificateData = $this->readCertificate();
 		$signatureParams = $this->buildBaseSignatureParams($certificateData);
 		$signatureParams = $this->addEmailToSignatureParams($signatureParams, $certificateData);
-		$signatureParams = $this->addMetadataToSignatureParams($signatureParams);
-		return $signatureParams;
+		return $this->addMetadataToSignatureParams($signatureParams);
 	}
 
 	private function buildBaseSignatureParams(array $certificateData): array {
@@ -1350,7 +1349,7 @@ class SignFileService {
 
 		try {
 			$this->sequentialSigningService->setFile($file);
-			$signRequest = $this->signRequestService->createOrUpdateSignRequest(
+			return $this->signRequestService->createOrUpdateSignRequest(
 				identifyMethods: [IdentifyMethodService::IDENTIFY_ACCOUNT => $user->getUID()],
 				displayName: $user->getDisplayName(),
 				description: null,
@@ -1359,8 +1358,6 @@ class SignFileService {
 				signingOrder: 0,
 				fileStatus: FileStatus::ABLE_TO_SIGN->value,
 			);
-
-			return $signRequest;
 		} catch (\Throwable $e) {
 			$this->logger->error('Failed to create/get SignRequest for approver', [
 				'exception' => $e,
@@ -1744,14 +1741,13 @@ class SignFileService {
 
 	public function getAvailableIdentifyMethodsFromSettings(): array {
 		$identifyMethods = $this->identifyMethodService->getIdentifyMethodsSettings();
-		$return = array_map(fn (array $identifyMethod): array => [
+		return array_map(fn (array $identifyMethod): array => [
 			'requirement' => IdentifyMethodRequirement::tryFrom((string)($identifyMethod['requirement'] ?? ''))?->value
 				?? IdentifyMethodRequirement::OPTIONAL->value,
 			'identifiedAtDate' => null,
 			'validateCode' => false,
 			'method' => $identifyMethod['name'],
 		], $identifyMethods);
-		return $return;
 	}
 
 	public function getFileUrl(int $fileId, string $uuid): string {
