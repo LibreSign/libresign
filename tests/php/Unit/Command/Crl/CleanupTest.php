@@ -60,7 +60,7 @@ final class CleanupTest extends TestCase {
 			->willReturnOnConsecutiveCalls($stats, $stats);
 		$this->crlService->expects($this->once())
 			->method('cleanupExpiredCertificates')
-			->with($this->callback(function (DateTime $date) {
+			->with($this->callback(function (DateTime $date): bool {
 				$expectedDate = new DateTime();
 				$expectedDate->modify('-1 year');
 				// Allow 1 second difference for test execution time
@@ -82,7 +82,7 @@ final class CleanupTest extends TestCase {
 			->willReturnOnConsecutiveCalls($stats, $stats);
 		$this->crlService->expects($this->once())
 			->method('cleanupExpiredCertificates')
-			->with($this->callback(function (DateTime $date) {
+			->with($this->callback(function (DateTime $date): bool {
 				$expectedDate = new DateTime();
 				$expectedDate->modify('-6 months');
 				return abs($date->getTimestamp() - $expectedDate->getTimestamp()) <= 1;

@@ -311,7 +311,7 @@ final class SettingsLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$user = null;
 		$signRequest = null;
-		$files = array_map(function (int $status) {
+		$files = array_map(function (int $status): File {
 			$file = new File();
 			$file->setStatus($status);
 			return $file;
@@ -500,7 +500,7 @@ final class SettingsLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$user = null;
 		$signRequest = null;
-		$files = array_map(function (int $status) {
+		$files = array_map(function (int $status): File {
 			$file = new File();
 			$file->setStatus($status);
 			return $file;

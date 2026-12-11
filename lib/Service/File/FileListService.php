@@ -1084,13 +1084,13 @@ class FileListService {
 			$signersByFileId[$signer->getFileId()][] = $signer;
 		}
 
-		return array_values(array_map(function (File $file) use ($signersByFileId, $identifyMethods, $user, $meSignRequestId) {
+		return array_values(array_map(function (File $file) use ($signersByFileId, $identifyMethods, $user, $meSignRequestId): array {
 			$signers = $signersByFileId[$file->getId()] ?? [];
 			$metadata = self::publicMetadata($file);
 			$size = $this->getFileSize($file);
 			$rejectionViewer = $this->rejectionViewer($file, $signers, $identifyMethods, $user, $meSignRequestId);
 			$hiddenRejection = $this->signatureRejectionVisibilityService->hasHiddenRejection($file, $signers, $rejectionViewer);
-			$signersFormatted = array_map(function (SignRequest $signer) use ($identifyMethods, $file, $rejectionViewer, $hiddenRejection) {
+			$signersFormatted = array_map(function (SignRequest $signer) use ($identifyMethods, $file, $rejectionViewer, $hiddenRejection): array {
 				$identifyMethodsOfSigner = $identifyMethods[$signer->getId()] ?? [];
 				$email = array_reduce($identifyMethodsOfSigner, function (string $carry, IdentifyMethod $identifyMethod): string {
 					if ($identifyMethod->getIdentifierKey() === IdentifyMethodService::IDENTIFY_EMAIL) {

@@ -970,7 +970,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->fileMapper->expects($this->once())
 			->method('update')
-			->with($this->callback(function (File $updated) {
+			->with($this->callback(function (File $updated): bool {
 				$metadata = $updated->getMetadata();
 				$this->assertIsArray($metadata);
 				$this->assertArrayHasKey('status_changed_at', $metadata);
@@ -1025,7 +1025,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$capturedCredentials = [];
 		$this->credentialsManager->expects($this->exactly(2))
 			->method('store')
-			->willReturnCallback(function (string $uid, string $credentialsId, array $data) use (&$capturedCredentials) {
+			->willReturnCallback(function (string $uid, string $credentialsId, array $data) use (&$capturedCredentials): bool {
 				$this->assertSame('user1', $uid);
 				$this->assertStringStartsWith('libresign_sign_', $credentialsId);
 				$this->assertSame('s3cret', $data['password']);
@@ -1038,7 +1038,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('add')
 			->with(
 				SignSingleFileJob::class,
-				$this->callback(function (array $args) use (&$capturedCredentials, &$callIndex, $signRequestA, $signRequestB, $fileA, $fileB) {
+				$this->callback(function (array $args) use (&$capturedCredentials, &$callIndex, $signRequestA, $signRequestB, $fileA, $fileB): bool {
 					$expected = [
 						['fileId' => $fileA->getId(), 'signRequestId' => $signRequestA->getId()],
 						['fileId' => $fileB->getId(), 'signRequestId' => $signRequestB->getId()],
@@ -1927,7 +1927,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			);
 		$service->setSignRequest($signRequest);
 
-		$fileElements = array_map(function ($value) {
+		$fileElements = array_map(function ($value): FileElement {
 			$fileElement = new FileElement();
 			$fileElement->setId($value['id']);
 			return $fileElement;
@@ -1936,7 +1936,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->signerElementsService->method('canCreateSignature')->willReturn($canCreateSignature);
 
-		$this->userElementMapper->method('findOne')->willReturnCallback(function () use ($signatureFile) {
+		$this->userElementMapper->method('findOne')->willReturnCallback(function () use ($signatureFile): UserElement {
 			if (!empty($signatureFile)) {
 				$userElement = new UserElement();
 				$userElement->setFileId(1);
@@ -1957,7 +1957,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		\bovigo\vfs\vfsStream::setup('home');
 		$this->tempManager->method('getTemporaryFile')
-			->willReturnCallback(function ($postFix) {
+			->willReturnCallback(function ($postFix): string {
 				preg_match('/.*(\d+).*/', $postFix, $matches);
 				$path = 'vfs://home/_' . $matches[1] . '.png';
 				return $path;
@@ -3033,7 +3033,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->signRequestMapper->expects($this->once())
 			->method('update')
-			->with($this->callback(function (SignRequest $sr) use ($signedDate) {
+			->with($this->callback(function (SignRequest $sr) use ($signedDate): bool {
 				$this->assertEquals($signedDate, $sr->getSigned());
 				$this->assertEquals(\OCA\Libresign\Enum\SignRequestStatus::SIGNED, $sr->getStatusEnum());
 				return true;

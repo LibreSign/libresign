@@ -53,7 +53,7 @@ class Check extends Base {
 
 		$allChecks = $this->setupCheckResultService->getFormattedChecks();
 
-		$filteredRows = array_filter($allChecks, function (ConfigureCheckResult $check) use ($all, $sign, $certificate) {
+		$filteredRows = array_filter($allChecks, function (ConfigureCheckResult $check) use ($all, $sign, $certificate): bool {
 			if ($all) {
 				return true;
 			}

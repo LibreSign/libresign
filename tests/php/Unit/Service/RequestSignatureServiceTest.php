@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Unit\Service;
 
+use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileElement;
 use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\FileMapper;
@@ -621,7 +622,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 	public function testFailedSignerWriteCanBeRetriedWithoutLosingReadyEvent(): void {
 		$storedStatus = \OCA\Libresign\Enum\FileStatus::DRAFT->value;
 		$this->fileMapper->method('getByUuid')->willReturnCallback(
-			static function () use (&$storedStatus) {
+			static function () use (&$storedStatus): File {
 				$file = new \OCA\Libresign\Db\File();
 				$file->setId(42);
 				$file->setUuid('retry-ready');
