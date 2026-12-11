@@ -358,6 +358,7 @@ OC.L10N.register(
     "Validation URL" : "Naslov URL overjanja",
     "Add visible footer with signature details" : "Dodaj vidno nogo s podrobnosti podpisa",
     "Write QR code on footer with validation URL" : "Dodaj kodo QR z overitvenim naslovom URL v nogo",
+    "Retry" : "Poskusi znova",
     "Remove background" : "Odstrani ozadje",
     "Zoom" : "Približaj",
     "Custom" : "Po meri",

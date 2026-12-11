@@ -1206,6 +1206,7 @@ OC.L10N.register(
     "Customize footer template" : "Personalizează șablonul subsolului",
     "Use {algorithm} as a supported legacy signature digest algorithm." : "Folosește {algorithm} ca algoritm de rezumat pentru semnături, acceptat pentru compatibilitate.",
     "Use {algorithm} as the signature digest algorithm." : "Folosește {algorithm} ca algoritm de rezumat pentru semnături.",
+    "Retry" : "Reîncearcă",
     "Background" : "Fundal",
     "Background source" : "Sursa fundalului",
     "Upload background image" : "Încarcă o imagine de fundal",
@@ -1497,7 +1498,6 @@ OC.L10N.register(
     "Custom template" : "Șablon personalizat",
     "Signature hash algorithm" : "Algoritmul hash al semnăturii",
     "Hash algorithm used for signature." : "Algoritmul hash folosit pentru semnătură.",
-    "Signature stamp text" : "Textul ștampilei de semnătură",
     "Configure signature stamp template, dimensions, render mode, and background." : "Configurează șablonul, dimensiunile, modul de redare și fundalul ștampilei de semnătură.",
     "Signature + description" : "Semnătură + descriere",
     "Signer name + description" : "Numele semnatarului + descriere",
@@ -1662,6 +1662,7 @@ OC.L10N.register(
     "Maximum validity (seconds)" : "Valabilitate maximă (secunde)",
     "Leave empty to disable expiration." : "Lasă gol pentru a dezactiva expirarea.",
     "Renewal interval (seconds)" : "Interval de reînnoire (secunde)",
-    "Leave empty to disable renewal." : "Lasă gol pentru a dezactiva reînnoirea."
+    "Leave empty to disable renewal." : "Lasă gol pentru a dezactiva reînnoirea.",
+    "Signature stamp text" : "Textul ștampilei de semnătură"
 },
 "nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?2:1));");

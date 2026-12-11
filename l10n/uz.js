@@ -112,6 +112,7 @@ OC.L10N.register(
     "hours" : "soat",
     "days" : "kun",
     "Admin" : "Administrator",
+    "Retry" : "Qayta urinish",
     "Remove background" : "Fonni olib tashlash",
     "Custom" : "Maxsus",
     "None" : "Yo'q",

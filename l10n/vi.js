@@ -154,6 +154,7 @@ OC.L10N.register(
     "hours" : "giờ",
     "days" : "ngày",
     "Admin" : "Quản trị viên",
+    "Retry" : "Thử lại",
     "Background" : "Nền",
     "Custom" : "Tùy chỉnh",
     "None" : "Không có",

@@ -454,6 +454,7 @@
     "Add visible footer with signature details" : "ເພີ່ມສ່ວນທ້າຍທີ່ເຫັນໄດ້ພ້ອມກັບລາຍລະອຽດລາຍເຊັນ",
     "Write QR code on footer with validation URL" : "ໃສ່ QR code ໃນສ່ວນທ້າຍພ້ອມກັບ URL ການກວດສອບ",
     "To validate the signature of the documents. Only change this value if you want to replace the default validation URL with a different one." : "ເພື່ອຢັ້ງຢືນລາຍເຊັນຂອງເອກະສານ. ປ່ຽນຄ່ານີ້ພຽງແຕ່ຖ້າທ່ານຕ້ອງການແທນທີ່ URL ການກວດສອບເລີ່ມຕົ້ນດ້ວຍ URL ອື່ນ.",
+    "Retry" : "ລອງໃໝ່",
     "Background" : "ພື້ນຫຼັງ",
     "Remove background" : "ລຶບພື້ນຫຼັງອອກ",
     "Zoom" : "Zoom",

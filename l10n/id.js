@@ -1082,6 +1082,7 @@ OC.L10N.register(
     "Customize footer template" : "Sesuaikan templat footer",
     "Use {algorithm} as a supported legacy signature digest algorithm." : "Gunakan {algorithm} sebagai algoritma digest tanda tangan lama yang didukung.",
     "Use {algorithm} as the signature digest algorithm." : "Gunakan {algorithm} sebagai algoritma digest tanda tangan.",
+    "Retry" : "Coba lagi",
     "Background" : "Latar belakang",
     "Background source" : "Sumber latar belakang",
     "Upload background image" : "Unggah gambar latar belakang",
@@ -1340,7 +1341,6 @@ OC.L10N.register(
     "Custom template" : "Templat kustom",
     "Signature hash algorithm" : "Algoritma hash tanda tangan",
     "Hash algorithm used for signature." : "Algoritma hash yang digunakan untuk tanda tangan.",
-    "Signature stamp text" : "Teks cap tanda tangan",
     "Configure signature stamp template, dimensions, render mode, and background." : "Konfigurasikan templat cap tanda tangan, dimensi, mode perenderan, dan latar belakang.",
     "Signature + description" : "Tanda tangan + deskripsi",
     "Signer name + description" : "Nama penanda tangan + deskripsi",
@@ -1501,6 +1501,7 @@ OC.L10N.register(
     "Maximum validity (seconds)" : "Masa berlaku maksimum (detik)",
     "Leave empty to disable expiration." : "Biarkan kosong untuk menonaktifkan kedaluwarsa.",
     "Renewal interval (seconds)" : "Interval perpanjangan (detik)",
-    "Leave empty to disable renewal." : "Biarkan kosong untuk menonaktifkan perpanjangan."
+    "Leave empty to disable renewal." : "Biarkan kosong untuk menonaktifkan perpanjangan.",
+    "Signature stamp text" : "Teks cap tanda tangan"
 },
 "nplurals=1; plural=0;");

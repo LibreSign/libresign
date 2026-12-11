@@ -365,6 +365,7 @@ OC.L10N.register(
     "Validation URL" : "Validerings-URL",
     "Add visible footer with signature details" : "Legg til synlig bunntekst med signaturdetaljer",
     "Write QR code on footer with validation URL" : "Skriv QR-kode på bunntekst med validerings-URL",
+    "Retry" : "Prøv igjen",
     "Background" : "Bakgrunn",
     "Zoom" : "Zoom",
     "Custom" : "Egendefinert",
