@@ -1449,6 +1449,87 @@ PHP);
 		self::assertSame('received', $failed['attemptStatus']);
 	}
 
+	/** @return array<string, int|string> */
+	private function abandoned(SessionState $state): array {
+		$row = $this->submittedSession($state);
+		$this->moveExpiryToThePast((string)$row['id']);
+		$this->sessions->abandonForOperator((string)$row['id'], (int)$row['revision']);
+		return $this->sessions->get((string)$row['id'], 'synthetic-user');
+	}
+
+	private function releaseCommand(): \Symfony\Component\Console\Tester\CommandTester {
+		return new \Symfony\Component\Console\Tester\CommandTester(new \OCA\Libresign\Command\Signing\ReconcileExternal($this->sessions, $this->artifactCleanup()));
+	}
+
+	#[DataProvider('abandonableStates')]
+	public function testOperatorReleasesTheSignerOfAnAbandonedSubmission(SessionState $state): void {
+		$abandoned = $this->abandoned($state);
+		$id = (string)$abandoned['id'];
+		$before = $this->sessions->inspectForOperator($id);
+		$this->enabled = false;
+		$tester = $this->releaseCommand();
+
+		self::assertSame(1, $tester->execute(['session' => $id, '--release-signer' => (string)($before['revision'] - 1)]));
+		self::assertSame($before, $this->sessions->inspectForOperator($id));
+		self::assertSame(0, $tester->execute(['session' => $id, '--release-signer' => (string)$before['revision']]));
+
+		$after = $this->sessions->inspectForOperator($id);
+		self::assertSame('failed', $after['status']);
+		self::assertSame($before['operationId'], $after['operationId']);
+		self::assertSame($before['attemptStatus'], $after['attemptStatus']);
+		self::assertSame($before['revision'] + 1, $after['revision']);
+		$qb = $this->db->getQueryBuilder();
+		self::assertSame('system:occ', $qb->select('actor_id')->from('libresign_ext_sign_audit')
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
+			->andWhere($qb->expr()->eq('event', $qb->createNamedParameter('operator_released')))
+			->executeQuery()->fetchOne());
+		self::assertSame(1, $tester->execute(['session' => $id, '--release-signer' => (string)$after['revision']]));
+		$this->enabled = true;
+		self::assertSame('preparing', $this->retry('retry-after-operator-release')['status']);
+	}
+
+	public function testOperatorCannotReleaseAnUnresolvedSubmission(): void {
+		$row = $this->submittedSession(SessionState::UNCERTAIN);
+		$this->moveExpiryToThePast((string)$row['id']);
+
+		self::assertSame(1, $this->releaseCommand()->execute(['session' => (string)$row['id'], '--release-signer' => (string)$row['revision']]));
+		self::assertSame('uncertain', $this->sessions->get((string)$row['id'], 'synthetic-user')['status']);
+		$this->expectException(\DomainException::class);
+		$this->retry('retry-before-abandonment');
+	}
+
+	public function testOperatorCannotReleaseACompletedSignature(): void {
+		$reservation = $this->completedReservation();
+		$completed = $this->sessions->get($reservation->sessionId, 'synthetic-user');
+
+		$this->expectException(\DomainException::class);
+		$this->sessions->releaseForOperator($reservation->sessionId, (int)$completed['revision']);
+	}
+
+	public function testOperatorReleasesTheSignerOnlyAfterTheUnpublishedSignedPdfIsRemoved(): void {
+		$row = $this->submittedSession(SessionState::COMPLETING);
+		$row = $this->sessions->recordPublicationArtifact((string)$row['id'], 'synthetic-user', (int)$row['revision'], $this->artifact());
+		$failed = $this->sessions->failPublication((string)$row['id'], 'synthetic-user', (int)$row['revision']);
+
+		try {
+			$this->sessions->releaseForOperator((string)$failed['id'], (int)$failed['revision']);
+			self::fail('The signer must not be released while the unpublished signed PDF may remain');
+		} catch (\DomainException $exception) {
+			self::assertStringContainsString('unpublished signed PDF', $exception->getMessage());
+		}
+		$this->sessions->recordArtifactRemoval((string)$failed['id']);
+		$this->sessions->releaseForOperator((string)$failed['id'], (int)$failed['revision']);
+
+		self::assertSame('preparing', $this->retry('retry-after-artifact-removal')['status']);
+	}
+
+	public function testASessionClosedBeforeSubmissionHasNoSignerToRelease(): void {
+		$closed = $this->advance($this->advance($this->create(), SessionState::READY_TO_SIGN), SessionState::FAILED);
+
+		$this->expectException(\DomainException::class);
+		$this->sessions->releaseForOperator((string)$closed['id'], (int)$closed['revision']);
+	}
+
 	public function testOnlyAReceivedSignatureCanBeFailedBeforeItsPublication(): void {
 		$row = $this->submittedSession(SessionState::COMPLETING);
 
@@ -1621,6 +1702,9 @@ PHP);
 	public static function reconcileCommandUsageErrors(): array {
 		return [
 			'abandon without a session' => [['--abandon' => '1'], \Symfony\Component\Console\Command\Command::INVALID],
+			'release without a session' => [['--release-signer' => '1'], \Symfony\Component\Console\Command\Command::INVALID],
+			'release and abandon together' => [['session' => str_repeat('a', 32), '--abandon' => '1', '--release-signer' => '1'], \Symfony\Component\Console\Command\Command::INVALID],
+			'non positive release revision' => [['session' => str_repeat('a', 32), '--release-signer' => '0'], \Symfony\Component\Console\Command\Command::INVALID],
 			'negative cursor' => [['--after' => '-1'], \Symfony\Component\Console\Command\Command::INVALID],
 			'non numeric cursor' => [['--after' => 'next'], \Symfony\Component\Console\Command\Command::INVALID],
 			'integration filter with a session' => [['session' => str_repeat('a', 32), '--integration' => str_repeat('b', 32)], \Symfony\Component\Console\Command\Command::INVALID],

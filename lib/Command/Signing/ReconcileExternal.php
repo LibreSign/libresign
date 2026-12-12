@@ -37,10 +37,12 @@ final class ReconcileExternal extends Command {
 			->addOption('integration', null, InputOption::VALUE_REQUIRED, 'Filter unresolved submissions by integration ID')
 			->addOption('after', null, InputOption::VALUE_REQUIRED, 'List the next page using the printed cursor', '0')
 			->addOption('abandon', null, InputOption::VALUE_REQUIRED, 'Close the session at the inspected revision; never permits another submission')
+			->addOption('release-signer', null, InputOption::VALUE_REQUIRED, 'Let the signer of a closed submission start a new external signing, at the inspected revision')
 			->setHelp(
 				"Read-only unless --abandon=REVISION is supplied. First try normal signer recovery.\n"
 				. "Abandonment is irreversible: it does not establish whether the remote provider signed.\n"
-				. "The submission ledger, exclusive request slot and encrypted signing evidence are retained.\n"
+				. "The submission ledger is retained, and the signer keeps the request slot until --release-signer=REVISION is supplied.\n"
+				. "Releasing lets that signer submit again, so the provider may produce a second signature for the request.\n"
 				. 'An unpublished signed PDF left by the session is removed when it is unchanged and no document uses it,'
 				. ' and an unpublished update of a signed PDF is undone when the file still holds exactly that update;'
 				. ' run again with the new revision on a failed session to retry that removal.'
@@ -63,8 +65,8 @@ final class ReconcileExternal extends Command {
 		$id = $input->getArgument('session');
 		try {
 			if ($id === null) {
-				if ($input->getOption('abandon') !== null) {
-					$io->error('Select an individual session before abandonment.');
+				if ($input->getOption('abandon') !== null || $input->getOption('release-signer') !== null) {
+					$io->error('Select an individual session before abandonment or release.');
 					return self::INVALID;
 				}
 				$after = filter_var($input->getOption('after'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
@@ -83,6 +85,21 @@ final class ReconcileExternal extends Command {
 			if ($input->getOption('integration') !== null || $input->getOption('after') !== '0') {
 				$io->error('--integration and --after are only for listing sessions');
 				return self::INVALID;
+			}
+			$release = $input->getOption('release-signer');
+			if ($release !== null) {
+				if ($input->getOption('abandon') !== null) {
+					$io->error('--abandon and --release-signer are separate steps');
+					return self::INVALID;
+				}
+				$revision = filter_var($release, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+				if ($revision === false) {
+					$io->error('--release-signer requires the inspected positive revision');
+					return self::INVALID;
+				}
+				$this->sessions->releaseForOperator((string)$id, $revision);
+				$io->success('The signer can start a new external signing for this request.');
+				return self::SUCCESS;
 			}
 			$id = (string)$id;
 			$state = $this->sessions->inspectForOperator($id);

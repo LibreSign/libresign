@@ -249,11 +249,6 @@ final class SessionStore {
 		$attempt = $qb->select('operation_id', 'status')->from(self::ATTEMPT_TABLE)
 			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
 			->executeQuery()->fetchAssociative();
-		$qb = $this->db->getQueryBuilder();
-		$removed = $qb->select('id')->from(self::AUDIT_TABLE)
-			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
-			->andWhere($qb->expr()->eq('event', $qb->createNamedParameter(self::ARTIFACT_REMOVED)))
-			->setMaxResults(1)->executeQuery()->fetchOne();
 		return [
 			'id' => $id,
 			'signRequestId' => (int)$row['sign_request_id'],
@@ -263,7 +258,7 @@ final class SessionStore {
 			'operationId' => $attempt === false ? null : (string)$attempt['operation_id'],
 			'attemptStatus' => $attempt === false ? null : (string)$attempt['status'],
 			'artifact' => $this->storedArtifact($row),
-			'artifactRemoved' => $removed !== false,
+			'artifactRemoved' => $this->artifactRemovalRecorded($id),
 		];
 	}
 
@@ -355,6 +350,41 @@ final class SessionStore {
 				->executeStatement();
 			$this->audit($id, 'system:occ', 'operator_abandoned');
 		}, $this->db);
+	}
+
+	public function releaseForOperator(string $id, int $expectedRevision): void {
+		$row = $this->loadForOperator($id);
+		if ((int)$row['revision'] !== $expectedRevision) {
+			throw new ExternalSigningRevisionConflictException('Signing session changed concurrently');
+		}
+		if ($row['status'] !== SessionState::FAILED->value || $row['active_request_id'] === null
+			|| $this->attemptOperationId($id) === null) {
+			throw new \DomainException('Only a closed submission that still holds its signer can be released');
+		}
+		if ($this->storedArtifact($row) !== null && !$this->artifactRemovalRecorded($id)) {
+			throw new \DomainException('Remove the unpublished signed PDF before releasing the signer');
+		}
+		$this->atomic(function () use ($row, $id, $expectedRevision): void {
+			$this->assertRevisionAndBump($row, $expectedRevision, (string)$row['actor_id']);
+			$this->releaseUnusedPreparation($id);
+			$this->audit($id, 'system:occ', 'operator_released');
+		}, $this->db);
+	}
+
+	private function attemptOperationId(string $id): ?string {
+		$qb = $this->db->getQueryBuilder();
+		$operation = $qb->select('operation_id')->from(self::ATTEMPT_TABLE)
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
+			->executeQuery()->fetchOne();
+		return is_string($operation) ? $operation : null;
+	}
+
+	private function artifactRemovalRecorded(string $id): bool {
+		$qb = $this->db->getQueryBuilder();
+		return $qb->select('id')->from(self::AUDIT_TABLE)
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
+			->andWhere($qb->expr()->eq('event', $qb->createNamedParameter(self::ARTIFACT_REMOVED)))
+			->setMaxResults(1)->executeQuery()->fetchOne() !== false;
 	}
 
 	/** @return array<string, mixed> */
