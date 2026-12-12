@@ -39,9 +39,9 @@ use OCP\IL10N;
  * comment audience to the rejection audience whenever the configuration is
  * built.
  */
-class SignatureRejectionPolicyValidator {
+readonly class SignatureRejectionPolicyValidator {
 	public function __construct(
-		private readonly ?IL10N $l10n = null,
+		private ?IL10N $l10n = null,
 	) {
 	}
 

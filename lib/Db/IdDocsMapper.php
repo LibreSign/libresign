@@ -400,9 +400,7 @@ class IdDocsMapper extends QBMapper {
 			filter: $filter,
 			count: true,
 		);
-
-		$pagination = new Pagination($qb, $this->urlGenerator, $countQb);
-		return $pagination;
+		return new Pagination($qb, $this->urlGenerator, $countQb);
 	}
 
 	private function formatListRow(array $row, string $url): array {

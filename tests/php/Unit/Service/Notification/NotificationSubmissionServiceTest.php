@@ -86,7 +86,7 @@ final class NotificationSubmissionServiceTest extends TestCase {
 		$publisher = $this->createMock(NativeWebhookEventPublisher::class);
 		$publisher->expects($this->once())->method('notificationOutcome')->with(9);
 		$service = $this->service($deliveries, $attempts, $publisher, $db);
-		$this->expectException(get_class($failure));
+		$this->expectException($failure::class);
 		$service->submit($delivery, $this->message(), $channel);
 	}
 

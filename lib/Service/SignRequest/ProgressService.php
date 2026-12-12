@@ -563,9 +563,7 @@ class ProgressService {
 		$statusCode = $this->getSignRequestStatusCode($file, $effectiveSignRequest);
 		$errorUuid = $childSignRequest?->getUuid() ?? $defaultSignRequest->getUuid();
 		$error = $this->getFileError($errorUuid, $file->getId());
-		if ($error === null) {
-			$error = $this->findFileErrorAcrossSignRequests($file->getId());
-		}
+		$error ??= $this->findFileErrorAcrossSignRequests($file->getId());
 
 		$mapped = [
 			'id' => $file->getId(),

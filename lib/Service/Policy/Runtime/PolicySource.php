@@ -1103,7 +1103,7 @@ class PolicySource implements IPolicySource {
 		$delegatedFromSystemCreatedSeed = isset($policyConfig['delegatedFromSystemCreatedSeed'])
 			&& (bool)$policyConfig['delegatedFromSystemCreatedSeed'];
 
-		$layer = (new PolicyLayer())
+		return (new PolicyLayer())
 			->setScope('group')
 			->setValue($policyConfig['defaultValue'] ?? null)
 			->setAllowChildOverride((bool)($policyConfig['allowChildOverride'] ?? false))
@@ -1111,8 +1111,6 @@ class PolicySource implements IPolicySource {
 			->setAllowedValues(is_array($policyConfig['allowedValues'] ?? null) ? $policyConfig['allowedValues'] : [])
 			->setCreatedBySystemAdmin($createdBySystemAdmin)
 			->setDelegatedFromSystemCreatedSeed($delegatedFromSystemCreatedSeed);
-
-		return $layer;
 	}
 
 	private function resolveCreatedBySystemAdmin(array $policyConfig): bool {

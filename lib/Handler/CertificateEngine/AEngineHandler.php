@@ -131,8 +131,7 @@ abstract class AEngineHandler implements IEngineHandler {
 		}
 		$certContent = $this->opensslPkcs12Read($certificate, $currentPrivateKey);
 		$this->setPassword($newPrivateKey);
-		$certContent = self::exportToPkcs12($certContent['cert'], $certContent['pkey']);
-		return $certContent;
+		return self::exportToPkcs12($certContent['cert'], $certContent['pkey']);
 	}
 
 	#[\Override]
@@ -449,8 +448,7 @@ abstract class AEngineHandler implements IEngineHandler {
 		$reflection = new \ReflectionClass($node);
 		$reflectionProperty = $reflection->getProperty('folder');
 		$folder = $reflectionProperty->getValue($node);
-		$path = $folder->getInternalPath();
-		return $path;
+		return $folder->getInternalPath();
 	}
 
 	#[\Override]
@@ -473,8 +471,7 @@ abstract class AEngineHandler implements IEngineHandler {
 	public function getName(): string {
 		$reflect = new ReflectionClass($this);
 		$className = $reflect->getShortName();
-		$name = strtolower(substr($className, 0, -7));
-		return $name;
+		return strtolower(substr($className, 0, -7));
 	}
 
 	protected function getNames(): array {

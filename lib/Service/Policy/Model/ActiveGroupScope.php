@@ -8,9 +8,9 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Policy\Model;
 
-final class ActiveGroupScope {
+final readonly class ActiveGroupScope {
 	public function __construct(
-		public readonly string $groupId,
+		public string $groupId,
 	) {
 	}
 }

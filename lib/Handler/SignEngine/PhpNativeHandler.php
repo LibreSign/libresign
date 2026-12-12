@@ -244,8 +244,7 @@ class PhpNativeHandler extends Pkcs12Handler {
 	 */
 	private function getTsaSettings(): array {
 		$resolved = $this->policyService->resolve(TsaPolicy::KEY)->getEffectiveValue();
-		$settings = TsaPolicyValue::decode($resolved);
-		return $settings;
+		return TsaPolicyValue::decode($resolved);
 	}
 
 	private function resolveCertificationLevel(string $pdfContent): ?CertificationLevel {

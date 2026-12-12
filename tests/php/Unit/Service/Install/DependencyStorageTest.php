@@ -86,7 +86,7 @@ final class InMemoryDependencyFolder implements ISimpleFolder {
 
 	public function getOrCreateFolder(string $path, int $maxRetries = 5): ISimpleFolder {
 		$folder = $this;
-		foreach (array_filter(explode('/', $path), 'strlen') as $part) {
+		foreach (array_filter(explode('/', $path), strlen(...)) as $part) {
 			try {
 				$folder = $folder->getFolder($part);
 			} catch (NotFoundException) {

@@ -30,7 +30,7 @@ final class FooterPolicyValue {
 		$defaults = self::defaults($defaultTemplate);
 
 		if (is_array($rawValue)) {
-			$normalized = [
+			return [
 				'enabled' => self::toBool($rawValue['enabled'] ?? $rawValue['addFooter'] ?? $defaults['enabled']),
 				'writeQrcodeOnFooter' => self::toBool($rawValue['writeQrcodeOnFooter'] ?? $rawValue['write_qrcode_on_footer'] ?? $defaults['writeQrcodeOnFooter']),
 				'validationSite' => self::toString($rawValue['validationSite'] ?? $rawValue['validation_site'] ?? $defaults['validationSite']),
@@ -40,8 +40,6 @@ final class FooterPolicyValue {
 				'previewHeight' => self::toInt($rawValue['previewHeight'] ?? $rawValue['preview_height'] ?? null, $defaults['previewHeight']),
 				'previewZoom' => self::toInt($rawValue['previewZoom'] ?? $rawValue['preview_zoom'] ?? null, $defaults['previewZoom']),
 			];
-
-			return $normalized;
 		}
 
 		if (is_bool($rawValue) || is_int($rawValue)) {

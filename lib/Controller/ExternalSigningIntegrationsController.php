@@ -352,9 +352,7 @@ final class ExternalSigningIntegrationsController extends AEnvironmentAwareOCSCo
 			return new DataResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
 		} catch (\InvalidArgumentException) {
 			return new DataResponse(['error' => 'Invalid integration request'], Http::STATUS_BAD_REQUEST);
-		} catch (\DomainException) {
-			return new DataResponse(['error' => 'Integration conflict'], Http::STATUS_CONFLICT);
-		} catch (ExternalIntegrationConflictException) {
+		} catch (\DomainException|ExternalIntegrationConflictException) {
 			return new DataResponse(['error' => 'Integration conflict'], Http::STATUS_CONFLICT);
 		} catch (\Throwable $exception) {
 			$this->logger->error('External signing integration request failed', ['exception' => $exception]);

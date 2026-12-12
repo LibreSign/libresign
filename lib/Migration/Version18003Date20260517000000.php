@@ -280,7 +280,7 @@ class Version18003Date20260517000000 extends SimpleMigrationStep {
 		}
 
 		return array_values(array_filter(
-			array_map('strval', $value),
+			array_map(strval(...), $value),
 			static fn (string $group): bool => $group !== '',
 		));
 	}

@@ -371,13 +371,11 @@ class Pkcs12Handler extends SignEngineHandler {
 			$leaf['certificate_validation'] = $validation['certificateValidation'];
 		}
 
-		if (!isset($leaf['certificate_validation'])) {
-			$leaf['certificate_validation'] = [
-				'id' => 3,
-				// TRANSLATORS Status label on LibreSign signature validation when the signer certificate's issuing CA is not in the trusted store.
-				'label' => $this->l10n->t('Certificate issuer is unknown.'),
-			];
-		}
+		$leaf['certificate_validation'] ??= [
+			'id' => 3,
+			// TRANSLATORS Status label on LibreSign signature validation when the signer certificate's issuing CA is not in the trusted store.
+			'label' => $this->l10n->t('Certificate issuer is unknown.'),
+		];
 
 		return $result;
 	}

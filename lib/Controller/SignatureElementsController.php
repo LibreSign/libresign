@@ -275,10 +275,9 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 		} catch (DoesNotExistException) {
 			return new DataResponse([], Http::STATUS_NOT_FOUND);
 		}
-		$response = new FileDisplayResponse($preview, Http::STATUS_OK, [
+		return new FileDisplayResponse($preview, Http::STATUS_OK, [
 			'Content-Type' => $preview->getMimeType(),
 		]);
-		return $response;
 	}
 
 	/**

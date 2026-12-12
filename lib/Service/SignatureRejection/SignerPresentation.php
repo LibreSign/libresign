@@ -16,15 +16,15 @@ use OCA\Libresign\Enum\SignerDisplayStatus;
  * response and never stored: the real status is null when the viewer may
  * not know it.
  */
-final class SignerPresentation {
+final readonly class SignerPresentation {
 	/**
 	 * @param array{rejectedAt: string, comment?: string, commentPrivate?: bool}|null $rejection
 	 */
 	public function __construct(
-		public readonly SignerDisplayStatus $displayStatus,
-		public readonly ?int $status,
-		public readonly string $statusText,
-		public readonly ?array $rejection,
+		public SignerDisplayStatus $displayStatus,
+		public ?int $status,
+		public string $statusText,
+		public ?array $rejection,
 	) {
 	}
 
