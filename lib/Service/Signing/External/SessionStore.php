@@ -432,6 +432,23 @@ final class SessionStore {
 	}
 
 	/** @return array<string, int|string> */
+	public function discardOutdatedPreparation(string $id, int $signRequestId, string $actorId, string $documentRevision): array {
+		$this->getForSignRequest($id, $signRequestId, $actorId);
+		$this->atomic(function () use ($id, $actorId, $documentRevision): void {
+			$this->lockSessionRow($id, $actorId);
+			$row = $this->load($id, $actorId);
+			if (!in_array($row['status'], ['preparing', 'interaction_required', 'authorization_pending', 'ready_to_sign'], true)) {
+				throw new ExternalSigningRevisionConflictException('Signing session was already submitted or closed');
+			}
+			if ($row['document_revision'] === $documentRevision) {
+				throw new \DomainException('Signing preparation still matches the document');
+			}
+			$this->releaseInactive($row, $actorId);
+		}, $this->db);
+		return $this->get($id, $actorId);
+	}
+
+	/** @return array<string, int|string> */
 	public function getForSignRequest(string $sessionId, int $signRequestId, string $actorId): array {
 		$this->assertFeatureEnabled();
 		$this->validateSignerContext($signRequestId, $actorId);

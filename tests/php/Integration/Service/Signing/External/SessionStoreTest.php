@@ -1171,6 +1171,37 @@ PHP);
 		return $state === SessionState::COMPLETING ? $this->reserve($row) : $row;
 	}
 
+	public function testAnOutdatedPreparationIsClosedAndReleasesTheSigner(): void {
+		$ready = $this->advance($this->create(), SessionState::READY_TO_SIGN);
+
+		$closed = $this->sessions->discardOutdatedPreparation((string)$ready['id'], 12345, 'synthetic-user', 'file-123-etag-789');
+		$next = $this->sessions->create('synthetic-user', 12345, 'synthetic-next-attempt', $this->integration(), 'synthetic-credential',
+			$this->certificate, 'file-123-etag-789', 'synthetic-source-pdf', $this->prepared('synthetic-source-pdf'), new \DateTimeImmutable('+1 hour'));
+		$this->createdSessions[] = $next['id'];
+
+		self::assertSame(SessionState::EXPIRED->value, $closed['status']);
+		self::assertSame(SessionState::PREPARING->value, $next['status']);
+	}
+
+	public function testAPreparationThatStillMatchesTheDocumentIsNotDiscarded(): void {
+		$ready = $this->advance($this->create(), SessionState::READY_TO_SIGN);
+
+		$this->expectException(\DomainException::class);
+		$this->sessions->discardOutdatedPreparation((string)$ready['id'], 12345, 'synthetic-user', 'file-123-etag-456');
+	}
+
+	public function testASubmittedSessionIsNeverDiscardedAsAnOutdatedPreparation(): void {
+		$pending = $this->claim($this->advance($this->create(), SessionState::READY_TO_SIGN));
+
+		try {
+			$this->sessions->discardOutdatedPreparation((string)$pending['id'], 12345, 'synthetic-user', 'file-123-etag-789');
+			self::fail('A submitted session was discarded');
+		} catch (ExternalSigningRevisionConflictException) {
+		}
+
+		self::assertSame(SessionState::SIGNING_PENDING->value, $this->sessions->get((string)$pending['id'], 'synthetic-user')['status']);
+	}
+
 	#[DataProvider('abandonableStates')]
 	public function testOperatorCannotAbandonASubmittedSessionBeforeItExpires(SessionState $state): void {
 		$row = $this->submittedSession($state);

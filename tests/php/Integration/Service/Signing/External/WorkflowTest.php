@@ -171,6 +171,50 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertSame(1, $this->providers->signer->calls);
 	}
 
+	public function testAPreparationForADocumentThatChangedIsClosedAndTheSignerCanStartAgain(): void {
+		$workflow = $this->workflow();
+		$stale = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'before-the-document-changed');
+		$file = Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId());
+		$node = Server::get(IRootFolder::class)->getUserFolder((string)$file->getUserId())->getFirstNodeById((int)$file->getNodeId());
+		self::assertInstanceOf(File::class, $node);
+		$node->putContent($node->getContent() . "\n");
+
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$stale['id']);
+		$fresh = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'after-the-document-changed');
+
+		self::assertSame(SessionState::EXPIRED->value, $result['session']['status']);
+		self::assertNull($result['publication']);
+		self::assertSame(0, $this->providers->signer->calls);
+		self::assertSame(SessionState::PREPARING->value, $fresh['status']);
+	}
+
+	public function testASignerWhoCannotSignAnymoreCannotCloseAnOutdatedPreparation(): void {
+		$userSession = Server::get(IUserSession::class);
+		$accountSigner = $this->account('workflow-account-signer');
+		$accountSigner->setSystemEMailAddress('two-factor-guest@example.org');
+		$userSession->setUser($accountSigner);
+		$this->signRequest = $this->emailAndAccountSignRequest('two-factor-guest@example.org', self::SIGNING_CODE, 'workflow-account-signer');
+		$this->signRequestIds[] = $this->signRequest->getId();
+		$prepared = $this->workflow()->start($this->signRequest->getUuid(), 'emailToken', 'two-factor-guest@example.org', self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'outdated-but-unauthorized');
+		$userSession->setUser(null);
+		$file = Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId());
+		$node = Server::get(IRootFolder::class)->getUserFolder((string)$file->getUserId())->getFirstNodeById((int)$file->getNodeId());
+		self::assertInstanceOf(File::class, $node);
+		$node->putContent($node->getContent() . "\n");
+
+		try {
+			$this->workflow()->continue($this->signRequest->getUuid(), 'emailToken', 'two-factor-guest@example.org', self::SIGNING_CODE, (string)$prepared['id']);
+			self::fail('The signer was not denied');
+		} catch (ExternalSigningAccessDeniedException) {
+		}
+
+		$session = Server::get(SessionStore::class)->get((string)$prepared['id'], 'sign-request:' . $this->signRequest->getId());
+		self::assertSame(SessionState::PREPARING->value, $session['status']);
+	}
+
 	public function testAProviderThatConfirmsNothingWasSentLetsTheSignerStartAgain(): void {
 		$this->providers->signer->failure = new ExternalSigningNotSubmittedException('refused before sending');
 		$workflow = $this->workflow();

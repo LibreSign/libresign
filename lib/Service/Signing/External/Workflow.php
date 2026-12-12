@@ -115,6 +115,13 @@ final class Workflow {
 			return ['session' => $session, 'publication' => null];
 		}
 		$source = $this->documents->get($actor->file);
+		if ($unsubmitted && $session['documentRevision'] !== $source->revision) {
+			$this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
+			return [
+				'session' => $this->sessions->discardOutdatedPreparation($sessionId, $signRequestId, $actor->actorId, $source->revision),
+				'publication' => null,
+			];
+		}
 		if ($unsubmitted) {
 			if ($integration->revision !== (int)$session['integrationRevision']) {
 				throw new \DomainException('External signing integration changed during signing');
