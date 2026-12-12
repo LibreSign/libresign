@@ -10,6 +10,7 @@ namespace OCA\Libresign\Service\Signing\External;
 
 use OCA\Libresign\Exception\ExternalIntegrationConflictException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
+use OCA\Libresign\Exception\ExternalSigningStorageLimitException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signature\PreparedExternalOperation;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
@@ -27,6 +28,7 @@ final class SessionStore {
 	private const ATTEMPT_TABLE = 'libresign_ext_sign_attempt';
 	private const ARTIFACT_REMOVED = 'publication_artifact_removed';
 	public const MAX_LIFETIME_SECONDS = 3600;
+	private const STATEMENT_OVERHEAD_BYTES = 64 * 1024;
 	private const METADATA_COLUMNS = [
 		'id', 'public_id', 'attempt_key', 'signer_slot', 'actor_id', 'sign_request_id', 'active_request_id',
 		'signing_profile', 'integration_id', 'integration_revision', 'credential_id', 'certificate_sha256',
@@ -39,6 +41,7 @@ final class SessionStore {
 		private ICrypto $crypto,
 		private ExperimentalFeaturesService $features,
 		private ExternalIntegrationStore $integrations,
+		private DatabasePacketLimit $packetLimit,
 	) {
 	}
 
@@ -71,6 +74,7 @@ final class SessionStore {
 		}
 		$certificateHash = $this->certificateFingerprint($certificatePem);
 		$encrypted = $this->protect(PreparedStateCodec::encode($prepared, $certificatePem));
+		$this->assertFitsDatabasePacket($encrypted);
 		$id = bin2hex(random_bytes(16));
 		$attemptKey = hash('sha256', $signRequestId . ':' . strlen($actorId) . ':' . $actorId . ':' . $attemptId);
 		$slot = self::signerSlot($signRequestId, $actorId);
@@ -140,6 +144,14 @@ final class SessionStore {
 			throw $exception;
 		}
 		return $this->get($id, $actorId);
+	}
+
+	private function assertFitsDatabasePacket(string $encrypted): void {
+		$limit = $this->packetLimit->bytes();
+		$required = strlen($encrypted) + self::STATEMENT_OVERHEAD_BYTES;
+		if ($limit !== null && $required > $limit) {
+			throw new ExternalSigningStorageLimitException($required, $limit);
+		}
 	}
 
 	/** @param array<string, mixed> $row */

@@ -28,6 +28,7 @@ use OCA\Libresign\Service\IdDoc\IdDocApprovalGuard;
 use OCA\Libresign\Service\SequentialSigningService;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
+use OCA\Libresign\Service\Signing\External\DatabasePacketLimit;
 use OCA\Libresign\Service\Signing\External\DocumentRevision;
 use OCA\Libresign\Service\Signing\External\DocumentSource;
 use OCA\Libresign\Service\Signing\External\ImmutableArtifactStore;
@@ -96,7 +97,7 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		$this->integrations = Server::get(ExternalIntegrationStore::class);
 		$features = $this->createMock(ExperimentalFeaturesService::class);
 		$features->method('isEnabled')->willReturnCallback(fn (): bool => $this->enabled);
-		$this->sessions = new SessionStore($this->db, Server::get(ICrypto::class), $features, $this->integrations);
+		$this->sessions = new SessionStore($this->db, Server::get(ICrypto::class), $features, $this->integrations, new DatabasePacketLimit($this->db));
 		$l10n = Server::get(IFactory::class)->get('libresign');
 		$this->signatureValidation = new PdfSignatureValidationService(
 			$this->getMockAppConfigWithReset(), $l10n, Server::get(LoggerInterface::class));

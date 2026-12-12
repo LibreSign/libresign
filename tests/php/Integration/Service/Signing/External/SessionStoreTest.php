@@ -11,6 +11,7 @@ namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signature\PreparedExternalOperation;
+use OCA\Libresign\Service\Signing\External\DatabasePacketLimit;
 use OCA\Libresign\Service\Signing\External\PreparedStateCodec;
 use OCA\Libresign\Service\Signing\External\PublicationArtifact;
 use OCA\Libresign\Service\Signing\External\SessionState;
@@ -57,6 +58,7 @@ final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 			Server::get(ICrypto::class),
 			$features,
 			$this->integrations,
+			new DatabasePacketLimit($this->db),
 		);
 		$key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
 		self::assertNotFalse($key);
@@ -192,6 +194,7 @@ final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 			$this->db, Server::get(ICrypto::class),
 			new ExperimentalFeaturesService($this->createEnabledAppConfig()),
 			$this->integrations,
+			new DatabasePacketLimit($this->db),
 		);
 		$restored = $second->resume((string)$row['id'], 'synthetic-user', 'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
 		$this->assertSame($this->prepared('synthetic-source-pdf')->upstream->state, $restored->upstream->state);
@@ -229,6 +232,7 @@ $store = new \OCA\Libresign\Service\Signing\External\SessionStore(
 	\OCP\Server::get(\OCP\Security\ICrypto::class),
 	$gate,
 	\OCP\Server::get(\OCA\Libresign\Service\Signing\ExternalIntegrationStore::class),
+	new \OCA\Libresign\Service\Signing\External\DatabasePacketLimit(\OCP\Server::get(\OCP\IDBConnection::class)),
 );
 $prepared = $store->resume($argv[2], 'synthetic-user', 'file-123-etag-456', 'synthetic-source-pdf', file_get_contents($argv[3]));
 echo hash('sha256', $prepared->upstream->state);
@@ -268,6 +272,7 @@ $store = new \OCA\Libresign\Service\Signing\External\SessionStore(
 	\OCP\Server::get(\OCP\Security\ICrypto::class),
 	$gate,
 	\OCP\Server::get(\OCA\Libresign\Service\Signing\ExternalIntegrationStore::class),
+	new \OCA\Libresign\Service\Signing\External\DatabasePacketLimit(\OCP\Server::get(\OCP\IDBConnection::class)),
 );
 $id = $argv[2];
 $current = $store->get($id, 'synthetic-user');
@@ -487,6 +492,7 @@ $store = new \OCA\Libresign\Service\Signing\External\SessionStore(
 	\OCP\Server::get(\OCP\Security\ICrypto::class),
 	$gate,
 	\OCP\Server::get(\OCA\Libresign\Service\Signing\ExternalIntegrationStore::class),
+	new \OCA\Libresign\Service\Signing\External\DatabasePacketLimit(\OCP\Server::get(\OCP\IDBConnection::class)),
 );
 $integrations = \OCP\Server::get(\OCA\Libresign\Service\Signing\ExternalIntegrationStore::class);
 $integration = $integrations->get($argv[2]);
@@ -781,6 +787,7 @@ PHP);
 			$this->db, Server::get(ICrypto::class),
 			new ExperimentalFeaturesService($this->createEnabledAppConfig()),
 			$this->integrations,
+			new DatabasePacketLimit($this->db),
 		);
 		self::assertSame('uncertain', $second->findForSignRequest(12345, 'synthetic-user')['status']);
 		self::assertSame($row['id'], $second->getForSignRequest((string)$row['id'], 12345, 'synthetic-user')['id']);
@@ -1858,7 +1865,7 @@ PHP);
 		});
 		$features = $this->createMock(ExperimentalFeaturesService::class);
 		$features->method('isEnabled')->willReturn(true);
-		return new SessionStore($connection, Server::get(ICrypto::class), $features, $this->integrations);
+		return new SessionStore($connection, Server::get(ICrypto::class), $features, $this->integrations, new DatabasePacketLimit($this->db));
 	}
 
 	/** @return array<string, int|string> */

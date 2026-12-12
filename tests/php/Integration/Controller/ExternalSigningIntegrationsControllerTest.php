@@ -11,6 +11,7 @@ namespace OCA\Libresign\Tests\Integration\Controller;
 use OCA\Libresign\Controller\ExternalSigningIntegrationsController;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signature\PreparedExternalOperation;
+use OCA\Libresign\Service\Signing\External\DatabasePacketLimit;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\ExternalIntegrationAdministration;
@@ -219,7 +220,7 @@ final class ExternalSigningIntegrationsControllerTest extends \OCA\Libresign\Tes
 	}
 
 	private function startSubmittedSession(string $integrationId, SessionState $state): string {
-		$sessions = new SessionStore($this->db, Server::get(ICrypto::class), $this->features, Server::get(ExternalIntegrationStore::class));
+		$sessions = new SessionStore($this->db, Server::get(ICrypto::class), $this->features, Server::get(ExternalIntegrationStore::class), new DatabasePacketLimit($this->db));
 		$certificate = $this->syntheticCertificate();
 		$pdf = 'synthetic-source-pdf';
 		$prepared = new PreparedExternalOperation(

@@ -11,13 +11,17 @@ namespace OCA\Libresign\Tests\Integration\Controller;
 use OCA\Libresign\Controller\ExternalSigningWorkflowController;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
+use OCA\Libresign\Service\Signing\External\DatabasePacketLimit;
 use OCA\Libresign\Service\Signing\External\PreparedStateCodec;
+use OCA\Libresign\Service\Signing\External\SessionStore;
+use OCA\Libresign\Service\Signing\External\SigningOperation;
 use OCA\Libresign\Tests\Integration\AppDataTestCase;
 use OCA\Libresign\Tests\Integration\Service\Signing\External\ExternalSigningScenario;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\RemoteSigningOutcomeUnknownException;
 use OCP\AppFramework\Http;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
+use OCP\IDBConnection;
 use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserSession;
@@ -132,6 +136,39 @@ final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
 		self::assertSame(['error' => 'external_signing_preparation_too_large'], $response->getData());
 	}
 
+	public function testAPreparationTheDatabaseCannotStoreIsABadRequestThatTellsTheAdministratorWhy(): void {
+		$file = Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId());
+		$node = Server::get(IRootFolder::class)->getUserFolder((string)$file->getUserId())->getFirstNodeById((int)$file->getNodeId());
+		self::assertInstanceOf(File::class, $node);
+		$node->putContent($node->getContent() . str_repeat("\n", 1024 * 1024));
+		$this->overwriteService(DatabasePacketLimit::class, new class(Server::get(IDBConnection::class)) extends DatabasePacketLimit {
+			#[\Override]
+			public function bytes(): ?int {
+				return 1024 * 1024;
+			}
+		});
+		$appContainer = \OC::$server->getRegisteredAppContainer('libresign');
+		$this->overwriteService(SessionStore::class, $appContainer->resolve(SessionStore::class));
+		$this->overwriteService(SigningOperation::class, $appContainer->resolve(SigningOperation::class));
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())->method('warning')
+			->with($this->stringContains('max_allowed_packet'), $this->callback(
+				static fn (array $context): bool => $context['limitBytes'] === 1024 * 1024 && $context['requiredBytes'] > 2 * 1024 * 1024,
+			));
+
+		try {
+			$response = $this->controller(logger: $logger)->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+				$this->integration->id, 'signing-credential', 'api-packet');
+		} finally {
+			$this->restoreService(SigningOperation::class);
+			$this->restoreService(SessionStore::class);
+			$this->restoreService(DatabasePacketLimit::class);
+		}
+
+		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		self::assertSame(['error' => 'external_signing_preparation_too_large'], $response->getData());
+	}
+
 	public function testTheApiDoesNotExistWhileExperimentalFeaturesAreOff(): void {
 		$response = $this->controller(experimental: false)
 			->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE);
@@ -140,7 +177,7 @@ final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
 		self::assertSame(0, $this->providers->discovery->calls);
 	}
 
-	private function controller(string $query = '', ?IUser $user = null, bool $csrf = true, bool $experimental = true): ExternalSigningWorkflowController {
+	private function controller(string $query = '', ?IUser $user = null, bool $csrf = true, bool $experimental = true, ?LoggerInterface $logger = null): ExternalSigningWorkflowController {
 		$request = $this->createMock(IRequest::class);
 		$request->method('getRequestUri')->willReturn('/ocs/v2.php/apps/libresign/api/v1/signing/external/request' . ($query === '' ? '' : '?' . $query));
 		$request->method('passesCSRFCheck')->willReturn($csrf);
@@ -148,6 +185,6 @@ final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
 		$session->method('getUser')->willReturn($user);
 		$features = $this->createMock(ExperimentalFeaturesService::class);
 		$features->method('isEnabled')->willReturn($experimental);
-		return new ExternalSigningWorkflowController($request, $session, $features, $this->workflow(), Server::get(LoggerInterface::class));
+		return new ExternalSigningWorkflowController($request, $session, $features, $this->workflow(), $logger ?? Server::get(LoggerInterface::class));
 	}
 }

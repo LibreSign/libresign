@@ -17,6 +17,7 @@ use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
 use OCA\Libresign\Service\Signing\External\ContextFactory;
+use OCA\Libresign\Service\Signing\External\DatabasePacketLimit;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\External\SigningOperation;
@@ -60,7 +61,7 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		$this->integrations = Server::get(ExternalIntegrationStore::class);
 		$features = $this->createMock(ExperimentalFeaturesService::class);
 		$features->method('isEnabled')->willReturn(true);
-		$this->sessions = new SessionStore($this->db, Server::get(ICrypto::class), $features, $this->integrations);
+		$this->sessions = new SessionStore($this->db, Server::get(ICrypto::class), $features, $this->integrations, new DatabasePacketLimit($this->db));
 		$l10n = Server::get(IFactory::class)->get('libresign');
 		$this->pdfSigning = new ExternalPdfSigningService(
 			new PdfSignatureValidationService($this->getMockAppConfigWithReset(), $l10n, Server::get(LoggerInterface::class)),
