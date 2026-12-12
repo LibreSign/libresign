@@ -1029,6 +1029,48 @@ namespace OCA\Libresign;
  *     },
  *     version: string,
  * }
+ *
+ * @psalm-type LibresignExternalSigningSession = array{
+ *     id: string,
+ *     status: string,
+ *     revision: int,
+ *     integrationId: string,
+ *     credentialId: string,
+ *     certificateSha256: string,
+ *     expiresAt: string,
+ * }
+ * @psalm-type LibresignExternalSigningIntegrationOption = array{
+ *     id: string,
+ *     name: string,
+ *     driverId: string,
+ * }
+ * @psalm-type LibresignExternalSigningCredential = array{
+ *     id: string,
+ *     certificateSha256: string,
+ *     subject: string,
+ *     keyType: 'rsa'|'ec',
+ *     validTo: string,
+ * }
+ * @psalm-type LibresignExternalSigningAvailabilityResponse = array{
+ *     integrations: list<LibresignExternalSigningIntegrationOption>,
+ *     credentials: list<LibresignExternalSigningCredential>,
+ * }
+ * @psalm-type LibresignExternalSigningStartResponse = array{
+ *     session: LibresignExternalSigningSession,
+ * }
+ * @psalm-type LibresignExternalSigningStatusResponse = array{
+ *     session: null|LibresignExternalSigningSession,
+ * }
+ * @psalm-type LibresignExternalSigningPublication = array{
+ *     status: string,
+ *     sessionId: string,
+ *     signedNodeId: int,
+ *     signedHash: string,
+ * }
+ * @psalm-type LibresignExternalSigningContinueResponse = array{
+ *     session: LibresignExternalSigningSession,
+ *     publication: null|LibresignExternalSigningPublication,
+ * }
  */
 class ResponseDefinitions {
 }
