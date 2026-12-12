@@ -13,8 +13,10 @@ be fixed in LibreSign without a local workaround, which the epic (#9087) forbids
 `tests/sdk-generation/README.md` and the checks named per item.
 
 Toolchain: `nextcloud/openapi-extractor` 1.9.1 (pinned in
-`vendor-bin/openapi-extractor/composer.lock`), OpenAPI Generator 7.27.0
-`typescript-axios`, `useSingleRequestParameter=true`.
+`vendor-bin/openapi-extractor/composer.lock`), OpenAPI Generator 7.29.0-SNAPSHOT
+from the LibreSign fork (`ghcr.io/libresign/openapi-generator-cli`, upstream plus
+#25744) `typescript-axios`, `useSingleRequestParameter=true`,
+`generateAnyOfAsUnion=true`.
 
 ## nextcloud/openapi-extractor
 
@@ -43,7 +45,11 @@ single and repeated files (not yet testable, see G5).
 As #9494 showed, the extractor emitted `oneOf` for the policy value once its
 scalar branches became disjoint. Unions that include objects or arrays (the policy-override one pairs a value with
 an array of values) are still emitted as `anyOf`,
-and OpenAPI Generator mishandles them (G1). Affected schemas, 13 in total:
+and stock OpenAPI Generator mishandles them (G1; the fork's
+`generateAnyOfAsUnion` generates unions). The spec now has 31 `anyOf` keywords:
+the 13 below, two `UserElements*` item schemas
+(`UserElement | SessionElement`) and 16 more implicit 401/403 envelopes of the
+external-signing admin endpoints (same shape as the footer-template case):
 
 - `FileListResponse.data[]` items: `FileSummary | DetailedFile`;
 - `FileRuntimeMetadata`: `ValidateMetadata | array<string, DynamicMetadataValue>`;
@@ -81,15 +87,15 @@ and OpenAPI Generator mishandles them (G1). Affected schemas, 13 in total:
   controller refine it), not to let an explicit declaration replace the implicit
   one: the implicit response models what the framework sends (not verified here,
   Nextcloud's security middleware was not read), so both bodies are plausible and
-  `anyOf` is correct. The generator then produces `data: any`, a faithful
-  reading of `X | {}`.
+  `anyOf` is correct. The generator then produces a union with an untyped
+  branch (`data: unknown` with `any=unknown`), a faithful reading of `X | {}`.
 
 For the object unions, `anyOf` is semantically correct: without
 `additionalProperties: false` an object carrying every key of two alternatives
 matches both (a detailed file can match both `FileSummary` and `DetailedFile`),
 so `oneOf` would be wrong. The defect is the generator's merge (G1), not the
-extractor's choice. Evidence: `npm run test:anyof` (`union-defects.ts`) and
-`npm run test:normalized`, which renames the 13 keywords in a disposable copy
+extractor's choice. Evidence: `npm run test:anyof` (`anyof-unions.ts`) and
+`npm run test:normalized`, which renames the 31 keywords in a disposable copy
 and passes.
 
 ### E3. `mixed` maps to `{ type: object }`
@@ -130,26 +136,23 @@ functions). Consider whether the extractor can mark OCS operations through a
 reusable component or security-like default so SDK generators can inject it
 once.
 
-## OpenAPI Generator (`typescript-axios` 7.27.0)
+## OpenAPI Generator (`typescript-axios`, LibreSign fork of 7.29.0-SNAPSHOT)
 
 ### G1. `anyOf` of objects becomes one merged interface
 
-The generated interface merges both alternatives and keeps required fields from
-one of them: `FileListResponseDataInner` requires `files`, `size` and
-`visibleElements` and narrows `nodeId` to `number`; `FileRuntimeMetadata` loses
-its dynamic branch; the `RequestPolicyOverridesValue` union becomes an empty
-interface; the nine 422 bodies such as `NotifySigners422ResponseOcsData` require
-`action` and `errors`, and the footer-template 403 envelope body becomes `data: any`. Upstream status: `OpenAPITools/openapi-generator#8894`
-("`anyOf` creates same interface as `allOf`", reported against 5.0.1) is open
-and matches the merged-interface cases (`FileListResponseDataInner` and the nine
-422 bodies). It does not describe the lost dynamic branch of
-`FileRuntimeMetadata`, the empty `RequestPolicyOverridesValue` or the
-envelope case, where the generator keeps `data: any`; those may need their own
-reports. The fix was not tracked here. The earlier evaluation recorded the former `EffectivePolicyValue` defect, a different `anyOf` case, in both 7.15.0 and 7.27.0; the object cases above were checked only with 7.27.0.
-A union of two arrays (`list<A>|list<B>` as `anyOf`) becomes an empty interface
-(tested on a disposable spec copy). `oneOf` produces correct unions, so the choice is: fix the generator, add a
-reviewed normalization step to the future SDK Generator, or pick another
-generator.
+Stock 7.27.0 merged the alternatives of an `anyOf` into one interface that kept
+required fields from one of them (`FileListResponseDataInner` required `files`,
+`size` and `visibleElements`; `FileRuntimeMetadata` lost its dynamic branch;
+`RequestPolicyOverridesValue` was an empty interface; the 422 bodies required
+`action` and `errors`). Upstream: `OpenAPITools/openapi-generator#8894` (open)
+describes the merge; `#25744` (open, not merged) adds the
+`generateAnyOfAsUnion` option for `typescript-axios`. `generate.sh` uses the
+fork image that carries #25744 with the option on, so the generated models are
+unions and `anyof-unions.ts` guards them. Until #25744 is merged and released
+the pinned image is a fork, not an upstream release. Without the option, or
+with another generator, the merge is back. A union of two arrays
+(`list<A>|list<B>` as `anyOf`) was an empty interface in 7.27.0 and was not
+re-tested with the fork.
 
 ### G2. Error responses are not part of method return types
 

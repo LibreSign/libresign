@@ -18,14 +18,12 @@ npm test --prefix tests/sdk-generation
 npm run test:anyof --prefix tests/sdk-generation
 ```
 
-`test:anyof` has two parts. `anyof-defect.ts` is a regression guard: the generated
-`EffectivePolicyValue` must accept objects with mixed property types and keep
-rejecting arrays and `undefined`. `union-defects.ts`
-**passes while known defects exist**: a `@ts-expect-error` marks a valid contract
-value that the generated model rejects, and a plain assignment marks an invalid
-value that it accepts. When a defect is fixed, compilation fails: TS2578 for an
-unused `@ts-expect-error`, TS2322 for an assignment that is now rejected. The
-report must then be reevaluated. `npm test` checks
+`test:anyof` has two parts, both regression guards. `anyof-defect.ts`: the
+generated `EffectivePolicyValue` must accept objects with mixed property types
+and keep rejecting arrays and `undefined`. `anyof-unions.ts`: the `anyOf`
+constructs generated as unions accept each valid branch and reject invalid
+values. A `@ts-expect-error` fails with TS2578 when the generated type widens
+again, a plain assignment with TS2322 when it narrows. `npm test` checks
 transport, generation cleanup, live-check error handling and real `@nextcloud/axios`
 injection under jsdom, and writes the generated operation inventory to
 `build/sdk-generation/inventory.md`.
@@ -33,8 +31,13 @@ Compare that inventory with the checked-in evaluation snapshot when changing the
 specification. This does not prove every operation's runtime serialization.
 
 The generator validates the full specification first and never uses
-`--skip-validate-spec`. Its Docker image digest pins OpenAPI Generator 7.27.0;
-`useSingleRequestParameter=true` is enabled. A `typescript-axios` SDK generated
+`--skip-validate-spec`. Its Docker image digest pins the LibreSign fork of
+OpenAPI Generator (`ghcr.io/libresign/openapi-generator-cli`, 7.29.0-SNAPSHOT,
+public, no credentials needed to pull). The fork is upstream plus
+OpenAPITools/openapi-generator#25744, which adds `generateAnyOfAsUnion`.
+`useSingleRequestParameter=true` and `generateAnyOfAsUnion=true` are enabled:
+an `anyOf` is generated as a TypeScript union instead of one interface merging
+its branches. A `typescript-axios` SDK generated
 from this contract also needs `--type-mappings any=unknown`: with the default
 `any`, an open object such as the one in `EffectivePolicyValue` also accepts
 arrays and functions. Consumers must narrow `unknown` properties before using
@@ -50,8 +53,10 @@ See [REPORT.md](REPORT.md) and [inventory.md](inventory.md) for results.
 
 ## Normalized-input experiment
 
-This separate experiment changes all 13 `anyOf` keywords to `oneOf` in a
-**disposable generator input**, never in the committed specification:
+This separate experiment changes all 31 `anyOf` keywords to `oneOf` in a
+**disposable generator input**, never in the committed specification. It was the
+workaround for the merged-interface defect and is no longer needed to get unions
+(see REPORT.md); it still generates and passes:
 
 ```sh
 node tests/sdk-generation/normalize-input.cjs
@@ -59,11 +64,9 @@ tests/sdk-generation/generate.sh build/sdk-generation/normalized/typescript buil
 npm run test:normalized --prefix tests/sdk-generation
 ```
 
-The positive/negative type checks pass, including the object unions that the
-unmodified output merges incorrectly. They also record that `null` is still
+The positive/negative type checks pass. They also record that `null` is still
 rejected by the standalone union; how `nullable` should work on a composed schema
-is itself unresolved (see UPSTREAM-NOTES.md E4). This is partial mitigation, not
-a Go.
+is itself unresolved (see UPSTREAM-NOTES.md E4).
 `oneOf` and `anyOf` are not equivalent validation contracts: overlapping object
 branches would violate `oneOf`. The transformed file must never replace the
 source contract.
