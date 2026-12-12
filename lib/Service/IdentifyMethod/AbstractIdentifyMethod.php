@@ -37,6 +37,7 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 	protected string $friendlyName;
 	protected ?IUser $user = null;
 	protected string $codeSentByUser = '';
+	private bool $hasCodeSentByUser = false;
 	protected array $settings = [];
 	protected bool $willNotify = true;
 	/**
@@ -80,6 +81,7 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 	#[\Override]
 	public function setCodeSentByUser(string $code): void {
 		$this->codeSentByUser = $code;
+		$this->hasCodeSentByUser = true;
 	}
 
 	#[\Override]
@@ -265,6 +267,18 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 		}
 	}
 
+	protected function throwIfSentCodeIsInvalid(): void {
+		if ($this->hasCodeSentByUser) {
+			$this->throwIfInvalidToken();
+		}
+	}
+
+	protected function throwIfNoCodeWasChecked(): void {
+		if (!$this->hasCodeSentByUser) {
+			$this->throwIfInvalidToken();
+		}
+	}
+
 	protected function throwIfInvalidToken(): void {
 		$code = $this->getEntity()->getCode();
 		if ($code === null || $code === '') {
@@ -290,7 +304,7 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 	}
 
 	protected function updateIdentifiedAt(): void {
-		if ($this->getEntity()->getCode() && !$this->getEntity()->getIdentifiedAtDate()) {
+		if (!$this->getEntity()->isIdentifiedOnceValidated()) {
 			return;
 		}
 		$this->getEntity()->setIdentifiedAtDate($this->identifyService->getTimeFactory()->getDateTime());

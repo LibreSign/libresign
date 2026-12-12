@@ -152,10 +152,26 @@ class SignerValidator {
 
 	public function validateCredentialsToInspect(SignRequest $signRequest, string $identifyMethodName, string $identifyValue, string $token): void {
 		$this->validateIfIdentifyMethodExists($identifyMethodName);
-		$identifyMethod = $this->resolveIdentifyMethod($signRequest, $identifyMethodName, $identifyValue);
-		$identifyMethod->setCodeSentByUser($token);
-		$identifyMethod->validateToInspect();
-		$this->runtimeRequirementValidator->validate($signRequest);
+		$boundFactor = $this->resolveIdentifyMethod($signRequest, $identifyMethodName, $identifyValue);
+		$boundFactor->setCodeSentByUser($token);
+		$boundFactor->validateToInspect();
+		$inspectedFactors = [$boundFactor->getEntity()];
+		foreach ($this->identifyMethodService->getIdentifyMethodsFromSignRequestId($signRequest->getId()) as $factors) {
+			foreach ($factors as $factor) {
+				if ($factor->getEntity()->getId() === $boundFactor->getEntity()->getId()) {
+					continue;
+				}
+				$factor->validateToInspect();
+				$inspectedFactors[] = $factor->getEntity();
+			}
+		}
+		$identifiedFactorIds = [];
+		foreach ($inspectedFactors as $inspectedFactor) {
+			if ($inspectedFactor->getId() !== null && $inspectedFactor->isIdentifiedOnceValidated()) {
+				$identifiedFactorIds[] = $inspectedFactor->getId();
+			}
+		}
+		$this->runtimeRequirementValidator->validate($signRequest, $identifiedFactorIds);
 	}
 
 	public function validateIfIdentifyMethodExists(string $identifyMethod): void {

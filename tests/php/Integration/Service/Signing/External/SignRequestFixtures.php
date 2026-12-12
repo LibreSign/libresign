@@ -113,12 +113,12 @@ trait SignRequestFixtures {
 		return $this->createAccount($userId, 'password');
 	}
 
-	private function accountSignRequest(string $userId): SignRequest {
+	private function accountSignRequest(string $userId, bool $identified = true): SignRequest {
 		$signRequest = $this->signRequestFor(['method' => 'account', 'value' => $userId, 'mandatory' => 1], 'account ' . $userId);
 		$identifyMethods = Server::get(IdentifyMethodMapper::class);
 		$entities = $identifyMethods->getIdentifyMethodsFromSignRequestId($signRequest->getId());
 		self::assertCount(1, $entities);
-		$entities[0]->setIdentifiedAtDate(new \DateTime());
+		$entities[0]->setIdentifiedAtDate($identified ? new \DateTime() : null);
 		$identifyMethods->update($entities[0]);
 		return $signRequest;
 	}

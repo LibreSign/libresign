@@ -64,6 +64,7 @@ class Email extends AbstractIdentifyMethod {
 	#[\Override]
 	public function validateToSign(): void {
 		$this->validateToInspect();
+		$this->throwIfNoCodeWasChecked();
 		$this->throwIfAlreadySigned();
 		$this->renewSession();
 		$this->updateIdentifiedAt();
@@ -73,7 +74,7 @@ class Email extends AbstractIdentifyMethod {
 	public function validateToInspect(): void {
 		$this->throwIfAccountAlreadyExists();
 		$this->throwIfIsAuthenticatedWithDifferentAccount();
-		$this->throwIfInvalidToken();
+		$this->throwIfSentCodeIsInvalid();
 		$this->throwIfMaximumValidityExpired();
 		$this->throwIfRenewalIntervalExpired();
 		$this->throwIfNeedToCreateAccount();

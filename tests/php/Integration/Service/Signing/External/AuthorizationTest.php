@@ -225,6 +225,36 @@ final class AuthorizationTest extends AppDataTestCase {
 		self::assertNull(Server::get(SessionService::class)->getIdentifyMethodId());
 	}
 
+	public function testInspectionChecksEveryIdentificationFactorOfTheRequest(): void {
+		$this->account('external-signing-second-factor')->setSystemEMailAddress('guest-with-account-factor@example.org');
+		$signRequest = $this->emailAndAccountSignRequest('guest-with-account-factor@example.org', self::SIGNING_CODE, 'external-signing-second-factor');
+
+		$this->expectException(ExternalSigningAccessDeniedException::class);
+		$this->authorization->authorizeToInspect($signRequest->getUuid(), 'emailToken', 'guest-with-account-factor@example.org', self::SIGNING_CODE);
+	}
+
+	public function testInspectionDoesNotAskForTheCodeOfAnotherFactor(): void {
+		$signer = $this->account('external-signing-account-bound');
+		$signer->setSystemEMailAddress('account-bound@example.org');
+		$signRequest = $this->emailAndAccountSignRequest('account-bound@example.org', self::SIGNING_CODE, 'external-signing-account-bound');
+		Server::get(IUserSession::class)->setUser($signer);
+
+		$authorized = $this->authorization->authorizeToInspect($signRequest->getUuid(), 'clickToSign', 'external-signing-account-bound');
+
+		self::assertSame($signRequest->getId(), $authorized->signRequest->getId());
+	}
+
+	public function testInspectionAcceptsAnAccountSignerWhoWasNotIdentifiedYetWithoutRecordingIt(): void {
+		$signer = $this->account('external-signing-not-identified');
+		$signRequest = $this->accountSignRequest('external-signing-not-identified', identified: false);
+		Server::get(IUserSession::class)->setUser($signer);
+
+		$this->authorization->authorizeToInspect($signRequest->getUuid(), 'clickToSign', 'external-signing-not-identified');
+
+		self::assertSame('', $this->identifiedAt($signRequest));
+		self::assertNull(Server::get(SessionService::class)->getIdentifyMethodId());
+	}
+
 	public function testSigningStillRecordsTheIdentification(): void {
 		$signRequest = $this->emailSignRequest('guest-signing@example.org', self::SIGNING_CODE);
 		$identifiedAt = $this->backdateIdentification($signRequest);
