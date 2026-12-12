@@ -193,6 +193,11 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 	public function validateToSign(): void {
 	}
 
+	#[\Override]
+	public function validateToInspect(): void {
+		throw new LibresignException('Signer identity cannot be inspected with this identification method');
+	}
+
 	protected function throwIfFileNotFound(): void {
 		$signRequest = $this->identifyService->getSignRequestMapper()->getById($this->getEntity()->getSignRequestId());
 		$fileEntity = $this->identifyService->getFileMapper()->getById($signRequest->getFileId());

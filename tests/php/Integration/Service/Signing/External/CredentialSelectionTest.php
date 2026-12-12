@@ -131,6 +131,20 @@ final class CredentialSelectionTest extends AppDataTestCase {
 		self::assertSame(1, $discovery->calls);
 	}
 
+	public function testListingAndDiscoveryDoNotRecordTheIdentificationAgain(): void {
+		$identifyMethods = Server::get(IdentifyMethodMapper::class);
+		[$identification] = $identifyMethods->getIdentifyMethodsFromSignRequestId($this->signRequest->getId());
+		$identification->setIdentifiedAtDate(new \DateTime('2026-01-02 03:04:05', new \DateTimeZone('UTC')));
+		$identifyMethods->update($identification);
+		$discovery = new SyntheticCredentialDiscovery([$this->remote('signing-credential', self::$signerPem)]);
+
+		$this->selection->listIntegrations($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE);
+		$this->selection->discover($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $this->integration->id, $this->providedBy($discovery));
+
+		[$identification] = $identifyMethods->getIdentifyMethodsFromSignRequestId($this->signRequest->getId());
+		self::assertSame('2026-01-02T03:04:05+00:00', $identification->getIdentifiedAtDate()?->format(DATE_ATOM));
+	}
+
 	public function testOnlyTheProviderOfTheAuthorizedIntegrationIsCalled(): void {
 		$otherIntegration = $this->enabledIntegration('Another remote signing service');
 		$authorizedProvider = new SyntheticCredentialDiscovery([$this->remote('signing-credential', self::$signerPem)]);

@@ -94,16 +94,21 @@ class Account extends AbstractIdentifyMethod {
 
 	#[\Override]
 	public function validateToSign(): void {
+		$this->validateToInspect();
+		$this->throwIfAlreadySigned();
+		$this->renewSession();
+		$this->updateIdentifiedAt();
+	}
+
+	#[\Override]
+	public function validateToInspect(): void {
 		$signer = $this->getSigner();
 		$this->throwIfNotAuthenticated();
 		$this->authenticatedUserIsTheSigner($signer);
 		$this->throwIfInvalidToken();
 		$this->throwIfMaximumValidityExpired();
 		$this->throwIfRenewalIntervalExpired();
-		$this->throwIfAlreadySigned();
 		$this->throwIfFileNotFound();
-		$this->renewSession();
-		$this->updateIdentifiedAt();
 	}
 
 	private function getSigner(): IUser {

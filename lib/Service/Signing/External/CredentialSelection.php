@@ -33,7 +33,7 @@ final class CredentialSelection {
 		string $identifyValue,
 		#[\SensitiveParameter] string $signingToken,
 	): array {
-		$request = $this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
+		$request = $this->authorization->authorizeToInspect($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 		return array_map(
 			static fn (ExternalIntegrationRecord $integration): array => [
 				'id' => $integration->id,
@@ -56,7 +56,7 @@ final class CredentialSelection {
 		string $integrationId,
 		\Closure $discoveryForIntegration,
 	): array {
-		$request = $this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
+		$request = $this->authorization->authorizeToInspect($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 		$integration = $this->integrationAccess->requireUsable($request, $integrationId);
 		$remoteCredentials = $discoveryForIntegration($integration)->certificates();
 		if (count($remoteCredentials) > self::MAX_CREDENTIALS) {

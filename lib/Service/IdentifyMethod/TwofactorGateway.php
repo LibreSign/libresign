@@ -45,13 +45,18 @@ class TwofactorGateway extends AbstractIdentifyMethod {
 
 	#[\Override]
 	public function validateToSign(): void {
+		$this->validateToInspect();
+		$this->throwIfAlreadySigned();
+		$this->renewSession();
+		$this->updateIdentifiedAt();
+	}
+
+	#[\Override]
+	public function validateToInspect(): void {
 		$this->throwIfInvalidToken();
 		$this->throwIfMaximumValidityExpired();
 		$this->throwIfRenewalIntervalExpired();
 		$this->throwIfFileNotFound();
-		$this->throwIfAlreadySigned();
-		$this->renewSession();
-		$this->updateIdentifiedAt();
 	}
 
 	public function isTwofactorGatewayEnabled(): bool {

@@ -107,6 +107,11 @@ class SignerValidator {
 		$this->validateIdentifyMethod($uuid);
 	}
 
+	public function validateSignerToInspect(string $uuid): void {
+		$this->validateSignerUuidExists($uuid);
+		$this->validateSignerStatus($uuid);
+	}
+
 	public function validateSignerUuid(string $uuid): void {
 		$this->validateSignerUuidExists($uuid);
 	}
@@ -142,6 +147,14 @@ class SignerValidator {
 		$identifyMethod = $this->resolveIdentifyMethod($signRequest, $identifyMethodName, $identifyValue);
 		$identifyMethod->setCodeSentByUser($token);
 		$identifyMethod->validateToSign();
+		$this->runtimeRequirementValidator->validate($signRequest);
+	}
+
+	public function validateCredentialsToInspect(SignRequest $signRequest, string $identifyMethodName, string $identifyValue, string $token): void {
+		$this->validateIfIdentifyMethodExists($identifyMethodName);
+		$identifyMethod = $this->resolveIdentifyMethod($signRequest, $identifyMethodName, $identifyValue);
+		$identifyMethod->setCodeSentByUser($token);
+		$identifyMethod->validateToInspect();
 		$this->runtimeRequirementValidator->validate($signRequest);
 	}
 
