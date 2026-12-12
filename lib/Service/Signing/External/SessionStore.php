@@ -436,6 +436,16 @@ final class SessionStore {
 
 	public function purge(string $id): void {
 		$this->atomic(function () use ($id): void {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update(self::TABLE)
+				->set('revision', $qb->createFunction('revision'))
+				->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+				->executeStatement();
+			$row = $this->loadForOperator($id);
+			if (in_array($row['status'], ['signing_pending', 'uncertain', 'signature_received', 'completing'], true)
+				&& $this->expiryTimestamp($row) > time()) {
+				throw new \DomainException('A live submission cannot be purged');
+			}
 			foreach ([self::PRIVATE_TABLE, self::AUDIT_TABLE, self::ATTEMPT_TABLE] as $table) {
 				$qb = $this->db->getQueryBuilder();
 				$qb->delete($table)

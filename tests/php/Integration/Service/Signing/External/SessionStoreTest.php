@@ -1665,6 +1665,22 @@ PHP);
 		self::assertSame(0, $this->storedRows((string)$orphan['id']));
 	}
 
+	public function testASubmissionClaimedAfterRetentionReadItIsNeverPurged(): void {
+		$ready = $this->sessionFor($this->missingSignRequest());
+		$ready = $this->sessions->advance((string)$ready['id'], 'synthetic-user', (int)$ready['revision'], SessionState::READY_TO_SIGN,
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		$claimed = $this->claim($ready);
+
+		try {
+			$this->sessions->purge((string)$claimed['id']);
+			self::fail('A live submission must not be purged');
+		} catch (\DomainException) {
+		}
+
+		self::assertSame('signing_pending', $this->sessions->get((string)$claimed['id'], 'synthetic-user')['status']);
+		self::assertNotNull($this->sessions->inspectForOperator((string)$claimed['id'])['operationId']);
+	}
+
 	public function testRetentionLeavesTheSignerOfAClosedSubmissionToTheOperator(): void {
 		$signRequestId = $this->signRequest();
 		$row = $this->uncertainFor($signRequestId);
