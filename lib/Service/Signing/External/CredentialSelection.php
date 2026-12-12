@@ -9,7 +9,6 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Signing\External;
 
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\Contract\RemoteCertificateDiscoveryInterface;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 
@@ -91,7 +90,6 @@ final class CredentialSelection {
 		\Closure $discoveryForIntegration,
 		string $credentialId,
 		string $expectedCertificateSha256,
-		?ExternalSigningPayload $payload = null,
 	): RemoteCertificate {
 		$request = $this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 		$integration = $this->integrationAccess->requireUsable($request, $integrationId);
@@ -104,9 +102,6 @@ final class CredentialSelection {
 		$description = $this->eligibility->describe($credential);
 		if (!hash_equals($expectedCertificateSha256, $description['certificateSha256'])) {
 			throw new \DomainException('Remote signing credential certificate has changed');
-		}
-		if ($payload !== null) {
-			$this->eligibility->assertCompatible($credential, $payload);
 		}
 		return $credential;
 	}

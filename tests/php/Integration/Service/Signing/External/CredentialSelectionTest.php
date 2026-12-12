@@ -27,12 +27,7 @@ use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscDriver;
 use OCA\Libresign\Service\Signing\Provider\ExternalSigningDriverCatalog;
 use OCA\Libresign\Tests\Integration\AppDataTestCase;
 use OCA\Libresign\Tests\Unit\Service\Signing\External\SyntheticCertificates;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\HashAlgorithm;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureAlgorithm;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureEncoding;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateDto;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningInputType;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\Contract\RemoteCertificateDiscoveryInterface;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -157,7 +152,7 @@ final class CredentialSelectionTest extends AppDataTestCase {
 		};
 
 		$credentials = $this->selection->discover($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $this->integration->id, $providerFor);
-		$this->selection->requireCredentialForSigning($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $this->integration->id, $providerFor, 'signing-credential', self::fingerprint(self::$signerPem), self::rsaPayload());
+		$this->selection->requireCredentialForSigning($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $this->integration->id, $providerFor, 'signing-credential', self::fingerprint(self::$signerPem));
 
 		self::assertSame(['signing-credential'], array_column($credentials, 'id'));
 		self::assertSame([$this->integration->id, $this->integration->id], $requestedIntegrations);
@@ -236,7 +231,7 @@ final class CredentialSelectionTest extends AppDataTestCase {
 	public function testSigningUsesTheExactPinnedCredential(): void {
 		$discovery = new SyntheticCredentialDiscovery([$this->remote('signing-credential', self::$signerPem)]);
 
-		$credential = $this->requireForSigning($discovery, 'signing-credential', self::fingerprint(self::$signerPem), self::rsaPayload());
+		$credential = $this->requireForSigning($discovery, 'signing-credential', self::fingerprint(self::$signerPem));
 
 		self::assertSame('signing-credential', $credential->identifier);
 		self::assertSame(self::$signerPem, $credential->certificate->certificatePem);
@@ -247,22 +242,14 @@ final class CredentialSelectionTest extends AppDataTestCase {
 		$discovery = new SyntheticCredentialDiscovery([$this->remote('signing-credential', self::$signerPem)]);
 
 		$this->expectException(\DomainException::class);
-		$this->requireForSigning($discovery, 'forged-credential', self::fingerprint(self::$signerPem), self::rsaPayload());
+		$this->requireForSigning($discovery, 'forged-credential', self::fingerprint(self::$signerPem));
 	}
 
 	public function testCredentialWhoseCertificateChangedIsRejected(): void {
 		$discovery = new SyntheticCredentialDiscovery([$this->remote('signing-credential', self::certificate('rsa', 'Rotated Signer', 'digitalSignature'))]);
 
 		$this->expectException(\DomainException::class);
-		$this->requireForSigning($discovery, 'signing-credential', self::fingerprint(self::$signerPem), self::rsaPayload());
-	}
-
-	public function testCredentialThatCannotProduceThePreparedSignatureIsRejected(): void {
-		$discovery = new SyntheticCredentialDiscovery([$this->remote('signing-credential', self::$signerPem)]);
-		$ecdsaPayload = new ExternalSigningPayload(base64_encode(str_repeat("\x02", 32)), SigningInputType::Digest, HashAlgorithm::Sha256, SignatureAlgorithm::Ecdsa, SignatureEncoding::EcdsaDer);
-
-		$this->expectException(\DomainException::class);
-		$this->requireForSigning($discovery, 'signing-credential', self::fingerprint(self::$signerPem), $ecdsaPayload);
+		$this->requireForSigning($discovery, 'signing-credential', self::fingerprint(self::$signerPem));
 	}
 
 	public function testCredentialNoLongerEligibleIsRejected(): void {
@@ -270,21 +257,21 @@ final class CredentialSelectionTest extends AppDataTestCase {
 		$pem = $discovery->certificates()[0]->certificate->certificatePem;
 
 		$this->expectException(\DomainException::class);
-		$this->requireForSigning($discovery, 'signing-credential', self::fingerprint($pem), self::rsaPayload());
+		$this->requireForSigning($discovery, 'signing-credential', self::fingerprint($pem));
 	}
 
 	public function testProviderAnsweringWithAnotherCredentialIsRejected(): void {
 		$discovery = new SyntheticCredentialDiscovery([$this->remote('other-credential', self::$signerPem)], ignoreFilter: true);
 
 		$this->expectException(\DomainException::class);
-		$this->requireForSigning($discovery, 'signing-credential', self::fingerprint(self::$signerPem), self::rsaPayload());
+		$this->requireForSigning($discovery, 'signing-credential', self::fingerprint(self::$signerPem));
 	}
 
 	public function testSigningRevalidatesTheSignerBeforeTheProvider(): void {
 		$discovery = new SyntheticCredentialDiscovery([$this->remote('signing-credential', self::$signerPem)]);
 
 		try {
-			$this->selection->requireCredentialForSigning($this->signRequest->getUuid(), 'emailToken', self::GUEST, '000000', $this->integration->id, $this->providedBy($discovery), 'signing-credential', self::fingerprint(self::$signerPem), self::rsaPayload());
+			$this->selection->requireCredentialForSigning($this->signRequest->getUuid(), 'emailToken', self::GUEST, '000000', $this->integration->id, $this->providedBy($discovery), 'signing-credential', self::fingerprint(self::$signerPem));
 			self::fail('A wrong signing code must not reach the provider before signing');
 		} catch (ExternalSigningAccessDeniedException) {
 		}
@@ -297,7 +284,7 @@ final class CredentialSelectionTest extends AppDataTestCase {
 		$this->asAdmin(fn () => $this->policies->saveSystem(ExternalSigningPolicy::KEY, false));
 
 		try {
-			$this->requireForSigning($discovery, 'signing-credential', self::fingerprint(self::$signerPem), self::rsaPayload());
+			$this->requireForSigning($discovery, 'signing-credential', self::fingerprint(self::$signerPem));
 			self::fail('A revoked policy must block signing');
 		} catch (ExternalSigningAccessDeniedException) {
 		}
@@ -330,7 +317,7 @@ final class CredentialSelectionTest extends AppDataTestCase {
 		}
 
 		try {
-			$this->requireForSigning($discovery, 'signing-credential', self::fingerprint(self::$signerPem), self::rsaPayload());
+			$this->requireForSigning($discovery, 'signing-credential', self::fingerprint(self::$signerPem));
 			self::fail('A signer who lost access after discovery must not reach the provider for signing');
 		} catch (ExternalSigningAccessDeniedException) {
 		}
@@ -344,7 +331,7 @@ final class CredentialSelectionTest extends AppDataTestCase {
 		]);
 
 		$this->expectException(\DomainException::class);
-		$this->requireForSigning($discovery, 'signing-credential', self::fingerprint(self::$signerPem), self::rsaPayload());
+		$this->requireForSigning($discovery, 'signing-credential', self::fingerprint(self::$signerPem));
 	}
 
 	/** @return \Closure(ExternalIntegrationRecord): RemoteCertificateDiscoveryInterface */
@@ -356,12 +343,8 @@ final class CredentialSelectionTest extends AppDataTestCase {
 		};
 	}
 
-	private function requireForSigning(SyntheticCredentialDiscovery $discovery, string $credentialId, string $expectedCertificateSha256, ExternalSigningPayload $payload): RemoteCertificate {
-		return $this->selection->requireCredentialForSigning($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $this->integration->id, $this->providedBy($discovery), $credentialId, $expectedCertificateSha256, $payload);
-	}
-
-	private static function rsaPayload(): ExternalSigningPayload {
-		return new ExternalSigningPayload(base64_encode(str_repeat("\x01", 32)), SigningInputType::Digest, HashAlgorithm::Sha256, SignatureAlgorithm::RsaPkcs1V15, SignatureEncoding::RsaPkcs1);
+	private function requireForSigning(SyntheticCredentialDiscovery $discovery, string $credentialId, string $expectedCertificateSha256): RemoteCertificate {
+		return $this->selection->requireCredentialForSigning($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $this->integration->id, $this->providedBy($discovery), $credentialId, $expectedCertificateSha256);
 	}
 
 	private static function fingerprint(string $pem): string {
