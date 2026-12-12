@@ -13,9 +13,11 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
+use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
 use OCA\Libresign\Service\Signing\External\DocumentSource;
+use OCA\Libresign\Service\Signing\External\PreparedStateCodec;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\External\Workflow;
@@ -28,6 +30,8 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateD
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\RemoteSigningOutcomeUnknownException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\Files\File;
+use OCP\Files\IRootFolder;
 use OCP\IDBConnection;
 use OCP\IUserManager;
 use OCP\IUserSession;
@@ -321,6 +325,22 @@ final class WorkflowTest extends AppDataTestCase {
 		} finally {
 			$session->setUser(null);
 		}
+	}
+
+	public function testAPdfOverThePreparationBudgetIsRefusedBeforeAnyProviderCall(): void {
+		$file = Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId());
+		$node = Server::get(IRootFolder::class)->getUserFolder((string)$file->getUserId())->getFirstNodeById((int)$file->getNodeId());
+		self::assertInstanceOf(File::class, $node);
+		$node->putContent($node->getContent() . str_repeat("\n", PreparedStateCodec::MAX_SOURCE_BYTES));
+
+		try {
+			$this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+				$this->integration->id, 'signing-credential', 'large-attempt');
+			self::fail('A PDF over the preparation budget must be refused');
+		} catch (ExternalSigningPreparationTooLargeException) {
+		}
+		self::assertSame(0, $this->providers->discovery->calls);
+		self::assertSame(0, $this->sessionCount());
 	}
 
 	private function workflow(): Workflow {

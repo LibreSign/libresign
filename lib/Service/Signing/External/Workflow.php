@@ -81,6 +81,7 @@ final class Workflow {
 	): array {
 		$actor = $this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 		$integration = $this->integrationAccess->requireUsable($actor, $integrationId);
+		$source = $this->documents->forPreparation($actor->file);
 		$offered = $this->selection->discover($signRequestUuid, $signatureMethod, $identifyValue,
 			$signingToken, $integrationId, $this->providerForIntegration());
 		$chosen = array_values(array_filter($offered, static fn (array $credential): bool => hash_equals($credential['id'], $credentialId)));
@@ -89,7 +90,6 @@ final class Workflow {
 		}
 		$certificate = $this->selection->requireCredentialForSigning($signRequestUuid, $signatureMethod, $identifyValue,
 			$signingToken, $integrationId, $this->providerForIntegration(), $credentialId, $chosen[0]['certificateSha256']);
-		$source = $this->documents->get($actor->file);
 		$context = ContextFactory::create($source->pdf, (string)$actor->signRequest->getDisplayName(),
 			$certificate->certificate->certificatePem);
 		return $this->operation->prepare($certificate, $integration, $context, $actor->actorId,
