@@ -58,6 +58,7 @@ https://libresign.coop
 		<job>OCA\Libresign\BackgroundJob\CleanupStaleSigningStatus</job>
 		<job>OCA\Libresign\BackgroundJob\PruneNotificationHistory</job>
 		<job>OCA\Libresign\BackgroundJob\RecoverPendingNotifications</job>
+		<job>OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions</job>
 	</background-jobs>
 	<repair-steps>
 		<pre-migration>

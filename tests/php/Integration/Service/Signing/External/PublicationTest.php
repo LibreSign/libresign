@@ -1076,6 +1076,24 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		self::assertFalse($this->folder->nodeExists($orphan->getName()));
 	}
 
+	public function testRetentionRemovesTheUnpublishedSignedPdfOfADeletedRequestBeforeForgettingItsSession(): void {
+		$session = $this->completingSession();
+		$orphan = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate)->output;
+		Server::get(SignRequestMapper::class)->delete($this->request);
+		$this->expire((string)$session['id']);
+		$job = new \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions(
+			Server::get(\OCP\AppFramework\Utility\ITimeFactory::class),
+			new \OCA\Libresign\Service\Signing\External\SessionRetention($this->sessions, $this->cleanup(), Server::get(\Psr\Log\LoggerInterface::class)),
+		);
+
+		$job->run(null);
+
+		self::assertFalse($this->folder->nodeExists($orphan->getName()));
+		self::assertSame(['contract.pdf'], $this->names());
+		$this->expectException(\OutOfBoundsException::class);
+		$this->sessions->inspectForOperator((string)$session['id']);
+	}
+
 	public function testTheOperatorCanRetryTheRemovalOfAFailedPublication(): void {
 		$session = $this->completingSession();
 		$context = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);

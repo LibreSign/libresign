@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+/**
+ * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Libresign\Service\Signing\External;
+
+use Psr\Log\LoggerInterface;
+
+final class SessionRetention {
+	private const BATCH_SIZE = 500;
+	private const UNRESOLVED_SUBMISSIONS = ['signing_pending', 'uncertain', 'signature_received', 'completing'];
+
+	public function __construct(
+		private SessionStore $sessions,
+		private PublicationArtifactCleanup $artifacts,
+		private LoggerInterface $logger,
+	) {
+	}
+
+	public function run(): void {
+		$this->sessions->closeExpiredPreparations(self::BATCH_SIZE);
+		foreach ($this->sessions->sessionsOfDeletedSignRequests(self::BATCH_SIZE) as $session) {
+			if (in_array($session['status'], self::UNRESOLVED_SUBMISSIONS, true) && !$session['expired']) {
+				continue;
+			}
+			try {
+				$this->forget($session);
+			} catch (\Throwable $exception) {
+				$this->logger->warning('External signing session of a deleted request could not be removed yet', [
+					'session' => $session['id'],
+					'exceptionClass' => $exception::class,
+				]);
+			}
+		}
+	}
+
+	/** @param array{id:string,status:string,revision:int,expired:bool} $session */
+	private function forget(array $session): void {
+		$this->artifacts->discard($session['id']);
+		$this->sessions->purge($session['id']);
+	}
+}

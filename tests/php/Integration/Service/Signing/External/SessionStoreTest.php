@@ -41,6 +41,8 @@ final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private array $createdIntegrations = [];
 	/** @var list<string> */
 	private array $createdSessions = [];
+	/** @var list<int> */
+	private array $createdSignRequests = [];
 	private string $certificate;
 
 	#[\Override]
@@ -90,6 +92,12 @@ final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 				$qb = $this->db->getQueryBuilder();
 				$qb->delete('libresign_ext_sign_session')
 					->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+					->executeStatement();
+			}
+			foreach ($this->createdSignRequests as $signRequestId) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete('libresign_sign_request')
+					->where($qb->expr()->eq('id', $qb->createNamedParameter($signRequestId, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)))
 					->executeStatement();
 			}
 			foreach ($this->createdIntegrations as $id) {
@@ -1528,6 +1536,112 @@ PHP);
 
 		$this->expectException(\DomainException::class);
 		$this->sessions->releaseForOperator((string)$closed['id'], (int)$closed['revision']);
+	}
+
+	private function signRequest(): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->insert('libresign_sign_request')->values([
+			'uuid' => $qb->createNamedParameter(\OCP\Server::get(\OCP\Security\ISecureRandom::class)->generate(36, 'abcdef0123456789')),
+			'display_name' => $qb->createNamedParameter('Retention signer'),
+			'created_at' => $qb->createNamedParameter(new \DateTime(), \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_DATETIME_MUTABLE),
+		])->executeStatement();
+		$id = $qb->getLastInsertId();
+		$this->createdSignRequests[] = $id;
+		return $id;
+	}
+
+	private function missingSignRequest(): int {
+		$id = $this->signRequest();
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete('libresign_sign_request')
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+		return $id;
+	}
+
+	/** @return array<string, int|string> */
+	private function sessionFor(int $signRequestId, string $attemptId = 'retention-attempt'): array {
+		$session = $this->sessions->create(
+			'synthetic-user', $signRequestId, $attemptId, $this->integration(),
+			'synthetic-credential', $this->certificate, 'file-123-etag-456',
+			'synthetic-source-pdf', $this->prepared('synthetic-source-pdf'), new \DateTimeImmutable('+1 hour'),
+		);
+		$this->createdSessions[] = (string)$session['id'];
+		return $session;
+	}
+
+	/** @return array<string, int|string> */
+	private function uncertainFor(int $signRequestId): array {
+		$row = $this->sessionFor($signRequestId);
+		$row = $this->sessions->advance((string)$row['id'], 'synthetic-user', (int)$row['revision'], SessionState::READY_TO_SIGN,
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		$row = $this->claim($row);
+		return $this->advance($row, SessionState::UNCERTAIN);
+	}
+
+	private function storedRows(string $id): int {
+		$rows = 0;
+		foreach (['libresign_ext_sign_session' => 'public_id', 'libresign_ext_sign_private' => 'session_id',
+			'libresign_ext_sign_audit' => 'session_id', 'libresign_ext_sign_attempt' => 'session_id'] as $table => $column) {
+			$qb = $this->db->getQueryBuilder();
+			$rows += (int)$qb->select($qb->func()->count('*'))->from($table)
+				->where($qb->expr()->eq($column, $qb->createNamedParameter($id)))
+				->executeQuery()->fetchOne();
+		}
+		return $rows;
+	}
+
+	private function retentionJob(): \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions {
+		return new \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions(
+			\OCP\Server::get(\OCP\AppFramework\Utility\ITimeFactory::class),
+			new \OCA\Libresign\Service\Signing\External\SessionRetention($this->sessions, $this->artifactCleanup(),
+				\OCP\Server::get(\Psr\Log\LoggerInterface::class)),
+		);
+	}
+
+	public function testRetentionDeletesTheSessionsOfADeletedSignRequestOnceNothingCanStillBeSubmitted(): void {
+		$kept = $this->sessionFor($this->signRequest());
+		$unsubmitted = $this->sessionFor($this->missingSignRequest());
+		$expiredSubmission = $this->uncertainFor($this->missingSignRequest());
+		$this->moveExpiryToThePast((string)$expiredSubmission['id']);
+		$liveSubmission = $this->uncertainFor($this->missingSignRequest());
+		$this->enabled = false;
+
+		$this->retentionJob()->run(null);
+
+		self::assertSame(0, $this->storedRows((string)$unsubmitted['id']));
+		self::assertSame(0, $this->storedRows((string)$expiredSubmission['id']));
+		self::assertSame('uncertain', $this->sessions->get((string)$liveSubmission['id'], 'synthetic-user')['status']);
+		self::assertSame('preparing', $this->sessions->get((string)$kept['id'], 'synthetic-user')['status']);
+	}
+
+	public function testRetentionClosesAnExpiredPreparationAndReleasesItsSigner(): void {
+		$signRequestId = $this->signRequest();
+		$stale = $this->sessionFor($signRequestId);
+		$this->moveExpiryToThePast((string)$stale['id']);
+
+		$this->retentionJob()->run(null);
+
+		self::assertSame('expired', $this->sessions->get((string)$stale['id'], 'synthetic-user')['status']);
+		$qb = $this->db->getQueryBuilder();
+		self::assertSame(['active_request_id' => null, 'prepared_enc' => ''], $qb->select('active_request_id', 'prepared_enc')
+			->from('libresign_ext_sign_session')
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter((string)$stale['id'])))
+			->executeQuery()->fetchAssociative());
+		self::assertSame('preparing', $this->sessionFor($signRequestId, 'retention-retry')['status']);
+	}
+
+	public function testRetentionLeavesTheSignerOfAClosedSubmissionToTheOperator(): void {
+		$signRequestId = $this->signRequest();
+		$row = $this->uncertainFor($signRequestId);
+		$this->moveExpiryToThePast((string)$row['id']);
+		$this->sessions->abandonForOperator((string)$row['id'], (int)$row['revision']);
+
+		$this->retentionJob()->run(null);
+
+		self::assertSame('failed', $this->sessions->get((string)$row['id'], 'synthetic-user')['status']);
+		$this->expectException(\DomainException::class);
+		$this->sessionFor($signRequestId, 'retention-retry');
 	}
 
 	public function testOnlyAReceivedSignatureCanBeFailedBeforeItsPublication(): void {

@@ -371,6 +371,64 @@ final class SessionStore {
 		}, $this->db);
 	}
 
+	public function closeExpiredPreparations(int $limit): void {
+		$qb = $this->db->getQueryBuilder();
+		$rows = $qb->select('public_id', 'actor_id')->from(self::TABLE)
+			->where($qb->expr()->isNotNull('active_request_id'))
+			->andWhere($qb->expr()->orX(
+				$qb->expr()->in('status', $qb->createNamedParameter(['expired', 'rejected', 'failed'], IQueryBuilder::PARAM_STR_ARRAY)),
+				$qb->expr()->andX(
+					$qb->expr()->in('status', $qb->createNamedParameter(
+						['preparing', 'interaction_required', 'authorization_pending', 'ready_to_sign'], IQueryBuilder::PARAM_STR_ARRAY,
+					)),
+					$qb->expr()->lt('expires_at', $qb->createNamedParameter($this->now(), IQueryBuilder::PARAM_DATETIME_MUTABLE)),
+				),
+			))
+			->orderBy('id', 'ASC')->setMaxResults($limit)
+			->executeQuery()->fetchAllAssociative();
+		foreach ($rows as $candidate) {
+			$this->atomic(function () use ($candidate): void {
+				$this->lockSessionRow((string)$candidate['public_id'], (string)$candidate['actor_id']);
+				$row = $this->load((string)$candidate['public_id'], (string)$candidate['actor_id']);
+				if ($row['active_request_id'] !== null && $this->isInactiveUnsubmitted($row)) {
+					$this->releaseInactive($row, 'system');
+				}
+			}, $this->db);
+		}
+	}
+
+	/** @return list<array{id:string,status:string,revision:int,expired:bool}> */
+	public function sessionsOfDeletedSignRequests(int $limit): array {
+		$qb = $this->db->getQueryBuilder();
+		$rows = $qb->select('s.public_id', 's.status', 's.revision', 's.expires_at')
+			->from(self::TABLE, 's')
+			->leftJoin('s', 'libresign_sign_request', 'r', $qb->expr()->eq('r.id', 's.sign_request_id'))
+			->where($qb->expr()->isNull('r.id'))
+			->orderBy('s.id', 'ASC')->setMaxResults($limit)
+			->executeQuery()->fetchAllAssociative();
+		return array_map(fn (array $row): array => [
+			'id' => (string)$row['public_id'],
+			'status' => (string)$row['status'],
+			'revision' => (int)$row['revision'],
+			'expired' => $this->expiryTimestamp($row) <= time(),
+		], $rows);
+	}
+
+	public function purge(string $id): void {
+		$this->atomic(function () use ($id): void {
+			foreach ([self::PRIVATE_TABLE, self::AUDIT_TABLE, self::ATTEMPT_TABLE] as $table) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete($table)
+					->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
+					->executeStatement();
+			}
+			$qb = $this->db->getQueryBuilder();
+			$qb->delete(self::TABLE)
+				->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+				->executeStatement();
+		}, $this->db);
+	}
+
 	private function attemptOperationId(string $id): ?string {
 		$qb = $this->db->getQueryBuilder();
 		$operation = $qb->select('operation_id')->from(self::ATTEMPT_TABLE)
