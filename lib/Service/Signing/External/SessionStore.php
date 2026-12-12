@@ -308,6 +308,7 @@ final class SessionStore {
 		return $this->cas($row, $actorId, $expectedRevision, SessionState::FAILED);
 	}
 
+	/** @return array<string, int|string> */
 	public function failPublication(string $id, string $actorId, int $expectedRevision): array {
 		$row = $this->load($id, $actorId);
 		if ($row['status'] !== SessionState::COMPLETING->value) {
