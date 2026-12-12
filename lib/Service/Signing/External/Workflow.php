@@ -127,10 +127,12 @@ final class Workflow {
 					$signRequestId, $actor->actorId, $source->revision, $source->pdf);
 			} catch (ExternalSigningRevisionConflictException|ExternalSigningOutcomeUncertainException|ExternalSigningNotSubmittedException $exception) {
 				$current = $this->sessions->getForSignRequest($sessionId, $signRequestId, $actor->actorId);
-				if ($this->hasNothingToContinue($current) || in_array($current['status'], [SessionState::SIGNATURE_RECEIVED->value, SessionState::COMPLETING->value], true)) {
+				if ($this->hasNothingToContinue($current)) {
 					return ['session' => $current, 'publication' => null];
 				}
-				throw $exception;
+				if (!in_array($current['status'], [SessionState::SIGNATURE_RECEIVED->value, SessionState::COMPLETING->value], true)) {
+					throw $exception;
+				}
 			}
 			$session = $this->sessions->getForSignRequest($sessionId, $signRequestId, $actor->actorId);
 		}

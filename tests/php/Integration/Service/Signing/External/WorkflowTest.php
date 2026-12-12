@@ -96,6 +96,20 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertSame(1, $this->providers->signer->calls);
 	}
 
+	public function testASignatureReceivedByAConcurrentContinuationIsPublishedInsteadOfLeftPending(): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'concurrent-continuation');
+		$this->providers->discovery->beforeListing = function () use ($session): void {
+			$this->receiveSignatureFor($session);
+		};
+
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::COMPLETED->value, $result['session']['status']);
+		self::assertIsArray($result['publication']);
+	}
+
 	public function testACredentialThatWasNotDiscoveredIsRejectedBeforePreparing(): void {
 		try {
 			$this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
@@ -284,8 +298,15 @@ final class WorkflowTest extends AppDataTestCase {
 
 	/** @return array<string, int|string> */
 	private function receivedSignature(string $attemptId): array {
-		$session = $this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
-			$this->integration->id, 'signing-credential', $attemptId);
+		return $this->receiveSignatureFor($this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', $attemptId));
+	}
+
+	/**
+	 * @param array<string, int|string> $session
+	 * @return array<string, int|string>
+	 */
+	private function receiveSignatureFor(array $session): array {
 		$sessions = Server::get(SessionStore::class);
 		$source = Server::get(DocumentSource::class)->get(Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId()));
 		$actor = 'sign-request:' . $this->signRequest->getId();
