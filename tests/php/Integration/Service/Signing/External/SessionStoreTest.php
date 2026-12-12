@@ -1598,10 +1598,10 @@ PHP);
 		return $rows;
 	}
 
-	private function retentionJob(): \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions {
+	private function retentionJob(?SessionStore $sessions = null): \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions {
 		return new \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions(
 			\OCP\Server::get(\OCP\AppFramework\Utility\ITimeFactory::class),
-			new \OCA\Libresign\Service\Signing\External\SessionRetention($this->sessions, $this->artifactCleanup(),
+			new \OCA\Libresign\Service\Signing\External\SessionRetention($sessions ?? $this->sessions, $this->artifactCleanup(),
 				\OCP\Server::get(\Psr\Log\LoggerInterface::class)),
 		);
 	}
@@ -1645,10 +1645,24 @@ PHP);
 		$stale = $this->sessionFor($this->signRequest(), 'stale-preparation');
 		$this->moveExpiryToThePast((string)$stale['id']);
 
-		$this->sessions->closeExpiredPreparations(1);
+		$candidates = array_column($this->sessions->expiredPreparations(10000), 'id');
+
+		self::assertContains((string)$stale['id'], $candidates);
+		self::assertNotContains((string)$abandoned['id'], $candidates);
+	}
+
+	public function testAPreparationRemovedDuringRetentionDoesNotStopTheRestOfTheCleanup(): void {
+		$removed = $this->sessionFor($this->signRequest(), 'removed-during-retention');
+		$this->moveExpiryToThePast((string)$removed['id']);
+		$stale = $this->sessionFor($this->signRequest(), 'stale-preparation');
+		$this->moveExpiryToThePast((string)$stale['id']);
+		$orphan = $this->sessionFor($this->missingSignRequest(), 'orphaned-preparation');
+		$store = $this->storeWithConcurrentChangeBeforeQuery(2, fn () => $this->sessions->purge((string)$removed['id']));
+
+		$this->retentionJob($store)->run(null);
 
 		self::assertSame('expired', $this->sessions->get((string)$stale['id'], 'synthetic-user')['status']);
-		self::assertSame('failed', $this->sessions->get((string)$abandoned['id'], 'synthetic-user')['status']);
+		self::assertSame(0, $this->storedRows((string)$orphan['id']));
 	}
 
 	public function testRetentionLeavesTheSignerOfAClosedSubmissionToTheOperator(): void {

@@ -22,7 +22,16 @@ final class SessionRetention {
 	}
 
 	public function run(): void {
-		$this->sessions->closeExpiredPreparations(self::BATCH_SIZE);
+		foreach ($this->sessions->expiredPreparations(self::BATCH_SIZE) as $preparation) {
+			try {
+				$this->sessions->closeExpiredPreparation($preparation['id'], $preparation['actorId']);
+			} catch (\Throwable $exception) {
+				$this->logger->warning('Expired external signing preparation could not be closed yet', [
+					'session' => $preparation['id'],
+					'exceptionClass' => $exception::class,
+				]);
+			}
+		}
 		foreach ($this->sessions->sessionsOfDeletedSignRequests(self::BATCH_SIZE) as $session) {
 			if (in_array($session['status'], self::UNRESOLVED_SUBMISSIONS, true) && !$session['expired']) {
 				continue;

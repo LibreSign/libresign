@@ -383,7 +383,8 @@ final class SessionStore {
 		}, $this->db);
 	}
 
-	public function closeExpiredPreparations(int $limit): void {
+	/** @return list<array{id:string,actorId:string}> */
+	public function expiredPreparations(int $limit): array {
 		$qb = $this->db->getQueryBuilder();
 		$rows = $qb->select('s.public_id', 's.actor_id')->from(self::TABLE, 's')
 			->leftJoin('s', self::ATTEMPT_TABLE, 'a', $qb->expr()->eq('a.session_id', 's.public_id'))
@@ -400,15 +401,20 @@ final class SessionStore {
 			))
 			->orderBy('s.id', 'ASC')->setMaxResults($limit)
 			->executeQuery()->fetchAllAssociative();
-		foreach ($rows as $candidate) {
-			$this->atomic(function () use ($candidate): void {
-				$this->lockSessionRow((string)$candidate['public_id'], (string)$candidate['actor_id']);
-				$row = $this->load((string)$candidate['public_id'], (string)$candidate['actor_id']);
-				if ($row['active_request_id'] !== null && $this->isInactiveUnsubmitted($row)) {
-					$this->releaseInactive($row, 'system');
-				}
-			}, $this->db);
-		}
+		return array_map(static fn (array $row): array => [
+			'id' => (string)$row['public_id'],
+			'actorId' => (string)$row['actor_id'],
+		], $rows);
+	}
+
+	public function closeExpiredPreparation(string $id, string $actorId): void {
+		$this->atomic(function () use ($id, $actorId): void {
+			$this->lockSessionRow($id, $actorId);
+			$row = $this->load($id, $actorId);
+			if ($row['active_request_id'] !== null && $this->isInactiveUnsubmitted($row)) {
+				$this->releaseInactive($row, 'system');
+			}
+		}, $this->db);
 	}
 
 	/** @return list<array{id:string,status:string,revision:int,expired:bool}> */
