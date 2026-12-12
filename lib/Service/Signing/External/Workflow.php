@@ -1,0 +1,158 @@
+<?php
+
+declare(strict_types=1);
+/**
+ * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Libresign\Service\Signing\External;
+
+use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
+use OCA\Libresign\Exception\ExternalSigningOutcomeUncertainException;
+use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
+use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
+use OCA\Libresign\Service\Signing\Provider\RemoteSigningProvider;
+use OCA\Libresign\Service\Signing\Provider\RemoteSigningProviders;
+
+final class Workflow {
+	private const SESSION_LIFETIME = '+15 minutes';
+	private const NOTHING_TO_CONTINUE = [
+		SessionState::SIGNING_PENDING,
+		SessionState::UNCERTAIN,
+		SessionState::REJECTED,
+		SessionState::EXPIRED,
+		SessionState::FAILED,
+		SessionState::COMPLETED,
+	];
+
+	public function __construct(
+		private Authorization $authorization,
+		private IntegrationAccess $integrationAccess,
+		private CredentialSelection $selection,
+		private RemoteSigningProviders $providers,
+		private SessionStore $sessions,
+		private SigningOperation $operation,
+		private Publication $publication,
+		private DocumentSource $documents,
+	) {
+	}
+
+	/**
+	 * @return array{integrations: list<array{id: string, name: string, driverId: string}>, credentials: list<array{id: string, certificateSha256: string, subject: string, keyType: 'rsa'|'ec', validTo: string}>}
+	 */
+	public function availability(
+		string $signRequestUuid,
+		string $signatureMethod,
+		string $identifyValue,
+		#[\SensitiveParameter] string $signingToken,
+		string $integrationId = '',
+	): array {
+		$actor = $this->authorization->authorizeToInspect($signRequestUuid, $signatureMethod, $identifyValue, $signingToken, allowCompleted: true);
+		if ($actor->signRequest->hasCompletedSigning()) {
+			return ['integrations' => [], 'credentials' => []];
+		}
+		if ($integrationId === '') {
+			$integrations = $this->selection->listIntegrations($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
+			return [
+				'integrations' => array_values(array_filter(
+					$integrations,
+					fn (array $integration): bool => $this->providers->supports($integration['driverId']),
+				)),
+				'credentials' => [],
+			];
+		}
+		return [
+			'integrations' => [],
+			'credentials' => $this->selection->discover($signRequestUuid, $signatureMethod, $identifyValue,
+				$signingToken, $integrationId, $this->providerForIntegration()),
+		];
+	}
+
+	/** @return array<string, int|string> */
+	public function start(
+		string $signRequestUuid,
+		string $signatureMethod,
+		string $identifyValue,
+		#[\SensitiveParameter] string $signingToken,
+		string $integrationId,
+		string $credentialId,
+		string $attemptId,
+	): array {
+		$actor = $this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
+		$integration = $this->integrationAccess->requireUsable($actor, $integrationId);
+		$offered = $this->selection->discover($signRequestUuid, $signatureMethod, $identifyValue,
+			$signingToken, $integrationId, $this->providerForIntegration());
+		$chosen = array_values(array_filter($offered, static fn (array $credential): bool => hash_equals($credential['id'], $credentialId)));
+		if (count($chosen) !== 1) {
+			throw new \InvalidArgumentException('Remote signing credential was not offered to this signer');
+		}
+		$certificate = $this->selection->requireCredentialForSigning($signRequestUuid, $signatureMethod, $identifyValue,
+			$signingToken, $integrationId, $this->providerForIntegration(), $credentialId, $chosen[0]['certificateSha256']);
+		$source = $this->documents->get($actor->file);
+		$context = ContextFactory::create($source->pdf, (string)$actor->signRequest->getDisplayName(),
+			$certificate->certificate->certificatePem);
+		return $this->operation->prepare($certificate, $integration, $context, $actor->actorId,
+			$actor->signRequest->getId(), $attemptId, $source->revision, new \DateTimeImmutable(self::SESSION_LIFETIME));
+	}
+
+	/** @return array{session: array<string, int|string>, publication: array{status: string, sessionId: string, signedNodeId: int, signedHash: string}|null} */
+	public function continue(
+		string $signRequestUuid,
+		string $signatureMethod,
+		string $identifyValue,
+		#[\SensitiveParameter] string $signingToken,
+		string $sessionId,
+	): array {
+		$actor = $this->authorization->authorizeToInspect($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
+		$signRequestId = $actor->signRequest->getId();
+		$session = $this->sessions->getForSignRequest($sessionId, $signRequestId, $actor->actorId);
+		$integration = $this->integrationAccess->requireUsable($actor, (string)$session['integrationId']);
+		if ($this->hasNothingToContinue($session)) {
+			return ['session' => $session, 'publication' => null];
+		}
+		$source = $this->documents->get($actor->file);
+		if (in_array($session['status'], [SessionState::PREPARING->value, SessionState::READY_TO_SIGN->value], true)) {
+			if ($integration->revision !== (int)$session['integrationRevision']) {
+				throw new \DomainException('External signing integration changed during signing');
+			}
+			$certificate = $this->selection->requireCredentialForSigning($signRequestUuid, $signatureMethod, $identifyValue,
+				$signingToken, $integration->id, $this->providerForIntegration(), (string)$session['credentialId'],
+				(string)$session['certificateSha256']);
+			try {
+				$this->operation->sign($this->providers->forIntegration($integration), $certificate, $integration, $sessionId,
+					$signRequestId, $actor->actorId, $source->revision, $source->pdf);
+			} catch (ExternalSigningRevisionConflictException|ExternalSigningOutcomeUncertainException|ExternalSigningNotSubmittedException $exception) {
+				$current = $this->sessions->getForSignRequest($sessionId, $signRequestId, $actor->actorId);
+				if ($this->hasNothingToContinue($current) || in_array($current['status'], [SessionState::SIGNATURE_RECEIVED->value, SessionState::COMPLETING->value], true)) {
+					return ['session' => $current, 'publication' => null];
+				}
+				throw $exception;
+			}
+			$session = $this->sessions->getForSignRequest($sessionId, $signRequestId, $actor->actorId);
+		}
+		if (!in_array($session['status'], [SessionState::SIGNATURE_RECEIVED->value, SessionState::COMPLETING->value], true)) {
+			throw new \DomainException('External signing session has no continuation operation');
+		}
+		$certificatePem = $this->sessions->certificateForCompletion($sessionId, $signRequestId, $actor->actorId);
+		if ($session['status'] === SessionState::SIGNATURE_RECEIVED->value) {
+			$this->operation->completeAndReserve($sessionId, $signRequestId, $actor->actorId,
+				$source->revision, $source->pdf, $certificatePem);
+		}
+		$publisher = $this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
+		$published = $this->publication->publish($publisher->file, $publisher->signRequest, $publisher->actorId, $sessionId, $certificatePem);
+		$completed = $published['session'];
+		unset($published['session']);
+		return ['session' => $completed, 'publication' => $published];
+	}
+
+	/** @param array<string, int|string> $session */
+	private function hasNothingToContinue(array $session): bool {
+		return in_array(SessionState::from((string)$session['status']), self::NOTHING_TO_CONTINUE, true);
+	}
+
+	/** @return \Closure(ExternalIntegrationRecord): RemoteSigningProvider */
+	private function providerForIntegration(): \Closure {
+		return fn (ExternalIntegrationRecord $integration): RemoteSigningProvider => $this->providers->forIntegration($integration);
+	}
+}
