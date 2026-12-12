@@ -385,18 +385,20 @@ final class SessionStore {
 
 	public function closeExpiredPreparations(int $limit): void {
 		$qb = $this->db->getQueryBuilder();
-		$rows = $qb->select('public_id', 'actor_id')->from(self::TABLE)
-			->where($qb->expr()->isNotNull('active_request_id'))
+		$rows = $qb->select('s.public_id', 's.actor_id')->from(self::TABLE, 's')
+			->leftJoin('s', self::ATTEMPT_TABLE, 'a', $qb->expr()->eq('a.session_id', 's.public_id'))
+			->where($qb->expr()->isNotNull('s.active_request_id'))
+			->andWhere($qb->expr()->isNull('a.id'))
 			->andWhere($qb->expr()->orX(
-				$qb->expr()->in('status', $qb->createNamedParameter(['expired', 'rejected', 'failed'], IQueryBuilder::PARAM_STR_ARRAY)),
+				$qb->expr()->in('s.status', $qb->createNamedParameter(['expired', 'rejected', 'failed'], IQueryBuilder::PARAM_STR_ARRAY)),
 				$qb->expr()->andX(
-					$qb->expr()->in('status', $qb->createNamedParameter(
+					$qb->expr()->in('s.status', $qb->createNamedParameter(
 						['preparing', 'interaction_required', 'authorization_pending', 'ready_to_sign'], IQueryBuilder::PARAM_STR_ARRAY,
 					)),
-					$qb->expr()->lt('expires_at', $qb->createNamedParameter($this->now(), IQueryBuilder::PARAM_DATETIME_MUTABLE)),
+					$qb->expr()->lt('s.expires_at', $qb->createNamedParameter($this->now(), IQueryBuilder::PARAM_DATETIME_MUTABLE)),
 				),
 			))
-			->orderBy('id', 'ASC')->setMaxResults($limit)
+			->orderBy('s.id', 'ASC')->setMaxResults($limit)
 			->executeQuery()->fetchAllAssociative();
 		foreach ($rows as $candidate) {
 			$this->atomic(function () use ($candidate): void {

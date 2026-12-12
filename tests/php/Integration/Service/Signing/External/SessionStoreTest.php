@@ -1638,6 +1638,19 @@ PHP);
 		self::assertSame('preparing', $this->sessionFor($signRequestId, 'retention-retry')['status']);
 	}
 
+	public function testClosedSubmissionsWaitingForTheOperatorDoNotFillTheBatchOfExpiredPreparations(): void {
+		$abandoned = $this->uncertainFor($this->signRequest());
+		$this->moveExpiryToThePast((string)$abandoned['id']);
+		$this->sessions->abandonForOperator((string)$abandoned['id'], (int)$abandoned['revision']);
+		$stale = $this->sessionFor($this->signRequest(), 'stale-preparation');
+		$this->moveExpiryToThePast((string)$stale['id']);
+
+		$this->sessions->closeExpiredPreparations(1);
+
+		self::assertSame('expired', $this->sessions->get((string)$stale['id'], 'synthetic-user')['status']);
+		self::assertSame('failed', $this->sessions->get((string)$abandoned['id'], 'synthetic-user')['status']);
+	}
+
 	public function testRetentionLeavesTheSignerOfAClosedSubmissionToTheOperator(): void {
 		$signRequestId = $this->signRequest();
 		$row = $this->uncertainFor($signRequestId);
