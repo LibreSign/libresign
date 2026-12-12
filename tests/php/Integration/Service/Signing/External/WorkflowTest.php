@@ -28,6 +28,7 @@ use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
 use OCP\IDBConnection;
+use OCP\IUserSession;
 use OCP\Server;
 
 /**
@@ -108,6 +109,26 @@ final class WorkflowTest extends AppDataTestCase {
 
 		self::assertSame(SessionState::COMPLETED->value, $result['session']['status']);
 		self::assertIsArray($result['publication']);
+	}
+
+	public function testASignerWhoCannotSignAnymoreIsDeniedBeforeThePublicationIsReserved(): void {
+		$userSession = Server::get(IUserSession::class);
+		$accountSigner = $this->account('workflow-account-signer');
+		$accountSigner->setSystemEMailAddress('two-factor-guest@example.org');
+		$userSession->setUser($accountSigner);
+		$this->signRequest = $this->emailAndAccountSignRequest('two-factor-guest@example.org', self::SIGNING_CODE, 'workflow-account-signer');
+		$this->signRequestIds[] = $this->signRequest->getId();
+		$received = $this->receivedSignature('denied-before-reservation', 'two-factor-guest@example.org');
+		$userSession->setUser(null);
+
+		try {
+			$this->workflow()->continue($this->signRequest->getUuid(), 'emailToken', 'two-factor-guest@example.org', self::SIGNING_CODE, (string)$received['id']);
+			self::fail('The signer was not denied');
+		} catch (ExternalSigningAccessDeniedException) {
+		}
+
+		$session = Server::get(SessionStore::class)->get((string)$received['id'], 'sign-request:' . $this->signRequest->getId());
+		self::assertSame(SessionState::SIGNATURE_RECEIVED->value, $session['status']);
 	}
 
 	public function testACredentialThatWasNotDiscoveredIsRejectedBeforePreparing(): void {
@@ -297,8 +318,8 @@ final class WorkflowTest extends AppDataTestCase {
 	}
 
 	/** @return array<string, int|string> */
-	private function receivedSignature(string $attemptId): array {
-		return $this->receiveSignatureFor($this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+	private function receivedSignature(string $attemptId, string $identifyValue = self::GUEST): array {
+		return $this->receiveSignatureFor($this->workflow()->start($this->signRequest->getUuid(), 'emailToken', $identifyValue, self::SIGNING_CODE,
 			$this->integration->id, 'signing-credential', $attemptId));
 	}
 

@@ -139,12 +139,12 @@ final class Workflow {
 		if (!in_array($session['status'], [SessionState::SIGNATURE_RECEIVED->value, SessionState::COMPLETING->value], true)) {
 			throw new \DomainException('External signing session has no continuation operation');
 		}
+		$publisher = $this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 		$certificatePem = $this->sessions->certificateForCompletion($sessionId, $signRequestId, $actor->actorId);
 		if ($session['status'] === SessionState::SIGNATURE_RECEIVED->value) {
 			$this->operation->completeAndReserve($sessionId, $signRequestId, $actor->actorId,
 				$source->revision, $source->pdf, $certificatePem);
 		}
-		$publisher = $this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 		$published = $this->publication->publish($publisher->file, $publisher->signRequest, $publisher->actorId, $sessionId, $certificatePem);
 		$completed = $published['session'];
 		unset($published['session']);
