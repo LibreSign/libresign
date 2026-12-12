@@ -432,15 +432,16 @@ final class SessionStore {
 	}
 
 	/** @return array<string, int|string> */
-	public function discardOutdatedPreparation(string $id, int $signRequestId, string $actorId, string $documentRevision): array {
+	public function discardOutdatedPreparation(string $id, int $signRequestId, string $actorId, string $documentRevision, #[\SensitiveParameter] string $currentPdfBytes): array {
 		$this->getForSignRequest($id, $signRequestId, $actorId);
-		$this->atomic(function () use ($id, $actorId, $documentRevision): void {
+		$this->atomic(function () use ($id, $actorId, $documentRevision, $currentPdfBytes): void {
 			$this->lockSessionRow($id, $actorId);
 			$row = $this->load($id, $actorId);
 			if (!in_array($row['status'], ['preparing', 'interaction_required', 'authorization_pending', 'ready_to_sign'], true)) {
 				throw new ExternalSigningRevisionConflictException('Signing session was already submitted or closed');
 			}
-			if ($row['document_revision'] === $documentRevision) {
+			if ($row['document_revision'] === $documentRevision
+				&& hash_equals((string)$row['document_sha256'], hash('sha256', $currentPdfBytes))) {
 				throw new \DomainException('Signing preparation still matches the document');
 			}
 			$this->releaseInactive($row, $actorId);

@@ -190,6 +190,24 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertSame(SessionState::PREPARING->value, $fresh['status']);
 	}
 
+	public function testAPreparationForADocumentRewrittenWithoutANewRevisionIsClosed(): void {
+		$workflow = $this->workflow();
+		$stale = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'before-the-document-was-rewritten');
+		$file = Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId());
+		$node = Server::get(IRootFolder::class)->getUserFolder((string)$file->getUserId())->getFirstNodeById((int)$file->getNodeId());
+		self::assertInstanceOf(File::class, $node);
+		$revision = $node->getEtag();
+		$node->putContent($node->getContent() . "\n");
+		$node->getStorage()->getCache()->update($node->getId(), ['etag' => $revision]);
+
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$stale['id']);
+
+		self::assertSame(SessionState::EXPIRED->value, $result['session']['status']);
+		self::assertNull($result['publication']);
+		self::assertSame(0, $this->providers->signer->calls);
+	}
+
 	public function testASignerWhoCannotSignAnymoreCannotCloseAnOutdatedPreparation(): void {
 		$userSession = Server::get(IUserSession::class);
 		$accountSigner = $this->account('workflow-account-signer');

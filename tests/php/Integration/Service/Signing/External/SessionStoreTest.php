@@ -1174,7 +1174,7 @@ PHP);
 	public function testAnOutdatedPreparationIsClosedAndReleasesTheSigner(): void {
 		$ready = $this->advance($this->create(), SessionState::READY_TO_SIGN);
 
-		$closed = $this->sessions->discardOutdatedPreparation((string)$ready['id'], 12345, 'synthetic-user', 'file-123-etag-789');
+		$closed = $this->sessions->discardOutdatedPreparation((string)$ready['id'], 12345, 'synthetic-user', 'file-123-etag-789', 'synthetic-source-pdf');
 		$next = $this->sessions->create('synthetic-user', 12345, 'synthetic-next-attempt', $this->integration(), 'synthetic-credential',
 			$this->certificate, 'file-123-etag-789', 'synthetic-source-pdf', $this->prepared('synthetic-source-pdf'), new \DateTimeImmutable('+1 hour'));
 		$this->createdSessions[] = $next['id'];
@@ -1183,18 +1183,26 @@ PHP);
 		self::assertSame(SessionState::PREPARING->value, $next['status']);
 	}
 
+	public function testAPreparationWhoseDocumentBytesChangedUnderTheSameRevisionIsClosed(): void {
+		$ready = $this->advance($this->create(), SessionState::READY_TO_SIGN);
+
+		$closed = $this->sessions->discardOutdatedPreparation((string)$ready['id'], 12345, 'synthetic-user', 'file-123-etag-456', 'changed-source-pdf');
+
+		self::assertSame(SessionState::EXPIRED->value, $closed['status']);
+	}
+
 	public function testAPreparationThatStillMatchesTheDocumentIsNotDiscarded(): void {
 		$ready = $this->advance($this->create(), SessionState::READY_TO_SIGN);
 
 		$this->expectException(\DomainException::class);
-		$this->sessions->discardOutdatedPreparation((string)$ready['id'], 12345, 'synthetic-user', 'file-123-etag-456');
+		$this->sessions->discardOutdatedPreparation((string)$ready['id'], 12345, 'synthetic-user', 'file-123-etag-456', 'synthetic-source-pdf');
 	}
 
 	public function testASubmittedSessionIsNeverDiscardedAsAnOutdatedPreparation(): void {
 		$pending = $this->claim($this->advance($this->create(), SessionState::READY_TO_SIGN));
 
 		try {
-			$this->sessions->discardOutdatedPreparation((string)$pending['id'], 12345, 'synthetic-user', 'file-123-etag-789');
+			$this->sessions->discardOutdatedPreparation((string)$pending['id'], 12345, 'synthetic-user', 'file-123-etag-789', 'synthetic-source-pdf');
 			self::fail('A submitted session was discarded');
 		} catch (ExternalSigningRevisionConflictException) {
 		}

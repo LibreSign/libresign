@@ -115,10 +115,11 @@ final class Workflow {
 			return ['session' => $session, 'publication' => null];
 		}
 		$source = $this->documents->get($actor->file);
-		if ($unsubmitted && $session['documentRevision'] !== $source->revision) {
+		if ($unsubmitted && ($session['documentRevision'] !== $source->revision
+			|| !hash_equals((string)$session['documentSha256'], hash('sha256', $source->pdf)))) {
 			$this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 			return [
-				'session' => $this->sessions->discardOutdatedPreparation($sessionId, $signRequestId, $actor->actorId, $source->revision),
+				'session' => $this->sessions->discardOutdatedPreparation($sessionId, $signRequestId, $actor->actorId, $source->revision, $source->pdf),
 				'publication' => null,
 			];
 		}
