@@ -39,7 +39,7 @@ final class ReconcileExternal extends Command {
 			->addOption('abandon', null, InputOption::VALUE_REQUIRED, 'Close the session at the inspected revision; never permits another submission')
 			->addOption('release-signer', null, InputOption::VALUE_REQUIRED, 'Let the signer of a closed submission start a new external signing, at the inspected revision')
 			->setHelp(
-				"Read-only unless --abandon=REVISION is supplied. First try normal signer recovery.\n"
+				"Read-only unless --abandon=REVISION or --release-signer=REVISION is supplied. First try normal signer recovery.\n"
 				. "Abandonment is irreversible: it does not establish whether the remote provider signed.\n"
 				. "The submission ledger is retained, and the signer keeps the request slot until --release-signer=REVISION is supplied.\n"
 				. "Releasing lets that signer submit again, so the provider may produce a second signature for the request.\n"
