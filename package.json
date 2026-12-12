@@ -10,6 +10,9 @@
     "lint": "eslint && npm run lint:translator-hints",
     "lint:fix": "eslint --fix",
     "lint:translator-hints": "node scripts/check-translator-hints.mjs",
+    "preplaywright": "node --test playwright/tests/*.test.mjs",
+    "playwright": "playwright test",
+    "playwright:install-ci": "playwright install --with-deps chromium",
     "screenshots:compare": "node scripts/compare-screenshot.mjs",
     "screenshots:refresh": "playwright test --config playwright/screenshots.config.ts",
     "serve": "vite dev",
@@ -87,6 +90,7 @@
   "devDependencies": {
     "@nextcloud/babel-config": "^2.0.0",
     "@nextcloud/browserslist-config": "^3.1.2",
+    "@nextcloud/e2e-test-server": "^0.6.1",
     "@nextcloud/eslint-config": "^9.0.1",
     "@nextcloud/stylelint-config": "^3.2.1",
     "@nextcloud/vite-config": "^3.0.0-beta.1",
