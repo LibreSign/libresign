@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Notification;
 
+use OCA\Libresign\Enum\IdDocEvent;
 use OCA\Libresign\Service\MailService;
 
 final class MailChannel implements NotificationChannel {
@@ -30,6 +31,17 @@ final class MailChannel implements NotificationChannel {
 				$message->file,
 				$message->payload->reason,
 				$message->payload->accountSigner,
+				$message->payload->recipientUserId,
+			);
+			return;
+		}
+		if ($message->payload instanceof IdDocEventPayload) {
+			$this->mail->notifyIdentificationDocumentEvent(
+				IdDocEvent::from($message->eventType),
+				$message->signRequest,
+				$message->recipient,
+				$message->file,
+				$message->payload->accountRecipient,
 				$message->payload->recipientUserId,
 			);
 			return;

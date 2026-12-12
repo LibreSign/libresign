@@ -18,6 +18,7 @@ use OCA\Libresign\Events\SignedEvent;
 use OCA\Libresign\Events\SignRequestCanceledEvent;
 use OCA\Libresign\Files\TemplateLoader;
 use OCA\Libresign\Listener\BeforeNodeDeletedListener;
+use OCA\Libresign\Listener\IdDocApprovalListener;
 use OCA\Libresign\Listener\LoadAdditionalListener;
 use OCA\Libresign\Listener\MailNotifyListener;
 use OCA\Libresign\Listener\NotificationListener;
@@ -96,6 +97,7 @@ class Application extends App implements IBootstrap {
 
 		$context->registerEventListener(SendSignNotificationEvent::class, NotificationEventRouter::class);
 		$context->registerEventListener(SignedEvent::class, NotificationEventRouter::class);
+		$context->registerEventListener(SignedEvent::class, IdDocApprovalListener::class);
 		$context->registerEventListener(SignRequestCanceledEvent::class, NotificationEventRouter::class);
 
 		$context->registerEventListener(UserDeletedEvent::class, UserDeletedListener::class);

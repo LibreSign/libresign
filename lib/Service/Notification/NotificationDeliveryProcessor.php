@@ -27,6 +27,7 @@ final class NotificationDeliveryProcessor {
 		private NotificationTransportRegistry $transports,
 		private NotificationSubmissionService $submission,
 		private LoggerInterface $logger,
+		private IdDocStaleNoticeGuard $staleNotices,
 	) {
 	}
 
@@ -62,6 +63,9 @@ final class NotificationDeliveryProcessor {
 				$this->deliveries->cancelPendingInvitations($delivery->getSignRequestId());
 				return;
 			}
+		}
+		if ($this->staleNotices->cancelIfStale($delivery)) {
+			return;
 		}
 		try {
 			$message = $this->codec->decode($delivery);

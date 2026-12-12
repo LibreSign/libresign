@@ -11,10 +11,12 @@ namespace OCA\Libresign\Service;
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Enum\IdDocEvent;
 use OCA\Libresign\Enum\NotificationDeliveryState;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Exception\MailTransportException;
 use OCA\Libresign\Exception\NotificationPreparationException;
+use OCA\Libresign\Service\IdDoc\IdDocEventEmailTemplateBuilder;
 use OCA\Libresign\Service\IdDoc\IdDocRejectionEmailTemplateBuilder;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\MailSenderStrategy\MailSenderStrategyPolicy;
@@ -47,6 +49,7 @@ class MailService {
 		private IMailProviderManager $mailProviderManager,
 		private IUserManager $userManager,
 		private IdDocRejectionEmailTemplateBuilder $rejectionEmailTemplates,
+		private IdDocEventEmailTemplateBuilder $eventEmailTemplates,
 	) {
 	}
 
@@ -377,6 +380,25 @@ class MailService {
 			);
 		} catch (\Exception $e) {
 			throw new NotificationPreparationException('id_doc_rejection_template_failed', $e);
+		}
+		$message = $this->mailer->createMessage();
+		$message->setTo([$email]);
+		$message->useTemplate($template);
+		$this->sendAndCheck($message);
+	}
+
+	public function notifyIdentificationDocumentEvent(
+		IdDocEvent $event,
+		SignRequest $signRequest,
+		string $email,
+		File $document,
+		bool $accountRecipient,
+		?string $recipientUserId = null,
+	): void {
+		try {
+			$template = $this->eventEmailTemplates->build($event, $signRequest, $document, $accountRecipient, $recipientUserId);
+		} catch (\Exception $e) {
+			throw new NotificationPreparationException('id_doc_event_template_failed', $e);
 		}
 		$message = $this->mailer->createMessage();
 		$message->setTo([$email]);

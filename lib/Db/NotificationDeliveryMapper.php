@@ -177,6 +177,18 @@ class NotificationDeliveryMapper extends QBMapper {
 			->executeStatement();
 	}
 
+	/** Drop one queued delivery that became stale before any transport attempt. */
+	public function cancelPending(int $deliveryId): bool {
+		$qb = $this->db->getQueryBuilder();
+		return $qb->update($this->getTableName())
+			->set('state', $qb->createNamedParameter(NotificationDeliveryState::CANCELED->value))
+			->set('message_enc', $qb->createNamedParameter(null))
+			->set('updated_at', $qb->createNamedParameter(new \DateTime('now', new \DateTimeZone('UTC')), IQueryBuilder::PARAM_DATETIME_MUTABLE))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($deliveryId, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->in('state', $qb->createNamedParameter([NotificationDeliveryState::PENDING->value, NotificationDeliveryState::TEMPORARY_FAILURE->value], IQueryBuilder::PARAM_STR_ARRAY)))
+			->executeStatement() === 1;
+	}
+
 	public function findById(int $deliveryId): NotificationDelivery {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')->from($this->getTableName())

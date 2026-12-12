@@ -11,7 +11,9 @@ namespace OCA\Libresign\Tests\Unit\Service;
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Enum\IdDocEvent;
 use OCA\Libresign\Exception\LibresignException;
+use OCA\Libresign\Service\IdDoc\IdDocEventEmailTemplateBuilder;
 use OCA\Libresign\Service\IdDoc\IdDocRejectionEmailTemplateBuilder;
 use OCA\Libresign\Service\MailService;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
@@ -44,6 +46,7 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private FileMapper&MockObject $fileMapper;
 	private IL10N&MockObject $l10n;
 	private IdDocRejectionEmailTemplateBuilder&MockObject $rejectionEmailTemplates;
+	private IdDocEventEmailTemplateBuilder&MockObject $eventEmailTemplates;
 	private IURLGenerator&MockObject $urlGenerator;
 	private IAppConfig&MockObject $appConfig;
 	private PolicyService&MockObject $policyService;
@@ -58,6 +61,7 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->fileMapper = $this->createMock(FileMapper::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->rejectionEmailTemplates = $this->createMock(IdDocRejectionEmailTemplateBuilder::class);
+		$this->eventEmailTemplates = $this->createMock(IdDocEventEmailTemplateBuilder::class);
 		$this->l10n
 			->method('t')
 			->willReturnArgument(0);
@@ -77,6 +81,24 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->mailProviderManager,
 			$this->userManager,
 			$this->rejectionEmailTemplates,
+			$this->eventEmailTemplates,
+		);
+	}
+
+	public function testIdDocEventEmailSendsComposedTemplate(): void {
+		$request = $this->mockSignRequest();
+		$file = new File();
+		$template = $this->createMock(IEMailTemplate::class);
+		$this->eventEmailTemplates->expects($this->once())->method('build')
+			->with(IdDocEvent::Submitted, $request, $file, true, 'approver')->willReturn($template);
+		$message = $this->createMock(\OCP\Mail\IMessage::class);
+		$message->expects($this->once())->method('setTo')->with(['approver@example.test']);
+		$message->expects($this->once())->method('useTemplate')->with($template);
+		$this->mailer->method('createMessage')->willReturn($message);
+		$this->mailer->expects($this->once())->method('send')->with($message)->willReturn([]);
+
+		$this->service->notifyIdentificationDocumentEvent(
+			IdDocEvent::Submitted, $request, 'approver@example.test', $file, true, 'approver',
 		);
 	}
 
