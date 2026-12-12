@@ -1146,6 +1146,26 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		$this->sessions->inspectForOperator((string)$session['id']);
 	}
 
+	public function testAnOwnerThatCannotBeResolvedNeverCountsAsAKeptSignedPdf(): void {
+		$session = $this->completingSession();
+		$context = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+		$failed = $this->sessions->failPublication((string)$session['id'], $this->actor, $context->sessionRevision);
+		$users = $this->createMock(IUserManager::class);
+		$users->method('get')->willReturn(null);
+		$cleanup = new PublicationArtifactCleanup($this->db, $this->sessions, Server::get(FileMapper::class),
+			Server::get(SignRequestMapper::class), Server::get(IRootFolder::class), $users, Server::get(IUserSession::class));
+
+		self::assertSame('owner_unavailable', $cleanup->discard((string)$session['id']));
+		$command = new CommandTester(new ReconcileExternal($this->sessions, $cleanup));
+		self::assertSame(1, $command->execute(['session' => (string)$session['id'], '--abandon' => (string)$failed['revision']]));
+		self::assertStringContainsString('Retry with --abandon=' . $failed['revision'], (string)preg_replace('/\s+/', ' ', $command->getDisplay()));
+
+		self::assertFalse($this->sessions->inspectForOperator((string)$session['id'])['artifactKept']);
+		self::assertTrue($this->folder->nodeExists($context->output->getName()));
+		$this->expectException(\DomainException::class);
+		$this->sessions->releaseForOperator((string)$session['id'], (int)$failed['revision']);
+	}
+
 	public function testTheOperatorCanRetryTheRemovalOfAFailedPublication(): void {
 		$session = $this->completingSession();
 		$context = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);

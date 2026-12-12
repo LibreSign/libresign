@@ -34,7 +34,7 @@ final class PublicationArtifactCleanup {
 	) {
 	}
 
-	/** @return 'no_artifact'|'already_removed'|'absent'|'preserved'|'removed' */
+	/** @return 'no_artifact'|'already_removed'|'absent'|'preserved'|'removed'|'owner_unavailable' */
 	public function discard(string $sessionId): string {
 		$state = $this->sessions->inspectForOperator($sessionId);
 		if ($state['artifact'] === null) {
@@ -72,11 +72,11 @@ final class PublicationArtifactCleanup {
 		}
 	}
 
-	/** @return 'absent'|'preserved'|'removed' */
+	/** @return 'absent'|'preserved'|'removed'|'owner_unavailable' */
 	private function restoreAsOwner(SignedFileUpdate $update): string {
 		$owner = $this->users->get($update->ownerUid);
 		if ($owner === null) {
-			return 'preserved';
+			return 'owner_unavailable';
 		}
 		$currentUser = $this->userSession->getUser();
 		$this->userSession->setVolatileActiveUser($owner);
@@ -100,11 +100,11 @@ final class PublicationArtifactCleanup {
 		}
 	}
 
-	/** @return 'absent'|'preserved'|'removed' */
+	/** @return 'absent'|'preserved'|'removed'|'owner_unavailable' */
 	private function removeAsOwner(PublicationArtifact $artifact): string {
 		$owner = $this->users->get($artifact->ownerUid);
 		if ($owner === null) {
-			return 'preserved';
+			return 'owner_unavailable';
 		}
 		$currentUser = $this->userSession->getUser();
 		$this->userSession->setVolatileActiveUser($owner);

@@ -142,8 +142,12 @@ final class ReconcileExternal extends Command {
 					. 'Retry with --abandon=' . $current['revision'] . '.');
 				return self::FAILURE;
 			}
+			if ($removal === 'owner_unavailable') {
+				$io->error('The owner of the unpublished signed PDF could not be resolved. Retry with --abandon=' . $state['revision'] . '.');
+				return self::FAILURE;
+			}
 			if ($removal === 'preserved') {
-				$io->warning('The unpublished signed PDF was changed, moved or is used by a document; it was kept.');
+				$io->warning('The unpublished signed PDF was changed or is used by a document; it was kept.');
 			} elseif ($removal === 'removed') {
 				$io->success('The unpublished signed PDF was removed.');
 			}
