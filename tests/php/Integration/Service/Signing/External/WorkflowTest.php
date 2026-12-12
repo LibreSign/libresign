@@ -9,20 +9,15 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
 use OCA\Libresign\Db\FileMapper;
-use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
 use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
-use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
 use OCA\Libresign\Service\Signing\External\DocumentSource;
 use OCA\Libresign\Service\Signing\External\PreparedStateCodec;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
-use OCA\Libresign\Service\Signing\External\Workflow;
-use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
-use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
 use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscDriver;
 use OCA\Libresign\Service\Signing\Provider\RemoteSigningProviders;
 use OCA\Libresign\Tests\Integration\AppDataTestCase;
@@ -33,67 +28,25 @@ use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
 use OCP\IDBConnection;
-use OCP\IUserManager;
-use OCP\IUserSession;
 use OCP\Server;
 
 /**
  * @group DB
  */
 final class WorkflowTest extends AppDataTestCase {
-	use SignRequestFixtures;
-	use SyntheticSigningKeys;
-
-	private const ADMIN = 'external-signing-workflow-admin';
-	private const SIGNING_CODE = '577215';
-	private const GUEST = 'workflow-guest@example.org';
-
-	private ExternalIntegrationStore $store;
-	private PolicyService $policies;
-	private SignRequest $signRequest;
-	private ExternalIntegrationRecord $integration;
-	private SyntheticRemoteSigningProviders $providers;
-	private string $signerPem;
-	private \OpenSSLAsymmetricKey $signerKey;
-	/** @var list<string> */
-	private array $createdIntegrations = [];
-	/** @var list<int> */
-	private array $signRequestIds = [];
+	use ExternalSigningScenario;
 
 	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
-		$this->enableExternalSigningIdentification();
-		Server::get(IUserSession::class)->setUser($this->createAccount(self::ADMIN, 'password', 'admin'));
-		$this->policies = Server::get(PolicyService::class);
-		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
-		$this->store = Server::get(ExternalIntegrationStore::class);
-		$this->integration = $this->enabledIntegration('Remote signing service');
-		Server::get(IUserSession::class)->setUser(null);
-		$this->signRequest = $this->guestSignRequest(self::GUEST);
-		[$this->signerPem, $this->signerKey] = $this->signer();
-		$this->providers = new SyntheticRemoteSigningProviders(
-			new SyntheticCredentialDiscovery([new RemoteCertificate('signing-credential', new SigningCertificateDto($this->signerPem))]),
-			new SyntheticRemoteSigner($this->signerKey),
-		);
-		$this->overwriteService(RemoteSigningProviders::class, $this->providers);
+		$this->setUpScenario();
 	}
 
 	#[\Override]
 	public function tearDown(): void {
 		try {
-			$this->restoreReplacedConfiguration();
-			$this->deleteSessions();
-			Server::get(IUserSession::class)->setUser(Server::get(IUserManager::class)->get(self::ADMIN));
-			$this->policies->clearSystem(ExternalSigningPolicy::KEY);
-			foreach ($this->createdIntegrations as $publicId) {
-				$record = $this->store->find($publicId);
-				if ($record !== null) {
-					$this->store->softDelete($publicId, $record->revision);
-				}
-			}
+			$this->tearDownScenario();
 		} finally {
-			Server::get(IUserSession::class)->setUser(null);
 			parent::tearDown();
 		}
 	}
@@ -285,6 +238,22 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertNull($workflow->status($other->getUuid(), 'emailToken', 'workflow-curious-guest@example.org', self::SIGNING_CODE, '', 'private-attempt'));
 	}
 
+	public function testAPdfOverThePreparationBudgetIsRefusedBeforeAnyProviderCall(): void {
+		$file = Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId());
+		$node = Server::get(IRootFolder::class)->getUserFolder((string)$file->getUserId())->getFirstNodeById((int)$file->getNodeId());
+		self::assertInstanceOf(File::class, $node);
+		$node->putContent($node->getContent() . str_repeat("\n", PreparedStateCodec::MAX_SOURCE_BYTES));
+
+		try {
+			$this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+				$this->integration->id, 'signing-credential', 'large-attempt');
+			self::fail('A PDF over the preparation budget must be refused');
+		} catch (ExternalSigningPreparationTooLargeException) {
+		}
+		self::assertSame(0, $this->providers->discovery->calls);
+		self::assertSame(0, $this->sessionCount());
+	}
+
 	/** @return array<string, array{string, string}> */
 	public static function invalidStatusReferences(): array {
 		return [
@@ -315,70 +284,5 @@ final class WorkflowTest extends AppDataTestCase {
 			new RemoteCertificate('signing-credential', new SigningCertificateDto($this->signerPem)));
 		$sessions->recordReservedSignature($reservation, $signature->bytes);
 		return $sessions->get($id, $actor);
-	}
-
-	private function asAdmin(callable $operation): void {
-		$session = Server::get(IUserSession::class);
-		$session->setUser(Server::get(IUserManager::class)->get(self::ADMIN));
-		try {
-			$operation();
-		} finally {
-			$session->setUser(null);
-		}
-	}
-
-	public function testAPdfOverThePreparationBudgetIsRefusedBeforeAnyProviderCall(): void {
-		$file = Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId());
-		$node = Server::get(IRootFolder::class)->getUserFolder((string)$file->getUserId())->getFirstNodeById((int)$file->getNodeId());
-		self::assertInstanceOf(File::class, $node);
-		$node->putContent($node->getContent() . str_repeat("\n", PreparedStateCodec::MAX_SOURCE_BYTES));
-
-		try {
-			$this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
-				$this->integration->id, 'signing-credential', 'large-attempt');
-			self::fail('A PDF over the preparation budget must be refused');
-		} catch (ExternalSigningPreparationTooLargeException) {
-		}
-		self::assertSame(0, $this->providers->discovery->calls);
-		self::assertSame(0, $this->sessionCount());
-	}
-
-	private function workflow(): Workflow {
-		return \OC::$server->getRegisteredAppContainer('libresign')->resolve(Workflow::class);
-	}
-
-	private function guestSignRequest(string $email): SignRequest {
-		$signRequest = $this->emailSignRequest($email, self::SIGNING_CODE);
-		$this->signRequestIds[] = $signRequest->getId();
-		return $signRequest;
-	}
-
-	private function enabledIntegration(string $name): ExternalIntegrationRecord {
-		$created = $this->store->create(CscDriver::ID, $name, ['baseUrl' => 'https://csc.example.org/csc/v1'], []);
-		$this->createdIntegrations[] = $created->id;
-		return $this->store->setEnabled($created->id, $created->revision, true);
-	}
-
-	private function sessionCount(): int {
-		$qb = Server::get(IDBConnection::class)->getQueryBuilder();
-		return (int)$qb->select($qb->func()->count('*'))->from('libresign_ext_sign_session')
-			->where($qb->expr()->in('sign_request_id', $qb->createNamedParameter($this->signRequestIds, IQueryBuilder::PARAM_INT_ARRAY)))
-			->executeQuery()->fetchOne();
-	}
-
-	private function deleteSessions(): void {
-		$db = Server::get(IDBConnection::class);
-		$qb = $db->getQueryBuilder();
-		$ids = $qb->select('public_id')->from('libresign_ext_sign_session')
-			->where($qb->expr()->in('sign_request_id', $qb->createNamedParameter($this->signRequestIds, IQueryBuilder::PARAM_INT_ARRAY)))
-			->executeQuery()->fetchAll(\PDO::FETCH_COLUMN);
-		foreach ($ids as $id) {
-			foreach (['libresign_ext_sign_private', 'libresign_ext_sign_audit', 'libresign_ext_sign_attempt'] as $table) {
-				$delete = $db->getQueryBuilder();
-				$delete->delete($table)->where($delete->expr()->eq('session_id', $delete->createNamedParameter($id)))->executeStatement();
-			}
-			$delete = $db->getQueryBuilder();
-			$delete->delete('libresign_ext_sign_session')->where($delete->expr()->eq('public_id', $delete->createNamedParameter($id)))->executeStatement();
-		}
 	}
 }
