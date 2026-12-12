@@ -1681,6 +1681,35 @@ PHP);
 		self::assertNotNull($this->sessions->inspectForOperator((string)$claimed['id'])['operationId']);
 	}
 
+	public function testThePacketCheckCountsTheLongestIdentifiersOfTheSession(): void {
+		$measured = $this->sessionFor($this->signRequest(), 'measured-preparation');
+		$qb = $this->db->getQueryBuilder();
+		$encryptedBytes = strlen((string)$qb->select('prepared_enc')->from('libresign_ext_sign_session')
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter((string)$measured['id'])))
+			->executeQuery()->fetchOne());
+		$limit = new class($this->db, $encryptedBytes + 1024 + 256) extends DatabasePacketLimit {
+			public function __construct(
+				IDBConnection $db,
+				private int $limitBytes,
+			) {
+				parent::__construct($db);
+			}
+
+			#[\Override]
+			public function bytes(): ?int {
+				return $this->limitBytes;
+			}
+		};
+		$features = $this->createMock(ExperimentalFeaturesService::class);
+		$features->method('isEnabled')->willReturn(true);
+		$store = new SessionStore($this->db, Server::get(ICrypto::class), $features, $this->integrations, $limit);
+
+		$this->expectException(\OCA\Libresign\Exception\ExternalSigningStorageLimitException::class);
+		$store->create(str_repeat('a', 255), $this->signRequest(), 'longest-identifiers', $this->integration(),
+			str_repeat('c', 255), $this->certificate, str_repeat('r', 128),
+			'synthetic-source-pdf', $this->prepared('synthetic-source-pdf'), new \DateTimeImmutable('+1 hour'));
+	}
+
 	public function testRetentionLeavesTheSignerOfAClosedSubmissionToTheOperator(): void {
 		$signRequestId = $this->signRequest();
 		$row = $this->uncertainFor($signRequestId);

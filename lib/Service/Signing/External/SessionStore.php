@@ -75,7 +75,7 @@ final class SessionStore {
 		}
 		$certificateHash = $this->certificateFingerprint($certificatePem);
 		$encrypted = $this->protect(PreparedStateCodec::encode($prepared, $certificatePem));
-		$this->assertFitsDatabasePacket($encrypted);
+		$this->assertFitsDatabasePacket(strlen($encrypted) + strlen($actorId) + strlen($credentialId) + strlen($documentRevision));
 		$id = bin2hex(random_bytes(16));
 		$attemptKey = hash('sha256', $signRequestId . ':' . strlen($actorId) . ':' . $actorId . ':' . $attemptId);
 		$slot = self::signerSlot($signRequestId, $actorId);
@@ -147,9 +147,9 @@ final class SessionStore {
 		return $this->get($id, $actorId);
 	}
 
-	private function assertFitsDatabasePacket(string $encrypted): void {
+	private function assertFitsDatabasePacket(int $valueBytes): void {
 		$limit = $this->packetLimit->bytes();
-		$required = strlen($encrypted) + self::STATEMENT_OVERHEAD_BYTES;
+		$required = $valueBytes + self::STATEMENT_OVERHEAD_BYTES;
 		if ($limit !== null && $required > $limit) {
 			throw new ExternalSigningStorageLimitException($required, $limit);
 		}
