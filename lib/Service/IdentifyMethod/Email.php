@@ -28,11 +28,11 @@ class Email extends AbstractIdentifyMethod {
 	public string $defaultSignatureMethod = ISignatureMethod::SIGNATURE_METHOD_EMAIL_TOKEN;
 	public function __construct(
 		protected IdentifyService $identifyService,
-		private IdentifyMethodMapper $identifyMethodMapper,
-		private IRootFolder $root,
-		private ITimeFactory $timeFactory,
-		private SessionService $sessionService,
-		private FileElementMapper $fileElementMapper,
+		IdentifyMethodMapper $identifyMethodMapper,
+		IRootFolder $root,
+		ITimeFactory $timeFactory,
+		SessionService $sessionService,
+		FileElementMapper $fileElementMapper,
 		private IUserSession $userSession,
 		private LoggerInterface $logger,
 	) {
@@ -88,7 +88,6 @@ class Email extends AbstractIdentifyMethod {
 				// TRANSLATORS This signalize that the identification method by email is disabled and the signer can't be identified
 				'errors' => [['message' => $this->identifyService->getL10n()->t('Invalid identification method')]],
 			]));
-			return;
 		}
 		if (!$settings['can_create_account']) {
 			return;

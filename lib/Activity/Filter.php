@@ -24,8 +24,6 @@ class Filter implements IFilter {
 		protected IL10N $l,
 		protected IURLGenerator $url,
 	) {
-		$this->l = $l;
-		$this->url = $url;
 	}
 
 	#[\Override]

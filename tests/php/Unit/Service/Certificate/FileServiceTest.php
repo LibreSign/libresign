@@ -64,7 +64,7 @@ class FileServiceTest extends TestCase {
 		string $methodName,
 		string $expectedContent,
 	): void {
-		$root = vfsStream::setup('libresign', null, [
+		vfsStream::setup('libresign', null, [
 			'instance-1' => [
 				'1' => [
 					'ca.pem' => 'root certificate content',

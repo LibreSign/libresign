@@ -107,7 +107,7 @@ class SignFileService {
 		private FooterHandler $footerHandler,
 		protected FolderService $folderService,
 		protected LoggerInterface $logger,
-		private IAppConfig $appConfig,
+		IAppConfig $appConfig,
 		protected IdentityDocumentValidator $identityDocumentValidator,
 		protected SigningRequestValidator $signingRequestValidator,
 		protected SignerValidator $signerValidator,
@@ -660,7 +660,7 @@ class SignFileService {
 			: $this->libreSignFile;
 		$previousCompletionStatus = $completionTarget->getStatus();
 
-		foreach ($signRequests as $index => $signRequestData) {
+		foreach ($signRequests as $signRequestData) {
 			$this->libreSignFile = $signRequestData['file'];
 			if ($this->libreSignFile->getStatus() === FileStatus::SIGNED->value) {
 				continue;
@@ -1646,8 +1646,6 @@ class SignFileService {
 		} catch (NotPermittedException) {
 			// TRANSLATORS Permission error shown when the current user cannot perform the requested signing action.
 			throw new LibresignException($this->l10n->t('You do not have permission for this action.'));
-		} catch (\Exception $e) {
-			throw $e;
 		}
 	}
 

@@ -582,13 +582,13 @@ class RequestSignatureService {
 	private function deleteIdentifyMethodIfNotExits(array $signers, FileEntity $file): void {
 		$normalizedSigners = $this->signerValidator->normalizeRequestSigners($signers);
 		$signRequests = $this->signRequestMapper->getByFileId($file->getId());
-		foreach ($signRequests as $key => $signRequest) {
+		foreach ($signRequests as $signRequest) {
 			$identifyMethods = $this->identifyMethod->getIdentifyMethodsFromSignRequestId($signRequest->getId());
 			if (empty($identifyMethods)) {
 				$this->unassociateToUser($file->getId(), $signRequest->getId());
 				continue;
 			}
-			foreach ($identifyMethods as $methodName => $list) {
+			foreach ($identifyMethods as $list) {
 				foreach ($list as $method) {
 					if (!$this->identifyMethodExists($normalizedSigners, $method)) {
 						$this->unassociateToUser($file->getId(), $signRequest->getId());

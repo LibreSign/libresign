@@ -643,7 +643,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$currentFolder = $mockUserFolder;
 		$segments = array_filter(explode('/', ltrim($path, '/')));
 
-		foreach ($segments as $index => $segment) {
+		foreach ($segments as $segment) {
 			if (in_array($segment, $existingFolders)) {
 				$existingFolder = $this->createMock(Folder::class);
 				$existingFolder->method('getDirectoryListing')->willReturn([]);

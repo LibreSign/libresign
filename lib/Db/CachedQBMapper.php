@@ -94,12 +94,6 @@ abstract class CachedQBMapper extends QBMapper {
 		}
 	}
 
-	private function cacheClear(): void {
-		if ($this->cache) {
-			$this->cache->clear($this->cachePrefix() . ':');
-		}
-	}
-
 	/**
 	 * @return list<string>
 	 */
