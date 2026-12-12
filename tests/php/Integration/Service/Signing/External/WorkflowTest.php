@@ -111,6 +111,37 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertIsArray($result['publication']);
 	}
 
+	public function testAReceivedSignatureForADocumentThatChangedIsClosedAsFailed(): void {
+		$received = $this->receivedSignature('received-before-the-document-changed');
+		$file = Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId());
+		$node = Server::get(IRootFolder::class)->getUserFolder((string)$file->getUserId())->getFirstNodeById((int)$file->getNodeId());
+		self::assertInstanceOf(File::class, $node);
+		$node->putContent($node->getContent() . "\n");
+		$workflow = $this->workflow();
+
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$received['id']);
+		$again = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$received['id']);
+
+		self::assertSame(SessionState::FAILED->value, $result['session']['status']);
+		self::assertNull($result['publication']);
+		self::assertSame(SessionState::FAILED->value, $again['session']['status']);
+	}
+
+	public function testAReceivedSignatureThatFailsValidationIsClosedAsFailed(): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'invalid-signature-received');
+		$this->providers->signer->returnedSignature = str_repeat("\x01", 256);
+
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+		$again = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::FAILED->value, $result['session']['status']);
+		self::assertNull($result['publication']);
+		self::assertSame(SessionState::FAILED->value, $again['session']['status']);
+		self::assertSame(1, $this->providers->signer->calls);
+	}
+
 	public function testASignerWhoLosesAccessWhileTheProviderSignsIsDeniedBeforeThePublicationIsReserved(): void {
 		$userSession = Server::get(IUserSession::class);
 		$accountSigner = $this->account('workflow-account-signer');

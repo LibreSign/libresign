@@ -10,6 +10,7 @@ namespace OCA\Libresign\Service\Signing\External;
 
 use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
 use OCA\Libresign\Exception\ExternalSigningOutcomeUncertainException;
+use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\Provider\RemoteSigningProvider;
@@ -150,8 +151,12 @@ final class Workflow {
 		$publisher = $this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 		$certificatePem = $this->sessions->certificateForCompletion($sessionId, $signRequestId, $actor->actorId);
 		if ($session['status'] === SessionState::SIGNATURE_RECEIVED->value) {
-			$this->operation->completeAndReserve($sessionId, $signRequestId, $actor->actorId,
-				$source->revision, $source->pdf, $certificatePem);
+			try {
+				$this->operation->completeAndReserve($sessionId, $signRequestId, $actor->actorId,
+					$source->revision, $source->pdf, $certificatePem);
+			} catch (ExternalSigningPublicationClosedException) {
+				return ['session' => $this->sessions->getForSignRequest($sessionId, $signRequestId, $actor->actorId), 'publication' => null];
+			}
 		}
 		$published = $this->publication->publish($publisher->file, $publisher->signRequest, $publisher->actorId, $sessionId, $certificatePem);
 		$completed = $published['session'];

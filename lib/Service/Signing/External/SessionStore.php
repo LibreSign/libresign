@@ -300,6 +300,14 @@ final class SessionStore {
 	}
 
 	/** @return array<string, int|string> */
+	public function failReceivedSignature(string $id, string $actorId, int $expectedRevision): array {
+		$row = $this->load($id, $actorId);
+		if ($row['status'] !== SessionState::SIGNATURE_RECEIVED->value) {
+			throw new \DomainException('Only a received signature can fail');
+		}
+		return $this->cas($row, $actorId, $expectedRevision, SessionState::FAILED);
+	}
+
 	public function failPublication(string $id, string $actorId, int $expectedRevision): array {
 		$row = $this->load($id, $actorId);
 		if ($row['status'] !== SessionState::COMPLETING->value) {

@@ -1416,6 +1416,23 @@ PHP);
 		$this->sessions->failPublication((string)$row['id'], 'synthetic-user', (int)$row['revision']);
 	}
 
+	public function testAReceivedSignatureThatCanNoLongerBePublishedFailsWithoutKeepingTheSignature(): void {
+		$row = $this->submittedSession(SessionState::SIGNATURE_RECEIVED);
+
+		$failed = $this->sessions->failReceivedSignature((string)$row['id'], 'synthetic-user', (int)$row['revision']);
+
+		self::assertSame('failed', $failed['status']);
+		$this->expectException(\DomainException::class);
+		$this->sessions->readSignature((string)$row['id'], 'synthetic-user');
+	}
+
+	public function testOnlyAReceivedSignatureCanBeFailedBeforeItsPublication(): void {
+		$row = $this->submittedSession(SessionState::COMPLETING);
+
+		$this->expectException(\DomainException::class);
+		$this->sessions->failReceivedSignature((string)$row['id'], 'synthetic-user', (int)$row['revision']);
+	}
+
 	public function testStaleIntegrationRecordIsReportedAsAChangedIntegration(): void {
 		$integration = $this->integration();
 		$this->integrations->update($integration->id, $integration->revision, 'Renamed CSC', ['serviceUrl' => 'https://example.invalid']);

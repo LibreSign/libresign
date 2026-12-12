@@ -10,6 +10,7 @@ namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
 use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
 use OCA\Libresign\Exception\ExternalSigningOutcomeUncertainException;
+use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
@@ -117,6 +118,22 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		self::assertSame(SessionState::COMPLETING->value, $result['session']['status']);
 		self::assertStringStartsWith($this->pdf, $result['pdf']);
 		self::assertGreaterThan(strlen($this->pdf), strlen($result['pdf']));
+	}
+
+	public function testAReceivedSignatureForContentRewrittenUnderTheSameRevisionIsFailed(): void {
+		$provider = new SyntheticRemoteSigner($this->key);
+		[$operation, $integration, $session] = $this->prepared();
+		$operation->sign($provider, $this->certificate, $integration, (string)$session['id'],
+			self::SIGN_REQUEST_ID, self::ACTOR, self::DOCUMENT_REVISION, $this->pdf);
+
+		try {
+			$operation->completeAndReserve((string)$session['id'], self::SIGN_REQUEST_ID, self::ACTOR,
+				self::DOCUMENT_REVISION, $this->pdf . "\n", $this->certificate->certificate->certificatePem);
+			self::fail('A signature for other content must not be published');
+		} catch (ExternalSigningPublicationClosedException) {
+		}
+
+		self::assertSame(SessionState::FAILED->value, $this->sessions->get((string)$session['id'], self::ACTOR)['status']);
 	}
 
 	public function testAnUncertainOutcomeIsNeverSubmittedAgain(): void {

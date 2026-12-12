@@ -8,10 +8,13 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
+use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
+use OCA\Libresign\Service\Signature\Exception\ExternalSigningException;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningContextDto;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\SignerException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\Contract\RemoteSignatureProviderInterface;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 
@@ -85,11 +88,21 @@ final class SigningOperation {
 		if ($metadata['status'] !== SessionState::SIGNATURE_RECEIVED->value) {
 			throw new \DomainException('Publication already reserved or signing result unavailable');
 		}
+		if ($metadata['documentRevision'] !== $documentRevision
+			|| !hash_equals((string)$metadata['documentSha256'], hash('sha256', $currentPdfBytes))) {
+			$this->sessions->failReceivedSignature($sessionId, $actorId, (int)$metadata['revision']);
+			throw new ExternalSigningPublicationClosedException('Source document changed after signing');
+		}
 		$prepared = $this->sessions->preparedForCompletion($sessionId, $actorId,
 			$documentRevision, $currentPdfBytes, $expectedCertificatePem);
 		$signature = $this->sessions->readSignature($sessionId, $actorId);
-		$validatedPdf = $this->pdfSigning->complete($prepared, $signature,
-			$currentPdfBytes, $expectedCertificatePem);
+		try {
+			$validatedPdf = $this->pdfSigning->complete($prepared, $signature,
+				$currentPdfBytes, $expectedCertificatePem);
+		} catch (ExternalSigningException|SignerException $exception) {
+			$this->sessions->failReceivedSignature($sessionId, $actorId, (int)$metadata['revision']);
+			throw new ExternalSigningPublicationClosedException('Returned signature failed validation', 0, $exception);
+		}
 		$session = $this->sessions->reservePublication($sessionId, $actorId, (int)$metadata['revision'],
 			$documentRevision, $currentPdfBytes, $expectedCertificatePem);
 		return ['session' => $session, 'pdf' => $validatedPdf];
