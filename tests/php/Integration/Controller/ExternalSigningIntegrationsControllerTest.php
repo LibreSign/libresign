@@ -10,9 +10,19 @@ namespace OCA\Libresign\Tests\Integration\Controller;
 
 use OCA\Libresign\Controller\ExternalSigningIntegrationsController;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
+use OCA\Libresign\Service\Signature\PreparedExternalOperation;
+use OCA\Libresign\Service\Signing\External\SessionState;
+use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\ExternalIntegrationAdministration;
+use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
 use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscDriver;
 use OCA\Libresign\Service\Signing\Provider\ExternalSigningDriverCatalog;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\HashAlgorithm;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\PreparedExternalSignature;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureAlgorithm;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureEncoding;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningInputType;
 use OCP\AppFramework\Http;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
@@ -20,12 +30,17 @@ use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserSession;
+use OCP\Security\ICrypto;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /** @group DB */
 final class ExternalSigningIntegrationsControllerTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private ExternalSigningIntegrationsController $controller;
 	private IDBConnection $db;
+	private ExperimentalFeaturesService $features;
+	/** @var list<string> */
+	private array $createdSessions = [];
 	/** @var list<string> */
 	private array $created = [];
 
@@ -41,6 +56,7 @@ final class ExternalSigningIntegrationsControllerTest extends \OCA\Libresign\Tes
 		$groups->method('isAdmin')->with('system-admin-fixture')->willReturn(true);
 		$features = $this->createMock(ExperimentalFeaturesService::class);
 		$features->method('isEnabled')->willReturn(true);
+		$this->features = $features;
 
 		$this->controller = new ExternalSigningIntegrationsController(
 			$this->createMock(IRequest::class),
@@ -55,6 +71,18 @@ final class ExternalSigningIntegrationsControllerTest extends \OCA\Libresign\Tes
 
 	public function tearDown(): void {
 		try {
+			foreach ($this->createdSessions as $sessionId) {
+				foreach (['libresign_ext_sign_private', 'libresign_ext_sign_audit', 'libresign_ext_sign_attempt'] as $table) {
+					$qb = $this->db->getQueryBuilder();
+					$qb->delete($table)
+						->where($qb->expr()->eq('session_id', $qb->createNamedParameter($sessionId)))
+						->executeStatement();
+				}
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete('libresign_ext_sign_session')
+					->where($qb->expr()->eq('public_id', $qb->createNamedParameter($sessionId)))
+					->executeStatement();
+			}
 			foreach ($this->created as $id) {
 				$qb = $this->db->getQueryBuilder();
 				$qb->delete('libresign_signing_integration')
@@ -151,6 +179,92 @@ final class ExternalSigningIntegrationsControllerTest extends \OCA\Libresign\Tes
 		);
 		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
 		self::assertStringNotContainsString('must-not-appear', json_encode($response->getData(), JSON_THROW_ON_ERROR));
+	}
+
+	/** @return array<string, array{SessionState}> */
+	public static function submittedStates(): array {
+		return [
+			'signing pending' => [SessionState::SIGNING_PENDING],
+			'uncertain' => [SessionState::UNCERTAIN],
+			'signature received' => [SessionState::SIGNATURE_RECEIVED],
+			'completing' => [SessionState::COMPLETING],
+		];
+	}
+
+	#[DataProvider('submittedStates')]
+	public function testSubmittedSigningSessionNeverBlocksIntegrationAdministration(SessionState $state): void {
+		$created = $this->create('In use', 'in-use', 'synthetic-token');
+		$enabled = $this->controller->enable($created['id'], $created['revision'])->getData();
+		$sessionId = $this->startSubmittedSession($enabled['id'], $state);
+
+		$updated = $this->controller->update($enabled['id'], $enabled['revision'], 'Rotated', null, ['accessToken' => 'rotated-token']);
+		self::assertSame(Http::STATUS_OK, $updated->getStatus());
+		self::assertSame($state->value, $this->sessionStatus($sessionId));
+		$disabled = $this->controller->disable($enabled['id'], $updated->getData()['revision']);
+		self::assertSame(Http::STATUS_OK, $disabled->getStatus());
+		self::assertSame($state->value, $this->sessionStatus($sessionId));
+		$reenabled = $this->controller->enable($enabled['id'], $disabled->getData()['revision']);
+		self::assertSame(Http::STATUS_OK, $reenabled->getStatus());
+		self::assertSame($state->value, $this->sessionStatus($sessionId));
+		$deleted = $this->controller->destroy($enabled['id'], $reenabled->getData()['revision']);
+		self::assertSame(Http::STATUS_OK, $deleted->getStatus());
+		self::assertSame($state->value, $this->sessionStatus($sessionId));
+	}
+
+	private function sessionStatus(string $sessionId): string {
+		$qb = $this->db->getQueryBuilder();
+		return (string)$qb->select('status')->from('libresign_ext_sign_session')
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($sessionId)))
+			->executeQuery()->fetchOne();
+	}
+
+	private function startSubmittedSession(string $integrationId, SessionState $state): string {
+		$sessions = new SessionStore($this->db, Server::get(ICrypto::class), $this->features, Server::get(ExternalIntegrationStore::class));
+		$certificate = $this->syntheticCertificate();
+		$pdf = 'synthetic-source-pdf';
+		$prepared = new PreparedExternalOperation(
+			new PreparedExternalSignature(
+				new ExternalSigningPayload(
+					base64_encode(hash('sha256', $pdf, true)),
+					SigningInputType::Digest,
+					HashAlgorithm::Sha256,
+					SignatureAlgorithm::RsaPkcs1V15,
+					SignatureEncoding::RsaPkcs1,
+				),
+				'synthetic-opaque-state',
+			),
+			hash('sha256', $pdf),
+		);
+		$session = $sessions->create(
+			'synthetic-user', random_int(100000, 999999), 'synthetic-attempt',
+			Server::get(ExternalIntegrationStore::class)->get($integrationId),
+			'synthetic-credential', $certificate, 'synthetic-revision', $pdf, $prepared,
+			new \DateTimeImmutable('+1 hour'),
+		);
+		$this->createdSessions[] = (string)$session['id'];
+		$context = ['synthetic-revision', $pdf, $certificate];
+		$session = $sessions->advance((string)$session['id'], 'synthetic-user', (int)$session['revision'], SessionState::READY_TO_SIGN, ...$context);
+		$reservation = $sessions->claimSigning((string)$session['id'], 'synthetic-user', (int)$session['revision'], ...$context);
+		$session = $sessions->get($reservation->sessionId, 'synthetic-user');
+		if ($state === SessionState::UNCERTAIN) {
+			$session = $sessions->advance((string)$session['id'], 'synthetic-user', (int)$session['revision'], SessionState::UNCERTAIN, ...$context);
+		}
+		if (in_array($state, [SessionState::SIGNATURE_RECEIVED, SessionState::COMPLETING], true)) {
+			$session = $sessions->receiveSignature((string)$session['id'], 'synthetic-user', (int)$session['revision'], 'synthetic-signature', ...$context);
+		}
+		if ($state === SessionState::COMPLETING) {
+			$session = $sessions->reservePublication((string)$session['id'], 'synthetic-user', (int)$session['revision'], ...$context);
+		}
+		self::assertSame($state->value, $session['status']);
+		return (string)$session['id'];
+	}
+
+	private function syntheticCertificate(): string {
+		$key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+		$certificate = openssl_csr_sign(openssl_csr_new(['commonName' => 'Synthetic signing session'], $key), null, $key, 1);
+		$pem = '';
+		openssl_x509_export($certificate, $pem);
+		return $pem;
 	}
 
 	/** @return array<string, mixed> */
