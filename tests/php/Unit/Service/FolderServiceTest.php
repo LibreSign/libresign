@@ -78,6 +78,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IL10N&MockObject $l10n;
 	private ISetupManager&MockObject $setupManager;
 	private IUserManager&MockObject $userManager;
+	private \OCP\Security\ICrypto&MockObject $crypto;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -89,6 +90,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->l10n->method('t')->willReturnArgument(0);
 		$this->setupManager = $this->createMock(ISetupManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
+		$this->crypto = $this->createMock(\OCP\Security\ICrypto::class);
 	}
 
 	private function getInstance(?string $userId = '171'): FolderService {
@@ -101,6 +103,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->setupManager,
 			$this->userManager,
 			$userId,
+			$this->crypto,
 		);
 	}
 
@@ -713,4 +716,96 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->expectException(\OCA\Libresign\Exception\LibresignException::class);
 		$service->getOrCreateFolderByAbsolutePath('/NotEmpty');
 	}
+	public function testPreparedSignatureUsesPrivateAppDataAndVerifiesBytes(): void {
+		$appData = $this->createMock(IAppData::class);
+		$folder = $this->createMock(ISimpleFolder::class);
+		$file = $this->createMock(ISimpleFile::class);
+		$this->appDataFactory->method('get')->with('libresign')->willReturn($appData);
+		$created = false;
+		$appData->method('getFolder')->with('prepared-signatures')->willReturnCallback(function () use (&$created, $folder): ISimpleFolder {
+			if (!$created) {
+				throw new \OCP\Files\NotFoundException();
+			}
+			return $folder;
+		});
+		$appData->expects($this->once())->method('newFolder')->with('prepared-signatures')->willReturnCallback(function () use (&$created, $folder): ISimpleFolder {
+			$created = true;
+			return $folder;
+		});
+		$folder->method('fileExists')->with('42.pdf')->willReturn(false);
+		$folder->expects($this->once())->method('newFile')->with('42.pdf')->willReturn($file);
+		$folder->method('getFile')->with('42.pdf')->willReturn($file);
+		$persisted = '';
+		$this->crypto->expects($this->once())->method('encrypt')->with('signed PDF')->willReturn('authenticated ciphertext');
+		$this->crypto->expects($this->exactly(2))->method('decrypt')->with('authenticated ciphertext')->willReturn('signed PDF');
+		$file->expects($this->once())->method('putContent')->with('authenticated ciphertext')
+			->willReturnCallback(function (string $content) use (&$persisted): void {
+				$persisted = $content;
+			});
+		$file->method('getContent')->willReturnCallback(function () use (&$persisted): string {
+			return $persisted;
+		});
+		$file->expects($this->once())->method('delete');
+		$this->root->expects($this->never())->method('getUserFolder');
+		$service = $this->getInstance();
+		$service->deletePreparedSignature(42);
+		$service->stagePreparedSignature(42, 'signed PDF');
+		$this->assertSame('signed PDF', $service->readPreparedSignature(42));
+		$service->deletePreparedSignature(42);
+	}
+
+	#[DataProvider('providePreparedRevisionWrites')]
+	public function testPreparedRevisionIsCheckedInsideTheWritableStream(string $current, string $expected, string $output, bool $encrypted, bool $conflict): void {
+		$file = $this->createMock(\OCP\Files\File::class);
+		$file->method('isEncrypted')->willReturn($encrypted);
+		$storage = $this->createMock(\OCP\Files\Storage\IStorage::class);
+		$updater = $this->createMock(\OCP\Files\Cache\IUpdater::class);
+		$storage->method('getUpdater')->willReturn($updater);
+		$storage->method('free_space')->willReturn(1024 * 1024);
+		$file->method('getStorage')->willReturn($storage);
+		$file->method('getInternalPath')->willReturn('files/document.pdf');
+		$updater->expects($conflict ? $this->never() : $this->once())->method('update')->with('files/document.pdf');
+		$file->expects($this->never())->method('putContent');
+		$file->expects($this->never())->method('getContent');
+		$stream = fopen('php://temp', 'w+b');
+		fwrite($stream, $current);
+		rewind($stream);
+		$bytesAfter = null;
+		$wrapped = \Icewind\Streams\CallbackWrapper::wrap($stream, null, null, null, null, function ($source) use (&$bytesAfter): void {
+			rewind($source);
+			$bytesAfter = stream_get_contents($source);
+		});
+		$file->expects($this->once())->method('fopen')->with('r+')->willReturn($wrapped);
+		try {
+			$this->getInstance()->replacePreparedSignature($file, $output, hash('sha256', $expected));
+			$this->assertFalse($conflict);
+		} catch (\RuntimeException $e) {
+			$this->assertTrue($conflict);
+			$this->assertStringContainsString($encrypted ? 'shorten an encrypted PDF' : 'PDF changed during an interrupted signature', $e->getMessage());
+		}
+		$this->assertSame($conflict ? $current : $output, $bytesAfter);
+		$this->assertFalse(is_resource($wrapped), 'The stream and its native lock must be released even on conflict');
+	}
+
+	public static function providePreparedRevisionWrites(): array {
+		return [
+			'append incremental signature' => ['original', 'original', 'original|signed', false, false],
+			'replace with longer revision' => ['original', 'original', 'replacement PDF', false, false],
+			'replace with shorter revision' => ['original', 'original', 'signed', false, false],
+			'owner changed after initial check' => ['owner edit', 'original', 'original|signed', false, true],
+			'do not truncate encrypted plaintext' => ['original', 'original', 'signed', true, true],
+		];
+	}
+
+	public function testQuotaFailureNeverOpensThePublishedPdfForWriting(): void {
+		$file = $this->createMock(\OCP\Files\File::class);
+		$storage = $this->createMock(\OCP\Files\Storage\IStorage::class);
+		$file->method('getStorage')->willReturn($storage);
+		$file->method('getInternalPath')->willReturn('files/document.pdf');
+		$storage->method('free_space')->with('files/document.pdf')->willReturn(5);
+		$file->expects($this->never())->method('fopen');
+		$this->expectExceptionMessage('Insufficient storage space for prepared PDF revision');
+		$this->getInstance()->replacePreparedSignature($file, 'original|signed', hash('sha256', 'original'));
+	}
+
 }

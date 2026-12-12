@@ -250,4 +250,29 @@ final class SignatureRejectionPersistenceTest extends TestCase {
 		$this->persistence->commit($file, $signer, $this->input());
 		$this->assertSame(['status', 'commit'], $order);
 	}
+	public function testEnvelopeRejectionLocksAllRootRequestsBeforeAnyWrite(): void {
+		$file = $this->file(parentFileId: 1);
+		$root = $this->envelope(FileStatus::ABLE_TO_SIGN->value);
+		$signer = $this->signer();
+		$this->files->method('getById')->with(1)->willReturn($root);
+		$this->workflow->method('collectSignRequestsToReject')->willReturn([$signer]);
+		$order = [];
+		$this->db->expects($this->once())->method('beginTransaction')
+			->willReturnCallback(static function () use (&$order): void {
+				$order[] = 'begin';
+			});
+		$this->signRequests->expects($this->once())->method('getByFileIdForUpdate')->with(1)
+			->willReturnCallback(static function () use (&$order): array {
+				$order[] = 'lock';
+				return [];
+			});
+		$this->signRequests->expects($this->once())->method('update')
+			->willReturnCallback(static function ($request) use (&$order) {
+				$order[] = 'write';
+				return $request;
+			});
+		$this->persistence->commit($file, $signer, $this->input());
+		$this->assertSame(['begin', 'lock', 'write'], $order);
+	}
+
 }

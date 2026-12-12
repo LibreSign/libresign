@@ -21,6 +21,7 @@ use Psr\Log\LoggerInterface;
 
 class SigningAttemptGuardTest extends TestCase {
 	private SignRequestMapper&MockObject $mapper;
+	private \OCA\Libresign\Db\FileMapper&MockObject $files;
 	private ILockingProvider&MockObject $locking;
 	private IJobList&MockObject $jobs;
 	private SignRequestErrorReporter&MockObject $reporter;
@@ -29,6 +30,7 @@ class SigningAttemptGuardTest extends TestCase {
 
 	protected function setUp(): void {
 		$this->mapper = $this->createMock(SignRequestMapper::class);
+		$this->files = $this->createMock(\OCA\Libresign\Db\FileMapper::class);
 		$this->locking = $this->createMock(ILockingProvider::class);
 		$this->jobs = $this->createMock(IJobList::class);
 		$this->reporter = $this->createMock(SignRequestErrorReporter::class);
@@ -38,7 +40,7 @@ class SigningAttemptGuardTest extends TestCase {
 		$this->request->setMetadata([]);
 		$this->mapper->method('getByIdUncached')->with(42)->willReturn($this->request);
 		$this->guard = new SigningAttemptGuard(
-			$this->mapper, $this->locking, $this->jobs, $this->reporter, $this->createMock(LoggerInterface::class),
+			$this->mapper, $this->locking, $this->jobs, $this->reporter, $this->createMock(LoggerInterface::class), $this->files,
 		);
 	}
 
@@ -158,4 +160,101 @@ class SigningAttemptGuardTest extends TestCase {
 			$this->assertSame('running', $this->request->getMetadata()['async_signing_attempt']['phase']);
 		}
 	}
+	public function testDeferredAttemptCanBeRetriedWithoutMarkingUncertain(): void {
+		$this->reporter->expects($this->never())->method('error');
+		$argument = ['signRequestId' => 42];
+		try {
+			$this->guard->execute($argument, 'job-123', static function (): void {
+				throw new \OCA\Libresign\Exception\SigningDeferredException('contended');
+			});
+			$this->fail('Expected a safe deferral');
+		} catch (\OCA\Libresign\Exception\SigningDeferredException) {
+			$this->assertSame('deferred', $this->request->getMetadata()['async_signing_attempt']['phase']);
+		}
+		$this->assertTrue($this->guard->execute($argument, 'job-123', static fn (): bool => true));
+		$this->assertSame('finished', $this->request->getMetadata()['async_signing_attempt']['phase']);
+	}
+
+	public function testDeferralAcknowledgementRetriesAfterTransientWriteFailure(): void {
+		$writes = [];
+		$persisted = clone $this->request;
+		$mapper = $this->createMock(SignRequestMapper::class);
+		$mapper->method('getByIdUncached')->with(42)->willReturnCallback(function () use (&$persisted): SignRequest {
+			return clone $persisted;
+		});
+		$guard = new SigningAttemptGuard($mapper, $this->locking, $this->jobs, $this->reporter, $this->createMock(LoggerInterface::class), $this->files);
+		$mapper->method('update')->willReturnCallback(function (SignRequest $request) use (&$writes, &$persisted): SignRequest {
+			$phase = $request->getMetadata()['async_signing_attempt']['phase'];
+			$writes[] = $phase;
+			if ($writes === ['running', 'deferred']) {
+				throw new \RuntimeException('transient database failure');
+			}
+			$persisted = clone $request;
+			return $request;
+		});
+		try {
+			$guard->execute(['signRequestId' => 42], 'job-123', static function (): void {
+				throw new \OCA\Libresign\Exception\SigningDeferredException('contended');
+			});
+			$this->fail('Expected a safe deferral');
+		} catch (\OCA\Libresign\Exception\SigningDeferredException) {
+			$this->assertSame(['running', 'deferred', 'deferred'], $writes);
+		}
+		$this->assertTrue($guard->execute(['signRequestId' => 42], 'job-123', static fn (): bool => true));
+	}
+
+	public function testSameJobCanResumeDurablyPreparedSignature(): void {
+		$this->request->setMetadata([
+			'async_signing_attempt' => ['jobId' => '123', 'phase' => 'running'],
+			SignRequest::PREPARED_SIGNATURE_WRITE => ['node_id' => 102],
+		]);
+		$this->reporter->expects($this->never())->method('error');
+		$this->assertTrue($this->guard->execute(['signRequestId' => 42], '123', static fn (): bool => true));
+		$this->assertSame('finished', $this->request->getMetadata()['async_signing_attempt']['phase']);
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('provideEnvelopeRecovery')]
+	public function testOnlySameJobCanRecoverEnvelopeProgress(string $state, bool $expected): void {
+		$this->request->setFileId(7);
+		$this->request->setMetadata(['async_signing_attempt' => ['jobId' => '123', 'phase' => 'running']]);
+		$file = new \OCA\Libresign\Db\File();
+		$file->setId(7);
+		if ($state === 'completed-child') {
+			$file->setParentFileId(1);
+			$this->request->setSigned(new \DateTime());
+			$this->request->setSignedHash('signed-hash');
+		} else {
+			$file->setNodeType('envelope');
+		}
+		$this->files->method('getByIdUncached')->with(7)->willReturn($file);
+		$child = new SignRequest();
+		$child->setId(43);
+		$child->setFileId(8);
+		if ($state === 'prepared-child' || $state === 'different-job') {
+			$child->setMetadata([SignRequest::PREPARED_SIGNATURE_WRITE => ['node_id' => 102, 'input_hash' => 'before', 'output_hash' => 'after', 'write_started' => true, 'signed_date' => '2026-01-01T00:00:00Z', 'signed_without_password' => false]]);
+		}
+		if ($state === 'published-child') {
+			$child->setSigned(new \DateTime());
+			$child->setSignedHash('signed-hash');
+		}
+		$this->mapper->method('getByEnvelopeChildrenAndIdentifyMethod')->with(7, 42)->willReturn([$child]);
+		$executions = 0;
+		$job = $state === 'different-job' ? '456' : '123';
+		$this->assertSame($expected, $this->guard->execute(['fileId' => 7, 'signRequestId' => 42], $job, static function () use (&$executions): bool {
+			$executions++;
+			return true;
+		}));
+		$this->assertSame($expected ? 1 : 0, $executions);
+	}
+
+	public static function provideEnvelopeRecovery(): array {
+		return [
+			'root with prepared child' => ['prepared-child', true],
+			'root with published child' => ['published-child', true],
+			'child waiting for parent finalization' => ['completed-child', true],
+			'root without durable evidence' => ['no-evidence', false],
+			'other job cannot use child evidence' => ['different-job', false],
+		];
+	}
+
 }

@@ -12,17 +12,26 @@ use DateTime;
 use DateTimeInterface;
 use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Service\Envelope\EnvelopeStatusDeterminer;
 use OCA\Libresign\Service\SignRequest\StatusCacheService;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Db\TTransactional;
+use OCP\IDBConnection;
 
 class FileStatusService {
+	use TTransactional;
+
 	public const POLICY_SNAPSHOT_FROZEN_AT = 'policy_snapshot_frozen_at';
 	public const READY_EVENT_ID_METADATA_KEY = 'ready_event_id';
 
 	public function __construct(
 		private FileMapper $fileMapper,
 		private StatusCacheService $statusCacheService,
+		private SignRequestMapper $signRequestMapper,
+		private IDBConnection $db,
 	) {
 	}
 
@@ -53,20 +62,31 @@ class FileStatusService {
 	}
 
 	public function propagateStatusToParent(int $parentId): void {
+		// Use the same lock order as signing finalization. The aggregate is
+		// read only after both locks, so a stale calculation cannot win.
+		$parent = $this->atomic(fn (): ?FileEntity => $this->propagateStatusToLockedParent($parentId), $this->db);
+		if ($parent !== null) {
+			$this->fileMapper->invalidateCachedEntity($parent);
+			$this->statusCacheService->invalidateStatus($parent->getUuid());
+		}
+	}
+
+	private function propagateStatusToLockedParent(int $parentId): ?FileEntity {
+		$this->signRequestMapper->getByFileIdForUpdate($parentId);
 		try {
-			$parent = $this->fileMapper->getById($parentId);
+			$parent = $this->fileMapper->getByIdForUpdate($parentId);
 		} catch (DoesNotExistException) {
-			return;
+			return null;
 		}
 
-		if (!$parent->isEnvelope()) {
-			return;
+		if (!$parent->isEnvelope() || in_array($parent->getStatusEnum(), [FileStatus::CANCELED, FileStatus::DELETED], true)) {
+			return null;
 		}
 
 		$children = $this->fileMapper->getChildrenFiles($parentId);
 
 		if (empty($children)) {
-			return;
+			return null;
 		}
 
 		// A canceled document is over without a signature: the envelope follows the
@@ -94,7 +114,9 @@ class FileStatusService {
 		if ($children === []) {
 			$newStatus = FileStatus::CANCELED->value;
 		} elseif ($minStatus === FileStatus::SIGNED->value && $maxStatus === FileStatus::SIGNED->value) {
-			$newStatus = FileStatus::SIGNED->value;
+			$newStatus = $this->canCompleteEnvelope($parentId)
+				? FileStatus::SIGNED->value
+				: FileStatus::PARTIAL_SIGNED->value;
 		} elseif ($maxStatus >= FileStatus::PARTIAL_SIGNED->value) {
 			$newStatus = FileStatus::PARTIAL_SIGNED->value;
 		} elseif ($maxStatus >= FileStatus::ABLE_TO_SIGN->value) {
@@ -108,9 +130,23 @@ class FileStatusService {
 			}
 			$parent->setStatus($newStatus);
 			$this->touchStatusChangedAt($parent);
-			$this->fileMapper->update($parent);
-			$this->statusCacheService->setStatus($parent->getUuid(), $newStatus);
+			$this->fileMapper->updateWithoutCache($parent);
+			return $parent;
 		}
+		return null;
+	}
+
+	private function canCompleteEnvelope(int $parentId): bool {
+		$requests = $this->signRequestMapper->getByMultipleFileId([$parentId]);
+		foreach ($requests as $request) {
+			if (!$request->isObserver() && $request->hasPendingSignaturePublication()) {
+				return false;
+			}
+		}
+		return !EnvelopeStatusDeterminer::hasUnfinishedRootRequests(array_values(array_filter(
+			$requests,
+			static fn (SignRequest $request): bool => $request->getFileId() === $parentId,
+		)));
 	}
 
 	/** Persist enqueue status inside the caller's database transaction. */
@@ -139,12 +175,12 @@ class FileStatusService {
 		}
 	}
 
-	public function update(FileEntity $file): FileEntity {
+	public function update(FileEntity $file, bool $propagateToParent = true): FileEntity {
 		$this->touchStatusChangedAt($file);
 		$this->fileMapper->update($file);
 		$this->statusCacheService->setStatus($file->getUuid(), $file->getStatus());
 
-		if ($file->hasParent()) {
+		if ($propagateToParent && $file->hasParent()) {
 			$this->propagateStatusToParent($file->getParentFileId());
 		}
 

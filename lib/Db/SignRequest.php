@@ -48,6 +48,9 @@ use OCP\DB\Types;
  * @method bool getRejectionCommentPrivate()
  */
 class SignRequest extends Entity {
+	public const string PENDING_SIGNATURE_PUBLICATION = 'pending_signature_publication';
+	public const string PREPARED_SIGNATURE_WRITE = 'prepared_signature_write';
+
 	protected ?int $fileId = null;
 	protected string $uuid = '';
 	protected string $displayName = '';
@@ -93,6 +96,44 @@ class SignRequest extends Entity {
 
 	public function isObserver(): bool {
 		return $this->getParticipantRoleEnum() === ParticipantRole::OBSERVER;
+	}
+
+	/**
+	 * Prepared writes always block. A publication receipt can also survive a
+	 * crash after the document row was saved: matching durable identities
+	 * prove publication, even if event delivery has not yet been recorded.
+	 */
+	public function hasPendingSignaturePublication(?File $file = null): bool {
+		$metadata = $this->getMetadata() ?? [];
+		if (array_key_exists(self::PREPARED_SIGNATURE_WRITE, $metadata)) {
+			return true;
+		}
+		if (!array_key_exists(self::PENDING_SIGNATURE_PUBLICATION, $metadata)) {
+			return false;
+		}
+		$receipt = $metadata[self::PENDING_SIGNATURE_PUBLICATION];
+		return !($file !== null
+			&& $this->getFileId() === $file->getId()
+			&& is_array($receipt)
+			&& is_int($receipt['node_id'] ?? null)
+			&& $receipt['node_id'] > 0
+			&& (($receipt['previous_hash'] ?? null) === null || is_string($receipt['previous_hash']))
+			&& is_bool($receipt['signed_without_password'] ?? null)
+			&& is_bool($receipt['signed_event_dispatched'] ?? false)
+			&& is_bool($receipt['webhook_dispatched'] ?? false)
+			&& $this->getSigned() !== null
+			&& $this->getSignedHash()
+			&& $file->getSignedNodeId() === $receipt['node_id']
+			&& $file->getSignedHash() === $this->getSignedHash());
+	}
+
+	/** Clear a receipt once the signature has been durably published. */
+	public function markSignaturePublished(): void {
+		$metadata = $this->getMetadata() ?? [];
+		if (array_key_exists(self::PENDING_SIGNATURE_PUBLICATION, $metadata)) {
+			unset($metadata[self::PENDING_SIGNATURE_PUBLICATION]);
+			$this->setMetadata($metadata);
+		}
 	}
 
 	public function hasCompletedSigning(): bool {

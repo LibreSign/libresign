@@ -11,7 +11,6 @@ namespace OCA\Libresign\Tests\Unit\Listener;
 
 use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\SignRequest;
-use OCA\Libresign\Enum\CRLReason;
 use OCA\Libresign\Events\SignedEvent;
 use OCA\Libresign\Listener\RevokeClickToSignCertificateListener;
 use OCA\Libresign\Service\Crl\CrlService;
@@ -71,74 +70,21 @@ class RevokeClickToSignCertificateListenerTest extends TestCase {
 			$this->logger->expects($this->once())->method('warning');
 		}
 
-		$this->crlService->expects($this->never())->method('revokeCertificate');
+		$this->crlService->expects($this->never())->method('revokeClickToSignCertificate');
 
 		$this->listener->handle($event);
 	}
 
-	public function testRevokeClickToSignCertificateUsingSupersededReasonCode(): void {
-		$serialNumber = '1A2B3C4D5E6F';
-		$event = $this->createSignedEvent(true, $serialNumber);
-
-		$this->crlService->expects($this->once())
-			->method('revokeCertificate')
-			->with(
-				$serialNumber,
-				CRLReason::SUPERSEDED,
-				$this->anything(),
-				$this->anything(),
-				null,
-				$this->isInstanceOf(\DateTime::class),
-			)
-			->willReturn(true);
-
-		$this->listener->handle($event);
-	}
-
-	public function testRevocationMustBeAttributedToSystemUser(): void {
-		$event = $this->createSignedEvent(true, 'ABC123');
-
-		$this->crlService->expects($this->once())
-			->method('revokeCertificate')
-			->with(
-				$this->anything(),
-				$this->anything(),
-				$this->anything(),
-				'system',
-				null,
-				$this->isInstanceOf(\DateTime::class),
-			)
-			->willReturn(true);
-
-		$this->listener->handle($event);
-	}
-
-	public function testRevocationMessageMustExplainTemporaryCertificateForAuditPurposes(): void {
-		$event = $this->createSignedEvent(true, 'XYZ789');
-
-		$this->crlService->expects($this->once())
-			->method('revokeCertificate')
-			->with(
-				$this->anything(),
-				$this->anything(),
-				$this->logicalAnd(
-					$this->stringContains('Temporary certificate'),
-					$this->stringContains('click-to-sign'),
-					$this->stringContains('revoked after document signing')
-				),
-				$this->anything(),
-				null,
-				$this->isInstanceOf(\DateTime::class),
-			)
-			->willReturn(true);
-
-		$this->listener->handle($event);
+	public function testRevokeClickToSignCertificateUsesCertificateLifecycleService(): void {
+		$this->crlService->expects($this->once())->method('revokeClickToSignCertificate')
+			->with('1A2B3C4D5E6F')->willReturn(true);
+		$this->listener->handle($this->createSignedEvent(true, '1A2B3C4D5E6F'));
 	}
 
 	public function testLogWarningAndContinueOperationWhenRevocationFails(): void {
 		$event = $this->createSignedEvent(true, 'FAILED_REV');
 
-		$this->crlService->method('revokeCertificate')->willReturn(false);
+		$this->crlService->method('revokeClickToSignCertificate')->willReturn(false);
 
 		$this->logger->expects($this->once())
 			->method('warning')
@@ -151,7 +97,7 @@ class RevokeClickToSignCertificateListenerTest extends TestCase {
 		$serialNumber = 'SUCCESS_123';
 		$event = $this->createSignedEvent(true, $serialNumber);
 
-		$this->crlService->method('revokeCertificate')->willReturn(true);
+		$this->crlService->method('revokeClickToSignCertificate')->willReturn(true);
 
 		$this->logger->expects($this->once())
 			->method('debug')
@@ -159,31 +105,6 @@ class RevokeClickToSignCertificateListenerTest extends TestCase {
 				'Successfully revoked click-to-sign certificate',
 				$this->callback(fn ($ctx) => $ctx['serial'] === $serialNumber && isset($ctx['signRequestId']))
 			);
-
-		$this->listener->handle($event);
-	}
-
-	public function testRevocationDateIsSetAtLeastOneSecondInFutureToAvoidTimestampTie(): void {
-		$event = $this->createSignedEvent(true, 'OFFSET_123');
-		$beforeCall = new \DateTime();
-
-		$this->crlService->expects($this->once())
-			->method('revokeCertificate')
-			->with(
-				$this->anything(),
-				$this->anything(),
-				$this->anything(),
-				$this->anything(),
-				null,
-				$this->callback(function ($revokedAt) use ($beforeCall): bool {
-					if (!($revokedAt instanceof \DateTime)) {
-						return false;
-					}
-					$delta = $revokedAt->getTimestamp() - $beforeCall->getTimestamp();
-					return $delta >= 1;
-				})
-			)
-			->willReturn(true);
 
 		$this->listener->handle($event);
 	}

@@ -11,7 +11,10 @@ namespace OCA\Libresign\Tests\Unit\Service;
 use DateTimeInterface;
 use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Service\FileStatusService;
 use OCA\Libresign\Service\SignRequest\StatusCacheService;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -22,11 +25,13 @@ class FileStatusServiceTest extends TestCase {
 	private FileMapper|MockObject $fileMapper;
 	private StatusCacheService|MockObject $statusCacheService;
 	private FileStatusService $service;
+	private SignRequestMapper&MockObject $signRequestMapper;
 
 	protected function setUp(): void {
 		$this->fileMapper = $this->createMock(FileMapper::class);
 		$this->statusCacheService = $this->createMock(StatusCacheService::class);
-		$this->service = new FileStatusService($this->fileMapper, $this->statusCacheService);
+		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
+		$this->service = new FileStatusService($this->fileMapper, $this->statusCacheService, $this->signRequestMapper, $this->createMock(\OCP\IDBConnection::class));
 	}
 
 	public function testQueuedSigningStatusIsNotPublishedBeforeCommit(): void {
@@ -88,7 +93,7 @@ class FileStatusServiceTest extends TestCase {
 		$child->setUuid('child-ready');
 		$child->setParentFileId(45);
 		$child->setStatus(FileStatus::DRAFT->value);
-		$this->fileMapper->method('getById')->with(45)->willReturn($envelope);
+		$this->fileMapper->method('getByIdForUpdate')->with(45)->willReturn($envelope);
 		$this->fileMapper->method('getChildrenFiles')->with(45)->willReturn([$child]);
 
 		$this->service->updateFileStatusIfUpgrade($child, FileStatus::ABLE_TO_SIGN->value);
@@ -166,6 +171,22 @@ class FileStatusServiceTest extends TestCase {
 		$this->service->updateFileStatusIfUpgrade($file, FileStatus::ABLE_TO_SIGN->value);
 	}
 
+	public function testChildUpdateCanDeferParentPropagation(): void {
+		$child = new FileEntity();
+		$child->setId(2);
+		$child->setUuid('child-uuid');
+		$child->setParentFileId(1);
+		$child->setStatusEnum(FileStatus::SIGNED);
+		$this->fileMapper->expects($this->once())->method('update')->with($child)->willReturn($child);
+		$this->fileMapper->expects($this->never())->method('getByIdForUpdate');
+		$this->signRequestMapper->expects($this->never())->method('getByFileIdForUpdate');
+		$this->fileMapper->expects($this->never())->method('getChildrenFiles');
+		$this->statusCacheService->expects($this->once())->method('setStatus')->with('child-uuid', FileStatus::SIGNED->value);
+		$this->fileMapper->expects($this->never())->method('updateWithoutCache');
+		$this->statusCacheService->expects($this->never())->method('invalidateStatus');
+		$this->assertSame($child, $this->service->update($child, propagateToParent: false));
+	}
+
 	public function testUpdateSetsStatusChangedAt(): void {
 		$file = new FileEntity();
 		$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
@@ -208,7 +229,7 @@ class FileStatusServiceTest extends TestCase {
 		}
 
 		$this->fileMapper->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with($parentId)
 			->willReturn($envelope);
 
@@ -219,10 +240,10 @@ class FileStatusServiceTest extends TestCase {
 
 		if ($currentEnvelopeStatus !== $expectedEnvelopeStatus) {
 			$this->fileMapper->expects($this->once())
-				->method('update')
+				->method('updateWithoutCache')
 				->with($this->callback(fn (FileEntity $file) => $file->getStatus() === $expectedEnvelopeStatus));
 		} else {
-			$this->fileMapper->expects($this->never())->method('update');
+			$this->fileMapper->expects($this->never())->method('updateWithoutCache');
 		}
 
 		$this->service->propagateStatusToParent($parentId);
@@ -239,7 +260,7 @@ class FileStatusServiceTest extends TestCase {
 		$child->setStatus(FileStatus::PARTIAL_SIGNED->value);
 
 		$this->fileMapper->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with($parentId)
 			->willReturn($envelope);
 
@@ -249,7 +270,7 @@ class FileStatusServiceTest extends TestCase {
 			->willReturn([$child]);
 
 		$this->fileMapper->expects($this->once())
-			->method('update')
+			->method('updateWithoutCache')
 			->with($this->callback(function (FileEntity $updated) {
 				$this->assertStatusChangedAtSet($updated);
 				$this->assertEquals(FileStatus::PARTIAL_SIGNED->value, $updated->getStatus());
@@ -288,12 +309,12 @@ class FileStatusServiceTest extends TestCase {
 		$parentId = 999;
 
 		$this->fileMapper->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with($parentId)
 			->willThrowException(new \OCP\AppFramework\Db\DoesNotExistException('Not found'));
 
 		$this->fileMapper->expects($this->never())->method('getChildrenFiles');
-		$this->fileMapper->expects($this->never())->method('update');
+		$this->fileMapper->expects($this->never())->method('updateWithoutCache');
 
 		$this->service->propagateStatusToParent($parentId);
 	}
@@ -305,12 +326,12 @@ class FileStatusServiceTest extends TestCase {
 		$file->setNodeType('file');
 
 		$this->fileMapper->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with($parentId)
 			->willReturn($file);
 
 		$this->fileMapper->expects($this->never())->method('getChildrenFiles');
-		$this->fileMapper->expects($this->never())->method('update');
+		$this->fileMapper->expects($this->never())->method('updateWithoutCache');
 
 		$this->service->propagateStatusToParent($parentId);
 	}
@@ -322,7 +343,7 @@ class FileStatusServiceTest extends TestCase {
 		$envelope->setNodeType('envelope');
 
 		$this->fileMapper->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with($parentId)
 			->willReturn($envelope);
 
@@ -331,7 +352,7 @@ class FileStatusServiceTest extends TestCase {
 			->with($parentId)
 			->willReturn([]);
 
-		$this->fileMapper->expects($this->never())->method('update');
+		$this->fileMapper->expects($this->never())->method('updateWithoutCache');
 
 		$this->service->propagateStatusToParent($parentId);
 	}
@@ -349,7 +370,7 @@ class FileStatusServiceTest extends TestCase {
 		$child2->setStatus(FileStatus::SIGNED->value);
 
 		$this->fileMapper->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with($parentId)
 			->willReturn($envelope);
 
@@ -358,7 +379,7 @@ class FileStatusServiceTest extends TestCase {
 			->with($parentId)
 			->willReturn([$child1, $child2]);
 
-		$this->fileMapper->expects($this->never())->method('update');
+		$this->fileMapper->expects($this->never())->method('updateWithoutCache');
 
 		$this->service->propagateStatusToParent($parentId);
 	}
@@ -711,7 +732,7 @@ class FileStatusServiceTest extends TestCase {
 		$child = new FileEntity();
 		$child->setStatus(FileStatus::ABLE_TO_SIGN->value);
 
-		$this->fileMapper->method('getById')->willReturn($envelope);
+		$this->fileMapper->method('getByIdForUpdate')->willReturn($envelope);
 		$this->fileMapper->method('getChildrenFiles')->willReturn([$child]);
 
 		$this->service->propagateStatusToParent(1);
@@ -728,7 +749,7 @@ class FileStatusServiceTest extends TestCase {
 		$child = new FileEntity();
 		$child->setStatus(FileStatus::DRAFT->value);
 
-		$this->fileMapper->method('getById')->willReturn($envelope);
+		$this->fileMapper->method('getByIdForUpdate')->willReturn($envelope);
 		$this->fileMapper->method('getChildrenFiles')->willReturn([$child]);
 
 		$this->service->propagateStatusToParent(1);
@@ -753,4 +774,51 @@ class FileStatusServiceTest extends TestCase {
 			\DateTimeImmutable::createFromFormat(DateTimeInterface::ATOM, $timestamp)
 		);
 	}
+	#[DataProvider('provideEnvelopeCompletionStates')]
+	public function testParentPropagationKeepsUnfinishedPublicationEligible(string $state, FileStatus $expected): void {
+		$parent = new FileEntity();
+		$parent->setId(1);
+		$parent->setNodeType('envelope');
+		$parent->setStatusEnum(FileStatus::PARTIAL_SIGNED);
+		$child = new FileEntity();
+		$child->setId(2);
+		$child->setParentFileId(1);
+		$child->setStatusEnum(FileStatus::SIGNED);
+		$rootRequest = new SignRequest();
+		$rootRequest->setFileId(1);
+		$childRequest = new SignRequest();
+		$childRequest->setFileId(2);
+		$childRequest->setSigned(new \DateTime('2026-01-01T10:00:00Z'));
+		$childRequest->setStatusEnum(SignRequestStatus::SIGNED);
+		if ($state !== 'root-pending') {
+			$rootRequest->setSigned(new \DateTime('2026-01-01T10:00:00Z'));
+			$rootRequest->setStatusEnum(SignRequestStatus::SIGNED);
+		}
+		if ($state === 'child-pending') {
+			$childRequest->setMetadata([SignRequest::PENDING_SIGNATURE_PUBLICATION => ['node_id' => 102]]);
+		} elseif ($state === 'child-published') {
+			$child->setSignedNodeId(102);
+			$hash = hash('sha256', 'published');
+			$child->setSignedHash($hash);
+			$childRequest->setSignedHash($hash);
+			$childRequest->setMetadata([SignRequest::PENDING_SIGNATURE_PUBLICATION => ['node_id' => 102, 'previous_hash' => null, 'signed_without_password' => true]]);
+		}
+		$this->fileMapper->method('getByIdForUpdate')->with(1)->willReturn($parent);
+		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$child]);
+		$this->signRequestMapper->method('getByMultipleFileId')->with([1])->willReturn([$rootRequest, $childRequest]);
+
+		$this->service->propagateStatusToParent(1);
+
+		$this->assertSame($expected, $parent->getStatusEnum());
+	}
+
+	public static function provideEnvelopeCompletionStates(): array {
+		return [
+			'completed envelope' => ['complete', FileStatus::SIGNED],
+			'child publication unfinished' => ['child-pending', FileStatus::PARTIAL_SIGNED],
+			'child bytes committed but handoff pending' => ['child-published', FileStatus::PARTIAL_SIGNED],
+			'root finalization unfinished' => ['root-pending', FileStatus::PARTIAL_SIGNED],
+		];
+	}
+
 }

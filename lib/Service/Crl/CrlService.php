@@ -86,10 +86,14 @@ class CrlService {
 		?string $revokedBy = null,
 		?DateTime $invalidityDate = null,
 		?DateTime $revokedAt = null,
+		bool $preserveExistingRevocation = false,
 	): bool {
 
 		try {
 			$certificate = $this->crlMapper->findBySerialNumber($serialNumber);
+			if ($preserveExistingRevocation && $certificate->isRevoked()) {
+				return true;
+			}
 			['instanceId' => $instanceId, 'generation' => $generation, 'engineType' => $engineType] = $this->getCrlMetadata($certificate);
 			$crlNumber = $this->getNextCrlNumber($instanceId, $generation, $engineType);
 
@@ -123,6 +127,23 @@ class CrlService {
 		}
 
 		return true;
+	}
+
+	/**
+	 * The temporary certificate may have been revoked before a failed
+	 * publication acknowledgement. Repeating this operation must not
+	 * change its revocation date, reason or CRL number.
+	 */
+	public function revokeClickToSignCertificate(string $serialNumber): bool {
+		return $this->revokeCertificate(
+			$serialNumber,
+			CRLReason::SUPERSEDED,
+			'Temporary certificate issued for click-to-sign. Automatically revoked after document signing.',
+			'system',
+			null,
+			new DateTime('+1 second'),
+			preserveExistingRevocation: true,
+		);
 	}
 
 	/**

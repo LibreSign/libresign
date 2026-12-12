@@ -400,9 +400,15 @@ class Pkcs12Handler extends SignEngineHandler {
 
 	#[\Override]
 	public function sign(): File {
+		$this->getInputFile()->putContent($this->prepareSignedContent());
+		return $this->getInputFile();
+	}
+
+	/** Generate the signed PDF without modifying its input node. */
+	public function prepareSignedContent(): string {
 		$this->beforeSign();
 
-		$signedContent = $this->getHandler()
+		return $this->getHandler()
 			->setCertificate($this->getCertificate())
 			->setInputFile($this->getInputFile())
 			->setPassword($this->getPassword())
@@ -410,8 +416,21 @@ class Pkcs12Handler extends SignEngineHandler {
 			->setVisibleElements($this->getVisibleElements())
 			->setDocMdpLevel($this->getDocMdpLevel())
 			->getSignedContent();
-		$this->getInputFile()->putContent($signedContent);
-		return $this->getInputFile();
+	}
+
+	public function getSigningDateFromContent(string $content): \DateTime {
+		$stream = fopen('php://temp/maxmemory:2097152', 'w+b');
+		if ($stream === false) {
+			throw new \RuntimeException('Unable to open signed PDF stream');
+		}
+		try {
+			if (fwrite($stream, $content) !== strlen($content) || !rewind($stream)) {
+				throw new \RuntimeException('Unable to write signed PDF stream');
+			}
+			return $this->getLastSignedDateFromStream($stream);
+		} finally {
+			fclose($stream);
+		}
 	}
 
 	public function isHandlerOk(): bool {

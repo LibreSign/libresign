@@ -25,8 +25,10 @@ use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Lock\LockedException;
+use OCP\Security\ICrypto;
 
 class FolderService {
+	private const PREPARED_SIGNATURE_FOLDER = 'prepared-signatures';
 	protected IAppData $appData;
 	public function __construct(
 		private IRootFolder $root,
@@ -37,9 +39,106 @@ class FolderService {
 		private ISetupManager $setupManager,
 		private IUserManager $userManager,
 		private ?string $userId,
+		private ICrypto $crypto,
 	) {
 		$this->userId = $userId;
 		$this->appData = $appDataFactory->get('libresign');
+	}
+
+	/**
+	 * Store one recoverable output per signing request in private app data.
+	 * The caller holds the document signing lock and registers the verified hash
+	 * before touching the published node.
+	 */
+	public function stagePreparedSignature(int $requestId, string $content): void {
+		try {
+			$folder = $this->appData->getFolder(self::PREPARED_SIGNATURE_FOLDER);
+		} catch (NotFoundException) {
+			$folder = $this->appData->newFolder(self::PREPARED_SIGNATURE_FOLDER);
+		}
+		$name = $this->preparedSignatureName($requestId);
+		$file = $folder->fileExists($name) ? $folder->getFile($name) : $folder->newFile($name);
+		// App data is outside the Nextcloud server-side encryption boundary.
+		// Use the same authenticated encryption service as notification storage.
+		$file->putContent($this->crypto->encrypt($content));
+		if (hash('sha256', $this->crypto->decrypt($file->getContent())) !== hash('sha256', $content)) {
+			throw new \RuntimeException('Prepared PDF staging write did not preserve its hash');
+		}
+	}
+
+	/**
+	 * Read and write the same revision through one Nextcloud stream. The
+	 * writable stream owns the storage lock until close; a separate lock
+	 * plus putContent() would deadlock against Nextcloud's mandatory locks.
+	 */
+	public function replacePreparedSignature(File $file, string $content, string $inputHash): void {
+		// Keep the conservative full-content quota check of putContent().
+		// A writable quota stream may otherwise accept only part of the PDF.
+		$free = $file->getStorage()->free_space($file->getInternalPath());
+		if ($free === false || ($free >= 0 && strlen($content) >= $free)) {
+			throw new \RuntimeException('Insufficient storage space for prepared PDF revision');
+		}
+		$stream = $file->fopen('r+');
+		if (!is_resource($stream)) {
+			throw new \RuntimeException('Unable to open PDF for conditional writing');
+		}
+		$changed = false;
+		try {
+			$input = stream_get_contents($stream);
+			if ($input === false || hash('sha256', $input) !== $inputHash) {
+				throw new \RuntimeException('PDF changed during an interrupted signature; manual recovery is required');
+			}
+			$length = strlen($content);
+			$inputLength = strlen($input);
+			// Encryption streams do not support truncating plaintext safely.
+			// Never ask a wrapper to truncate the underlying encrypted bytes.
+			if ($length < $inputLength && $file->isEncrypted()) {
+				throw new \RuntimeException('Cannot safely shorten an encrypted PDF revision');
+			}
+			$offset = str_starts_with($content, $input) ? $inputLength : 0;
+			if (fseek($stream, $offset) !== 0) {
+				throw new \RuntimeException('Unable to seek in PDF revision');
+			}
+			$changed = true;
+			$output = substr($content, $offset);
+			if (fwrite($stream, $output) !== strlen($output)
+				|| ($length < $inputLength && !ftruncate($stream, $length))
+				|| !fflush($stream)) {
+				if ($offset === $inputLength && !$file->isEncrypted()) {
+					ftruncate($stream, $inputLength);
+					fflush($stream);
+				}
+				throw new \RuntimeException('Unable to write prepared PDF revision');
+			}
+		} finally {
+			fclose($stream);
+			if ($changed) {
+				// Unlike putContent(), writable streams do not update the
+				// file cache themselves. Refresh size and etag on close.
+				$file->getStorage()->getUpdater()->update($file->getInternalPath());
+			}
+		}
+	}
+
+	public function readPreparedSignature(int $requestId): string {
+		return $this->crypto->decrypt($this->appData->getFolder(self::PREPARED_SIGNATURE_FOLDER)
+			->getFile($this->preparedSignatureName($requestId))->getContent());
+	}
+
+	public function deletePreparedSignature(int $requestId): void {
+		try {
+			$this->appData->getFolder(self::PREPARED_SIGNATURE_FOLDER)
+				->getFile($this->preparedSignatureName($requestId))->delete();
+		} catch (NotFoundException) {
+			// Cleanup can be repeated after recovery.
+		}
+	}
+
+	private function preparedSignatureName(int $requestId): string {
+		if ($requestId <= 0) {
+			throw new \InvalidArgumentException('Invalid signing request ID');
+		}
+		return $requestId . '.pdf';
 	}
 
 	public function setUserId(?string $userId): void {

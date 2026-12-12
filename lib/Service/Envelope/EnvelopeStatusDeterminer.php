@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Envelope;
 
 use OCA\Libresign\Db\File as FileEntity;
+use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\SignRequestStatus;
 
@@ -20,11 +21,13 @@ class EnvelopeStatusDeterminer {
 	 *
 	 * @param FileEntity[] $childFiles
 	 * @param array<int, array> $signRequestsMap
+	 * @param list<SignRequest> $rootRequests
 	 */
-	public function determineStatus(array $childFiles, array $signRequestsMap): int {
+	public function determineStatus(array $childFiles, array $signRequestsMap, array $rootRequests = []): int {
 		$totalSignRequests = 0;
 		$signedSignRequests = 0;
 		$rejectedSignRequests = 0;
+		$hasPendingPublication = self::hasUnfinishedRootRequests($rootRequests);
 
 		foreach ($childFiles as $childFile) {
 			$signRequests = $signRequestsMap[$childFile->getId()] ?? [];
@@ -36,6 +39,9 @@ class EnvelopeStatusDeterminer {
 
 				$totalSignRequests++;
 
+				if ($signRequest->hasPendingSignaturePublication()) {
+					$hasPendingPublication = true;
+				}
 				if ($signRequest->getSigned()) {
 					$signedSignRequests++;
 				} elseif ($signRequest->getStatusEnum() === SignRequestStatus::REJECTED) {
@@ -48,7 +54,7 @@ class EnvelopeStatusDeterminer {
 			return FileStatus::DRAFT->value;
 		}
 
-		if ($signedSignRequests + $rejectedSignRequests === $totalSignRequests) {
+		if (!$hasPendingPublication && $signedSignRequests + $rejectedSignRequests === $totalSignRequests) {
 			return $signedSignRequests > 0
 				? FileStatus::SIGNED->value
 				: FileStatus::CANCELED->value;
@@ -60,4 +66,17 @@ class EnvelopeStatusDeterminer {
 
 		return FileStatus::PARTIAL_SIGNED->value;
 	}
+
+	/** @param list<SignRequest> $requests */
+	public static function hasUnfinishedRootRequests(array $requests): bool {
+		foreach ($requests as $request) {
+			if (!$request->isObserver()
+				&& ($request->hasPendingSignaturePublication()
+					|| ($request->getSigned() === null && $request->getStatusEnum() !== SignRequestStatus::REJECTED))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 }
