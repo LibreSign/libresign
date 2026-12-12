@@ -305,7 +305,12 @@ final class SessionStore {
 		if ($row['status'] !== SessionState::SIGNATURE_RECEIVED->value) {
 			throw new \DomainException('Only a received signature can fail');
 		}
-		return $this->cas($row, $actorId, $expectedRevision, SessionState::FAILED);
+		$this->atomic(function () use ($row, $id, $actorId, $expectedRevision): void {
+			$this->assertRevisionAndBump($row, $expectedRevision, $actorId, SessionState::FAILED);
+			$this->releaseUnusedPreparation($id);
+			$this->audit($id, $actorId, SessionState::FAILED->value);
+		}, $this->db);
+		return $this->get($id, $actorId);
 	}
 
 	/** @return array<string, int|string> */

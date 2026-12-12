@@ -1426,6 +1426,29 @@ PHP);
 		$this->sessions->readSignature((string)$row['id'], 'synthetic-user');
 	}
 
+	/** @return array<string, int|string> */
+	private function retry(string $attemptId): array {
+		$session = $this->sessions->create(
+			'synthetic-user', 12345, $attemptId, $this->integration(),
+			'synthetic-credential', $this->certificate, 'file-123-etag-456',
+			'synthetic-source-pdf', $this->prepared('synthetic-source-pdf'), new \DateTimeImmutable('+1 hour'),
+		);
+		$this->createdSessions[] = (string)$session['id'];
+		return $session;
+	}
+
+	public function testAReceivedSignatureThatFailsReleasesTheSignerAndKeepsTheSubmissionLedger(): void {
+		$row = $this->submittedSession(SessionState::SIGNATURE_RECEIVED);
+
+		$this->sessions->failReceivedSignature((string)$row['id'], 'synthetic-user', (int)$row['revision']);
+
+		self::assertNull($this->sessions->findForSignRequest(12345, 'synthetic-user'));
+		self::assertSame('preparing', $this->retry('retry-after-failed-signature')['status']);
+		$failed = $this->sessions->inspectForOperator((string)$row['id']);
+		self::assertSame('failed', $failed['status']);
+		self::assertSame('received', $failed['attemptStatus']);
+	}
+
 	public function testOnlyAReceivedSignatureCanBeFailedBeforeItsPublication(): void {
 		$row = $this->submittedSession(SessionState::COMPLETING);
 
