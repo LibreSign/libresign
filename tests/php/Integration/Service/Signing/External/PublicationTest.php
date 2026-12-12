@@ -1019,6 +1019,53 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		$this->assertNothingWasPublished();
 	}
 
+	public function testRetentionDuringTheCreationOfTheSignedPdfOfADeletedRequestLeavesNoFileBehind(): void {
+		$session = $this->completingSession();
+		$sessionId = (string)$session['id'];
+		$armed = true;
+		$purgedWhileCreating = false;
+		Server::get(IEventDispatcher::class)->addListener('\\OCP\\Files::preCreate',
+			function (GenericEvent $event) use (&$armed, &$purgedWhileCreating, $sessionId): void {
+				$node = $event->getSubject();
+				if (!$armed || !$node instanceof Node || !str_contains($node->getName(), '_signed_')) {
+					return;
+				}
+				$armed = false;
+				Server::get(SignRequestMapper::class)->delete($this->request);
+				$this->expire($sessionId);
+				$this->retentionJob()->run(null);
+				$purgedWhileCreating = !$this->sessionStillStored($sessionId);
+			});
+
+		try {
+			$this->publication()->publish($this->file, $this->request, $this->actor, $sessionId, $this->certificate);
+			self::fail('A publication of a deleted request must not complete');
+		} catch (\Throwable $exception) {
+			self::assertNotInstanceOf(\PHPUnit\Framework\AssertionFailedError::class, $exception);
+		} finally {
+			$armed = false;
+		}
+
+		self::assertTrue($purgedWhileCreating);
+		self::assertSame(['contract.pdf'], $this->names());
+	}
+
+	private function sessionStillStored(string $sessionId): bool {
+		try {
+			$this->sessions->inspectForOperator($sessionId);
+			return true;
+		} catch (\OutOfBoundsException) {
+			return false;
+		}
+	}
+
+	private function retentionJob(): \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions {
+		return new \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions(
+			Server::get(\OCP\AppFramework\Utility\ITimeFactory::class),
+			new \OCA\Libresign\Service\Signing\External\SessionRetention($this->sessions, $this->cleanup(), Server::get(\Psr\Log\LoggerInterface::class)),
+		);
+	}
+
 	public function testTheOperatorDoesNotListThePublishedPdfOfACompletedSessionAsUnpublished(): void {
 		$session = $this->completingSession();
 		$this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
