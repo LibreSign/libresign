@@ -1,0 +1,493 @@
+<?php
+
+declare(strict_types=1);
+/**
+ * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
+
+use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
+use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
+use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
+use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
+use OCA\Libresign\Service\Signing\External\DocumentSource;
+use OCA\Libresign\Service\Signing\External\PreparedStateCodec;
+use OCA\Libresign\Service\Signing\External\SessionState;
+use OCA\Libresign\Service\Signing\External\SessionStore;
+use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscDriver;
+use OCA\Libresign\Service\Signing\Provider\RemoteSigningProviders;
+use OCA\Libresign\Tests\Integration\AppDataTestCase;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateDto;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\RemoteSigningOutcomeUnknownException;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\Files\File;
+use OCP\Files\IRootFolder;
+use OCP\IDBConnection;
+use OCP\IUserSession;
+use OCP\Server;
+
+/**
+ * @group DB
+ */
+final class WorkflowTest extends AppDataTestCase {
+	use ExternalSigningScenario;
+
+	#[\Override]
+	public function setUp(): void {
+		parent::setUp();
+		$this->setUpScenario();
+	}
+
+	#[\Override]
+	public function tearDown(): void {
+		try {
+			$this->tearDownScenario();
+		} finally {
+			parent::tearDown();
+		}
+	}
+
+	public function testAnAuthorizedGuestListsOnlyIntegrationsWhoseDriverHasAProvider(): void {
+		$second = $this->enabledIntegration('Second remote service');
+
+		$listed = $this->workflow()->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE);
+		self::assertContains(['id' => $this->integration->id, 'name' => 'Remote signing service', 'driverId' => CscDriver::ID], $listed['integrations']);
+		self::assertContains(['id' => $second->id, 'name' => 'Second remote service', 'driverId' => CscDriver::ID], $listed['integrations']);
+		self::assertSame([], $listed['credentials']);
+
+		$this->restoreService(RemoteSigningProviders::class);
+		$unsupported = $this->workflow()->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE);
+		self::assertSame([], $unsupported['integrations']);
+	}
+
+	public function testAnAuthorizedGuestDiscoversPreparesContinuesAndPublishesOnce(): void {
+		$workflow = $this->workflow();
+
+		$available = $workflow->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $this->integration->id);
+		self::assertSame(['signing-credential'], array_column($available['credentials'], 'id'));
+
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'first-attempt');
+		self::assertSame(SessionState::PREPARING->value, $session['status']);
+
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::COMPLETED->value, $result['session']['status']);
+		self::assertIsArray($result['publication']);
+		self::assertGreaterThan(0, $result['publication']['signedNodeId']);
+		self::assertSame(1, $this->providers->signer->calls);
+		self::assertTrue(Server::get(SignRequestMapper::class)->getById($this->signRequest->getId())->hasCompletedSigning());
+	}
+
+	public function testContinuingAPublishedSessionAgainReportsItWithoutSigningAgain(): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'repeated-continue');
+		$workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		$repeated = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::COMPLETED->value, $repeated['session']['status']);
+		self::assertNull($repeated['publication']);
+		self::assertSame(1, $this->providers->signer->calls);
+	}
+
+	public function testASignatureReceivedByAConcurrentContinuationIsPublishedInsteadOfLeftPending(): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'concurrent-continuation');
+		$this->providers->discovery->beforeListing = function () use ($session): void {
+			$this->receiveSignatureFor($session);
+		};
+
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::COMPLETED->value, $result['session']['status']);
+		self::assertIsArray($result['publication']);
+	}
+
+	public function testAReceivedSignatureForADocumentThatChangedIsClosedAsFailed(): void {
+		$received = $this->receivedSignature('received-before-the-document-changed');
+		$file = Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId());
+		$node = Server::get(IRootFolder::class)->getUserFolder((string)$file->getUserId())->getFirstNodeById((int)$file->getNodeId());
+		self::assertInstanceOf(File::class, $node);
+		$node->putContent($node->getContent() . "\n");
+		$workflow = $this->workflow();
+
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$received['id']);
+		$again = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$received['id']);
+
+		self::assertSame(SessionState::FAILED->value, $result['session']['status']);
+		self::assertNull($result['publication']);
+		self::assertSame(SessionState::FAILED->value, $again['session']['status']);
+	}
+
+	public function testAReceivedSignatureThatFailsValidationIsClosedAsFailed(): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'invalid-signature-received');
+		$this->providers->signer->returnedSignature = str_repeat("\x01", 256);
+
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+		$again = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::FAILED->value, $result['session']['status']);
+		self::assertNull($result['publication']);
+		self::assertSame(SessionState::FAILED->value, $again['session']['status']);
+		self::assertSame(1, $this->providers->signer->calls);
+	}
+
+	public function testASignerWhoLosesAccessWhileTheProviderSignsIsDeniedBeforeThePublicationIsReserved(): void {
+		$userSession = Server::get(IUserSession::class);
+		$accountSigner = $this->account('workflow-account-signer');
+		$accountSigner->setSystemEMailAddress('two-factor-guest@example.org');
+		$userSession->setUser($accountSigner);
+		$this->signRequest = $this->emailAndAccountSignRequest('two-factor-guest@example.org', self::SIGNING_CODE, 'workflow-account-signer');
+		$this->signRequestIds[] = $this->signRequest->getId();
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', 'two-factor-guest@example.org', self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'access-lost-while-signing');
+		$this->providers->signer->whileSigning = static fn () => $userSession->setUser(null);
+
+		try {
+			$workflow->continue($this->signRequest->getUuid(), 'emailToken', 'two-factor-guest@example.org', self::SIGNING_CODE, (string)$session['id']);
+			self::fail('The signer was not denied');
+		} catch (ExternalSigningAccessDeniedException) {
+		}
+
+		self::assertSame(1, $this->providers->signer->calls);
+		$stored = Server::get(SessionStore::class)->get((string)$session['id'], 'sign-request:' . $this->signRequest->getId());
+		self::assertSame(SessionState::SIGNATURE_RECEIVED->value, $stored['status']);
+	}
+
+	public function testASignerWhoCannotSignAnymoreIsDeniedBeforeThePublicationIsReserved(): void {
+		$userSession = Server::get(IUserSession::class);
+		$accountSigner = $this->account('workflow-account-signer');
+		$accountSigner->setSystemEMailAddress('two-factor-guest@example.org');
+		$userSession->setUser($accountSigner);
+		$this->signRequest = $this->emailAndAccountSignRequest('two-factor-guest@example.org', self::SIGNING_CODE, 'workflow-account-signer');
+		$this->signRequestIds[] = $this->signRequest->getId();
+		$received = $this->receivedSignature('denied-before-reservation', 'two-factor-guest@example.org');
+		$userSession->setUser(null);
+
+		try {
+			$this->workflow()->continue($this->signRequest->getUuid(), 'emailToken', 'two-factor-guest@example.org', self::SIGNING_CODE, (string)$received['id']);
+			self::fail('The signer was not denied');
+		} catch (ExternalSigningAccessDeniedException) {
+		}
+
+		$session = Server::get(SessionStore::class)->get((string)$received['id'], 'sign-request:' . $this->signRequest->getId());
+		self::assertSame(SessionState::SIGNATURE_RECEIVED->value, $session['status']);
+	}
+
+	public function testACredentialThatWasNotDiscoveredIsRejectedBeforePreparing(): void {
+		try {
+			$this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+				$this->integration->id, 'forged-credential', 'forged-attempt');
+			self::fail('A credential the provider did not offer must not be prepared');
+		} catch (\InvalidArgumentException) {
+		}
+		self::assertSame(0, $this->providers->signer->calls);
+		self::assertSame(0, $this->sessionCount());
+	}
+
+	public function testAnUncertainOutcomeIsReportedAndNeverSubmittedAgain(): void {
+		$this->providers->signer->failure = new RemoteSigningOutcomeUnknownException('timeout after sending');
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'uncertain-attempt');
+
+		$first = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+		$this->providers->signer->failure = null;
+		$second = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::UNCERTAIN->value, $first['session']['status']);
+		self::assertSame(SessionState::UNCERTAIN->value, $second['session']['status']);
+		self::assertNull($second['publication']);
+		self::assertSame(1, $this->providers->signer->calls);
+	}
+
+	public function testASignatureThatCannotBeStoredLeavesTheOutcomeUncertainInsteadOfPending(): void {
+		$this->providers->signer->returnedSignature = '';
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'unstorable-signature');
+
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::UNCERTAIN->value, $result['session']['status']);
+		self::assertNull($result['publication']);
+		self::assertSame(1, $this->providers->signer->calls);
+	}
+
+	public function testAPreparationForADocumentThatChangedIsClosedAndTheSignerCanStartAgain(): void {
+		$workflow = $this->workflow();
+		$stale = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'before-the-document-changed');
+		$file = Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId());
+		$node = Server::get(IRootFolder::class)->getUserFolder((string)$file->getUserId())->getFirstNodeById((int)$file->getNodeId());
+		self::assertInstanceOf(File::class, $node);
+		$node->putContent($node->getContent() . "\n");
+
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$stale['id']);
+		$fresh = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'after-the-document-changed');
+
+		self::assertSame(SessionState::EXPIRED->value, $result['session']['status']);
+		self::assertNull($result['publication']);
+		self::assertSame(0, $this->providers->signer->calls);
+		self::assertSame(SessionState::PREPARING->value, $fresh['status']);
+	}
+
+	public function testAPreparationForADocumentRewrittenWithoutANewRevisionIsClosed(): void {
+		$workflow = $this->workflow();
+		$stale = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'before-the-document-was-rewritten');
+		$file = Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId());
+		$node = Server::get(IRootFolder::class)->getUserFolder((string)$file->getUserId())->getFirstNodeById((int)$file->getNodeId());
+		self::assertInstanceOf(File::class, $node);
+		$revision = $node->getEtag();
+		$node->putContent($node->getContent() . "\n");
+		$node->getStorage()->getCache()->update($node->getId(), ['etag' => $revision]);
+
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$stale['id']);
+
+		self::assertSame(SessionState::EXPIRED->value, $result['session']['status']);
+		self::assertNull($result['publication']);
+		self::assertSame(0, $this->providers->signer->calls);
+	}
+
+	public function testASignerWhoCannotSignAnymoreCannotCloseAnOutdatedPreparation(): void {
+		$userSession = Server::get(IUserSession::class);
+		$accountSigner = $this->account('workflow-account-signer');
+		$accountSigner->setSystemEMailAddress('two-factor-guest@example.org');
+		$userSession->setUser($accountSigner);
+		$this->signRequest = $this->emailAndAccountSignRequest('two-factor-guest@example.org', self::SIGNING_CODE, 'workflow-account-signer');
+		$this->signRequestIds[] = $this->signRequest->getId();
+		$prepared = $this->workflow()->start($this->signRequest->getUuid(), 'emailToken', 'two-factor-guest@example.org', self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'outdated-but-unauthorized');
+		$userSession->setUser(null);
+		$file = Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId());
+		$node = Server::get(IRootFolder::class)->getUserFolder((string)$file->getUserId())->getFirstNodeById((int)$file->getNodeId());
+		self::assertInstanceOf(File::class, $node);
+		$node->putContent($node->getContent() . "\n");
+
+		try {
+			$this->workflow()->continue($this->signRequest->getUuid(), 'emailToken', 'two-factor-guest@example.org', self::SIGNING_CODE, (string)$prepared['id']);
+			self::fail('The signer was not denied');
+		} catch (ExternalSigningAccessDeniedException) {
+		}
+
+		$session = Server::get(SessionStore::class)->get((string)$prepared['id'], 'sign-request:' . $this->signRequest->getId());
+		self::assertSame(SessionState::PREPARING->value, $session['status']);
+	}
+
+	public function testAProviderThatConfirmsNothingWasSentLetsTheSignerStartAgain(): void {
+		$this->providers->signer->failure = new ExternalSigningNotSubmittedException('refused before sending');
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'refused-attempt');
+
+		$refused = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+		$this->providers->signer->failure = null;
+		$again = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'second-attempt');
+
+		self::assertSame(SessionState::REJECTED->value, $refused['session']['status']);
+		self::assertSame(SessionState::PREPARING->value, $again['status']);
+		self::assertNotSame($session['id'], $again['id']);
+	}
+
+	public function testAnotherSignerCannotContinueTheSession(): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'owned-attempt');
+		$other = $this->guestSignRequest('workflow-other-guest@example.org');
+
+		try {
+			$workflow->continue($other->getUuid(), 'emailToken', 'workflow-other-guest@example.org', self::SIGNING_CODE, (string)$session['id']);
+			self::fail('A session must not be continued by another signer');
+		} catch (\OutOfBoundsException) {
+		}
+		self::assertSame(0, $this->providers->signer->calls);
+	}
+
+	public function testTheApplicationRefusesToStartWhileNoDriverHasAProvider(): void {
+		$this->restoreService(RemoteSigningProviders::class);
+
+		$this->expectException(\DomainException::class);
+		try {
+			$this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+				$this->integration->id, 'signing-credential', 'unsupported-attempt');
+		} finally {
+			self::assertSame(0, $this->sessionCount());
+		}
+	}
+
+	public function testASignatureAlreadyReceivedIsPublishedAfterTheIntegrationIsDisabled(): void {
+		$session = $this->receivedSignature('received-then-disabled');
+		$this->asAdmin(function (): void {
+			$current = $this->store->get($this->integration->id);
+			$this->store->setEnabled($current->id, $current->revision, false);
+		});
+
+		$result = $this->workflow()->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::COMPLETED->value, $result['session']['status']);
+		self::assertSame(0, $this->providers->signer->calls);
+	}
+
+	public function testARevokedPolicyStillPublishesASignatureAlreadyReceived(): void {
+		$session = $this->receivedSignature('received-then-revoked');
+		$this->asAdmin(fn () => $this->policies->saveSystem(ExternalSigningPolicy::KEY, false));
+
+		$result = $this->workflow()->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::COMPLETED->value, $result['session']['status']);
+		self::assertNotNull($result['publication']);
+	}
+
+	public function testARevokedPolicyStillReportsTheStatusOfASubmittedSession(): void {
+		$session = $this->receivedSignature('reported-after-revocation');
+		$this->asAdmin(fn () => $this->policies->saveSystem(ExternalSigningPolicy::KEY, false));
+
+		$status = $this->workflow()->status($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::SIGNATURE_RECEIVED->value, $status['status'] ?? null);
+	}
+
+	public function testARevokedPolicyBlocksSubmittingAPreparedSession(): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'prepared-then-revoked');
+		$this->asAdmin(fn () => $this->policies->saveSystem(ExternalSigningPolicy::KEY, false));
+
+		try {
+			$workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+			self::fail('A revoked policy must block a new submission');
+		} catch (ExternalSigningAccessDeniedException) {
+		}
+		self::assertSame(0, $this->providers->signer->calls);
+	}
+
+	public function testAnUncertainSessionIsStillReportedAfterTheIntegrationIsDeleted(): void {
+		$this->providers->signer->failure = new RemoteSigningOutcomeUnknownException('timeout after sending');
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'uncertain-then-deleted');
+		$workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+		$this->asAdmin(function (): void {
+			$current = $this->store->get($this->integration->id);
+			$disabled = $this->store->setEnabled($current->id, $current->revision, false);
+			$this->store->softDelete($disabled->id, $disabled->revision);
+		});
+
+		$continued = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+		$status = $workflow->status($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::UNCERTAIN->value, $continued['session']['status']);
+		self::assertSame(SessionState::UNCERTAIN->value, $status['status'] ?? null);
+		self::assertSame(1, $this->providers->signer->calls);
+	}
+
+	public function testTheStatusOfACompletedSigningCanBeRecoveredBySessionOrAttempt(): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'completed-attempt');
+		$workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		$bySession = $workflow->status($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+		$byAttempt = $workflow->status($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, '', 'completed-attempt');
+
+		self::assertSame(SessionState::COMPLETED->value, $bySession['status'] ?? null);
+		self::assertSame($session['id'], $byAttempt['id'] ?? null);
+	}
+
+	public function testTheStatusOfAnExpiredPreparationReleasesTheSignerForANewAttempt(): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'expired-attempt');
+		$qb = Server::get(IDBConnection::class)->getQueryBuilder();
+		$qb->update('libresign_ext_sign_session')
+			->set('expires_at', $qb->createNamedParameter(new \DateTime('-1 minute', new \DateTimeZone('UTC')), IQueryBuilder::PARAM_DATETIME_MUTABLE))
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter((string)$session['id'])))
+			->executeStatement();
+
+		$status = $workflow->status($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, '', 'expired-attempt');
+		$again = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'after-expiry-attempt');
+
+		self::assertSame(SessionState::EXPIRED->value, $status['status'] ?? null);
+		self::assertNotSame($session['id'], $again['id']);
+	}
+
+	public function testTheStatusOfAnotherSignersSessionIsNotDisclosed(): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'private-attempt');
+		$other = $this->guestSignRequest('workflow-curious-guest@example.org');
+
+		self::assertNull($workflow->status($other->getUuid(), 'emailToken', 'workflow-curious-guest@example.org', self::SIGNING_CODE, (string)$session['id']));
+		self::assertNull($workflow->status($other->getUuid(), 'emailToken', 'workflow-curious-guest@example.org', self::SIGNING_CODE, '', 'private-attempt'));
+	}
+
+	public function testAPdfOverThePreparationBudgetIsRefusedBeforeAnyProviderCall(): void {
+		$file = Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId());
+		$node = Server::get(IRootFolder::class)->getUserFolder((string)$file->getUserId())->getFirstNodeById((int)$file->getNodeId());
+		self::assertInstanceOf(File::class, $node);
+		$node->putContent($node->getContent() . str_repeat("\n", PreparedStateCodec::MAX_SOURCE_BYTES));
+
+		try {
+			$this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+				$this->integration->id, 'signing-credential', 'large-attempt');
+			self::fail('A PDF over the preparation budget must be refused');
+		} catch (ExternalSigningPreparationTooLargeException) {
+		}
+		self::assertSame(0, $this->providers->discovery->calls);
+		self::assertSame(0, $this->sessionCount());
+	}
+
+	/** @return array<string, array{string, string}> */
+	public static function invalidStatusReferences(): array {
+		return [
+			'session and attempt together' => [str_repeat('a', 32), 'attempt'],
+			'malformed session' => ['not-a-session', ''],
+			'oversized attempt' => ['', str_repeat('a', 129)],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('invalidStatusReferences')]
+	public function testAnInvalidStatusReferenceIsRejected(string $sessionId, string $attemptId): void {
+		$this->expectException(\InvalidArgumentException::class);
+		$this->workflow()->status($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $sessionId, $attemptId);
+	}
+
+	/** @return array<string, int|string> */
+	private function receivedSignature(string $attemptId, string $identifyValue = self::GUEST): array {
+		return $this->receiveSignatureFor($this->workflow()->start($this->signRequest->getUuid(), 'emailToken', $identifyValue, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', $attemptId));
+	}
+
+	/**
+	 * @param array<string, int|string> $session
+	 * @return array<string, int|string>
+	 */
+	private function receiveSignatureFor(array $session): array {
+		$sessions = Server::get(SessionStore::class);
+		$source = Server::get(DocumentSource::class)->get(Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId()));
+		$actor = 'sign-request:' . $this->signRequest->getId();
+		$id = (string)$session['id'];
+		$ready = $sessions->advance($id, $actor, (int)$session['revision'], SessionState::READY_TO_SIGN, $source->revision, $source->pdf, $this->signerPem);
+		$prepared = $sessions->resume($id, $actor, $source->revision, $source->pdf, $this->signerPem);
+		$reservation = $sessions->claimSigning($id, $actor, (int)$ready['revision'], $source->revision, $source->pdf, $this->signerPem);
+		$signature = (new SyntheticRemoteSigner($this->signerKey))->sign($prepared->upstream->payload,
+			new RemoteCertificate('signing-credential', new SigningCertificateDto($this->signerPem)));
+		$sessions->recordReservedSignature($reservation, $signature->bytes);
+		return $sessions->get($id, $actor);
+	}
+}

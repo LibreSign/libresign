@@ -9,7 +9,6 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Signing\External;
 
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\Contract\RemoteCertificateDiscoveryInterface;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 
@@ -33,7 +32,7 @@ final class CredentialSelection {
 		string $identifyValue,
 		#[\SensitiveParameter] string $signingToken,
 	): array {
-		$request = $this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
+		$request = $this->authorization->authorizeToInspect($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 		return array_map(
 			static fn (ExternalIntegrationRecord $integration): array => [
 				'id' => $integration->id,
@@ -56,7 +55,7 @@ final class CredentialSelection {
 		string $integrationId,
 		\Closure $discoveryForIntegration,
 	): array {
-		$request = $this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
+		$request = $this->authorization->authorizeToInspect($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 		$integration = $this->integrationAccess->requireUsable($request, $integrationId);
 		$remoteCredentials = $discoveryForIntegration($integration)->certificates();
 		if (count($remoteCredentials) > self::MAX_CREDENTIALS) {
@@ -91,7 +90,6 @@ final class CredentialSelection {
 		\Closure $discoveryForIntegration,
 		string $credentialId,
 		string $expectedCertificateSha256,
-		ExternalSigningPayload $payload,
 	): RemoteCertificate {
 		$request = $this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 		$integration = $this->integrationAccess->requireUsable($request, $integrationId);
@@ -105,7 +103,6 @@ final class CredentialSelection {
 		if (!hash_equals($expectedCertificateSha256, $description['certificateSha256'])) {
 			throw new \DomainException('Remote signing credential certificate has changed');
 		}
-		$this->eligibility->assertCompatible($credential, $payload);
 		return $credential;
 	}
 

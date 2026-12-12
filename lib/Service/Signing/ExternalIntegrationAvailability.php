@@ -21,8 +21,10 @@ final class ExternalIntegrationAvailability {
 	}
 
 	public function canStartSigning(ExternalIntegrationRecord $integration, bool $driverAvailable): bool {
-		return $this->experimentalFeatures->isEnabled()
-			&& $integration->enabled
-			&& $driverAvailable;
+		return $integration->enabled && $this->canRecoverSigning($driverAvailable);
+	}
+
+	public function canRecoverSigning(bool $driverAvailable): bool {
+		return $this->experimentalFeatures->isEnabled() && $driverAvailable;
 	}
 }

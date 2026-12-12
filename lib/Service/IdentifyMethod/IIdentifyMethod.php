@@ -33,6 +33,7 @@ interface IIdentifyMethod {
 	public function validateToIdentify(): void;
 	public function validateToRenew(?IUser $user = null): void;
 	public function validateToSign(): void;
+	public function validateToInspect(): void;
 	public function save(?string $deliveryEventId = null): void;
 	public function delete(): void;
 }

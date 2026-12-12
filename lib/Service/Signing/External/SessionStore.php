@@ -26,6 +26,7 @@ final class SessionStore {
 	private const AUDIT_TABLE = 'libresign_ext_sign_audit';
 	private const ATTEMPT_TABLE = 'libresign_ext_sign_attempt';
 	private const ARTIFACT_REMOVED = 'publication_artifact_removed';
+	public const MAX_LIFETIME_SECONDS = 3600;
 	private const METADATA_COLUMNS = [
 		'id', 'public_id', 'attempt_key', 'signer_slot', 'actor_id', 'sign_request_id', 'active_request_id',
 		'signing_profile', 'integration_id', 'integration_revision', 'credential_id', 'certificate_sha256',
@@ -60,7 +61,8 @@ final class SessionStore {
 			|| $credentialId === '' || strlen($credentialId) > 255
 			|| $documentRevision === '' || strlen($documentRevision) > 128
 			|| !in_array($profile, ['pdf-basic', 'pades-baseline-b'], true)
-			|| $expiresAt->getTimestamp() <= time()) {
+			|| $expiresAt->getTimestamp() <= time()
+			|| $expiresAt->getTimestamp() > time() + self::MAX_LIFETIME_SECONDS) {
 			throw new \InvalidArgumentException('Invalid external signing session context');
 		}
 		$documentHash = hash('sha256', $pdfBytes);
@@ -298,6 +300,14 @@ final class SessionStore {
 	}
 
 	/** @return array<string, int|string> */
+	public function failReceivedSignature(string $id, string $actorId, int $expectedRevision): array {
+		$row = $this->load($id, $actorId);
+		if ($row['status'] !== SessionState::SIGNATURE_RECEIVED->value) {
+			throw new \DomainException('Only a received signature can fail');
+		}
+		return $this->cas($row, $actorId, $expectedRevision, SessionState::FAILED);
+	}
+
 	public function failPublication(string $id, string $actorId, int $expectedRevision): array {
 		$row = $this->load($id, $actorId);
 		if ($row['status'] !== SessionState::COMPLETING->value) {
@@ -392,6 +402,59 @@ final class SessionStore {
 		$this->validateSignerContext($signRequestId, $actorId);
 		$row = $this->findBySlot(self::signerSlot($signRequestId, $actorId), $actorId);
 		return $row === null || $this->isInactiveUnsubmitted($row) ? null : $this->metadata($row);
+	}
+
+	/** @return array<string, int|string>|null */
+	public function findForStatus(int $signRequestId, string $actorId, string $sessionId, string $attemptId): ?array {
+		$this->assertFeatureEnabled();
+		$this->validateSignerContext($signRequestId, $actorId);
+		if (($sessionId !== '' && preg_match('/^[a-f0-9]{32}$/D', $sessionId) !== 1)
+			|| strlen($attemptId) > 128 || ($sessionId === '') === ($attemptId === '')) {
+			throw new \InvalidArgumentException('Invalid signing status reference');
+		}
+		$qb = $this->db->getQueryBuilder();
+		$qb->select(...self::METADATA_COLUMNS)->from(self::TABLE)
+			->where($qb->expr()->eq('sign_request_id', $qb->createNamedParameter($signRequestId, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('actor_id', $qb->createNamedParameter($actorId)));
+		if ($sessionId !== '') {
+			$qb->andWhere($qb->expr()->eq('public_id', $qb->createNamedParameter($sessionId)));
+		} else {
+			$attemptKey = hash('sha256', $signRequestId . ':' . strlen($actorId) . ':' . $actorId . ':' . $attemptId);
+			$qb->andWhere($qb->expr()->eq('attempt_key', $qb->createNamedParameter($attemptKey)));
+		}
+		$row = $qb->executeQuery()->fetchAssociative();
+		return $row === false ? null : $this->metadata($row);
+	}
+
+	/** @return array<string, int|string> */
+	public function reconcileStatus(string $id, int $signRequestId, string $actorId): array {
+		$this->getForSignRequest($id, $signRequestId, $actorId);
+		$this->atomic(function () use ($id, $actorId): void {
+			$this->lockSessionRow($id, $actorId);
+			$row = $this->load($id, $actorId);
+			if ($row['active_request_id'] !== null && $this->isInactiveUnsubmitted($row)) {
+				$this->releaseInactive($row, $actorId);
+			}
+		}, $this->db);
+		return $this->get($id, $actorId);
+	}
+
+	/** @return array<string, int|string> */
+	public function discardOutdatedPreparation(string $id, int $signRequestId, string $actorId, string $documentRevision, #[\SensitiveParameter] string $currentPdfBytes): array {
+		$this->getForSignRequest($id, $signRequestId, $actorId);
+		$this->atomic(function () use ($id, $actorId, $documentRevision, $currentPdfBytes): void {
+			$this->lockSessionRow($id, $actorId);
+			$row = $this->load($id, $actorId);
+			if (!in_array($row['status'], ['preparing', 'interaction_required', 'authorization_pending', 'ready_to_sign'], true)) {
+				throw new ExternalSigningRevisionConflictException('Signing session was already submitted or closed');
+			}
+			if ($row['document_revision'] === $documentRevision
+				&& hash_equals((string)$row['document_sha256'], hash('sha256', $currentPdfBytes))) {
+				throw new \DomainException('Signing preparation still matches the document');
+			}
+			$this->releaseInactive($row, $actorId);
+		}, $this->db);
+		return $this->get($id, $actorId);
 	}
 
 	/** @return array<string, int|string> */

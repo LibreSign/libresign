@@ -1039,8 +1039,23 @@ PHP);
 		$this->create($integration);
 	}
 
+	public function testASessionCannotBePreparedToLastLongerThanTheLifetimeCeiling(): void {
+		try {
+			$this->create(expires: new \DateTimeImmutable('+1 hour +1 minute'));
+			self::fail('A session beyond the lifetime ceiling must not be prepared');
+		} catch (\InvalidArgumentException) {
+		}
+		self::assertNull($this->sessions->findForSignRequest(12345, 'synthetic-user'));
+	}
+
+	public function testASessionCanBePreparedUpToTheLifetimeCeiling(): void {
+		$session = $this->create(expires: new \DateTimeImmutable('+' . SessionStore::MAX_LIFETIME_SECONDS . ' seconds'));
+
+		self::assertSame(SessionState::PREPARING->value, $session['status']);
+	}
+
 	public function testExpiryIsStoredAsTheSameInstantWhateverTheTimezone(): void {
-		$expiresAt = new \DateTimeImmutable('+2 hours', new \DateTimeZone('America/Sao_Paulo'));
+		$expiresAt = new \DateTimeImmutable('+30 minutes', new \DateTimeZone('America/Sao_Paulo'));
 		$row = $this->create(null, 'synthetic-source-pdf', $expiresAt);
 
 		$qb = $this->db->getQueryBuilder();
@@ -1154,6 +1169,45 @@ PHP);
 		$row = $this->sessions->receiveSignature((string)$row['id'], 'synthetic-user', (int)$row['revision'],
 			'synthetic-signature', 'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
 		return $state === SessionState::COMPLETING ? $this->reserve($row) : $row;
+	}
+
+	public function testAnOutdatedPreparationIsClosedAndReleasesTheSigner(): void {
+		$ready = $this->advance($this->create(), SessionState::READY_TO_SIGN);
+
+		$closed = $this->sessions->discardOutdatedPreparation((string)$ready['id'], 12345, 'synthetic-user', 'file-123-etag-789', 'synthetic-source-pdf');
+		$next = $this->sessions->create('synthetic-user', 12345, 'synthetic-next-attempt', $this->integration(), 'synthetic-credential',
+			$this->certificate, 'file-123-etag-789', 'synthetic-source-pdf', $this->prepared('synthetic-source-pdf'), new \DateTimeImmutable('+1 hour'));
+		$this->createdSessions[] = $next['id'];
+
+		self::assertSame(SessionState::EXPIRED->value, $closed['status']);
+		self::assertSame(SessionState::PREPARING->value, $next['status']);
+	}
+
+	public function testAPreparationWhoseDocumentBytesChangedUnderTheSameRevisionIsClosed(): void {
+		$ready = $this->advance($this->create(), SessionState::READY_TO_SIGN);
+
+		$closed = $this->sessions->discardOutdatedPreparation((string)$ready['id'], 12345, 'synthetic-user', 'file-123-etag-456', 'changed-source-pdf');
+
+		self::assertSame(SessionState::EXPIRED->value, $closed['status']);
+	}
+
+	public function testAPreparationThatStillMatchesTheDocumentIsNotDiscarded(): void {
+		$ready = $this->advance($this->create(), SessionState::READY_TO_SIGN);
+
+		$this->expectException(\DomainException::class);
+		$this->sessions->discardOutdatedPreparation((string)$ready['id'], 12345, 'synthetic-user', 'file-123-etag-456', 'synthetic-source-pdf');
+	}
+
+	public function testASubmittedSessionIsNeverDiscardedAsAnOutdatedPreparation(): void {
+		$pending = $this->claim($this->advance($this->create(), SessionState::READY_TO_SIGN));
+
+		try {
+			$this->sessions->discardOutdatedPreparation((string)$pending['id'], 12345, 'synthetic-user', 'file-123-etag-789', 'synthetic-source-pdf');
+			self::fail('A submitted session was discarded');
+		} catch (ExternalSigningRevisionConflictException) {
+		}
+
+		self::assertSame(SessionState::SIGNING_PENDING->value, $this->sessions->get((string)$pending['id'], 'synthetic-user')['status']);
 	}
 
 	#[DataProvider('abandonableStates')]
@@ -1362,6 +1416,23 @@ PHP);
 		$this->sessions->failPublication((string)$row['id'], 'synthetic-user', (int)$row['revision']);
 	}
 
+	public function testAReceivedSignatureThatCanNoLongerBePublishedFailsWithoutKeepingTheSignature(): void {
+		$row = $this->submittedSession(SessionState::SIGNATURE_RECEIVED);
+
+		$failed = $this->sessions->failReceivedSignature((string)$row['id'], 'synthetic-user', (int)$row['revision']);
+
+		self::assertSame('failed', $failed['status']);
+		$this->expectException(\DomainException::class);
+		$this->sessions->readSignature((string)$row['id'], 'synthetic-user');
+	}
+
+	public function testOnlyAReceivedSignatureCanBeFailedBeforeItsPublication(): void {
+		$row = $this->submittedSession(SessionState::COMPLETING);
+
+		$this->expectException(\DomainException::class);
+		$this->sessions->failReceivedSignature((string)$row['id'], 'synthetic-user', (int)$row['revision']);
+	}
+
 	public function testStaleIntegrationRecordIsReportedAsAChangedIntegration(): void {
 		$integration = $this->integration();
 		$this->integrations->update($integration->id, $integration->revision, 'Renamed CSC', ['serviceUrl' => 'https://example.invalid']);
@@ -1394,11 +1465,12 @@ PHP);
 	}
 
 	public function testExpiryIsReportedAsAnIsoInstantInUtc(): void {
-		$expiresAt = new \DateTimeImmutable('2030-01-02 03:04:05', new \DateTimeZone('America/Sao_Paulo'));
+		$instant = time() + 1800;
+		$expiresAt = (new \DateTimeImmutable('@' . $instant))->setTimezone(new \DateTimeZone('America/Sao_Paulo'));
 
 		$row = $this->create(null, 'synthetic-source-pdf', $expiresAt);
 
-		self::assertSame('2030-01-02T06:04:05+00:00', $row['expiresAt']);
+		self::assertSame(gmdate('Y-m-d\TH:i:s+00:00', $instant), $row['expiresAt']);
 	}
 
 	private function completedReservation(): SubmissionReservation {

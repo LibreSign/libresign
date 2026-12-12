@@ -11,6 +11,7 @@ namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 use OC\AppConfig;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\IdentifyMethod;
 use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
@@ -112,12 +113,12 @@ trait SignRequestFixtures {
 		return $this->createAccount($userId, 'password');
 	}
 
-	private function accountSignRequest(string $userId): SignRequest {
+	private function accountSignRequest(string $userId, bool $identified = true): SignRequest {
 		$signRequest = $this->signRequestFor(['method' => 'account', 'value' => $userId, 'mandatory' => 1], 'account ' . $userId);
 		$identifyMethods = Server::get(IdentifyMethodMapper::class);
 		$entities = $identifyMethods->getIdentifyMethodsFromSignRequestId($signRequest->getId());
 		self::assertCount(1, $entities);
-		$entities[0]->setIdentifiedAtDate(new \DateTime());
+		$entities[0]->setIdentifiedAtDate($identified ? new \DateTime() : null);
 		$identifyMethods->update($entities[0]);
 		return $signRequest;
 	}
@@ -138,6 +139,23 @@ trait SignRequestFixtures {
 	}
 
 	/** @param array{method: string, value: string, mandatory: int} $identifyMethod */
+	private function emailAndAccountSignRequest(string $email, string $signingCode, string $userId): SignRequest {
+		$signRequest = $this->emailSignRequest($email, $signingCode);
+		$identifyMethods = Server::get(IdentifyMethodMapper::class);
+		$identifyMethods->deleteBySignRequestId($signRequest->getId());
+		foreach (['email' => [$email, Server::get(IHasher::class)->hash($signingCode)], 'account' => [$userId, null]] as $key => [$value, $code]) {
+			$factor = new IdentifyMethod();
+			$factor->setSignRequestId($signRequest->getId());
+			$factor->setIdentifierKey($key);
+			$factor->setIdentifierValue($value);
+			$factor->setMandatory(1);
+			$factor->setCode($code);
+			$factor->setIdentifiedAtDate(new \DateTime());
+			$identifyMethods->insert($factor);
+		}
+		return $signRequest;
+	}
+
 	private function signRequestFor(array $identifyMethod, string $name): SignRequest {
 		$this->requestOwnerId ??= 'external-signing-owner-' . bin2hex(random_bytes(4));
 		$owner = $this->account($this->requestOwnerId);

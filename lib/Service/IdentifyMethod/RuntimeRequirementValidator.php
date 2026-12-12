@@ -25,13 +25,14 @@ class RuntimeRequirementValidator {
 	) {
 	}
 
-	public function validate(SignRequest $signRequest): void {
+	/** @param list<int> $identifiedFactorIds */
+	public function validate(SignRequest $signRequest, array $identifiedFactorIds = []): void {
 		$methodsByName = $this->getMethodsByName($signRequest);
 		if (empty($methodsByName)) {
 			return;
 		}
 
-		$summary = $this->summarizeVerificationState($methodsByName);
+		$summary = $this->summarizeVerificationState($methodsByName, $identifiedFactorIds);
 		$this->validateRequiredFactorsCompleted($summary);
 
 		$minimumTotalVerifiedFactors = $this->resolveMinimumTotalVerifiedFactors(
@@ -59,6 +60,7 @@ class RuntimeRequirementValidator {
 
 	/**
 	 * @param array<string, list<IIdentifyMethod>> $methodsByName
+	 * @param list<int> $identifiedFactorIds
 	 * @return array{
 	 * 	requiredFactors: int,
 	 * 	identifiedRequiredFactors: int,
@@ -67,7 +69,7 @@ class RuntimeRequirementValidator {
 	 * 	methodNames: list<string>
 	 * }
 	 */
-	private function summarizeVerificationState(array $methodsByName): array {
+	private function summarizeVerificationState(array $methodsByName, array $identifiedFactorIds): array {
 
 		$requiredFactors = 0;
 		$identifiedRequiredFactors = 0;
@@ -82,7 +84,7 @@ class RuntimeRequirementValidator {
 				$methodNames[$methodName] = true;
 
 				$isRequired = $entity->getRequirement() === IdentifyMethodRequirement::REQUIRED->value;
-				$isIdentified = $entity->getIdentifiedAtDate() !== null;
+				$isIdentified = $entity->getIdentifiedAtDate() !== null || in_array($entity->getId(), $identifiedFactorIds, true);
 
 				if (!$isRequired) {
 					$hasOptionalFactor = true;

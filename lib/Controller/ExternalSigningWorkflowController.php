@@ -1,0 +1,240 @@
+<?php
+
+declare(strict_types=1);
+/**
+ * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Libresign\Controller;
+
+use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
+use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
+use OCA\Libresign\ResponseDefinitions;
+use OCA\Libresign\Service\ExperimentalFeaturesService;
+use OCA\Libresign\Service\Signing\External\SessionState;
+use OCA\Libresign\Service\Signing\External\Workflow;
+use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\AnonRateLimit;
+use OCP\AppFramework\Http\Attribute\ApiRoute;
+use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\Attribute\OpenAPI;
+use OCP\AppFramework\Http\Attribute\PublicPage;
+use OCP\AppFramework\Http\Attribute\UserRateLimit;
+use OCP\AppFramework\Http\DataResponse;
+use OCP\IRequest;
+use OCP\IUserSession;
+use Psr\Log\LoggerInterface;
+
+/**
+ * @psalm-import-type LibresignErrorResponse from ResponseDefinitions
+ * @psalm-import-type LibresignExternalSigningSession from ResponseDefinitions
+ * @psalm-import-type LibresignExternalSigningAvailabilityResponse from ResponseDefinitions
+ * @psalm-import-type LibresignExternalSigningStartResponse from ResponseDefinitions
+ * @psalm-import-type LibresignExternalSigningStatusResponse from ResponseDefinitions
+ * @psalm-import-type LibresignExternalSigningContinueResponse from ResponseDefinitions
+ */
+final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSController {
+	private const PENDING_STATES = [
+		SessionState::AUTHORIZATION_PENDING->value,
+		SessionState::SIGNING_PENDING->value,
+		SessionState::UNCERTAIN->value,
+	];
+
+	public function __construct(
+		IRequest $request,
+		private IUserSession $userSession,
+		private ExperimentalFeaturesService $experimentalFeatures,
+		private Workflow $workflow,
+		private LoggerInterface $logger,
+	) {
+		parent::__construct(Application::APP_ID, $request);
+	}
+
+	/**
+	 * List the remote signing integrations, or the credentials of one integration, offered to an authorized signer
+	 *
+	 * @param string $uuid Signer sign request UUID
+	 * @param string $method Signature method bound to the signer
+	 * @param string $identifyValue Identity bound to the signer
+	 * @param string $token Signer verification code, empty for an authenticated account; never sent in the URL
+	 * @param string $integrationId Integration whose credentials are listed; omit to list the integrations
+	 * @return DataResponse<Http::STATUS_OK, LibresignExternalSigningAvailabilityResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>
+	 *
+	 * 200: Integrations or credentials offered to the signer
+	 * 400: Invalid parameters
+	 * 403: Signer authorization denied
+	 * 404: External signing unavailable or request not found
+	 * 409: Integration or request unavailable
+	 * 500: Server error
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[PublicPage]
+	#[AnonRateLimit(limit: 10, period: 60)]
+	#[UserRateLimit(limit: 30, period: 60)]
+	#[OpenAPI(tags: ['signing'])]
+	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/signing/external/{uuid}/availability', requirements: ['apiVersion' => '(v1)'])]
+	public function availability(string $uuid, string $method, string $identifyValue, #[\SensitiveParameter] string $token, string $integrationId = ''): DataResponse {
+		return $this->respond(fn (): array => $this->workflow->availability($uuid, $method, $identifyValue, $token, $integrationId), false);
+	}
+
+	/**
+	 * Prepare the remote signature of the signing request with an offered credential
+	 *
+	 * @param string $uuid Signer sign request UUID
+	 * @param string $method Signature method bound to the signer
+	 * @param string $identifyValue Identity bound to the signer
+	 * @param string $token Signer verification code, empty for an authenticated account; never sent in the URL
+	 * @param string $integrationId Integration offered to the signer
+	 * @param string $credentialId Credential offered by the integration
+	 * @param string $attemptId Idempotency key chosen by the client; it grants no access
+	 * @return DataResponse<Http::STATUS_OK, LibresignExternalSigningStartResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>
+	 *
+	 * 200: Signing session prepared, or the session of the same attempt
+	 * 400: Invalid parameters, credential not offered or PDF too large
+	 * 403: Signer authorization denied
+	 * 404: External signing unavailable or request not found
+	 * 409: Session, integration or document conflict
+	 * 500: Server error
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[PublicPage]
+	#[AnonRateLimit(limit: 4, period: 60)]
+	#[UserRateLimit(limit: 8, period: 60)]
+	#[OpenAPI(tags: ['signing'])]
+	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/signing/external/{uuid}/sessions', requirements: ['apiVersion' => '(v1)'])]
+	public function start(string $uuid, string $method, string $identifyValue, #[\SensitiveParameter] string $token,
+		string $integrationId, string $credentialId, string $attemptId): DataResponse {
+		return $this->respond(fn (): array => ['session' => self::publicSession(
+			$this->workflow->start($uuid, $method, $identifyValue, $token, $integrationId, $credentialId, $attemptId),
+		)], false);
+	}
+
+	/**
+	 * Submit a prepared signing session once, or report the result already known
+	 *
+	 * A pending or uncertain submission is reported and never submitted again.
+	 *
+	 * @param string $uuid Signer sign request UUID
+	 * @param string $method Signature method bound to the signer
+	 * @param string $identifyValue Identity bound to the signer
+	 * @param string $token Signer verification code, empty for an authenticated account; never sent in the URL
+	 * @param string $sessionId Signing session returned when it was prepared
+	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_ACCEPTED, LibresignExternalSigningContinueResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>
+	 *
+	 * 200: Signed PDF published, or the session reached a final state
+	 * 202: Signature pending or outcome uncertain; do not submit again
+	 * 400: Invalid parameters
+	 * 403: Signer authorization denied
+	 * 404: External signing unavailable or session not found
+	 * 409: Session, integration or document conflict
+	 * 500: Server error
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[PublicPage]
+	#[AnonRateLimit(limit: 5, period: 60)]
+	#[UserRateLimit(limit: 12, period: 60)]
+	#[OpenAPI(tags: ['signing'])]
+	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/signing/external/{uuid}/continue', requirements: ['apiVersion' => '(v1)'])]
+	public function continue(string $uuid, string $method, string $identifyValue, #[\SensitiveParameter] string $token, string $sessionId): DataResponse {
+		return $this->respond(function () use ($uuid, $method, $identifyValue, $token, $sessionId): array {
+			$result = $this->workflow->continue($uuid, $method, $identifyValue, $token, $sessionId);
+			return ['session' => self::publicSession($result['session']), 'publication' => $result['publication']];
+		}, true);
+	}
+
+	/**
+	 * Read the signing session of an authorized signer without signing
+	 *
+	 * @param string $uuid Signer sign request UUID
+	 * @param string $method Signature method bound to the signer
+	 * @param string $identifyValue Identity bound to the signer
+	 * @param string $token Signer verification code, empty for an authenticated account; never sent in the URL
+	 * @param string $sessionId Signing session to read; omit to read the current one
+	 * @param string $attemptId Idempotency key of the preparation, when the session is unknown
+	 * @return DataResponse<Http::STATUS_OK, LibresignExternalSigningStatusResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>
+	 *
+	 * 200: Signing session, or null when there is none
+	 * 400: Invalid parameters
+	 * 403: Signer authorization denied
+	 * 404: External signing unavailable or request not found
+	 * 409: Integration or request unavailable
+	 * 500: Server error
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[PublicPage]
+	#[AnonRateLimit(limit: 30, period: 60)]
+	#[UserRateLimit(limit: 90, period: 60)]
+	#[OpenAPI(tags: ['signing'])]
+	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/signing/external/{uuid}/status', requirements: ['apiVersion' => '(v1)'])]
+	public function status(string $uuid, string $method, string $identifyValue, #[\SensitiveParameter] string $token,
+		string $sessionId = '', string $attemptId = ''): DataResponse {
+		return $this->respond(function () use ($uuid, $method, $identifyValue, $token, $sessionId, $attemptId): array {
+			$session = $this->workflow->status($uuid, $method, $identifyValue, $token, $sessionId, $attemptId);
+			return ['session' => $session === null ? null : self::publicSession($session)];
+		}, false);
+	}
+
+	/**
+	 * @param array<string, int|string> $session
+	 * @return LibresignExternalSigningSession
+	 */
+	private static function publicSession(array $session): array {
+		return [
+			'id' => (string)$session['id'],
+			'status' => (string)$session['status'],
+			'revision' => (int)$session['revision'],
+			'integrationId' => (string)$session['integrationId'],
+			'credentialId' => (string)$session['credentialId'],
+			'certificateSha256' => (string)$session['certificateSha256'],
+			'expiresAt' => (string)$session['expiresAt'],
+		];
+	}
+
+	/**
+	 * @template TData of array
+	 * @template TMayBePending of bool
+	 * @param callable(): TData $operation
+	 * @param TMayBePending $mayBePending
+	 * @return DataResponse<(TMayBePending is true ? Http::STATUS_OK|Http::STATUS_ACCEPTED : Http::STATUS_OK), TData, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>
+	 */
+	private function respond(callable $operation, bool $mayBePending): DataResponse {
+		if (!$this->experimentalFeatures->isEnabled()) {
+			return new DataResponse(['error' => 'External signing is not available'], Http::STATUS_NOT_FOUND);
+		}
+		$query = parse_url($this->request->getRequestUri(), PHP_URL_QUERY);
+		if (is_string($query)) {
+			parse_str($query, $parameters);
+			if (array_key_exists('token', $parameters)) {
+				return new DataResponse(['error' => 'Invalid external signing request'], Http::STATUS_BAD_REQUEST);
+			}
+		}
+		if ($this->userSession->getUser() !== null && !$this->request->passesCSRFCheck()) {
+			return new DataResponse(['error' => 'External signing authorization required'], Http::STATUS_FORBIDDEN);
+		}
+		try {
+			$result = $operation();
+			$pending = $mayBePending && in_array($result['session']['status'] ?? '', self::PENDING_STATES, true);
+			return new DataResponse($result, $pending ? Http::STATUS_ACCEPTED : Http::STATUS_OK);
+		} catch (\OutOfBoundsException) {
+			return new DataResponse(['error' => 'External signing request not found'], Http::STATUS_NOT_FOUND);
+		} catch (ExternalSigningPreparationTooLargeException) {
+			return new DataResponse(['error' => 'external_signing_preparation_too_large'], Http::STATUS_BAD_REQUEST);
+		} catch (\InvalidArgumentException) {
+			return new DataResponse(['error' => 'Invalid external signing request'], Http::STATUS_BAD_REQUEST);
+		} catch (ExternalSigningAccessDeniedException) {
+			return new DataResponse(['error' => 'External signing authorization required'], Http::STATUS_FORBIDDEN);
+		} catch (\DomainException) {
+			return new DataResponse(['error' => 'External signing request unavailable or conflicted'], Http::STATUS_CONFLICT);
+		} catch (\Throwable $exception) {
+			$this->logger->error('External signing request failed', ['exceptionClass' => $exception::class]);
+			return new DataResponse(['error' => 'External signing temporarily unavailable'], Http::STATUS_INTERNAL_SERVER_ERROR);
+		}
+	}
+}
