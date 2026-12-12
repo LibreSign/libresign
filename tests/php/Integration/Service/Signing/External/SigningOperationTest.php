@@ -34,6 +34,8 @@ use Psr\Log\LoggerInterface;
 
 /** @group DB */
 final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCase {
+	use SyntheticSigningKeys;
+
 	private const SIGN_REQUEST_ID = 917_000_001;
 	private const ACTOR = 'sign-request:917000001';
 	private const DOCUMENT_REVISION = 'synthetic-etag';
@@ -207,29 +209,5 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		$record = $this->integrations->create('csc', 'Synthetic provider', ['serviceUrl' => 'https://example.invalid'], []);
 		$this->createdIntegrations[] = $record->id;
 		return $this->integrations->setEnabled($record->id, $record->revision, true);
-	}
-
-	/**
-	 * @param array<string, int|string> $keyOptions
-	 * @return array{string, \OpenSSLAsymmetricKey}
-	 */
-	private function signer(array $keyOptions = ['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]): array {
-		$key = openssl_pkey_new($keyOptions);
-		self::assertInstanceOf(\OpenSSLAsymmetricKey::class, $key);
-		$config = tempnam(sys_get_temp_dir(), 'ls-operation-cert-');
-		self::assertIsString($config);
-		try {
-			file_put_contents($config, "[req]\ndistinguished_name = dn\n[dn]\n[v3_signer]\nbasicConstraints = critical,CA:FALSE\nkeyUsage = critical,digitalSignature,nonRepudiation\nsubjectKeyIdentifier = hash\n");
-			$csr = openssl_csr_new(['commonName' => 'Synthetic external signer'], $key);
-			self::assertNotFalse($csr);
-			$certificate = openssl_csr_sign($csr, null, $key, 1, [
-				'config' => $config, 'x509_extensions' => 'v3_signer', 'digest_alg' => 'sha256',
-			]);
-			self::assertNotFalse($certificate);
-			self::assertTrue(openssl_x509_export($certificate, $pem));
-			return [$pem, $key];
-		} finally {
-			@unlink($config);
-		}
 	}
 }
