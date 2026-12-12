@@ -94,14 +94,26 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		}
 	}
 
-	public function testOneProviderSubmissionProducesAValidatedPdfAndReservesThePublication(): void {
+	public function testOneProviderSubmissionReceivesTheSignatureWithoutReservingThePublication(): void {
 		$provider = new SyntheticRemoteSigner($this->key);
 		[$operation, $integration, $session] = $this->prepared();
 
-		$result = $operation->sign($provider, $this->certificate, $integration, (string)$session['id'],
+		$operation->sign($provider, $this->certificate, $integration, (string)$session['id'],
 			self::SIGN_REQUEST_ID, self::ACTOR, self::DOCUMENT_REVISION, $this->pdf);
 
 		self::assertSame(1, $provider->calls);
+		self::assertSame(SessionState::SIGNATURE_RECEIVED->value, $this->sessions->get((string)$session['id'], self::ACTOR)['status']);
+	}
+
+	public function testAReceivedSignatureProducesAValidatedPdfAndReservesThePublication(): void {
+		$provider = new SyntheticRemoteSigner($this->key);
+		[$operation, $integration, $session] = $this->prepared();
+		$operation->sign($provider, $this->certificate, $integration, (string)$session['id'],
+			self::SIGN_REQUEST_ID, self::ACTOR, self::DOCUMENT_REVISION, $this->pdf);
+
+		$result = $operation->completeAndReserve((string)$session['id'], self::SIGN_REQUEST_ID, self::ACTOR,
+			self::DOCUMENT_REVISION, $this->pdf, $this->certificate->certificate->certificatePem);
+
 		self::assertSame(SessionState::COMPLETING->value, $result['session']['status']);
 		self::assertStringStartsWith($this->pdf, $result['pdf']);
 		self::assertGreaterThan(strlen($this->pdf), strlen($result['pdf']));

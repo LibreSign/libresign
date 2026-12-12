@@ -45,7 +45,6 @@ final class SigningOperation {
 		);
 	}
 
-	/** @return array{session: array<string, int|string>, pdf: string} */
 	public function sign(
 		RemoteSignatureProviderInterface $provider,
 		RemoteCertificate $certificate,
@@ -55,7 +54,7 @@ final class SigningOperation {
 		string $actorId,
 		string $documentRevision,
 		#[\SensitiveParameter] string $currentPdfBytes,
-	): array {
+	): void {
 		$session = $this->sessions->getForSignRequest($sessionId, $signRequestId, $actorId);
 		$this->assertSessionIntegration($session, $integration);
 		$certificatePem = $certificate->certificate->certificatePem;
@@ -71,8 +70,6 @@ final class SigningOperation {
 
 		$this->submissions->execute($sessionId, $actorId, (int)$session['revision'],
 			$documentRevision, $currentPdfBytes, $provider, $prepared->upstream->payload, $certificate);
-		return $this->completeAndReserve($sessionId, $signRequestId, $actorId,
-			$documentRevision, $currentPdfBytes, $certificatePem);
 	}
 
 	/** @return array{session: array<string, int|string>, pdf: string} */

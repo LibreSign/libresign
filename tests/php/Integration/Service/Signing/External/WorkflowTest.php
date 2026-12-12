@@ -111,6 +111,29 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertIsArray($result['publication']);
 	}
 
+	public function testASignerWhoLosesAccessWhileTheProviderSignsIsDeniedBeforeThePublicationIsReserved(): void {
+		$userSession = Server::get(IUserSession::class);
+		$accountSigner = $this->account('workflow-account-signer');
+		$accountSigner->setSystemEMailAddress('two-factor-guest@example.org');
+		$userSession->setUser($accountSigner);
+		$this->signRequest = $this->emailAndAccountSignRequest('two-factor-guest@example.org', self::SIGNING_CODE, 'workflow-account-signer');
+		$this->signRequestIds[] = $this->signRequest->getId();
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', 'two-factor-guest@example.org', self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'access-lost-while-signing');
+		$this->providers->signer->whileSigning = static fn () => $userSession->setUser(null);
+
+		try {
+			$workflow->continue($this->signRequest->getUuid(), 'emailToken', 'two-factor-guest@example.org', self::SIGNING_CODE, (string)$session['id']);
+			self::fail('The signer was not denied');
+		} catch (ExternalSigningAccessDeniedException) {
+		}
+
+		self::assertSame(1, $this->providers->signer->calls);
+		$stored = Server::get(SessionStore::class)->get((string)$session['id'], 'sign-request:' . $this->signRequest->getId());
+		self::assertSame(SessionState::SIGNATURE_RECEIVED->value, $stored['status']);
+	}
+
 	public function testASignerWhoCannotSignAnymoreIsDeniedBeforeThePublicationIsReserved(): void {
 		$userSession = Server::get(IUserSession::class);
 		$accountSigner = $this->account('workflow-account-signer');

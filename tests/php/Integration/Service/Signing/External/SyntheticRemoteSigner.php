@@ -18,6 +18,7 @@ final class SyntheticRemoteSigner implements RemoteSignatureProviderInterface {
 
 	public int $calls = 0;
 	public ?string $returnedSignature = null;
+	public ?\Closure $whileSigning = null;
 
 	public function __construct(
 		private \OpenSSLAsymmetricKey $key,
@@ -28,6 +29,11 @@ final class SyntheticRemoteSigner implements RemoteSignatureProviderInterface {
 	#[\Override]
 	public function sign(ExternalSigningPayload $payload, RemoteCertificate $certificate): SignatureValue {
 		$this->calls++;
+		$whileSigning = $this->whileSigning;
+		$this->whileSigning = null;
+		if ($whileSigning !== null) {
+			$whileSigning();
+		}
 		if ($this->failure !== null) {
 			throw $this->failure;
 		}
