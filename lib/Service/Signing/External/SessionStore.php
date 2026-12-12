@@ -27,6 +27,7 @@ final class SessionStore {
 	private const AUDIT_TABLE = 'libresign_ext_sign_audit';
 	private const ATTEMPT_TABLE = 'libresign_ext_sign_attempt';
 	private const ARTIFACT_REMOVED = 'publication_artifact_removed';
+	private const ARTIFACT_KEPT = 'publication_artifact_kept';
 	public const MAX_LIFETIME_SECONDS = 3600;
 	private const STATEMENT_OVERHEAD_BYTES = 64 * 1024;
 	private const METADATA_COLUMNS = [
@@ -270,7 +271,7 @@ final class SessionStore {
 			'operationId' => $attempt === false ? null : (string)$attempt['operation_id'],
 			'attemptStatus' => $attempt === false ? null : (string)$attempt['status'],
 			'artifact' => $this->storedArtifact($row),
-			'artifactRemoved' => $this->artifactRemovalRecorded($id),
+			'artifactRemoved' => $this->artifactEventRecorded($id, self::ARTIFACT_REMOVED),
 		];
 	}
 
@@ -299,11 +300,19 @@ final class SessionStore {
 	}
 
 	public function recordArtifactRemoval(string $id): void {
+		$this->recordArtifactOutcome($id, self::ARTIFACT_REMOVED);
+	}
+
+	public function recordArtifactKept(string $id): void {
+		$this->recordArtifactOutcome($id, self::ARTIFACT_KEPT);
+	}
+
+	private function recordArtifactOutcome(string $id, string $event): void {
 		$row = $this->loadForOperator($id);
 		if ($this->storedArtifact($row) === null) {
 			throw new \DomainException('No publication artifact was recorded');
 		}
-		$this->audit($id, 'system', self::ARTIFACT_REMOVED);
+		$this->audit($id, 'system', $event);
 	}
 
 	/** @return array<string, int|string> */
@@ -373,7 +382,9 @@ final class SessionStore {
 			|| $this->attemptOperationId($id) === null) {
 			throw new \DomainException('Only a closed submission that still holds its signer can be released');
 		}
-		if ($this->storedArtifact($row) !== null && !$this->artifactRemovalRecorded($id)) {
+		if ($this->storedArtifact($row) !== null
+			&& !$this->artifactEventRecorded($id, self::ARTIFACT_REMOVED)
+			&& !$this->artifactEventRecorded($id, self::ARTIFACT_KEPT)) {
 			throw new \DomainException('Remove the unpublished signed PDF before releasing the signer');
 		}
 		$this->atomic(function () use ($row, $id, $expectedRevision): void {
@@ -467,11 +478,11 @@ final class SessionStore {
 		return is_string($operation) ? $operation : null;
 	}
 
-	private function artifactRemovalRecorded(string $id): bool {
+	private function artifactEventRecorded(string $id, string $event): bool {
 		$qb = $this->db->getQueryBuilder();
 		return $qb->select('id')->from(self::AUDIT_TABLE)
 			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
-			->andWhere($qb->expr()->eq('event', $qb->createNamedParameter(self::ARTIFACT_REMOVED)))
+			->andWhere($qb->expr()->eq('event', $qb->createNamedParameter($event)))
 			->setMaxResults(1)->executeQuery()->fetchOne() !== false;
 	}
 

@@ -57,6 +57,8 @@ final class PublicationArtifactCleanup {
 			$result = $artifact instanceof SignedFileUpdate ? $this->restoreAsOwner($artifact) : $this->removeAsOwner($artifact);
 			if ($state['status'] === SessionState::FAILED->value && in_array($result, ['absent', 'removed'], true)) {
 				$this->sessions->recordArtifactRemoval($sessionId);
+			} elseif ($state['status'] === SessionState::FAILED->value && $result === 'preserved') {
+				$this->sessions->recordArtifactKept($sessionId);
 			}
 			return $result;
 		}, $this->db);
