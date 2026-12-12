@@ -13,6 +13,7 @@ use OCA\Libresign\Db\IdDocsMapper;
 use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
@@ -23,6 +24,7 @@ use OCA\Libresign\Tests\Integration\AppDataTestCase;
 use OCP\ISession;
 use OCP\IUserSession;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * @group DB
@@ -92,6 +94,25 @@ final class AuthorizationTest extends AppDataTestCase {
 
 		$this->expectException(ExternalSigningAccessDeniedException::class);
 		$this->authorization->authorize($signRequest->getUuid(), 'emailToken', 'guest-who-rejected@example.org', self::SIGNING_CODE);
+	}
+
+	#[DataProvider('authorizationModes')]
+	public function testADocumentThatCanNoLongerBeSignedIsDenied(bool $inspecting): void {
+		$signRequest = $this->emailSignRequest('guest-on-draft-document@example.org', self::SIGNING_CODE);
+		$files = Server::get(FileMapper::class);
+		$file = $files->getById($signRequest->getFileId());
+		$file->setStatus(FileStatus::DRAFT->value);
+		$files->update($file);
+
+		$this->expectException(ExternalSigningAccessDeniedException::class);
+		$inspecting
+			? $this->authorization->authorizeToInspect($signRequest->getUuid(), 'emailToken', 'guest-on-draft-document@example.org', self::SIGNING_CODE)
+			: $this->authorization->authorize($signRequest->getUuid(), 'emailToken', 'guest-on-draft-document@example.org', self::SIGNING_CODE);
+	}
+
+	/** @return array<string, array{bool}> */
+	public static function authorizationModes(): array {
+		return ['signing' => [false], 'inspecting' => [true]];
 	}
 
 	public function testGuestWithAWrongSigningCodeIsDenied(): void {

@@ -92,7 +92,11 @@ final class Authorization {
 		}
 		$file = $this->files->getById($fileId);
 		if (!$completed) {
-			$this->signingRequestValidator->fileCanBeSigned($file);
+			try {
+				$this->signingRequestValidator->fileCanBeSigned($file);
+			} catch (LibresignException $e) {
+				throw new ExternalSigningAccessDeniedException('External signing request is unavailable', 0, $e);
+			}
 		}
 		$this->assertIsNotARejectedIdentificationDocument($fileId);
 		$factor = $this->resolveBoundFactor($signRequestId, $signatureMethod, $identifyValue);
