@@ -646,12 +646,10 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$old = new \OCA\Libresign\Db\File();
 		$old->setId(78);
 		$this->requestSignatureService->expects($this->exactly(3))->method('saveFile')
-			->willReturnCallback(static function (array $data) use ($saved, $old) {
-				return match ($data['type']) {
-					'FIRST' => $saved,
-					'SECOND' => $old,
-					'THIRD' => throw new \RuntimeException('Third document persistence failed'),
-				};
+			->willReturnCallback(static fn (array $data) => match ($data['type']) {
+				'FIRST' => $saved,
+				'SECOND' => $old,
+				'THIRD' => throw new \RuntimeException('Third document persistence failed'),
 			});
 		$this->idDocsMapper->expects($this->exactly(2))->method('save');
 		$this->fileMapper->expects($this->exactly(2))->method('invalidateCachedEntity');

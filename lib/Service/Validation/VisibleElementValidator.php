@@ -59,8 +59,8 @@ class VisibleElementValidator {
 			throw new LibresignException($this->l10n->t('Element must be associated with a user'));
 		}
 		$getter = array_key_exists('signRequestId', $element)
-			? fn () => $this->signRequestMapper->getById($element['signRequestId'])
-			: fn () => $this->signRequestMapper->getByUuid($element['uuid']);
+			? fn (): SignRequest => $this->signRequestMapper->getById($element['signRequestId'])
+			: fn (): SignRequest => $this->signRequestMapper->getByUuid($element['uuid']);
 		try {
 			$signRequest = $getter();
 		} catch (\Throwable) {

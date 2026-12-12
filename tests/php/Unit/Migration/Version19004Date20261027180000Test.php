@@ -26,7 +26,7 @@ final class Version19004Date20261027180000Test extends TestCase {
 			1,
 		);
 
-		$migration->postSchemaChange(new NullOutput(), static fn () => null, []);
+		$migration->postSchemaChange(new NullOutput(), static fn (): null => null, []);
 	}
 
 	public function testDoesNotMarkPersistentConcurrentChangesAsSuccessful(): void {
@@ -36,7 +36,7 @@ final class Version19004Date20261027180000Test extends TestCase {
 		$this->expectException(\RuntimeException::class);
 		$this->expectExceptionMessage('Concurrent AppConfig change prevented metadata repair for add_footer');
 
-		$migration->postSchemaChange(new NullOutput(), static fn () => null, []);
+		$migration->postSchemaChange(new NullOutput(), static fn (): null => null, []);
 	}
 
 	/**

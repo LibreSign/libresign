@@ -158,7 +158,7 @@ class FileStatusServiceTest extends TestCase {
 
 		$this->fileMapper->expects($this->once())
 			->method('update')
-			->with($this->callback(function (FileEntity $updated) {
+			->with($this->callback(function (FileEntity $updated): bool {
 				$this->assertStatusChangedAtSet($updated);
 				return true;
 			}));
@@ -172,7 +172,7 @@ class FileStatusServiceTest extends TestCase {
 
 		$this->fileMapper->expects($this->once())
 			->method('update')
-			->with($this->callback(function (FileEntity $updated) {
+			->with($this->callback(function (FileEntity $updated): bool {
 				$this->assertStatusChangedAtSet($updated);
 				return true;
 			}));
@@ -220,7 +220,7 @@ class FileStatusServiceTest extends TestCase {
 		if ($currentEnvelopeStatus !== $expectedEnvelopeStatus) {
 			$this->fileMapper->expects($this->once())
 				->method('update')
-				->with($this->callback(fn (FileEntity $file) => $file->getStatus() === $expectedEnvelopeStatus));
+				->with($this->callback(fn (FileEntity $file): bool => $file->getStatus() === $expectedEnvelopeStatus));
 		} else {
 			$this->fileMapper->expects($this->never())->method('update');
 		}
@@ -250,7 +250,7 @@ class FileStatusServiceTest extends TestCase {
 
 		$this->fileMapper->expects($this->once())
 			->method('update')
-			->with($this->callback(function (FileEntity $updated) {
+			->with($this->callback(function (FileEntity $updated): bool {
 				$this->assertStatusChangedAtSet($updated);
 				$this->assertEquals(FileStatus::PARTIAL_SIGNED->value, $updated->getStatus());
 				return true;
@@ -394,7 +394,7 @@ class FileStatusServiceTest extends TestCase {
 
 		$this->fileMapper->expects($this->exactly(2))
 			->method('update')
-			->with($this->callback(fn (FileEntity $file) => $file->getStatus() === $newStatus));
+			->with($this->callback(fn (FileEntity $file): bool => $file->getStatus() === $newStatus));
 
 		$this->service->propagateStatusToChildren($envelopeId, $newStatus);
 	}
@@ -429,7 +429,7 @@ class FileStatusServiceTest extends TestCase {
 		$updatedIds = [];
 		$this->fileMapper->expects($this->exactly(2))
 			->method('update')
-			->willReturnCallback(function (FileEntity $file) use (&$updatedIds) {
+			->willReturnCallback(function (FileEntity $file) use (&$updatedIds): FileEntity {
 				$this->assertStatusChangedAtSet($file);
 				$updatedIds[] = $file->getId();
 				return $file;
@@ -506,7 +506,7 @@ class FileStatusServiceTest extends TestCase {
 		// Should only update child2, not child1
 		$this->fileMapper->expects($this->once())
 			->method('update')
-			->with($this->callback(fn (FileEntity $file) => $file->getId() === 11 && $file->getStatus() === $newStatus));
+			->with($this->callback(fn (FileEntity $file): bool => $file->getId() === 11 && $file->getStatus() === $newStatus));
 
 		$this->service->propagateStatusToChildren($envelopeId, $newStatus);
 	}
@@ -549,7 +549,7 @@ class FileStatusServiceTest extends TestCase {
 		$updateCount = 0;
 		$this->fileMapper->expects($this->exactly(2))
 			->method('update')
-			->with($this->callback(function (FileEntity $file) use (&$updateCount) {
+			->with($this->callback(function (FileEntity $file) use (&$updateCount): bool {
 				$updateCount++;
 				// Verify status is updated correctly
 				$this->assertEquals(FileStatus::ABLE_TO_SIGN->value, $file->getStatus());
@@ -591,7 +591,7 @@ class FileStatusServiceTest extends TestCase {
 
 		$updatedFiles = [];
 		$this->fileMapper->method('update')
-			->willReturnCallback(function (FileEntity $file) use (&$updatedFiles) {
+			->willReturnCallback(function (FileEntity $file) use (&$updatedFiles): FileEntity {
 				$updatedFiles[] = [
 					'id' => $file->getId(),
 					'status' => $file->getStatus(),

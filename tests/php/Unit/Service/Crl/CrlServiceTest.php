@@ -256,7 +256,7 @@ class CrlServiceTest extends TestCase {
 				->method('warning')
 				->with(
 					'Failed to revoke certificate {serial}',
-					$this->callback(fn ($context) => isset($context['serial']) && isset($context['error']))
+					$this->callback(fn ($context): bool => isset($context['serial']) && isset($context['error']))
 				);
 		} else {
 			$this->logger->expects($this->never())
@@ -646,12 +646,10 @@ class CrlServiceTest extends TestCase {
 				1,
 				'o',
 				$mockCrlDer,
-				$this->callback(function (array $metadata): bool {
-					return ($metadata['refreshDate'] ?? null) === $this->getCurrentRefreshDate()
-						&& ($metadata['engineType'] ?? null) === 'o'
-						&& is_string($metadata['generatedAt'] ?? null)
-						&& $metadata['generatedAt'] !== '';
-				})
+				$this->callback(fn (array $metadata): bool => ($metadata['refreshDate'] ?? null) === $this->getCurrentRefreshDate()
+					&& ($metadata['engineType'] ?? null) === 'o'
+					&& is_string($metadata['generatedAt'] ?? null)
+					&& $metadata['generatedAt'] !== '')
 			);
 
 		$result = $this->service->generateCrlDer('test-instance', 1, 'o');

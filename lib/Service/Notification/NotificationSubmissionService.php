@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Notification;
 
+use OCA\Libresign\Db\NotificationAttempt;
 use OCA\Libresign\Db\NotificationAttemptMapper;
 use OCA\Libresign\Db\NotificationDelivery;
 use OCA\Libresign\Db\NotificationDeliveryMapper;
@@ -35,7 +36,7 @@ class NotificationSubmissionService {
 	}
 
 	public function submit(NotificationDelivery $delivery, NotificationMessage $message, NotificationChannel $channel): bool {
-		$attempt = $this->atomic(function () use ($delivery) {
+		$attempt = $this->atomic(function () use ($delivery): ?NotificationAttempt {
 			if (!$this->deliveries->claim($delivery->getId())) {
 				return null;
 			}

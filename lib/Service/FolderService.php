@@ -321,7 +321,7 @@ class FolderService {
 			return $userFolder;
 		}
 
-		$segments = array_filter(explode('/', $cleanPath), static fn (string $segment) => $segment !== '');
+		$segments = array_filter(explode('/', $cleanPath), static fn (string $segment): bool => $segment !== '');
 		$folder = $userFolder;
 		$isLastSegment = false;
 

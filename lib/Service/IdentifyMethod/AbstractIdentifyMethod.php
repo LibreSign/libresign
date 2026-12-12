@@ -100,7 +100,7 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 
 	#[\Override]
 	public function signatureMethodsToArray(): array {
-		return array_map(fn (AbstractSignatureMethod $method) => $method->toArray(), $this->signatureMethods);
+		return array_map(fn (AbstractSignatureMethod $method): array => $method->toArray(), $this->signatureMethods);
 	}
 
 	public function getAvailableSignatureMethods(): array {

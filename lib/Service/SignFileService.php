@@ -166,7 +166,7 @@ class SignFileService {
 			throw new \Exception($this->l10n->t('Document already signed'));
 		}
 		array_walk($data['signers'], function ($signer) use ($signatures): void {
-			$exists = array_filter($signatures, function (SignRequestEntity $signRequest) use ($signer) {
+			$exists = array_filter($signatures, function (SignRequestEntity $signRequest) use ($signer): bool {
 				$identifyMethod = $this->identifyMethodService->getIdentifiedMethod($signRequest->getId());
 				if ($identifyMethod->getName() === 'email') {
 					return $identifyMethod->getEntity()->getIdentifierValue() === $signer['email'];
@@ -379,7 +379,7 @@ class SignFileService {
 			$filesOfElementes = $this->signatureSessionId === null
 				? $this->signerElementsService->getElementsFromSession()
 				: $this->signerElementsService->getElementsFromSession($this->signatureSessionId);
-			return $this->array_find($filesOfElementes, fn ($file) => $file->getId() === $nodeId);
+			return $this->array_find($filesOfElementes, fn ($file): bool => $file->getId() === $nodeId);
 		}
 	}
 
@@ -762,7 +762,7 @@ class SignFileService {
 		foreach ($childSignRequests as $childSignRequest) {
 			$childFile = $this->array_find(
 				$childFiles,
-				fn (FileEntity $file) => $file->getId() === $childSignRequest->getFileId()
+				fn (FileEntity $file): bool => $file->getId() === $childSignRequest->getFileId()
 			);
 
 			if ($childFile) {
@@ -1061,7 +1061,7 @@ class SignFileService {
 			});
 			$displayValues = array_values(array_filter(
 				$flattened,
-				static fn (string $item) => !preg_match('/^account:\s*/i', $item),
+				static fn (string $item): bool => !preg_match('/^account:\s*/i', $item),
 			));
 			return implode(', ', $displayValues);
 		}
@@ -1477,7 +1477,7 @@ class SignFileService {
 		$this->footerHandler->setPolicyValue($this->getFooterPolicyValue());
 		$footer = $this->footerHandler
 			->setTemplateVar('uuid', $this->libreSignFile->getUuid())
-			->setTemplateVar('signers', array_map(fn (SignRequestEntity $signer) => [
+			->setTemplateVar('signers', array_map(fn (SignRequestEntity $signer): array => [
 				'displayName' => $signer->getDisplayName(),
 				'signed' => $signer->getSigned()
 					? $signer->getSigned()->format(DateTimeInterface::ATOM)

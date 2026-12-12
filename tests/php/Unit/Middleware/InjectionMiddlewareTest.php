@@ -326,10 +326,8 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('error')
 			->with(
 				'Unexpected exception in LibreSign middleware',
-				$this->callback(static function (array $context): bool {
-					return ($context['app'] ?? null) === 'libresign'
-						&& ($context['exception'] ?? null) instanceof \Exception;
-				})
+				$this->callback(static fn (array $context): bool => ($context['app'] ?? null) === 'libresign'
+					&& ($context['exception'] ?? null) instanceof \Exception)
 			);
 
 		$response = $this->getInjectionMiddleware()->afterException(
@@ -432,11 +430,9 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->request
 			->expects($this->once())
 			->method('getParam')
-			->willReturnCallback(function (string $key, $default = null) {
-				return match ($key) {
-					'uuid' => 'valid-uuid',
-					default => $default,
-				};
+			->willReturnCallback(fn (string $key, $default = null) => match ($key) {
+				'uuid' => 'valid-uuid',
+				default => $default,
 			});
 
 		$this->request

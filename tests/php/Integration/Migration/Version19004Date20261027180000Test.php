@@ -251,7 +251,7 @@ final class Version19004Date20261027180000Test extends \Test\TestCase {
 
 	private function runMigration(): void {
 		(new Version19004Date20261027180000($this->connection, $this->appConfig))
-			->postSchemaChange(new NullOutput(), static fn () => null, []);
+			->postSchemaChange(new NullOutput(), static fn (): null => null, []);
 	}
 
 	/** @return array<string, array<string, mixed>|null> */

@@ -40,7 +40,7 @@ class SignRequestErrorReporterTest extends TestCase {
 			->method('setSignRequestError')
 			->with(
 				'uuid-123',
-				$this->callback(fn (array $payload) => $payload['message'] === 'boom'
+				$this->callback(fn (array $payload): bool => $payload['message'] === 'boom'
 						&& $payload['code'] === 123
 						&& $payload['fileId'] === 10
 						&& $payload['signRequestId'] === 20
@@ -53,7 +53,7 @@ class SignRequestErrorReporterTest extends TestCase {
 			->with(
 				'uuid-123',
 				10,
-				$this->callback(fn (array $payload) => $payload['message'] === 'boom'
+				$this->callback(fn (array $payload): bool => $payload['message'] === 'boom'
 						&& $payload['code'] === 123
 						&& $payload['fileId'] === 10
 						&& $payload['signRequestId'] === 20
@@ -133,7 +133,7 @@ class SignRequestErrorReporterTest extends TestCase {
 			->method('setSignRequestError')
 			->with(
 				'uuid-ttl',
-				$this->callback(fn (array $payload) => $payload['message'] === 'ttl'),
+				$this->callback(fn (array $payload): bool => $payload['message'] === 'ttl'),
 				900
 			);
 
@@ -270,7 +270,7 @@ class SignRequestErrorReporterTest extends TestCase {
 				->method('setSignRequestError')
 				->with(
 					$context['signRequestUuid'],
-					$this->callback(fn (array $payload) => $payload['message'] === $context['exception']->getMessage()
+					$this->callback(fn (array $payload): bool => $payload['message'] === $context['exception']->getMessage()
 							&& $payload['code'] === $context['exception']->getCode()),
 					$expectedTtl
 				);
@@ -346,7 +346,7 @@ class SignRequestErrorReporterTest extends TestCase {
 			->method('setSignRequestError')
 			->with(
 				'uuid-exception-types',
-				$this->callback(fn (array $payload) => $payload['message'] === $expectedMessage
+				$this->callback(fn (array $payload): bool => $payload['message'] === $expectedMessage
 						&& $payload['code'] === $expectedCode
 						&& isset($payload['timestamp'])
 						&& isset($payload['fileId'])
@@ -359,7 +359,7 @@ class SignRequestErrorReporterTest extends TestCase {
 			->with(
 				'uuid-exception-types',
 				100,
-				$this->callback(fn (array $payload) => $payload['message'] === $expectedMessage
+				$this->callback(fn (array $payload): bool => $payload['message'] === $expectedMessage
 						&& $payload['code'] === $expectedCode),
 				300
 			);

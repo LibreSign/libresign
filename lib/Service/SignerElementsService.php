@@ -228,7 +228,7 @@ class SignerElementsService {
 
 	private function updateFileOfVisibleElementUsingSession(array $data, string $sessionId): File {
 		$fileList = $this->getElementsFromSession();
-		$element = array_filter($fileList, fn (File $element) => $element->getId() === $data['nodeId']);
+		$element = array_filter($fileList, fn (File $element): bool => $element->getId() === $data['nodeId']);
 		$element = current($element);
 		if (!$element instanceof File) {
 			// TRANSLATORS Error when loading a LibreSign file for the account flow and the file cannot be found.
