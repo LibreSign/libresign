@@ -9,16 +9,23 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Policy\Provider\SignerIpGeolocation\FilePolicy;
 
 use OCA\Libresign\Db\File as FileEntity;
+use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\Policy\AbstractFilePolicyApplier;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\Provider\SignerIpGeolocation\SignerIpGeolocationPolicy;
 use OCA\Libresign\Service\Policy\Provider\SignerIpGeolocation\SignerIpGeolocationPolicyValue;
+use OCP\AppFramework\Http;
 use OCP\IUser;
 
 class SignerIpGeolocationFilePolicyApplier extends AbstractFilePolicyApplier {
 
 	#[\Override]
 	public function apply(FileEntity $file, array $data): void {
+		if ($this->inheritFrozenEnvelopeSnapshot($file, SignerIpGeolocationPolicy::KEY)) {
+			$this->assertFrozenIpGeolocationIsKept($file, $data);
+			return;
+		}
+
 		$user = ($data['userManager'] ?? null) instanceof IUser ? $data['userManager'] : null;
 		$requestOverrides = $this->getOverrides($data);
 		$activeContext = $this->extractActiveContext($data);
@@ -31,6 +38,11 @@ class SignerIpGeolocationFilePolicyApplier extends AbstractFilePolicyApplier {
 
 	#[\Override]
 	public function sync(FileEntity $file, array $data): void {
+		if ($this->isPolicySnapshotFrozen($file, SignerIpGeolocationPolicy::KEY)) {
+			$this->assertFrozenIpGeolocationIsKept($file, $data);
+			return;
+		}
+
 		if ($this->hasSnapshot($file)) {
 			return;
 		}
@@ -71,6 +83,31 @@ class SignerIpGeolocationFilePolicyApplier extends AbstractFilePolicyApplier {
 	/** @param array<string, mixed> $requestOverrides */
 	private function assertOverrideAllowed(array $requestOverrides, ResolvedPolicy $resolvedPolicy): void {
 		$this->assertRequestOverrideAllowed($requestOverrides, $resolvedPolicy, 'Signer IP geolocation flow override is blocked by %s.');
+	}
+
+	/**
+	 * A frozen request keeps the IP-based location requirement it was sent with,
+	 * which is the requirement and not any location collected from a signer. An
+	 * envelope stores it on its documents. A client may still send the stored
+	 * value along an unrelated update, which changes nothing.
+	 */
+	private function assertFrozenIpGeolocationIsKept(FileEntity $file, array $data): void {
+		$submittedValue = $this->extractSubmittedPolicyValue($data, SignerIpGeolocationPolicy::KEY);
+		if ($submittedValue === null) {
+			return;
+		}
+
+		$storedValue = $this->findFrozenSnapshotValue($file, SignerIpGeolocationPolicy::KEY, SignerIpGeolocationPolicyValue::normalize(...));
+		if ($storedValue !== null && SignerIpGeolocationPolicyValue::normalize($submittedValue) === $storedValue) {
+			return;
+		}
+
+		throw new LibresignException(
+			// TRANSLATORS Error shown when someone tries to change whether an approximate location is stored from the signer's IP address after the signing flow already started.
+			$this->l10n?->t('The IP-based approximate location cannot be changed after the signing flow has started.')
+				?? 'The IP-based approximate location cannot be changed after the signing flow has started.',
+			Http::STATUS_UNPROCESSABLE_ENTITY,
+		);
 	}
 
 	private function storeSignerIpGeolocationPolicySnapshot(FileEntity $file, ResolvedPolicy $resolvedPolicy): void {

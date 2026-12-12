@@ -14,11 +14,23 @@ use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Enum\SignatureFlow;
+use OCA\Libresign\Service\Policy\PolicyService;
+use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
+use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicyValue;
+use OCA\Libresign\Service\Policy\Provider\IdentificationDocuments\IdentificationDocumentsPolicy;
+use OCA\Libresign\Service\Policy\Provider\IdentifyMethods\IdentifyMethodsPolicy;
+use OCA\Libresign\Service\Policy\Provider\LegalInformation\LegalInformationPolicy;
+use OCA\Libresign\Service\Policy\Provider\ObserverProfile\ObserverProfilePolicy;
+use OCA\Libresign\Service\Policy\Provider\Signature\SignatureFlowPolicy;
+use OCA\Libresign\Service\Policy\Provider\SignerGeolocation\SignerGeolocationPolicy;
+use OCA\Libresign\Service\Policy\Provider\SignerIpGeolocation\SignerIpGeolocationPolicy;
 use OCA\Libresign\Service\RequestSignatureService;
 use OCA\Libresign\Service\RequestSignatureWorkflowService;
 use OCA\Libresign\Tests\Api\ApiTestCase;
 use OCP\IDBConnection;
+use OCP\IUser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -784,6 +796,321 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$this->assertSame(DocMdpLevel::from($frozenLevel), $after->getDocmdpLevelEnum());
 		$this->assertSame($before->getMetadata()['policy_snapshot']['docmdp'], $after->getMetadata()['policy_snapshot']['docmdp']);
 		$this->assertCount($expectedStatus === 200 ? 2 : 0, $this->getSignersFromFileId($after->getId()));
+	}
+
+	/**
+	 * The request-snapshot policies a request stores when it is created: the value
+	 * the administrator set before it, the one set after it, how a request is
+	 * updated so that the policy is synchronized, and the refusal message.
+	 *
+	 * @return array<string, array{string, mixed, mixed, string, string}>
+	 */
+	public static function provideFrozenRequestPolicies(): array {
+		return [
+			'identification documents' => [
+				IdentificationDocumentsPolicy::KEY,
+				['enabled' => false, 'approvers' => ['admin']],
+				['enabled' => true, 'approvers' => ['admin']],
+				'uuid',
+				'The identification documents flow cannot be changed after the signing flow has started.',
+			],
+			'legal information' => [
+				LegalInformationPolicy::KEY,
+				'Legal copy of the request',
+				'Legal copy chosen afterwards',
+				'nodeId',
+				'The legal information cannot be changed after the signing flow has started.',
+			],
+			'device-reported location' => [
+				SignerGeolocationPolicy::KEY,
+				['mode' => 'optional'],
+				['mode' => 'required'],
+				'uuid',
+				'The device-reported location cannot be changed after the signing flow has started.',
+			],
+			'IP-based location' => [
+				SignerIpGeolocationPolicy::KEY,
+				['mode' => 'disabled'],
+				['mode' => 'enabled'],
+				'uuid',
+				'The IP-based approximate location cannot be changed after the signing flow has started.',
+			],
+			'observer profile' => [
+				ObserverProfilePolicy::KEY,
+				false,
+				true,
+				'uuid',
+				'The observer profile cannot be changed after the signing flow has started.',
+			],
+		];
+	}
+
+	/** @return array<string, array{string, mixed, mixed, string, string}> */
+	public static function provideFrozenRequestPoliciesWithoutAnOverride(): array {
+		return self::provideFrozenRequestPolicies() + [
+			'identify methods' => [
+				IdentifyMethodsPolicy::KEY,
+				['factors' => [
+					['name' => 'email', 'enabled' => true, 'requirement' => 'optional'],
+					['name' => 'account', 'enabled' => true, 'requirement' => 'optional'],
+				]],
+				['factors' => [
+					['name' => 'email', 'enabled' => true, 'requirement' => 'optional'],
+					['name' => 'account', 'enabled' => false, 'requirement' => 'optional'],
+				]],
+				'nodeId',
+				'',
+			],
+		];
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	#[DataProvider('provideFrozenRequestPolicies')]
+	public function testPatchRefusesAnotherPolicyValueOnceTheRequestWasSent(
+		string $policyKey,
+		mixed $initialValue,
+		mixed $changedValue,
+		string $route,
+		string $message,
+	): void {
+		[$file, $signers] = $this->createSentRequest($policyKey, $initialValue, $route === 'nodeId');
+		$before = $this->getStoredSnapshot($file);
+		\OCP\Server::get(PolicyService::class)->saveSystem($policyKey, $changedValue, true);
+
+		$body = $this->patchSentRequest($file, $signers, $route, 422, [$policyKey => $changedValue]);
+
+		$this->assertSame($message, $body['ocs']['data']['message']);
+		$this->assertSame($before, $this->getStoredSnapshot($file));
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	#[DataProvider('provideFrozenRequestPolicies')]
+	public function testPatchAcceptsTheStoredPolicyValueSentAgainOnceTheRequestWasSent(
+		string $policyKey,
+		mixed $initialValue,
+		mixed $changedValue,
+		string $route,
+	): void {
+		[$file, $signers] = $this->createSentRequest($policyKey, $initialValue, $route === 'nodeId');
+		$before = $this->getStoredSnapshot($file);
+		\OCP\Server::get(PolicyService::class)->saveSystem($policyKey, $changedValue, true);
+
+		$this->patchSentRequest($file, $signers, $route, 200, [$policyKey => $initialValue]);
+
+		$this->assertSame($before, $this->getStoredSnapshot($file));
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	#[DataProvider('provideFrozenRequestPoliciesWithoutAnOverride')]
+	public function testPatchKeepsTheStoredPolicyValueAfterTheAdminChangesIt(
+		string $policyKey,
+		mixed $initialValue,
+		mixed $changedValue,
+		string $route,
+	): void {
+		[$file, $signers] = $this->createSentRequest($policyKey, $initialValue, $route === 'nodeId');
+		$before = $this->getStoredSnapshot($file);
+		\OCP\Server::get(PolicyService::class)->saveSystem($policyKey, $changedValue, true);
+
+		$this->patchSentRequest($file, $signers, $route, 200);
+
+		$this->assertSame($before, $this->getStoredSnapshot($file));
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	public function testPatchRefusesAnObserverWhenTheRequestWasSentWithoutTheObserverProfile(): void {
+		[$file, $signers] = $this->createSentRequest(ObserverProfilePolicy::KEY, false, false);
+		$before = $this->getStoredSnapshot($file);
+		// The observer profile is now enabled, which is what lets the signers
+		// validation accept the observer: only the frozen request refuses it.
+		\OCP\Server::get(PolicyService::class)->saveSystem(ObserverProfilePolicy::KEY, true, true);
+		$signers[] = $this->buildEmailSigners(['observer@test.coop'])[0] + ['participantRole' => 'observer'];
+
+		$body = $this->patchSentRequest($file, $signers, 'uuid', 422);
+
+		$this->assertSame('The observer profile cannot be changed after the signing flow has started.', $body['ocs']['data']['message']);
+		$this->assertSame($before, $this->getStoredSnapshot($file));
+		$this->assertCount(1, $this->getSignersFromFileId($file->getId()));
+	}
+
+	/**
+	 * @return array<string, array{mixed, mixed}> Initial and changed value, by policy key
+	 */
+	private static function frozenEnvelopePolicies(): array {
+		return [
+			SignatureFlowPolicy::KEY => ['parallel', 'ordered_numeric'],
+			DocMdpPolicy::KEY => [DocMdpLevel::CERTIFIED_FORM_FILLING->value, DocMdpLevel::CERTIFIED_FORM_FILLING_AND_ANNOTATIONS->value],
+			FooterPolicy::KEY => [
+				FooterPolicyValue::encode(['enabled' => false]),
+				FooterPolicyValue::encode(['enabled' => true, 'writeQrcodeOnFooter' => false]),
+			],
+			IdentificationDocumentsPolicy::KEY => [['enabled' => false, 'approvers' => ['admin']], ['enabled' => true, 'approvers' => ['admin']]],
+			LegalInformationPolicy::KEY => ['Legal copy of the request', 'Legal copy chosen afterwards'],
+			IdentifyMethodsPolicy::KEY => [
+				['factors' => [
+					['name' => 'email', 'enabled' => true, 'requirement' => 'optional'],
+					['name' => 'account', 'enabled' => true, 'requirement' => 'optional'],
+				]],
+				['factors' => [
+					['name' => 'email', 'enabled' => true, 'requirement' => 'optional'],
+					['name' => 'account', 'enabled' => false, 'requirement' => 'optional'],
+				]],
+			],
+			ObserverProfilePolicy::KEY => [false, true],
+			SignerGeolocationPolicy::KEY => [['mode' => 'optional'], ['mode' => 'required']],
+			SignerIpGeolocationPolicy::KEY => [['mode' => 'disabled'], ['mode' => 'enabled']],
+		];
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	public function testADocumentAddedToAnEnvelopeThatReturnedToDraftKeepsTheFrozenPolicies(): void {
+		$user = $this->createAccount('allowrequestsign', 'password', 'testGroup');
+		$appConfig = $this->getMockAppConfig();
+		$appConfig->setValueString(Application::APP_ID, 'groups_request_sign', '{"allowGroups":["admin","testGroup"],"denyGroups":[]}');
+		$appConfig->setValueBool(Application::APP_ID, 'notifyUnsignedUser', false);
+		$policyService = \OCP\Server::get(PolicyService::class);
+		foreach (self::frozenEnvelopePolicies() as $policyKey => [$initialValue]) {
+			$policyService->saveSystem($policyKey, $initialValue);
+		}
+		$envelope = $this->createEnvelopeThatReturnedToDraft($user);
+		$fileMapper = \OCP\Server::get(FileMapper::class);
+		$frozen = $fileMapper->getChildrenFiles($envelope->getId())[0];
+		foreach (array_keys(self::frozenEnvelopePolicies()) as $policyKey) {
+			$this->assertArrayHasKey($policyKey, $frozen->getMetadata()['policy_snapshot']);
+		}
+		foreach (self::frozenEnvelopePolicies() as $policyKey => [, $changedValue]) {
+			$policyService->saveSystem($policyKey, $changedValue);
+		}
+
+		// The same call the add-file endpoint makes for an uploaded document.
+		$added = $this->requestSignFile([
+			'file' => ['base64' => base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'))],
+			'name' => 'added',
+			'userManager' => $user,
+			'status' => FileStatus::DRAFT->value,
+			'parentFileId' => $envelope->getId(),
+		]);
+
+		$added = $fileMapper->getById($added->getId());
+		$this->assertSame($envelope->getId(), $added->getParentFileId());
+		foreach (array_keys(self::frozenEnvelopePolicies()) as $policyKey) {
+			$this->assertEquals(
+				$frozen->getMetadata()['policy_snapshot'][$policyKey],
+				$added->getMetadata()['policy_snapshot'][$policyKey] ?? null,
+				$policyKey,
+			);
+		}
+		$this->assertSame($frozen->getSignatureFlowEnum(), $added->getSignatureFlowEnum());
+		$this->assertSame(SignatureFlow::PARALLEL, $added->getSignatureFlowEnum());
+		$this->assertSame($frozen->getDocmdpLevelEnum(), $added->getDocmdpLevelEnum());
+		$this->assertSame(DocMdpLevel::CERTIFIED_FORM_FILLING, $added->getDocmdpLevelEnum());
+	}
+
+	/**
+	 * A two-document envelope sent with one signer and then emptied returns to
+	 * draft, but stays frozen, so documents can still be added to it.
+	 */
+	private function createEnvelopeThatReturnedToDraft(IUser $user): File {
+		$signers = $this->buildEmailSigners(['one@test.coop']);
+		$workflow = \OCP\Server::get(RequestSignatureWorkflowService::class);
+		$created = $workflow->createRequest(
+			$user,
+			[],
+			[
+				['name' => 'first.pdf', 'base64' => base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'))],
+				['name' => 'second.pdf', 'base64' => base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'))],
+			],
+			'envelope',
+			[],
+			$signers,
+			FileStatus::DRAFT->value,
+		);
+		$uuid = $created['file']->getUuid();
+		$workflow->updateExistingRequest($user, $signers, $uuid, null, [], FileStatus::ABLE_TO_SIGN->value);
+		$envelope = \OCP\Server::get(FileMapper::class)->getByUuid($uuid);
+		foreach (\OCP\Server::get(SignRequestMapper::class)->getByFileId($envelope->getId()) as $signRequest) {
+			\OCP\Server::get(RequestSignatureService::class)->unassociateToUser($envelope->getId(), $signRequest->getId());
+		}
+
+		$envelope = \OCP\Server::get(FileMapper::class)->getById($envelope->getId());
+		$this->assertTrue($envelope->isEnvelope());
+		$this->assertSame(FileStatus::DRAFT->value, $envelope->getStatus());
+		$this->assertArrayHasKey('policy_snapshot_frozen_at', $envelope->getMetadata());
+		return $envelope;
+	}
+
+	/**
+	 * Sends a request with one signer under the given administrative value,
+	 * optionally returning it to draft by removing the signer.
+	 *
+	 * @return array{File, list<array<string, mixed>>}
+	 */
+	private function createSentRequest(string $policyKey, mixed $initialValue, bool $returnToDraft): array {
+		$user = $this->createAccount('allowrequestsign', 'password', 'testGroup');
+		$appConfig = $this->getMockAppConfig();
+		$appConfig->setValueString(Application::APP_ID, 'groups_request_sign', '{"allowGroups":["admin","testGroup"],"denyGroups":[]}');
+		$appConfig->setValueBool(Application::APP_ID, 'notifyUnsignedUser', false);
+		\OCP\Server::get(PolicyService::class)->saveSystem($policyKey, $initialValue, true);
+		$signers = $this->buildEmailSigners(['external-signer@test.coop']);
+		$file = $this->requestSignFile([
+			'file' => ['base64' => base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'))],
+			'name' => 'test',
+			'signers' => $signers,
+			'userManager' => $user,
+		]);
+		if ($returnToDraft) {
+			foreach (\OCP\Server::get(SignRequestMapper::class)->getByFileId($file->getId()) as $signRequest) {
+				\OCP\Server::get(RequestSignatureService::class)->unassociateToUser($file->getId(), $signRequest->getId());
+			}
+		}
+
+		$stored = \OCP\Server::get(FileMapper::class)->getById($file->getId());
+		$this->assertArrayHasKey('policy_snapshot_frozen_at', $stored->getMetadata());
+		$this->assertArrayHasKey($policyKey, $stored->getMetadata()['policy_snapshot']);
+		return [$stored, $signers];
+	}
+
+	/** @return array<string, mixed> */
+	private function getStoredSnapshot(File $file): array {
+		return \OCP\Server::get(FileMapper::class)->getById($file->getId())->getMetadata()['policy_snapshot'];
+	}
+
+	/**
+	 * Updates the request the way the editor does: by uuid, or by the node of a
+	 * document that returned to draft.
+	 *
+	 * @param list<array<string, mixed>> $signers
+	 * @param array<string, mixed> $overrides
+	 * @return array<string, mixed>
+	 */
+	private function patchSentRequest(File $file, array $signers, string $route, int $expectedStatus, array $overrides = []): array {
+		$body = ['signers' => $signers];
+		if ($route === 'uuid') {
+			$body['uuid'] = $file->getUuid();
+		} else {
+			$body['file'] = ['nodeId' => $file->getNodeId()];
+			$body['name'] = 'test';
+		}
+		if ($overrides !== []) {
+			$body['policy'] = ['overrides' => $overrides];
+		}
+		$this->request
+			->withMethod('PATCH')
+			->withPath('/api/v1/request-signature')
+			->withRequestHeader([
+				'Authorization' => 'Basic ' . base64_encode('allowrequestsign:password'),
+				'Content-Type' => 'application/json',
+			])
+			->withRequestBody($body)
+			->expectStatus($expectedStatus);
+
+		$response = $this->assertRequest();
+		return json_decode($response->getBody()->getContents(), true);
 	}
 
 	/**

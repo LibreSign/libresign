@@ -19,12 +19,15 @@ use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\SignatureRejection\FilePolicy\SignatureRejectionFilePolicyApplier;
 use OCA\Libresign\Service\Policy\Provider\SignatureRejection\SignatureRejectionPolicy;
 use OCA\Libresign\Service\Policy\Provider\SignatureRejection\SignatureRejectionPolicyConfig;
+use OCA\Libresign\Tests\Unit\Service\Policy\FrozenEnvelopeFixture;
 use OCP\IL10N;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 final class SignatureRejectionFilePolicyApplierTest extends TestCase {
+	use FrozenEnvelopeFixture;
+
 	private PolicyService&MockObject $policyService;
 	private FileService&MockObject $fileService;
 	private IL10N&MockObject $l10n;
@@ -675,6 +678,67 @@ final class SignatureRejectionFilePolicyApplierTest extends TestCase {
 		]);
 
 		$this->assertFalse($this->hasStoredValues($envelope));
+	}
+
+	/**
+	 * @param array<string, mixed> $storedValues
+	 * @return array<string, array{effectiveValue: mixed, sourceScope: string}>
+	 */
+	private function snapshotOf(array $storedValues): array {
+		$snapshot = [];
+		foreach (SignatureRejectionPolicyConfig::fromKeyedValues($storedValues)->toKeyedValues() as $policyKey => $effectiveValue) {
+			$snapshot[$policyKey] = ['effectiveValue' => $effectiveValue, 'sourceScope' => 'request'];
+		}
+
+		return $snapshot;
+	}
+
+	public function testADocumentAddedToAFrozenEnvelopeKeepsTheConfigurationOfTheEnvelope(): void {
+		$file = new File();
+		$snapshot = $this->snapshotOf([
+			SignatureRejectionPolicy::KEY_ENABLED => true,
+			SignatureRejectionPolicy::KEY_COMMENT_MODE => 'required',
+		]);
+		$this->addToEnvelope($this->fileMapper, $file, $snapshot);
+
+		$this->policyService->expects($this->never())->method('resolveForUser');
+
+		$this->getApplier()->apply($file, []);
+
+		$this->assertSame($snapshot, $file->getMetadata()['policy_snapshot']);
+	}
+
+	public function testADocumentAddedToAFrozenEnvelopeKeepsTheConfigurationOfItsOldestDocument(): void {
+		$file = new File();
+		$snapshot = $this->snapshotOf([SignatureRejectionPolicy::KEY_ENABLED => true]);
+		$oldest = new File();
+		$oldest->setId(2);
+		$oldest->setMetadata(['policy_snapshot' => $snapshot]);
+
+		$this->fileMapper = $this->createMock(FileMapper::class);
+		$this->fileMapper->method('getChildrenFiles')->with(10)->willReturn([$oldest]);
+		$this->addToEnvelope($this->fileMapper, $file, []);
+
+		$this->policyService->expects($this->never())->method('resolveForUser');
+
+		$this->getApplier()->apply($file, []);
+
+		$this->assertSame($snapshot, $file->getMetadata()['policy_snapshot']);
+	}
+
+	public function testADocumentAddedToAFrozenEnvelopeRefusesAnotherConfiguration(): void {
+		$file = new File();
+		$envelope = $this->addToEnvelope($this->fileMapper, $file, $this->snapshotOf([
+			SignatureRejectionPolicy::KEY_ENABLED => true,
+		]));
+		$this->fileMapper->method('getById')->with(10)->willReturn($envelope);
+
+		$this->policyService->expects($this->never())->method('resolveForUser');
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionCode(422);
+		$this->expectExceptionMessage('The signature rejection settings cannot be changed after the signing flow has started.');
+
+		$this->getApplier()->apply($file, ['policyOverrides' => [SignatureRejectionPolicy::KEY_ENABLED => false]]);
 	}
 
 	public function testApplierParticipatesInCoreFlowSync(): void {

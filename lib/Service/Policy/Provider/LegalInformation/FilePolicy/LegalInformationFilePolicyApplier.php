@@ -9,9 +9,11 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Policy\Provider\LegalInformation\FilePolicy;
 
 use OCA\Libresign\Db\File as FileEntity;
+use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\Policy\AbstractFilePolicyApplier;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\Provider\LegalInformation\LegalInformationPolicy;
+use OCP\AppFramework\Http;
 use OCP\IUser;
 
 class LegalInformationFilePolicyApplier extends AbstractFilePolicyApplier {
@@ -19,6 +21,11 @@ class LegalInformationFilePolicyApplier extends AbstractFilePolicyApplier {
 	#[\Override]
 	public function apply(FileEntity $file, array $data): void {
 		$user = ($data['userManager'] ?? null) instanceof IUser ? $data['userManager'] : null;
+		if ($this->inheritFrozenEnvelopeSnapshot($file, LegalInformationPolicy::KEY)) {
+			$this->assertFrozenLegalInformationIsKept($file, $data);
+			return;
+		}
+
 		$requestOverrides = $this->getOverrides($data);
 		$activeContext = $this->extractActiveContext($data);
 		$resolvedPolicy = $activeContext === null
@@ -30,6 +37,11 @@ class LegalInformationFilePolicyApplier extends AbstractFilePolicyApplier {
 
 	#[\Override]
 	public function sync(FileEntity $file, array $data): void {
+		if ($this->isPolicySnapshotFrozen($file, LegalInformationPolicy::KEY)) {
+			$this->assertFrozenLegalInformationIsKept($file, $data);
+			return;
+		}
+
 		$requestOverrides = $this->getOverrides($data);
 		$activeContext = $this->extractActiveContext($data);
 		$resolvedPolicy = $activeContext === null
@@ -58,5 +70,33 @@ class LegalInformationFilePolicyApplier extends AbstractFilePolicyApplier {
 	/** @param array<string, string> $requestOverrides */
 	private function assertOverrideAllowed(array $requestOverrides, ResolvedPolicy $resolvedPolicy): void {
 		$this->assertRequestOverrideAllowed($requestOverrides, $resolvedPolicy, 'Legal information override is blocked by %s.');
+	}
+
+	/**
+	 * A frozen request keeps the legal information it was sent with. A client may
+	 * still send that same text along an unrelated update, which changes nothing.
+	 */
+	private function assertFrozenLegalInformationIsKept(FileEntity $file, array $data): void {
+		$submittedValue = $this->extractSubmittedPolicyValue($data, LegalInformationPolicy::KEY);
+		if ($submittedValue === null) {
+			return;
+		}
+
+		// The resolver answers with arrays, so the text travels wrapped in one.
+		$storedText = $this->findFrozenSnapshotValue(
+			$file,
+			LegalInformationPolicy::KEY,
+			static fn (mixed $value): array => ['text' => is_scalar($value) ? (string)$value : ''],
+		);
+		if ($storedText !== null && is_scalar($submittedValue) && (string)$submittedValue === $storedText['text']) {
+			return;
+		}
+
+		throw new LibresignException(
+			// TRANSLATORS Error shown when someone tries to change the legal information of a document after the signing flow already started.
+			$this->l10n?->t('The legal information cannot be changed after the signing flow has started.')
+				?? 'The legal information cannot be changed after the signing flow has started.',
+			Http::STATUS_UNPROCESSABLE_ENTITY,
+		);
 	}
 }

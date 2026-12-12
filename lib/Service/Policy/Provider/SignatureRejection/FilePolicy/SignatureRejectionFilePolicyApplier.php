@@ -62,6 +62,13 @@ class SignatureRejectionFilePolicyApplier extends AbstractFilePolicyApplier {
 		$user = ($data['userManager'] ?? null) instanceof IUser ? $data['userManager'] : null;
 		$submittedValues = $this->readSubmittedValues($data);
 
+		// A document added to an envelope that already entered the signing flow
+		// follows the configuration the envelope froze.
+		if ($this->inheritFrozenEnvelopeSnapshot($file, ...SignatureRejectionPolicy::ALL_KEYS)) {
+			$this->assertFrozenConfigurationIsKept($file, $submittedValues);
+			return;
+		}
+
 		$this->storeConfiguration(
 			$file,
 			$data,

@@ -23,6 +23,13 @@ class SignatureFlowFilePolicyApplier extends AbstractFilePolicyApplier {
 	public function apply(FileEntity $file, array $data): void {
 		$user = ($data['userManager'] ?? null) instanceof IUser ? $data['userManager'] : null;
 		$requestOverrides = $this->getOverrides($data);
+		if ($this->inheritFrozenEnvelopeSnapshot($file, SignatureFlowPolicy::KEY)) {
+			$storedFlow = $this->readSnapshotEntry($file, SignatureFlowPolicy::KEY)['effectiveValue'] ?? null;
+			$file->setSignatureFlowEnum(SignatureFlow::tryFrom((string)$storedFlow) ?? SignatureFlow::NONE);
+			$this->assertFrozenFlowIsKept($file, $requestOverrides);
+			return;
+		}
+
 		$activeContext = $this->extractActiveContext($data);
 		$resolvedPolicy = $activeContext === null
 			? $this->policyService->resolveForUser(SignatureFlowPolicy::KEY, $user, $requestOverrides)

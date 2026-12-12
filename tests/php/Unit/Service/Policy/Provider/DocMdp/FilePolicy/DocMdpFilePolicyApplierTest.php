@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\Policy\Provider\DocMdp\FilePolicy;
 
 use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Exception\LibresignException;
@@ -18,16 +19,18 @@ use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
 use OCA\Libresign\Service\Policy\Provider\DocMdp\FilePolicy\DocMdpFilePolicyApplier;
+use OCA\Libresign\Tests\Unit\Service\Policy\FrozenEnvelopeFixture;
 use OCP\IL10N;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
 final class DocMdpFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
-	private const FROZEN = ['policy_snapshot_frozen_at' => '2026-01-01T00:00:00+00:00'];
+	use FrozenEnvelopeFixture;
 
 	private PolicyService&MockObject $policyService;
 	private FileService&MockObject $fileService;
 	private IL10N&MockObject $l10n;
+	private FileMapper&MockObject $fileMapper;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -36,6 +39,7 @@ final class DocMdpFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->fileService = $this->createMock(FileService::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')->willReturnArgument(0);
+		$this->fileMapper = $this->createMock(FileMapper::class);
 	}
 
 	private function getApplier(): DocMdpFilePolicyApplier {
@@ -43,6 +47,7 @@ final class DocMdpFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCa
 			$this->policyService,
 			$this->fileService,
 			$this->l10n,
+			$this->fileMapper,
 		);
 	}
 
@@ -142,11 +147,11 @@ final class DocMdpFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 	/** @return iterable<string, array{0: int, 1: array<string, mixed>, 2: array<string, mixed>}> */
 	public static function provideFrozenUpdates(): iterable {
-		yield 'nothing submitted' => [FileStatus::ABLE_TO_SIGN->value, self::FROZEN, []];
-		yield 'stored level sent again' => [FileStatus::ABLE_TO_SIGN->value, self::FROZEN, [DocMdpPolicy::KEY => DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED->value]];
-		yield 'stored level sent again as a string' => [FileStatus::ABLE_TO_SIGN->value, self::FROZEN, [DocMdpPolicy::KEY => '1']];
-		yield 'null submitted' => [FileStatus::ABLE_TO_SIGN->value, self::FROZEN, [DocMdpPolicy::KEY => null]];
-		yield 'returned to draft' => [FileStatus::DRAFT->value, self::FROZEN, []];
+		yield 'nothing submitted' => [FileStatus::ABLE_TO_SIGN->value, self::frozenMarker(), []];
+		yield 'stored level sent again' => [FileStatus::ABLE_TO_SIGN->value, self::frozenMarker(), [DocMdpPolicy::KEY => DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED->value]];
+		yield 'stored level sent again as a string' => [FileStatus::ABLE_TO_SIGN->value, self::frozenMarker(), [DocMdpPolicy::KEY => '1']];
+		yield 'null submitted' => [FileStatus::ABLE_TO_SIGN->value, self::frozenMarker(), [DocMdpPolicy::KEY => null]];
+		yield 'returned to draft' => [FileStatus::DRAFT->value, self::frozenMarker(), []];
 		yield 'sent before the freeze was recorded' => [FileStatus::ABLE_TO_SIGN->value, [], []];
 	}
 
@@ -166,10 +171,10 @@ final class DocMdpFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 	/** @return iterable<string, array{0: int, 1: array<string, mixed>, 2: mixed}> */
 	public static function provideFrozenChangeAttempts(): iterable {
-		yield 'another level' => [FileStatus::ABLE_TO_SIGN->value, self::FROZEN, DocMdpLevel::CERTIFIED_FORM_FILLING->value];
-		yield 'not certified' => [FileStatus::ABLE_TO_SIGN->value, self::FROZEN, DocMdpLevel::NOT_CERTIFIED->value];
-		yield 'after returning to draft' => [FileStatus::DRAFT->value, self::FROZEN, DocMdpLevel::CERTIFIED_FORM_FILLING->value];
-		yield 'not a level' => [FileStatus::ABLE_TO_SIGN->value, self::FROZEN, 'one'];
+		yield 'another level' => [FileStatus::ABLE_TO_SIGN->value, self::frozenMarker(), DocMdpLevel::CERTIFIED_FORM_FILLING->value];
+		yield 'not certified' => [FileStatus::ABLE_TO_SIGN->value, self::frozenMarker(), DocMdpLevel::NOT_CERTIFIED->value];
+		yield 'after returning to draft' => [FileStatus::DRAFT->value, self::frozenMarker(), DocMdpLevel::CERTIFIED_FORM_FILLING->value];
+		yield 'not a level' => [FileStatus::ABLE_TO_SIGN->value, self::frozenMarker(), 'one'];
 	}
 
 	public function testADraftStillResolvesTheSubmittedLevel(): void {
@@ -217,7 +222,7 @@ final class DocMdpFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCa
 	}
 
 	public function testResolveLevelOfAFrozenRequestIsTheStoredOneEvenWhenUncertified(): void {
-		$file = $this->createStoredRequest(FileStatus::ABLE_TO_SIGN->value, self::FROZEN + [
+		$file = $this->createStoredRequest(FileStatus::ABLE_TO_SIGN->value, self::frozenMarker() + [
 			'policy_snapshot' => [
 				DocMdpPolicy::KEY => ['effectiveValue' => DocMdpLevel::NOT_CERTIFIED->value, 'sourceScope' => 'system'],
 			],
@@ -239,6 +244,52 @@ final class DocMdpFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->policyService->expects($this->never())->method('resolveForUserId');
 
 		$this->assertNull($this->getApplier()->resolveLevel($file, []));
+	}
+
+	public function testADocumentAddedToAFrozenEnvelopeIsCertifiedLikeTheEnvelope(): void {
+		$file = new File();
+		$this->addToEnvelope($this->fileMapper, $file, [
+			DocMdpPolicy::KEY => ['effectiveValue' => DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED->value, 'sourceScope' => 'request'],
+		]);
+
+		$this->policyService->expects($this->never())->method('resolveForUser');
+
+		$this->getApplier()->apply($file, []);
+
+		$this->assertSame(DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED, $file->getDocmdpLevelEnum());
+		$this->assertSame([
+			'policy_snapshot' => [
+				DocMdpPolicy::KEY => ['effectiveValue' => DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED->value, 'sourceScope' => 'request'],
+			],
+		], $file->getMetadata());
+	}
+
+	public function testADocumentAddedToAFrozenEnvelopeStaysUncertifiedWhenTheEnvelopeIs(): void {
+		$file = new File();
+		$this->addToEnvelope($this->fileMapper, $file, [
+			DocMdpPolicy::KEY => ['effectiveValue' => DocMdpLevel::NOT_CERTIFIED->value, 'sourceScope' => 'system'],
+		]);
+		$file->setDocmdpLevelEnum(DocMdpLevel::CERTIFIED_FORM_FILLING);
+
+		$this->policyService->expects($this->never())->method('resolveForUser');
+
+		$this->getApplier()->apply($file, []);
+
+		$this->assertSame(DocMdpLevel::NOT_CERTIFIED, $file->getDocmdpLevelEnum());
+	}
+
+	public function testADocumentAddedToAFrozenEnvelopeRefusesAnotherLevel(): void {
+		$file = new File();
+		$this->addToEnvelope($this->fileMapper, $file, [
+			DocMdpPolicy::KEY => ['effectiveValue' => DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED->value, 'sourceScope' => 'request'],
+		]);
+
+		$this->policyService->expects($this->never())->method('resolveForUser');
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionCode(422);
+		$this->expectExceptionMessage('The PDF certification cannot be changed after the signing flow has started.');
+
+		$this->getApplier()->apply($file, ['policyOverrides' => [DocMdpPolicy::KEY => DocMdpLevel::CERTIFIED_FORM_FILLING->value]]);
 	}
 
 	/** @param array<string, mixed> $metadata */
