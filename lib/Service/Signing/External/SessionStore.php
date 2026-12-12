@@ -394,6 +394,41 @@ final class SessionStore {
 		return $row === null || $this->isInactiveUnsubmitted($row) ? null : $this->metadata($row);
 	}
 
+	/** @return array<string, int|string>|null */
+	public function findForStatus(int $signRequestId, string $actorId, string $sessionId, string $attemptId): ?array {
+		$this->assertFeatureEnabled();
+		$this->validateSignerContext($signRequestId, $actorId);
+		if (($sessionId !== '' && preg_match('/^[a-f0-9]{32}$/D', $sessionId) !== 1)
+			|| strlen($attemptId) > 128 || ($sessionId === '') === ($attemptId === '')) {
+			throw new \InvalidArgumentException('Invalid signing status reference');
+		}
+		$qb = $this->db->getQueryBuilder();
+		$qb->select(...self::METADATA_COLUMNS)->from(self::TABLE)
+			->where($qb->expr()->eq('sign_request_id', $qb->createNamedParameter($signRequestId, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('actor_id', $qb->createNamedParameter($actorId)));
+		if ($sessionId !== '') {
+			$qb->andWhere($qb->expr()->eq('public_id', $qb->createNamedParameter($sessionId)));
+		} else {
+			$attemptKey = hash('sha256', $signRequestId . ':' . strlen($actorId) . ':' . $actorId . ':' . $attemptId);
+			$qb->andWhere($qb->expr()->eq('attempt_key', $qb->createNamedParameter($attemptKey)));
+		}
+		$row = $qb->executeQuery()->fetchAssociative();
+		return $row === false ? null : $this->metadata($row);
+	}
+
+	/** @return array<string, int|string> */
+	public function reconcileStatus(string $id, int $signRequestId, string $actorId): array {
+		$this->getForSignRequest($id, $signRequestId, $actorId);
+		$this->atomic(function () use ($id, $actorId): void {
+			$this->lockSessionRow($id, $actorId);
+			$row = $this->load($id, $actorId);
+			if ($row['active_request_id'] !== null && $this->isInactiveUnsubmitted($row)) {
+				$this->releaseInactive($row, $actorId);
+			}
+		}, $this->db);
+		return $this->get($id, $actorId);
+	}
+
 	/** @return array<string, int|string> */
 	public function getForSignRequest(string $sessionId, int $signRequestId, string $actorId): array {
 		$this->assertFeatureEnabled();

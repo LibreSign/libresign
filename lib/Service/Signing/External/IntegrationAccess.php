@@ -35,6 +35,15 @@ final class IntegrationAccess {
 		return $integration;
 	}
 
+	public function requireRecoverable(AuthorizedRequest $request, string $integrationId): ExternalIntegrationRecord {
+		$integration = $this->policyAllows($request) ? $this->integrations->findRetainedReference($integrationId) : null;
+		if ($integration === null
+			|| !$this->availability->canRecoverSigning(in_array($integration->driverId, $this->availableDriverIds(), true))) {
+			throw new ExternalSigningAccessDeniedException('External signing integration is not available');
+		}
+		return $integration;
+	}
+
 	/** @return list<ExternalIntegrationRecord> */
 	public function listUsable(AuthorizedRequest $request): array {
 		if (!$this->policyAllows($request)) {

@@ -107,12 +107,15 @@ final class Workflow {
 		$actor = $this->authorization->authorizeToInspect($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 		$signRequestId = $actor->signRequest->getId();
 		$session = $this->sessions->getForSignRequest($sessionId, $signRequestId, $actor->actorId);
-		$integration = $this->integrationAccess->requireUsable($actor, (string)$session['integrationId']);
+		$unsubmitted = in_array($session['status'], [SessionState::PREPARING->value, SessionState::READY_TO_SIGN->value], true);
+		$integration = $unsubmitted
+			? $this->integrationAccess->requireUsable($actor, (string)$session['integrationId'])
+			: $this->integrationAccess->requireRecoverable($actor, (string)$session['integrationId']);
 		if ($this->hasNothingToContinue($session)) {
 			return ['session' => $session, 'publication' => null];
 		}
 		$source = $this->documents->get($actor->file);
-		if (in_array($session['status'], [SessionState::PREPARING->value, SessionState::READY_TO_SIGN->value], true)) {
+		if ($unsubmitted) {
 			if ($integration->revision !== (int)$session['integrationRevision']) {
 				throw new \DomainException('External signing integration changed during signing');
 			}
@@ -144,6 +147,28 @@ final class Workflow {
 		$completed = $published['session'];
 		unset($published['session']);
 		return ['session' => $completed, 'publication' => $published];
+	}
+
+	/** @return array<string, int|string>|null */
+	public function status(
+		string $signRequestUuid,
+		string $signatureMethod,
+		string $identifyValue,
+		#[\SensitiveParameter] string $signingToken,
+		string $sessionId = '',
+		string $attemptId = '',
+	): ?array {
+		$actor = $this->authorization->authorizeToInspect($signRequestUuid, $signatureMethod, $identifyValue, $signingToken, allowCompleted: true);
+		$signRequestId = $actor->signRequest->getId();
+		$explicit = $sessionId !== '' || $attemptId !== '';
+		$session = $explicit
+			? $this->sessions->findForStatus($signRequestId, $actor->actorId, $sessionId, $attemptId)
+			: $this->sessions->findForSignRequest($signRequestId, $actor->actorId);
+		if ($session === null) {
+			return null;
+		}
+		$this->integrationAccess->requireRecoverable($actor, (string)$session['integrationId']);
+		return $explicit ? $this->sessions->reconcileStatus((string)$session['id'], $signRequestId, $actor->actorId) : $session;
 	}
 
 	/** @param array<string, int|string> $session */
