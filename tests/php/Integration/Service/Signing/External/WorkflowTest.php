@@ -158,6 +158,19 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertSame(1, $this->providers->signer->calls);
 	}
 
+	public function testASignatureThatCannotBeStoredLeavesTheOutcomeUncertainInsteadOfPending(): void {
+		$this->providers->signer->returnedSignature = '';
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'unstorable-signature');
+
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::UNCERTAIN->value, $result['session']['status']);
+		self::assertNull($result['publication']);
+		self::assertSame(1, $this->providers->signer->calls);
+	}
+
 	public function testAProviderThatConfirmsNothingWasSentLetsTheSignerStartAgain(): void {
 		$this->providers->signer->failure = new ExternalSigningNotSubmittedException('refused before sending');
 		$workflow = $this->workflow();

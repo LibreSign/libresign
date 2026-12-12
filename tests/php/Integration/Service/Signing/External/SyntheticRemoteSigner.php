@@ -17,6 +17,7 @@ final class SyntheticRemoteSigner implements RemoteSignatureProviderInterface {
 	private const DIGEST_INFO_SHA256 = '3031300d060960864801650304020105000420';
 
 	public int $calls = 0;
+	public ?string $returnedSignature = null;
 
 	public function __construct(
 		private \OpenSSLAsymmetricKey $key,
@@ -29,6 +30,9 @@ final class SyntheticRemoteSigner implements RemoteSignatureProviderInterface {
 		$this->calls++;
 		if ($this->failure !== null) {
 			throw $this->failure;
+		}
+		if ($this->returnedSignature !== null) {
+			return new SignatureValue($this->returnedSignature);
 		}
 		if (!openssl_private_encrypt(hex2bin(self::DIGEST_INFO_SHA256) . $payload->input(), $signature, $this->key, OPENSSL_PKCS1_PADDING)) {
 			throw new \RuntimeException('Synthetic signature failed');

@@ -42,11 +42,19 @@ final class SubmissionExecutor {
 					usleep(50_000 * $attempt);
 					continue;
 				}
-				throw new ExternalSigningOutcomeUncertainException('External signing result could not be durably recorded', 0, $e);
+				$this->settleUnrecordedSignature($reservation, $e);
 			} catch (\Throwable $e) {
-				throw new ExternalSigningOutcomeUncertainException('External signing result could not be durably recorded', 0, $e);
+				$this->settleUnrecordedSignature($reservation, $e);
 			}
 		}
+	}
+
+	private function settleUnrecordedSignature(SubmissionReservation $reservation, \Throwable $cause): never {
+		try {
+			$this->sessions->recordReservedFailure($reservation, SubmissionFailure::UNCERTAIN);
+		} catch (\Throwable) {
+		}
+		throw new ExternalSigningOutcomeUncertainException('External signing result could not be durably recorded', 0, $cause);
 	}
 
 	private function recordFailure(SubmissionReservation $reservation, SubmissionFailure $failure, \Throwable $cause): never {
