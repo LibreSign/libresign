@@ -111,7 +111,7 @@ final class Workflow {
 		$unsubmitted = in_array($session['status'], [SessionState::PREPARING->value, SessionState::READY_TO_SIGN->value], true);
 		$integration = $unsubmitted
 			? $this->integrationAccess->requireUsable($actor, (string)$session['integrationId'])
-			: $this->integrationAccess->requireRecoverable($actor, (string)$session['integrationId']);
+			: $this->integrationAccess->requireRecoverable((string)$session['integrationId']);
 		if ($this->hasNothingToContinue($session)) {
 			return ['session' => $session, 'publication' => null];
 		}
@@ -182,7 +182,7 @@ final class Workflow {
 		if ($session === null) {
 			return null;
 		}
-		$this->integrationAccess->requireRecoverable($actor, (string)$session['integrationId']);
+		$this->integrationAccess->requireRecoverable((string)$session['integrationId']);
 		return $explicit ? $this->sessions->reconcileStatus((string)$session['id'], $signRequestId, $actor->actorId) : $session;
 	}
 

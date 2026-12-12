@@ -342,16 +342,37 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertSame(0, $this->providers->signer->calls);
 	}
 
-	public function testARevokedPolicyBlocksPublishingASignatureAlreadyReceived(): void {
+	public function testARevokedPolicyStillPublishesASignatureAlreadyReceived(): void {
 		$session = $this->receivedSignature('received-then-revoked');
 		$this->asAdmin(fn () => $this->policies->saveSystem(ExternalSigningPolicy::KEY, false));
 
+		$result = $this->workflow()->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::COMPLETED->value, $result['session']['status']);
+		self::assertNotNull($result['publication']);
+	}
+
+	public function testARevokedPolicyStillReportsTheStatusOfASubmittedSession(): void {
+		$session = $this->receivedSignature('reported-after-revocation');
+		$this->asAdmin(fn () => $this->policies->saveSystem(ExternalSigningPolicy::KEY, false));
+
+		$status = $this->workflow()->status($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::SIGNATURE_RECEIVED->value, $status['status'] ?? null);
+	}
+
+	public function testARevokedPolicyBlocksSubmittingAPreparedSession(): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'prepared-then-revoked');
+		$this->asAdmin(fn () => $this->policies->saveSystem(ExternalSigningPolicy::KEY, false));
+
 		try {
-			$this->workflow()->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
-			self::fail('A revoked policy must block the publication');
+			$workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+			self::fail('A revoked policy must block a new submission');
 		} catch (ExternalSigningAccessDeniedException) {
 		}
-		self::assertFalse(Server::get(SignRequestMapper::class)->getById($this->signRequest->getId())->hasCompletedSigning());
+		self::assertSame(0, $this->providers->signer->calls);
 	}
 
 	public function testAnUncertainSessionIsStillReportedAfterTheIntegrationIsDeleted(): void {
