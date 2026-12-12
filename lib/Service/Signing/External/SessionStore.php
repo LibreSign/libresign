@@ -26,6 +26,7 @@ final class SessionStore {
 	private const AUDIT_TABLE = 'libresign_ext_sign_audit';
 	private const ATTEMPT_TABLE = 'libresign_ext_sign_attempt';
 	private const ARTIFACT_REMOVED = 'publication_artifact_removed';
+	public const MAX_LIFETIME_SECONDS = 3600;
 	private const METADATA_COLUMNS = [
 		'id', 'public_id', 'attempt_key', 'signer_slot', 'actor_id', 'sign_request_id', 'active_request_id',
 		'signing_profile', 'integration_id', 'integration_revision', 'credential_id', 'certificate_sha256',
@@ -60,7 +61,8 @@ final class SessionStore {
 			|| $credentialId === '' || strlen($credentialId) > 255
 			|| $documentRevision === '' || strlen($documentRevision) > 128
 			|| !in_array($profile, ['pdf-basic', 'pades-baseline-b'], true)
-			|| $expiresAt->getTimestamp() <= time()) {
+			|| $expiresAt->getTimestamp() <= time()
+			|| $expiresAt->getTimestamp() > time() + self::MAX_LIFETIME_SECONDS) {
 			throw new \InvalidArgumentException('Invalid external signing session context');
 		}
 		$documentHash = hash('sha256', $pdfBytes);

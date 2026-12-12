@@ -1039,8 +1039,23 @@ PHP);
 		$this->create($integration);
 	}
 
+	public function testASessionCannotBePreparedToLastLongerThanTheLifetimeCeiling(): void {
+		try {
+			$this->create(expires: new \DateTimeImmutable('+1 hour +1 minute'));
+			self::fail('A session beyond the lifetime ceiling must not be prepared');
+		} catch (\InvalidArgumentException) {
+		}
+		self::assertNull($this->sessions->findForSignRequest(12345, 'synthetic-user'));
+	}
+
+	public function testASessionCanBePreparedUpToTheLifetimeCeiling(): void {
+		$session = $this->create(expires: new \DateTimeImmutable('+' . SessionStore::MAX_LIFETIME_SECONDS . ' seconds'));
+
+		self::assertSame(SessionState::PREPARING->value, $session['status']);
+	}
+
 	public function testExpiryIsStoredAsTheSameInstantWhateverTheTimezone(): void {
-		$expiresAt = new \DateTimeImmutable('+2 hours', new \DateTimeZone('America/Sao_Paulo'));
+		$expiresAt = new \DateTimeImmutable('+30 minutes', new \DateTimeZone('America/Sao_Paulo'));
 		$row = $this->create(null, 'synthetic-source-pdf', $expiresAt);
 
 		$qb = $this->db->getQueryBuilder();
@@ -1394,11 +1409,12 @@ PHP);
 	}
 
 	public function testExpiryIsReportedAsAnIsoInstantInUtc(): void {
-		$expiresAt = new \DateTimeImmutable('2030-01-02 03:04:05', new \DateTimeZone('America/Sao_Paulo'));
+		$instant = time() + 1800;
+		$expiresAt = (new \DateTimeImmutable('@' . $instant))->setTimezone(new \DateTimeZone('America/Sao_Paulo'));
 
 		$row = $this->create(null, 'synthetic-source-pdf', $expiresAt);
 
-		self::assertSame('2030-01-02T06:04:05+00:00', $row['expiresAt']);
+		self::assertSame(gmdate('Y-m-d\TH:i:s+00:00', $instant), $row['expiresAt']);
 	}
 
 	private function completedReservation(): SubmissionReservation {
