@@ -104,7 +104,7 @@ final class Workflow {
 		#[\SensitiveParameter] string $signingToken,
 		string $sessionId,
 	): array {
-		$actor = $this->authorization->authorizeToInspect($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
+		$actor = $this->authorization->authorizeToInspect($signRequestUuid, $signatureMethod, $identifyValue, $signingToken, allowCompleted: true);
 		$signRequestId = $actor->signRequest->getId();
 		$session = $this->sessions->getForSignRequest($sessionId, $signRequestId, $actor->actorId);
 		$unsubmitted = in_array($session['status'], [SessionState::PREPARING->value, SessionState::READY_TO_SIGN->value], true);

@@ -83,6 +83,19 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertTrue(Server::get(SignRequestMapper::class)->getById($this->signRequest->getId())->hasCompletedSigning());
 	}
 
+	public function testContinuingAPublishedSessionAgainReportsItWithoutSigningAgain(): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'repeated-continue');
+		$workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		$repeated = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::COMPLETED->value, $repeated['session']['status']);
+		self::assertNull($repeated['publication']);
+		self::assertSame(1, $this->providers->signer->calls);
+	}
+
 	public function testACredentialThatWasNotDiscoveredIsRejectedBeforePreparing(): void {
 		try {
 			$this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
