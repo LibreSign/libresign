@@ -7,8 +7,10 @@
 # must be a disposable copy under build/sdk-generation/.
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-# OpenAPI Generator 7.27.0
-image='openapitools/openapi-generator-cli@sha256:949efd0d5cf3c093ef169887b2ebe0879ee2e8074b6476264232ce4fd8ef46d0'
+# OpenAPI Generator 7.29.0-SNAPSHOT from the LibreSign fork (branch libresign/release,
+# commit 155b511fed32): upstream plus OpenAPITools/openapi-generator#25744, which adds
+# generateAnyOfAsUnion. The image is public and pinned by digest.
+image='ghcr.io/libresign/openapi-generator-cli@sha256:e47db9e75af65e8a36852017b9b6c16cc804366fdcbceabb4969734d998e0559'
 output=${1:-build/sdk-generation/typescript}
 input=${2:-openapi-full.json}
 case "$output$input" in *..*) echo 'Paths must not contain ..' >&2; exit 1;; esac
@@ -31,4 +33,4 @@ case "$input" in "$output"|"$output"/*) echo 'Input must be outside the output d
 docker run --rm --user "$(id -u):$(id -g)" -v "$root:/local" "$image" validate -i "/local/$input"
 rm -rf -- "$output"
 mkdir -p "$output"
-docker run --rm --user "$(id -u):$(id -g)" -v "$root:/local" "$image" generate -i "/local/$input" -g typescript-axios -o "/local/$output" --additional-properties=useSingleRequestParameter=true --type-mappings any=unknown --language-specific-primitives unknown
+docker run --rm --user "$(id -u):$(id -g)" -v "$root:/local" "$image" generate -i "/local/$input" -g typescript-axios -o "/local/$output" --additional-properties=useSingleRequestParameter=true,generateAnyOfAsUnion=true --type-mappings any=unknown --language-specific-primitives unknown
