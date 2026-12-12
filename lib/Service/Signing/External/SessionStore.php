@@ -29,7 +29,7 @@ final class SessionStore {
 	private const ARTIFACT_REMOVED = 'publication_artifact_removed';
 	private const ARTIFACT_KEPT = 'publication_artifact_kept';
 	public const MAX_LIFETIME_SECONDS = 3600;
-	private const STATEMENT_OVERHEAD_BYTES = 64 * 1024;
+	private const STATEMENT_OVERHEAD_BYTES = 1024;
 	private const METADATA_COLUMNS = [
 		'id', 'public_id', 'attempt_key', 'signer_slot', 'actor_id', 'sign_request_id', 'active_request_id',
 		'signing_profile', 'integration_id', 'integration_revision', 'credential_id', 'certificate_sha256',
