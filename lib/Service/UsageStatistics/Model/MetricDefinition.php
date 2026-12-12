@@ -9,8 +9,8 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\UsageStatistics\Model;
 
 final class MetricDefinition {
-	public const KIND_SNAPSHOT = 'snapshot';
-	public const KIND_PERIOD = 'period';
+	public const string KIND_SNAPSHOT = 'snapshot';
+	public const string KIND_PERIOD = 'period';
 
 	public function __construct(
 		public readonly string $category,

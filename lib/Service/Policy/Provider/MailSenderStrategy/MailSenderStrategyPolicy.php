@@ -25,7 +25,7 @@ final class MailSenderStrategyPolicy implements IPolicyDefinitionProvider {
 	public const STRATEGY_SYSTEM = 'system';
 	public const STRATEGY_REQUESTER = 'requester';
 
-	private const STRATEGIES = [
+	private const array STRATEGIES = [
 		self::STRATEGY_SYSTEM,
 		self::STRATEGY_REQUESTER,
 	];

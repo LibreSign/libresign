@@ -33,8 +33,7 @@ use OCP\Mail\Provider\IService;
 use Psr\Log\LoggerInterface;
 
 class MailService {
-	/** @var array */
-	private $files = [];
+	private array $files = [];
 
 	public function __construct(
 		private LoggerInterface $logger,

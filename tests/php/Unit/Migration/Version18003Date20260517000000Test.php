@@ -22,14 +22,14 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 final class Version18003Date20260517000000Test extends TestCase {
-	private const LEGACY_SIGNATURE_TEXT_SYSTEM_APP_CONFIG_KEY = 'signature_text';
-	private const LEGACY_SIGNATURE_TEXT_TEMPLATE_KEY = 'signature_text_template';
-	private const LEGACY_SIGNATURE_TEXT_TEMPLATE_FONT_SIZE_KEY = 'template_font_size';
-	private const LEGACY_SIGNATURE_TEXT_SIGNATURE_WIDTH_KEY = 'signature_width';
-	private const LEGACY_SIGNATURE_TEXT_SIGNATURE_HEIGHT_KEY = 'signature_height';
-	private const LEGACY_SIGNATURE_TEXT_SIGNATURE_FONT_SIZE_KEY = 'signature_font_size';
-	private const LEGACY_SIGNATURE_TEXT_BACKGROUND_TYPE_KEY = 'signature_background_type';
-	private const LEGACY_SIGNATURE_TEXT_RENDER_MODE_KEY = 'signature_render_mode';
+	private const string LEGACY_SIGNATURE_TEXT_SYSTEM_APP_CONFIG_KEY = 'signature_text';
+	private const string LEGACY_SIGNATURE_TEXT_TEMPLATE_KEY = 'signature_text_template';
+	private const string LEGACY_SIGNATURE_TEXT_TEMPLATE_FONT_SIZE_KEY = 'template_font_size';
+	private const string LEGACY_SIGNATURE_TEXT_SIGNATURE_WIDTH_KEY = 'signature_width';
+	private const string LEGACY_SIGNATURE_TEXT_SIGNATURE_HEIGHT_KEY = 'signature_height';
+	private const string LEGACY_SIGNATURE_TEXT_SIGNATURE_FONT_SIZE_KEY = 'signature_font_size';
+	private const string LEGACY_SIGNATURE_TEXT_BACKGROUND_TYPE_KEY = 'signature_background_type';
+	private const string LEGACY_SIGNATURE_TEXT_RENDER_MODE_KEY = 'signature_render_mode';
 
 	private IAppConfig&MockObject $appConfig;
 

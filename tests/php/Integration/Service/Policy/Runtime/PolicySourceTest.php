@@ -44,8 +44,8 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
  */
 #[Group('DB')]
 final class PolicySourceTest extends \Test\TestCase {
-	private const OVERRIDE_SUFFIX = '.allow_child_override';
-	private const LAZY_PROBE_KEY = 'ls9456_lazy_probe';
+	private const string OVERRIDE_SUFFIX = '.allow_child_override';
+	private const string LAZY_PROBE_KEY = 'ls9456_lazy_probe';
 
 	private IDBConnection $connection;
 	private RealAppConfig $realAppConfig;

@@ -13,10 +13,10 @@ use OCP\Migration\IOutput;
 use PHPUnit\Framework\TestCase;
 
 final class RefreshAutoloaderBeforeMigrationsTest extends TestCase {
-	private const HELPER_CLASS = 'OCA\\Libresign\\Service\\FreshRuntimeHelper';
-	private const HELPER_FILE = '/lib/Service/FreshRuntimeHelper.php';
-	private const MIGRATION_CLASS = 'OCA\\Libresign\\Migration\\Version99999Date20260713030303';
-	private const MIGRATION_FILE = '/lib/Migration/Version99999Date20260713030303.php';
+	private const string HELPER_CLASS = 'OCA\\Libresign\\Service\\FreshRuntimeHelper';
+	private const string HELPER_FILE = '/lib/Service/FreshRuntimeHelper.php';
+	private const string MIGRATION_CLASS = 'OCA\\Libresign\\Migration\\Version99999Date20260713030303';
+	private const string MIGRATION_FILE = '/lib/Migration/Version99999Date20260713030303.php';
 
 	public function testGetName(): void {
 		$step = new RefreshAutoloaderBeforeMigrations();

@@ -38,8 +38,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 	private const int PAGE_FIRST = 1;
 	private const int SCALE_FACTOR_MIN = 5;
 
-	/** @var JSignPDF */
-	private $jSignPdf;
+	private ?JSignPDF $jSignPdf = null;
 	/** @var JSignParam */
 	private $jSignParam;
 	private array $parsedSignatureText = [];
@@ -64,9 +63,9 @@ class JSignPdfHandler extends Pkcs12Handler {
 	}
 
 	public function getJSignPdf(): JSignPDF {
-		if (!$this->jSignPdf) {
+		if (!$this->jSignPdf instanceof JSignPDF) {
 			// @codeCoverageIgnoreStart
-			$this->setJSignPdf(new JSignPDF());
+			$this->jSignPdf = new JSignPDF();
 			// @codeCoverageIgnoreEnd
 		}
 		return $this->jSignPdf;

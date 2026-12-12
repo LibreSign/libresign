@@ -19,7 +19,7 @@ use OCP\Util;
  * @template-implements IEventListener<Event>
  */
 class LoadAdditionalListener implements IEventListener {
-	private const FILES_LOAD_ADDITIONAL_SCRIPTS_EVENT = 'OCA\\Files\\Event\\LoadAdditionalScriptsEvent';
+	private const string FILES_LOAD_ADDITIONAL_SCRIPTS_EVENT = 'OCA\\Files\\Event\\LoadAdditionalScriptsEvent';
 
 	public function __construct(
 		private IAppManager $appManager,

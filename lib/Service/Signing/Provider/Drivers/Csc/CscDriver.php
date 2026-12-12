@@ -21,7 +21,7 @@ use OCP\IL10N;
  * @psalm-import-type LibresignExternalSigningDriver from ResponseDefinitions
  */
 final class CscDriver {
-	public const ID = 'csc-v1';
+	public const string ID = 'csc-v1';
 
 	public function __construct(
 		private IL10N $l10n,

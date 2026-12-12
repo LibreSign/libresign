@@ -30,9 +30,9 @@ use OCP\IL10N;
  */
 class EmailSignerElementsService {
 	public const STORAGE_FOLDER = 'email_signer_elements';
-	private const TYPES = ['signature', 'initial'];
+	private const array TYPES = ['signature', 'initial'];
 	/** Strongest method first: when several are enabled, the strongest one is required */
-	private const CONFIRM_METHODS = [
+	private const array CONFIRM_METHODS = [
 		ISignatureMethod::SIGNATURE_METHOD_EMAIL_TOKEN,
 		ISignatureMethod::SIGNATURE_METHOD_CLICK_TO_SIGN,
 	];

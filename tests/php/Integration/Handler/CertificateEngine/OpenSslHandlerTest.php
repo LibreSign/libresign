@@ -71,7 +71,7 @@ final class OpenSslHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 		$this->caIdentifierService->generateCaId('openssl');
 	}
 
-	private function getInstance() {
+	private function getInstance(): OpenSslHandler {
 		return new OpenSslHandler(
 			$this->config,
 			$this->appConfig,

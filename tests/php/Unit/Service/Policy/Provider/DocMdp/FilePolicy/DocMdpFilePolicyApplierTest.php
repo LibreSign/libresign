@@ -23,7 +23,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
 final class DocMdpFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
-	private const FROZEN = ['policy_snapshot_frozen_at' => '2026-01-01T00:00:00+00:00'];
+	private const array FROZEN = ['policy_snapshot_frozen_at' => '2026-01-01T00:00:00+00:00'];
 
 	private PolicyService&MockObject $policyService;
 	private FileService&MockObject $fileService;

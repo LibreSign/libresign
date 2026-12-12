@@ -19,9 +19,9 @@ use OCP\Files\NotFoundException;
 use OCP\Files\SimpleFS\ISimpleFolder;
 
 class GeneratedCrlStorageService {
-	private const STORAGE_ROOT = 'generated_crl';
-	private const GENERATED_CRL_FILE = 'crl.der';
-	private const METADATA_FILE = 'meta.json';
+	private const string STORAGE_ROOT = 'generated_crl';
+	private const string GENERATED_CRL_FILE = 'crl.der';
+	private const string METADATA_FILE = 'meta.json';
 
 	public function __construct(
 		private IAppDataFactory $appDataFactory,

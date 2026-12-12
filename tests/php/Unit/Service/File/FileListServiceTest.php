@@ -1163,8 +1163,8 @@ final class FileListServiceTest extends TestCase {
 		return $byId;
 	}
 
-	private const REDACTED = ['displayStatus' => 'not_signed', 'status' => null, 'statusText' => 'Not signed', 'rejection' => null];
-	private const SIGNED = ['displayStatus' => 'signed', 'status' => 2, 'statusText' => 'Signed', 'rejection' => null];
+	private const array REDACTED = ['displayStatus' => 'not_signed', 'status' => null, 'statusText' => 'Not signed', 'rejection' => null];
+	private const array SIGNED = ['displayStatus' => 'signed', 'status' => 2, 'statusText' => 'Signed', 'rejection' => null];
 
 	/**
 	 * Regression #8388: the detailed file, the file with children and the
