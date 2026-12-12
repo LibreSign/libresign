@@ -89,6 +89,7 @@ OC.L10N.register(
     "hours" : "uur",
     "days" : "dae",
     "Admin" : "Admin",
+    "Retry" : "Herprobeer",
     "Custom" : "Eie",
     "None" : "Geen",
     "Optional" : "Opsioneel",
