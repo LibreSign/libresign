@@ -255,7 +255,7 @@ final class SessionStore {
 		return ['items' => $items, 'nextCursor' => count($rows) > 100 ? $nextCursor : null];
 	}
 
-	/** @return array{id:string,signRequestId:int,integrationId:string,revision:int,status:string,operationId:?string,attemptStatus:?string,artifact:PublicationArtifact|SignedFileUpdate|null,artifactRemoved:bool} */
+	/** @return array{id:string,signRequestId:int,integrationId:string,revision:int,status:string,operationId:?string,attemptStatus:?string,artifact:PublicationArtifact|SignedFileUpdate|null,artifactRemoved:bool,artifactKept:bool} */
 	public function inspectForOperator(string $id): array {
 		$row = $this->loadForOperator($id);
 		$qb = $this->db->getQueryBuilder();
@@ -272,6 +272,7 @@ final class SessionStore {
 			'attemptStatus' => $attempt === false ? null : (string)$attempt['status'],
 			'artifact' => $this->storedArtifact($row),
 			'artifactRemoved' => $this->artifactEventRecorded($id, self::ARTIFACT_REMOVED),
+			'artifactKept' => $this->artifactEventRecorded($id, self::ARTIFACT_KEPT),
 		];
 	}
 

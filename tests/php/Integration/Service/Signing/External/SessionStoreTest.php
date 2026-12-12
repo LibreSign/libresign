@@ -919,7 +919,7 @@ PHP);
 		$before = $this->sessions->inspectForOperator($id);
 		self::assertSame('uncertain', $before['attemptStatus']);
 		self::assertNotNull($before['operationId']);
-		self::assertSame(['id', 'signRequestId', 'integrationId', 'revision', 'status', 'operationId', 'attemptStatus', 'artifact', 'artifactRemoved'], array_keys($before));
+		self::assertSame(['id', 'signRequestId', 'integrationId', 'revision', 'status', 'operationId', 'attemptStatus', 'artifact', 'artifactRemoved', 'artifactKept'], array_keys($before));
 		$this->enabled = false;
 		$command = new \OCA\Libresign\Command\Signing\ReconcileExternal($this->sessions, $this->artifactCleanup());
 		self::assertFalse($command->getDefinition()->hasOption('writers-stopped'));

@@ -49,12 +49,15 @@ final class ReconcileExternal extends Command {
 			);
 	}
 
-	private function unpublishedArtifact(PublicationArtifact|SignedFileUpdate|null $artifact, string $status, bool $removed): string {
+	private function unpublishedArtifact(PublicationArtifact|SignedFileUpdate|null $artifact, string $status, bool $removed, bool $kept): string {
 		if ($artifact === null || $status === SessionState::COMPLETED->value) {
 			return '-';
 		}
 		if ($removed) {
 			return 'removed';
+		}
+		if ($kept) {
+			return 'kept';
 		}
 		return $artifact instanceof SignedFileUpdate ? 'update of file ' . $artifact->nodeId : $artifact->name;
 	}
@@ -111,7 +114,7 @@ final class ReconcileExternal extends Command {
 				['Status' => $state['status']],
 				['Local operation' => $state['operationId'] ?? '-'],
 				['Attempt status' => $state['attemptStatus'] ?? '-'],
-				['Unpublished signed PDF' => $this->unpublishedArtifact($state['artifact'], $state['status'], $state['artifactRemoved'])],
+				['Unpublished signed PDF' => $this->unpublishedArtifact($state['artifact'], $state['status'], $state['artifactRemoved'], $state['artifactKept'])],
 			);
 			$abandon = $input->getOption('abandon');
 			if ($abandon === null) {

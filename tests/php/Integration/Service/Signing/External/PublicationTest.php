@@ -981,6 +981,8 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		self::assertSame($removed, $state['artifactRemoved']);
 		self::assertSame(!$removed, $this->folder->nodeExists($orphan->getName()));
 		$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $this->storedRequest()->getStatusEnum());
+		self::assertSame(0, $command->execute(['session' => (string)$session['id']]));
+		self::assertMatchesRegularExpression('/Unpublished signed PDF\s+' . ($removed ? 'removed' : 'kept') . '\s/', $command->getDisplay());
 		self::assertSame(0, $command->execute(['session' => (string)$session['id'], '--release-signer' => (string)$state['revision']]));
 		self::assertNull($this->sessions->findForSignRequest($this->request->getId(), $this->actor));
 	}
