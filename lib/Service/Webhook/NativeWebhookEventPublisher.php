@@ -83,6 +83,15 @@ class NativeWebhookEventPublisher {
 			});
 	}
 
+	/** Dispatch exactly the transition committed by the caller. */
+	public function requestCompletedFromCommittedStatus(FileEntity $request, int $previousStatus): void {
+		if ($request->getId() === null) {
+			return;
+		}
+		$this->publish('request.completed', ['fileId' => $request->getId()],
+			static fn (): ?Event => SigningRequestCompletedEvent::fromTransition($request, $previousStatus));
+	}
+
 	public function notificationOutcome(int $deliveryId): void {
 		$this->publish('notification.outcome', ['deliveryId' => $deliveryId],
 			function () use ($deliveryId): ?Event {

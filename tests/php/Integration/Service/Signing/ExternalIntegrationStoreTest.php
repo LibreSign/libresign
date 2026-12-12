@@ -13,8 +13,9 @@ use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
 use OCP\IDBConnection;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 
-/** @group DB */
+#[Group('DB')]
 final class ExternalIntegrationStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private IDBConnection $db;
 	private ExternalIntegrationStore $store;
@@ -59,8 +60,10 @@ final class ExternalIntegrationStoreTest extends \OCA\Libresign\Tests\Integratio
 		string $name,
 		array $configuration,
 		#[\SensitiveParameter] array $secrets,
+		string $scopeType = 'system',
+		string $scopeId = '',
 	): \OCA\Libresign\Service\Signing\ExternalIntegrationRecord {
-		$record = $this->store->create($driverId, $name, $configuration, $secrets);
+		$record = $this->store->create($driverId, $name, $configuration, $secrets, $scopeType, $scopeId);
 		$this->created[] = $record->id;
 		return $record;
 	}
@@ -82,6 +85,32 @@ final class ExternalIntegrationStoreTest extends \OCA\Libresign\Tests\Integratio
 		$this->assertFalse($one->enabled);
 		$this->assertFalse($two->enabled);
 		$this->assertSame($one->id, $this->store->get($one->id)->id);
+	}
+
+	public function testScopedIntegrationsArePersistedAndPaginatedWithoutCrossClientLeakage(): void {
+		$system = $this->createTracked('csc', 'Global', [], [], 'system', '');
+		// Use isolated synthetic scope IDs: another test run or pre-existing
+		// connection may already belong to a commonly named group.
+		$scopeA = 'client-a-' . $system->id;
+		$scopeB = 'client-b-' . $system->id;
+		$scopeUser = 'alice-' . $system->id;
+		$alpha = $this->createTracked('csc', 'Client A', [], [], 'group', $scopeA);
+		$beta = $this->createTracked('csc', 'Client B', [], [], 'group', $scopeB);
+		$personal = $this->createTracked('csc', 'Personal', [], [], 'user', $scopeUser);
+
+		$this->assertSame('group', $this->store->get($alpha->id)->scopeType);
+		$this->assertSame($scopeA, $this->store->get($alpha->id)->scopeId);
+		$this->assertSame(['scopeType' => 'group', 'scopeId' => $scopeA],
+			array_intersect_key($this->store->get($alpha->id)->jsonSerialize(), ['scopeType' => true, 'scopeId' => true]));
+		$this->assertSame([$alpha->id], array_column($this->store->listPage(0, 50, 'group', $scopeA)['items'], 'id'));
+		$this->assertSame([$beta->id], array_column($this->store->listPage(0, 50, 'group', $scopeB)['items'], 'id'));
+		$this->assertSame([$personal->id], array_column($this->store->listPage(0, 50, 'user', $scopeUser)['items'], 'id'));
+		$qb = $this->db->getQueryBuilder();
+		$systemInternalId = (int)$qb->select('id')->from('libresign_signing_integration')
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($system->id)))
+			->executeQuery()->fetchOne();
+		$this->assertGreaterThan(0, $systemInternalId);
+		$this->assertSame([$system->id], array_column($this->store->listPage($systemInternalId - 1, 1, 'system', '')['items'], 'id'));
 	}
 
 	public function testPersistedSecretIsEncryptedAndRedactedFromRead(): void {
