@@ -135,6 +135,27 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		}
 
 		self::assertSame(SessionState::FAILED->value, $this->sessions->get((string)$session['id'], self::ACTOR)['status']);
+		self::assertNull($this->sessions->findForSignRequest(self::SIGN_REQUEST_ID, self::ACTOR));
+	}
+
+	public function testAReceivedSignatureThatFailsValidationKeepsTheSignerForTheOperator(): void {
+		[, $otherKey] = $this->signer();
+		$provider = new SyntheticRemoteSigner($otherKey);
+		[$operation, $integration, $session] = $this->prepared();
+		$operation->sign($provider, $this->certificate, $integration, (string)$session['id'],
+			self::SIGN_REQUEST_ID, self::ACTOR, self::DOCUMENT_REVISION, $this->pdf);
+
+		try {
+			$operation->completeAndReserve((string)$session['id'], self::SIGN_REQUEST_ID, self::ACTOR,
+				self::DOCUMENT_REVISION, $this->pdf, $this->certificate->certificate->certificatePem);
+			self::fail('A signature that fails validation must not be published');
+		} catch (ExternalSigningPublicationClosedException) {
+		}
+
+		$held = $this->sessions->findForSignRequest(self::SIGN_REQUEST_ID, self::ACTOR);
+		self::assertSame(SessionState::FAILED->value, $held['status'] ?? null);
+		$this->sessions->releaseForOperator((string)$session['id'], (int)$held['revision']);
+		self::assertNull($this->sessions->findForSignRequest(self::SIGN_REQUEST_ID, self::ACTOR));
 	}
 
 	public function testAnUncertainOutcomeIsNeverSubmittedAgain(): void {

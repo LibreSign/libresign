@@ -318,16 +318,27 @@ final class SessionStore {
 
 	/** @return array<string, int|string> */
 	public function failReceivedSignature(string $id, string $actorId, int $expectedRevision): array {
-		$row = $this->load($id, $actorId);
-		if ($row['status'] !== SessionState::SIGNATURE_RECEIVED->value) {
-			throw new \DomainException('Only a received signature can fail');
-		}
+		return $this->cas($this->receivedSignature($id, $actorId), $actorId, $expectedRevision, SessionState::FAILED);
+	}
+
+	/** @return array<string, int|string> */
+	public function failReceivedSignatureOfChangedDocument(string $id, string $actorId, int $expectedRevision): array {
+		$row = $this->receivedSignature($id, $actorId);
 		$this->atomic(function () use ($row, $id, $actorId, $expectedRevision): void {
 			$this->assertRevisionAndBump($row, $expectedRevision, $actorId, SessionState::FAILED);
 			$this->releaseUnusedPreparation($id);
 			$this->audit($id, $actorId, SessionState::FAILED->value);
 		}, $this->db);
 		return $this->get($id, $actorId);
+	}
+
+	/** @return array<string, mixed> */
+	private function receivedSignature(string $id, string $actorId): array {
+		$row = $this->load($id, $actorId);
+		if ($row['status'] !== SessionState::SIGNATURE_RECEIVED->value) {
+			throw new \DomainException('Only a received signature can fail');
+		}
+		return $row;
 	}
 
 	/** @return array<string, int|string> */

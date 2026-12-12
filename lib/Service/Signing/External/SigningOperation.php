@@ -90,7 +90,7 @@ final class SigningOperation {
 		}
 		if ($metadata['documentRevision'] !== $documentRevision
 			|| !hash_equals((string)$metadata['documentSha256'], hash('sha256', $currentPdfBytes))) {
-			$this->sessions->failReceivedSignature($sessionId, $actorId, (int)$metadata['revision']);
+			$this->sessions->failReceivedSignatureOfChangedDocument($sessionId, $actorId, (int)$metadata['revision']);
 			throw new ExternalSigningPublicationClosedException('Source document changed after signing');
 		}
 		$prepared = $this->sessions->preparedForCompletion($sessionId, $actorId,
