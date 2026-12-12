@@ -78,7 +78,7 @@
     "pinia": "^4.1.0",
     "signature_pad": "^5.1.8",
     "sortablejs": "^1.15.7",
-    "vue": "^3.5.46",
+    "vue": "^3.5.47",
     "vue-advanced-cropper": "^2.8.9",
     "vue-codemirror6": "^1.8.2",
     "vue-router": "^5.6.0",
