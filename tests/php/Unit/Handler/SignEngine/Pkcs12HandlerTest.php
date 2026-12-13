@@ -10,6 +10,7 @@ namespace OCA\Libresign\Tests\Unit\Handler\SignEngine;
 
 use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
+use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
 use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Handler\FooterHandler;
 use OCA\Libresign\Handler\SignEngine\PhpNativeHandler;
@@ -133,5 +134,65 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$handler->sign();
 
 		$this->assertSame(DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED, $engine->getDocMdpLevel());
+	}
+
+	/**
+	 * @return list<bool> isLibreSignRootCA of each certificate of the chain
+	 */
+	private function chainTrust(bool $libreSignFile, array $externalFingerprints, string $leaf, string $ca): array {
+		$engine = $this->createMock(IEngineHandler::class);
+		$engine->method('parseCertificate')->willReturnCallback(static fn (string $pem): array => openssl_x509_parse($pem));
+		$factory = $this->createMock(CertificateEngineFactory::class);
+		$factory->method('getEngine')->willReturn($engine);
+		$handler = new Pkcs12Handler(
+			$this->folderService,
+			$this->createMock(IAppConfig::class),
+			$factory,
+			$this->createMock(IL10N::class),
+			$this->createMock(FooterHandler::class),
+			$this->createMock(LoggerInterface::class),
+			$this->createMock(CaIdentifierService::class),
+			$this->createMock(DocMdpHandler::class),
+			$this->createMock(CrlService::class),
+			$this->createMock(PdfSignatureValidationService::class),
+		);
+		$handler->setIsLibreSignFile($libreSignFile);
+		$handler->setExternalCertificateFingerprints($externalFingerprints);
+
+		$method = new \ReflectionMethod($handler, 'extractCertificateChain');
+		$chain = $method->invoke($handler, [$leaf, $ca]);
+		return array_values(array_map(static fn (array $cert): bool => $cert['isLibreSignRootCA'], $chain));
+	}
+
+	/**
+	 * @return array{0: string, 1: string} leaf and CA certificates in PEM
+	 */
+	private static function certificates(): array {
+		$caKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+		$caCert = openssl_csr_sign(openssl_csr_new(['commonName' => 'Other CA'], $caKey, ['digest_alg' => 'sha256']), null, $caKey, 1, ['digest_alg' => 'sha256'], 1);
+		$leafKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+		$leafCert = openssl_csr_sign(openssl_csr_new(['commonName' => 'Seal'], $leafKey, ['digest_alg' => 'sha256']), $caCert, $caKey, 1, ['digest_alg' => 'sha256'], 2);
+		openssl_x509_export($leafCert, $leaf);
+		openssl_x509_export($caCert, $ca);
+		return [$leaf, $ca];
+	}
+
+	public function testEveryChainOfALibreSignFileIsMarkedAsLibreSign(): void {
+		[$leaf, $ca] = self::certificates();
+
+		$this->assertSame([true, true], $this->chainTrust(true, [], $leaf, $ca));
+	}
+
+	public function testAnExternalSealCertificateIsNotMarkedAsLibreSignInALibreSignFile(): void {
+		[$leaf, $ca] = self::certificates();
+		$fingerprint = (string)openssl_x509_fingerprint($leaf, 'sha256');
+
+		$this->assertSame([false, false], $this->chainTrust(true, [strtoupper($fingerprint)], $leaf, $ca));
+	}
+
+	public function testOtherChainsOfALibreSignFileKeepTheirTrustWhenASealIsListed(): void {
+		[$leaf, $ca] = self::certificates();
+
+		$this->assertSame([true, true], $this->chainTrust(true, [str_repeat('a', 64)], $leaf, $ca));
 	}
 }
