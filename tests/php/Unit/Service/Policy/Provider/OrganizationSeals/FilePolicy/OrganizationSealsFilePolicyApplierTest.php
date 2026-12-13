@@ -21,6 +21,7 @@ use OCA\Libresign\Service\Policy\Provider\OrganizationSeals\FilePolicy\Organizat
 use OCA\Libresign\Service\Policy\Provider\OrganizationSeals\OrganizationSealsPolicy;
 use OCA\Libresign\Tests\Unit\TestCase;
 use OCP\IL10N;
+use OCP\IUser;
 use PHPUnit\Framework\MockObject\MockObject;
 
 final class OrganizationSealsFilePolicyApplierTest extends TestCase {
@@ -38,6 +39,13 @@ final class OrganizationSealsFilePolicyApplierTest extends TestCase {
 		$this->l10n->method('t')->willReturnArgument(0);
 		$this->sealStore = $this->createMock(OrganizationSealStore::class);
 		$this->sealStore->method('exists')->willReturnCallback(static fn (string $id): bool => in_array($id, ['first', 'second'], true));
+		$this->sealStore->method('canUse')->willReturnCallback(static fn (string $id, ?string $userId): bool => $userId === 'john');
+	}
+
+	private function user(string $uid): IUser&MockObject {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn($uid);
+		return $user;
 	}
 
 	private function getApplier(): OrganizationSealsFilePolicyApplier {
@@ -63,10 +71,10 @@ final class OrganizationSealsFilePolicyApplierTest extends TestCase {
 		$file = new FileEntity();
 		$this->policyService->expects($this->once())
 			->method('resolveForUser')
-			->with(OrganizationSealsPolicy::KEY, null, [OrganizationSealsPolicy::KEY => '["second","first"]'])
+			->with(OrganizationSealsPolicy::KEY, $this->isInstanceOf(IUser::class), [OrganizationSealsPolicy::KEY => '["second","first"]'])
 			->willReturn($this->resolvedPolicy('["second","first"]', 'request'));
 
-		$this->getApplier()->apply($file, ['policyOverrides' => [OrganizationSealsPolicy::KEY => ['second', 'first']]]);
+		$this->getApplier()->apply($file, ['userManager' => $this->user('john'), 'policyOverrides' => [OrganizationSealsPolicy::KEY => ['second', 'first']]]);
 
 		$this->assertSame([
 			'effectiveValue' => '["second","first"]',
@@ -88,14 +96,41 @@ final class OrganizationSealsFilePolicyApplierTest extends TestCase {
 
 		$this->expectException(LibresignException::class);
 		$this->expectExceptionMessage('Unknown organization seal.');
-		$this->getApplier()->apply(new FileEntity(), ['policyOverrides' => [OrganizationSealsPolicy::KEY => ['first', 'unknown']]]);
+		$this->getApplier()->apply(new FileEntity(), ['userManager' => $this->user('john'), 'policyOverrides' => [OrganizationSealsPolicy::KEY => ['first', 'unknown']]]);
 	}
 
 	public function testApplyRejectsAChoiceTheAdministratorDidNotAllow(): void {
 		$this->policyService->method('resolveForUser')->willReturn($this->resolvedPolicy('[]', 'system', false));
 
 		$this->expectException(LibresignException::class);
+		$this->getApplier()->apply(new FileEntity(), ['userManager' => $this->user('john'), 'policyOverrides' => [OrganizationSealsPolicy::KEY => ['first']]]);
+	}
+
+	public function testApplyRejectsASealTheRequesterMayNotUse(): void {
+		$this->policyService->expects($this->never())->method('resolveForUser');
+
+		try {
+			$this->getApplier()->apply(new FileEntity(), ['userManager' => $this->user('mallory'), 'policyOverrides' => [OrganizationSealsPolicy::KEY => ['first']]]);
+			$this->fail('The seal must be refused');
+		} catch (LibresignException $e) {
+			$this->assertSame('You are not allowed to use this organization seal.', $e->getMessage());
+			$this->assertSame(403, $e->getCode());
+		}
+	}
+
+	public function testApplyRejectsASealWithoutAKnownRequester(): void {
+		$this->expectException(LibresignException::class);
 		$this->getApplier()->apply(new FileEntity(), ['policyOverrides' => [OrganizationSealsPolicy::KEY => ['first']]]);
+	}
+
+	public function testSyncRejectsASealTheOwnerMayNotUse(): void {
+		$file = new FileEntity();
+		$file->setUserId('mallory');
+		$file->setStatus(FileStatus::DRAFT->value);
+		$this->policyService->expects($this->never())->method('resolveForUserId');
+
+		$this->expectException(LibresignException::class);
+		$this->getApplier()->sync($file, ['policyOverrides' => [OrganizationSealsPolicy::KEY => ['first']]]);
 	}
 
 	public function testSyncCannotChangeTheSealsOfASentRequest(): void {

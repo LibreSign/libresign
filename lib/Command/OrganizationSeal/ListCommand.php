@@ -30,7 +30,17 @@ class ListCommand extends Base {
 
 	#[\Override]
 	protected function execute(InputInterface $input, OutputInterface $output): int {
-		$this->writeTableInOutputFormat($input, $output, $this->sealStore->list());
+		$this->writeTableInOutputFormat($input, $output, array_map(
+			static fn (array $seal): array => [
+				'id' => $seal['id'],
+				'label' => $seal['label'],
+				'subject' => $seal['subject'],
+				'validTo' => $seal['validTo'],
+				'groups' => implode(', ', $seal['groups']),
+				'users' => implode(', ', $seal['users']),
+			],
+			$this->sealStore->list(),
+		));
 		return self::SUCCESS;
 	}
 }

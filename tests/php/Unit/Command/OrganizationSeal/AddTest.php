@@ -37,8 +37,8 @@ final class AddTest extends TestCase {
 		putenv(Add::PASSWORD_ENV . '=env secret');
 		$this->sealStore->expects($this->once())
 			->method('add')
-			->with('Main seal', 'pfx content', 'env secret')
-			->willReturn(['id' => 'abc', 'label' => 'Main seal', 'subject' => 'Example Seal', 'validTo' => '2030-01-01T00:00:00+00:00']);
+			->with('Main seal', 'pfx content', 'env secret', [], [])
+			->willReturn(['id' => 'abc', 'label' => 'Main seal', 'subject' => 'Example Seal', 'validTo' => '2030-01-01T00:00:00+00:00', 'fingerprint' => '', 'groups' => [], 'users' => []]);
 
 		$tester = new CommandTester(new Add($this->sealStore));
 		$status = $tester->execute(['label' => 'Main seal', 'pfx' => $this->pfxPath, '--password-from-env' => true]);
@@ -48,11 +48,24 @@ final class AddTest extends TestCase {
 		$this->assertStringNotContainsString('env secret', $tester->getDisplay());
 	}
 
+	public function testPassesTheGroupsAndUsersThatMayUseTheSeal(): void {
+		putenv(Add::PASSWORD_ENV . '=env secret');
+		$this->sealStore->expects($this->once())
+			->method('add')
+			->with('Main seal', 'pfx content', 'env secret', ['finance', 'legal'], ['alice'])
+			->willReturn(['id' => 'abc', 'label' => 'Main seal', 'subject' => '', 'validTo' => '', 'fingerprint' => '', 'groups' => ['finance', 'legal'], 'users' => ['alice']]);
+
+		$tester = new CommandTester(new Add($this->sealStore));
+		$status = $tester->execute(['label' => 'Main seal', 'pfx' => $this->pfxPath, '--password-from-env' => true, '--group' => ['finance', 'legal'], '--user' => ['alice']]);
+
+		$this->assertSame(Command::SUCCESS, $status);
+	}
+
 	public function testAsksForThePasswordWhenInteractive(): void {
 		$this->sealStore->expects($this->once())
 			->method('add')
-			->with('Main seal', 'pfx content', 'typed secret')
-			->willReturn(['id' => 'abc', 'label' => 'Main seal', 'subject' => '', 'validTo' => '']);
+			->with('Main seal', 'pfx content', 'typed secret', [], [])
+			->willReturn(['id' => 'abc', 'label' => 'Main seal', 'subject' => '', 'validTo' => '', 'fingerprint' => '', 'groups' => [], 'users' => []]);
 
 		$tester = new CommandTester(new Add($this->sealStore));
 		$tester->setInputs(['typed secret']);

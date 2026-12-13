@@ -13,22 +13,30 @@ use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\OrganizationSeal\OrganizationSealStore;
 use OCA\Libresign\Tests\Unit\TestCase;
 use OCP\IAppConfig;
+use OCP\IGroupManager;
+use OCP\IUser;
+use OCP\IUserManager;
 use OCP\Security\ISecureRandom;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\MockObject;
 
 final class OrganizationSealStoreTest extends TestCase {
 	private IAppConfig $appConfig;
+	private IGroupManager&MockObject $groupManager;
+	private IUserManager&MockObject $userManager;
 	private int $idCounter = 0;
 
 	public function setUp(): void {
 		parent::setUp();
 		$this->appConfig = $this->getMockAppConfigWithReset();
+		$this->groupManager = $this->createMock(IGroupManager::class);
+		$this->userManager = $this->createMock(IUserManager::class);
 	}
 
 	private function getStore(?IAppConfig $appConfig = null): OrganizationSealStore {
 		$secureRandom = $this->createMock(ISecureRandom::class);
 		$secureRandom->method('generate')->willReturnCallback(fn (): string => 'seal' . ++$this->idCounter);
-		return new OrganizationSealStore($appConfig ?? $this->appConfig, $secureRandom);
+		return new OrganizationSealStore($appConfig ?? $this->appConfig, $secureRandom, $this->groupManager, $this->userManager);
 	}
 
 	public function testAddListsTheSealWithoutItsCredentials(): void {
@@ -41,6 +49,9 @@ final class OrganizationSealStoreTest extends TestCase {
 		$this->assertSame('Main seal', $seal['label']);
 		$this->assertSame('Example Seal', $seal['subject']);
 		$this->assertNotSame('', $seal['validTo']);
+		$this->assertSame(64, strlen($seal['fingerprint']));
+		$this->assertSame([], $seal['groups']);
+		$this->assertSame([], $seal['users']);
 		$this->assertSame([$seal], $store->list());
 		$index = $this->appConfig->getValueString(Application::APP_ID, OrganizationSealStore::INDEX_APP_CONFIG_KEY);
 		$this->assertStringNotContainsString('secret', $index);
@@ -77,6 +88,73 @@ final class OrganizationSealStoreTest extends TestCase {
 		$this->assertSame(['lazy' => true, 'sensitive' => false], $writes[OrganizationSealStore::INDEX_APP_CONFIG_KEY]);
 	}
 
+	private function userNamed(string $uid, bool $enabled = true): IUser&MockObject {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn($uid);
+		$user->method('isEnabled')->willReturn($enabled);
+		return $user;
+	}
+
+	public function testASealWithoutAccessListsIsOnlyForAdministrators(): void {
+		$store = $this->getStore();
+		$seal = $store->add('Main seal', self::generatePkcs12('Example Seal', 'secret')['pfx'], 'secret');
+		$this->userManager->method('get')->willReturnCallback(fn (string $uid): IUser => $this->userNamed($uid));
+		$this->groupManager->method('isAdmin')->willReturnCallback(static fn (string $uid): bool => $uid === 'admin');
+		$this->groupManager->method('isInGroup')->willReturn(false);
+
+		$this->assertTrue($store->canUse($seal['id'], 'admin'));
+		$this->assertFalse($store->canUse($seal['id'], 'alice'));
+	}
+
+	public function testASealCanBeUsedByTheListedUsersAndGroupMembers(): void {
+		$this->groupManager->method('groupExists')->willReturn(true);
+		$this->userManager->method('userExists')->willReturn(true);
+		$store = $this->getStore();
+		$seal = $store->add('Main seal', self::generatePkcs12('Example Seal', 'secret')['pfx'], 'secret', ['finance'], ['alice']);
+		$this->userManager->method('get')->willReturnCallback(fn (string $uid): IUser => $this->userNamed($uid));
+		$this->groupManager->method('isAdmin')->willReturn(false);
+		$this->groupManager->method('isInGroup')->willReturnCallback(static fn (string $uid, string $gid): bool => $uid === 'bob' && $gid === 'finance');
+
+		$this->assertSame(['finance'], $seal['groups']);
+		$this->assertSame(['alice'], $seal['users']);
+		$this->assertTrue($store->canUse($seal['id'], 'alice'));
+		$this->assertTrue($store->canUse($seal['id'], 'bob'));
+		$this->assertFalse($store->canUse($seal['id'], 'carol'));
+	}
+
+	public function testNobodyCanUseAnUnknownSealOrWithoutAUser(): void {
+		$store = $this->getStore();
+		$seal = $store->add('Main seal', self::generatePkcs12('Example Seal', 'secret')['pfx'], 'secret');
+		$this->userManager->method('get')->willReturn($this->userNamed('admin'));
+		$this->groupManager->method('isAdmin')->willReturn(true);
+
+		$this->assertFalse($store->canUse('unknown', 'admin'));
+		$this->assertFalse($store->canUse($seal['id'], null));
+		$this->assertFalse($store->canUse($seal['id'], ''));
+	}
+
+	public function testADisabledOrDeletedUserCannotUseASeal(): void {
+		$store = $this->getStore();
+		$seal = $store->add('Main seal', self::generatePkcs12('Example Seal', 'secret')['pfx'], 'secret');
+		$this->userManager->method('get')->willReturnCallback(fn (string $uid): ?IUser => $uid === 'gone' ? null : $this->userNamed($uid, false));
+		$this->groupManager->method('isAdmin')->willReturn(true);
+
+		$this->assertFalse($store->canUse($seal['id'], 'gone'));
+		$this->assertFalse($store->canUse($seal['id'], 'disabled'));
+	}
+
+	public function testAddRejectsAnUnknownGroupOrUser(): void {
+		$this->groupManager->method('groupExists')->willReturn(false);
+		$store = $this->getStore();
+
+		try {
+			$store->add('Main seal', self::generatePkcs12('Example Seal', 'secret')['pfx'], 'secret', ['nope']);
+			$this->fail('The seal must be refused');
+		} catch (LibresignException) {
+		}
+		$this->assertSame([], $store->list());
+	}
+
 	public function testDeleteRemovesTheSealAndItsCredentials(): void {
 		$store = $this->getStore();
 		$first = $store->add('First', self::generatePkcs12('First Seal', 'one')['pfx'], 'one');
@@ -99,8 +177,14 @@ final class OrganizationSealStoreTest extends TestCase {
 	}
 
 	#[DataProvider('providerUnusableCertificate')]
-	public function testAddRejectsAnUnusableCertificate(string $label, string $pfx, string $password): void {
+	public function testAddRejectsAnUnusableCertificate(string $label, string $kind, string $password): void {
 		$store = $this->getStore();
+		$pfx = match ($kind) {
+			'valid' => self::generatePkcs12('Example Seal', 'secret')['pfx'],
+			'expired' => self::generatePkcs12('Expired Seal', 'secret', 0)['pfx'],
+			'garbage' => 'not a certificate',
+			default => '',
+		};
 
 		try {
 			$store->add($label, $pfx, $password);
@@ -112,15 +196,13 @@ final class OrganizationSealStoreTest extends TestCase {
 	}
 
 	public static function providerUnusableCertificate(): array {
-		$valid = self::generatePkcs12('Example Seal', 'secret');
-		$expired = self::generatePkcs12('Expired Seal', 'secret', -1);
 		return [
-			'empty label' => [' ', $valid['pfx'], 'secret'],
-			'label too long' => [str_repeat('a', OrganizationSealStore::MAX_LABEL_LENGTH + 1), $valid['pfx'], 'secret'],
-			'wrong password' => ['Main seal', $valid['pfx'], 'wrong'],
-			'not a PKCS#12 file' => ['Main seal', 'not a certificate', 'secret'],
-			'empty file' => ['Main seal', '', 'secret'],
-			'expired certificate' => ['Main seal', $expired['pfx'], 'secret'],
+			'empty label' => [' ', 'valid', 'secret'],
+			'label too long' => [str_repeat('a', OrganizationSealStore::MAX_LABEL_LENGTH + 1), 'valid', 'secret'],
+			'wrong password' => ['Main seal', 'valid', 'wrong'],
+			'not a PKCS#12 file' => ['Main seal', 'garbage', 'secret'],
+			'empty file' => ['Main seal', 'empty', 'secret'],
+			'expired certificate' => ['Main seal', 'expired', 'secret'],
 		];
 	}
 
@@ -130,10 +212,22 @@ final class OrganizationSealStoreTest extends TestCase {
 	 * @return array{pfx: string}
 	 */
 	public static function generatePkcs12(string $commonName, string $password, int $days = 1): array {
-		$key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
-		$csr = openssl_csr_new(['commonName' => $commonName], $key, ['digest_alg' => 'sha256']);
-		$certificate = openssl_csr_sign($csr, null, $key, $days, ['digest_alg' => 'sha256'], random_int(1, 0x7fffffff));
-		openssl_pkcs12_export($certificate, $pfx, $key, $password);
+		$options = ['digest_alg' => 'sha256', 'private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048];
+		$key = openssl_pkey_new($options);
+		if ($key === false) {
+			throw new \RuntimeException('openssl_pkey_new failed: ' . openssl_error_string());
+		}
+		$csr = openssl_csr_new(['commonName' => $commonName], $key, $options);
+		if ($csr === false) {
+			throw new \RuntimeException('openssl_csr_new failed: ' . openssl_error_string());
+		}
+		$certificate = openssl_csr_sign($csr, null, $key, $days, $options, random_int(1, 0x7fffffff));
+		if ($certificate === false) {
+			throw new \RuntimeException('openssl_csr_sign failed: ' . openssl_error_string());
+		}
+		if (!openssl_pkcs12_export($certificate, $pfx, $key, $password)) {
+			throw new \RuntimeException('openssl_pkcs12_export failed: ' . openssl_error_string());
+		}
 		return ['pfx' => $pfx];
 	}
 }

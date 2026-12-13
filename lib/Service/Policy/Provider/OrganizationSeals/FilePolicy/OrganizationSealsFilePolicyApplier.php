@@ -26,7 +26,7 @@ class OrganizationSealsFilePolicyApplier extends AbstractFilePolicyApplier {
 	public function apply(FileEntity $file, array $data): void {
 		$user = ($data['userManager'] ?? null) instanceof IUser ? $data['userManager'] : null;
 		$requestOverrides = $this->getOverrides($data);
-		$this->assertSealsExist($requestOverrides);
+		$this->assertSealsUsable($requestOverrides, $user?->getUID());
 		$activeContext = $this->extractActiveContext($data);
 		$resolvedPolicy = $activeContext === null
 			? $this->policyService->resolveForUser(OrganizationSealsPolicy::KEY, $user, $requestOverrides)
@@ -51,7 +51,7 @@ class OrganizationSealsFilePolicyApplier extends AbstractFilePolicyApplier {
 			return;
 		}
 
-		$this->assertSealsExist($requestOverrides);
+		$this->assertSealsUsable($requestOverrides, $file->getUserId());
 		$activeContext = $this->extractActiveContext($data);
 		$resolvedPolicy = $activeContext === null
 			? $this->policyService->resolveForUserId(OrganizationSealsPolicy::KEY, $file->getUserId(), $requestOverrides)
@@ -84,7 +84,7 @@ class OrganizationSealsFilePolicyApplier extends AbstractFilePolicyApplier {
 	}
 
 	/** @param array<string, string> $requestOverrides */
-	private function assertSealsExist(array $requestOverrides): void {
+	private function assertSealsUsable(array $requestOverrides, ?string $userId): void {
 		if ($requestOverrides === []) {
 			return;
 		}
@@ -96,6 +96,13 @@ class OrganizationSealsFilePolicyApplier extends AbstractFilePolicyApplier {
 					// TRANSLATORS Error shown when a signature request asks for an organization seal that the administrator has not configured.
 					$this->l10n?->t('Unknown organization seal.') ?? 'Unknown organization seal.',
 					Http::STATUS_UNPROCESSABLE_ENTITY,
+				);
+			}
+			if (!$sealStore->canUse($id, $userId)) {
+				throw new LibresignException(
+					// TRANSLATORS Error shown when a user asks for an organization seal that they are not allowed to use.
+					$this->l10n?->t('You are not allowed to use this organization seal.') ?? 'You are not allowed to use this organization seal.',
+					Http::STATUS_FORBIDDEN,
 				);
 			}
 		}

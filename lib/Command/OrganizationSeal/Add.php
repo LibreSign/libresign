@@ -34,6 +34,8 @@ class Add extends Command {
 			->setDescription('Add an organization seal certificate (PKCS#12) applied after the last signature when a request asks for it')
 			->addArgument('label', InputArgument::REQUIRED, 'Label shown to requesters')
 			->addArgument('pfx', InputArgument::REQUIRED, 'Path to the PKCS#12 (.p12/.pfx) file')
+			->addOption('group', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Group whose members may use the seal (repeatable). Instance administrators can always use it')
+			->addOption('user', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'User who may use the seal (repeatable)')
 			->addOption('password-from-env', null, InputOption::VALUE_NONE, 'Read the certificate password from the ' . self::PASSWORD_ENV . ' environment variable instead of asking for it');
 	}
 
@@ -53,7 +55,13 @@ class Add extends Command {
 		}
 
 		try {
-			$seal = $this->sealStore->add((string)$input->getArgument('label'), $pfx, $password);
+			$seal = $this->sealStore->add(
+				(string)$input->getArgument('label'),
+				$pfx,
+				$password,
+				array_map('strval', (array)$input->getOption('group')),
+				array_map('strval', (array)$input->getOption('user')),
+			);
 		} catch (LibresignException $e) {
 			$output->writeln('<error>' . $e->getMessage() . '</error>');
 			return self::FAILURE;
