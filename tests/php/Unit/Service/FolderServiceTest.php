@@ -550,3 +550,73 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service->getOrCreateFolderByAbsolutePath('/NotEmpty');
 	}
 }
+
+/**
+ * In-memory stream whose total size is capped. A write that does not fit is
+ * accepted only up to the cap, like a quota-limited storage stream.
+ */
+final class ShortWriteStream {
+	public static string $data = '';
+	public static int $limit = 0;
+	/** @var resource|null */
+	public $context;
+	private int $position = 0;
+
+	public function stream_open(string $path, string $mode, int $options, ?string &$opened): bool {
+		$this->position = 0;
+		return true;
+	}
+
+	public function stream_read(int $count): string|false {
+		$chunk = substr(self::$data, $this->position, $count);
+		$this->position += strlen($chunk);
+		return $chunk;
+	}
+
+	public function stream_write(string $data): int {
+		$room = max(0, self::$limit - $this->position);
+		$data = substr($data, 0, $room);
+		self::$data = str_pad(substr(self::$data, 0, $this->position), $this->position, "\0")
+			. $data . substr(self::$data, $this->position + strlen($data));
+		$this->position += strlen($data);
+		return strlen($data);
+	}
+
+	public function stream_eof(): bool {
+		return $this->position >= strlen(self::$data);
+	}
+
+	public function stream_tell(): int {
+		return $this->position;
+	}
+
+	public function stream_seek(int $offset, int $whence): bool {
+		$base = match ($whence) {
+			SEEK_SET => 0,
+			SEEK_CUR => $this->position,
+			default => strlen(self::$data),
+		};
+		if ($base + $offset < 0) {
+			return false;
+		}
+		$this->position = $base + $offset;
+		return true;
+	}
+
+	public function stream_truncate(int $size): bool {
+		self::$data = substr(str_pad(self::$data, $size, "\0"), 0, $size);
+		return true;
+	}
+
+	public function stream_flush(): bool {
+		return true;
+	}
+
+	public function stream_stat(): array|false {
+		return ['size' => strlen(self::$data)];
+	}
+
+	public function stream_set_option(int $option, int $arg1, ?int $arg2): bool {
+		return false;
+	}
+}
