@@ -10,8 +10,12 @@ namespace OCA\Libresign\Tests\Integration\Db;
 
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Db\IdentifyMethod;
+use OCA\Libresign\Db\IdentifyMethodMapper;
+use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Enum\SignRequestStatus;
 use OCP\IUser;
 use OCP\Server;
 
@@ -21,23 +25,34 @@ use OCP\Server;
 final class SignRequestMapperTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private FileMapper $fileMapper;
 	private SignRequestMapper $signRequestMapper;
+	private IdentifyMethodMapper $identifyMethodMapper;
 	private IUser $user;
 	private string $userId;
 
 	/** @var list<File> */
 	private array $insertedFiles = [];
 
+	/** @var list<SignRequest> */
+	private array $insertedSignRequests = [];
+
 	public function setUp(): void {
 		parent::setUp();
 		$this->fileMapper = Server::get(FileMapper::class);
 		$this->signRequestMapper = Server::get(SignRequestMapper::class);
+		$this->identifyMethodMapper = Server::get(IdentifyMethodMapper::class);
 
 		$this->userId = 'search-pagination-' . uniqid();
 		$this->user = $this->createMock(IUser::class);
 		$this->user->method('getUID')->willReturn($this->userId);
+		$this->user->method('getEMailAddress')->willReturn($this->userId . '@example.com');
 	}
 
 	public function tearDown(): void {
+		foreach ($this->insertedSignRequests as $signRequest) {
+			$this->identifyMethodMapper->deleteBySignRequestId($signRequest->getId());
+			$this->signRequestMapper->delete($signRequest);
+		}
+		$this->insertedSignRequests = [];
 		foreach ($this->insertedFiles as $file) {
 			$this->fileMapper->delete($file);
 		}
@@ -105,6 +120,47 @@ final class SignRequestMapperTest extends \OCA\Libresign\Tests\Integration\TestC
 	}
 
 	/**
+	 * A document with two signers and three identification methods per
+	 * signer joins to six rows, but pagination must count it once, so
+	 * no nonexistent additional pages are advertised.
+	 */
+	public function testPaginationTotalCountsEachDocumentOnce(): void {
+		$file = $this->insertFile('count-target', new \DateTime('2026-01-01 10:00:00', new \DateTimeZone('UTC')));
+		$this->insertSignersWithIdentifyMethods($file, 2, 3);
+
+		$result = $this->signRequestMapper->getFilesAssociatedFilesWithMe($this->user, [], 1, 10);
+
+		$this->assertSame([$file->getId()], $this->ids($result['data']));
+		$this->assertSame(1, $result['pagination']->count());
+		$this->assertSame(1, $result['pagination']->getNbResults());
+		$this->assertSame(1, $result['pagination']->getNbPages());
+		$this->assertSame(1, $result['pagination']->getPagination(1, 10)['total']);
+	}
+
+	/**
+	 * The count query must apply the same filters as the list query:
+	 * a filtered-out document with several signers must not inflate
+	 * the total of the documents that do match.
+	 */
+	public function testPaginationTotalUsesSameFiltersAsList(): void {
+		$now = new \DateTime('2026-01-01 10:00:00', new \DateTimeZone('UTC'));
+		$target = $this->insertFile('count-target', $now);
+		$this->insertSignersWithIdentifyMethods($target, 2, 3);
+		$other = $this->insertFile('count-other', $now);
+		$this->insertSignersWithIdentifyMethods($other, 2, 3);
+
+		$result = $this->signRequestMapper->getFilesAssociatedFilesWithMe(
+			$this->user,
+			['fileName' => 'count-target'],
+			1,
+			10
+		);
+
+		$this->assertSame([$target->getId()], $this->ids($result['data']));
+		$this->assertSame(1, $result['pagination']->getPagination(1, 10)['total']);
+	}
+
+	/**
 	 * Inserts 3 recent files and 4 older ones. Inside each group all files
 	 * share the exact same creation time.
 	 *
@@ -140,6 +196,29 @@ final class SignRequestMapperTest extends \OCA\Libresign\Tests\Integration\TestC
 		$inserted = $this->fileMapper->insert($file);
 		$this->insertedFiles[] = $inserted;
 		return $inserted;
+	}
+
+	private function insertSignersWithIdentifyMethods(File $file, int $signerCount, int $methodCountPerSigner): void {
+		$keys = ['account', 'email', 'signal'];
+		for ($s = 0; $s < $signerCount; $s++) {
+			$signRequest = new SignRequest();
+			$signRequest->setUuid(uniqid('', true) . '-signer-' . $s . '-' . $file->getId());
+			$signRequest->setFileId($file->getId());
+			$signRequest->setStatusEnum(SignRequestStatus::ABLE_TO_SIGN);
+			$signRequest->setCreatedAt(new \DateTime('2026-01-01 10:00:00', new \DateTimeZone('UTC')));
+			$signRequest->setDisplayName('Signer ' . ($s + 1));
+			$inserted = $this->signRequestMapper->insert($signRequest);
+			$this->insertedSignRequests[] = $inserted;
+
+			for ($m = 0; $m < $methodCountPerSigner; $m++) {
+				$method = new IdentifyMethod();
+				$method->setSignRequestId($inserted->getId());
+				$method->setIdentifierKey($keys[$m]);
+				$method->setIdentifierValue('signer' . $s . '-' . $keys[$m] . '@example.com');
+				$method->setMandatory(1);
+				$this->identifyMethodMapper->insert($method);
+			}
+		}
 	}
 
 	/**
