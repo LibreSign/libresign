@@ -104,9 +104,8 @@ class FolderService {
 			if (fwrite($stream, $output) !== strlen($output)
 				|| ($length < $inputLength && !ftruncate($stream, $length))
 				|| !fflush($stream)) {
-				if ($offset === $inputLength && !$file->isEncrypted()) {
-					ftruncate($stream, $inputLength);
-					fflush($stream);
+				if (!$file->isEncrypted() && !$this->restoreRevision($stream, $input)) {
+					throw new \RuntimeException('Unable to write prepared PDF revision and unable to restore the previous revision; manual recovery is required');
 				}
 				throw new \RuntimeException('Unable to write prepared PDF revision');
 			}
@@ -118,6 +117,23 @@ class FolderService {
 				$file->getStorage()->getUpdater()->update($file->getInternalPath());
 			}
 		}
+	}
+
+	/**
+	 * Put the verified input bytes back after a failed or short write, so the
+	 * published PDF still matches the hash the caller registered.
+	 *
+	 * @param resource $stream
+	 */
+	private function restoreRevision($stream, string $input): bool {
+		$length = strlen($input);
+		if (fseek($stream, 0) !== 0) {
+			return false;
+		}
+		// Rewriting the whole input also repairs a partially replaced revision.
+		return fwrite($stream, $input) === $length
+			&& ftruncate($stream, $length)
+			&& fflush($stream);
 	}
 
 	public function readPreparedSignature(int $requestId): string {

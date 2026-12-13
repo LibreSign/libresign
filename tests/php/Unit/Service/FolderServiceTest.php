@@ -797,6 +797,40 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 
+	#[DataProvider('provideShortWriteRevisions')]
+	public function testShortWriteRestoresThePublishedPdf(string $original, string $output): void {
+		$file = $this->createMock(\OCP\Files\File::class);
+		$file->method('isEncrypted')->willReturn(false);
+		$storage = $this->createMock(\OCP\Files\Storage\IStorage::class);
+		$updater = $this->createMock(\OCP\Files\Cache\IUpdater::class);
+		$storage->method('getUpdater')->willReturn($updater);
+		$storage->method('free_space')->willReturn(1024 * 1024);
+		$file->method('getStorage')->willReturn($storage);
+		$file->method('getInternalPath')->willReturn('files/document.pdf');
+		// The storage accepts only part of the new bytes, then reports a short write.
+		ShortWriteStream::$data = $original;
+		ShortWriteStream::$limit = strlen($original) + 4;
+		if (!in_array('shortwrite', stream_get_wrappers(), true)) {
+			stream_wrapper_register('shortwrite', ShortWriteStream::class);
+		}
+		$file->expects($this->once())->method('fopen')->with('r+')
+			->willReturn(fopen('shortwrite://pdf', 'r+b'));
+		try {
+			$this->getInstance()->replacePreparedSignature($file, $output, hash('sha256', $original));
+			$this->fail('The short write must be reported');
+		} catch (\RuntimeException $e) {
+			$this->assertSame('Unable to write prepared PDF revision', $e->getMessage());
+		}
+		$this->assertSame($original, ShortWriteStream::$data);
+	}
+
+	public static function provideShortWriteRevisions(): array {
+		return [
+			'append incremental signature' => ['original', 'original|signed signature'],
+			'replace with longer revision' => ['original', 'replacement PDF content'],
+		];
+	}
+
 	public function testQuotaFailureNeverOpensThePublishedPdfForWriting(): void {
 		$file = $this->createMock(\OCP\Files\File::class);
 		$storage = $this->createMock(\OCP\Files\Storage\IStorage::class);
@@ -808,4 +842,74 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->getInstance()->replacePreparedSignature($file, 'original|signed', hash('sha256', 'original'));
 	}
 
+}
+
+/**
+ * In-memory stream whose total size is capped. A write that does not fit is
+ * accepted only up to the cap, like a quota-limited storage stream.
+ */
+final class ShortWriteStream {
+	public static string $data = '';
+	public static int $limit = 0;
+	/** @var resource|null */
+	public $context;
+	private int $position = 0;
+
+	public function stream_open(string $path, string $mode, int $options, ?string &$opened): bool {
+		$this->position = 0;
+		return true;
+	}
+
+	public function stream_read(int $count): string|false {
+		$chunk = substr(self::$data, $this->position, $count);
+		$this->position += strlen($chunk);
+		return $chunk;
+	}
+
+	public function stream_write(string $data): int {
+		$room = max(0, self::$limit - $this->position);
+		$data = substr($data, 0, $room);
+		self::$data = str_pad(substr(self::$data, 0, $this->position), $this->position, "\0")
+			. $data . substr(self::$data, $this->position + strlen($data));
+		$this->position += strlen($data);
+		return strlen($data);
+	}
+
+	public function stream_eof(): bool {
+		return $this->position >= strlen(self::$data);
+	}
+
+	public function stream_tell(): int {
+		return $this->position;
+	}
+
+	public function stream_seek(int $offset, int $whence): bool {
+		$base = match ($whence) {
+			SEEK_SET => 0,
+			SEEK_CUR => $this->position,
+			default => strlen(self::$data),
+		};
+		if ($base + $offset < 0) {
+			return false;
+		}
+		$this->position = $base + $offset;
+		return true;
+	}
+
+	public function stream_truncate(int $size): bool {
+		self::$data = substr(str_pad(self::$data, $size, "\0"), 0, $size);
+		return true;
+	}
+
+	public function stream_flush(): bool {
+		return true;
+	}
+
+	public function stream_stat(): array|false {
+		return ['size' => strlen(self::$data)];
+	}
+
+	public function stream_set_option(int $option, int $arg1, ?int $arg2): bool {
+		return false;
+	}
 }
