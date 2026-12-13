@@ -40,6 +40,7 @@ final class OrganizationSealServiceTest extends TestCase {
 		$this->timeFactory = $this->createMock(ITimeFactory::class);
 		$this->timeFactory->method('getDateTime')->willReturn(new \DateTime('2026-01-01T00:00:00Z'));
 		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->sealStore->method('canUse')->willReturn(true);
 	}
 
 	private function getService(): OrganizationSealService&MockObject {
@@ -190,5 +191,93 @@ final class OrganizationSealServiceTest extends TestCase {
 		$child->setParentFileId(10);
 
 		$this->assertSame(['first'], $this->getService()->getRequestedSeals($child));
+	}
+
+	public function testASealTheOwnerMayNotUseIsNotApplied(): void {
+		$file = $this->requestWithSeals(['first']);
+		$file->setUserId('alice');
+		$this->sealStore = $this->createMock(OrganizationSealStore::class);
+		$this->sealStore->method('getCredentials')->willReturn($this->credentials('Example Seal'));
+		$this->sealStore->expects($this->once())->method('canUse')->with('first', 'alice')->willReturn(false);
+		$this->docMdpHandler->method('allowsAdditionalSignatures')->willReturn(true);
+
+		$service = $this->getService();
+		$this->assertFalse($service->apply($file, $this->signedFile()));
+
+		$this->assertSame([], $this->engines);
+		$this->assertSame(
+			OrganizationSealService::ERROR_NOT_ALLOWED,
+			$file->getMetadata()[OrganizationSealService::RESULT_METADATA_KEY]['first']['error'],
+		);
+	}
+
+	public function testARetryNeverAppliesTheSameSealTwice(): void {
+		$file = $this->requestWithSeals(['first', 'second']);
+		$this->sealStore->method('getCredentials')->willReturnCallback(fn (string $id): array => $this->credentials($id));
+		$this->docMdpHandler->method('allowsAdditionalSignatures')->willReturn(true);
+		$service = $this->getService();
+
+		$this->assertTrue($service->apply($file, $this->signedFile()));
+		$this->assertFalse($service->apply($file, $this->signedFile()));
+
+		$this->assertSame(['first', 'second'], $this->signedAs);
+		$this->assertCount(2, $this->engines);
+	}
+
+	public function testOnlyTheSealsWithoutAResultAreAppliedOnARetry(): void {
+		$file = $this->requestWithSeals(['first', 'second']);
+		$metadata = $file->getMetadata();
+		$metadata[OrganizationSealService::RESULT_METADATA_KEY]['first'] = ['status' => 'sealed', 'at' => '2026-01-01T00:00:00+00:00'];
+		$file->setMetadata($metadata);
+		$this->sealStore->method('getCredentials')->willReturnCallback(fn (string $id): array => $this->credentials($id));
+		$this->docMdpHandler->method('allowsAdditionalSignatures')->willReturn(true);
+
+		$this->assertTrue($this->getService()->apply($file, $this->signedFile()));
+
+		$this->assertSame(['second'], $this->signedAs);
+	}
+
+	public function testASealInterruptedHalfWayIsNotRepeated(): void {
+		$file = $this->requestWithSeals(['first']);
+		$metadata = $file->getMetadata();
+		$metadata[OrganizationSealService::RESULT_METADATA_KEY]['first'] = ['status' => 'applying', 'at' => '2026-01-01T00:00:00+00:00'];
+		$file->setMetadata($metadata);
+		$this->sealStore->expects($this->never())->method('getCredentials');
+
+		$this->assertFalse($this->getService()->apply($file, $this->signedFile()));
+
+		$this->assertSame([], $this->engines);
+		$this->assertSame(
+			OrganizationSealService::ERROR_INTERRUPTED,
+			$file->getMetadata()[OrganizationSealService::RESULT_METADATA_KEY]['first']['error'],
+		);
+	}
+
+	public function testTheSealIsStoredAsApplyingBeforeTheFileIsChanged(): void {
+		$file = $this->requestWithSeals(['first']);
+		$this->sealStore->method('getCredentials')->willReturn($this->credentials('Example Seal'));
+		$this->docMdpHandler->method('allowsAdditionalSignatures')->willReturn(true);
+		$stored = [];
+		$this->fileMapper->method('update')->willReturnCallback(function (FileEntity $entity) use (&$stored): FileEntity {
+			$stored[] = $entity->getMetadata()[OrganizationSealService::RESULT_METADATA_KEY]['first']['status'];
+			return $entity;
+		});
+
+		$this->getService()->apply($file, $this->signedFile());
+
+		$this->assertSame(['applying', 'sealed'], $stored);
+	}
+
+	public function testTheCertificateFingerprintOfEverySealIsRecorded(): void {
+		$file = $this->requestWithSeals(['first']);
+		$this->sealStore = $this->createMock(OrganizationSealStore::class);
+		$this->sealStore->method('canUse')->willReturn(true);
+		$this->sealStore->method('get')->willReturn(['id' => 'first', 'label' => 'First', 'subject' => 'S', 'validTo' => '', 'fingerprint' => 'abc123', 'groups' => [], 'users' => []]);
+		$this->sealStore->method('getCredentials')->willReturn($this->credentials('Example Seal'));
+		$this->docMdpHandler->method('allowsAdditionalSignatures')->willReturn(true);
+
+		$this->getService()->apply($file, $this->signedFile());
+
+		$this->assertSame(['abc123'], OrganizationSealService::getSealFingerprints($file));
 	}
 }
