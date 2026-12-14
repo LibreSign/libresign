@@ -45,7 +45,7 @@ final class PublicationArtifactCleanup {
 		if ($state['artifactRemoved']) {
 			return 'already_removed';
 		}
-		$fileId = $this->requestFileId($state['signRequestId']);
+		$fileId = $this->requestFileId($state['signRequestId']) ?? $this->updatedFileId($state['artifact']);
 		return $this->atomic(function () use ($sessionId, $fileId): string {
 			if ($fileId !== null) {
 				$this->files->getByIdForUpdate($fileId);
@@ -73,6 +73,17 @@ final class PublicationArtifactCleanup {
 			'owner' => $ownerUid,
 		]);
 		return 'absent';
+	}
+
+	private function updatedFileId(PublicationArtifact|SignedFileUpdate $artifact): ?int {
+		if (!$artifact instanceof SignedFileUpdate) {
+			return null;
+		}
+		try {
+			return $this->files->getByNodeId($artifact->nodeId)->getId();
+		} catch (DoesNotExistException) {
+			return null;
+		}
 	}
 
 	private function requestFileId(int $signRequestId): ?int {

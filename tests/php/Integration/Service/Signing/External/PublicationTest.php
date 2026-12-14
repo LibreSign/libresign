@@ -459,6 +459,24 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		self::assertStringContainsString('update of file ' . $signed->getId(), $command->getDisplay());
 	}
 
+	public function testUndoingTheUpdateOfADeletedRequestLocksTheSignedFileLikeThePublication(): void {
+		[$second, $secondActor, $session, $signed] = $this->laterSignerSession();
+		$context = $this->preparer()->prepare($this->storedFile(), $second, $secondActor, (string)$session['id'], $this->certificate);
+		$signed->putContent((string)$context->pendingContent);
+		Server::get(SignRequestMapper::class)->delete($second);
+		$this->expire((string)$session['id']);
+		$this->sessions->abandonForOperator((string)$session['id'], $this->sessions->inspectForOperator((string)$session['id'])['revision']);
+		$realFiles = Server::get(FileMapper::class);
+		$files = $this->createMock(FileMapper::class);
+		$files->method('getByNodeId')->willReturnCallback(fn (int $nodeId) => $realFiles->getByNodeId($nodeId));
+		$files->expects($this->once())->method('getByIdForUpdate')->with($this->file->getId())
+			->willReturnCallback(fn (int $id) => $realFiles->getByIdForUpdate($id));
+		$cleanup = new PublicationArtifactCleanup($this->db, $this->sessions, $files, Server::get(SignRequestMapper::class),
+			Server::get(IRootFolder::class), Server::get(IUserManager::class), Server::get(IUserSession::class), Server::get(LoggerInterface::class));
+
+		self::assertSame('removed', $cleanup->discard((string)$session['id']));
+	}
+
 	public function testASignedPdfEditedBeforeTheUpdateIsCommittedClosesThePublicationAndKeepsTheEdit(): void {
 		[$second, $secondActor, $session, $signed, $previous] = $this->laterSignerSession();
 		$context = $this->preparer()->prepare($this->storedFile(), $second, $secondActor, (string)$session['id'], $this->certificate);
