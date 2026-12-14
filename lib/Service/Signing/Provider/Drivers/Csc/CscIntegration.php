@@ -8,8 +8,12 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\Provider\Drivers\Csc;
 
+use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
+use OCA\Libresign\Exception\ExternalSigningRequestNotSentException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureValue;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\RemoteSigningOutcomeUnknownException;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\SignerException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Contract\HttpClientInterface;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Remote\Csc\CscCertificateDiscovery;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Remote\Csc\CscClient;
@@ -150,7 +154,13 @@ final class CscIntegration implements RemoteCertificateDiscoveryInterface, Remot
 		}
 		$this->signAttempted = true;
 
-		return (new CscSignatureProvider($this->client))->sign($payload, $certificate);
+		try {
+			return (new CscSignatureProvider($this->client))->sign($payload, $certificate);
+		} catch (RemoteSigningOutcomeUnknownException $outcomeUnknown) {
+			throw $outcomeUnknown;
+		} catch (SignerException|ExternalSigningRequestNotSentException $notSubmitted) {
+			throw new ExternalSigningNotSubmittedException('CSC signing was rejected before submission', 0, $notSubmitted);
+		}
 	}
 
 	private function hasPinnedSyntheticCertificate(RemoteCertificate $certificate): bool {

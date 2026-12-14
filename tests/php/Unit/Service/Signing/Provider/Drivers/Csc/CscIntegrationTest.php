@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Unit\Service\Signing\Provider\Drivers\Csc;
 
+use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
+use OCA\Libresign\Exception\ExternalSigningRequestNotSentException;
 use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscIntegration;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\HashAlgorithm;
@@ -129,8 +131,9 @@ final class CscIntegrationTest extends TestCase {
 				self::payload(), new RemoteCertificate('synthetic', new SigningCertificateDto($expected)),
 			);
 			$this->fail('Expected certificate substitution rejection');
-		} catch (SignerException $e) {
-			$this->assertStringContainsString('certificate changed', $e->getMessage());
+		} catch (ExternalSigningNotSubmittedException $e) {
+			$this->assertInstanceOf(SignerException::class, $e->getPrevious());
+			$this->assertStringContainsString('certificate changed', $e->getPrevious()->getMessage());
 			$this->assertNotContains('credentials/authorize', $operations);
 		}
 	}
@@ -138,10 +141,52 @@ final class CscIntegrationTest extends TestCase {
 	public function testUnsupportedDigestNeverSubmitsSignature(): void {
 		[$pem] = self::syntheticCert();
 		$transport = self::transport(static fn (): array => throw new \LogicException('Unexpected HTTP request'));
-		$this->expectException(SignerException::class);
+		$this->expectException(ExternalSigningNotSubmittedException::class);
 		CscIntegration::forSyntheticLab($transport, 'http://127.0.0.1')->sign(
 			self::payload(HashAlgorithm::Sha512), new RemoteCertificate('synthetic', new SigningCertificateDto($pem)),
 		);
+	}
+
+	public function testRejectedAuthorizationIsReportedAsNotSubmitted(): void {
+		[$pem] = self::syntheticCert();
+		$operations = [];
+		$transport = self::transport(static function (string $operation) use ($pem, &$operations): array|HttpResponse {
+			$operations[] = $operation;
+			return match ($operation) {
+				'info' => ['specs' => '1.0.4.0'],
+				'credentials/info' => self::credentialInfo($pem),
+				'credentials/authorize' => new HttpResponse(403, '{"error":"access_denied"}'),
+				default => throw new \LogicException('Unexpected operation'),
+			};
+		});
+		try {
+			CscIntegration::forSyntheticLab($transport, 'http://127.0.0.1')->sign(
+				self::payload(), new RemoteCertificate('synthetic', new SigningCertificateDto($pem)),
+			);
+			$this->fail('Expected a rejected authorization');
+		} catch (ExternalSigningNotSubmittedException $e) {
+			$this->assertInstanceOf(SignerException::class, $e->getPrevious());
+			$this->assertNotContains('signatures/signHash', $operations);
+		}
+	}
+
+	public function testSignHashThatWasNeverSentIsReportedAsNotSubmitted(): void {
+		[$pem] = self::syntheticCert();
+		$transport = self::transport(static fn (string $operation): array => match ($operation) {
+			'info' => ['specs' => '1.0.4.0'],
+			'credentials/info' => self::credentialInfo($pem),
+			'credentials/authorize' => ['SAD' => 'synthetic'],
+			'signatures/signHash' => throw new ExternalSigningRequestNotSentException('External signing request was not sent.'),
+			default => throw new \LogicException('Unexpected operation'),
+		});
+		try {
+			CscIntegration::forSyntheticLab($transport, 'http://127.0.0.1')->sign(
+				self::payload(), new RemoteCertificate('synthetic', new SigningCertificateDto($pem)),
+			);
+			$this->fail('Expected a request that was not sent');
+		} catch (ExternalSigningNotSubmittedException $e) {
+			$this->assertInstanceOf(ExternalSigningRequestNotSentException::class, $e->getPrevious());
+		}
 	}
 
 	public function testAmbiguousSignHashTimeoutIsNotRetried(): void {
