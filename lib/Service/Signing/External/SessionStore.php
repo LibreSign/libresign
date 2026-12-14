@@ -457,16 +457,18 @@ final class SessionStore {
 		}, $this->db);
 	}
 
-	/** @return list<array{id:string,status:string,revision:int,expired:bool}> */
-	public function sessionsOfDeletedSignRequests(int $limit): array {
+	/** @return list<array{position:int,id:string,status:string,revision:int,expired:bool}> */
+	public function sessionsOfDeletedSignRequests(int $limit, int $after = 0): array {
 		$qb = $this->db->getQueryBuilder();
-		$rows = $qb->select('s.public_id', 's.status', 's.revision', 's.expires_at')
+		$rows = $qb->select('s.id', 's.public_id', 's.status', 's.revision', 's.expires_at')
 			->from(self::TABLE, 's')
 			->leftJoin('s', 'libresign_sign_request', 'r', $qb->expr()->eq('r.id', 's.sign_request_id'))
 			->where($qb->expr()->isNull('r.id'))
+			->andWhere($qb->expr()->gt('s.id', $qb->createNamedParameter($after, IQueryBuilder::PARAM_INT)))
 			->orderBy('s.id', 'ASC')->setMaxResults($limit)
 			->executeQuery()->fetchAllAssociative();
 		return array_map(fn (array $row): array => [
+			'position' => (int)$row['id'],
 			'id' => (string)$row['public_id'],
 			'status' => (string)$row['status'],
 			'revision' => (int)$row['revision'],

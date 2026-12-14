@@ -1610,12 +1610,24 @@ PHP);
 		return $rows;
 	}
 
-	private function retentionJob(?SessionStore $sessions = null): \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions {
+	private function retentionJob(?SessionStore $sessions = null, int $batchSize = 500): \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions {
 		return new \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions(
 			\OCP\Server::get(\OCP\AppFramework\Utility\ITimeFactory::class),
 			new \OCA\Libresign\Service\Signing\External\SessionRetention($sessions ?? $this->sessions, $this->artifactCleanup(),
-				\OCP\Server::get(\Psr\Log\LoggerInterface::class)),
+				\OCP\Server::get(\Psr\Log\LoggerInterface::class), $batchSize),
 		);
+	}
+
+	public function testSessionsOfDeletedRequestsThatCannotBeRemovedYetDoNotHoldBackTheNextBatch(): void {
+		$liveSubmission = $this->uncertainFor($this->missingSignRequest());
+		$expiredSubmission = $this->uncertainFor($this->missingSignRequest());
+		$this->moveExpiryToThePast((string)$expiredSubmission['id']);
+		$this->enabled = false;
+
+		$this->retentionJob(batchSize: 1)->run(null);
+
+		self::assertSame('uncertain', $this->sessions->get((string)$liveSubmission['id'], 'synthetic-user')['status']);
+		self::assertSame(0, $this->storedRows((string)$expiredSubmission['id']));
 	}
 
 	public function testRetentionDeletesTheSessionsOfADeletedSignRequestOnceNothingCanStillBeSubmitted(): void {

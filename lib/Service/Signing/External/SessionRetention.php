@@ -18,11 +18,12 @@ final class SessionRetention {
 		private SessionStore $sessions,
 		private PublicationArtifactCleanup $artifacts,
 		private LoggerInterface $logger,
+		private int $batchSize = self::BATCH_SIZE,
 	) {
 	}
 
 	public function run(): void {
-		foreach ($this->sessions->expiredPreparations(self::BATCH_SIZE) as $preparation) {
+		foreach ($this->sessions->expiredPreparations($this->batchSize) as $preparation) {
 			try {
 				$this->sessions->closeExpiredPreparation($preparation['id'], $preparation['actorId']);
 			} catch (\Throwable $exception) {
@@ -32,22 +33,32 @@ final class SessionRetention {
 				]);
 			}
 		}
-		foreach ($this->sessions->sessionsOfDeletedSignRequests(self::BATCH_SIZE) as $session) {
-			if (in_array($session['status'], self::UNRESOLVED_SUBMISSIONS, true) && !$session['expired']) {
-				continue;
+		$after = 0;
+		do {
+			$sessions = $this->sessions->sessionsOfDeletedSignRequests($this->batchSize, $after);
+			foreach ($sessions as $session) {
+				$after = $session['position'];
+				$this->forgetIfClosed($session);
 			}
-			try {
-				$this->forget($session);
-			} catch (\Throwable $exception) {
-				$this->logger->warning('External signing session of a deleted request could not be removed yet', [
-					'session' => $session['id'],
-					'exceptionClass' => $exception::class,
-				]);
-			}
+		} while (count($sessions) === $this->batchSize);
+	}
+
+	/** @param array{position:int,id:string,status:string,revision:int,expired:bool} $session */
+	private function forgetIfClosed(array $session): void {
+		if (in_array($session['status'], self::UNRESOLVED_SUBMISSIONS, true) && !$session['expired']) {
+			return;
+		}
+		try {
+			$this->forget($session);
+		} catch (\Throwable $exception) {
+			$this->logger->warning('External signing session of a deleted request could not be removed yet', [
+				'session' => $session['id'],
+				'exceptionClass' => $exception::class,
+			]);
 		}
 	}
 
-	/** @param array{id:string,status:string,revision:int,expired:bool} $session */
+	/** @param array{position:int,id:string,status:string,revision:int,expired:bool} $session */
 	private function forget(array $session): void {
 		$this->artifacts->discard($session['id']);
 		$this->sessions->purge($session['id']);
