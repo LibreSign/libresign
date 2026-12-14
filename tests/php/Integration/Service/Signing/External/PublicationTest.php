@@ -526,6 +526,32 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		self::assertNull($this->sessions->findForSignRequest($this->request->getId(), $this->actor));
 	}
 
+	public function testASourceChangedWhileTheSignedPdfIsCreatedReleasesTheSigner(): void {
+		$session = $this->completingSession();
+		$armed = true;
+		Server::get(IEventDispatcher::class)->addListener('\\OCP\\Files::postCreate',
+			function (GenericEvent $event) use (&$armed): void {
+				$node = $event->getSubject();
+				if (!$armed || !$node instanceof Node || !str_contains($node->getName(), '_signed_')) {
+					return;
+				}
+				$armed = false;
+				$this->source->putContent($this->pdf() . "\n% changed while signing");
+			});
+
+		try {
+			$this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+			self::fail('A changed document must never be published as signed');
+		} catch (ExternalSigningPublicationClosedException) {
+		} finally {
+			$armed = false;
+		}
+
+		self::assertFalse($armed);
+		self::assertSame(['contract.pdf'], $this->names());
+		self::assertNull($this->sessions->findForSignRequest($this->request->getId(), $this->actor));
+	}
+
 	/** @return array<string, array{bool}> */
 	public static function signedPdfsLeftByAnEarlierAttempt(): array {
 		return [

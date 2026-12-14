@@ -157,7 +157,7 @@ final class PublicationPreparer implements PublicationPreparation {
 		try {
 			$document->assertUnchanged();
 		} catch (\DomainException $exception) {
-			throw new ExternalSigningPublicationClosedException($exception->getMessage(), 0, $exception);
+			throw new ExternalSigningSourceDocumentChangedException($exception->getMessage(), 0, $exception);
 		}
 	}
 }
