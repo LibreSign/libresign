@@ -12,6 +12,7 @@ use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
+use OCA\Libresign\Exception\ExternalSigningSourceDocumentChangedException;
 use OCA\Libresign\Service\Signature\Exception\ExternalSigningException;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
@@ -64,7 +65,7 @@ final class PublicationPreparer implements PublicationPreparation {
 		$sessionRevision = $restored ? (string)$session['documentRevision'] : $document->revision;
 		if ($sessionRevision !== $session['documentRevision']
 			|| !hash_equals((string)$session['documentSha256'], hash('sha256', $document->pdf))) {
-			throw new ExternalSigningPublicationClosedException('Source document changed after signing');
+			throw new ExternalSigningSourceDocumentChangedException('Source document changed after signing');
 		}
 		$prepared = $this->sessions->preparedForCompletion($sessionId, $actorId,
 			$sessionRevision, $document->pdf, $expectedCertificatePem);

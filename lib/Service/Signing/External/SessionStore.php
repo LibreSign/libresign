@@ -398,6 +398,15 @@ final class SessionStore {
 		if ((int)$row['revision'] !== $expectedRevision) {
 			throw new ExternalSigningRevisionConflictException('Signing session changed concurrently');
 		}
+		$this->releaseClosedSubmission($row, $id, 'system:occ', 'operator_released');
+	}
+
+	public function releaseAfterSourceChange(string $id, string $actorId): void {
+		$this->releaseClosedSubmission($this->load($id, $actorId), $id, $actorId, 'released_after_source_change');
+	}
+
+	/** @param array<string, mixed> $row */
+	private function releaseClosedSubmission(array $row, string $id, string $auditActor, string $event): void {
 		if ($row['status'] !== SessionState::FAILED->value || $row['active_request_id'] === null
 			|| $this->attemptOperationId($id) === null) {
 			throw new \DomainException('Only a closed submission that still holds its signer can be released');
@@ -407,10 +416,10 @@ final class SessionStore {
 			&& !$this->artifactEventRecorded($id, self::ARTIFACT_KEPT)) {
 			throw new \DomainException('Remove the unpublished signed PDF before releasing the signer');
 		}
-		$this->atomic(function () use ($row, $id, $expectedRevision): void {
-			$this->assertRevisionAndBump($row, $expectedRevision, (string)$row['actor_id']);
+		$this->atomic(function () use ($row, $id, $auditActor, $event): void {
+			$this->assertRevisionAndBump($row, (int)$row['revision'], (string)$row['actor_id']);
 			$this->releaseUnusedPreparation($id);
-			$this->audit($id, 'system:occ', 'operator_released');
+			$this->audit($id, $auditActor, $event);
 		}, $this->db);
 	}
 

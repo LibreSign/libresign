@@ -10,6 +10,7 @@ namespace OCA\Libresign\Service\Signing\External;
 
 use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
+use OCA\Libresign\Exception\ExternalSigningSourceDocumentChangedException;
 use OCA\Libresign\Service\Signature\Exception\ExternalSigningException;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
@@ -91,7 +92,7 @@ final class SigningOperation {
 		if ($metadata['documentRevision'] !== $documentRevision
 			|| !hash_equals((string)$metadata['documentSha256'], hash('sha256', $currentPdfBytes))) {
 			$this->sessions->failReceivedSignatureOfChangedDocument($sessionId, $actorId, (int)$metadata['revision']);
-			throw new ExternalSigningPublicationClosedException('Source document changed after signing');
+			throw new ExternalSigningSourceDocumentChangedException('Source document changed after signing');
 		}
 		$prepared = $this->sessions->preparedForCompletion($sessionId, $actorId,
 			$documentRevision, $currentPdfBytes, $expectedCertificatePem);

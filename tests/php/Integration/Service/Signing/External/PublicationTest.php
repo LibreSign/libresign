@@ -505,6 +505,7 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		self::assertSame('failed', $this->sessions->get((string)$session['id'], $this->actor)['status']);
 		self::assertSame(SignRequestStatus::ABLE_TO_SIGN, $this->storedRequest()->getStatusEnum());
 		self::assertNull($this->storedFile()->getSignedNodeId());
+		self::assertNull($this->sessions->findForSignRequest($this->request->getId(), $this->actor));
 	}
 
 	public function testASignatureThatFailsValidationClosesThePublicationWithoutPublishing(): void {
@@ -519,6 +520,7 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 
 		self::assertSame('failed', $this->sessions->get((string)$session['id'], $this->actor)['status']);
 		$this->assertNothingWasPublished();
+		self::assertSame('failed', $this->sessions->findForSignRequest($this->request->getId(), $this->actor)['status'] ?? null);
 	}
 
 	/** @return array<string, array{\Closure(self): void}> */

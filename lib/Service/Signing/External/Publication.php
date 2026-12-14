@@ -12,6 +12,7 @@ use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
 use OCA\Libresign\Exception\ExternalSigningPublicationRolledBackException;
+use OCA\Libresign\Exception\ExternalSigningSourceDocumentChangedException;
 use Psr\Log\LoggerInterface;
 
 final class Publication {
@@ -37,7 +38,7 @@ final class Publication {
 			$context = $this->preparer->prepare($file, $signRequest, $actorId, $sessionId, $expectedCertificatePem);
 			$committed = $this->committer->commit($context);
 		} catch (ExternalSigningPublicationClosedException $exception) {
-			$this->close($sessionId, $actorId);
+			$this->close($sessionId, $actorId, $exception instanceof ExternalSigningSourceDocumentChangedException);
 			throw $exception;
 		} catch (ExternalSigningPublicationRolledBackException $exception) {
 			$this->removeArtifact($sessionId);
@@ -56,7 +57,7 @@ final class Publication {
 		];
 	}
 
-	private function close(string $sessionId, string $actorId): void {
+	private function close(string $sessionId, string $actorId, bool $sourceChanged): void {
 		try {
 			$session = $this->sessions->get($sessionId, $actorId);
 			if ($session['status'] === SessionState::COMPLETING->value) {
@@ -69,6 +70,19 @@ final class Publication {
 			return;
 		}
 		$this->removeArtifact($sessionId);
+		if ($sourceChanged) {
+			$this->releaseSigner($sessionId, $actorId);
+		}
+	}
+
+	private function releaseSigner(string $sessionId, string $actorId): void {
+		try {
+			$this->sessions->releaseAfterSourceChange($sessionId, $actorId);
+		} catch (\Throwable $exception) {
+			$this->logger->warning('The signer of a publication closed by a changed document could not be released', [
+				'sessionId' => $sessionId, 'exceptionClass' => $exception::class,
+			]);
+		}
 	}
 
 	private function removeArtifact(string $sessionId): void {
