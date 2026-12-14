@@ -1,0 +1,312 @@
+<?php
+
+declare(strict_types=1);
+/**
+ * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Libresign\Tests\Unit\Service\Policy;
+
+use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\IdentifyMethod;
+use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Enum\ParticipantRole;
+use OCA\Libresign\Service\IdentifyMethodService;
+use OCA\Libresign\Service\Policy\ExternalSignerIntegrationAuthorizationService;
+use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
+use OCA\Libresign\Service\Policy\PolicyService;
+use OCA\Libresign\Service\Policy\Provider\ExternalSignerIntegration\ExternalSignerIntegrationPolicy;
+use OCP\IUser;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
+
+final class ExternalSignerIntegrationAuthorizationServiceTest extends TestCase {
+	private PolicyService&MockObject $policyService;
+	private ExternalSignerIntegrationAuthorizationService $service;
+
+	#[\Override]
+	protected function setUp(): void {
+		parent::setUp();
+		$this->policyService = $this->createMock(PolicyService::class);
+		$this->service = new ExternalSignerIntegrationAuthorizationService($this->policyService);
+	}
+
+	public function testIsUserAuthorizedDeniesUnauthenticatedUser(): void {
+		$this->policyService->expects($this->never())->method('resolveForUser');
+
+		$this->assertFalse($this->service->isUserAuthorized(null));
+	}
+
+	public function testIsUserAuthorizedDeniesByDefaultWhenPolicyResolvesFalse(): void {
+		$user = $this->createUser('alice');
+		$this->policyService
+			->expects($this->once())
+			->method('resolveForUser')
+			->with(ExternalSignerIntegrationPolicy::KEY, $user)
+			->willReturn((new ResolvedPolicy())->setEffectiveValue(false));
+
+		$this->assertFalse($this->service->isUserAuthorized($user));
+	}
+
+	public function testIsUserAuthorizedAllowsWhenPolicyResolvesTrue(): void {
+		$user = $this->createUser('alice');
+		$this->policyService
+			->expects($this->once())
+			->method('resolveForUser')
+			->with(ExternalSignerIntegrationPolicy::KEY, $user)
+			->willReturn((new ResolvedPolicy())->setEffectiveValue(true));
+
+		$this->assertTrue($this->service->isUserAuthorized($user));
+	}
+
+	#[DataProvider('provideNonTrueEffectiveValues')]
+	public function testIsUserAuthorizedRequiresStrictBooleanTrue(mixed $effectiveValue): void {
+		$user = $this->createUser('alice');
+		$this->policyService
+			->expects($this->once())
+			->method('resolveForUser')
+			->with(ExternalSignerIntegrationPolicy::KEY, $user)
+			->willReturn((new ResolvedPolicy())->setEffectiveValue($effectiveValue));
+
+		$this->assertFalse($this->service->isUserAuthorized($user));
+	}
+
+	/** @return iterable<string, array{0: mixed}> */
+	public static function provideNonTrueEffectiveValues(): iterable {
+		yield 'integer 1' => [1];
+		yield 'string true' => ['true'];
+		yield 'string 1' => ['1'];
+		yield 'null' => [null];
+	}
+
+	public function testIsUserAuthorizedReflectsRevocationAcrossCalls(): void {
+		$user = $this->createUser('alice');
+		$this->policyService
+			->expects($this->exactly(2))
+			->method('resolveForUser')
+			->with(ExternalSignerIntegrationPolicy::KEY, $user)
+			->willReturnOnConsecutiveCalls(
+				(new ResolvedPolicy())->setEffectiveValue(true),
+				(new ResolvedPolicy())->setEffectiveValue(false),
+			);
+
+		$this->assertTrue($this->service->isUserAuthorized($user));
+		$this->assertFalse($this->service->isUserAuthorized($user));
+	}
+
+	public function testIsRequesterOwnerDeniesNullUser(): void {
+		$file = $this->createFile('alice');
+
+		$this->assertFalse($this->service->isRequesterOwner(null, $file));
+	}
+
+	public function testIsRequesterOwnerDeniesUnownedFileEvenWhenUserUidIsEmpty(): void {
+		$unownedFile = $this->createFile(null);
+		$emptyStringOwnerFile = $this->createFile('');
+
+		$this->assertFalse($this->service->isRequesterOwner($this->createUser(''), $unownedFile));
+		$this->assertFalse($this->service->isRequesterOwner($this->createUser(''), $emptyStringOwnerFile));
+		$this->assertFalse($this->service->isRequesterOwner($this->createUser('alice'), $unownedFile));
+	}
+
+	public function testIsRequesterOwnerDeniesDifferentOwner(): void {
+		$file = $this->createFile('bob');
+
+		$this->assertFalse($this->service->isRequesterOwner($this->createUser('alice'), $file));
+	}
+
+	public function testIsRequesterOwnerAllowsMatchingOwner(): void {
+		$file = $this->createFile('alice');
+
+		$this->assertTrue($this->service->isRequesterOwner($this->createUser('alice'), $file));
+	}
+
+	public function testIsExternalSignerEligibleDeniesEmptyIdentifyMethods(): void {
+		$signRequest = $this->createSignRequest(ParticipantRole::SIGNER);
+
+		$this->assertFalse($this->service->isExternalSignerEligible($signRequest, []));
+	}
+
+	public function testIsExternalSignerEligibleDeniesObserverRole(): void {
+		$signRequest = $this->createSignRequest(ParticipantRole::OBSERVER);
+
+		$this->assertFalse($this->service->isExternalSignerEligible(
+			$signRequest,
+			[$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_EMAIL)],
+		));
+	}
+
+	public function testIsExternalSignerEligibleDeniesAccountSigner(): void {
+		$signRequest = $this->createSignRequest(ParticipantRole::SIGNER);
+
+		$this->assertFalse($this->service->isExternalSignerEligible(
+			$signRequest,
+			[$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_ACCOUNT)],
+		));
+	}
+
+	public function testIsExternalSignerEligibleDeniesWhenAccountMethodIsCombinedWithExternalMethod(): void {
+		$signRequest = $this->createSignRequest(ParticipantRole::SIGNER);
+
+		$this->assertFalse($this->service->isExternalSignerEligible(
+			$signRequest,
+			[
+				$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_EMAIL),
+				$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_ACCOUNT),
+			],
+		));
+	}
+
+	public function testIsExternalSignerEligibleDeniesNonIdentifyMethodEntry(): void {
+		$signRequest = $this->createSignRequest(ParticipantRole::SIGNER);
+
+		$this->assertFalse($this->service->isExternalSignerEligible(
+			$signRequest,
+			[new \stdClass()],
+		));
+	}
+
+	#[DataProvider('provideEligibleExternalIdentifyMethods')]
+	public function testIsExternalSignerEligibleAllowsExternalSigners(array $identifierKeys): void {
+		$signRequest = $this->createSignRequest(ParticipantRole::SIGNER);
+		$methods = array_map(
+			fn (string $key): IdentifyMethod => $this->createIdentifyMethod($key),
+			$identifierKeys,
+		);
+
+		$this->assertTrue($this->service->isExternalSignerEligible($signRequest, $methods));
+	}
+
+	/** @return iterable<string, array{0: list<string>}> */
+	public static function provideEligibleExternalIdentifyMethods(): iterable {
+		yield 'email' => [[IdentifyMethodService::IDENTIFY_EMAIL]];
+		yield 'sms' => [[IdentifyMethodService::IDENTIFY_SMS]];
+		yield 'whatsapp' => [[IdentifyMethodService::IDENTIFY_WHATSAPP]];
+		yield 'whatsappbusiness' => [[IdentifyMethodService::IDENTIFY_WHATSAPP_BUSINESS]];
+		yield 'signal' => [[IdentifyMethodService::IDENTIFY_SIGNAL]];
+		yield 'telegram' => [[IdentifyMethodService::IDENTIFY_TELEGRAM]];
+		yield 'xmpp' => [[IdentifyMethodService::IDENTIFY_XMPP]];
+		yield 'password' => [[IdentifyMethodService::IDENTIFY_PASSWORD]];
+		yield 'clickToSign' => [[IdentifyMethodService::IDENTIFY_CLICK_TO_SIGN]];
+		yield 'multiple non-account methods' => [[
+			IdentifyMethodService::IDENTIFY_EMAIL,
+			IdentifyMethodService::IDENTIFY_SMS,
+		]];
+	}
+
+	public function testCanAccessExternalSignerAllowsWhenAllChecksPass(): void {
+		$user = $this->createUser('alice');
+		$file = $this->createFile('alice');
+		$signRequest = $this->createSignRequest(ParticipantRole::SIGNER);
+		$methods = [$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_EMAIL)];
+
+		$this->policyService
+			->expects($this->once())
+			->method('resolveForUser')
+			->with(ExternalSignerIntegrationPolicy::KEY, $user)
+			->willReturn((new ResolvedPolicy())->setEffectiveValue(true));
+
+		$this->assertTrue($this->service->canAccessExternalSigner($user, $file, $signRequest, $methods));
+	}
+
+	public function testCanAccessExternalSignerDeniesUnauthenticatedUser(): void {
+		$this->policyService->expects($this->never())->method('resolveForUser');
+
+		$this->assertFalse($this->service->canAccessExternalSigner(
+			null,
+			$this->createFile('alice'),
+			$this->createSignRequest(ParticipantRole::SIGNER),
+			[$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_EMAIL)],
+		));
+	}
+
+	public function testCanAccessExternalSignerDeniesUnauthorizedUser(): void {
+		$user = $this->createUser('alice');
+		$this->policyService
+			->method('resolveForUser')
+			->with(ExternalSignerIntegrationPolicy::KEY, $user)
+			->willReturn((new ResolvedPolicy())->setEffectiveValue(false));
+
+		$this->assertFalse($this->service->canAccessExternalSigner(
+			$user,
+			$this->createFile('alice'),
+			$this->createSignRequest(ParticipantRole::SIGNER),
+			[$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_EMAIL)],
+		));
+	}
+
+	public function testCanAccessExternalSignerDeniesNonOwner(): void {
+		$user = $this->createUser('alice');
+		$this->policyService
+			->method('resolveForUser')
+			->with(ExternalSignerIntegrationPolicy::KEY, $user)
+			->willReturn((new ResolvedPolicy())->setEffectiveValue(true));
+
+		$this->assertFalse($this->service->canAccessExternalSigner(
+			$user,
+			$this->createFile('bob'),
+			$this->createSignRequest(ParticipantRole::SIGNER),
+			[$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_EMAIL)],
+		));
+	}
+
+	public function testCanAccessExternalSignerDeniesIneligibleSigner(): void {
+		$user = $this->createUser('alice');
+		$file = $this->createFile('alice');
+		$this->policyService
+			->method('resolveForUser')
+			->with(ExternalSignerIntegrationPolicy::KEY, $user)
+			->willReturn((new ResolvedPolicy())->setEffectiveValue(true));
+
+		$this->assertFalse($this->service->canAccessExternalSigner(
+			$user,
+			$file,
+			$this->createSignRequest(ParticipantRole::OBSERVER),
+			[$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_EMAIL)],
+		));
+
+		$this->assertFalse($this->service->canAccessExternalSigner(
+			$user,
+			$file,
+			$this->createSignRequest(ParticipantRole::SIGNER),
+			[$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_ACCOUNT)],
+		));
+
+		$this->assertFalse($this->service->canAccessExternalSigner(
+			$user,
+			$file,
+			$this->createSignRequest(ParticipantRole::SIGNER),
+			[],
+		));
+	}
+
+	private function createUser(string $uid): IUser {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn($uid);
+
+		return $user;
+	}
+
+	private function createFile(?string $userId): File {
+		$file = new File();
+		$file->setUserId($userId);
+
+		return $file;
+	}
+
+	private function createSignRequest(ParticipantRole $role): SignRequest {
+		$signRequest = new SignRequest();
+		$signRequest->setParticipantRoleEnum($role);
+
+		return $signRequest;
+	}
+
+	private function createIdentifyMethod(string $identifierKey): IdentifyMethod {
+		$identifyMethod = new IdentifyMethod();
+		$identifyMethod->setIdentifierKey($identifierKey);
+
+		return $identifyMethod;
+	}
+}
