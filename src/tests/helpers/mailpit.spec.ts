@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { extractSignLink } from '../../../playwright/support/mailpit'
+import { extractSignLink } from '../../../playwright/support/mailpit.ts'
 
 describe('extractSignLink', () => {
 	it.each([

@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { showError, showSuccess } from '@nextcloud/dialogs'
 
 import GeoIpDatabase from '../../../views/Settings/GeoIpDatabase.vue'
-import { getGeoIpConfig, saveGeoIpConfig } from '../../../services/geoip'
+import { getGeoIpConfig, saveGeoIpConfig } from '../../../services/geoip.ts'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 vi.mock('@nextcloud/dialogs', () => ({

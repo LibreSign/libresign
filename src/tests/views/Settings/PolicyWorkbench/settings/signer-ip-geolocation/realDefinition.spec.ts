@@ -11,7 +11,7 @@ vi.mock('@nextcloud/l10n', () => ({
 	isRTL: () => false,
 }))
 
-import { signerIpGeolocationRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/signer-ip-geolocation/realDefinition'
+import { signerIpGeolocationRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/signer-ip-geolocation/realDefinition.ts'
 
 describe('signerIpGeolocationRealDefinition', () => {
 	it('allows delegated group admins to create descendant rules', () => {

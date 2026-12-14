@@ -5,7 +5,7 @@
 
 import { describe, expect, it, vi } from 'vitest'
 import { createL10nMock } from '../../../../../testHelpers/l10n.js'
-import { notificationDeliveryRealDefinition as definition } from '../../../../../../views/Settings/PolicyWorkbench/settings/notification-delivery/realDefinition'
+import { notificationDeliveryRealDefinition as definition } from '../../../../../../views/Settings/PolicyWorkbench/settings/notification-delivery/realDefinition.ts'
 
 vi.mock('@nextcloud/l10n', () => createL10nMock())
 

@@ -8,9 +8,9 @@ import { randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 
-import { bootstrapLibreSignAdmin, ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench'
-import { deleteUser, ensureUserExists } from '../support/nc-provisioning'
-import { createAuthenticatedRequestContext, setSystemPolicyEntry } from '../support/policy-api'
+import { bootstrapLibreSignAdmin, ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench.ts'
+import { deleteUser, ensureUserExists } from '../support/nc-provisioning.ts'
+import { createAuthenticatedRequestContext, setSystemPolicyEntry } from '../support/policy-api.ts'
 
 test.describe.configure({ mode: 'serial', retries: 0, timeout: 90000 })
 

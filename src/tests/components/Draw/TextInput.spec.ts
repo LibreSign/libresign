@@ -6,7 +6,7 @@
 import { describe, expect, it, beforeEach, vi, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import TextInput from '../../../components/Draw/TextInput.vue'
-import type { TranslationFunction } from '../../test-types'
+import type { TranslationFunction } from '../../test-types.ts'
 
 const t: TranslationFunction = (_app, text) => text
 

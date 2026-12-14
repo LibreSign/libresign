@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-import type { FileListResponseDataInner, FileRuntimeMetadata, FileSummary, RequestPolicyOverridesValue } from '../../build/sdk-generation/typescript/api'
+import type { FileListResponseDataInner, FileRuntimeMetadata, FileSummary, RequestPolicyOverridesValue } from '../../build/sdk-generation/typescript/api.js'
 // Reproductions of defects that remain in the generated output for the
 // object-valued anyOf constructs. The file compiles only while the defects
 // exist: a @ts-expect-error marks a contract-valid value that the generated

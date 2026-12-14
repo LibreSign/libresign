@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, nextTick } from 'vue'
 
-import type { EffectivePolicyState, SignatureFlowMode } from '../../../types/index'
+import type { EffectivePolicyState, SignatureFlowMode } from '../../../types/index.ts'
 import { createL10nMock } from '../../testHelpers/l10n.js'
 
 const fetchEffectivePoliciesMock = vi.fn()
@@ -734,7 +734,7 @@ describe('Preferences view', () => {
 		const wrapper = await createWrapper()
 		await nextTick()
 
-		expect(wrapper.text()).not.toContain('Signature stamp text')
+		expect(wrapper.text()).not.toContain('Signature appearance')
 		expect(wrapper.text()).not.toContain('Collect signer metadata')
 		expect(wrapper.vm.preferenceEntries.some((entry: { definition: { key: string } }) => entry.definition.key === 'signature_stamp')).toBe(false)
 		expect(wrapper.findComponent({ name: 'SignatureTextRuleEditor' }).exists()).toBe(false)

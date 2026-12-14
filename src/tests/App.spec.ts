@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 
-import { initialActionCode, ACTION_CODES } from '../helpers/ActionMapping'
+import { initialActionCode, ACTION_CODES } from '../helpers/ActionMapping.ts'
 
 type RouteState = {
 	path: string
@@ -23,7 +23,7 @@ const routeState: RouteState = {
 }
 
 vi.mock('vue-router', async () => {
-	const actual = await vi.importActual<typeof import('vue-router')>('vue-router')
+	const actual = await vi.importActual<typeof vueRouterModule>('vue-router')
 	return {
 		...actual,
 		useRoute: () => routeState,
@@ -43,6 +43,7 @@ vi.mock('@nextcloud/vue/components/NcEmptyContent', () => ({
 }))
 
 import App from '../App.vue'
+import type * as vueRouterModule from 'vue-router'
 
 describe('App', () => {
 	beforeEach(() => {

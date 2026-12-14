@@ -68,7 +68,6 @@ class SequentialSigningService {
 	 * Release next order of signers after current order is completed
 	 * Called when a signature is saved
 	 *
-	 * @param int $fileId
 	 * @param int $completedOrder The order that was just completed
 	 */
 	public function releaseNextOrder(int $fileId, int $completedOrder): void {

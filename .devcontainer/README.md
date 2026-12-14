@@ -60,6 +60,18 @@ export LIBRESIGN_DB_TYPE=mariadb
 export LIBRESIGN_MARIADB_VERSION=10.6
 ```
 
+## PHP dependencies
+
+The setup script installs Composer dependencies and then removes
+`vendor/nextcloud/ocp`, so `OCP\` classes come from the Nextcloud server
+instead of the locked `nextcloud/ocp` package. Running `composer install` again
+inside the container restores that package. Repeat the cleanup afterwards:
+
+```bash
+rm -rf vendor/nextcloud/ocp
+composer dump-autoload -o
+```
+
 Closing or rebuilding this dev container only affects its Compose project.
 Do not use global Docker cleanup commands to stop unrelated containers or
 delete unrelated volumes.

@@ -6,8 +6,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { createL10nMock } from '../../../../../testHelpers/l10n.js'
-import { emailSignerSignatureRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/email-signer-signature/realDefinition'
-import { resolveEmailSignerSignature } from '../../../../../../views/Settings/PolicyWorkbench/settings/email-signer-signature/model'
+import { emailSignerSignatureRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/email-signer-signature/realDefinition.ts'
+import { resolveEmailSignerSignature } from '../../../../../../views/Settings/PolicyWorkbench/settings/email-signer-signature/model.ts'
 
 vi.mock('@nextcloud/l10n', () => createL10nMock())
 

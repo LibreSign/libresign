@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { RealPolicySettingCategory } from '../../settings/realTypes'
+import type { RealPolicySettingCategory } from '../../settings/realTypes.ts'
 
 export const CATEGORY_ORDER: RealPolicySettingCategory[] = [
 	'who-can-sign',

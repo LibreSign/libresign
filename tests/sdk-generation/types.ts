@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-import type { NewFile, SignerDetail, RequestSignatureRequestSignatureRequest, AccountMe200Response, IdentityApiAccountUploadPfxRequest, AppearanceApiAdminSignatureBackgroundSaveRequest } from '../../build/sdk-generation/typescript/api'
+import type { NewFile, SignerDetail, RequestSignatureRequestSignatureRequest, AccountMe200Response, IdentityApiAccountUploadPfxRequest, AppearanceApiAdminSignatureBackgroundSaveRequest } from '../../build/sdk-generation/typescript/api.js'
 
 const file1: NewFile = { nodeId: 42 }
 const file2: NewFile = { nodeId: '9007199254740993' }

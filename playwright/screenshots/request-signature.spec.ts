@@ -27,8 +27,8 @@ import path from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
 
-import { login } from '../support/nc-login'
-import { expandSettingsMenu } from '../support/nc-navigation'
+import { login } from '../support/nc-login.ts'
+import { expandSettingsMenu } from '../support/nc-navigation.ts'
 
 const screenshotPath = path.resolve(process.cwd(), 'img/screenshot/request-signature.png')
 

@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useUserConfigStore } from '../../store/userconfig.js'
-import { generateOCSResponse } from '../test-helpers'
+import { generateOCSResponse } from '../test-helpers.ts'
 
 const { putMock, generateOcsUrlMock } = vi.hoisted(() => ({
 	putMock: vi.fn<(...args: unknown[]) => Promise<unknown>>(() => Promise.resolve()),

@@ -5,10 +5,10 @@
 
 import { t } from '@nextcloud/l10n'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
 import EmailSignerSignatureRuleEditor from './EmailSignerSignatureRuleEditor.vue'
-import { resolveEmailSignerSignature } from './model'
+import { resolveEmailSignerSignature } from './model.ts'
 
 export const emailSignerSignatureRealDefinition: RealPolicySettingDefinition = {
 	key: 'persist_email_signer_signatures',

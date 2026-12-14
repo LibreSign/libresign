@@ -12,7 +12,7 @@ import { useActionsMenuStore } from '../../../store/actionsmenu.js'
 import { useSidebarStore } from '../../../store/sidebar.js'
 import { useSignStore } from '../../../store/sign.js'
 import type { FileEntrySource } from '../../../composables/useFileEntry.js'
-import type { TranslationFunction } from '../../test-types'
+import type { TranslationFunction } from '../../test-types.ts'
 
 vi.mock('@nextcloud/axios', () => ({
 	default: {

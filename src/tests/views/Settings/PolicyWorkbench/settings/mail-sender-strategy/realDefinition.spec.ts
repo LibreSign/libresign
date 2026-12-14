@@ -11,7 +11,7 @@ vi.mock('@nextcloud/l10n', () => ({
 	isRTL: () => false,
 }))
 
-import { mailSenderStrategyRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/mail-sender-strategy/realDefinition'
+import { mailSenderStrategyRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/mail-sender-strategy/realDefinition.ts'
 
 describe('mailSenderStrategyRealDefinition', () => {
 	it('registers the policy key and copy', () => {

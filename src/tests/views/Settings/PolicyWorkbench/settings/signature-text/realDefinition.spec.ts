@@ -5,7 +5,7 @@
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { signatureTextRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-text/realDefinition'
+import { signatureTextRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-text/realDefinition.ts'
 
 vi.mock('@nextcloud/l10n', () => ({
 	t: (_app: string, text: string) => text,
@@ -44,6 +44,8 @@ const defaultTemplate = 'Signed with LibreSign\n{{SignerCommonName}}\nIssuer: {{
 describe('signatureTextRealDefinition', () => {
 	it('exposes expected identity metadata', () => {
 		expect(signatureTextRealDefinition.key).toBe('signature_stamp')
+		expect(signatureTextRealDefinition.title).toBe('Signature appearance')
+		expect(signatureTextRealDefinition.settingDialogExtras).toBeDefined()
 		expect(signatureTextRealDefinition.editorDialogLayout).toBe('wide')
 	})
 

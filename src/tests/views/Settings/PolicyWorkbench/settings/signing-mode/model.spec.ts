@@ -14,7 +14,7 @@ import {
 	resolveSigningMode,
 	resolveWorkerType,
 	serializeWorkerConfig,
-} from '../../../../../../views/Settings/PolicyWorkbench/settings/signing-mode/model'
+} from '../../../../../../views/Settings/PolicyWorkbench/settings/signing-mode/model.ts'
 
 describe('signing-mode model', () => {
 	it.each([

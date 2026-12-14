@@ -6,11 +6,11 @@
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 
-import { createMailpitClient, extractSignLink, waitForEmailTo } from '../support/mailpit'
-import { configureOpenSsl, setCertificateEngine, setSystemPolicy } from '../support/nc-provisioning'
-import { getSmallValidPdfBase64 } from '../support/pdf-fixtures'
-import { clickSignDocumentButton } from '../support/sign-flow'
-import { useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies'
+import { createMailpitClient, extractSignLink, waitForEmailTo } from '../support/mailpit.ts'
+import { configureOpenSsl, setCertificateEngine, setSystemPolicy } from '../support/nc-provisioning.ts'
+import { getSmallValidPdfBase64 } from '../support/pdf-fixtures.ts'
+import { clickSignDocumentButton } from '../support/sign-flow.ts'
+import { useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
 useFooterPolicyGuard()
 useRequestSignPolicyGuard()

@@ -4,9 +4,10 @@
  */
 import * as assert from 'node:assert/strict'
 import { Agent } from 'node:https'
-import axios, { type AxiosInstance } from 'axios'
-import { CertificatesApi, IdentityApi, PoliciesApi } from '../../build/sdk-generation/typescript/api'
-import { Configuration } from '../../build/sdk-generation/typescript/configuration'
+import axios from 'axios'
+import type { AxiosInstance } from 'axios'
+import { CertificatesApi, IdentityApi, PoliciesApi } from '../../build/sdk-generation/typescript/api.js'
+import { Configuration } from '../../build/sdk-generation/typescript/configuration.js'
 
 async function main() {
   const basePath = process.env.SDK_TEST_URL

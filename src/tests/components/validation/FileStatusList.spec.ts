@@ -7,13 +7,16 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockedFunction } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import type { ValidationFileRecord } from '../../../types'
+import type { ValidationFileRecord } from '../../../types/index.ts'
+import type * as fileStatusListModule from '../../../components/validation/FileStatusList.vue'
+import type * as fileStatusModule from '../../../utils/fileStatus.js'
+import type * as constantsModule from '../../../constants.js'
 
 type TranslationFn = (app: string, text: string) => string
 
-type FileStatusListComponent = typeof import('../../../components/validation/FileStatusList.vue').default
-type FileStatusModule = typeof import('../../../utils/fileStatus.js')
-type FileStatusConstants = typeof import('../../../constants.js').FILE_STATUS
+type FileStatusListComponent = typeof fileStatusListModule.default
+type FileStatusModule = typeof fileStatusModule
+type FileStatusConstants = typeof constantsModule.FILE_STATUS
 
 type FileStatusListVm = {
 	files: ValidationFileRecord[]

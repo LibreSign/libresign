@@ -176,7 +176,7 @@ import { useIsTouchDevice } from '../../composables/useIsTouchDevice.js'
 import { FILE_STATUS, ENVELOPE_NAME_MIN_LENGTH, ENVELOPE_NAME_MAX_LENGTH } from '../../constants.js'
 import { openDocument } from '../../utils/viewer.js'
 import { useFilesStore } from '../../store/files.js'
-import type { LibresignCapabilities } from '../../types/index'
+import type { LibresignCapabilities } from '../../types/index.ts'
 
 type FilesStoreContract = ReturnType<typeof useFilesStore>
 

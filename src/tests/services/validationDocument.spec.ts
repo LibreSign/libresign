@@ -13,7 +13,7 @@ import {
 	isLoadedValidationEnvelopeDocument,
 	isLoadedValidationFileDocument,
 	toValidationDocument,
-} from '../../services/validationDocument'
+} from '../../services/validationDocument.ts'
 
 function createSigner(patch: Record<string, unknown> = {}): Record<string, unknown> {
 	return {

@@ -11,8 +11,8 @@ import {
 	getPolicy,
 	resetWorkbenchHarness,
 	saveGroupPolicy,
-} from '../workbenchTestUtils'
-import { createRealPolicyWorkbenchState } from '../../../../../../views/Settings/PolicyWorkbench/useRealPolicyWorkbench'
+} from '../workbenchTestUtils.ts'
+import { createRealPolicyWorkbenchState } from '../../../../../../views/Settings/PolicyWorkbench/useRealPolicyWorkbench.ts'
 
 describe('envelope workbench', () => {
 	beforeEach(() => {

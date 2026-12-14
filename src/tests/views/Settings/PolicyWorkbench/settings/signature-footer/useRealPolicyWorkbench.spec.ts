@@ -13,8 +13,8 @@ import {
 	getPolicy,
 	resetWorkbenchHarness,
 	saveSystemPolicy,
-} from '../workbenchTestUtils'
-import { createRealPolicyWorkbenchState } from '../../../../../../views/Settings/PolicyWorkbench/useRealPolicyWorkbench'
+} from '../workbenchTestUtils.ts'
+import { createRealPolicyWorkbenchState } from '../../../../../../views/Settings/PolicyWorkbench/useRealPolicyWorkbench.ts'
 
 describe('signature footer workbench', () => {
 	beforeEach(() => {

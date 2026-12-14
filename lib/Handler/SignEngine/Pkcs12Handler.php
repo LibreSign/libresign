@@ -77,7 +77,6 @@ class Pkcs12Handler extends SignEngineHandler {
 	/**
 	 * @param resource $resource
 	 * @throws LibresignException When is not a signed file
-	 * @return array
 	 */
 	#[\Override]
 	public function getCertificateChain($resource): array {

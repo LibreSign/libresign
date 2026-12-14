@@ -5,7 +5,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref } from '@vue/reactivity'
-import { useIsDarkTheme, useIsDarkThemeElement } from '../../helpers/useIsDarkTheme'
+import { useIsDarkTheme, useIsDarkThemeElement } from '../../helpers/useIsDarkTheme.ts'
 
 vi.mock('@vueuse/core', () => ({
 	createSharedComposable: <T>(fn: () => T) => fn,

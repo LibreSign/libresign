@@ -11,7 +11,7 @@ vi.mock('@nextcloud/l10n', () => ({
 	isRTL: () => false,
 }))
 
-import { identificationDocumentsRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/identification-documents/realDefinition'
+import { identificationDocumentsRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/identification-documents/realDefinition.ts'
 
 describe('identificationDocumentsRealDefinition', () => {
 	it('supports instance, group, and account rule scopes', () => {

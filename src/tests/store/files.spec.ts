@@ -9,8 +9,9 @@ import type { Mock } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import axios from '@nextcloud/axios'
 import { emit } from '@nextcloud/event-bus'
-import { generateOCSResponse } from '../test-helpers'
-import { usePoliciesStore } from '../../store/policies'
+import { generateOCSResponse } from '../test-helpers.ts'
+import { usePoliciesStore } from '../../store/policies.ts'
+import type * as filesModule from '../../store/files.js'
 
 type AxiosMock = Mock & {
 	get: Mock
@@ -138,7 +139,7 @@ vi.mock('../../store/sign.js', () => ({
 
 describe('files store - critical business rules', () => {
 	const axiosMock = axios as unknown as AxiosMock
-	let useFilesStore: typeof import('../../store/files.js').useFilesStore
+	let useFilesStore: typeof filesModule.useFilesStore
 
 	beforeAll(async () => {
 		const module = await import('../../store/files.js')

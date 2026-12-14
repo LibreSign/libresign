@@ -156,6 +156,7 @@ OC.L10N.register(
     "days" : "ימים",
     "Admin" : "אדמין",
     "Search groups" : "חיפוש בקבוצות",
+    "Retry" : "ניסיון חוזר",
     "Zoom" : "תקריב",
     "Custom" : "מותאם אישית",
     "None" : "ללא",

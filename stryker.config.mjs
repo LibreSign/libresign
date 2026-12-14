@@ -6,11 +6,11 @@
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 export default {
 	packageManager: 'npm',
-	reporters: ['html', 'clear-text', 'progress'],
+	reporters: ['html', 'json', 'clear-text', 'progress'],
 	testRunner: 'vitest',
 	ignorePatterns: ['/vendor', '/vendor-bin', '/3rdparty', '/lib', '/js', '/css', '/tests', '/build'],
 	vitest: {
-		configFile: 'vitest.config.js',
+		configFile: 'vitest.stryker.config.js',
 		pool: 'vmForks',
 	},
 	coverageAnalysis: 'perTest',

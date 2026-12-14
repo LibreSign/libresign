@@ -8,7 +8,7 @@ import {
 	bootstrapLibreSignAdmin,
 	ensureFooterTemplateEnabled,
 	openSystemFooterRuleEditor,
-} from '../support/footer-policy-workbench'
+} from '../support/footer-policy-workbench.ts'
 
 test.use({
 	...devices['Pixel 7'],

@@ -11,7 +11,7 @@ vi.mock('@nextcloud/l10n', () => ({
 	isRTL: () => false,
 }))
 
-import { signatureHashAlgorithmRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-hash-algorithm/realDefinition'
+import { signatureHashAlgorithmRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-hash-algorithm/realDefinition.ts'
 
 describe('signatureHashAlgorithmRealDefinition', () => {
 	it('keeps SHA256 as the secure fallback summary default', () => {

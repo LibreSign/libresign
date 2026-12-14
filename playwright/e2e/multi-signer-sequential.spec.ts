@@ -6,13 +6,13 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import { expect, test as base } from '@playwright/test'
 
-import { createMailpitClient, waitForEmailTo, extractSignLink } from '../support/mailpit'
-import { login } from '../support/nc-login'
-import { configureOpenSsl, deleteAppConfig, getAppConfig, setAppConfig, setCertificateEngine, getSystemPolicyValue, setSystemPolicy } from '../support/nc-provisioning'
-import { setSystemPolicyEntry } from '../support/policy-api'
-import { clickAddSigner, selectEmailSigner } from '../support/request-signature'
-import { clickSignDocumentButton } from '../support/sign-flow'
-import { makeAdminContext, useRequestSignPolicyGuard } from '../support/system-policies'
+import { createMailpitClient, waitForEmailTo, extractSignLink } from '../support/mailpit.ts'
+import { login } from '../support/nc-login.ts'
+import { configureOpenSsl, deleteAppConfig, getAppConfig, setAppConfig, setCertificateEngine, getSystemPolicyValue, setSystemPolicy } from '../support/nc-provisioning.ts'
+import { setSystemPolicyEntry } from '../support/policy-api.ts'
+import { clickAddSigner, selectEmailSigner } from '../support/request-signature.ts'
+import { clickSignDocumentButton } from '../support/sign-flow.ts'
+import { makeAdminContext, useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
 useRequestSignPolicyGuard()
 

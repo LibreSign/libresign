@@ -5,8 +5,8 @@
 
 import { describe, expect, it } from 'vitest'
 
-import type { EffectivePolicyState } from '../../../types/index'
-import { canRenderPersonalPreferencePolicy } from '../../../views/Preferences/personalPreferenceVisibility'
+import type { EffectivePolicyState } from '../../../types/index.ts'
+import { canRenderPersonalPreferencePolicy } from '../../../views/Preferences/personalPreferenceVisibility.ts'
 
 function createAdminAssignedUserPolicy(policyKey: string, effectiveValue: EffectivePolicyState['effectiveValue']): EffectivePolicyState {
 	return {

@@ -28,3 +28,22 @@ setup() {
 	[[ "$output" == *"Mailpit (environment)"*"http://mailpit:8025"* ]]
 	[[ "$output" != *"Mailpit (browser):"* ]]
 }
+
+@test "PHP dependencies leave OCP to the Nextcloud server" {
+	app="$BATS_TEST_TMPDIR/app"
+	calls="$BATS_TEST_TMPDIR/composer-calls"
+	mkdir -p "$app/vendor/nextcloud/ocp/OCP" "$app/vendor/bin"
+	composer() {
+		local ocp=absent
+		[ -e vendor/nextcloud/ocp ] && ocp=present
+		echo "$* ocp=$ocp" >> "$calls"
+	}
+
+	cd "$app"
+	install_php_dependencies
+
+	[ ! -e vendor/nextcloud/ocp ]
+	[ -d vendor/bin ]
+	[ "$(cat "$calls")" = "install --no-interaction ocp=present
+dump-autoload -o ocp=absent" ]
+}

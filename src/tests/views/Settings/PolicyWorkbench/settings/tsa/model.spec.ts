@@ -9,7 +9,7 @@ import {
 	DEFAULT_TSA_SETTINGS,
 	normalizeTsaSettings,
 	serializeTsaSettings,
-} from '../../../../../../views/Settings/PolicyWorkbench/settings/tsa/model'
+} from '../../../../../../views/Settings/PolicyWorkbench/settings/tsa/model.ts'
 
 describe('tsa model', () => {
 	it('exposes the disabled TSA defaults', () => {

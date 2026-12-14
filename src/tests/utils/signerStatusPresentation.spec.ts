@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { SIGN_REQUEST_STATUS } from '../../constants.js'
-import { getSignerStatusLabel } from '../../utils/signerStatusPresentation'
+import { getSignerStatusLabel } from '../../utils/signerStatusPresentation.ts'
 
 describe('getSignerStatusLabel', () => {
 	it.each([

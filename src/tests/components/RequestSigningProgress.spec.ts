@@ -5,7 +5,7 @@
 
 import { describe, expect, it, vi } from 'vitest'
 import { shallowMount } from '@vue/test-utils'
-import type { components } from '../../types/openapi/openapi'
+import type { components } from '../../types/openapi/openapi.ts'
 import RequestSigningProgress from '../../components/RequestSigningProgress.vue'
 
 vi.mock('../../utils/fileStatus.js', () => ({

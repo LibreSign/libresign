@@ -11,7 +11,7 @@ vi.mock('@nextcloud/l10n', () => ({
 	isRTL: () => false,
 }))
 
-import { collectMetadataRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/collect-metadata/realDefinition'
+import { collectMetadataRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/collect-metadata/realDefinition.ts'
 
 describe('collectMetadataRealDefinition', () => {
 	it('normalizes booleans and legacy boolean-like values to canonical draft booleans', () => {

@@ -502,6 +502,7 @@ export type components = {
                     "signature-width": number;
                     /** Format: double */
                     "signature-height": number;
+                    "draw-ink-color": string;
                 };
                 envelope: {
                     "is-available": boolean;
@@ -615,7 +616,7 @@ export type components = {
             everyoneCount: number;
         };
         EffectivePolicyValue: (boolean | number | string | {
-            [key: string]: Record<string, never>;
+            [key: string]: unknown;
         }) | null;
         EngineHandler: {
             configPath: string;
@@ -3268,10 +3269,7 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    /**
-                     * @description Values to persist, keyed by policy identifier, each as an explicit system rule even when it equals the default. Null removes the explicit system rule of that policy: the built-in default applies and lower layers may override it.
-                     * @default []
-                     */
+                    /** @description Values to persist, keyed by policy identifier, each as an explicit system rule even when it equals the default. Null removes the explicit system rule of that policy: the built-in default applies and lower layers may override it. */
                     values?: components["schemas"]["PolicyValueMap"];
                     /**
                      * @description Whether lower layers may override each saved value, keyed by policy identifier.

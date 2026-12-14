@@ -11,7 +11,7 @@ vi.mock('@nextcloud/l10n', () => ({
 	isRTL: () => false,
 }))
 
-import { legalInformationRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/legal-information/realDefinition'
+import { legalInformationRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/legal-information/realDefinition.ts'
 
 describe('legalInformationRealDefinition', () => {
 	it('allows delegated group admins to create descendant rules', () => {

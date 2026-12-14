@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { createL10nMock } from '../../../../testHelpers/l10n.js'
-import { getObserverPrivateValidationWarningMessage } from '../../../../../views/Settings/PolicyWorkbench/settings/observerValidationAccessConflict'
+import { getObserverPrivateValidationWarningMessage } from '../../../../../views/Settings/PolicyWorkbench/settings/observerValidationAccessConflict.ts'
 
 vi.mock('@nextcloud/l10n', () => createL10nMock())
 

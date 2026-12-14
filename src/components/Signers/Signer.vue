@@ -70,16 +70,16 @@ import NcChip from '@nextcloud/vue/components/NcChip'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import { SIGN_REQUEST_STATUS } from '../../constants.js'
 import { useFilesStore } from '../../store/files.js'
-import { usePoliciesStore } from '../../store/policies'
+import { usePoliciesStore } from '../../store/policies.ts'
 import {
 	countSigningParticipants,
 	isObserverParticipant,
 } from '../../utils/participantRole.ts'
 import {
 	normalizeIdentifyMethodsPolicy,
-	type IdentifyMethodPolicyEntry,
-} from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model'
-import type { SignatureFlowMode } from '../../types/index'
+} from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
+import type { IdentifyMethodPolicyEntry } from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
+import type { SignatureFlowMode } from '../../types/index.ts'
 defineOptions({
 	name: 'Signer',
 })

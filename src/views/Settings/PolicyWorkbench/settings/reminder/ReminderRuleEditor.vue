@@ -55,13 +55,13 @@ import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwit
 import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { ReminderPolicyConfig } from './model'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { ReminderPolicyConfig } from './model.ts'
 import {
 	normalizeReminderPolicyConfig,
 	REMINDER_POLICY_ENABLED_PRESET,
 	serializeReminderPolicyConfig,
-} from './model'
+} from './model.ts'
 
 defineOptions({
 	name: 'ReminderRuleEditor',

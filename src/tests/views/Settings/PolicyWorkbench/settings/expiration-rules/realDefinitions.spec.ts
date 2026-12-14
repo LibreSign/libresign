@@ -9,7 +9,7 @@ import {
 	expiryInDaysRealDefinition,
 	maximumValidityRealDefinition,
 	renewalIntervalRealDefinition,
-} from '../../../../../../views/Settings/PolicyWorkbench/settings/expiration-rules/realDefinitions'
+} from '../../../../../../views/Settings/PolicyWorkbench/settings/expiration-rules/realDefinitions.ts'
 
 vi.mock('@nextcloud/l10n', () => ({
 	t: (_app: string, text: string) => text,

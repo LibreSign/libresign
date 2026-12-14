@@ -87,6 +87,7 @@ OC.L10N.register(
     "hours" : "eur",
     "days" : "devezh",
     "Admin" : "Merour",
+    "Retry" : "Klaskit en dro",
     "None" : "Hini ebet",
     "Username" : "anv implijer",
     "Learn more" : "Deskiñ muioc'h",

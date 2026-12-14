@@ -5,8 +5,8 @@
 
 import { expect, test } from '@playwright/test'
 
-import { bootstrapLibreSignAdmin, ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench'
-import { waitForPolicyWorkbenchIdle } from '../support/policy-workbench-rules'
+import { bootstrapLibreSignAdmin, ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench.ts'
+import { waitForPolicyWorkbenchIdle } from '../support/policy-workbench-rules.ts'
 
 test.describe.configure({ mode: 'serial', retries: 0, timeout: 120000 })
 

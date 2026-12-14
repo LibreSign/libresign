@@ -55,15 +55,15 @@ import { loadState } from '@nextcloud/initial-state'
 import { generateUrl } from '@nextcloud/router'
 import { computed, onMounted } from 'vue'
 
-import { usePoliciesStore } from '../../store/policies'
-import type { EffectivePolicyState } from '../../types/index'
+import { usePoliciesStore } from '../../store/policies.ts'
+import type { EffectivePolicyState } from '../../types/index.ts'
 import {
 	canRenderPersonalPreferencePolicy,
 	canRenderWorkbenchPolicyForGroupAdmin,
 	isWorkbenchPolicyKey,
-} from '../../views/Preferences/personalPreferenceVisibility'
-import { realDefinitions } from '../../views/Settings/PolicyWorkbench/settings/realDefinitions'
-import type { RealPolicyPersonalPreferenceContext } from '../../views/Settings/PolicyWorkbench/settings/realTypes'
+} from '../../views/Preferences/personalPreferenceVisibility.ts'
+import { realDefinitions } from '../../views/Settings/PolicyWorkbench/settings/realDefinitions.ts'
+import type { RealPolicyPersonalPreferenceContext } from '../../views/Settings/PolicyWorkbench/settings/realTypes.ts'
 
 import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'

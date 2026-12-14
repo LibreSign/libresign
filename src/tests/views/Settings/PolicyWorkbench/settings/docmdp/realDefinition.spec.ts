@@ -11,7 +11,7 @@ vi.mock('@nextcloud/l10n', () => ({
 	isRTL: () => false,
 }))
 
-import { docMdpRealDefinition, resolveDocMdpLevel } from '../../../../../../views/Settings/PolicyWorkbench/settings/docmdp/realDefinition'
+import { docMdpRealDefinition, resolveDocMdpLevel } from '../../../../../../views/Settings/PolicyWorkbench/settings/docmdp/realDefinition.ts'
 
 describe('docMdpRealDefinition', () => {
 	it('keeps the DocMDP context and clearer post-signature description', () => {

@@ -35,7 +35,7 @@ vi.mock('@nextcloud/initial-state', () => ({
 	loadState: loadStateMock,
 }))
 
-import { identifyMethodsRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/identify-methods/realDefinition'
+import { identifyMethodsRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/identify-methods/realDefinition.ts'
 
 describe('identifyMethodsRealDefinition', () => {
 	beforeEach(() => {

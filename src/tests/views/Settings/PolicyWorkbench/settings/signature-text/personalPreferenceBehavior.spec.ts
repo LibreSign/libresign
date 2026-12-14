@@ -5,13 +5,13 @@
 
 import { describe, expect, it, vi } from 'vitest'
 
-import type { EffectivePolicyState } from '../../../../../../views/Settings/PolicyWorkbench/settings/realTypes'
+import type { EffectivePolicyState } from '../../../../../../views/Settings/PolicyWorkbench/settings/realTypes.ts'
 import {
 	COLLECT_METADATA_POLICY_KEY,
 	SIGNATURE_STAMP_POLICY_KEY,
 	collectMetadataPersonalPreferenceBehavior,
 	signatureStampPersonalPreferenceBehavior,
-} from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-text/personalPreferenceBehavior'
+} from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-text/personalPreferenceBehavior.ts'
 
 vi.mock('@nextcloud/l10n', () => ({
 	t: (_app: string, text: string) => text,

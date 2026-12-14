@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { normalizeLegalInformation } from '../../../../../../views/Settings/PolicyWorkbench/settings/legal-information/model'
+import { normalizeLegalInformation } from '../../../../../../views/Settings/PolicyWorkbench/settings/legal-information/model.ts'
 
 describe('legal-information model', () => {
 	it('keeps string values untouched', () => {

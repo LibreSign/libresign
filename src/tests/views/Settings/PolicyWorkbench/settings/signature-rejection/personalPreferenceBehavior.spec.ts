@@ -6,9 +6,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createL10nMock } from '../../../../../testHelpers/l10n.js'
-import type { EffectivePolicyState } from '../../../../../../types/index'
-import { signatureRejectionPersonalPreferenceBehavior as behavior } from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-rejection/personalPreferenceBehavior'
-import type { RealPolicyPersonalPreferenceContext } from '../../../../../../views/Settings/PolicyWorkbench/settings/realTypes'
+import type { EffectivePolicyState } from '../../../../../../types/index.ts'
+import { signatureRejectionPersonalPreferenceBehavior as behavior } from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-rejection/personalPreferenceBehavior.ts'
+import type { RealPolicyPersonalPreferenceContext } from '../../../../../../views/Settings/PolicyWorkbench/settings/realTypes.ts'
 
 const saveUserPreferenceCompound = vi.hoisted(() => vi.fn())
 const fetchEffectivePolicies = vi.hoisted(() => vi.fn())

@@ -10,7 +10,7 @@ import {
 	REMINDER_POLICY_DEFAULTS,
 	REMINDER_POLICY_ENABLED_PRESET,
 	serializeReminderPolicyConfig,
-} from '../../../../../../views/Settings/PolicyWorkbench/settings/reminder/model'
+} from '../../../../../../views/Settings/PolicyWorkbench/settings/reminder/model.ts'
 
 describe('reminder model', () => {
 	it('returns defaults for empty payloads', () => {

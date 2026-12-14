@@ -11,7 +11,7 @@ vi.mock('@nextcloud/l10n', () => ({
 	isRTL: () => false,
 }))
 
-import { envelopeRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/envelope/realDefinition'
+import { envelopeRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/envelope/realDefinition.ts'
 
 describe('envelopeRealDefinition', () => {
 	it('supports explicit system, group, and account rule scopes', () => {

@@ -38,7 +38,10 @@
 				],
 				"gitlens.showWelcomeOnInstall": false,
 				"telemetry.telemetryLevel": "off",
-				"intelephense.telemetry.enabled": false
+				"intelephense.telemetry.enabled": false,
+				"intelephense.environment.includePaths": [
+					"/var/www/html/lib/public"
+				]
 			}
 		}
 	},

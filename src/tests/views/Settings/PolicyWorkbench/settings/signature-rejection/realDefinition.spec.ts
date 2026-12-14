@@ -6,8 +6,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { createL10nMock } from '../../../../../testHelpers/l10n.js'
-import { signatureRejectionRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-rejection/realDefinition'
-import type { EffectivePolicyState } from '../../../../../../types/index'
+import { signatureRejectionRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-rejection/realDefinition.ts'
+import type { EffectivePolicyState } from '../../../../../../types/index.ts'
 
 vi.mock('@nextcloud/l10n', () => createL10nMock())
 

@@ -11,7 +11,7 @@ vi.mock('@nextcloud/l10n', () => ({
 	isRTL: () => false,
 }))
 
-import { defaultUserFolderRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/default-user-folder/realDefinition'
+import { defaultUserFolderRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/default-user-folder/realDefinition.ts'
 
 describe('defaultUserFolderRealDefinition', () => {
 	it('allows delegated group admins to create descendant rules', () => {

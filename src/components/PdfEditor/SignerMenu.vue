@@ -4,7 +4,6 @@
 -->
 <template>
 	<NcActions
-		v-if="show !== false"
 		class="signer-menu"
 		:force-menu="true"
 		menu-name=""
@@ -45,8 +44,8 @@ import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 
 import { mdiChevronDown } from '@mdi/js'
-import { getPdfEditorSignerId, getPdfEditorSignerLabel } from './pdfEditorModel'
-import type { SignerDetailRecord, SignerSummaryRecord } from '../../types/index'
+import { getPdfEditorSignerId, getPdfEditorSignerLabel } from './pdfEditorModel.ts'
+import type { SignerDetailRecord, SignerSummaryRecord } from '../../types/index.ts'
 
 defineOptions({
 	name: 'SignerMenu',
@@ -56,12 +55,10 @@ const props = withDefaults(defineProps<{
 	signers?: Signer[]
 	currentSigner?: Signer | null
 	getSignerLabel?: ((signer: Signer | null | undefined) => string) | null
-	show?: boolean
 }>(), {
 	signers: () => [],
 	currentSigner: null,
 	getSignerLabel: null,
-	show: undefined,
 })
 
 const emit = defineEmits<{

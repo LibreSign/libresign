@@ -18,8 +18,8 @@ import {
 	resetWorkbenchHarness,
 	saveGroupPolicy,
 	saveSystemPolicy,
-} from '../workbenchTestUtils'
-import { createRealPolicyWorkbenchState } from '../../../../../../views/Settings/PolicyWorkbench/useRealPolicyWorkbench'
+} from '../workbenchTestUtils.ts'
+import { createRealPolicyWorkbenchState } from '../../../../../../views/Settings/PolicyWorkbench/useRealPolicyWorkbench.ts'
 
 describe('request sign groups workbench', () => {
 	beforeEach(() => {

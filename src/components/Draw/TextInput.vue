@@ -57,8 +57,8 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import PreviewSignature from '../PreviewSignature/PreviewSignature.vue'
-import { resolveTextSignatureLayout } from '../../helpers/textSignatureFontSize'
-import type { LibresignCapabilities } from '../../types/index'
+import { resolveTextSignatureLayout } from '../../helpers/textSignatureFontSize.ts'
+import type { LibresignCapabilities } from '../../types/index.ts'
 
 defineOptions({
 	name: 'TextInput',

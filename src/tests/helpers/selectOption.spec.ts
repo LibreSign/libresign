@@ -5,7 +5,7 @@
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { clickVisibleOptionOrFallback } from '../../../playwright/support/select-option'
+import { clickVisibleOptionOrFallback } from '../../../playwright/support/select-option.ts'
 
 describe('clickVisibleOptionOrFallback', () => {
 	it('falls back to the floating vue-select option when the visible ARIA option click times out', async () => {

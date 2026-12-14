@@ -38,7 +38,7 @@ import LeftSidebar from './components/LeftSidebar/LeftSidebar.vue'
 import RightSidebar from './components/RightSidebar/RightSidebar.vue'
 import DefaultPageError from './views/DefaultPageError.vue'
 
-import { initialActionCode, ACTION_CODES } from './helpers/ActionMapping'
+import { initialActionCode, ACTION_CODES } from './helpers/ActionMapping.ts'
 import LogoLibreSign from '../img/logo-gray.svg'
 
 const route = useRoute()

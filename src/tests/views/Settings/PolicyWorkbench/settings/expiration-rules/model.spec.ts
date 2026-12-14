@@ -18,7 +18,7 @@ import {
 	normalizeRequestExpirationDraftValue,
 	secondsToDuration,
 	summarizeRequestExpirationDraftValue,
-} from '../../../../../../views/Settings/PolicyWorkbench/settings/expiration-rules/model'
+} from '../../../../../../views/Settings/PolicyWorkbench/settings/expiration-rules/model.ts'
 
 const tFn = (_app: string, text: string, vars?: Record<string, string>) => {
 	if (!vars) {

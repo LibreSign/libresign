@@ -11,7 +11,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import EnvelopeFilesList from '../../../components/RightSidebar/EnvelopeFilesList.vue'
 import { useFilesStore } from '../../../store/files.js'
 import { FILE_STATUS, ENVELOPE_NAME_MIN_LENGTH } from '../../../constants.js'
-import type { TranslationFunction, PluralTranslationFunction } from '../../test-types'
+import type { TranslationFunction, PluralTranslationFunction } from '../../test-types.ts'
 
 vi.mock('@nextcloud/axios')
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())

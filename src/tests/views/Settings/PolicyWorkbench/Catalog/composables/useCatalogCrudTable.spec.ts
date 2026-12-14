@@ -17,7 +17,7 @@ vi.mock('@nextcloud/l10n', () => ({
 	},
 }))
 
-import { useCatalogCrudTable } from '../../../../../../views/Settings/PolicyWorkbench/Catalog/composables/useCatalogCrudTable'
+import { useCatalogCrudTable } from '../../../../../../views/Settings/PolicyWorkbench/Catalog/composables/useCatalogCrudTable.ts'
 
 describe('useCatalogCrudTable', () => {
 	it('does not allow selecting or removing group rules when group deletions are disabled', () => {

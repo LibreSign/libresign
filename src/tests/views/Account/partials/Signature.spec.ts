@@ -6,6 +6,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
+import type * as signatureModule from '../../../../views/Account/partials/Signature.vue'
 
 vi.mock('../../../../store/signatureElements.js', () => ({
 	useSignatureElementsStore: () => ({
@@ -29,7 +30,7 @@ vi.mock('@nextcloud/dialogs', () => ({
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 
-type SignatureComponent = typeof import('../../../../views/Account/partials/Signature.vue').default
+type SignatureComponent = typeof signatureModule.default
 
 type SignatureVm = {
 	signatureLoaded: (success: boolean) => void

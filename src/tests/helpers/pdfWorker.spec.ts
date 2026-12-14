@@ -31,7 +31,7 @@ describe('pdfWorker helper', () => {
 
 		;(URL as unknown as { parse?: typeof URL.parse }).parse = brokenParse as unknown as typeof URL.parse
 
-		const { ensurePdfWorker } = await import('../../helpers/pdfWorker')
+		const { ensurePdfWorker } = await import('../../helpers/pdfWorker.ts')
 		ensurePdfWorker()
 
 		expect(ensureWorkerReadyMock).toHaveBeenCalledTimes(1)
@@ -41,7 +41,7 @@ describe('pdfWorker helper', () => {
 	})
 
 	it('initializes the worker only once', async () => {
-		const { ensurePdfWorker } = await import('../../helpers/pdfWorker')
+		const { ensurePdfWorker } = await import('../../helpers/pdfWorker.ts')
 		ensurePdfWorker()
 		ensurePdfWorker()
 

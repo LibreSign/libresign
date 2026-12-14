@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { observerProfileRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/observer-profile/realDefinition'
+import { observerProfileRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/observer-profile/realDefinition.ts'
 
 describe('observerProfileRealDefinition', () => {
 	it('defaults observer profile policy to disabled', () => {

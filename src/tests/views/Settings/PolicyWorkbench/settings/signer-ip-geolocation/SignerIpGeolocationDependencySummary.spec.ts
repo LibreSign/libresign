@@ -7,7 +7,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createL10nMock } from '../../../../../testHelpers/l10n.js'
-import { getGeoIpConfig } from '../../../../../../services/geoip'
+import { getGeoIpConfig } from '../../../../../../services/geoip.ts'
 import SignerIpGeolocationDependencySummary from '../../../../../../views/Settings/PolicyWorkbench/settings/signer-ip-geolocation/SignerIpGeolocationDependencySummary.vue'
 
 vi.mock('@nextcloud/l10n', () => createL10nMock())

@@ -7,15 +7,15 @@ import { n, t } from '@nextcloud/l10n'
 
 import RequestSignGroupsRuleEditor from './RequestSignGroupsRuleEditor.vue'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
 import {
 	DEFAULT_REQUEST_SIGN_DENY_GROUPS,
 	DEFAULT_REQUEST_SIGN_GROUPS,
 	resolveDeniedRequestSignGroups,
 	resolveRequestSignGroups,
 	serializeRequestSignGroups,
-} from './model'
+} from './model.ts'
 
 export const requestSignGroupsRealDefinition: RealPolicySettingDefinition = {
 	key: 'groups_request_sign',

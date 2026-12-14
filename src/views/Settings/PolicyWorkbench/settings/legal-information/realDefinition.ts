@@ -7,9 +7,9 @@ import { t } from '@nextcloud/l10n'
 
 import LegalInformationRuleEditor from './LegalInformationRuleEditor.vue'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
-import { normalizeLegalInformation } from './model'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
+import { normalizeLegalInformation } from './model.ts'
 
 export const legalInformationRealDefinition: RealPolicySettingDefinition = {
 	key: 'legal_information',

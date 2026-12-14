@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { withCollectedDeviceGeolocation } from '../../helpers/signGeolocationPayload'
+import { withCollectedDeviceGeolocation } from '../../helpers/signGeolocationPayload.ts'
 
 describe('withCollectedDeviceGeolocation', () => {
 	it('adds only deviceGeolocation and never IP fields', () => {

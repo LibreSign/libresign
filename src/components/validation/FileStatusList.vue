@@ -48,7 +48,7 @@ import { onBeforeUnmount, onMounted, ref, watch, toRefs } from 'vue'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 
 import { FILE_STATUS } from '../../constants.js'
-import type { ValidationFileRecord } from '../../types'
+import type { ValidationFileRecord } from '../../types/index.ts'
 import { getStatusLabel, getStatusIcon } from '../../utils/fileStatus.js'
 import logger from '../../logger.js'
 
