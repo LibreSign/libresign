@@ -202,7 +202,7 @@ final class SignRequestMapperTest extends \OCA\Libresign\Tests\Integration\TestC
 		$keys = ['account', 'email', 'signal'];
 		for ($s = 0; $s < $signerCount; $s++) {
 			$signRequest = new SignRequest();
-			$signRequest->setUuid(uniqid('', true) . '-signer-' . $s . '-' . $file->getId());
+			$signRequest->setUuid(bin2hex(random_bytes(16)));
 			$signRequest->setFileId($file->getId());
 			$signRequest->setStatusEnum(SignRequestStatus::ABLE_TO_SIGN);
 			$signRequest->setCreatedAt(new \DateTime('2026-01-01 10:00:00', new \DateTimeZone('UTC')));
