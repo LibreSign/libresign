@@ -1166,6 +1166,24 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		$this->sessions->releaseForOperator((string)$session['id'], (int)$failed['revision']);
 	}
 
+	public function testAnAbandonedPublicationWithAnUnresolvedOwnerAsksForARetryAtTheCurrentRevision(): void {
+		$session = $this->completingSession();
+		$this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+		$this->expire((string)$session['id']);
+		$inspected = $this->sessions->inspectForOperator((string)$session['id']);
+		$users = $this->createMock(IUserManager::class);
+		$users->method('get')->willReturn(null);
+		$cleanup = new PublicationArtifactCleanup($this->db, $this->sessions, Server::get(FileMapper::class),
+			Server::get(SignRequestMapper::class), Server::get(IRootFolder::class), $users, Server::get(IUserSession::class));
+		$command = new CommandTester(new ReconcileExternal($this->sessions, $cleanup));
+
+		self::assertSame(1, $command->execute(['session' => (string)$session['id'], '--abandon' => (string)$inspected['revision']]));
+
+		$current = $this->sessions->inspectForOperator((string)$session['id']);
+		self::assertSame('failed', $current['status']);
+		self::assertStringContainsString('Retry with --abandon=' . $current['revision'] . '.', (string)preg_replace('/\s+/', ' ', $command->getDisplay()));
+	}
+
 	public function testTheOperatorCanRetryTheRemovalOfAFailedPublication(): void {
 		$session = $this->completingSession();
 		$context = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);

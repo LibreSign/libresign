@@ -143,7 +143,8 @@ final class ReconcileExternal extends Command {
 				return self::FAILURE;
 			}
 			if ($removal === 'owner_unavailable') {
-				$io->error('The owner of the unpublished signed PDF could not be resolved. Retry with --abandon=' . $state['revision'] . '.');
+				$current = $this->sessions->inspectForOperator($id);
+				$io->error('The owner of the unpublished signed PDF could not be resolved. Retry with --abandon=' . $current['revision'] . '.');
 				return self::FAILURE;
 			}
 			if ($removal === 'preserved') {
