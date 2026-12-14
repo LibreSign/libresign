@@ -285,7 +285,6 @@ final class CscIntegrationTest extends TestCase {
 		$adapter = CscIntegration::fromConfiguredSyntheticLab($service,
 			$this->pinnedConfig('https://csc.example.org', $allowedHash), new NullLogger(),
 			['baseUrl' => 'https://csc.example.org']);
-		$adapter->assertSyntheticLaboratory('https://csc.example.org');
 		$certificates = $adapter->certificates();
 		$this->assertCount(1, $certificates);
 		$this->assertSame('synthetic', $certificates[0]->identifier);

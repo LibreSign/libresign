@@ -30,7 +30,6 @@ final class CscIntegration implements RemoteSigningProvider {
 	private function __construct(
 		private readonly CscClient $client,
 		private readonly bool $syntheticLab,
-		private readonly ?string $syntheticLabEndpoint = null,
 		private readonly ?string $syntheticCertificateSha256 = null,
 	) {
 	}
@@ -41,19 +40,14 @@ final class CscIntegration implements RemoteSigningProvider {
 		IConfig $systemConfig,
 		LoggerInterface $logger,
 		array $configuration,
-		#[\SensitiveParameter] ?string $accessToken = null,
 	): self {
 		if ($systemConfig->getSystemValueBool('allow_local_remote_servers', false)
 			|| !$systemConfig->getSystemValueBool('dns_pinning', true)) {
 			throw new \LogicException('CSC requires Nextcloud local-address blocking and DNS pinning.');
 		}
 		$baseUrl = self::validatedEndpoint($configuration, false);
-		if ($accessToken !== null && ($accessToken === '' || strlen($accessToken) > 16384
-			|| preg_match('/\s|[\x00-\x1f\x7f]/', $accessToken))) {
-			throw new \InvalidArgumentException('Invalid CSC access token.');
-		}
 
-		return new self(new CscClient(new NextcloudHttpTransport($clientService, $systemConfig, $logger), $baseUrl, $accessToken), false);
+		return new self(new CscClient(new NextcloudHttpTransport($clientService, $systemConfig, $logger), $baseUrl), false);
 	}
 
 	/** @param array{baseUrl: string} $configuration */
@@ -71,20 +65,13 @@ final class CscIntegration implements RemoteSigningProvider {
 			|| preg_match('/^[a-f0-9]{64}$/D', $fingerprint) !== 1) {
 			throw new \DomainException('CSC synthetic laboratory endpoint or certificate is not pinned by the server operator');
 		}
-		return new self($normal->client, true, $baseUrl, $fingerprint);
+		return new self($normal->client, true, $fingerprint);
 	}
 
 	public static function forSyntheticLab(HttpClientInterface $httpClient, string $baseUrl): self {
 		$baseUrl = self::validatedEndpoint(['baseUrl' => $baseUrl], true);
 
-		return new self(new CscClient($httpClient, $baseUrl), true, $baseUrl);
-	}
-
-	public function assertSyntheticLaboratory(string $configuredEndpoint): void {
-		if (!$this->syntheticLab || $this->syntheticLabEndpoint === null
-			|| !hash_equals($this->syntheticLabEndpoint, $configuredEndpoint)) {
-			throw new \DomainException('CSC signing is restricted to the configured synthetic laboratory');
-		}
+		return new self(new CscClient($httpClient, $baseUrl), true);
 	}
 
 	/** @return list<RemoteCertificate> */
