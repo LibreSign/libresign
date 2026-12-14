@@ -18,6 +18,7 @@ const expectedTopLevelKeys = [
 	'identification_documents',
 	'identify_methods',
 	'enable_observer_profile',
+	'external_signer_integration',
 	'signature_flow',
 	'envelope_enabled',
 	'rejection_enabled',
@@ -69,6 +70,7 @@ describe('realDefinitions', () => {
 
 	it('assigns representative categories to representative policies', () => {
 		expect(realDefinitions.groups_request_sign.category).toBe('who-can-sign')
+		expect(realDefinitions.external_signer_integration.category).toBe('who-can-sign')
 		expect(realDefinitions.rejection_enabled.category).toBe('how-signing-works')
 		expect(realDefinitions.add_footer.category).toBe('signer-experience')
 		expect(realDefinitions.legal_information.category).toBe('what-gets-recorded')
