@@ -34,7 +34,7 @@ final class CscIntegration implements RemoteSigningProvider {
 	) {
 	}
 
-	/** @param array{baseUrl: string} $configuration */
+	/** @param array<string, mixed> $configuration */
 	public static function fromConfiguredInstance(
 		IClientService $clientService,
 		IConfig $systemConfig,
@@ -50,7 +50,7 @@ final class CscIntegration implements RemoteSigningProvider {
 		return new self(new CscClient(new NextcloudHttpTransport($clientService, $systemConfig, $logger), $baseUrl), false);
 	}
 
-	/** @param array{baseUrl: string} $configuration */
+	/** @param array<string, mixed> $configuration */
 	public static function fromConfiguredSyntheticLab(
 		IClientService $clientService,
 		IConfig $systemConfig,

@@ -60,6 +60,22 @@ final class RemoteSigningProvidersTest extends \OCA\Libresign\Tests\Integration\
 		];
 	}
 
+	#[DataProvider('pinnedUrlsTheCscAdapterRefuses')]
+	public function testTheApplicationRefusesAPinnedUrlTheCscAdapterCannotUse(string $pinnedUrl): void {
+		$this->pinSyntheticLaboratory($pinnedUrl, self::PINNED_CERTIFICATE_SHA256);
+		$this->protectOutgoingRequests();
+
+		self::assertFalse(Server::get(RemoteSigningProviders::class)->supports(self::integration(configuration: ['baseUrl' => $pinnedUrl])));
+	}
+
+	public static function pinnedUrlsTheCscAdapterRefuses(): array {
+		return [
+			'reserved test domain' => ['https://csc.example.test'],
+			'empty path segment' => ['https://csc.example.org/csc//v1'],
+			'encoded path' => ['https://csc.example.org/csc%2Fv1'],
+		];
+	}
+
 	#[DataProvider('unprotectedOutgoingRequests')]
 	public function testTheApplicationRefusesThePinnedIntegrationWhileOutgoingRequestsAreUnprotected(
 		bool $allowLocalRemoteServers,

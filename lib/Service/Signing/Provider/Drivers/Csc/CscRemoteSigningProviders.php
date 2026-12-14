@@ -25,22 +25,24 @@ final class CscRemoteSigningProviders implements RemoteSigningProviders {
 
 	#[\Override]
 	public function supports(ExternalIntegrationRecord $integration): bool {
-		$pinnedUrl = $this->systemConfig->getSystemValueString('libresign_csc_synthetic_lab_url', '');
-		$pinnedCertificateSha256 = $this->systemConfig->getSystemValueString('libresign_csc_synthetic_lab_certificate_sha256', '');
-		return $integration->driverId === CscDriver::ID
-			&& !$integration->hasSecrets
-			&& !$this->systemConfig->getSystemValueBool('allow_local_remote_servers', false)
-			&& $this->systemConfig->getSystemValueBool('dns_pinning', true)
-			&& preg_match('/^[a-f0-9]{64}$/D', $pinnedCertificateSha256) === 1
-			&& $integration->configuration === ['baseUrl' => $pinnedUrl];
+		return $this->laboratoryFor($integration) !== null;
 	}
 
 	#[\Override]
 	public function forIntegration(ExternalIntegrationRecord $integration): RemoteSigningProvider {
-		if (!$this->supports($integration)) {
-			throw new \DomainException('The CSC provider only serves the synthetic laboratory pinned by the server operator');
+		return $this->laboratoryFor($integration)
+			?? throw new \DomainException('The CSC provider only serves the synthetic laboratory pinned by the server operator');
+	}
+
+	private function laboratoryFor(ExternalIntegrationRecord $integration): ?CscIntegration {
+		if ($integration->driverId !== CscDriver::ID || $integration->hasSecrets) {
+			return null;
 		}
-		return CscIntegration::fromConfiguredSyntheticLab($this->clientService, $this->systemConfig, $this->logger,
-			['baseUrl' => (string)$integration->configuration['baseUrl']]);
+		try {
+			return CscIntegration::fromConfiguredSyntheticLab($this->clientService, $this->systemConfig, $this->logger,
+				$integration->configuration);
+		} catch (\LogicException) {
+			return null;
+		}
 	}
 }
