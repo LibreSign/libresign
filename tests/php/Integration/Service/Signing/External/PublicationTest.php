@@ -247,7 +247,7 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private function cleanup(): PublicationArtifactCleanup {
 		return new PublicationArtifactCleanup($this->db, $this->sessions, Server::get(FileMapper::class),
 			Server::get(SignRequestMapper::class), Server::get(IRootFolder::class),
-			Server::get(IUserManager::class), Server::get(IUserSession::class));
+			Server::get(IUserManager::class), Server::get(IUserSession::class), Server::get(LoggerInterface::class));
 	}
 
 	private function publication(?PublicationTransaction $transaction = null): Publication {
@@ -1146,42 +1146,40 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		$this->sessions->inspectForOperator((string)$session['id']);
 	}
 
-	public function testAnOwnerThatCannotBeResolvedNeverCountsAsAKeptSignedPdf(): void {
+	public function testAMissingOwnerCountsAsARemovedSignedPdfAndIsLogged(): void {
 		$session = $this->completingSession();
 		$context = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
 		$failed = $this->sessions->failPublication((string)$session['id'], $this->actor, $context->sessionRevision);
-		$users = $this->createMock(IUserManager::class);
-		$users->method('get')->willReturn(null);
-		$cleanup = new PublicationArtifactCleanup($this->db, $this->sessions, Server::get(FileMapper::class),
-			Server::get(SignRequestMapper::class), Server::get(IRootFolder::class), $users, Server::get(IUserSession::class));
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())->method('warning')
+			->with($this->stringContains('owner'), $this->callback(fn (array $context): bool => $context['session'] === (string)$session['id']));
 
-		self::assertSame('owner_unavailable', $cleanup->discard((string)$session['id']));
-		$command = new CommandTester(new ReconcileExternal($this->sessions, $cleanup));
-		self::assertSame(1, $command->execute(['session' => (string)$session['id'], '--abandon' => (string)$failed['revision']]));
-		self::assertStringContainsString('Retry with --abandon=' . $failed['revision'], (string)preg_replace('/\s+/', ' ', $command->getDisplay()));
+		self::assertSame('absent', $this->cleanupWithoutOwners($logger)->discard((string)$session['id']));
 
-		self::assertFalse($this->sessions->inspectForOperator((string)$session['id'])['artifactKept']);
-		self::assertTrue($this->folder->nodeExists($context->output->getName()));
-		$this->expectException(\DomainException::class);
+		self::assertTrue($this->sessions->inspectForOperator((string)$session['id'])['artifactRemoved']);
 		$this->sessions->releaseForOperator((string)$session['id'], (int)$failed['revision']);
+		self::assertNull($this->sessions->findForSignRequest($this->request->getId(), $this->actor));
 	}
 
-	public function testAnAbandonedPublicationWithAnUnresolvedOwnerAsksForARetryAtTheCurrentRevision(): void {
+	public function testTheOperatorAbandonsAPublicationWhoseOwnerIsMissing(): void {
 		$session = $this->completingSession();
 		$this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
 		$this->expire((string)$session['id']);
 		$inspected = $this->sessions->inspectForOperator((string)$session['id']);
-		$users = $this->createMock(IUserManager::class);
-		$users->method('get')->willReturn(null);
-		$cleanup = new PublicationArtifactCleanup($this->db, $this->sessions, Server::get(FileMapper::class),
-			Server::get(SignRequestMapper::class), Server::get(IRootFolder::class), $users, Server::get(IUserSession::class));
-		$command = new CommandTester(new ReconcileExternal($this->sessions, $cleanup));
+		$command = new CommandTester(new ReconcileExternal($this->sessions, $this->cleanupWithoutOwners(Server::get(LoggerInterface::class))));
 
-		self::assertSame(1, $command->execute(['session' => (string)$session['id'], '--abandon' => (string)$inspected['revision']]));
+		self::assertSame(0, $command->execute(['session' => (string)$session['id'], '--abandon' => (string)$inspected['revision']]));
 
 		$current = $this->sessions->inspectForOperator((string)$session['id']);
 		self::assertSame('failed', $current['status']);
-		self::assertStringContainsString('Retry with --abandon=' . $current['revision'] . '.', (string)preg_replace('/\s+/', ' ', $command->getDisplay()));
+		self::assertTrue($current['artifactRemoved']);
+	}
+
+	private function cleanupWithoutOwners(LoggerInterface $logger): PublicationArtifactCleanup {
+		$users = $this->createMock(IUserManager::class);
+		$users->method('get')->willReturn(null);
+		return new PublicationArtifactCleanup($this->db, $this->sessions, Server::get(FileMapper::class),
+			Server::get(SignRequestMapper::class), Server::get(IRootFolder::class), $users, Server::get(IUserSession::class), $logger);
 	}
 
 	public function testTheOperatorCanRetryTheRemovalOfAFailedPublication(): void {
