@@ -933,7 +933,7 @@ PHP);
 		self::assertSame(0, $tester->execute(['session' => $id, '--abandon' => (string)$before['revision']]));
 		$after = $this->sessions->inspectForOperator($id);
 		self::assertSame('failed', $after['status']);
-		self::assertSame([], $this->sessions->listForOperator($integration->id, 0)['items']);
+		self::assertSame([$id], array_column($this->sessions->listForOperator($integration->id, 0)['items'], 'id'));
 		self::assertSame($before['operationId'], $after['operationId']);
 		self::assertSame('uncertain', $after['attemptStatus']);
 		self::assertSame($before['revision'] + 1, $after['revision']);
@@ -1450,6 +1450,18 @@ PHP);
 		);
 		$this->createdSessions[] = (string)$session['id'];
 		return $session;
+	}
+
+	public function testTheOperatorListsAFailedSubmissionOnlyWhileItHoldsTheSigner(): void {
+		$held = $this->submittedSession(SessionState::SIGNATURE_RECEIVED);
+		$held = $this->sessions->failReceivedSignature((string)$held['id'], 'synthetic-user', (int)$held['revision']);
+		$integrationId = $this->sessions->inspectForOperator((string)$held['id'])['integrationId'];
+		$listed = fn (): array => array_column($this->sessions->listForOperator($integrationId, 0)['items'], 'id');
+
+		self::assertContains((string)$held['id'], $listed());
+
+		$this->sessions->releaseForOperator((string)$held['id'], (int)$held['revision']);
+		self::assertNotContains((string)$held['id'], $listed());
 	}
 
 	public function testAReceivedSignatureOfAChangedDocumentReleasesTheSignerAndKeepsTheSubmissionLedger(): void {

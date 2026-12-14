@@ -226,15 +226,23 @@ final class SessionStore {
 			throw new \InvalidArgumentException('Invalid integration ID or pagination cursor');
 		}
 		$qb = $this->db->getQueryBuilder();
-		$qb->select('id', 'public_id', 'sign_request_id', 'integration_id', 'revision', 'status')
-			->from(self::TABLE)
-			->where($qb->expr()->gt('id', $qb->createNamedParameter($after, IQueryBuilder::PARAM_INT)))
-			->andWhere($qb->expr()->in('status', $qb->createNamedParameter(
-				['signing_pending', 'uncertain', 'signature_received', 'completing'], IQueryBuilder::PARAM_STR_ARRAY,
-			)))
-			->orderBy('id', 'ASC')->setMaxResults(101);
+		$qb->select('s.id', 's.public_id', 's.sign_request_id', 's.integration_id', 's.revision', 's.status')
+			->from(self::TABLE, 's')
+			->leftJoin('s', self::ATTEMPT_TABLE, 'a', $qb->expr()->eq('a.session_id', 's.public_id'))
+			->where($qb->expr()->gt('s.id', $qb->createNamedParameter($after, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->orX(
+				$qb->expr()->in('s.status', $qb->createNamedParameter(
+					['signing_pending', 'uncertain', 'signature_received', 'completing'], IQueryBuilder::PARAM_STR_ARRAY,
+				)),
+				$qb->expr()->andX(
+					$qb->expr()->eq('s.status', $qb->createNamedParameter(SessionState::FAILED->value)),
+					$qb->expr()->isNotNull('s.active_request_id'),
+					$qb->expr()->isNotNull('a.id'),
+				),
+			))
+			->orderBy('s.id', 'ASC')->setMaxResults(101);
 		if ($integrationId !== null) {
-			$qb->andWhere($qb->expr()->eq('integration_id', $qb->createNamedParameter($integrationId)));
+			$qb->andWhere($qb->expr()->eq('s.integration_id', $qb->createNamedParameter($integrationId)));
 		}
 		$rows = $qb->executeQuery()->fetchAllAssociative();
 		$items = [];

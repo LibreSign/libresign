@@ -33,8 +33,8 @@ final class ReconcileExternal extends Command {
 	protected function configure(): void {
 		$this->setName('libresign:external-signing:reconcile')
 			->setDescription('Inspect an external signing session or explicitly close an irrecoverable submission')
-			->addArgument('session', InputArgument::OPTIONAL, 'Public signing session ID (omit to list unresolved submissions)')
-			->addOption('integration', null, InputOption::VALUE_REQUIRED, 'Filter unresolved submissions by integration ID')
+			->addArgument('session', InputArgument::OPTIONAL, 'Public signing session ID (omit to list unresolved submissions and closed ones still holding their signer)')
+			->addOption('integration', null, InputOption::VALUE_REQUIRED, 'Filter the listed submissions by integration ID')
 			->addOption('after', null, InputOption::VALUE_REQUIRED, 'List the next page using the printed cursor', '0')
 			->addOption('abandon', null, InputOption::VALUE_REQUIRED, 'Close the session at the inspected revision; never permits another submission')
 			->addOption('release-signer', null, InputOption::VALUE_REQUIRED, 'Let the signer of a closed submission start a new external signing, at the inspected revision')
