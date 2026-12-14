@@ -43,9 +43,10 @@ final class ObserverProfileFilePolicyApplier extends AbstractFilePolicyApplier {
 	#[\Override]
 	public function sync(FileEntity $file, array $data): void {
 		// A request saved before the observer profile was stored has no value to
-		// keep, so it still adopts the live policy below.
+		// keep, so it still adopts the live policy below. An envelope that stores
+		// none of its own keeps the value its documents store.
 		if ($this->isPolicySnapshotFrozen($file, ObserverProfilePolicy::KEY)
-			&& ObserverProfilePolicyValue::getSnapshotEffectiveValue($file) !== null
+			&& $this->findFrozenObserverProfile($file) !== null
 		) {
 			$this->assertFrozenObserverProfileIsKept($file, $data);
 			return;
@@ -91,7 +92,7 @@ final class ObserverProfileFilePolicyApplier extends AbstractFilePolicyApplier {
 	 * unrelated update, which changes nothing.
 	 */
 	private function assertFrozenObserverProfileIsKept(FileEntity $file, array $data): void {
-		$storedValue = ObserverProfilePolicyValue::getSnapshotEffectiveValue($file);
+		$storedValue = $this->findFrozenObserverProfile($file);
 		$submittedValue = $this->extractSubmittedPolicyValue($data, ObserverProfilePolicy::KEY);
 		if (($submittedValue === null || ObserverProfilePolicyValue::normalize($submittedValue) === $storedValue)
 			&& ($storedValue === true || !$this->requestContainsObserver($data))
@@ -105,6 +106,15 @@ final class ObserverProfileFilePolicyApplier extends AbstractFilePolicyApplier {
 				?? 'The observer profile cannot be changed after the signing flow has started.',
 			Http::STATUS_UNPROCESSABLE_ENTITY,
 		);
+	}
+
+	private function findFrozenObserverProfile(FileEntity $file): ?bool {
+		$stored = $this->findFrozenSnapshotValue(
+			$file,
+			ObserverProfilePolicy::KEY,
+			static fn (mixed $value): array => ['enabled' => ObserverProfilePolicyValue::normalize($value)],
+		);
+		return $stored['enabled'] ?? null;
 	}
 
 	private function storeObserverProfilePolicySnapshot(FileEntity $file, ResolvedPolicy $resolvedPolicy): void {

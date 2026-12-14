@@ -287,6 +287,36 @@ final class ObserverProfileFilePolicyApplierTest extends TestCase {
 		$this->assertTrue($file->getMetadata()['policy_snapshot'][ObserverProfilePolicy::KEY]['effectiveValue']);
 	}
 
+	public function testAnObserverIsRefusedOnAFrozenEnvelopeWhoseDocumentsStoreTheObserverProfile(): void {
+		$envelope = new File();
+		$envelope->setId(10);
+		$envelope->setUserId('john');
+		$envelope->setNodeType('envelope');
+		$envelope->setStatus(FileStatus::ABLE_TO_SIGN->value);
+		$envelope->setMetadata(self::frozenMarker());
+		$document = new File();
+		$document->setId(11);
+		$document->setMetadata([
+			'policy_snapshot' => [
+				ObserverProfilePolicy::KEY => ['effectiveValue' => false, 'sourceScope' => 'system'],
+			],
+		]);
+		$this->fileMapper->method('getChildrenFiles')->with(10)->willReturn([$document]);
+
+		$this->policyService->expects($this->never())->method('resolveForUserId');
+		$this->fileService->expects($this->never())->method('update');
+
+		try {
+			$this->getApplier()->sync($envelope, ['signers' => [['participantRole' => 'observer']]]);
+			$this->fail('The observer was not refused.');
+		} catch (LibresignException $exception) {
+			$this->assertSame(422, $exception->getCode());
+			$this->assertSame(self::MESSAGE, $exception->getMessage());
+		}
+
+		$this->assertSame(self::frozenMarker(), $envelope->getMetadata());
+	}
+
 	public function testADocumentAddedToAFrozenEnvelopeKeepsTheObserverProfileOfTheEnvelope(): void {
 		$file = new File();
 		$this->addToEnvelope($this->fileMapper, $file, [
