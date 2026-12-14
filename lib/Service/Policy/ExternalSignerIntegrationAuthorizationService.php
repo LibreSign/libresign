@@ -13,8 +13,10 @@ use OCA\Libresign\Db\IdentifyMethod;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Enum\ParticipantRole;
 use OCA\Libresign\Service\IdentifyMethodService;
+use OCA\Libresign\Service\Policy\Model\PolicySpec;
 use OCA\Libresign\Service\Policy\Provider\ExternalSignerIntegration\ExternalSignerIntegrationPolicy;
 use OCP\IUser;
+use function in_array;
 
 class ExternalSignerIntegrationAuthorizationService {
 	public function __construct(
@@ -30,9 +32,10 @@ class ExternalSignerIntegrationAuthorizationService {
 			return false;
 		}
 
-		return $this->policyService
-			->resolveForUser(ExternalSignerIntegrationPolicy::KEY, $user)
-			->getEffectiveValue() === true;
+		$resolved = $this->policyService->resolveForUser(ExternalSignerIntegrationPolicy::KEY, $user);
+
+		return $resolved->getEffectiveValue() === true
+			&& in_array($resolved->getSourceScope(), [PolicySpec::SCOPE_GROUP, 'user_policy'], true);
 	}
 
 	/**
@@ -40,6 +43,10 @@ class ExternalSignerIntegrationAuthorizationService {
 	 */
 	public function isRequesterOwner(?IUser $user, File $file): bool {
 		if (!$user instanceof IUser) {
+			return false;
+		}
+
+		if ($file->isDeletedAccount()) {
 			return false;
 		}
 
@@ -81,6 +88,11 @@ class ExternalSignerIntegrationAuthorizationService {
 	 * @param array<IdentifyMethod> $identifyMethods
 	 */
 	public function canAccessExternalSigner(?IUser $user, File $file, SignRequest $signRequest, array $identifyMethods): bool {
+		$fileId = $file->getId();
+		if ($fileId <= 0 || $signRequest->getFileId() !== $fileId) {
+			return false;
+		}
+
 		return $this->isUserAuthorized($user)
 			&& $this->isRequesterOwner($user, $file)
 			&& $this->isExternalSignerEligible($signRequest, $identifyMethods);

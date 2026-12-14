@@ -14,6 +14,7 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Enum\ParticipantRole;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Policy\ExternalSignerIntegrationAuthorizationService;
+use OCA\Libresign\Service\Policy\Model\PolicySpec;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExternalSignerIntegration\ExternalSignerIntegrationPolicy;
@@ -50,15 +51,51 @@ final class ExternalSignerIntegrationAuthorizationServiceTest extends TestCase {
 		$this->assertFalse($this->service->isUserAuthorized($user));
 	}
 
-	public function testIsUserAuthorizedAllowsWhenPolicyResolvesTrue(): void {
+	#[DataProvider('provideAuthorizedTargetScopes')]
+	public function testIsUserAuthorizedAllowsWhenPolicyResolvesTrueFromTargetedGrant(string $sourceScope): void {
 		$user = $this->createUser('alice');
 		$this->policyService
 			->expects($this->once())
 			->method('resolveForUser')
 			->with(ExternalSignerIntegrationPolicy::KEY, $user)
-			->willReturn((new ResolvedPolicy())->setEffectiveValue(true));
+			->willReturn(
+				(new ResolvedPolicy())
+					->setEffectiveValue(true)
+					->setSourceScope($sourceScope),
+			);
 
 		$this->assertTrue($this->service->isUserAuthorized($user));
+	}
+
+	/** @return iterable<string, array{0: string}> */
+	public static function provideAuthorizedTargetScopes(): iterable {
+		yield 'group policy grant' => [PolicySpec::SCOPE_GROUP];
+		yield 'assigned user policy grant' => ['user_policy'];
+	}
+
+	#[DataProvider('provideUntargetedScopes')]
+	public function testIsUserAuthorizedDeniesUntargetedScopesEvenWhenEffectiveValueIsTrue(string $sourceScope): void {
+		$user = $this->createUser('alice');
+		$this->policyService
+			->expects($this->once())
+			->method('resolveForUser')
+			->with(ExternalSignerIntegrationPolicy::KEY, $user)
+			->willReturn(
+				(new ResolvedPolicy())
+					->setEffectiveValue(true)
+					->setSourceScope($sourceScope),
+			);
+
+		$this->assertFalse($this->service->isUserAuthorized($user));
+	}
+
+	/** @return iterable<string, array{0: string}> */
+	public static function provideUntargetedScopes(): iterable {
+		yield 'global system rule' => ['global'];
+		yield 'default system scope' => [PolicySpec::SCOPE_SYSTEM];
+		yield 'user preference scope' => [PolicySpec::SCOPE_USER];
+		yield 'request override scope' => ['request'];
+		yield 'empty scope' => [''];
 	}
 
 	#[DataProvider('provideNonTrueEffectiveValues')]
@@ -68,7 +105,11 @@ final class ExternalSignerIntegrationAuthorizationServiceTest extends TestCase {
 			->expects($this->once())
 			->method('resolveForUser')
 			->with(ExternalSignerIntegrationPolicy::KEY, $user)
-			->willReturn((new ResolvedPolicy())->setEffectiveValue($effectiveValue));
+			->willReturn(
+				(new ResolvedPolicy())
+					->setEffectiveValue($effectiveValue)
+					->setSourceScope(PolicySpec::SCOPE_GROUP),
+			);
 
 		$this->assertFalse($this->service->isUserAuthorized($user));
 	}
@@ -88,8 +129,8 @@ final class ExternalSignerIntegrationAuthorizationServiceTest extends TestCase {
 			->method('resolveForUser')
 			->with(ExternalSignerIntegrationPolicy::KEY, $user)
 			->willReturnOnConsecutiveCalls(
-				(new ResolvedPolicy())->setEffectiveValue(true),
-				(new ResolvedPolicy())->setEffectiveValue(false),
+				(new ResolvedPolicy())->setEffectiveValue(true)->setSourceScope(PolicySpec::SCOPE_GROUP),
+				(new ResolvedPolicy())->setEffectiveValue(false)->setSourceScope(PolicySpec::SCOPE_GROUP),
 			);
 
 		$this->assertTrue($this->service->isUserAuthorized($user));
@@ -121,6 +162,19 @@ final class ExternalSignerIntegrationAuthorizationServiceTest extends TestCase {
 		$file = $this->createFile('alice');
 
 		$this->assertTrue($this->service->isRequesterOwner($this->createUser('alice'), $file));
+	}
+
+	public function testIsRequesterOwnerDeniesDeletedAccountFileEvenWhenStoredAccountMatches(): void {
+		$file = $this->createFile(null);
+		$file->setMetadata([
+			'deleted_account' => [
+				'account' => 'alice',
+				'display_name' => 'Alice',
+			],
+		]);
+
+		$this->assertSame('alice', $file->getUserId());
+		$this->assertFalse($this->service->isRequesterOwner($this->createUser('alice'), $file));
 	}
 
 	public function testIsExternalSignerEligibleDeniesEmptyIdentifyMethods(): void {
@@ -198,15 +252,19 @@ final class ExternalSignerIntegrationAuthorizationServiceTest extends TestCase {
 
 	public function testCanAccessExternalSignerAllowsWhenAllChecksPass(): void {
 		$user = $this->createUser('alice');
-		$file = $this->createFile('alice');
-		$signRequest = $this->createSignRequest(ParticipantRole::SIGNER);
+		$file = $this->createFile('alice', 42);
+		$signRequest = $this->createSignRequest(ParticipantRole::SIGNER, 42);
 		$methods = [$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_EMAIL)];
 
 		$this->policyService
 			->expects($this->once())
 			->method('resolveForUser')
 			->with(ExternalSignerIntegrationPolicy::KEY, $user)
-			->willReturn((new ResolvedPolicy())->setEffectiveValue(true));
+			->willReturn(
+				(new ResolvedPolicy())
+					->setEffectiveValue(true)
+					->setSourceScope(PolicySpec::SCOPE_GROUP),
+			);
 
 		$this->assertTrue($this->service->canAccessExternalSigner($user, $file, $signRequest, $methods));
 	}
@@ -227,7 +285,30 @@ final class ExternalSignerIntegrationAuthorizationServiceTest extends TestCase {
 		$this->policyService
 			->method('resolveForUser')
 			->with(ExternalSignerIntegrationPolicy::KEY, $user)
-			->willReturn((new ResolvedPolicy())->setEffectiveValue(false));
+			->willReturn(
+				(new ResolvedPolicy())
+					->setEffectiveValue(false)
+					->setSourceScope(PolicySpec::SCOPE_GROUP),
+			);
+
+		$this->assertFalse($this->service->canAccessExternalSigner(
+			$user,
+			$this->createFile('alice'),
+			$this->createSignRequest(ParticipantRole::SIGNER),
+			[$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_EMAIL)],
+		));
+	}
+
+	public function testCanAccessExternalSignerDeniesGlobalTrueWithoutTargetedGrant(): void {
+		$user = $this->createUser('alice');
+		$this->policyService
+			->method('resolveForUser')
+			->with(ExternalSignerIntegrationPolicy::KEY, $user)
+			->willReturn(
+				(new ResolvedPolicy())
+					->setEffectiveValue(true)
+					->setSourceScope('global'),
+			);
 
 		$this->assertFalse($this->service->canAccessExternalSigner(
 			$user,
@@ -242,12 +323,42 @@ final class ExternalSignerIntegrationAuthorizationServiceTest extends TestCase {
 		$this->policyService
 			->method('resolveForUser')
 			->with(ExternalSignerIntegrationPolicy::KEY, $user)
-			->willReturn((new ResolvedPolicy())->setEffectiveValue(true));
+			->willReturn(
+				(new ResolvedPolicy())
+					->setEffectiveValue(true)
+					->setSourceScope(PolicySpec::SCOPE_GROUP),
+			);
 
 		$this->assertFalse($this->service->canAccessExternalSigner(
 			$user,
 			$this->createFile('bob'),
 			$this->createSignRequest(ParticipantRole::SIGNER),
+			[$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_EMAIL)],
+		));
+	}
+
+	public function testCanAccessExternalSignerDeniesDeletedAccountOwner(): void {
+		$user = $this->createUser('alice');
+		$file = $this->createFile(null, 42);
+		$file->setMetadata([
+			'deleted_account' => [
+				'account' => 'alice',
+				'display_name' => 'Alice',
+			],
+		]);
+		$this->policyService
+			->method('resolveForUser')
+			->with(ExternalSignerIntegrationPolicy::KEY, $user)
+			->willReturn(
+				(new ResolvedPolicy())
+					->setEffectiveValue(true)
+					->setSourceScope(PolicySpec::SCOPE_GROUP),
+			);
+
+		$this->assertFalse($this->service->canAccessExternalSigner(
+			$user,
+			$file,
+			$this->createSignRequest(ParticipantRole::SIGNER, 42),
 			[$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_EMAIL)],
 		));
 	}
@@ -258,7 +369,11 @@ final class ExternalSignerIntegrationAuthorizationServiceTest extends TestCase {
 		$this->policyService
 			->method('resolveForUser')
 			->with(ExternalSignerIntegrationPolicy::KEY, $user)
-			->willReturn((new ResolvedPolicy())->setEffectiveValue(true));
+			->willReturn(
+				(new ResolvedPolicy())
+					->setEffectiveValue(true)
+					->setSourceScope(PolicySpec::SCOPE_GROUP),
+			);
 
 		$this->assertFalse($this->service->canAccessExternalSigner(
 			$user,
@@ -282,6 +397,35 @@ final class ExternalSignerIntegrationAuthorizationServiceTest extends TestCase {
 		));
 	}
 
+	#[DataProvider('provideInvalidFileBindingCases')]
+	public function testCanAccessExternalSignerDeniesUnboundOrMismatchedFileAndSignRequest(?int $fileId, ?int $signRequestFileId): void {
+		$user = $this->createUser('alice');
+		$this->policyService
+			->method('resolveForUser')
+			->with(ExternalSignerIntegrationPolicy::KEY, $user)
+			->willReturn(
+				(new ResolvedPolicy())
+					->setEffectiveValue(true)
+					->setSourceScope(PolicySpec::SCOPE_GROUP),
+			);
+
+		$this->assertFalse($this->service->canAccessExternalSigner(
+			$user,
+			$this->createFile('alice', $fileId),
+			$this->createSignRequest(ParticipantRole::SIGNER, $signRequestFileId),
+			[$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_EMAIL)],
+		));
+	}
+
+	/** @return iterable<string, array{0: ?int, 1: ?int}> */
+	public static function provideInvalidFileBindingCases(): iterable {
+		yield 'mismatched file id' => [42, 99];
+		yield 'missing file id' => [null, 1];
+		yield 'zero file id' => [0, 0];
+		yield 'negative file id' => [-1, -1];
+		yield 'missing sign request file id' => [42, null];
+	}
+
 	private function createUser(string $uid): IUser {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn($uid);
@@ -289,15 +433,21 @@ final class ExternalSignerIntegrationAuthorizationServiceTest extends TestCase {
 		return $user;
 	}
 
-	private function createFile(?string $userId): File {
+	private function createFile(?string $userId, ?int $id = 1): File {
 		$file = new File();
+		if ($id !== null) {
+			$file->setId($id);
+		}
 		$file->setUserId($userId);
 
 		return $file;
 	}
 
-	private function createSignRequest(ParticipantRole $role): SignRequest {
+	private function createSignRequest(ParticipantRole $role, ?int $fileId = 1): SignRequest {
 		$signRequest = new SignRequest();
+		if ($fileId !== null) {
+			$signRequest->setFileId($fileId);
+		}
 		$signRequest->setParticipantRoleEnum($role);
 
 		return $signRequest;

@@ -9,13 +9,16 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\Policy\Provider\ExternalSignerIntegration;
 
 use OCA\Libresign\Service\Policy\Contract\IPolicySource;
+use OCA\Libresign\Service\Policy\ExternalSignerIntegrationAuthorizationService;
 use OCA\Libresign\Service\Policy\Model\ActorRole;
 use OCA\Libresign\Service\Policy\Model\PolicyContext;
 use OCA\Libresign\Service\Policy\Model\PolicyLayer;
 use OCA\Libresign\Service\Policy\Model\PolicySpec;
+use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExternalSignerIntegration\ExternalSignerIntegrationPolicy;
 use OCA\Libresign\Service\Policy\Runtime\DefaultPolicyResolver;
 use OCA\Libresign\Service\Policy\Runtime\PolicyRegistry;
+use OCP\IUser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -543,6 +546,106 @@ final class ExternalSignerIntegrationPolicyTest extends TestCase {
 		$revertedToDefault = $this->resolveForContext($source, PolicyContext::fromUserId('alice'));
 		$this->assertFalse($revertedToDefault->getEffectiveValue());
 		$this->assertSame('system', $revertedToDefault->getSourceScope());
+	}
+
+	#[DataProvider('provideGlobalAndTargetedGrantAuthorizationCases')]
+	public function testAuthorizationRequiresTargetedGroupOrAssignedUserGrant(
+		?PolicyLayer $systemLayer,
+		array $groupLayers,
+		?PolicyLayer $userPolicy,
+		bool $expectedAuthorized,
+	): void {
+		$source = new InMemoryExternalSignerPolicySource();
+		$source->systemLayer = $systemLayer;
+		$source->groupLayers = $groupLayers;
+		$source->userPolicy = $userPolicy;
+
+		$this->assertSame(
+			$expectedAuthorized,
+			$this->isUserAuthorizedWithSource($source, PolicyContext::fromUserId('alice')),
+		);
+	}
+
+	/**
+	 * @return iterable<string, array{0: ?PolicyLayer, 1: list<PolicyLayer>, 2: ?PolicyLayer, 3: bool}>
+	 */
+	public static function provideGlobalAndTargetedGrantAuthorizationCases(): iterable {
+		yield 'locked global true without targeted grant does not authorize' => [
+			self::buildPolicyLayer(scope: 'global', allowChildOverride: false, visibleToChild: true, value: true, allowedValues: [true]),
+			[],
+			null,
+			false,
+		];
+
+		yield 'overridable global true without targeted grant does not authorize' => [
+			self::buildPolicyLayer(scope: 'global', allowChildOverride: true, visibleToChild: true, value: true),
+			[],
+			null,
+			false,
+		];
+
+		yield 'locked global true does not allow group or user rules to authorize' => [
+			self::buildPolicyLayer(scope: 'global', allowChildOverride: false, visibleToChild: true, value: true, allowedValues: [true]),
+			[self::buildPolicyLayer(scope: 'group', allowChildOverride: true, visibleToChild: true, value: true)],
+			self::buildPolicyLayer(scope: 'user_policy', allowChildOverride: false, visibleToChild: true, value: true),
+			false,
+		];
+
+		yield 'group grant authorizes when system delegates' => [
+			self::buildPolicyLayer(scope: 'global', allowChildOverride: true, visibleToChild: true, value: false),
+			[self::buildPolicyLayer(scope: 'group', allowChildOverride: false, visibleToChild: true, value: true, allowedValues: [true])],
+			null,
+			true,
+		];
+
+		yield 'system-created group rule authorizes' => [
+			self::buildPolicyLayer(scope: 'system', allowChildOverride: true, visibleToChild: true, value: false),
+			[self::buildPolicyLayer(scope: 'group', allowChildOverride: true, visibleToChild: true, value: true, createdBySystemAdmin: true)],
+			null,
+			true,
+		];
+
+		yield 'assigned user grant authorizes' => [
+			self::buildPolicyLayer(scope: 'system', allowChildOverride: true, visibleToChild: true, value: false),
+			[],
+			self::buildPolicyLayer(scope: 'user_policy', allowChildOverride: false, visibleToChild: true, value: true),
+			true,
+		];
+
+		yield 'system-created assigned user rule authorizes' => [
+			self::buildPolicyLayer(scope: 'global', allowChildOverride: true, visibleToChild: true, value: false),
+			[self::buildPolicyLayer(scope: 'group', allowChildOverride: true, visibleToChild: true, value: false)],
+			self::buildPolicyLayer(scope: 'user_policy', allowChildOverride: false, visibleToChild: true, value: true, createdBySystemAdmin: true),
+			true,
+		];
+
+		yield 'overridable global true with explicit group true authorizes' => [
+			self::buildPolicyLayer(scope: 'global', allowChildOverride: true, visibleToChild: true, value: true),
+			[self::buildPolicyLayer(scope: 'group', allowChildOverride: false, visibleToChild: true, value: true)],
+			null,
+			true,
+		];
+
+		yield 'overridable global true with explicit group denial does not authorize' => [
+			self::buildPolicyLayer(scope: 'global', allowChildOverride: true, visibleToChild: true, value: true),
+			[self::buildPolicyLayer(scope: 'group', allowChildOverride: false, visibleToChild: true, value: false)],
+			null,
+			false,
+		];
+	}
+
+	private function isUserAuthorizedWithSource(InMemoryExternalSignerPolicySource $source, PolicyContext $context): bool {
+		$resolved = $this->resolveForContext($source, $context);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn($context->getUserId() ?? 'alice');
+
+		$policyService = $this->createMock(PolicyService::class);
+		$policyService->expects($this->once())
+			->method('resolveForUser')
+			->with(ExternalSignerIntegrationPolicy::KEY, $user)
+			->willReturn($resolved);
+
+		return (new ExternalSignerIntegrationAuthorizationService($policyService))->isUserAuthorized($user);
 	}
 
 	private function resolveForContext(InMemoryExternalSignerPolicySource $source, PolicyContext $context): \OCA\Libresign\Service\Policy\Model\ResolvedPolicy {
