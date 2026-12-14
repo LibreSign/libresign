@@ -12,7 +12,7 @@ use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 
 final class UnsupportedRemoteSigningProviders implements RemoteSigningProviders {
 	#[\Override]
-	public function supports(string $driverId): bool {
+	public function supports(ExternalIntegrationRecord $integration): bool {
 		return false;
 	}
 

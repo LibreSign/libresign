@@ -19,7 +19,7 @@ use OCA\Libresign\Service\Signing\External\PreparedStateCodec;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscDriver;
-use OCA\Libresign\Service\Signing\Provider\RemoteSigningProviders;
+use OCA\Libresign\Service\Signing\Provider\UnsupportedRemoteSigningProviders;
 use OCA\Libresign\Tests\Integration\AppDataTestCase;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\RemoteSigningOutcomeUnknownException;
@@ -60,7 +60,7 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertContains(['id' => $second->id, 'name' => 'Second remote service', 'driverId' => CscDriver::ID], $listed['integrations']);
 		self::assertSame([], $listed['credentials']);
 
-		$this->restoreService(RemoteSigningProviders::class);
+		$this->useProviders(new UnsupportedRemoteSigningProviders());
 		$unsupported = $this->workflow()->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE);
 		self::assertSame([], $unsupported['integrations']);
 	}
@@ -318,7 +318,7 @@ final class WorkflowTest extends AppDataTestCase {
 	}
 
 	public function testTheApplicationRefusesToStartWhileNoDriverHasAProvider(): void {
-		$this->restoreService(RemoteSigningProviders::class);
+		$this->useProviders(new UnsupportedRemoteSigningProviders());
 
 		$this->expectException(\DomainException::class);
 		try {
