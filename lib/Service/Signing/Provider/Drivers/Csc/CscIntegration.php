@@ -91,7 +91,7 @@ final class CscIntegration implements RemoteSigningProvider {
 			throw new \LogicException('CSC personal signing requires verified signer-bound authorization.');
 		}
 		if ($this->syntheticCertificateSha256 !== null && !$this->hasPinnedSyntheticCertificate($certificate)) {
-			throw new \DomainException('CSC credential certificate does not match the pinned synthetic laboratory');
+			throw new ExternalSigningNotSubmittedException('CSC credential certificate does not match the pinned synthetic laboratory');
 		}
 		if ($this->signAttempted) {
 			throw new \LogicException('CSC signing was already attempted; reconcile the outcome before any resubmission.');

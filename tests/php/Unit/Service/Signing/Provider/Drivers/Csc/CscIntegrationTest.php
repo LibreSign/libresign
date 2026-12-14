@@ -291,7 +291,7 @@ final class CscIntegrationTest extends TestCase {
 		$this->assertNotSame('', $adapter->sign(self::payload(), $certificates[0])->bytes);
 		$this->assertContains('credentials/authorize', $requests);
 		$this->assertContains('signatures/signHash', $requests);
-		$this->expectException(\DomainException::class);
+		$this->expectException(ExternalSigningNotSubmittedException::class);
 		$adapter->sign(self::payload(), new RemoteCertificate('other', new SigningCertificateDto($other)));
 	}
 
