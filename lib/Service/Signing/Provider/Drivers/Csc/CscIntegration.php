@@ -24,14 +24,6 @@ use OCP\Http\Client\IClientService;
 use OCP\IConfig;
 use Psr\Log\LoggerInterface;
 
-/**
- * A transient CSC adapter: integration-instance persistence belongs to #9596;
- * signer authorization, session ownership and idempotency belong to #9603.
- *
- * A configured instance may discover public credentials, but cannot sign
- * until a signer-bound authorization contract is implemented. Only the
- * loopback synthetic laboratory can invoke the private-key operation here.
- */
 final class CscIntegration implements RemoteSigningProvider {
 	private bool $signAttempted = false;
 
@@ -43,10 +35,7 @@ final class CscIntegration implements RemoteSigningProvider {
 	) {
 	}
 
-	/**
-	 * @param array{baseUrl: string} $configuration Validated, non-secret instance configuration.
-	 * @param ?string $accessToken Decrypted just in time by the eventual #9596 secret store.
-	 */
+	/** @param array{baseUrl: string} $configuration */
 	public static function fromConfiguredInstance(
 		IClientService $clientService,
 		IConfig $systemConfig,
@@ -54,8 +43,6 @@ final class CscIntegration implements RemoteSigningProvider {
 		array $configuration,
 		#[\SensitiveParameter] ?string $accessToken = null,
 	): self {
-		// Nextcloud's global allow_local_remote_servers overrides per-request
-		// restrictions. Its optional DNS pinning protects against rebinding.
 		if ($systemConfig->getSystemValueBool('allow_local_remote_servers', false)
 			|| !$systemConfig->getSystemValueBool('dns_pinning', true)) {
 			throw new \LogicException('CSC requires Nextcloud local-address blocking and DNS pinning.');
@@ -69,26 +56,13 @@ final class CscIntegration implements RemoteSigningProvider {
 		return new self(new CscClient(new NextcloudHttpTransport($clientService, $systemConfig, $logger), $baseUrl, $accessToken), false);
 	}
 
-	/**
-	 * Operationally pinned synthetic CSC laboratory. The administrator may
-	 * configure a public HTTPS CSC instance, but a server operator MUST also
-	 * pin both its exact endpoint and the test certificate SHA-256 fingerprint
-	 * in the Nextcloud system configuration. A configured administrator token
-	 * cannot authorize this factory and is never accepted here.
-	 *
-	 * This opt-in is not proof of personal signer authentication, certificate
-	 * qualification or trust in production CSC providers.
-	 *
-	 * @param array{baseUrl: string} $configuration
-	 */
+	/** @param array{baseUrl: string} $configuration */
 	public static function fromConfiguredSyntheticLab(
 		IClientService $clientService,
 		IConfig $systemConfig,
 		LoggerInterface $logger,
 		array $configuration,
 	): self {
-		// Reuse all Nextcloud SSRF, public HTTPS, DNS pinning and redirect
-		// restrictions of the normal configured CSC transport.
 		$normal = self::fromConfiguredInstance($clientService, $systemConfig, $logger, $configuration);
 		$baseUrl = self::validatedEndpoint($configuration, false);
 		$pinnedUrl = $systemConfig->getSystemValueString('libresign_csc_synthetic_lab_url', '');
@@ -100,22 +74,12 @@ final class CscIntegration implements RemoteSigningProvider {
 		return new self($normal->client, true, $baseUrl, $fingerprint);
 	}
 
-	/**
-	 * Opt-in test fixture only. The endpoint must be HTTP loopback and must
-	 * expose exclusively synthetic test certificates. Never route user requests
-	 * or administrator-managed personal credentials through this factory.
-	 */
 	public static function forSyntheticLab(HttpClientInterface $httpClient, string $baseUrl): self {
 		$baseUrl = self::validatedEndpoint(['baseUrl' => $baseUrl], true);
 
 		return new self(new CscClient($httpClient, $baseUrl), true, $baseUrl);
 	}
 
-	/**
-	 * Internal synthetic-laboratory proof for the CSC v1 execution path.
-	 * Merely having a configured integration or administrator access token is
-	 * never sufficient to authorize a real signer private-key operation.
-	 */
 	public function assertSyntheticLaboratory(string $configuredEndpoint): void {
 		if (!$this->syntheticLab || $this->syntheticLabEndpoint === null
 			|| !hash_equals($this->syntheticLabEndpoint, $configuredEndpoint)) {
@@ -134,12 +98,6 @@ final class CscIntegration implements RemoteSigningProvider {
 			fn (RemoteCertificate $certificate): bool => $this->hasPinnedSyntheticCertificate($certificate)));
 	}
 
-	/**
-	 * Invoke at most once for this laboratory operation. A failed submission
-	 * must remain non-retryable until #9603 persists an authoritative outcome.
-	 * SignerPHP v0.5.1 classifies unknown post-signHash outcomes; the durable
-	 * session workflow must preserve uncertainty without automatic resubmission.
-	 */
 	#[\Override]
 	public function sign(ExternalSigningPayload $payload, RemoteCertificate $certificate): SignatureValue {
 		if (!$this->syntheticLab) {

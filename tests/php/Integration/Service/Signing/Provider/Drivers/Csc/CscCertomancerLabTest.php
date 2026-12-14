@@ -14,7 +14,6 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Presentation\Signer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/** Opt-in only. CSC_LAB_SYNTHETIC_ONLY=1 and loopback Certomancer CSC Dummy. */
 final class CscCertomancerLabTest extends TestCase {
 	#[DataProvider('profiles')]
 	public function testSyntheticCertomancerSignsValidPdf(bool $pades): void {
@@ -58,7 +57,6 @@ final class CscCertomancerLabTest extends TestCase {
 		}
 	}
 
-	/** Ensures a second CSC signing operation preserves the first signed revision. */
 	public function testSyntheticCertomancerPreservesExistingSignature(): void {
 		$url = getenv('CSC_LAB_BASE_URL');
 		$id = getenv('CSC_LAB_CREDENTIAL_ID');

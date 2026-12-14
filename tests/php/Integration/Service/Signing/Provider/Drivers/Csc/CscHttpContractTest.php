@@ -15,7 +15,6 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\SignerException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Service\CurlHttpClient;
 use PHPUnit\Framework\TestCase;
 
-/** A disposable, localhost-only mock HTTP server without Nextcloud persistence. */
 final class CscHttpContractTest extends TestCase {
 	private static MockWebServer $server;
 

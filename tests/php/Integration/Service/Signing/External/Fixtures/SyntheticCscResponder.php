@@ -12,7 +12,6 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Remote\Csc\CscCertif
 use OCP\Http\Client\IResponse;
 use PHPUnit\Framework\TestCase;
 
-/** Deterministic CSC HTTP boundary with a real, throwaway RSA test certificate. */
 final class SyntheticCscResponder {
 	public const URL = 'https://synthetic-csc.example.org';
 	public const CREDENTIAL = 'synthetic-lab-key';
