@@ -317,6 +317,30 @@ final class ObserverProfileFilePolicyApplierTest extends TestCase {
 		$this->assertSame(self::frozenMarker(), $envelope->getMetadata());
 	}
 
+	public function testAFrozenEnvelopeWhoseDocumentsNeverStoredTheObserverProfileStillAdoptsTheLivePolicy(): void {
+		$envelope = new File();
+		$envelope->setId(10);
+		$envelope->setUserId('john');
+		$envelope->setNodeType('envelope');
+		$envelope->setStatus(FileStatus::ABLE_TO_SIGN->value);
+		$envelope->setMetadata(self::frozenMarker());
+		$document = new File();
+		$document->setId(11);
+		$document->setMetadata([]);
+		$this->fileMapper->method('getChildrenFiles')->with(10)->willReturn([$document]);
+
+		$this->policyService
+			->expects($this->once())
+			->method('resolveForUserId')
+			->with(ObserverProfilePolicy::KEY, 'john', [])
+			->willReturn((new ResolvedPolicy())->setPolicyKey(ObserverProfilePolicy::KEY)->setEffectiveValue(true)->setSourceScope('system'));
+		$this->fileService->expects($this->once())->method('update')->with($envelope);
+
+		$this->getApplier()->sync($envelope, ['signers' => [['participantRole' => 'observer']]]);
+
+		$this->assertTrue($envelope->getMetadata()['policy_snapshot'][ObserverProfilePolicy::KEY]['effectiveValue']);
+	}
+
 	public function testADocumentAddedToAFrozenEnvelopeKeepsTheObserverProfileOfTheEnvelope(): void {
 		$file = new File();
 		$this->addToEnvelope($this->fileMapper, $file, [
