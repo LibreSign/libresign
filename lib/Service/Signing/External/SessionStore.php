@@ -402,7 +402,11 @@ final class SessionStore {
 	}
 
 	public function releaseAfterSourceChange(string $id, string $actorId): void {
-		$this->releaseClosedSubmission($this->load($id, $actorId), $id, $actorId, 'released_after_source_change');
+		$row = $this->load($id, $actorId);
+		if ($this->storedArtifact($row) !== null && !$this->artifactEventRecorded($id, self::ARTIFACT_REMOVED)) {
+			return;
+		}
+		$this->releaseClosedSubmission($row, $id, $actorId, 'released_after_source_change');
 	}
 
 	/** @param array<string, mixed> $row */

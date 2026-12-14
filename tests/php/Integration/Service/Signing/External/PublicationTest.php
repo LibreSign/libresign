@@ -508,6 +508,33 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		self::assertNull($this->sessions->findForSignRequest($this->request->getId(), $this->actor));
 	}
 
+	/** @return array<string, array{bool}> */
+	public static function signedPdfsLeftByAnEarlierAttempt(): array {
+		return [
+			'removed because unchanged' => [false],
+			'kept because changed by a user' => [true],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('signedPdfsLeftByAnEarlierAttempt')]
+	public function testAChangedSourceLeavesTheSignerToTheOperatorOnlyWhenTheSignedPdfIsKept(bool $kept): void {
+		$session = $this->completingSession();
+		$context = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+		if ($kept) {
+			$context->output->putContent('changed by a user');
+		}
+		$this->source->putContent($this->pdf() . "\n% changed after signing");
+
+		try {
+			$this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+			self::fail('A changed document must never be published as signed');
+		} catch (ExternalSigningPublicationClosedException) {
+		}
+
+		self::assertSame($kept, $this->sessions->inspectForOperator((string)$session['id'])['artifactKept']);
+		self::assertSame($kept ? 'failed' : null, $this->sessions->findForSignRequest($this->request->getId(), $this->actor)['status'] ?? null);
+	}
+
 	public function testASignatureThatFailsValidationClosesThePublicationWithoutPublishing(): void {
 		[, $otherKey] = $this->signer();
 		$session = $this->completingSession($otherKey);
