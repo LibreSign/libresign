@@ -10,6 +10,7 @@ namespace OCA\Libresign\Service\Signing\Provider\Drivers\Csc;
 
 use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
 use OCA\Libresign\Exception\ExternalSigningRequestNotSentException;
+use OCA\Libresign\Service\Signing\Provider\RemoteSigningProvider;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureValue;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\RemoteSigningOutcomeUnknownException;
@@ -18,8 +19,6 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Contract\Http
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Remote\Csc\CscCertificateDiscovery;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Remote\Csc\CscClient;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Remote\Csc\CscSignatureProvider;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\Contract\RemoteCertificateDiscoveryInterface;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\Contract\RemoteSignatureProviderInterface;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 use OCP\Http\Client\IClientService;
 use OCP\IConfig;
@@ -33,7 +32,7 @@ use Psr\Log\LoggerInterface;
  * until a signer-bound authorization contract is implemented. Only the
  * loopback synthetic laboratory can invoke the private-key operation here.
  */
-final class CscIntegration implements RemoteCertificateDiscoveryInterface, RemoteSignatureProviderInterface {
+final class CscIntegration implements RemoteSigningProvider {
 	private bool $signAttempted = false;
 
 	private function __construct(

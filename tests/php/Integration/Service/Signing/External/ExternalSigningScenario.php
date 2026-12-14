@@ -22,7 +22,6 @@ use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
 use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscDriver;
 use OCA\Libresign\Service\Signing\Provider\ExternalSigningDriverCatalog;
 use OCA\Libresign\Service\Signing\Provider\RemoteSigningProviders;
-use OCA\Libresign\Service\Signing\Provider\UnsupportedRemoteSigningProviders;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 use OCP\DB\QueryBuilder\IQueryBuilder;

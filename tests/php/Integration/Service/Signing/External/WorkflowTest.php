@@ -19,7 +19,6 @@ use OCA\Libresign\Service\Signing\External\PreparedStateCodec;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscDriver;
-use OCA\Libresign\Service\Signing\Provider\UnsupportedRemoteSigningProviders;
 use OCA\Libresign\Tests\Integration\AppDataTestCase;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\RemoteSigningOutcomeUnknownException;
@@ -52,7 +51,7 @@ final class WorkflowTest extends AppDataTestCase {
 		}
 	}
 
-	public function testAnAuthorizedGuestListsOnlyIntegrationsWhoseDriverHasAProvider(): void {
+	public function testAnAuthorizedGuestListsOnlyIntegrationsThatAProviderServes(): void {
 		$second = $this->enabledIntegration('Second remote service');
 
 		$listed = $this->workflow()->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE);
@@ -60,7 +59,7 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertContains(['id' => $second->id, 'name' => 'Second remote service', 'driverId' => CscDriver::ID], $listed['integrations']);
 		self::assertSame([], $listed['credentials']);
 
-		$this->useProviders(new UnsupportedRemoteSigningProviders());
+		$this->useProviders($this->providersRefusingEveryIntegration());
 		$unsupported = $this->workflow()->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE);
 		self::assertSame([], $unsupported['integrations']);
 	}
@@ -317,8 +316,8 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertSame(0, $this->providers->signer->calls);
 	}
 
-	public function testTheApplicationRefusesToStartWhileNoDriverHasAProvider(): void {
-		$this->useProviders(new UnsupportedRemoteSigningProviders());
+	public function testTheApplicationRefusesToStartAnIntegrationThatNoProviderServes(): void {
+		$this->useProviders($this->providersRefusingEveryIntegration());
 
 		$this->expectException(\DomainException::class);
 		try {
@@ -489,5 +488,11 @@ final class WorkflowTest extends AppDataTestCase {
 			new RemoteCertificate('signing-credential', new SigningCertificateDto($this->signerPem)));
 		$sessions->recordReservedSignature($reservation, $signature->bytes);
 		return $sessions->get($id, $actor);
+	}
+
+	private function providersRefusingEveryIntegration(): SelectiveRemoteSigningProviders {
+		$providers = new SelectiveRemoteSigningProviders();
+		$providers->refusesEveryIntegration = true;
+		return $providers;
 	}
 }
