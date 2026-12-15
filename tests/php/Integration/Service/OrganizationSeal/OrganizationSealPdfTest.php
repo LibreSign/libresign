@@ -30,6 +30,7 @@ use OCP\Files\File;
 use OCP\IAppConfig;
 use OCP\L10N\IFactory as IL10NFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -39,7 +40,10 @@ use Psr\Log\LoggerInterface;
  * signature is verified with LibreSign's validation service and, for the
  * native engine and for JSignPdf alike, the earlier signatures must keep
  * their exact bytes.
+ *
+ * @group DB
  */
+#[Group('DB')]
 final class OrganizationSealPdfTest extends TestCase {
 	private IAppConfig $appConfig;
 	/** @var list<string> */
@@ -47,6 +51,7 @@ final class OrganizationSealPdfTest extends TestCase {
 
 	#[\Override]
 	public function setUp(): void {
+		parent::setUp();
 		$this->appConfig = $this->getMockAppConfigWithReset();
 	}
 
