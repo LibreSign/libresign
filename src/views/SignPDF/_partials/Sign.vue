@@ -764,6 +764,14 @@ const externalSigningIdentity = computed<ExternalSigningIdentity | null>(() => {
 const externalSigningActive = computed(() => externalSubmissionLocked.value
 	|| (externalSigningOffered.value && externalSigningChosen.value))
 
+watch(externalSigningIdentity, (identity) => {
+	if (identity === null) {
+		externalSigningOffered.value = false
+		externalSigningChosen.value = false
+		externalSubmissionLocked.value = false
+	}
+})
+
 function chooseSigningPath(path: string) {
 	if (!externalSubmissionLocked.value) {
 		externalSigningChosen.value = path === 'external'

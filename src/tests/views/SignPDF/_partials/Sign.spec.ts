@@ -312,6 +312,20 @@ describe('Sign.vue external signing path', () => {
 		expect(wrapper!.find('input[value="libresign"]').attributes('disabled')).toBeDefined()
 	})
 
+	it('returns to native signing when the external path stops applying to the signer', async () => {
+		await renderSigner()
+		external().vm.$emit('offered', true)
+		external().vm.$emit('submission-lock', true)
+		await flushPromises()
+
+		useSignMethodsStore().settings = { password: { name: 'password', label: 'Signature password', hasSignatureFile: true } }
+		await flushPromises()
+
+		expect(external().exists()).toBe(false)
+		expect(wrapper!.text()).not.toContain('Choose how to sign this document')
+		expect(nativeSignButton()).toBeDefined()
+	})
+
 	it('reports the external signature as a finished signing', async () => {
 		await renderSigner()
 		external().vm.$emit('signed', { signRequestUuid: uuid })
