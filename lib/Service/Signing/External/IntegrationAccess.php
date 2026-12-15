@@ -26,6 +26,7 @@ final class IntegrationAccess {
 		private ExternalSigningDriverCatalog $drivers,
 		private PolicyService $policies,
 		private RemoteSigningProviders $providers,
+		private NativeSigningRequirements $nativeRequirements,
 	) {
 	}
 
@@ -71,6 +72,9 @@ final class IntegrationAccess {
 	}
 
 	private function policyAllows(AuthorizedRequest $request): bool {
+		if ($this->nativeRequirements->requiredFor($request)) {
+			return false;
+		}
 		$ownerId = $request->file->getUserId();
 		if ($ownerId === null || $ownerId === '') {
 			return false;

@@ -10,6 +10,8 @@ namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\FileElement;
+use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
@@ -17,6 +19,7 @@ use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
 use OCA\Libresign\Service\Signing\External\AuthorizedRequest;
 use OCA\Libresign\Service\Signing\External\IntegrationAccess;
+use OCA\Libresign\Service\Signing\External\NativeSigningRequirements;
 use OCA\Libresign\Service\Signing\ExternalIntegrationAvailability;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
@@ -26,6 +29,7 @@ use OCA\Libresign\Tests\Integration\TestCase;
 use OCP\IGroupManager;
 use OCP\IUserSession;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * @group DB
@@ -42,6 +46,8 @@ final class IntegrationAccessTest extends TestCase {
 	private SelectiveRemoteSigningProviders $providers;
 	/** @var list<string> */
 	private array $createdIntegrations = [];
+	/** @var list<FileElement> */
+	private array $createdElements = [];
 
 	#[\Override]
 	public function setUp(): void {
@@ -63,6 +69,7 @@ final class IntegrationAccessTest extends TestCase {
 			new ExternalSigningDriverCatalog($experimentalFeatures, Server::get(CscDriver::class)),
 			$this->policies,
 			$this->providers,
+			Server::get(NativeSigningRequirements::class),
 		);
 	}
 
@@ -71,6 +78,9 @@ final class IntegrationAccessTest extends TestCase {
 		try {
 			Server::get(IUserSession::class)->setUser(Server::get(\OCP\IUserManager::class)->get(self::ADMIN));
 			$this->clearPolicies();
+			foreach ($this->createdElements as $element) {
+				Server::get(FileElementMapper::class)->delete($element);
+			}
 			foreach ($this->createdIntegrations as $publicId) {
 				$record = $this->store->find($publicId);
 				if ($record !== null) {
@@ -211,13 +221,78 @@ final class IntegrationAccessTest extends TestCase {
 		self::assertSame([], $this->access->listUsable($this->requestOwnedBy(self::OWNER_ELSEWHERE)));
 	}
 
+	public function testSignerWithAVisibleSignatureElementCannotUseExternalSigning(): void {
+		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
+		$integration = $this->enabledIntegration('Stamp service');
+		$this->visibleElementFor(4242, 4343);
+
+		$this->expectException(ExternalSigningAccessDeniedException::class);
+		$this->access->requireUsable($this->requestOwnedBy(self::OWNER_ELSEWHERE), $integration->id);
+	}
+
+	public function testListIsEmptyWhenTheSignerHasAVisibleSignatureElement(): void {
+		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
+		$this->enabledIntegration('Stamp listed service');
+		$this->visibleElementFor(4242, 4343);
+
+		self::assertSame([], $this->access->listUsable($this->requestOwnedBy(self::OWNER_ELSEWHERE)));
+	}
+
+	public function testVisibleSignatureElementOfAnotherSignerDoesNotBlockExternalSigning(): void {
+		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
+		$integration = $this->enabledIntegration('Other stamp service');
+		$this->visibleElementFor(4242, 4444);
+
+		$usable = $this->access->requireUsable($this->requestOwnedBy(self::OWNER_ELSEWHERE), $integration->id);
+
+		self::assertSame($integration->id, $usable->id);
+	}
+
+	public function testSignerWhoseGeolocationIsRequiredCannotUseExternalSigning(): void {
+		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
+		$integration = $this->enabledIntegration('Geolocation service');
+
+		$this->expectException(ExternalSigningAccessDeniedException::class);
+		$this->access->requireUsable($this->requestOwnedBy(self::OWNER_ELSEWHERE, ['deviceGeolocationRequirement' => 'required']), $integration->id);
+	}
+
+	/** @return array<string, array{string}> */
+	public static function geolocationRequirementsThatAllowExternalSigning(): array {
+		return ['optional' => ['optional'], 'disabled' => ['disabled']];
+	}
+
+	#[DataProvider('geolocationRequirementsThatAllowExternalSigning')]
+	public function testGeolocationThatIsNotRequiredStillAllowsExternalSigning(string $requirement): void {
+		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
+		$integration = $this->enabledIntegration('Unrequired geolocation service');
+
+		$usable = $this->access->requireUsable($this->requestOwnedBy(self::OWNER_ELSEWHERE, ['deviceGeolocationRequirement' => $requirement]), $integration->id);
+
+		self::assertSame($integration->id, $usable->id);
+	}
+
+	private function visibleElementFor(int $fileId, int $signRequestId): void {
+		$element = new FileElement();
+		$element->setFileId($fileId);
+		$element->setSignRequestId($signRequestId);
+		$element->setType('signature');
+		$element->setPage(1);
+		$element->setUrx(200);
+		$element->setUry(100);
+		$element->setLlx(100);
+		$element->setLly(50);
+		$element->setCreatedAt(new \DateTime());
+		$this->createdElements[] = Server::get(FileElementMapper::class)->insert($element);
+	}
+
 	private function enabledIntegration(string $name): ExternalIntegrationRecord {
 		$created = $this->store->create(CscDriver::ID, $name, ['baseUrl' => 'https://csc.example.org/csc/v1'], []);
 		$this->createdIntegrations[] = $created->id;
 		return $this->store->setEnabled($created->id, $created->revision, true);
 	}
 
-	private function requestOwnedBy(?string $ownerId): AuthorizedRequest {
+	/** @param array<string, mixed>|null $metadata */
+	private function requestOwnedBy(?string $ownerId, ?array $metadata = null): AuthorizedRequest {
 		$file = new File();
 		$file->setId(4242);
 		if ($ownerId !== null) {
@@ -225,6 +300,9 @@ final class IntegrationAccessTest extends TestCase {
 		}
 		$signRequest = new SignRequest();
 		$signRequest->setId(4343);
+		if ($metadata !== null) {
+			$signRequest->setMetadata($metadata);
+		}
 		return new AuthorizedRequest($file, $signRequest, 'sign-request:4343');
 	}
 

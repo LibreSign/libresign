@@ -20,6 +20,7 @@ use OCA\Libresign\Service\Signing\External\Authorization;
 use OCA\Libresign\Service\Signing\External\CredentialEligibility;
 use OCA\Libresign\Service\Signing\External\CredentialSelection;
 use OCA\Libresign\Service\Signing\External\IntegrationAccess;
+use OCA\Libresign\Service\Signing\External\NativeSigningRequirements;
 use OCA\Libresign\Service\Signing\ExternalIntegrationAvailability;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
@@ -77,6 +78,7 @@ final class CredentialSelectionTest extends AppDataTestCase {
 				new ExternalSigningDriverCatalog($experimentalFeatures, Server::get(CscDriver::class)),
 				$this->policies,
 				$this->providers,
+				Server::get(NativeSigningRequirements::class),
 			),
 			new CredentialEligibility(Server::get(ITimeFactory::class)),
 		);
