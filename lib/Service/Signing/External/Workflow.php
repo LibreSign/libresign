@@ -40,7 +40,7 @@ final class Workflow {
 	}
 
 	/**
-	 * @return array{integrations: list<array{id: string, name: string, driverId: string}>, credentials: list<array{id: string, certificateSha256: string, subject: string, keyType: 'rsa'|'ec', validTo: string}>}
+	 * @return array{integrations: list<array{id: string, name: string, driverId: string, personalAuthorization: bool}>, credentials: list<array{id: string, certificateSha256: string, subject: string, keyType: 'rsa'|'ec', validTo: string}>}
 	 */
 	public function availability(
 		string $signRequestUuid,

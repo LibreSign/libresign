@@ -24,7 +24,7 @@ final class CredentialSelection {
 	}
 
 	/**
-	 * @return list<array{id: string, name: string, driverId: string}>
+	 * @return list<array{id: string, name: string, driverId: string, personalAuthorization: bool}>
 	 */
 	public function listIntegrations(
 		string $signRequestUuid,
@@ -34,10 +34,11 @@ final class CredentialSelection {
 	): array {
 		$request = $this->authorization->authorizeToInspect($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 		return array_map(
-			static fn (ExternalIntegrationRecord $integration): array => [
+			fn (ExternalIntegrationRecord $integration): array => [
 				'id' => $integration->id,
 				'name' => $integration->name,
 				'driverId' => $integration->driverId,
+				'personalAuthorization' => $this->integrationAccess->providesPersonalAuthorization($integration),
 			],
 			$this->integrationAccess->listUsable($request),
 		);

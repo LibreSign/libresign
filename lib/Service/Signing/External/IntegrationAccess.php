@@ -66,6 +66,10 @@ final class IntegrationAccess {
 		return $usable;
 	}
 
+	public function providesPersonalAuthorization(ExternalIntegrationRecord $integration): bool {
+		return $this->providers->providesPersonalAuthorization($integration);
+	}
+
 	private function policyAllows(AuthorizedRequest $request): bool {
 		$ownerId = $request->file->getUserId();
 		if ($ownerId === null || $ownerId === '') {

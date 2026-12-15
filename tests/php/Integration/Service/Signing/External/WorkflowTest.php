@@ -55,8 +55,8 @@ final class WorkflowTest extends AppDataTestCase {
 		$second = $this->enabledIntegration('Second remote service');
 
 		$listed = $this->workflow()->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE);
-		self::assertContains(['id' => $this->integration->id, 'name' => 'Remote signing service', 'driverId' => CscDriver::ID], $listed['integrations']);
-		self::assertContains(['id' => $second->id, 'name' => 'Second remote service', 'driverId' => CscDriver::ID], $listed['integrations']);
+		self::assertContains(['id' => $this->integration->id, 'name' => 'Remote signing service', 'driverId' => CscDriver::ID, 'personalAuthorization' => false], $listed['integrations']);
+		self::assertContains(['id' => $second->id, 'name' => 'Second remote service', 'driverId' => CscDriver::ID, 'personalAuthorization' => false], $listed['integrations']);
 		self::assertSame([], $listed['credentials']);
 
 		$this->useProviders($this->providersRefusingEveryIntegration());
