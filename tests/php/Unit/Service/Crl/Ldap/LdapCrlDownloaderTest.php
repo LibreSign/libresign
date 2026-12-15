@@ -153,6 +153,32 @@ class LdapCrlDownloaderTest extends TestCase {
 	}
 
 	// --------------------------------------------------------------------- //
+	// download — connection URI                                               //
+	// --------------------------------------------------------------------- //
+
+	#[DataProvider('dataProviderConnectionUri')]
+	public function testDownloadConnectsWithSchemeHostAndPortUri(string $url, string $expectedUri): void {
+		$this->cache->method('get')->willReturn(null);
+		$this->ldap->expects($this->once())
+			->method('connect')
+			->with($expectedUri)
+			->willReturn($this->fakeConn);
+		$this->ldap->method('read')->willReturn(false);
+
+		$this->downloader->download($url);
+	}
+
+	public static function dataProviderConnectionUri(): array {
+		return [
+			'ldap default port' => ['ldap://ldap.example.com/cn=CRL,o=Org', 'ldap://ldap.example.com:389'],
+			'ldaps default port' => ['ldaps://ldap.example.com/cn=CRL,o=Org', 'ldaps://ldap.example.com:636'],
+			'explicit port' => ['ldap://ldap.example.com:3389/cn=CRL,o=Org', 'ldap://ldap.example.com:3389'],
+			'uppercase scheme' => ['LDAP://ldap.example.com/cn=CRL,o=Org', 'ldap://ldap.example.com:389'],
+			'IPv6 host' => ['ldap://[2001:db8::1]/cn=CRL,o=Org', 'ldap://[2001:db8::1]:389'],
+		];
+	}
+
+	// --------------------------------------------------------------------- //
 	// download — connection failure                                           //
 	// --------------------------------------------------------------------- //
 
