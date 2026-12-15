@@ -13,6 +13,7 @@ use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileElement;
 use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Enum\NodeType;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Policy\PolicyService;
@@ -269,6 +270,27 @@ final class IntegrationAccessTest extends TestCase {
 		$usable = $this->access->requireUsable($this->requestOwnedBy(self::OWNER_ELSEWHERE, ['deviceGeolocationRequirement' => $requirement]), $integration->id);
 
 		self::assertSame($integration->id, $usable->id);
+	}
+
+	/** @return array<string, array{\Closure(File): void}> */
+	public static function documentsThatExternalSigningCannotPublish(): array {
+		return [
+			'envelope' => [static fn (File $file) => $file->setNodeTypeEnum(NodeType::ENVELOPE)],
+			'document inside an envelope' => [static fn (File $file) => $file->setParentFileId(4141)],
+		];
+	}
+
+	/** @param \Closure(File): void $placeInEnvelope */
+	#[DataProvider('documentsThatExternalSigningCannotPublish')]
+	public function testEnvelopeDocumentsAreNotOfferedExternalSigning(\Closure $placeInEnvelope): void {
+		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
+		$integration = $this->enabledIntegration('Envelope service');
+		$request = $this->requestOwnedBy(self::OWNER_ELSEWHERE);
+		$placeInEnvelope($request->file);
+
+		self::assertSame([], $this->access->listUsable($request));
+		$this->expectException(ExternalSigningAccessDeniedException::class);
+		$this->access->requireUsable($request, $integration->id);
 	}
 
 	private function visibleElementFor(int $fileId, int $signRequestId): void {

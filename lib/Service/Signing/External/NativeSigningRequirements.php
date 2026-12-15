@@ -20,6 +20,9 @@ final class NativeSigningRequirements {
 	}
 
 	public function requiredFor(AuthorizedRequest $request): bool {
+		if ($request->file->isEnvelope() || $request->file->hasParent()) {
+			return true;
+		}
 		if ($this->geolocation->getFrozenRequirement($request->signRequest) === SignerGeolocationMode::REQUIRED) {
 			return true;
 		}
