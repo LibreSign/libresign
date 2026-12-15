@@ -16,7 +16,7 @@
 			{{ busyMessage }}
 		</p>
 		<NcNoteCard
-			v-if="currentIntegration && !currentIntegration.personalAuthorization"
+			v-if="currentIntegration ? !currentIntegration.personalAuthorization : session !== null"
 			data-test="external-signing-limitation"
 			type="warning">
 			<!-- TRANSLATORS Shown when the signing service signs without asking the signer to authorize it, so the signature does not prove who signed. -->

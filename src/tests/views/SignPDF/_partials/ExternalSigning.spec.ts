@@ -183,6 +183,23 @@ describe('ExternalSigning.vue', () => {
 			.toBe('Experimental: this signing service does not ask you to authorize the signature yourself, so the signature does not prove your personal identity. Use it only for testing.')
 	})
 
+	it('keeps the experimental warning for a restored signature whose service is not listed', async () => {
+		status.mockResolvedValue(session('ready_to_sign'))
+		discover.mockRejectedValue(new Error('timeout'))
+
+		await render()
+
+		expect(wrapper!.find('[data-test="external-signing-limitation"]').exists()).toBe(true)
+	})
+
+	it('does not warn before the signer chooses one of several services', async () => {
+		offering([laboratory, qualified])
+
+		await render()
+
+		expect(wrapper!.find('[data-test="external-signing-limitation"]').exists()).toBe(false)
+	})
+
 	it('does not warn when the provider authorizes the signer personally', async () => {
 		offering([qualified])
 
