@@ -232,14 +232,17 @@ const router: Router = createRouter({
 	routes,
 })
 
+let initialActionApplied = false
+
 router.beforeEach((to, from) => {
-	const actionElement = document.querySelector('#initial-state-libresign-action')
 	let action
-	if (actionElement) {
-		const actionValue = loadState('libresign', 'action', 0)
-		initialActionCode.value = actionValue
-		action = selectAction(actionValue, to, from)
-		document.querySelector('#initial-state-libresign-action')?.remove()
+	if (!initialActionApplied) {
+		initialActionApplied = true
+		const actionValue = loadState<number | null>('libresign', 'action', null)
+		if (actionValue !== null) {
+			initialActionCode.value = actionValue
+			action = selectAction(actionValue, to, from)
+		}
 	}
 	if (Object.hasOwn(to, 'name') && typeof to.name === 'string' && !to.name.endsWith('External') && isExternal(to, from)) {
 		return {
