@@ -232,7 +232,7 @@ const router: Router = createRouter({
 	routes,
 })
 
-router.beforeEach((to, from, next) => {
+router.beforeEach((to, from) => {
 	const actionElement = document.querySelector('#initial-state-libresign-action')
 	let action
 	if (actionElement) {
@@ -242,18 +242,18 @@ router.beforeEach((to, from, next) => {
 		document.querySelector('#initial-state-libresign-action')?.remove()
 	}
 	if (Object.hasOwn(to, 'name') && typeof to.name === 'string' && !to.name.endsWith('External') && isExternal(to, from)) {
-		next({
+		return {
 			name: to.name + 'External',
 			params: to.params as Record<string, string>,
-		})
-	} else if (action) {
-		next({
+		}
+	}
+	if (action) {
+		return {
 			name: action,
 			params: to.params as Record<string, string>,
-		})
-	} else {
-		next()
+		}
 	}
+	return true
 })
 
 export default router
