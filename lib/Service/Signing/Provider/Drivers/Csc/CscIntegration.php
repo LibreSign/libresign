@@ -55,7 +55,7 @@ final class CscIntegration implements RemoteSigningProvider {
 		LoggerInterface $logger,
 		array $configuration,
 	): self {
-		$normal = self::fromConfiguredInstance($clientService, $systemConfig, $logger, $configuration);
+		$configuredInstance = self::fromConfiguredInstance($clientService, $systemConfig, $logger, $configuration);
 		$baseUrl = self::validatedEndpoint($configuration, false);
 		$pinnedUrl = $systemConfig->getSystemValueString('libresign_csc_synthetic_lab_url', '');
 		$fingerprint = strtolower(str_replace(':', '', $systemConfig->getSystemValueString('libresign_csc_synthetic_lab_certificate_sha256', '')));
@@ -63,7 +63,7 @@ final class CscIntegration implements RemoteSigningProvider {
 			|| preg_match('/^[a-f0-9]{64}$/D', $fingerprint) !== 1) {
 			throw new \DomainException('CSC synthetic laboratory endpoint or certificate is not pinned by the server operator');
 		}
-		return new self($normal->client, true, $fingerprint);
+		return new self($configuredInstance->client, true, $fingerprint);
 	}
 
 	public static function forSyntheticLab(HttpClientInterface $httpClient, string $baseUrl): self {

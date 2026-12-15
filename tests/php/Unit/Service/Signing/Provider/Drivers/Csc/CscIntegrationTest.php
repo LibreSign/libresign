@@ -129,9 +129,9 @@ final class CscIntegrationTest extends TestCase {
 				self::payload(), new RemoteCertificate('synthetic', new SigningCertificateDto($expected)),
 			);
 			$this->fail('Expected certificate substitution rejection');
-		} catch (ExternalSigningNotSubmittedException $e) {
-			$this->assertInstanceOf(SignerException::class, $e->getPrevious());
-			$this->assertStringContainsString('certificate changed', $e->getPrevious()->getMessage());
+		} catch (ExternalSigningNotSubmittedException $exception) {
+			$this->assertInstanceOf(SignerException::class, $exception->getPrevious());
+			$this->assertStringContainsString('certificate changed', $exception->getPrevious()->getMessage());
 			$this->assertNotContains('credentials/authorize', $operations);
 		}
 	}
@@ -162,8 +162,8 @@ final class CscIntegrationTest extends TestCase {
 				self::payload(), new RemoteCertificate('synthetic', new SigningCertificateDto($pem)),
 			);
 			$this->fail('Expected a rejected authorization');
-		} catch (ExternalSigningNotSubmittedException $e) {
-			$this->assertInstanceOf(SignerException::class, $e->getPrevious());
+		} catch (ExternalSigningNotSubmittedException $exception) {
+			$this->assertInstanceOf(SignerException::class, $exception->getPrevious());
 			$this->assertNotContains('signatures/signHash', $operations);
 		}
 	}
@@ -182,8 +182,8 @@ final class CscIntegrationTest extends TestCase {
 				self::payload(), new RemoteCertificate('synthetic', new SigningCertificateDto($pem)),
 			);
 			$this->fail('Expected a request that was not sent');
-		} catch (ExternalSigningNotSubmittedException $e) {
-			$this->assertInstanceOf(ExternalSigningRequestNotSentException::class, $e->getPrevious());
+		} catch (ExternalSigningNotSubmittedException $exception) {
+			$this->assertInstanceOf(ExternalSigningRequestNotSentException::class, $exception->getPrevious());
 		}
 	}
 
@@ -203,11 +203,11 @@ final class CscIntegrationTest extends TestCase {
 			};
 		});
 		$adapter = CscIntegration::forSyntheticLab($transport, 'http://127.0.0.1');
-		$cert = new RemoteCertificate('synthetic', new SigningCertificateDto($pem));
+		$certificate = new RemoteCertificate('synthetic', new SigningCertificateDto($pem));
 		try {
-			$adapter->sign(self::payload(), $cert);
+			$adapter->sign(self::payload(), $certificate);
 			$this->fail('Expected unknown outcome');
-		} catch (RemoteSigningOutcomeUnknownException $e) {
+		} catch (RemoteSigningOutcomeUnknownException $exception) {
 			$this->assertSame(1, $attempts);
 		}
 	}
@@ -314,9 +314,9 @@ final class CscIntegrationTest extends TestCase {
 		self::assertInstanceOf(\OpenSSLAsymmetricKey::class, $key);
 		$csr = openssl_csr_new(['commonName' => 'CSC synthetic test'], $key);
 		self::assertNotFalse($csr);
-		$cert = openssl_csr_sign($csr, null, $key, 1);
-		self::assertNotFalse($cert);
-		self::assertTrue(openssl_x509_export($cert, $pem));
+		$certificate = openssl_csr_sign($csr, null, $key, 1);
+		self::assertNotFalse($certificate);
+		self::assertTrue(openssl_x509_export($certificate, $pem));
 		return [$pem, $key];
 	}
 

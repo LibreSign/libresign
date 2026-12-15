@@ -34,11 +34,11 @@ final class SyntheticCscResponder {
 			file_put_contents($config, "[req]\ndistinguished_name = dn\n[dn]\n[v3_signer]\nbasicConstraints = critical,CA:FALSE\nkeyUsage = critical,digitalSignature,nonRepudiation\n");
 			$csr = openssl_csr_new(['commonName' => 'Synthetic CSC laboratory signer'], $key);
 			TestCase::assertNotFalse($csr);
-			$cert = openssl_csr_sign($csr, null, $key, 1, [
+			$certificate = openssl_csr_sign($csr, null, $key, 1, [
 				'config' => $config, 'x509_extensions' => 'v3_signer', 'digest_alg' => 'sha256',
 			]);
-			TestCase::assertNotFalse($cert);
-			TestCase::assertTrue(openssl_x509_export($cert, $pem));
+			TestCase::assertNotFalse($certificate);
+			TestCase::assertTrue(openssl_x509_export($certificate, $pem));
 			$this->certificatePem = $pem;
 			$this->privateKey = $key;
 		} finally {

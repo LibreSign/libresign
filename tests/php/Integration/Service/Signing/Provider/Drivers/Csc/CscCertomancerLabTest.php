@@ -18,13 +18,13 @@ final class CscCertomancerLabTest extends TestCase {
 	#[DataProvider('profiles')]
 	public function testSyntheticCertomancerSignsValidPdf(bool $pades): void {
 		$url = getenv('CSC_LAB_BASE_URL');
-		$id = getenv('CSC_LAB_CREDENTIAL_ID');
+		$credentialId = getenv('CSC_LAB_CREDENTIAL_ID');
 		if (getenv('CSC_LAB_SYNTHETIC_ONLY') !== '1' || !is_string($url) || $url === ''
-			|| !is_string($id) || $id === '') {
+			|| !is_string($credentialId) || $credentialId === '') {
 			$this->markTestSkipped('CSC Certomancer integration is opt-in and synthetic-only.');
 		}
 		$adapter = CscIntegration::forSyntheticLab(new CurlHttpClient(), $url);
-		$certificates = $adapter->certificates($id);
+		$certificates = $adapter->certificates($credentialId);
 		$this->assertCount(1, $certificates);
 		$certificate = $certificates[0];
 		$pdf = file_get_contents(dirname(__DIR__, 6) . '/fixtures/pdfs/small_valid.pdf');
@@ -59,14 +59,14 @@ final class CscCertomancerLabTest extends TestCase {
 
 	public function testSyntheticCertomancerPreservesExistingSignature(): void {
 		$url = getenv('CSC_LAB_BASE_URL');
-		$id = getenv('CSC_LAB_CREDENTIAL_ID');
+		$credentialId = getenv('CSC_LAB_CREDENTIAL_ID');
 		if (getenv('CSC_LAB_SYNTHETIC_ONLY') !== '1' || !is_string($url) || $url === ''
-			|| !is_string($id) || $id === '') {
+			|| !is_string($credentialId) || $credentialId === '') {
 			$this->markTestSkipped('CSC Certomancer integration is opt-in and synthetic-only.');
 		}
 		$pdf = file_get_contents(dirname(__DIR__, 6) . '/fixtures/pdfs/small_valid.pdf');
 		$this->assertIsString($pdf);
-		$certificates = CscIntegration::forSyntheticLab(new CurlHttpClient(), $url)->certificates($id);
+		$certificates = CscIntegration::forSyntheticLab(new CurlHttpClient(), $url)->certificates($credentialId);
 		$this->assertCount(1, $certificates);
 		$certificate = $certificates[0];
 		$revisions = [];
