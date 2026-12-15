@@ -208,9 +208,9 @@ describe('Sign.vue external signing path', () => {
 		vi.mocked(loadState).mockImplementation((_app, _key, defaultValue) => defaultValue)
 	})
 
-	async function renderSigner({ experimental = true, method = 'clickToSign', account = 'signer' }: { experimental?: boolean, method?: string, account?: string | null } = {}) {
+	async function renderSigner({ experimental = true, method = 'clickToSign', account = 'signer', loggedUser = account }: { experimental?: boolean, method?: string, account?: string | null, loggedUser?: string | null } = {}) {
 		setActivePinia(createPinia())
-		vi.mocked(getCurrentUser).mockReturnValue(account === null ? null : { uid: account, displayName: account, isAdmin: false } as ReturnType<typeof getCurrentUser>)
+		vi.mocked(getCurrentUser).mockReturnValue(loggedUser === null ? null : { uid: loggedUser, displayName: loggedUser, isAdmin: false } as ReturnType<typeof getCurrentUser>)
 		vi.mocked(loadState).mockImplementation((_app, key, defaultValue) => key === 'experimental_features' ? experimental : defaultValue)
 		const signStore = useSignStore()
 		const signMethodsStore = useSignMethodsStore()
@@ -232,6 +232,9 @@ describe('Sign.vue external signing path', () => {
 				signRequestId: 601,
 				status: SIGN_REQUEST_STATUS.ABLE_TO_SIGN,
 				sign_request_uuid: uuid,
+				identifyMethods: account === null
+					? [{ method: 'email', value: 'signer@example.org', requirement: 'required' }]
+					: [{ method: 'account', value: account, requirement: 'required' }],
 			}],
 			visibleElements: [],
 			settings: { canSign: true, signatureMethods: methods },
@@ -272,10 +275,16 @@ describe('Sign.vue external signing path', () => {
 		expect(wrapper!.text()).not.toContain('Choose how to sign this document')
 	})
 
+	it('looks for a signing service on the public sign page, where only the signer tells the account', async () => {
+		await renderSigner({ loggedUser: null })
+
+		expect(external().props('identity')).toEqual({ uuid, method: 'clickToSign', identifyValue: 'signer', token: '' })
+	})
+
 	it.each([
 		['experimental features are off', { experimental: false }],
 		['the signer signs with a password', { method: 'password' }],
-		['nobody is logged in', { account: null }],
+		['the signer is not bound to an account', { account: null }],
 	])('keeps the external path out when %s', async (_case, options) => {
 		await renderSigner(options)
 

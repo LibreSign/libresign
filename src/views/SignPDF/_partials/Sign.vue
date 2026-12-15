@@ -360,7 +360,7 @@ import { useSignStore } from '../../../store/sign.js'
 import { useSignatureElementsStore } from '../../../store/signatureElements.js'
 import { useSignMethodsStore } from '../../../store/signMethods.js'
 import { useIdentificationDocumentStore } from '../../../store/identificationDocument.js'
-import { getSigningRouteUuid } from '../../../utils/signRequestUuid.ts'
+import { getCurrentSigner, getSigningRouteUuid } from '../../../utils/signRequestUuid.ts'
 import type { ExternalSigningIdentity } from '../../../services/externalSigning.ts'
 import type { operations } from '../../../types/openapi/openapi.ts'
 import type {
@@ -753,8 +753,11 @@ const experimentalFeaturesEnabled = loadState<boolean>('libresign', 'experimenta
 const externalSigningOffered = ref(false)
 const externalSigningChosen = ref(false)
 const externalSubmissionLocked = ref(false)
+const currentSignerAccount = computed(() => {
+	return getCurrentSigner(signStore.document)?.identifyMethods?.find(identifyMethod => identifyMethod.method === 'account')?.value ?? ''
+})
 const externalSigningIdentity = computed<ExternalSigningIdentity | null>(() => {
-	const accountUid = getCurrentUser()?.uid ?? ''
+	const accountUid = currentSignerAccount.value
 	if (!experimentalFeaturesEnabled || accountUid === '' || isApprovalRoute.value || signRequestUuid.value === ''
 		|| !ableToSign.value || !Object.hasOwn(signMethodsStore.settings, 'clickToSign')) {
 		return null

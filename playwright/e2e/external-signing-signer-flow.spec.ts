@@ -134,7 +134,7 @@ async function simulateExternalSigning(page: Page, responses: ExternalSigningRes
 }
 
 async function openSigningPage(page: Page, signRequestUuid: string) {
-	await page.goto(`./apps/libresign/f/sign/${signRequestUuid}/pdf`)
+	await page.goto(`./apps/libresign/p/sign/${signRequestUuid}`)
 	await expect(page.getByLabel('PDF document to sign')).toBeVisible({ timeout: 15_000 })
 }
 
