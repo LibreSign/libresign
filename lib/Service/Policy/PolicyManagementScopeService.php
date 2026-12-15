@@ -203,9 +203,9 @@ final class PolicyManagementScopeService {
 	/** @return list<string> */
 	private function resolveSubAdminAdministeredGroupIds(IUser $user): array {
 		return array_values(array_unique(array_filter(array_map(
-			static fn (IGroup $group): string => trim($group->getGID()),
+			static fn (IGroup $group): string => $group->getGID(),
 			$this->subAdmin->getSubAdminsGroups($user),
-		), static fn (string $groupId): bool => $groupId !== '')));
+		), static fn (string $groupId): bool => trim($groupId) !== '')));
 	}
 
 	/** @return list<string> */

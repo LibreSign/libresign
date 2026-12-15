@@ -13,6 +13,7 @@ use OCA\Libresign\Service\Policy\Model\PolicyContext;
 use OCA\Libresign\Service\Policy\Model\PolicyLayer;
 use OCA\Libresign\Service\Policy\Model\PolicySpec;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
+use OCA\Libresign\Service\Policy\Provider\ExternalSignerIntegration\ExternalSignerIntegrationPolicy;
 use OCA\Libresign\Service\Policy\Runtime\DefaultPolicyResolver;
 use OCA\Libresign\Service\Policy\Runtime\PolicyContextFactory;
 use OCA\Libresign\Service\Policy\Runtime\PolicyRegistry;
@@ -276,7 +277,7 @@ class PolicyService {
 		$definition = $this->registry->get($policyKey);
 		$this->assertScopeSupported($definition, PolicySpec::SCOPE_GROUP);
 		$context = $this->contextFactory->forCurrentUser();
-		$this->assertCurrentActorCanManageGroupPolicy($definition->key(), $context);
+		$this->assertCurrentActorCanManageGroupPolicy($definition->key(), $context, $groupId);
 		$this->assertCurrentActorCanEditGroupPolicy($definition->key(), $groupId, $context);
 		$normalizedValue = $definition->normalizeValue($value);
 		$definition->validateValueForPersistence($normalizedValue, $context);
@@ -423,24 +424,37 @@ class PolicyService {
 		return $this->shouldFilterVisibleGroupCountsForCurrentActor($policyKey);
 	}
 
-	private function assertCurrentActorCanManageGroupPolicy(string $policyKey, ?PolicyContext $context = null): void {
+	private function assertCurrentActorCanManageGroupPolicy(string $policyKey, ?PolicyContext $context = null, ?string $targetGroupId = null): void {
 		$context ??= $this->contextFactory->forCurrentUser();
 		if ($context->getActorRole()->canManageSystemPolicies) {
 			return;
 		}
 
 		$definition = $this->registry->get($policyKey);
-		if (!$this->canCurrentActorManageGroupPolicy($definition, $context)) {
+		if (!$this->canCurrentActorManageGroupPolicy($definition, $context, $targetGroupId)) {
 			// TRANSLATORS Permission error shown when managing group policies without an explicit delegation from a system administrator.
 			throw new \DomainException($this->l10n->t('Group policy management requires explicit delegation from the system administrator'));
 		}
 	}
 
-	private function canCurrentActorManageGroupPolicy(IPolicyDefinition $definition, PolicyContext $context): bool {
+	private function canCurrentActorManageGroupPolicy(IPolicyDefinition $definition, PolicyContext $context, ?string $targetGroupId = null): bool {
+		$groupLayers = $this->source->loadGroupPolicies($definition->key(), $context);
+		if (
+			$definition->key() === ExternalSignerIntegrationPolicy::KEY
+			&& $targetGroupId !== null
+			&& $targetGroupId !== ''
+			&& !in_array($targetGroupId, $context->getGroups(), true)
+		) {
+			$targetGroupLayer = $this->source->loadGroupPolicyConfig($definition->key(), $targetGroupId);
+			if ($targetGroupLayer instanceof PolicyLayer) {
+				$groupLayers[] = $targetGroupLayer;
+			}
+		}
+
 		return $definition->canCurrentActorManageGroupPolicy(
 			$context,
 			$this->source->loadSystemPolicy($definition->key()),
-			$this->source->loadGroupPolicies($definition->key(), $context),
+			$groupLayers,
 		);
 	}
 
