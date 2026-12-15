@@ -37,14 +37,15 @@ describe('external signing OCS client', () => {
 		)
 	})
 
-	it('prepares an explicitly selected synthetic credential and reuses the supplied attempt id', async () => {
+	it('prepares an explicitly selected credential with the server profile and reuses the supplied attempt id', async () => {
 		post.mockResolvedValueOnce(respond({ session }))
-		await expect(startExternalSigning(guest, 'lab', 'credential-1', 'stable-attempt', 'pades-baseline-b')).resolves.toEqual(session)
+		await expect(startExternalSigning(guest, 'lab', 'credential-1', 'stable-attempt')).resolves.toEqual(session)
 		expect(post).toHaveBeenCalledExactlyOnceWith(
 			'/apps/libresign/api/v1/signing/external/sign-request-uuid/sessions',
-			{ method: 'email', identifyValue: 'guest@example.org', token: 'one-time-code', integrationId: 'lab', credentialId: 'credential-1', attemptId: 'stable-attempt', profile: 'pades-baseline-b' },
+			{ method: 'email', identifyValue: 'guest@example.org', token: 'one-time-code', integrationId: 'lab', credentialId: 'credential-1', attemptId: 'stable-attempt' },
 			{ headers: { 'OCS-APIRequest': 'true' }, timeout: 120_000 },
 		)
+		expect(post.mock.calls[0][1]).not.toHaveProperty('profile')
 	})
 
 	it('retrieves and continues a session without exposing tokens or PDF bytes in URLs', async () => {

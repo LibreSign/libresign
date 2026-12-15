@@ -39,8 +39,6 @@ function urlFor(uuid: string, action: Action): string {
 }
 
 async function post<T>(identity: ExternalSigningIdentity, action: Action, extra: Record<string, string> = {}): Promise<T> {
-	// The signer token is intentionally sent only in the POST body. It must
-	// never be persisted, interpolated in URLs, or written to telemetry.
 	const { uuid, ...authorization } = identity
 	const response = await axios.post<OcsData<T>>(urlFor(uuid, action), {
 		...authorization,
@@ -58,9 +56,8 @@ export async function startExternalSigning(
 	integrationId: string,
 	credentialId: string,
 	attemptId: string,
-	profile: 'pdf-basic' | 'pades-baseline-b',
 ): Promise<ExternalSigningSession> {
-	const result = await post<StartResponse>(identity, 'sessions', { integrationId, credentialId, attemptId, profile })
+	const result = await post<StartResponse>(identity, 'sessions', { integrationId, credentialId, attemptId })
 	if (!result.session) {
 		throw new Error('Signing session was not created')
 	}
