@@ -279,7 +279,7 @@ describe('ExternalSigning.vue', () => {
 
 		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
 		await flushPromises()
-		expect(status).toHaveBeenLastCalledWith(identity, { attemptId: firstAttempt })
+		expect(status).toHaveBeenCalledWith(identity, { attemptId: firstAttempt })
 
 		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
 		await flushPromises()
@@ -449,6 +449,22 @@ describe('ExternalSigning.vue', () => {
 
 		expect(discover).toHaveBeenLastCalledWith(identity, laboratory.id)
 		expect(buttonNamed(wrapper!, 'Continue to sign')).toBeDefined()
+	})
+
+	it('shows the signature another tab prepared when this tab was refused', async () => {
+		offering([laboratory])
+		start.mockRejectedValue(httpError(409))
+		await render()
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		status.mockImplementation(async (_identity, reference) => reference ? null : session('ready_to_sign', 'session-other-tab'))
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(status).toHaveBeenCalledWith(identity, { attemptId: firstAttempt })
+		expect(status).toHaveBeenLastCalledWith(identity)
+		expect(buttonNamed(wrapper!, 'Sign this document')).toBeDefined()
 	})
 
 	it('asks the signer to check the status when the request changed', async () => {
