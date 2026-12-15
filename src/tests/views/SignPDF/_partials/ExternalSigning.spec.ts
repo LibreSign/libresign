@@ -53,6 +53,8 @@ function session(state: string, id = 'session-1') {
 	}
 }
 
+const firstAttempt = '01'.repeat(16)
+
 function httpError(statusCode: number, error = '') {
 	return Object.assign(new Error('request failed'), { response: { status: statusCode, data: { ocs: { data: { error } } } } })
 }
@@ -75,7 +77,7 @@ describe('ExternalSigning.vue', () => {
 		vi.resetAllMocks()
 		status.mockResolvedValue(null)
 		attempts = 0
-		vi.stubGlobal('crypto', { randomUUID: () => `attempt-${++attempts}` })
+		vi.stubGlobal('crypto', { getRandomValues: (bytes: Uint8Array) => bytes.fill(++attempts) })
 	})
 
 	afterEach(() => {
@@ -216,6 +218,18 @@ describe('ExternalSigning.vue', () => {
 		expect(buttonNamed(wrapper!, 'Continue to sign')).toBeUndefined()
 	})
 
+	it('prepares on a server reached without HTTPS, where the browser has no random UUID', async () => {
+		vi.stubGlobal('crypto', { getRandomValues: (bytes: Uint8Array) => bytes.fill(7) })
+		offering([laboratory])
+		start.mockResolvedValue(session('preparing'))
+		await render()
+
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+
+		expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, '07'.repeat(16))
+	})
+
 	it('prepares once even when the signer clicks twice', async () => {
 		offering([laboratory])
 		let finishPreparation: (value: ReturnType<typeof session>) => void = () => {}
@@ -230,7 +244,7 @@ describe('ExternalSigning.vue', () => {
 		finishPreparation(session('preparing'))
 		await flushPromises()
 
-		expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, 'attempt-1')
+		expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, firstAttempt)
 		expect(wrapper!.text()).toContain('Signature progress: Ready for you to sign')
 		expect(buttonNamed(wrapper!, 'Sign this document')).toBeDefined()
 	})
@@ -248,11 +262,11 @@ describe('ExternalSigning.vue', () => {
 
 		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
 		await flushPromises()
-		expect(status).toHaveBeenLastCalledWith(identity, { attemptId: 'attempt-1' })
+		expect(status).toHaveBeenLastCalledWith(identity, { attemptId: firstAttempt })
 
 		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
 		await flushPromises()
-		expect(start).toHaveBeenLastCalledWith(identity, laboratory.id, credential.id, 'attempt-1')
+		expect(start).toHaveBeenLastCalledWith(identity, laboratory.id, credential.id, firstAttempt)
 	})
 
 	it('reports a document too large for external signing', async () => {
@@ -377,7 +391,7 @@ describe('ExternalSigning.vue', () => {
 		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
 		await flushPromises()
 
-		expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, 'attempt-1')
+		expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, firstAttempt)
 		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
 	})
 

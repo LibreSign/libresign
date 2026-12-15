@@ -146,6 +146,7 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
 
 import { useLatestOperation } from '../../../composables/useLatestOperation.ts'
+import { newRandomId } from '../../../utils/randomId.ts'
 import {
 	continueExternalSigning,
 	discoverExternalSigning,
@@ -405,7 +406,7 @@ function prepare() {
 	if (session.value || mustCheckStatus.value || !selectedCredential.value) {
 		return
 	}
-	attemptId ||= crypto.randomUUID()
+	attemptId ||= newRandomId()
 	const integrationId = selectedIntegrationId.value
 	const credentialId = selectedCredentialId.value
 	return execute('prepare', () => startExternalSigning(props.identity, integrationId, credentialId, attemptId), applySession)
