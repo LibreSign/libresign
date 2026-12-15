@@ -23,7 +23,7 @@
 			{{ t('libresign', 'Experimental: this signing service does not ask you to authorize the signature yourself, so the signature does not prove your personal identity. Use it only for testing.') }}
 		</NcNoteCard>
 		<template v-if="!session">
-			<p v-if="integrations.length === 1 && selectedIntegrationId" class="external-signing__field">
+			<p v-if="integrations.length === 1 && selectedIntegrationId">
 				<!-- TRANSLATORS Label before the only signing service offered to the signer. -->
 				{{ t('libresign', 'Signing service') }}: <strong>{{ integrations[0].name }}</strong>
 			</p>
