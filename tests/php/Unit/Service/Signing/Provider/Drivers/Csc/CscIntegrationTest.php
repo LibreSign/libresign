@@ -248,7 +248,15 @@ final class CscIntegrationTest extends TestCase {
 			['baseUrl' => 'https://csc.example.org']);
 	}
 
-	public function testConfiguredLabAllowsOnlyPinnedCertificateAndUsesTokenlessSsrfSafeTransport(): void {
+	public static function pinFormats(): array {
+		return [
+			'lowercase hexadecimal' => [static fn (string $fingerprint): string => $fingerprint],
+			'openssl command output' => [static fn (string $fingerprint): string => implode(':', str_split(strtoupper($fingerprint), 2))],
+		];
+	}
+
+	#[DataProvider('pinFormats')]
+	public function testConfiguredLabAllowsOnlyPinnedCertificateAndUsesTokenlessSsrfSafeTransport(\Closure $formatPin): void {
 		[$pem, $key] = self::syntheticCert();
 		[$other] = self::syntheticCert();
 		$allowedHash = openssl_x509_fingerprint($pem, 'sha256');
@@ -279,7 +287,7 @@ final class CscIntegrationTest extends TestCase {
 		$service = $this->createMock(IClientService::class);
 		$service->method('newClient')->willReturn($client);
 		$adapter = CscIntegration::fromConfiguredSyntheticLab($service,
-			$this->pinnedConfig('https://csc.example.org', $allowedHash), new NullLogger(),
+			$this->pinnedConfig('https://csc.example.org', $formatPin($allowedHash)), new NullLogger(),
 			['baseUrl' => 'https://csc.example.org']);
 		$certificates = $adapter->certificates();
 		$this->assertCount(1, $certificates);
