@@ -298,23 +298,25 @@ final class PolicyManagementScopeServiceTest extends TestCase {
 		);
 	}
 
-	public function testResolveCurrentActorManageableGroupIdsForExternalSignerIntegrationPolicyUsesTrimmedUniqueAdministeredGroups(): void {
+	public function testResolveCurrentActorManageableGroupIdsForExternalSignerIntegrationPolicyPreservesExactNonBlankAdministeredGroupIds(): void {
 		$this->groupManager->method('isAdmin')->with('current-user')->willReturn(false);
 		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
 		$this->groupManager->method('getUserGroupIds')->with($this->currentUser)->willReturn(['group-b', 'group-c']);
 
-		$groupAWithSpaces = $this->createMock(IGroup::class);
-		$groupAWithSpaces->method('getGID')->willReturn(' group-a ');
+		$groupAWithLeadingSpace = $this->createMock(IGroup::class);
+		$groupAWithLeadingSpace->method('getGID')->willReturn(' group-a');
 		$emptyGroup = $this->createMock(IGroup::class);
 		$emptyGroup->method('getGID')->willReturn('   ');
+		$groupA = $this->createMock(IGroup::class);
+		$groupA->method('getGID')->willReturn('group-a');
 		$groupADuplicate = $this->createMock(IGroup::class);
 		$groupADuplicate->method('getGID')->willReturn('group-a');
 		$this->subAdmin->method('getSubAdminsGroups')
 			->with($this->currentUser)
-			->willReturn([$groupAWithSpaces, $emptyGroup, $groupADuplicate]);
+			->willReturn([$groupAWithLeadingSpace, $emptyGroup, $groupA, $groupADuplicate]);
 
 		$this->assertSame(
-			['group-a'],
+			[' group-a', 'group-a'],
 			$this->service->resolveCurrentActorManageableGroupIdsForPolicy(ExternalSignerIntegrationPolicy::KEY),
 		);
 	}
