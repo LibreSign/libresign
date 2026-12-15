@@ -105,12 +105,45 @@ describe('ExternalSigning.vue', () => {
 		['no integration is offered', () => offering([])],
 		['the backend denies external signing', () => discover.mockRejectedValue(httpError(403))],
 		['external signing is unavailable', () => discover.mockRejectedValue(httpError(404))],
+		['the backend denies reading the current session', () => status.mockRejectedValue(httpError(403))],
+		['external signing is unavailable when reading the current session', () => status.mockRejectedValue(httpError(404))],
 	])('offers nothing when %s', async (_case, arrange) => {
 		arrange()
 
 		await render(false)
 
 		expect(wrapper!.emitted('offered')).toEqual([[false]])
+	})
+
+	it.each([
+		['the connection fails', new Error('timeout')],
+		['the server fails', httpError(500)],
+	])('keeps the signer on this path until the status is read when %s while restoring', async (_case, failure) => {
+		offering([laboratory])
+		status.mockRejectedValueOnce(failure)
+		await render()
+
+		expect(wrapper!.emitted('offered')).toEqual([[true]])
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(wrapper!.text()).toContain('Could not check the signature status. Try again.')
+		expect(buttonNamed(wrapper!, 'Continue to sign')).toBeUndefined()
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
+		expect(buttonNamed(wrapper!, 'Continue to sign')!.attributes('disabled')).toBeUndefined()
+	})
+
+	it('keeps the signer on this path when the session could not be restored and no service is listed', async () => {
+		status.mockRejectedValueOnce(new Error('timeout'))
+		discover.mockRejectedValue(new Error('timeout'))
+
+		await render()
+
+		expect(wrapper!.emitted('offered')).toEqual([[true]])
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
 	})
 
 	it('selects the only integration and credential and shows the certificate without secrets', async () => {

@@ -265,7 +265,10 @@ function execute<T>(action: SigningAction, work: () => Promise<T>, onSuccess: (r
 
 function handleError(action: SigningAction, error: unknown) {
 	if (action === 'load') {
-		emit('offered', false)
+		emit('offered', signingUnconfirmed.value)
+		if (signingUnconfirmed.value) {
+			reportUnreadStatus()
+		}
 		return
 	}
 	if (action === 'prepare') {
@@ -310,9 +313,13 @@ function handleError(action: SigningAction, error: unknown) {
 		errorMessage.value = t('libresign', 'We could not confirm whether the document was signed. Check its status before trying again.')
 		return
 	default:
-		// TRANSLATORS The signature state could not be read.
-		errorMessage.value = t('libresign', 'Could not check the signature status. Try again.')
+		reportUnreadStatus()
 	}
+}
+
+function reportUnreadStatus() {
+	// TRANSLATORS The signature state could not be read.
+	errorMessage.value = t('libresign', 'Could not check the signature status. Try again.')
 }
 
 function applySession(result: ExternalSigningSession | null) {
@@ -327,9 +334,23 @@ function applySession(result: ExternalSigningSession | null) {
 	}
 }
 
+async function restoreSession() {
+	try {
+		return await statusExternalSigning(props.identity)
+	} catch (error) {
+		const statusCode = (error as { response?: { status?: number } } | null)?.response?.status
+		if (statusCode === 403 || statusCode === 404) {
+			throw error
+		}
+		signingUnconfirmed.value = true
+		mustCheckStatus.value = true
+		return null
+	}
+}
+
 async function load() {
 	await execute('load', async () => {
-		const restored = await statusExternalSigning(props.identity)
+		const restored = await restoreSession()
 		const overview = await discoverExternalSigning(props.identity)
 		return { restored, overview }
 	}, ({ restored, overview }) => {
@@ -338,13 +359,16 @@ async function load() {
 		if (restored === null && overview.integrations.length === 1) {
 			selectedIntegrationId.value = overview.integrations[0].id
 		}
-		emit('offered', restored !== null || overview.integrations.length > 0)
+		if (signingUnconfirmed.value) {
+			reportUnreadStatus()
+		}
+		emit('offered', signingUnconfirmed.value || restored !== null || overview.integrations.length > 0)
 	})
 	loadCredentialsWhenShown()
 }
 
 function loadCredentialsWhenShown() {
-	if (props.active && session.value === null && selectedIntegrationId.value && !credentialsLoaded.value) {
+	if (props.active && session.value === null && !signingUnconfirmed.value && selectedIntegrationId.value && !credentialsLoaded.value) {
 		void loadCredentials()
 	}
 }
@@ -394,15 +418,16 @@ function sign() {
 	})
 }
 
-function checkStatus() {
+async function checkStatus() {
 	const reference = session.value ? { sessionId: session.value.id } : { attemptId }
-	return execute('status', () => statusExternalSigning(props.identity, reference), (result) => {
+	await execute('status', () => statusExternalSigning(props.identity, reference), (result) => {
 		signingUnconfirmed.value = false
 		mustCheckStatus.value = false
 		if (result !== null || session.value === null) {
 			applySession(result)
 		}
 	})
+	loadCredentialsWhenShown()
 }
 
 function startAnotherAttempt() {
