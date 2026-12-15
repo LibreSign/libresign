@@ -320,4 +320,53 @@ describe('router business rules', () => {
 			})
 		})
 	})
+
+	describe('initial action provided by the server', () => {
+		const loadRouterForPage = async (actionState: number | undefined) => {
+			vi.resetModules()
+			const { loadState: freshLoadState } = await import('@nextcloud/initial-state')
+			const { selectAction: freshSelectAction } = await import('../../helpers/SelectAction.js')
+			const { initialActionCode } = await import('../../helpers/ActionMapping.ts')
+			const pageLoadState = freshLoadState as MockedFunction<typeof freshLoadState>
+			const pageSelectAction = freshSelectAction as MockedFunction<typeof freshSelectAction>
+			pageLoadState.mockImplementation((app, key, defaultValue) => key === 'action' && actionState !== undefined ? actionState : defaultValue)
+			pageSelectAction.mockReturnValue('TestAction')
+			const { default: pageRouter } = await import('../../router/router.ts')
+			pageRouter.addRoute({ path: '/f/test-start', name: 'TestStart', component: {} })
+			pageRouter.addRoute({ path: '/f/test-action', name: 'TestAction', component: {} })
+			return { pageRouter, pageSelectAction, initialActionCode }
+		}
+
+		it('applies the action on the first navigation when the page has no legacy initial state input', async () => {
+			expect(document.querySelector('#initial-state-libresign-action')).toBeNull()
+			const { pageRouter, pageSelectAction, initialActionCode } = await loadRouterForPage(1500)
+
+			await pageRouter.push('/f/test-start')
+
+			expect(pageSelectAction).toHaveBeenCalledWith(1500, expect.anything(), expect.anything())
+			expect(initialActionCode.value).toBe(1500)
+			expect(pageRouter.currentRoute.value.name).toBe('TestAction')
+		})
+
+		it('applies the action only once', async () => {
+			const { pageRouter, pageSelectAction } = await loadRouterForPage(1500)
+			await pageRouter.push('/f/test-start')
+			pageSelectAction.mockClear()
+
+			await pageRouter.push('/f/test-start')
+
+			expect(pageSelectAction).not.toHaveBeenCalled()
+			expect(pageRouter.currentRoute.value.name).toBe('TestStart')
+		})
+
+		it('keeps the requested route when the page provides no action', async () => {
+			const { pageRouter, pageSelectAction, initialActionCode } = await loadRouterForPage(undefined)
+
+			await pageRouter.push('/f/test-start')
+
+			expect(pageSelectAction).not.toHaveBeenCalled()
+			expect(initialActionCode.value).toBe(0)
+			expect(pageRouter.currentRoute.value.name).toBe('TestStart')
+		})
+	})
 })
