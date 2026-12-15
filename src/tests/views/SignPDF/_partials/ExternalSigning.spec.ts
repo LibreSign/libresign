@@ -370,6 +370,32 @@ describe('ExternalSigning.vue', () => {
 		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
 	})
 
+	it('starts the new attempt on a service that is still offered', async () => {
+		offering([qualified])
+		status.mockResolvedValue(session('expired'))
+		await render()
+
+		await buttonNamed(wrapper!, 'Start another attempt')!.trigger('click')
+		await flushPromises()
+
+		expect(discover).toHaveBeenLastCalledWith(identity, qualified.id)
+		expect(wrapper!.text()).toContain('Signing service: Qualified provider')
+	})
+
+	it('asks for a service again when the previous one is no longer offered among several', async () => {
+		const another = { ...qualified, id: 'another', name: 'Another provider' }
+		offering([qualified, another])
+		status.mockResolvedValue(session('expired'))
+		await render()
+
+		await buttonNamed(wrapper!, 'Start another attempt')!.trigger('click')
+		await flushPromises()
+
+		expect(discover).not.toHaveBeenCalledWith(identity, laboratory.id)
+		expect(wrapper!.text()).toContain('Choose a signing service')
+		expect(buttonNamed(wrapper!, 'Continue to sign')).toBeUndefined()
+	})
+
 	it('asks the signer to check the status when the request changed', async () => {
 		offering([laboratory])
 		start.mockRejectedValue(httpError(409))
