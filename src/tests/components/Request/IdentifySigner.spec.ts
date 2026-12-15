@@ -907,15 +907,36 @@ describe('IdentifySigner rules', () => {
 		it('resets the language when switching directly to another recipient', () => {
 			signerLanguages = ['en', 'de']
 			wrapper = createWrapper()
-			wrapper.vm.applySelectedSigner({ id: 'a@example.com', method: 'email', identify: 'a@example.com', displayName: 'A' } as IdentifyAccountRecord)
+			wrapper.vm.applySelectedSigner({
+				identify: 'a@example.com',
+				isNoUser: true,
+				shareType: 4,
+				displayName: 'A',
+				subname: 'a@example.com',
+				method: 'email',
+			} satisfies IdentifyAccountRecord)
 			wrapper.vm.selectedLanguage = { id: 'de', label: 'de' }
 			expect(wrapper.vm.language).toBe('de')
 
-			wrapper.vm.applySelectedSigner({ id: 'b@example.com', method: 'email', identify: 'b@example.com', displayName: 'B' } as IdentifyAccountRecord)
+			wrapper.vm.applySelectedSigner({
+				identify: 'b@example.com',
+				isNoUser: true,
+				shareType: 4,
+				displayName: 'B',
+				subname: 'b@example.com',
+				method: 'email',
+			} satisfies IdentifyAccountRecord)
 			expect(wrapper.vm.language).toBe('')
 
 			wrapper.vm.selectedLanguage = { id: 'en', label: 'en' }
-			wrapper.vm.applySelectedSigner({ id: 'a@example.com', method: 'email', identify: 'a@example.com', displayName: 'A' } as IdentifyAccountRecord)
+			wrapper.vm.applySelectedSigner({
+				identify: 'a@example.com',
+				isNoUser: true,
+				shareType: 4,
+				displayName: 'A',
+				subname: 'a@example.com',
+				method: 'email',
+			} satisfies IdentifyAccountRecord)
 			expect(wrapper.vm.language).toBe('')
 		})
 
@@ -929,7 +950,14 @@ describe('IdentifySigner rules', () => {
 				},
 			})
 
-			wrapper.vm.applySelectedSigner({ id: 'john@example.com', method: 'email', identify: 'john@example.com', displayName: 'John' } as IdentifyAccountRecord)
+			wrapper.vm.applySelectedSigner({
+				identify: 'john@example.com',
+				isNoUser: true,
+				shareType: 4,
+				displayName: 'John',
+				subname: 'john@example.com',
+				method: 'email',
+			} satisfies IdentifyAccountRecord)
 
 			expect(wrapper.vm.language).toBe('de')
 		})

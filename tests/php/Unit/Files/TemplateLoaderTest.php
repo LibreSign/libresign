@@ -115,7 +115,7 @@ final class TemplateLoaderTest extends TestCase {
 
 		$capturedState = [];
 		$this->initialState
-			->expects($this->exactly(4))
+			->expects($this->exactly(5))
 			->method('provideInitialState')
 			->willReturnCallback(static function (string $key, mixed $value) use (&$capturedState): void {
 				$capturedState[$key] = $value;
@@ -208,7 +208,7 @@ final class TemplateLoaderTest extends TestCase {
 
 		$capturedState = [];
 		$this->initialState
-			->expects($this->exactly(4))
+			->expects($this->exactly(5))
 			->method('provideInitialState')
 			->willReturnCallback(static function (string $key, mixed $value) use (&$capturedState): void {
 				$capturedState[$key] = $value;
@@ -219,6 +219,7 @@ final class TemplateLoaderTest extends TestCase {
 
 		$this->assertArrayHasKey('can_request_sign', $capturedState);
 		$this->assertFalse($capturedState['can_request_sign']);
+		$this->assertArrayHasKey('signer_languages', $capturedState);
 	}
 
 	private function getLoader(): TemplateLoader {
