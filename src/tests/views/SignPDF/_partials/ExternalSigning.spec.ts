@@ -146,6 +146,17 @@ describe('ExternalSigning.vue', () => {
 		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
 	})
 
+	it('keeps a restored unresolved signature even when the signing services cannot be listed', async () => {
+		status.mockResolvedValue(session('uncertain'))
+		discover.mockRejectedValue(new Error('timeout'))
+
+		await render()
+
+		expect(wrapper!.emitted('offered')).toEqual([[true]])
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(wrapper!.text()).toContain('We could not confirm the result')
+	})
+
 	it('selects the only integration and credential and shows the certificate without secrets', async () => {
 		offering([laboratory])
 

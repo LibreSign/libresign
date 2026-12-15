@@ -351,7 +351,12 @@ async function restoreSession() {
 async function load() {
 	await execute('load', async () => {
 		const restored = await restoreSession()
-		const overview = await discoverExternalSigning(props.identity)
+		const overview = await discoverExternalSigning(props.identity).catch((error: unknown) => {
+			if (restored === null) {
+				throw error
+			}
+			return { integrations: [], credentials: [] }
+		})
 		return { restored, overview }
 	}, ({ restored, overview }) => {
 		integrations.value = overview.integrations
