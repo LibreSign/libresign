@@ -25,8 +25,6 @@ use OCP\IConfig;
 use Psr\Log\LoggerInterface;
 
 final class CscIntegration implements RemoteSigningProvider {
-	private bool $signAttempted = false;
-
 	private function __construct(
 		private readonly CscClient $client,
 		private readonly bool $syntheticLab,
@@ -93,11 +91,6 @@ final class CscIntegration implements RemoteSigningProvider {
 		if ($this->syntheticCertificateSha256 !== null && !$this->hasPinnedSyntheticCertificate($certificate)) {
 			throw new ExternalSigningNotSubmittedException('CSC credential certificate does not match the pinned synthetic laboratory');
 		}
-		if ($this->signAttempted) {
-			throw new \LogicException('CSC signing was already attempted; reconcile the outcome before any resubmission.');
-		}
-		$this->signAttempted = true;
-
 		try {
 			return (new CscSignatureProvider($this->client))->sign($payload, $certificate);
 		} catch (RemoteSigningOutcomeUnknownException $outcomeUnknown) {

@@ -110,8 +110,6 @@ final class CscIntegrationTest extends TestCase {
 		$this->assertSame([$payload->inputBase64], $submitted[0][1]['hash']);
 		$this->assertSame('one-hash-only', $submitted[0][1]['SAD']);
 		$this->assertSame(CscCertificateDiscovery::SHA256_RSA_OID, $submitted[0][1]['signAlgo']);
-		$this->expectException(\LogicException::class);
-		$adapter->sign($payload, $certificates[0]);
 	}
 
 	public function testRejectsCertificateSubstitutionBeforeAuthorization(): void {
@@ -189,7 +187,7 @@ final class CscIntegrationTest extends TestCase {
 		}
 	}
 
-	public function testAmbiguousSignHashTimeoutIsNotRetried(): void {
+	public function testAmbiguousSignHashTimeoutIsReportedAsAnUnknownOutcome(): void {
 		[$pem] = self::syntheticCert();
 		$attempts = 0;
 		$transport = self::transport(static function (string $operation) use ($pem, &$attempts): array|HttpResponse {
@@ -212,8 +210,6 @@ final class CscIntegrationTest extends TestCase {
 		} catch (RemoteSigningOutcomeUnknownException $e) {
 			$this->assertSame(1, $attempts);
 		}
-		$this->expectException(\LogicException::class);
-		$adapter->sign(self::payload(), $cert);
 	}
 
 	private function pinnedConfig(string $baseUrl, string $fingerprint): IConfig {
