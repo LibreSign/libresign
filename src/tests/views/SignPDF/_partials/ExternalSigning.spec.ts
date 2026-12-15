@@ -421,6 +421,19 @@ describe('ExternalSigning.vue', () => {
 		expect(buttonNamed(wrapper!, 'Continue to sign')).toBeUndefined()
 	})
 
+	it('lists the signing services again for a new attempt when they could not be listed before', async () => {
+		status.mockResolvedValue(session('expired'))
+		offering([laboratory])
+		discover.mockRejectedValueOnce(new Error('timeout'))
+		await render()
+
+		await buttonNamed(wrapper!, 'Start another attempt')!.trigger('click')
+		await flushPromises()
+
+		expect(discover).toHaveBeenLastCalledWith(identity, laboratory.id)
+		expect(buttonNamed(wrapper!, 'Continue to sign')).toBeDefined()
+	})
+
 	it('asks the signer to check the status when the request changed', async () => {
 		offering([laboratory])
 		start.mockRejectedValue(httpError(409))

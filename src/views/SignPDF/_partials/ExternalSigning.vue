@@ -436,13 +436,18 @@ async function checkStatus() {
 	loadCredentialsWhenShown()
 }
 
-function startAnotherAttempt() {
+async function startAnotherAttempt() {
 	if (!session.value || !['expired', 'rejected'].includes(session.value.status)) {
 		return
 	}
 	attemptId = ''
 	session.value = null
 	mustCheckStatus.value = false
+	if (integrations.value.length === 0) {
+		await execute('credentials', () => discoverExternalSigning(props.identity), (overview) => {
+			integrations.value = overview.integrations
+		})
+	}
 	if (!integrations.value.some(integration => integration.id === selectedIntegrationId.value)) {
 		selectedIntegrationId.value = integrations.value.length === 1 ? integrations.value[0].id : ''
 	}
