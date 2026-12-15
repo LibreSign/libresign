@@ -187,7 +187,7 @@ describe('ExternalSigning.vue', () => {
 		await flushPromises()
 
 		expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, 'attempt-1')
-		expect(wrapper!.text()).toContain('Preparing your document')
+		expect(wrapper!.text()).toContain('Signature progress: Ready for you to sign')
 		expect(buttonNamed(wrapper!, 'Sign this document')).toBeDefined()
 	})
 

@@ -207,10 +207,8 @@ const busyMessage = computed(() => {
 
 const statusMessage = computed(() => {
 	switch (session.value?.status) {
-	// TRANSLATORS Signature state: the document is prepared and was not sent to the signing service yet.
-	case 'preparing': return t('libresign', 'Preparing your document')
 	// TRANSLATORS Signature state: the prepared document can be sent to the signing service.
-	case 'ready_to_sign': return t('libresign', 'Ready for you to sign')
+	case 'preparing': case 'ready_to_sign': return t('libresign', 'Ready for you to sign')
 	// TRANSLATORS Signature state: the signing service waits for an action of the signer.
 	case 'interaction_required': return t('libresign', 'Waiting for an action at your signing service')
 	// TRANSLATORS Signature state: the signing service waits for the signer to approve the signature.
