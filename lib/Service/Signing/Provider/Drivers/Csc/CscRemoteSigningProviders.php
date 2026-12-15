@@ -41,7 +41,11 @@ final class CscRemoteSigningProviders implements RemoteSigningProviders {
 		try {
 			return CscIntegration::fromConfiguredSyntheticLab($this->clientService, $this->systemConfig, $this->logger,
 				$integration->configuration);
-		} catch (\LogicException) {
+		} catch (\LogicException $unusable) {
+			$this->logger->warning('CSC integration cannot be offered to signers', [
+				'integrationId' => $integration->id,
+				'reason' => $unusable->getMessage(),
+			]);
 			return null;
 		}
 	}
