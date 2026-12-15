@@ -311,33 +311,92 @@ class LdapCrlDownloaderTest extends TestCase {
 	}
 
 	// --------------------------------------------------------------------- //
-	// download — attribute with ;binary suffix is stripped                   //
+	// download — attribute is requested with ;binary, then without it        //
 	// --------------------------------------------------------------------- //
 
-	public function testDownloadStripsAttributeOptionSuffix(): void {
-		// The attribute in the URL is "certificateRevocationList;binary"
-		// but the LDAP entries array uses the bare name.
+	#[DataProvider('dataProviderBinaryAttributeEntryKey')]
+	public function testDownloadRequestsAttributeWithBinaryOption(string $entryKey): void {
 		$url = 'ldap://ldap.example.com/cn=CRL,o=Org?certificateRevocationList;binary?base';
 		$crlData = 'binary-crl-data';
 
 		$this->cache->method('get')->willReturn(null);
 		$this->ldap->method('connect')->willReturn($this->fakeConn);
 
-		// Verify that read() is called with the stripped attribute name
 		$this->ldap->expects($this->once())->method('read')
 			->with(
 				$this->fakeConn,
 				$this->anything(),
 				$this->anything(),
-				['certificateRevocationList'],
+				['certificateRevocationList;binary'],
 			)
 			->willReturn(new \stdClass());
 
 		$this->ldap->method('getEntries')->willReturn([
 			'count' => 1,
-			0 => ['certificaterevocationlist' => [0 => $crlData, 'count' => 1]],
+			0 => [$entryKey => [0 => $crlData, 'count' => 1]],
 		]);
 
 		$this->assertSame($crlData, $this->downloader->download($url));
+	}
+
+	#[DataProvider('dataProviderRequestedAttributes')]
+	public function testDownloadRequestsAttributesWithBinaryOptionFirst(string $url, array $expectedAttributes): void {
+		$this->cache->method('get')->willReturn(null);
+		$this->ldap->method('connect')->willReturn($this->fakeConn);
+		$this->ldap->expects($this->once())->method('read')
+			->with($this->fakeConn, $this->anything(), $this->anything(), $expectedAttributes)
+			->willReturn(false);
+
+		$this->assertNull($this->downloader->download($url));
+	}
+
+	#[DataProvider('dataProviderBareAttributeFallback')]
+	public function testDownloadRetriesWithBareAttributeWhenEntryLacksTheValue(array $secondEntry, ?string $expected): void {
+		$this->cache->method('get')->willReturn(null);
+		$this->ldap->method('connect')->willReturn($this->fakeConn);
+
+		$requested = [];
+		$this->ldap->expects($this->exactly(2))->method('read')
+			->willReturnCallback(function (mixed $ldap, string $dn, string $filter, array $attributes) use (&$requested): object {
+				$requested[] = $attributes;
+				return new \stdClass();
+			});
+		$this->ldap->method('getEntries')->willReturnOnConsecutiveCalls(
+			['count' => 1, 0 => ['count' => 0]],
+			['count' => 1, 0 => $secondEntry],
+		);
+
+		$this->assertSame($expected, $this->downloader->download('ldap://ldap.example.com/cn=CRL,o=Org'));
+		$this->assertSame([['certificateRevocationList;binary'], ['certificateRevocationList']], $requested);
+	}
+
+	public static function dataProviderBareAttributeFallback(): array {
+		return [
+			'server does not recognize the option' => [['certificaterevocationlist' => [0 => 'crl-data', 'count' => 1]], 'crl-data'],
+			'entry has no CRL at all' => [['count' => 0], null],
+		];
+	}
+
+	public static function dataProviderRequestedAttributes(): array {
+		$crlAttributes = ['certificateRevocationList;binary'];
+
+		return [
+			'binary option in the URL' => ['ldap://ldap.example.com/cn=CRL,o=Org?certificateRevocationList;binary?base', $crlAttributes],
+			'bare attribute in the URL' => ['ldap://ldap.example.com/cn=CRL,o=Org?certificateRevocationList?base', $crlAttributes],
+			'both forms in the URL' => ['ldap://ldap.example.com/cn=CRL,o=Org?certificateRevocationList;binary,certificateRevocationList?base', $crlAttributes],
+			'no query in the URL' => ['ldap://ldap.example.com/cn=CRL,o=Org', $crlAttributes],
+			'empty attribute list' => ['ldap://ldap.example.com/cn=CRL,o=Org??base', $crlAttributes],
+			'several attributes in the URL' => [
+				'ldap://ldap.example.com/cn=CRL,o=Org?authorityRevocationList;binary,certificateRevocationList?base',
+				['authorityRevocationList;binary', 'certificateRevocationList;binary'],
+			],
+		];
+	}
+
+	public static function dataProviderBinaryAttributeEntryKey(): array {
+		return [
+			'server echoes the option' => ['certificaterevocationlist;binary'],
+			'server returns the bare name' => ['certificaterevocationlist'],
+		];
 	}
 }
