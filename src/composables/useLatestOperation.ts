@@ -5,11 +5,6 @@
 
 import { computed, shallowRef } from 'vue'
 
-/**
- * Run a single UI operation for the current context. Invalidation abandons
- * the UI result, not the server operation. Late responses cannot mutate the
- * next context or clear its busy state.
- */
 export function useLatestOperation<Action extends string>() {
 	const busyAction = shallowRef<Action | null>(null)
 	const busy = computed(() => busyAction.value !== null)
