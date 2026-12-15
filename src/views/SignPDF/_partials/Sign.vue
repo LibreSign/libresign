@@ -1111,6 +1111,9 @@ function proceedWithSigning() {
 }
 
 function executeSigningAction(action: string) {
+	if (externalSigningActive.value) {
+		return
+	}
 	ensureServices()
 	signStore.clearSigningErrors()
 

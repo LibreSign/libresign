@@ -321,6 +321,21 @@ describe('Sign.vue external signing path', () => {
 		expect(wrapper!.find('input[value="libresign"]').attributes('disabled')).toBeDefined()
 	})
 
+	it.each([
+		['opens the native confirmation when the signer is not locked to the external path', false, true],
+		['ignores a native signing action while an external submission is unresolved', true, false],
+	])('%s', async (_case, locked, opened) => {
+		await renderSigner()
+		external().vm.$emit('offered', true)
+		external().vm.$emit('submission-lock', locked)
+		await flushPromises()
+
+		useSignStore().queueAction('sign')
+		await flushPromises()
+
+		expect(Boolean(useSignMethodsStore().modal.clickToSign)).toBe(opened)
+	})
+
 	it('returns to native signing when the external path stops applying to the signer', async () => {
 		await renderSigner()
 		external().vm.$emit('offered', true)
