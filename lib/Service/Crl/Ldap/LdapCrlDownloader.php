@@ -116,7 +116,7 @@ class LdapCrlDownloader {
 
 		$ldapConn = null;
 		try {
-			$ldapConn = $this->ldap->connect($host, $port);
+			$ldapConn = $this->ldap->connect(sprintf('%s://%s:%d', $scheme, $host, $port));
 
 			$this->ldap->configure($ldapConn);
 
