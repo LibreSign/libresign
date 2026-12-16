@@ -396,6 +396,7 @@ OC.L10N.register(
     "Other" : "Besteak",
     "custom" : "pertsonalizatua",
     "default" : "lehenetsia",
+    "{value} seconds" : "{value} segundo",
     "_%n day_::_%n days_" : ["egun %n","%n egun"],
     "Identification factors" : "Identifikazio faktoreak",
     "This information will appear on the validation page" : "Informazio hau balidazio orrian agertuko da",
@@ -440,6 +441,7 @@ OC.L10N.register(
     "Not scheduled" : "Ez dago antolatuta",
     "Reminders" : "Gogorarazpenak",
     "Full name of the main company or main user of this instance" : "Instantzia honetako enpresa nagusiaren edo erabiltzaile nagusiaren izena",
+    "Background image" : "Atzeko planoko irudia",
     "Invalid URL" : "URL baliogabea",
     "Name is mandatory" : "Izena nahitaezkoa da",
     "Sign the document." : "Sinatu dokumentua."
