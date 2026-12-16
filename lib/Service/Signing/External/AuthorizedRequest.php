@@ -18,4 +18,8 @@ final readonly class AuthorizedRequest {
 		public string $actorId,
 	) {
 	}
+
+	public static function actorOf(int $signRequestId): string {
+		return 'sign-request:' . $signRequestId;
+	}
 }

@@ -118,7 +118,7 @@ final class Authorization {
 			throw new ExternalSigningAccessDeniedException('External signing authorization denied', 0, $e);
 		}
 
-		return new AuthorizedRequest($file, $signRequest, 'sign-request:' . $signRequestId);
+		return new AuthorizedRequest($file, $signRequest, AuthorizedRequest::actorOf($signRequestId));
 	}
 
 	private function assertValidContext(string $uuid, string $method, string $identity, string $token): void {
