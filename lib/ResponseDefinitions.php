@@ -295,6 +295,10 @@ namespace OCA\Libresign;
  *     comment?: string,
  *     commentPrivate?: bool,
  * }
+ * @psalm-type LibresignSignerExternalSigning = array{
+ *     offered: bool,
+ *     unresolved: bool,
+ * }
  * @psalm-type LibresignSignerDetail = LibresignSignerSummary&array{
  *     description: ?string,
  *     subject?: string,
@@ -314,6 +318,7 @@ namespace OCA\Libresign;
  *     signingOrder?: non-negative-int,
  *     visibleElements: list<LibresignVisibleElement>,
  *     signatureMethods?: LibresignSignatureMethods,
+ *     externalSigning?: LibresignSignerExternalSigning,
  *     uid?: string,
  *     metadata?: LibresignSignerMetadata,
  *     rejection?: LibresignSignerRejection,

@@ -2581,6 +2581,7 @@ export type components = {
             signingOrder?: number;
             visibleElements: components["schemas"]["VisibleElement"][];
             signatureMethods?: components["schemas"]["SignatureMethods"];
+            externalSigning?: components["schemas"]["SignerExternalSigning"];
             uid?: string;
             metadata?: components["schemas"]["SignerMetadata"];
             rejection?: components["schemas"]["SignerRejection"];
@@ -2598,6 +2599,10 @@ export type components = {
         };
         /** @enum {string} */
         SignerDisplayStatus: "draft" | "ready_to_sign" | "signed" | "rejected" | "observing" | "not_signed";
+        SignerExternalSigning: {
+            offered: boolean;
+            unresolved: boolean;
+        };
         SignerGeolocation: {
             device?: components["schemas"]["SignerDeviceGeolocation"];
             ip?: components["schemas"]["SignerIpGeolocation"];

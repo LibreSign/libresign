@@ -17,6 +17,7 @@ use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\SignatureRejection\RejectionViewer;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionVisibilityService;
+use OCA\Libresign\Service\Signing\External\ExternalSigningOffer;
 use OCA\Libresign\Service\SubjectAlternativeNameService;
 use OCP\Accounts\IAccountManager;
 use OCP\IUserManager;
@@ -35,6 +36,7 @@ class SignersLoader {
 		private IAccountManager $accountManager,
 		private IUserManager $userManager,
 		private SignatureRejectionVisibilityService $signatureRejectionVisibilityService,
+		private ExternalSigningOffer $externalSigningOffer,
 	) {
 		$this->certificateSignersMergeService = new CertificateSignersMergeService();
 	}
@@ -185,8 +187,13 @@ class SignersLoader {
 
 			if ($fileData->signers[$index]->me) {
 				$fileData->signers[$index]->sign_request_uuid = $signer->getUuid();
-				if (isset($fileData->settings) && $this->isSignersTurn($file, $signer, $signers)) {
+				$signersTurn = $this->isSignersTurn($file, $signer, $signers);
+				if (isset($fileData->settings) && $signersTurn) {
 					$fileData->settings['canSign'] = true;
+				}
+				$externalSigning = $this->externalSigningOffer->forSigner($file, $signer, $signersTurn);
+				if ($externalSigning !== null) {
+					$fileData->signers[$index]->externalSigning = $externalSigning;
 				}
 				$fileData->signers[$index]->signatureMethods = [];
 				foreach ($identifyMethods as $methods) {
