@@ -13,9 +13,11 @@ use OCA\Libresign\Db\IdDocsMapper;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
+use OCA\Libresign\Exception\ExternalSigningInvalidCodeException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\File\SettingsLoader;
+use OCA\Libresign\Service\IdentifyMethod\AbstractIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
 use OCA\Libresign\Service\IdentifyMethodService;
@@ -115,6 +117,9 @@ final class Authorization {
 				$this->signerValidator->validateCredentials($signRequest, $signatureMethod, $boundIdentity, $signingToken);
 			}
 		} catch (\DomainException|LibresignException $e) {
+			if ($e instanceof LibresignException && $e->getCode() === AbstractIdentifyMethod::CODE_INVALID_TOKEN) {
+				throw new ExternalSigningInvalidCodeException('External signing verification code is invalid', 0, $e);
+			}
 			throw new ExternalSigningAccessDeniedException('External signing authorization denied', 0, $e);
 		}
 
