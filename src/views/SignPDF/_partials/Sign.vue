@@ -293,7 +293,9 @@
 			v-if="externalCodeDialogOpen && externalSigningIdentity"
 			:mode="externalSigningIdentity.method === 'emailToken' ? 'email' : 'token'"
 			purpose="externalSigning"
+			:phone-number="user.settings.phoneNumber"
 			@confirmed="onExternalSigningCodeConfirmed"
+			@update:phone="val => emit('update:phone', val)"
 			@close="externalCodeDialogOpen = false" />
 		<ModalVerificationCode
 			v-if="showSavedSignatureCode"
