@@ -460,7 +460,7 @@ describe('Sign.vue external signing path', () => {
 			external().vm.$emit('code-rejected')
 			await flushPromises()
 
-			expect(useSignMethodsStore().settings.emailToken.token).toBe('')
+			expect(useSignMethodsStore().settings.emailToken?.token).toBe('')
 		})
 
 		it('keeps the code of the email dialog while the server accepts it', async () => {
@@ -472,7 +472,7 @@ describe('Sign.vue external signing path', () => {
 			codeDialog()!.vm.$emit('confirmed', '123456')
 			await flushPromises()
 
-			expect(useSignMethodsStore().settings.emailToken.token).toBe('123456')
+			expect(useSignMethodsStore().settings.emailToken?.token).toBe('123456')
 		})
 
 		it('gives the code dialog the phone number of a signed in signer', async () => {
