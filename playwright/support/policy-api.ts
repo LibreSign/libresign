@@ -22,7 +22,7 @@ type OcsPolicyResponse = {
 
 export type PolicyApiResult = {
 	httpStatus: number
-	statusCode: number
+	statusCode: number | undefined
 	message: string
 	data: Record<string, unknown>
 }
@@ -98,7 +98,7 @@ export async function policyRequest(
 
 	return {
 		httpStatus: response.status(),
-		statusCode: parsed.ocs?.meta?.statuscode ?? response.status(),
+		statusCode: parsed.ocs?.meta?.statuscode,
 		message: parsed.ocs?.meta?.message ?? '',
 		data: parsed.ocs?.data ?? {},
 	}
@@ -117,6 +117,8 @@ export async function getEffectivePolicy(
 	policyKey: string,
 ): Promise<EffectivePolicyEntry | null> {
 	const result = await policyRequest(requestContext, 'GET', '/apps/libresign/api/v1/policies/effective')
+	expect(result.httpStatus, 'getEffectivePolicy: expected a successful HTTP response').toBe(200)
+	expect(result.statusCode, 'getEffectivePolicy: expected a successful OCS response').toBe(200)
 	const policies = (result.data.policies ?? {}) as Record<string, EffectivePolicyEntry>
 	return policies[policyKey] ?? null
 }
@@ -130,16 +132,16 @@ export async function getSystemPolicySnapshot(
 	ctx: APIRequestContext,
 	policyKey: string,
 ): Promise<SystemPolicySnapshot> {
-	const [systemResult, effectivePolicy] = await Promise.all([
-		policyRequest(ctx, 'GET', `/apps/libresign/api/v1/policies/system/${policyKey}`),
-		getEffectivePolicy(ctx, policyKey),
-	])
+	// Both requests use Basic authentication. Nextcloud may write session
+	// tokens even for GETs, so do not overlap the fixture's snapshot reads.
+	const systemResult = await policyRequest(ctx, 'GET', `/apps/libresign/api/v1/policies/system/${policyKey}`)
 
 	expect(
 		systemResult.httpStatus,
 		`getSystemPolicySnapshot(${policyKey}): expected 200 but got ${systemResult.httpStatus}`,
 	).toBe(200)
 
+	const effectivePolicy = await getEffectivePolicy(ctx, policyKey)
 	const policy = (systemResult.data.policy ?? {}) as {
 		value?: unknown
 		allowChildOverride?: boolean

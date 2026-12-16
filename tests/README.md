@@ -26,8 +26,24 @@ composer test:unit -- --filter ClassName
 composer test:unit -- --filter testMethodName
 composer test:integration -- --filter ClassName
 npx vitest run src/tests/path/to/spec.ts
-npx playwright test playwright/e2e/path/to/spec.ts
+npm run playwright -- --workers=1 playwright/e2e/path/to/spec.ts
 ```
+
+The Playwright command starts a disposable Nextcloud instance and Mailpit on
+native rootful Linux Docker Engine 28 or newer with util-linux `flock`. Use separate checkouts for
+concurrent managed runs to keep their binary cache and results independent.
+The checkout and TMPDIR must use shell-safe paths (no whitespace or shell metacharacters).
+Prepare the app dependencies and build first
+(`git submodule update --init --recursive`, `composer install --no-dev --no-scripts`,
+`npm ci`, `TESTING=true npm run build` and `npx playwright install --with-deps chromium`).
+The default Nextcloud port is 8042 (override with `NEXTCLOUD_PORT`) and local
+Mailpit uses 8025 (override with `MAILPIT_PORT`). Set `PLAYWRIGHT_BASE_URL` to use an existing external test
+instance instead of the managed runtime. The managed runtime reuses the public
+Nextcloud configuration and readiness helpers, but creates an independent
+container and anonymous apps volume because the upstream startup helper
+reuses or removes fixed-name resources. The binary cache is test-only;
+its development trust material must never be used in a privileged or
+production workflow.
 
 For Behat, install its dedicated dependencies and run the relevant feature or scenario:
 

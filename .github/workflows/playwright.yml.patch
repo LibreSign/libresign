@@ -1,0 +1,159 @@
+--- a/.github/workflows/playwright.yml
++++ b/.github/workflows/playwright.yml
+@@ -6,7 +6,7 @@
+ # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ # SPDX-License-Identifier: MIT
+ 
+-# This workflow runs Playwright tests on pull requests to the master and stable branches.
++# This workflow runs Playwright tests on pull requests targeting main.
+ # It expects the following npm scripts to be defined in package.json:
+ # - "playwright": runs the Playwright tests
+ # - "playwright:install-ci": installs the Playwright browsers for CI (optional)
+@@ -14,12 +14,12 @@
+ # If you only use the "Desktop Chrome" browser with "channel: chrome" in your Playwright config,
+ # you can skip the "playwright:install-ci" script as the GitHub Actions runner already has Chrome Browser installed.
+ #
+-# For merging the reports, it expects a Playwright merge config file at tests/playwright/merge.config.ts.
++# For merging the reports, it expects a Playwright merge config file at playwright/merge.config.ts.
+ # You can adjust the path in the "Merge into HTML Report" step if you have a different location for the merge config file.
+ # The default configuration would look like this:
+ # ```js
+ # export default {
+-#   testDir: 'tests/playwright/e2e', // path to your Playwright tests
++#   testDir: './e2e', // path to your Playwright tests
+ #   reporter: [['html', { open: 'never' }]],
+ # }
+ # ```
+@@ -30,10 +30,6 @@
+   pull_request:
+     branches:
+       - main
+-      - master
+-      - stable35
+-      - stable34
+-      - stable33
+ 
+ permissions:
+   contents: read
+@@ -41,15 +37,24 @@
+   group: playwright-${{ github.event.pull_request.number || github.run_id }}
+   cancel-in-progress: true
+ 
++env:
++  TESTING: "true"
++
+ jobs:
+   playwright-setup:
+     timeout-minutes: 10
+     name: Playwright setup
+     runs-on: ubuntu-latest
++    outputs:
++      server-branch: ${{ steps.server-version.outputs.branches-max }}
+     steps:
+     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+       with:
+         persist-credentials: false
++        submodules: true
++    - name: Get Nextcloud version
++      id: server-version
++      uses: nextcloud-libraries/nextcloud-version-matrix@d96fc6d3fd6cb9fc67f92d72aed808e802a5e65b # v1.3.6
+     - name: Read package.json
+       uses: nextcloud-libraries/parse-package-engines-action@39fcc545a815c353dd0a3fd8fd2ef6e59fd02b92 # v0.2.0
+       id: versions
+@@ -62,7 +67,7 @@
+       if: steps.check_composer.outputs.files_exists == 'true'
+       uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+       with:
+-        composer-options: '--no-dev'
++        composer-options: '--no-dev --no-scripts'
+     - name: Set up node
+       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+       with:
+@@ -81,14 +86,19 @@
+ 
+   playwright-tests:
+     needs: [playwright-setup]
+-    timeout-minutes: 30
++    timeout-minutes: 60
+     name: Playwright tests ${{ matrix.shardIndex }} / ${{ matrix.shardTotal }}
+     runs-on: ubuntu-latest
+     strategy:
+       fail-fast: false
+       matrix:
+-        shardIndex: [1, 2] # adjust to your needs
+-        shardTotal: [2]
++        shardIndex: [1]
++        shardTotal: [1]
++    services:
++      mailpit:
++        image: axllent/mailpit:v1.31.4
++        ports:
++          - 8025:8025/tcp
+     outputs:
+       node-version: ${{ steps.versions.outputs.node-version }}
+       package-manager-version: ${{ steps.versions.outputs.package-manager-version }}
+@@ -105,6 +115,7 @@
+       if: steps.cache.outputs.cache-hit != 'true'
+       with:
+         persist-credentials: false
++        submodules: true
+ 
+     - name: Read package.json
+       uses: nextcloud-libraries/parse-package-engines-action@39fcc545a815c353dd0a3fd8fd2ef6e59fd02b92 # v0.2.0
+@@ -121,14 +132,47 @@
+     - name: Install dependencies and build
+       if: steps.cache.outputs.cache-hit != 'true'
+       run: |
++        composer install --no-dev --no-scripts
+         npm ci
+         npm run build --if-present
+ 
+     - name: Install Playwright browsers
+       run: npm run playwright:install-ci --if-present
+ 
++    - name: Restore LibreSign binary payloads
++      id: binary-cache
++      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
++      with:
++        path: .cache/libresign-playwright-binaries
++        # Cache archives are immutable. Restore the newest compatible generation.
++        key: ${{ runner.os }}-${{ runner.arch }}-libresign-e2e-binaries-v3-${{ needs.playwright-setup.outputs.server-branch }}-pr-${{ github.event.pull_request.number }}-${{ hashFiles('lib/Service/Install/**', 'lib/Command/Install.php', 'playwright/binary-cache.mjs') }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shardIndex }}
++        restore-keys: |
++          ${{ runner.os }}-${{ runner.arch }}-libresign-e2e-binaries-v3-${{ needs.playwright-setup.outputs.server-branch }}-pr-${{ github.event.pull_request.number }}-${{ hashFiles('lib/Service/Install/**', 'lib/Command/Install.php', 'playwright/binary-cache.mjs') }}-
++
+     - name: Run Playwright tests
++      id: run-playwright
++      env:
++        BRANCH: ${{ needs.playwright-setup.outputs.server-branch }}
+       run: npm run playwright -- --shard='${{ matrix.shardIndex }}/${{ matrix.shardTotal }}'
++
++    - name: Save validated LibreSign binary payloads
++      if: ${{ !cancelled() && steps.binary-cache.outputs.cache-hit != 'true' && (steps.run-playwright.outcome == 'success' || steps.run-playwright.outcome == 'failure') && hashFiles('test-results/server/binary-cache-rebuilt') != '' && hashFiles('test-results/server/infrastructure-failure') == '' }}
++      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
++      with:
++        path: .cache/libresign-playwright-binaries
++        key: ${{ steps.binary-cache.outputs.cache-primary-key }}
++
++    - name: Check Nextcloud infrastructure
++      if: always()
++      run: test ! -f test-results/server/infrastructure-failure
++
++    - name: Upload Nextcloud diagnostics
++      if: always()
++      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
++      with:
++        name: nextcloud-server-logs-${{ matrix.shardIndex }}-attempt-${{ github.run_attempt }}
++        path: test-results/server/
++        if-no-files-found: ignore
+ 
+     - name: Upload blob report to GitHub Actions Artifacts
+       if: ${{ !cancelled() }}
+@@ -193,7 +237,7 @@
+     - name: Merge into HTML Report
+       id: merge
+       if: steps.report-ids.outputs.artifact-ids != '' && hashFiles('all-blob-reports/*.zip') != ''
+-      run: npx playwright merge-reports --config tests/playwright/merge.config.ts --reporter html,github ./all-blob-reports
++      run: npx playwright merge-reports --config playwright/merge.config.ts --reporter html,github ./all-blob-reports
+ 
+     - name: Upload HTML report
+       if: steps.merge.outcome == 'success'
