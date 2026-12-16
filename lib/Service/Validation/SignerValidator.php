@@ -145,6 +145,20 @@ class SignerValidator {
 		$this->runtimeRequirementValidator->validate($signRequest);
 	}
 
+	/** Verify a bound identity for read-only recovery, never for another signature. */
+	public function validateCompletedSignerCredentials(SignRequest $signRequest, string $method, string $value, string $token): void {
+		if (!$signRequest->hasCompletedSigning()) {
+			throw new LibresignException('Signing status is not completed');
+		}
+		$this->validateIfIdentifyMethodExists($method);
+		$identifyMethod = $this->resolveIdentifyMethod($signRequest, $method, $value);
+		if ($identifyMethod->getEntity()->getIdentifierKey() !== $method || $identifyMethod->getEntity()->getIdentifierValue() !== $value) {
+			throw new LibresignException('Invalid identification method');
+		}
+		$identifyMethod->setCodeSentByUser($token);
+		$identifyMethod->validateToRecoverSignedStatus();
+	}
+
 	public function validateIfIdentifyMethodExists(string $identifyMethod): void {
 		if (!$this->identifyMethodService->exists($identifyMethod)) {
 			throw new LibresignException($this->l10n->t('Invalid identification method'));

@@ -93,6 +93,16 @@ class Account extends AbstractIdentifyMethod {
 	}
 
 	#[\Override]
+	public function validateToRecoverSignedStatus(): void {
+		$signer = $this->getSigner();
+		$this->throwIfNotAuthenticated();
+		$this->authenticatedUserIsTheSigner($signer);
+		$this->throwIfMaximumValidityExpired();
+		$this->throwIfRenewalIntervalExpired();
+		$this->throwIfFileNotFound();
+	}
+
+	#[\Override]
 	public function validateToSign(): void {
 		$signer = $this->getSigner();
 		$this->throwIfNotAuthenticated();

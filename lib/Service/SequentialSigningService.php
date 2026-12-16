@@ -85,12 +85,12 @@ class SequentialSigningService {
 	 *
 	 * @return list<SignRequestEntity> The signers moved to ABLE_TO_SIGN.
 	 */
-	public function activateNextOrder(int $fileId, int $completedOrder): array {
+	public function activateNextOrder(int $fileId, int $completedOrder, bool $transactional = false): array {
 		if (!$this->isOrderedNumericFlow()) {
 			return [];
 		}
 
-		$allSignRequests = $this->signRequestMapper->getByFileId($fileId);
+		$allSignRequests = $transactional ? $this->signRequestMapper->getByFileIdForUpdate($fileId) : $this->signRequestMapper->getByFileId($fileId);
 
 		if (!$this->isOrderFullyCompleted($allSignRequests, $completedOrder)) {
 			return [];
@@ -101,7 +101,7 @@ class SequentialSigningService {
 			return [];
 		}
 
-		return $this->activateSignersForOrder($allSignRequests, $nextOrder);
+		return $this->activateSignersForOrder($allSignRequests, $nextOrder, $transactional);
 	}
 
 	/**
@@ -225,7 +225,7 @@ class SequentialSigningService {
 	 * @param list<SignRequestEntity> $signRequests
 	 * @return list<SignRequestEntity> The signers moved to ABLE_TO_SIGN.
 	 */
-	private function activateSignersForOrder(array $signRequests, int $order): array {
+	private function activateSignersForOrder(array $signRequests, int $order, bool $transactional = false): array {
 		$activated = [];
 		$signersToActivate = array_filter(
 			$signRequests,
@@ -236,7 +236,11 @@ class SequentialSigningService {
 		foreach ($signersToActivate as $signer) {
 			if ($signer->getStatusEnum() === SignRequestStatus::DRAFT) {
 				$signer->setStatusEnum(SignRequestStatus::ABLE_TO_SIGN);
-				$this->signRequestMapper->update($signer);
+				if ($transactional) {
+					$this->signRequestMapper->updateWithoutCache($signer);
+				} else {
+					$this->signRequestMapper->update($signer);
+				}
 				$activated[] = $signer;
 			}
 		}

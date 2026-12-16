@@ -62,6 +62,17 @@ class Email extends AbstractIdentifyMethod {
 	}
 
 	#[\Override]
+	public function validateToRecoverSignedStatus(): void {
+		$this->throwIfAccountAlreadyExists();
+		$this->throwIfIsAuthenticatedWithDifferentAccount();
+		$this->throwIfInvalidToken();
+		$this->throwIfMaximumValidityExpired();
+		$this->throwIfRenewalIntervalExpired();
+		$this->throwIfNeedToCreateAccount();
+		$this->throwIfFileNotFound();
+	}
+
+	#[\Override]
 	public function validateToSign(): void {
 		$this->throwIfAccountAlreadyExists();
 		$this->throwIfIsAuthenticatedWithDifferentAccount();
