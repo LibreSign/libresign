@@ -10,6 +10,7 @@ namespace OCA\Libresign\Controller;
 
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
+use OCA\Libresign\Exception\ExternalSigningInvalidCodeException;
 use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
 use OCA\Libresign\Exception\ExternalSigningStorageLimitException;
 use OCA\Libresign\ResponseDefinitions;
@@ -19,6 +20,7 @@ use OCA\Libresign\Service\Signing\External\Workflow;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\AnonRateLimit;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
+use OCP\AppFramework\Http\Attribute\BruteForceProtection;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\Attribute\OpenAPI;
@@ -76,6 +78,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	#[PublicPage]
 	#[AnonRateLimit(limit: 10, period: 60)]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[BruteForceProtection(action: 'libresign_external_signing_code')]
 	#[OpenAPI(tags: ['signing'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/signing/external/{uuid}/availability', requirements: ['apiVersion' => '(v1)'])]
 	public function availability(string $uuid, string $method, string $identifyValue, #[\SensitiveParameter] string $token, string $integrationId = ''): DataResponse {
@@ -106,6 +109,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	#[PublicPage]
 	#[AnonRateLimit(limit: 4, period: 60)]
 	#[UserRateLimit(limit: 8, period: 60)]
+	#[BruteForceProtection(action: 'libresign_external_signing_code')]
 	#[OpenAPI(tags: ['signing'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/signing/external/{uuid}/sessions', requirements: ['apiVersion' => '(v1)'])]
 	public function start(string $uuid, string $method, string $identifyValue, #[\SensitiveParameter] string $token,
@@ -140,6 +144,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	#[PublicPage]
 	#[AnonRateLimit(limit: 5, period: 60)]
 	#[UserRateLimit(limit: 12, period: 60)]
+	#[BruteForceProtection(action: 'libresign_external_signing_code')]
 	#[OpenAPI(tags: ['signing'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/signing/external/{uuid}/continue', requirements: ['apiVersion' => '(v1)'])]
 	public function continue(string $uuid, string $method, string $identifyValue, #[\SensitiveParameter] string $token, string $sessionId): DataResponse {
@@ -172,6 +177,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	#[PublicPage]
 	#[AnonRateLimit(limit: 30, period: 60)]
 	#[UserRateLimit(limit: 90, period: 60)]
+	#[BruteForceProtection(action: 'libresign_external_signing_code')]
 	#[OpenAPI(tags: ['signing'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/signing/external/{uuid}/status', requirements: ['apiVersion' => '(v1)'])]
 	public function status(string $uuid, string $method, string $identifyValue, #[\SensitiveParameter] string $token,
@@ -235,6 +241,10 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 			return new DataResponse(['error' => 'external_signing_preparation_too_large'], Http::STATUS_BAD_REQUEST);
 		} catch (\InvalidArgumentException) {
 			return new DataResponse(['error' => 'Invalid external signing request'], Http::STATUS_BAD_REQUEST);
+		} catch (ExternalSigningInvalidCodeException) {
+			$response = new DataResponse(['error' => 'external_signing_invalid_code'], Http::STATUS_FORBIDDEN);
+			$response->throttle();
+			return $response;
 		} catch (ExternalSigningAccessDeniedException) {
 			return new DataResponse(['error' => 'External signing authorization required'], Http::STATUS_FORBIDDEN);
 		} catch (\DomainException) {

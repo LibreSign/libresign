@@ -26,6 +26,7 @@ use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserSession;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -109,12 +110,34 @@ final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
 		self::assertSame(0, $this->providers->discovery->calls);
 	}
 
-	public function testAWrongSigningCodeIsForbidden(): void {
-		$response = $this->controller()->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, '000000', $this->integration->id);
+	/** @return array<string, array{string}> */
+	public static function endpointsThatCheckTheSigningCode(): array {
+		return ['availability' => ['availability'], 'start' => ['start'], 'continue' => ['continue'], 'status' => ['status']];
+	}
+
+	#[DataProvider('endpointsThatCheckTheSigningCode')]
+	public function testAWrongSigningCodeIsForbiddenWithItsOwnErrorAndThrottled(string $endpoint): void {
+		$controller = $this->controller();
+		$uuid = $this->signRequest->getUuid();
+		$response = match ($endpoint) {
+			'availability' => $controller->availability($uuid, 'emailToken', self::GUEST, '000000', $this->integration->id),
+			'start' => $controller->start($uuid, 'emailToken', self::GUEST, '000000', $this->integration->id, 'signing-credential', 'wrong-code-attempt'),
+			'continue' => $controller->continue($uuid, 'emailToken', self::GUEST, '000000', str_repeat('a', 32)),
+			'status' => $controller->status($uuid, 'emailToken', self::GUEST, '000000'),
+		};
+
+		self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
+		self::assertSame(['error' => 'external_signing_invalid_code'], $response->getData());
+		self::assertTrue($response->isThrottled());
+		self::assertSame(0, $this->providers->discovery->calls);
+	}
+
+	public function testAnIdentityThatIsNotTheSignerIsForbiddenWithoutBlamingTheCode(): void {
+		$response = $this->controller()->availability($this->signRequest->getUuid(), 'emailToken', 'someone-else@example.com', self::SIGNING_CODE, $this->integration->id);
 
 		self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
 		self::assertSame(['error' => 'External signing authorization required'], $response->getData());
-		self::assertSame(0, $this->providers->discovery->calls);
+		self::assertFalse($response->isThrottled());
 	}
 
 	public function testAnUnknownSessionIsNotFound(): void {
