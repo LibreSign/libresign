@@ -764,3 +764,55 @@ describe('ModalVerificationCode reusing the saved signature of an email signer',
 		expect(wrapper.vm.token).toBe('123456')
 	})
 })
+
+describe('ModalVerificationCode for external signing', () => {
+	const stubs = {
+		NcDialog: { template: '<div><slot /></div>' },
+		NcTextField: { template: '<input />' },
+		NcButton: { template: '<button><slot /></button>' },
+		NcLoadingIcon: { template: '<div />' },
+		NcIconSvgWrapper: { template: '<div />' },
+	}
+
+	const mountForExternalSigning = (mode: 'email' | 'token') => mount(ModalVerificationCode, {
+		props: { mode, purpose: 'externalSigning' },
+		global: { stubs },
+	}) as ModalVerificationCodeWrapper
+
+	beforeEach(() => {
+		setActivePinia(createPinia())
+		const signMethodsStore = useSignMethodsStore() as SignMethodsStoreWithSettings
+		signMethodsStore.settings.emailToken = {
+			hasConfirmCode: true,
+			hashOfEmail: '5d41402abc4b2a76b9719d911017c592',
+			blurredEmail: 'u***@email.com',
+		}
+	})
+
+	it('shows a two step progress for an email code', () => {
+		const wrapper = mountForExternalSigning('email')
+
+		expect(wrapper.vm.progressText).toBe('Step 2 of 2 - Code validation')
+	})
+
+	it('shows a two step progress for a code sent by message', () => {
+		const wrapper = mountForExternalSigning('token')
+
+		expect(wrapper.vm.progressText).toBe('Step 1 of 2 - Identity verification')
+	})
+
+	it.each(['email', 'token'] as const)('hands the typed %s code back instead of signing natively', async (mode) => {
+		const wrapper = mountForExternalSigning(mode)
+		if (mode === 'token') {
+			wrapper.vm.tokenRequested = true
+		}
+		wrapper.vm.token = '123456'
+		await wrapper.vm.$nextTick()
+
+		await wrapper.vm.sendCode()
+
+		expect(wrapper.emitted('confirmed')).toEqual([['123456']])
+		expect(wrapper.emitted('change')).toBeUndefined()
+		expect(wrapper.vm.identityVerified).toBe(false)
+	})
+})
