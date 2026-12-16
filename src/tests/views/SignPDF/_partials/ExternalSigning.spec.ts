@@ -724,6 +724,26 @@ describe('ExternalSigning.vue', () => {
 			expect(buttonNamed(wrapper!, 'Check status')).toBeUndefined()
 		})
 
+		it('lets a throttled signer try loading the signing services again', async () => {
+			offering([laboratory])
+			status.mockRejectedValueOnce(httpError(429))
+			await renderForCode({ identity: withCode })
+
+			await buttonNamed(wrapper!, 'Try again')!.trigger('click')
+			await flushPromises()
+
+			expect(status).toHaveBeenCalledTimes(2)
+			expect(buttonNamed(wrapper!, 'Try again')).toBeUndefined()
+			expect(buttonNamed(wrapper!, 'Continue to sign')).toBeDefined()
+		})
+
+		it('asks for the code instead of a retry when the server refuses the code', async () => {
+			status.mockRejectedValueOnce(invalidCode())
+			await renderForCode({ identity: withCode })
+
+			expect(buttonNamed(wrapper!, 'Try again')).toBeUndefined()
+		})
+
 		it('keeps a held signer held while their attempts are being throttled', async () => {
 			offering([laboratory])
 			status.mockRejectedValueOnce(httpError(429))
