@@ -37,6 +37,7 @@ use OCP\IUser;
 use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use Psr\Log\LoggerInterface;
 
 final class SignersLoaderTest extends TestCase {
 	private SignRequestMapper&MockObject $signRequestMapper;
@@ -45,6 +46,7 @@ final class SignersLoaderTest extends TestCase {
 	private IAccountManager&MockObject $accountManager;
 	private IUserManager&MockObject $userManager;
 	private ExternalSigningOffer&MockObject $externalSigningOffer;
+	private LoggerInterface&MockObject $logger;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -54,6 +56,7 @@ final class SignersLoaderTest extends TestCase {
 		$this->accountManager = $this->createMock(IAccountManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->externalSigningOffer = $this->createMock(ExternalSigningOffer::class);
+		$this->logger = $this->createMock(LoggerInterface::class);
 	}
 
 	private function getService(): SignersLoader {
@@ -65,6 +68,7 @@ final class SignersLoaderTest extends TestCase {
 			$this->userManager,
 			$this->realVisibilityService(),
 			$this->externalSigningOffer,
+			$this->logger,
 		);
 	}
 
@@ -232,6 +236,17 @@ final class SignersLoaderTest extends TestCase {
 
 		$this->getService()->loadLibreSignSigners($file, $fileData, $options);
 
+		$this->assertObjectNotHasProperty('externalSigning', $fileData->signers[0]);
+	}
+
+	public function testTheSignerStillLoadsWhenExternalSigningCannotBeChecked(): void {
+		[$file, , $fileData, $options] = $this->routeAndOtherSigner(SignRequestStatus::ABLE_TO_SIGN);
+		$this->externalSigningOffer->method('forSigner')->willThrowException(new \RuntimeException('integration store unavailable'));
+		$this->logger->expects($this->once())->method('error');
+
+		$this->getService()->loadLibreSignSigners($file, $fileData, $options);
+
+		$this->assertTrue($fileData->signers[0]->me);
 		$this->assertObjectNotHasProperty('externalSigning', $fileData->signers[0]);
 	}
 
