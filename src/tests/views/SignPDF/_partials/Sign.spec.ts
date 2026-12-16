@@ -463,5 +463,27 @@ describe('Sign.vue external signing path', () => {
 
 			expect(external().props('identity')).toEqual({ uuid, method: 'emailToken', identifyValue: 'signer@example.org', token: '' })
 		})
+
+		it('does not fill the email dialog again with a code the server refused', async () => {
+			await renderSigner({ account: null, loggedUser: null, codeSigner: guest })
+			useSignMethodsStore().setEmailToken('000000')
+
+			external().vm.$emit('code-rejected')
+			await flushPromises()
+
+			expect(useSignMethodsStore().settings.emailToken.token).toBe('')
+		})
+
+		it('keeps the code of the email dialog while the server accepts it', async () => {
+			await renderSigner({ account: null, loggedUser: null, codeSigner: guest })
+			useSignMethodsStore().setEmailToken('123456')
+			external().vm.$emit('code-required')
+			await flushPromises()
+
+			codeDialog()!.vm.$emit('confirmed', '123456')
+			await flushPromises()
+
+			expect(useSignMethodsStore().settings.emailToken.token).toBe('123456')
+		})
 	})
 })
