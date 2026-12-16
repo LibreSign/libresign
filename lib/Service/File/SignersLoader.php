@@ -21,6 +21,7 @@ use OCA\Libresign\Service\Signing\External\ExternalSigningOffer;
 use OCA\Libresign\Service\SubjectAlternativeNameService;
 use OCP\Accounts\IAccountManager;
 use OCP\IUserManager;
+use Psr\Log\LoggerInterface;
 
 /**
  * Handles loading signer data for files
@@ -37,8 +38,19 @@ class SignersLoader {
 		private IUserManager $userManager,
 		private SignatureRejectionVisibilityService $signatureRejectionVisibilityService,
 		private ExternalSigningOffer $externalSigningOffer,
+		private LoggerInterface $logger,
 	) {
 		$this->certificateSignersMergeService = new CertificateSignersMergeService();
+	}
+
+	/** @return array{offered: bool, unresolved: bool}|null */
+	private function externalSigningOfferFor(File $file, SignRequest $signer, bool $signersTurn): ?array {
+		try {
+			return $this->externalSigningOffer->forSigner($file, $signer, $signersTurn);
+		} catch (\Throwable $exception) {
+			$this->logger->error('Could not check external signing for the signer', ['exceptionClass' => $exception::class]);
+			return null;
+		}
 	}
 
 	public function loadLibreSignSigners(
@@ -191,7 +203,7 @@ class SignersLoader {
 				if (isset($fileData->settings) && $signersTurn) {
 					$fileData->settings['canSign'] = true;
 				}
-				$externalSigning = $this->externalSigningOffer->forSigner($file, $signer, $signersTurn);
+				$externalSigning = $this->externalSigningOfferFor($file, $signer, $signersTurn);
 				if ($externalSigning !== null) {
 					$fileData->signers[$index]->externalSigning = $externalSigning;
 				}
