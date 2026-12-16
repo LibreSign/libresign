@@ -8,7 +8,9 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
+use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileElementMapper;
+use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Enum\SignerGeolocationMode;
 use OCA\Libresign\Service\SignerGeolocation\SignerGeolocationPolicyService;
 
@@ -19,13 +21,13 @@ final class NativeSigningRequirements {
 	) {
 	}
 
-	public function requiredFor(AuthorizedRequest $request): bool {
-		if ($request->file->isEnvelope() || $request->file->hasParent()) {
+	public function requiredFor(File $file, SignRequest $signRequest): bool {
+		if ($file->isEnvelope() || $file->hasParent()) {
 			return true;
 		}
-		if ($this->geolocation->getFrozenRequirement($request->signRequest) === SignerGeolocationMode::REQUIRED) {
+		if ($this->geolocation->getFrozenRequirement($signRequest) === SignerGeolocationMode::REQUIRED) {
 			return true;
 		}
-		return $this->elements->getByFileIdAndSignRequestId($request->file->getId(), $request->signRequest->getId()) !== [];
+		return $this->elements->getByFileIdAndSignRequestId($file->getId(), $signRequest->getId()) !== [];
 	}
 }
