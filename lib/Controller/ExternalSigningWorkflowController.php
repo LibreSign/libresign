@@ -231,7 +231,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 		try {
 			$result = $operation();
 			$pending = $mayBePending && in_array($result['session']['status'] ?? '', self::PENDING_STATES, true);
-			$this->throttler->resetDelay($this->request->getRemoteAddress(), self::CODE_THROTTLE_ACTION, ['signRequestUuid' => $uuid]);
+			$this->clearCodeAttempts($uuid);
 			return new DataResponse($result, $pending ? Http::STATUS_ACCEPTED : Http::STATUS_OK);
 		} catch (\OutOfBoundsException) {
 			return new DataResponse(['error' => 'External signing request not found'], Http::STATUS_NOT_FOUND);
@@ -256,6 +256,14 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 		} catch (\Throwable $exception) {
 			$this->logger->error('External signing request failed', ['exceptionClass' => $exception::class]);
 			return new DataResponse(['error' => 'External signing temporarily unavailable'], Http::STATUS_INTERNAL_SERVER_ERROR);
+		}
+	}
+
+	private function clearCodeAttempts(string $uuid): void {
+		try {
+			$this->throttler->resetDelay($this->request->getRemoteAddress(), self::CODE_THROTTLE_ACTION, ['signRequestUuid' => $uuid]);
+		} catch (\Throwable $exception) {
+			$this->logger->warning('Could not clear the throttled external signing code attempts', ['exceptionClass' => $exception::class]);
 		}
 	}
 }
