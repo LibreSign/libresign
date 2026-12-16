@@ -145,6 +145,17 @@ final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
 		self::assertSame(Http::STATUS_OK, $response->getStatus());
 	}
 
+	public function testAFailureToClearTheThrottledAttemptsDoesNotHideASuccessfulCall(): void {
+		$throttler = $this->createMock(IThrottler::class);
+		$throttler->method('resetDelay')->willThrowException(new \RuntimeException('bruteforce table unavailable'));
+
+		$response = $this->controller(throttler: $throttler)
+			->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $this->integration->id);
+
+		self::assertSame(Http::STATUS_OK, $response->getStatus());
+		self::assertSame(['signing-credential'], array_column($response->getData()['credentials'], 'id'));
+	}
+
 	public function testARefusedCodeKeepsTheThrottledAttempts(): void {
 		$throttler = $this->createMock(IThrottler::class);
 		$throttler->expects(self::never())->method('resetDelay');
