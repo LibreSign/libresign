@@ -331,6 +331,7 @@ function handleError(action: SigningAction, error: unknown) {
 	if (action === 'load' && response?.status === 429) {
 		loaded = false
 		loadThrottled.value = true
+		emit('offered', true)
 		// TRANSLATORS Too many signing requests in a short time.
 		errorMessage.value = t('libresign', 'Too many attempts. Try again later.')
 		return
