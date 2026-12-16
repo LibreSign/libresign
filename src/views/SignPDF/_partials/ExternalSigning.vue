@@ -44,6 +44,13 @@
 			</NcButton>
 		</div>
 		<template v-else-if="!session">
+			<NcButton
+				v-if="loadThrottled"
+				:disabled="busy"
+				@click="load">
+				<!-- TRANSLATORS Retry loading the signing services after too many attempts. -->
+				{{ t('libresign', 'Try again') }}
+			</NcButton>
 			<p v-if="integrations.length === 1 && currentIntegration">
 				<!-- TRANSLATORS Label before the only signing service offered to the signer. -->
 				{{ t('libresign', 'Signing service') }}: <strong>{{ currentIntegration.name }}</strong>
@@ -212,6 +219,7 @@ const session = ref<ExternalSigningSession | null>(null)
 const errorMessage = ref('')
 const mustCheckStatus = ref(props.heldBySubmission)
 const signingUnconfirmed = ref(props.heldBySubmission)
+const loadThrottled = ref(false)
 let attemptId = ''
 let signedAnnounced = false
 let loaded = false
@@ -314,6 +322,7 @@ function handleError(action: SigningAction, error: unknown) {
 	const response = (error as { response?: { status?: number, data?: { ocs?: { data?: { error?: string } } } } } | null)?.response
 	if (action === 'load' && response?.status === 429) {
 		loaded = false
+		loadThrottled.value = true
 		// TRANSLATORS Too many signing requests in a short time.
 		errorMessage.value = t('libresign', 'Too many attempts. Try again later.')
 		return
@@ -406,6 +415,7 @@ async function restoreSession() {
 
 async function load() {
 	loaded = true
+	loadThrottled.value = false
 	await execute('load', async () => {
 		const restored = await restoreSession()
 		const overview = await discoverExternalSigning(props.identity).catch((error: unknown) => {
