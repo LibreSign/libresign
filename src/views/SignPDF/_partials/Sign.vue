@@ -1227,9 +1227,15 @@ watch(signRequestUuid, (newUuid, oldUuid) => {
 		signStore.clearSigningErrors()
 		showManagePassword.value = false
 		signPassword.value = ''
-		externalSigningOffered.value = false
 		externalSigningChosen.value = false
-		externalSubmissionLocked.value = false
+		externalCodeDialogOpen.value = false
+		if (externalSigningCode.value !== '') {
+			externalSigningCode.value = ''
+			signMethodsStore.setEmailToken('')
+		}
+		const codeSignerOnNewRequest = externalSigningIdentity.value !== null && externalSigningIdentity.value.method !== 'clickToSign'
+		externalSigningOffered.value = codeSignerOnNewRequest
+		externalSubmissionLocked.value = codeSignerOnNewRequest && externalSigningHeld.value
 	}
 })
 
