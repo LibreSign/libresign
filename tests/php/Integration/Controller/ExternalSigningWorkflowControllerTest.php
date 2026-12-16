@@ -25,6 +25,7 @@ use OCP\IDBConnection;
 use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserSession;
+use OCP\Security\Bruteforce\IThrottler;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
@@ -129,7 +130,29 @@ final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
 		self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
 		self::assertSame(['error' => 'external_signing_invalid_code'], $response->getData());
 		self::assertTrue($response->isThrottled());
+		self::assertSame(['signRequestUuid' => $uuid], $response->getThrottleMetadata());
 		self::assertSame(0, $this->providers->discovery->calls);
+	}
+
+	public function testAnAcceptedCodeClearsTheThrottledAttemptsOfItsOwnRequestOnly(): void {
+		$throttler = $this->createMock(IThrottler::class);
+		$throttler->expects(self::once())->method('resetDelay')
+			->with('198.51.100.7', 'libresign_external_signing_code', ['signRequestUuid' => $this->signRequest->getUuid()]);
+
+		$response = $this->controller(throttler: $throttler)
+			->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $this->integration->id);
+
+		self::assertSame(Http::STATUS_OK, $response->getStatus());
+	}
+
+	public function testARefusedCodeKeepsTheThrottledAttempts(): void {
+		$throttler = $this->createMock(IThrottler::class);
+		$throttler->expects(self::never())->method('resetDelay');
+
+		$response = $this->controller(throttler: $throttler)
+			->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, '000000', $this->integration->id);
+
+		self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
 	}
 
 	public function testAnIdentityThatIsNotTheSignerIsForbiddenWithoutBlamingTheCode(): void {
@@ -200,14 +223,15 @@ final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
 		self::assertSame(0, $this->providers->discovery->calls);
 	}
 
-	private function controller(string $query = '', ?IUser $user = null, bool $csrf = true, bool $experimental = true, ?LoggerInterface $logger = null): ExternalSigningWorkflowController {
+	private function controller(string $query = '', ?IUser $user = null, bool $csrf = true, bool $experimental = true, ?LoggerInterface $logger = null, ?IThrottler $throttler = null): ExternalSigningWorkflowController {
 		$request = $this->createMock(IRequest::class);
+		$request->method('getRemoteAddress')->willReturn('198.51.100.7');
 		$request->method('getRequestUri')->willReturn('/ocs/v2.php/apps/libresign/api/v1/signing/external/request' . ($query === '' ? '' : '?' . $query));
 		$request->method('passesCSRFCheck')->willReturn($csrf);
 		$session = $this->createMock(IUserSession::class);
 		$session->method('getUser')->willReturn($user);
 		$features = $this->createMock(ExperimentalFeaturesService::class);
 		$features->method('isEnabled')->willReturn($experimental);
-		return new ExternalSigningWorkflowController($request, $session, $features, $this->workflow(), $logger ?? Server::get(LoggerInterface::class));
+		return new ExternalSigningWorkflowController($request, $session, $features, $this->workflow(), $logger ?? Server::get(LoggerInterface::class), $throttler ?? $this->createMock(IThrottler::class));
 	}
 }

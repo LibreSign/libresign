@@ -29,6 +29,7 @@ use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\IRequest;
 use OCP\IUserSession;
+use OCP\Security\Bruteforce\IThrottler;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -40,6 +41,7 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type LibresignExternalSigningContinueResponse from ResponseDefinitions
  */
 final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSController {
+	private const CODE_THROTTLE_ACTION = 'libresign_external_signing_code';
 	private const PENDING_STATES = [
 		SessionState::AUTHORIZATION_PENDING->value,
 		SessionState::SIGNING_PENDING->value,
@@ -52,6 +54,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 		private ExperimentalFeaturesService $experimentalFeatures,
 		private Workflow $workflow,
 		private LoggerInterface $logger,
+		private IThrottler $throttler,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -78,11 +81,11 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	#[PublicPage]
 	#[AnonRateLimit(limit: 10, period: 60)]
 	#[UserRateLimit(limit: 30, period: 60)]
-	#[BruteForceProtection(action: 'libresign_external_signing_code')]
+	#[BruteForceProtection(action: self::CODE_THROTTLE_ACTION)]
 	#[OpenAPI(tags: ['signing'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/signing/external/{uuid}/availability', requirements: ['apiVersion' => '(v1)'])]
 	public function availability(string $uuid, string $method, string $identifyValue, #[\SensitiveParameter] string $token, string $integrationId = ''): DataResponse {
-		return $this->respond(fn (): array => $this->workflow->availability($uuid, $method, $identifyValue, $token, $integrationId), false);
+		return $this->respond($uuid, fn (): array => $this->workflow->availability($uuid, $method, $identifyValue, $token, $integrationId), false);
 	}
 
 	/**
@@ -109,12 +112,12 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	#[PublicPage]
 	#[AnonRateLimit(limit: 4, period: 60)]
 	#[UserRateLimit(limit: 8, period: 60)]
-	#[BruteForceProtection(action: 'libresign_external_signing_code')]
+	#[BruteForceProtection(action: self::CODE_THROTTLE_ACTION)]
 	#[OpenAPI(tags: ['signing'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/signing/external/{uuid}/sessions', requirements: ['apiVersion' => '(v1)'])]
 	public function start(string $uuid, string $method, string $identifyValue, #[\SensitiveParameter] string $token,
 		string $integrationId, string $credentialId, string $attemptId): DataResponse {
-		return $this->respond(fn (): array => ['session' => self::publicSession(
+		return $this->respond($uuid, fn (): array => ['session' => self::publicSession(
 			$this->workflow->start($uuid, $method, $identifyValue, $token, $integrationId, $credentialId, $attemptId),
 		)], false);
 	}
@@ -144,11 +147,11 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	#[PublicPage]
 	#[AnonRateLimit(limit: 5, period: 60)]
 	#[UserRateLimit(limit: 12, period: 60)]
-	#[BruteForceProtection(action: 'libresign_external_signing_code')]
+	#[BruteForceProtection(action: self::CODE_THROTTLE_ACTION)]
 	#[OpenAPI(tags: ['signing'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/signing/external/{uuid}/continue', requirements: ['apiVersion' => '(v1)'])]
 	public function continue(string $uuid, string $method, string $identifyValue, #[\SensitiveParameter] string $token, string $sessionId): DataResponse {
-		return $this->respond(function () use ($uuid, $method, $identifyValue, $token, $sessionId): array {
+		return $this->respond($uuid, function () use ($uuid, $method, $identifyValue, $token, $sessionId): array {
 			$result = $this->workflow->continue($uuid, $method, $identifyValue, $token, $sessionId);
 			return ['session' => self::publicSession($result['session']), 'publication' => $result['publication']];
 		}, true);
@@ -177,12 +180,12 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	#[PublicPage]
 	#[AnonRateLimit(limit: 30, period: 60)]
 	#[UserRateLimit(limit: 90, period: 60)]
-	#[BruteForceProtection(action: 'libresign_external_signing_code')]
+	#[BruteForceProtection(action: self::CODE_THROTTLE_ACTION)]
 	#[OpenAPI(tags: ['signing'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/signing/external/{uuid}/status', requirements: ['apiVersion' => '(v1)'])]
 	public function status(string $uuid, string $method, string $identifyValue, #[\SensitiveParameter] string $token,
 		string $sessionId = '', string $attemptId = ''): DataResponse {
-		return $this->respond(function () use ($uuid, $method, $identifyValue, $token, $sessionId, $attemptId): array {
+		return $this->respond($uuid, function () use ($uuid, $method, $identifyValue, $token, $sessionId, $attemptId): array {
 			$session = $this->workflow->status($uuid, $method, $identifyValue, $token, $sessionId, $attemptId);
 			return ['session' => $session === null ? null : self::publicSession($session)];
 		}, false);
@@ -211,7 +214,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	 * @param TMayBePending $mayBePending
 	 * @return DataResponse<(TMayBePending is true ? Http::STATUS_OK|Http::STATUS_ACCEPTED : Http::STATUS_OK), TData, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>
 	 */
-	private function respond(callable $operation, bool $mayBePending): DataResponse {
+	private function respond(string $uuid, callable $operation, bool $mayBePending): DataResponse {
 		if (!$this->experimentalFeatures->isEnabled()) {
 			return new DataResponse(['error' => 'External signing is not available'], Http::STATUS_NOT_FOUND);
 		}
@@ -228,6 +231,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 		try {
 			$result = $operation();
 			$pending = $mayBePending && in_array($result['session']['status'] ?? '', self::PENDING_STATES, true);
+			$this->throttler->resetDelay($this->request->getRemoteAddress(), self::CODE_THROTTLE_ACTION, ['signRequestUuid' => $uuid]);
 			return new DataResponse($result, $pending ? Http::STATUS_ACCEPTED : Http::STATUS_OK);
 		} catch (\OutOfBoundsException) {
 			return new DataResponse(['error' => 'External signing request not found'], Http::STATUS_NOT_FOUND);
@@ -243,7 +247,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 			return new DataResponse(['error' => 'Invalid external signing request'], Http::STATUS_BAD_REQUEST);
 		} catch (ExternalSigningInvalidCodeException) {
 			$response = new DataResponse(['error' => 'external_signing_invalid_code'], Http::STATUS_FORBIDDEN);
-			$response->throttle();
+			$response->throttle(['signRequestUuid' => $uuid]);
 			return $response;
 		} catch (ExternalSigningAccessDeniedException) {
 			return new DataResponse(['error' => 'External signing authorization required'], Http::STATUS_FORBIDDEN);
