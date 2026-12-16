@@ -22,7 +22,28 @@
 			<!-- TRANSLATORS Shown when the signing service signs without asking the signer to authorize it, so the signature does not prove who signed. -->
 			{{ t('libresign', 'Experimental: this signing service does not ask you to authorize the signature yourself, so the signature does not prove your personal identity. Use it only for testing.') }}
 		</NcNoteCard>
-		<template v-if="!session">
+		<div v-if="needsCode" class="external-signing__identity">
+			<p v-if="locked">
+				<!-- TRANSLATORS Shown after a reload to a signer whose signature at a signing service is not finished yet. -->
+				{{ t('libresign', 'You have a signature in progress at a signing service. Confirm your identity to check its status.') }}
+			</p>
+			<p v-else>
+				<!-- TRANSLATORS Asks a signer who receives verification codes to confirm their identity before a signing service is used. -->
+				{{ t('libresign', 'First confirm your identity with the code we send you.') }}
+			</p>
+			<p>
+				<!-- TRANSLATORS Clarifies that the verification code identifies the signer to LibreSign only, and gives the signing service no approval. -->
+				{{ t('libresign', 'The code only confirms to LibreSign that you are the signer. It does not authorize the signing service.') }}
+			</p>
+			<NcButton
+				variant="primary"
+				:disabled="busy"
+				@click="emit('code-required')">
+				<!-- TRANSLATORS Button that opens the dialog to send or enter the verification code. -->
+				{{ t('libresign', 'Confirm your identity') }}
+			</NcButton>
+		</div>
+		<template v-else-if="!session">
 			<p v-if="integrations.length === 1 && currentIntegration">
 				<!-- TRANSLATORS Label before the only signing service offered to the signer. -->
 				{{ t('libresign', 'Signing service') }}: <strong>{{ currentIntegration.name }}</strong>
@@ -99,7 +120,7 @@
 				{{ t('libresign', 'Continue to sign') }}
 			</NcButton>
 		</template>
-		<div v-else class="external-signing__status" role="status">
+		<div v-else-if="session" class="external-signing__status" role="status">
 			<p>
 				<!-- TRANSLATORS Label before the current state of the signature at the signing service. -->
 				{{ t('libresign', 'Signature progress') }}: <strong>{{ statusMessage }}</strong>
@@ -124,7 +145,7 @@
 			</NcButton>
 		</div>
 		<NcButton
-			v-if="session || mustCheckStatus"
+			v-if="!needsCode && (session || mustCheckStatus)"
 			:disabled="busy"
 			@click="checkStatus">
 			<!-- TRANSLATORS Button that reads the signature state again without signing. -->
@@ -161,15 +182,20 @@ import type {
 	ExternalSigningSession,
 } from '../../../services/externalSigning.ts'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
 	identity: ExternalSigningIdentity
 	active: boolean
-}>()
+	heldBySubmission?: boolean
+}>(), {
+	heldBySubmission: false,
+})
 
 const emit = defineEmits<{
 	(event: 'offered', offered: boolean): void
 	(event: 'submission-lock', locked: boolean): void
 	(event: 'signed', payload: { signRequestUuid: string }): void
+	(event: 'code-required'): void
+	(event: 'code-rejected'): void
 }>()
 
 type SigningAction = 'load' | 'credentials' | 'prepare' | 'sign' | 'status'
@@ -184,11 +210,14 @@ const credentialsLoaded = ref(false)
 const selectedCredentialId = ref('')
 const session = ref<ExternalSigningSession | null>(null)
 const errorMessage = ref('')
-const mustCheckStatus = ref(false)
-const signingUnconfirmed = ref(false)
+const mustCheckStatus = ref(props.heldBySubmission)
+const signingUnconfirmed = ref(props.heldBySubmission)
 let attemptId = ''
 let signedAnnounced = false
 let unmounted = false
+let loaded = false
+
+const needsCode = computed(() => props.identity.method !== 'clickToSign' && props.identity.token === '')
 
 const selectedCredential = computed(() => credentials.value.find(credential => credential.id === selectedCredentialId.value))
 const currentIntegration = computed(() => integrations.value.find(integration => integration.id === (session.value?.integrationId ?? selectedIntegrationId.value)))
@@ -272,7 +301,24 @@ function execute<T>(action: SigningAction, work: () => Promise<T>, onSuccess: (r
 	}, onSuccess, error => handleError(action, error))
 }
 
+function isInvalidCode(error: unknown): boolean {
+	const response = (error as { response?: { status?: number, data?: { ocs?: { data?: { error?: string } } } } } | null)?.response
+	return response?.status === 403 && response.data?.ocs?.data?.error === 'external_signing_invalid_code'
+}
+
 function handleError(action: SigningAction, error: unknown) {
+	if (isInvalidCode(error)) {
+		if (action === 'load') {
+			loaded = false
+		}
+		if (action === 'prepare') {
+			mustCheckStatus.value = true
+		}
+		// TRANSLATORS The verification code was wrong or was replaced by a newer one.
+		errorMessage.value = t('libresign', 'This code is not valid. Confirm your identity again.')
+		emit('code-rejected')
+		return
+	}
 	if (action === 'load') {
 		emit('offered', signingUnconfirmed.value)
 		if (signingUnconfirmed.value) {
@@ -345,7 +391,10 @@ function applySession(result: ExternalSigningSession | null) {
 
 async function restoreSession() {
 	try {
-		return await statusExternalSigning(props.identity)
+		const restored = await statusExternalSigning(props.identity)
+		signingUnconfirmed.value = false
+		mustCheckStatus.value = false
+		return restored
 	} catch (error) {
 		const statusCode = (error as { response?: { status?: number } } | null)?.response?.status
 		if (statusCode === 403 || statusCode === 404) {
@@ -358,6 +407,7 @@ async function restoreSession() {
 }
 
 async function load() {
+	loaded = true
 	await execute('load', async () => {
 		const restored = await restoreSession()
 		const overview = await discoverExternalSigning(props.identity).catch((error: unknown) => {
@@ -503,7 +553,16 @@ async function startAnotherAttempt() {
 }
 
 watch(() => props.active, loadCredentialsWhenShown)
-onMounted(load)
+watch(needsCode, (missing) => {
+	if (!missing && !loaded) {
+		void load()
+	}
+})
+onMounted(() => {
+	if (!needsCode.value) {
+		void load()
+	}
+})
 onBeforeUnmount(() => {
 	unmounted = true
 	invalidate()
@@ -522,6 +581,7 @@ onBeforeUnmount(() => {
 	min-width: 0;
 
 	&__field,
+	&__identity,
 	&__status {
 		display: flex;
 		flex-direction: column;
