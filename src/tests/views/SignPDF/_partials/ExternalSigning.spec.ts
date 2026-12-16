@@ -569,7 +569,7 @@ describe('ExternalSigning.vue', () => {
 			await renderForCode({ identity: withCode })
 
 			expect(wrapper!.emitted('submission-lock')?.at(-1)).not.toEqual([true])
-			expect(wrapper!.emitted('offered')).toBeUndefined()
+			expect(wrapper!.emitted('offered')).toEqual([[true]])
 			expect(wrapper!.text()).toContain('Too many attempts. Try again later.')
 			expect(buttonNamed(wrapper!, 'Check status')).toBeUndefined()
 		})
