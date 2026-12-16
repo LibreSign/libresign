@@ -311,6 +311,13 @@ function handleError(action: SigningAction, error: unknown) {
 		emit('code-rejected')
 		return
 	}
+	const response = (error as { response?: { status?: number, data?: { ocs?: { data?: { error?: string } } } } } | null)?.response
+	if (action === 'load' && response?.status === 429) {
+		loaded = false
+		// TRANSLATORS Too many signing requests in a short time.
+		errorMessage.value = t('libresign', 'Too many attempts. Try again later.')
+		return
+	}
 	if (action === 'load') {
 		emit('offered', signingUnconfirmed.value)
 		if (signingUnconfirmed.value) {
@@ -321,7 +328,6 @@ function handleError(action: SigningAction, error: unknown) {
 	if (action === 'prepare') {
 		mustCheckStatus.value = true
 	}
-	const response = (error as { response?: { status?: number, data?: { ocs?: { data?: { error?: string } } } } } | null)?.response
 	if (action === 'prepare' && response?.status === 400
 		&& response.data?.ocs?.data?.error === 'external_signing_preparation_too_large') {
 		// TRANSLATORS The PDF is larger than what external signing accepts.
@@ -389,7 +395,7 @@ async function restoreSession() {
 		return restored
 	} catch (error) {
 		const statusCode = (error as { response?: { status?: number } } | null)?.response?.status
-		if (statusCode === 403 || statusCode === 404) {
+		if (statusCode === 403 || statusCode === 404 || statusCode === 429) {
 			throw error
 		}
 		signingUnconfirmed.value = true
