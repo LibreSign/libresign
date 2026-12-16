@@ -174,7 +174,7 @@
 				@submission-lock="externalSubmissionLocked = $event"
 				@signed="onExternalSigned"
 				@code-required="externalCodeDialogOpen = true"
-				@code-rejected="externalSigningCode = ''" />
+				@code-rejected="onExternalSigningCodeRejected" />
 		</div>
 		<NcDialog
 			v-if="signMethodsStore.modal.clickToSign"
@@ -812,6 +812,13 @@ watch(externalSigningIdentity, (identity, previous) => {
 function onExternalSigningCodeConfirmed(code: string) {
 	externalCodeDialogOpen.value = false
 	externalSigningCode.value = code
+}
+
+function onExternalSigningCodeRejected() {
+	externalSigningCode.value = ''
+	if (externalSigningIdentity.value?.method === 'emailToken') {
+		signMethodsStore.setEmailToken('')
+	}
 }
 
 function chooseSigningPath(path: string) {
