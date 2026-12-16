@@ -14,6 +14,7 @@ import { useSignStore } from '../../../../store/sign.js'
 import Sign from '../../../../views/SignPDF/_partials/Sign.vue'
 import ExternalSigning from '../../../../views/SignPDF/_partials/ExternalSigning.vue'
 import ModalVerificationCode from '../../../../views/SignPDF/_partials/ModalVerificationCode.vue'
+import axios from '@nextcloud/axios'
 import { getCurrentUser } from '@nextcloud/auth'
 import { loadState } from '@nextcloud/initial-state'
 import type * as vueRouterModule from 'vue-router'
@@ -207,6 +208,7 @@ describe('Sign.vue external signing path', () => {
 		document.body.replaceChildren()
 		vi.mocked(getCurrentUser).mockReturnValue(null)
 		vi.mocked(loadState).mockImplementation((_app, _key, defaultValue) => defaultValue)
+		vi.mocked(axios.get).mockResolvedValue({ data: { ocs: { data: { elements: [] } } } })
 	})
 
 	type CodeSigner = {
@@ -471,6 +473,18 @@ describe('Sign.vue external signing path', () => {
 			await flushPromises()
 
 			expect(useSignMethodsStore().settings.emailToken.token).toBe('123456')
+		})
+
+		it('gives the code dialog the phone number of a signed in signer', async () => {
+			vi.mocked(axios.get).mockImplementation(async (url: string) => ({
+				data: { ocs: { data: url.endsWith('/account/me') ? { settings: { canRequestSign: false, hasSignatureFile: false, phoneNumber: '+5511999999999' } } : { elements: [] } } },
+			}))
+			await renderSigner({ codeSigner: { ...guest, method: 'smsToken', identifyMethod: 'account', value: 'signer' } })
+
+			external().vm.$emit('code-required')
+			await flushPromises()
+
+			expect(codeDialog()!.props('phoneNumber')).toBe('+5511999999999')
 		})
 	})
 })
