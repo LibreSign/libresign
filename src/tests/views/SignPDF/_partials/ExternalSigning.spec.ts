@@ -713,6 +713,26 @@ describe('ExternalSigning.vue', () => {
 			expect(wrapper!.emitted('offered')).toEqual([[true]])
 		})
 
+		it('does not hold a signer whose attempts are being throttled', async () => {
+			offering([laboratory])
+			status.mockRejectedValueOnce(httpError(429))
+			await renderForCode({ identity: withCode })
+
+			expect(wrapper!.emitted('submission-lock')?.at(-1)).not.toEqual([true])
+			expect(wrapper!.emitted('offered')).toBeUndefined()
+			expect(wrapper!.text()).toContain('Too many attempts. Try again later.')
+			expect(buttonNamed(wrapper!, 'Check status')).toBeUndefined()
+		})
+
+		it('keeps a held signer held while their attempts are being throttled', async () => {
+			offering([laboratory])
+			status.mockRejectedValueOnce(httpError(429))
+			await renderForCode({ identity: withCode, heldBySubmission: true })
+
+			expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+			expect(wrapper!.text()).toContain('Too many attempts. Try again later.')
+		})
+
 		it('keeps the signer held when the code is refused after a signature was sent', async () => {
 			offering([laboratory])
 			status.mockResolvedValue(session('ready_to_sign'))
