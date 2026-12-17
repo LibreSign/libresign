@@ -170,6 +170,7 @@ describe('ExternalSigning.vue', () => {
 
 		expect(wrapper.emitted('submission-lock')?.at(-1)).toEqual([true])
 		expect(buttonNamed(wrapper, 'Check status')).toBeDefined()
+		expect(wrapper.text()).not.toContain('Could not check the signature status')
 	})
 
 	it.each([
