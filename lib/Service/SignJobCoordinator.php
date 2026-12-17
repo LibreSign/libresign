@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service;
 
+use OCA\Libresign\BackgroundJob\SignFileJob;
+use OCA\Libresign\BackgroundJob\SignSingleFileJob;
 use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest as SignRequestEntity;
@@ -19,6 +21,7 @@ use OCA\Libresign\Service\IdDoc\IdDocApprovalGuard;
 use OCA\Libresign\Service\Signing\External\NativeSigningHold;
 use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCA\Libresign\Service\SignRequest\ProgressService;
+use OCP\BackgroundJob\IJobList;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Security\ICredentialsManager;
@@ -40,6 +43,7 @@ class SignJobCoordinator {
 		private NativeSigningHold $nativeSigningHold,
 		private SigningWorkflowStatusResolver $statusResolver,
 		private SigningAttemptGuard $attemptGuard,
+		private IJobList $jobList,
 	) {
 	}
 
@@ -228,8 +232,25 @@ class SignJobCoordinator {
 				return;
 			}
 		}
+		if ($this->anotherSignerIsQueued($file, $refusedSignRequest)) {
+			return;
+		}
 		$file->setStatusEnum($this->statusResolver->resolve($file, $signers) ?? FileStatus::ABLE_TO_SIGN);
 		$this->fileService->update($file);
+	}
+
+	private function anotherSignerIsQueued(FileEntity $file, SignRequestEntity $refusedSignRequest): bool {
+		foreach ([SignFileJob::class, SignSingleFileJob::class] as $jobClass) {
+			foreach ($this->jobList->getJobsIterator($jobClass, null, 0) as $job) {
+				$argument = $job->getArgument();
+				if (is_array($argument)
+					&& ($argument['fileId'] ?? null) === $file->getId()
+					&& ($argument['signRequestId'] ?? null) !== $refusedSignRequest->getId()) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	private function markInProgress(FileEntity $file): void {
