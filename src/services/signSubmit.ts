@@ -10,8 +10,8 @@ import type {
 	SigningJobRecord,
 	UserElementRecord,
 	VisibleElementRecord,
-} from '../types/index'
-import type { CollectedGeolocation } from '../helpers/signerGeolocation'
+} from '../types/index.ts'
+import type { CollectedGeolocation } from '../helpers/signerGeolocation.ts'
 
 export type SignResultData = Omit<Partial<SignActionResponseRecord>, 'file' | 'job'> & {
 	signatureSaveStatus?: 'saved' | 'failed'

@@ -3,19 +3,19 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { usePoliciesStore } from '../../../../../store/policies'
-import type { CompoundPolicyWriteValues, EffectivePolicyState, EffectivePolicyValue } from '../../../../../types/index'
-import { canRenderPersonalPreferencePolicy } from '../../../../Preferences/personalPreferenceVisibility'
+import { usePoliciesStore } from '../../../../../store/policies.ts'
+import type { CompoundPolicyWriteValues, EffectivePolicyState, EffectivePolicyValue } from '../../../../../types/index.ts'
+import { canRenderPersonalPreferencePolicy } from '../../../../Preferences/personalPreferenceVisibility.ts'
 import type {
 	RealPolicyPersonalPreferenceBehavior,
 	RealPolicyPersonalPreferenceContext,
-} from '../realTypes'
+} from '../realTypes.ts'
 import {
 	composeSignatureRejectionValue,
 	decomposeSignatureRejectionValue,
 	SIGNATURE_REJECTION_ENABLED_KEY,
 	SIGNATURE_REJECTION_POLICY_KEYS,
-} from './model'
+} from './model.ts'
 
 const composeEffectiveValue = (context: RealPolicyPersonalPreferenceContext): EffectivePolicyValue => {
 	return composeSignatureRejectionValue(Object.fromEntries(SIGNATURE_REJECTION_POLICY_KEYS.map((key) => [key, context.getPolicy(key)?.effectiveValue])))

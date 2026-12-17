@@ -8,15 +8,15 @@ import { t } from '@nextcloud/l10n'
 import SigningModeRuleEditor from './SigningModeRuleEditor.vue'
 import WorkerConfigRuleEditor from './WorkerConfigRuleEditor.vue'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
 import {
 	getDefaultWorkerConfig,
 	normalizeSigningExecutionSettings,
 	normalizeWorkerConfig,
 	resolveSigningMode,
 	serializeWorkerConfig,
-} from './model'
+} from './model.ts'
 
 export const signingModeRealDefinition: RealPolicySettingDefinition = {
 	key: 'signing_mode',

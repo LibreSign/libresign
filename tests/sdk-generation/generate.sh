@@ -31,4 +31,4 @@ case "$input" in "$output"|"$output"/*) echo 'Input must be outside the output d
 docker run --rm --user "$(id -u):$(id -g)" -v "$root:/local" "$image" validate -i "/local/$input"
 rm -rf -- "$output"
 mkdir -p "$output"
-docker run --rm --user "$(id -u):$(id -g)" -v "$root:/local" "$image" generate -i "/local/$input" -g typescript-axios -o "/local/$output" --additional-properties=useSingleRequestParameter=true
+docker run --rm --user "$(id -u):$(id -g)" -v "$root:/local" "$image" generate -i "/local/$input" -g typescript-axios -o "/local/$output" --additional-properties=useSingleRequestParameter=true --type-mappings any=unknown --language-specific-primitives unknown

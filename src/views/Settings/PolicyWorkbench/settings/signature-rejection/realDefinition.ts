@@ -6,9 +6,9 @@
 import { t } from '@nextcloud/l10n'
 
 import SignatureRejectionRuleEditor from './SignatureRejectionRuleEditor.vue'
-import type { EffectivePolicyState, EffectivePolicyValue } from '../../../../../types/index'
-import { signatureRejectionPersonalPreferenceBehavior } from './personalPreferenceBehavior'
-import type { RealPolicySettingDefinition } from '../realTypes'
+import type { EffectivePolicyState, EffectivePolicyValue } from '../../../../../types/index.ts'
+import { signatureRejectionPersonalPreferenceBehavior } from './personalPreferenceBehavior.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
 import {
 	composeSignatureRejectionValue,
 	decomposeSignatureRejectionValue,
@@ -17,7 +17,7 @@ import {
 	normalizeSignatureRejectionEnabled,
 	SIGNATURE_REJECTION_ENABLED_KEY,
 	summarizeSignatureRejectionDraftValue,
-} from './model'
+} from './model.ts'
 
 export const signatureRejectionRealDefinition: RealPolicySettingDefinition = {
 	key: SIGNATURE_REJECTION_ENABLED_KEY,

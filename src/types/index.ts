@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { components as ApiComponents, operations as ApiOperations } from './openapi/openapi'
-import type { components as AdminComponents, operations as AdminOperations } from './openapi/openapi-administration'
+import type { components as ApiComponents, operations as ApiOperations } from './openapi/openapi.ts'
+import type { components as AdminComponents, operations as AdminOperations } from './openapi/openapi-administration.ts'
 
 type ApiJsonBody<TRequestBody> = TRequestBody extends {
 	content: {

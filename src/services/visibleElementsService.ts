@@ -7,7 +7,7 @@ import type {
 	IdentifyMethodRecord,
 	VisibleElementDraft,
 	VisibleElementRecord,
-} from '../types/index'
+} from '../types/index.ts'
 
 export type SignerLike = {
 	signRequestId?: number

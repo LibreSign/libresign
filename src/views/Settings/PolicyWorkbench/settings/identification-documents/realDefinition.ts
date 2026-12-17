@@ -7,8 +7,8 @@ import { t } from '@nextcloud/l10n'
 
 import IdentificationDocumentsRuleEditor from './IdentificationDocumentsRuleEditor.vue'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
 
 export interface IdentificationDocumentsPayload {
 	enabled: boolean

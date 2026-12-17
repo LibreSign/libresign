@@ -105,8 +105,8 @@ import {
 	ipGeolocationStatusLabel,
 	resolveIpGeolocationReason,
 	resolveIpGeolocationStatus,
-} from '../../helpers/signerIpGeolocation'
-import type { SignerIpGeolocationEvidence } from '../../helpers/signerIpGeolocation'
+} from '../../helpers/signerIpGeolocation.ts'
+import type { SignerIpGeolocationEvidence } from '../../helpers/signerIpGeolocation.ts'
 
 defineOptions({
 	name: 'IpBasedApproximateLocation',

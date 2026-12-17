@@ -11,9 +11,11 @@ namespace OCA\Libresign\Tests\Unit;
 
 use OCA\Libresign\Capabilities;
 use OCA\Libresign\Service\Envelope\EnvelopeService;
+use OCA\Libresign\Service\Policy\Model\PolicyLayer;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\Confetti\ConfettiPolicy;
+use OCA\Libresign\Service\Policy\Provider\DrawInkColor\DrawInkColorPolicy;
 use OCA\Libresign\Service\SignatureTextService;
 use OCA\Libresign\Service\SignerElementsService;
 use OCP\App\IAppManager;
@@ -49,14 +51,20 @@ final class CapabilitiesTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		return $this->capabilities;
 	}
 
+	private function mockResolvedPolicies(bool $showConfetti = true, ?string $drawInkColor = '#000000'): void {
+		$this->policyService->expects($this->once())->method('resolve')
+			->with(ConfettiPolicy::KEY)
+			->willReturn((new ResolvedPolicy())
+				->setPolicyKey(ConfettiPolicy::KEY)
+				->setEffectiveValue($showConfetti));
+		$this->policyService->expects($this->once())->method('getSystemPolicy')
+			->with(DrawInkColorPolicy::KEY)
+			->willReturn($drawInkColor === null ? null : (new PolicyLayer())->setValue($drawInkColor));
+	}
+
 	#[DataProvider('providerSignElementsIsAvailable')]
 	public function testSignElementsIsAvailable($isEnabled, $expected): void {
-		$resolved = (new ResolvedPolicy())
-			->setPolicyKey(ConfettiPolicy::KEY)
-			->setEffectiveValue(true);
-		$this->policyService->method('resolve')
-			->with(ConfettiPolicy::KEY)
-			->willReturn($resolved);
+		$this->mockResolvedPolicies();
 		$this->signerElementsService->method('isSignElementsAvailable')->willReturn($isEnabled);
 		$capabilities = $this->getClass()->getCapabilities();
 		$this->assertEquals($expected, $capabilities['libresign']['config']['sign-elements']['is-available']);
@@ -71,12 +79,7 @@ final class CapabilitiesTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	#[DataProvider('providerShowConfetti')]
 	public function testShowConfetti(bool $configValue, bool $expected): void {
-		$resolved = (new ResolvedPolicy())
-			->setPolicyKey(ConfettiPolicy::KEY)
-			->setEffectiveValue($configValue);
-		$this->policyService->method('resolve')
-			->with(ConfettiPolicy::KEY)
-			->willReturn($resolved);
+		$this->mockResolvedPolicies(showConfetti: $configValue);
 		$capabilities = $this->getClass()->getCapabilities();
 		$this->assertEquals($expected, $capabilities['libresign']['config']['show-confetti']);
 	}
@@ -85,6 +88,22 @@ final class CapabilitiesTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		return [
 			[true, true],
 			[false, false],
+		];
+	}
+
+	#[DataProvider('providerDrawInkColor')]
+	public function testDrawInkColorUsesOnlySystemPolicy(?string $storedColor, string $expected): void {
+		$this->mockResolvedPolicies(drawInkColor: $storedColor);
+		$capabilities = $this->getClass()->getCapabilities();
+		$this->assertSame($expected, $capabilities['libresign']['config']['sign-elements']['draw-ink-color']);
+	}
+
+	public static function providerDrawInkColor(): array {
+		return [
+			'configured color' => ['#1f2a5a', '#1f2a5a'],
+			'implicit default' => ['#000000', '#000000'],
+			'missing system layer' => [null, '#000000'],
+			'invalid stored color' => ['invalid', '#000000'],
 		];
 	}
 }

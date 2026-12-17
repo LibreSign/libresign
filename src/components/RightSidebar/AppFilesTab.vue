@@ -54,7 +54,7 @@ import type {
 	EditableFileSettingsDraft,
 	EffectivePolicyValue,
 	FileListItemRecord,
-} from '../../types/index'
+} from '../../types/index.ts'
 
 defineOptions({
 	name: 'AppFilesTab',

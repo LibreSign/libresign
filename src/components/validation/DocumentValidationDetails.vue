@@ -88,7 +88,7 @@ import { filterParticipantsByRole, PARTICIPANT_ROLE } from '../../utils/particip
 import type {
 	LoadedValidationFileDocument,
 	ValidatedChildFileRecord,
-} from '../../types/index'
+} from '../../types/index.ts'
 
 defineOptions({
 	name: 'DocumentValidationDetails',

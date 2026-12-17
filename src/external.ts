@@ -8,8 +8,8 @@ import { createPinia } from 'pinia'
 import { translate as t, translatePlural as n } from '@nextcloud/l10n'
 
 import App from './ExternalApp.vue'
-import router from './router/router'
-import { prepareExternalPage } from './utils/externalPage'
+import router from './router/router.ts'
+import { prepareExternalPage } from './utils/externalPage.ts'
 
 if (window.OCA && !window.OCA.LibreSign) {
 	Object.assign(window.OCA, { LibreSign: {} })

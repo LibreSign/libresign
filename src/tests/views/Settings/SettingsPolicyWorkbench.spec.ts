@@ -822,7 +822,7 @@ describe('RealPolicyWorkbench.vue', () => {
 
 		const wrapper = mountWorkbench()
 
-		const openPolicyButton = findConfigureButtonForSetting(wrapper, 'Signature stamp text')
+		const openPolicyButton = findConfigureButtonForSetting(wrapper, 'Signature appearance')
 		expect(openPolicyButton).toBeTruthy()
 		await openPolicyButton?.trigger('click')
 

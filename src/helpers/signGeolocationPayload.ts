@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { CollectedGeolocation } from './signerGeolocation'
+import type { CollectedGeolocation } from './signerGeolocation.ts'
 
 export function withCollectedDeviceGeolocation<T extends object>(
 	payload: T,

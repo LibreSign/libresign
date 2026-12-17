@@ -44,7 +44,7 @@ import { t } from '@nextcloud/l10n'
 
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
-import type { IdentificationDocumentsPayload } from './realDefinition'
+import type { IdentificationDocumentsPayload } from './realDefinition.ts'
 
 defineOptions({
 	name: 'IdentificationDocumentsRuleEditor',

@@ -80,6 +80,7 @@ OC.L10N.register(
     "hours" : "awr",
     "days" : "diwrnod",
     "Admin" : "Gweinyddwr",
+    "Retry" : "Ceisio eto",
     "Custom" : "Cyfaddas",
     "None" : "Dim",
     "Optional" : "Dewisol",

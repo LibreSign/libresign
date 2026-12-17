@@ -169,6 +169,7 @@ OC.L10N.register(
     "hours" : "oras",
     "days" : "jorns",
     "Admin" : "Admin",
+    "Retry" : "Tornar ensajar",
     "Custom" : "Personalizar",
     "None" : "Cap",
     "Optional" : "Opcional",

@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { CompoundPolicyWriteValues, EffectivePolicyValue } from '../../../../../types/index'
-import type { components } from '../../../../../types/openapi/openapi'
+import type { CompoundPolicyWriteValues, EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { components } from '../../../../../types/openapi/openapi.ts'
 
 export type SignatureRejectionBehavior = components['schemas']['SignatureRejectionBehavior']
 export type SignatureRejectionCommentMode = components['schemas']['SignatureRejectionCommentMode']

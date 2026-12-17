@@ -84,7 +84,7 @@ import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwit
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
-import type { operations } from '../../types/openapi/openapi-administration'
+import type { operations } from '../../types/openapi/openapi-administration.ts'
 import logger from '../../logger.js'
 
 type ActiveSigningsResponse = operations['admin-get-active-signings']['responses'][200]['content']['application/json']

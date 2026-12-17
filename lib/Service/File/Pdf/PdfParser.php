@@ -33,7 +33,6 @@ class PdfParser {
 	 *
 	 * @param string $content PDF content
 	 * @param string $fileName File name for error messages
-	 * @return Document
 	 * @throws LibresignException
 	 */
 	public function parse(string $content, string $fileName): Document {

@@ -5,8 +5,8 @@
 
 import { n, t } from '@nextcloud/l10n'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
 import ExpiryInDaysRuleEditor from './ExpiryInDaysRuleEditor.vue'
 import RequestExpirationRuleEditor from './RequestExpirationRuleEditor.vue'
 import RenewalIntervalRuleEditor from './RenewalIntervalRuleEditor.vue'
@@ -20,7 +20,7 @@ import {
 	normalizePositiveInt,
 	normalizeRequestExpirationDraftValue,
 	summarizeRequestExpirationDraftValue,
-} from './model'
+} from './model.ts'
 
 export const maximumValidityRealDefinition: RealPolicySettingDefinition = {
 	key: 'maximum_validity',

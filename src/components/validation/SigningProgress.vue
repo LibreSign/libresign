@@ -85,8 +85,8 @@ import {
 } from '@mdi/js'
 import { buildStatusMap } from '../../utils/fileStatus.js'
 import { isSigningParticipant } from '../../utils/participantRole.ts'
-import type { components } from '../../types/openapi/openapi'
-import type { ValidationFileRecord } from '../../types/index'
+import type { components } from '../../types/openapi/openapi.ts'
+import type { ValidationFileRecord } from '../../types/index.ts'
 
 type ProgressFile = components['schemas']['ProgressFile']
 type ProgressState = components['schemas']['ProgressPayload']
