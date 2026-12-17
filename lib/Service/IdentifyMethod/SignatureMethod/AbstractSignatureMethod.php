@@ -24,6 +24,11 @@ abstract class AbstractSignatureMethod extends AbstractIdentifyMethod implements
 	}
 
 	#[\Override]
+	public function validateToInspect(): void {
+		$this->validateToSign();
+	}
+
+	#[\Override]
 	public function toArray(): array {
 		return [
 			'label' => $this->getFriendlyName(),

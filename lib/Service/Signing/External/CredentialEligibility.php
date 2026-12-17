@@ -8,9 +8,6 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureAlgorithm;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureEncoding;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 use OCP\AppFramework\Utility\ITimeFactory;
 
@@ -75,16 +72,6 @@ final class CredentialEligibility {
 			'keyType' => $this->keyType($certificate),
 			'validTo' => gmdate('Y-m-d\TH:i:s\Z', $validTo),
 		];
-	}
-
-	public function assertCompatible(RemoteCertificate $remote, ExternalSigningPayload $payload): void {
-		[$algorithm, $encoding] = match ($this->keyType($this->readCertificate($remote))) {
-			'rsa' => [SignatureAlgorithm::RsaPkcs1V15, SignatureEncoding::RsaPkcs1],
-			'ec' => [SignatureAlgorithm::Ecdsa, SignatureEncoding::EcdsaDer],
-		};
-		if ($payload->signatureAlgorithm !== $algorithm || $payload->signatureEncoding !== $encoding) {
-			throw new \DomainException('Remote signing certificate cannot produce the prepared signature');
-		}
 	}
 
 	private function readCertificate(RemoteCertificate $remote): \OpenSSLCertificate {

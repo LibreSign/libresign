@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Unit\Service\Signing\External;
 
+use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
 use OCA\Libresign\Service\Signature\PreparedExternalOperation;
 use OCA\Libresign\Service\Signing\External\PreparedStateCodec;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload;
@@ -187,5 +188,15 @@ final class PreparedStateCodecTest extends TestCase {
 	public function testEncodingRefusesAPreparationThatCouldNotBeRestored(PreparedExternalOperation $prepared): void {
 		$this->expectException(\InvalidArgumentException::class);
 		PreparedStateCodec::encode($prepared, self::CERTIFICATE);
+	}
+
+	public function testANewPreparationAcceptsAPdfAtTheBudget(): void {
+		PreparedStateCodec::assertSourceSize(PreparedStateCodec::MAX_SOURCE_BYTES);
+		self::assertSame(4 * 1024 * 1024, PreparedStateCodec::MAX_SOURCE_BYTES);
+	}
+
+	public function testANewPreparationRejectsAPdfOneByteOverTheBudget(): void {
+		$this->expectException(ExternalSigningPreparationTooLargeException::class);
+		PreparedStateCodec::assertSourceSize(PreparedStateCodec::MAX_SOURCE_BYTES + 1);
 	}
 }
