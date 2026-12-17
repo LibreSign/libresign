@@ -61,8 +61,8 @@ class SignJobCoordinator {
 			$this->signFileService->sign(true);
 			return true;
 		} catch (\Exception $e) {
-			if ($e instanceof ExternalSigningHoldException && $file !== null) {
-				$this->restoreQueuedStatus($file);
+			if ($e instanceof ExternalSigningHoldException && $file !== null && $signRequest !== null) {
+				$this->restoreQueuedStatus($file, $signRequest);
 			}
 			if (!$signingStarted && $file !== null && $signRequest !== null) {
 				$this->releaseBeforeSigning($file, $signRequest);
@@ -105,8 +105,8 @@ class SignJobCoordinator {
 			$this->signFileService->signSingleFile($file, $signRequest);
 			return true;
 		} catch (\Exception $e) {
-			if ($e instanceof ExternalSigningHoldException && $file !== null) {
-				$this->restoreQueuedStatus($file);
+			if ($e instanceof ExternalSigningHoldException && $file !== null && $signRequest !== null) {
+				$this->restoreQueuedStatus($file, $signRequest);
 			}
 			if (!$signingStarted && $file !== null && $signRequest !== null) {
 				$this->releaseBeforeSigning($file, $signRequest);
@@ -206,12 +206,18 @@ class SignJobCoordinator {
 			->setVisibleElements($argument['visibleElements'] ?? []);
 	}
 
-	private function restoreQueuedStatus(FileEntity $file): void {
+	private function restoreQueuedStatus(FileEntity $file, SignRequestEntity $refusedSignRequest): void {
 		if ($file->getStatus() !== FileStatus::SIGNING_IN_PROGRESS->value
 			|| $this->idDocApprovalGuard->isIdentificationDocument($file)) {
 			return;
 		}
 		$signers = $this->signRequestMapper->getByFileId($file->getId());
+		foreach ($signers as $signer) {
+			if ($signer->getId() !== $refusedSignRequest->getId()
+				&& ($signer->getMetadata()[SigningAttemptGuard::METADATA_KEY]['phase'] ?? null) === 'running') {
+				return;
+			}
+		}
 		$file->setStatusEnum($this->statusResolver->resolve($file, $signers) ?? FileStatus::ABLE_TO_SIGN);
 		$this->fileService->update($file);
 	}

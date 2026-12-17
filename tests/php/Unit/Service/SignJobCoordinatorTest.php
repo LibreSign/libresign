@@ -20,6 +20,7 @@ use OCA\Libresign\Service\FileService;
 use OCA\Libresign\Service\FolderService;
 use OCA\Libresign\Service\SignFileService;
 use OCA\Libresign\Service\Signing\External\NativeSigningHold;
+use OCA\Libresign\Service\SigningAttemptGuard;
 use OCA\Libresign\Service\SignJobCoordinator;
 use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCA\Libresign\Service\SignRequest\ProgressService;
@@ -114,6 +115,7 @@ class SignJobCoordinatorTest extends TestCase {
 
 	public function testAQueuedSigningRefusedByTheSigningServiceGivesTheDocumentBackItsStatus(): void {
 		[$file, $signRequest] = $this->signingRefusedOnlyByTheSigningService(FileStatus::SIGNING_IN_PROGRESS);
+		$signRequest->setMetadata([SigningAttemptGuard::METADATA_KEY => ['jobId' => '6', 'phase' => 'running']]);
 		$this->signFileService->method('sign')
 			->willThrowException(new ExternalSigningHoldException('held', NativeSigningHold::HELD_BY_EXTERNAL_SIGNING));
 		$this->fileService->expects($this->once())->method('update')
@@ -130,6 +132,33 @@ class SignJobCoordinatorTest extends TestCase {
 
 		$this->assertFalse($this->coordinator->runSignSingleFile($this->heldJobArguments()));
 		$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $file->getStatus());
+	}
+
+	public function testARefusedSigningLeavesTheDocumentInProgressWhileAnotherSignerIsBeingSigned(): void {
+		$file = new File();
+		$file->setId(10);
+		$file->setStatus(FileStatus::SIGNING_IN_PROGRESS->value);
+		$heldSigner = new SignRequest();
+		$heldSigner->setId(20);
+		$heldSigner->setFileId(10);
+		$heldSigner->setUuid('held-sign-request-uuid');
+		$signerBeingSigned = new SignRequest();
+		$signerBeingSigned->setId(21);
+		$signerBeingSigned->setFileId(10);
+		$signerBeingSigned->setMetadata([SigningAttemptGuard::METADATA_KEY => ['jobId' => '7', 'phase' => 'running']]);
+		$this->fileMapper->method('getById')->willReturn($file);
+		$this->signRequestMapper->method('getById')->willReturn($heldSigner);
+		$this->signRequestMapper->method('getByFileId')->willReturn([$heldSigner, $signerBeingSigned]);
+		$this->signFileService->method('setLibreSignFile')->willReturnSelf();
+		$this->signFileService->method('setSignRequest')->willReturnSelf();
+		$this->signFileService->method('setCurrentUser')->willReturnSelf();
+		$this->signFileService->method('storeUserMetadata')->willReturnSelf();
+		$this->nativeSigningHold->method('assertNativeSigningAllowed')
+			->willThrowException(new ExternalSigningHoldException('held', NativeSigningHold::HELD_BY_EXTERNAL_SIGNING));
+		$this->fileService->expects($this->never())->method('update');
+
+		$this->assertFalse($this->coordinator->runSignFile($this->heldJobArguments()));
+		$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $file->getStatus());
 	}
 
 	public function testAnotherSigningFailureKeepsTheDocumentInProgressForReview(): void {
