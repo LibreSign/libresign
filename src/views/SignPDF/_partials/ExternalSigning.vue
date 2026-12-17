@@ -510,12 +510,16 @@ async function checkStatus() {
 		const result = await statusExternalSigning(props.identity, reference)
 		return result === null && 'attemptId' in reference ? statusExternalSigning(props.identity) : result
 	}, (result) => {
-		if (holdsRaised === holdsRaisedBeforeReading) {
+		const releasesTheSigner = holdsRaised === holdsRaisedBeforeReading
+		if (releasesTheSigner) {
 			signingUnconfirmed.value = false
 			mustCheckStatus.value = false
 		}
 		if (result !== null || session.value === null) {
 			applySession(result)
+		}
+		if (releasesTheSigner) {
+			emit('offered', session.value !== null || integrations.value.length > 0)
 		}
 	})
 	loadCredentialsWhenShown()

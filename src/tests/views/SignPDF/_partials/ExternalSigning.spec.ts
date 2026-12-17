@@ -172,6 +172,22 @@ describe('ExternalSigning.vue', () => {
 		expect(buttonNamed(wrapper, 'Check status')).toBeDefined()
 	})
 
+	it.each([
+		['offers nothing', [], false],
+		['still offers the service', [laboratory], true],
+	])('%s once the status shows that nothing holds the signer anymore', async (_case, offered, stillOffered) => {
+		offering(offered)
+		await render(false)
+		await wrapper!.setProps({ heldBySubmission: true, active: true })
+		await flushPromises()
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
+		expect(wrapper!.emitted('offered')?.at(-1)).toEqual([stillOffered])
+	})
+
 	it('keeps a hold raised while a status check is still on its way', async () => {
 		offering([laboratory])
 		status.mockResolvedValueOnce(session('expired'))
