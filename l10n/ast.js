@@ -169,6 +169,7 @@ OC.L10N.register(
     "days" : "díes",
     "Admin" : "Alministración",
     "Legal information" : "Información llegal",
+    "Retry" : "Retentar",
     "Background" : "Fondu",
     "Zoom" : "Zoom",
     "Custom" : "Personalizar",
