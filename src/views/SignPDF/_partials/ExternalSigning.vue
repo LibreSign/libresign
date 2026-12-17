@@ -233,6 +233,13 @@ const mayContinue = computed(() => session.value !== null && mayContinueExternal
 const locked = computed(() => signingUnconfirmed.value || (session.value !== null && SUBMITTED_STATES.includes(session.value.status)))
 
 watch(locked, value => emit('submission-lock', value), { immediate: true })
+watch(() => props.heldBySubmission, (held) => {
+	if (held && !signingUnconfirmed.value) {
+		signingUnconfirmed.value = true
+		mustCheckStatus.value = true
+		emit('offered', true)
+	}
+})
 
 // The certificates belong to the signing service they were listed for.
 watch(selectedIntegrationId, () => {
