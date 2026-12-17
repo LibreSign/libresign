@@ -173,6 +173,17 @@ class SignJobCoordinatorTest extends TestCase {
 		$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $file->getStatus());
 	}
 
+	public function testARefusedSigningIsStillReportedWhenItsStatusCannotBeGivenBack(): void {
+		$this->signingRefusedOnlyByTheSigningService(FileStatus::SIGNING_IN_PROGRESS);
+		$this->signFileService->method('sign')
+			->willThrowException(new ExternalSigningHoldException('unavailable', NativeSigningHold::CHECK_UNAVAILABLE));
+		$this->fileService->method('update')->willThrowException(new \RuntimeException('database is down'));
+		$this->progressService->expects($this->once())->method('setSignRequestError')
+			->with('held-sign-request-uuid', $this->anything(), $this->anything());
+
+		$this->assertFalse($this->coordinator->runSignFile($this->heldJobArguments()));
+	}
+
 	public function testAnotherSigningFailureKeepsTheDocumentInProgressForReview(): void {
 		[$file] = $this->signingRefusedOnlyByTheSigningService(FileStatus::SIGNING_IN_PROGRESS);
 		$this->signFileService->method('sign')->willThrowException(new LibresignException('engine failed', 409));

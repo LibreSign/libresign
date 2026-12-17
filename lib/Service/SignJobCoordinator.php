@@ -63,8 +63,7 @@ class SignJobCoordinator {
 			return true;
 		} catch (\Exception $e) {
 			if ($e instanceof ExternalSigningHoldException && $file !== null && $signRequest !== null) {
-				$this->attemptGuard->releaseRefusedAttempt($signRequest->getId());
-				$this->restoreQueuedStatus($file, $signRequest);
+				$this->releaseRefusedSigning($file, $signRequest);
 			}
 			if (!$signingStarted && $file !== null && $signRequest !== null) {
 				$this->releaseBeforeSigning($file, $signRequest);
@@ -108,8 +107,7 @@ class SignJobCoordinator {
 			return true;
 		} catch (\Exception $e) {
 			if ($e instanceof ExternalSigningHoldException && $file !== null && $signRequest !== null) {
-				$this->attemptGuard->releaseRefusedAttempt($signRequest->getId());
-				$this->restoreQueuedStatus($file, $signRequest);
+				$this->releaseRefusedSigning($file, $signRequest);
 			}
 			if (!$signingStarted && $file !== null && $signRequest !== null) {
 				$this->releaseBeforeSigning($file, $signRequest);
@@ -207,6 +205,15 @@ class SignJobCoordinator {
 			->setCurrentUser($user)
 			->storeUserMetadata($argument['metadata'] ?? [])
 			->setVisibleElements($argument['visibleElements'] ?? []);
+	}
+
+	private function releaseRefusedSigning(FileEntity $file, SignRequestEntity $refusedSignRequest): void {
+		try {
+			$this->attemptGuard->releaseRefusedAttempt($refusedSignRequest->getId());
+			$this->restoreQueuedStatus($file, $refusedSignRequest);
+		} catch (\Exception $e) {
+			$this->logger->warning('Unable to release a signing refused for an external signature', ['exception' => $e]);
+		}
 	}
 
 	private function restoreQueuedStatus(FileEntity $file, SignRequestEntity $refusedSignRequest): void {
