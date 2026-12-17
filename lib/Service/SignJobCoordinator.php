@@ -39,6 +39,7 @@ class SignJobCoordinator {
 		private IdDocApprovalGuard $idDocApprovalGuard,
 		private NativeSigningHold $nativeSigningHold,
 		private SigningWorkflowStatusResolver $statusResolver,
+		private SigningAttemptGuard $attemptGuard,
 	) {
 	}
 
@@ -62,6 +63,7 @@ class SignJobCoordinator {
 			return true;
 		} catch (\Exception $e) {
 			if ($e instanceof ExternalSigningHoldException && $file !== null && $signRequest !== null) {
+				$this->attemptGuard->releaseRefusedAttempt($signRequest->getId());
 				$this->restoreQueuedStatus($file, $signRequest);
 			}
 			if (!$signingStarted && $file !== null && $signRequest !== null) {
@@ -106,6 +108,7 @@ class SignJobCoordinator {
 			return true;
 		} catch (\Exception $e) {
 			if ($e instanceof ExternalSigningHoldException && $file !== null && $signRequest !== null) {
+				$this->attemptGuard->releaseRefusedAttempt($signRequest->getId());
 				$this->restoreQueuedStatus($file, $signRequest);
 			}
 			if (!$signingStarted && $file !== null && $signRequest !== null) {

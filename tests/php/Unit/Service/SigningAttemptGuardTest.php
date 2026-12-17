@@ -69,6 +69,25 @@ class SigningAttemptGuardTest extends TestCase {
 		$this->assertSame('finished', $this->request->getMetadata()[SigningAttemptGuard::METADATA_KEY]['phase']);
 	}
 
+	public function testAnAttemptRefusedBeforeSigningCanBeRepeated(): void {
+		$this->assertFalse($this->guard->execute(['signRequestId' => 42], 'first-job', function (): bool {
+			$this->guard->releaseRefusedAttempt(42);
+			return false;
+		}));
+
+		$this->assertSame('failed', $this->request->getMetadata()[SigningAttemptGuard::METADATA_KEY]['phase']);
+		$this->assertTrue($this->guard->execute(['signRequestId' => 42], 'second-job', static fn (): bool => true));
+	}
+
+	public function testReleasingARefusedAttemptLeavesAFinishedAttemptAlone(): void {
+		$this->request->setMetadata([SigningAttemptGuard::METADATA_KEY => ['jobId' => 'original-job', 'phase' => 'finished', 'startedAt' => 1]]);
+		$this->mapper->expects($this->never())->method('update');
+
+		$this->guard->releaseRefusedAttempt(42);
+
+		$this->assertSame('finished', $this->request->getMetadata()[SigningAttemptGuard::METADATA_KEY]['phase']);
+	}
+
 	/** @return array<string, array{?string, array<string, mixed>}> */
 	public static function completedRequestCases(): array {
 		return [

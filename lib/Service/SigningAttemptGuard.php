@@ -104,6 +104,24 @@ class SigningAttemptGuard {
 		return true;
 	}
 
+	public function releaseRefusedAttempt(int $signRequestId): void {
+		$key = 'libresign:sign-attempt:' . $signRequestId;
+		$this->lockingProvider->acquireLock($key, ILockingProvider::LOCK_EXCLUSIVE);
+		try {
+			$request = $this->signRequestMapper->getByIdUncached($signRequestId);
+			$metadata = $request->getMetadata() ?? [];
+			if (($metadata[self::METADATA_KEY]['phase'] ?? null) !== 'running') {
+				return;
+			}
+			$metadata[self::METADATA_KEY]['phase'] = 'failed';
+			$metadata[self::METADATA_KEY]['finishedAt'] = time();
+			$request->setMetadata($metadata);
+			$this->signRequestMapper->update($request);
+		} finally {
+			$this->lockingProvider->releaseLock($key, ILockingProvider::LOCK_EXCLUSIVE);
+		}
+	}
+
 	private function completeAttempt(int $id, string $jobId, bool $completed): void {
 		$key = 'libresign:sign-attempt:' . $id;
 		$this->lockingProvider->acquireLock($key, ILockingProvider::LOCK_EXCLUSIVE);
