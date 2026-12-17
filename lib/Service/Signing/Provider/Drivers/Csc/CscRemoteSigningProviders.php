@@ -29,6 +29,11 @@ final class CscRemoteSigningProviders implements RemoteSigningProviders {
 	}
 
 	#[\Override]
+	public function providesPersonalAuthorization(ExternalIntegrationRecord $integration): bool {
+		return false;
+	}
+
+	#[\Override]
 	public function forIntegration(ExternalIntegrationRecord $integration): RemoteSigningProvider {
 		return $this->laboratoryFor($integration)
 			?? throw new \DomainException('The CSC provider only serves the synthetic laboratory pinned by the server operator');

@@ -16,10 +16,17 @@ final class SelectiveRemoteSigningProviders implements RemoteSigningProviders {
 	/** @var list<string> */
 	public array $refusedIds = [];
 	public bool $refusesEveryIntegration = false;
+	/** @var list<string> */
+	public array $personallyAuthorizingIds = [];
 
 	#[\Override]
 	public function supports(ExternalIntegrationRecord $integration): bool {
 		return !$this->refusesEveryIntegration && !in_array($integration->id, $this->refusedIds, true);
+	}
+
+	#[\Override]
+	public function providesPersonalAuthorization(ExternalIntegrationRecord $integration): bool {
+		return in_array($integration->id, $this->personallyAuthorizingIds, true);
 	}
 
 	#[\Override]

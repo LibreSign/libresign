@@ -1390,6 +1390,7 @@ export type components = {
             id: string;
             name: string;
             driverId: string;
+            personalAuthorization: boolean;
         };
         ExternalSigningPublication: {
             status: string;

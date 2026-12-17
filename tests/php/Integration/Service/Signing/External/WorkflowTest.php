@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
+use OCA\Libresign\Db\FileElement;
+use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
@@ -55,8 +57,8 @@ final class WorkflowTest extends AppDataTestCase {
 		$second = $this->enabledIntegration('Second remote service');
 
 		$listed = $this->workflow()->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE);
-		self::assertContains(['id' => $this->integration->id, 'name' => 'Remote signing service', 'driverId' => CscDriver::ID], $listed['integrations']);
-		self::assertContains(['id' => $second->id, 'name' => 'Second remote service', 'driverId' => CscDriver::ID], $listed['integrations']);
+		self::assertContains(['id' => $this->integration->id, 'name' => 'Remote signing service', 'driverId' => CscDriver::ID, 'personalAuthorization' => false], $listed['integrations']);
+		self::assertContains(['id' => $second->id, 'name' => 'Second remote service', 'driverId' => CscDriver::ID, 'personalAuthorization' => false], $listed['integrations']);
 		self::assertSame([], $listed['credentials']);
 
 		$this->useProviders($this->providersRefusingEveryIntegration());
@@ -81,6 +83,30 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertGreaterThan(0, $result['publication']['signedNodeId']);
 		self::assertSame(1, $this->providers->signer->calls);
 		self::assertTrue(Server::get(SignRequestMapper::class)->getById($this->signRequest->getId())->hasCompletedSigning());
+	}
+
+	public function testAForgedPreparationIsRefusedWhenTheSignerHasAVisibleSignatureElement(): void {
+		$element = new FileElement();
+		$element->setFileId($this->signRequest->getFileId());
+		$element->setSignRequestId($this->signRequest->getId());
+		$element->setType('signature');
+		$element->setPage(1);
+		$element->setUrx(200);
+		$element->setUry(100);
+		$element->setLlx(100);
+		$element->setLly(50);
+		$element->setCreatedAt(new \DateTime());
+		$element = Server::get(FileElementMapper::class)->insert($element);
+		try {
+			$this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+				$this->integration->id, 'signing-credential', 'forged-preparation');
+			self::fail('A signer with a visible signature element must sign natively');
+		} catch (ExternalSigningAccessDeniedException) {
+			self::assertSame(0, $this->providers->signer->calls);
+			self::assertSame([], $this->providers->integrationsUsed);
+		} finally {
+			Server::get(FileElementMapper::class)->delete($element);
+		}
 	}
 
 	public function testContinuingAPublishedSessionAgainReportsItWithoutSigningAgain(): void {
