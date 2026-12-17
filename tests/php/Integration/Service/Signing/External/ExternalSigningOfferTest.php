@@ -39,6 +39,7 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Security\ICrypto;
 use OCP\Server;
+use Psr\Log\LoggerInterface;
 
 /**
  * @group DB
@@ -55,6 +56,7 @@ final class ExternalSigningOfferTest extends TestCase {
 	private PolicyService $policies;
 	private SessionStore $sessions;
 	private ExternalSigningOffer $offer;
+	private ExperimentalFeaturesService $experimentalFeatures;
 	private bool $experimentalFeaturesEnabled = true;
 	private string $certificate;
 	/** @var list<string> */
@@ -81,19 +83,8 @@ final class ExternalSigningOfferTest extends TestCase {
 			$this->store,
 			new DatabasePacketLimit($this->db),
 		);
-		$alwaysEnabled = new ExperimentalFeaturesService($this->getMockAppConfig());
-		$this->offer = new ExternalSigningOffer(
-			$experimentalFeatures,
-			new IntegrationAccess(
-				$this->store,
-				new ExternalIntegrationAvailability($alwaysEnabled),
-				new ExternalSigningDriverCatalog($alwaysEnabled, Server::get(CscDriver::class)),
-				$this->policies,
-				new SelectiveRemoteSigningProviders(),
-				Server::get(NativeSigningRequirements::class),
-			),
-			$this->sessions,
-		);
+		$this->experimentalFeatures = $experimentalFeatures;
+		$this->offer = $this->offer($this->policies, $this->sessions, Server::get(LoggerInterface::class));
 		$this->certificate = $this->selfSignedCertificate();
 	}
 
@@ -191,6 +182,55 @@ final class ExternalSigningOfferTest extends TestCase {
 		$otherSigner->setId(self::SIGN_REQUEST_ID + 1);
 
 		self::assertFalse($this->offer->forSigner($this->file(), $otherSigner, true)['unresolved']);
+	}
+
+	public function testASubmittedSignatureStillHoldsTheSignerWhenTheOfferCannotBeChecked(): void {
+		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
+		$this->submitSignature($this->createSession($this->enabledIntegration()));
+		$brokenPolicies = $this->createMock(PolicyService::class);
+		$brokenPolicies->method('resolveForUserId')->willThrowException(new \RuntimeException('policy storage is gone'));
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())->method('error')
+			->with('Could not check whether external signing is offered', ['exceptionClass' => \RuntimeException::class]);
+
+		self::assertSame(
+			['offered' => false, 'unresolved' => true],
+			$this->offer($brokenPolicies, $this->sessions, $logger)->forSigner($this->file(), $this->signRequest(), true),
+		);
+	}
+
+	public function testTheSignerIsShownHeldWhenThePendingSignatureCannotBeChecked(): void {
+		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
+		$this->enabledIntegration();
+		$brokenDatabase = $this->createMock(IDBConnection::class);
+		$brokenDatabase->method('getQueryBuilder')->willThrowException(new \RuntimeException('database is gone'));
+		$brokenSessions = new SessionStore($brokenDatabase, Server::get(ICrypto::class), $this->experimentalFeatures,
+			$this->store, new DatabasePacketLimit($this->db));
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())->method('error')
+			->with('Could not check whether an external signature holds the signer', ['exceptionClass' => \RuntimeException::class]);
+
+		self::assertSame(
+			['offered' => true, 'unresolved' => true],
+			$this->offer($this->policies, $brokenSessions, $logger)->forSigner($this->file(), $this->signRequest(), true),
+		);
+	}
+
+	private function offer(PolicyService $policies, SessionStore $sessions, LoggerInterface $logger): ExternalSigningOffer {
+		$alwaysEnabled = new ExperimentalFeaturesService($this->getMockAppConfig());
+		return new ExternalSigningOffer(
+			$this->experimentalFeatures,
+			new IntegrationAccess(
+				$this->store,
+				new ExternalIntegrationAvailability($alwaysEnabled),
+				new ExternalSigningDriverCatalog($alwaysEnabled, Server::get(CscDriver::class)),
+				$policies,
+				new SelectiveRemoteSigningProviders(),
+				Server::get(NativeSigningRequirements::class),
+			),
+			$sessions,
+			$logger,
+		);
 	}
 
 	private function actor(): string {
