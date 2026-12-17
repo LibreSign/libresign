@@ -532,6 +532,7 @@ async function listIntegrationsAgain() {
 async function checkStatus() {
 	const reference = session.value ? { sessionId: session.value.id } : (attemptId ? { attemptId } : undefined)
 	let statusRead = false
+	const holdsRaisedBeforeReading = holdsRaised
 	await execute('status', async () => {
 		const first = await statusExternalSigning(props.identity, reference)
 		// A session read by reference keeps its last state even after the backend released the
@@ -541,8 +542,10 @@ async function checkStatus() {
 		return { current, askCurrent, released: first?.status === 'failed' && current === null }
 	}, ({ current, askCurrent, released }) => {
 		statusRead = true
-		signingUnconfirmed.value = false
-		mustCheckStatus.value = false
+		if (holdsRaised === holdsRaisedBeforeReading) {
+			signingUnconfirmed.value = false
+			mustCheckStatus.value = false
+		}
 		if (released) {
 			attemptId = ''
 		}
