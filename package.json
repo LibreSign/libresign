@@ -31,8 +31,12 @@
   },
   "lint-staged": {
     "*.php": "php -l",
-    "src/**/*.{js,ts,vue}": "eslint --fix",
-    "src/**/*.{scss,css,vue}": "stylelint --fix"
+    "src/**/*.{js,ts}": "eslint --fix",
+    "src/**/*.{scss,css}": "stylelint --fix",
+    "src/**/*.vue": [
+      "eslint --fix",
+      "stylelint --fix"
+    ]
   },
   "browserslist": [
     "extends @nextcloud/browserslist-config"
