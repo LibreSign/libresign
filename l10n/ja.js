@@ -178,6 +178,7 @@ OC.L10N.register(
     "Message" : "メッセージ",
     "Resource" : "リソース",
     "Dependencies" : "依存関係",
+    "Unavailable" : "利用不可",
     "Configuration" : "設定",
     "Edit rule" : "ルールを編集",
     "Save changes" : "変更を保存",
