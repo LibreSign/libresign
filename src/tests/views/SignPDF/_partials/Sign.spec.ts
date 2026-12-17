@@ -409,6 +409,18 @@ describe('Sign.vue external signing path', () => {
 		expect(external().props('heldBySubmission')).toBe(true)
 	})
 
+	it('stops holding the signer once the external status shows that nothing holds them anymore', async () => {
+		await renderSigner()
+		await signNativelyAndGetRefused(409)
+		external().vm.$emit('submission-lock', true)
+		await flushPromises()
+
+		external().vm.$emit('submission-lock', false)
+		await flushPromises()
+
+		expect(external().props('heldBySubmission')).toBe(false)
+	})
+
 	it('keeps native signing for any other refusal', async () => {
 		await renderSigner()
 
