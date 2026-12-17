@@ -339,14 +339,14 @@ import SignerGeolocationEvidence from './SignerGeolocationEvidence.vue'
 import {
 	getStoredDeviceGeolocation,
 	getStoredIpGeolocation,
-} from '../../helpers/signerStoredGeolocation'
+} from '../../helpers/signerStoredGeolocation.ts'
 import SignerTimestamp from './SignerTimestamp.vue'
 import { isObserverParticipant } from '../../utils/participantRole.ts'
-import type { DeviceReportedLocation as DeviceReportedLocationData } from '../../helpers/signerGeolocation'
-import type { SignerIpGeolocationEvidence } from '../../helpers/signerIpGeolocation'
+import type { DeviceReportedLocation as DeviceReportedLocationData } from '../../helpers/signerGeolocation.ts'
+import type { SignerIpGeolocationEvidence } from '../../helpers/signerIpGeolocation.ts'
 import { getSignerStatusLabel, isSignedSigner } from '../../utils/signerStatusPresentation.ts'
-import type { DocumentModificationState } from '../../services/validationDocument'
-import type { CertificateChainEntry, SignerDetailRecord, VisibleElementRecord } from '../../types'
+import type { DocumentModificationState } from '../../services/validationDocument.ts'
+import type { CertificateChainEntry, SignerDetailRecord, VisibleElementRecord } from '../../types/index.ts'
 
 type ValidationState = {
 	id?: number

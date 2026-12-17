@@ -1252,13 +1252,15 @@ class SignFileService {
 	}
 
 	protected function getEngine(): ISignEngineHandler {
-		if (!$this->engine) {
-			$originalFile = $this->getFileToSign();
-			$this->engine = $this->identifyEngine($originalFile);
-
-			$this->configureEngine();
+		if ($this->engine) {
+			return $this->engine;
 		}
-		return $this->engine;
+		$originalFile = $this->getFileToSign();
+		$engine = $this->identifyEngine($originalFile);
+		$this->engine = $engine;
+
+		$this->configureEngine();
+		return $engine;
 	}
 
 	private function configureEngine(): void {
@@ -1371,8 +1373,6 @@ class SignFileService {
 
 	/**
 	 * @param SignRequestEntity[] $signRequests
-	 * @param IUser $user
-	 * @return SignRequestEntity|null
 	 */
 	private function findSignRequestByIdentifyMethod(array $signRequests, IUser $user): ?SignRequestEntity {
 		foreach ($signRequests as $signRequest) {

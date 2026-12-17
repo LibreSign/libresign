@@ -15,13 +15,13 @@ import { generateOcsUrl } from '@nextcloud/router'
 import {
 	getEnabledIdentifyMethodNames,
 	restrictIdentifyMethodsPolicyToNames,
-} from './settings/identify-methods/model'
-import { realDefinitions } from './settings/realDefinitions'
+} from './settings/identify-methods/model.ts'
+import { realDefinitions } from './settings/realDefinitions.ts'
 import {
 	resolveDeniedRequestSignGroups,
 	resolveRequestSignGroups,
 	serializeRequestSignGroups,
-} from './settings/request-sign-groups/model'
+} from './settings/request-sign-groups/model.ts'
 import {
 	buildSignatureStampDraftValue,
 	clearCompoundPolicyTarget,
@@ -31,17 +31,17 @@ import {
 	REQUEST_SIGN_GROUPS_POLICY_KEY,
 	saveCompoundPolicyValue,
 	COLLECT_METADATA_POLICY_KEY,
-} from './policyWorkbenchCompoundPolicies'
+} from './policyWorkbenchCompoundPolicies.ts'
 import type {
 	CompoundPolicyMemberRecords,
 	PersistedSystemPolicyRecord,
 	PolicyRuleRecord,
 	PolicyScope,
-} from './policyWorkbenchCompoundPolicies'
+} from './policyWorkbenchCompoundPolicies.ts'
 import logger from '../../../logger.js'
-import { usePoliciesStore } from '../../../store/policies'
-import type { EffectivePolicyState, EffectivePolicyValue } from '../../../types/index'
-import { canRenderWorkbenchPolicyForGroupAdmin } from '../../Preferences/personalPreferenceVisibility'
+import { usePoliciesStore } from '../../../store/policies.ts'
+import type { EffectivePolicyState, EffectivePolicyValue } from '../../../types/index.ts'
+import { canRenderWorkbenchPolicyForGroupAdmin } from '../../Preferences/personalPreferenceVisibility.ts'
 
 interface PolicyStickySummary {
 	currentBaseValue: string

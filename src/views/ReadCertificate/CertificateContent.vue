@@ -147,7 +147,7 @@
 import { t } from '@nextcloud/l10n'
 import { computed } from 'vue'
 
-import { selectCustonOption } from '../../helpers/certification'
+import { selectCustonOption } from '../../helpers/certification.ts'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcChip from '@nextcloud/vue/components/NcChip'

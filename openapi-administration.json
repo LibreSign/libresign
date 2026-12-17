@@ -120,7 +120,8 @@
                                     "full-signature-width",
                                     "full-signature-height",
                                     "signature-width",
-                                    "signature-height"
+                                    "signature-height",
+                                    "draw-ink-color"
                                 ],
                                 "properties": {
                                     "is-available": {
@@ -144,6 +145,9 @@
                                     "signature-height": {
                                         "type": "number",
                                         "format": "double"
+                                    },
+                                    "draw-ink-color": {
+                                        "type": "string"
                                     }
                                 }
                             },
@@ -577,9 +581,7 @@
                     },
                     {
                         "type": "object",
-                        "additionalProperties": {
-                            "type": "object"
-                        }
+                        "additionalProperties": true
                     }
                 ]
             },
@@ -6804,8 +6806,12 @@
                                 ],
                                 "properties": {
                                     "value": {
-                                        "$ref": "#/components/schemas/EffectivePolicyValue",
-                                        "description": "Policy value to persist as an explicit system rule, even when it equals the default. Null removes the explicit system rule: the built-in default applies and lower layers may override it."
+                                        "description": "Policy value to persist as an explicit system rule, even when it equals the default. Null removes the explicit system rule: the built-in default applies and lower layers may override it.",
+                                        "allOf": [
+                                            {
+                                                "$ref": "#/components/schemas/EffectivePolicyValue"
+                                            }
+                                        ]
                                     },
                                     "allowChildOverride": {
                                         "type": "boolean",
@@ -6995,9 +7001,12 @@
                                 "type": "object",
                                 "properties": {
                                     "values": {
-                                        "$ref": "#/components/schemas/PolicyValueMap",
-                                        "default": [],
-                                        "description": "Values to persist, keyed by policy identifier, each as an explicit system rule even when it equals the default. Null removes the explicit system rule of that policy: the built-in default applies and lower layers may override it."
+                                        "description": "Values to persist, keyed by policy identifier, each as an explicit system rule even when it equals the default. Null removes the explicit system rule of that policy: the built-in default applies and lower layers may override it.",
+                                        "allOf": [
+                                            {
+                                                "$ref": "#/components/schemas/PolicyValueMap"
+                                            }
+                                        ]
                                     },
                                     "allowChildOverride": {
                                         "type": "object",

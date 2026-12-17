@@ -5,7 +5,7 @@
 
 import { t } from '@nextcloud/l10n'
 
-import type { components } from '../types/openapi/openapi-administration'
+import type { components } from '../types/openapi/openapi-administration.ts'
 
 export type GeoIpConfig = components['schemas']['GeoIpConfig']
 export type GeoIpDatabaseStatus = components['schemas']['GeoIpDatabaseStatus']

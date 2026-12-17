@@ -151,13 +151,13 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
 import CodeEditor from '../../../../../components/CodeEditor.vue'
-import { ensurePdfWorker } from '../../../../../helpers/pdfWorker'
-import type { EffectivePolicyValue } from '../../../../../types/index'
+import { ensurePdfWorker } from '../../../../../helpers/pdfWorker.ts'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 import {
 	normalizeSignatureFooterPolicyConfig,
 	serializeSignatureFooterPolicyConfig,
-} from './model'
-import type { SignatureFooterPolicyConfig } from './model'
+} from './model.ts'
+import type { SignatureFooterPolicyConfig } from './model.ts'
 
 defineOptions({
 	name: 'SignatureFooterRuleEditor',

@@ -161,8 +161,8 @@ import {
 	MODIFICATION_UNMODIFIED,
 	MODIFICATION_VIOLATION,
 	toValidationDocument,
-} from '../services/validationDocument'
-import { ACTION_CODES } from '../helpers/ActionMapping'
+} from '../services/validationDocument.ts'
+import { ACTION_CODES } from '../helpers/ActionMapping.ts'
 import { normalizeRouteRecord } from '../services/routeNormalization.js'
 import logger from '../logger.js'
 import { useFilesStore } from '../store/files.js'
@@ -173,14 +173,14 @@ import type {
 	SignerDetailRecord,
 	ValidatedChildFileRecord,
 	ValidationFileRecord,
-} from '../types/index'
+} from '../types/index.ts'
 import type {
 	LoadedValidationEnvelopeDocumentState,
 	LoadedValidationFileDocumentState,
 	ValidationDocumentState,
 	ValidationModificationInfo,
 	ValidationStatusInfo,
-} from '../services/validationDocument'
+} from '../services/validationDocument.ts'
 
 defineOptions({
 	name: 'Validation',

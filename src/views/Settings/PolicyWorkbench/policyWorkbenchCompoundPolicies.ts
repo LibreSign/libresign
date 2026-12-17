@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { CompoundPolicyWriteValues, EffectivePolicyValue } from '../../../types/index'
-import type { RealPolicyCompoundBehavior } from './settings/realTypes'
+import type { CompoundPolicyWriteValues, EffectivePolicyValue } from '../../../types/index.ts'
+import type { RealPolicyCompoundBehavior } from './settings/realTypes.ts'
 import {
 	normalizeSignatureStampDraftValue,
 	resolveCollectMetadataValue,
-} from './settings/signature-text/model'
+} from './settings/signature-text/model.ts'
 
 export type PolicyScope = 'system' | 'group' | 'user'
 

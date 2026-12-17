@@ -791,6 +791,7 @@ OC.L10N.register(
     "Write QR code on footer with validation URL" : "Do zápatí umístit QR kód s URL pro ověření platnosti",
     "To validate the signature of the documents. Only change this value if you want to replace the default validation URL with a different one." : "Pro ověření podpisu dokumentů. Tuto hodnotu měňte pouze tehdy, pokud chcete nahradit výchozí URL ověřování jinou.",
     "Customize footer template" : "Přizpůsobit šablonu zápatí",
+    "Retry" : "Zkusit znovu",
     "Background" : "Pozadí",
     "Background source" : "Zdroj pozadí",
     "Remove background" : "Odebrat obrázek na pozadí",

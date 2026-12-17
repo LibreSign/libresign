@@ -441,6 +441,7 @@ OC.L10N.register(
     "Add visible footer with signature details" : "Додайте видимий нижній колонтитул з деталями підпису",
     "Write QR code on footer with validation URL" : "Напишіть QR-код у нижньому колонтитулі з URL-адресою перевірки",
     "To validate the signature of the documents. Only change this value if you want to replace the default validation URL with a different one." : "Для перевірки підпису документів. Змінюйте це значення тільки в тому випадку, якщо ви хочете замінити URL-адресу перевірки за замовчуванням на іншу.",
+    "Retry" : "Спробувати ще раз",
     "Background" : "Тло",
     "Remove background" : "Вилучити тло",
     "Zoom" : "Масштаб",

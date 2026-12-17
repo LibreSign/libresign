@@ -130,7 +130,7 @@ import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcChip from '@nextcloud/vue/components/NcChip'
 import NcPopover from '@nextcloud/vue/components/NcPopover'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-import type { IdentifyMethodRecord, SignerDetailRecord } from '../../types/index'
+import type { IdentifyMethodRecord, SignerDetailRecord } from '../../types/index.ts'
 defineOptions({
 	name: 'SigningOrderDiagram',
 })

@@ -38,7 +38,7 @@ import { t } from '@nextcloud/l10n'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
 
 import MarkdownEditor from '../../../../../components/MarkdownEditor.vue'
-import { normalizeLegalInformation } from './model'
+import { normalizeLegalInformation } from './model.ts'
 
 type LegalInformationValue = string | number | boolean | object | null
 

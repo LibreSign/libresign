@@ -591,6 +591,7 @@ OC.L10N.register(
     "Write QR code on footer with validation URL" : "دەلىللەش ئادرېسى بىلەن ئاستىغا QR كودى يېزىڭ",
     "To validate the signature of the documents. Only change this value if you want to replace the default validation URL with a different one." : "ھۆججەتلەرنىڭ ئىمزاسىنى جەزملەشتۈرۈش ئۈچۈن. بۇ قىممەتنى پەقەت ئۆزلۈكىدىن جەزملەشتۈرۈش URL نى باشقا بىرسى بىلەن ئالماشتۇرماقچى بولسىڭىزلا ئۆزگەرتىڭ.",
     "Customize footer template" : "ئاستى قەۋەت قېلىپىنى خاسلاشتۇرۇڭ",
+    "Retry" : "قايتا سىناڭ",
     "Background" : "تەگلىك",
     "Remove background" : "ئارقا كۆرۈنۈشنى ئۆچۈر",
     "Zoom" : "چوڭايتىش",

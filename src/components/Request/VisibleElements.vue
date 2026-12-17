@@ -125,8 +125,8 @@ import {
 	getFileUrl,
 	getVisibleElementsFromDocument,
 	idsMatch,
-} from '../../services/visibleElementsService'
-import type { DocumentLike, FileLike, SignerLike } from '../../services/visibleElementsService'
+} from '../../services/visibleElementsService.ts'
+import type { DocumentLike, FileLike, SignerLike } from '../../services/visibleElementsService.ts'
 import type {
 	IdentifyMethodRecord,
 	LibresignCapabilities,
@@ -134,7 +134,7 @@ import type {
 	SignerSummaryRecord,
 	ValidationMetadataRecord,
 	VisibleElementRecord,
-} from '../../types/index'
+} from '../../types/index.ts'
 
 type FilesStoreContract = ReturnType<typeof useFilesStore>
 type EditableRequestFile = ReturnType<FilesStoreContract['getEditableFile']>

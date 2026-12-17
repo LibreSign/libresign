@@ -321,7 +321,7 @@ import NcPasswordField from '@nextcloud/vue/components/NcPasswordField'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
 
 import ModalVerificationCode from './ModalVerificationCode.vue'
-import { NON_RETRIABLE_SIGN_ERROR_CODE, shouldCloseCurrentModalOnSignError } from './signErrorUtils'
+import { NON_RETRIABLE_SIGN_ERROR_CODE, shouldCloseCurrentModalOnSignError } from './signErrorUtils.ts'
 import Draw from '../../../components/Draw/Draw.vue'
 import Documents from '../../../views/Account/partials/Documents.vue'
 import Signatures from '../../../views/Account/partials/Signatures.vue'
@@ -335,44 +335,44 @@ import { useSignatureElementsStore } from '../../../store/signatureElements.js'
 import { useSignMethodsStore } from '../../../store/signMethods.js'
 import { useIdentificationDocumentStore } from '../../../store/identificationDocument.js'
 import { getSigningRouteUuid } from '../../../utils/signRequestUuid.ts'
-import type { operations } from '../../../types/openapi/openapi'
+import type { operations } from '../../../types/openapi/openapi.ts'
 import type {
 	LibresignCapabilities,
 	SessionElementRecord,
 	SignatureMethodsRecord,
 	UserElementRecord,
 	VisibleElementRecord,
-} from '../../../types/index'
-import { SigningRequirementValidator } from '../../../services/SigningRequirementValidator'
-import { SignFlowHandler } from '../../../services/SignFlowHandler'
+} from '../../../types/index.ts'
+import { SigningRequirementValidator } from '../../../services/SigningRequirementValidator.ts'
+import { SignFlowHandler } from '../../../services/SignFlowHandler.ts'
 import {
 	buildSubmitSignaturePayload,
 	createBaseSubmitSignaturePayload,
 	getEnvelopeSubmitRequests,
 	resolveSignSubmissionOutcome,
-} from '../../../services/signSubmit'
+} from '../../../services/signSubmit.ts'
 import {
 	normalizeDocumentForVisibleElements,
-} from '../../../services/signingDocumentAdapter'
+} from '../../../services/signingDocumentAdapter.ts'
 import { FILE_STATUS } from '../../../constants.js'
-import { withCollectedDeviceGeolocation } from '../../../helpers/signGeolocationPayload'
+import { withCollectedDeviceGeolocation } from '../../../helpers/signGeolocationPayload.ts'
 import {
 	collectDeviceGeolocation,
 	isGeolocationRequired,
 	resolveFrozenGeolocationRequirement,
-} from '../../../helpers/signerGeolocation'
-import type { CollectedGeolocation, GeolocationCollectionFailureReason } from '../../../helpers/signerGeolocation'
+} from '../../../helpers/signerGeolocation.ts'
+import type { CollectedGeolocation, GeolocationCollectionFailureReason } from '../../../helpers/signerGeolocation.ts'
 import {
 	getCurrentUserSignRequestIds,
 	hasVisibleElementsForCurrentUser,
 	getVisibleElementsFromDocument,
-} from '../../../services/visibleElementsService'
+} from '../../../services/visibleElementsService.ts'
 import type {
 	SignResult,
 	SignSubmissionAttempt,
 	SignatureMethodConfig,
 	SubmitSignaturePayload,
-} from '../../../services/signSubmit'
+} from '../../../services/signSubmit.ts'
 
 type OpenApiAccountMe = operations['account-me']['responses'][200]['content']['application/json']['ocs']['data']
 type LibreSignAccountMe = Omit<OpenApiAccountMe, 'settings'> & {

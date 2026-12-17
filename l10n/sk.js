@@ -1292,6 +1292,13 @@ OC.L10N.register(
     "Rejection comment" : "Komentár k odmietnutiu",
     "Who can see the rejection" : "Kto môže vidieť odmietnutie",
     "Who can read the comment" : "Kto môže čítať komentár",
+    "Default ink color for drawn signatures" : "Predvolená farba ťahu pri kreslení podpisov",
+    "Applies to the drawing pad for the entire instance. Signers can still choose another color while drawing." : "Vzťahuje sa na plochu na kreslenie v celej inštancii. Podpisujúci si môžu pri kreslení zvoliť inú farbu.",
+    "Save ink color" : "Uložiť farbu ťahu",
+    "Reset ink color" : "Obnoviť farbu ťahu",
+    "Could not save the default ink color." : "Predvolenú farbu ťahu sa nepodarilo uložiť.",
+    "Could not load the default ink color." : "Predvolenú farbu ťahu sa nepodarilo načítať.",
+    "Retry" : "Skúsiť znova",
     "Background" : "Pozadie",
     "Background source" : "Zdroj pozadia",
     "Upload background image" : "Nahrať obrázok pozadia",
@@ -1608,7 +1615,7 @@ OC.L10N.register(
     "Hash algorithm used for signature." : "Hashovací algoritmus použitý pre podpis.",
     "Signature rejection" : "Odmietnutie podpisu",
     "Let signers reject a signing request and choose what happens next, whether they must explain why, and who is told." : "Umožnite signatárom odmietnuť žiadosť o podpis a zvoľte, čo sa stane potom, či musia uviesť dôvod a kto bude informovaný.",
-    "Signature stamp text" : "Text podpisovej pečiatky",
+    "Signature appearance" : "Vzhľad podpisu",
     "Configure signature stamp template, dimensions, render mode, and background." : "Nakonfigurujte šablónu podpisovej pečiatky, rozmery, režim vykresľovania a pozadie.",
     "Signature + description" : "Podpis + opis",
     "Signer name + description" : "Meno podpisujúceho + popis",
@@ -1776,6 +1783,7 @@ OC.L10N.register(
     "Maximum validity (seconds)" : "Maximálna platnosť (sekundy)",
     "Leave empty to disable expiration." : "Ak chcete deaktivovať vypršanie platnosti, nechajte prázdne.",
     "Renewal interval (seconds)" : "Interval obnovy (sekundy)",
-    "Leave empty to disable renewal." : "Ak chcete obnovenie deaktivovať, nechajte prázdne."
+    "Leave empty to disable renewal." : "Ak chcete obnovenie deaktivovať, nechajte prázdne.",
+    "Signature stamp text" : "Text podpisovej pečiatky"
 },
 "nplurals=4; plural=(n % 1 == 0 && n == 1 ? 0 : n % 1 == 0 && n >= 2 && n <= 4 ? 1 : n % 1 != 0 ? 2: 3);");

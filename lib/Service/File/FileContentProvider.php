@@ -123,7 +123,6 @@ class FileContentProvider {
 	/**
 	 * Get file content from a LibreSign File entity
 	 *
-	 * @param \OCA\Libresign\Db\File $file
 	 * @throws LibresignException
 	 */
 	public function getContentFromLibresignFile(\OCA\Libresign\Db\File $file): string {

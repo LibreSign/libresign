@@ -110,7 +110,7 @@ import { resolveSignerGeolocationMode } from '../../views/Settings/PolicyWorkben
 import { getSignRequestStatusText } from '../../utils/getSignRequestStatusText.ts'
 import { isObserverParticipant, PARTICIPANT_ROLE } from '../../utils/participantRole.ts'
 import type { ParticipantRole } from '../../utils/participantRole.ts'
-import type { IdentifyAccountRecord } from '../../types'
+import type { IdentifyAccountRecord } from '../../types/index.ts'
 
 defineOptions({
 	name: 'IdentifySigner',

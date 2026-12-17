@@ -91,9 +91,9 @@ import {
 	findPdfObjectLocation,
 	getPdfEditorSignerLabel,
 	resolvePdfEditorSignerChange,
-} from './pdfEditorModel'
-import { ensurePdfWorker } from '../../helpers/pdfWorker'
-import type { SignerDetailRecord, SignerSummaryRecord, VisibleElementRecord } from '../../types/index'
+} from './pdfEditorModel.ts'
+import { ensurePdfWorker } from '../../helpers/pdfWorker.ts'
+import type { SignerDetailRecord, SignerSummaryRecord, VisibleElementRecord } from '../../types/index.ts'
 
 type PdfInput = string | Blob | ArrayBuffer | ArrayBufferView | Record<string, unknown>
 type PdfEditorMeasurement = Record<number, { width: number, height: number }>

@@ -73,7 +73,7 @@
 import { t } from '@nextcloud/l10n'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import { computed } from 'vue'
-import type { components } from '../types/openapi/openapi'
+import type { components } from '../types/openapi/openapi.ts'
 
 import { FILE_STATUS } from '../constants.js'
 import { getStatusIcon } from '../utils/fileStatus.js'

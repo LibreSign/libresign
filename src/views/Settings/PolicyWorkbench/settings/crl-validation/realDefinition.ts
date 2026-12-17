@@ -7,8 +7,8 @@ import { t } from '@nextcloud/l10n'
 
 import CrlValidationRuleEditor from './CrlValidationRuleEditor.vue'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
 
 /**
  * Normalize the CRL validation policy value to a boolean when possible.

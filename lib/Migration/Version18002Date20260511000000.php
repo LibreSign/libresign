@@ -24,11 +24,6 @@ class Version18002Date20260511000000 extends SimpleMigrationStep {
 	) {
 	}
 
-	/**
-	 * @param IOutput $output
-	 * @param Closure $schemaClosure
-	 * @param array $options
-	 */
 	#[\Override]
 	public function postSchemaChange(IOutput $output, Closure $schemaClosure, array $options): void {
 		$this->ensureArrayConfig('groups_request_sign', ['admin']);

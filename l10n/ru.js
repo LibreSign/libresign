@@ -1292,6 +1292,13 @@ OC.L10N.register(
     "Rejection comment" : "Комментарий к отклонению",
     "Who can see the rejection" : "Кто видит отклонение",
     "Who can read the comment" : "Кто может читать комментарий",
+    "Default ink color for drawn signatures" : "Цвет чернил по умолчанию для нарисованных подписей",
+    "Applies to the drawing pad for the entire instance. Signers can still choose another color while drawing." : "Применяется к панели рисования на всём сервере. Подписанты по-прежнему могут выбрать другой цвет во время рисования.",
+    "Save ink color" : "Сохранить цвет чернил",
+    "Reset ink color" : "Сбросить цвет чернил",
+    "Could not save the default ink color." : "Не удалось сохранить цвет чернил по умолчанию.",
+    "Could not load the default ink color." : "Не удалось загрузить цвет чернил по умолчанию.",
+    "Retry" : "Повторить",
     "Background" : "Фон",
     "Background source" : "Источник фона",
     "Upload background image" : "Загрузить фоновое изображение",
@@ -1608,7 +1615,7 @@ OC.L10N.register(
     "Hash algorithm used for signature." : "Алгоритм хеширования, используемый для подписи.",
     "Signature rejection" : "Отклонение подписи",
     "Let signers reject a signing request and choose what happens next, whether they must explain why, and who is told." : "Подписанты смогут отклонять запрос на подпись. Здесь же выбирается, что происходит дальше, нужно ли объяснять причину и кого уведомлять.",
-    "Signature stamp text" : "Текст штампа подписи",
+    "Signature appearance" : "Внешний вид подписи",
     "Configure signature stamp template, dimensions, render mode, and background." : "Настройка шаблона штампа подписи, размеров, режима отрисовки и фона.",
     "Signature + description" : "Подпись + описание",
     "Signer name + description" : "Имя подписанта + описание",
@@ -1776,6 +1783,7 @@ OC.L10N.register(
     "Maximum validity (seconds)" : "Максимальный срок действия (в секундах)",
     "Leave empty to disable expiration." : "Оставьте поле пустым, чтобы отключить истечение срока действия.",
     "Renewal interval (seconds)" : "Интервал продления (в секундах)",
-    "Leave empty to disable renewal." : "Оставьте поле пустым, чтобы отключить продление."
+    "Leave empty to disable renewal." : "Оставьте поле пустым, чтобы отключить продление.",
+    "Signature stamp text" : "Текст штампа подписи"
 },
 "nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || (n%100>=11 && n%100<=14)? 2 : 3);");

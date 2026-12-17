@@ -411,6 +411,7 @@ OC.L10N.register(
     "Validation URL" : "Validoinnin URL",
     "Add visible footer with signature details" : "Lisää näkyvä alatunniste allekirjoitustietojen kera",
     "Customize footer template" : "Mukauta alatunnisteen mallipohjaa",
+    "Retry" : "Yritä uudelleen",
     "Remove background" : "Poista taustakuva",
     "Zoom" : "Suurennus",
     "Custom" : "Omavalintainen",

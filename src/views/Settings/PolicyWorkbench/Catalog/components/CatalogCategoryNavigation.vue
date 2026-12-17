@@ -33,8 +33,8 @@ import { t } from '@nextcloud/l10n'
 import NcChip from '@nextcloud/vue/components/NcChip'
 import type { VNodeRef } from 'vue'
 
-import type { CatalogCategorySection } from '../composables/useCatalogPresentation'
-import type { RealPolicySettingCategory } from '../../settings/realTypes'
+import type { CatalogCategorySection } from '../composables/useCatalogPresentation.ts'
+import type { RealPolicySettingCategory } from '../../settings/realTypes.ts'
 
 defineOptions({
 	name: 'CatalogCategoryNavigation',

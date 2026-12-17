@@ -133,8 +133,8 @@ import type { VNodeRef } from 'vue'
 import type {
 	CatalogCategorySection as CatalogCategorySectionModel,
 	CatalogLayout,
-} from '../composables/useCatalogPresentation'
-import type { RealPolicySettingCategory } from '../../settings/realTypes'
+} from '../composables/useCatalogPresentation.ts'
+import type { RealPolicySettingCategory } from '../../settings/realTypes.ts'
 
 defineOptions({
 	name: 'CatalogCategorySection',

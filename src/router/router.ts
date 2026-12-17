@@ -10,9 +10,9 @@ import { getCurrentUser } from '@nextcloud/auth'
 import { loadState } from '@nextcloud/initial-state'
 import { getRootUrl, generateUrl } from '@nextcloud/router'
 
-import { initialActionCode } from '../helpers/ActionMapping'
-import { isExternal } from '../helpers/isExternal'
-import { selectAction } from '../helpers/SelectAction'
+import { initialActionCode } from '../helpers/ActionMapping.ts'
+import { isExternal } from '../helpers/isExternal.ts'
+import { selectAction } from '../helpers/SelectAction.ts'
 
 /**
  * Generate Vue Router base url
@@ -232,28 +232,31 @@ const router: Router = createRouter({
 	routes,
 })
 
-router.beforeEach((to, from, next) => {
-	const actionElement = document.querySelector('#initial-state-libresign-action')
+let initialActionApplied = false
+
+router.beforeEach((to, from) => {
 	let action
-	if (actionElement) {
-		const actionValue = loadState('libresign', 'action', 0)
-		initialActionCode.value = actionValue
-		action = selectAction(actionValue, to, from)
-		document.querySelector('#initial-state-libresign-action')?.remove()
+	if (!initialActionApplied) {
+		initialActionApplied = true
+		const actionValue = loadState<number | null>('libresign', 'action', null)
+		if (actionValue !== null) {
+			initialActionCode.value = actionValue
+			action = selectAction(actionValue, to, from)
+		}
 	}
 	if (Object.hasOwn(to, 'name') && typeof to.name === 'string' && !to.name.endsWith('External') && isExternal(to, from)) {
-		next({
+		return {
 			name: to.name + 'External',
 			params: to.params as Record<string, string>,
-		})
-	} else if (action) {
-		next({
+		}
+	}
+	if (action) {
+		return {
 			name: action,
 			params: to.params as Record<string, string>,
-		})
-	} else {
-		next()
+		}
 	}
+	return true
 })
 
 export default router

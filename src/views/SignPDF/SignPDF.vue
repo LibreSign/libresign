@@ -63,18 +63,18 @@ import {
 	getVisibleElementsFromDocument,
 	idsMatch,
 	isCurrentUserSigner,
-} from '../../services/visibleElementsService'
+} from '../../services/visibleElementsService.ts'
 import {
 	normalizeDocumentForVisibleElements,
 	normalizeFileForVisibleElements,
 	normalizeVisibleElementRecord,
-} from '../../services/signingDocumentAdapter'
+} from '../../services/signingDocumentAdapter.ts'
 import { useFilesStore } from '../../store/files.js'
 import { useSidebarStore } from '../../store/sidebar.js'
 import { useSignStore } from '../../store/sign.js'
 import { mergeSignDocumentForRoute } from '../../utils/signRequestUuid.ts'
-import type { operations } from '../../types/openapi/openapi'
-import type { SignerDetailRecord, SignerSummaryRecord, VisibleElementRecord } from '../../types/index'
+import type { operations } from '../../types/openapi/openapi.ts'
+import type { SignerDetailRecord, SignerSummaryRecord, VisibleElementRecord } from '../../types/index.ts'
 
 type ServiceVisibleElement = VisibleElementRecord
 

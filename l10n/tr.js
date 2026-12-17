@@ -1259,6 +1259,7 @@ OC.L10N.register(
     "Rejection comment" : "Reddedilme açıklaması",
     "Who can see the rejection" : "Reddedilmeyi görebilecekler",
     "Who can read the comment" : "Açıklamayı okuyabilecekler",
+    "Retry" : "Yeniden dene",
     "Background" : "Arka plan",
     "Background source" : "Arka plan kaynağı",
     "Upload background image" : "Arka plan görseli yükle",
@@ -1575,7 +1576,6 @@ OC.L10N.register(
     "Hash algorithm used for signature." : "İmza için kullanılan karma algoritması.",
     "Signature rejection" : "İmza reddetme",
     "Let signers reject a signing request and choose what happens next, whether they must explain why, and who is told." : "İmzalayanların bir imzalama isteğini reddetmesine ve bundan sonra ne olacağını, nedenini açıklamaları gerekip gerekmediğini ve kime söyleneceğini seçmesine izin verin.",
-    "Signature stamp text" : "İmza damgası yazısı",
     "Configure signature stamp template, dimensions, render mode, and background." : "İmza damgası kalıbı, boyutları, oluşturma kipi ve arka plan yapılandırması.",
     "Signature + description" : "İmza + açıklama",
     "Signer name + description" : "İmzalayan adı + açıklama",
@@ -1741,6 +1741,7 @@ OC.L10N.register(
     "Maximum validity (seconds)" : "En uzun geçerlilik (saniye)",
     "Leave empty to disable expiration." : "Geçerlilik süresinin kullanılmaması için boş bırakın.",
     "Renewal interval (seconds)" : "Yenileme sıklığı (saniye)",
-    "Leave empty to disable renewal." : "Yenilemenin kullanılması için boş bırakın."
+    "Leave empty to disable renewal." : "Yenilemenin kullanılması için boş bırakın.",
+    "Signature stamp text" : "İmza damgası yazısı"
 },
 "nplurals=2; plural=(n > 1);");
