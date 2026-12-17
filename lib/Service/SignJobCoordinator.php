@@ -13,7 +13,10 @@ use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest as SignRequestEntity;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Exception\LibresignException;
+use OCA\Libresign\Service\File\SigningWorkflowStatusResolver;
 use OCA\Libresign\Service\IdDoc\IdDocApprovalGuard;
+use OCA\Libresign\Service\Signing\External\NativeSigningHold;
 use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCA\Libresign\Service\SignRequest\ProgressService;
 use OCP\IUser;
@@ -34,6 +37,8 @@ class SignJobCoordinator {
 		private LoggerInterface $logger,
 		private FileService $fileService,
 		private IdDocApprovalGuard $idDocApprovalGuard,
+		private NativeSigningHold $nativeSigningHold,
+		private SigningWorkflowStatusResolver $statusResolver,
 	) {
 	}
 
@@ -50,6 +55,7 @@ class SignJobCoordinator {
 			[$file, $signRequest] = $this->loadEntities($fileId, $signRequestId);
 			$this->progressService->clearSignRequestError($signRequest->getUuid());
 			$this->hydrateSignService($argument, $file, $signRequest);
+			$this->assertNotHeldByExternalSigning($file, $signRequest);
 
 			$signingStarted = true;
 			$this->signFileService->sign(true);
@@ -86,6 +92,7 @@ class SignJobCoordinator {
 			[$file, $signRequest] = $this->loadEntities($fileId, $signRequestId);
 			$this->progressService->clearSignRequestError($signRequest->getUuid());
 			$this->hydrateSignService($argument, $file, $signRequest);
+			$this->assertNotHeldByExternalSigning($file, $signRequest);
 
 			if (!$this->idDocApprovalGuard->isIdentificationDocument($file)) {
 				$this->markInProgress($file);
@@ -191,6 +198,25 @@ class SignJobCoordinator {
 			->setCurrentUser($user)
 			->storeUserMetadata($argument['metadata'] ?? [])
 			->setVisibleElements($argument['visibleElements'] ?? []);
+	}
+
+	private function assertNotHeldByExternalSigning(FileEntity $file, SignRequestEntity $signRequest): void {
+		try {
+			$this->nativeSigningHold->assertNativeSigningAllowed($signRequest);
+		} catch (LibresignException $refusal) {
+			$this->restoreQueuedStatus($file);
+			throw $refusal;
+		}
+	}
+
+	private function restoreQueuedStatus(FileEntity $file): void {
+		if ($file->getStatus() !== FileStatus::SIGNING_IN_PROGRESS->value
+			|| $this->idDocApprovalGuard->isIdentificationDocument($file)) {
+			return;
+		}
+		$signers = $this->signRequestMapper->getByFileId($file->getId());
+		$file->setStatusEnum($this->statusResolver->resolve($file, $signers) ?? FileStatus::ABLE_TO_SIGN);
+		$this->fileService->update($file);
 	}
 
 	private function markInProgress(FileEntity $file): void {
