@@ -27,13 +27,13 @@ final class SyntheticRemoteSigningProviders implements RemoteSigningProviders {
 	}
 
 	#[\Override]
-	public function supports(string $driverId): bool {
-		return $driverId === CscDriver::ID;
+	public function supports(ExternalIntegrationRecord $integration): bool {
+		return $integration->driverId === CscDriver::ID;
 	}
 
 	#[\Override]
 	public function forIntegration(ExternalIntegrationRecord $integration): RemoteSigningProvider {
-		if (!$this->supports($integration->driverId)) {
+		if (!$this->supports($integration)) {
 			throw new \DomainException('Unsupported synthetic driver');
 		}
 		$this->integrationsUsed[] = $integration->id;

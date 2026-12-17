@@ -54,12 +54,8 @@ final class Workflow {
 			return ['integrations' => [], 'credentials' => []];
 		}
 		if ($integrationId === '') {
-			$integrations = $this->selection->listIntegrations($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 			return [
-				'integrations' => array_values(array_filter(
-					$integrations,
-					fn (array $integration): bool => $this->providers->supports($integration['driverId']),
-				)),
+				'integrations' => $this->selection->listIntegrations($signRequestUuid, $signatureMethod, $identifyValue, $signingToken),
 				'credentials' => [],
 			];
 		}

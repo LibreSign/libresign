@@ -15,6 +15,7 @@ use OCA\Libresign\Service\Signing\ExternalIntegrationAvailability;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
 use OCA\Libresign\Service\Signing\Provider\ExternalSigningDriverCatalog;
+use OCA\Libresign\Service\Signing\Provider\RemoteSigningProviders;
 
 final class IntegrationAccess {
 	private const PAGE_SIZE = 100;
@@ -24,6 +25,7 @@ final class IntegrationAccess {
 		private ExternalIntegrationAvailability $availability,
 		private ExternalSigningDriverCatalog $drivers,
 		private PolicyService $policies,
+		private RemoteSigningProviders $providers,
 	) {
 	}
 
@@ -74,7 +76,8 @@ final class IntegrationAccess {
 
 	/** @param list<string> $availableDriverIds */
 	private function canStartSigning(ExternalIntegrationRecord $integration, array $availableDriverIds): bool {
-		return $this->availability->canStartSigning($integration, in_array($integration->driverId, $availableDriverIds, true));
+		return $this->availability->canStartSigning($integration, in_array($integration->driverId, $availableDriverIds, true))
+			&& $this->providers->supports($integration);
 	}
 
 	/** @return list<string> */

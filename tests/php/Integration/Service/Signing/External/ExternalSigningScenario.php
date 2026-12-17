@@ -11,10 +11,16 @@ namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
+use OCA\Libresign\Service\Signing\External\Authorization;
+use OCA\Libresign\Service\Signing\External\CredentialEligibility;
+use OCA\Libresign\Service\Signing\External\CredentialSelection;
+use OCA\Libresign\Service\Signing\External\IntegrationAccess;
 use OCA\Libresign\Service\Signing\External\Workflow;
+use OCA\Libresign\Service\Signing\ExternalIntegrationAvailability;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
 use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscDriver;
+use OCA\Libresign\Service\Signing\Provider\ExternalSigningDriverCatalog;
 use OCA\Libresign\Service\Signing\Provider\RemoteSigningProviders;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
@@ -58,7 +64,24 @@ trait ExternalSigningScenario {
 			new SyntheticCredentialDiscovery([new RemoteCertificate('signing-credential', new SigningCertificateDto($this->signerPem))]),
 			new SyntheticRemoteSigner($this->signerKey),
 		);
-		$this->overwriteService(RemoteSigningProviders::class, $this->providers);
+		$this->useProviders($this->providers);
+	}
+
+	private function useProviders(RemoteSigningProviders $providers): void {
+		foreach ([CredentialSelection::class, IntegrationAccess::class, RemoteSigningProviders::class] as $replaced) {
+			$this->restoreService($replaced);
+		}
+		$access = new IntegrationAccess(
+			Server::get(ExternalIntegrationStore::class),
+			Server::get(ExternalIntegrationAvailability::class),
+			Server::get(ExternalSigningDriverCatalog::class),
+			Server::get(PolicyService::class),
+			$providers,
+		);
+		$this->overwriteService(IntegrationAccess::class, $access);
+		$this->overwriteService(CredentialSelection::class,
+			new CredentialSelection(Server::get(Authorization::class), $access, Server::get(CredentialEligibility::class)));
+		$this->overwriteService(RemoteSigningProviders::class, $providers);
 	}
 
 	private function tearDownScenario(): void {

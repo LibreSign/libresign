@@ -74,6 +74,7 @@ final class CredentialSelectionTest extends AppDataTestCase {
 				new ExternalIntegrationAvailability($experimentalFeatures),
 				new ExternalSigningDriverCatalog($experimentalFeatures, Server::get(CscDriver::class)),
 				$this->policies,
+				new SelectiveRemoteSigningProviders(),
 			),
 			new CredentialEligibility(Server::get(ITimeFactory::class)),
 		);

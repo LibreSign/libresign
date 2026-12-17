@@ -11,7 +11,7 @@ namespace OCA\Libresign\Service\Signing\Provider;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 
 interface RemoteSigningProviders {
-	public function supports(string $driverId): bool;
+	public function supports(ExternalIntegrationRecord $integration): bool;
 
 	public function forIntegration(ExternalIntegrationRecord $integration): RemoteSigningProvider;
 }

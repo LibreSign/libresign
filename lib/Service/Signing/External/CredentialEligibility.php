@@ -21,6 +21,8 @@ final class CredentialEligibility {
 		'Any Extended Key Usage',
 	];
 
+	private const MINIMUM_RSA_BITS = 2048;
+
 	private const KEY_TYPES = [
 		OPENSSL_KEYTYPE_RSA => 'rsa',
 		OPENSSL_KEYTYPE_EC => 'ec',
@@ -89,6 +91,9 @@ final class CredentialEligibility {
 		$keyType = is_array($details) ? (self::KEY_TYPES[$details['type']] ?? null) : null;
 		if ($keyType === null) {
 			throw new \DomainException('Remote signing certificate key type is not supported');
+		}
+		if ($keyType === 'rsa' && ($details['bits'] ?? 0) < self::MINIMUM_RSA_BITS) {
+			throw new \DomainException('Remote signing certificate RSA key is shorter than 2048 bits');
 		}
 		return $keyType;
 	}
