@@ -171,7 +171,7 @@
 				:active="externalSigningActive"
 				:held-by-submission="externalSigningHeld"
 				@offered="externalSigningOffered = $event"
-				@submission-lock="externalSubmissionLocked = $event"
+				@submission-lock="onExternalSubmissionLock"
 				@signed="onExternalSigned"
 				@code-required="externalCodeDialogOpen = true"
 				@code-rejected="onExternalSigningCodeRejected" />
@@ -833,6 +833,13 @@ function onExternalSigningCodeRejected() {
 	externalSigningCode.value = ''
 	if (externalSigningIdentity.value?.method === 'emailToken') {
 		signMethodsStore.setEmailToken('')
+	}
+}
+
+function onExternalSubmissionLock(locked: boolean) {
+	externalSubmissionLocked.value = locked
+	if (!locked) {
+		nativeSigningRefusedForExternalSigning.value = false
 	}
 }
 
