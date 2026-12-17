@@ -19,6 +19,7 @@ use OCA\Libresign\Service\AsyncSigningService;
 use OCA\Libresign\Service\EmailSignerElementsService;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionService;
 use OCA\Libresign\Service\SignFileService;
+use OCA\Libresign\Service\Signing\External\NativeSigningHold;
 use OCA\Libresign\Service\Signing\SigningPreparationService;
 use OCA\Libresign\Service\Validation\SigningRequestValidator;
 use OCA\Libresign\Service\Worker\WorkerConfiguration;
@@ -44,6 +45,8 @@ final class SignFileControllerTest extends TestCase {
 	private SigningPreparationService&MockObject $signingPreparationService;
 	private WorkerConfiguration&MockObject $workerConfiguration;
 	private AsyncSigningService&MockObject $asyncSigningService;
+	private NativeSigningHold&MockObject $nativeSigningHold;
+	private SigningErrorHandler $errorHandler;
 
 	protected function setUp(): void {
 		$this->request = $this->createMock(IRequest::class);
@@ -59,6 +62,8 @@ final class SignFileControllerTest extends TestCase {
 		$this->signingPreparationService->method('prepare')->willReturn(['userIdentifier' => 'test-uid', 'metadata' => []]);
 		$this->workerConfiguration = $this->createMock(WorkerConfiguration::class);
 		$this->asyncSigningService = $this->createMock(AsyncSigningService::class);
+		$this->nativeSigningHold = $this->createMock(NativeSigningHold::class);
+		$this->errorHandler = $this->createMock(SigningErrorHandler::class);
 	}
 
 	public function testSignerCodeRequestAllowsOmittedOptionalMethods(): void {
@@ -88,10 +93,11 @@ final class SignFileControllerTest extends TestCase {
 			$this->signingPreparationService,
 			$this->workerConfiguration,
 			$this->asyncSigningService,
-			$this->createMock(SigningErrorHandler::class),
+			$this->errorHandler,
 			$this->createMock(SignatureRejectionService::class),
 			$this->emailSignerElementsService,
 			$this->logger,
+			$this->nativeSigningHold,
 		);
 	}
 
@@ -267,6 +273,44 @@ final class SignFileControllerTest extends TestCase {
 		$this->signFileService->method('setVisibleElements')->willReturnSelf();
 		$this->signFileService->method('storeUserMetadata')->willReturnSelf();
 		return $signRequest;
+	}
+
+	public static function nativeSigningModes(): array {
+		return [
+			'synchronous' => [false],
+			'asynchronous' => [true],
+		];
+	}
+
+	#[DataProvider('nativeSigningModes')]
+	public function testSignerHeldByExternalSigningIsRefusedBeforeSigningOrQueueing(bool $async): void {
+		$signRequest = $this->prepareSigning();
+		$this->workerConfiguration->method('isAsyncSigningEnabled')->willReturn(true);
+		$this->errorHandler = new SigningErrorHandler($this->l10n, $this->request, $this->logger);
+		$this->nativeSigningHold->expects($this->once())->method('assertNativeSigningAllowed')->with($signRequest)
+			->willThrowException(new LibresignException('An external signature of this document is still pending.', NativeSigningHold::HELD_BY_EXTERNAL_SIGNING));
+		$this->signFileService->expects($this->never())->method('sign');
+		$this->asyncSigningService->expects($this->never())->method('enqueueSigningJob');
+
+		$response = $this->getController()->signBySignerUuid('signer-uuid', 'emailToken', token: '123456', async: $async);
+
+		$this->assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
+		$this->assertSame(
+			[['message' => 'An external signature of this document is still pending.', 'code' => NativeSigningHold::HELD_BY_EXTERNAL_SIGNING]],
+			$response->getData()['errors'],
+		);
+	}
+
+	public function testAWrongCodeIsRefusedWithoutTellingWhetherAnExternalSignatureIsPending(): void {
+		$this->prepareSigning();
+		$this->errorHandler = new SigningErrorHandler($this->l10n, $this->request, $this->logger);
+		$this->signingPreparationService = $this->createMock(SigningPreparationService::class);
+		$this->signingPreparationService->method('prepare')->willThrowException(new LibresignException('Invalid code.'));
+		$this->nativeSigningHold->expects($this->never())->method('assertNativeSigningAllowed');
+
+		$response = $this->getController()->signBySignerUuid('signer-uuid', 'emailToken', token: 'wrong');
+
+		$this->assertSame([['message' => 'Invalid code.', 'code' => 0]], $response->getData()['errors']);
 	}
 
 	public function testSigningWithoutConsentDoesNotSaveEmailSignature(): void {

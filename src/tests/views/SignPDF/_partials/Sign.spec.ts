@@ -368,6 +368,96 @@ describe('Sign.vue external signing path', () => {
 		expect(nativeSignButton()).toBeDefined()
 	})
 
+	async function signNativelyAndGetRefused(code: number) {
+		const signStore = useSignStore()
+		signStore.submitSignature = vi.fn().mockRejectedValue({
+			type: 'signError',
+			errors: [{ message: 'An external signature of this document is still pending.', code }],
+		}) as typeof signStore.submitSignature
+		signStore.queueAction('sign')
+		await flushPromises()
+		const element = document.body.querySelector<HTMLElement>('[role="dialog"]')
+		await new DOMWrapper(element as HTMLElement).find('.dialog__actions .button-vue--primary').trigger('click')
+		await flushPromises()
+		expect(signStore.submitSignature).toHaveBeenCalledOnce()
+	}
+
+	it('holds the signer on the external path when the server refuses native signing for a pending external signature', async () => {
+		await renderSigner()
+		expect(external().props('heldBySubmission')).toBe(false)
+
+		await signNativelyAndGetRefused(409)
+
+		expect(external().props('heldBySubmission')).toBe(true)
+		expect(useSignStore().errors).toEqual([{ message: 'An external signature of this document is still pending.', code: 409 }])
+	})
+
+	it('shows the external path held to a code signer who was not offered it when native signing is refused', async () => {
+		await renderSigner({ account: null, loggedUser: null, codeSigner: { method: 'emailToken', identifyMethod: 'email', value: 'signer@example.org', externalSigning: { offered: false, unresolved: false } } })
+		expect(external().exists()).toBe(false)
+		const signStore = useSignStore()
+		signStore.submitSignature = vi.fn().mockRejectedValue({
+			type: 'signError',
+			errors: [{ message: 'An external signature of this document is still pending.', code: 409 }],
+		}) as typeof signStore.submitSignature
+
+		await (wrapper!.vm as unknown as { submitSignature: (config: { method: string, token: string }) => Promise<void> }).submitSignature({ method: 'emailToken', token: '123456' })
+		await flushPromises()
+
+		expect(signStore.submitSignature).toHaveBeenCalledOnce()
+		expect(external().exists()).toBe(true)
+		expect(external().props('heldBySubmission')).toBe(true)
+	})
+
+	it('stops holding the signer once the external status shows that nothing holds them anymore', async () => {
+		await renderSigner()
+		await signNativelyAndGetRefused(409)
+		external().vm.$emit('submission-lock', true)
+		await flushPromises()
+
+		external().vm.$emit('submission-lock', false)
+		await flushPromises()
+
+		expect(external().props('heldBySubmission')).toBe(false)
+	})
+
+	it('holds the signer again on a new refusal after a hold that came with the page was released', async () => {
+		await renderSigner({ account: null, loggedUser: null, codeSigner: { method: 'emailToken', identifyMethod: 'email', value: 'signer@example.org', externalSigning: { offered: true, unresolved: true } } })
+		expect(external().props('heldBySubmission')).toBe(true)
+		external().vm.$emit('submission-lock', false)
+		await flushPromises()
+		expect(external().props('heldBySubmission')).toBe(false)
+		const signStore = useSignStore()
+		signStore.submitSignature = vi.fn().mockRejectedValue({
+			type: 'signError',
+			errors: [{ message: 'An external signature of this document is still pending.', code: 409 }],
+		}) as typeof signStore.submitSignature
+
+		await (wrapper!.vm as unknown as { submitSignature: (config: { method: string, token: string }) => Promise<void> }).submitSignature({ method: 'emailToken', token: '123456' })
+		await flushPromises()
+
+		expect(external().props('heldBySubmission')).toBe(true)
+	})
+
+	it('holds the signer when the page later says a signature is pending, even after the panel reported no lock', async () => {
+		await renderSigner()
+		external().vm.$emit('submission-lock', false)
+		await flushPromises()
+
+		Object.assign(useSignStore().document!.signers![0], { externalSigning: { offered: true, unresolved: true } })
+		await flushPromises()
+
+		expect(external().props('heldBySubmission')).toBe(true)
+	})
+
+	it('keeps native signing for any other refusal', async () => {
+		await renderSigner()
+
+		await signNativelyAndGetRefused(422)
+
+		expect(external().props('heldBySubmission')).toBe(false)
+	})
+
 	it('reports the external signature as a finished signing', async () => {
 		await renderSigner()
 		external().vm.$emit('signed', { signRequestUuid: uuid })

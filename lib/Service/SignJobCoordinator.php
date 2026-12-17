@@ -8,14 +8,20 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service;
 
+use OCA\Libresign\BackgroundJob\SignFileJob;
+use OCA\Libresign\BackgroundJob\SignSingleFileJob;
 use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest as SignRequestEntity;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Exception\ExternalSigningHoldException;
+use OCA\Libresign\Service\File\SigningWorkflowStatusResolver;
 use OCA\Libresign\Service\IdDoc\IdDocApprovalGuard;
+use OCA\Libresign\Service\Signing\External\NativeSigningHold;
 use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCA\Libresign\Service\SignRequest\ProgressService;
+use OCP\BackgroundJob\IJobList;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Security\ICredentialsManager;
@@ -34,6 +40,10 @@ class SignJobCoordinator {
 		private LoggerInterface $logger,
 		private FileService $fileService,
 		private IdDocApprovalGuard $idDocApprovalGuard,
+		private NativeSigningHold $nativeSigningHold,
+		private SigningWorkflowStatusResolver $statusResolver,
+		private SigningAttemptGuard $attemptGuard,
+		private IJobList $jobList,
 	) {
 	}
 
@@ -50,11 +60,15 @@ class SignJobCoordinator {
 			[$file, $signRequest] = $this->loadEntities($fileId, $signRequestId);
 			$this->progressService->clearSignRequestError($signRequest->getUuid());
 			$this->hydrateSignService($argument, $file, $signRequest);
+			$this->nativeSigningHold->assertNativeSigningAllowed($signRequest);
 
 			$signingStarted = true;
 			$this->signFileService->sign(true);
 			return true;
 		} catch (\Exception $e) {
+			if ($e instanceof ExternalSigningHoldException && $file !== null && $signRequest !== null) {
+				$this->releaseRefusedSigning($file, $signRequest);
+			}
 			if (!$signingStarted && $file !== null && $signRequest !== null) {
 				$this->releaseBeforeSigning($file, $signRequest);
 			}
@@ -86,6 +100,7 @@ class SignJobCoordinator {
 			[$file, $signRequest] = $this->loadEntities($fileId, $signRequestId);
 			$this->progressService->clearSignRequestError($signRequest->getUuid());
 			$this->hydrateSignService($argument, $file, $signRequest);
+			$this->nativeSigningHold->assertNativeSigningAllowed($signRequest);
 
 			if (!$this->idDocApprovalGuard->isIdentificationDocument($file)) {
 				$this->markInProgress($file);
@@ -95,6 +110,9 @@ class SignJobCoordinator {
 			$this->signFileService->signSingleFile($file, $signRequest);
 			return true;
 		} catch (\Exception $e) {
+			if ($e instanceof ExternalSigningHoldException && $file !== null && $signRequest !== null) {
+				$this->releaseRefusedSigning($file, $signRequest);
+			}
 			if (!$signingStarted && $file !== null && $signRequest !== null) {
 				$this->releaseBeforeSigning($file, $signRequest);
 			}
@@ -191,6 +209,48 @@ class SignJobCoordinator {
 			->setCurrentUser($user)
 			->storeUserMetadata($argument['metadata'] ?? [])
 			->setVisibleElements($argument['visibleElements'] ?? []);
+	}
+
+	private function releaseRefusedSigning(FileEntity $file, SignRequestEntity $refusedSignRequest): void {
+		try {
+			$this->attemptGuard->releaseRefusedAttempt($refusedSignRequest->getId());
+			$this->restoreQueuedStatus($file, $refusedSignRequest);
+		} catch (\Exception $e) {
+			$this->logger->warning('Unable to release a signing refused for an external signature', ['exception' => $e]);
+		}
+	}
+
+	private function restoreQueuedStatus(FileEntity $file, SignRequestEntity $refusedSignRequest): void {
+		if ($file->getStatus() !== FileStatus::SIGNING_IN_PROGRESS->value
+			|| $this->idDocApprovalGuard->isIdentificationDocument($file)) {
+			return;
+		}
+		$signers = $this->signRequestMapper->getByFileId($file->getId());
+		foreach ($signers as $signer) {
+			if ($signer->getId() !== $refusedSignRequest->getId()
+				&& ($signer->getMetadata()[SigningAttemptGuard::METADATA_KEY]['phase'] ?? null) === 'running') {
+				return;
+			}
+		}
+		if ($this->anotherSignerIsQueued($file, $refusedSignRequest)) {
+			return;
+		}
+		$file->setStatusEnum($this->statusResolver->resolve($file, $signers) ?? FileStatus::ABLE_TO_SIGN);
+		$this->fileService->update($file);
+	}
+
+	private function anotherSignerIsQueued(FileEntity $file, SignRequestEntity $refusedSignRequest): bool {
+		foreach ([SignFileJob::class, SignSingleFileJob::class] as $jobClass) {
+			foreach ($this->jobList->getJobsIterator($jobClass, null, 0) as $job) {
+				$argument = $job->getArgument();
+				if (is_array($argument)
+					&& ($argument['fileId'] ?? null) === $file->getId()
+					&& ($argument['signRequestId'] ?? null) !== $refusedSignRequest->getId()) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	private function markInProgress(FileEntity $file): void {

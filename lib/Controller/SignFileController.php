@@ -23,6 +23,7 @@ use OCA\Libresign\Service\AsyncSigningService;
 use OCA\Libresign\Service\EmailSignerElementsService;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionService;
 use OCA\Libresign\Service\SignFileService;
+use OCA\Libresign\Service\Signing\External\NativeSigningHold;
 use OCA\Libresign\Service\Signing\SigningPreparationService;
 use OCA\Libresign\Service\Validation\SigningRequestValidator;
 use OCA\Libresign\Service\Worker\WorkerConfiguration;
@@ -65,6 +66,7 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 		private SignatureRejectionService $signatureRejectionService,
 		private EmailSignerElementsService $emailSignerElementsService,
 		private LoggerInterface $logger,
+		private NativeSigningHold $nativeSigningHold,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -159,6 +161,7 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 				$elements,
 				$deviceGeolocation,
 			);
+			$this->nativeSigningHold->assertNativeSigningAllowed($signRequest);
 			$userIdentifier = $prepared['userIdentifier'];
 			$metadata = $prepared['metadata'];
 

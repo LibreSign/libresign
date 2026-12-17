@@ -8,21 +8,30 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Unit\Service;
 
+use OCA\Libresign\BackgroundJob\SignFileJob;
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Exception\ExternalSigningHoldException;
+use OCA\Libresign\Exception\LibresignException;
+use OCA\Libresign\Service\File\SigningWorkflowStatusResolver;
 use OCA\Libresign\Service\FileService;
 use OCA\Libresign\Service\FolderService;
 use OCA\Libresign\Service\SignFileService;
+use OCA\Libresign\Service\Signing\External\NativeSigningHold;
+use OCA\Libresign\Service\SigningAttemptGuard;
 use OCA\Libresign\Service\SignJobCoordinator;
 use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCA\Libresign\Service\SignRequest\ProgressService;
 use OCA\Libresign\Tests\Unit\TestCase;
+use OCP\BackgroundJob\IJob;
+use OCP\BackgroundJob\IJobList;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Security\ICredentialsManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
@@ -37,6 +46,10 @@ class SignJobCoordinatorTest extends TestCase {
 	private FileService&MockObject $fileService;
 	private SignRequestErrorReporter $errorReporter;
 	private LoggerInterface&MockObject $logger;
+	private NativeSigningHold&MockObject $nativeSigningHold;
+	private SigningWorkflowStatusResolver&MockObject $statusResolver;
+	private SigningAttemptGuard&MockObject $attemptGuard;
+	private IJobList&MockObject $jobList;
 	private SignJobCoordinator $coordinator;
 
 	public function setUp(): void {
@@ -50,10 +63,14 @@ class SignJobCoordinatorTest extends TestCase {
 		$this->progressService = $this->createMock(ProgressService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->fileService = $this->createMock(FileService::class);
+		$this->nativeSigningHold = $this->createMock(NativeSigningHold::class);
+		$this->statusResolver = $this->createMock(SigningWorkflowStatusResolver::class);
 		$this->errorReporter = new SignRequestErrorReporter(
 			$this->progressService,
 			$this->logger,
 		);
+		$this->attemptGuard = $this->createMock(SigningAttemptGuard::class);
+		$this->jobList = $this->createMock(IJobList::class);
 		$this->coordinator = new SignJobCoordinator(
 			$this->fileMapper,
 			$this->signRequestMapper,
@@ -66,7 +83,201 @@ class SignJobCoordinatorTest extends TestCase {
 			$this->logger,
 			$this->fileService,
 			$this->createMock(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class),
+			$this->nativeSigningHold,
+			$this->statusResolver,
+			$this->attemptGuard,
+			$this->jobList,
 		);
+	}
+
+	/** @return array<string, array{FileStatus|null, FileStatus}> */
+	public static function statusesBeforeTheQueuedSigning(): array {
+		return [
+			'nobody signed yet' => [null, FileStatus::ABLE_TO_SIGN],
+			'another signer already signed' => [FileStatus::PARTIAL_SIGNED, FileStatus::PARTIAL_SIGNED],
+		];
+	}
+
+	#[DataProvider('statusesBeforeTheQueuedSigning')]
+	public function testAQueuedSigningRefusedForAnExternalSignatureGivesTheDocumentBackItsStatus(?FileStatus $resolved, FileStatus $restored): void {
+		[$file, $signRequest] = $this->heldSigning(FileStatus::SIGNING_IN_PROGRESS);
+		$signers = [$signRequest];
+		$this->signRequestMapper->method('getByFileId')->with(10)->willReturn($signers);
+		$this->statusResolver->method('resolve')->with($file, $signers)->willReturn($resolved);
+		$this->fileService->expects($this->once())->method('update')
+			->with($this->callback(fn (File $updated): bool => $updated->getStatus() === $restored->value));
+		$this->signFileService->expects($this->never())->method('sign');
+		$this->progressService->expects($this->once())->method('setSignRequestError')
+			->with('held-sign-request-uuid', $this->arrayHasKey('message'));
+
+		$this->assertFalse($this->coordinator->runSignFile($this->heldJobArguments()));
+	}
+
+	public function testAParallelSigningRefusedForAnExternalSignatureNeverMarksTheDocumentInProgress(): void {
+		[, $signRequest] = $this->heldSigning(FileStatus::ABLE_TO_SIGN);
+		$this->signRequestMapper->method('getByFileId')->willReturn([$signRequest]);
+		$this->fileService->expects($this->never())->method('update');
+		$this->signFileService->expects($this->never())->method('signSingleFile');
+
+		$this->assertFalse($this->coordinator->runSignSingleFile($this->heldJobArguments()));
+	}
+
+	public function testASigningRefusedForAnExternalSignatureCanBeRequestedAgain(): void {
+		$this->signingRefusedOnlyByTheSigningService(FileStatus::SIGNING_IN_PROGRESS);
+		$this->signFileService->method('sign')
+			->willThrowException(new ExternalSigningHoldException('held', NativeSigningHold::HELD_BY_EXTERNAL_SIGNING));
+		$this->attemptGuard->expects($this->once())->method('releaseRefusedAttempt')->with(20);
+
+		$this->assertFalse($this->coordinator->runSignFile($this->heldJobArguments()));
+	}
+
+	public function testAQueuedSigningRefusedByTheSigningServiceGivesTheDocumentBackItsStatus(): void {
+		[$file, $signRequest] = $this->signingRefusedOnlyByTheSigningService(FileStatus::SIGNING_IN_PROGRESS);
+		$signRequest->setMetadata([SigningAttemptGuard::METADATA_KEY => ['jobId' => '6', 'phase' => 'running']]);
+		$this->signFileService->method('sign')
+			->willThrowException(new ExternalSigningHoldException('held', NativeSigningHold::HELD_BY_EXTERNAL_SIGNING));
+		$this->fileService->expects($this->once())->method('update')
+			->with($this->callback(fn (File $updated): bool => $updated->getStatus() === FileStatus::ABLE_TO_SIGN->value));
+
+		$this->assertFalse($this->coordinator->runSignFile($this->heldJobArguments()));
+		$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $file->getStatus());
+	}
+
+	public function testAParallelSigningRefusedByTheSigningServiceGivesTheDocumentBackItsStatus(): void {
+		[$file] = $this->signingRefusedOnlyByTheSigningService(FileStatus::ABLE_TO_SIGN);
+		$this->signFileService->method('signSingleFile')
+			->willThrowException(new ExternalSigningHoldException('unavailable', NativeSigningHold::CHECK_UNAVAILABLE));
+
+		$this->assertFalse($this->coordinator->runSignSingleFile($this->heldJobArguments()));
+		$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $file->getStatus());
+	}
+
+	public function testARefusedSigningLeavesTheDocumentInProgressWhileAnotherSignerIsBeingSigned(): void {
+		$file = new File();
+		$file->setId(10);
+		$file->setStatus(FileStatus::SIGNING_IN_PROGRESS->value);
+		$heldSigner = new SignRequest();
+		$heldSigner->setId(20);
+		$heldSigner->setFileId(10);
+		$heldSigner->setUuid('held-sign-request-uuid');
+		$signerBeingSigned = new SignRequest();
+		$signerBeingSigned->setId(21);
+		$signerBeingSigned->setFileId(10);
+		$signerBeingSigned->setMetadata([SigningAttemptGuard::METADATA_KEY => ['jobId' => '7', 'phase' => 'running']]);
+		$this->fileMapper->method('getById')->willReturn($file);
+		$this->signRequestMapper->method('getById')->willReturn($heldSigner);
+		$this->signRequestMapper->method('getByFileId')->willReturn([$heldSigner, $signerBeingSigned]);
+		$this->signFileService->method('setLibreSignFile')->willReturnSelf();
+		$this->signFileService->method('setSignRequest')->willReturnSelf();
+		$this->signFileService->method('setCurrentUser')->willReturnSelf();
+		$this->signFileService->method('storeUserMetadata')->willReturnSelf();
+		$this->nativeSigningHold->method('assertNativeSigningAllowed')
+			->willThrowException(new ExternalSigningHoldException('held', NativeSigningHold::HELD_BY_EXTERNAL_SIGNING));
+		$this->fileService->expects($this->never())->method('update');
+
+		$this->assertFalse($this->coordinator->runSignFile($this->heldJobArguments()));
+		$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $file->getStatus());
+	}
+
+	public function testARefusedSigningLeavesTheDocumentInProgressWhileAnotherSignerWaitsInTheQueue(): void {
+		[$file] = $this->signingRefusedOnlyByTheSigningService(FileStatus::SIGNING_IN_PROGRESS);
+		$this->signFileService->method('sign')
+			->willThrowException(new ExternalSigningHoldException('held', NativeSigningHold::HELD_BY_EXTERNAL_SIGNING));
+		$queuedJobOfAnotherSigner = $this->createMock(IJob::class);
+		$queuedJobOfAnotherSigner->method('getArgument')->willReturn(['fileId' => 10, 'signRequestId' => 21]);
+		$this->jobList->method('getJobsIterator')->willReturnCallback(
+			static fn (string $jobClass): array => $jobClass === SignFileJob::class ? [$queuedJobOfAnotherSigner] : [],
+		);
+		$this->fileService->expects($this->never())->method('update');
+
+		$this->assertFalse($this->coordinator->runSignFile($this->heldJobArguments()));
+		$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $file->getStatus());
+	}
+
+	public function testARefusedSigningGivesTheStatusBackWhenOnlyItsOwnJobOrAnotherDocumentIsQueued(): void {
+		[$file] = $this->signingRefusedOnlyByTheSigningService(FileStatus::SIGNING_IN_PROGRESS);
+		$this->signFileService->method('sign')
+			->willThrowException(new ExternalSigningHoldException('held', NativeSigningHold::HELD_BY_EXTERNAL_SIGNING));
+		$ownJob = $this->createMock(IJob::class);
+		$ownJob->method('getArgument')->willReturn(['fileId' => 10, 'signRequestId' => 20]);
+		$jobOfAnotherDocument = $this->createMock(IJob::class);
+		$jobOfAnotherDocument->method('getArgument')->willReturn(['fileId' => 11, 'signRequestId' => 30]);
+		$this->jobList->method('getJobsIterator')->willReturn([$ownJob, $jobOfAnotherDocument]);
+
+		$this->assertFalse($this->coordinator->runSignFile($this->heldJobArguments()));
+		$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $file->getStatus());
+	}
+
+	public function testARefusedSigningIsStillReportedWhenItsStatusCannotBeGivenBack(): void {
+		$this->signingRefusedOnlyByTheSigningService(FileStatus::SIGNING_IN_PROGRESS);
+		$this->signFileService->method('sign')
+			->willThrowException(new ExternalSigningHoldException('unavailable', NativeSigningHold::CHECK_UNAVAILABLE));
+		$this->fileService->method('update')->willThrowException(new \RuntimeException('database is down'));
+		$this->progressService->expects($this->once())->method('setSignRequestError')
+			->with('held-sign-request-uuid', $this->anything(), $this->anything());
+
+		$this->assertFalse($this->coordinator->runSignFile($this->heldJobArguments()));
+	}
+
+	public function testAnotherSigningFailureKeepsTheDocumentInProgressForReview(): void {
+		[$file] = $this->signingRefusedOnlyByTheSigningService(FileStatus::SIGNING_IN_PROGRESS);
+		$this->signFileService->method('sign')->willThrowException(new LibresignException('engine failed', 409));
+		$this->fileService->expects($this->never())->method('update');
+		$this->attemptGuard->expects($this->never())->method('releaseRefusedAttempt');
+
+		$this->assertFalse($this->coordinator->runSignFile($this->heldJobArguments()));
+		$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $file->getStatus());
+	}
+
+	/** @return array{File, SignRequest} */
+	private function signingRefusedOnlyByTheSigningService(FileStatus $status): array {
+		$file = new File();
+		$file->setId(10);
+		$file->setStatus($status->value);
+		$signRequest = new SignRequest();
+		$signRequest->setId(20);
+		$signRequest->setFileId(10);
+		$signRequest->setUuid('held-sign-request-uuid');
+		$this->fileMapper->method('getById')->willReturn($file);
+		$this->signRequestMapper->method('getById')->willReturn($signRequest);
+		$this->signRequestMapper->method('getByFileId')->willReturn([$signRequest]);
+		$this->signFileService->method('setLibreSignFile')->willReturnSelf();
+		$this->signFileService->method('setSignRequest')->willReturnSelf();
+		$this->signFileService->method('setCurrentUser')->willReturnSelf();
+		$this->signFileService->method('storeUserMetadata')->willReturnSelf();
+		return [$file, $signRequest];
+	}
+
+	/** @return array{File, SignRequest} */
+	private function heldSigning(FileStatus $status): array {
+		$file = new File();
+		$file->setId(10);
+		$file->setStatus($status->value);
+		$signRequest = new SignRequest();
+		$signRequest->setId(20);
+		$signRequest->setFileId(10);
+		$signRequest->setUuid('held-sign-request-uuid');
+		$this->fileMapper->method('getById')->willReturn($file);
+		$this->signRequestMapper->method('getById')->willReturn($signRequest);
+		$this->signFileService->method('setLibreSignFile')->willReturnSelf();
+		$this->signFileService->method('setSignRequest')->willReturnSelf();
+		$this->signFileService->method('setCurrentUser')->willReturnSelf();
+		$this->signFileService->method('storeUserMetadata')->willReturnSelf();
+		$this->nativeSigningHold->method('assertNativeSigningAllowed')->with($signRequest)
+			->willThrowException(new ExternalSigningHoldException('held', NativeSigningHold::HELD_BY_EXTERNAL_SIGNING));
+		return [$file, $signRequest];
+	}
+
+	/** @return array<string, mixed> */
+	private function heldJobArguments(): array {
+		return [
+			'fileId' => 10,
+			'signRequestId' => 20,
+			'userId' => '',
+			'isExternalSigner' => true,
+			'metadata' => [],
+			'visibleElements' => [],
+		];
 	}
 
 	public function testAnonymousCredentialsAreDeletedAfterJobCompletion(): void {

@@ -137,6 +137,76 @@ describe('ExternalSigning.vue', () => {
 		expect(buttonNamed(wrapper!, 'Continue to sign')!.attributes('disabled')).toBeUndefined()
 	})
 
+	it.each([
+		['a service is offered', [laboratory]],
+		['no service is offered', []],
+	])('holds the signer until the status is read once the server says an external signature is pending and %s', async (_case, offered) => {
+		offering(offered)
+		await render(false)
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
+
+		await wrapper!.setProps({ heldBySubmission: true })
+		await flushPromises()
+
+		expect(wrapper!.emitted('offered')?.at(-1)).toEqual([true])
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		await wrapper!.setProps({ active: true })
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+		expect(buttonNamed(wrapper!, 'Continue to sign')).toBeUndefined()
+	})
+
+	it('keeps a hold raised while the first status read is still on its way', async () => {
+		offering([laboratory])
+		let answerStatus: (value: null) => void = () => {}
+		status.mockReturnValueOnce(new Promise(resolve => {
+			answerStatus = resolve
+		}))
+		wrapper = mount(ExternalSigning, { props: { identity, active: true } })
+		await flushPromises()
+
+		await wrapper.setProps({ heldBySubmission: true })
+		answerStatus(null)
+		await flushPromises()
+
+		expect(wrapper.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(buttonNamed(wrapper, 'Check status')).toBeDefined()
+		expect(wrapper.text()).not.toContain('Could not check the signature status')
+	})
+
+	it.each([
+		['offers nothing', [], false],
+		['still offers the service', [laboratory], true],
+	])('%s once the status shows that nothing holds the signer anymore', async (_case, offered, stillOffered) => {
+		offering(offered)
+		await render(false)
+		await wrapper!.setProps({ heldBySubmission: true, active: true })
+		await flushPromises()
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
+		expect(wrapper!.emitted('offered')?.at(-1)).toEqual([stillOffered])
+	})
+
+	it('keeps a hold raised while a status check is still on its way', async () => {
+		offering([laboratory])
+		status.mockResolvedValueOnce(session('expired'))
+		await render()
+		let answerStatus: (value: null) => void = () => {}
+		status.mockReturnValueOnce(new Promise(resolve => {
+			answerStatus = resolve
+		}))
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+
+		await wrapper!.setProps({ heldBySubmission: true })
+		answerStatus(null)
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+	})
+
 	it('keeps the signer on this path when the session could not be restored and no service is listed', async () => {
 		status.mockRejectedValueOnce(new Error('timeout'))
 		discover.mockRejectedValue(new Error('timeout'))

@@ -171,7 +171,7 @@
 				:active="externalSigningActive"
 				:held-by-submission="externalSigningHeld"
 				@offered="externalSigningOffered = $event"
-				@submission-lock="externalSubmissionLocked = $event"
+				@submission-lock="onExternalSubmissionLock"
 				@signed="onExternalSigned"
 				@code-required="externalCodeDialogOpen = true"
 				@code-rejected="onExternalSigningCodeRejected" />
@@ -358,7 +358,7 @@ import NcRichText from '@nextcloud/vue/components/NcRichText'
 
 import ExternalSigning from './ExternalSigning.vue'
 import ModalVerificationCode from './ModalVerificationCode.vue'
-import { NON_RETRIABLE_SIGN_ERROR_CODE, shouldCloseCurrentModalOnSignError } from './signErrorUtils.ts'
+import { isHeldByExternalSigning, NON_RETRIABLE_SIGN_ERROR_CODE, shouldCloseCurrentModalOnSignError } from './signErrorUtils.ts'
 import Draw from '../../../components/Draw/Draw.vue'
 import Documents from '../../../views/Account/partials/Documents.vue'
 import Signatures from '../../../views/Account/partials/Signatures.vue'
@@ -771,10 +771,12 @@ const currentSigner = computed(() => getCurrentSigner(signStore.document))
 const currentSignerAccount = computed(() => {
 	return currentSigner.value?.identifyMethods?.find(identifyMethod => identifyMethod.method === 'account')?.value ?? ''
 })
-const externalSigningHeld = computed(() => currentSigner.value?.externalSigning?.unresolved === true)
+const nativeSigningRefusedForExternalSigning = ref(false)
+const pageHoldReleased = ref(false)
+const externalSigningHeld = computed(() => (currentSigner.value?.externalSigning?.unresolved === true && !pageHoldReleased.value)
+	|| nativeSigningRefusedForExternalSigning.value)
 const codeSigningIdentity = computed(() => {
-	const signerExternalSigning = currentSigner.value?.externalSigning
-	if (!signerExternalSigning?.offered && !signerExternalSigning?.unresolved) {
+	if (!currentSigner.value?.externalSigning?.offered && !externalSigningHeld.value) {
 		return null
 	}
 	const method = CODE_SIGNATURE_METHODS.find(candidate => Object.hasOwn(signMethodsStore.settings, candidate))
@@ -795,6 +797,11 @@ const externalSigningIdentity = computed<ExternalSigningIdentity | null>(() => {
 })
 const externalSigningActive = computed(() => externalSubmissionLocked.value
 	|| (externalSigningOffered.value && externalSigningChosen.value))
+
+watch(signRequestUuid, () => {
+	nativeSigningRefusedForExternalSigning.value = false
+	pageHoldReleased.value = false
+})
 
 watch(externalSigningIdentity, (identity, previous) => {
 	if (identity === null) {
@@ -821,6 +828,14 @@ function onExternalSigningCodeRejected() {
 	if (externalSigningIdentity.value?.method === 'emailToken') {
 		signMethodsStore.setEmailToken('')
 	}
+}
+
+function onExternalSubmissionLock(locked: boolean) {
+	if (externalSubmissionLocked.value && !locked) {
+		nativeSigningRefusedForExternalSigning.value = false
+		pageHoldReleased.value = true
+	}
+	externalSubmissionLocked.value = locked
 }
 
 function chooseSigningPath(path: string) {
@@ -1029,6 +1044,9 @@ const submitSignature = async (methodConfig: SignatureMethodConfig = {}) => {
 		}
 
 		signStore.setSigningErrors(signError.errors || [])
+		if (isHeldByExternalSigning(signError)) {
+			nativeSigningRefusedForExternalSigning.value = true
+		}
 		collectedGeolocation.value = null
 	} finally {
 		loading.value = false

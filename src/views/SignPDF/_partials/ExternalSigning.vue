@@ -221,6 +221,7 @@ const mustCheckStatus = ref(props.heldBySubmission)
 const signingUnconfirmed = ref(props.heldBySubmission)
 const loadThrottled = ref(false)
 let attemptId = ''
+let holdsRaised = 0
 let signedAnnounced = false
 let loaded = false
 
@@ -232,6 +233,14 @@ const mayContinue = computed(() => session.value !== null && mayContinueExternal
 const locked = computed(() => signingUnconfirmed.value || (session.value !== null && SUBMITTED_STATES.includes(session.value.status)))
 
 watch(locked, value => emit('submission-lock', value), { immediate: true })
+watch(() => props.heldBySubmission, (held) => {
+	if (held && !signingUnconfirmed.value) {
+		holdsRaised++
+		signingUnconfirmed.value = true
+		mustCheckStatus.value = true
+		emit('offered', true)
+	}
+})
 
 const busyMessage = computed(() => {
 	switch (busyAction.value) {
@@ -398,11 +407,14 @@ function applySession(result: ExternalSigningSession | null) {
 }
 
 async function restoreSession() {
+	const holdsRaisedBeforeReading = holdsRaised
 	try {
 		const restored = await statusExternalSigning(props.identity)
-		signingUnconfirmed.value = false
-		mustCheckStatus.value = false
-		return restored
+		if (holdsRaised === holdsRaisedBeforeReading) {
+			signingUnconfirmed.value = false
+			mustCheckStatus.value = false
+		}
+		return { restored, statusRead: true }
 	} catch (error) {
 		const statusCode = (error as { response?: { status?: number } } | null)?.response?.status
 		if (statusCode === 403 || statusCode === 404 || statusCode === 429) {
@@ -410,7 +422,7 @@ async function restoreSession() {
 		}
 		signingUnconfirmed.value = true
 		mustCheckStatus.value = true
-		return null
+		return { restored: null, statusRead: false }
 	}
 }
 
@@ -418,21 +430,21 @@ async function load() {
 	loaded = true
 	loadThrottled.value = false
 	await execute('load', async () => {
-		const restored = await restoreSession()
+		const { restored, statusRead } = await restoreSession()
 		const overview = await discoverExternalSigning(props.identity).catch((error: unknown) => {
 			if (restored === null) {
 				throw error
 			}
 			return { integrations: [], credentials: [] }
 		})
-		return { restored, overview }
-	}, ({ restored, overview }) => {
+		return { restored, statusRead, overview }
+	}, ({ restored, statusRead, overview }) => {
 		integrations.value = overview.integrations
 		applySession(restored)
 		if (restored === null && overview.integrations.length === 1) {
 			selectedIntegrationId.value = overview.integrations[0].id
 		}
-		if (signingUnconfirmed.value) {
+		if (!statusRead) {
 			reportUnreadStatus()
 		}
 		emit('offered', signingUnconfirmed.value || restored !== null || overview.integrations.length > 0)
@@ -493,14 +505,21 @@ function sign() {
 
 async function checkStatus() {
 	const reference = session.value ? { sessionId: session.value.id } : { attemptId }
+	const holdsRaisedBeforeReading = holdsRaised
 	await execute('status', async () => {
 		const result = await statusExternalSigning(props.identity, reference)
 		return result === null && 'attemptId' in reference ? statusExternalSigning(props.identity) : result
 	}, (result) => {
-		signingUnconfirmed.value = false
-		mustCheckStatus.value = false
+		const releasesTheSigner = holdsRaised === holdsRaisedBeforeReading
+		if (releasesTheSigner) {
+			signingUnconfirmed.value = false
+			mustCheckStatus.value = false
+		}
 		if (result !== null || session.value === null) {
 			applySession(result)
+		}
+		if (releasesTheSigner) {
+			emit('offered', session.value !== null || integrations.value.length > 0)
 		}
 	})
 	loadCredentialsWhenShown()
