@@ -45,6 +45,7 @@ class SignJobCoordinatorTest extends TestCase {
 	private LoggerInterface&MockObject $logger;
 	private NativeSigningHold&MockObject $nativeSigningHold;
 	private SigningWorkflowStatusResolver&MockObject $statusResolver;
+	private SigningAttemptGuard&MockObject $attemptGuard;
 	private SignJobCoordinator $coordinator;
 
 	public function setUp(): void {
@@ -64,6 +65,7 @@ class SignJobCoordinatorTest extends TestCase {
 			$this->progressService,
 			$this->logger,
 		);
+		$this->attemptGuard = $this->createMock(SigningAttemptGuard::class);
 		$this->coordinator = new SignJobCoordinator(
 			$this->fileMapper,
 			$this->signRequestMapper,
@@ -78,6 +80,7 @@ class SignJobCoordinatorTest extends TestCase {
 			$this->createMock(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class),
 			$this->nativeSigningHold,
 			$this->statusResolver,
+			$this->attemptGuard,
 		);
 	}
 
@@ -111,6 +114,15 @@ class SignJobCoordinatorTest extends TestCase {
 		$this->signFileService->expects($this->never())->method('signSingleFile');
 
 		$this->assertFalse($this->coordinator->runSignSingleFile($this->heldJobArguments()));
+	}
+
+	public function testASigningRefusedForAnExternalSignatureCanBeRequestedAgain(): void {
+		$this->signingRefusedOnlyByTheSigningService(FileStatus::SIGNING_IN_PROGRESS);
+		$this->signFileService->method('sign')
+			->willThrowException(new ExternalSigningHoldException('held', NativeSigningHold::HELD_BY_EXTERNAL_SIGNING));
+		$this->attemptGuard->expects($this->once())->method('releaseRefusedAttempt')->with(20);
+
+		$this->assertFalse($this->coordinator->runSignFile($this->heldJobArguments()));
 	}
 
 	public function testAQueuedSigningRefusedByTheSigningServiceGivesTheDocumentBackItsStatus(): void {
@@ -165,6 +177,7 @@ class SignJobCoordinatorTest extends TestCase {
 		[$file] = $this->signingRefusedOnlyByTheSigningService(FileStatus::SIGNING_IN_PROGRESS);
 		$this->signFileService->method('sign')->willThrowException(new LibresignException('engine failed', 409));
 		$this->fileService->expects($this->never())->method('update');
+		$this->attemptGuard->expects($this->never())->method('releaseRefusedAttempt');
 
 		$this->assertFalse($this->coordinator->runSignFile($this->heldJobArguments()));
 		$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $file->getStatus());
