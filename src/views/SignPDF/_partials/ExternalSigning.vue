@@ -505,12 +505,15 @@ function sign() {
 
 async function checkStatus() {
 	const reference = session.value ? { sessionId: session.value.id } : { attemptId }
+	const holdsRaisedBeforeReading = holdsRaised
 	await execute('status', async () => {
 		const result = await statusExternalSigning(props.identity, reference)
 		return result === null && 'attemptId' in reference ? statusExternalSigning(props.identity) : result
 	}, (result) => {
-		signingUnconfirmed.value = false
-		mustCheckStatus.value = false
+		if (holdsRaised === holdsRaisedBeforeReading) {
+			signingUnconfirmed.value = false
+			mustCheckStatus.value = false
+		}
 		if (result !== null || session.value === null) {
 			applySession(result)
 		}
