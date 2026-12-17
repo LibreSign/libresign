@@ -422,7 +422,7 @@ async function restoreSession() {
 			signingUnconfirmed.value = false
 			mustCheckStatus.value = false
 		}
-		return restored
+		return { restored, statusRead: true }
 	} catch (error) {
 		const statusCode = (error as { response?: { status?: number } } | null)?.response?.status
 		if (statusCode === 403 || statusCode === 404 || statusCode === 429) {
@@ -430,7 +430,7 @@ async function restoreSession() {
 		}
 		signingUnconfirmed.value = true
 		mustCheckStatus.value = true
-		return null
+		return { restored: null, statusRead: false }
 	}
 }
 
@@ -438,15 +438,15 @@ async function load() {
 	loaded = true
 	loadThrottled.value = false
 	await execute('load', async () => {
-		const restored = await restoreSession()
+		const { restored, statusRead } = await restoreSession()
 		const overview = await discoverExternalSigning(props.identity).catch((error: unknown) => {
 			if (restored === null) {
 				throw error
 			}
 			return { integrations: [], credentials: [] }
 		})
-		return { restored, overview }
-	}, ({ restored, overview }) => {
+		return { restored, statusRead, overview }
+	}, ({ restored, statusRead, overview }) => {
 		integrations.value = overview.integrations
 		applySession(restored)
 		if (restored !== null) {
@@ -457,7 +457,7 @@ async function load() {
 		if (restored === null && overview.integrations.length === 1) {
 			selectedIntegrationId.value = overview.integrations[0].id
 		}
-		if (signingUnconfirmed.value) {
+		if (!statusRead) {
 			reportUnreadStatus()
 		}
 		emit('offered', signingUnconfirmed.value || restored !== null || overview.integrations.length > 0)
