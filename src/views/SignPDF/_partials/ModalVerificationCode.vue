@@ -185,6 +185,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
 	(e: 'change', token: string): void
+	(e: 'confirmed', token: string): void
 	(e: 'close'): void
 	(e: 'unlocked'): void
 	(e: 'update:phone', value: string): void
@@ -198,7 +199,7 @@ const sanitizePhoneNumber = (val: string) => {
 type Mode = 'email' | 'token'
 
 // savedSignature: the code only unlocks the saved signature of an email signer
-type Purpose = 'sign' | 'savedSignature'
+type Purpose = 'sign' | 'savedSignature' | 'externalSigning'
 
 type TokenMethod = 'smsToken' | 'whatsappToken' | 'signalToken' | 'telegramToken' | 'xmppToken'
 
@@ -336,12 +337,16 @@ const dialogTitle = computed(() => {
 })
 
 const progressText = computed(() => {
-	if (props.purpose === 'savedSignature') {
+	if (props.purpose !== 'sign') {
 		if (step1Active.value) {
-			// TRANSLATORS First of two steps when an email signer requests a code to reuse their saved signature.
-			return t('libresign', 'Step 1 of 2 - Email verification')
+			if (props.mode === 'email') {
+				// TRANSLATORS First of two steps when an email signer requests a code that confirms their identity without signing in this dialog.
+				return t('libresign', 'Step 1 of 2 - Email verification')
+			}
+			// TRANSLATORS First of two steps when a signer requests a code by phone message that confirms their identity without signing in this dialog.
+			return t('libresign', 'Step 1 of 2 - Identity verification')
 		}
-		// TRANSLATORS Second of two steps when an email signer enters the code to reuse their saved signature.
+		// TRANSLATORS Second of two steps when a signer enters the received code that confirms their identity without signing in this dialog.
 		return t('libresign', 'Step 2 of 2 - Code validation')
 	}
 	if (step1Active.value) {
@@ -497,6 +502,10 @@ async function sendCode() {
 	}
 	if (props.purpose === 'savedSignature') {
 		await useSavedSignature()
+		return
+	}
+	if (props.purpose === 'externalSigning') {
+		emit('confirmed', token.value)
 		return
 	}
 	identityVerified.value = true

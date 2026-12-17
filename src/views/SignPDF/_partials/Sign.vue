@@ -169,9 +169,12 @@
 				:key="externalSigningIdentity.uuid"
 				:identity="externalSigningIdentity"
 				:active="externalSigningActive"
+				:held-by-submission="externalSigningHeld"
 				@offered="externalSigningOffered = $event"
 				@submission-lock="externalSubmissionLocked = $event"
-				@signed="onExternalSigned" />
+				@signed="onExternalSigned"
+				@code-required="externalCodeDialogOpen = true"
+				@code-rejected="onExternalSigningCodeRejected" />
 		</div>
 		<NcDialog
 			v-if="signMethodsStore.modal.clickToSign"
@@ -286,6 +289,14 @@
 			:approval-context="isApprovalRoute"
 			@change="signWithEmailToken"
 			@close="signMethodsStore.closeModal('emailToken')" />
+		<ModalVerificationCode
+			v-if="externalCodeDialogOpen && externalSigningIdentity"
+			:mode="externalSigningIdentity.method === 'emailToken' ? 'email' : 'token'"
+			purpose="externalSigning"
+			:phone-number="user.settings.phoneNumber"
+			@confirmed="onExternalSigningCodeConfirmed"
+			@update:phone="val => emit('update:phone', val)"
+			@close="externalCodeDialogOpen = false" />
 		<ModalVerificationCode
 			v-if="showSavedSignatureCode"
 			mode="email"
@@ -753,27 +764,64 @@ const experimentalFeaturesEnabled = loadState<boolean>('libresign', 'experimenta
 const externalSigningOffered = ref(false)
 const externalSigningChosen = ref(false)
 const externalSubmissionLocked = ref(false)
+const externalSigningCode = ref('')
+const externalCodeDialogOpen = ref(false)
+const CODE_SIGNATURE_METHODS: SignMethodKey[] = ['emailToken', 'smsToken', 'whatsappToken', 'signalToken', 'telegramToken', 'xmppToken']
+const currentSigner = computed(() => getCurrentSigner(signStore.document))
 const currentSignerAccount = computed(() => {
-	return getCurrentSigner(signStore.document)?.identifyMethods?.find(identifyMethod => identifyMethod.method === 'account')?.value ?? ''
+	return currentSigner.value?.identifyMethods?.find(identifyMethod => identifyMethod.method === 'account')?.value ?? ''
 })
-const externalSigningIdentity = computed<ExternalSigningIdentity | null>(() => {
-	const accountUid = currentSignerAccount.value
-	if (!experimentalFeaturesEnabled || accountUid === '' || isApprovalRoute.value || signRequestUuid.value === ''
-		|| !ableToSign.value || !Object.hasOwn(signMethodsStore.settings, 'clickToSign')) {
+const externalSigningHeld = computed(() => currentSigner.value?.externalSigning?.unresolved === true)
+const codeSigningIdentity = computed(() => {
+	const signerExternalSigning = currentSigner.value?.externalSigning
+	if (!signerExternalSigning?.offered && !signerExternalSigning?.unresolved) {
 		return null
 	}
-	return { uuid: signRequestUuid.value, method: 'clickToSign', identifyValue: accountUid, token: '' }
+	const method = CODE_SIGNATURE_METHODS.find(candidate => Object.hasOwn(signMethodsStore.settings, candidate))
+	const identifyMethod = method ? getSignatureMethodSetting(signMethodsStore.settings, method)?.identifyMethod : undefined
+	const identifyValue = currentSigner.value?.identifyMethods?.find(bound => bound.method === identifyMethod)?.value ?? ''
+	return method && identifyValue !== '' ? { method, identifyValue } : null
+})
+const externalSigningIdentity = computed<ExternalSigningIdentity | null>(() => {
+	if (!experimentalFeaturesEnabled || isApprovalRoute.value || signRequestUuid.value === '' || !ableToSign.value) {
+		return null
+	}
+	const accountUid = currentSignerAccount.value
+	if (accountUid !== '' && Object.hasOwn(signMethodsStore.settings, 'clickToSign')) {
+		return { uuid: signRequestUuid.value, method: 'clickToSign', identifyValue: accountUid, token: '' }
+	}
+	const codeSigner = codeSigningIdentity.value
+	return codeSigner ? { uuid: signRequestUuid.value, ...codeSigner, token: externalSigningCode.value } : null
 })
 const externalSigningActive = computed(() => externalSubmissionLocked.value
 	|| (externalSigningOffered.value && externalSigningChosen.value))
 
-watch(externalSigningIdentity, (identity) => {
+watch(externalSigningIdentity, (identity, previous) => {
 	if (identity === null) {
 		externalSigningOffered.value = false
 		externalSigningChosen.value = false
 		externalSubmissionLocked.value = false
+		externalSigningCode.value = ''
+		externalCodeDialogOpen.value = false
+		return
 	}
-})
+	if (identity.method !== 'clickToSign' && !previous) {
+		externalSigningOffered.value = true
+		externalSubmissionLocked.value = externalSigningHeld.value
+	}
+}, { immediate: true })
+
+function onExternalSigningCodeConfirmed(code: string) {
+	externalCodeDialogOpen.value = false
+	externalSigningCode.value = code
+}
+
+function onExternalSigningCodeRejected() {
+	externalSigningCode.value = ''
+	if (externalSigningIdentity.value?.method === 'emailToken') {
+		signMethodsStore.setEmailToken('')
+	}
+}
 
 function chooseSigningPath(path: string) {
 	if (!externalSubmissionLocked.value) {
@@ -1179,9 +1227,15 @@ watch(signRequestUuid, (newUuid, oldUuid) => {
 		signStore.clearSigningErrors()
 		showManagePassword.value = false
 		signPassword.value = ''
-		externalSigningOffered.value = false
 		externalSigningChosen.value = false
-		externalSubmissionLocked.value = false
+		externalCodeDialogOpen.value = false
+		if (externalSigningCode.value !== '') {
+			externalSigningCode.value = ''
+			signMethodsStore.setEmailToken('')
+		}
+		const codeSignerOnNewRequest = externalSigningIdentity.value !== null && externalSigningIdentity.value.method !== 'clickToSign'
+		externalSigningOffered.value = codeSignerOnNewRequest
+		externalSubmissionLocked.value = codeSignerOnNewRequest && externalSigningHeld.value
 	}
 })
 

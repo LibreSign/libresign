@@ -477,4 +477,165 @@ describe('ExternalSigning.vue', () => {
 
 		expect(wrapper!.text()).toContain('This document or signing request has changed. Check its status before continuing.')
 	})
+
+	describe('for a signer who confirms their identity with a code', () => {
+		const withoutCode = { uuid: 'sign-request-uuid', method: 'emailToken', identifyValue: 'signer@example.com', token: '' }
+		const withCode = { ...withoutCode, token: '123456' }
+		const withNewCode = { ...withoutCode, token: '654321' }
+		const invalidCode = () => httpError(403, 'external_signing_invalid_code')
+
+		async function renderForCode(props: { identity?: typeof withoutCode, heldBySubmission?: boolean } = {}) {
+			wrapper = mount(ExternalSigning, { props: { identity: withoutCode, active: true, ...props } })
+			await flushPromises()
+			return wrapper
+		}
+
+		it('asks for the code before calling the server', async () => {
+			await renderForCode()
+
+			expect(status).not.toHaveBeenCalled()
+			expect(discover).not.toHaveBeenCalled()
+			expect(wrapper!.text()).toContain('First confirm your identity with the code we send you.')
+			expect(wrapper!.text()).toContain('The code only confirms to LibreSign that you are the signer. It does not authorize the signing service.')
+
+			await buttonNamed(wrapper!, 'Confirm your identity')!.trigger('click')
+
+			expect(wrapper!.emitted('code-required')).toEqual([[]])
+		})
+
+		it('loads the signing services once the code is confirmed', async () => {
+			offering([laboratory])
+			await renderForCode()
+
+			await wrapper!.setProps({ identity: withCode })
+			await flushPromises()
+
+			expect(status).toHaveBeenCalledExactlyOnceWith(withCode)
+			expect(discover).toHaveBeenCalledWith(withCode)
+			expect(buttonNamed(wrapper!, 'Continue to sign')).toBeDefined()
+		})
+
+		it('keeps a signer held by a submitted signature on this path until the code is confirmed', async () => {
+			await renderForCode({ heldBySubmission: true })
+
+			expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+			expect(wrapper!.text()).toContain('You have a signature in progress at a signing service. Confirm your identity to check its status.')
+			expect(buttonNamed(wrapper!, 'Check status')).toBeUndefined()
+		})
+
+		it('restores the held signature once the code is confirmed', async () => {
+			offering([laboratory])
+			status.mockResolvedValue(session('uncertain'))
+			await renderForCode({ heldBySubmission: true })
+
+			await wrapper!.setProps({ identity: withCode })
+			await flushPromises()
+
+			expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+			expect(wrapper!.text()).toContain('We could not confirm the result')
+		})
+
+		it('releases the signer when the held signature was resolved meanwhile', async () => {
+			offering([laboratory])
+			await renderForCode({ heldBySubmission: true })
+
+			await wrapper!.setProps({ identity: withCode })
+			await flushPromises()
+
+			expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
+			expect(buttonNamed(wrapper!, 'Continue to sign')).toBeDefined()
+		})
+
+		it('asks for the code again without hiding the path when the server refuses it', async () => {
+			offering([laboratory])
+			status.mockRejectedValueOnce(invalidCode())
+			await renderForCode({ identity: withCode })
+
+			expect(wrapper!.emitted('code-rejected')).toEqual([[]])
+			expect(wrapper!.emitted('offered')).toBeUndefined()
+			expect(wrapper!.text()).toContain('This code is not valid. Confirm your identity again.')
+
+			await wrapper!.setProps({ identity: withoutCode })
+			await wrapper!.setProps({ identity: withNewCode })
+			await flushPromises()
+
+			expect(status).toHaveBeenLastCalledWith(withNewCode)
+			expect(wrapper!.emitted('offered')).toEqual([[true]])
+		})
+
+		it('does not hold a signer whose attempts are being throttled', async () => {
+			offering([laboratory])
+			status.mockRejectedValueOnce(httpError(429))
+			await renderForCode({ identity: withCode })
+
+			expect(wrapper!.emitted('submission-lock')?.at(-1)).not.toEqual([true])
+			expect(wrapper!.emitted('offered')).toEqual([[true]])
+			expect(wrapper!.text()).toContain('Too many attempts. Try again later.')
+			expect(buttonNamed(wrapper!, 'Check status')).toBeUndefined()
+		})
+
+		it('lets a throttled signer try loading the signing services again', async () => {
+			offering([laboratory])
+			status.mockRejectedValueOnce(httpError(429))
+			await renderForCode({ identity: withCode })
+
+			await buttonNamed(wrapper!, 'Try again')!.trigger('click')
+			await flushPromises()
+
+			expect(status).toHaveBeenCalledTimes(2)
+			expect(buttonNamed(wrapper!, 'Try again')).toBeUndefined()
+			expect(buttonNamed(wrapper!, 'Continue to sign')).toBeDefined()
+		})
+
+		it('asks for the code instead of a retry when the server refuses the code', async () => {
+			status.mockRejectedValueOnce(invalidCode())
+			await renderForCode({ identity: withCode })
+
+			expect(buttonNamed(wrapper!, 'Try again')).toBeUndefined()
+		})
+
+		it('keeps a held signer held while their attempts are being throttled', async () => {
+			offering([laboratory])
+			status.mockRejectedValueOnce(httpError(429))
+			await renderForCode({ identity: withCode, heldBySubmission: true })
+
+			expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+			expect(wrapper!.text()).toContain('Too many attempts. Try again later.')
+		})
+
+		it('keeps the signer held when the code is refused after a signature was sent', async () => {
+			offering([laboratory])
+			status.mockResolvedValue(session('ready_to_sign'))
+			proceed.mockRejectedValue(invalidCode())
+			await renderForCode({ identity: withCode })
+
+			await buttonNamed(wrapper!, 'Sign this document')!.trigger('click')
+			await flushPromises()
+			await wrapper!.setProps({ identity: withoutCode })
+			await wrapper!.setProps({ identity: withNewCode })
+			await flushPromises()
+
+			expect(wrapper!.emitted('code-rejected')).toEqual([[]])
+			expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+			expect(proceed).toHaveBeenCalledTimes(1)
+			expect(buttonNamed(wrapper!, 'Sign this document')!.attributes('disabled')).toBeDefined()
+			expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+		})
+
+		it('does not ask for the code while an operation is running', async () => {
+			offering([laboratory])
+			let finishPreparation: (value: ReturnType<typeof session>) => void = () => {}
+			start.mockReturnValue(new Promise(resolve => {
+				finishPreparation = resolve
+			}))
+			await renderForCode({ identity: withCode })
+
+			await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+			await wrapper!.setProps({ identity: withoutCode })
+
+			expect(buttonNamed(wrapper!, 'Confirm your identity')!.attributes('disabled')).toBeDefined()
+			finishPreparation(session('ready_to_sign'))
+			await flushPromises()
+		})
+	})
 })

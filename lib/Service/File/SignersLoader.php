@@ -17,9 +17,11 @@ use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\SignatureRejection\RejectionViewer;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionVisibilityService;
+use OCA\Libresign\Service\Signing\External\ExternalSigningOffer;
 use OCA\Libresign\Service\SubjectAlternativeNameService;
 use OCP\Accounts\IAccountManager;
 use OCP\IUserManager;
+use Psr\Log\LoggerInterface;
 
 /**
  * Handles loading signer data for files
@@ -35,8 +37,20 @@ class SignersLoader {
 		private IAccountManager $accountManager,
 		private IUserManager $userManager,
 		private SignatureRejectionVisibilityService $signatureRejectionVisibilityService,
+		private ExternalSigningOffer $externalSigningOffer,
+		private LoggerInterface $logger,
 	) {
 		$this->certificateSignersMergeService = new CertificateSignersMergeService();
+	}
+
+	/** @return array{offered: bool, unresolved: bool}|null */
+	private function externalSigningOfferFor(File $file, SignRequest $signer, bool $signersTurn): ?array {
+		try {
+			return $this->externalSigningOffer->forSigner($file, $signer, $signersTurn);
+		} catch (\Throwable $exception) {
+			$this->logger->error('Could not check external signing for the signer', ['exceptionClass' => $exception::class]);
+			return null;
+		}
 	}
 
 	public function loadLibreSignSigners(
@@ -185,8 +199,13 @@ class SignersLoader {
 
 			if ($fileData->signers[$index]->me) {
 				$fileData->signers[$index]->sign_request_uuid = $signer->getUuid();
-				if (isset($fileData->settings) && $this->isSignersTurn($file, $signer, $signers)) {
+				$signersTurn = $this->isSignersTurn($file, $signer, $signers);
+				if (isset($fileData->settings) && $signersTurn) {
 					$fileData->settings['canSign'] = true;
+				}
+				$externalSigning = $this->externalSigningOfferFor($file, $signer, $signersTurn);
+				if ($externalSigning !== null) {
+					$fileData->signers[$index]->externalSigning = $externalSigning;
 				}
 				$fileData->signers[$index]->signatureMethods = [];
 				foreach ($identifyMethods as $methods) {

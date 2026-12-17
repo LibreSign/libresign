@@ -3016,6 +3016,9 @@
                             "signatureMethods": {
                                 "$ref": "#/components/schemas/SignatureMethods"
                             },
+                            "externalSigning": {
+                                "$ref": "#/components/schemas/SignerExternalSigning"
+                            },
                             "uid": {
                                 "type": "string"
                             },
@@ -3066,6 +3069,21 @@
                     "observing",
                     "not_signed"
                 ]
+            },
+            "SignerExternalSigning": {
+                "type": "object",
+                "required": [
+                    "offered",
+                    "unresolved"
+                ],
+                "properties": {
+                    "offered": {
+                        "type": "boolean"
+                    },
+                    "unresolved": {
+                        "type": "boolean"
+                    }
+                }
             },
             "SignerGeolocation": {
                 "type": "object",

@@ -28,6 +28,7 @@ use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Policy\Provider\SignatureRejection\SignatureRejectionPolicyConfig;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionPolicyService;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionVisibilityService;
+use OCA\Libresign\Service\Signing\External\ExternalSigningOffer;
 use OCA\Libresign\Service\SubjectAlternativeNameService;
 use OCA\Libresign\Tests\Unit\TestCase;
 use OCP\Accounts\IAccountManager;
@@ -36,6 +37,7 @@ use OCP\IUser;
 use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use Psr\Log\LoggerInterface;
 
 final class SignersLoaderTest extends TestCase {
 	private SignRequestMapper&MockObject $signRequestMapper;
@@ -43,6 +45,8 @@ final class SignersLoaderTest extends TestCase {
 	private SubjectAlternativeNameService&MockObject $subjectAlternativeNameService;
 	private IAccountManager&MockObject $accountManager;
 	private IUserManager&MockObject $userManager;
+	private ExternalSigningOffer&MockObject $externalSigningOffer;
+	private LoggerInterface&MockObject $logger;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -51,6 +55,8 @@ final class SignersLoaderTest extends TestCase {
 		$this->subjectAlternativeNameService = $this->createMock(SubjectAlternativeNameService::class);
 		$this->accountManager = $this->createMock(IAccountManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
+		$this->externalSigningOffer = $this->createMock(ExternalSigningOffer::class);
+		$this->logger = $this->createMock(LoggerInterface::class);
 	}
 
 	private function getService(): SignersLoader {
@@ -61,6 +67,8 @@ final class SignersLoaderTest extends TestCase {
 			$this->accountManager,
 			$this->userManager,
 			$this->realVisibilityService(),
+			$this->externalSigningOffer,
+			$this->logger,
 		);
 	}
 
@@ -195,6 +203,100 @@ final class SignersLoaderTest extends TestCase {
 		$this->assertSame('route-signer-uuid', $fileData->signers[0]->sign_request_uuid);
 		$this->assertFalse($fileData->signers[1]->me);
 		$this->assertObjectNotHasProperty('sign_request_uuid', $fileData->signers[1]);
+	}
+
+	public function testOnlyTheCurrentSignerIsToldAboutExternalSigning(): void {
+		[$file, $routeSigner, $fileData, $options] = $this->routeAndOtherSigner(SignRequestStatus::ABLE_TO_SIGN);
+		$this->externalSigningOffer->expects($this->once())
+			->method('forSigner')
+			->with($file, $routeSigner, true)
+			->willReturn(['offered' => true, 'unresolved' => false]);
+
+		$this->getService()->loadLibreSignSigners($file, $fileData, $options);
+
+		$this->assertSame(['offered' => true, 'unresolved' => false], $fileData->signers[0]->externalSigning);
+		$this->assertObjectNotHasProperty('externalSigning', $fileData->signers[1]);
+	}
+
+	public function testExternalSigningIsAskedForASignerWhoseTurnItIsNot(): void {
+		[$file, $routeSigner, $fileData, $options] = $this->routeAndOtherSigner(SignRequestStatus::DRAFT);
+		$this->externalSigningOffer->expects($this->once())
+			->method('forSigner')
+			->with($file, $routeSigner, false)
+			->willReturn(['offered' => false, 'unresolved' => true]);
+
+		$this->getService()->loadLibreSignSigners($file, $fileData, $options);
+
+		$this->assertSame(['offered' => false, 'unresolved' => true], $fileData->signers[0]->externalSigning);
+	}
+
+	public function testNothingAboutExternalSigningIsToldWhileItIsUnavailable(): void {
+		[$file, , $fileData, $options] = $this->routeAndOtherSigner(SignRequestStatus::ABLE_TO_SIGN);
+		$this->externalSigningOffer->method('forSigner')->willReturn(null);
+
+		$this->getService()->loadLibreSignSigners($file, $fileData, $options);
+
+		$this->assertObjectNotHasProperty('externalSigning', $fileData->signers[0]);
+	}
+
+	public function testTheSignerStillLoadsWhenExternalSigningCannotBeChecked(): void {
+		[$file, , $fileData, $options] = $this->routeAndOtherSigner(SignRequestStatus::ABLE_TO_SIGN);
+		$this->externalSigningOffer->method('forSigner')->willThrowException(new \RuntimeException('integration store unavailable'));
+		$this->logger->expects($this->once())->method('error');
+
+		$this->getService()->loadLibreSignSigners($file, $fileData, $options);
+
+		$this->assertTrue($fileData->signers[0]->me);
+		$this->assertObjectNotHasProperty('externalSigning', $fileData->signers[0]);
+	}
+
+	/** @return array{File, SignRequest, \stdClass, FileResponseOptions} */
+	private function routeAndOtherSigner(SignRequestStatus $routeSignerStatus): array {
+		$file = new File();
+		$file->setId(10);
+
+		$signers = [];
+		$identifyMethods = [];
+		foreach ([52 => 'route', 53 => 'other'] as $id => $name) {
+			$signer = new SignRequest();
+			$signer->setId($id);
+			$signer->setFileId(10);
+			$signer->setUuid($name . '-signer-uuid');
+			$signer->setDisplayName($name);
+			$signer->setCreatedAt(new DateTime('2026-01-01T00:00:00Z'));
+			$signer->setStatusEnum($id === 52 ? $routeSignerStatus : SignRequestStatus::ABLE_TO_SIGN);
+			$signers[] = $signer;
+
+			$identifyEntity = new IdentifyMethod();
+			$identifyEntity->setIdentifierKey(IdentifyMethodService::IDENTIFY_EMAIL);
+			$identifyEntity->setIdentifierValue($name . '@example.com');
+			$identifyEntity->setMandatory(1);
+			$identifyMethod = $this->createMock(IIdentifyMethod::class);
+			$identifyMethod->method('getEntity')->willReturn($identifyEntity);
+			$identifyMethods[$id] = [IdentifyMethodService::IDENTIFY_EMAIL => [$identifyMethod]];
+		}
+
+		$currentIdentifyMethod = $this->createMock(IIdentifyMethod::class);
+		$currentIdentifyMethod->method('getSignatureMethods')->willReturn([]);
+
+		$options = new FileResponseOptions();
+		$options->setSignRequest($signers[0]);
+
+		$fileData = new \stdClass();
+		$fileData->settings = [
+			'canSign' => false,
+			'canRequestSign' => false,
+			'phoneNumber' => '',
+		];
+
+		$this->signRequestMapper->method('getByFileId')->with(10)->willReturn($signers);
+		$this->signRequestMapper->method('getTextOfSignerStatus')->willReturn('pending');
+		$this->identifyMethodService->method('setIsRequest')->willReturnSelf();
+		$this->identifyMethodService->method('getIdentifyMethodsFromSignRequestIds')->willReturn($identifyMethods);
+		$this->identifyMethodService->method('setCurrentIdentifyMethod')->willReturnSelf();
+		$this->identifyMethodService->method('getInstanceOfIdentifyMethod')->willReturn($currentIdentifyMethod);
+
+		return [$file, $signers[0], $fileData, $options];
 	}
 
 	public function testLoadLibreSignSignersStillAsksForEmailCodeAfterItWasRequested(): void {

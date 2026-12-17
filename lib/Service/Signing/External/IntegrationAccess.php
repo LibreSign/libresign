@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
+use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
@@ -31,7 +33,7 @@ final class IntegrationAccess {
 	}
 
 	public function requireUsable(AuthorizedRequest $request, string $integrationId): ExternalIntegrationRecord {
-		$integration = $this->policyAllows($request) ? $this->integrations->find($integrationId) : null;
+		$integration = $this->policyAllows($request->file, $request->signRequest) ? $this->integrations->find($integrationId) : null;
 		if ($integration === null || !$this->canStartSigning($integration, $this->availableDriverIds())) {
 			throw new ExternalSigningAccessDeniedException('External signing integration is not available');
 		}
@@ -49,9 +51,18 @@ final class IntegrationAccess {
 
 	/** @return list<ExternalIntegrationRecord> */
 	public function listUsable(AuthorizedRequest $request): array {
-		if (!$this->policyAllows($request)) {
+		if (!$this->policyAllows($request->file, $request->signRequest)) {
 			return [];
 		}
+		return $this->usableIntegrations(false);
+	}
+
+	public function isOfferedTo(File $file, SignRequest $signRequest): bool {
+		return $this->policyAllows($file, $signRequest) && $this->usableIntegrations(true) !== [];
+	}
+
+	/** @return list<ExternalIntegrationRecord> */
+	private function usableIntegrations(bool $firstOnly): array {
 		$availableDriverIds = $this->availableDriverIds();
 		$usable = [];
 		$cursor = 0;
@@ -60,6 +71,9 @@ final class IntegrationAccess {
 			foreach ($page['items'] as $integration) {
 				if ($this->canStartSigning($integration, $availableDriverIds)) {
 					$usable[] = $integration;
+					if ($firstOnly) {
+						return $usable;
+					}
 				}
 			}
 			$cursor = $page['nextCursor'];
@@ -71,11 +85,11 @@ final class IntegrationAccess {
 		return $this->providers->providesPersonalAuthorization($integration);
 	}
 
-	private function policyAllows(AuthorizedRequest $request): bool {
-		if ($this->nativeRequirements->requiredFor($request)) {
+	private function policyAllows(File $file, SignRequest $signRequest): bool {
+		if ($this->nativeRequirements->requiredFor($file, $signRequest)) {
 			return false;
 		}
-		$ownerId = $request->file->getUserId();
+		$ownerId = $file->getUserId();
 		if ($ownerId === null || $ownerId === '') {
 			return false;
 		}

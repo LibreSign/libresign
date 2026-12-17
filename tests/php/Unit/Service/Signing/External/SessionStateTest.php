@@ -44,4 +44,27 @@ final class SessionStateTest extends TestCase {
 	public function testExplicitTransitionMatrix(string $from, string $to, bool $allowed): void {
 		$this->assertSame($allowed, SessionState::from($from)->allows(SessionState::from($to)));
 	}
+
+	/** @return array<string, array{string, bool}> */
+	public static function signerHolds(): array {
+		return [
+			'preparing' => ['preparing', false],
+			'ready to sign' => ['ready_to_sign', false],
+			'interaction required' => ['interaction_required', true],
+			'authorization pending' => ['authorization_pending', true],
+			'signing pending' => ['signing_pending', true],
+			'uncertain' => ['uncertain', true],
+			'signature received' => ['signature_received', true],
+			'completing' => ['completing', true],
+			'failed after submission' => ['failed', true],
+			'completed' => ['completed', false],
+			'expired' => ['expired', false],
+			'rejected' => ['rejected', false],
+		];
+	}
+
+	#[DataProvider('signerHolds')]
+	public function testOnlyASubmittedSignatureHoldsTheSigner(string $state, bool $holds): void {
+		$this->assertSame($holds, SessionState::from($state)->holdsTheSigner());
+	}
 }
