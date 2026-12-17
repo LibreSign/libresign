@@ -10,6 +10,7 @@ namespace OCA\Libresign\Service\Signing\External;
 
 use OCA\Libresign\Exception\ExternalIntegrationConflictException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
+use OCA\Libresign\Exception\ExternalSigningStorageLimitException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signature\PreparedExternalOperation;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
@@ -26,7 +27,9 @@ final class SessionStore {
 	private const AUDIT_TABLE = 'libresign_ext_sign_audit';
 	private const ATTEMPT_TABLE = 'libresign_ext_sign_attempt';
 	private const ARTIFACT_REMOVED = 'publication_artifact_removed';
+	private const ARTIFACT_KEPT = 'publication_artifact_kept';
 	public const MAX_LIFETIME_SECONDS = 3600;
+	private const STATEMENT_OVERHEAD_BYTES = 1024;
 	private const METADATA_COLUMNS = [
 		'id', 'public_id', 'attempt_key', 'signer_slot', 'actor_id', 'sign_request_id', 'active_request_id',
 		'signing_profile', 'integration_id', 'integration_revision', 'credential_id', 'certificate_sha256',
@@ -39,6 +42,7 @@ final class SessionStore {
 		private ICrypto $crypto,
 		private ExperimentalFeaturesService $features,
 		private ExternalIntegrationStore $integrations,
+		private DatabasePacketLimit $packetLimit,
 	) {
 	}
 
@@ -71,6 +75,7 @@ final class SessionStore {
 		}
 		$certificateHash = $this->certificateFingerprint($certificatePem);
 		$encrypted = $this->protect(PreparedStateCodec::encode($prepared, $certificatePem));
+		$this->assertFitsDatabasePacket(strlen($encrypted) + strlen($actorId) + strlen($credentialId) + strlen($documentRevision));
 		$id = bin2hex(random_bytes(16));
 		$attemptKey = hash('sha256', $signRequestId . ':' . strlen($actorId) . ':' . $actorId . ':' . $attemptId);
 		$slot = self::signerSlot($signRequestId, $actorId);
@@ -140,6 +145,14 @@ final class SessionStore {
 			throw $exception;
 		}
 		return $this->get($id, $actorId);
+	}
+
+	private function assertFitsDatabasePacket(int $valueBytes): void {
+		$limit = $this->packetLimit->bytes();
+		$required = $valueBytes + self::STATEMENT_OVERHEAD_BYTES;
+		if ($limit !== null && $required > $limit) {
+			throw new ExternalSigningStorageLimitException($required, $limit);
+		}
 	}
 
 	/** @param array<string, mixed> $row */
@@ -213,15 +226,23 @@ final class SessionStore {
 			throw new \InvalidArgumentException('Invalid integration ID or pagination cursor');
 		}
 		$qb = $this->db->getQueryBuilder();
-		$qb->select('id', 'public_id', 'sign_request_id', 'integration_id', 'revision', 'status')
-			->from(self::TABLE)
-			->where($qb->expr()->gt('id', $qb->createNamedParameter($after, IQueryBuilder::PARAM_INT)))
-			->andWhere($qb->expr()->in('status', $qb->createNamedParameter(
-				['signing_pending', 'uncertain', 'signature_received', 'completing'], IQueryBuilder::PARAM_STR_ARRAY,
-			)))
-			->orderBy('id', 'ASC')->setMaxResults(101);
+		$qb->select('s.id', 's.public_id', 's.sign_request_id', 's.integration_id', 's.revision', 's.status')
+			->from(self::TABLE, 's')
+			->leftJoin('s', self::ATTEMPT_TABLE, 'a', $qb->expr()->eq('a.session_id', 's.public_id'))
+			->where($qb->expr()->gt('s.id', $qb->createNamedParameter($after, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->orX(
+				$qb->expr()->in('s.status', $qb->createNamedParameter(
+					['signing_pending', 'uncertain', 'signature_received', 'completing'], IQueryBuilder::PARAM_STR_ARRAY,
+				)),
+				$qb->expr()->andX(
+					$qb->expr()->eq('s.status', $qb->createNamedParameter(SessionState::FAILED->value)),
+					$qb->expr()->isNotNull('s.active_request_id'),
+					$qb->expr()->isNotNull('a.id'),
+				),
+			))
+			->orderBy('s.id', 'ASC')->setMaxResults(101);
 		if ($integrationId !== null) {
-			$qb->andWhere($qb->expr()->eq('integration_id', $qb->createNamedParameter($integrationId)));
+			$qb->andWhere($qb->expr()->eq('s.integration_id', $qb->createNamedParameter($integrationId)));
 		}
 		$rows = $qb->executeQuery()->fetchAllAssociative();
 		$items = [];
@@ -242,18 +263,13 @@ final class SessionStore {
 		return ['items' => $items, 'nextCursor' => count($rows) > 100 ? $nextCursor : null];
 	}
 
-	/** @return array{id:string,signRequestId:int,integrationId:string,revision:int,status:string,operationId:?string,attemptStatus:?string,artifact:PublicationArtifact|SignedFileUpdate|null,artifactRemoved:bool} */
+	/** @return array{id:string,signRequestId:int,integrationId:string,revision:int,status:string,operationId:?string,attemptStatus:?string,artifact:PublicationArtifact|SignedFileUpdate|null,artifactRemoved:bool,artifactKept:bool} */
 	public function inspectForOperator(string $id): array {
 		$row = $this->loadForOperator($id);
 		$qb = $this->db->getQueryBuilder();
 		$attempt = $qb->select('operation_id', 'status')->from(self::ATTEMPT_TABLE)
 			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
 			->executeQuery()->fetchAssociative();
-		$qb = $this->db->getQueryBuilder();
-		$removed = $qb->select('id')->from(self::AUDIT_TABLE)
-			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
-			->andWhere($qb->expr()->eq('event', $qb->createNamedParameter(self::ARTIFACT_REMOVED)))
-			->setMaxResults(1)->executeQuery()->fetchOne();
 		return [
 			'id' => $id,
 			'signRequestId' => (int)$row['sign_request_id'],
@@ -263,7 +279,8 @@ final class SessionStore {
 			'operationId' => $attempt === false ? null : (string)$attempt['operation_id'],
 			'attemptStatus' => $attempt === false ? null : (string)$attempt['status'],
 			'artifact' => $this->storedArtifact($row),
-			'artifactRemoved' => $removed !== false,
+			'artifactRemoved' => $this->artifactEventRecorded($id, self::ARTIFACT_REMOVED),
+			'artifactKept' => $this->artifactEventRecorded($id, self::ARTIFACT_KEPT),
 		];
 	}
 
@@ -292,20 +309,44 @@ final class SessionStore {
 	}
 
 	public function recordArtifactRemoval(string $id): void {
+		$this->recordArtifactOutcome($id, self::ARTIFACT_REMOVED);
+	}
+
+	public function recordArtifactKept(string $id): void {
+		$this->recordArtifactOutcome($id, self::ARTIFACT_KEPT);
+	}
+
+	private function recordArtifactOutcome(string $id, string $event): void {
 		$row = $this->loadForOperator($id);
 		if ($this->storedArtifact($row) === null) {
 			throw new \DomainException('No publication artifact was recorded');
 		}
-		$this->audit($id, 'system', self::ARTIFACT_REMOVED);
+		$this->audit($id, 'system', $event);
 	}
 
 	/** @return array<string, int|string> */
 	public function failReceivedSignature(string $id, string $actorId, int $expectedRevision): array {
+		return $this->cas($this->receivedSignature($id, $actorId), $actorId, $expectedRevision, SessionState::FAILED);
+	}
+
+	/** @return array<string, int|string> */
+	public function failReceivedSignatureOfChangedDocument(string $id, string $actorId, int $expectedRevision): array {
+		$row = $this->receivedSignature($id, $actorId);
+		$this->atomic(function () use ($row, $id, $actorId, $expectedRevision): void {
+			$this->assertRevisionAndBump($row, $expectedRevision, $actorId, SessionState::FAILED);
+			$this->releaseUnusedPreparation($id);
+			$this->audit($id, $actorId, SessionState::FAILED->value);
+		}, $this->db);
+		return $this->get($id, $actorId);
+	}
+
+	/** @return array<string, mixed> */
+	private function receivedSignature(string $id, string $actorId): array {
 		$row = $this->load($id, $actorId);
 		if ($row['status'] !== SessionState::SIGNATURE_RECEIVED->value) {
 			throw new \DomainException('Only a received signature can fail');
 		}
-		return $this->cas($row, $actorId, $expectedRevision, SessionState::FAILED);
+		return $row;
 	}
 
 	/** @return array<string, int|string> */
@@ -350,6 +391,134 @@ final class SessionStore {
 				->executeStatement();
 			$this->audit($id, 'system:occ', 'operator_abandoned');
 		}, $this->db);
+	}
+
+	public function releaseForOperator(string $id, int $expectedRevision): void {
+		$row = $this->loadForOperator($id);
+		if ((int)$row['revision'] !== $expectedRevision) {
+			throw new ExternalSigningRevisionConflictException('Signing session changed concurrently');
+		}
+		$this->releaseClosedSubmission($row, $id, 'system:occ', 'operator_released');
+	}
+
+	public function releaseAfterSourceChange(string $id, string $actorId): void {
+		$row = $this->load($id, $actorId);
+		if ($this->storedArtifact($row) !== null && !$this->artifactEventRecorded($id, self::ARTIFACT_REMOVED)) {
+			return;
+		}
+		$this->releaseClosedSubmission($row, $id, $actorId, 'released_after_source_change');
+	}
+
+	/** @param array<string, mixed> $row */
+	private function releaseClosedSubmission(array $row, string $id, string $auditActor, string $event): void {
+		if ($row['status'] !== SessionState::FAILED->value || $row['active_request_id'] === null
+			|| $this->attemptOperationId($id) === null) {
+			throw new \DomainException('Only a closed submission that still holds its signer can be released');
+		}
+		if ($this->storedArtifact($row) !== null
+			&& !$this->artifactEventRecorded($id, self::ARTIFACT_REMOVED)
+			&& !$this->artifactEventRecorded($id, self::ARTIFACT_KEPT)) {
+			throw new \DomainException('Remove the unpublished signed PDF before releasing the signer');
+		}
+		$this->atomic(function () use ($row, $id, $auditActor, $event): void {
+			$this->assertRevisionAndBump($row, (int)$row['revision'], (string)$row['actor_id']);
+			$this->releaseUnusedPreparation($id);
+			$this->audit($id, $auditActor, $event);
+		}, $this->db);
+	}
+
+	/** @return list<array{id:string,actorId:string}> */
+	public function expiredPreparations(int $limit): array {
+		$qb = $this->db->getQueryBuilder();
+		$rows = $qb->select('s.public_id', 's.actor_id')->from(self::TABLE, 's')
+			->leftJoin('s', self::ATTEMPT_TABLE, 'a', $qb->expr()->eq('a.session_id', 's.public_id'))
+			->where($qb->expr()->isNotNull('s.active_request_id'))
+			->andWhere($qb->expr()->isNull('a.id'))
+			->andWhere($qb->expr()->orX(
+				$qb->expr()->in('s.status', $qb->createNamedParameter(['expired', 'rejected', 'failed'], IQueryBuilder::PARAM_STR_ARRAY)),
+				$qb->expr()->andX(
+					$qb->expr()->in('s.status', $qb->createNamedParameter(
+						['preparing', 'interaction_required', 'authorization_pending', 'ready_to_sign'], IQueryBuilder::PARAM_STR_ARRAY,
+					)),
+					$qb->expr()->lt('s.expires_at', $qb->createNamedParameter($this->now(), IQueryBuilder::PARAM_DATETIME_MUTABLE)),
+				),
+			))
+			->orderBy('s.id', 'ASC')->setMaxResults($limit)
+			->executeQuery()->fetchAllAssociative();
+		return array_map(static fn (array $row): array => [
+			'id' => (string)$row['public_id'],
+			'actorId' => (string)$row['actor_id'],
+		], $rows);
+	}
+
+	public function closeExpiredPreparation(string $id, string $actorId): void {
+		$this->atomic(function () use ($id, $actorId): void {
+			$this->lockSessionRow($id, $actorId);
+			$row = $this->load($id, $actorId);
+			if ($row['active_request_id'] !== null && $this->isInactiveUnsubmitted($row)) {
+				$this->releaseInactive($row, 'system');
+			}
+		}, $this->db);
+	}
+
+	/** @return list<array{position:int,id:string,status:string,revision:int,expired:bool}> */
+	public function sessionsOfDeletedSignRequests(int $limit, int $after = 0): array {
+		$qb = $this->db->getQueryBuilder();
+		$rows = $qb->select('s.id', 's.public_id', 's.status', 's.revision', 's.expires_at')
+			->from(self::TABLE, 's')
+			->leftJoin('s', 'libresign_sign_request', 'r', $qb->expr()->eq('r.id', 's.sign_request_id'))
+			->where($qb->expr()->isNull('r.id'))
+			->andWhere($qb->expr()->gt('s.id', $qb->createNamedParameter($after, IQueryBuilder::PARAM_INT)))
+			->orderBy('s.id', 'ASC')->setMaxResults($limit)
+			->executeQuery()->fetchAllAssociative();
+		return array_map(fn (array $row): array => [
+			'position' => (int)$row['id'],
+			'id' => (string)$row['public_id'],
+			'status' => (string)$row['status'],
+			'revision' => (int)$row['revision'],
+			'expired' => $this->expiryTimestamp($row) <= time(),
+		], $rows);
+	}
+
+	public function purge(string $id): void {
+		$this->atomic(function () use ($id): void {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update(self::TABLE)
+				->set('revision', $qb->createFunction('revision'))
+				->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+				->executeStatement();
+			$row = $this->loadForOperator($id);
+			if (in_array($row['status'], ['signing_pending', 'uncertain', 'signature_received', 'completing'], true)
+				&& $this->expiryTimestamp($row) > time()) {
+				throw new \DomainException('A live submission cannot be purged');
+			}
+			foreach ([self::PRIVATE_TABLE, self::AUDIT_TABLE, self::ATTEMPT_TABLE] as $table) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete($table)
+					->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
+					->executeStatement();
+			}
+			$qb = $this->db->getQueryBuilder();
+			$qb->delete(self::TABLE)
+				->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+				->executeStatement();
+		}, $this->db);
+	}
+
+	private function attemptOperationId(string $id): ?string {
+		$qb = $this->db->getQueryBuilder();
+		$operation = $qb->select('operation_id')->from(self::ATTEMPT_TABLE)
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
+			->executeQuery()->fetchOne();
+		return is_string($operation) ? $operation : null;
+	}
+
+	private function artifactEventRecorded(string $id, string $event): bool {
+		$qb = $this->db->getQueryBuilder();
+		return $qb->select('id')->from(self::AUDIT_TABLE)
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
+			->andWhere($qb->expr()->eq('event', $qb->createNamedParameter($event)))
+			->setMaxResults(1)->executeQuery()->fetchOne() !== false;
 	}
 
 	/** @return array<string, mixed> */

@@ -11,6 +11,7 @@ namespace OCA\Libresign\Controller;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
+use OCA\Libresign\Exception\ExternalSigningStorageLimitException;
 use OCA\Libresign\ResponseDefinitions;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signing\External\SessionState;
@@ -224,6 +225,12 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 			return new DataResponse($result, $pending ? Http::STATUS_ACCEPTED : Http::STATUS_OK);
 		} catch (\OutOfBoundsException) {
 			return new DataResponse(['error' => 'External signing request not found'], Http::STATUS_NOT_FOUND);
+		} catch (ExternalSigningStorageLimitException $exception) {
+			$this->logger->warning('External signing preparation exceeds the database max_allowed_packet; raise it to accept this document', [
+				'requiredBytes' => $exception->requiredBytes,
+				'limitBytes' => $exception->limitBytes,
+			]);
+			return new DataResponse(['error' => 'external_signing_preparation_too_large'], Http::STATUS_BAD_REQUEST);
 		} catch (ExternalSigningPreparationTooLargeException) {
 			return new DataResponse(['error' => 'external_signing_preparation_too_large'], Http::STATUS_BAD_REQUEST);
 		} catch (\InvalidArgumentException) {

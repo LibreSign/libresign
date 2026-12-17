@@ -11,6 +11,7 @@ namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signature\PreparedExternalOperation;
+use OCA\Libresign\Service\Signing\External\DatabasePacketLimit;
 use OCA\Libresign\Service\Signing\External\PreparedStateCodec;
 use OCA\Libresign\Service\Signing\External\PublicationArtifact;
 use OCA\Libresign\Service\Signing\External\SessionState;
@@ -41,6 +42,8 @@ final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private array $createdIntegrations = [];
 	/** @var list<string> */
 	private array $createdSessions = [];
+	/** @var list<int> */
+	private array $createdSignRequests = [];
 	private string $certificate;
 
 	#[\Override]
@@ -55,6 +58,7 @@ final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 			Server::get(ICrypto::class),
 			$features,
 			$this->integrations,
+			new DatabasePacketLimit($this->db),
 		);
 		$key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
 		self::assertNotFalse($key);
@@ -92,6 +96,12 @@ final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 					->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
 					->executeStatement();
 			}
+			foreach ($this->createdSignRequests as $signRequestId) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete('libresign_sign_request')
+					->where($qb->expr()->eq('id', $qb->createNamedParameter($signRequestId, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)))
+					->executeStatement();
+			}
 			foreach ($this->createdIntegrations as $id) {
 				$qb = $this->db->getQueryBuilder();
 				$qb->delete('libresign_signing_integration')
@@ -106,7 +116,7 @@ final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private function artifactCleanup(): \OCA\Libresign\Service\Signing\External\PublicationArtifactCleanup {
 		return new \OCA\Libresign\Service\Signing\External\PublicationArtifactCleanup($this->db, $this->sessions,
 			Server::get(\OCA\Libresign\Db\FileMapper::class), Server::get(\OCA\Libresign\Db\SignRequestMapper::class),
-			Server::get(\OCP\Files\IRootFolder::class), Server::get(\OCP\IUserManager::class), Server::get(\OCP\IUserSession::class));
+			Server::get(\OCP\Files\IRootFolder::class), Server::get(\OCP\IUserManager::class), Server::get(\OCP\IUserSession::class), Server::get(\Psr\Log\LoggerInterface::class));
 	}
 
 	private function integration(): ExternalIntegrationRecord {
@@ -184,6 +194,7 @@ final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 			$this->db, Server::get(ICrypto::class),
 			new ExperimentalFeaturesService($this->createEnabledAppConfig()),
 			$this->integrations,
+			new DatabasePacketLimit($this->db),
 		);
 		$restored = $second->resume((string)$row['id'], 'synthetic-user', 'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
 		$this->assertSame($this->prepared('synthetic-source-pdf')->upstream->state, $restored->upstream->state);
@@ -221,6 +232,7 @@ $store = new \OCA\Libresign\Service\Signing\External\SessionStore(
 	\OCP\Server::get(\OCP\Security\ICrypto::class),
 	$gate,
 	\OCP\Server::get(\OCA\Libresign\Service\Signing\ExternalIntegrationStore::class),
+	new \OCA\Libresign\Service\Signing\External\DatabasePacketLimit(\OCP\Server::get(\OCP\IDBConnection::class)),
 );
 $prepared = $store->resume($argv[2], 'synthetic-user', 'file-123-etag-456', 'synthetic-source-pdf', file_get_contents($argv[3]));
 echo hash('sha256', $prepared->upstream->state);
@@ -260,6 +272,7 @@ $store = new \OCA\Libresign\Service\Signing\External\SessionStore(
 	\OCP\Server::get(\OCP\Security\ICrypto::class),
 	$gate,
 	\OCP\Server::get(\OCA\Libresign\Service\Signing\ExternalIntegrationStore::class),
+	new \OCA\Libresign\Service\Signing\External\DatabasePacketLimit(\OCP\Server::get(\OCP\IDBConnection::class)),
 );
 $id = $argv[2];
 $current = $store->get($id, 'synthetic-user');
@@ -479,6 +492,7 @@ $store = new \OCA\Libresign\Service\Signing\External\SessionStore(
 	\OCP\Server::get(\OCP\Security\ICrypto::class),
 	$gate,
 	\OCP\Server::get(\OCA\Libresign\Service\Signing\ExternalIntegrationStore::class),
+	new \OCA\Libresign\Service\Signing\External\DatabasePacketLimit(\OCP\Server::get(\OCP\IDBConnection::class)),
 );
 $integrations = \OCP\Server::get(\OCA\Libresign\Service\Signing\ExternalIntegrationStore::class);
 $integration = $integrations->get($argv[2]);
@@ -773,6 +787,7 @@ PHP);
 			$this->db, Server::get(ICrypto::class),
 			new ExperimentalFeaturesService($this->createEnabledAppConfig()),
 			$this->integrations,
+			new DatabasePacketLimit($this->db),
 		);
 		self::assertSame('uncertain', $second->findForSignRequest(12345, 'synthetic-user')['status']);
 		self::assertSame($row['id'], $second->getForSignRequest((string)$row['id'], 12345, 'synthetic-user')['id']);
@@ -904,7 +919,7 @@ PHP);
 		$before = $this->sessions->inspectForOperator($id);
 		self::assertSame('uncertain', $before['attemptStatus']);
 		self::assertNotNull($before['operationId']);
-		self::assertSame(['id', 'signRequestId', 'integrationId', 'revision', 'status', 'operationId', 'attemptStatus', 'artifact', 'artifactRemoved'], array_keys($before));
+		self::assertSame(['id', 'signRequestId', 'integrationId', 'revision', 'status', 'operationId', 'attemptStatus', 'artifact', 'artifactRemoved', 'artifactKept'], array_keys($before));
 		$this->enabled = false;
 		$command = new \OCA\Libresign\Command\Signing\ReconcileExternal($this->sessions, $this->artifactCleanup());
 		self::assertFalse($command->getDefinition()->hasOption('writers-stopped'));
@@ -918,7 +933,7 @@ PHP);
 		self::assertSame(0, $tester->execute(['session' => $id, '--abandon' => (string)$before['revision']]));
 		$after = $this->sessions->inspectForOperator($id);
 		self::assertSame('failed', $after['status']);
-		self::assertSame([], $this->sessions->listForOperator($integration->id, 0)['items']);
+		self::assertSame([$id], array_column($this->sessions->listForOperator($integration->id, 0)['items'], 'id'));
 		self::assertSame($before['operationId'], $after['operationId']);
 		self::assertSame('uncertain', $after['attemptStatus']);
 		self::assertSame($before['revision'] + 1, $after['revision']);
@@ -1426,6 +1441,312 @@ PHP);
 		$this->sessions->readSignature((string)$row['id'], 'synthetic-user');
 	}
 
+	/** @return array<string, int|string> */
+	private function retry(string $attemptId): array {
+		$session = $this->sessions->create(
+			'synthetic-user', 12345, $attemptId, $this->integration(),
+			'synthetic-credential', $this->certificate, 'file-123-etag-456',
+			'synthetic-source-pdf', $this->prepared('synthetic-source-pdf'), new \DateTimeImmutable('+1 hour'),
+		);
+		$this->createdSessions[] = (string)$session['id'];
+		return $session;
+	}
+
+	public function testTheOperatorListsAFailedSubmissionOnlyWhileItHoldsTheSigner(): void {
+		$held = $this->submittedSession(SessionState::SIGNATURE_RECEIVED);
+		$held = $this->sessions->failReceivedSignature((string)$held['id'], 'synthetic-user', (int)$held['revision']);
+		$integrationId = $this->sessions->inspectForOperator((string)$held['id'])['integrationId'];
+		$listed = fn (): array => array_column($this->sessions->listForOperator($integrationId, 0)['items'], 'id');
+
+		self::assertContains((string)$held['id'], $listed());
+
+		$this->sessions->releaseForOperator((string)$held['id'], (int)$held['revision']);
+		self::assertNotContains((string)$held['id'], $listed());
+	}
+
+	public function testAReceivedSignatureOfAChangedDocumentReleasesTheSignerAndKeepsTheSubmissionLedger(): void {
+		$row = $this->submittedSession(SessionState::SIGNATURE_RECEIVED);
+
+		$this->sessions->failReceivedSignatureOfChangedDocument((string)$row['id'], 'synthetic-user', (int)$row['revision']);
+
+		self::assertNull($this->sessions->findForSignRequest(12345, 'synthetic-user'));
+		self::assertSame('preparing', $this->retry('retry-after-failed-signature')['status']);
+		$failed = $this->sessions->inspectForOperator((string)$row['id']);
+		self::assertSame('failed', $failed['status']);
+		self::assertSame('received', $failed['attemptStatus']);
+	}
+
+	/** @return array<string, int|string> */
+	private function abandoned(SessionState $state): array {
+		$row = $this->submittedSession($state);
+		$this->moveExpiryToThePast((string)$row['id']);
+		$this->sessions->abandonForOperator((string)$row['id'], (int)$row['revision']);
+		return $this->sessions->get((string)$row['id'], 'synthetic-user');
+	}
+
+	private function releaseCommand(): \Symfony\Component\Console\Tester\CommandTester {
+		return new \Symfony\Component\Console\Tester\CommandTester(new \OCA\Libresign\Command\Signing\ReconcileExternal($this->sessions, $this->artifactCleanup()));
+	}
+
+	#[DataProvider('abandonableStates')]
+	public function testOperatorReleasesTheSignerOfAnAbandonedSubmission(SessionState $state): void {
+		$abandoned = $this->abandoned($state);
+		$id = (string)$abandoned['id'];
+		$before = $this->sessions->inspectForOperator($id);
+		$this->enabled = false;
+		$tester = $this->releaseCommand();
+
+		self::assertSame(1, $tester->execute(['session' => $id, '--release-signer' => (string)($before['revision'] - 1)]));
+		self::assertSame($before, $this->sessions->inspectForOperator($id));
+		self::assertSame(0, $tester->execute(['session' => $id, '--release-signer' => (string)$before['revision']]));
+
+		$after = $this->sessions->inspectForOperator($id);
+		self::assertSame('failed', $after['status']);
+		self::assertSame($before['operationId'], $after['operationId']);
+		self::assertSame($before['attemptStatus'], $after['attemptStatus']);
+		self::assertSame($before['revision'] + 1, $after['revision']);
+		$qb = $this->db->getQueryBuilder();
+		self::assertSame('system:occ', $qb->select('actor_id')->from('libresign_ext_sign_audit')
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
+			->andWhere($qb->expr()->eq('event', $qb->createNamedParameter('operator_released')))
+			->executeQuery()->fetchOne());
+		self::assertSame(1, $tester->execute(['session' => $id, '--release-signer' => (string)$after['revision']]));
+		$this->enabled = true;
+		self::assertSame('preparing', $this->retry('retry-after-operator-release')['status']);
+	}
+
+	public function testOperatorCannotReleaseAnUnresolvedSubmission(): void {
+		$row = $this->submittedSession(SessionState::UNCERTAIN);
+		$this->moveExpiryToThePast((string)$row['id']);
+
+		self::assertSame(1, $this->releaseCommand()->execute(['session' => (string)$row['id'], '--release-signer' => (string)$row['revision']]));
+		self::assertSame('uncertain', $this->sessions->get((string)$row['id'], 'synthetic-user')['status']);
+		$this->expectException(\DomainException::class);
+		$this->retry('retry-before-abandonment');
+	}
+
+	public function testOperatorCannotReleaseACompletedSignature(): void {
+		$reservation = $this->completedReservation();
+		$completed = $this->sessions->get($reservation->sessionId, 'synthetic-user');
+
+		$this->expectException(\DomainException::class);
+		$this->sessions->releaseForOperator($reservation->sessionId, (int)$completed['revision']);
+	}
+
+	public function testOperatorReleasesTheSignerOnlyAfterTheUnpublishedSignedPdfIsRemoved(): void {
+		$row = $this->submittedSession(SessionState::COMPLETING);
+		$row = $this->sessions->recordPublicationArtifact((string)$row['id'], 'synthetic-user', (int)$row['revision'], $this->artifact());
+		$failed = $this->sessions->failPublication((string)$row['id'], 'synthetic-user', (int)$row['revision']);
+
+		try {
+			$this->sessions->releaseForOperator((string)$failed['id'], (int)$failed['revision']);
+			self::fail('The signer must not be released while the unpublished signed PDF may remain');
+		} catch (\DomainException $exception) {
+			self::assertStringContainsString('unpublished signed PDF', $exception->getMessage());
+		}
+		$this->sessions->recordArtifactRemoval((string)$failed['id']);
+		$this->sessions->releaseForOperator((string)$failed['id'], (int)$failed['revision']);
+
+		self::assertSame('preparing', $this->retry('retry-after-artifact-removal')['status']);
+	}
+
+	public function testASessionClosedBeforeSubmissionHasNoSignerToRelease(): void {
+		$closed = $this->advance($this->advance($this->create(), SessionState::READY_TO_SIGN), SessionState::FAILED);
+
+		$this->expectException(\DomainException::class);
+		$this->sessions->releaseForOperator((string)$closed['id'], (int)$closed['revision']);
+	}
+
+	private function signRequest(): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->insert('libresign_sign_request')->values([
+			'uuid' => $qb->createNamedParameter(\OCP\Server::get(\OCP\Security\ISecureRandom::class)->generate(36, 'abcdef0123456789')),
+			'display_name' => $qb->createNamedParameter('Retention signer'),
+			'created_at' => $qb->createNamedParameter(new \DateTime(), \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_DATETIME_MUTABLE),
+		])->executeStatement();
+		$id = $qb->getLastInsertId();
+		$this->createdSignRequests[] = $id;
+		return $id;
+	}
+
+	private function missingSignRequest(): int {
+		$id = $this->signRequest();
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete('libresign_sign_request')
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+		return $id;
+	}
+
+	/** @return array<string, int|string> */
+	private function sessionFor(int $signRequestId, string $attemptId = 'retention-attempt'): array {
+		$session = $this->sessions->create(
+			'synthetic-user', $signRequestId, $attemptId, $this->integration(),
+			'synthetic-credential', $this->certificate, 'file-123-etag-456',
+			'synthetic-source-pdf', $this->prepared('synthetic-source-pdf'), new \DateTimeImmutable('+1 hour'),
+		);
+		$this->createdSessions[] = (string)$session['id'];
+		return $session;
+	}
+
+	/** @return array<string, int|string> */
+	private function uncertainFor(int $signRequestId): array {
+		$row = $this->sessionFor($signRequestId);
+		$row = $this->sessions->advance((string)$row['id'], 'synthetic-user', (int)$row['revision'], SessionState::READY_TO_SIGN,
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		$row = $this->claim($row);
+		return $this->advance($row, SessionState::UNCERTAIN);
+	}
+
+	private function storedRows(string $id): int {
+		$rows = 0;
+		foreach (['libresign_ext_sign_session' => 'public_id', 'libresign_ext_sign_private' => 'session_id',
+			'libresign_ext_sign_audit' => 'session_id', 'libresign_ext_sign_attempt' => 'session_id'] as $table => $column) {
+			$qb = $this->db->getQueryBuilder();
+			$rows += (int)$qb->select($qb->func()->count('*'))->from($table)
+				->where($qb->expr()->eq($column, $qb->createNamedParameter($id)))
+				->executeQuery()->fetchOne();
+		}
+		return $rows;
+	}
+
+	private function retentionJob(?SessionStore $sessions = null, int $batchSize = 500): \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions {
+		return new \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions(
+			\OCP\Server::get(\OCP\AppFramework\Utility\ITimeFactory::class),
+			new \OCA\Libresign\Service\Signing\External\SessionRetention($sessions ?? $this->sessions, $this->artifactCleanup(),
+				\OCP\Server::get(\Psr\Log\LoggerInterface::class), $batchSize),
+		);
+	}
+
+	public function testSessionsOfDeletedRequestsThatCannotBeRemovedYetDoNotHoldBackTheNextBatch(): void {
+		$liveSubmission = $this->uncertainFor($this->missingSignRequest());
+		$expiredSubmission = $this->uncertainFor($this->missingSignRequest());
+		$this->moveExpiryToThePast((string)$expiredSubmission['id']);
+		$this->enabled = false;
+
+		$this->retentionJob(batchSize: 1)->run(null);
+
+		self::assertSame('uncertain', $this->sessions->get((string)$liveSubmission['id'], 'synthetic-user')['status']);
+		self::assertSame(0, $this->storedRows((string)$expiredSubmission['id']));
+	}
+
+	public function testRetentionDeletesTheSessionsOfADeletedSignRequestOnceNothingCanStillBeSubmitted(): void {
+		$kept = $this->sessionFor($this->signRequest());
+		$unsubmitted = $this->sessionFor($this->missingSignRequest());
+		$expiredSubmission = $this->uncertainFor($this->missingSignRequest());
+		$this->moveExpiryToThePast((string)$expiredSubmission['id']);
+		$liveSubmission = $this->uncertainFor($this->missingSignRequest());
+		$this->enabled = false;
+
+		$this->retentionJob()->run(null);
+
+		self::assertSame(0, $this->storedRows((string)$unsubmitted['id']));
+		self::assertSame(0, $this->storedRows((string)$expiredSubmission['id']));
+		self::assertSame('uncertain', $this->sessions->get((string)$liveSubmission['id'], 'synthetic-user')['status']);
+		self::assertSame('preparing', $this->sessions->get((string)$kept['id'], 'synthetic-user')['status']);
+	}
+
+	public function testRetentionClosesAnExpiredPreparationAndReleasesItsSigner(): void {
+		$signRequestId = $this->signRequest();
+		$stale = $this->sessionFor($signRequestId);
+		$this->moveExpiryToThePast((string)$stale['id']);
+
+		$this->retentionJob()->run(null);
+
+		self::assertSame('expired', $this->sessions->get((string)$stale['id'], 'synthetic-user')['status']);
+		$qb = $this->db->getQueryBuilder();
+		self::assertSame(['active_request_id' => null, 'prepared_enc' => ''], $qb->select('active_request_id', 'prepared_enc')
+			->from('libresign_ext_sign_session')
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter((string)$stale['id'])))
+			->executeQuery()->fetchAssociative());
+		self::assertSame('preparing', $this->sessionFor($signRequestId, 'retention-retry')['status']);
+	}
+
+	public function testClosedSubmissionsWaitingForTheOperatorDoNotFillTheBatchOfExpiredPreparations(): void {
+		$abandoned = $this->uncertainFor($this->signRequest());
+		$this->moveExpiryToThePast((string)$abandoned['id']);
+		$this->sessions->abandonForOperator((string)$abandoned['id'], (int)$abandoned['revision']);
+		$stale = $this->sessionFor($this->signRequest(), 'stale-preparation');
+		$this->moveExpiryToThePast((string)$stale['id']);
+
+		$candidates = array_column($this->sessions->expiredPreparations(10000), 'id');
+
+		self::assertContains((string)$stale['id'], $candidates);
+		self::assertNotContains((string)$abandoned['id'], $candidates);
+	}
+
+	public function testAPreparationRemovedDuringRetentionDoesNotStopTheRestOfTheCleanup(): void {
+		$removed = $this->sessionFor($this->signRequest(), 'removed-during-retention');
+		$this->moveExpiryToThePast((string)$removed['id']);
+		$stale = $this->sessionFor($this->signRequest(), 'stale-preparation');
+		$this->moveExpiryToThePast((string)$stale['id']);
+		$orphan = $this->sessionFor($this->missingSignRequest(), 'orphaned-preparation');
+		$store = $this->storeWithConcurrentChangeBeforeQuery(2, fn () => $this->sessions->purge((string)$removed['id']));
+
+		$this->retentionJob($store)->run(null);
+
+		self::assertSame('expired', $this->sessions->get((string)$stale['id'], 'synthetic-user')['status']);
+		self::assertSame(0, $this->storedRows((string)$orphan['id']));
+	}
+
+	public function testASubmissionClaimedAfterRetentionReadItIsNeverPurged(): void {
+		$ready = $this->sessionFor($this->missingSignRequest());
+		$ready = $this->sessions->advance((string)$ready['id'], 'synthetic-user', (int)$ready['revision'], SessionState::READY_TO_SIGN,
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		$claimed = $this->claim($ready);
+
+		try {
+			$this->sessions->purge((string)$claimed['id']);
+			self::fail('A live submission must not be purged');
+		} catch (\DomainException) {
+		}
+
+		self::assertSame('signing_pending', $this->sessions->get((string)$claimed['id'], 'synthetic-user')['status']);
+		self::assertNotNull($this->sessions->inspectForOperator((string)$claimed['id'])['operationId']);
+	}
+
+	public function testThePacketCheckCountsTheLongestIdentifiersOfTheSession(): void {
+		$measured = $this->sessionFor($this->signRequest(), 'measured-preparation');
+		$qb = $this->db->getQueryBuilder();
+		$encryptedBytes = strlen((string)$qb->select('prepared_enc')->from('libresign_ext_sign_session')
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter((string)$measured['id'])))
+			->executeQuery()->fetchOne());
+		$limit = new class($this->db, $encryptedBytes + 1024 + 256) extends DatabasePacketLimit {
+			public function __construct(
+				IDBConnection $db,
+				private int $limitBytes,
+			) {
+				parent::__construct($db);
+			}
+
+			#[\Override]
+			public function bytes(): ?int {
+				return $this->limitBytes;
+			}
+		};
+		$features = $this->createMock(ExperimentalFeaturesService::class);
+		$features->method('isEnabled')->willReturn(true);
+		$store = new SessionStore($this->db, Server::get(ICrypto::class), $features, $this->integrations, $limit);
+
+		$this->expectException(\OCA\Libresign\Exception\ExternalSigningStorageLimitException::class);
+		$store->create(str_repeat('a', 255), $this->signRequest(), 'longest-identifiers', $this->integration(),
+			str_repeat('c', 255), $this->certificate, str_repeat('r', 128),
+			'synthetic-source-pdf', $this->prepared('synthetic-source-pdf'), new \DateTimeImmutable('+1 hour'));
+	}
+
+	public function testRetentionLeavesTheSignerOfAClosedSubmissionToTheOperator(): void {
+		$signRequestId = $this->signRequest();
+		$row = $this->uncertainFor($signRequestId);
+		$this->moveExpiryToThePast((string)$row['id']);
+		$this->sessions->abandonForOperator((string)$row['id'], (int)$row['revision']);
+
+		$this->retentionJob()->run(null);
+
+		self::assertSame('failed', $this->sessions->get((string)$row['id'], 'synthetic-user')['status']);
+		$this->expectException(\DomainException::class);
+		$this->sessionFor($signRequestId, 'retention-retry');
+	}
+
 	public function testOnlyAReceivedSignatureCanBeFailedBeforeItsPublication(): void {
 		$row = $this->submittedSession(SessionState::COMPLETING);
 
@@ -1598,6 +1919,9 @@ PHP);
 	public static function reconcileCommandUsageErrors(): array {
 		return [
 			'abandon without a session' => [['--abandon' => '1'], \Symfony\Component\Console\Command\Command::INVALID],
+			'release without a session' => [['--release-signer' => '1'], \Symfony\Component\Console\Command\Command::INVALID],
+			'release and abandon together' => [['session' => str_repeat('a', 32), '--abandon' => '1', '--release-signer' => '1'], \Symfony\Component\Console\Command\Command::INVALID],
+			'non positive release revision' => [['session' => str_repeat('a', 32), '--release-signer' => '0'], \Symfony\Component\Console\Command\Command::INVALID],
 			'negative cursor' => [['--after' => '-1'], \Symfony\Component\Console\Command\Command::INVALID],
 			'non numeric cursor' => [['--after' => 'next'], \Symfony\Component\Console\Command\Command::INVALID],
 			'integration filter with a session' => [['session' => str_repeat('a', 32), '--integration' => str_repeat('b', 32)], \Symfony\Component\Console\Command\Command::INVALID],
@@ -1637,7 +1961,7 @@ PHP);
 		});
 		$features = $this->createMock(ExperimentalFeaturesService::class);
 		$features->method('isEnabled')->willReturn(true);
-		return new SessionStore($connection, Server::get(ICrypto::class), $features, $this->integrations);
+		return new SessionStore($connection, Server::get(ICrypto::class), $features, $this->integrations, new DatabasePacketLimit($this->db));
 	}
 
 	/** @return array<string, int|string> */
