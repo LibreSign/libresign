@@ -542,7 +542,8 @@ async function checkStatus() {
 		return { current, askCurrent, released: first?.status === 'failed' && current === null }
 	}, ({ current, askCurrent, released }) => {
 		statusRead = true
-		if (holdsRaised === holdsRaisedBeforeReading) {
+		const releasesTheSigner = holdsRaised === holdsRaisedBeforeReading
+		if (releasesTheSigner) {
 			signingUnconfirmed.value = false
 			mustCheckStatus.value = false
 		}
@@ -554,6 +555,9 @@ async function checkStatus() {
 		}
 		if (session.value === null) {
 			selectOfferedIntegration()
+		}
+		if (releasesTheSigner) {
+			emit('offered', session.value !== null || integrations.value.length > 0)
 		}
 	})
 	if (!statusRead || unmounted) {
