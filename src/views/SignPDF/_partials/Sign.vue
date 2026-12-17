@@ -772,7 +772,8 @@ const currentSignerAccount = computed(() => {
 	return currentSigner.value?.identifyMethods?.find(identifyMethod => identifyMethod.method === 'account')?.value ?? ''
 })
 const nativeSigningRefusedForExternalSigning = ref(false)
-const externalSigningHeld = computed(() => currentSigner.value?.externalSigning?.unresolved === true
+const pageHoldReleased = ref(false)
+const externalSigningHeld = computed(() => (currentSigner.value?.externalSigning?.unresolved === true && !pageHoldReleased.value)
 	|| nativeSigningRefusedForExternalSigning.value)
 const codeSigningIdentity = computed(() => {
 	if (!currentSigner.value?.externalSigning?.offered && !externalSigningHeld.value) {
@@ -799,6 +800,7 @@ const externalSigningActive = computed(() => externalSubmissionLocked.value
 
 watch(signRequestUuid, () => {
 	nativeSigningRefusedForExternalSigning.value = false
+	pageHoldReleased.value = false
 })
 
 watch(externalSigningIdentity, (identity, previous) => {
@@ -829,10 +831,11 @@ function onExternalSigningCodeRejected() {
 }
 
 function onExternalSubmissionLock(locked: boolean) {
-	externalSubmissionLocked.value = locked
-	if (!locked) {
+	if (externalSubmissionLocked.value && !locked) {
 		nativeSigningRefusedForExternalSigning.value = false
+		pageHoldReleased.value = true
 	}
+	externalSubmissionLocked.value = locked
 }
 
 function chooseSigningPath(path: string) {

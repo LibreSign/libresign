@@ -421,6 +421,35 @@ describe('Sign.vue external signing path', () => {
 		expect(external().props('heldBySubmission')).toBe(false)
 	})
 
+	it('holds the signer again on a new refusal after a hold that came with the page was released', async () => {
+		await renderSigner({ account: null, loggedUser: null, codeSigner: { method: 'emailToken', identifyMethod: 'email', value: 'signer@example.org', externalSigning: { offered: true, unresolved: true } } })
+		expect(external().props('heldBySubmission')).toBe(true)
+		external().vm.$emit('submission-lock', false)
+		await flushPromises()
+		expect(external().props('heldBySubmission')).toBe(false)
+		const signStore = useSignStore()
+		signStore.submitSignature = vi.fn().mockRejectedValue({
+			type: 'signError',
+			errors: [{ message: 'An external signature of this document is still pending.', code: 409 }],
+		}) as typeof signStore.submitSignature
+
+		await (wrapper!.vm as unknown as { submitSignature: (config: { method: string, token: string }) => Promise<void> }).submitSignature({ method: 'emailToken', token: '123456' })
+		await flushPromises()
+
+		expect(external().props('heldBySubmission')).toBe(true)
+	})
+
+	it('holds the signer when the page later says a signature is pending, even after the panel reported no lock', async () => {
+		await renderSigner()
+		external().vm.$emit('submission-lock', false)
+		await flushPromises()
+
+		Object.assign(useSignStore().document!.signers![0], { externalSigning: { offered: true, unresolved: true } })
+		await flushPromises()
+
+		expect(external().props('heldBySubmission')).toBe(true)
+	})
+
 	it('keeps native signing for any other refusal', async () => {
 		await renderSigner()
 
