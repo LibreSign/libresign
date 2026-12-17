@@ -13,7 +13,7 @@ use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest as SignRequestEntity;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
-use OCA\Libresign\Exception\LibresignException;
+use OCA\Libresign\Exception\ExternalSigningHoldException;
 use OCA\Libresign\Service\File\SigningWorkflowStatusResolver;
 use OCA\Libresign\Service\IdDoc\IdDocApprovalGuard;
 use OCA\Libresign\Service\Signing\External\NativeSigningHold;
@@ -55,12 +55,15 @@ class SignJobCoordinator {
 			[$file, $signRequest] = $this->loadEntities($fileId, $signRequestId);
 			$this->progressService->clearSignRequestError($signRequest->getUuid());
 			$this->hydrateSignService($argument, $file, $signRequest);
-			$this->assertNotHeldByExternalSigning($file, $signRequest);
+			$this->nativeSigningHold->assertNativeSigningAllowed($signRequest);
 
 			$signingStarted = true;
 			$this->signFileService->sign(true);
 			return true;
 		} catch (\Exception $e) {
+			if ($e instanceof ExternalSigningHoldException && $file !== null) {
+				$this->restoreQueuedStatus($file);
+			}
 			if (!$signingStarted && $file !== null && $signRequest !== null) {
 				$this->releaseBeforeSigning($file, $signRequest);
 			}
@@ -92,7 +95,7 @@ class SignJobCoordinator {
 			[$file, $signRequest] = $this->loadEntities($fileId, $signRequestId);
 			$this->progressService->clearSignRequestError($signRequest->getUuid());
 			$this->hydrateSignService($argument, $file, $signRequest);
-			$this->assertNotHeldByExternalSigning($file, $signRequest);
+			$this->nativeSigningHold->assertNativeSigningAllowed($signRequest);
 
 			if (!$this->idDocApprovalGuard->isIdentificationDocument($file)) {
 				$this->markInProgress($file);
@@ -102,6 +105,9 @@ class SignJobCoordinator {
 			$this->signFileService->signSingleFile($file, $signRequest);
 			return true;
 		} catch (\Exception $e) {
+			if ($e instanceof ExternalSigningHoldException && $file !== null) {
+				$this->restoreQueuedStatus($file);
+			}
 			if (!$signingStarted && $file !== null && $signRequest !== null) {
 				$this->releaseBeforeSigning($file, $signRequest);
 			}
@@ -198,15 +204,6 @@ class SignJobCoordinator {
 			->setCurrentUser($user)
 			->storeUserMetadata($argument['metadata'] ?? [])
 			->setVisibleElements($argument['visibleElements'] ?? []);
-	}
-
-	private function assertNotHeldByExternalSigning(FileEntity $file, SignRequestEntity $signRequest): void {
-		try {
-			$this->nativeSigningHold->assertNativeSigningAllowed($signRequest);
-		} catch (LibresignException $refusal) {
-			$this->restoreQueuedStatus($file);
-			throw $refusal;
-		}
 	}
 
 	private function restoreQueuedStatus(FileEntity $file): void {
