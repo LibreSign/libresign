@@ -923,6 +923,7 @@ OC.L10N.register(
     "Rejection comment" : "تعليق الرفض",
     "Who can see the rejection" : "من يمكنه رؤية الرفض",
     "Who can read the comment" : "من يمكنه قراءة التعليق",
+    "Retry" : "أعِدِ المحاولة",
     "Background" : "الخلفية",
     "Background source" : "مصدر الخلفية",
     "Upload background image" : "رفع صورة خلفية",
