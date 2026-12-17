@@ -283,14 +283,12 @@ final class SignFileControllerTest extends TestCase {
 	}
 
 	#[DataProvider('nativeSigningModes')]
-	public function testSignerHeldByExternalSigningIsRefusedBeforeTheCodeIsChecked(bool $async): void {
+	public function testSignerHeldByExternalSigningIsRefusedBeforeSigningOrQueueing(bool $async): void {
 		$signRequest = $this->prepareSigning();
 		$this->workerConfiguration->method('isAsyncSigningEnabled')->willReturn(true);
 		$this->errorHandler = new SigningErrorHandler($this->l10n, $this->request, $this->logger);
 		$this->nativeSigningHold->expects($this->once())->method('assertNativeSigningAllowed')->with($signRequest)
 			->willThrowException(new LibresignException('An external signature of this document is still pending.', NativeSigningHold::HELD_BY_EXTERNAL_SIGNING));
-		$this->signingPreparationService = $this->createMock(SigningPreparationService::class);
-		$this->signingPreparationService->expects($this->never())->method('prepare');
 		$this->signFileService->expects($this->never())->method('sign');
 		$this->asyncSigningService->expects($this->never())->method('enqueueSigningJob');
 
@@ -301,6 +299,18 @@ final class SignFileControllerTest extends TestCase {
 			[['message' => 'An external signature of this document is still pending.', 'code' => NativeSigningHold::HELD_BY_EXTERNAL_SIGNING]],
 			$response->getData()['errors'],
 		);
+	}
+
+	public function testAWrongCodeIsRefusedWithoutTellingWhetherAnExternalSignatureIsPending(): void {
+		$this->prepareSigning();
+		$this->errorHandler = new SigningErrorHandler($this->l10n, $this->request, $this->logger);
+		$this->signingPreparationService = $this->createMock(SigningPreparationService::class);
+		$this->signingPreparationService->method('prepare')->willThrowException(new LibresignException('Invalid code.'));
+		$this->nativeSigningHold->expects($this->never())->method('assertNativeSigningAllowed');
+
+		$response = $this->getController()->signBySignerUuid('signer-uuid', 'emailToken', token: 'wrong');
+
+		$this->assertSame([['message' => 'Invalid code.', 'code' => 0]], $response->getData()['errors']);
 	}
 
 	public function testSigningWithoutConsentDoesNotSaveEmailSignature(): void {

@@ -150,7 +150,6 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 				$libreSignFile = $this->signFileService->getLibresignFile($fileId, $signRequestUuid);
 				$signRequest = $this->signFileService->getSignRequestToSign($libreSignFile, $signRequestUuid, $user);
 			}
-			$this->nativeSigningHold->assertNativeSigningAllowed($signRequest);
 
 			$prepared = $this->signingPreparationService->prepare(
 				$libreSignFile,
@@ -162,6 +161,7 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 				$elements,
 				$deviceGeolocation,
 			);
+			$this->nativeSigningHold->assertNativeSigningAllowed($signRequest);
 			$userIdentifier = $prepared['userIdentifier'];
 			$metadata = $prepared['metadata'];
 
