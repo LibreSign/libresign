@@ -282,6 +282,7 @@ OC.L10N.register(
     "Enable automatic reminders" : "자동 알림을 활성화하세요",
     "Search groups" : "그룹 검색",
     "Validation URL" : "검증 URL",
+    "Retry" : "다시 시도",
     "Zoom" : "확대",
     "Custom" : "사용자 정의",
     "None" : "없음",

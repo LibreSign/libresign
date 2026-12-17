@@ -1034,6 +1034,7 @@ OC.L10N.register(
     "Customize footer template" : "Προσαρμογή προτύπου υποσέλιδου",
     "Use {algorithm} as a supported legacy signature digest algorithm." : "Χρήση του αλγορίθμου {algorithm} ως υποστηριζόμενου παλαιού τύπου αλγορίθμου σύνοψης υπογραφής.",
     "Use {algorithm} as the signature digest algorithm." : "Χρήση του αλγορίθμου {algorithm} ως αλγορίθμου σύνοψης υπογραφής.",
+    "Retry" : "Δοκιμάστε ξανά",
     "Background" : "Φόντο",
     "Background source" : "Πηγή φόντου",
     "Upload background image" : "Μεταφόρτωση εικόνας φόντου",
@@ -1273,7 +1274,6 @@ OC.L10N.register(
     "Custom template" : "Προσαρμοσμένο πρότυπο",
     "Signature hash algorithm" : "Αλγόριθμος κατακερματισμού υπογραφής",
     "Hash algorithm used for signature." : "Αλγόριθμος κατακερματισμού που χρησιμοποιείται για υπογραφή.",
-    "Signature stamp text" : "Κείμενο σφραγίδας υπογραφής",
     "Configure signature stamp template, dimensions, render mode, and background." : "Διαμόρφωση του προτύπου σφραγίδας υπογραφής, των διαστάσεων, του τρόπου απεικόνισης και του φόντου.",
     "Signature + description" : "Υπογραφή + περιγραφή",
     "Signer name + description" : "Όνομα υπογράφοντος + περιγραφή",
@@ -1433,6 +1433,7 @@ OC.L10N.register(
     "Maximum validity (seconds)" : "Μέγιστη διάρκεια ισχύος (δευτερόλεπτα)",
     "Leave empty to disable expiration." : "Αφήστε το κενό για απενεργοποίηση της λήξης.",
     "Renewal interval (seconds)" : "Διάστημα ανανέωσης (δευτερόλεπτα)",
-    "Leave empty to disable renewal." : "Αφήστε το κενό για απενεργοποίηση της ανανέωσης."
+    "Leave empty to disable renewal." : "Αφήστε το κενό για απενεργοποίηση της ανανέωσης.",
+    "Signature stamp text" : "Κείμενο σφραγίδας υπογραφής"
 },
 "nplurals=2; plural=(n != 1);");

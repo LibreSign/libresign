@@ -181,6 +181,7 @@ OC.L10N.register(
     "hours" : "часови",
     "days" : "денови",
     "Admin" : "Админ",
+    "Retry" : "Обидете се повторно",
     "Background" : "Позадина",
     "Remove background" : "Избриши ја позадината",
     "Zoom" : "Зум",

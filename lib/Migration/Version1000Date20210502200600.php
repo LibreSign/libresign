@@ -20,9 +20,6 @@ class Version1000Date20210502200600 extends SimpleMigrationStep {
 	protected $connection;
 	private $rows = [];
 
-	/**
-	 * @param IDBConnection $connection
-	 */
 	public function __construct(IDBConnection $connection) {
 		$this->connection = $connection;
 	}
@@ -36,11 +33,7 @@ class Version1000Date20210502200600 extends SimpleMigrationStep {
 	}
 
 	/**
-	 * @param IOutput $output
 	 * @param Closure $schemaClosure The `\Closure` returns a `ISchemaWrapper`
-	 * @param array $options
-	 *
-	 * @return ISchemaWrapper
 	 */
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ISchemaWrapper {

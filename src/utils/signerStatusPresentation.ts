@@ -6,7 +6,7 @@
 import { t } from '@nextcloud/l10n'
 
 import { SIGN_REQUEST_STATUS } from '../constants.js'
-import type { SignerDetailRecord } from '../types/index'
+import type { SignerDetailRecord } from '../types/index.ts'
 import { isObserverParticipant } from './participantRole.ts'
 
 type SignerStatusLike = {

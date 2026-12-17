@@ -5,8 +5,8 @@
 
 import { t } from '@nextcloud/l10n'
 
-import { formatDeviceReportedCoordinates, formatLocationAccuracyMeters } from './signerGeolocation'
-import type { components } from '../types/openapi/openapi'
+import { formatDeviceReportedCoordinates, formatLocationAccuracyMeters } from './signerGeolocation.ts'
+import type { components } from '../types/openapi/openapi.ts'
 
 export type SignerIpGeolocationEvidence = components['schemas']['SignerIpGeolocation']
 export type SignerIpGeolocationStatus = components['schemas']['SignerIpGeolocationStatus']

@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { DeviceReportedLocation } from './signerGeolocation'
-import type { SignerIpGeolocationEvidence } from './signerIpGeolocation'
+import type { DeviceReportedLocation } from './signerGeolocation.ts'
+import type { SignerIpGeolocationEvidence } from './signerIpGeolocation.ts'
 
 export type SignerWithStoredGeolocation = {
 	metadata?: {

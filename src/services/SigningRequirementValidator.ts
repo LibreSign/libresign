@@ -4,7 +4,7 @@
  */
 
 import { ACTION_CODES } from '../helpers/ActionMapping.ts'
-import { hasVisibleElementsForCurrentUser } from './visibleElementsService'
+import { hasVisibleElementsForCurrentUser } from './visibleElementsService.ts'
 
 interface SignStore {
 	errors: Array<{ code?: number, [key: string]: unknown }>

@@ -216,7 +216,7 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 
-import type { CatalogCrudRow, CatalogCrudScope } from '../composables/useCatalogCrudTable'
+import type { CatalogCrudRow, CatalogCrudScope } from '../composables/useCatalogCrudTable.ts'
 
 defineOptions({
 	name: 'CatalogCrudRulesTable',

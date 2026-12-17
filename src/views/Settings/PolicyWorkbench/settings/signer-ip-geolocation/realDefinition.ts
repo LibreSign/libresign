@@ -8,11 +8,11 @@ import { t } from '@nextcloud/l10n'
 import GeoIpDatabase from '../../../GeoIpDatabase.vue'
 import SignerIpGeolocationDependencySummary from './SignerIpGeolocationDependencySummary.vue'
 import SignerIpGeolocationRuleEditor from './SignerIpGeolocationRuleEditor.vue'
-import { normalizeSignerIpGeolocationValue, resolveSignerIpGeolocationMode } from './model'
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
+import { normalizeSignerIpGeolocationValue, resolveSignerIpGeolocationMode } from './model.ts'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
 
-export { normalizeSignerIpGeolocationValue, resolveSignerIpGeolocationMode } from './model'
+export { normalizeSignerIpGeolocationValue, resolveSignerIpGeolocationMode } from './model.ts'
 
 export const signerIpGeolocationRealDefinition: RealPolicySettingDefinition = {
 	key: 'signer_ip_geolocation',

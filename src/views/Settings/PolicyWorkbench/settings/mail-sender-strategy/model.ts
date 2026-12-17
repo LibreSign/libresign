@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 
 export const MAIL_SENDER_STRATEGIES = ['system', 'requester'] as const
 export type MailSenderStrategy = typeof MAIL_SENDER_STRATEGIES[number]

@@ -5,10 +5,10 @@
 
 import { t } from '@nextcloud/l10n'
 
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
 import TsaRuleEditor from './TsaRuleEditor.vue'
-import { DEFAULT_TSA_SETTINGS, normalizeTsaSettings, serializeTsaSettings } from './model'
+import { DEFAULT_TSA_SETTINGS, normalizeTsaSettings, serializeTsaSettings } from './model.ts'
 
 export const tsaRealDefinition: RealPolicySettingDefinition = {
 	key: 'tsa_settings',

@@ -28,7 +28,7 @@ import { t } from '@nextcloud/l10n'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import { mdiInformationSlabCircle } from '@mdi/js'
-import type { LoadedValidationFileDocument } from '../../types/index'
+import type { LoadedValidationFileDocument } from '../../types/index.ts'
 
 defineOptions({
 	name: 'FileValidation',

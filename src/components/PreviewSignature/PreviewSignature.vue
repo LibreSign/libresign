@@ -26,7 +26,7 @@ import { getCapabilities } from '@nextcloud/capabilities'
 import { onMounted, ref, watch } from 'vue'
 
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-import type { LibresignCapabilities } from '../../types/index'
+import type { LibresignCapabilities } from '../../types/index.ts'
 
 type AxiosImageResponse = {
 	data: ArrayBuffer

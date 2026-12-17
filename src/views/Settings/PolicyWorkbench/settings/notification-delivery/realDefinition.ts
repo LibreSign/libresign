@@ -5,8 +5,8 @@
 
 import { t } from '@nextcloud/l10n'
 import NotificationDeliveryRuleEditor from './NotificationDeliveryRuleEditor.vue'
-import type { EffectivePolicyValue } from '../../../../../types/index'
-import type { RealPolicySettingDefinition } from '../realTypes'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RealPolicySettingDefinition } from '../realTypes.ts'
 
 const DEFAULT_MODE = 'sync'
 

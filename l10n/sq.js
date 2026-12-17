@@ -124,6 +124,7 @@ OC.L10N.register(
     "days" : "ditë",
     "Admin" : "Administrator",
     "Search groups" : "Kërko në grupe",
+    "Retry" : "Riprovoni",
     "Custom" : "E përshtatur",
     "None" : "Asnjë",
     "Optional" : "Jo i detyrueshëm",

@@ -98,7 +98,7 @@ import { t } from '@nextcloud/l10n'
 
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 
-import type { EffectivePoliciesResponse, EffectivePolicyValue } from '../../../../../types/index'
+import type { EffectivePoliciesResponse, EffectivePolicyValue } from '../../../../../types/index.ts'
 
 import {
 	getEnabledIdentifyMethodNames,
@@ -106,8 +106,8 @@ import {
 	normalizeIdentifyMethodsPolicyConfig,
 	normalizeIdentifyMethodsPolicy,
 	serializeIdentifyMethodsPolicy,
-} from './model'
-import type { IdentifyMethodPolicyEntry, IdentifyMethodSignatureMethod } from './model'
+} from './model.ts'
+import type { IdentifyMethodPolicyEntry, IdentifyMethodSignatureMethod } from './model.ts'
 
 defineOptions({
 	name: 'IdentifyMethodsRuleEditor',

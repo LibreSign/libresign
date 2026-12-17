@@ -190,6 +190,7 @@ OC.L10N.register(
     "days" : "daga",
     "Admin" : "Stjórnun",
     "Search groups" : "Leita í hópum",
+    "Retry" : "Reyna aftur",
     "Zoom" : "Aðdráttur",
     "Custom" : "Sérsniðið",
     "None" : "Ekkert",

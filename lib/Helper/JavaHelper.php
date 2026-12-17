@@ -94,8 +94,6 @@ class JavaHelper {
 	 * Check if current locale is non-UTF8
 	 *
 	 * Based on: https://github.com/nextcloud/server/blob/cf1eed2769d928f4a7fe4543d51994331701f2d9/lib/private/legacy/OC_Util.php#L692-L705
-	 *
-	 * @return bool
 	 */
 	protected function isNonUTF8Locale(): bool {
 		if (function_exists('escapeshellcmd')) {
