@@ -221,6 +221,7 @@ const mustCheckStatus = ref(props.heldBySubmission)
 const signingUnconfirmed = ref(props.heldBySubmission)
 const loadThrottled = ref(false)
 let attemptId = ''
+let holdsRaised = 0
 let signedAnnounced = false
 let loaded = false
 
@@ -234,6 +235,7 @@ const locked = computed(() => signingUnconfirmed.value || (session.value !== nul
 watch(locked, value => emit('submission-lock', value), { immediate: true })
 watch(() => props.heldBySubmission, (held) => {
 	if (held && !signingUnconfirmed.value) {
+		holdsRaised++
 		signingUnconfirmed.value = true
 		mustCheckStatus.value = true
 		emit('offered', true)
@@ -405,10 +407,13 @@ function applySession(result: ExternalSigningSession | null) {
 }
 
 async function restoreSession() {
+	const holdsRaisedBeforeReading = holdsRaised
 	try {
 		const restored = await statusExternalSigning(props.identity)
-		signingUnconfirmed.value = false
-		mustCheckStatus.value = false
+		if (holdsRaised === holdsRaisedBeforeReading) {
+			signingUnconfirmed.value = false
+			mustCheckStatus.value = false
+		}
 		return restored
 	} catch (error) {
 		const statusCode = (error as { response?: { status?: number } } | null)?.response?.status
