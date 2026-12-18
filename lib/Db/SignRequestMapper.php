@@ -109,6 +109,28 @@ class SignRequestMapper extends CachedQBMapper {
 	}
 
 	/**
+	 * Read-modify-write of the metadata JSON under a row lock, bypassing the
+	 * entity caches, so concurrent writers cannot replace each other's keys.
+	 *
+	 * @param callable(array<string, mixed>): array<string, mixed> $mutator
+	 */
+	public function mutateMetadata(SignRequest $signRequest, callable $mutator): SignRequest {
+		return $this->atomic(function () use ($signRequest, $mutator): SignRequest {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('*')
+				->from($this->getTableName())
+				->where($qb->expr()->eq('id', $qb->createNamedParameter($signRequest->getId(), IQueryBuilder::PARAM_INT)));
+			if ($this->db->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {
+				$qb->forUpdate();
+			}
+			/** @var SignRequest $fromDatabase */
+			$fromDatabase = $this->findEntity($qb);
+			$fromDatabase->setMetadata($mutator($fromDatabase->getMetadata() ?? []));
+			return $this->update($fromDatabase);
+		}, $this->db);
+	}
+
+	/**
 	 * Delete only while the signing evidence is still absent in the database.
 	 *
 	 * An earlier read is not sufficient: a concurrent signer may have completed
