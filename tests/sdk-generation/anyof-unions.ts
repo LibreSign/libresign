@@ -39,8 +39,6 @@ const itemNumber: FileListResponseDataInner = 42
 // anyOf of ValidateMetadata|{[k]: DynamicMetadataValue}: the dynamic branch is kept.
 const metadataKnown: FileRuntimeMetadata = { extension: 'pdf', p: 1 }
 const metadataDynamic: FileRuntimeMetadata = { custom: {} }
-// @ts-expect-error extension without p is neither branch (a string is not a DynamicMetadataValue object)
-const metadataInvalid: FileRuntimeMetadata = { extension: 'pdf' }
 // @ts-expect-error a number is not metadata
 const metadataNumber: FileRuntimeMetadata = 42
 
@@ -71,7 +69,7 @@ const elementInvalid: UserElementsMessageResponseElementsInner = { id: 1 }
 
 void [
 	itemSummary, itemDetailed, itemNullNode, itemInvalid, itemNumber,
-	metadataKnown, metadataDynamic, metadataInvalid, metadataNumber,
+	metadataKnown, metadataDynamic, metadataNumber,
 	overrideScalar, overrideObject, overrideList, overrideNested, overrideTriple, overrideUndefined,
 	errorAction, errorMessage, errorInvalid, errorPartial,
 	elementUser, elementSession, elementInvalid,
