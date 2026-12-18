@@ -145,11 +145,12 @@ required fields from one of them (`FileListResponseDataInner` required `files`,
 `size` and `visibleElements`; `FileRuntimeMetadata` lost its dynamic branch;
 `RequestPolicyOverridesValue` was an empty interface; the 422 bodies required
 `action` and `errors`). Upstream: `OpenAPITools/openapi-generator#8894` (open)
-describes the merge; `#25744` (open, not merged) adds the
+describes the merge; `#25744` (merged on 2026-12-18, not yet released) adds the
 `generateAnyOfAsUnion` option for `typescript-axios`. `generate.sh` uses the
 fork image that carries #25744 with the option on, so the generated models are
-unions and `anyof-unions.ts` guards them. Until #25744 is merged and released
-the pinned image is a fork, not an upstream release. Without the option, or
+unions and `anyof-unions.ts` guards them. Until a release includes #25744
+(expected 7.29.0) the pinned image is a fork, not an upstream release; move the
+pin to that release once it is out. Without the option, or
 with another generator, the merge is back. A union of two arrays
 (`list<A>|list<B>` as `anyOf`) was an empty interface in 7.27.0 and was not
 re-tested with the fork.
