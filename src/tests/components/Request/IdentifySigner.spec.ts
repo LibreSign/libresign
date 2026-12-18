@@ -7,6 +7,7 @@ import { describe, expect, it, beforeEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { loadState } from '@nextcloud/initial-state'
 import IdentifySigner from '../../../components/Request/IdentifySigner.vue'
 import type { useFilesStore } from '../../../store/files.js'
 import type { IdentifyAccountRecord } from '../../../types/index.ts'
@@ -16,6 +17,10 @@ const signerSelectStub = {
 	props: ['placeholder', 'method', 'participantRole'],
 	template: '<div class="signer-select-stub" />',
 }
+
+vi.mock('@nextcloud/initial-state', () => ({
+	loadState: vi.fn((_app, _key, defaultValue) => defaultValue),
+}))
 
 vi.mock('@nextcloud/dialogs', () => ({
 	showError: vi.fn(),
@@ -144,6 +149,7 @@ describe('IdentifySigner rules', () => {
 	}) as IdentifySignerWrapper
 
 	beforeEach(async () => {
+		vi.mocked(loadState).mockImplementation((_app, _key, defaultValue) => defaultValue)
 		setActivePinia(createPinia())
 		const { useFilesStore: useFilesStoreModule } = await import('../../../store/files.js')
 		filesStore = {
@@ -183,9 +189,35 @@ describe('IdentifySigner rules', () => {
 			expect(saved.signers.at(-1)).toMatchObject({ displayName: 'Corrected name', signingMethodRequirement: requirement })
 		})
 
+		const enableExternalSigning = (experimentalFeatures = true) => {
+			vi.mocked(loadState).mockImplementation((_app, key, defaultValue) => key === 'experimental_features' ? experimentalFeatures : defaultValue)
+			policiesStore.getEffectiveValue.mockImplementation((key: string) => key === 'external_signing_enabled' ? true : { mode: 'disabled' })
+		}
+
+		it('does not offer external signing while experimental features are off', async () => {
+			wrapper.unmount()
+			enableExternalSigning(false)
+			wrapper = createWrapper()
+			wrapper.vm.applySelectedSigner({ method: 'email', identify: 'guest@example.org', displayName: 'Guest' } as IdentifyAccountRecord)
+			await wrapper.vm.$nextTick()
+			expect(wrapper.vm.externalSigningAvailable).toBe(false)
+			expect(wrapper.find('.identifySigner__signing-method').exists()).toBe(false)
+		})
+
+		it('does not offer external signing for an envelope', async () => {
+			wrapper.unmount()
+			enableExternalSigning()
+			filesStore.getFile.mockReturnValue({ signers: [], nodeType: 'envelope' })
+			wrapper = createWrapper()
+			wrapper.vm.applySelectedSigner({ method: 'email', identify: 'guest@example.org', displayName: 'Guest' } as IdentifyAccountRecord)
+			await wrapper.vm.$nextTick()
+			expect(wrapper.vm.externalSigningAvailable).toBe(false)
+			expect(wrapper.find('.identifySigner__signing-method').exists()).toBe(false)
+		})
+
 		it('saves exactly one selected signing path per recipient', async () => {
 			wrapper.unmount()
-			policiesStore.getEffectiveValue.mockImplementation((key: string) => key === 'external_signing_enabled' ? true : { mode: 'disabled' })
+			enableExternalSigning()
 			wrapper = createWrapper()
 			wrapper.vm.applySelectedSigner({ method: 'email', identify: 'guest@example.org', displayName: 'Guest' } as IdentifyAccountRecord)
 			await wrapper.vm.$nextTick()

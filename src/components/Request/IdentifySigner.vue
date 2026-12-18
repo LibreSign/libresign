@@ -135,6 +135,7 @@ import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { showError } from '@nextcloud/dialogs'
+import { loadState } from '@nextcloud/initial-state'
 
 import SignerSelect from './SignerSelect.vue'
 
@@ -276,7 +277,10 @@ const signerGeolocationMode = computed(() => {
 		?? 'disabled'
 })
 const showGeolocationRequirementToggle = computed(() => signerGeolocationMode.value === 'optional')
-const externalSigningAvailable = computed(() => policiesStore.getEffectiveValue('external_signing_enabled') === true)
+const experimentalFeaturesEnabled = loadState<boolean>('libresign', 'experimental_features', false)
+const externalSigningAvailable = computed(() => experimentalFeaturesEnabled
+	&& filesStore.getFile()?.nodeType !== 'envelope'
+	&& policiesStore.getEffectiveValue('external_signing_enabled') === true)
 
 const signerSelected = computed(() => identify.value.length > 0)
 const isNewSigner = computed(() => !props.signerToEdit || Object.keys(props.signerToEdit).length === 0)
