@@ -8,8 +8,10 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Policy;
 
+use OCA\Libresign\Service\Policy\Provider\ExternalSignerIntegration\ExternalSignerIntegrationPolicy;
 use OCA\Libresign\Service\Policy\Provider\RequestSignGroups\RequestSignGroupsPolicy;
 use OCP\Group\ISubAdmin;
+use OCP\IGroup;
 use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -199,9 +201,21 @@ final class PolicyManagementScopeService {
 	}
 
 	/** @return list<string> */
+	private function resolveSubAdminAdministeredGroupIds(IUser $user): array {
+		return array_values(array_unique(array_filter(array_map(
+			static fn (IGroup $group): string => $group->getGID(),
+			$this->subAdmin->getSubAdminsGroups($user),
+		), static fn (string $groupId): bool => trim($groupId) !== '')));
+	}
+
+	/** @return list<string> */
 	private function resolveManageableGroupIdsForPolicy(IUser $user, string $policyKey): array {
 		if ($policyKey === RequestSignGroupsPolicy::KEY) {
 			return $this->policyAuthorizationService->getManageablePolicyGroupIds($user);
+		}
+
+		if ($policyKey === ExternalSignerIntegrationPolicy::KEY) {
+			return $this->resolveSubAdminAdministeredGroupIds($user);
 		}
 
 		return $this->resolveSubAdminManagedGroupIds($user);
