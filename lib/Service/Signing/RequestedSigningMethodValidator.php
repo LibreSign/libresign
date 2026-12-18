@@ -43,6 +43,16 @@ class RequestedSigningMethodValidator {
 		}
 	}
 
+	public function assertCanHaveVisibleSignature(SignRequest $signRequest): void {
+		if (RequestedSigningMethod::forRequest($signRequest) === RequestedSigningMethod::EXTERNAL_CERTIFICATE) {
+			throw new LibresignException(
+				// TRANSLATORS Error shown to the person requesting signatures who places a visible signature for a signer that must sign with a certificate from an external signing service, which cannot add one.
+				$this->l10n->t('A signer who must sign with a certificate from an external signing service cannot have a visible signature.'),
+				Http::STATUS_UNPROCESSABLE_ENTITY,
+			);
+		}
+	}
+
 	private function isAlreadySaved(SignRequest $signRequest, RequestedSigningMethod $requested): bool {
 		$metadata = $signRequest->getMetadata() ?? [];
 		return ($metadata[RequestedSigningMethod::METADATA_KEY] ?? null) === $requested->value;

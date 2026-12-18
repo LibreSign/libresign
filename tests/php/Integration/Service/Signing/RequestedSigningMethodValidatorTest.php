@@ -204,6 +204,40 @@ final class RequestedSigningMethodValidatorTest extends TestCase {
 		$this->assertRefused($this->file(), $signRequest, RequestedSigningMethod::EXTERNAL_CERTIFICATE);
 	}
 
+	public function testASignerWhoMustSignExternallyCannotGetAVisibleSignature(): void {
+		$signRequest = $this->signRequest();
+		$signRequest->setMetadata([RequestedSigningMethod::METADATA_KEY => RequestedSigningMethod::EXTERNAL_CERTIFICATE->value]);
+
+		try {
+			$this->validator->assertCanHaveVisibleSignature($signRequest);
+			self::fail('A visible signature was allowed for a signer who must sign externally');
+		} catch (LibresignException $exception) {
+			self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $exception->getCode());
+			self::assertSame('A signer who must sign with a certificate from an external signing service cannot have a visible signature.', $exception->getMessage());
+		}
+	}
+
+	/** @return array<string, array{?RequestedSigningMethod}> */
+	public static function requirementsThatAllowAVisibleSignature(): array {
+		return [
+			'requester chose nothing' => [null],
+			'LibreSign' => [RequestedSigningMethod::LIBRESIGN],
+			'signer chooses' => [RequestedSigningMethod::SIGNER_CHOICE],
+		];
+	}
+
+	#[DataProvider('requirementsThatAllowAVisibleSignature')]
+	public function testOtherSignersCanGetAVisibleSignature(?RequestedSigningMethod $requirement): void {
+		$signRequest = $this->signRequest();
+		if ($requirement !== null) {
+			$signRequest->setMetadata([RequestedSigningMethod::METADATA_KEY => $requirement->value]);
+		}
+
+		$this->validator->assertCanHaveVisibleSignature($signRequest);
+
+		$this->addToAssertionCount(1);
+	}
+
 	private function assertRefused(File $file, SignRequest $signRequest, RequestedSigningMethod $requirement): void {
 		try {
 			$this->validator->assertCanRequire($file, $signRequest, $requirement);
