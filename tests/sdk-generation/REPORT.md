@@ -14,8 +14,9 @@
 > structure share one model, for example the nine 422 bodies), none as a merged
 > interface. The model defects in [Remaining model defects](#remaining-model-defects)
 > and the 422 merge no longer occur; `anyof-unions.ts` guards the unions. The
-> fork carries OpenAPITools/openapi-generator#25744, which is open and not
-> merged upstream. The text below describes the 7.27.0 evaluation.
+> fork carries OpenAPITools/openapi-generator#25744, merged upstream on
+> 2026-12-18 but not yet in a release (latest: 7.28.0). Move the pin to the
+> first upstream release that includes it (expected 7.29.0). The text below describes the 7.27.0 evaluation.
 
 Re-run against `main` at `40ee2280737e54ebf798bbc1f77bf4272cbe9320`. The defect
 that justified the earlier No-Go is fixed: `EffectivePolicyValue` is now
@@ -269,7 +270,8 @@ Maintainers must choose among these options; this evaluation selects none:
 1. Conditional Go with a reviewed generator-input normalization of the `anyOf`
    constructs, documented as non-contractual (superseded by option 2 for the
    merge: the fork's `generateAnyOfAsUnion` makes it unnecessary).
-2. Fix the generator's `anyOf` merge (done in the fork, pending upstream #25744)
+2. Fix the generator's `anyOf` merge (done in the fork; upstream #25744 is merged,
+   pending release)
    and type the extractor's implicit 401/403
    body upstream, and adjust LibreSign's own types or annotations where
    their cause is confirmed to be in LibreSign, then regenerate.
