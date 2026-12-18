@@ -2545,6 +2545,14 @@
                     },
                     "deviceGeolocationRequired": {
                         "type": "boolean"
+                    },
+                    "signingMethodRequirement": {
+                        "type": "string",
+                        "enum": [
+                            "libresign",
+                            "external_certificate",
+                            "signer_choice"
+                        ]
                     }
                 }
             },

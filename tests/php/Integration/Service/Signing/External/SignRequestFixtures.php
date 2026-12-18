@@ -168,15 +168,19 @@ trait SignRequestFixtures {
 				'file' => ['base64' => base64_encode((string)file_get_contents(__DIR__ . '/../../../../fixtures/pdfs/small_valid.pdf'))],
 				'name' => 'external signing ' . $name,
 				'status' => FileStatus::ABLE_TO_SIGN->value,
-				'signers' => [['identifyMethods' => [$identifyMethod], RequestedSigningMethod::METADATA_KEY => RequestedSigningMethod::SIGNER_CHOICE->value]],
+				'signers' => [['identifyMethods' => [$identifyMethod]]],
 				'userManager' => $owner,
 			]);
 		} finally {
 			$folders->setUserId($previousFolderUser);
 		}
 		self::assertInstanceOf(File::class, $file);
-		$signRequests = Server::get(SignRequestMapper::class)->getByFileId($file->getId());
+		$signRequestMapper = Server::get(SignRequestMapper::class);
+		$signRequests = $signRequestMapper->getByFileId($file->getId());
 		self::assertCount(1, $signRequests);
-		return $signRequests[0];
+		$signRequest = $signRequests[0];
+		$signRequest->setMetadata([...($signRequest->getMetadata() ?? []), RequestedSigningMethod::METADATA_KEY => RequestedSigningMethod::SIGNER_CHOICE->value]);
+		$signRequestMapper->update($signRequest);
+		return $signRequest;
 	}
 }
