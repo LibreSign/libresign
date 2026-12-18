@@ -91,6 +91,10 @@ final class IntegrationAccess {
 			|| $this->nativeRequirements->requiredFor($file, $signRequest)) {
 			return false;
 		}
+		return $this->ownerPolicyAllows($file);
+	}
+
+	public function ownerPolicyAllows(File $file): bool {
 		$ownerId = $file->getUserId();
 		if ($ownerId === null || $ownerId === '') {
 			return false;

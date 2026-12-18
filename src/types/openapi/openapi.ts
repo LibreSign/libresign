@@ -1649,6 +1649,8 @@ export type components = {
             status?: number;
             participantRole?: components["schemas"]["ParticipantRole"];
             deviceGeolocationRequired?: boolean;
+            /** @enum {string} */
+            signingMethodRequirement?: "libresign" | "external_certificate" | "signer_choice";
         };
         NotificationStatusResponse: {
             /** @enum {string} */

@@ -156,6 +156,7 @@ namespace OCA\Libresign;
  *     status?: int,
  *     participantRole?: LibresignParticipantRole,
  *     deviceGeolocationRequired?: bool,
+ *     signingMethodRequirement?: 'libresign'|'external_certificate'|'signer_choice',
  * }
  * @psalm-type LibresignNewFile = array{
  *     base64?: string,
