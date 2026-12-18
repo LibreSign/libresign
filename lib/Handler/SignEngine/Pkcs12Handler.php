@@ -40,6 +40,8 @@ class Pkcs12Handler extends SignEngineHandler {
 	private ?PhpNativeHandler $phpNativeHandler = null;
 	private string $rootCertificatePem = '';
 	private bool $isLibreSignFile = false;
+	/** @var list<string> sha256 fingerprints of certificates that are never LibreSign certificates, such as organization seals */
+	private array $externalCertificateFingerprints = [];
 	private ?string $policyUserIdForValidation = null;
 
 	public function __construct(
@@ -64,6 +66,17 @@ class Pkcs12Handler extends SignEngineHandler {
 
 	public function setIsLibreSignFile(bool $isLibreSignFile = true): void {
 		$this->isLibreSignFile = $isLibreSignFile;
+	}
+
+	/**
+	 * Certificates, by sha256 fingerprint, that came from outside LibreSign's
+	 * own CA. A chain that holds one of them is not shown as a LibreSign
+	 * certificate, even when the file is a LibreSign file.
+	 *
+	 * @param list<string> $fingerprints
+	 */
+	public function setExternalCertificateFingerprints(array $fingerprints): void {
+		$this->externalCertificateFingerprints = array_map('strtolower', $fingerprints);
 	}
 
 	public function setPolicyUserIdForValidation(?string $userId): self {
@@ -116,6 +129,7 @@ class Pkcs12Handler extends SignEngineHandler {
 			$certificateEngine->setPolicyUserIdForValidation(null);
 			$this->policyUserIdForValidation = null;
 			$this->isLibreSignFile = false;
+			$this->externalCertificateFingerprints = [];
 		}
 
 		return $certificates;
@@ -260,7 +274,7 @@ class Pkcs12Handler extends SignEngineHandler {
 			$chain[$index] = $parsed;
 		}
 
-		if ($isLibreSignRootCA || $this->isLibreSignFile) {
+		if ($isLibreSignRootCA || ($this->isLibreSignFile && !$this->hasExternalCertificate($pemCertificates))) {
 			foreach ($chain as &$cert) {
 				$cert['isLibreSignRootCA'] = true;
 			}
@@ -268,6 +282,25 @@ class Pkcs12Handler extends SignEngineHandler {
 		}
 
 		return $chain;
+	}
+
+	/**
+	 * @param list<string> $pemCertificates
+	 */
+	private function hasExternalCertificate(array $pemCertificates): bool {
+		if ($this->externalCertificateFingerprints === []) {
+			return false;
+		}
+		foreach ($pemCertificates as $pemCertificate) {
+			if (!is_string($pemCertificate) || $pemCertificate === '') {
+				continue;
+			}
+			$fingerprint = openssl_x509_fingerprint($pemCertificate, 'sha256');
+			if (is_string($fingerprint) && in_array(strtolower($fingerprint), $this->externalCertificateFingerprints, true)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private function isLibreSignRootCA(string $certificate, array $parsed): bool {

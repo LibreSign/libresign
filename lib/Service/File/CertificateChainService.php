@@ -11,6 +11,7 @@ namespace OCA\Libresign\Service\File;
 
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
+use OCA\Libresign\Service\OrganizationSeal\OrganizationSealService;
 use Psr\Log\LoggerInterface;
 
 class CertificateChainService {
@@ -34,6 +35,7 @@ class CertificateChainService {
 			$sha256 = $this->getSha256FromResource($resource);
 			rewind($resource);
 			$this->pkcs12Handler->setIsLibreSignFile($sha256 === $libreSignFile->getSignedHash());
+			$this->pkcs12Handler->setExternalCertificateFingerprints(OrganizationSealService::getSealFingerprints($libreSignFile));
 			$this->pkcs12Handler->setPolicyUserIdForValidation($libreSignFile->getUserId());
 			$certData = $this->pkcs12Handler->getCertificateChain($resource);
 			fclose($resource);

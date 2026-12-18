@@ -55,6 +55,37 @@ final class CertificateChainServiceTest extends TestCase {
 		$this->assertSame('requester', $pkcs12->policyUserIdForValidation);
 	}
 
+	public function testGetCertificateChainPassesTheOrganizationSealCertificatesToTheHandler(): void {
+		$stream = fopen('php://memory', 'r+');
+		fwrite($stream, 'sealed content');
+		rewind($stream);
+		$fileNode = new class($stream) {
+			public function __construct(
+				private $s,
+			) {
+			}
+
+			public function fopen($mode) {
+				return $this->s;
+			}
+		};
+		$libreSignFile = new File();
+		$libreSignFile->setSignedNodeId(1);
+		$libreSignFile->setSignedHash(hash('sha256', 'sealed content'));
+		$libreSignFile->setMetadata(['organization_seals' => [
+			'first' => ['status' => 'sealed', 'fingerprint' => 'abc123'],
+			'second' => ['status' => 'failed', 'error' => 'sign_failed'],
+		]]);
+		$pkcs12 = new PolicyAwarePkcs12HandlerDouble();
+		$options = new FileResponseOptions();
+		$options->validateFile(true);
+
+		(new CertificateChainService($pkcs12, $this->createMock(LoggerInterface::class)))
+			->getCertificateChain($fileNode, $libreSignFile, $options);
+
+		$this->assertSame(['abc123'], $pkcs12->externalFingerprints);
+	}
+
 	public function testGetCertificateChainHandlesInvalidResourceGracefully(): void {
 		$fileNode = new class() {
 			public function fopen($mode) {

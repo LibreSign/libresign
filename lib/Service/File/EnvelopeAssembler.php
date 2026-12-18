@@ -17,6 +17,7 @@ use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Service\FileElementService;
 use OCA\Libresign\Service\FolderService;
 use OCA\Libresign\Service\IdentifyMethodService;
+use OCA\Libresign\Service\OrganizationSeal\OrganizationSealService;
 use OCA\Libresign\Service\SignatureRejection\RejectionViewer;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionVisibilityService;
 use OCP\IURLGenerator;
@@ -174,6 +175,7 @@ class EnvelopeAssembler {
 						$sha256 = $this->getSha256FromResource($resource);
 						rewind($resource);
 						$this->pkcs12Handler->setIsLibreSignFile($sha256 === $childFile->getSignedHash());
+						$this->pkcs12Handler->setExternalCertificateFingerprints(OrganizationSealService::getSealFingerprints($childFile));
 						$this->pkcs12Handler->setPolicyUserIdForValidation($childFile->getUserId());
 						$certData = $this->pkcs12Handler->getCertificateChain($resource);
 						fclose($resource);
