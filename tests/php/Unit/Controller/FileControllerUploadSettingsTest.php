@@ -11,6 +11,9 @@ namespace OCA\Libresign\Tests\Unit\Controller;
 
 use InvalidArgumentException;
 use OCA\Libresign\Controller\FileController;
+use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\FileService;
 use OCA\Libresign\Service\RequestSignatureService;
@@ -26,22 +29,27 @@ use ReflectionClass;
 use ReflectionMethod;
 
 final class FileControllerUploadSettingsTest extends TestCase {
-	private string $partPath = '';
+	/** @var list<string> */
+	private array $partPaths = [];
 
 	protected function tearDown(): void {
-		if ($this->partPath !== '' && file_exists($this->partPath)) {
-			unlink($this->partPath);
+		foreach ($this->partPaths as $path) {
+			if (file_exists($path)) {
+				unlink($path);
+			}
 		}
+		$this->partPaths = [];
 		parent::tearDown();
 	}
 
 	private function part(string $content): array {
-		$this->partPath = (string)tempnam(sys_get_temp_dir(), 'libresign-settings-');
-		file_put_contents($this->partPath, $content);
+		$path = (string)tempnam(sys_get_temp_dir(), 'libresign-settings-');
+		$this->partPaths[] = $path;
+		file_put_contents($path, $content);
 
 		return [
 			'name' => 'blob',
-			'tmp_name' => $this->partPath,
+			'tmp_name' => $path,
 			'type' => 'application/json',
 			'size' => strlen($content),
 			'error' => UPLOAD_ERR_OK,
@@ -134,7 +142,8 @@ final class FileControllerUploadSettingsTest extends TestCase {
 			self::markTestSkipped('max_file_uploads leaves no room for the check');
 		}
 		$files = ['tmp_name' => array_fill(0, $limit - 1, '/tmp/doc')];
-		$controller = $this->controller($this->part('{}'), ['request' => $this->requestWithFiles($files, $this->part('{}'))]);
+		$part = $this->part('{}');
+		$controller = $this->controller($part, ['request' => $this->requestWithFiles($files, $part)]);
 
 		$this->expectException(LibresignException::class);
 		$this->expectExceptionMessage('The upload reached the file limit of the server. Send "expectedFilesCount" or send "settings" as a form field.');
@@ -189,6 +198,38 @@ final class FileControllerUploadSettingsTest extends TestCase {
 			'fileService' => $fileService,
 			'requestSignatureService' => $requestSignatureService,
 		])->upload();
+
+		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
+		self::assertSame('The uploaded file is invalid', $response->getData()['message']);
+	}
+
+	public function testAddFileToEnvelopeWithDocumentThatFailedToUploadReturns422(): void {
+		$envelope = new File();
+		$envelope->setId(1);
+		$envelope->setNodeType('envelope');
+		$envelope->setStatus(FileStatus::DRAFT->value);
+		$fileMapper = $this->createMock(FileMapper::class);
+		$fileMapper->method('getByUuid')->willReturn($envelope);
+		$userSession = $this->createMock(IUserSession::class);
+		$userSession->method('getUser')->willReturn($this->createMock(IUser::class));
+		$fileService = $this->createMock(FileService::class);
+		$fileService->method('validateUploadedFile')
+			->willThrowException(new InvalidArgumentException('The uploaded file is invalid'));
+		$request = $this->requestWithFiles([
+			'tmp_name' => ['/tmp/doc'],
+			'name' => ['doc.pdf'],
+			'type' => ['application/pdf'],
+			'size' => [1],
+			'error' => [UPLOAD_ERR_PARTIAL],
+		]);
+
+		$response = $this->controller(null, [
+			'request' => $request,
+			'userSession' => $userSession,
+			'signingRequestValidator' => $this->createMock(SigningRequestValidator::class),
+			'fileMapper' => $fileMapper,
+			'fileService' => $fileService,
+		])->addFileToEnvelope('uuid');
 
 		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
 		self::assertSame('The uploaded file is invalid', $response->getData()['message']);

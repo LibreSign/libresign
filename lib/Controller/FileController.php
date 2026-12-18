@@ -839,6 +839,11 @@ class FileController extends AEnvironmentAwareOCSController {
 				['message' => $e->getMessage()],
 				Http::STATUS_UNPROCESSABLE_ENTITY,
 			);
+		} catch (InvalidArgumentException $e) {
+			return new DataResponse(
+				['message' => $e->getMessage()],
+				Http::STATUS_UNPROCESSABLE_ENTITY,
+			);
 		} catch (\Exception $e) {
 			$this->logger->error('Failed to add file to envelope', [
 				'exception' => $e,
