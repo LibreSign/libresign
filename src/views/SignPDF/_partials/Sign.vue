@@ -67,7 +67,7 @@
 				</p>
 			</NcNoteCard>
 			<NcRadioGroup
-				v-if="externalSigningOffered"
+				v-if="externalSigningOffered && !externalSigningRequired"
 				:model-value="externalSigningActive ? 'external' : 'libresign'"
 				:label="t('libresign', 'Choose how to sign this document')"
 				class="signing-path"
@@ -82,6 +82,11 @@
 				</NcCheckboxRadioSwitch>
 			</NcRadioGroup>
 			<template v-if="externalSigningActive" />
+			<template v-else-if="externalSigningRequired && awaitingExternalSigningOffer" />
+			<NcNoteCard v-else-if="externalSigningRequired" type="warning">
+				<!-- TRANSLATORS Shown instead of the usual LibreSign signature when the person who sent the document asked for a signature with a certificate from an external signing service, and no such service is available to this signer now. -->
+				{{ t('libresign', 'The person who requested this signature asked you to sign with a certificate from an external signing service, which is not available right now. Contact them to continue.') }}
+			</NcNoteCard>
 			<div v-else-if="needCreateSignature" class="no-signature-warning">
 				<p>
 					<!-- TRANSLATORS Warning shown when the signer has not created any reusable signature yet. -->
@@ -170,7 +175,7 @@
 				:identity="externalSigningIdentity"
 				:active="externalSigningActive"
 				:held-by-submission="externalSigningHeld"
-				@offered="externalSigningOffered = $event"
+				@offered="onExternalSigningOffered"
 				@submission-lock="onExternalSubmissionLock"
 				@signed="onExternalSigned"
 				@code-required="externalCodeDialogOpen = true"
@@ -371,6 +376,7 @@ import { useSignStore } from '../../../store/sign.js'
 import { useSignatureElementsStore } from '../../../store/signatureElements.js'
 import { useSignMethodsStore } from '../../../store/signMethods.js'
 import { useIdentificationDocumentStore } from '../../../store/identificationDocument.js'
+import { requestedSigningMethod } from '../../../utils/requestedSigningMethod.ts'
 import { getCurrentSigner, getSigningRouteUuid } from '../../../utils/signRequestUuid.ts'
 import type { ExternalSigningIdentity } from '../../../services/externalSigning.ts'
 import type { operations } from '../../../types/openapi/openapi.ts'
@@ -795,8 +801,13 @@ const externalSigningIdentity = computed<ExternalSigningIdentity | null>(() => {
 	const codeSigner = codeSigningIdentity.value
 	return codeSigner ? { uuid: signRequestUuid.value, ...codeSigner, token: externalSigningCode.value } : null
 })
+const externalSigningOfferAnswered = ref(false)
+const awaitingExternalSigningOffer = computed(() => currentSigner.value?.externalSigning?.offered === true
+	&& externalSigningIdentity.value !== null
+	&& !externalSigningOfferAnswered.value)
+const externalSigningRequired = computed(() => requestedSigningMethod(currentSigner.value?.metadata?.signingMethodRequirement) === 'external_certificate')
 const externalSigningActive = computed(() => externalSubmissionLocked.value
-	|| (externalSigningOffered.value && externalSigningChosen.value))
+	|| (externalSigningOffered.value && (externalSigningChosen.value || externalSigningRequired.value)))
 
 watch(externalSubmissionLocked, (locked) => {
 	if (locked) {
@@ -814,6 +825,7 @@ watch(signRequestUuid, () => {
 watch(externalSigningIdentity, (identity, previous) => {
 	if (identity === null) {
 		externalSigningOffered.value = false
+		externalSigningOfferAnswered.value = false
 		externalSigningChosen.value = false
 		externalSubmissionLocked.value = false
 		externalSigningCode.value = ''
@@ -844,6 +856,11 @@ function onExternalSubmissionLock(locked: boolean) {
 		pageHoldReleased.value = true
 	}
 	externalSubmissionLocked.value = locked
+}
+
+function onExternalSigningOffered(offered: boolean) {
+	externalSigningOffered.value = offered
+	externalSigningOfferAnswered.value = true
 }
 
 function chooseSigningPath(path: string) {
