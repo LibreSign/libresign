@@ -602,6 +602,8 @@ import {
 	PARTICIPANT_ROLE,
 } from '../../utils/participantRole.ts'
 import type { ParticipantRole } from '../../utils/participantRole.ts'
+import { requestedSigningMethod } from '../../utils/requestedSigningMethod.ts'
+import type { RequestedSigningMethod } from '../../utils/requestedSigningMethod.ts'
 import { getSigningRouteUuid, getValidationRouteUuid, mergeSignDocumentForRoute } from '../../utils/signRequestUuid.ts'
 import { openDocument } from '../../utils/viewer.js'
 import router from '../../router/router.ts'
@@ -660,6 +662,7 @@ type IdentifySignerToEdit = {
 	deviceGeolocationRequired?: boolean
 	metadata?: {
 		deviceGeolocationRequirement?: string
+		signingMethodRequirement?: RequestedSigningMethod
 	}
 }
 type SigningOrderDiagramSigner = {
@@ -1035,8 +1038,11 @@ function toIdentifySignerToEdit(signer: EditableRequestSigner): IdentifySignerTo
 		...(typeof signer.deviceGeolocationRequired === 'boolean'
 			? { deviceGeolocationRequired: signer.deviceGeolocationRequired }
 			: {}),
-		...(signer.metadata?.deviceGeolocationRequirement
-			? { metadata: { deviceGeolocationRequirement: signer.metadata.deviceGeolocationRequirement } }
+		...(signer.metadata?.deviceGeolocationRequirement || signer.metadata?.signingMethodRequirement
+			? { metadata: {
+				...(signer.metadata.deviceGeolocationRequirement ? { deviceGeolocationRequirement: signer.metadata.deviceGeolocationRequirement } : {}),
+				...(signer.metadata.signingMethodRequirement ? { signingMethodRequirement: requestedSigningMethod(signer.metadata.signingMethodRequirement) } : {}),
+			} }
 			: {}),
 		...(identifyMethods?.length ? { identifyMethods } : {}),
 	}

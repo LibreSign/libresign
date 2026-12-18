@@ -2251,6 +2251,18 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 			expect('signRequestId' in wrapper.vm.signerToEdit).toBe(false)
 		})
 
+		it('keeps the signing method the requester chose when the signer is edited', async () => {
+			await updateFile({
+				signers: [
+					{ displayName: 'Signer 1', identifyMethods: [{ method: 'email', value: 'signer1@example.com' }], metadata: { signingMethodRequirement: 'external_certificate' } },
+				],
+			})
+
+			wrapper.vm.editSigner(filesStore.files[1]!.signers![0]!)
+
+			expect(wrapper.vm.signerToEdit.metadata).toEqual({ signingMethodRequirement: 'external_certificate' })
+		})
+
 		it('shows all enabled methods when adding new signer', async () => {
 			await updateMethods([
 				{ name: 'email', enabled: true, friendly_name: 'Email' },

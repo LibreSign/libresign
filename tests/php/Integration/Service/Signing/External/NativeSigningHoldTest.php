@@ -17,6 +17,7 @@ use OCA\Libresign\Service\Signing\External\NativeSigningHold;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
+use OCA\Libresign\Service\Signing\RequestedSigningMethod;
 use OCA\Libresign\Tests\Integration\TestCase;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\HashAlgorithm;
@@ -29,6 +30,7 @@ use OCP\IDBConnection;
 use OCP\L10N\IFactory;
 use OCP\Security\ICrypto;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -136,6 +138,38 @@ final class NativeSigningHoldTest extends TestCase {
 		}
 	}
 
+	public function testASignerTheRequesterRequiresToSignExternallyCannotSignNatively(): void {
+		try {
+			$this->hold($this->sessions)->assertNativeSigningAllowed($this->signRequest(RequestedSigningMethod::EXTERNAL_CERTIFICATE));
+			self::fail('Native signing was allowed although the requester asked for an external signature');
+		} catch (LibresignException $exception) {
+			self::assertSame(NativeSigningHold::EXTERNAL_SIGNING_REQUIRED, $exception->getCode());
+			self::assertSame('The person who requested this signature asked you to sign with a certificate from an external signing service.', $exception->getMessage());
+		}
+	}
+
+	public function testTheRequiredExternalSignatureStaysWhileExperimentalFeaturesAreOff(): void {
+		$this->experimentalFeaturesEnabled = false;
+
+		$this->expectExceptionCode(NativeSigningHold::EXTERNAL_SIGNING_REQUIRED);
+		$this->hold($this->sessions)->assertNativeSigningAllowed($this->signRequest(RequestedSigningMethod::EXTERNAL_CERTIFICATE));
+	}
+
+	/** @return array<string, array{RequestedSigningMethod}> */
+	public static function requirementsThatAllowNativeSigning(): array {
+		return [
+			'LibreSign' => [RequestedSigningMethod::LIBRESIGN],
+			'signer chooses' => [RequestedSigningMethod::SIGNER_CHOICE],
+		];
+	}
+
+	#[DataProvider('requirementsThatAllowNativeSigning')]
+	public function testASignerTheRequesterLetsSignWithLibreSignCanSignNatively(RequestedSigningMethod $requirement): void {
+		$this->hold($this->sessions)->assertNativeSigningAllowed($this->signRequest($requirement));
+
+		$this->addToAssertionCount(1);
+	}
+
 	private function hold(SessionStore $sessions, ?LoggerInterface $logger = null): NativeSigningHold {
 		return new NativeSigningHold(
 			$sessions,
@@ -160,9 +194,12 @@ final class NativeSigningHoldTest extends TestCase {
 		return 'sign-request:' . self::SIGN_REQUEST_ID;
 	}
 
-	private function signRequest(): SignRequest {
+	private function signRequest(?RequestedSigningMethod $requestedSigningMethod = null): SignRequest {
 		$signRequest = new SignRequest();
 		$signRequest->setId(self::SIGN_REQUEST_ID);
+		if ($requestedSigningMethod !== null) {
+			$signRequest->setMetadata([RequestedSigningMethod::METADATA_KEY => $requestedSigningMethod->value]);
+		}
 		return $signRequest;
 	}
 

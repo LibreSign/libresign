@@ -2258,6 +2258,8 @@ export type components = {
             status?: number;
             participantRole?: components["schemas"]["ParticipantRole"];
             deviceGeolocationRequired?: boolean;
+            /** @enum {string} */
+            signingMethodRequirement?: "libresign" | "external_certificate" | "signer_choice";
         };
         NotificationStatusResponse: {
             /** @enum {string} */
@@ -2635,6 +2637,8 @@ export type components = {
             "remote-address"?: string;
             "user-agent"?: string;
             deviceGeolocationRequirement?: components["schemas"]["GeolocationRequirement"];
+            /** @enum {string} */
+            signingMethodRequirement?: "libresign" | "external_certificate" | "signer_choice";
             geolocation?: components["schemas"]["SignerGeolocation"];
             notify?: components["schemas"]["Notify"][];
             certificate_info?: components["schemas"]["SignerCertificateInfo"];

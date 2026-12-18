@@ -34,6 +34,7 @@ use OCA\Libresign\Service\RequestSignatureService;
 use OCA\Libresign\Service\SequentialSigningService;
 use OCA\Libresign\Service\SignerGeolocation\SignerGeolocationPolicyService;
 use OCA\Libresign\Service\SignerRemovalService;
+use OCA\Libresign\Service\Signing\RequestedSigningMethodValidator;
 use OCA\Libresign\Service\SignRequest\SignRequestService;
 use OCA\Libresign\Service\SignRequest\StatusCacheService;
 use OCA\Libresign\Service\SignRequest\StatusService;
@@ -89,6 +90,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 	private \OCP\IDBConnection&MockObject $db;
 	private \OCA\Libresign\Service\NotificationDeliveryService&MockObject $notifications;
 	private NativeWebhookEventPublisher&MockObject $webhooks;
+	private RequestedSigningMethodValidator&MockObject $requestedSigningMethodValidator;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -130,6 +132,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->db = $this->createMock(\OCP\IDBConnection::class);
 		$this->notifications = $this->createMock(\OCA\Libresign\Service\NotificationDeliveryService::class);
 		$this->webhooks = $this->createMock(NativeWebhookEventPublisher::class);
+		$this->requestedSigningMethodValidator = $this->createMock(RequestedSigningMethodValidator::class);
 	}
 
 	private function getService(array $methods = []): RequestSignatureService|MockObject {
@@ -168,6 +171,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 					$this->db,
 					$this->notifications,
 					$this->webhooks,
+					$this->requestedSigningMethodValidator,
 				])
 				->onlyMethods($methods)
 				->getMock();
@@ -206,6 +210,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			$this->db,
 			$this->notifications,
 			$this->webhooks,
+			$this->requestedSigningMethodValidator,
 		);
 	}
 
@@ -1236,6 +1241,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 				$this->createMock(\OCP\IDBConnection::class),
 				$this->createMock(\OCA\Libresign\Service\NotificationDeliveryService::class),
 				$this->webhooks,
+				$this->requestedSigningMethodValidator,
 			])
 			->onlyMethods(['unassociateToUser'])
 			->getMock();
@@ -1315,6 +1321,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 				$this->createMock(\OCP\IDBConnection::class),
 				$this->createMock(\OCA\Libresign\Service\NotificationDeliveryService::class),
 				$this->webhooks,
+				$this->requestedSigningMethodValidator,
 			])
 			->onlyMethods(['unassociateToUser'])
 			->getMock();

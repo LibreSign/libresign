@@ -20,6 +20,7 @@ use OCA\Libresign\Service\FolderService;
 use OCA\Libresign\Service\IdentifyMethod\Account;
 use OCA\Libresign\Service\IdentifyMethod\Email;
 use OCA\Libresign\Service\IdentifyMethod\IdentifyService;
+use OCA\Libresign\Service\Signing\RequestedSigningMethod;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\IUser;
@@ -174,8 +175,12 @@ trait SignRequestFixtures {
 			$folders->setUserId($previousFolderUser);
 		}
 		self::assertInstanceOf(File::class, $file);
-		$signRequests = Server::get(SignRequestMapper::class)->getByFileId($file->getId());
+		$signRequestMapper = Server::get(SignRequestMapper::class);
+		$signRequests = $signRequestMapper->getByFileId($file->getId());
 		self::assertCount(1, $signRequests);
-		return $signRequests[0];
+		$signRequest = $signRequests[0];
+		$signRequest->setMetadata([...($signRequest->getMetadata() ?? []), RequestedSigningMethod::METADATA_KEY => RequestedSigningMethod::SIGNER_CHOICE->value]);
+		$signRequestMapper->update($signRequest);
+		return $signRequest;
 	}
 }
