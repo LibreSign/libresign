@@ -10,6 +10,7 @@
     "lint": "eslint && npm run lint:translator-hints",
     "lint:fix": "eslint --fix",
     "lint:translator-hints": "node scripts/check-translator-hints.mjs",
+    "prepare": "husky",
     "screenshots:compare": "node scripts/compare-screenshot.mjs",
     "screenshots:refresh": "playwright test --config playwright/screenshots.config.ts",
     "serve": "vite dev",
@@ -27,6 +28,15 @@
     "ts:check": "vue-tsc --noEmit",
     "typescript:generate": "npx openapi-typescript -t",
     "watch": "CHOKIDAR_USEPOLLING=1 CHOKIDAR_INTERVAL=1000 vite build --mode development --watch"
+  },
+  "lint-staged": {
+    "*.php": "php -l",
+    "src/**/*.{js,ts}": "eslint --fix",
+    "src/**/*.{scss,css}": "stylelint --fix",
+    "src/**/*.vue": [
+      "eslint --fix",
+      "stylelint --fix"
+    ]
   },
   "browserslist": [
     "extends @nextcloud/browserslist-config"
@@ -85,6 +95,8 @@
     "vuedraggable": "^4.1.0"
   },
   "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@nextcloud/babel-config": "^2.0.0",
     "@nextcloud/browserslist-config": "^3.1.2",
     "@nextcloud/eslint-config": "^9.0.1",
@@ -103,6 +115,8 @@
     "@vue/test-utils": "^2.5.1",
     "@vue/tsconfig": "^0.9.1",
     "happy-dom": "^21.0.4",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
     "mailpit-api": "^2.3.0",
     "openapi-typescript": "^7.13.0",
     "pixelmatch": "^8.0.0",

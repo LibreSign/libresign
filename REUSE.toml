@@ -27,6 +27,7 @@ path = [
     ".github/ISSUE_TEMPLATE/feature_request.md",
     ".github/pull_request_template.md",
     ".github/workflows/*.patch",
+    ".husky/_/**",
     ".prettierrc",
     ".tx/config",
     "img/*.png",

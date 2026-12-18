@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# DCO sign-off is required for every commit, including merge/revert/fixup
+# messages that commitlint ignores by default.
+if ! git interpret-trailers --parse < "$1" | grep -q '^Signed-off-by: '; then
+	echo "husky: commit message is missing a DCO Signed-off-by trailer. Use 'git commit -s'." >&2
+	exit 1
+fi
+
+npx --no-install commitlint --edit "$1"

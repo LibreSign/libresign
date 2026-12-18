@@ -37,6 +37,7 @@ help:
 		'LibreSign development targets:' \
 		'  dev-setup          install development dependencies' \
 		'  dev-reset          remove development dependencies and reinstall them' \
+		'  hooks-install      install local Git hooks' \
 		'  build-js           build frontend assets for development' \
 		'  build-js-production build production frontend assets' \
 		'  watch-js           rebuild frontend assets while editing' \
@@ -68,13 +69,16 @@ else
 endif
 
 # Dev env management
-.PHONY: dev-setup dev-reset npm-install
+.PHONY: dev-setup dev-reset npm-install hooks-install
 dev-setup: composer npm-install
 
 dev-reset: clean-dev composer npm-install
 
 npm-install:
 	npm ci
+
+hooks-install:
+	npm run prepare
 
 # Building
 build-js:
