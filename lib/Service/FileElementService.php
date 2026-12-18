@@ -12,7 +12,9 @@ use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileElement;
 use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\ResponseDefinitions;
+use OCA\Libresign\Service\Signing\RequestedSigningMethodValidator;
 use OCP\AppFramework\Utility\ITimeFactory;
 
 /**
@@ -23,11 +25,16 @@ class FileElementService {
 		private FileMapper $fileMapper,
 		private FileElementMapper $fileElementMapper,
 		private ITimeFactory $timeFactory,
+		private SignRequestMapper $signRequestMapper,
+		private RequestedSigningMethodValidator $requestedSigningMethodValidator,
 	) {
 	}
 
 	public function saveVisibleElement(array $element): FileElement {
 		$fileElement = $this->getVisibleElementFromProperties($element);
+		$this->requestedSigningMethodValidator->assertCanHaveVisibleSignature(
+			$this->signRequestMapper->getById($fileElement->getSignRequestId()),
+		);
 		if ($fileElement->getId()) {
 			$this->fileElementMapper->update($fileElement);
 		} else {
