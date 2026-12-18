@@ -3,8 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-type InkMetrics = Pick<TextMetrics,
-	'actualBoundingBoxLeft' | 'actualBoundingBoxRight'
+type InkMetrics = Pick<TextMetrics, 'actualBoundingBoxLeft' | 'actualBoundingBoxRight'
 	| 'actualBoundingBoxAscent' | 'actualBoundingBoxDescent'
 	| 'fontBoundingBoxAscent' | 'fontBoundingBoxDescent'>
 
@@ -68,7 +67,7 @@ function wrapWords(text: string, maxWidth: number, measure: (text: string) => In
 
 function fitAtSize(options: LayoutOptions, fontSize: number, margin: number): TextSignatureLayout | null {
 	const { text, canvasWidth, canvasHeight, measureText } = options
-	const lines = wrapWords(text, canvasWidth - margin * 2, line => measureText(line, fontSize))
+	const lines = wrapWords(text, canvasWidth - margin * 2, (line) => measureText(line, fontSize))
 	if (!lines?.length) {
 		return null
 	}

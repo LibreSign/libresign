@@ -110,7 +110,7 @@ describe('Documents', () => {
 		expect(wrapper.text()).toContain('This identification document is expired')
 		expect(wrapper.text()).toContain('Upload a replacement.')
 		expect(wrapper.text()).not.toContain('private-reviewer-uid')
-		const actionLabels = wrapper.findAll('button').map(button => button.text().trim())
+		const actionLabels = wrapper.findAll('button').map((button) => button.text().trim())
 		expect(actionLabels).toContain('Upload file')
 		expect(actionLabels.includes('Choose from Files')).toBe(canPickFromFiles)
 		expect(actionLabels).not.toContain('Delete file')
