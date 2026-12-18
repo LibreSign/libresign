@@ -128,10 +128,83 @@ final class FileControllerUploadSettingsTest extends TestCase {
 		self::assertSame([], $this->resolve($controller, []));
 	}
 
-	private function requestWithFiles(array $files): IRequest {
+	public function testRejectsSettingsPartThatFillsTheLastUploadSlotWithoutDeclaredCount(): void {
+		$limit = (int)ini_get('max_file_uploads');
+		if ($limit < 2) {
+			self::markTestSkipped('max_file_uploads leaves no room for the check');
+		}
+		$files = ['tmp_name' => array_fill(0, $limit - 1, '/tmp/doc')];
+		$controller = $this->controller($this->part('{}'), ['request' => $this->requestWithFiles($files, $this->part('{}'))]);
+
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionMessage('The upload reached the file limit of the server. Send "expectedFilesCount" or send "settings" as a form field.');
+		$this->resolve($controller, []);
+	}
+
+	public function testAcceptsSettingsPartThatFillsTheLastUploadSlotWithDeclaredCount(): void {
+		$limit = (int)ini_get('max_file_uploads');
+		if ($limit < 2) {
+			self::markTestSkipped('max_file_uploads leaves no room for the check');
+		}
+		$files = ['tmp_name' => array_fill(0, $limit - 1, '/tmp/doc')];
+		$part = $this->part('{"folderName":"contracts"}');
+		$controller = $this->controller($part, ['request' => $this->requestWithFiles($files, $part, (string)($limit - 1))]);
+
+		self::assertSame(['folderName' => 'contracts'], $this->resolve($controller, []));
+	}
+
+	public function testAcceptsSettingsPartBelowTheLastUploadSlot(): void {
+		$limit = (int)ini_get('max_file_uploads');
+		if ($limit < 3) {
+			self::markTestSkipped('max_file_uploads leaves no room for the check');
+		}
+		$files = ['tmp_name' => array_fill(0, $limit - 2, '/tmp/doc')];
+		$part = $this->part('{}');
+		$controller = $this->controller($part, ['request' => $this->requestWithFiles($files, $part)]);
+
+		self::assertSame([], $this->resolve($controller, []));
+	}
+
+	public function testUploadWithDocumentThatFailedToUploadReturns422(): void {
+		$user = $this->createMock(IUser::class);
+		$userSession = $this->createMock(IUserSession::class);
+		$userSession->method('getUser')->willReturn($user);
+		$fileService = $this->createMock(FileService::class);
+		$fileService->method('validateUploadedFile')
+			->willThrowException(new InvalidArgumentException('The uploaded file is invalid'));
+		$request = $this->requestWithFiles([
+			'tmp_name' => '/tmp/doc',
+			'name' => 'doc.pdf',
+			'type' => 'application/pdf',
+			'size' => 1,
+			'error' => UPLOAD_ERR_PARTIAL,
+		], null, null, 'file');
+		$requestSignatureService = $this->createMock(RequestSignatureService::class);
+		$requestSignatureService->expects($this->never())->method('saveFiles');
+
+		$response = $this->controller(null, [
+			'request' => $request,
+			'userSession' => $userSession,
+			'signingRequestValidator' => $this->createMock(SigningRequestValidator::class),
+			'fileService' => $fileService,
+			'requestSignatureService' => $requestSignatureService,
+		])->upload();
+
+		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
+		self::assertSame('The uploaded file is invalid', $response->getData()['message']);
+	}
+
+	private function requestWithFiles(array $files, ?array $settingsPart = null, ?string $expectedFilesCount = null, string $key = 'files'): IRequest {
 		$request = $this->createMock(IRequest::class);
 		$request->method('getUploadedFile')->willReturnCallback(
-			static fn (string $key): ?array => $key === 'files' ? $files : null,
+			static fn (string $name): ?array => match ($name) {
+				$key => $files,
+				'settings' => $settingsPart,
+				default => null,
+			},
+		);
+		$request->method('getParam')->willReturnCallback(
+			static fn (string $name): ?string => $name === 'expectedFilesCount' ? $expectedFilesCount : null,
 		);
 		return $request;
 	}
