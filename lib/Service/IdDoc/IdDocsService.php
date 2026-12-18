@@ -56,6 +56,7 @@ class IdDocsService {
 		private IUserManager $userManager,
 		private IDBConnection $db,
 		private LoggerInterface $logger,
+		private IdDocSubmissionNotifier $submissionNotifier,
 	) {
 	}
 
@@ -157,6 +158,7 @@ class IdDocsService {
 			}
 			$this->persistAccountDocuments($prepared, $user, $batch);
 		});
+		$this->submissionNotifier->flushCommitted();
 	}
 
 	private function persistAccountDocuments(array $files, IUser $user, IdDocUploadBatch $batch): void {
@@ -178,7 +180,8 @@ class IdDocsService {
 			$identifyMethod->setRequirement(IdentifyMethodRequirement::REQUIRED->value);
 			$this->identifyMethodMapper->insert($identifyMethod);
 
-			$this->idDocsMapper->save($file->getId(), $signRequest->getId(), $user->getUID(), $fileData['type']);
+			$document = $this->idDocsMapper->save($file->getId(), $signRequest->getId(), $user->getUID(), $fileData['type']);
+			$this->submissionNotifier->queue($document, $file, $signRequest, $user->getUID());
 		}
 	}
 
@@ -208,9 +211,11 @@ class IdDocsService {
 			}
 			foreach ($prepared as $index => $fileData) {
 				$file = $this->saveIdDocFile($index, $fileData, $batch);
-				$this->idDocsMapper->save($file->getId(), $signRequest->getId(), null, $fileData['type']);
+				$document = $this->idDocsMapper->save($file->getId(), $signRequest->getId(), null, $fileData['type']);
+				$this->submissionNotifier->queue($document, $file, $signRequest, null);
 			}
 		});
+		$this->submissionNotifier->flushCommitted();
 	}
 
 	private function withUploadBatch(array $files, callable $persist): void {

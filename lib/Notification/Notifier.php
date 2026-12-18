@@ -27,6 +27,7 @@ class Notifier implements INotifier {
 		private Definitions $definitions,
 		private FileMapper $fileMapper,
 		private SignRequestMapper $signRequestMapper,
+		private IdDocEventNotificationParser $idDocEvents,
 	) {
 	}
 
@@ -55,6 +56,7 @@ class Notifier implements INotifier {
 			'file_signed' => $this->parseSigned($notification, $l),
 			'sign_request_canceled' => $this->parseCanceled($notification, $l),
 			'identification_document_rejected' => $this->parseIdentificationDocumentRejected($notification, $l),
+			'identification_document_submitted', 'identification_document_approved' => $this->idDocEvents->parse($notification, $l),
 			default => throw new UnknownNotificationException(),
 		};
 	}

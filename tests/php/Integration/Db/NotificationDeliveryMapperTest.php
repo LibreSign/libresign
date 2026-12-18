@@ -168,6 +168,17 @@ final class NotificationDeliveryMapperTest extends \OCA\Libresign\Tests\Integrat
 		$this->assertFalse($this->deliveries->claim($pending->getId()));
 	}
 
+	public function testCancelPendingDropsOnlyThatDelivery(): void {
+		$stale = $this->createDelivery('stale-to-cancel', 'encrypted-handoff-test-data');
+		$other = $this->createDelivery('other-pending');
+		$this->assertTrue($this->deliveries->cancelPending($stale->getId()));
+		$this->assertSame(NotificationDeliveryState::CANCELED->value, $this->deliveries->findById($stale->getId())->getState());
+		$this->assertNull($this->deliveries->findById($stale->getId())->getMessageEnc());
+		$this->assertSame(NotificationDeliveryState::PENDING->value, $this->deliveries->findById($other->getId())->getState());
+		$this->assertFalse($this->deliveries->cancelPending($stale->getId()));
+		$this->assertFalse($this->deliveries->claim($stale->getId()));
+	}
+
 	public function testCancellationRollsBackWithDomainTransaction(): void {
 		$delivery = $this->createDelivery('cancel-rollback');
 		$db = Server::get(\OCP\IDBConnection::class);
