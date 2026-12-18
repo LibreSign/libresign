@@ -663,6 +663,7 @@ class FileController extends AEnvironmentAwareOCSController {
 				if (!is_string($part['tmp_name'] ?? null)) {
 					throw new LibresignException($invalid);
 				}
+				$this->assertDocumentsWereNotDropped();
 				$this->fileService->validateUploadedFile($part);
 				$settings = (string)file_get_contents($part['tmp_name']);
 			}
@@ -698,6 +699,24 @@ class FileController extends AEnvironmentAwareOCSController {
 		}
 	}
 
+	/**
+	 * A settings part with a filename takes one of the max_file_uploads slots.
+	 * When it fills the last one, PHP may have discarded a document, and only
+	 * the count declared by the client can tell.
+	 *
+	 * @throws LibresignException
+	 */
+	private function assertDocumentsWereNotDropped(): void {
+		if ($this->request->getParam('expectedFilesCount') !== null) {
+			return;
+		}
+		$limit = (int)ini_get('max_file_uploads');
+		if ($limit > 0 && $this->countUploadedDocuments() + 1 >= $limit) {
+			// TRANSLATORS Error shown when the upload reached the server limit of files per request and some documents may have been discarded. "expectedFilesCount" is a field name and must not be translated.
+			throw new LibresignException($this->l10n->t('The upload reached the file limit of the server. Send "expectedFilesCount" or send "settings" as a form field.'));
+		}
+	}
+
 	private function countUploadedDocuments(): int {
 		$count = 0;
 		foreach (['file', 'files'] as $key) {
@@ -729,7 +748,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			}
 
 			return $this->saveFiles($normalizedFiles, $name, $settings);
-		} catch (LibresignException $e) {
+		} catch (LibresignException|InvalidArgumentException $e) {
 			return new DataResponse(
 				[
 					'message' => $e->getMessage(),
