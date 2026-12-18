@@ -33,6 +33,22 @@ updates:
     directory: "/"
     schedule:
       interval: daily
+    # BEGIN workflow catalog managed exclude-paths
+    exclude-paths:
+      - ".github/workflows/appstore-build-publish.yml"
+      - ".github/workflows/block-unconventional-commits.yml"
+      - ".github/workflows/lint-eslint.yml"
+      - ".github/workflows/lint-info-xml.yml"
+      - ".github/workflows/lint-php-cs.yml"
+      - ".github/workflows/lint-stylelint.yml"
+      - ".github/workflows/lint-typescript.yml"
+      - ".github/workflows/nightly-release.yml"
+      - ".github/workflows/node-test.yml"
+      - ".github/workflows/npm-audit-fix.yml"
+      - ".github/workflows/openapi.yml"
+      - ".github/workflows/reuse.yml"
+      - ".github/workflows/sync-workflow-templates.yml"
+    # END workflow catalog managed exclude-paths
 
   # Maintain the images used by the devcontainer (docker-compose.yml)
   - package-ecosystem: "docker-compose"
