@@ -74,7 +74,7 @@ jobs:
 
       - name: Set up node ${{ steps.build_metadata.outputs.node-version }}
         if: steps.build_metadata.outputs.has-package-json == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ steps.build_metadata.outputs.node-version }}
           package-manager-cache: false
@@ -88,7 +88,7 @@ jobs:
 
       - name: Get PHP version
         id: php-versions
-        uses: nextcloud-libraries/nextcloud-version-matrix@71959de73c244b11ecbf4503b87c41d65b0f64ae # v1.3.4
+        uses: nextcloud-libraries/nextcloud-version-matrix@d96fc6d3fd6cb9fc67f92d72aed808e802a5e65b # v1.3.6
         with:
           filename: ${{ env.APP_NAME }}/appinfo/info.xml
 
