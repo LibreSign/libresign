@@ -75,6 +75,12 @@ final class FileControllerUploadSettingsTest extends TestCase {
 		return $controller;
 	}
 
+	private function userSession(?IUser $user = null): IUserSession {
+		$userSession = $this->createMock(IUserSession::class);
+		$userSession->method('getUser')->willReturn($user ?? $this->createMock(IUser::class));
+		return $userSession;
+	}
+
 	private function resolve(FileController $controller, array|string $settings): array {
 		return (new ReflectionMethod(FileController::class, 'resolveUploadSettings'))
 			->invoke($controller, $settings);
@@ -195,6 +201,8 @@ final class FileControllerUploadSettingsTest extends TestCase {
 		$requestSignatureService->expects($this->never())->method('saveFiles');
 
 		$response = $this->controller($this->part('nope'), [
+			'userSession' => $this->userSession(),
+			'signingRequestValidator' => $this->createMock(SigningRequestValidator::class),
 			'requestSignatureService' => $requestSignatureService,
 		])->upload();
 
@@ -202,17 +210,32 @@ final class FileControllerUploadSettingsTest extends TestCase {
 		self::assertSame('Invalid settings', $response->getData()['message']);
 	}
 
+	public function testUploadChecksPermissionBeforeReadingSettings(): void {
+		$signingValidator = $this->createMock(SigningRequestValidator::class);
+		$signingValidator->method('canRequestSign')
+			->willThrowException(new LibresignException('You are not allowed to create signature requests'));
+		$fileService = $this->createMock(FileService::class);
+		$fileService->expects($this->never())->method('validateUploadedFile');
+
+		$response = $this->controller($this->part('nope'), [
+			'userSession' => $this->userSession(),
+			'signingRequestValidator' => $signingValidator,
+			'fileService' => $fileService,
+		])->upload();
+
+		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
+		self::assertSame('You are not allowed to create signature requests', $response->getData()['message']);
+	}
+
 	public function testUploadWithoutFileReturns422WithoutSaving(): void {
 		$user = $this->createMock(IUser::class);
-		$userSession = $this->createMock(IUserSession::class);
-		$userSession->method('getUser')->willReturn($user);
 		$signingValidator = $this->createMock(SigningRequestValidator::class);
 		$signingValidator->expects($this->once())->method('canRequestSign')->with($user);
 		$requestSignatureService = $this->createMock(RequestSignatureService::class);
 		$requestSignatureService->expects($this->never())->method('saveFiles');
 
 		$response = $this->controller(null, [
-			'userSession' => $userSession,
+			'userSession' => $this->userSession($user),
 			'signingRequestValidator' => $signingValidator,
 			'requestSignatureService' => $requestSignatureService,
 		])->upload();

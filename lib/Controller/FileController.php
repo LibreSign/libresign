@@ -597,7 +597,7 @@ class FileController extends AEnvironmentAwareOCSController {
 		array $settings = [],
 		array $files = [],
 	): DataResponse {
-		return $this->saveFromRequest($file, $name, $settings, $files);
+		return $this->saveFromRequest($file, $name, static fn (): array => $settings, $files);
 	}
 
 	/**
@@ -633,17 +633,7 @@ class FileController extends AEnvironmentAwareOCSController {
 		array|string $settings = [],
 		?string $expectedFilesCount = null,
 	): DataResponse {
-		try {
-			$settings = $this->resolveUploadSettings($settings);
-		} catch (LibresignException $e) {
-			return new DataResponse(
-				[
-					'message' => $e->getMessage(),
-				],
-				Http::STATUS_UNPROCESSABLE_ENTITY,
-			);
-		}
-		return $this->saveFromRequest([], $name, $settings, []);
+		return $this->saveFromRequest([], $name, fn (): array => $this->resolveUploadSettings($settings), []);
 	}
 
 	/**
@@ -720,13 +710,14 @@ class FileController extends AEnvironmentAwareOCSController {
 
 	/**
 	 * @param array<string, mixed> $file
-	 * @param array<string, mixed> $settings
+	 * @param \Closure(): array<string, mixed> $readSettings
 	 * @param array<int, mixed> $files
 	 * @return DataResponse<Http::STATUS_OK, LibresignDetailedFileResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>
 	 */
-	private function saveFromRequest(array $file, string $name, array $settings, array $files): DataResponse {
+	private function saveFromRequest(array $file, string $name, \Closure $readSettings, array $files): DataResponse {
 		try {
 			$this->signingRequestValidator->canRequestSign($this->userSession->getUser());
+			$settings = $readSettings();
 
 			$singleUploadedFile = $this->request->getUploadedFile('file');
 			$multipleUploadedFiles = $this->request->getUploadedFile('files');
