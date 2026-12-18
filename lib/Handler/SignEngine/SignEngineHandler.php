@@ -233,15 +233,7 @@ abstract class SignEngineHandler implements IPkcs12SignEngineHandler {
 	#[\Override]
 	public function getLastSignedDate(): \DateTime {
 		$stream = $this->getFileStream();
-		try {
-			return $this->getLastSignedDateFromStream($stream);
-		} finally {
-			fclose($stream);
-		}
-	}
 
-	/** @param resource $stream */
-	protected function getLastSignedDateFromStream($stream): \DateTime {
 		$chain = $this->getCertificateChain($stream);
 		if (empty($chain)) {
 			throw new \UnexpectedValueException('Certificate chain is empty.');

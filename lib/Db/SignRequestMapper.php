@@ -432,7 +432,7 @@ class SignRequestMapper extends CachedQBMapper {
 	 *
 	 * @return SignRequest[]
 	 */
-	public function getByMultipleFileId(array $fileId): array {
+	public function getByMultipleFileId(array $fileId) {
 		$qb = $this->db->getQueryBuilder();
 
 		$qb->select('sr.*')

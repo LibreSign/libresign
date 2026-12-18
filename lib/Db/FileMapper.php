@@ -108,21 +108,19 @@ class FileMapper extends CachedQBMapper {
 		if ($cached instanceof File) {
 			return $cached;
 		}
-		$file = $this->getByIdUncached($id);
+		$qb = $this->db->getQueryBuilder();
+
+		$qb->select('*')
+			->from($this->getTableName())
+			->where(
+				$qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT))
+			);
+
+		/** @var File */
+		$file = $this->findEntity($qb);
 		$this->cacheEntity($file);
 
 		return $file;
-	}
-
-	/** Read the current file identity without using or populating the entity cache. */
-	public function getByIdUncached(int $id): File {
-		$qb = $this->db->getQueryBuilder();
-		$qb->select('*')
-			->from($this->getTableName())
-			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
-
-		/** @var File */
-		return $this->findEntity($qb);
 	}
 
 	/**

@@ -48,7 +48,6 @@ final class FolderServicePathTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->createMock(ISetupManager::class),
 			$this->createMock(IUserManager::class),
 			null,
-			$this->createMock(\OCP\Security\ICrypto::class),
 		);
 	}
 

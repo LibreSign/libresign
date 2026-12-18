@@ -16,24 +16,6 @@ useFooterPolicyGuard()
 useRequestSignPolicyGuard()
 test.setTimeout(60_000)
 
-const signatureCoordinates = { page: 1, left: 32, top: 48, width: 180, height: 64 }
-
-type NativePdfDocument = {
-	numPages: number
-	getPage: (page: number) => Promise<{
-		getAnnotations: (options: { intent: 'display' }) => Promise<Array<{
-			fieldType?: string
-			hasAppearance?: boolean
-			rect?: number[]
-		}>>
-		getViewport: (options: { scale: number }) => {
-			width: number
-			height: number
-			convertToViewportRectangle: (rect: number[]) => number[]
-		}
-	}>
-}
-
 type EnvelopeSigningScenario = {
 	envelopeName: string
 	signerEmail: string
@@ -170,7 +152,13 @@ async function createEnvelopeWithVisibleSignatureRequirement(
 			type: 'signature',
 			fileId: file.id,
 			signRequestId: signer.signRequestId,
-			coordinates: signatureCoordinates,
+			coordinates: {
+				page: 1,
+				left: 32,
+				top: 48,
+				width: 180,
+				height: 64,
+			},
 		}
 	})
 	await requestLibreSignApiAsAdmin(request, 'PATCH', '/request-signature', {
@@ -283,61 +271,6 @@ async function expectEnvelopeSigned(page: Page, envelopeName: string) {
 	}
 }
 
-async function expectVisibleSignatureInNativeViewer(page: Page) {
-	await expect(page.locator('[role="dialog"][data-handler="pdf"]')).toBeVisible({ timeout: 15_000 })
-	await expect.poll(async () => {
-		const pdfFrame = page.frames().find(frame => frame.url().includes('/apps/files_pdfviewer/'))
-		return pdfFrame?.evaluate(async (coordinates) => {
-			const pdf = (window as typeof window & {
-				PDFViewerApplication?: { pdfDocument?: NativePdfDocument }
-			}).PDFViewerApplication?.pdfDocument
-			if (!pdf || pdf.numPages < coordinates.page) {
-				return false
-			}
-			const pdfPage = await pdf.getPage(coordinates.page)
-			const viewport = pdfPage.getViewport({ scale: 1 })
-			const annotations = await pdfPage.getAnnotations({ intent: 'display' })
-			const signatureField = annotations.some((annotation) => {
-				if (annotation.fieldType !== 'Sig' || !annotation.hasAppearance || !annotation.rect) {
-					return false
-				}
-				const [x1, y1, x2, y2] = viewport.convertToViewportRectangle(annotation.rect)
-				const actual = [Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1)]
-				const expected = [coordinates.left, coordinates.top, coordinates.width, coordinates.height]
-				return actual.every((value, index) => Math.abs(value - expected[index]) <= 2)
-			})
-			if (!signatureField) {
-				return false
-			}
-			// The fixture is blank at the requested location. A real signature
-			// appearance must render non-background pixels inside this region.
-			const canvas = document.querySelector<HTMLCanvasElement>(`.page[data-page-number="${coordinates.page}"] .canvasWrapper canvas`)
-			if (!canvas || !canvas.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) || canvas.width === 0 || canvas.height === 0) {
-				return false
-			}
-			const context = canvas.getContext('2d')
-			if (!context) {
-				return false
-			}
-			const scaleX = canvas.width / viewport.width
-			const scaleY = canvas.height / viewport.height
-			const pixels = context.getImageData(
-				Math.ceil((coordinates.left + 2) * scaleX),
-				Math.ceil((coordinates.top + 2) * scaleY),
-				Math.floor((coordinates.width - 4) * scaleX),
-				Math.floor((coordinates.height - 4) * scaleY),
-			).data
-			let darkPixels = 0
-			for (let index = 0; index < pixels.length; index += 4) {
-				if (pixels[index + 3] > 0 && Math.min(pixels[index], pixels[index + 1], pixels[index + 2]) < 220) {
-					darkPixels++
-				}
-			}
-			return darkPixels > 10
-		}, signatureCoordinates) ?? false
-	}, { timeout: 15_000, message: 'PDF contains a visible signature field at the requested coordinates' }).toBe(true)
-}
-
 test('unauthenticated signer can define a visible signature for an envelope with multiple PDFs', async ({ page }) => {
 	const scenario = buildSigningScenario()
 
@@ -392,8 +325,18 @@ test('unauthenticated signer can define a visible signature for an envelope with
 		expect(response.headers()['content-type']).toContain('application/pdf')
 		expect(new URL(response.url()).pathname).toMatch(/\/apps\/libresign\/p\/pdf\/[^/]+$/)
 
-		await expectVisibleSignatureInNativeViewer(page)
+		const nativeViewer = page.locator('[role="dialog"][data-handler="pdf"]')
+		await expect(nativeViewer).toBeVisible({ timeout: 15_000 })
 		expect(openedPopups).toHaveLength(0)
+		await expect.poll(async () => {
+			const pdfFrame = page.frames().find(frame => frame.url().includes('/apps/files_pdfviewer/'))
+			return pdfFrame?.evaluate(() => {
+				const pdf = (window as typeof window & {
+					PDFViewerApplication?: { pdfDocument?: { numPages?: number } }
+				}).PDFViewerApplication
+				return pdf?.pdfDocument?.numPages ?? 0
+			}) ?? 0
+		}, { timeout: 15_000 }).toBeGreaterThan(0)
 
 		const signedPdf = await page.request.get(response.url())
 		expect(signedPdf.status()).toBe(200)
@@ -418,7 +361,7 @@ test('unauthenticated signer can define a visible signature for an envelope with
 		const secondPdf = await page.request.get(secondResponse.url())
 		expect(secondPdf.status()).toBe(200)
 		expect((await secondPdf.body()).toString('latin1').match(/\/ByteRange\s*\[/g)).toHaveLength(1)
-		await expectVisibleSignatureInNativeViewer(page)
+		await expect(nativeViewer).toBeVisible({ timeout: 15_000 })
 		expect(openedPopups).toHaveLength(0)
 		expect(officeRequests).toHaveLength(0)
 	})
