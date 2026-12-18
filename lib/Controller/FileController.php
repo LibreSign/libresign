@@ -612,6 +612,8 @@ class FileController extends AEnvironmentAwareOCSController {
 	 * PHP has a limit on the number of files that can be uploaded in a single request (max_file_uploads directive, default 20).
 	 * When uploading many files (more than 20), consider uploading them sequentially in multiple requests
 	 * or use individual file uploads like the Files app does.
+	 * When the documents alone reach that limit, send settings, as a form field when possible,
+	 * or the request is rejected.
 	 *
 	 * @param string $name The name of file to sign
 	 * @param LibresignFolderSettings $settings Settings to define how and where the file should be stored

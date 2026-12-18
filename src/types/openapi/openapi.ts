@@ -351,7 +351,7 @@ export type paths = {
         /**
          * Upload files
          * @description Send binary files to Nextcloud and return the fileId used to create a signature request. Use multipart/form-data: 'file' for one file, 'files[]' for several; the legacy 'file[]' field is also accepted. Do not combine these input forms. Send expectedFilesCount to reject incomplete batches.
-         *     **Note on multiple file uploads:** PHP has a limit on the number of files that can be uploaded in a single request (max_file_uploads directive, default 20). When uploading many files (more than 20), consider uploading them sequentially in multiple requests or use individual file uploads like the Files app does.
+         *     **Note on multiple file uploads:** PHP has a limit on the number of files that can be uploaded in a single request (max_file_uploads directive, default 20). When uploading many files (more than 20), consider uploading them sequentially in multiple requests or use individual file uploads like the Files app does. When the documents alone reach that limit, send settings, as a form field when possible, or the request is rejected.
          */
         post: operations["file-upload"];
         delete?: never;
