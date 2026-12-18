@@ -10,7 +10,6 @@ namespace OCA\Libresign\Service\Signing;
 
 use OCA\Libresign\Db\SignRequest;
 
-/** A requester's per-recipient choice: one signature, never two competing signature paths. */
 enum RequestedSigningMethod: string {
 	case LIBRESIGN = 'libresign';
 	case EXTERNAL_CERTIFICATE = 'external_certificate';
@@ -18,7 +17,6 @@ enum RequestedSigningMethod: string {
 
 	public const METADATA_KEY = 'signingMethodRequirement';
 
-	/** A missing requirement never grants external signing by administrative enablement alone. */
 	public static function forRequest(SignRequest $request): self {
 		$metadata = $request->getMetadata() ?? [];
 		if (!array_key_exists(self::METADATA_KEY, $metadata)) {
