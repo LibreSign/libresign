@@ -1019,16 +1019,16 @@
         },
         {
             "name": "libresign/nextcloud-behat",
-            "version": "v2.0.2",
+            "version": "v2.0.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/LibreSign/nextcloud-behat.git",
-                "reference": "b5240bae358b45c0cb7c7094a50be77c751aed5d"
+                "reference": "4c4256633fdf31b22af654a0f6afae65e7721d47"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/LibreSign/nextcloud-behat/zipball/b5240bae358b45c0cb7c7094a50be77c751aed5d",
-                "reference": "b5240bae358b45c0cb7c7094a50be77c751aed5d",
+                "url": "https://api.github.com/repos/LibreSign/nextcloud-behat/zipball/4c4256633fdf31b22af654a0f6afae65e7721d47",
+                "reference": "4c4256633fdf31b22af654a0f6afae65e7721d47",
                 "shasum": ""
             },
             "require": {
@@ -1073,9 +1073,10 @@
             ],
             "support": {
                 "issues": "https://github.com/LibreSign/nextcloud-behat/issues",
-                "source": "https://github.com/LibreSign/nextcloud-behat/tree/v2.0.2"
+                "source": "https://github.com/LibreSign/nextcloud-behat/tree/v2.0.3"
             },
-            "time": "2026-11-06T13:08:30+00:00"
+            "time": "2026-12-15T14:01:29+00:00",
+            "published-time": "2026-12-15T14:02:54+00:00"
         },
         {
             "name": "nyholm/psr7",
@@ -3788,5 +3789,5 @@
     "platform-overrides": {
         "php": "8.3"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

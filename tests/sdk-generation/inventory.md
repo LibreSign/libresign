@@ -19,6 +19,7 @@
 | account-update-pfx-password | PATCH /ocs/v2.php/apps/libresign/api/{apiVersion}/account/pfx | IdentityApi.accountUpdatePfxPassword | OK |
 | account-read-pfx-data | POST /ocs/v2.php/apps/libresign/api/{apiVersion}/account/pfx/read | IdentityApi.accountReadPfxData | OK |
 | account-set-config | PUT /ocs/v2.php/apps/libresign/api/{apiVersion}/account/config/{key} | IdentityApi.accountSetConfig | OK |
+| direct_sign-sign-direct | POST /ocs/v2.php/apps/libresign/api/{apiVersion}/sign/direct | SigningApi.directSignSignDirect | OK |
 | file-validate-uuid | GET /ocs/v2.php/apps/libresign/api/{apiVersion}/file/validate/uuid/{uuid} | VerificationApi.fileValidateUuid | OK |
 | file-validate-file-id | GET /ocs/v2.php/apps/libresign/api/{apiVersion}/file/validate/file_id/{fileId} | VerificationApi.fileValidateFileId | OK |
 | file-validate-binary | POST /ocs/v2.php/apps/libresign/api/{apiVersion}/file/validate | VerificationApi.fileValidateBinary | OK |
@@ -26,6 +27,7 @@
 | file-get-thumbnail | GET /ocs/v2.php/apps/libresign/api/{apiVersion}/file/thumbnail/{nodeId} | DocumentsApi.fileGetThumbnail | OK |
 | file-get-thumbnail-by-file-id | GET /ocs/v2.php/apps/libresign/api/{apiVersion}/file/thumbnail/file_id/{fileId} | DocumentsApi.fileGetThumbnailByFileId | OK |
 | file-save | POST /ocs/v2.php/apps/libresign/api/{apiVersion}/file | DocumentsApi.fileSave | OK |
+| file-upload | POST /ocs/v2.php/apps/libresign/api/{apiVersion}/file/upload | DocumentsApi.fileUpload | OK |
 | file-add-file-to-envelope | POST /ocs/v2.php/apps/libresign/api/{apiVersion}/file/{uuid}/add-file | DocumentsApi.fileAddFileToEnvelope | OK |
 | file-delete-file | DELETE /ocs/v2.php/apps/libresign/api/{apiVersion}/file/file_id/{fileId} | DocumentsApi.fileDeleteFile | OK |
 | file_element-create-visible-element | POST /ocs/v2.php/apps/libresign/api/{apiVersion}/file-element/{uuid} | AppearanceApi.fileElementCreateVisibleElement | OK |
@@ -38,6 +40,7 @@
 | id_docs-add-files | POST /ocs/v2.php/apps/libresign/api/{apiVersion}/id-docs | IdentityApi.idDocsAddFiles | OK |
 | id_docs-list-unauthenticated-signer-documents | GET /ocs/v2.php/apps/libresign/api/{apiVersion}/id-docs | IdentityApi.idDocsListUnauthenticatedSignerDocuments | OK |
 | id_docs-delete | DELETE /ocs/v2.php/apps/libresign/api/{apiVersion}/id-docs/{nodeId} | IdentityApi.idDocsDelete | OK |
+| id_docs-reject | POST /ocs/v2.php/apps/libresign/api/{apiVersion}/id-docs/{nodeId}/reject | IdentityApi.idDocsReject | OK |
 | id_docs-list-to-approval | GET /ocs/v2.php/apps/libresign/api/{apiVersion}/id-docs/approval/list | IdentityApi.idDocsListToApproval | OK |
 | identify-search | GET /ocs/v2.php/apps/libresign/api/{apiVersion}/identify-account/search | IdentityApi.identifySearch | OK |
 | notify-signers | POST /ocs/v2.php/apps/libresign/api/{apiVersion}/notify/signers | NotificationsApi.notifySigners | OK |
@@ -93,9 +96,17 @@
 | admin-save-geo-ip-config | POST /ocs/v2.php/apps/libresign/api/{apiVersion}/admin/geoip | SystemApi.adminSaveGeoIpConfig | OK |
 | crl_api-list | GET /ocs/v2.php/apps/libresign/api/{apiVersion}/crl/list | CertificatesApi.crlApiList | OK |
 | crl_api-revoke | POST /ocs/v2.php/apps/libresign/api/{apiVersion}/crl/revoke | CertificatesApi.crlApiRevoke | OK |
+| external_signing_drivers-index | GET /ocs/v2.php/apps/libresign/api/{apiVersion}/admin/signing/drivers | SystemApi.externalSigningDriversIndex | OK |
+| external_signing_integrations-index | GET /ocs/v2.php/apps/libresign/api/{apiVersion}/admin/signing/integrations | SystemApi.externalSigningIntegrationsIndex | OK |
+| external_signing_integrations-create | POST /ocs/v2.php/apps/libresign/api/{apiVersion}/admin/signing/integrations | SystemApi.externalSigningIntegrationsCreate | OK |
+| external_signing_integrations-show | GET /ocs/v2.php/apps/libresign/api/{apiVersion}/admin/signing/integrations/{id} | SystemApi.externalSigningIntegrationsShow | OK |
+| external_signing_integrations-update | PATCH /ocs/v2.php/apps/libresign/api/{apiVersion}/admin/signing/integrations/{id} | SystemApi.externalSigningIntegrationsUpdate | OK |
+| external_signing_integrations-destroy | DELETE /ocs/v2.php/apps/libresign/api/{apiVersion}/admin/signing/integrations/{id} | SystemApi.externalSigningIntegrationsDestroy | OK |
+| external_signing_integrations-enable | POST /ocs/v2.php/apps/libresign/api/{apiVersion}/admin/signing/integrations/{id}/enable | SystemApi.externalSigningIntegrationsEnable | OK |
+| external_signing_integrations-disable | POST /ocs/v2.php/apps/libresign/api/{apiVersion}/admin/signing/integrations/{id}/disable | SystemApi.externalSigningIntegrationsDisable | OK |
 | policy-get-system | GET /ocs/v2.php/apps/libresign/api/{apiVersion}/policies/system/{policyKey} | PoliciesApi.policyGetSystem | OK |
 | policy-set-system | POST /ocs/v2.php/apps/libresign/api/{apiVersion}/policies/system/{policyKey} | PoliciesApi.policySetSystem | OK |
 | policy-set-system-compound | POST /ocs/v2.php/apps/libresign/api/{apiVersion}/policies/compound/system/{parentPolicyKey} | PoliciesApi.policySetSystemCompound | OK |
 | setting-has-root-cert | GET /ocs/v2.php/apps/libresign/api/{apiVersion}/setting/has-root-cert | CertificatesApi.settingHasRootCert | OK |
 
-90 input operations; 0 inventory errors. Presence does not establish serialization compatibility.
+101 input operations; 0 inventory errors. Presence does not establish serialization compatibility.
