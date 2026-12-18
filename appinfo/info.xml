@@ -77,6 +77,7 @@ https://libresign.coop
 		<command>OCA\Libresign\Command\Crl\Cleanup</command>
 		<command>OCA\Libresign\Command\Crl\Revoke</command>
 		<command>OCA\Libresign\Command\IdDocs\Recover</command>
+		<command>OCA\Libresign\Command\Signing\ReconcileExternal</command>
 		<command>OCA\Libresign\Command\SignatureElements\Cleanup</command>
 		<command>OCA\Libresign\Command\Developer\Reset</command>
 		<command>OCA\Libresign\Command\Developer\SignSetup</command>
