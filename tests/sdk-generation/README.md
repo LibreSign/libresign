@@ -34,7 +34,13 @@ The generator validates the full specification first and never uses
 `--skip-validate-spec`. Its Docker image digest pins the LibreSign fork of
 OpenAPI Generator (`ghcr.io/libresign/openapi-generator-cli`, 7.29.0-SNAPSHOT,
 public, no credentials needed to pull). The fork is upstream plus
-OpenAPITools/openapi-generator#25744, which adds `generateAnyOfAsUnion`.
+OpenAPITools/openapi-generator#25744, which adds `generateAnyOfAsUnion`
+(merged upstream, not yet released). The image is built from the
+`libresign/release` branch of https://github.com/LibreSign/openapi-generator by
+its `.github/workflows/libresign-generator-image.yml` workflow; its
+`org.opencontainers.image.revision` label names the fork commit. A generator
+that ignores the option exits successfully, so `generate.sh` fails when
+`FileListResponseDataInner` comes out as a merged interface.
 `useSingleRequestParameter=true` and `generateAnyOfAsUnion=true` are enabled:
 an `anyOf` is generated as a TypeScript union instead of one interface merging
 its branches. A `typescript-axios` SDK generated
