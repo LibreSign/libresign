@@ -11,6 +11,7 @@ namespace OCA\Libresign\Tests\Unit\Service\Notification;
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\NotificationDelivery;
 use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Service\Notification\DataPayload;
 use OCA\Libresign\Service\Notification\GatewayPayload;
 use OCA\Libresign\Service\Notification\IdDocRejectionPayload;
@@ -18,6 +19,9 @@ use OCA\Libresign\Service\Notification\InAppPayload;
 use OCA\Libresign\Service\Notification\MailPayload;
 use OCA\Libresign\Service\Notification\NotificationEnvelopeCodec;
 use OCA\Libresign\Service\Notification\NotificationMessage;
+use OCA\Libresign\Service\SignRequest\SignerLanguageService;
+use OCP\IL10N;
+use OCP\L10N\IFactory;
 use OCP\Notification\IManager;
 use OCP\Notification\INotification;
 use OCP\Security\ICrypto;
@@ -76,6 +80,43 @@ final class NotificationEnvelopeCodecTest extends TestCase {
 		$this->assertInstanceOf(MailPayload::class, $restored->payload);
 		$this->assertTrue($restored->payload->firstNotification);
 		$this->assertSame('mail', $restored->historyMethod);
+	}
+
+	private function roundTrip(NotificationMessage $message): NotificationMessage {
+		$codec = $this->codec();
+		$delivery = new NotificationDelivery();
+		$delivery->setFileId(31);
+		$delivery->setSignRequestId(42);
+		$delivery->setEventType('sign_request');
+		$delivery->setChannel('mail');
+		$delivery->setRecipientEnc('sealed:' . base64_encode('signer@example.invalid'));
+		$delivery->setMessageEnc($codec->encode($message));
+		return $codec->decode($delivery);
+	}
+
+	public function testSignerLanguageSurvivesQueueHandoff(): void {
+		$message = $this->message();
+		$message->signRequest->setMetadata(['language' => 'de', 'private' => 'not queued']);
+
+		$restored = $this->roundTrip($message);
+
+		$this->assertSame(['language' => 'de'], $restored->signRequest->getMetadata());
+		$l10n = $this->createMock(IL10N::class);
+		$factory = $this->createMock(IFactory::class);
+		$factory->method('languageExists')->with('libresign', 'de')->willReturn(true);
+		$factory->expects($this->once())->method('get')->with('libresign', 'de')->willReturn($l10n);
+		$service = new SignerLanguageService($factory, $this->createMock(SignRequestMapper::class));
+		$this->assertSame($l10n, $service->getL10n($restored->signRequest));
+	}
+
+	public function testRequestWithoutLanguageKeepsDefaultAfterQueueHandoff(): void {
+		$restored = $this->roundTrip($this->message());
+
+		$this->assertNull($restored->signRequest->getMetadata());
+		$factory = $this->createMock(IFactory::class);
+		$factory->expects($this->never())->method('get');
+		$service = new SignerLanguageService($factory, $this->createMock(SignRequestMapper::class));
+		$this->assertNull($service->getL10n($restored->signRequest));
 	}
 
 	public function testRejectionEnvelopePreservesRecipientAccountForLocaleSelection(): void {
