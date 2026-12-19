@@ -1329,7 +1329,11 @@ describe('files store - critical business rules', () => {
 
 			const result = await store.upload(formData)
 
-			expect(axiosMock.post).toHaveBeenCalled()
+			expect(axiosMock.post).toHaveBeenCalledWith(
+				'/ocs/v2.php/apps/libresign/api/v1/file/upload',
+				formData,
+				{ headers: { 'Content-Type': 'multipart/form-data' } },
+			)
 			expect(addFileSpy).toHaveBeenCalledWith(
 				expect.objectContaining({ id: 5, nodeId: 9 }),
 				{ position: 'start' },
@@ -1349,7 +1353,11 @@ describe('files store - critical business rules', () => {
 
 			const result = await store.upload({ file: { path: '/file.pdf' } })
 
-			expect(axiosMock.post).toHaveBeenCalled()
+			expect(axiosMock.post).toHaveBeenCalledWith(
+				'/ocs/v2.php/apps/libresign/api/v1/file',
+				{ file: { path: '/file.pdf' } },
+				{},
+			)
 			expect(result).toBe(6)
 		})
 	})

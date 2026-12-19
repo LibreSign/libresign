@@ -122,7 +122,7 @@ class ProgressService {
 			$currentProgress = $this->getSignRequestProgress($file, $signRequest);
 			$currentHash = $this->buildProgressHash($currentProgress);
 
-			if ($currentHash !== $initialHash) {
+			if (!hash_equals($initialHash, $currentHash)) {
 				return $this->pollDecisionPolicy->statusFromProgressChange(
 					$newCachedStatusValue,
 					$initialCachedStatus,

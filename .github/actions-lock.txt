@@ -3,18 +3,18 @@
 
 # workflow-lock-schema: 3
 
-{"workflow":"appstore-build-publish.yml","sha256":"3b28bdc6f1a0ac04438a6d498f1425c48c79795515a35c166186f8ad54169834","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
-{"workflow":"block-unconventional-commits.yml","sha256":"682899d221aa96cd1ad93c3cf46970205a083e49e45d9405b86f4b732a350cea","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
-{"workflow":"command-update-submodule.yml","sha256":"76100849fd6929bd40e1092ea565eef17a59d457da7aaad52e8e62090f41d8f8","catalog_commit":"35c4bf1b81a8a2624e4e96c101d86a22b73c55fa"}
-{"workflow":"first-merged-pr-comment.yml","sha256":"31225cc5fc20b0ec7d77aa35fb795a4bcbea078701b805f5e581d475951689a9","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
-{"workflow":"lint-eslint.yml","sha256":"df96f11e21550ebf11249aa9e41d7eb176744566de30536edccc6bb4b18bf75a","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
-{"workflow":"lint-info-xml.yml","sha256":"3a2ed92f25ae9a233d6d64d44bd122b39dee0f153e7a1a9dc81bfb19adcec09b","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
-{"workflow":"lint-php-cs.yml","sha256":"43e6248410031afab5eb1b85112b89f7b421b91ed7940cc8c78a3b872b0d079e","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
-{"workflow":"lint-stylelint.yml","sha256":"69b6182394787d69c62396b2b392c3b605500b539071cc19bea6a2d5e453ded1","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
-{"workflow":"lint-typescript.yml","sha256":"579bd73707b32d44e58ae60608e1988b8a9d36efa018662d5ef26abd0375a668","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
-{"workflow":"nightly-release.yml","sha256":"c8d46f4917ffad7d1e0dce740d696aa2cf882ac49cdc32b182a6c131d2b38e0d","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
-{"workflow":"node-test.yml","sha256":"e63a20fd12c2744d5c3e05ee32fefc9fc67c03c8e6a15f35353bbea0e227c898","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
-{"workflow":"npm-audit-fix.yml","sha256":"83014ebcc694e018a6e5d874c28199efb8c83d01f3e2451e8116f88d952ab2d5","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
-{"workflow":"openapi.yml","sha256":"b84df79c1f546909e130da273c63398054f459db3c22d1d196ef6595c5b6c8d8","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
-{"workflow":"reuse.yml","sha256":"f563735e1a573cca3acb2975321ee760e5d52cb6ca64bfcc11a5da4ae0f9bf73","catalog_commit":"d392d8d706088c6082903093c80762c1f8e2474f"}
-{"workflow":"sync-workflow-templates.yml","sha256":"f0490b0bbc98ace569c871a4d58bf787c84d03b7af12a20fdef2637cfe0d11bf","catalog_commit":"bb89cf9101eaffb25cc3af5bfb861aa3b83fafc0"}
+{"workflow":"appstore-build-publish.yml","sha256":"3b28bdc6f1a0ac04438a6d498f1425c48c79795515a35c166186f8ad54169834","catalog_commit":"4ccb3002292a6faf8f532d91ec32aebb6339ec6a"}
+{"workflow":"block-unconventional-commits.yml","sha256":"682899d221aa96cd1ad93c3cf46970205a083e49e45d9405b86f4b732a350cea","catalog_commit":"4ccb3002292a6faf8f532d91ec32aebb6339ec6a"}
+{"workflow":"command-update-submodule.yml","sha256":"f8b74f891aaad6305b83b0ec043d1ae7e526ec76d1f3cbdec90cdfae766c5e17","catalog_commit":"4ccb3002292a6faf8f532d91ec32aebb6339ec6a"}
+{"workflow":"first-merged-pr-comment.yml","sha256":"31225cc5fc20b0ec7d77aa35fb795a4bcbea078701b805f5e581d475951689a9","catalog_commit":"4ccb3002292a6faf8f532d91ec32aebb6339ec6a"}
+{"workflow":"lint-eslint.yml","sha256":"ac1aa7080fb53f3eb02e830e96b371bf0a4e973f2bf4d20fec9ebedb62700af3","catalog_commit":"4ccb3002292a6faf8f532d91ec32aebb6339ec6a"}
+{"workflow":"lint-info-xml.yml","sha256":"3a2ed92f25ae9a233d6d64d44bd122b39dee0f153e7a1a9dc81bfb19adcec09b","catalog_commit":"4ccb3002292a6faf8f532d91ec32aebb6339ec6a"}
+{"workflow":"lint-php-cs.yml","sha256":"27724ae7d8c3cf88b344f75e4141acde0cf0600f4e5467c8798224b9c8328289","catalog_commit":"4ccb3002292a6faf8f532d91ec32aebb6339ec6a"}
+{"workflow":"lint-stylelint.yml","sha256":"642d6136fd5055ad8f8a07364f4bb79928cffcb59bad0e80cd5e1d823eca750d","catalog_commit":"4ccb3002292a6faf8f532d91ec32aebb6339ec6a"}
+{"workflow":"lint-typescript.yml","sha256":"7863950512d183f7dd42c42537883175fdacb8396d7062267739d8e151e371ba","catalog_commit":"4ccb3002292a6faf8f532d91ec32aebb6339ec6a"}
+{"workflow":"nightly-release.yml","sha256":"be7217f52938623284885b3d748d115a6bf78bb9d49277ccb7fc36e64016f9ea","catalog_commit":"4ccb3002292a6faf8f532d91ec32aebb6339ec6a"}
+{"workflow":"node-test.yml","sha256":"2f3e43f895dd0eee547596685ceac2c473d04ddca82ea5dfc17d3f45cec4cfc8","catalog_commit":"4ccb3002292a6faf8f532d91ec32aebb6339ec6a"}
+{"workflow":"npm-audit-fix.yml","sha256":"dec881bff2a5cb1f519ebf1904760914a921f3dc037230e49cc92c6aff574b81","catalog_commit":"4ccb3002292a6faf8f532d91ec32aebb6339ec6a"}
+{"workflow":"openapi.yml","sha256":"e2f2814eb26a59a237dfc18f29a8fc0902db0ed4ce83cc9e29e616777f7ebfe3","catalog_commit":"4ccb3002292a6faf8f532d91ec32aebb6339ec6a"}
+{"workflow":"reuse.yml","sha256":"f563735e1a573cca3acb2975321ee760e5d52cb6ca64bfcc11a5da4ae0f9bf73","catalog_commit":"4ccb3002292a6faf8f532d91ec32aebb6339ec6a"}
+{"workflow":"sync-workflow-templates.yml","sha256":"456ad7eef7d92268a718821f61f89ad1ecc28fe1ce5ca4a4f37a4ec616fa3e2f","catalog_commit":"4ccb3002292a6faf8f532d91ec32aebb6339ec6a"}

@@ -227,14 +227,38 @@ final class FileControllerTest extends ApiTestCase {
 		$this->request
 			->withRequestHeader([
 				'Authorization' => 'Basic ' . base64_encode('other-requester:password'),
+				'Content-Type' => 'multipart/form-data; boundary=libresign',
 			])
 			->withPath('/api/v1/file/' . $envelope->getUuid() . '/add-file')
 			->withMethod('POST')
+			->withRequestBody("--libresign\r\nContent-Disposition: form-data; name=\"files[]\"; filename=\"file.pdf\"\r\nContent-Type: application/pdf\r\n\r\n%PDF\r\n--libresign--\r\n")
 			->expectStatus(422);
 
 		$response = $this->assertRequest();
 		$body = json_decode($response->getBody()->getContents(), true);
 		$this->assertSame('You do not have permission for this action.', $body['ocs']['data']['message']);
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 */
+	public function testUploadRejectsUserNotAllowedToRequestSignatures(): void {
+		$this->createAccount('not-a-requester', 'password');
+		$this->getMockAppConfig()->setValueString(Application::APP_ID, 'groups_request_sign', '{"allowGroups":["admin"],"denyGroups":[]}');
+
+		$this->request
+			->withRequestHeader([
+				'Authorization' => 'Basic ' . base64_encode('not-a-requester:password'),
+				'Content-Type' => 'multipart/form-data; boundary=libresign',
+			])
+			->withPath('/api/v1/file/upload')
+			->withMethod('POST')
+			->withRequestBody("--libresign\r\nContent-Disposition: form-data; name=\"file\"; filename=\"file.pdf\"\r\nContent-Type: application/pdf\r\n\r\n%PDF\r\n--libresign--\r\n")
+			->expectStatus(422);
+
+		$response = $this->assertRequest();
+		$body = json_decode($response->getBody()->getContents(), true);
+		$this->assertSame('You are not allowed to create signature requests', $body['ocs']['data']['errors'][0]['message']);
 	}
 
 	/**

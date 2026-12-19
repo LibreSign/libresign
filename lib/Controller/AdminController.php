@@ -10,6 +10,7 @@ namespace OCA\Libresign\Controller;
 
 use InvalidArgumentException;
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Controller\Attribute\RequestFile;
 use OCA\Libresign\Controller\Traits\UploadValidator;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
@@ -315,6 +316,7 @@ class AdminController extends AEnvironmentAwareOCSController {
 	 */
 	#[NoCSRFRequired]
 	#[OpenAPI(tags: ['appearance'])]
+	#[RequestFile('image', required: true)]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/admin/signature-background', requirements: ['apiVersion' => '(v1)'])]
 	public function signatureBackgroundSave(): DataResponse {
 		$image = $this->request->getUploadedFile('image');
@@ -395,6 +397,7 @@ class AdminController extends AEnvironmentAwareOCSController {
 	 * 422: Upload or validation error
 	 */
 	#[OpenAPI(tags: ['certificates'])]
+	#[RequestFile('pdf', required: true)]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/admin/certificate-policy', requirements: ['apiVersion' => '(v1)'])]
 	public function saveCertificatePolicy(): DataResponse {
 		// Handle POST method - upload PDF
