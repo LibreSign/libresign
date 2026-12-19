@@ -83,7 +83,7 @@ class IdentifyMethodService {
 	public function __construct(
 		private IdentifyMethodMapper $identifyMethodMapper,
 		private IL10N $l10n,
-		private IUserManager $userManager,
+		IUserManager $userManager,
 		private Account $account,
 		private Email $email,
 		private Signal $signal,
