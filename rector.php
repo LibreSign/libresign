@@ -26,6 +26,11 @@ return RectorConfig::configure()
 	->withSets([
 		NextcloudSets::NEXTCLOUD_30,
 	])
+	->withRules([
+		\Rector\DeadCode\Rector\Assign\RemoveUnusedVariableAssignRector::class,
+		\Rector\DeadCode\Rector\Foreach_\RemoveUnusedForeachKeyRector::class,
+		\Rector\DeadCode\Rector\Closure\RemoveUnusedClosureVariableUseRector::class,
+	])
 	->withTypeCoverageLevel(0)
 	->withSkip([
 		ReadOnlyPropertyRector::class,
