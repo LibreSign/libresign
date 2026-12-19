@@ -630,7 +630,6 @@ class SignRequestMapper extends CachedQBMapper {
 		$qb = $this->getFilesAssociatedFilesWithMeQueryBuilder($user->getUID(), $filter, false, $sort);
 		$qb->setFirstResult($offset);
 		$qb->setMaxResults($limit);
-		$qb->addOrderBy('f.id', 'DESC');
 
 		$result = $qb->executeQuery();
 		$files = [];
@@ -856,25 +855,39 @@ class SignRequestMapper extends CachedQBMapper {
 		}
 
 		if (!empty($sort['sortBy']) && !empty($sort['sortDirection'])) {
+			$direction = $sort['sortDirection'] == 'asc' ? 'asc' : 'desc';
+			$withTieBreaker = true;
 			switch ($sort['sortBy']) {
 				case 'name':
 					$qb->orderBy(
 						$qb->func()->lower('f.' . $sort['sortBy']),
-						$sort['sortDirection'] == 'asc' ? 'asc' : 'desc'
+						$direction
 					);
 					break;
 				case 'status':
 				case 'created_at':
 					$qb->orderBy(
 						'f.' . $sort['sortBy'],
-						$sort['sortDirection'] == 'asc' ? 'asc' : 'desc'
+						$direction
 					);
 					break;
 				case 'signers':
-					if (!$count) {
-						$qb->addOrderBy($qb->createFunction('COUNT(DISTINCT sr.id)'), $sort['sortDirection'] == 'asc' ? 'asc' : 'desc');
+					if ($count) {
+						$withTieBreaker = false;
+					} else {
+						$qb->addOrderBy($qb->createFunction('COUNT(DISTINCT sr.id)'), $direction);
 					}
 					break;
+				default:
+					// Unsupported sort field: no primary ordering to tie-break.
+					$withTieBreaker = false;
+					break;
+			}
+			if ($withTieBreaker) {
+				// Documents can share the same sort value, so use the unique
+				// document id as a secondary criterion to keep the order (and
+				// therefore offset-based pagination) deterministic.
+				$qb->addOrderBy('f.id', $direction);
 			}
 		}
 
