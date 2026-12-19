@@ -16,10 +16,10 @@ final class WorkerConfigPolicy implements IPolicyDefinitionProvider {
 	public const KEY = 'worker_config';
 	public const SYSTEM_APP_CONFIG_KEY = 'worker_config';
 
-	private const DEFAULT_WORKER_TYPE = 'local';
-	private const DEFAULT_PARALLEL_WORKERS = 4;
-	private const MIN_PARALLEL_WORKERS = 1;
-	private const MAX_PARALLEL_WORKERS = 32;
+	private const string DEFAULT_WORKER_TYPE = 'local';
+	private const int DEFAULT_PARALLEL_WORKERS = 4;
+	private const int MIN_PARALLEL_WORKERS = 1;
+	private const int MAX_PARALLEL_WORKERS = 32;
 
 	#[\Override]
 	public function keys(): array {

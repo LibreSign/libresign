@@ -24,10 +24,10 @@ use OCP\IUserManager;
  * of these values in the past, so historical reports omit all of them.
  */
 class EnvironmentCollector implements IMetricCollector {
-	private const ACTIVE_USERS_DAYS = 30;
+	private const int ACTIVE_USERS_DAYS = 30;
 	// Nextcloud returns at most 100 users per call, whatever the limit asked.
-	private const LAST_LOGIN_BATCH_SIZE = 100;
-	private const BACKGROUND_JOB_MODES = ['ajax', 'webcron', 'cron'];
+	private const int LAST_LOGIN_BATCH_SIZE = 100;
+	private const array BACKGROUND_JOB_MODES = ['ajax', 'webcron', 'cron'];
 
 	public function __construct(
 		private IUserManager $userManager,

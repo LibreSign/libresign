@@ -22,7 +22,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
 final class EnvironmentCollectorTest extends TestCase {
-	private const NOW = 1_790_000_000;
+	private const int NOW = 1_790_000_000;
 
 	private IUserManager&MockObject $userManager;
 	private ITimeFactory&MockObject $timeFactory;

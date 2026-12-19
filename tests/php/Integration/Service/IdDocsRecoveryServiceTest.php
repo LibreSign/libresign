@@ -28,7 +28,7 @@ use Sabre\DAV\UUIDUtil;
  * @group DB
  */
 final class IdDocsRecoveryServiceTest extends AppDataTestCase {
-	private const CONTENT = "%PDF-1.4\nsynthetic identification document\n%%EOF\n";
+	private const string CONTENT = "%PDF-1.4\nsynthetic identification document\n%%EOF\n";
 
 	private FileMapper $fileMapper;
 	private IdDocsMapper $idDocsMapper;

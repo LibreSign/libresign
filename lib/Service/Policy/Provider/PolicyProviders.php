@@ -40,7 +40,7 @@ use OCA\Libresign\Service\Policy\Provider\Worker\WorkerConfigPolicy;
 
 final class PolicyProviders {
 	/** @var array<string, class-string> */
-	public const BY_KEY = [
+	public const array BY_KEY = [
 		ApprovalGroupsPolicy::KEY => ApprovalGroupsPolicy::class,
 		CollectMetadataPolicy::KEY => CollectMetadataPolicy::class,
 		ConfettiPolicy::KEY => ConfettiPolicy::class,

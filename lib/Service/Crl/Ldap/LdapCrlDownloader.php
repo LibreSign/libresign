@@ -28,7 +28,7 @@ use Psr\Log\LoggerInterface;
  * ldap extension.
  */
 class LdapCrlDownloader {
-	private const BINARY_CACHE_PREFIX = 'base64:';
+	private const string BINARY_CACHE_PREFIX = 'base64:';
 
 	private ICache $cache;
 

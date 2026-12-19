@@ -21,7 +21,7 @@ final class DrawInkColorPolicy implements IPolicyDefinitionProvider {
 	public const KEY = 'draw_ink_color';
 	public const SYSTEM_APP_CONFIG_KEY = self::KEY;
 	public const DEFAULT_COLOR = '#000000';
-	private const COLOR_PATTERN = '/^#[0-9a-f]{6}$/';
+	private const string COLOR_PATTERN = '/^#[0-9a-f]{6}$/';
 
 	public static function colorOrDefault(mixed $value): string {
 		return is_string($value) && self::isValidColor($value) ? $value : self::DEFAULT_COLOR;

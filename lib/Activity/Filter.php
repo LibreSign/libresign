@@ -49,12 +49,12 @@ class Filter implements IFilter {
 	}
 
 	#[\Override]
-	public function filterTypes(array $types) {
+	public function filterTypes(array $types): array {
 		return array_intersect(self::ALLOWED_TYPES, $types);
 	}
 
 	#[\Override]
-	public function allowedApps() {
+	public function allowedApps(): array {
 		return [
 			Application::APP_ID,
 		];
