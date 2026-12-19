@@ -94,9 +94,6 @@ export default [
 			'@stylistic/indent': 'off', // ~778 hits; tabs vs spaces migration
 			'@stylistic/no-tabs': 'off', // ~190 hits; tabs vs spaces migration
 
-			// Import sorting — large churn; needs dedicated PR
-			'perfectionist/sort-imports': 'off', // ~1216 hits
-
 			// Documentation debt
 			'jsdoc/require-jsdoc': 'off', // ~1144 hits; needs real docs not stubs
 			'jsdoc/require-param': 'off', // ~99 hits; follow require-jsdoc work

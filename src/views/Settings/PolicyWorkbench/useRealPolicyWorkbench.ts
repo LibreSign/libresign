@@ -3,25 +3,24 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { computed, nextTick, reactive, ref } from 'vue'
 import type { Ref } from 'vue'
+import type { EffectivePolicyState, EffectivePolicyValue } from '../../../types/index.ts'
+import type {
+	CompoundPolicyMemberRecords,
+	PersistedSystemPolicyRecord,
+	PolicyRuleRecord,
+	PolicyScope,
+} from './policyWorkbenchCompoundPolicies.ts'
 
 import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
-
-import {
-	getEnabledIdentifyMethodNames,
-	restrictIdentifyMethodsPolicyToNames,
-} from './settings/identify-methods/model.ts'
-import { realDefinitions } from './settings/realDefinitions.ts'
-import {
-	resolveDeniedRequestSignGroups,
-	resolveRequestSignGroups,
-	serializeRequestSignGroups,
-} from './settings/request-sign-groups/model.ts'
+import { computed, nextTick, reactive, ref } from 'vue'
+import logger from '../../../logger.js'
+import { usePoliciesStore } from '../../../store/policies.ts'
+import { canRenderWorkbenchPolicyForGroupAdmin } from '../../Preferences/personalPreferenceVisibility.ts'
 import {
 	buildSignatureStampDraftValue,
 	clearCompoundPolicyTarget,
@@ -32,16 +31,16 @@ import {
 	REQUEST_SIGN_GROUPS_POLICY_KEY,
 	saveCompoundPolicyValue,
 } from './policyWorkbenchCompoundPolicies.ts'
-import type {
-	CompoundPolicyMemberRecords,
-	PersistedSystemPolicyRecord,
-	PolicyRuleRecord,
-	PolicyScope,
-} from './policyWorkbenchCompoundPolicies.ts'
-import logger from '../../../logger.js'
-import { usePoliciesStore } from '../../../store/policies.ts'
-import type { EffectivePolicyState, EffectivePolicyValue } from '../../../types/index.ts'
-import { canRenderWorkbenchPolicyForGroupAdmin } from '../../Preferences/personalPreferenceVisibility.ts'
+import {
+	getEnabledIdentifyMethodNames,
+	restrictIdentifyMethodsPolicyToNames,
+} from './settings/identify-methods/model.ts'
+import { realDefinitions } from './settings/realDefinitions.ts'
+import {
+	resolveDeniedRequestSignGroups,
+	resolveRequestSignGroups,
+	serializeRequestSignGroups,
+} from './settings/request-sign-groups/model.ts'
 
 interface PolicyStickySummary {
 	currentBaseValue: string

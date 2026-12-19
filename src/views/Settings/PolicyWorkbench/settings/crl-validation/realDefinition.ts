@@ -3,12 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
-import CrlValidationRuleEditor from './CrlValidationRuleEditor.vue'
-
 import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 import type { RealPolicySettingDefinition } from '../realTypes.ts'
+
+import { t } from '@nextcloud/l10n'
+import CrlValidationRuleEditor from './CrlValidationRuleEditor.vue'
 
 /**
  * Normalize the CRL validation policy value to a boolean when possible.

@@ -534,10 +534,21 @@
 
 <script setup lang="ts">
 
-import { t } from '@nextcloud/l10n'
-import { computed, onBeforeUnmount, onMounted, ref, unref, watch } from 'vue'
-
-import debounce from 'debounce'
+import type { EventHandler, Event as NextcloudEvent } from '@nextcloud/event-bus'
+import type { NotificationStatus } from '../../services/notificationDeliveryStatus.ts'
+import type { DocumentLike } from '../../services/visibleElementsService.ts'
+import type {
+	IdentifyMethodRecord,
+	LibresignCapabilities as RequestSignatureTabCapabilities,
+} from '../../types/index.ts'
+import type { components, operations } from '../../types/openapi/openapi.ts'
+import type { ParticipantRole } from '../../utils/participantRole.ts'
+import type { IdentifyMethodPolicyEntry } from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
+import type { SignatureFlowMode } from '../../views/Settings/PolicyWorkbench/settings/signature-flow/model.ts'
+import type {
+	FooterTemplateSource,
+	FooterTemplateSourceOption,
+} from '../../views/Settings/PolicyWorkbench/settings/signature-footer/model.ts'
 
 import {
 	mdiAccountPlus,
@@ -554,21 +565,20 @@ import {
 	mdiPlus,
 	mdiSend,
 } from '@mdi/js'
-
 import svgAccount from '@mdi/svg/svg/account.svg?raw'
 import svgEmail from '@mdi/svg/svg/email.svg?raw'
 import svgSms from '@mdi/svg/svg/message-processing.svg?raw'
 import svgWhatsapp from '@mdi/svg/svg/whatsapp.svg?raw'
 import svgXmpp from '@mdi/svg/svg/xmpp.svg?raw'
-
 import { getCurrentUser } from '@nextcloud/auth'
 import { getCapabilities } from '@nextcloud/capabilities'
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
-import type { EventHandler, Event as NextcloudEvent } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
+import { t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
-
+import debounce from 'debounce'
+import { computed, onBeforeUnmount, onMounted, ref, unref, watch } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionInput from '@nextcloud/vue/components/NcActionInput'
 import NcActions from '@nextcloud/vue/components/NcActions'
@@ -582,17 +592,30 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcModal from '@nextcloud/vue/components/NcModal'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-
-import EnvelopeFilesList from './EnvelopeFilesList.vue'
 import IdentifySigner from '../Request/IdentifySigner.vue'
+import VisibleElements from '../Request/VisibleElements.vue'
+import SigningProgress from '../RequestSigningProgress.vue'
 import Signers from '../Signers/Signers.vue'
 import SigningOrderDiagram from '../SigningOrder/SigningOrderDiagram.vue'
-import SigningProgress from '../RequestSigningProgress.vue'
-import VisibleElements from '../Request/VisibleElements.vue'
-
+import EnvelopeFilesList from './EnvelopeFilesList.vue'
 import svgSignal from '../../../img/logo-signal-app.svg?raw'
 import svgTelegram from '../../../img/logo-telegram-app.svg?raw'
+import { useSigningOrder } from '../../composables/useSigningOrder.js'
 import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../constants.js'
+import logger from '../../logger.js'
+import router from '../../router/router.ts'
+import { startLongPolling } from '../../services/longPolling.ts'
+import { newNotificationRequestId, submitAndWatchNotification } from '../../services/notificationDeliveryStatus.ts'
+import { canIncludeCurrentAccount } from '../../services/selfSigning.ts'
+import {
+	getSignersWithoutVisibleSignatureElements,
+	getVisibleElementsFromDocument,
+} from '../../services/visibleElementsService.ts'
+import { useFilesStore } from '../../store/files.js'
+import { usePoliciesStore } from '../../store/policies.ts'
+import { useSidebarStore } from '../../store/sidebar.js'
+import { useSignStore } from '../../store/sign.js'
+import { useUserConfigStore } from '../../store/userconfig.js'
 import { getSignRequestStatusText } from '../../utils/getSignRequestStatusText.ts'
 import {
 	countSigningParticipants,
@@ -601,48 +624,19 @@ import {
 	isSigningParticipant,
 	PARTICIPANT_ROLE,
 } from '../../utils/participantRole.ts'
-import type { ParticipantRole } from '../../utils/participantRole.ts'
 import { getSigningRouteUuid, getValidationRouteUuid, mergeSignDocumentForRoute } from '../../utils/signRequestUuid.ts'
 import { openDocument } from '../../utils/viewer.js'
-import router from '../../router/router.ts'
-import { useFilesStore } from '../../store/files.js'
-import { canIncludeCurrentAccount } from '../../services/selfSigning.ts'
-import { usePoliciesStore } from '../../store/policies.ts'
-import { useSidebarStore } from '../../store/sidebar.js'
-import { useSignStore } from '../../store/sign.js'
-import { useUserConfigStore } from '../../store/userconfig.js'
-import { startLongPolling } from '../../services/longPolling.ts'
-import { newNotificationRequestId, submitAndWatchNotification } from '../../services/notificationDeliveryStatus.ts'
-import type { NotificationStatus } from '../../services/notificationDeliveryStatus.ts'
-import {
-	getSignersWithoutVisibleSignatureElements,
-	getVisibleElementsFromDocument,
-} from '../../services/visibleElementsService.ts'
-import type { DocumentLike } from '../../services/visibleElementsService.ts'
-import { useSigningOrder } from '../../composables/useSigningOrder.js'
-import logger from '../../logger.js'
 import {
 	normalizeIdentifyMethodsPolicy,
 } from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
-import type { IdentifyMethodPolicyEntry } from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
-import {
-	buildFooterTemplateSourceOptions,
-	resolveFooterPolicyPayloadForRequest,
-} from '../../views/Settings/PolicyWorkbench/settings/signature-footer/model.ts'
-import type {
-	FooterTemplateSource,
-	FooterTemplateSourceOption,
-} from '../../views/Settings/PolicyWorkbench/settings/signature-footer/model.ts'
 import {
 	resolveSignatureFlowMode,
 	resolveSignatureFlowPayloadForRequest,
 } from '../../views/Settings/PolicyWorkbench/settings/signature-flow/model.ts'
-import type { SignatureFlowMode } from '../../views/Settings/PolicyWorkbench/settings/signature-flow/model.ts'
-import type { components, operations } from '../../types/openapi/openapi.ts'
-import type {
-	IdentifyMethodRecord,
-	LibresignCapabilities as RequestSignatureTabCapabilities,
-} from '../../types/index.ts'
+import {
+	buildFooterTemplateSourceOptions,
+	resolveFooterPolicyPayloadForRequest,
+} from '../../views/Settings/PolicyWorkbench/settings/signature-footer/model.ts'
 
 type FilesStoreContract = ReturnType<typeof useFilesStore>
 type EditableRequestFile = ReturnType<FilesStoreContract['getEditableFile']>

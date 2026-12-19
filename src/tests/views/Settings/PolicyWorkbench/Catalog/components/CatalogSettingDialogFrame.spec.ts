@@ -5,7 +5,6 @@
 
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-
 import CatalogSettingDialogFrame from '../../../../../../views/Settings/PolicyWorkbench/Catalog/components/CatalogSettingDialogFrame.vue'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())

@@ -5,8 +5,8 @@
 
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-
 import { createL10nMock } from '../../../../../testHelpers/l10n.js'
+// eslint-disable-next-line perfectionist/sort-imports -- testHelpers/l10n.js must initialize before modules that invoke hoisted vi.mock('@nextcloud/l10n').
 import DocMdpScalarRuleEditor from '../../../../../../views/Settings/PolicyWorkbench/settings/docmdp/DocMdpScalarRuleEditor.vue'
 
 vi.mock('@nextcloud/l10n', () => createL10nMock())

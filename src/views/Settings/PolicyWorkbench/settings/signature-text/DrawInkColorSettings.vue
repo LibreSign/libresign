@@ -46,12 +46,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
 import { t } from '@nextcloud/l10n'
+import { ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcColorPicker from '@nextcloud/vue/components/NcColorPicker'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-
 import { DEFAULT_DRAW_INK_COLOR, resolveDrawInkColor } from '../../../../../helpers/drawInkColor.ts'
 import { usePoliciesStore } from '../../../../../store/policies.ts'
 

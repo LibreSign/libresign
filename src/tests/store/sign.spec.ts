@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { useSignStore } from '../../store/sign.js'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FILE_STATUS } from '../../constants.js'
+import { useSignStore } from '../../store/sign.js'
 
 type SignStore = ReturnType<typeof useSignStore>
 type SignDocument = NonNullable<SignStore['document']>

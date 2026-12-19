@@ -90,16 +90,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import type { EffectivePoliciesResponse, EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { IdentifyMethodPolicyEntry, IdentifyMethodSignatureMethod } from './model.ts'
 
 import { getCurrentUser } from '@nextcloud/auth'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
-
+import { computed } from 'vue'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-
-import type { EffectivePoliciesResponse, EffectivePolicyValue } from '../../../../../types/index.ts'
-
 import {
 	getEnabledIdentifyMethodNames,
 	mergeIdentifyMethodsEntriesWithCatalog,
@@ -107,7 +105,6 @@ import {
 	normalizeIdentifyMethodsPolicyConfig,
 	serializeIdentifyMethodsPolicy,
 } from './model.ts'
-import type { IdentifyMethodPolicyEntry, IdentifyMethodSignatureMethod } from './model.ts'
 
 defineOptions({
 	name: 'IdentifyMethodsRuleEditor',

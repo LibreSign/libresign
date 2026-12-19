@@ -3,15 +3,16 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios'
+
+import { AxiosError } from 'axios'
+import { JSDOM } from 'jsdom'
 // Injects the real, locked @nextcloud/axios instance into a generated client.
 // The package needs browser globals, so a jsdom window is installed first.
 // Only the network adapter is replaced; the package's own defaults and its CSRF
 // interceptor run unmodified. No real Nextcloud server is contacted.
 import * as assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { AxiosError } from 'axios'
-import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios'
-import { JSDOM } from 'jsdom'
 import { IdentityApi } from '../../build/sdk-generation/typescript/api.js'
 import { Configuration } from '../../build/sdk-generation/typescript/configuration.js'
 

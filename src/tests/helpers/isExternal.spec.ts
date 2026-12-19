@@ -3,9 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { RouteLocationLike } from '../../helpers/isExternal.ts'
+
 import { describe, expect, it } from 'vitest'
 import { isExternal } from '../../helpers/isExternal.ts'
-import type { RouteLocationLike } from '../../helpers/isExternal.ts'
 
 const route = (path: string): RouteLocationLike => ({ path })
 

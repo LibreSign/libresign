@@ -24,17 +24,13 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed, onMounted, ref, watch } from 'vue'
-
 import { mdiCalendarRange } from '@mdi/js'
 import calendarSvg from '@mdi/svg/svg/calendar.svg?raw'
-
+import { t } from '@nextcloud/l10n'
+import { computed, onMounted, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-
 import FileListFilter from './FileListFilter.vue'
-
 import { useFiltersStore } from '../../../store/filters.js'
 import { getTimePresets } from '../../../utils/timePresets.js'
 

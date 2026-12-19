@@ -74,8 +74,6 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed, onMounted, ref } from 'vue'
 import {
 	mdiDelete,
 	mdiFolder,
@@ -86,12 +84,13 @@ import axios from '@nextcloud/axios'
 import { showError, showSuccess, showWarning } from '@nextcloud/dialogs'
 import { getFilePickerBuilder } from '@nextcloud/dialogs'
 import { loadState } from '@nextcloud/initial-state'
+import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
+import { computed, onMounted, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-
 import { IDENTIFICATION_DOCUMENTS_STATUS } from '../../../constants.js'
 defineOptions({
 	name: 'Documents',

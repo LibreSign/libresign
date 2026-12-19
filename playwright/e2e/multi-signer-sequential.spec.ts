@@ -4,8 +4,8 @@
  */
 
 import type { APIRequestContext, Page } from '@playwright/test'
-import { test as base, expect } from '@playwright/test'
 
+import { test as base, expect } from '@playwright/test'
 import { createMailpitClient, extractSignLink, waitForEmailTo } from '../support/mailpit.ts'
 import { login } from '../support/nc-login.ts'
 import { configureOpenSsl, deleteAppConfig, getAppConfig, getSystemPolicyValue, setAppConfig, setCertificateEngine, setSystemPolicy } from '../support/nc-provisioning.ts'

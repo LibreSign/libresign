@@ -3,11 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createTestingPinia } from '@pinia/testing'
 import { mount } from '@vue/test-utils'
 import { setActivePinia } from 'pinia'
-import { createTestingPinia } from '@pinia/testing'
-
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import FileListFilter from '../../../../views/FilesList/FileListFilter/FileListFilter.vue'
 
 vi.mock('@nextcloud/logger', () => ({

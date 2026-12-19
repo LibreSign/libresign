@@ -3,12 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
-import SignatureRejectionRuleEditor from './SignatureRejectionRuleEditor.vue'
 import type { EffectivePolicyState, EffectivePolicyValue } from '../../../../../types/index.ts'
-import { signatureRejectionPersonalPreferenceBehavior } from './personalPreferenceBehavior.ts'
 import type { RealPolicySettingDefinition } from '../realTypes.ts'
+
+import { t } from '@nextcloud/l10n'
+import SignatureRejectionRuleEditor from './SignatureRejectionRuleEditor.vue'
 import {
 	composeSignatureRejectionValue,
 	decomposeSignatureRejectionValue,
@@ -18,6 +17,7 @@ import {
 	SIGNATURE_REJECTION_ENABLED_KEY,
 	summarizeSignatureRejectionDraftValue,
 } from './model.ts'
+import { signatureRejectionPersonalPreferenceBehavior } from './personalPreferenceBehavior.ts'
 
 export const signatureRejectionRealDefinition: RealPolicySettingDefinition = {
 	key: SIGNATURE_REJECTION_ENABLED_KEY,

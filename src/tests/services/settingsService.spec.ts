@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MockedFunction } from 'vitest'
-import { generateOCSResponse } from '../test-helpers.ts'
 import type * as routerModule from '@nextcloud/router'
+import type { MockedFunction } from 'vitest'
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { generateOCSResponse } from '../test-helpers.ts'
 
 type PatchFn = (url: string, data?: Record<string, unknown>) => Promise<{ data: { ocs: { data: { success: boolean } } } }>
 type GenerateUrl = typeof routerModule.generateUrl

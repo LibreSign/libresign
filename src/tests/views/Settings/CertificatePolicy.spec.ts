@@ -3,10 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
-
 import axios from '@nextcloud/axios'
+import { flushPromises, mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CertificatePolicy from '../../../views/Settings/CertificatePolicy.vue'
 import * as viewer from '../../../utils/viewer.js'
 

@@ -20,10 +20,11 @@
  * 4. Regular user without group management → Policies menu NOT visible
  */
 
-import { test as base, expect } from '@playwright/test'
 import type { APIRequestContext } from '@playwright/test'
-import { randomBytes } from 'node:crypto'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 
+import { test as base, expect } from '@playwright/test'
+import { randomBytes } from 'node:crypto'
 import { login } from '../support/nc-login.ts'
 import { expandSettingsMenu } from '../support/nc-navigation.ts'
 import {
@@ -41,7 +42,6 @@ import {
 	restoreSystemPolicySnapshot,
 	setSystemPolicyEntry,
 } from '../support/policy-api.ts'
-import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 
 const ADMIN_USER = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || process.env.NEXTCLOUD_ADMIN_PASSWORD || 'admin'

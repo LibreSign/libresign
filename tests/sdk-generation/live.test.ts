@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import axios, { AxiosError } from 'axios'
 import * as assert from 'node:assert/strict'
 import { test } from 'node:test'
-import axios, { AxiosError } from 'axios'
 import { runLiveChecks } from './live.js'
 
 for (const pdfStatus of [200, 404, 500]) {

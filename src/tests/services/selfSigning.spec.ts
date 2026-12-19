@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { useFilesStore } from '../../store/files.js'
 
 import { getCurrentUser } from '@nextcloud/auth'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { addCurrentAccountAsSigner, canIncludeCurrentAccount, isAccountIdentificationEnabled } from '../../services/selfSigning.ts'
 import { PARTICIPANT_ROLE } from '../../utils/participantRole.ts'
-import type { useFilesStore } from '../../store/files.js'
 
 vi.mock('@nextcloud/auth', () => ({
 	getCurrentUser: vi.fn(() => ({ uid: 'admin', displayName: 'Administrator' })),

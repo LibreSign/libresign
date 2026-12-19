@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { test as base, expect } from '@playwright/test'
 import type { APIRequestContext } from '@playwright/test'
+
+import { test as base, expect } from '@playwright/test'
 import {
 	ensureGroupExists,
 	ensureSubadminOfGroup,

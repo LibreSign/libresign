@@ -4,11 +4,12 @@
  */
 
 import type { EffectivePolicyState, EffectivePolicyValue } from '../../../../../types/index.ts'
-import { canRenderPersonalPreferencePolicy } from '../../../../Preferences/personalPreferenceVisibility.ts'
 import type {
 	RealPolicyPersonalPreferenceBehavior,
 	RealPolicyPersonalPreferenceContext,
 } from '../realTypes.ts'
+
+import { canRenderPersonalPreferencePolicy } from '../../../../Preferences/personalPreferenceVisibility.ts'
 import {
 	normalizeSignatureStampDraftValue,
 	resolveCollectMetadataValue,

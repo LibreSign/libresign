@@ -6,9 +6,7 @@
 import { createTestingPinia } from '@pinia/testing'
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import FilesListTableHeaderButton from '../../../views/FilesList/FilesListTableHeaderButton.vue'
-
 import { useFilesSortingStore } from '../../../store/filesSorting.js'
 
 vi.mock('@nextcloud/event-bus', () => ({

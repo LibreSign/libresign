@@ -3,11 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
 
+import { mount } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
 import { createL10nMock } from '../../../../../testHelpers/l10n.js'
+// eslint-disable-next-line perfectionist/sort-imports -- testHelpers/l10n.js must initialize before modules that invoke hoisted vi.mock('@nextcloud/l10n').
 import TsaRuleEditor from '../../../../../../views/Settings/PolicyWorkbench/settings/tsa/TsaRuleEditor.vue'
 
 vi.mock('@nextcloud/l10n', () => createL10nMock())

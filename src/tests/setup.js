@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { afterEach, vi } from 'vitest'
-import { createPinia, setActivePinia } from 'pinia'
 import { cleanup } from '@testing-library/vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, vi } from 'vitest'
 import { createL10nMock } from './testHelpers/l10n.js'
 
 setActivePinia(createPinia())

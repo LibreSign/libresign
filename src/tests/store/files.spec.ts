@@ -3,15 +3,16 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { interpolateL10n } from '../testHelpers/l10n.js'
 import type { Mock } from 'vitest'
-import { createPinia, setActivePinia } from 'pinia'
+import type * as filesModule from '../../store/files.js'
+
 import axios from '@nextcloud/axios'
 import { emit } from '@nextcloud/event-bus'
-import { generateOCSResponse } from '../test-helpers.ts'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePoliciesStore } from '../../store/policies.ts'
-import type * as filesModule from '../../store/files.js'
+import { generateOCSResponse } from '../test-helpers.ts'
+import { interpolateL10n } from '../testHelpers/l10n.js'
 
 type AxiosMock = Mock & {
 	get: Mock

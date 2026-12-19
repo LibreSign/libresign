@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it } from 'vitest'
+import type { SignerWithStoredGeolocation } from '../../helpers/signerStoredGeolocation.ts'
 
+import { describe, expect, it } from 'vitest'
 import {
 	getStoredSignerGeolocation,
 } from '../../helpers/signerStoredGeolocation.ts'
-import type { SignerWithStoredGeolocation } from '../../helpers/signerStoredGeolocation.ts'
 
 describe('getStoredSignerGeolocation', () => {
 	it('keeps device and IP sources independent across signers', () => {

@@ -3,9 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockedFunction } from 'vitest'
+
 import { mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@nextcloud/initial-state', () => ({
 	loadState: vi.fn((app: string, key: string, defaultValue: unknown) => defaultValue),
@@ -25,8 +26,9 @@ vi.mock('@nextcloud/vue/components/NcNoteCard', () => ({
 	default: { name: 'NcNoteCard', template: '<div class="nc-note-card" :data-type="type"><slot /></div>', props: ['type'] },
 }))
 
-import DefaultPageError from '../../views/DefaultPageError.vue'
 import type * as initialStateModule from '@nextcloud/initial-state'
+
+import DefaultPageError from '../../views/DefaultPageError.vue'
 
 describe('DefaultPageError', () => {
 	let loadState: MockedFunction<typeof initialStateModule.loadState>

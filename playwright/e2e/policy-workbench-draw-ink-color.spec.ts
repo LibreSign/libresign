@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
+import { randomBytes } from 'node:crypto'
 import { ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench.ts'
 import { login } from '../support/nc-login.ts'
 import { deleteGroup, deleteUser, ensureGroupExists, ensureSubadminOfGroup, ensureUserExists, ensureUserInGroup } from '../support/nc-provisioning.ts'
