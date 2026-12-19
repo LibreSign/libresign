@@ -708,7 +708,9 @@ class SignRequestMapper extends CachedQBMapper {
 			->leftJoin('f', 'libresign_identify_method', 'im', $qb->expr()->eq('sr.id', 'im.sign_request_id'))
 			->leftJoin('f', 'libresign_id_docs', 'id', 'id.file_id = f.id');
 		if ($count) {
-			$qb->select($qb->func()->count())
+			// The joins above multiply rows per document (one per signer
+			// and identify method), so count distinct documents, not rows.
+			$qb->select($qb->createFunction('COUNT(DISTINCT f.id)'))
 				->setFirstResult(0)
 				->setMaxResults(null);
 		} else {
