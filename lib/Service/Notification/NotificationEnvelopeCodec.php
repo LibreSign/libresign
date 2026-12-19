@@ -11,6 +11,7 @@ namespace OCA\Libresign\Service\Notification;
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\NotificationDelivery;
 use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Service\SignRequest\SignerLanguageService;
 use OCP\Notification\IManager;
 use OCP\Security\ICrypto;
 
@@ -74,6 +75,7 @@ final class NotificationEnvelopeCodec {
 				'displayName' => $message->signRequest->getDisplayName(),
 				'description' => $message->eventType === 'id_doc_rejected' ? null : $message->signRequest->getDescription(),
 				'participantRole' => $message->signRequest->getParticipantRole(),
+				'language' => $this->getSignerLanguage($message->signRequest),
 			],
 			'payload' => $payload,
 		], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
@@ -81,6 +83,11 @@ final class NotificationEnvelopeCodec {
 			throw new \LogicException('Notification handoff exceeds the allowed size');
 		}
 		return $this->crypto->encrypt($encoded);
+	}
+
+	private function getSignerLanguage(SignRequest $request): ?string {
+		$language = ($request->getMetadata() ?? [])[SignerLanguageService::METADATA_KEY] ?? null;
+		return is_string($language) && $language !== '' ? $language : null;
 	}
 
 	private function snapshotNotification(InAppPayload $payload): array {
@@ -125,6 +132,10 @@ final class NotificationEnvelopeCodec {
 		$request->setDisplayName((string)$data['signRequest']['displayName']);
 		$request->setDescription($data['signRequest']['description'] === null ? null : (string)$data['signRequest']['description']);
 		$request->setParticipantRole((string)$data['signRequest']['participantRole']);
+		$language = $data['signRequest']['language'] ?? null;
+		if (is_string($language) && $language !== '') {
+			$request->setMetadata([SignerLanguageService::METADATA_KEY => $language]);
+		}
 
 		$payload = $this->restorePayload($data['payload']);
 		return new NotificationMessage(
