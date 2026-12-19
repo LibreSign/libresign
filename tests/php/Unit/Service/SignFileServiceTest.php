@@ -2830,4 +2830,427 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->assertNull(self::invokePrivate($service, 'createdSignedFile'));
 	}
+
+	#[DataProvider('provideFolderServiceContexts')]
+	public function testGetNextcloudFilesRestoresFolderServiceUserId(?string $initialUserId, bool $lookupFails): void {
+		$fileData = new File();
+		$fileData->setNodeId(42);
+		$fileData->setUuid('file-uuid');
+
+		$this->fileMapper->method('getStorageUserIdByUuid')->with('file-uuid')->willReturn('owner');
+		$userId = $initialUserId;
+		$this->folderService->method('getUserId')->willReturnCallback(function () use (&$userId): ?string {
+			return $userId;
+		});
+		$this->folderService->method('setUserId')
+			->willReturnCallback(function (?string $newUserId) use (&$userId): void {
+				$userId = $newUserId;
+			});
+
+		$file = $this->createMock(\OCP\Files\File::class);
+		$failure = new NotFoundException('File not found');
+		$this->folderService->expects($this->once())
+			->method('getFileByNodeId')->with(42)
+			->willReturnCallback(function () use (&$userId, $file, $failure, $lookupFails): \OCP\Files\File {
+				$this->assertSame('owner', $userId);
+				if ($lookupFails) {
+					throw $failure;
+				}
+				return $file;
+			});
+
+		try {
+			$this->assertSame([$file], $this->getService()->getNextcloudFiles($fileData));
+			$this->assertFalse($lookupFails, 'The lookup exception must propagate');
+		} catch (NotFoundException $exception) {
+			$this->assertTrue($lookupFails);
+			$this->assertSame($failure, $exception);
+		} finally {
+			$this->assertSame($initialUserId, $userId);
+		}
+	}
+
+	public static function provideFolderServiceContexts(): array {
+		return [
+			'authenticated signer' => ['signer', false],
+			'guest signer' => [null, false],
+			'guest lookup throws' => [null, true],
+		];
+	}
+
+	#[DataProvider('provideEnvelopeRetryPublicationStates')]
+	public function testEnvelopeRetrySignsOnlyPendingChildForCurrentSigner(string $publication): void {
+		$service = $this->getService([
+			'getEngine',
+			'validateDocMdpAllowsSignatures',
+		]);
+		$malformedReceipt = in_array($publication, ['missing-node', 'string-node', 'zero-node', 'invalid-previous-hash', 'invalid-method', 'invalid-event-flag', 'invalid-webhook-flag', 'invalid-receipt', 'null-receipt'], true);
+		$rejected = $malformedReceipt || in_array($publication, ['corrupt', 'untracked', 'earlier', 'reverted', 'wrong-node', 'legacy-no-node', 'legacy-corrupt', 'legacy-untracked', 'legacy-earlier'], true);
+		$legacy = in_array($publication, ['complete', 'legacy-no-node', 'legacy-stale-hash', 'legacy-stale-status', 'legacy-corrupt', 'legacy-superseded', 'legacy-untracked', 'legacy-earlier'], true);
+
+		$envelope = new File();
+		$envelope->setId(1);
+		$envelope->setNodeType('envelope');
+		$envelope->setStatusEnum(FileStatus::PARTIAL_SIGNED);
+		$envelopeRequest = new SignRequest();
+		$envelopeRequest->setId(10);
+		$envelopeRequest->setFileId(1);
+
+		$firstFile = new File();
+		$firstFile->setId(2);
+		$firstFile->setParentFileId(1);
+		$firstFile->setUserId('owner');
+		$previousHash = hash('sha256', 'first signed content');
+		$firstFile->setStatusEnum(FileStatus::PARTIAL_SIGNED);
+		if (!in_array($publication, ['missing', 'legacy-no-node'], true)) {
+			$firstFile->setSignedNodeId(102);
+			$firstFile->setSignedHash($previousHash);
+		} else {
+			$firstFile->setStatusEnum(FileStatus::ABLE_TO_SIGN);
+		}
+		if ($publication === 'legacy-stale-hash') {
+			$firstFile->setSignedHash(hash('sha256', 'old content'));
+		}
+		if ($publication === 'legacy-stale-status') {
+			$firstFile->setStatusEnum(FileStatus::ABLE_TO_SIGN);
+		}
+		$firstRequest = new SignRequest();
+		$firstRequest->setId(20);
+		$firstRequest->setFileId(2);
+		$previousDate = new DateTime('2026-01-01T10:00:00Z');
+		$firstRequest->setSigned($previousDate);
+		$firstRequest->setSignedHash($previousHash);
+		$firstRequest->setStatusEnum(SignRequestStatus::SIGNED);
+		if (!$legacy) {
+			$receipt = ['node_id' => 102, 'previous_hash' => null, 'signed_without_password' => true];
+			if ($publication === 'missing-node') {
+				unset($receipt['node_id']);
+			} elseif ($publication === 'string-node') {
+				$receipt['node_id'] = '102';
+			} elseif ($publication === 'zero-node') {
+				$receipt['node_id'] = 0;
+			} elseif ($publication === 'invalid-previous-hash') {
+				$receipt['previous_hash'] = 42;
+			} elseif ($publication === 'invalid-method') {
+				$receipt['signed_without_password'] = 'true';
+			} elseif ($publication === 'invalid-event-flag') {
+				$receipt['signed_event_dispatched'] = 'true';
+			} elseif ($publication === 'invalid-webhook-flag') {
+				$receipt['webhook_dispatched'] = 'true';
+			} elseif ($publication === 'reverted') {
+				$receipt['previous_hash'] = hash('sha256', 'later signed content');
+			} elseif ($publication === 'legacy-delivered') {
+				$receipt['signed_event_dispatched'] = true;
+			} elseif ($publication === 'webhook-delivered') {
+				$receipt['webhook_dispatched'] = true;
+			}
+			$firstRequest->setMetadata([
+				'pending_signature_publication' => match ($publication) {
+					'invalid-receipt' => 'invalid',
+					'null-receipt' => null,
+					default => $receipt,
+				},
+				'certificate_info' => ['serialNumber' => 'original-serial'],
+				'retained' => true,
+			]);
+		}
+
+		// The first PDF is not globally signed yet: another participant is pending.
+		$otherRequest = new SignRequest();
+		$otherRequest->setId(21);
+		$otherRequest->setFileId(2);
+		$latestHash = $previousHash;
+		$firstContent = 'first signed content';
+		if (in_array($publication, ['superseded', 'untracked', 'earlier', 'reverted', 'legacy-superseded', 'legacy-untracked', 'legacy-earlier'], true)) {
+			$firstContent = 'later signed content';
+			$latestHash = hash('sha256', $firstContent);
+			if (!in_array($publication, ['untracked', 'legacy-untracked'], true)) {
+				$otherRequest->setSigned(new DateTime(in_array($publication, ['earlier', 'legacy-earlier'], true) ? '2026-01-01T09:30:00Z' : '2026-01-01T10:30:00Z'));
+				$otherRequest->setSignedHash($latestHash);
+				$otherRequest->setStatusEnum(SignRequestStatus::SIGNED);
+			}
+			$firstFile->setSignedHash($latestHash);
+			$firstFile->setStatusEnum(FileStatus::SIGNED);
+		}
+		if ($publication === 'wrong-node') {
+			$firstFile->setSignedNodeId(999);
+		}
+		if (in_array($publication, ['corrupt', 'legacy-corrupt'], true)) {
+			$firstContent = 'unexpected bytes';
+		}
+
+		$firstNode = $this->createMock(\OCP\Files\File::class);
+		$firstNode->method('getContent')->willReturn($firstContent);
+		$owner = $this->createMock(\OCP\IUser::class);
+		$owner->method('getUID')->willReturn('owner');
+		$firstNode->method('getOwner')->willReturn($owner);
+		$this->folderService->expects(($publication === 'legacy-no-node' || $malformedReceipt) ? $this->never() : $this->once())
+			->method('getReadableNodeById')->with('owner', 102)->willReturn($firstNode);
+		$this->idDocsMapper->method('getByFileId')->willThrowException(new DoesNotExistException('Not an identity document'));
+
+		$secondFile = new File();
+		$secondFile->setId(3);
+		$secondFile->setParentFileId(1);
+		$secondFile->setStatusEnum(FileStatus::ABLE_TO_SIGN);
+		$secondRequest = new SignRequest();
+		$secondRequest->setId(30);
+		$secondRequest->setFileId(3);
+
+		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$firstFile, $secondFile]);
+		$this->signRequestMapper->method('getByEnvelopeChildrenAndIdentifyMethod')
+			->with(1, 10)->willReturn([$firstRequest, $secondRequest]);
+		$this->signRequestMapper->method('getByFileId')->willReturnMap([
+			[2, [$firstRequest, $otherRequest]],
+			[3, [$secondRequest]],
+		]);
+		$this->signingCoordinatorService->method('shouldUseParallelProcessing')->willReturn(false);
+		$this->envelopeStatusDeterminer->method('determineStatus')->willReturn(FileStatus::PARTIAL_SIGNED->value);
+		$this->fileMapper->method('update')->willReturnArgument(0);
+
+		$signedFile = $this->createMock(\OCP\Files\File::class);
+		$signedFile->method('getContent')->willReturn('new signed content');
+		$signedFile->method('getId')->willReturn(103);
+		$newDate = new DateTime('2026-01-01T11:00:00Z');
+		$engine = $this->createMock(Pkcs12Handler::class);
+		$engine->expects($rejected ? $this->never() : $this->once())
+			->method('sign')->willReturn($signedFile);
+		$engine->method('getLastSignedDate')->willReturn($newDate);
+		$service->method('getEngine')->willReturn($engine);
+
+		$updatedRequestIds = [];
+		$persistedRequests = [];
+		$expectedUpdates = $rejected ? [] : ($legacy ? [30, 30, 10] : [20, 30, 30, 10]);
+		$this->signRequestMapper->expects($this->exactly(count($expectedUpdates)))->method('update')
+			->willReturnCallback(function (SignRequest $request) use (&$updatedRequestIds, &$persistedRequests): SignRequest {
+				$updatedRequestIds[] = $request->getId();
+				$persistedRequests[$request->getId()] = clone $request;
+				return $request;
+			});
+		$expectedFiles = $rejected ? [] : match ($publication) {
+			'complete', 'superseded', 'legacy-superseded' => [$secondFile],
+			default => [$firstFile, $secondFile],
+		};
+		$updatedFiles = [];
+		$this->fileStatusService->expects($this->exactly(count($expectedFiles)))->method('update')
+			->willReturnCallback(function (File $file, bool $propagateToParent) use (&$updatedFiles, &$persistedRequests, $secondFile): File {
+				$this->assertFalse($propagateToParent);
+				if ($file === $secondFile) {
+					$receipt = $persistedRequests[30]->getMetadata()['pending_signature_publication'];
+					$this->assertSame(['node_id' => 103, 'previous_hash' => null, 'signed_without_password' => false], $receipt);
+					$this->assertSame($file->getSignedHash(), $persistedRequests[30]->getSignedHash());
+				}
+				$updatedFiles[] = $file;
+				return $file;
+			});
+		$releasedFileIds = [];
+		$this->sequentialSigningService->method('setFile')->willReturnSelf();
+		$this->sequentialSigningService->method('releaseNextOrder')
+			->willReturnCallback(function (int $fileId, int $order) use (&$releasedFileIds, &$updatedFiles, $publication, $firstFile, $secondFile): void {
+				if ($fileId === 3) {
+					$this->assertContains($secondFile, $updatedFiles);
+				} elseif ($fileId === 2 && !in_array($publication, ['complete', 'superseded', 'legacy-superseded'], true)) {
+					$this->assertContains($firstFile, $updatedFiles);
+				}
+				$releasedFileIds[] = $fileId;
+			});
+		$expectedLegacyIds = $rejected ? [] : (($legacy || $publication === 'legacy-delivered') ? [30] : [20, 30]);
+		$expectedWebhookIds = $rejected ? [] : (($legacy || $publication === 'webhook-delivered') ? [30] : [20, 30]);
+		$legacyIds = [];
+		$webhookIds = [];
+		$this->signedEventFactory->expects($this->exactly(count($expectedLegacyIds)))->method('make')
+			->willReturnCallback(function (SignRequest $request, File $file, \OCP\Files\File $node, bool $withoutPassword, ?string $serial) use (&$legacyIds, $firstFile, $firstNode, $secondFile, $signedFile): SignedEvent {
+				$legacyIds[] = $request->getId();
+				$recovered = $request->getId() === 20;
+				$this->assertSame($recovered ? $firstFile : $secondFile, $file);
+				$this->assertSame($recovered ? $firstNode : $signedFile, $node);
+				$this->assertSame($recovered, $withoutPassword);
+				$this->assertSame($recovered ? 'original-serial' : null, $serial);
+				return $this->createMock(SignedEvent::class);
+			});
+		$this->eventDispatcher->expects($this->exactly(count($expectedLegacyIds)))->method('dispatchTyped')->with($this->isInstanceOf(SignedEvent::class));
+		$this->webhooks->expects($this->exactly(count($expectedWebhookIds)))->method('signerSigned')
+			->willReturnCallback(function (File $file, SignRequest $request) use (&$webhookIds, $firstFile, $secondFile): void {
+				$webhookIds[] = $request->getId();
+				$this->assertSame($request->getId() === 20 ? $firstFile : $secondFile, $file);
+			});
+		$service->setLibreSignFile($envelope)->setSignRequest($envelopeRequest)->setCurrentUser(null);
+
+		if ($rejected) {
+			$this->expectException(\RuntimeException::class);
+			$this->expectExceptionMessage($malformedReceipt ? 'Invalid pending signature publication receipt' : ($legacy ? 'Unable to reconcile legacy signature publication' : 'Unable to reconcile pending signature publication'));
+			$service->sign();
+			return;
+		}
+		$service->sign();
+
+		$this->assertSame($expectedLegacyIds, $legacyIds);
+		$this->assertSame($expectedWebhookIds, $webhookIds);
+		$this->assertSame($expectedUpdates, $updatedRequestIds);
+		$this->assertSame($expectedFiles, $updatedFiles);
+		$this->assertSame([2, 3, 1], $releasedFileIds);
+		$this->assertArrayNotHasKey('pending_signature_publication', $firstRequest->getMetadata() ?? []);
+		$this->assertArrayNotHasKey('pending_signature_publication', $secondRequest->getMetadata() ?? []);
+		if (!$legacy) {
+			$this->assertTrue($firstRequest->getMetadata()['retained']);
+		}
+		$this->assertSame($previousDate, $firstRequest->getSigned());
+		$this->assertSame($previousHash, $firstRequest->getSignedHash());
+		$this->assertSame($latestHash, $firstFile->getSignedHash());
+		$this->assertSame(102, $firstFile->getSignedNodeId());
+		if (in_array($publication, ['superseded', 'legacy-superseded'], true)) {
+			$this->assertSame(FileStatus::SIGNED, $firstFile->getStatusEnum());
+			$this->assertSame($latestHash, $otherRequest->getSignedHash());
+		} else {
+			$this->assertSame(FileStatus::PARTIAL_SIGNED, $firstFile->getStatusEnum());
+			$this->assertNull($otherRequest->getSigned());
+		}
+		$this->assertSame($newDate, $secondRequest->getSigned());
+		$this->assertSame(SignRequestStatus::SIGNED, $secondRequest->getStatusEnum());
+		$this->assertSame(hash('sha256', 'new signed content'), $secondRequest->getSignedHash());
+		$this->assertSame($secondRequest->getSignedHash(), $secondFile->getSignedHash());
+		$this->assertSame(103, $secondFile->getSignedNodeId());
+	}
+
+	#[DataProvider('provideInterruptedSignatureEventDispatches')]
+	public function testEnvelopeRetriesInterruptedEventDispatchWithoutSigningAgain(string $failure): void {
+		$service = $this->getService(['getEngine', 'validateDocMdpAllowsSignatures']);
+		$envelope = new File();
+		$envelope->setId(1);
+		$envelope->setNodeType('envelope');
+		$envelope->setStatusEnum(FileStatus::ABLE_TO_SIGN);
+		$envelopeRequest = new SignRequest();
+		$envelopeRequest->setId(10);
+		$envelopeRequest->setFileId(1);
+
+		$child = new File();
+		$child->setId(2);
+		$child->setParentFileId(1);
+		$child->setUserId('owner');
+		$child->setStatusEnum(FileStatus::ABLE_TO_SIGN);
+		$childRequest = new SignRequest();
+		$childRequest->setId(20);
+		$childRequest->setFileId(2);
+
+		$node = $this->createMock(\OCP\Files\File::class);
+		$node->method('getId')->willReturn(102);
+		$node->method('getContent')->willReturn('signed bytes');
+		$this->folderService->expects($this->once())->method('getReadableNodeById')->with('owner', 102)->willReturn($node);
+		$this->idDocsMapper->method('getByFileId')->willThrowException(new DoesNotExistException('Not an identity document'));
+		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$child]);
+		$this->signRequestMapper->method('getByEnvelopeChildrenAndIdentifyMethod')->with(1, 10)->willReturn([$childRequest]);
+		$this->signRequestMapper->method('getByFileId')->with(2)->willReturn([$childRequest]);
+		$this->signingCoordinatorService->method('shouldUseParallelProcessing')->willReturn(false);
+		$this->envelopeStatusDeterminer->method('determineStatus')->willReturn(FileStatus::SIGNED->value);
+		$this->fileMapper->method('update')->willReturnArgument(0);
+		$this->fileStatusService->expects($this->exactly(2))->method('update')->with($child, false)->willReturnArgument(0);
+		$this->fileStatusService->expects($this->never())->method('propagateStatusToParent');
+		$this->sequentialSigningService->method('setFile')->willReturnSelf();
+
+		$retrying = false;
+		$signedDate = new DateTime('2026-01-01T10:00:00Z');
+		$engine = $this->createMock(Pkcs12Handler::class);
+		$engine->expects($this->once())->method('sign')->willReturn($node);
+		$engine->expects($this->once())->method('readCertificate')->willReturn(['serialNumber' => 'original-serial']);
+		$engine->method('getLastSignedDate')->willReturn($signedDate);
+		$service->method('getEngine')->willReturnCallback(function () use (&$retrying, $engine): Pkcs12Handler {
+			$this->assertFalse($retrying, 'Recovery must not initialize a signing engine');
+			return $engine;
+		});
+
+		$persisted = [];
+		$this->signRequestMapper->method('update')->willReturnCallback(function (SignRequest $request) use (&$persisted): SignRequest {
+			$persisted[$request->getId()] = clone $request;
+			return $request;
+		});
+
+		$legacyAttempts = 0;
+		$webhookAttempts = 0;
+		$this->signedEventFactory->expects($this->exactly($failure === 'legacy' ? 2 : 1))->method('make')
+			->with($childRequest, $child, $node, true, 'original-serial')
+			->willReturn($this->createMock(SignedEvent::class));
+		$this->eventDispatcher->expects($this->exactly($failure === 'legacy' ? 2 : 1))->method('dispatchTyped')
+			->willReturnCallback(function () use ($failure, &$legacyAttempts): void {
+				$legacyAttempts++;
+				if ($failure === 'legacy' && $legacyAttempts === 1) {
+					throw new \RuntimeException('injected event failure');
+				}
+			});
+		$this->webhooks->expects($this->exactly($failure === 'webhook' ? 2 : 1))->method('signerSigned')
+			->with($child, $childRequest)
+			->willReturnCallback(function () use ($failure, &$webhookAttempts): void {
+				$webhookAttempts++;
+				if ($failure === 'webhook' && $webhookAttempts === 1) {
+					throw new \RuntimeException('injected event failure');
+				}
+			});
+
+		$service->setLibreSignFile($envelope)->setSignRequest($envelopeRequest)->setCurrentUser(null)->setSignWithoutPassword(true);
+		try {
+			$service->sign();
+			$this->fail('Expected an interrupted event dispatch');
+		} catch (\RuntimeException $e) {
+			$this->assertSame('injected event failure', $e->getMessage());
+		}
+		$receipt = $persisted[20]->getMetadata()['pending_signature_publication'];
+		$this->assertSame($failure !== 'legacy', $receipt['signed_event_dispatched'] ?? false);
+		$this->assertSame($failure !== 'webhook', $receipt['webhook_dispatched'] ?? false);
+		$this->assertTrue($receipt['signed_without_password']);
+		$this->assertSame(hash('sha256', 'signed bytes'), $persisted[20]->getSignedHash());
+		$this->assertSame(102, $child->getSignedNodeId());
+		$this->assertSame(FileStatus::ABLE_TO_SIGN, $envelope->getStatusEnum());
+		$this->assertNull($envelopeRequest->getSigned());
+
+		// Simulate reloading the durable receipt with a different request signing mode.
+		$childRequest->setMetadata($persisted[20]->getMetadata());
+		$retrying = true;
+		$service->setLibreSignFile($envelope)->setSignRequest($envelopeRequest)->setSignWithoutPassword(false);
+		$service->sign();
+
+		$this->assertArrayNotHasKey('pending_signature_publication', $persisted[20]->getMetadata());
+		$this->assertSame($signedDate, $persisted[20]->getSigned());
+		$this->assertSame($signedDate, $persisted[10]->getSigned());
+		$this->assertSame(FileStatus::SIGNED, $envelope->getStatusEnum());
+		$this->assertSame(hash('sha256', 'signed bytes'), $persisted[20]->getSignedHash());
+		$this->assertSame($failure === 'legacy' ? 2 : 1, $legacyAttempts);
+		$this->assertSame($failure === 'webhook' ? 2 : 1, $webhookAttempts);
+	}
+
+	public static function provideInterruptedSignatureEventDispatches(): array {
+		return [
+			'legacy listener interrupted' => ['legacy'],
+			'native publisher interrupted' => ['webhook'],
+		];
+	}
+
+	public static function provideEnvelopeRetryPublicationStates(): array {
+		return [
+			'previous signature fully published' => ['complete'],
+			'signer saved but file publication missing' => ['missing'],
+			'file saved but handoff interrupted' => ['published'],
+			'newer signature already published' => ['superseded'],
+			'legacy event already dispatched' => ['legacy-delivered'],
+			'webhook already dispatched' => ['webhook-delivered'],
+			'output hash does not match a published signature' => ['corrupt'],
+			'file hash has no matching signer' => ['untracked'],
+			'matching signature belongs to an earlier signer' => ['earlier'],
+			'output reverted to previous hash' => ['reverted'],
+			'file points to a different node' => ['wrong-node'],
+			'missing receipt node ID' => ['missing-node'],
+			'noninteger receipt node ID' => ['string-node'],
+			'zero receipt node ID' => ['zero-node'],
+			'nonstring previous hash' => ['invalid-previous-hash'],
+			'nonboolean original method' => ['invalid-method'],
+			'nonboolean legacy dispatch flag' => ['invalid-event-flag'],
+			'nonboolean webhook dispatch flag' => ['invalid-webhook-flag'],
+			'receipt is not an array' => ['invalid-receipt'],
+			'null receipt is invalid' => ['null-receipt'],
+			'old signature has no signed node' => ['legacy-no-node'],
+			'old signature has a stale published hash' => ['legacy-stale-hash'],
+			'old signature has a stale file status' => ['legacy-stale-status'],
+			'old signature has corrupt bytes' => ['legacy-corrupt'],
+			'old signature superseded by a confirmed later signature' => ['legacy-superseded'],
+			'old signature has an untracked current hash' => ['legacy-untracked'],
+			'old signature has an earlier signer hash' => ['legacy-earlier'],
+		];
+	}
 }

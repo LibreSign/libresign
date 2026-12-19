@@ -15,6 +15,25 @@ import { createMailpitClient, extractSignLink, waitForEmailTo } from '../support
  * create the signature and finish the signing flow.
  */
 
+const signatureCoordinates = { page: 1, left: 32, top: 48, width: 180, height: 64 }
+
+type NativePdfDocument = {
+	numPages: number
+	getPage: (page: number) => Promise<{
+		getAnnotations: (options: { intent: 'display' }) => Promise<Array<{
+			fieldType?: string
+			hasAppearance?: boolean
+			rect?: number[]
+		}>>
+		render: (options: { canvasContext: CanvasRenderingContext2D, viewport: { width: number, height: number } }) => { promise: Promise<void> }
+		getViewport: (options: { scale: number }) => {
+			width: number
+			height: number
+			convertToViewportRectangle: (rect: number[]) => number[]
+		}
+	}>
+}
+
 type EnvelopeSigningScenario = {
 	envelopeName: string
 	signerEmail: string
@@ -130,21 +149,23 @@ async function createEnvelopeWithVisibleSignatureRequirement(
 		throw new Error('Failed to create envelope payload for issue #7344 e2e test')
 	}
 
+	const visibleElements = envelope.files.map((file) => {
+		const signer = file.signers?.find(signer =>
+			signer.email === scenario.signerEmail || signer.displayName === scenario.signerName)
+		if (!file.id || !signer?.signRequestId) {
+			throw new Error('Missing file or signer ID in envelope response')
+		}
+		return {
+			type: 'signature',
+			fileId: file.id,
+			signRequestId: signer.signRequestId,
+			coordinates: signatureCoordinates,
+		}
+	})
 	await requestLibreSignApiAsAdmin(request, 'PATCH', '/request-signature', {
 		uuid: envelope.uuid,
 		status: 1,
-		visibleElements: [{
-			type: 'signature',
-			fileId: targetFile.id,
-			signRequestId: targetSigner.signRequestId,
-			coordinates: {
-				page: 1,
-				left: 32,
-				top: 48,
-				width: 180,
-				height: 64,
-			},
-		}],
+		visibleElements,
 	})
 }
 
@@ -206,6 +227,59 @@ async function expectEnvelopeSigned(page: Page, envelopeName: string) {
 	await expect(page.getByText('Congratulations you have digitally signed a document using LibreSign')).toBeVisible()
 	await expect(page.locator('h2.app-sidebar-header__mainname')).toHaveText(envelopeName)
 	await expect(page.getByText('You need to define a visible signature or initials to sign this document.')).not.toBeVisible()
+	const documents = page.locator('.documents-list .document-item')
+	await expect(documents).toHaveCount(2)
+	for (const document of await documents.all()) {
+		await expect(document).toContainText('Status: Signed')
+	}
+}
+
+async function expectVisibleSignatureInNativeViewer(page: Page) {
+	await expect(page.locator('[role="dialog"][data-handler="pdf"]')).toBeVisible({ timeout: 15_000 })
+	await expect.poll(async () => {
+		const pdfFrame = page.frames().find(frame => frame.url().includes('/apps/files_pdfviewer/'))
+		return pdfFrame?.evaluate(async (coordinates) => {
+			const pdf = (window as typeof window & {
+				PDFViewerApplication?: { pdfDocument?: NativePdfDocument }
+			}).PDFViewerApplication?.pdfDocument
+			if (!pdf || pdf.numPages < coordinates.page) {
+				return false
+			}
+			const pdfPage = await pdf.getPage(coordinates.page)
+			const viewport = pdfPage.getViewport({ scale: 1 })
+			const annotations = await pdfPage.getAnnotations({ intent: 'display' })
+			const signatureField = annotations.some((annotation) => {
+				if (annotation.fieldType !== 'Sig' || !annotation.hasAppearance || !annotation.rect) {
+					return false
+				}
+				const [x1, y1, x2, y2] = viewport.convertToViewportRectangle(annotation.rect)
+				const actual = [Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1)]
+				const expected = [coordinates.left, coordinates.top, coordinates.width, coordinates.height]
+				return actual.every((value, index) => Math.abs(value - expected[index]) <= 2)
+			})
+			if (!signatureField) {
+				return false
+			}
+			// The fixture is blank at the requested location. A real signature
+			// appearance must render non-background pixels inside this region.
+			const canvas = document.createElement('canvas')
+			canvas.width = Math.ceil(viewport.width)
+			canvas.height = Math.ceil(viewport.height)
+			const context = canvas.getContext('2d')
+			if (!context) {
+				return false
+			}
+			await pdfPage.render({ canvasContext: context, viewport }).promise
+			const pixels = context.getImageData(coordinates.left + 2, coordinates.top + 2, coordinates.width - 4, coordinates.height - 4).data
+			let darkPixels = 0
+			for (let index = 0; index < pixels.length; index += 4) {
+				if (pixels[index + 3] > 0 && Math.min(pixels[index], pixels[index + 1], pixels[index + 2]) < 220) {
+					darkPixels++
+				}
+			}
+			return darkPixels > 10
+		}, signatureCoordinates) ?? false
+	}, { timeout: 15_000, message: 'PDF contains a visible signature field at the requested coordinates' }).toBe(true)
 }
 
 test('unauthenticated signer can define a visible signature for an envelope with multiple PDFs', async ({ page }) => {
@@ -238,7 +312,7 @@ test('unauthenticated signer can define a visible signature for an envelope with
 		await expectEnvelopeSigned(page, scenario.envelopeName)
 	})
 
-	await test.step('The signed PDF opens by UUID without using an Office handler', async () => {
+	await test.step('Both PDFs contain exactly one signature and open without using an Office handler', async () => {
 		const context = page.context()
 		const officeRequests: string[] = []
 		context.on('request', request => {

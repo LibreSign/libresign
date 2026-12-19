@@ -609,10 +609,20 @@ class SignFileService {
 
 		foreach ($signRequests as $index => $signRequestData) {
 			$this->libreSignFile = $signRequestData['file'];
+			$this->signRequest = $signRequestData['signRequest'];
+			if ($this->signRequest->getSigned()) {
+				// A persisted signature must not be applied again, even if its
+				// publication or ordered handoff was interrupted.
+				$this->resumeChildPublication();
+				$signedDate = $this->signRequest->getSigned();
+				if ($envelopeLastSignedDate === null || $signedDate > $envelopeLastSignedDate) {
+					$envelopeLastSignedDate = $signedDate;
+				}
+				continue;
+			}
 			if ($this->libreSignFile->getStatus() === FileStatus::SIGNED->value) {
 				continue;
 			}
-			$this->signRequest = $signRequestData['signRequest'];
 			$this->engine = null;
 			$this->setVisibleElements($this->elementsInput);
 			$this->fileToSign = null;
@@ -633,12 +643,18 @@ class SignFileService {
 			}
 
 			$hash = $this->computeHash($signedFile);
-			$envelopeLastSignedDate = $this->getEngine()->getLastSignedDate();
+			$signedDate = $this->getEngine()->getLastSignedDate();
+			if ($envelopeLastSignedDate === null || $signedDate > $envelopeLastSignedDate) {
+				$envelopeLastSignedDate = $signedDate;
+			}
 
-			$this->updateSignRequest($hash);
-			$this->updateLibreSignFile($this->libreSignFile, $signedFile->getId(), $hash);
-
-			$this->dispatchSignedEvent();
+			if ($this->libreSignFile->hasParent()) {
+				$this->persistChildSignature($signedFile, $hash);
+			} else {
+				$this->updateSignRequest($hash);
+				$this->updateLibreSignFile($this->libreSignFile, $signedFile->getId(), $hash);
+				$this->dispatchSignedEvent();
+			}
 		}
 
 		if ($envelopeContext['envelope'] instanceof FileEntity) {
@@ -838,7 +854,150 @@ class SignFileService {
 		return hash('sha256', $file->getContent());
 	}
 
-	protected function updateSignRequest(string $hash): void {
+	/**
+	 * Persist a recovery receipt with the signer before publishing the file.
+	 * The engine has already written the bytes; rolling back only the DB
+	 * would permit a retry to sign those bytes again.
+	 */
+	private function persistChildSignature(File $signedFile, string $hash): void {
+		$nodeId = $signedFile->getId();
+		$metadata = $this->signRequest->getMetadata() ?? [];
+		$metadata[self::PENDING_SIGNATURE_PUBLICATION] = [
+			'node_id' => $nodeId,
+			'previous_hash' => $this->libreSignFile->getSignedHash(),
+			'signed_without_password' => $this->signWithoutPassword,
+		];
+		$this->signRequest->setMetadata($metadata);
+		$this->updateSignRequest($hash, deferCompletion: true);
+
+		$this->publishSequentialChild($this->libreSignFile, $nodeId, $hash);
+		$this->finishChildPublication($signedFile);
+	}
+
+	private function resumeChildPublication(): void {
+		if (!$this->libreSignFile->hasParent()) {
+			return;
+		}
+		$metadata = $this->signRequest->getMetadata() ?? [];
+		if (!array_key_exists(self::PENDING_SIGNATURE_PUBLICATION, $metadata)) {
+			$this->reconcileLegacyChildPublication();
+			return;
+		}
+		$receipt = $metadata[self::PENDING_SIGNATURE_PUBLICATION];
+
+		if (!is_array($receipt)) {
+			throw new RuntimeException('Invalid pending signature publication receipt');
+		}
+		$nodeId = $receipt['node_id'] ?? null;
+		$previousHash = $receipt['previous_hash'] ?? null;
+		$hash = $this->signRequest->getSignedHash();
+		if (!is_int($nodeId) || $nodeId <= 0 || !$hash
+			|| ($previousHash !== null && !is_string($previousHash))
+			|| !is_bool($receipt['signed_without_password'] ?? null)
+			|| !is_bool($receipt['signed_event_dispatched'] ?? false)
+			|| !is_bool($receipt['webhook_dispatched'] ?? false)) {
+			throw new RuntimeException('Invalid pending signature publication receipt');
+		}
+
+		$file = $this->libreSignFile;
+		$node = $this->getNodeByIdUsingUid($file->getUserId(), $nodeId);
+		$actualHash = $this->computeHash($node);
+		$currentNodeId = $file->getSignedNodeId();
+
+		if ($actualHash === $hash && ($currentNodeId === null || $currentNodeId === $nodeId)) {
+			$this->publishSequentialChild($file, $nodeId, $hash);
+		} elseif ($currentNodeId !== $nodeId || $actualHash !== $file->getSignedHash()
+			|| $actualHash === $previousHash || !$this->isLaterPublishedSignature($actualHash)) {
+			// Never replace a newer published revision or adopt unverified bytes.
+			throw new RuntimeException('Unable to reconcile pending signature publication');
+		}
+
+		$this->finishChildPublication($node);
+	}
+
+	/**
+	 * Older interrupted writes have no publication receipt. Never guess a
+	 * missing signed node or sign the child again. Verify the existing node
+	 * against durable signer evidence before repairing its metadata or handoff.
+	 */
+	private function reconcileLegacyChildPublication(): void {
+		$file = $this->libreSignFile;
+		$nodeId = $file->getSignedNodeId();
+		$hash = $this->signRequest->getSignedHash();
+		if (!$nodeId || !$hash || !$file->getUserId()) {
+			throw new RuntimeException('Unable to reconcile legacy signature publication');
+		}
+
+		$node = $this->getNodeByIdUsingUid($file->getUserId(), $nodeId);
+		$actualHash = $this->computeHash($node);
+		if ($actualHash !== $hash
+			&& ($actualHash !== $file->getSignedHash() || !$this->isLaterPublishedSignature($actualHash))) {
+			throw new RuntimeException('Unable to reconcile legacy signature publication');
+		}
+
+		if ($file->getSignedHash() !== $actualHash) {
+			$this->publishSequentialChild($file, $nodeId, $actualHash);
+		} elseif ($this->setNewStatusIfNecessary($file)) {
+			$this->fileStatusService->update($file, propagateToParent: false);
+		}
+		// Ordered activation and cancellation of obsolete invitations are
+		// repeatable. Do not replay historical events without a receipt.
+		$this->finishSignRequest();
+	}
+
+	private function isLaterPublishedSignature(string $hash): bool {
+		foreach ($this->getSigners() as $signer) {
+			if ($signer->getId() !== $this->signRequest->getId()
+				&& $signer->getSigned() !== null
+				&& $signer->getSigned() >= $this->signRequest->getSigned()
+				&& $signer->getSignedHash() === $hash) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private function finishChildPublication(File $signedFile): void {
+		$this->finishSignRequest();
+		$metadata = $this->signRequest->getMetadata() ?? [];
+		$receipt = $metadata[self::PENDING_SIGNATURE_PUBLICATION];
+		// The retry may use different credentials. Use the original signing
+		// method and certificate, not a newly configured signing engine.
+		$signedWithoutPassword = $receipt['signed_without_password'];
+		$serialNumber = $metadata['certificate_info']['serialNumber'] ?? null;
+
+		try {
+			if (!($receipt['signed_event_dispatched'] ?? false)) {
+				$this->dispatchLegacySignedEvent(
+					$signedFile,
+					$signedWithoutPassword,
+					$signedWithoutPassword && is_string($serialNumber) ? $serialNumber : null,
+				);
+				$receipt['signed_event_dispatched'] = true;
+			}
+		} finally {
+			try {
+				// Preserve independent best-effort native webhook publication.
+				if (!($receipt['webhook_dispatched'] ?? false)) {
+					$this->webhooks->signerSigned($this->libreSignFile, $this->signRequest);
+					$receipt['webhook_dispatched'] = true;
+				}
+			} finally {
+				// A listener can fail after another listener has run. Event IDs
+				// remain stable on replay; dispatch is not an exactly-once outbox.
+				$metadata = $this->signRequest->getMetadata() ?? [];
+				if (($receipt['signed_event_dispatched'] ?? false) && ($receipt['webhook_dispatched'] ?? false)) {
+					unset($metadata[self::PENDING_SIGNATURE_PUBLICATION]);
+				} else {
+					$metadata[self::PENDING_SIGNATURE_PUBLICATION] = $receipt;
+				}
+				$this->signRequest->setMetadata($metadata);
+				$this->signRequestMapper->update($this->signRequest);
+			}
+		}
+	}
+
+	protected function updateSignRequest(string $hash, bool $deferCompletion = false): void {
 		$lastSignedDate = $this->getEngine()->getLastSignedDate();
 		$this->signRequest->setSigned($lastSignedDate);
 		$this->signRequest->setSignedHash($hash);
@@ -850,10 +1009,10 @@ class SignFileService {
 		$this->signRequestMapper->update($this->signRequest);
 
 		$this->sequentialSigningService
-			->setFile($this->libreSignFile)
+			->setFile($file)
 			->releaseNextOrder(
-				$this->signRequest->getFileId(),
-				$this->signRequest->getSigningOrder()
+				$request->getFileId(),
+				$request->getSigningOrder()
 			);
 	}
 
@@ -882,14 +1041,25 @@ class SignFileService {
 	}
 
 	protected function updateLibreSignFile(FileEntity $libreSignFile, int $nodeId, string $hash): void {
-		$libreSignFile->setSignedNodeId($nodeId);
-		$libreSignFile->setSignedHash($hash);
+		$this->setSignedFileIdentity($libreSignFile, $nodeId, $hash);
 		$this->setNewStatusIfNecessary($libreSignFile);
 		$this->fileStatusService->update($libreSignFile);
 
 		if ($libreSignFile->hasParent()) {
 			$this->fileStatusService->propagateStatusToParent($libreSignFile->getParentFileId());
 		}
+	}
+
+	private function setSignedFileIdentity(FileEntity $file, int $nodeId, string $hash): void {
+		$file->setSignedNodeId($nodeId);
+		$file->setSignedHash($hash);
+	}
+
+	private function publishSequentialChild(FileEntity $file, int $nodeId, string $hash): void {
+		$this->setSignedFileIdentity($file, $nodeId, $hash);
+		$this->setNewStatusIfNecessary($file);
+		// Only the sequential envelope flow defers parent status publication.
+		$this->fileStatusService->update($file, propagateToParent: false);
 	}
 
 	protected function dispatchSignedEvent(): void {
@@ -1576,8 +1746,15 @@ class SignFileService {
 			]), AppFrameworkHttp::STATUS_NOT_FOUND);
 		}
 		$storageUserId = $this->fileMapper->getStorageUserIdByUuid($fileData->getUuid());
+		$previousUserId = $this->folderService->getUserId();
 		$this->folderService->setUserId($storageUserId);
-		$fileToSign = $this->folderService->getFileByNodeId($nodeId);
+		try {
+			$fileToSign = $this->folderService->getFileByNodeId($nodeId);
+		} finally {
+			// Restore the signer context, otherwise later lookups (e.g. visible elements of the next
+			// envelope child) run as the file owner
+			$this->folderService->setUserId($previousUserId);
+		}
 		if (!$fileToSign instanceof File) {
 			throw new LibresignException(json_encode([
 				'action' => JSActions::ACTION_DO_NOTHING,
@@ -1660,21 +1837,26 @@ class SignFileService {
 			return;
 		}
 
-		$metadata = $this->libreSignFile->getMetadata() ?? [];
-
-		if (!isset($metadata['signature_attempts'])) {
-			$metadata['signature_attempts'] = [];
+		try {
+			// A failed publication may have mutated the active entity without
+			// saving it. Log only against the persisted document snapshot.
+			$file = $this->libreSignFile->hasParent()
+				? $this->fileMapper->getByIdUncached($this->libreSignFile->getId())
+				: $this->libreSignFile;
+			$metadata = $file->getMetadata() ?? [];
+			$metadata['signature_attempts'][] = [
+				'timestamp' => (new DateTime())->format(\DateTime::ATOM),
+				'engine' => $this->engine ? $this->engine::class : 'unknown',
+				'error_message' => $exception->getMessage(),
+				'error_code' => $exception->getCode(),
+			];
+			$file->setMetadata($metadata);
+			$this->fileMapper->update($file);
+		} catch (\Throwable $loggingError) {
+			if (!$this->libreSignFile->hasParent()) {
+				throw $loggingError;
+			}
+			$this->logger->warning('Could not record the failed signature attempt', ['exception' => $loggingError]);
 		}
-
-		$attempt = [
-			'timestamp' => (new DateTime())->format(\DateTime::ATOM),
-			'engine' => $this->engine ? $this->engine::class : 'unknown',
-			'error_message' => $exception->getMessage(),
-			'error_code' => $exception->getCode(),
-		];
-
-		$metadata['signature_attempts'][] = $attempt;
-		$this->libreSignFile->setMetadata($metadata);
-		$this->fileMapper->update($this->libreSignFile);
 	}
 }
