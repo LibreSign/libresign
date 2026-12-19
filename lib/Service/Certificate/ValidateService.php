@@ -77,7 +77,7 @@ class ValidateService {
 			);
 		}
 
-		$nonEmptyValues = array_filter($values, fn ($value) => is_string($value) && trim($value) !== '');
+		$nonEmptyValues = array_filter($values, fn ($value): bool => is_string($value) && trim($value) !== '');
 
 		if (empty($nonEmptyValues) && isset($rule['required']) && $rule['required']) {
 			throw new InvalidArgumentException(
