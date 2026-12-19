@@ -1,7 +1,8 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 import * as assert from 'node:assert/strict'
 import { test } from 'node:test'
 import axios, { AxiosError } from 'axios'
@@ -17,7 +18,10 @@ for (const pdfStatus of [200, 404, 500]) {
         invalidAuthChecked ||= invalidAuth
         const status = invalidAuth ? authStatus : pdf ? pdfStatus : 200
         const response = {
-          config, status, statusText: String(status), headers: { 'content-type': 'application/pdf' },
+          config,
+status,
+statusText: String(status),
+headers: { 'content-type': 'application/pdf' },
           data: pdf ? Buffer.from('%PDF-test') : { ocs: { meta: { statuscode: 200 }, data: { account: { uid: 'test' } } } },
         }
         if (status >= 400) {

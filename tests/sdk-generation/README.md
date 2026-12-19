@@ -101,12 +101,13 @@ credentials, then run `npm run test:live --prefix tests/sdk-generation`. Do not
 store credentials in files or commit them. The live test performs read-only
 requests plus one deliberately invalid authentication attempt. It requires a
 local instance and is not part of the deterministic harness. It accepts only
-localhost hostnames and disables TLS certificate verification for the local
-development proxy; do not use it with remote systems. The PDF check reports a
-404 as unverified when no certificate policy PDF is configured. Other PDF errors
-mark the run as failed but still allow the invalid-credentials check to run.
-That check requires HTTP 401; HTTP 403 and 429 do not count as authentication
-success for this negative test.
+localhost hostnames and always verifies TLS certificates. To trust the local
+development proxy's self-signed certificate, export it as PEM and run the check
+with `NODE_EXTRA_CA_CERTS=/path/to/cert.pem`; do not use it with remote
+systems. The PDF check reports a 404 as unverified when no certificate policy
+PDF is configured. Other PDF errors mark the run as failed but still allow the
+invalid-credentials check to run. That check requires HTTP 401; HTTP 403 and
+429 do not count as authentication success for this negative test.
 
 ## Policy value contract regression
 

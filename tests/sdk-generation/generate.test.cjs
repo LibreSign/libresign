@@ -1,7 +1,8 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
@@ -23,7 +24,8 @@ test('generation clears only its output and protects inputs and build siblings',
     const output = path.join(root, 'build/sdk-generation/typescript')
     fs.writeFileSync(path.join(output, 'stale.ts'), 'stale')
     const run = (...args) => spawnSync('sh', [script, ...args], {
-      encoding: 'utf8', env: { ...process.env, PATH: `${root}/bin:${process.env.PATH}` },
+      encoding: 'utf8',
+env: { ...process.env, PATH: `${root}/bin:${process.env.PATH}` },
     })
     assert.equal(run().status, 0)
     assert.equal(fs.existsSync(path.join(output, 'stale.ts')), false)

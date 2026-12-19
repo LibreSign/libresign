@@ -1,7 +1,8 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 import type {
 	ActionErrorResponse,
 	DetailedFile,
@@ -68,9 +69,25 @@ const elementSession: UserElementsMessageResponseElementsInner = sessionElement
 const elementInvalid: UserElementsMessageResponseElementsInner = { id: 1 }
 
 void [
-	itemSummary, itemDetailed, itemNullNode, itemInvalid, itemNumber,
-	metadataKnown, metadataDynamic, metadataNumber,
-	overrideScalar, overrideObject, overrideList, overrideNested, overrideTriple, overrideUndefined,
-	errorAction, errorMessage, errorInvalid, errorPartial,
-	elementUser, elementSession, elementInvalid,
+	itemSummary,
+itemDetailed,
+itemNullNode,
+itemInvalid,
+itemNumber,
+	metadataKnown,
+metadataDynamic,
+metadataNumber,
+	overrideScalar,
+overrideObject,
+overrideList,
+overrideNested,
+overrideTriple,
+overrideUndefined,
+	errorAction,
+errorMessage,
+errorInvalid,
+errorPartial,
+	elementUser,
+elementSession,
+elementInvalid,
 ]
