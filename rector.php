@@ -30,6 +30,13 @@ return RectorConfig::configure()
 		NextcloudSets::NEXTCLOUD_30,
 	])
 	->withTypeCoverageLevel(0)
+	->withRules([
+		\Rector\DeadCode\Rector\Stmt\RemoveUnreachableStatementRector::class,
+		\Rector\DeadCode\Rector\TryCatch\RemoveDeadCatchRector::class,
+		\Rector\DeadCode\Rector\Assign\RemoveDoubleAssignRector::class,
+		\Rector\DeadCode\Rector\Switch_\RemoveDuplicatedCaseInSwitchRector::class,
+		\Rector\DeadCode\Rector\Stmt\RemoveNextSameValueConditionRector::class,
+	])
 	->withSkip([
 		ReadOnlyPropertyRector::class,
 		__DIR__ . '/lib/Vendor',
