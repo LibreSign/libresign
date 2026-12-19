@@ -281,6 +281,7 @@ import type { DocumentModificationState } from '../../services/validationDocumen
 
 type ValidationState = {
 	id?: number
+	label?: string
 	message?: string
 	trustedBy?: string
 }
@@ -516,6 +517,10 @@ function getSignatureValidationMessage(signer: SignerModel) {
 	if (signer.signature_validation?.id === 1) {
 		// TRANSLATORS Validation message indicating signature cryptographic integrity check passed.
 		return t('libresign', 'Document integrity verified')
+	}
+	if (signer.signature_validation?.id === 5) {
+		// TRANSLATORS Fallback when signature verification is inconclusive, not an integrity failure.
+		return signer.signature_validation.label || t('libresign', 'Signature could not be verified')
 	}
 	// TRANSLATORS Fallback validation message when signature integrity check fails and backend does not provide custom detail.
 	return signer.signature_validation?.message || t('libresign', 'Document integrity check failed')
