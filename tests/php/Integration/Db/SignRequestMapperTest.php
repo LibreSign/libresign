@@ -14,6 +14,7 @@ use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCP\IUser;
 use OCP\Server;
+use Sabre\DAV\UUIDUtil;
 
 /**
  * @group DB
@@ -273,7 +274,7 @@ final class SignRequestMapperTest extends \OCA\Libresign\Tests\Integration\TestC
 		$file = new File();
 		$file->setNodeId(random_int(100000, 999999999));
 		$file->setUserId($this->userId);
-		$file->setUuid(uniqid('', true) . '-' . $label);
+		$file->setUuid(UUIDUtil::getUUID());
 		$file->setCreatedAt(clone $createdAt);
 		$file->setName($name ?? ('search-pagination-' . $label . '.pdf'));
 		$file->setStatus($status ?? FileStatus::DRAFT->value);
