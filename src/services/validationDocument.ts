@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -39,12 +39,12 @@ type ValidationMetadataDimension = {
 	h: number
 }
 
-export type DocumentModificationState
-	= | 'unchanged'
-		| 'unsigned_content'
-		| 'trailing_data'
-		| 'invalid_byte_range'
-		| 'invalid_eof_boundary'
+export type DocumentModificationState =
+	| 'unchanged'
+	| 'unsigned_content'
+	| 'trailing_data'
+	| 'invalid_byte_range'
+	| 'invalid_eof_boundary'
 
 export type ValidationSignerDetailRecord = SignerDetailRecord & {
 	signature_validation?: ValidationStatusInfo

@@ -1,7 +1,8 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 // Injects the real, locked @nextcloud/axios instance into a generated client.
 // The package needs browser globals, so a jsdom window is installed first.
 // Only the network adapter is replaced; the package's own defaults and its CSRF

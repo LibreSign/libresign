@@ -1,4 +1,4 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -101,9 +101,7 @@ vi.mock('@nextcloud/vue/components/NcDialog', () => ({
 	default: { name: 'NcDialog', template: '<div class="dialog-stub"><slot /><slot name="actions" /></div>' },
 }))
 vi.mock('@nextcloud/vue/components/NcTextArea', () => ({
-	default: { name: 'NcTextArea', props: ['modelValue'], emits: ['update:modelValue'],
-		template: '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
-	},
+	default: { name: 'NcTextArea', props: ['modelValue'], emits: ['update:modelValue'], template: '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />' },
 }))
 vi.mock('@nextcloud/vue/components/NcButton', () => ({
 	default: { name: 'NcButton', template: '<button @click="$emit(\'click\')"><slot /></button>', emits: ['click'] },
