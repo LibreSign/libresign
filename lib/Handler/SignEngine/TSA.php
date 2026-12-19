@@ -542,9 +542,7 @@ class TSA {
 		if (isset($decodedResult['type'])) {
 			$decodedResult = [$decodedResult];
 		}
-		if ($decodedResult === null) {
-			$decodedResult = [];
-		}
+		$decodedResult ??= [];
 
 		if (count(self::$asn1DecodingCache) >= self::CACHE_SIZE_LIMIT) {
 			array_shift(self::$asn1DecodingCache);

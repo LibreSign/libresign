@@ -1959,8 +1959,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->tempManager->method('getTemporaryFile')
 			->willReturnCallback(function ($postFix) {
 				preg_match('/.*(\d+).*/', $postFix, $matches);
-				$path = 'vfs://home/_' . $matches[1] . '.png';
-				return $path;
+				return 'vfs://home/_' . $matches[1] . '.png';
 			});
 
 		if ($exception) {

@@ -16,15 +16,10 @@ use OCP\SetupCheck\ISetupCheck;
 use OCP\SetupCheck\SetupResult;
 
 class CertificateEngineSetupCheck implements ISetupCheck {
-	private IL10N $l10n;
-	private CertificateEngineFactory $certificateEngineFactory;
-
 	public function __construct(
-		IL10N $l10n,
-		CertificateEngineFactory $certificateEngineFactory,
+		private IL10N $l10n,
+		private CertificateEngineFactory $certificateEngineFactory,
 	) {
-		$this->l10n = $l10n;
-		$this->certificateEngineFactory = $certificateEngineFactory;
 	}
 
 	#[\Override]

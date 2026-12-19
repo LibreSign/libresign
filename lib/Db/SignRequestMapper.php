@@ -893,9 +893,7 @@ class SignRequestMapper extends CachedQBMapper {
 			filter: $filter,
 			count: true,
 		);
-
-		$pagination = new Pagination($qb, $this->urlGenerator, $countQb);
-		return $pagination;
+		return new Pagination($qb, $this->urlGenerator, $countQb);
 	}
 
 	public function getTextOfSignerStatus(int $status): string {
