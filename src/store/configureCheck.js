@@ -3,17 +3,15 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
-
 import axios from '@nextcloud/axios'
 import { subscribe } from '@nextcloud/event-bus'
-import logger from '../logger.js'
 import { loadState } from '@nextcloud/initial-state'
 import { generateOcsUrl } from '@nextcloud/router'
-
-import { usePoliciesStore } from './policies.ts'
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import logger from '../logger.js'
 import { normalizeIdentifyMethodsPolicy } from '../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
+import { usePoliciesStore } from './policies.ts'
 
 const normalizeIdentifyMethods = (value) => normalizeIdentifyMethodsPolicy(value)
 

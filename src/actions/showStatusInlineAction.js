@@ -3,10 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { registerFileAction, getSidebar } from '@nextcloud/files'
+import { getSidebar, registerFileAction } from '@nextcloud/files'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
-
 import { FILE_STATUS } from '../constants.js'
 import { getStatusLabel, getStatusSvgInline } from '../utils/fileStatus.js'
 

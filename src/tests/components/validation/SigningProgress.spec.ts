@@ -3,14 +3,15 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { VueWrapper } from '@vue/test-utils'
+import type { MockedFunction } from 'vitest'
+import type * as signingProgressModule from '../../../components/validation/SigningProgress.vue'
+import type { components } from '../../../types/openapi/openapi.ts'
+import type { TranslationFunction } from '../../test-types.ts'
+
+import { mount } from '@vue/test-utils'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { interpolateL10n } from '../../testHelpers/l10n.js'
-import type { MockedFunction } from 'vitest'
-import { mount } from '@vue/test-utils'
-import type { VueWrapper } from '@vue/test-utils'
-import type { TranslationFunction } from '../../test-types.ts'
-import type { components } from '../../../types/openapi/openapi.ts'
-import type * as signingProgressModule from '../../../components/validation/SigningProgress.vue'
 
 type SigningProgressComponent = typeof signingProgressModule.default
 type StatusMeta = {

@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-import NotificationDeliveryRuleEditor from './NotificationDeliveryRuleEditor.vue'
 import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 import type { RealPolicySettingDefinition } from '../realTypes.ts'
+
+import { t } from '@nextcloud/l10n'
+import NotificationDeliveryRuleEditor from './NotificationDeliveryRuleEditor.vue'
 
 const DEFAULT_MODE = 'sync'
 

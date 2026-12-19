@@ -3,10 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import { subscribe } from '@nextcloud/event-bus'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-
-import { subscribe } from '@nextcloud/event-bus'
 
 const _selectionStore = defineStore('selection', () => {
 	const selected = ref([])

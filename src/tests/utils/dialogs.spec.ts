@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import { getFilePickerBuilder, showError, showSuccess, showWarning } from '@nextcloud/dialogs'
 import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
-import { getFilePickerBuilder, showError, showSuccess, showWarning } from '@nextcloud/dialogs'
 
 describe('Nextcloud dialogs integration', () => {
 	it.each([

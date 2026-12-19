@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test as base } from '@playwright/test'
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 
+import { test as base, expect } from '@playwright/test'
 import { login } from '../support/nc-login.ts'
 import { expandSettingsMenu } from '../support/nc-navigation.ts'
 import {

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { EffectivePolicyValue, FileListResponseDataInner, FileSummary, FileRuntimeMetadata, ValidateMetadata } from '../../build/sdk-generation/normalized/typescript/api.js'
+import type { EffectivePolicyValue, FileListResponseDataInner, FileRuntimeMetadata, FileSummary, ValidateMetadata } from '../../build/sdk-generation/normalized/typescript/api.js'
 
 const values: EffectivePolicyValue[] = [true, 42, 1.5, 'value', { nested: {} }]
 // @ts-expect-error arrays are not policy values

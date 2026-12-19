@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 
+import { expect, test } from '@playwright/test'
 import { ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench.ts'
 import { login } from '../support/nc-login.ts'
 import { openPolicyWorkbenchSystemRuleEditor } from '../support/policy-workbench-rules.ts'

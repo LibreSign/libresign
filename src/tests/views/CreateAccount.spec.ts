@@ -3,13 +3,14 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, beforeEach, vi } from 'vitest'
-import { shallowMount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import CreateAccount from '../../views/CreateAccount.vue'
-import md5 from 'blueimp-md5'
+
 import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
+import { shallowMount } from '@vue/test-utils'
+import md5 from 'blueimp-md5'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import CreateAccount from '../../views/CreateAccount.vue'
 
 type ValidationField = {
 	$model: string

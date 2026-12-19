@@ -3,18 +3,18 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 
+import { expect, test } from '@playwright/test'
 import { bootstrapLibreSignAdmin, ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench.ts'
 import {
 	createAuthenticatedRequestContext,
 	getEffectivePolicy,
-	policyRequest,
 	getSystemPolicySnapshot,
+	policyRequest,
 	restoreSystemPolicySnapshot,
 } from '../support/policy-api.ts'
-import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 import {
 	openEveryoneRuleFromRowAction,
 	openPolicyWorkbenchSystemRuleEditor,

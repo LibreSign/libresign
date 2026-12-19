@@ -3,18 +3,19 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, beforeAll, beforeEach, vi, afterEach } from 'vitest'
+import type * as authModule from '@nextcloud/auth'
+import type * as initialStateModule from '@nextcloud/initial-state'
+import type * as routerModuleTypes from '@nextcloud/router'
 import type { MockedFunction } from 'vitest'
 import type {
 	RouteLocationNormalized,
-	RouteRecordNormalized,
 	Router,
+	RouteRecordNormalized,
 } from 'vue-router'
-import type * as initialStateModule from '@nextcloud/initial-state'
-import type * as routerModuleTypes from '@nextcloud/router'
-import type * as authModule from '@nextcloud/auth'
 import type * as isExternalModuleTypes from '../../helpers/isExternal.js'
 import type * as selectActionModuleTypes from '../../helpers/SelectAction.js'
+
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Mock @nextcloud packages that router components may import
 vi.mock('@nextcloud/axios', () => ({

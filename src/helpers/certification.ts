@@ -4,7 +4,6 @@
  */
 
 import { Option } from '@marionebl/option'
-
 import { t } from '@nextcloud/l10n'
 
 interface CertificationOption {

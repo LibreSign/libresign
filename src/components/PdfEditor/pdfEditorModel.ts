@@ -4,7 +4,6 @@
  */
 
 import type { PDFElementObject } from '@libresign/pdf-elements'
-
 import type { SignerDetailRecord, SignerSummaryRecord, VisibleElementRecord } from '../../types/index.ts'
 
 export type PdfObjectLocation = {

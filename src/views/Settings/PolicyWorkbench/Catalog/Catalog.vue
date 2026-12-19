@@ -230,39 +230,38 @@
 </template>
 
 <script setup lang="ts">
+import type { GeoIpConfig } from '../../../../helpers/geoipConfig.ts'
+import type { RealPolicySettingCategory } from '../settings/realTypes.ts'
+import type { CreateRuleScope } from './composables/useCatalogRuleCreation.ts'
+
 import {
 	mdiArrowUp,
 	mdiFilterVariant,
 	mdiPlus,
 } from '@mdi/js'
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useId, watch, watchPostEffect } from 'vue'
 import { t } from '@nextcloud/l10n'
-
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useId, watch, watchPostEffect } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
-
-import type { GeoIpConfig } from '../../../../helpers/geoipConfig.ts'
-import { usePoliciesStore } from '../../../../store/policies.ts'
-import { useUserConfigStore } from '../../../../store/userconfig.js'
+import PolicyRuleEditorPanel from '../PolicyRuleEditorPanel.vue'
 import CatalogCategoryNavigation from './components/CatalogCategoryNavigation.vue'
 import CatalogCategorySection from './components/CatalogCategorySection.vue'
 import CatalogCreateScopeSelector from './components/CatalogCreateScopeSelector.vue'
 import CatalogCrudRulesTable from './components/CatalogCrudRulesTable.vue'
-import { useCatalogRuleCreation } from './composables/useCatalogRuleCreation.ts'
 import CatalogSettingDialogFrame from './components/CatalogSettingDialogFrame.vue'
 import CatalogToolbar from './components/CatalogToolbar.vue'
-import PolicyRuleEditorPanel from '../PolicyRuleEditorPanel.vue'
+import { usePoliciesStore } from '../../../../store/policies.ts'
+import { useUserConfigStore } from '../../../../store/userconfig.js'
 import { createRealPolicyWorkbenchState } from '../useRealPolicyWorkbench.ts'
 import { useCatalogCrudTable } from './composables/useCatalogCrudTable.ts'
-import { useCatalogPresentation } from './composables/useCatalogPresentation.ts'
-import { useCatalogState } from './composables/useCatalogState.ts'
 import { useCatalogInteractions } from './composables/useCatalogInteractions.ts'
+import { useCatalogPresentation } from './composables/useCatalogPresentation.ts'
+import { useCatalogRuleCreation } from './composables/useCatalogRuleCreation.ts'
+import { useCatalogState } from './composables/useCatalogState.ts'
 import { useNavigation } from './composables/useNavigation.ts'
-import type { RealPolicySettingCategory } from '../settings/realTypes.ts'
-import type { CreateRuleScope } from './composables/useCatalogRuleCreation.ts'
 
 type PolicyWorkbenchSaveStatus = 'idle' | 'saving' | 'saved'
 type PendingDiscardActionKey = 'back-create-rule' | 'cancel-create-rule' | 'cancel-editor' | 'close-setting'

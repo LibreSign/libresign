@@ -4,7 +4,6 @@
  */
 
 import { t } from '@nextcloud/l10n'
-
 import { SIGN_REQUEST_STATUS } from '../constants.js'
 
 export function getSignRequestStatusText(status: number | null | undefined): string {

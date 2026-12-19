@@ -3,11 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { interpolateL10n } from '../../testHelpers/l10n.js'
 import { flushPromises, mount } from '@vue/test-utils'
-
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import FilesListTableHeaderActions from '../../../views/FilesList/FilesListTableHeaderActions.vue'
+import { interpolateL10n } from '../../testHelpers/l10n.js'
 
 const showErrorMock = vi.fn()
 const showSuccessMock = vi.fn()

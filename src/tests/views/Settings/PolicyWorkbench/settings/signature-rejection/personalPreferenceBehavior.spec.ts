@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { createL10nMock } from '../../../../../testHelpers/l10n.js'
 import type { EffectivePolicyState } from '../../../../../../types/index.ts'
-import { signatureRejectionPersonalPreferenceBehavior as behavior } from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-rejection/personalPreferenceBehavior.ts'
 import type { RealPolicyPersonalPreferenceContext } from '../../../../../../views/Settings/PolicyWorkbench/settings/realTypes.ts'
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { signatureRejectionPersonalPreferenceBehavior as behavior } from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-rejection/personalPreferenceBehavior.ts'
+import { createL10nMock } from '../../../../../testHelpers/l10n.js'
 
 const saveUserPreferenceCompound = vi.hoisted(() => vi.fn())
 const fetchEffectivePolicies = vi.hoisted(() => vi.fn())

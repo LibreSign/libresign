@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { emit } from '@nextcloud/event-bus'
-import { describe, expect, it, beforeEach, vi, afterEach } from 'vitest'
-import type * as openInLibreSignActionModule from '../../actions/openInLibreSignAction.js'
 import type * as dialogModuleTypes from '@nextcloud/vue/functions/dialog'
+import type * as openInLibreSignActionModule from '../../actions/openInLibreSignAction.js'
+
+import { emit } from '@nextcloud/event-bus'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@nextcloud/event-bus', () => ({ emit: vi.fn() }))
 

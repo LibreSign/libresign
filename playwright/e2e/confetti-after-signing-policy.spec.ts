@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
+import { expect, test } from '@playwright/test'
 import { login } from '../support/nc-login.ts'
 import { configureOpenSsl, deleteAppConfig, resetUserSigningCertificate, setAppConfig, setCertificateEngine, setSystemPolicy } from '../support/nc-provisioning.ts'
 import { clickAddSigner, selectAccountSigner } from '../support/request-signature.ts'

@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
 
+import { expect } from '@playwright/test'
 import { getSmallValidPdfBuffer } from './pdf-fixtures.ts'
 
 type RegisteredEntry = {

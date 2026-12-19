@@ -3,9 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-
+import { describe, expect, it, vi } from 'vitest'
 import Signatures from '../../../../views/Account/partials/Signatures.vue'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())

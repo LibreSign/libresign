@@ -4,7 +4,6 @@
  */
 
 import { defineConfig, devices } from '@playwright/test'
-
 import baseConfig from '../playwright.config'
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'https://localhost'

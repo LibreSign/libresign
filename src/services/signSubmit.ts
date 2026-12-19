@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { CollectedGeolocation } from '../helpers/signerGeolocation.ts'
 import type {
 	FileUuidReferenceRecord,
 	SignActionResponseRecord,
@@ -11,7 +12,6 @@ import type {
 	UserElementRecord,
 	VisibleElementRecord,
 } from '../types/index.ts'
-import type { CollectedGeolocation } from '../helpers/signerGeolocation.ts'
 
 export type SignResultData = Omit<Partial<SignActionResponseRecord>, 'file' | 'job'> & {
 	signatureSaveStatus?: 'saved' | 'failed'

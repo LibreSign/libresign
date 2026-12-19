@@ -3,10 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import { loadState } from '@nextcloud/initial-state'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-
-import { loadState } from '@nextcloud/initial-state'
 
 export const useIdentificationDocumentStore = defineStore('identificationDocument', () => {
 	const modal = ref(false)

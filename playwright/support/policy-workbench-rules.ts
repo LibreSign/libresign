@@ -4,6 +4,7 @@
  */
 
 import type { Locator, Page } from '@playwright/test'
+
 import { expect } from '@playwright/test'
 
 const defaultRemoveExceptionButtonName = /Remove exception|Remove rule/i

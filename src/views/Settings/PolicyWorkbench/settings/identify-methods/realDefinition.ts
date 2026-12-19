@@ -3,14 +3,13 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { loadState } from '@nextcloud/initial-state'
-import { n, t } from '@nextcloud/l10n'
-
-import IdentifyMethodsRuleEditor from './IdentifyMethodsRuleEditor.vue'
-
-import { normalizeIdentifyMethodsPolicy, serializeIdentifyMethodsPolicy } from './model.ts'
 import type { EffectivePoliciesResponse, EffectivePolicyValue, IdentifyMethodsEffectivePolicyValue } from '../../../../../types/index.ts'
 import type { RealPolicySettingDefinition } from '../realTypes.ts'
+
+import { loadState } from '@nextcloud/initial-state'
+import { n, t } from '@nextcloud/l10n'
+import IdentifyMethodsRuleEditor from './IdentifyMethodsRuleEditor.vue'
+import { normalizeIdentifyMethodsPolicy, serializeIdentifyMethodsPolicy } from './model.ts'
 
 /**
  * Runtime guard for the backend identify_methods effective policy payload.

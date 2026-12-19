@@ -4,7 +4,6 @@
  */
 
 import { describe, expect, it } from 'vitest'
-
 import {
 	DEFAULT_EXPIRY_IN_DAYS,
 	DEFAULT_MAXIMUM_VALIDITY,

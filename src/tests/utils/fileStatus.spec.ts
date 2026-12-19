@@ -7,10 +7,10 @@ import { describe, expect, it } from 'vitest'
 import { FILE_STATUS } from '../../constants.js'
 import {
 	buildStatusMap,
-	getStatusLabel,
-	getStatusSvgInline,
 	getStatusConfig,
 	getStatusIcon,
+	getStatusLabel,
+	getStatusSvgInline,
 } from '../../utils/fileStatus.js'
 
 describe('fileStatus utils', () => {

@@ -5,6 +5,7 @@
 
 import type { CompoundPolicyWriteValues, EffectivePolicyValue } from '../../../types/index.ts'
 import type { RealPolicyCompoundBehavior } from './settings/realTypes.ts'
+
 import {
 	normalizeSignatureStampDraftValue,
 	resolveCollectMetadataValue,

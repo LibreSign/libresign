@@ -7,9 +7,9 @@
  */
 
 import { execFileSync } from 'node:child_process'
-import process from 'node:process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 const translationCall = /(?<![\w$])(?:t|n)\s*\(\s*(['"])libresign\1\s*,/g

@@ -3,9 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-
+import { describe, expect, it, vi } from 'vitest'
 import SignerGeolocationEvidence from '../../../components/validation/SignerGeolocationEvidence.vue'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())

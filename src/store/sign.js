@@ -3,19 +3,17 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
-
-import { generateOcsUrl } from '@nextcloud/router'
 import axios from '@nextcloud/axios'
 import { loadState } from '@nextcloud/initial-state'
-
-import { useFilesStore } from './files.js'
-import { useSidebarStore } from './sidebar.js'
-import { useSignMethodsStore } from './signMethods.js'
-import { useIdentificationDocumentStore } from './identificationDocument.js'
+import { generateOcsUrl } from '@nextcloud/router'
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
 import { FILE_STATUS } from '../constants.js'
 import { isIdDocApprovalContext } from '../utils/signRequestUuid.ts'
+import { useFilesStore } from './files.js'
+import { useIdentificationDocumentStore } from './identificationDocument.js'
+import { useSidebarStore } from './sidebar.js'
+import { useSignMethodsStore } from './signMethods.js'
 
 /** @typedef {import('../types/index').SignatureMethodsRecord} SignatureMethodsRecord */
 
