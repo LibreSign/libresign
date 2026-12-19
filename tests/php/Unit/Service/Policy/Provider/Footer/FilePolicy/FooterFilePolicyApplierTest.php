@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\Policy\Provider\Footer\FilePolicy;
 
 use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\FileService;
@@ -18,16 +19,18 @@ use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\Footer\FilePolicy\FooterFilePolicyApplier;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicyValue;
+use OCA\Libresign\Tests\Unit\Service\Policy\FrozenEnvelopeFixture;
 use OCP\IL10N;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
 final class FooterFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
-	private const FROZEN = ['policy_snapshot_frozen_at' => '2026-01-01T00:00:00+00:00'];
+	use FrozenEnvelopeFixture;
 
 	private PolicyService&MockObject $policyService;
 	private FileService&MockObject $fileService;
 	private IL10N&MockObject $l10n;
+	private FileMapper&MockObject $fileMapper;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -36,6 +39,7 @@ final class FooterFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->fileService = $this->createMock(FileService::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')->willReturnArgument(0);
+		$this->fileMapper = $this->createMock(FileMapper::class);
 	}
 
 	private function getApplier(): FooterFilePolicyApplier {
@@ -43,6 +47,7 @@ final class FooterFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCa
 			$this->policyService,
 			$this->fileService,
 			$this->l10n,
+			$this->fileMapper,
 		);
 	}
 
@@ -133,11 +138,11 @@ final class FooterFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 	/** @return iterable<string, array{0: int, 1: array<string, mixed>, 2: array<string, mixed>}> */
 	public static function provideFrozenUpdates(): iterable {
-		yield 'nothing submitted' => [FileStatus::ABLE_TO_SIGN->value, self::FROZEN, []];
-		yield 'stored footer sent again' => [FileStatus::ABLE_TO_SIGN->value, self::FROZEN, [FooterPolicy::KEY => self::storedFooter()]];
-		yield 'stored footer sent again in another shape' => [FileStatus::ABLE_TO_SIGN->value, self::FROZEN, [FooterPolicy::KEY => ['customizeFooterTemplate' => true, 'footerTemplate' => '<p>Stored</p>']]];
-		yield 'null submitted' => [FileStatus::ABLE_TO_SIGN->value, self::FROZEN, [FooterPolicy::KEY => null]];
-		yield 'returned to draft' => [FileStatus::DRAFT->value, self::FROZEN, []];
+		yield 'nothing submitted' => [FileStatus::ABLE_TO_SIGN->value, self::frozenMarker(), []];
+		yield 'stored footer sent again' => [FileStatus::ABLE_TO_SIGN->value, self::frozenMarker(), [FooterPolicy::KEY => self::storedFooter()]];
+		yield 'stored footer sent again in another shape' => [FileStatus::ABLE_TO_SIGN->value, self::frozenMarker(), [FooterPolicy::KEY => ['customizeFooterTemplate' => true, 'footerTemplate' => '<p>Stored</p>']]];
+		yield 'null submitted' => [FileStatus::ABLE_TO_SIGN->value, self::frozenMarker(), [FooterPolicy::KEY => null]];
+		yield 'returned to draft' => [FileStatus::DRAFT->value, self::frozenMarker(), []];
 		yield 'sent before the freeze was recorded' => [FileStatus::ABLE_TO_SIGN->value, [], []];
 	}
 
@@ -158,8 +163,8 @@ final class FooterFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCa
 	/** @return iterable<string, array{0: int, 1: array<string, mixed>, 2: string}> */
 	public static function provideFrozenChangeAttempts(): iterable {
 		$anotherFooter = FooterPolicyValue::encode(['enabled' => false]);
-		yield 'another footer' => [FileStatus::ABLE_TO_SIGN->value, self::FROZEN, $anotherFooter];
-		yield 'after returning to draft' => [FileStatus::DRAFT->value, self::FROZEN, $anotherFooter];
+		yield 'another footer' => [FileStatus::ABLE_TO_SIGN->value, self::frozenMarker(), $anotherFooter];
+		yield 'after returning to draft' => [FileStatus::DRAFT->value, self::frozenMarker(), $anotherFooter];
 		yield 'sent before the footer was stored' => [FileStatus::ABLE_TO_SIGN->value, ['policy_snapshot' => []], self::storedFooter()];
 	}
 
@@ -177,6 +182,37 @@ final class FooterFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->getApplier()->sync($file, ['policyOverrides' => [FooterPolicy::KEY => $submittedFooter]]);
 
 		$this->assertSame($submittedFooter, $file->getMetadata()['policy_snapshot'][FooterPolicy::KEY]['effectiveValue']);
+	}
+
+	public function testADocumentAddedToAFrozenEnvelopeKeepsTheFooterOfTheEnvelope(): void {
+		$file = new File();
+		$this->addToEnvelope($this->fileMapper, $file, [
+			FooterPolicy::KEY => ['effectiveValue' => self::storedFooter(), 'sourceScope' => 'request'],
+		]);
+
+		$this->policyService->expects($this->never())->method('resolveForUser');
+
+		$this->getApplier()->apply($file, []);
+
+		$this->assertSame([
+			'policy_snapshot' => [
+				FooterPolicy::KEY => ['effectiveValue' => self::storedFooter(), 'sourceScope' => 'request'],
+			],
+		], $file->getMetadata());
+	}
+
+	public function testADocumentAddedToAFrozenEnvelopeRefusesAnotherFooter(): void {
+		$file = new File();
+		$this->addToEnvelope($this->fileMapper, $file, [
+			FooterPolicy::KEY => ['effectiveValue' => self::storedFooter(), 'sourceScope' => 'request'],
+		]);
+
+		$this->policyService->expects($this->never())->method('resolveForUser');
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionCode(422);
+		$this->expectExceptionMessage('The footer cannot be changed after the signing flow has started.');
+
+		$this->getApplier()->apply($file, ['policyOverrides' => [FooterPolicy::KEY => FooterPolicyValue::encode(['enabled' => false])]]);
 	}
 
 	private static function storedFooter(): string {
