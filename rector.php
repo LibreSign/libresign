@@ -22,6 +22,8 @@ return RectorConfig::configure()
 	->withPhpSets(php83: true)
 	->withRules([
 		\Rector\CodeQuality\Rector\FunctionLike\SimplifyUselessVariableRector::class,
+		\Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPrivateMethodRector::class,
+		\Rector\DeadCode\Rector\Property\RemoveUnusedPrivatePropertyRector::class,
 	])
 	->withSets([
 		NextcloudSets::NEXTCLOUD_30,
@@ -30,5 +32,11 @@ return RectorConfig::configure()
 	->withSkip([
 		ReadOnlyPropertyRector::class,
 		__DIR__ . '/lib/Vendor',
+		// used by tests via reflection
+		\Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPrivateMethodRector::class => [
+			__DIR__ . '/lib/Handler/CertificateEngine/CfsslHandler.php',
+			__DIR__ . '/lib/Service/SignatureBackgroundService.php',
+			__DIR__ . '/lib/Service/SignRequest/ProgressService.php',
+		],
 	]);
 ;
