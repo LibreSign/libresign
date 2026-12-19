@@ -775,7 +775,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$groupManager = $this->createMock(IGroupManager::class);
 		$groupManager->method('getUserGroupIds')
-			->willReturnCallback(function ($user) use ($currentUser, $contactUser1, $contactUser2, $contactUser3): array {
+			->willReturnCallback(function ($user): array {
 				$uid = $user instanceof IUser ? $user->getUID() : (string)$user;
 				if ($uid === 'current') {
 					return ['sales'];
