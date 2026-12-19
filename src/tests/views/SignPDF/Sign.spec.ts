@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -1778,7 +1778,11 @@ describe('Sign.vue - signWithTokenCode', () => {
 		it('sends the save choice only after the signer explicitly opts in', async () => {
 			const { wrapper, signStore, signatureElementsStore } = await mountWithEmailSigner({ confirmMethod: 'emailToken' })
 			signatureElementsStore.signs.signature = {
-				type: 'signature', id: 1, starred: false, createdAt: '2026-10-31', file: { nodeId: 10, url: '/signature.png' },
+				type: 'signature',
+id: 1,
+starred: false,
+createdAt: '2026-10-31',
+file: { nodeId: 10, url: '/signature.png' },
 			}
 			const submit = vi.spyOn(signStore, 'submitSignature').mockResolvedValue({ status: 'signed', data: {} })
 			await flushPromises()
