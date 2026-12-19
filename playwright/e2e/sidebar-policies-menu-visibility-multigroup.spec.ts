@@ -20,7 +20,7 @@
  * 4. Regular user without group management → Policies menu NOT visible
  */
 
-import { expect, test as base } from '@playwright/test'
+import { test as base, expect } from '@playwright/test'
 import type { APIRequestContext } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 

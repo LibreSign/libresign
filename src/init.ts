@@ -5,7 +5,7 @@
 
 import axios from '@nextcloud/axios'
 import { emit } from '@nextcloud/event-bus'
-import { addNewFileMenuEntry, Permission, getSidebar, getSidebarTabs } from '@nextcloud/files'
+import { addNewFileMenuEntry, getSidebar, getSidebarTabs, Permission } from '@nextcloud/files'
 import type { IFolder } from '@nextcloud/files'
 import { getClient, getDefaultPropfind, getRootPath, registerDavProperty, resultToNode } from '@nextcloud/files/dav'
 import { loadState } from '@nextcloud/initial-state'

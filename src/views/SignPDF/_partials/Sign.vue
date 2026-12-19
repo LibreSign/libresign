@@ -364,13 +364,13 @@ import {
 import type { CollectedGeolocation, GeolocationCollectionFailureReason } from '../../../helpers/signerGeolocation.ts'
 import {
 	getCurrentUserSignRequestIds,
-	hasVisibleElementsForCurrentUser,
 	getVisibleElementsFromDocument,
+	hasVisibleElementsForCurrentUser,
 } from '../../../services/visibleElementsService.ts'
 import type {
+	SignatureMethodConfig,
 	SignResult,
 	SignSubmissionAttempt,
-	SignatureMethodConfig,
 	SubmitSignaturePayload,
 } from '../../../services/signSubmit.ts'
 

@@ -10,8 +10,8 @@ import { bootstrapLibreSignAdmin, ensureCatalogSettingCardVisible } from '../sup
 import {
 	createAuthenticatedRequestContext,
 	getEffectivePolicy,
-	policyRequest,
 	getSystemPolicySnapshot,
+	policyRequest,
 	restoreSystemPolicySnapshot,
 } from '../support/policy-api.ts'
 import type { SystemPolicySnapshot } from '../support/policy-api.ts'

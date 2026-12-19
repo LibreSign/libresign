@@ -8,7 +8,7 @@ import { createApp } from 'vue'
 import type { App as VueApp } from 'vue'
 
 import { loadState } from '@nextcloud/initial-state'
-import { t, n } from '@nextcloud/l10n'
+import { n, t } from '@nextcloud/l10n'
 import { FileType, registerSidebarTab } from '@nextcloud/files'
 
 import LibreSignLogoDarkSvg from '../img/app-dark.svg?raw'

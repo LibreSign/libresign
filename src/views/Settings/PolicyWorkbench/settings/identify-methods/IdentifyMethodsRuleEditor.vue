@@ -103,8 +103,8 @@ import type { EffectivePoliciesResponse, EffectivePolicyValue } from '../../../.
 import {
 	getEnabledIdentifyMethodNames,
 	mergeIdentifyMethodsEntriesWithCatalog,
-	normalizeIdentifyMethodsPolicyConfig,
 	normalizeIdentifyMethodsPolicy,
+	normalizeIdentifyMethodsPolicyConfig,
 	serializeIdentifyMethodsPolicy,
 } from './model.ts'
 import type { IdentifyMethodPolicyEntry, IdentifyMethodSignatureMethod } from './model.ts'

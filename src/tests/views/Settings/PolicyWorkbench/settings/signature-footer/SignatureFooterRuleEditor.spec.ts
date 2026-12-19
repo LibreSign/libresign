@@ -4,7 +4,7 @@
  */
 
 import { defineComponent, nextTick } from 'vue'
-import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 
 const axiosPostMock = vi.fn()

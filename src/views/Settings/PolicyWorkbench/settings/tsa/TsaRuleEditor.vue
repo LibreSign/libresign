@@ -58,7 +58,7 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
 import type { EffectivePolicyValue } from '../../../../../types/index.ts'
-import { DEFAULT_TSA_HASH_ALGORITHM, DEFAULT_TSA_SETTINGS, TSA_HASH_ALGORITHMS, normalizeTsaSettings, serializeTsaSettings } from './model.ts'
+import { DEFAULT_TSA_HASH_ALGORITHM, DEFAULT_TSA_SETTINGS, normalizeTsaSettings, serializeTsaSettings, TSA_HASH_ALGORITHMS } from './model.ts'
 import type { TsaHashAlgorithm, TsaSettingsConfig } from './model.ts'
 
 defineOptions({

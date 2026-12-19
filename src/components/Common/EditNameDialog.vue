@@ -32,7 +32,7 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
-import { ENVELOPE_NAME_MIN_LENGTH, ENVELOPE_NAME_MAX_LENGTH } from '../../constants.js'
+import { ENVELOPE_NAME_MAX_LENGTH, ENVELOPE_NAME_MIN_LENGTH } from '../../constants.js'
 
 defineOptions({
 	name: 'EditNameDialog',

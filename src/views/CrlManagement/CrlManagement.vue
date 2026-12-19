@@ -322,8 +322,8 @@ import { t } from '@nextcloud/l10n'
 import { computed, onMounted, reactive, ref } from 'vue'
 import {
 	mdiAccount,
-	mdiCheckCircle,
 	mdiCancel,
+	mdiCheckCircle,
 	mdiClockAlert,
 	mdiClose,
 	mdiFilter,

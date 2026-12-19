@@ -26,11 +26,11 @@ import {
 	buildSignatureStampDraftValue,
 	clearCompoundPolicyTarget,
 	clearCompoundUserPreferences,
+	COLLECT_METADATA_POLICY_KEY,
 	hydrateCompoundPolicyRules,
 	isSignatureStampPolicyKey,
 	REQUEST_SIGN_GROUPS_POLICY_KEY,
 	saveCompoundPolicyValue,
-	COLLECT_METADATA_POLICY_KEY,
 } from './policyWorkbenchCompoundPolicies.ts'
 import type {
 	CompoundPolicyMemberRecords,

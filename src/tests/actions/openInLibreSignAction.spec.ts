@@ -4,7 +4,7 @@
  */
 
 import { emit } from '@nextcloud/event-bus'
-import { describe, expect, it, beforeEach, vi, afterEach } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as openInLibreSignActionModule from '../../actions/openInLibreSignAction.js'
 import type * as dialogModuleTypes from '@nextcloud/vue/functions/dialog'
 

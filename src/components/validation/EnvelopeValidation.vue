@@ -231,7 +231,7 @@ import {
 	getStoredIpGeolocation,
 } from '../../helpers/signerStoredGeolocation.ts'
 import DocumentValidationDetails from './DocumentValidationDetails.vue'
-import { isObserverParticipant, filterParticipantsByRole, PARTICIPANT_ROLE } from '../../utils/participantRole.ts'
+import { filterParticipantsByRole, isObserverParticipant, PARTICIPANT_ROLE } from '../../utils/participantRole.ts'
 import type {
 	LoadedValidationEnvelopeDocument,
 	SignerDetailRecord,

@@ -96,7 +96,6 @@ export default [
 
 			// Import sorting — large churn; needs dedicated PR
 			'perfectionist/sort-imports': 'off', // ~1216 hits
-			'perfectionist/sort-named-imports': 'off', // ~198 hits
 
 			// Documentation debt
 			'jsdoc/require-jsdoc': 'off', // ~1144 hits; needs real docs not stubs

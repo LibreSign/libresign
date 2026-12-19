@@ -4,10 +4,10 @@
  */
 
 import type {
-  SignFileSignByFileIdRequest,
-  SignFileSignBySignerUuidRequest,
   SignatureElementsCreateSignatureElementRequest,
   SignatureElementsPatchSignatureElementRequest,
+  SignFileSignByFileIdRequest,
+  SignFileSignBySignerUuidRequest,
 } from '../../build/sdk-generation/typescript/api.js'
 
 const sign: SignFileSignByFileIdRequest = {

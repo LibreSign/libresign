@@ -6,7 +6,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import type { TranslationFunction, PluralTranslationFunction } from '../../test-types.ts'
+import type { PluralTranslationFunction, TranslationFunction } from '../../test-types.ts'
 import type { LoadedValidationFileDocument } from '../../../types/index.ts'
 import type * as documentValidationDetailsModule from '../../../components/validation/DocumentValidationDetails.vue'
 import type * as fileStatusModule from '../../../utils/fileStatus.js'

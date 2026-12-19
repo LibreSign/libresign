@@ -8,7 +8,7 @@ import type { Router, RouteRecordRaw } from 'vue-router'
 
 import { getCurrentUser } from '@nextcloud/auth'
 import { loadState } from '@nextcloud/initial-state'
-import { getRootUrl, generateUrl } from '@nextcloud/router'
+import { generateUrl, getRootUrl } from '@nextcloud/router'
 
 import { initialActionCode } from '../helpers/ActionMapping.ts'
 import { isExternal } from '../helpers/isExternal.ts'

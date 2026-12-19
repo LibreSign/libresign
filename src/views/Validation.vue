@@ -120,8 +120,8 @@ import {
 	mdiAlertCircleOutline,
 	mdiArrowLeft,
 	mdiCancel,
-	mdiCheckCircle,
 	mdiCheckboxMarkedCircle,
+	mdiCheckCircle,
 	mdiHelpCircle,
 	mdiKey,
 	mdiUpload,
@@ -133,7 +133,7 @@ import { formatFileSize } from '@nextcloud/files'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import Moment from '@nextcloud/moment'
-import { generateUrl, generateOcsUrl } from '@nextcloud/router'
+import { generateOcsUrl, generateUrl } from '@nextcloud/router'
 import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from 'vue'
 
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
