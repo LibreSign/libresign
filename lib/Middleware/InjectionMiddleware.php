@@ -68,7 +68,7 @@ class InjectionMiddleware extends Middleware {
 		private FileMapper $fileMapper,
 		private IInitialState $initialState,
 		private FileAccessService $fileAccessService,
-		private SignFileService $signFileService,
+		SignFileService $signFileService,
 		private UuidResolverService $uuidResolverService,
 		private PolicyService $policyService,
 		private IL10N $l10n,
@@ -76,7 +76,6 @@ class InjectionMiddleware extends Middleware {
 		private LoggerInterface $logger,
 		protected ?string $userId,
 	) {
-		$this->request = $request;
 	}
 
 	/**
@@ -410,7 +409,6 @@ class InjectionMiddleware extends Middleware {
 		}
 		$attribute = current($attribute);
 		if (!$this->certificateEngineFactory->getEngine()->isSetupOk()) {
-			/** @var RequireSetupOk $requirement */
 			$requireSetupOk = $attribute->newInstance();
 			throw new LibresignException(json_encode([
 				'action' => JSActions::ACTION_INCOMPLETE_SETUP,
