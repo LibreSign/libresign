@@ -14,6 +14,7 @@ use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCP\IUser;
 use OCP\Server;
+use Sabre\DAV\UUIDUtil;
 
 /**
  * @group DB
@@ -35,6 +36,7 @@ final class SignRequestMapperTest extends \OCA\Libresign\Tests\Integration\TestC
 		$this->userId = 'search-pagination-' . uniqid();
 		$this->user = $this->createMock(IUser::class);
 		$this->user->method('getUID')->willReturn($this->userId);
+		$this->user->method('getEMailAddress')->willReturn($this->userId . '@example.com');
 	}
 
 	public function tearDown(): void {
@@ -105,6 +107,146 @@ final class SignRequestMapperTest extends \OCA\Libresign\Tests\Integration\TestC
 	}
 
 	/**
+	 * Files created at the same instant keep a stable order in the document
+	 * list, in both directions.
+	 */
+	public function testListOrderingByCreationTimeIsDeterministicWhenTimesAreEqual(): void {
+		$older = new \DateTime('2026-01-01 10:00:00', new \DateTimeZone('UTC'));
+		$newer = new \DateTime('2026-01-02 10:00:00', new \DateTimeZone('UTC'));
+
+		$olderIds = [];
+		for ($i = 1; $i <= 3; $i++) {
+			$olderIds[] = $this->insertFile('list-older-' . $i, $older)->getId();
+		}
+		$newerIds = [];
+		for ($i = 1; $i <= 3; $i++) {
+			$newerIds[] = $this->insertFile('list-newer-' . $i, $newer)->getId();
+		}
+
+		$ascendingOlder = $olderIds;
+		sort($ascendingOlder);
+		$ascendingNewer = $newerIds;
+		sort($ascendingNewer);
+
+		$this->assertSame(
+			array_merge($ascendingOlder, $ascendingNewer),
+			$this->listIds('created_at', 'asc')
+		);
+		$this->assertSame(
+			array_merge(array_reverse($ascendingNewer), array_reverse($ascendingOlder)),
+			$this->listIds('created_at', 'desc')
+		);
+	}
+
+	/**
+	 * Files with the same name keep a stable order in the document list.
+	 */
+	public function testListOrderingByNameIsDeterministicWhenNamesAreEqual(): void {
+		$now = new \DateTime('2026-01-01 10:00:00', new \DateTimeZone('UTC'));
+
+		$betaIds = [];
+		$alphaIds = [];
+		$betaIds[] = $this->insertFile('list-beta-1', $now, 'beta.pdf')->getId();
+		$alphaIds[] = $this->insertFile('list-alpha-1', $now, 'alpha.pdf')->getId();
+		$betaIds[] = $this->insertFile('list-beta-2', $now, 'beta.pdf')->getId();
+		$alphaIds[] = $this->insertFile('list-alpha-2', $now, 'alpha.pdf')->getId();
+		$alphaIds[] = $this->insertFile('list-alpha-3', $now, 'alpha.pdf')->getId();
+
+		sort($betaIds);
+		sort($alphaIds);
+
+		$this->assertSame(
+			array_merge($alphaIds, $betaIds),
+			$this->listIds('name', 'asc')
+		);
+		$this->assertSame(
+			array_merge(array_reverse($betaIds), array_reverse($alphaIds)),
+			$this->listIds('name', 'desc')
+		);
+	}
+
+	/**
+	 * Files with the same status keep a stable order in the document list.
+	 */
+	public function testListOrderingByStatusIsDeterministicWhenStatusesAreEqual(): void {
+		$now = new \DateTime('2026-01-01 10:00:00', new \DateTimeZone('UTC'));
+
+		$ableToSignIds = [];
+		$partiallySignedIds = [];
+		$partiallySignedIds[] = $this->insertFile('list-partial-1', $now, null, FileStatus::PARTIAL_SIGNED->value)->getId();
+		$ableToSignIds[] = $this->insertFile('list-able-1', $now, null, FileStatus::ABLE_TO_SIGN->value)->getId();
+		$ableToSignIds[] = $this->insertFile('list-able-2', $now, null, FileStatus::ABLE_TO_SIGN->value)->getId();
+		$partiallySignedIds[] = $this->insertFile('list-partial-2', $now, null, FileStatus::PARTIAL_SIGNED->value)->getId();
+		$ableToSignIds[] = $this->insertFile('list-able-3', $now, null, FileStatus::ABLE_TO_SIGN->value)->getId();
+
+		sort($ableToSignIds);
+		sort($partiallySignedIds);
+
+		$this->assertSame(
+			array_merge($ableToSignIds, $partiallySignedIds),
+			$this->listIds('status', 'asc')
+		);
+		$this->assertSame(
+			array_merge(array_reverse($partiallySignedIds), array_reverse($ableToSignIds)),
+			$this->listIds('status', 'desc')
+		);
+	}
+
+	/**
+	 * Files with the same signer count keep a stable order in the document list.
+	 */
+	public function testListOrderingBySignersIsDeterministicWhenCountsAreEqual(): void {
+		$now = new \DateTime('2026-01-01 10:00:00', new \DateTimeZone('UTC'));
+
+		$ids = [];
+		for ($i = 1; $i <= 4; $i++) {
+			$ids[] = $this->insertFile('list-signers-' . $i, $now)->getId();
+		}
+		sort($ids);
+
+		$this->assertSame($ids, $this->listIds('signers', 'asc'));
+		$this->assertSame(array_reverse($ids), $this->listIds('signers', 'desc'));
+	}
+
+	/**
+	 * Reading consecutive list pages must return every file exactly once,
+	 * even when equal sort values straddle a page boundary.
+	 */
+	public function testListConsecutivePagesDoNotDuplicateNorSkipFiles(): void {
+		$expectedIds = $this->insertFilesWithTwoCreationTimes();
+		$length = 3;
+		$pageCount = (int)ceil(count($expectedIds) / $length);
+
+		$collected = [];
+		for ($page = 1; $page <= $pageCount; $page++) {
+			$pageIds = $this->listIds('created_at', 'desc', $page, $length);
+			$this->assertLessThanOrEqual($length, count($pageIds));
+			$collected = array_merge($collected, $pageIds);
+		}
+
+		$this->assertSame($expectedIds, $collected);
+		$this->assertSame($collected, array_values(array_unique($collected)));
+	}
+
+	/**
+	 * @return list<int>
+	 */
+	private function listIds(string $sortBy, string $direction, ?int $page = 1, ?int $length = 100): array {
+		$result = $this->signRequestMapper->getFilesAssociatedFilesWithMe(
+			$this->user,
+			[],
+			$page,
+			$length,
+			[
+				'sortBy' => $sortBy,
+				'sortDirection' => $direction,
+			]
+		);
+
+		return $this->ids($result['data']);
+	}
+
+	/**
 	 * Inserts 3 recent files and 4 older ones. Inside each group all files
 	 * share the exact same creation time.
 	 *
@@ -128,14 +270,14 @@ final class SignRequestMapperTest extends \OCA\Libresign\Tests\Integration\TestC
 		return array_merge($newerIds, $olderIds);
 	}
 
-	private function insertFile(string $label, \DateTime $createdAt): File {
+	private function insertFile(string $label, \DateTime $createdAt, ?string $name = null, ?int $status = null): File {
 		$file = new File();
 		$file->setNodeId(random_int(100000, 999999999));
 		$file->setUserId($this->userId);
-		$file->setUuid(uniqid('', true) . '-' . $label);
+		$file->setUuid(UUIDUtil::getUUID());
 		$file->setCreatedAt(clone $createdAt);
-		$file->setName('search-pagination-' . $label . '.pdf');
-		$file->setStatus(FileStatus::DRAFT->value);
+		$file->setName($name ?? ('search-pagination-' . $label . '.pdf'));
+		$file->setStatus($status ?? FileStatus::DRAFT->value);
 
 		$inserted = $this->fileMapper->insert($file);
 		$this->insertedFiles[] = $inserted;
