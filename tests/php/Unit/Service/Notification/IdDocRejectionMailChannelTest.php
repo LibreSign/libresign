@@ -15,6 +15,7 @@ use OCA\Libresign\Service\Notification\IdDocRejectionPayload;
 use OCA\Libresign\Service\Notification\MailChannel;
 use OCA\Libresign\Service\Notification\MailPayload;
 use OCA\Libresign\Service\Notification\NotificationMessage;
+use OCA\Libresign\Service\SignedCopy\SignedCopyLinkService;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -48,7 +49,7 @@ final class IdDocRejectionMailChannelTest extends TestCase {
 		$mail = $this->createMock(MailService::class);
 		$mail->expects($this->once())->method('notifyIdentificationDocumentRejected')
 			->with($request, $email, $file, $reason, $accountSigner, $recipientUserId);
-		(new MailChannel($mail))->deliver(new NotificationMessage(
+		(new MailChannel($mail, $this->createMock(SignedCopyLinkService::class)))->deliver(new NotificationMessage(
 			'id-doc-rejected:31', 'id_doc_rejected', 'mail',
 			$file, $request, $email, new IdDocRejectionPayload($reason, $accountSigner, $recipientUserId),
 		));
@@ -66,7 +67,7 @@ final class IdDocRejectionMailChannelTest extends TestCase {
 		$mail->expects($this->never())->method('notifyIdentificationDocumentRejected');
 		$mail->expects($this->never())->method('notifyUnsignedUser');
 		$this->expectException(\InvalidArgumentException::class);
-		(new MailChannel($mail))->deliver(new NotificationMessage(
+		(new MailChannel($mail, $this->createMock(SignedCopyLinkService::class)))->deliver(new NotificationMessage(
 			'id-doc-rejected:31', 'id_doc_rejected', 'mail',
 			$this->file(), $this->request(), 'external@example.test', new MailPayload(firstNotification: true),
 		));

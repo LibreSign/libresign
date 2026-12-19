@@ -93,6 +93,7 @@ https://libresign.coop
 			<setting>OCA\Libresign\Activity\Settings\FileSigned</setting>
 			<setting>OCA\Libresign\Activity\Settings\SignRequestCanceled</setting>
 			<setting>OCA\Libresign\Activity\Settings\SignatureRejected</setting>
+			<setting>OCA\Libresign\Activity\Settings\SignedCopyAvailable</setting>
 		</settings>
 		<filters>
 			<filter>OCA\Libresign\Activity\Filter</filter>

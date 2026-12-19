@@ -12,6 +12,7 @@ use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Exception\LibresignException;
+use OCA\Libresign\Exception\MailTransportException;
 use OCA\Libresign\Service\IdDoc\IdDocRejectionEmailTemplateBuilder;
 use OCA\Libresign\Service\MailService;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
@@ -492,6 +493,82 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->expectException(LibresignException::class);
 		$this->expectExceptionMessage('Mail with code to sign document could not be sent');
 		$this->service->sendCodeToSign('recipient@example.com', 'Recipient', '123456');
+	}
+
+	public function testNotifySignedCopyLinksEachDocumentAndNeverAttaches(): void {
+		$emailTemplate = $this->createMock(IEMailTemplate::class);
+		$buttons = [];
+		$emailTemplate->method('addBodyButton')
+			->willReturnCallback(function (string $label, string $url) use (&$buttons): void {
+				$buttons[] = [$label, $url];
+			});
+		$this->mailer->method('createEMailTemplate')->willReturn($emailTemplate);
+		$this->mockRequesterAccount('requester@example.com');
+		$this->l10n->method('n')->willReturnArgument(1);
+		$message = $this->mockSystemMessage();
+		$message->expects($this->once())
+			->method('setTo')
+			->with(['signer@example.com' => 'Signer']);
+		$message->expects($this->once())
+			->method('setReplyTo')
+			->with(['requester@example.com' => 'Requester Name']);
+		$message->expects($this->never())->method('attach');
+		$this->mailer->expects($this->never())->method('createAttachment');
+		$this->mailer->expects($this->once())->method('send')->with($message)->willReturn([]);
+
+		$this->service->notifySignedCopy(
+			$this->mockCompletedRequest(),
+			'signer@example.com',
+			'Signer',
+			[
+				['name' => 'a.pdf', 'url' => 'https://example.com/p/signed-copy/token-a'],
+				['name' => 'b.pdf', 'url' => 'https://example.com/p/signed-copy/token-b'],
+			],
+			30,
+		);
+
+		$this->assertSame([
+			['Open "%s"', 'https://example.com/p/signed-copy/token-a'],
+			['Open "%s"', 'https://example.com/p/signed-copy/token-b'],
+		], $buttons);
+	}
+
+	public function testNotifySignedCopyDoesNotUseThePublicValidationUrl(): void {
+		$this->mockEmailTemplate();
+		$this->mockSystemMessage();
+		$this->urlGenerator->expects($this->never())->method('linkToRouteAbsolute');
+		$this->mailer->method('send')->willReturn([]);
+
+		$this->service->notifySignedCopy(
+			$this->mockCompletedRequest(),
+			'signer@example.com',
+			'',
+			[['name' => 'a.pdf', 'url' => 'https://example.com/p/signed-copy/token-a']],
+			30,
+		);
+	}
+
+	public function testNotifySignedCopyReportsRejectedRecipient(): void {
+		$this->mockEmailTemplate();
+		$this->mockSystemMessage();
+		$this->mailer->method('send')->willReturn(['signer@example.com']);
+
+		$this->expectException(MailTransportException::class);
+		$this->service->notifySignedCopy(
+			$this->mockCompletedRequest(),
+			'signer@example.com',
+			'',
+			[['name' => 'a.pdf', 'url' => 'https://example.com/p/signed-copy/token-a']],
+			30,
+		);
+	}
+
+	private function mockCompletedRequest(): File {
+		$file = new File();
+		$file->setName('Contract');
+		$file->setUuid('file-uuid');
+		$file->setUserId('requester');
+		return $file;
 	}
 
 	private function mockSignRequest(string $displayName = 'John Doe'): SignRequest {
