@@ -73,8 +73,7 @@ class Pagination extends Pagerfanta {
 			$this->routeName,
 			array_merge(['page' => $page, 'length' => $length, 'apiVersion' => 'v1'], $filter)
 		);
-		$url = $this->sortParameters($url);
-		return $url;
+		return $this->sortParameters($url);
 	}
 
 	/**
@@ -86,7 +85,6 @@ class Pagination extends Pagerfanta {
 		}
 		parse_str(parse_url($url, PHP_URL_QUERY), $query);
 		ksort($query);
-		$url = strtok($url, '?') . '?' . http_build_query($query);
-		return $url;
+		return strtok($url, '?') . '?' . http_build_query($query);
 	}
 }

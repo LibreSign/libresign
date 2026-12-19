@@ -128,8 +128,7 @@ class SignerElementsService {
 		} catch (NotFoundException) {
 			return [];
 		}
-		$fileList = $signerFolder->getDirectoryListing();
-		return $fileList;
+		return $signerFolder->getDirectoryListing();
 	}
 
 	/**
