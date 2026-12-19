@@ -21,6 +21,9 @@ return RectorConfig::configure()
 	])
 	->withPhpSets(php83: true)
 	->withRules([
+		\Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPromotedPropertyRector::class,
+		\Rector\DeadCode\Rector\ClassMethod\RemoveUselessAssignFromPropertyPromotionRector::class,
+		\Rector\DeadCode\Rector\Node\RemoveNonExistingVarAnnotationRector::class,
 		\Rector\CodeQuality\Rector\FunctionLike\SimplifyUselessVariableRector::class,
 	])
 	->withSets([
