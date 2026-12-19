@@ -526,20 +526,6 @@ class ProgressService {
 		];
 	}
 
-	/**
-	 * Map file progress data
-	 *
-	 * @return array<string, mixed>
-	 */
-	private function mapFileProgress(FileEntity $file): array {
-		return [
-			'id' => $file->getId(),
-			'name' => $file->getName(),
-			'status' => $file->getStatus(),
-			'statusText' => $this->fileMapper->getTextOfStatus($file->getStatus()),
-		];
-	}
-
 	private function mapSignRequestFileProgress(FileEntity $file, SignRequestEntity $signRequest): array {
 		$statusCode = $this->getSignRequestStatusCode($file, $signRequest);
 		$error = $this->getFileError($signRequest->getUuid(), $file->getId());

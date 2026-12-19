@@ -113,18 +113,6 @@ class DocMdpHandler {
 		return DocMdpLevel::tryFrom($pValue) ?? DocMdpLevel::NOT_CERTIFIED;
 	}
 
-	/**
-	 * Validate all ISO 32000-1 DocMDP requirements
-	 *
-	 * @return bool True if all validations pass
-	 */
-	private function validateIsoCompliance(string $content): bool {
-		return $this->validateSingleDocMdpSignature($content)
-			&& $this->validateDocMdpIsFirstSignature($content)
-			&& $this->validateSignatureDictionary($content)
-			&& $this->validateSignatureReference($content);
-	}
-
 	private function getIsoComplianceStatus(string $content): array {
 		return [
 			'single_docmdp' => $this->validateSingleDocMdpSignature($content),
