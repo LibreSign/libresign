@@ -41,9 +41,7 @@ final class FooterPolicy implements IPolicyDefinitionProvider {
 				key: self::KEY,
 				defaultSystemValue: $defaultSystemValue,
 				allowedValues: static fn (): array => [],
-				normalizer: static function (mixed $rawValue): mixed {
-					return FooterPolicyValue::encode(FooterPolicyValue::normalize($rawValue));
-				},
+				normalizer: static fn (mixed $rawValue): mixed => FooterPolicyValue::encode(FooterPolicyValue::normalize($rawValue)),
 				validator: static function (mixed $value, PolicyContext $context): void {
 					if (!is_string($value) || trim($value) === '') {
 						throw new \InvalidArgumentException('Invalid value for ' . self::KEY);

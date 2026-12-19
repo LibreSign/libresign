@@ -488,7 +488,7 @@ abstract class AEngineHandler implements IEngineHandler {
 		if ($uid = $this->getUID()) {
 			$names['UID'] = $uid;
 		}
-		$names = array_filter($names, fn ($v) => !empty($v));
+		$names = array_filter($names, fn ($v): bool => !empty($v));
 		return $names;
 	}
 
@@ -817,7 +817,7 @@ abstract class AEngineHandler implements IEngineHandler {
 	private function removeCaIdFromOrganizationalUnit(array $organizationalUnits): array {
 		$filtered = array_filter(
 			$organizationalUnits,
-			fn ($item) => !str_starts_with((string)$item, 'libresign-ca-id:')
+			fn ($item): bool => !str_starts_with((string)$item, 'libresign-ca-id:')
 		);
 		return array_values($filtered);
 	}
