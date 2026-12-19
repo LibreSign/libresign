@@ -386,6 +386,10 @@ async function upload(files: UploadFile[], selectedEnvelopeName: string | null =
 
 	const formData = new FormData()
 	formData.append('expectedFilesCount', String(files.length))
+	// A plain field does not count against PHP's max_file_uploads. The server
+	// rejects empty settings when the documents alone fill that limit, because
+	// it can not tell omitted settings from a settings part PHP dropped.
+	formData.append('settings', '{}')
 
 	if (files.length === 1) {
 		const name = files[0].name.replace(/\.pdf$/i, '')
