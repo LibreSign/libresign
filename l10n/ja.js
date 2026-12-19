@@ -167,6 +167,7 @@ OC.L10N.register(
     "\"{displayName}\" action failed" : "\"{displayName}\" アクションは失敗しました",
     "Reset to default" : "デフォルトに戻す",
     "Version" : "バージョン",
+    "Serial number" : "シリアル番号",
     "Technical details" : "技術的な詳細",
     "Allowed" : "許可",
     "Password reset" : "パスワードのリセット",
