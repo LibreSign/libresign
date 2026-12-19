@@ -68,11 +68,16 @@ abstract class SignEngineHandler implements ISignEngineHandler {
 
 	#[\Override]
 	public function readCertificate(): array {
-		return $this->getCertificateEngine()
-			->readCertificate(
-				$this->getCertificate(),
-				$this->getPassword()
-			);
+		$normalizedCertificate = null;
+		$metadata = $this->getCertificateEngine()->readCertificate(
+			$this->getCertificate(),
+			$this->getPassword(),
+			$normalizedCertificate,
+		);
+		if ($normalizedCertificate !== null) {
+			$this->setCertificate($normalizedCertificate);
+		}
+		return $metadata;
 	}
 
 	#[\Override]
