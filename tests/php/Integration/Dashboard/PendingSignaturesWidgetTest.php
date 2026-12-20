@@ -26,9 +26,13 @@ use OCP\IUser;
 use OCP\IUserSession;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Sabre\DAV\UUIDUtil;
 
 #[Group('DB')]
+#[RunTestsInSeparateProcesses]
+#[PreserveGlobalState(false)]
 final class PendingSignaturesWidgetTest extends TestCase {
 	private IUser $alice;
 	private IUser $bob;
