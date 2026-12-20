@@ -3,6 +3,7 @@
 
 no_auto_install: true
 min_version: 2.3.3
+assert_lefthook_installed: true
 
 pre-commit:
   jobs:
@@ -28,7 +29,31 @@ commit-msg:
           exit 1
         fi
 
-        header=$(git stripspace --strip-comments < "{1}" | head -n 1)
+        cleanup_mode=$(git config --get commit.cleanup 2>/dev/null || true)
+        if [ -z "$cleanup_mode" ] || [ "$cleanup_mode" = default ]; then
+          if [ "${GIT_EDITOR:-}" = ":" ]; then
+            cleanup_mode=whitespace
+          else
+            cleanup_mode=strip
+          fi
+        fi
+
+        case "$cleanup_mode" in
+          strip)
+            header=$(git stripspace --strip-comments < "{1}" | head -n 1)
+            ;;
+          whitespace|scissors)
+            header=$(git stripspace < "{1}" | head -n 1)
+            ;;
+          verbatim)
+            header=$(head -n 1 "{1}")
+            ;;
+          *)
+            echo "commit message cleanup mode '$cleanup_mode' is not supported." >&2
+            exit 1
+            ;;
+        esac
+
         case "$header" in
           Merge\ *|Revert\ \"*|fixup!\ *|squash!\ *|amend!\ *) exit 0 ;;
         esac
