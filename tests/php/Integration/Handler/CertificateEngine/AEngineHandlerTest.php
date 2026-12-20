@@ -87,6 +87,230 @@ final class AEngineHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 		);
 	}
 
+	private function requireLegacyProvider(): void {
+		$provider = new \OCA\Libresign\Vendor\Symfony\Component\Process\Process(['openssl', 'list', '-providers', '-provider', 'legacy']);
+		if ($provider->run() !== 0) {
+			$this->markTestSkipped('The OpenSSL CLI legacy provider is required to generate this fixture.');
+		}
+	}
+
+	/** @return array{rootCertificate: string, leafCertificate: string, leafPrivateKey: string, pfx: string, password: string} */
+	private function legacyPkcs12Fixture(): array {
+		$this->requireLegacyProvider();
+		$password = ' synthetic-pfx $\'" password ';
+		$fixture = (new \OCA\Libresign\Tests\Mock\CertificateChainFixture($this->tempManager))->create('Synthetic PKCS12 signer');
+		$authorityFile = $this->tempManager->getTemporaryFile('.pem');
+		$this->assertNotFalse($authorityFile);
+		try {
+			file_put_contents($authorityFile, $fixture['rootCertificate']);
+			$export = new \OCA\Libresign\Vendor\Symfony\Component\Process\Process([
+				'openssl', 'pkcs12', '-export', '-legacy', '-certpbe', 'PBE-SHA1-RC2-40',
+				'-certfile', $authorityFile, '-passout', 'pass:' . $password,
+			]);
+			$export->setInput($fixture['leafPrivateKey'] . $fixture['leafCertificate']);
+			$export->mustRun();
+		} finally {
+			unlink($authorityFile);
+		}
+		$legacyPfx = $export->getOutput();
+		if (openssl_pkcs12_read($legacyPfx, $unused, $password)) {
+			$this->markTestSkipped('The current PHP OpenSSL configuration already reads this legacy fixture.');
+		}
+		while (openssl_error_string() !== false) {
+		}
+		return $fixture + ['pfx' => $legacyPfx, 'password' => $password];
+	}
+
+	public function testReadsLegacyPkcs12WithStaleOpenSslErrors(): void {
+		$fixture = $this->legacyPkcs12Fixture();
+		$password = $fixture['password'];
+		$legacyPfx = $fixture['pfx'];
+		$this->assertTrue(openssl_pkcs12_export($fixture['leafCertificate'], $modernPfx, $fixture['leafPrivateKey'], $password));
+		$this->assertFalse(openssl_pkcs12_read($modernPfx, $unused, 'incorrect'));
+
+		$repacked = null;
+		$metadata = $this->getInstance()->readCertificate($legacyPfx, $password, $repacked);
+		$this->assertSame('Synthetic PKCS12 signer', $metadata['subject']['CN']);
+		$this->assertIsString($repacked);
+		$this->assertNotSame($legacyPfx, $repacked);
+		$this->assertTrue(openssl_pkcs12_read($repacked, $contents, $password));
+		$this->assertSame($fixture['leafCertificate'], $contents['cert']);
+		$this->assertSame([$fixture['rootCertificate']], $contents['extracerts']);
+
+	}
+
+	#[DataProvider('provideCredentialOwners')]
+	public function testCredentialOwnerRetainsUsableNormalizedContainer(string $class): void {
+		$fixture = $this->legacyPkcs12Fixture();
+		$factory = $this->createMock(\OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory::class);
+		$factory->method('getEngine')->willReturn($this->getInstance());
+		/** @var \OCA\Libresign\Handler\SignEngine\SignEngineHandler $owner */
+		$owner = clone \OCP\Server::get($class);
+		(new \ReflectionProperty($owner, 'certificateEngineFactory'))->setValue($owner, $factory);
+		$owner->setCertificate($fixture['pfx'])->setPassword($fixture['password']);
+		$metadata = $owner->readCertificate();
+		$this->assertSame('Synthetic PKCS12 signer', $metadata['subject']['CN']);
+		$this->assertNotSame($fixture['pfx'], $owner->getCertificate());
+		$this->assertSame($fixture['password'], $owner->getPassword());
+		$this->assertTrue(openssl_pkcs12_read($owner->getCertificate(), $contents, $fixture['password']));
+		$this->assertSame($fixture['leafCertificate'], $contents['cert']);
+		$this->assertSame([$fixture['rootCertificate']], $contents['extracerts']);
+	}
+
+	public static function provideCredentialOwners(): array {
+		return [
+			'wrapper' => [\OCA\Libresign\Handler\SignEngine\Pkcs12Handler::class],
+			'native' => [\OCA\Libresign\Handler\SignEngine\PhpNativeHandler::class],
+			'Java' => [\OCA\Libresign\Handler\SignEngine\JSignPdf\JSignPdfHandler::class],
+		];
+	}
+
+	#[DataProvider('provideWrongPasswordContainers')]
+	public function testWrongPasswordDoesNotReplaceCertificate(bool $legacy): void {
+		$fixture = $this->legacyPkcs12Fixture();
+		$certificate = $fixture['pfx'];
+		if (!$legacy) {
+			$this->assertTrue(openssl_pkcs12_export($fixture['leafCertificate'], $certificate, $fixture['leafPrivateKey'], $fixture['password']));
+		}
+		$original = $certificate;
+		try {
+			$this->getInstance()->opensslPkcs12Read($certificate, 'incorrect');
+			$this->fail('An incorrect password must be rejected.');
+		} catch (\OCA\Libresign\Exception\InvalidPasswordException) {
+			$this->assertSame($original, $certificate);
+		}
+	}
+
+	public static function provideWrongPasswordContainers(): array {
+		return ['legacy' => [true], 'modern' => [false]];
+	}
+
+	public function testModernContainerRemainsByteIdentical(): void {
+		$fixture = (new \OCA\Libresign\Tests\Mock\CertificateChainFixture($this->tempManager))->create('Synthetic PKCS12 signer');
+		$password = " modern\npassword ";
+		$this->assertTrue(openssl_pkcs12_export($fixture['leafCertificate'], $certificate, $fixture['leafPrivateKey'], $password, ['extracerts' => [$fixture['rootCertificate']]]));
+		$normalized = null;
+		$metadata = $this->getInstance()->readCertificate($certificate, $password, $normalized);
+		$this->assertSame('Synthetic PKCS12 signer', $metadata['subject']['CN']);
+		$this->assertSame($certificate, $normalized);
+	}
+
+	public function testMalformedContainerDoesNotReplaceCertificate(): void {
+		$certificate = 'not a PKCS12 container';
+		$normalized = 'unchanged';
+		try {
+			$this->getInstance()->readCertificate($certificate, 'known-password', $normalized);
+			$this->fail('Malformed certificate data must be rejected.');
+		} catch (\OCA\Libresign\Exception\LibresignException) {
+			$this->assertSame('unchanged', $normalized);
+		}
+	}
+
+	public function testLegacyConversionPreservesIntermediateAndRoot(): void {
+		$this->requireLegacyProvider();
+		$configFile = $this->tempManager->getTemporaryFile('.cnf');
+		$this->assertNotFalse($configFile);
+		file_put_contents($configFile, "[req]\ndistinguished_name=dn\n[dn]\n[v3_ca]\nbasicConstraints=critical,CA:true\nkeyUsage=keyCertSign,cRLSign\n[v3_leaf]\nbasicConstraints=CA:false\nkeyUsage=digitalSignature\n");
+		$chain = [];
+		$issuerCertificate = null;
+		$issuerKey = null;
+		foreach (['Synthetic root', 'Synthetic intermediate', 'Synthetic leaf'] as $index => $name) {
+			$key = openssl_pkey_new(['private_key_bits' => 2048]);
+			$this->assertNotFalse($key);
+			$options = ['config' => $configFile, 'digest_alg' => 'sha256'];
+			$request = openssl_csr_new(['commonName' => $name], $key, $options);
+			$this->assertNotFalse($request);
+			$certificate = openssl_csr_sign($request, $issuerCertificate, $issuerKey ?? $key, 1, $options + ['x509_extensions' => $index === 2 ? 'v3_leaf' : 'v3_ca']);
+			$this->assertNotFalse($certificate);
+			$this->assertTrue(openssl_x509_export($certificate, $pem));
+			$chain[] = $pem;
+			$issuerCertificate = $certificate;
+			$issuerKey = $key;
+		}
+		$this->assertTrue(openssl_pkey_export($key, $privateKey));
+		$chainFile = $this->tempManager->getTemporaryFile('.pem');
+		$this->assertNotFalse($chainFile);
+		try {
+			file_put_contents($chainFile, $chain[1] . $chain[0]);
+			$export = new \OCA\Libresign\Vendor\Symfony\Component\Process\Process([
+				'openssl', 'pkcs12', '-export', '-legacy', '-certpbe', 'PBE-SHA1-RC2-40',
+				'-certfile', $chainFile, '-passout', 'pass:synthetic-chain-password',
+			]);
+			$export->setInput($privateKey . $chain[2]);
+			$export->mustRun();
+		} finally {
+			unlink($chainFile);
+			unlink($configFile);
+		}
+		$normalized = null;
+		$metadata = $this->getInstance()->readCertificate($export->getOutput(), 'synthetic-chain-password', $normalized);
+		$this->assertIsString($normalized);
+		$this->assertTrue(openssl_pkcs12_read($normalized, $contents, 'synthetic-chain-password'));
+		$this->assertSame($chain[2], $contents['cert']);
+		$this->assertTrue(openssl_pkcs12_export($chain[2], $modern, $key, 'synthetic-chain-password', ['extracerts' => [$chain[1], $chain[0]]]));
+		$this->assertTrue(openssl_pkcs12_read($modern, $modernContents, 'synthetic-chain-password'));
+		$this->assertSame($modernContents['extracerts'], $contents['extracerts']);
+		$this->assertEqualsCanonicalizing([$chain[1], $chain[0]], $contents['extracerts']);
+		$this->assertSame(['Synthetic intermediate', 'Synthetic root'], array_column(array_column($metadata['extracerts'], 'subject'), 'CN'));
+	}
+
+	#[DataProvider('provideLegacyImportResults')]
+	public function testLegacyImportRemovesItsEncryptedTemporaryFile(bool $importFails): void {
+		$fixture = $this->legacyPkcs12Fixture();
+		$tempFile = $this->tempManager->getTemporaryFile();
+		$this->assertNotFalse($tempFile);
+		$binDirectory = $this->tempManager->getTemporaryFolder();
+		$this->assertNotFalse($binDirectory);
+		$openssl = $binDirectory . '/openssl';
+		file_put_contents($openssl, "#!/bin/sh\nexit 1\n");
+		chmod($openssl, 0700);
+		$originalTempManager = $this->tempManager;
+		$originalPath = getenv('PATH');
+		$originalEnv = $_ENV;
+		$originalServer = $_SERVER;
+		$this->tempManager = $this->createMock(ITempManager::class);
+		$this->tempManager->expects($this->once())->method('getTemporaryFile')->willReturn($tempFile);
+		try {
+			if ($importFails) {
+				// Symfony Process gives $_ENV precedence over getenv().
+				putenv('PATH=' . $binDirectory);
+				$_ENV['PATH'] = $binDirectory;
+				$_SERVER['PATH'] = $binDirectory;
+			}
+			$certificate = $fixture['pfx'];
+			try {
+				$this->getInstance()->opensslPkcs12Read($certificate, $fixture['password']);
+				$this->assertFalse($importFails, 'A failed importer must not succeed.');
+			} catch (\OCA\Libresign\Exception\LibresignException) {
+				$this->assertTrue($importFails);
+				$this->assertSame($fixture['pfx'], $certificate);
+			}
+			$this->assertFileDoesNotExist($tempFile);
+		} finally {
+			putenv($originalPath === false ? 'PATH' : 'PATH=' . $originalPath);
+			$_ENV = $originalEnv;
+			$_SERVER = $originalServer;
+			$this->tempManager = $originalTempManager;
+			if (is_file($tempFile)) {
+				unlink($tempFile);
+			}
+			unlink($openssl);
+			rmdir($binDirectory);
+		}
+	}
+
+	public static function provideLegacyImportResults(): array {
+		return ['import failure' => [true], 'successful import' => [false]];
+	}
+
+	public function testLegacyPasswordUpdateStillRequiresCurrentPassword(): void {
+		$fixture = $this->legacyPkcs12Fixture();
+		$updated = $this->getInstance()->updatePassword($fixture['pfx'], $fixture['password'], 'new-synthetic-password');
+		$this->assertTrue(openssl_pkcs12_read($updated, $contents, 'new-synthetic-password'));
+		$this->assertSame($fixture['leafCertificate'], $contents['cert']);
+		$this->assertFalse(openssl_pkcs12_read($updated, $unused, $fixture['password']));
+	}
+
 	#[DataProvider('dataProviderEngines')]
 	public function testSetEngineSavesCertificateEngineConfig(string $engine): void {
 		$instance = $this->getInstance();
