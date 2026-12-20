@@ -191,6 +191,8 @@ let draftSignerKeySequence = 0
 
 const _filesStore = defineStore('files', () => {
 	const apiFiles = ref(/** @type {Record<string | number, ApiFileRecord>} */ ({}))
+	const pendingParticipantRefresh = ref(/** @type {Record<number, number>} */ ({}))
+	let participantRefreshSequence = 0
 	const requestDrafts = ref(/** @type {Record<string | number, EditableFileDraft>} */ ({}))
 	const files = ref(/** @type {Record<string | number, PublicFileState>} */ ({}))
 	const selectedFileId = ref(/** @type {number} */ (0))
@@ -315,6 +317,7 @@ const _filesStore = defineStore('files', () => {
 
 	const resetState = () => {
 		apiFiles.value = {}
+		pendingParticipantRefresh.value = {}
 		requestDrafts.value = {}
 		files.value = {}
 		selectedFileId.value = 0
@@ -548,6 +551,40 @@ const _filesStore = defineStore('files', () => {
 		return !!draft && JSON.stringify(draft, withoutLocalKeys) !== JSON.stringify(apiFiles.value[fileId], withoutLocalKeys)
 	}
 
+	const activeParticipantImports = new Set()
+
+	/** Import ownership survives dialog unmount and is bound before submitting. */
+	async function importCsvParticipants(uuid, payload) {
+		const fileId = getStore().getFileIdByUuid(uuid)
+		if (!fileId || activeParticipantImports.has(fileId)) {
+			throw new Error('CSV import is unavailable for this document')
+		}
+		const previousRefresh = pendingParticipantRefresh.value[fileId]
+		requireParticipantRefresh(fileId)
+		const generation = pendingParticipantRefresh.value[fileId]
+		activeParticipantImports.add(fileId)
+		try {
+			await axios.post(generateOcsUrl(`/apps/libresign/api/v1/request-signature/${encodeURIComponent(uuid)}/csv/import`), payload)
+		} catch (error) {
+			// Only explicit precommit validation/permission refusals are safe to release.
+			if ([400, 401, 403, 404, 409, 422].includes(error?.response?.status)
+				&& pendingParticipantRefresh.value[fileId] === generation) {
+				if (previousRefresh) {
+					pendingParticipantRefresh.value[fileId] = previousRefresh
+				} else {
+					delete pendingParticipantRefresh.value[fileId]
+				}
+			}
+			throw error
+		} finally {
+			activeParticipantImports.delete(fileId)
+		}
+	}
+
+	function requireParticipantRefresh(fileId) {
+		pendingParticipantRefresh.value[fileId] = ++participantRefreshSequence
+	}
+
 	async function flushSelectedFile() {
 		if (!selectedFileId.value) {
 			return
@@ -572,7 +609,7 @@ const _filesStore = defineStore('files', () => {
 				: null
 		}
 
-		if (!force && targetFile?.detailsLoaded) {
+		if (!force && targetFile?.detailsLoaded && !pendingParticipantRefresh.value[targetFile.id]) {
 			return targetFile
 		}
 
@@ -589,7 +626,15 @@ const _filesStore = defineStore('files', () => {
 			? generateOcsUrl('/apps/libresign/api/v1/file/validate/uuid/{uuid}', { uuid: targetUuid })
 			: generateOcsUrl('/apps/libresign/api/v1/file/validate/file_id/{fileId}', { fileId: targetId })
 
-		const requestDraftAtStart = preserveLocalChanges ? JSON.stringify(targetId ? requestDrafts.value[targetId] : undefined) : undefined
+		if (activeParticipantImports.has(targetId)) {
+			throw new Error('CSV import is still pending')
+		}
+		const refreshGeneration = pendingParticipantRefresh.value[targetId]
+		if (refreshGeneration && hasUnsavedRequestChanges(targetId)) {
+			throw new Error('Local request changed before participant refresh')
+		}
+		const protectDraft = preserveLocalChanges || !!refreshGeneration
+		const requestDraftAtStart = protectDraft ? JSON.stringify(targetId ? requestDrafts.value[targetId] : undefined) : undefined
 		const response = await axios.get(url, {
 			params: {
 				showVisibleElements: true,
@@ -602,13 +647,14 @@ const _filesStore = defineStore('files', () => {
 			return null
 		}
 
-		if (preserveLocalChanges && JSON.stringify(requestDrafts.value[fileData.id]) !== requestDraftAtStart) {
+		if (pendingParticipantRefresh.value[targetId] !== refreshGeneration
+			|| (protectDraft && JSON.stringify(requestDrafts.value[fileData.id]) !== requestDraftAtStart)) {
 			throw new Error('Local request changed during detail refresh')
 		}
 
 		// Forced detail loads are authoritative for signing. Drop a stale
 		// request draft so files.value mirrors apiFiles (with frozen metadata).
-		if (force && fileData.id) {
+		if ((force || refreshGeneration) && fileData.id) {
 			clearRequestDraft(fileData.id)
 		}
 
@@ -622,6 +668,9 @@ const _filesStore = defineStore('files', () => {
 			...validatedCanSign,
 			policySnapshotFrozen: fileData.policySnapshotFrozen,
 		}, { detailsLoaded: true })
+		if (refreshGeneration && fileData.id === targetId) {
+			delete pendingParticipantRefresh.value[targetId]
+		}
 		return apiFiles.value[fileData.id] || files.value[fileData.id] || null
 	}
 
@@ -1319,6 +1368,12 @@ const _filesStore = defineStore('files', () => {
 		const store = getStore()
 		const policiesStore = usePoliciesStore()
 		const currentFileKey = selectedFileId.value
+		const targetKey = uuid ? store.getFileIdByUuid(uuid) : currentFileKey
+		if (pendingParticipantRefresh.value[targetKey]) {
+			// TRANSLATORS A confirmed CSV import must be reloaded before replacing participants.
+			const message = t('libresign', 'Reload the document before saving or sending imported participants.')
+			return { success: false, message, error: new Error(message) }
+		}
 		const selectedFile = getFile()
 		const requestSigners = serializeRequestSigners(signers || selectedFile?.signers || [])
 		const requestVisibleElements = serializeVisibleElements(visibleElements)
@@ -1492,6 +1547,8 @@ const _filesStore = defineStore('files', () => {
 		getEditableFile,
 		flushSelectedFile,
 		hasUnsavedRequestChanges,
+		requireParticipantRefresh,
+		importCsvParticipants,
 		fetchFileDetail,
 		addFilesToEnvelope,
 		removeFilesFromEnvelope,

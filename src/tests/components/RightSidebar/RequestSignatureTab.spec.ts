@@ -115,13 +115,13 @@ vi.mock('../../../logger.js', () => ({
 	},
 }))
 vi.mock('@nextcloud/axios', () => ({
-	default: {
+	default: Object.assign(vi.fn(async () => ({ data: { ocs: { data: { id: 1, status: 0, signers: [] } } } })), {
 		get: vi.fn(),
 		post: vi.fn(),
 		put: vi.fn(),
 		delete: vi.fn(),
 		patch: vi.fn(),
-	},
+	}),
 }))
 vi.mock('@nextcloud/router', () => ({
 	generateOcsUrl: vi.fn((path) => `/ocs${path}`),
@@ -172,6 +172,40 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 		expect(axios.patch).not.toHaveBeenCalled()
 	})
 
+	it('does not close or report errors into a reopened importer for the same file', async () => {
+		await updateFile({ uuid: 'csv-draft', requested_by: { userId: 'admin' } })
+		let reject!: (reason: Error) => void
+		vi.mocked(axios.get).mockReturnValue(new Promise((_resolve, fail) => {
+			reject = fail
+		}))
+		const open = async () => wrapper.findAll('button').find(button => button.text().includes('From CSV'))!.trigger('click')
+		await open()
+		const old = wrapper.findComponent({ name: 'CsvParticipantImportDialog' })
+		old.vm.$emit('imported')
+		old.vm.$emit('close')
+		await wrapper.vm.$nextTick()
+		await open()
+		reject(new Error('old refresh failed'))
+		await flushPromises()
+		expect(wrapper.findComponent({ name: 'CsvParticipantImportDialog' }).exists()).toBe(true)
+		expect(showError).not.toHaveBeenCalled()
+	})
+
+	it('blocks replacement save and send after a confirmed import refresh fails', async () => {
+		await updateFile({ uuid: 'csv-draft', requested_by: { userId: 'admin' }, signers: [{ signRequestId: 11, displayName: 'A' }] })
+		vi.mocked(axios.get).mockRejectedValue(new Error('offline'))
+		await wrapper.findAll('button').find(button => button.text().includes('From CSV'))!.trigger('click')
+		wrapper.findComponent({ name: 'CsvParticipantImportDialog' }).vm.$emit('imported')
+		await flushPromises()
+		for (const status of [0, 1]) {
+			const result = await filesStore.saveOrUpdateSignatureRequest({ status })
+			expect(result).toMatchObject({ success: false })
+		}
+		expect(axios).not.toHaveBeenCalled()
+		expect(axios.patch).not.toHaveBeenCalled()
+		expect(axios.post).not.toHaveBeenCalled()
+	})
+
 	it('preserves an in-place local edit made while the CSV refresh GET is pending', async () => {
 		await updateFile({ uuid: 'csv-draft', requested_by: { userId: 'admin' }, signers: [{ signRequestId: 11, displayName: 'Existing' }] })
 		let finish!: (value: Awaited<ReturnType<typeof axios.get>>) => void
@@ -188,7 +222,9 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 		finish({ data: { ocs: { data: { ...filesStore.getFile(), name: 'Server name', signers: [{ signRequestId: 11 }, { signRequestId: 12 }] } } } } as Awaited<ReturnType<typeof axios.get>>)
 		await flushPromises()
 		expect(filesStore.getFile()?.name).toBe('New local edit while refreshing')
-		expect(showError).toHaveBeenCalledWith(expect.stringContaining('local changes were not discarded'))
+		expect(showError).not.toHaveBeenCalled()
+		expect(await filesStore.saveOrUpdateSignatureRequest({ status: 1 })).toMatchObject({ success: false })
+		expect(axios).not.toHaveBeenCalled()
 		expect(axios.patch).not.toHaveBeenCalled()
 	})
 
@@ -314,12 +350,13 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 		await wrapper.vm.$nextTick()
 	}
 
-	const mountComponent = () => shallowMount(RequestSignatureTab, {
+	const mountComponent = (realCsv = false) => shallowMount(RequestSignatureTab, {
 		mocks: {
 			t: (_app: string, text: string) => text,
 		},
 		global: {
 			stubs: {
+				CsvParticipantImportDialog: !realCsv,
 				EnvelopeFilesList: { name: 'EnvelopeFilesList', template: '<div><slot /></div>' },
 				NcDialog: { name: 'NcDialog', template: '<div class="nc-dialog"><slot /><slot name="actions" /></div>' },
 				NcButton: {
@@ -388,6 +425,109 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 	afterEach(() => {
 		wrapper.unmount()
 		vi.restoreAllMocks()
+	})
+
+	it('keeps original-file writes blocked when navigating during the import POST', async () => {
+		await updateFile({ uuid: 'csv-draft', requested_by: { userId: 'admin' }, signers: [{ signRequestId: 11, email: 'old@example.test' }] })
+		wrapper.unmount()
+		wrapper = mountComponent(true)
+		await flushPromises()
+		await wrapper.findAll('button').find(button => button.text().includes('From CSV'))!.trigger('click')
+		vi.mocked(axios.post).mockResolvedValueOnce({ data: { ocs: { data: { rows: [{ record: 1, signer: { identifyMethods: [{ method: 'email', value: 'new@example.test' }] }, errors: [] }] } } } })
+		const input = wrapper.find('input[type="file"]')
+		Object.defineProperty(input.element, 'files', { value: [{ size: 10, arrayBuffer: async () => new TextEncoder().encode('email\nnew@example.test').buffer }] })
+		await input.trigger('change')
+		await flushPromises()
+		await wrapper.find('input[type="checkbox"]').setValue(true)
+		let finish!: (value: unknown) => void
+		vi.mocked(axios.post).mockImplementationOnce(() => new Promise(resolve => {
+			finish = resolve
+		}))
+		await wrapper.findAll('button').find(button => button.text() === 'Import selected')!.trigger('click')
+		await filesStore.addFile({ id: 2, uuid: 'other', status: FILE_STATUS.DRAFT, detailsLoaded: true, signers: [] })
+		filesStore.selectFile(2)
+		await flushPromises()
+		expect(wrapper.find('input[type="file"]').exists()).toBe(false)
+		finish({ data: { ocs: { data: {} } } })
+		await flushPromises()
+		vi.mocked(axios).mockResolvedValueOnce({ data: { ocs: { data: { id: 2, uuid: 'other', status: 0, signers: [] } } } })
+		expect(await filesStore.saveOrUpdateSignatureRequest()).not.toMatchObject({ success: false })
+		vi.mocked(axios).mockClear()
+		vi.mocked(axios.patch).mockClear()
+		vi.mocked(axios.post).mockClear()
+		vi.mocked(axios.get).mockResolvedValue({ data: { ocs: { data: null } } })
+		filesStore.selectFile(1)
+		await flushPromises()
+		await wrapper.vm.save()
+		await wrapper.vm.confirmRequest()
+		expect(axios).not.toHaveBeenCalled()
+		expect(axios.patch).not.toHaveBeenCalled()
+		expect(axios.post).not.toHaveBeenCalled()
+	})
+
+	it.each(['ordinary', 'debounced'])('shows refresh refusal from %s Save without advancing visible elements', async (kind) => {
+		filesStore.requireParticipantRefresh(1)
+		if (kind === 'ordinary') {
+			await wrapper.vm.save()
+		} else {
+			wrapper.vm.debouncedSave()
+			await wrapper.vm.debouncedSave.flush()
+		}
+		await flushPromises()
+		expect(showError).toHaveBeenCalledWith('Reload the document before saving or sending imported participants.')
+		expect(emit).not.toHaveBeenCalledWith('libresign:show-visible-elements', expect.anything())
+		expect(axios).not.toHaveBeenCalled()
+		expect(wrapper.vm.hasLoading).toBe(false)
+	})
+
+	it.each(['all', 'single'])('clears busy state after guarded %s Send and keeps another file usable', async (kind) => {
+		const signer = { signRequestId: 11, email: 'old@example.test', participantRole: 'signer', status: 0 }
+		await updateFile({ uuid: 'csv-draft', requested_by: { userId: 'admin' }, signers: [signer] })
+		filesStore.requireParticipantRefresh(1)
+		if (kind === 'all') {
+			await wrapper.vm.request()
+			await wrapper.vm.confirmRequest()
+		} else {
+			await wrapper.vm.requestSignatureForSigner(signer)
+			await wrapper.vm.confirmRequestSigner()
+		}
+		expect(showError).toHaveBeenCalledWith('Reload the document before saving or sending imported participants.')
+		expect(axios).not.toHaveBeenCalled()
+		expect(wrapper.vm.hasLoading).toBe(false)
+		await filesStore.addFile({ id: 2, uuid: 'clean-other', status: FILE_STATUS.DRAFT, detailsLoaded: true, requested_by: { userId: 'admin' }, signers: [{ ...signer, signRequestId: 22 }] })
+		filesStore.selectFile(2)
+		await flushPromises()
+		expect(wrapper.vm.hasLoading).toBe(false)
+		expect(wrapper.vm.showRequestButton).toBe(true)
+		vi.mocked(axios).mockResolvedValueOnce({ data: { ocs: { data: { ...filesStore.getFile(), id: 2 } } } })
+		await wrapper.vm.save()
+		expect(emit).toHaveBeenCalledWith('libresign:show-visible-elements', expect.anything())
+		vi.mocked(axios).mockResolvedValueOnce({ data: { ocs: { data: { ...filesStore.getFile(), id: 2, status: 1 } } } })
+		if (kind === 'all') {
+			await wrapper.vm.request()
+			await wrapper.vm.confirmRequest()
+			expect(wrapper.vm.showConfirmRequest).toBe(false)
+		} else {
+			await wrapper.vm.requestSignatureForSigner(filesStore.getFile()!.signers![0])
+			await wrapper.vm.confirmRequestSigner()
+			expect(wrapper.vm.showConfirmRequestSigner).toBe(false)
+		}
+		expect(axios).toHaveBeenCalledTimes(2)
+		expect(wrapper.vm.hasLoading).toBe(false)
+	})
+
+	it('clears single-Send busy state when the signer has no request identity', async () => {
+		await wrapper.vm.requestSignatureForSigner({ email: 'missing@example.test' })
+		await wrapper.vm.confirmRequestSigner()
+		expect(showError).toHaveBeenCalledWith('Signer request not found')
+		expect(wrapper.vm.hasLoading).toBe(false)
+		expect(axios).not.toHaveBeenCalled()
+	})
+
+	it('continues ordinary Save after a genuine successful write', async () => {
+		await wrapper.vm.save()
+		expect(axios).toHaveBeenCalled()
+		expect(emit).toHaveBeenCalledWith('libresign:show-visible-elements', expect.anything())
 	})
 
 	describe('RULE: include the current user without selecting an account', () => {

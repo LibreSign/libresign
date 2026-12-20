@@ -17,7 +17,7 @@ use OCP\IDBConnection;
 use OCP\Server;
 use Sabre\DAV\UUIDUtil;
 
-/** @group DB */
+#[\PHPUnit\Framework\Attributes\Group('DB')]
 final class CsvParticipantImportTest extends TestCase {
 
 	public static function currentOrdinaryGuards(): array {
@@ -49,11 +49,22 @@ final class CsvParticipantImportTest extends TestCase {
 			->onlyMethods(['lockForUpdate', 'getByUuid', 'getByNodeId'])->getMock();
 		$hooked->method('getByUuid')->willReturnCallback(fn (string $uuid) => $realMapper->getByUuid($uuid));
 		$hooked->method('getByNodeId')->willReturnCallback(fn (int $id) => $realMapper->getByNodeId($id));
-		$hooked->method('lockForUpdate')->willReturnCallback(function (int $id) use ($realMapper, $other, $change) {
-			$raw = Server::get(\OC\DB\ConnectionFactory::class)->getConnection('sqlite3', []);
+		$hooked->expects($this->once())->method('lockForUpdate')->willReturnCallback(function (int $id) use ($db, $realMapper) {
+			$this->assertTrue($db->inTransaction(), 'The current file must be locked inside save');
+			return $realMapper->lockForUpdate($id);
+		});
+		$realService = clone Server::get(\OCA\Libresign\Service\RequestSignatureService::class);
+		(new \ReflectionProperty($realService, 'fileMapper'))->setValue($realService, $hooked);
+		$service = $this->getMockBuilder(\OCA\Libresign\Service\RequestSignatureService::class)
+			->disableOriginalConstructor()->onlyMethods(['save', 'validateNewRequestToFile'])->getMock();
+		$service->method('validateNewRequestToFile')->willReturnCallback(fn (array $data) => $realService->validateNewRequestToFile($data));
+		$service->expects($this->once())->method('save')->willReturnCallback(function (array $data) use ($realService, $file, $other, $change) {
+			// Commit the competing change after workflow preflight, before save opens
+			// its transaction. SQLite cannot run a second writer inside that transaction.
+			$raw = Server::get(\OC\DB\ConnectionFactory::class)->getConnection(Server::get(\OCP\IConfig::class)->getSystemValue('dbtype', 'sqlite3'), []);
 			try {
 				$qb = $raw->getQueryBuilder();
-				$qb->update('libresign_file')->where($qb->expr()->eq('id', $qb->createNamedParameter($id)));
+				$qb->update('libresign_file')->where($qb->expr()->eq('id', $qb->createNamedParameter($file->getId())));
 				if ($change === 'owner') {
 					$qb->set('user_id', $qb->createNamedParameter($other->getUID()));
 				} elseif ($change === 'closed') {
@@ -61,14 +72,12 @@ final class CsvParticipantImportTest extends TestCase {
 				} else {
 					$qb->set('metadata', $qb->createNamedParameter('{}'));
 				}
-				$qb->executeStatement();
+				$this->assertSame(1, $qb->executeStatement());
 			} finally {
 				$raw->close();
 			}
-			return $realMapper->lockForUpdate($id);
+			return $realService->save($data);
 		});
-		$service = clone Server::get(\OCA\Libresign\Service\RequestSignatureService::class);
-		(new \ReflectionProperty($service, 'fileMapper'))->setValue($service, $hooked);
 		$controlled = clone $workflow;
 		(new \ReflectionProperty($controlled, 'requestSignatureService'))->setValue($controlled, $service);
 		$signers = [['identifyMethods' => [['method' => 'email', 'value' => 'guard@example.test']], 'participantRole' => 'observer', 'displayName' => 'Guard observer']];
@@ -137,6 +146,9 @@ final class CsvParticipantImportTest extends TestCase {
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('interleavings')]
 	public function testSqliteCompetingWriterSafelyConflicts(string $first, string $competing): void {
+		if (!in_array(Server::get(\OCP\IConfig::class)->getSystemValue('dbtype', 'sqlite3'), ['sqlite', 'sqlite3'], true)) {
+			$this->markTestSkipped('SQLite-specific competing writer behavior');
+		}
 		$user = $this->createAccount('csv_interleaving_owner', 'synthetic-password', 'admin');
 		$file = new File();
 		$file->setUuid(UUIDUtil::getUUID());

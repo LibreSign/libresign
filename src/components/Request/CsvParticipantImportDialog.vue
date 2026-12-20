@@ -4,7 +4,11 @@
 -->
 <template>
 	<!-- TRANSLATORS Title of the CSV participant import dialog. -->
-	<NcDialog size="large" :name="t('libresign', 'Import participants from CSV')" @closing="close">
+	<NcDialog
+		:no-close="busy"
+		size="large"
+		:name="t('libresign', 'Import participants from CSV')"
+		@closing="close">
 		<p>
 			<!-- TRANSLATORS Supported CSV columns and the fact that preview does not send invitations. -->
 			{{ t('libresign', 'Choose a UTF-8 CSV with email and optional name and role columns. Preview does not change participants or send invitations.') }}
@@ -97,6 +101,7 @@ import { ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import { useFilesStore } from '../../store/files.js'
 
 type PreviewResponse = operations['request_signature-preview-csv-participants']['responses'][200]['content']['application/json']
 type ImportBody = operations['request_signature-import-csv-participants']['requestBody']['content']['application/json']
@@ -104,6 +109,7 @@ type ErrorResponse = operations['request_signature-preview-csv-participants']['r
 defineOptions({ name: 'CsvParticipantImportDialog' })
 const props = defineProps<{ uuid: string, enabled: boolean }>()
 const emit = defineEmits<{ close: [], imported: [] }>()
+const filesStore = useFilesStore()
 const rows = ref<PreviewResponse['ocs']['data']['rows']>([])
 const selected = ref<number[]>([])
 const csv = ref('')
@@ -169,7 +175,7 @@ async function confirmImport(): Promise<void> {
 		if (payload.records.length === 0) {
 			return
 		}
-		await axios.post(generateOcsUrl(`/apps/libresign/api/v1/request-signature/${encodeURIComponent(props.uuid)}/csv/import`), payload)
+		await filesStore.importCsvParticipants(props.uuid, payload)
 		imported.value = true
 		emit('imported')
 	} catch (cause: unknown) {

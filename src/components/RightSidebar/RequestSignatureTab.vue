@@ -814,6 +814,10 @@ const showMissingVisibleSignatureWarningForSingleSigner = computed(() => {
 const isOriginalFileDeleted = computed(() => filesStore.isOriginalFileDeleted())
 const currentFile = computed<EditableRequestFile | null>(() => (filesStore.getFile() as EditableRequestFile | null) ?? null)
 const showCsvImport = ref(false)
+let csvDialogGeneration = 0
+watch(showCsvImport, () => {
+	csvDialogGeneration++
+}, { flush: 'sync' })
 const csvDraftAvailable = computed(() => !!currentFile.value?.uuid
 	&& Number(currentFile.value?.id) > 0
 	&& currentFile.value?.status === FILE_STATUS.DRAFT
@@ -828,6 +832,11 @@ watch(() => currentFile.value?.id, () => {
 })
 async function refreshAfterCsvImport(): Promise<void> {
 	const id = currentFile.value?.id
+	const generation = csvDialogGeneration
+	const ownsDialog = () => generation === csvDialogGeneration && currentFile.value?.id === id
+	if (typeof id === 'number') {
+		filesStore.requireParticipantRefresh(id)
+	}
 	try {
 		if (typeof id === 'number' && !filesStore.hasUnsavedRequestChanges()) {
 			await filesStore.fetchFileDetail({ fileId: id, force: true, preserveLocalChanges: true })
@@ -836,9 +845,14 @@ async function refreshAfterCsvImport(): Promise<void> {
 		}
 	} catch {
 		// TRANSLATORS Import already succeeded, but the authoritative participant list could not be refreshed safely.
-		showError(t('libresign', 'Participants were imported. Reload the document to see the current list; local changes were not discarded.'))
+		if (ownsDialog()) {
+			// TRANSLATORS Import succeeded but refreshing participants failed without discarding edits.
+			showError(t('libresign', 'Participants were imported. Reload the document to see the current list; local changes were not discarded.'))
+		}
 	} finally {
-		showCsvImport.value = false
+		if (ownsDialog()) {
+			showCsvImport.value = false
+		}
 	}
 }
 const isCurrentFileDetailed = computed(() => currentFile.value?.detailsLoaded === true)
@@ -1458,10 +1472,14 @@ const debouncedSave = debounce(async () => {
 		const file = filesStore.getFile()
 		const signers = isOrderedNumeric.value ? file?.signers : null
 		const policy = getPolicyPayloadForSave()
-		await filesStore.saveOrUpdateSignatureRequest({
+		const response = await filesStore.saveOrUpdateSignatureRequest({
 			signers,
 			...(policy ? { policy } : {}),
 		})
+		if (isSaveSignatureRequestFailure(response)) {
+			// TRANSLATORS Error when the current signature request cannot be saved.
+			showSaveSignatureRequestFailure(response, t('libresign', 'Failed to save signature request'))
+		}
 	} catch (error: unknown) {
 		// TRANSLATORS Error when the current signature request cannot be saved.
 		showRequestError(error, t('libresign', 'Failed to save signature request'))
@@ -1948,8 +1966,9 @@ async function confirmRequestSigner() {
 	} catch (error: unknown) {
 		// TRANSLATORS Error when creating the signature request for one signer fails.
 		showRequestError(error, t('libresign', 'Failed to create signature request'))
+	} finally {
+		hasLoading.value = false
 	}
-	hasLoading.value = false
 }
 
 async function sign() {
@@ -1995,15 +2014,21 @@ async function save() {
 	hasLoading.value = true
 	try {
 		const policy = getPolicyPayloadForSave()
-		await filesStore.saveOrUpdateSignatureRequest({
+		const response = await filesStore.saveOrUpdateSignatureRequest({
 			...(policy ? { policy } : {}),
 		})
+		if (isSaveSignatureRequestFailure(response)) {
+			// TRANSLATORS Error when the current signature request cannot be saved.
+			showSaveSignatureRequestFailure(response, t('libresign', 'Failed to save signature request'))
+			return
+		}
 		emit('libresign:show-visible-elements', new CustomEvent('libresign:show-visible-elements'))
 	} catch (error: unknown) {
 		// TRANSLATORS Error when the current signature request cannot be saved.
 		showRequestError(error, t('libresign', 'Failed to save signature request'))
+	} finally {
+		hasLoading.value = false
 	}
-	hasLoading.value = false
 }
 
 function viewSignaturePositions() {
@@ -2052,8 +2077,9 @@ async function confirmRequest() {
 	} catch (error: unknown) {
 		// TRANSLATORS Error when creating signature requests for several signers fails.
 		showRequestError(error, t('libresign', 'Failed to create signature requests'))
+	} finally {
+		hasLoading.value = false
 	}
-	hasLoading.value = false
 }
 
 async function openManageFiles() {

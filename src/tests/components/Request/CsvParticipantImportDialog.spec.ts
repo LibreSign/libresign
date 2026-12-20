@@ -5,14 +5,16 @@
 
 import axios from '@nextcloud/axios'
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CsvParticipantImportDialog from '../../../components/Request/CsvParticipantImportDialog.vue'
+import { useFilesStore } from '../../../store/files.js'
 
 vi.mock('@nextcloud/axios', () => ({ default: { post: vi.fn() } }))
 vi.mock('@nextcloud/router', () => ({ generateOcsUrl: (path: string) => path }))
 
 const stubs = {
-	NcDialog: { template: '<section><slot /><slot name="actions" /></section>' },
+	NcDialog: { props: ['noClose'], template: '<section><button class="dismiss" :disabled="noClose" @click="$emit(\'closing\')">Dismiss</button><slot /><slot name="actions" /></section>' },
 	NcButton: { props: ['disabled'], template: '<button :disabled="disabled"><slot /></button>' },
 	NcNoteCard: { template: '<aside><slot /></aside>' },
 }
@@ -29,7 +31,11 @@ async function upload(wrapper: ReturnType<typeof open>, csv = 'email,name\nnew@e
 	await flushPromises()
 }
 describe('CSV participant import dialog', () => {
-	beforeEach(() => vi.clearAllMocks())
+	beforeEach(async () => {
+		vi.clearAllMocks()
+		setActivePinia(createPinia())
+		await useFilesStore().addFile({ id: 1, uuid: 'draft-uuid', detailsLoaded: true })
+	})
 	it('previews separate rows, selects server record identities, and imports only on confirmation', async () => {
 		vi.mocked(axios.post).mockResolvedValueOnce({ data: { ocs: { data: { rows } } } }).mockResolvedValueOnce({ data: { ocs: { data: { id: 1 } } } })
 		const wrapper = open()
@@ -90,6 +96,14 @@ describe('CSV participant import dialog', () => {
 		expect(wrapper.text()).toContain('Unsupported phone column')
 		expect(wrapper.emitted('imported')).toBeUndefined()
 	})
+	it('prevents internal dialog dismissal while preview is pending', async () => {
+		vi.mocked(axios.post).mockReturnValueOnce(new Promise(() => {}))
+		const wrapper = open()
+		await upload(wrapper)
+		expect(wrapper.find('.dismiss').attributes('disabled')).toBeDefined()
+		await wrapper.find('.dismiss').trigger('click')
+		expect(wrapper.emitted('close')).toBeUndefined()
+	})
 	it('rejects oversized files before any request', async () => {
 		const wrapper = open()
 		await upload(wrapper, 'x'.repeat(1048577))
@@ -113,5 +127,6 @@ describe('CSV participant import dialog', () => {
 		expect(axios.post).toHaveBeenCalledTimes(1)
 		expect(wrapper.emitted('close')).toHaveLength(1)
 		expect(wrapper.emitted('imported')).toBeUndefined()
+		expect(await useFilesStore().fetchFileDetail({ fileId: 1 })).toMatchObject({ id: 1 })
 	})
 })
