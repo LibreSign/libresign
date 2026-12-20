@@ -158,8 +158,7 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed, ref } from 'vue'
+import type { EffectivePolicyValue, LibresignCapabilities } from '../../types/index.ts'
 
 import {
 	mdiCloudUpload,
@@ -169,35 +168,32 @@ import {
 	mdiSignature,
 	mdiUpload,
 } from '@mdi/js'
-
-import logger from '../../logger.js'
 import { getCapabilities } from '@nextcloud/capabilities'
-import { loadState } from '@nextcloud/initial-state'
 import { showError } from '@nextcloud/dialogs'
 import { getFilePickerBuilder } from '@nextcloud/dialogs'
+import { loadState } from '@nextcloud/initial-state'
+import { t } from '@nextcloud/l10n'
 import { spawnDialog } from '@nextcloud/vue/functions/dialog'
-
+import { computed, ref } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-
-import UploadProgress from '../UploadProgress.vue'
 import EditNameDialog from '../Common/EditNameDialog.vue'
 import DirectSignDialog from '../Signing/DirectSignDialog.vue'
+import UploadProgress from '../UploadProgress.vue'
+import { ENVELOPE_NAME_MAX_LENGTH, ENVELOPE_NAME_MIN_LENGTH } from '../../constants.js'
+import logger from '../../logger.js'
 import { canSignDirectly } from '../../services/directSigning.ts'
 import { addCurrentAccountAsSigner } from '../../services/selfSigning.ts'
-import { usePoliciesStore } from '../../store/policies.ts'
-
 import { useActionsMenuStore } from '../../store/actionsmenu.js'
 import { useFilesStore } from '../../store/files.js'
+import { usePoliciesStore } from '../../store/policies.ts'
 import { useSidebarStore } from '../../store/sidebar.js'
-import type { EffectivePolicyValue, LibresignCapabilities } from '../../types/index.ts'
-import { ENVELOPE_NAME_MIN_LENGTH, ENVELOPE_NAME_MAX_LENGTH } from '../../constants.js'
 
 type UploadFile = {
 	name: string
@@ -386,6 +382,10 @@ async function upload(files: UploadFile[], selectedEnvelopeName: string | null =
 
 	const formData = new FormData()
 	formData.append('expectedFilesCount', String(files.length))
+	// A plain field does not count against PHP's max_file_uploads. The server
+	// rejects empty settings when the documents alone fill that limit, because
+	// it can not tell omitted settings from a settings part PHP dropped.
+	formData.append('settings', '{}')
 
 	if (files.length === 1) {
 		const name = files[0].name.replace(/\.pdf$/i, '')

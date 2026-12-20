@@ -1,16 +1,17 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
-import type { MockedFunction } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import { nextTick } from 'vue'
-import { loadState } from '@nextcloud/initial-state'
+import type { MockedFunction } from 'vitest'
+
 import { getCapabilities } from '@nextcloud/capabilities'
 import { getFilePickerBuilder, showError } from '@nextcloud/dialogs'
+import { loadState } from '@nextcloud/initial-state'
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import RequestPicker from '../../../components/Request/RequestPicker.vue'
 import { useActionsMenuStore } from '../../../store/actionsmenu.js'
 import { useFilesStore } from '../../../store/files.js'
@@ -193,8 +194,13 @@ describe('RequestPicker component rules', () => {
 			const withPolicy = mount(RequestPicker, {
 				props: { inline: true },
 				global: { stubs: {
-					NcActions: true, NcActionButton: true, NcButton: true, NcDialog: true,
-					NcLoadingIcon: true, NcNoteCard: true, NcTextField: true,
+					NcActions: true,
+NcActionButton: true,
+NcButton: true,
+NcDialog: true,
+					NcLoadingIcon: true,
+NcNoteCard: true,
+NcTextField: true,
 					UploadProgress: true,
 				} },
 			})
@@ -704,6 +710,8 @@ describe('RequestPicker component rules', () => {
 			const [formData] = filesStore.upload.mock.calls[0] as [FormData, { onUploadProgress?: (event: { loaded: number, total: number }) => void } | undefined]
 			expect(formData.get('name')).toBe('document')
 			expect(formData.get('expectedFilesCount')).toBe('1')
+			// Sent as text, not as a file part, so it does not use a max_file_uploads slot.
+			expect(formData.get('settings')).toBe('{}')
 		})
 
 		it('sets upload progress when receiving upload events', async () => {
@@ -771,6 +779,7 @@ describe('RequestPicker component rules', () => {
 			const [formData] = filesStore.upload.mock.calls[0] as [FormData, { onUploadProgress?: (event: { loaded: number, total: number }) => void } | undefined]
 			expect(formData.get('name')).toBe('My Envelope')
 			expect(formData.get('expectedFilesCount')).toBe('2')
+			expect(formData.get('settings')).toBe('{}')
 			expect(formData.getAll('files[]')).toHaveLength(2)
 		})
 

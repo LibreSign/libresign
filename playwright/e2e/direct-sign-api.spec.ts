@@ -1,7 +1,8 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 import { expect, test } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { login } from '../support/nc-login.ts'

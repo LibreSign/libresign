@@ -33,7 +33,6 @@
 <script setup lang="ts">
 import { n, t } from '@nextcloud/l10n'
 import { computed } from 'vue'
-
 import FileEntry from './FileEntry/FileEntry.vue'
 import FileEntryGrid from './FileEntry/FileEntryGrid.vue'
 import FileListFilterChips from './FileListFilter/FileListFilterChips.vue'
@@ -41,7 +40,6 @@ import FilesListTableFooter from './FilesListTableFooter.vue'
 import FilesListTableHeader from './FilesListTableHeader.vue'
 import FilesListTableHeaderActions from './FilesListTableHeaderActions.vue'
 import VirtualList from './VirtualList.vue'
-
 import { useFilesStore } from '../../store/files.js'
 import { useSelectionStore } from '../../store/selection.js'
 import { useUserConfigStore } from '../../store/userconfig.js'

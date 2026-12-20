@@ -16,16 +16,16 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import NcListItem from '@nextcloud/vue/components/NcListItem'
-import { computed } from 'vue'
+import type { DeviceReportedLocation as DeviceReportedLocationData } from '../../helpers/signerGeolocation.ts'
+import type { SignerIpGeolocationEvidence } from '../../helpers/signerIpGeolocation.ts'
 
+import { t } from '@nextcloud/l10n'
+import { computed } from 'vue'
+import NcListItem from '@nextcloud/vue/components/NcListItem'
 import DeviceReportedLocation from './DeviceReportedLocation.vue'
 import IpBasedApproximateLocation from './IpBasedApproximateLocation.vue'
 import { formatDeviceReportedCoordinates } from '../../helpers/signerGeolocation.ts'
-import type { DeviceReportedLocation as DeviceReportedLocationData } from '../../helpers/signerGeolocation.ts'
 import { hasIpGeolocationEvidence } from '../../helpers/signerIpGeolocation.ts'
-import type { SignerIpGeolocationEvidence } from '../../helpers/signerIpGeolocation.ts'
 
 defineOptions({
 	name: 'SignerGeolocationEvidence',

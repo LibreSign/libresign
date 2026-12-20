@@ -1,12 +1,12 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import axios from '@nextcloud/axios'
 import type { AxiosResponse } from '@nextcloud/axios'
-import { generateOcsUrl } from '@nextcloud/router'
 
+import axios from '@nextcloud/axios'
+import { generateOcsUrl } from '@nextcloud/router'
 import logger from '../logger.js'
 
 interface FileStatusData {

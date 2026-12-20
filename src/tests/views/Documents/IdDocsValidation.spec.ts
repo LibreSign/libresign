@@ -1,14 +1,14 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import type { components } from '../../../types/openapi/openapi.ts'
 
+import { flushPromises, mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import IdDocsValidation from '../../../views/Documents/IdDocsValidation.vue'
 import { FILE_STATUS } from '../../../constants.js'
-import type { components } from '../../../types/openapi/openapi.ts'
 
 const axiosGetMock = vi.fn()
 const axiosDeleteMock = vi.fn()
@@ -101,9 +101,7 @@ vi.mock('@nextcloud/vue/components/NcDialog', () => ({
 	default: { name: 'NcDialog', template: '<div class="dialog-stub"><slot /><slot name="actions" /></div>' },
 }))
 vi.mock('@nextcloud/vue/components/NcTextArea', () => ({
-	default: { name: 'NcTextArea', props: ['modelValue'], emits: ['update:modelValue'],
-		template: '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
-	},
+	default: { name: 'NcTextArea', props: ['modelValue'], emits: ['update:modelValue'], template: '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />' },
 }))
 vi.mock('@nextcloud/vue/components/NcButton', () => ({
 	default: { name: 'NcButton', template: '<button @click="$emit(\'click\')"><slot /></button>', emits: ['click'] },

@@ -1,12 +1,12 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { test, expect } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { createMailpitClient, extractSignLink, extractTokenFromEmail, waitForEmailTo } from '../support/mailpit.ts'
 import { login } from '../support/nc-login.ts'
 import { configureOpenSsl, setAppConfig, setCertificateEngine, setSystemPolicy } from '../support/nc-provisioning.ts'
-import { createMailpitClient, waitForEmailTo, extractSignLink, extractTokenFromEmail } from '../support/mailpit.ts'
 import { getSmallValidPdfBase64 } from '../support/pdf-fixtures.ts'
 import { useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies.ts'
 

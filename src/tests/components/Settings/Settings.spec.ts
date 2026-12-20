@@ -1,17 +1,18 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MockedFunction } from 'vitest'
-import { mount } from '@vue/test-utils'
-import type { VueWrapper } from '@vue/test-utils'
-import { ref, nextTick } from 'vue'
-import type { TranslationFunction } from '../../test-types.ts'
-import type * as settingsModule from '../../../components/Settings/Settings.vue'
 import type * as authModule from '@nextcloud/auth'
 import type * as initialStateModule from '@nextcloud/initial-state'
+import type { VueWrapper } from '@vue/test-utils'
+import type { MockedFunction } from 'vitest'
+import type * as settingsModule from '../../../components/Settings/Settings.vue'
+import type { TranslationFunction } from '../../test-types.ts'
+
+import { mount } from '@vue/test-utils'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, ref } from 'vue'
 
 type SettingsComponent = typeof settingsModule.default
 type AuthModule = typeof authModule

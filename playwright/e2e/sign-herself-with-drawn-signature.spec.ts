@@ -1,13 +1,13 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 
+import { expect, test } from '@playwright/test'
 import { login } from '../support/nc-login.ts'
-import { configureOpenSsl, clearSignatureElements, resetUserSigningCertificate, setSystemPolicy } from '../support/nc-provisioning.ts'
+import { clearSignatureElements, configureOpenSsl, resetUserSigningCertificate, setSystemPolicy } from '../support/nc-provisioning.ts'
 import { clickAddSigner, selectAccountSigner } from '../support/request-signature.ts'
 import { clickSignDocumentButton } from '../support/sign-flow.ts'
 import { useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies.ts'

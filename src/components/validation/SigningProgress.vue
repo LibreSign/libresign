@@ -70,23 +70,22 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import axios from '@nextcloud/axios'
-import { generateOcsUrl } from '@nextcloud/router'
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-
-import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import type { ValidationFileRecord } from '../../types/index.ts'
+import type { components } from '../../types/openapi/openapi.ts'
 
 import {
 	mdiAlertCircleOutline,
 	mdiHelpCircle,
 } from '@mdi/js'
+import axios from '@nextcloud/axios'
+import { t } from '@nextcloud/l10n'
+import { generateOcsUrl } from '@nextcloud/router'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import { buildStatusMap } from '../../utils/fileStatus.js'
 import { isSigningParticipant } from '../../utils/participantRole.ts'
-import type { components } from '../../types/openapi/openapi.ts'
-import type { ValidationFileRecord } from '../../types/index.ts'
 
 type ProgressFile = components['schemas']['ProgressFile']
 type ProgressState = components['schemas']['ProgressPayload']

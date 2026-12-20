@@ -63,25 +63,21 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import type { FileEntrySource } from '../../../composables/useFileEntry.js'
 
+import svgAccountCheck from '@mdi/svg/svg/account-check.svg?raw'
 import svgDelete from '@mdi/svg/svg/delete.svg?raw'
 import svgFileDocument from '@mdi/svg/svg/file-document-outline.svg?raw'
+import svgInformation from '@mdi/svg/svg/information-outline.svg?raw'
 import svgPencil from '@mdi/svg/svg/pencil-outline.svg?raw'
 import svgSignature from '@mdi/svg/svg/signature.svg?raw'
-import svgAccountCheck from '@mdi/svg/svg/account-check.svg?raw'
-import svgInformation from '@mdi/svg/svg/information-outline.svg?raw'
 import svgTextBoxCheck from '@mdi/svg/svg/text-box-check.svg?raw'
-
-import { loadState } from '@nextcloud/initial-state'
 import { showError } from '@nextcloud/dialogs'
+import { loadState } from '@nextcloud/initial-state'
+import { t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
-
-import { openDocument } from '../../../utils/viewer.js'
-import { openFilesListSidebarForFile } from '../../../utils/filesListSidebar.ts'
-import { getSigningRouteUuid } from '../../../utils/signRequestUuid.ts'
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcButton from '@nextcloud/vue/components/NcButton'
@@ -89,14 +85,15 @@ import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwit
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-
+import { addCurrentAccountAsSigner, isAccountIdentificationEnabled } from '../../../services/selfSigning.ts'
 import { useActionsMenuStore } from '../../../store/actionsmenu.js'
 import { useFilesStore } from '../../../store/files.js'
 import { usePoliciesStore } from '../../../store/policies.ts'
-import { addCurrentAccountAsSigner, isAccountIdentificationEnabled } from '../../../services/selfSigning.ts'
 import { useSidebarStore } from '../../../store/sidebar.js'
 import { useSignStore } from '../../../store/sign.js'
-import type { FileEntrySource } from '../../../composables/useFileEntry.js'
+import { openFilesListSidebarForFile } from '../../../utils/filesListSidebar.ts'
+import { getSigningRouteUuid } from '../../../utils/signRequestUuid.ts'
+import { openDocument } from '../../../utils/viewer.js'
 
 defineOptions({
 	name: 'FileEntryActions',

@@ -130,12 +130,10 @@ final class ResetTest extends TestCase {
 			->willReturn($expr);
 		$preferencesDelete
 			->method('createNamedParameter')
-			->willReturnCallback(static function (mixed $value): string {
-				return match ($value) {
-					Application::APP_ID => ':appId',
-					'policy.%' => ':policyPrefix',
-					default => ':unexpected',
-				};
+			->willReturnCallback(static fn (mixed $value): string => match ($value) {
+				Application::APP_ID => ':appId',
+				'policy.%' => ':policyPrefix',
+				default => ':unexpected',
 			});
 		$preferencesDelete
 			->expects($this->once())

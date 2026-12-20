@@ -1,14 +1,14 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import type { APIRequestContext, Page } from '@playwright/test'
-import { expect, test as base } from '@playwright/test'
 
-import { createMailpitClient, waitForEmailTo, extractSignLink } from '../support/mailpit.ts'
+import { test as base, expect } from '@playwright/test'
+import { createMailpitClient, extractSignLink, waitForEmailTo } from '../support/mailpit.ts'
 import { login } from '../support/nc-login.ts'
-import { configureOpenSsl, deleteAppConfig, getAppConfig, setAppConfig, setCertificateEngine, getSystemPolicyValue, setSystemPolicy } from '../support/nc-provisioning.ts'
+import { configureOpenSsl, deleteAppConfig, getAppConfig, getSystemPolicyValue, setAppConfig, setCertificateEngine, setSystemPolicy } from '../support/nc-provisioning.ts'
 import { setSystemPolicyEntry } from '../support/policy-api.ts'
 import { clickAddSigner, selectEmailSigner } from '../support/request-signature.ts'
 import { clickSignDocumentButton } from '../support/sign-flow.ts'
