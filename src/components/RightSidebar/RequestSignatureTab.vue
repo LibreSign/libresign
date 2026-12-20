@@ -65,6 +65,21 @@
 				</NcActionButton>
 			</NcActions>
 		</template>
+		<NcNoteCard v-if="csvDraftAvailable && filesStore.hasUnsavedRequestChanges()" type="info">
+			<!-- TRANSLATORS Explain why CSV import is unavailable while the existing request has unsaved local edits. -->
+			{{ t('libresign', 'Save pending changes before importing participants from CSV.') }}
+		</NcNoteCard>
+		<NcButton v-if="canImportCsv" @click="showCsvImport = true">
+			<!-- TRANSLATORS Open CSV participant import for this saved draft document. -->
+			{{ t('libresign', 'From CSV') }}
+		</NcButton>
+		<CsvParticipantImportDialog
+			v-if="showCsvImport && currentFile?.uuid"
+			:key="currentFile.uuid"
+			:uuid="currentFile.uuid"
+			:enabled="canImportCsv"
+			@close="showCsvImport = false"
+			@imported="refreshAfterCsvImport" />
 		<NcCheckboxRadioSwitch
 			v-if="showPreserveOrder && !isOriginalFileDeleted"
 			v-model="preserveOrder"
@@ -592,6 +607,7 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcModal from '@nextcloud/vue/components/NcModal'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import CsvParticipantImportDialog from '../Request/CsvParticipantImportDialog.vue'
 import IdentifySigner from '../Request/IdentifySigner.vue'
 import VisibleElements from '../Request/VisibleElements.vue'
 import SigningProgress from '../RequestSigningProgress.vue'
@@ -797,6 +813,34 @@ const showMissingVisibleSignatureWarningForSingleSigner = computed(() => {
 })
 const isOriginalFileDeleted = computed(() => filesStore.isOriginalFileDeleted())
 const currentFile = computed<EditableRequestFile | null>(() => (filesStore.getFile() as EditableRequestFile | null) ?? null)
+const showCsvImport = ref(false)
+const csvDraftAvailable = computed(() => !!currentFile.value?.uuid
+	&& Number(currentFile.value?.id) > 0
+	&& currentFile.value?.status === FILE_STATUS.DRAFT
+	&& currentFile.value?.detailsLoaded === true
+	&& currentFile.value?.requested_by?.userId === getCurrentUser()?.uid
+	&& currentFile.value?.nodeType !== 'envelope'
+	&& filesStore.canAddSigner()
+	&& !hasLoading.value)
+const canImportCsv = computed(() => csvDraftAvailable.value && !filesStore.hasUnsavedRequestChanges())
+watch(() => currentFile.value?.id, () => {
+	showCsvImport.value = false
+})
+async function refreshAfterCsvImport(): Promise<void> {
+	const id = currentFile.value?.id
+	try {
+		if (typeof id === 'number' && !filesStore.hasUnsavedRequestChanges()) {
+			await filesStore.fetchFileDetail({ fileId: id, force: true, preserveLocalChanges: true })
+		} else {
+			throw new Error('Local request changed during import')
+		}
+	} catch {
+		// TRANSLATORS Import already succeeded, but the authoritative participant list could not be refreshed safely.
+		showError(t('libresign', 'Participants were imported. Reload the document to see the current list; local changes were not discarded.'))
+	} finally {
+		showCsvImport.value = false
+	}
+}
 const isCurrentFileDetailed = computed(() => currentFile.value?.detailsLoaded === true)
 const notificationIssueItems = computed(() => Object.entries(notificationIssues.value).map(([id, issue]) => ({
 	id: Number(id),

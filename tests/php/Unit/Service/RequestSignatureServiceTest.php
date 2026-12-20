@@ -133,6 +133,36 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->webhooks = $this->createMock(NativeWebhookEventPublisher::class);
 	}
 
+	public function testAppendDraftParticipantsKeepsExistingIdentityAndSuppressesInvitations(): void {
+		$service = $this->getService();
+		$this->assertTrue(is_callable([$service, 'appendDraftParticipants']), 'Atomic CSV append is not implemented');
+		$file = new \OCA\Libresign\Db\File();
+		$file->setId(71);
+		$file->setStatus(0);
+		$file->setUserId('owner');
+		$this->user->method('getUID')->willReturn('owner');
+		$this->fileMapper->method('getByUuid')->willReturn($file);
+		$this->fileMapper->method('lockForUpdate')->willReturn($file);
+		$existing = new SignRequest();
+		$existing->setId(19);
+		$existing->setDisplayName('Untouched');
+		$existing->setSigningOrder(7);
+		$method = new IdentifyMethod();
+		$method->setIdentifierKey('account');
+		$method->setIdentifierValue('existing-account');
+		$this->signRequestMapper->method('getByFileIdForUpdate')->willReturn([$existing]);
+		$this->identifyMethodMapper->method('getIdentifyMethodsFromSignRequestId')->with(19)->willReturn([$method]);
+		$selected = [['identifyMethods' => [['method' => 'email', 'value' => 'new@example.test']], 'displayName' => 'New', 'participantRole' => 'signer']];
+		$this->signerValidator->expects($this->once())->method('validateIdentifySigners')->with($this->callback(static fn (array $data): bool => count($data['signers']) === 2 && $data['signers'][0]['displayName'] === 'Untouched' && $data['signers'][0]['signingOrder'] === 7));
+		$this->signerValidator->method('normalizeRequestSigners')->willReturnCallback(static fn (array $signers): array => $signers);
+		$this->signRequestService->expects($this->once())->method('createOrUpdateSignRequest')->with(
+			['email' => 'new@example.test'], 'New', null, false, 71,
+		)->willReturn(new SignRequest());
+		$this->signRequestMapper->expects($this->never())->method('getByFileId');
+		$this->notifications->expects($this->never())->method('flushCommitted');
+		$this->assertSame($file, $service->appendDraftParticipants($this->user, 'draft-uuid', $selected));
+	}
+
 	private function getService(array $methods = []): RequestSignatureService|MockObject {
 		if ($methods) {
 			return $this->getMockBuilder(RequestSignatureService::class)
@@ -449,6 +479,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 	public function testReadyRequestEventIsPublishedOnlyAfterSignerTransactionCommits(): void {
 		$file = new \OCA\Libresign\Db\File();
+		$file->setId(71);
 		$file->setUuid('ready-uuid');
 		$file->setStatus(\OCA\Libresign\Enum\FileStatus::DRAFT->value);
 		$this->fileMapper->method('getByUuid')->with('ready-uuid')->willReturn($file);
@@ -477,6 +508,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 	public function testReadyStatusUpdateSharesTheSignerTransaction(): void {
 		$file = new \OCA\Libresign\Db\File();
+		$file->setId(72);
 		$file->setUuid('transaction-uuid');
 		$file->setStatus(\OCA\Libresign\Enum\FileStatus::DRAFT->value);
 		$this->fileMapper->method('getByUuid')->willReturn($file);
@@ -542,6 +574,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 	public function testReadyRequestEventIsNotPublishedWhenSignerPersistenceFails(): void {
 		$file = new \OCA\Libresign\Db\File();
+		$file->setId(71);
 		$file->setUuid('ready-uuid');
 		$file->setStatus(\OCA\Libresign\Enum\FileStatus::DRAFT->value);
 		$this->fileMapper->method('getByUuid')->with('ready-uuid')->willReturn($file);

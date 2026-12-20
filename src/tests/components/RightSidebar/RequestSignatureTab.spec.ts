@@ -138,6 +138,60 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 	let filesStore: ReturnType<typeof useFilesStoreType>
 	let userConfigStore: ReturnType<typeof useUserConfigStore>
 
+	it('opens CSV import only for an existing clean owned draft without saving it', async () => {
+		await updateFile({ uuid: 'csv-draft', requested_by: { userId: 'admin' } })
+		const before = JSON.stringify(filesStore.getFile())
+		const entry = wrapper.findAll('button').find(button => button.text().includes('From CSV'))
+		expect(entry, 'The persisted draft needs a From CSV entry').toBeDefined()
+		await entry!.trigger('click')
+		expect(wrapper.findComponent({ name: 'CsvParticipantImportDialog' }).exists()).toBe(true)
+		expect(JSON.stringify(filesStore.getFile())).toBe(before)
+		expect(axios.post).not.toHaveBeenCalled()
+		expect(axios.patch).not.toHaveBeenCalled()
+	})
+
+	it('refuses CSV while local request changes would be discarded', async () => {
+		await updateFile({ uuid: 'csv-draft', requested_by: { userId: 'admin' } })
+		filesStore.getEditableFile().name = 'Unsaved name'
+		await wrapper.vm.$nextTick()
+		expect(wrapper.findAll('button').some(button => button.text().includes('From CSV'))).toBe(false)
+	})
+
+	it('refreshes authoritative old and imported participants without an ordinary replacement save', async () => {
+		await updateFile({ uuid: 'csv-draft', requested_by: { userId: 'admin' }, signers: [{ signRequestId: 11, displayName: 'Existing' }] })
+		const save = vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest')
+		const refresh = vi.spyOn(filesStore, 'fetchFileDetail')
+		const latest = { ...filesStore.getFile(), signers: [{ signRequestId: 11, displayName: 'Existing' }, { signRequestId: 12, displayName: 'Imported' }], signersCount: 2 }
+		vi.mocked(axios.get).mockResolvedValue({ data: { ocs: { data: latest } } })
+		await wrapper.findAll('button').find(button => button.text().includes('From CSV'))!.trigger('click')
+		wrapper.findComponent({ name: 'CsvParticipantImportDialog' }).vm.$emit('imported')
+		await flushPromises()
+		expect(refresh).toHaveBeenCalledWith({ fileId: 1, force: true, preserveLocalChanges: true })
+		expect(filesStore.getFile()?.signers?.map(signer => signer.signRequestId)).toEqual([11, 12])
+		expect(save).not.toHaveBeenCalled()
+		expect(axios.patch).not.toHaveBeenCalled()
+	})
+
+	it('preserves an in-place local edit made while the CSV refresh GET is pending', async () => {
+		await updateFile({ uuid: 'csv-draft', requested_by: { userId: 'admin' }, signers: [{ signRequestId: 11, displayName: 'Existing' }] })
+		let finish!: (value: Awaited<ReturnType<typeof axios.get>>) => void
+		const pending = new Promise<Awaited<ReturnType<typeof axios.get>>>(resolve => {
+			finish = resolve
+		})
+		vi.mocked(axios.get).mockImplementation(async (url: string) => url.includes('/file/validate/') ? pending : { data: { ocs: { data: null } } })
+		await wrapper.findAll('button').find(button => button.text().includes('From CSV'))!.trigger('click')
+		const dialog = wrapper.findComponent({ name: 'CsvParticipantImportDialog' })
+		dialog.vm.$emit('imported')
+		await wrapper.vm.$nextTick()
+		dialog.vm.$emit('close')
+		filesStore.getEditableFile().name = 'New local edit while refreshing'
+		finish({ data: { ocs: { data: { ...filesStore.getFile(), name: 'Server name', signers: [{ signRequestId: 11 }, { signRequestId: 12 }] } } } } as Awaited<ReturnType<typeof axios.get>>)
+		await flushPromises()
+		expect(filesStore.getFile()?.name).toBe('New local edit while refreshing')
+		expect(showError).toHaveBeenCalledWith(expect.stringContaining('local changes were not discarded'))
+		expect(axios.patch).not.toHaveBeenCalled()
+	})
+
 	const createEffectivePoliciesResponse = (policyOverrides: Record<string, unknown> = {}) => ({
 		data: {
 			ocs: {
@@ -194,7 +248,7 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 		return createEffectivePoliciesResponse(policyOverrides).data.ocs.data.policies.signature_flow
 	}
 
-	const updateFile = async (patch: Record<string, unknown>) => {
+	async function updateFile(patch: Record<string, unknown>) {
 		const current = filesStore.files[1] || { id: 1 }
 		const hasSigners = Object.hasOwn(patch, 'signers')
 		await filesStore.addFile({

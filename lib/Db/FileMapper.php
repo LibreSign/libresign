@@ -97,6 +97,13 @@ class FileMapper extends CachedQBMapper {
 		return $this->findEntity($qb);
 	}
 
+	/** Lock the current file and refresh its cached projection inside a transaction. */
+	public function lockForUpdate(int $id): File {
+		$file = $this->lockForIdDocDecision($id);
+		$this->cacheEntity($file);
+		return $file;
+	}
+
 	/** Lock the file for an identity-document decision inside an existing transaction. */
 	public function lockForIdDocDecision(int $id): File {
 		if ($this->db->getDatabaseProvider() === IDBConnection::PLATFORM_SQLITE) {

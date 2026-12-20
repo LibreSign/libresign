@@ -87,6 +87,28 @@ final class RequestSignatureControllerTest extends TestCase {
 		);
 	}
 
+	public function testCsvPreviewReturnsValidatedRowsWithoutSaving(): void {
+		$this->assertTrue(is_callable([$this->controller, 'previewCsvParticipants']), 'CSV preview endpoint is missing');
+		$file = new FileEntity();
+		$file->setId(71);
+		$file->setStatus(0);
+		$this->fileMapper->method('getByUuid')->willReturn($file);
+		$this->requestSignatureService->expects($this->never())->method('save');
+		$response = $this->controller->previewCsvParticipants('draft-uuid', "email\na@example.test\n");
+		$this->assertSame(Http::STATUS_OK, $response->getStatus());
+		$this->assertSame('a@example.test', $response->getData()['rows'][0]['signer']['identifyMethods'][0]['value']);
+	}
+
+	public function testCsvImportReturnsCurrentFormattedDocument(): void {
+		$this->assertTrue(is_callable([$this->controller, 'importCsvParticipants']), 'CSV import endpoint is missing');
+		$file = new FileEntity();
+		$this->requestSignatureService->method('appendDraftParticipants')->willReturn($file);
+		$this->fileListService->method('formatFileWithChildren')->with($file, [], $this->user)->willReturn(['ok' => true]);
+		$response = $this->controller->importCsvParticipants('draft-uuid', "email\na@example.test\n", [1]);
+		$this->assertSame(Http::STATUS_OK, $response->getStatus());
+		$this->assertSame(['ok' => true], $response->getData());
+	}
+
 	#[DataProvider('statusPayloadScenarios')]
 	public function testRequestStatusPropagation(?int $status, bool $expectStatusKey): void {
 		$file = new FileEntity();

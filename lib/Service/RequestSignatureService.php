@@ -141,6 +141,72 @@ class RequestSignatureService {
 		];
 	}
 
+	/** @return list<string> */
+	public function getParticipantEmails(int $fileId): array {
+		$emails = [];
+		foreach ($this->signRequestMapper->getByFileId($fileId) as $request) {
+			foreach ($this->identifyMethodMapper->getIdentifyMethodsFromSignRequestId($request->getId(), true) as $method) {
+				if ($method->getIdentifierKey() === 'email') {
+					$emails[] = strtolower($method->getIdentifierValue());
+				}
+			}
+		}
+		return $emails;
+	}
+
+	/**
+	 * Append only new participants; existing records and their settings are not rewritten.
+	 * @param list<array<string, mixed>> $signers
+	 */
+	public function appendDraftParticipants(IUser $user, string $uuid, array $signers): FileEntity {
+		try {
+			return $this->atomic(function () use ($user, $uuid, $signers): FileEntity {
+				$this->signingRequestValidator->canRequestSign($user);
+				$this->signingRequestValidator->validateExistingFile(['uuid' => $uuid, 'userManager' => $user]);
+				$file = $this->fileMapper->lockForUpdate($this->fileMapper->getByUuid($uuid)->getId());
+				$this->identifyMethod->clearCache();
+				if ($file->getUserId() !== $user->getUID() || $file->getStatus() !== FileStatus::DRAFT->value
+					|| $file->isEnvelope() || $file->getParentFileId() !== null) {
+					throw new LibresignException('CSV import requires an owned single draft document');
+				}
+				$current = [];
+				$emails = [];
+				$order = 0;
+				foreach ($this->signRequestMapper->getByFileIdForUpdate($file->getId()) as $request) {
+					$methods = [];
+					foreach ($this->identifyMethodMapper->getIdentifyMethodsFromSignRequestId($request->getId(), true) as $method) {
+						$methods[] = ['method' => $method->getIdentifierKey(), 'value' => $method->getIdentifierValue()];
+						if ($method->getIdentifierKey() === 'email') {
+							$emails[strtolower($method->getIdentifierValue())] = true;
+						}
+					}
+					$current[] = ['identifyMethods' => $methods, 'displayName' => $request->getDisplayName(),
+						'participantRole' => $request->getParticipantRole(), 'signingOrder' => $request->getSigningOrder()];
+					$order = max($order, $request->getSigningOrder());
+				}
+				foreach ($signers as &$signer) {
+					$email = strtolower($signer['identifyMethods'][0]['value']);
+					if (isset($emails[$email])) {
+						throw new LibresignException('Duplicate participant email');
+					}
+					$emails[$email] = true;
+					$signer['notify'] = 0;
+					$signer['signingOrder'] = ++$order;
+				}
+				unset($signer);
+				$this->signerValidator->validateIdentifySigners(['uuid' => $uuid, 'status' => 0, 'signers' => [...$current, ...$signers]]);
+				$this->sequentialSigningService->setFile($file);
+				$this->associateToSigners(['status' => 0, 'signers' => $signers], $file, true);
+				return $file;
+			}, $this->db);
+		} catch (\OCP\DB\Exception $e) {
+			if (in_array($e->getReason(), [\OCP\DB\Exception::REASON_DEADLOCK, \OCP\DB\Exception::REASON_LOCK_WAIT_TIMEOUT], true)) {
+				throw new LibresignException('CSV import conflicted with another update. Refresh the draft and try again.', 0, $e);
+			}
+			throw $e;
+		}
+	}
+
 	public function save(array $data): FileEntity {
 		$file = null;
 		$createdNode = null;
@@ -155,6 +221,11 @@ class RequestSignatureService {
 
 		try {
 			$result = $this->atomic(function () use ($data, &$file, $createdNode): array {
+				if (!empty($data['uuid'])) {
+					$file = $this->fileMapper->lockForUpdate($this->fileMapper->getByUuid($data['uuid'])->getId());
+					$this->identifyMethod->clearCache();
+					$this->validateLockedExistingRequest($file, $data);
+				}
 				$result = $this->persistFile($data, $createdNode);
 				$file = $result['file'];
 				$data['status'] ??= $file->getStatus();
@@ -445,6 +516,18 @@ class RequestSignatureService {
 			&& !isset($data['file']['fileId']);
 	}
 
+	/** Repeat existing file-sensitive guards after the coordinated writer lock. */
+	private function validateLockedExistingRequest(FileEntity $file, array $data): void {
+		$data['uuid'] = $file->getUuid();
+		if (($data['userManager'] ?? null) instanceof IUser) {
+			$this->signingRequestValidator->canRequestSign($data['userManager']);
+			$this->signingRequestValidator->validateExistingFile($data);
+		}
+		$this->signingRequestValidator->validateWorkflowIsNotClosed($file);
+		$this->signingRequestValidator->validateFileStatus($data);
+		$this->signerValidator->validateIdentifySigners($data);
+	}
+
 	/** @return array{file: FileEntity, becameReady: bool} */
 	private function persistFile(array $data, ?Node $createdNode = null): array {
 		if (!empty($data['uuid'])) {
@@ -468,6 +551,11 @@ class RequestSignatureService {
 		}
 		$file = $this->getFileOfNode($data);
 		if ($file !== null) {
+			if ($this->db->inTransaction()) {
+				$file = $this->fileMapper->lockForUpdate($file->getId());
+				$this->identifyMethod->clearCache();
+				$this->validateLockedExistingRequest($file, $data);
+			}
 			$this->filePolicyApplier->syncAllPolicies($file, $data);
 			return $this->upgradeExistingFileStatus($file, $data['status'] ?? 0);
 		}
@@ -618,11 +706,13 @@ class RequestSignatureService {
 	 *
 	 * @psalm-return list<SignRequestEntity>
 	 */
-	private function associateToSigners(array $data, FileEntity $file): array {
+	private function associateToSigners(array $data, FileEntity $file, bool $appendOnly = false): array {
 		$return = [];
 		if (!empty($data['signers'])) {
 			$normalizedSigners = $this->signerValidator->normalizeRequestSigners($data['signers']);
-			$this->deleteIdentifyMethodIfNotExits($normalizedSigners, $file);
+			if (!$appendOnly) {
+				$this->deleteIdentifyMethodIfNotExits($normalizedSigners, $file);
+			}
 			$this->identifyMethod->clearCache();
 
 			$this->sequentialSigningService->resetOrderCounter();

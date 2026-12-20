@@ -51,6 +51,58 @@ class RequestSignatureController extends AEnvironmentAwareOCSController {
 	}
 
 	/**
+	 * Preview participants from a UTF-8 CSV without changing the draft
+	 * @param string $uuid Existing draft document UUID
+	 * @param string $csv CSV content with email and optional name and role headers
+	 * @return DataResponse<Http::STATUS_OK, array{rows: list<array{record: int, signer: array{identifyMethods: list<array{method: string, value: string}>, displayName: string, participantRole: string}, errors: list<string>}>}, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>
+	 *
+	 * 200: Validated preview
+	 * 422: Invalid input or draft
+	 */
+	#[NoAdminRequired]
+	#[RequireManager]
+	#[OpenAPI(tags: ['requests'])]
+	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/request-signature/{uuid}/csv/preview', requirements: ['apiVersion' => '(v1)'])]
+	public function previewCsvParticipants(string $uuid, string $csv): DataResponse {
+		try {
+			$user = $this->userSession->getUser();
+			if ($user === null) {
+				throw new LibresignException('Authentication required');
+			}
+			return new DataResponse($this->requestSignatureWorkflowService->previewCsvParticipants($user, $uuid, $csv));
+		} catch (LibresignException $e) {
+			return new DataResponse(['message' => $e->getMessage()], Http::STATUS_UNPROCESSABLE_ENTITY);
+		}
+	}
+
+	/**
+	 * Explicitly import selected CSV data records into the current draft
+	 * @param string $uuid Existing draft document UUID
+	 * @param string $csv Original CSV content, revalidated on import
+	 * @param list<int> $records One-based data record numbers to import
+	 * @return DataResponse<Http::STATUS_OK, LibresignDetailedFileResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>
+	 *
+	 * 200: Updated draft, without invitations
+	 * 422: Invalid input or draft
+	 */
+	#[NoAdminRequired]
+	#[RequireManager]
+	#[OpenAPI(tags: ['requests'])]
+	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/request-signature/{uuid}/csv/import', requirements: ['apiVersion' => '(v1)'])]
+	public function importCsvParticipants(string $uuid, string $csv, array $records): DataResponse {
+		try {
+			$user = $this->userSession->getUser();
+			if ($user === null) {
+				throw new LibresignException('Authentication required');
+			}
+			$file = $this->requestSignatureWorkflowService->importCsvParticipants($user, $uuid, $csv, $records);
+			return new DataResponse($this->fileListService->formatFileWithChildren($file, [], $user));
+		} catch (LibresignException $e) {
+			return new DataResponse(['message' => $e->getMessage()], Http::STATUS_UNPROCESSABLE_ENTITY);
+		}
+	}
+
+	/**
 	 * Request signature
 	 *
 	 * Request that a file be signed by a list of signers.

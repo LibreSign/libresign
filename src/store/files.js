@@ -541,6 +541,13 @@ const _filesStore = defineStore('files', () => {
 		return ensureRequestDraft(fileId) || cloneEditableFile(emptyFile)
 	}
 
+	/** Return whether the existing local request draft differs from its server projection. */
+	function hasUnsavedRequestChanges(fileId = selectedFileId.value) {
+		const draft = requestDrafts.value[fileId]
+		const withoutLocalKeys = (key, value) => key === 'localKey' ? undefined : value
+		return !!draft && JSON.stringify(draft, withoutLocalKeys) !== JSON.stringify(apiFiles.value[fileId], withoutLocalKeys)
+	}
+
 	async function flushSelectedFile() {
 		if (!selectedFileId.value) {
 			return
@@ -549,10 +556,10 @@ const _filesStore = defineStore('files', () => {
 	}
 
 	/**
-	 * @param {{ fileId?: number | null, uuid?: string | null, force?: boolean }} [options]
+	 * @param {{ fileId?: number | null, uuid?: string | null, force?: boolean, preserveLocalChanges?: boolean }} [options]
 	 * @return {Promise<PublicFileState | null>}
 	 */
-	async function fetchFileDetail({ fileId = null, uuid = null, force = false } = {}) {
+	async function fetchFileDetail({ fileId = null, uuid = null, force = false, preserveLocalChanges = false } = {}) {
 		const store = getStore()
 		let targetFile = null
 
@@ -582,6 +589,7 @@ const _filesStore = defineStore('files', () => {
 			? generateOcsUrl('/apps/libresign/api/v1/file/validate/uuid/{uuid}', { uuid: targetUuid })
 			: generateOcsUrl('/apps/libresign/api/v1/file/validate/file_id/{fileId}', { fileId: targetId })
 
+		const requestDraftAtStart = preserveLocalChanges ? JSON.stringify(targetId ? requestDrafts.value[targetId] : undefined) : undefined
 		const response = await axios.get(url, {
 			params: {
 				showVisibleElements: true,
@@ -592,6 +600,10 @@ const _filesStore = defineStore('files', () => {
 		const fileData = response.data?.ocs?.data
 		if (!fileData) {
 			return null
+		}
+
+		if (preserveLocalChanges && JSON.stringify(requestDrafts.value[fileData.id]) !== requestDraftAtStart) {
+			throw new Error('Local request changed during detail refresh')
 		}
 
 		// Forced detail loads are authoritative for signing. Drop a stale
@@ -1479,6 +1491,7 @@ const _filesStore = defineStore('files', () => {
 		getSelectedFileView,
 		getEditableFile,
 		flushSelectedFile,
+		hasUnsavedRequestChanges,
 		fetchFileDetail,
 		addFilesToEnvelope,
 		removeFilesFromEnvelope,

@@ -65,6 +65,60 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 		);
 	}
 
+	public function testPreviewCsvValidatesDraftRowsWithoutSaving(): void {
+		$csv = "email,name,role\nnew@example.test,New Person,signer\n";
+		$file = new FileEntity();
+		$file->setId(71);
+		$file->setStatus(0);
+		$this->fileMapper->method('getByUuid')->with('draft-uuid')->willReturn($file);
+		$this->signingRequestValidator->expects($this->once())->method('canRequestSign')->with($this->user);
+		$this->signingRequestValidator->expects($this->once())->method('validateExistingFile')->with(['uuid' => 'draft-uuid', 'userManager' => $this->user]);
+		$this->signerValidator->expects($this->once())->method('validateIdentifySigners')->with($this->callback(static fn (array $data): bool => $data['uuid'] === 'draft-uuid' && $data['status'] === 0 && $data['signers'][0]['identifyMethods'] === [['method' => 'email', 'value' => 'new@example.test']]));
+		$this->requestSignatureService->expects($this->never())->method('save');
+		$this->assertTrue(is_callable([$this->service, 'previewCsvParticipants']), 'CSV draft preview is not implemented');
+		$result = $this->service->previewCsvParticipants($this->user, 'draft-uuid', $csv);
+		$this->assertSame([], $result['rows'][0]['errors']);
+		$this->assertSame('New Person', $result['rows'][0]['signer']['displayName']);
+		$this->assertSame(1, $result['rows'][0]['record']);
+	}
+
+	public function testImportCsvReparsesSelectionAndUsesDraftAppendBoundary(): void {
+		$csv = "email,name\na@example.test,First\nb@example.test,Second\n";
+		$file = new FileEntity();
+		$this->assertTrue(is_callable([$this->service, 'importCsvParticipants']), 'CSV explicit import is not implemented');
+		$this->requestSignatureService->expects($this->once())->method('appendDraftParticipants')
+			->with($this->user, 'draft-uuid', [['identifyMethods' => [['method' => 'email', 'value' => 'b@example.test']], 'displayName' => 'Second', 'participantRole' => 'signer']])
+			->willReturn($file);
+		$this->assertSame($file, $this->service->importCsvParticipants($this->user, 'draft-uuid', $csv, [2]));
+	}
+
+	public function testImportRejectsASelectedDuplicateEvenWhenOtherCopyNotSelected(): void {
+		$this->requestSignatureService->expects($this->never())->method('appendDraftParticipants');
+		$this->expectException(LibresignException::class);
+		$this->service->importCsvParticipants($this->user, 'draft-uuid', "email\na@example.test\na@example.test\n", [1]);
+	}
+
+	#[DataProvider('invalidCsvSelections')]
+	public function testImportRejectsTamperedRecordSelections(array $records): void {
+		$this->requestSignatureService->expects($this->never())->method('appendDraftParticipants');
+		$this->expectException(LibresignException::class);
+		$this->service->importCsvParticipants($this->user, 'draft-uuid', "email\na@example.test\n", $records);
+	}
+
+	public static function invalidCsvSelections(): array {
+		return [[[]], [[0]], [[2]], [['1']], [[1, 1]], [[-1]]];
+	}
+
+	public function testPreviewRejectsStateChangedToReadyBeforeValidation(): void {
+		$file = new FileEntity();
+		$file->setStatus(1);
+		$this->fileMapper->method('getByUuid')->willReturn($file);
+		$this->signerValidator->expects($this->never())->method('validateIdentifySigners');
+		$this->requestSignatureService->expects($this->never())->method('save');
+		$this->expectException(LibresignException::class);
+		$this->service->previewCsvParticipants($this->user, 'draft-uuid', "email\na@example.test\n");
+	}
+
 	#[DataProvider('policyPayloadScenarios')]
 	public function testResolvePolicyPayloadNormalizesOverridesAndActiveContext(?array $policy, array $expectedOverrides, ?array $expectedActiveContext): void {
 		$result = $this->service->resolvePolicyPayload($policy);
