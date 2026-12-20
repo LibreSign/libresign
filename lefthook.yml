@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+no_auto_install: true
+min_version: 2.3.3
+
+pre-commit:
+  jobs:
+    - name: eslint
+      glob: "*.{js,ts,vue}"
+      run: node_modules/.bin/eslint --fix {staged_files}
+      stage_fixed: true
+      skip:
+        - run: "! test -x node_modules/.bin/eslint"
+    - name: stylelint
+      glob: "*.{scss,css,vue}"
+      run: node_modules/.bin/stylelint --fix {staged_files}
+      stage_fixed: true
+      skip:
+        - run: "! test -x node_modules/.bin/stylelint"
+
+commit-msg:
+  jobs:
+    - name: commit message
+      run: |
+        if ! git interpret-trailers --parse < {1} | grep -q '^Signed-off-by: '; then
+          echo "commit message is missing a DCO Signed-off-by trailer. Use 'git commit -s'." >&2
+          exit 1
+        fi
+
+        header=$(head -n 1 {1})
+        case "$header" in
+          Merge\ *|Revert\ \"*|fixup!\ *|squash!\ *|amend!\ *) exit 0 ;;
+        esac
+
+        if ! printf '%s\n' "$header" | grep -Eq '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([^)]+\))?!?: .+$'; then
+          echo "commit message header must follow Conventional Commits (e.g. 'feat(scope): summary')." >&2
+          exit 1
+        fi

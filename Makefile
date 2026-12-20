@@ -78,7 +78,7 @@ npm-install:
 	npm ci
 
 hooks-install:
-	npm run prepare
+	npx lefthook install
 
 # Building
 build-js:
