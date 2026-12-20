@@ -32,15 +32,7 @@ commit-msg:
         cleanup_mode=$(git config --get commit.cleanup 2>/dev/null || true)
         if [ -z "$cleanup_mode" ] || [ "$cleanup_mode" = default ]; then
           if [ "${GIT_EDITOR:-}" = ":" ]; then
-            comment_char=$(git config --get core.commentChar 2>/dev/null || true)
-            if [ -z "$comment_char" ] || [ "$comment_char" = auto ]; then
-              comment_char='#'
-            fi
-            if [ "$(tail -n 2 "{1}" | awk -v c="$comment_char" 'index($0, c) == 1 { count++ } END { print count + 0 }')" -ge 2 ]; then
-              cleanup_mode=strip
-            else
-              cleanup_mode=whitespace
-            fi
+            cleanup_mode=whitespace
           else
             cleanup_mode=strip
           fi
