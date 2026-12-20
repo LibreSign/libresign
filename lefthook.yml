@@ -23,12 +23,12 @@ commit-msg:
   jobs:
     - name: commit message
       run: |
-        if ! git interpret-trailers --parse < {1} | grep -q '^Signed-off-by: '; then
+        if ! git interpret-trailers --parse < "{1}" | grep -Eqi '^signed-off-by:[[:space:]]+[^[:space:]]'; then
           echo "commit message is missing a DCO Signed-off-by trailer. Use 'git commit -s'." >&2
           exit 1
         fi
 
-        header=$(head -n 1 {1})
+        header=$(git stripspace --strip-comments < "{1}" | head -n 1)
         case "$header" in
           Merge\ *|Revert\ \"*|fixup!\ *|squash!\ *|amend!\ *) exit 0 ;;
         esac

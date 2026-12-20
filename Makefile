@@ -78,7 +78,7 @@ npm-install:
 	npm ci
 
 hooks-install:
-	npx lefthook install
+	npx lefthook@2.3.3 install
 
 # Building
 build-js:
