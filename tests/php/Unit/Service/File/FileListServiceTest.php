@@ -1259,6 +1259,170 @@ final class FileListServiceTest extends TestCase {
 		], self::presentedById($detailed['signers']));
 	}
 
+	// ── certificate_info exposure tests ─────────────────────────────────────────
+
+	public function testCertificateInfoIsIncludedInSignerMetadataWhenViewerIsSigner(): void {
+		$certificateInfo = [
+			'serialNumber' => '1234567890',
+			'serialNumberHex' => 'ABCDEF01',
+			'hash' => 'sha256:abcdef123456',
+			'subject' => 'CN=John Doe',
+		];
+
+		$file = self::createFileEntity(1, 'file', 'doc.pdf');
+		$signer = $this->createSigner(100, 1);
+		$signer->setMetadata(['certificate_info' => $certificateInfo]);
+
+		$this->signRequestMapper->method('getByMultipleFileId')->willReturn([$signer]);
+		$this->signRequestMapper->method('getIdentifyMethodsFromSigners')->willReturn([
+			100 => [$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_ACCOUNT, 'viewer1')],
+		]);
+		$this->signRequestMapper->method('getVisibleElementsFromSigners')->willReturn([]);
+		$this->signRequestMapper->method('getTextOfSignerStatus')->willReturn('signed');
+		$this->mockSignatureMethodsResolution();
+		$this->user->method('getUID')->willReturn('viewer1');
+
+		$service = $this->getService();
+		$result = $service->formatSingleFile($this->user, $file);
+
+		$signerMetadata = $result['signers'][0]['metadata'] ?? [];
+		$this->assertArrayHasKey('certificate_info', $signerMetadata);
+		$this->assertSame($certificateInfo, $signerMetadata['certificate_info']);
+	}
+
+	public function testCertificateInfoIsIncludedWhenViewerIsRequester(): void {
+		$certificateInfo = [
+			'serialNumber' => '0987654321',
+		];
+
+		$file = self::createFileEntity(1, 'file', 'doc.pdf');
+		$signer = $this->createSigner(100, 1);
+		$signer->setMetadata(['certificate_info' => $certificateInfo]);
+
+		$this->signRequestMapper->method('getByMultipleFileId')->willReturn([$signer]);
+		$this->signRequestMapper->method('getIdentifyMethodsFromSigners')->willReturn([
+			100 => [$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_ACCOUNT, 'other-user')],
+		]);
+		$this->signRequestMapper->method('getVisibleElementsFromSigners')->willReturn([]);
+		$this->signRequestMapper->method('getTextOfSignerStatus')->willReturn('pending');
+		$this->mockSignatureMethodsResolution();
+		// Viewer is the requester (file userId = 'creator123') but not the signer
+		$this->user->method('getUID')->willReturn('creator123');
+
+		$service = $this->getService();
+		$result = $service->formatSingleFile($this->user, $file);
+
+		$signerMetadata = $result['signers'][0]['metadata'] ?? [];
+		$this->assertArrayHasKey('certificate_info', $signerMetadata);
+		$this->assertSame($certificateInfo, $signerMetadata['certificate_info']);
+	}
+
+	public function testCertificateInfoIsHiddenFromNonSignerNonRequesterViewer(): void {
+		$certificateInfo = [
+			'serialNumber' => '1111111111',
+		];
+
+		$file = self::createFileEntity(1, 'file', 'doc.pdf');
+		$signer = $this->createSigner(100, 1);
+		$signer->setMetadata(['certificate_info' => $certificateInfo]);
+
+		$this->signRequestMapper->method('getByMultipleFileId')->willReturn([$signer]);
+		$this->signRequestMapper->method('getIdentifyMethodsFromSigners')->willReturn([
+			100 => [$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_ACCOUNT, 'somebody-else')],
+		]);
+		$this->signRequestMapper->method('getVisibleElementsFromSigners')->willReturn([]);
+		$this->signRequestMapper->method('getTextOfSignerStatus')->willReturn('pending');
+		$this->mockSignatureMethodsResolution();
+		// Viewer is neither the signer nor the requester (file userId = 'creator123')
+		$this->user->method('getUID')->willReturn('stranger');
+
+		$service = $this->getService();
+		$result = $service->formatSingleFile($this->user, $file);
+
+		$signerMetadata = $result['signers'][0]['metadata'] ?? [];
+		$this->assertArrayNotHasKey('certificate_info', $signerMetadata);
+	}
+
+	public function testCertificateInfoIsOmittedWhenNoCertificateDataInMetadata(): void {
+		$file = self::createFileEntity(1, 'file', 'doc.pdf');
+		$signer = $this->createSigner(100, 1);
+		$signer->setMetadata(['remote-address' => '10.0.0.1']);
+
+		$this->signRequestMapper->method('getByMultipleFileId')->willReturn([$signer]);
+		$this->signRequestMapper->method('getIdentifyMethodsFromSigners')->willReturn([
+			100 => [$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_ACCOUNT, 'viewer1')],
+		]);
+		$this->signRequestMapper->method('getVisibleElementsFromSigners')->willReturn([]);
+		$this->signRequestMapper->method('getTextOfSignerStatus')->willReturn('signed');
+		$this->mockSignatureMethodsResolution();
+		$this->user->method('getUID')->willReturn('viewer1');
+
+		$service = $this->getService();
+		$result = $service->formatSingleFile($this->user, $file);
+
+		$signerMetadata = $result['signers'][0]['metadata'] ?? [];
+		$this->assertArrayNotHasKey('certificate_info', $signerMetadata);
+	}
+
+	public function testCertificateInfoOnlyIncludesValidFields(): void {
+		// Only some fields are present — the rest should be omitted
+		$file = self::createFileEntity(1, 'file', 'doc.pdf');
+		$signer = $this->createSigner(100, 1);
+		$signer->setMetadata([
+			'certificate_info' => [
+				'serialNumber' => '42',
+				'serialNumberHex' => '2A',
+			],
+		]);
+
+		$this->signRequestMapper->method('getByMultipleFileId')->willReturn([$signer]);
+		$this->signRequestMapper->method('getIdentifyMethodsFromSigners')->willReturn([
+			100 => [$this->createIdentifyMethod(IdentifyMethodService::IDENTIFY_ACCOUNT, 'viewer1')],
+		]);
+		$this->signRequestMapper->method('getVisibleElementsFromSigners')->willReturn([]);
+		$this->signRequestMapper->method('getTextOfSignerStatus')->willReturn('signed');
+		$this->mockSignatureMethodsResolution();
+		$this->user->method('getUID')->willReturn('viewer1');
+
+		$service = $this->getService();
+		$result = $service->formatSingleFile($this->user, $file);
+
+		$signerMetadata = $result['signers'][0]['metadata'] ?? [];
+		$certificateInfo = $signerMetadata['certificate_info'] ?? [];
+		$this->assertSame('42', $certificateInfo['serialNumber']);
+		$this->assertSame('2A', $certificateInfo['serialNumberHex']);
+		$this->assertArrayNotHasKey('hash', $certificateInfo);
+		$this->assertArrayNotHasKey('subject', $certificateInfo);
+	}
+
+	public function testEnrichValidatedFileSignersExposesCertificateInfoToViewer(): void {
+		$signRequest = $this->createSigner(100, 1);
+		$signRequest->setMetadata([
+			'certificate_info' => ['serialNumber' => '555'],
+			'deviceGeolocationRequirement' => 'required',
+		]);
+
+		$this->signRequestMapper->method('getById')->with(100)->willReturn($signRequest);
+		$this->user->method('getUID')->willReturn('admin');
+
+		$file = [
+			'requested_by' => ['userId' => 'admin', 'displayName' => 'Admin'],
+			'signers' => [[
+				'signRequestId' => 100,
+				'me' => true,
+				'displayName' => 'Admin',
+			]],
+		];
+
+		$service = $this->getService();
+		$result = $service->enrichValidatedFileSignersGeolocationMetadata($file, $this->user);
+
+		$signerMetadata = $result['signers'][0]['metadata'] ?? [];
+		$this->assertArrayHasKey('certificate_info', $signerMetadata);
+		$this->assertSame('555', $signerMetadata['certificate_info']['serialNumber']);
+		$this->assertSame('required', $signerMetadata['deviceGeolocationRequirement']);
+	}
+
 	private static function createFileEntity(
 		int $id,
 		string $nodeType,
