@@ -15,6 +15,9 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
+use OCA\Libresign\Service\File\FileResponseOptions;
+use OCA\Libresign\Service\File\SignersLoader;
+use OCA\Libresign\Service\IdentifyMethodService;
 use OCP\Dashboard\IAPIWidget;
 use OCP\Dashboard\IAPIWidgetV2;
 use OCP\Dashboard\IButtonWidget;
@@ -35,6 +38,8 @@ class PendingSignaturesWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget
 		private SignRequestMapper $signRequestMapper,
 		private IUserSession $userSession,
 		private CertificateEngineFactory $certificateEngineFactory,
+		private IdentifyMethodService $identifyMethodService,
+		private SignersLoader $signersLoader,
 	) {
 	}
 
@@ -89,36 +94,54 @@ class PendingSignaturesWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget
 			return new WidgetItems([], $this->l10n->t('User not found'));
 		}
 
-		$result = $this->signRequestMapper->getFilesAssociatedFilesWithMe(
-			$user,
-			['status' => [FileStatus::ABLE_TO_SIGN->value, FileStatus::PARTIAL_SIGNED->value]],
-			1,
-			$limit,
-			['sortBy' => 'created_at', 'sortDirection' => 'desc']
-		);
-
 		$items = [];
+		$options = (new FileResponseOptions())->setMe($user);
+		$page = 1;
+		$lastPage = null;
 
-		foreach ($result['data'] as $fileEntity) {
-			$signRequests = $this->signRequestMapper->getByFileId($fileEntity->getId());
+		while ($limit > 0) {
+			$result = $this->signRequestMapper->getFilesAssociatedFilesWithMe(
+				$user,
+				['status' => [FileStatus::ABLE_TO_SIGN->value, FileStatus::PARTIAL_SIGNED->value]],
+				$page,
+				$limit,
+				['sortBy' => 'created_at', 'sortDirection' => 'desc']
+			);
+			$lastPage ??= $result['pagination']->getNbPages();
 
-			foreach ($signRequests as $signRequest) {
-				if ($signRequest->getSigned()) {
-					continue;
-				}
-
-				$item = new WidgetItem(
-					$fileEntity->getName(),
-					$this->getSubtitle($signRequest, $fileEntity),
-					$this->urlGenerator->linkToRouteAbsolute('libresign.page.signFPath', ['uuid' => $signRequest->getUuid(), 'path' => 'pdf']),
-					$this->urlGenerator->getAbsoluteURL(
-						$this->urlGenerator->imagePath('core', 'filetypes/application-pdf.svg')
-					),
-					$this->getTimestamp($fileEntity)
+			foreach ($result['data'] as $fileEntity) {
+				$signRequests = $this->signRequestMapper->getByFileId($fileEntity->getId());
+				$identifyMethods = $this->identifyMethodService->setIsRequest(false)->getIdentifyMethodsFromSignRequestIds(
+					array_map(static fn (SignRequest $signRequest): int => $signRequest->getId(), $signRequests),
 				);
 
-				$items[] = $item;
+				foreach ($signRequests as $signRequest) {
+					if (!$options->isViewerOfSigner($identifyMethods[$signRequest->getId()] ?? [])
+						|| !$this->signersLoader->isSignersTurn($fileEntity, $signRequest, $signRequests)
+					) {
+						continue;
+					}
+
+					$item = new WidgetItem(
+						$fileEntity->getName(),
+						$this->getSubtitle($signRequest, $fileEntity),
+						$this->urlGenerator->linkToRouteAbsolute('libresign.page.signFPath', ['uuid' => $signRequest->getUuid(), 'path' => 'pdf']),
+						$this->urlGenerator->getAbsoluteURL(
+							$this->urlGenerator->imagePath('core', 'filetypes/application-pdf.svg')
+						),
+						$this->getTimestamp($fileEntity)
+					);
+
+					$items[] = $item;
+					if (count($items) >= $limit) {
+						break 3;
+					}
+				}
 			}
+			if ($page >= $lastPage || empty($result['data'])) {
+				break;
+			}
+			$page++;
 		}
 
 		return new WidgetItems(
