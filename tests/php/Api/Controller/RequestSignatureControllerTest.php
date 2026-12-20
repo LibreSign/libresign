@@ -342,7 +342,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 			'userManager' => $user,
 		]);
 		$fileMapper = \OCP\Server::get(FileMapper::class);
-		$before = $fileMapper->getById($file->getId())->getMetadata();
+		$before = $fileMapper->getByIdForUpdate($file->getId())->getMetadata();
 		$this->assertSame($storedFooter, $before['policy_snapshot']['add_footer']['effectiveValue']);
 
 		$this->request
@@ -388,7 +388,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 			'userManager' => $user,
 		]);
 		$fileMapper = \OCP\Server::get(FileMapper::class);
-		$before = $fileMapper->getById($file->getId());
+		$before = $fileMapper->getByIdForUpdate($file->getId());
 		$this->assertSame(DocMdpLevel::CERTIFIED_FORM_FILLING->value, $before->getMetadata()['policy_snapshot']['docmdp']['effectiveValue']);
 
 		$appConfig->setValueInt(Application::APP_ID, 'docmdp_level', DocMdpLevel::CERTIFIED_FORM_FILLING_AND_ANNOTATIONS->value);
@@ -436,7 +436,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 			'userManager' => $user,
 		]);
 		$fileMapper = \OCP\Server::get(FileMapper::class);
-		$before = $fileMapper->getById($file->getId())->getMetadata();
+		$before = $fileMapper->getByIdForUpdate($file->getId())->getMetadata();
 
 		$this->request
 			->withMethod('PATCH')
@@ -579,7 +579,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 			'userManager' => $user,
 		]);
 		$fileMapper = \OCP\Server::get(FileMapper::class);
-		$before = $fileMapper->getById($file->getId());
+		$before = $fileMapper->getByIdForUpdate($file->getId());
 		$this->assertSame(DocMdpLevel::NOT_CERTIFIED->value, $before->getMetadata()['policy_snapshot']['docmdp']['effectiveValue']);
 
 		$appConfig->setValueInt(Application::APP_ID, 'docmdp_level', DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED->value);

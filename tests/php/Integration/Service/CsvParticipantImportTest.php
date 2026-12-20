@@ -184,6 +184,10 @@ final class CsvParticipantImportTest extends TestCase {
 				if ($competing === 'import') {
 					$this->assertInstanceOf(\OCA\Libresign\Exception\LibresignException::class, $e);
 					$this->assertStringContainsString('Refresh the draft and try again', $e->getMessage());
+				} else {
+					$this->assertInstanceOf(\OCP\DB\Exception::class, $e);
+					$this->assertSame(\OCP\DB\Exception::REASON_LOCK_WAIT_TIMEOUT, $e->getReason());
+					$this->assertStringContainsString('database is locked', $e->getMessage());
 				}
 				$conflicted = true;
 			}
