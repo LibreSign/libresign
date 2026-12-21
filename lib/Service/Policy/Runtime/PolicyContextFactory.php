@@ -134,17 +134,26 @@ final class PolicyContextFactory {
 			return ActorRole::systemAdmin();
 		}
 
-		$actorGroupIds = $currentActorGroupIds ?? $this->getUserGroupIds($currentActor);
-		$manageableGroupIds = array_values(array_filter(
-			$actorGroupIds,
-			static fn (mixed $groupId): bool => is_string($groupId) && trim($groupId) !== '',
-		));
-		if ($manageableGroupIds === []) {
-			return ActorRole::regularUser();
-		}
-
 		if ($this->subAdmin->isSubAdmin($currentActor)) {
-			return ActorRole::groupAdmin(count($manageableGroupIds));
+			$administeredGroupIds = array_values(array_unique(array_filter(
+				array_map(
+					static fn ($group): string => $group->getGID(),
+					$this->subAdmin->getSubAdminsGroups($currentActor),
+				),
+				static fn (string $groupId): bool => trim($groupId) !== '',
+			)));
+			if ($administeredGroupIds !== []) {
+				return ActorRole::groupAdmin(count($administeredGroupIds));
+			}
+
+			$actorGroupIds = $currentActorGroupIds ?? $this->getUserGroupIds($currentActor);
+			$manageableGroupIds = array_values(array_filter(
+				$actorGroupIds,
+				static fn (mixed $groupId): bool => is_string($groupId) && trim($groupId) !== '',
+			));
+			if ($manageableGroupIds !== []) {
+				return ActorRole::groupAdmin(count($manageableGroupIds));
+			}
 		}
 
 		return ActorRole::regularUser();

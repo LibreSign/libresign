@@ -336,6 +336,68 @@ final class PolicyManagementScopeServiceTest extends TestCase {
 		);
 	}
 
+	public function testCanCurrentActorManageScopedUserPolicyForExternalSignerIntegrationDeniesGrantToOtherUserOutsideManagedGroups(): void {
+		$this->groupManager->method('isAdmin')->with('current-user')->willReturn(false);
+		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
+
+		$groupA = $this->createMock(IGroup::class);
+		$groupA->method('getGID')->willReturn('group-a');
+		$this->subAdmin->method('getSubAdminsGroups')->with($this->currentUser)->willReturn([$groupA]);
+
+		$targetUser = $this->createMock(IUser::class);
+		$this->userManager->method('get')->with('target-user')->willReturn($targetUser);
+		$this->groupManager->method('getUserGroupIds')->with($targetUser)->willReturn(['group-a', 'group-b']);
+
+		$this->policyService->expects($this->once())
+			->method('canManageUserPolicyForUserId')
+			->with(ExternalSignerIntegrationPolicy::KEY, 'target-user', ['group-a'])
+			->willReturn(false);
+
+		$this->assertFalse(
+			$this->service->canCurrentActorManageScopedUserPolicy('target-user', ExternalSignerIntegrationPolicy::KEY),
+		);
+	}
+
+	public function testCanCurrentActorManageScopedUserPolicyForExternalSignerIntegrationDeniesGrantToSelfOutsideManagedGroups(): void {
+		$this->groupManager->method('isAdmin')->with('current-user')->willReturn(false);
+		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
+
+		$groupA = $this->createMock(IGroup::class);
+		$groupA->method('getGID')->willReturn('group-a');
+		$this->subAdmin->method('getSubAdminsGroups')->with($this->currentUser)->willReturn([$groupA]);
+
+		$this->userManager->method('get')->with('current-user')->willReturn($this->currentUser);
+		$this->groupManager->method('getUserGroupIds')->with($this->currentUser)->willReturn(['group-b']);
+
+		$this->policyService->expects($this->never())->method('canManageUserPolicyForUserId');
+
+		$this->assertFalse(
+			$this->service->canCurrentActorManageScopedUserPolicy('current-user', ExternalSignerIntegrationPolicy::KEY),
+		);
+	}
+
+	public function testCanCurrentActorManageScopedUserPolicyForExternalSignerIntegrationAllowsSharedManagedGroupDelegation(): void {
+		$this->groupManager->method('isAdmin')->with('current-user')->willReturn(false);
+		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
+
+		$groupA = $this->createMock(IGroup::class);
+		$groupA->method('getGID')->willReturn('group-a');
+		$this->subAdmin->method('getSubAdminsGroups')->with($this->currentUser)->willReturn([$groupA]);
+
+		$targetUser = $this->createMock(IUser::class);
+		$this->userManager->method('get')->with('target-user')->willReturn($targetUser);
+		$this->groupManager->method('getUserGroupIds')->with($targetUser)->willReturn(['group-a', 'group-b']);
+
+		$this->policyService->expects($this->once())
+			->method('canManageUserPolicyForUserId')
+			->with(ExternalSignerIntegrationPolicy::KEY, 'target-user', ['group-a'])
+			->willReturn(true);
+
+		$this->assertTrue(
+			$this->service->canCurrentActorManageScopedUserPolicy('target-user', ExternalSignerIntegrationPolicy::KEY),
+		);
+	}
+
 	public static function manageableGroupScopeScenarios(): array {
 		return [
 			'no actor' => [

@@ -82,7 +82,7 @@ final class PolicyContextFactoryTest extends TestCase {
 		$this->userSession->expects($this->once())->method('getUser')->willReturn($user);
 		$this->groupManager->expects($this->once())->method('isAdmin')->with('solo')->willReturn(false);
 		$this->groupManager->expects($this->once())->method('getUserGroupIds')->with($user)->willReturn([]);
-		$this->subAdmin->expects($this->never())->method('isSubAdmin');
+		$this->subAdmin->expects($this->once())->method('isSubAdmin')->with($user)->willReturn(false);
 
 		$factory = $this->getFactory();
 		$context = $factory->forCurrentUser();
@@ -91,6 +91,28 @@ final class PolicyContextFactoryTest extends TestCase {
 		$this->assertFalse($role->canManageSystemPolicies);
 		$this->assertFalse($role->canManageGroupPolicies);
 		$this->assertSame(0, $role->manageableGroupCount);
+	}
+
+	public function testForCurrentUserGrantsGroupPolicyCapabilityToSubAdminWithAdministeredGroupsWithoutMembership(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('subadmin');
+
+		$groupA = $this->createMock(\OCP\IGroup::class);
+		$groupA->method('getGID')->willReturn('group-a');
+
+		$this->userSession->expects($this->once())->method('getUser')->willReturn($user);
+		$this->groupManager->expects($this->once())->method('isAdmin')->with('subadmin')->willReturn(false);
+		$this->groupManager->expects($this->once())->method('getUserGroupIds')->with($user)->willReturn([]);
+		$this->subAdmin->expects($this->once())->method('isSubAdmin')->with($user)->willReturn(true);
+		$this->subAdmin->expects($this->once())->method('getSubAdminsGroups')->with($user)->willReturn([$groupA]);
+
+		$factory = $this->getFactory();
+		$context = $factory->forCurrentUser();
+
+		$role = $context->getActorRole();
+		$this->assertFalse($role->canManageSystemPolicies);
+		$this->assertTrue($role->canManageGroupPolicies);
+		$this->assertSame(1, $role->manageableGroupCount);
 	}
 
 	public function testForUserIdLoadsUserWhenAvailable(): void {

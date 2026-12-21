@@ -45,9 +45,29 @@ final class PolicyManagementScopeService {
 
 	public function canCurrentActorManageScopedUserPolicy(string $userId, string $policyKey): bool {
 		$user = $this->userSession->getUser();
+		if (!$this->canManageUserPolicy($user, $userId)) {
+			return false;
+		}
 
-		return $this->canManageUserPolicy($user, $userId)
-			&& $this->policyService->canManageUserPolicyForUserId($policyKey, $userId);
+		if (
+			$policyKey === ExternalSignerIntegrationPolicy::KEY
+			&& $user instanceof IUser
+			&& !$this->groupManager->isAdmin($user->getUID())
+		) {
+			$targetUser = $this->userManager->get($userId);
+			if (!$targetUser instanceof IUser) {
+				return false;
+			}
+
+			$sharedManagedGroupIds = array_values(array_intersect(
+				$this->resolveSubAdminAdministeredGroupIds($user),
+				$this->groupManager->getUserGroupIds($targetUser),
+			));
+
+			return $this->policyService->canManageUserPolicyForUserId($policyKey, $userId, $sharedManagedGroupIds);
+		}
+
+		return $this->policyService->canManageUserPolicyForUserId($policyKey, $userId);
 	}
 
 	/**

@@ -14,6 +14,7 @@ use OCA\Libresign\Service\Policy\Model\PolicyLayer;
 use OCA\Libresign\Service\Policy\Model\PolicySpec;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\Provider\ExternalSignerIntegration\ExternalSignerIntegrationPolicy;
+use OCA\Libresign\Service\Policy\Provider\Helper\DelegationLayerHelper;
 use OCA\Libresign\Service\Policy\Runtime\DefaultPolicyResolver;
 use OCA\Libresign\Service\Policy\Runtime\PolicyContextFactory;
 use OCA\Libresign\Service\Policy\Runtime\PolicyRegistry;
@@ -356,7 +357,8 @@ class PolicyService {
 		);
 	}
 
-	public function canManageUserPolicyForUserId(string|\BackedEnum $policyKey, string $userId): bool {
+	/** @param list<string>|null $delegationGroupIds */
+	public function canManageUserPolicyForUserId(string|\BackedEnum $policyKey, string $userId, ?array $delegationGroupIds = null): bool {
 		$definition = $this->registry->get($policyKey);
 		if (!$definition->supportsScope(PolicySpec::SCOPE_USER)) {
 			return false;
@@ -364,6 +366,23 @@ class PolicyService {
 
 		if ($this->contextFactory->isCurrentActorSystemAdmin()) {
 			return true;
+		}
+
+		if ($definition->key() === ExternalSignerIntegrationPolicy::KEY && $delegationGroupIds !== null) {
+			$systemPolicy = $this->source->loadSystemPolicy($definition->key());
+			if (DelegationLayerHelper::hasExplicitGlobalDelegation($systemPolicy)) {
+				return true;
+			}
+
+			$groupLayers = [];
+			foreach ($delegationGroupIds as $groupId) {
+				$groupLayer = $this->source->loadGroupPolicyConfig($definition->key(), $groupId);
+				if ($groupLayer instanceof PolicyLayer) {
+					$groupLayers[] = $groupLayer;
+				}
+			}
+
+			return DelegationLayerHelper::hasSystemCreatedGroupDelegation($groupLayers);
 		}
 
 		$resolved = $this->resolver->resolve(
@@ -438,17 +457,15 @@ class PolicyService {
 	}
 
 	private function canCurrentActorManageGroupPolicy(IPolicyDefinition $definition, PolicyContext $context, ?string $targetGroupId = null): bool {
-		$groupLayers = $this->source->loadGroupPolicies($definition->key(), $context);
 		if (
 			$definition->key() === ExternalSignerIntegrationPolicy::KEY
 			&& $targetGroupId !== null
 			&& $targetGroupId !== ''
-			&& !in_array($targetGroupId, $context->getGroups(), true)
 		) {
 			$targetGroupLayer = $this->source->loadGroupPolicyConfig($definition->key(), $targetGroupId);
-			if ($targetGroupLayer instanceof PolicyLayer) {
-				$groupLayers[] = $targetGroupLayer;
-			}
+			$groupLayers = $targetGroupLayer instanceof PolicyLayer ? [$targetGroupLayer] : [];
+		} else {
+			$groupLayers = $this->source->loadGroupPolicies($definition->key(), $context);
 		}
 
 		return $definition->canCurrentActorManageGroupPolicy(
