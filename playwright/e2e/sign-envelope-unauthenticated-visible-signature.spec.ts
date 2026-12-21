@@ -143,7 +143,7 @@ async function createEnvelopeWithVisibleSignatureRequirement(
 	}
 
 	const visibleElements = envelope.files.map((file) => {
-		const signer = file.signers?.find(signer =>
+		const signer = file.signers?.find((signer) =>
 			signer.email === scenario.signerEmail || signer.displayName === scenario.signerName)
 		if (!file.id || !signer?.signRequestId) {
 			throw new Error('Missing file or signer ID in envelope response')
@@ -302,11 +302,11 @@ test('unauthenticated signer can define a visible signature for an envelope with
 	await test.step('Both PDFs contain exactly one signature and open without using an Office handler', async () => {
 		const context = page.context()
 		const openedPopups: Page[] = []
-		page.on('popup', popup => {
+		page.on('popup', (popup) => {
 			openedPopups.push(popup)
 		})
 		const officeRequests: string[] = []
-		context.on('request', request => {
+		context.on('request', (request) => {
 			if (request.url().includes('/apps/eurooffice/')) {
 				officeRequests.push(request.url())
 			}
@@ -314,7 +314,7 @@ test('unauthenticated signer can define a visible signature for an envelope with
 
 		// CI installs files_pdfviewer so the native PDF handler must be used.
 		// A popup fallback would hide an integration regression in dialogs/Viewer.
-		const pdfResponse = context.waitForEvent('response', response =>
+		const pdfResponse = context.waitForEvent('response', (response) =>
 			response.request().method() === 'GET'
 			&& response.url().includes('/apps/libresign/p/pdf/'))
 		await page.getByRole('button', { name: 'Show details' }).first().click()
@@ -329,7 +329,7 @@ test('unauthenticated signer can define a visible signature for an envelope with
 		await expect(nativeViewer).toBeVisible({ timeout: 15_000 })
 		expect(openedPopups).toHaveLength(0)
 		await expect.poll(async () => {
-			const pdfFrame = page.frames().find(frame => frame.url().includes('/apps/files_pdfviewer/'))
+			const pdfFrame = page.frames().find((frame) => frame.url().includes('/apps/files_pdfviewer/'))
 			return pdfFrame?.evaluate(() => {
 				const pdf = (window as typeof window & {
 					PDFViewerApplication?: { pdfDocument?: { numPages?: number } }
@@ -346,7 +346,7 @@ test('unauthenticated signer can define a visible signature for an envelope with
 		await page.reload({ waitUntil: 'domcontentloaded' })
 		const secondDocument = page.locator('.documents-list .document-item').nth(1)
 		await expect(secondDocument).toContainText('Status: Signed')
-		const secondPdfResponse = context.waitForEvent('response', response =>
+		const secondPdfResponse = context.waitForEvent('response', (response) =>
 			response.request().method() === 'GET'
 			&& response.url().includes('/apps/libresign/p/pdf/'))
 		await secondDocument.getByRole('button', { name: 'Show details' }).click()

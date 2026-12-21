@@ -825,7 +825,7 @@ NcTextField: true,
 		spawnDialogMock.mockResolvedValueOnce(true)
 		const createElement = vi.spyOn(document, 'createElement')
 		wrapper.vm.signPdfNow()
-		const input = createElement.mock.results.find(result => result.value?.type === 'file')!.value as HTMLInputElement
+		const input = createElement.mock.results.find((result) => result.value?.type === 'file')!.value as HTMLInputElement
 		Object.defineProperty(input, 'files', { value: { item: () => new File(['%PDF-'], 'signed.pdf', { type: 'application/pdf' }) } })
 		input.dispatchEvent(new Event('change'))
 		await flushPromises()
@@ -838,7 +838,7 @@ NcTextField: true,
 		it('opens file input with PDF filter', () => {
 			const createElementSpy = vi.spyOn(document, 'createElement')
 			wrapper.vm.uploadFile()
-			const fileInputResult = createElementSpy.mock.results.find(result => result.value?.type === 'file')
+			const fileInputResult = createElementSpy.mock.results.find((result) => result.value?.type === 'file')
 			const fileInput = fileInputResult?.value as HTMLInputElement | undefined
 			expect(fileInput).toBeDefined()
 			if (!fileInput) {
@@ -882,7 +882,7 @@ NcTextField: true,
 			}) as RequestPickerWrapper
 			const createElementSpy = vi.spyOn(document, 'createElement')
 			newWrapper.vm.uploadFile()
-			const fileInputResult = createElementSpy.mock.results.find(result => result.value?.type === 'file')
+			const fileInputResult = createElementSpy.mock.results.find((result) => result.value?.type === 'file')
 			const fileInput = fileInputResult?.value as HTMLInputElement | undefined
 			expect(fileInput).toBeDefined()
 			if (!fileInput) {
@@ -896,7 +896,7 @@ NcTextField: true,
 		it('disables multiple selection when envelope not enabled', () => {
 			const createElementSpy = vi.spyOn(document, 'createElement')
 			wrapper.vm.uploadFile()
-			const fileInputResult = createElementSpy.mock.results.find(result => result.value?.type === 'file')
+			const fileInputResult = createElementSpy.mock.results.find((result) => result.value?.type === 'file')
 			const fileInput = fileInputResult?.value as HTMLInputElement | undefined
 			expect(fileInput).toBeDefined()
 			if (!fileInput) {
