@@ -16,6 +16,7 @@ import {
 	expiryInDaysRealDefinition,
 	maximumValidityRealDefinition,
 } from './expiration-rules/realDefinitions.ts'
+import { externalSignerIntegrationRealDefinition } from './external-signer-integration/realDefinition.ts'
 import { identificationDocumentsRealDefinition } from './identification-documents/realDefinition.ts'
 import { identifyMethodsRealDefinition } from './identify-methods/realDefinition.ts'
 import { legalInformationRealDefinition } from './legal-information/realDefinition.ts'
@@ -43,6 +44,7 @@ export const realDefinitions = {
 	identification_documents: { ...identificationDocumentsRealDefinition, category: 'who-can-sign' },
 	identify_methods: { ...identifyMethodsRealDefinition, category: 'who-can-sign' },
 	enable_observer_profile: { ...observerProfileRealDefinition, category: 'who-can-sign' },
+	external_signer_integration: { ...externalSignerIntegrationRealDefinition, category: 'who-can-sign' },
 
 	// 2. How signing works
 	signature_flow: { ...signatureFlowRealDefinition, category: 'how-signing-works' },
