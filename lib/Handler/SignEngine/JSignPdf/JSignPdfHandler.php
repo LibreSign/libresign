@@ -388,17 +388,22 @@ class JSignPdfHandler extends Pkcs12Handler {
 
 	#[\Override]
 	public function readCertificate(): array {
+		$normalizedCertificate = null;
 		$result = $this->certificateEngineFactory
 			->getEngine()
 			->readCertificate(
 				$this->getCertificate(),
-				$this->getPassword()
+				$this->getPassword(),
+				$normalizedCertificate,
 			);
 
 		if (!is_array($result)) {
 			throw new \RuntimeException('Failed to read certificate data');
 		}
 
+		if ($normalizedCertificate !== null) {
+			$this->setCertificate($normalizedCertificate);
+		}
 		return $result;
 	}
 
