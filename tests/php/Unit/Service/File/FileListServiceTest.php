@@ -1266,7 +1266,7 @@ final class FileListServiceTest extends TestCase {
 			'serialNumber' => '1234567890',
 			'serialNumberHex' => 'ABCDEF01',
 			'hash' => 'sha256:abcdef123456',
-			'subject' => 'CN=John Doe',
+			'subject' => ['C' => 'BR', 'O' => 'LibreSign', 'CN' => 'John Doe'],
 		];
 
 		$file = self::createFileEntity(1, 'file', 'doc.pdf');
