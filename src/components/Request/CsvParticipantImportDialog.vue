@@ -21,7 +21,7 @@
 			id="csv-participant-file"
 			type="file"
 			accept=".csv,text/csv"
-			:disabled="busy || imported"
+			:disabled="busy || imported || !enabled"
 			@change="preview">
 		<NcNoteCard v-if="error" type="error" role="alert">
 			{{ error }}
@@ -130,14 +130,15 @@ async function preview(event: Event): Promise<void> {
 	if (busy.value || imported.value || !props.enabled) {
 		return
 	}
-	const file = (event.target as HTMLInputElement).files?.[0]
-	if (!file) {
-		return
-	}
+	const input = event.target as HTMLInputElement
+	const file = input.files?.[0]
 	rows.value = []
 	selected.value = []
 	csv.value = ''
 	error.value = ''
+	if (!file) {
+		return
+	}
 	busy.value = true
 	const uuid = props.uuid
 	try {
@@ -159,6 +160,8 @@ async function preview(event: Event): Promise<void> {
 		csv.value = text
 		rows.value = response.data.ocs.data.rows
 	} catch (cause: unknown) {
+		// Re-selecting the same file must trigger another change event.
+		input.value = ''
 		error.value = errorMessage(cause)
 	} finally {
 		busy.value = false
