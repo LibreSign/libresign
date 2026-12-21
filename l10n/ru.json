@@ -813,6 +813,7 @@
     "Certificate expired on:" : "Срок действия сертификата истёк:",
     "Certificate expires on:" : "Срок действия сертификата истекает:",
     "Document integrity verified" : "Целостность документа подтверждена",
+    "Signature could not be verified" : "Не удалось проверить подпись",
     "Document integrity check failed" : "Проверка целостности документа не пройдена",
     "The document contains unsigned content after the latest signature" : "Документ содержит неподписанное содержимое после последней подписи",
     "Unexpected data was found after the final PDF end marker" : "После конечного маркера PDF обнаружены неожиданные данные",
