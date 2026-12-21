@@ -701,28 +701,36 @@ describe('ExternalSigningAdmin', () => {
 		expect(wrapper.find('.dialog-close').exists()).toBe(true)
 	})
 
-	it('removes a service with its current revision after it changed while the confirmation was open', async () => {
+	it('asks for a new removal confirmation when the service changed while the confirmation was open', async () => {
 		const target = {
 			id: 'ad'.repeat(16), driverId: driver.id, name: 'Changing service', configuration: {},
 			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: true,
 		}
-		const disabled = { ...target, enabled: false, revision: 2 }
-		const list = vi.fn().mockResolvedValueOnce([target]).mockResolvedValue([disabled])
-		const setEnabled = vi.fn().mockResolvedValue(disabled)
+		const changed = { ...target, name: 'Changed by someone else', revision: 2 }
+		const list = vi.fn().mockResolvedValueOnce([target]).mockResolvedValue([changed])
+		const setEnabled = vi.fn().mockRejectedValue(new ExternalSigningAdminError(409))
 		const remove = vi.fn().mockResolvedValue(undefined)
 		const wrapper = mountAdmin({ adapter: { ...adapter, list, setEnabled, remove } })
 		await flushPromises()
 		await wrapper.find('.external-signing-admin__footer button').trigger('click')
 		await flushPromises()
-		await openActionMenu(wrapper.findComponent({ name: 'NcActions' }))
-		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Remove')!.find('button').trigger('click')
-		await flushPromises()
-		await openActionMenu(wrapper.findComponent({ name: 'NcActions' }))
-		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Disable')!.find('button').trigger('click')
-		await flushPromises()
-		;[...document.body.querySelectorAll('button')].find(button => button.textContent?.includes('Remove service'))?.click()
-		await flushPromises()
+		const chooseAction = async (name: string) => {
+			await openActionMenu(wrapper.findComponent({ name: 'NcActions' }))
+			await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === name)!.find('button').trigger('click')
+			await flushPromises()
+		}
+		const confirmRemoval = async () => {
+			await wrapper.findAll('button').find(button => button.text() === 'Remove service')?.trigger('click')
+			await flushPromises()
+		}
+		await chooseAction('Remove')
+		await chooseAction('Disable')
+		await confirmRemoval()
 
+		expect(remove).not.toHaveBeenCalled()
+		await chooseAction('Remove')
+		expect(wrapper.text()).toContain('Remove Changed by someone else?')
+		await confirmRemoval()
 		expect(remove).toHaveBeenCalledWith(expect.objectContaining({ id: target.id, revision: 2 }))
 	})
 

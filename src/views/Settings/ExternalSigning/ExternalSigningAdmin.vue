@@ -433,6 +433,7 @@ async function mutate(action: () => Promise<unknown>) {
 		return
 	}
 	busy.value = true
+	pendingRemoval.value = null
 	operationError.value = ''
 	operationSuccess.value = ''
 	try {
@@ -466,12 +467,10 @@ function requestRemoval(instance: ExternalSigningInstance) {
 }
 function confirmRemoval() {
 	const target = pendingRemoval.value
-	if (!target || busy.value) {
+	if (!target) {
 		return
 	}
-	pendingRemoval.value = null
-	const current = instances.value.find(instance => instance.id === target.id) ?? target
-	void mutate(() => props.adapter!.remove(current))
+	void mutate(() => props.adapter!.remove(target))
 }
 watch(dialogOpen, isOpen => {
 	if (isOpen) {
