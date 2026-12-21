@@ -1,14 +1,20 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
+import type { ExternalSigningAdminAdapter, ExternalSigningDraft, ExternalSigningDriver, ExternalSigningInstance } from '../../services/externalSigningAdmin.ts'
+
 import { describe, expect, it } from 'vitest'
 import { validateExternalSigningDraft } from '../../services/externalSigningAdmin.ts'
-import type { ExternalSigningAdminAdapter, ExternalSigningDriver, ExternalSigningDraft, ExternalSigningInstance } from '../../services/externalSigningAdmin.ts'
 
 const driver: ExternalSigningDriver = {
-	id: 'csc-v1', name: 'CSC v1', description: 'Test fixture, not live integration',
-	experimental: true, available: true, unavailableReason: null,
+	id: 'csc-v1',
+name: 'CSC v1',
+description: 'Test fixture, not live integration',
+	experimental: true,
+available: true,
+unavailableReason: null,
 	fields: [
 		{ key: 'baseUrl', label: 'Service URL', type: 'url', required: true, secret: false, validation: { schemes: ['https'], allowUserInfo: false } },
 		{ key: 'accessToken', label: 'Access token', type: 'password', required: false, secret: true, validation: {} },

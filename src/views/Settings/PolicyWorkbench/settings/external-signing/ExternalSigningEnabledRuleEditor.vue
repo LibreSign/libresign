@@ -25,12 +25,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { t } from '@nextcloud/l10n'
-import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import type { EffectivePolicyValue } from '../../../../../types/index.ts'
-import { createExternalSigningAdminOcsAdapter } from '../../../../../services/externalSigningAdminOcs.ts'
+
+import { t } from '@nextcloud/l10n'
+import { computed } from 'vue'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import ExternalSigningAdmin from '../../../ExternalSigning/ExternalSigningAdmin.vue'
+import { createExternalSigningAdminOcsAdapter } from '../../../../../services/externalSigningAdminOcs.ts'
 
 const props = withDefaults(defineProps<{
 	modelValue: EffectivePolicyValue

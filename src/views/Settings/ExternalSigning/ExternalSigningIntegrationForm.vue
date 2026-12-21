@@ -63,14 +63,15 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import type { ExternalSigningDraft, ExternalSigningDriver, ExternalSigningField, ExternalSigningInstance } from '../../../services/externalSigningAdmin.ts'
+
 import { t } from '@nextcloud/l10n'
+import { reactive, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { pendingSecretChanges, validateExternalSigningDraft } from '../../../services/externalSigningAdmin.ts'
 import { ExternalSigningAdminError, isExternalSigningMutationOutcomeUnknown } from '../../../services/externalSigningAdminOcs.ts'
 import { administrationErrorMessage } from './administrationErrorMessage.ts'
-import type { ExternalSigningDriver, ExternalSigningDraft, ExternalSigningField, ExternalSigningInstance } from '../../../services/externalSigningAdmin.ts'
 
 const props = defineProps<{ driver: ExternalSigningDriver, existing?: ExternalSigningInstance, save: (draft: ExternalSigningDraft) => Promise<ExternalSigningInstance>, locked?: boolean }>()
 const emit = defineEmits<{ saved: [instance: ExternalSigningInstance], cancel: [], uncertain: [], conflict: [], unavailable: [] }>()

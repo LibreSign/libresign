@@ -1,12 +1,12 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createExternalSigningAdminOcsAdapter } from '../../../../../../services/externalSigningAdminOcs.ts'
 import ExternalSigningEnabledRuleEditor from '../../../../../../views/Settings/PolicyWorkbench/settings/external-signing/ExternalSigningEnabledRuleEditor.vue'
+import { createExternalSigningAdminOcsAdapter } from '../../../../../../services/externalSigningAdminOcs.ts'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 vi.mock('../../../../../../views/Settings/ExternalSigning/ExternalSigningAdmin.vue', () => ({

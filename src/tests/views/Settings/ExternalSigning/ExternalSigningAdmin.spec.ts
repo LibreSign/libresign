@@ -1,16 +1,17 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
+import type { ExternalSigningAdminAdapter, ExternalSigningDriver } from '../../../../services/externalSigningAdmin.ts'
+
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import ExternalSigningAdmin from '../../../../views/Settings/ExternalSigning/ExternalSigningAdmin.vue'
 import ExternalSigningIntegrationForm from '../../../../views/Settings/ExternalSigning/ExternalSigningIntegrationForm.vue'
 import { ExternalSigningAdminError } from '../../../../services/externalSigningAdminOcs.ts'
-import type { ExternalSigningAdminAdapter, ExternalSigningDriver } from '../../../../services/externalSigningAdmin.ts'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 vi.mock('@nextcloud/auth', () => ({
@@ -213,8 +214,14 @@ describe('ExternalSigningAdmin', () => {
 
 	it('requires an explicit in-dialog decision before removing an integration', async () => {
 		const instance = {
-			id: 'd'.repeat(32), driverId: 'csc-v1', name: 'Removal target', configuration: {},
-			enabled: false, configuredSecretFields: [], revision: 1, driverAvailable: false,
+			id: 'd'.repeat(32),
+driverId: 'csc-v1',
+name: 'Removal target',
+configuration: {},
+			enabled: false,
+configuredSecretFields: [],
+revision: 1,
+driverAvailable: false,
 		}
 		const remove = vi.fn().mockResolvedValue(undefined)
 		const wrapper = mountAdmin({ adapter: { ...adapter, list: async () => [instance], remove } })
@@ -242,8 +249,14 @@ describe('ExternalSigningAdmin', () => {
 
 	it('reports a refresh failure instead of false success after a mutation', async () => {
 		const instance = {
-			id: 'e'.repeat(32), driverId: 'csc-v1', name: 'Refresh target', configuration: {},
-			enabled: true, configuredSecretFields: [], revision: 2, driverAvailable: true,
+			id: 'e'.repeat(32),
+driverId: 'csc-v1',
+name: 'Refresh target',
+configuration: {},
+			enabled: true,
+configuredSecretFields: [],
+revision: 2,
+driverAvailable: true,
 		}
 		const list = vi.fn().mockResolvedValueOnce([instance]).mockRejectedValueOnce(new Error('network'))
 		const setEnabled = vi.fn().mockResolvedValue(instance)
@@ -275,8 +288,13 @@ describe('ExternalSigningAdmin', () => {
 
 	it('loads the latest revision into the form after a save conflict', async () => {
 		const first = {
-			id: 'f'.repeat(32), driverId: driver.id, name: 'Original', configuration: {},
-			enabled: false, configuredSecretFields: [], revision: 1,
+			id: 'f'.repeat(32),
+driverId: driver.id,
+name: 'Original',
+configuration: {},
+			enabled: false,
+configuredSecretFields: [],
+revision: 1,
 		}
 		const latest = { ...first, revision: 2, name: 'Updated elsewhere' }
 		const list = vi.fn().mockResolvedValueOnce([first]).mockResolvedValue([latest])
@@ -327,8 +345,13 @@ describe('ExternalSigningAdmin', () => {
 
 	it('does not blame another administrator when the conflict was not a newer revision', async () => {
 		const instance = {
-			id: 'c'.repeat(32), driverId: driver.id, name: 'Blocked service', configuration: {},
-			enabled: false, configuredSecretFields: [], revision: 3,
+			id: 'c'.repeat(32),
+driverId: driver.id,
+name: 'Blocked service',
+configuration: {},
+			enabled: false,
+configuredSecretFields: [],
+revision: 3,
 		}
 		const list = vi.fn().mockResolvedValue([instance])
 		const get = vi.fn().mockImplementation(async () => ({ ...instance }))
@@ -355,8 +378,13 @@ describe('ExternalSigningAdmin', () => {
 
 	it('does not reopen a form that was cancelled while a save conflict was being checked', async () => {
 		const first = {
-			id: 'ab'.repeat(16), driverId: driver.id, name: 'Original', configuration: {},
-			enabled: false, configuredSecretFields: [], revision: 1,
+			id: 'ab'.repeat(16),
+driverId: driver.id,
+name: 'Original',
+configuration: {},
+			enabled: false,
+configuredSecretFields: [],
+revision: 1,
 		}
 		let finishCheck: (instance: typeof first) => void = () => {}
 		const get = vi.fn().mockResolvedValueOnce(first).mockReturnValueOnce(new Promise(resolve => {
@@ -386,8 +414,13 @@ describe('ExternalSigningAdmin', () => {
 
 	it('keeps the dialog blocked while reconciling a save conflict and does not claim a reload that failed', async () => {
 		const first = {
-			id: 'e'.repeat(32), driverId: driver.id, name: 'Original', configuration: {},
-			enabled: false, configuredSecretFields: [], revision: 1,
+			id: 'e'.repeat(32),
+driverId: driver.id,
+name: 'Original',
+configuration: {},
+			enabled: false,
+configuredSecretFields: [],
+revision: 1,
 		}
 		let failReload: (error: unknown) => void = () => {}
 		const list = vi.fn().mockResolvedValueOnce([first]).mockReturnValueOnce(new Promise((_resolve, reject) => {
@@ -416,8 +449,13 @@ describe('ExternalSigningAdmin', () => {
 
 	it('shows the latest revision and explains the conflict when the list loads again after a failed reload', async () => {
 		const first = {
-			id: 'e1'.repeat(16), driverId: driver.id, name: 'Original', configuration: {},
-			enabled: false, configuredSecretFields: [], revision: 1,
+			id: 'e1'.repeat(16),
+driverId: driver.id,
+name: 'Original',
+configuration: {},
+			enabled: false,
+configuredSecretFields: [],
+revision: 1,
 		}
 		const latest = { ...first, name: 'Renamed', revision: 2 }
 		const list = vi.fn().mockResolvedValueOnce([first]).mockRejectedValueOnce(new ExternalSigningAdminError(503)).mockResolvedValue([latest])
@@ -441,8 +479,14 @@ describe('ExternalSigningAdmin', () => {
 
 	it.each(['Edit', 'Add signing service'])('forgets a pending removal when %s is chosen', async action => {
 		const target = {
-			id: 'a1'.repeat(16), driverId: driver.id, name: 'Service A', configuration: {},
-			enabled: false, configuredSecretFields: [], revision: 1, driverAvailable: true,
+			id: 'a1'.repeat(16),
+driverId: driver.id,
+name: 'Service A',
+configuration: {},
+			enabled: false,
+configuredSecretFields: [],
+revision: 1,
+driverAvailable: true,
 		}
 		const other = { ...target, id: 'b2'.repeat(16), name: 'Service B' }
 		const wrapper = mountAdmin({ adapter: { ...adapter, list: async () => [target, other], get: async () => other }, catalogLoader: async () => [{ ...driver, available: true }] })
@@ -467,8 +511,14 @@ describe('ExternalSigningAdmin', () => {
 
 	it('blocks the list and the dialog while the form is saving', async () => {
 		const instance = {
-			id: '7'.repeat(32), driverId: driver.id, name: 'Saving service', configuration: {},
-			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: true,
+			id: '7'.repeat(32),
+driverId: driver.id,
+name: 'Saving service',
+configuration: {},
+			enabled: true,
+configuredSecretFields: [],
+revision: 1,
+driverAvailable: true,
 		}
 		let finishSave: (saved: typeof instance) => void = () => {}
 		const save = vi.fn().mockReturnValue(new Promise(resolve => {
@@ -494,8 +544,14 @@ describe('ExternalSigningAdmin', () => {
 
 	it.each([404, 409])('reloads the list when Edit fails with %i', async status => {
 		const instance = {
-			id: '8'.repeat(32), driverId: driver.id, name: 'Stale service', configuration: {},
-			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: true,
+			id: '8'.repeat(32),
+driverId: driver.id,
+name: 'Stale service',
+configuration: {},
+			enabled: true,
+configuredSecretFields: [],
+revision: 1,
+driverAvailable: true,
 		}
 		const list = vi.fn().mockResolvedValueOnce([instance]).mockResolvedValue([])
 		const get = vi.fn().mockRejectedValue(new ExternalSigningAdminError(status))
@@ -513,8 +569,14 @@ describe('ExternalSigningAdmin', () => {
 
 	it('reloads the list when enabling or disabling finds the service already removed', async () => {
 		const instance = {
-			id: '9'.repeat(32), driverId: driver.id, name: 'Removed elsewhere', configuration: {},
-			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: true,
+			id: '9'.repeat(32),
+driverId: driver.id,
+name: 'Removed elsewhere',
+configuration: {},
+			enabled: true,
+configuredSecretFields: [],
+revision: 1,
+driverAvailable: true,
 		}
 		const list = vi.fn().mockResolvedValueOnce([instance]).mockResolvedValue([])
 		const setEnabled = vi.fn().mockRejectedValue(new ExternalSigningAdminError(404))
@@ -530,8 +592,13 @@ describe('ExternalSigningAdmin', () => {
 	})
 	it('refreshes the list rather than retrying an unconfirmed create', async () => {
 		const created = {
-			id: '1'.repeat(32), driverId: driver.id, name: 'New service', configuration: {},
-			enabled: false, configuredSecretFields: [], revision: 1,
+			id: '1'.repeat(32),
+driverId: driver.id,
+name: 'New service',
+configuration: {},
+			enabled: false,
+configuredSecretFields: [],
+revision: 1,
 		}
 		const list = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([created])
 		const save = vi.fn().mockRejectedValue(new ExternalSigningAdminError(null))
@@ -578,8 +645,14 @@ describe('ExternalSigningAdmin', () => {
 
 	it('cannot be dismissed while an operation is pending and opens again after closing', async () => {
 		const instance = {
-			id: '4'.repeat(32), driverId: driver.id, name: 'Pending service', configuration: {},
-			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: true,
+			id: '4'.repeat(32),
+driverId: driver.id,
+name: 'Pending service',
+configuration: {},
+			enabled: true,
+configuredSecretFields: [],
+revision: 1,
+driverAvailable: true,
 		}
 		let finishToggle: () => void = () => {}
 		const setEnabled = vi.fn().mockReturnValue(new Promise<void>(resolve => {
@@ -607,8 +680,14 @@ describe('ExternalSigningAdmin', () => {
 
 	it('reloads the list after a revision conflict so the next attempt uses the current revision', async () => {
 		const stale = {
-			id: '5'.repeat(32), driverId: driver.id, name: 'Conflicted service', configuration: {},
-			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: true,
+			id: '5'.repeat(32),
+driverId: driver.id,
+name: 'Conflicted service',
+configuration: {},
+			enabled: true,
+configuredSecretFields: [],
+revision: 1,
+driverAvailable: true,
 		}
 		const current = { ...stale, revision: 2 }
 		const list = vi.fn().mockResolvedValueOnce([stale]).mockResolvedValue([current])
@@ -631,8 +710,14 @@ describe('ExternalSigningAdmin', () => {
 
 	it('does not show messages from a previous session when the dialog opens again', async () => {
 		const instance = {
-			id: '6'.repeat(32), driverId: driver.id, name: 'Failing service', configuration: {},
-			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: true,
+			id: '6'.repeat(32),
+driverId: driver.id,
+name: 'Failing service',
+configuration: {},
+			enabled: true,
+configuredSecretFields: [],
+revision: 1,
+driverAvailable: true,
 		}
 		const setEnabled = vi.fn().mockRejectedValue(new ExternalSigningAdminError(403))
 		const wrapper = mountAdmin({ adapter: { ...adapter, list: async () => [instance], setEnabled } })
@@ -652,8 +737,14 @@ describe('ExternalSigningAdmin', () => {
 
 	it('blocks every action on other services while a form is open', async () => {
 		const edited = {
-			id: 'e1'.repeat(16), driverId: driver.id, name: 'Edited service', configuration: {},
-			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: true,
+			id: 'e1'.repeat(16),
+driverId: driver.id,
+name: 'Edited service',
+configuration: {},
+			enabled: true,
+configuredSecretFields: [],
+revision: 1,
+driverAvailable: true,
 		}
 		const other = { ...edited, id: 'e2'.repeat(16), name: 'Other service' }
 		const wrapper = mountAdmin({ adapter: { ...adapter, list: async () => [edited, other], get: async (instance: typeof edited) => instance } })
@@ -675,8 +766,13 @@ describe('ExternalSigningAdmin', () => {
 
 	it('clears an old conflict alert after a later save succeeds', async () => {
 		const instance = {
-			id: 'f1'.repeat(16), driverId: driver.id, name: 'Retried service', configuration: {},
-			enabled: false, configuredSecretFields: [], revision: 1,
+			id: 'f1'.repeat(16),
+driverId: driver.id,
+name: 'Retried service',
+configuration: {},
+			enabled: false,
+configuredSecretFields: [],
+revision: 1,
 		}
 		const save = vi.fn().mockRejectedValueOnce(new ExternalSigningAdminError(409)).mockResolvedValue(instance)
 		const wrapper = mountAdmin({ adapter: { ...adapter, list: async () => [instance], get: async () => ({ ...instance }), save } })
@@ -698,8 +794,13 @@ describe('ExternalSigningAdmin', () => {
 
 	it('keeps the dialog locked when Save is pressed again during a conflict check', async () => {
 		const first = {
-			id: 'ac'.repeat(16), driverId: driver.id, name: 'Original', configuration: {},
-			enabled: false, configuredSecretFields: [], revision: 1,
+			id: 'ac'.repeat(16),
+driverId: driver.id,
+name: 'Original',
+configuration: {},
+			enabled: false,
+configuredSecretFields: [],
+revision: 1,
 		}
 		let finishCheck: (instance: typeof first) => void = () => {}
 		const get = vi.fn().mockResolvedValueOnce(first).mockReturnValueOnce(new Promise(resolve => {
@@ -728,8 +829,14 @@ describe('ExternalSigningAdmin', () => {
 
 	it('asks for a new removal confirmation when the service changed while the confirmation was open', async () => {
 		const target = {
-			id: 'ad'.repeat(16), driverId: driver.id, name: 'Changing service', configuration: {},
-			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: true,
+			id: 'ad'.repeat(16),
+driverId: driver.id,
+name: 'Changing service',
+configuration: {},
+			enabled: true,
+configuredSecretFields: [],
+revision: 1,
+driverAvailable: true,
 		}
 		const changed = { ...target, name: 'Changed by someone else', revision: 2 }
 		const list = vi.fn().mockResolvedValueOnce([target]).mockResolvedValue([changed])
@@ -761,8 +868,14 @@ describe('ExternalSigningAdmin', () => {
 
 	it('keeps the reason when the list cannot be refreshed after a change was saved', async () => {
 		const target = {
-			id: 'ae'.repeat(16), driverId: driver.id, name: 'Refreshed service', configuration: {},
-			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: true,
+			id: 'ae'.repeat(16),
+driverId: driver.id,
+name: 'Refreshed service',
+configuration: {},
+			enabled: true,
+configuredSecretFields: [],
+revision: 1,
+driverAvailable: true,
 		}
 		const list = vi.fn().mockResolvedValueOnce([target]).mockRejectedValue(new ExternalSigningAdminError(403))
 		const setEnabled = vi.fn().mockResolvedValue({ ...target, enabled: false, revision: 2 })
@@ -783,8 +896,13 @@ describe('ExternalSigningAdmin', () => {
 		['the conflict check', 409, 404],
 	])('closes the form and reloads the list when the edited service was deleted elsewhere, found by %s', async (_step, saveStatus, checkStatus) => {
 		const deleted = {
-			id: 'af'.repeat(16), driverId: driver.id, name: 'Deleted elsewhere', configuration: {},
-			enabled: false, configuredSecretFields: [], revision: 1,
+			id: 'af'.repeat(16),
+driverId: driver.id,
+name: 'Deleted elsewhere',
+configuration: {},
+			enabled: false,
+configuredSecretFields: [],
+revision: 1,
 		}
 		const list = vi.fn().mockResolvedValueOnce([deleted]).mockResolvedValue([])
 		const get = vi.fn().mockResolvedValueOnce(deleted).mockRejectedValue(new ExternalSigningAdminError(checkStatus ?? 404))
@@ -807,8 +925,14 @@ describe('ExternalSigningAdmin', () => {
 
 	it('only offers removal for a service whose type is no longer installed', async () => {
 		const orphan = {
-			id: 'b1'.repeat(16), driverId: 'removed-v1', name: 'Orphan service', configuration: {},
-			enabled: true, configuredSecretFields: [], revision: 1, driverAvailable: false,
+			id: 'b1'.repeat(16),
+driverId: 'removed-v1',
+name: 'Orphan service',
+configuration: {},
+			enabled: true,
+configuredSecretFields: [],
+revision: 1,
+driverAvailable: false,
 		}
 		const get = vi.fn()
 		const setEnabled = vi.fn()
@@ -827,8 +951,13 @@ describe('ExternalSigningAdmin', () => {
 
 	it('removes the actions while the list reloads after a save', async () => {
 		const saved = {
-			id: '2'.repeat(32), driverId: driver.id, name: 'Saved service', configuration: {},
-			enabled: false, configuredSecretFields: [], revision: 1,
+			id: '2'.repeat(32),
+driverId: driver.id,
+name: 'Saved service',
+configuration: {},
+			enabled: false,
+configuredSecretFields: [],
+revision: 1,
 		}
 		let finishReload: (instances: typeof saved[]) => void = () => {}
 		const list = vi.fn()

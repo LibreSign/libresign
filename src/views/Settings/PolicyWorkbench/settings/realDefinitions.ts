@@ -12,11 +12,11 @@ import { defaultUserFolderRealDefinition } from './default-user-folder/realDefin
 import { docMdpRealDefinition } from './docmdp/realDefinition.ts'
 import { emailSignerSignatureRealDefinition } from './email-signer-signature/realDefinition.ts'
 import { envelopeRealDefinition } from './envelope/realDefinition.ts'
-import { externalSigningRealDefinition } from './external-signing/realDefinition.ts'
 import {
 	expiryInDaysRealDefinition,
 	maximumValidityRealDefinition,
 } from './expiration-rules/realDefinitions.ts'
+import { externalSigningRealDefinition } from './external-signing/realDefinition.ts'
 import { identificationDocumentsRealDefinition } from './identification-documents/realDefinition.ts'
 import { identifyMethodsRealDefinition } from './identify-methods/realDefinition.ts'
 import { legalInformationRealDefinition } from './legal-information/realDefinition.ts'
