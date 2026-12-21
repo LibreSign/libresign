@@ -95,9 +95,9 @@ final class AEngineHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 	}
 
 	/** @return array{rootCertificate: string, leafCertificate: string, leafPrivateKey: string, pfx: string, password: string} */
-	private function legacyPkcs12Fixture(): array {
+	private function legacyPkcs12Fixture(?string $password = null): array {
 		$this->requireLegacyProvider();
-		$password = ' synthetic-pfx $\'" password ';
+		$password ??= ' synthetic-pfx $\'" password ';
 		$fixture = (new \OCA\Libresign\Tests\Mock\CertificateChainFixture($this->tempManager))->create('Synthetic PKCS12 signer');
 		$authorityFile = $this->tempManager->getTemporaryFile('.pem');
 		$this->assertNotFalse($authorityFile);
@@ -183,6 +183,27 @@ final class AEngineHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 
 	public static function provideWrongPasswordContainers(): array {
 		return ['legacy' => [true], 'modern' => [false]];
+	}
+
+	public function testLegacyPasswordPreservesEmbeddedCarriageReturn(): void {
+		$fixture = $this->legacyPkcs12Fixture("winter\rsun");
+		$certificate = $fixture['pfx'];
+		$result = $this->getInstance()->opensslPkcs12Read($certificate, $fixture['password']);
+		$this->assertSame($fixture['leafCertificate'], $result['cert']);
+		$this->assertTrue(openssl_pkcs12_read($certificate, $normalized, $fixture['password']));
+	}
+
+	public function testWrongPasswordForEncryptedContainerWithoutMac(): void {
+		$fixture = (new \OCA\Libresign\Tests\Mock\CertificateChainFixture($this->tempManager))->create('Synthetic PKCS12 signer');
+		$export = new \OCA\Libresign\Vendor\Symfony\Component\Process\Process([
+			'openssl', 'pkcs12', '-export', '-nomac', '-passout', 'pass:',
+		]);
+		$export->setInput($fixture['leafPrivateKey'] . $fixture['leafCertificate']);
+		$export->mustRun();
+		$certificate = $export->getOutput();
+		$this->assertTrue(openssl_pkcs12_read($certificate, $contents, ''));
+		$this->expectException(\OCA\Libresign\Exception\InvalidPasswordException::class);
+		$this->getInstance()->opensslPkcs12Read($certificate, 'incorrect');
 	}
 
 	public function testModernContainerRemainsByteIdentical(): void {

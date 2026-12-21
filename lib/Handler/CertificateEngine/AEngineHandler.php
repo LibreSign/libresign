@@ -260,7 +260,9 @@ abstract class AEngineHandler implements IEngineHandler {
 		}
 
 		foreach ($errors as $error) {
-			if (str_ends_with($error, '::mac verify failure')) {
+			if (str_ends_with($error, '::mac verify failure')
+				|| str_ends_with($error, '::pkcs12 cipherfinal error')
+			) {
 				throw new InvalidPasswordException();
 			}
 		}
@@ -279,7 +281,7 @@ abstract class AEngineHandler implements IEngineHandler {
 
 	private function repackLegacyPkcs12(string $certificate, #[\SensitiveParameter] string $password): string {
 		// The OpenSSL CLI reads only one line from stdin for the password.
-		if (strpbrk($password, "\r\n\0") !== false) {
+		if (strpbrk($password, "\n\0") !== false) {
 			throw $this->legacyPkcs12Exception();
 		}
 		$encryptedFile = $this->tempManager->getTemporaryFile();
