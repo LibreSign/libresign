@@ -1,10 +1,10 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { components as ApiComponents, operations as ApiOperations } from './openapi/openapi.ts'
 import type { components as AdminComponents, operations as AdminOperations } from './openapi/openapi-administration.ts'
+import type { components as ApiComponents, operations as ApiOperations } from './openapi/openapi.ts'
 
 type ApiJsonBody<TRequestBody> = TRequestBody extends {
 	content: {

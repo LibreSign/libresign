@@ -1,12 +1,13 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import type * as documentsModule from '../../../../views/Account/partials/Documents.vue'
+
+import { flushPromises, mount } from '@vue/test-utils'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const loadStateMock = vi.fn()
 const getCurrentUserMock = vi.fn()

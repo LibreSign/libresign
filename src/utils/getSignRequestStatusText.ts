@@ -1,10 +1,9 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import { t } from '@nextcloud/l10n'
-
 import { SIGN_REQUEST_STATUS } from '../constants.js'
 
 export function getSignRequestStatusText(status: number | null | undefined): string {

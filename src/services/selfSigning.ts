@@ -1,13 +1,13 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { getCurrentUser } from '@nextcloud/auth'
-
-import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../constants.js'
 import type { useFilesStore } from '../store/files.js'
 import type { EffectivePolicyValue } from '../types/index.ts'
+
+import { getCurrentUser } from '@nextcloud/auth'
+import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../constants.js'
 import { getSignRequestStatusText } from '../utils/getSignRequestStatusText.ts'
 import { isSigningParticipant, PARTICIPANT_ROLE } from '../utils/participantRole.ts'
 import { normalizeIdentifyMethodsPolicy } from '../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'

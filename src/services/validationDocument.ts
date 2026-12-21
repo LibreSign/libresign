@@ -1,14 +1,15 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../constants.js'
 import type {
 	SignerDetailRecord,
 	ValidatedChildFileRecord,
 	ValidationFileRecord,
 } from '../types/index.ts'
+
+import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../constants.js'
 
 type ValidationStatus = ValidationFileRecord['status']
 type UnknownRecord = Record<string, unknown>
@@ -39,12 +40,12 @@ type ValidationMetadataDimension = {
 	h: number
 }
 
-export type DocumentModificationState
-	= | 'unchanged'
-		| 'unsigned_content'
-		| 'trailing_data'
-		| 'invalid_byte_range'
-		| 'invalid_eof_boundary'
+export type DocumentModificationState =
+	| 'unchanged'
+	| 'unsigned_content'
+	| 'trailing_data'
+	| 'invalid_byte_range'
+	| 'invalid_eof_boundary'
 
 export type ValidationSignerDetailRecord = SignerDetailRecord & {
 	signature_validation?: ValidationStatusInfo

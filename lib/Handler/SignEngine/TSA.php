@@ -451,7 +451,7 @@ class TSA {
 
 		$parts = array_filter(
 			array_map(
-				fn ($field) => empty($hints[$field])
+				fn ($field): ?string => empty($hints[$field])
 					? null
 					: $mapping[$field] . '=' . addcslashes((string)$hints[$field], '/+<>"#;'),
 				array_keys($mapping)
@@ -542,9 +542,7 @@ class TSA {
 		if (isset($decodedResult['type'])) {
 			$decodedResult = [$decodedResult];
 		}
-		if ($decodedResult === null) {
-			$decodedResult = [];
-		}
+		$decodedResult ??= [];
 
 		if (count(self::$asn1DecodingCache) >= self::CACHE_SIZE_LIMIT) {
 			array_shift(self::$asn1DecodingCache);

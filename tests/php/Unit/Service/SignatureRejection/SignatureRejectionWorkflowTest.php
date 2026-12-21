@@ -197,7 +197,6 @@ final class SignatureRejectionWorkflowTest extends TestCase {
 
 	public function testEnvelopeContinuesSequentialOrderOnEachRejectedDocument(): void {
 		$envelope = $this->envelope();
-		$documents = [$envelope];
 		$signers = [];
 		foreach ([21, 22, 1] as $id) {
 			$file = $id === 1 ? $envelope : $this->file();

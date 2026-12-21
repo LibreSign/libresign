@@ -1,16 +1,15 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createTestingPinia } from '@pinia/testing'
 import { mount } from '@vue/test-utils'
 import { setActivePinia } from 'pinia'
-import { createTestingPinia } from '@pinia/testing'
-
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import FileListFilterStatus from '../../../../views/FilesList/FileListFilter/FileListFilterStatus.vue'
-import { useFiltersStore } from '../../../../store/filters.js'
 import { FILE_STATUS } from '../../../../constants.js'
+import { useFiltersStore } from '../../../../store/filters.js'
 
 vi.mock('@nextcloud/logger', () => ({
 	getLogger: vi.fn(() => ({

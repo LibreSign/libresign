@@ -1,17 +1,15 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import path from 'node:path'
+import type { Page } from '@playwright/test'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
+import path from 'node:path'
 import { login } from '../support/nc-login.ts'
 import { configureOpenSsl, resetUserSigningCertificate, setSystemPolicy } from '../support/nc-provisioning.ts'
-import { clickAddSigner, selectAccountSigner } from '../support/request-signature.ts'
-import { clickSignDocumentButton } from '../support/sign-flow.ts'
 import { getSmallValidPdfBuffer } from '../support/pdf-fixtures.ts'
 import {
 	createAuthenticatedRequestContext,
@@ -21,7 +19,8 @@ import {
 	restoreSystemPolicySnapshot,
 	setSystemPolicyEntry,
 } from '../support/policy-api.ts'
-import type { SystemPolicySnapshot } from '../support/policy-api.ts'
+import { clickAddSigner, selectAccountSigner } from '../support/request-signature.ts'
+import { clickSignDocumentButton } from '../support/sign-flow.ts'
 import { useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
 useFooterPolicyGuard()

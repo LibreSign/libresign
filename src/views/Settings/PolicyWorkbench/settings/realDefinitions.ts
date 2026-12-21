@@ -1,7 +1,9 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
+import type { RealPolicySettingDefinition } from './realTypes.ts'
 
 import { collectMetadataRealDefinition } from './collect-metadata/realDefinition.ts'
 import { confettiRealDefinition } from './confetti/realDefinition.ts'
@@ -21,7 +23,6 @@ import { legalInformationRealDefinition } from './legal-information/realDefiniti
 import { mailSenderStrategyRealDefinition } from './mail-sender-strategy/realDefinition.ts'
 import { notificationDeliveryRealDefinition } from './notification-delivery/realDefinition.ts'
 import { observerProfileRealDefinition } from './observer-profile/realDefinition.ts'
-import type { RealPolicySettingDefinition } from './realTypes.ts'
 import { reminderRealDefinition } from './reminder/realDefinition.ts'
 import { requestSignGroupsRealDefinition } from './request-sign-groups/realDefinition.ts'
 import { signatureFlowRealDefinition } from './signature-flow/realDefinition.ts'

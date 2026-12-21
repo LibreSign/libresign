@@ -1,14 +1,15 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  *
  * Nextcloud associates each translator hint with only the first translation
  * call on the next line. Guard against multiple calls on a source line.
  */
+
 import { execFileSync } from 'node:child_process'
-import process from 'node:process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 const translationCall = /(?<![\w$])(?:t|n)\s*\(\s*(['"])libresign\1\s*,/g

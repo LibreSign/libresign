@@ -13,7 +13,6 @@ use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Service\Crl\GeneratedCrlStorageService;
 use OCP\Files\AppData\IAppDataFactory;
 use OCP\Files\IAppData;
-use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
 use OCP\Files\SimpleFS\ISimpleFile;
 use OCP\Files\SimpleFS\ISimpleFolder;
@@ -27,17 +26,14 @@ use PHPUnit\Framework\TestCase;
 final class GeneratedCrlStorageServiceTest extends TestCase {
 	private IAppDataFactory&MockObject $appDataFactory;
 	private IAppData&MockObject $appData;
-	private IRootFolder&MockObject $rootFolder;
 	private GeneratedCrlStorageService $service;
 
 	protected function setUp(): void {
 		$this->appDataFactory = $this->createMock(IAppDataFactory::class);
 		$this->appData = $this->createMock(IAppData::class);
-		$this->rootFolder = $this->createMock(IRootFolder::class);
 
 		$this->service = new GeneratedCrlStorageService(
 			$this->appDataFactory,
-			$this->rootFolder,
 		);
 
 		$this->appDataFactory->method('get')
@@ -155,10 +151,6 @@ final class GeneratedCrlStorageServiceTest extends TestCase {
 		$folder->expects($this->exactly(4))
 			->method('newFolder')
 			->willReturn($folder);
-
-		// rootFolder->get() must never be called: write() uses SimpleFS directly.
-		$this->rootFolder->expects($this->never())
-			->method('get');
 
 		$folder->expects($this->exactly(2))
 			->method('fileExists')
@@ -287,9 +279,6 @@ final class GeneratedCrlStorageServiceTest extends TestCase {
 			->method('getFolder')
 			->with('/')
 			->willThrowException($this->createKnownAppDataBootstrapTypeError());
-
-		$this->rootFolder->expects($this->never())
-			->method('get');
 
 		$this->service->write('instance-a', 1, 'o', 'DER-CONTENT', [
 			'refreshDate' => '2026-06-14',
