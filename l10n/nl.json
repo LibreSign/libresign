@@ -813,6 +813,7 @@
     "Certificate expired on:" : "Certificaat verlopen op:",
     "Certificate expires on:" : "Certificaat verloopt op:",
     "Document integrity verified" : "Integriteit van het document geverifieerd",
+    "Signature could not be verified" : "Handtekening kan niet worden geverifieerd",
     "Document integrity check failed" : "Controle van de integriteit van het document mislukt",
     "The document contains unsigned content after the latest signature" : "Het document bevat niet-ondertekende inhoud na de laatste handtekening",
     "Unexpected data was found after the final PDF end marker" : "Na de laatste eindmarkering van de pdf zijn onverwachte gegevens gevonden",
