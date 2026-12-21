@@ -22,8 +22,9 @@ use OCA\Libresign\Service\Crl\CrlRevocationChecker;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExpirationRules\ExpirationRulesPolicy;
 use OCA\Libresign\Service\Policy\Provider\IdentifyMethods\IdentifyMethodsPolicy;
-use OCA\Libresign\Vendor\Symfony\Component\Process\Exception\RuntimeException as ProcessException;
-use OCA\Libresign\Vendor\Symfony\Component\Process\Process;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\InvalidCertificateException;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\InvalidCertificateReason;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Presentation\Signer;
 use OCP\Files\AppData\IAppDataFactory;
 use OCP\Files\IAppData;
 use OCP\Files\SimpleFS\ISimpleFolder;
@@ -241,101 +242,30 @@ abstract class AEngineHandler implements IEngineHandler {
 	}
 
 	public function opensslPkcs12Read(string &$certificate, #[\SensitiveParameter] string $privateKey): array {
-		// The OpenSSL error queue may still contain failures from earlier calls.
-		$this->drainOpenSslErrors();
-		if (openssl_pkcs12_read($certificate, $certContent, $privateKey)) {
-			return $certContent;
-		}
-		$errors = $this->drainOpenSslErrors();
-		foreach ($errors as $error) {
-			if (str_ends_with($error, '::unsupported') || str_ends_with($error, '::unknown cipher')) {
-				$repacked = $this->repackLegacyPkcs12($certificate, $privateKey);
-				if (openssl_pkcs12_read($repacked, $certContent, $privateKey)) {
-					$certificate = $repacked;
-					return $certContent;
-				}
-				$this->drainOpenSslErrors();
-				throw $this->legacyPkcs12Exception();
-			}
-		}
-
-		foreach ($errors as $error) {
-			if (str_ends_with($error, '::mac verify failure')
-				|| str_ends_with($error, '::pkcs12 cipherfinal error')
-			) {
-				throw new InvalidPasswordException();
-			}
-		}
-
-		throw new LibresignException(Server::get(IFactory::class)->get(Application::APP_ID)->t('Could not read the signing certificate.'));
-	}
-
-	/** @return list<string> */
-	private function drainOpenSslErrors(): array {
-		$errors = [];
-		while (($error = openssl_error_string()) !== false) {
-			$errors[] = $error;
-		}
-		return $errors;
-	}
-
-	private function repackLegacyPkcs12(string $certificate, #[\SensitiveParameter] string $password): string {
-		// The OpenSSL CLI reads only one line from stdin for the password.
-		if (strpbrk($password, "\n\0") !== false) {
-			throw $this->legacyPkcs12Exception();
-		}
-		$encryptedFile = $this->tempManager->getTemporaryFile();
-		if ($encryptedFile === false) {
-			throw $this->legacyPkcs12Exception();
-		}
-
 		try {
-			if (file_put_contents($encryptedFile, $certificate) !== strlen($certificate)) {
-				throw $this->legacyPkcs12Exception();
-			}
-
-			// Enable legacy ciphers only in the import process. The password
-			// and unencrypted PEM are passed through pipes.
-			$process = new Process(['openssl', 'pkcs12', '-legacy', '-noenc', '-in', $encryptedFile, '-passin', 'stdin']);
-			$process->setInput($password . "\n");
-			if ($process->run() !== 0) {
-				if (str_contains($process->getErrorOutput(), 'Mac verify error')) {
-					throw new InvalidPasswordException();
-				}
-				throw $this->legacyPkcs12Exception();
-			}
-			return $this->exportLegacyPem($process->getOutput(), $password);
-		} catch (ProcessException) {
-			throw $this->legacyPkcs12Exception();
-		} finally {
-			unlink($encryptedFile);
+			// Legacy archives (RC2, 3DES) are re-exported with modern encryption
+			// in pure PHP, without the OpenSSL CLI. Modern ones come back unchanged.
+			$normalized = Signer::pkcs12(true)->normalize($certificate, $privateKey);
+		} catch (InvalidCertificateException $e) {
+			throw match ($e->reason()) {
+				InvalidCertificateReason::WrongPassword => new InvalidPasswordException(),
+				InvalidCertificateReason::LegacyPkcs12Disabled,
+				InvalidCertificateReason::UnsupportedLegacyPkcs12 => $this->legacyPkcs12Exception(),
+				default => new LibresignException(Server::get(IFactory::class)->get(Application::APP_ID)->t('Could not read the signing certificate.')),
+			};
 		}
+
+		if (!openssl_pkcs12_read($normalized, $certContent, $privateKey)) {
+			$this->drainOpenSslErrors();
+			throw new LibresignException(Server::get(IFactory::class)->get(Application::APP_ID)->t('Could not read the signing certificate.'));
+		}
+		$certificate = $normalized;
+		return $certContent;
 	}
 
-	private function exportLegacyPem(#[\SensitiveParameter] string $pem, #[\SensitiveParameter] string $password): string {
-		$key = openssl_pkey_get_private($pem);
-		if ($key === false) {
-			$this->drainOpenSslErrors();
-			throw $this->legacyPkcs12Exception();
+	private function drainOpenSslErrors(): void {
+		while (openssl_error_string() !== false) {
 		}
-
-		preg_match_all('/-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----/s', $pem, $matches);
-		$certificates = $matches[0];
-		foreach ($certificates as $index => $leaf) {
-			if (!openssl_x509_check_private_key($leaf, $key)) {
-				continue;
-			}
-			unset($certificates[$index]);
-			$options = ['extracerts' => array_values($certificates)];
-			$exported = openssl_pkcs12_export($leaf, $repacked, $key, $password, $options);
-			$this->drainOpenSslErrors();
-			if (!$exported) {
-				throw $this->legacyPkcs12Exception();
-			}
-			return $repacked;
-		}
-		$this->drainOpenSslErrors();
-		throw $this->legacyPkcs12Exception();
 	}
 
 	private function legacyPkcs12Exception(): LibresignException {

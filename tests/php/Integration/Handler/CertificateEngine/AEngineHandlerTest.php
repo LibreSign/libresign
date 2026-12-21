@@ -275,11 +275,8 @@ final class AEngineHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 		$this->assertSame(['Synthetic intermediate', 'Synthetic root'], array_column(array_column($metadata['extracerts'], 'subject'), 'CN'));
 	}
 
-	#[DataProvider('provideLegacyImportResults')]
-	public function testLegacyImportRemovesItsEncryptedTemporaryFile(bool $importFails): void {
+	public function testLegacyImportDoesNotUseTheOpenSslCli(): void {
 		$fixture = $this->legacyPkcs12Fixture();
-		$tempFile = $this->tempManager->getTemporaryFile();
-		$this->assertNotFalse($tempFile);
 		$binDirectory = $this->tempManager->getTemporaryFolder();
 		$this->assertNotFalse($binDirectory);
 		$openssl = $binDirectory . '/openssl';
@@ -290,38 +287,40 @@ final class AEngineHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 		$originalEnv = $_ENV;
 		$originalServer = $_SERVER;
 		$this->tempManager = $this->createMock(ITempManager::class);
-		$this->tempManager->expects($this->once())->method('getTemporaryFile')->willReturn($tempFile);
+		$this->tempManager->expects($this->never())->method('getTemporaryFile');
 		try {
-			if ($importFails) {
-				// Symfony Process gives $_ENV precedence over getenv().
-				putenv('PATH=' . $binDirectory);
-				$_ENV['PATH'] = $binDirectory;
-				$_SERVER['PATH'] = $binDirectory;
-			}
+			// A broken OpenSSL CLI on the PATH must not matter.
+			putenv('PATH=' . $binDirectory);
+			$_ENV['PATH'] = $binDirectory;
+			$_SERVER['PATH'] = $binDirectory;
 			$certificate = $fixture['pfx'];
-			try {
-				$this->getInstance()->opensslPkcs12Read($certificate, $fixture['password']);
-				$this->assertFalse($importFails, 'A failed importer must not succeed.');
-			} catch (\OCA\Libresign\Exception\LibresignException) {
-				$this->assertTrue($importFails);
-				$this->assertSame($fixture['pfx'], $certificate);
-			}
-			$this->assertFileDoesNotExist($tempFile);
+			$result = $this->getInstance()->opensslPkcs12Read($certificate, $fixture['password']);
+			$this->assertSame($fixture['leafCertificate'], $result['cert']);
+			$this->assertNotSame($fixture['pfx'], $certificate);
+			$this->assertTrue(openssl_pkcs12_read($certificate, $contents, $fixture['password']));
 		} finally {
 			putenv($originalPath === false ? 'PATH' : 'PATH=' . $originalPath);
 			$_ENV = $originalEnv;
 			$_SERVER = $originalServer;
 			$this->tempManager = $originalTempManager;
-			if (is_file($tempFile)) {
-				unlink($tempFile);
-			}
 			unlink($openssl);
 			rmdir($binDirectory);
 		}
 	}
 
-	public static function provideLegacyImportResults(): array {
-		return ['import failure' => [true], 'successful import' => [false]];
+	public function testUnsupportedLegacyPasswordAsksForReexport(): void {
+		// The pure-PHP legacy reader supports ASCII passwords of up to 31 bytes.
+		$fixture = $this->legacyPkcs12Fixture(str_repeat('a', 40));
+		$certificate = $fixture['pfx'];
+		try {
+			$this->getInstance()->opensslPkcs12Read($certificate, $fixture['password']);
+			$this->fail('An unsupported legacy archive must be rejected.');
+		} catch (\OCA\Libresign\Exception\InvalidPasswordException) {
+			$this->fail('A correct password must not be reported as wrong.');
+		} catch (\OCA\Libresign\Exception\LibresignException $e) {
+			$this->assertStringContainsString('modern encryption', $e->getMessage());
+			$this->assertSame($fixture['pfx'], $certificate);
+		}
 	}
 
 	public function testLegacyPasswordUpdateStillRequiresCurrentPassword(): void {
