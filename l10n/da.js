@@ -815,6 +815,7 @@ OC.L10N.register(
     "Certificate expired on:" : "Certifikatet udløb den:",
     "Certificate expires on:" : "Certifikatet udløber den:",
     "Document integrity verified" : "Dokumentets integritet er kontrolleret",
+    "Signature could not be verified" : "Signaturen kunne ikke kontrolleres",
     "Document integrity check failed" : "Kontrol af dokumentets integritet mislykkedes",
     "The document contains unsigned content after the latest signature" : "Dokumentet indeholder ikke-underskrevet indhold efter den seneste signatur",
     "Unexpected data was found after the final PDF end marker" : "Der blev fundet uventede data efter PDF'ens sidste slutmarkør",

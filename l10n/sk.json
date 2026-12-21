@@ -813,6 +813,7 @@
     "Certificate expired on:" : "Platnosť certifikátu skončila:",
     "Certificate expires on:" : "Platnosť certifikátu končí:",
     "Document integrity verified" : "Overená integrita dokumentu",
+    "Signature could not be verified" : "Podpis sa nepodarilo overiť",
     "Document integrity check failed" : "Kontrola integrity dokumentu zlyhala",
     "The document contains unsigned content after the latest signature" : "Dokument obsahuje nepodpísaný obsah po najnovšom podpise",
     "Unexpected data was found after the final PDF end marker" : "Po poslednej značke konca PDF sa našli neočakávané údaje",

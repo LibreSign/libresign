@@ -813,6 +813,7 @@
     "Certificate expired on:" : "Zertifikat abgelaufen am:",
     "Certificate expires on:" : "Das Zertifikat läuft ab am:",
     "Document integrity verified" : "Dokumentintegrität überprüft",
+    "Signature could not be verified" : "Signatur konnte nicht überprüft werden",
     "Document integrity check failed" : "Überprüfung der Dokumentintegrität ist fehlgeschlagen",
     "The document contains unsigned content after the latest signature" : "Das Dokument enthält nach der letzten Signatur unsignierten Inhalt",
     "Unexpected data was found after the final PDF end marker" : "Unerwartete Daten wurden nach der letzten PDF-Endmarkierung gefunden",
