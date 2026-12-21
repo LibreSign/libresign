@@ -10,11 +10,11 @@ import { expect, test } from '@playwright/test'
 import { ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench.ts'
 import { login } from '../support/nc-login.ts'
 import {
-	configureOpenSsl,
 	deleteAppConfig,
 	deleteGroup,
 	deleteUser,
 	ensureGroupExists,
+	ensureOpenSslRootCertificate,
 	ensureSubadminOfGroup,
 	ensureUserExists,
 	ensureUserInGroup,
@@ -189,7 +189,7 @@ test('administrator manages two instance-wide CSC services without the saved tok
 
 test('group administrator sees the delegated policy without querying the administrator driver catalog', async ({ page }) => {
 	await setAppConfig(adminRequest, 'libresign', 'experimental_features', '1')
-	await configureOpenSsl(adminRequest, 'LibreSign Test')
+	await ensureOpenSslRootCertificate(adminRequest, 'LibreSign Test')
 	await ensureUserExists(adminRequest, groupAdminUser, groupAdminPassword)
 	await ensureGroupExists(adminRequest, groupId)
 	await ensureUserInGroup(adminRequest, groupAdminUser, groupId)
