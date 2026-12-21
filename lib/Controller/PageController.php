@@ -504,6 +504,9 @@ class PageController extends AEnvironmentPageAwareController {
 	/**
 	 * Use UUID of file to get PDF
 	 *
+	 * When validation is private, an unauthenticated participant must also send
+	 * the UUID of their sign request as the `signRequestUuid` query parameter.
+	 *
 	 * @param string $uuid File uuid
 	 * @return FileDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|DataResponse<Http::STATUS_NOT_FOUND, list<empty>, array{}>
 	 *
@@ -511,7 +514,7 @@ class PageController extends AEnvironmentPageAwareController {
 	 * 401: Validation page not accessible if unauthenticated
 	 * 404: File not found
 	 */
-	#[PrivateValidation(allowValidSignRequestUuid: false)]
+	#[PrivateValidation(allowValidSignRequestUuid: false, allowParticipantOfFile: true)]
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[RequireSetupOk]

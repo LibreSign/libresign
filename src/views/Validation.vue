@@ -177,6 +177,7 @@ import { useFilesStore } from '../store/files.js'
 import { usePoliciesStore } from '../store/policies.js'
 import { useSidebarStore } from '../store/sidebar.js'
 import { useSignStore } from '../store/sign.js'
+import { getDocumentPdfUrl } from '../utils/documentPdfUrl.ts'
 import { getStatusLabel } from '../utils/fileStatus.js'
 import { getSigningRouteUuid } from '../utils/signRequestUuid.ts'
 import { openDocument } from '../utils/viewer.js'
@@ -597,7 +598,7 @@ async function viewDocument() {
 	if (!document.value?.uuid || !document.value?.name) {
 		return
 	}
-	const fileUrl = generateUrl('/apps/libresign/p/pdf/{uuid}', { uuid: document.value.uuid })
+	const fileUrl = getDocumentPdfUrl(document.value.uuid)
 	await openDocument({
 		fileUrl,
 		filename: document.value.name,
