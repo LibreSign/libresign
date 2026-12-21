@@ -704,8 +704,7 @@ class FileListService {
 	}
 
 	/**
-	 * Extract certificate info from a sign request's metadata.
-	 * Only returns data when $includeCertificateInfo is true.
+	 * @return LibresignSignerCertificateInfo
 	 */
 	private function extractCertificateInfoFromSignRequest(SignRequest $signer): array {
 		$signerMetadata = $signer->getMetadata();
