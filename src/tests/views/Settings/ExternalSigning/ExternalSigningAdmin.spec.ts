@@ -414,6 +414,31 @@ describe('ExternalSigningAdmin', () => {
 		expect(wrapper.find('.dialog-close').exists()).toBe(true)
 	})
 
+	it('shows the latest revision and explains the conflict when the list loads again after a failed reload', async () => {
+		const first = {
+			id: 'e1'.repeat(16), driverId: driver.id, name: 'Original', configuration: {},
+			enabled: false, configuredSecretFields: [], revision: 1,
+		}
+		const latest = { ...first, name: 'Renamed', revision: 2 }
+		const list = vi.fn().mockResolvedValueOnce([first]).mockRejectedValueOnce(new ExternalSigningAdminError(503)).mockResolvedValue([latest])
+		const get = vi.fn().mockResolvedValueOnce(first).mockResolvedValue(latest)
+		const save = vi.fn().mockRejectedValue(new ExternalSigningAdminError(409))
+		const wrapper = mountAdmin({ adapter: { ...adapter, list, get, save } })
+		await flushPromises()
+		await wrapper.find('.external-signing-admin__footer button').trigger('click')
+		await flushPromises()
+		await openActionMenu(wrapper.findComponent({ name: 'NcActions' }))
+		await wrapper.findAllComponents({ name: 'NcActionButton' }).find(action => action.text() === 'Edit')!.find('button').trigger('click')
+		await flushPromises()
+		await wrapper.findComponent(ExternalSigningIntegrationForm).find('form').trigger('submit')
+		await flushPromises()
+		await wrapper.findAll('button').find(button => button.text() === 'Retry')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper.findComponent(ExternalSigningIntegrationForm).props('existing')).toEqual(latest)
+		expect(wrapper.text()).toContain('The latest version was loaded')
+	})
+
 	it.each(['Edit', 'Add signing service'])('forgets a pending removal when %s is chosen', async action => {
 		const target = {
 			id: 'a1'.repeat(16), driverId: driver.id, name: 'Service A', configuration: {},

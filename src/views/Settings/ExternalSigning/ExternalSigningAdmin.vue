@@ -60,7 +60,7 @@
 					<p role="alert">
 						{{ loadErrorMessage }}
 					</p>
-					<NcButton variant="secondary" @click="load">
+					<NcButton variant="secondary" @click="retryLoad">
 						{{ t('libresign', 'Retry') }}
 					</NcButton>
 				</div>
@@ -203,6 +203,7 @@ const creating = ref(false)
 const pendingRemoval = ref<ExternalSigningInstance | null>(null)
 let loadGeneration = 0
 let editGeneration = 0
+let latestVersionNoticePending = false
 const formGeneration = ref(0)
 const selectedDriver = computed(() => driverById(selectedDriverId.value))
 const formOpen = computed(() => Boolean(selectedDriver.value) || creating.value)
@@ -259,6 +260,7 @@ function resetForm() {
 	selectedInstance.value = undefined
 	selectedDriverId.value = ''
 	creating.value = false
+	latestVersionNoticePending = false
 }
 function beginCreate() {
 	resetForm()
@@ -342,6 +344,17 @@ async function load(): Promise<boolean> {
 		}
 	}
 }
+async function retryLoad() {
+	const reloaded = await load()
+	if (reloaded && latestVersionNoticePending) {
+		showLatestVersionNotice()
+	}
+}
+function showLatestVersionNotice() {
+	latestVersionNoticePending = false
+	// TRANSLATORS Another administrator changed the signing service while it was being edited; the form now shows their version.
+	operationError.value = t('libresign', 'Another administrator changed this service. The latest version was loaded. Review it and save again.')
+}
 function handleReloadResult(reloaded: boolean, savedMessage: string) {
 	if (reloaded) {
 		operationSuccess.value = savedMessage
@@ -398,12 +411,15 @@ async function onSaveConflict() {
 	busy.value = true
 	const reloaded = await load()
 	busy.value = false
-	if (!reloaded || !dialogOpen.value || selectedInstance.value !== conflicted) {
+	if (!dialogOpen.value || selectedInstance.value !== conflicted) {
 		return
 	}
 	openForm(latest, ++editGeneration)
-	// TRANSLATORS Another administrator changed the signing service while it was being edited; the form now shows their version.
-	operationError.value = t('libresign', 'Another administrator changed this service. The latest version was loaded. Review it and save again.')
+	if (reloaded) {
+		showLatestVersionNotice()
+	} else {
+		latestVersionNoticePending = true
+	}
 }
 async function onSaved() {
 	operationError.value = ''
