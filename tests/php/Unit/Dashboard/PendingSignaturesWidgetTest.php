@@ -250,4 +250,23 @@ final class PendingSignaturesWidgetTest extends TestCase {
 		$this->assertSame([], $this->widget->getItemsV2('alice', null, 0)->getItems());
 	}
 
+	public function testReturnsCollectedItemsIfLaterPageDisappears(): void {
+		$this->mapper->expects($this->exactly(2))->method('getFilesAssociatedFilesWithMe')->willReturnCallback(
+			function (IUser $user, array $filter, int $page): array {
+				if ($page === 2) {
+					throw new \OCA\Libresign\Vendor\Pagerfanta\Exception\OutOfRangeCurrentPageException('Page 2 no longer exists');
+				}
+				$pagination = $this->createMock(Pagination::class);
+				$pagination->method('getNbPages')->willReturn(2);
+				return ['data' => [$this->file()], 'pagination' => $pagination];
+			},
+		);
+		$this->mapper->method('getByFileId')->willReturn([$this->signer(1)]);
+		$this->identifyMethods->method('getIdentifyMethodsFromSignRequestIds')->willReturn([
+			1 => ['account' => [$this->identity('account', 'alice')]],
+		]);
+		$items = $this->widget->getItemsV2('alice', null, 2)->getItems();
+		$this->assertCount(1, $items);
+		$this->assertSame('libresign.page.signFPath/request-1', $items[0]->getLink());
+	}
 }

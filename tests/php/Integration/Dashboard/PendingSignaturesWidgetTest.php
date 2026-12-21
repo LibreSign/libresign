@@ -152,4 +152,47 @@ final class PendingSignaturesWidgetTest extends TestCase {
 		$this->assertSame($this->link($newer), $items[0]->getLink());
 		$this->assertNotSame($this->link($older), $items[0]->getLink());
 	}
+
+	public function testSharedIdentifiersKeepEachRequestsIdentityAndCurrentTurn(): void {
+		$file = $this->file('shared-identity', $this->bob, ordered: true);
+		$first = $this->signer($file, $this->alice);
+		$second = $this->signer($file, $this->alice, order: 2);
+		$service = Server::get(IdentifyMethodService::class)->setIsRequest(false);
+		$batch = $service->getIdentifyMethodsFromSignRequestIds([$first->getId(), $second->getId()]);
+		$this->assertArrayHasKey($first->getId(), $batch);
+		$this->assertArrayHasKey($second->getId(), $batch);
+		$this->assertArrayHasKey('account', $batch[$first->getId()]);
+		$this->assertArrayHasKey('account', $batch[$second->getId()]);
+		$firstMethod = $batch[$first->getId()]['account'][0];
+		$secondMethod = $batch[$second->getId()]['account'][0];
+		$this->assertNotSame($firstMethod, $secondMethod);
+		$this->assertSame($first->getId(), $firstMethod->getEntity()->getSignRequestId());
+		$other = $this->signer($this->file('same-identity-other-file', $this->bob), $this->alice);
+		$service->getIdentifyMethodsFromSignRequestIds([$other->getId()]);
+		$this->assertSame($first->getId(), $firstMethod->getEntity()->getSignRequestId());
+		$this->assertSame($second->getId(), $secondMethod->getEntity()->getSignRequestId());
+		$this->assertNotEmpty($service->getByUserData(['account' => $this->alice->getUID()]));
+		$items = $this->widget->getItemsV2($this->alice->getUID())->getItems();
+		$this->assertSame([$this->link($other), $this->link($first)], array_map(static fn ($item): string => $item->getLink(), $items));
+	}
+
+	public function testConcurrentShrinkUsesRealMapperOutOfRangeBehavior(): void {
+		$older = $this->file('shrinking-older', $this->bob, '2026-01-01');
+		$this->signer($older, $this->alice);
+		$this->signer($this->file('shrinking-newer', $this->alice, '2026-01-02'), $this->bob);
+		$mapper = Server::get(SignRequestMapper::class);
+		$tap = $this->createMock(SignRequestMapper::class);
+		$tap->method('getByFileId')->willReturnCallback($mapper->getByFileId(...));
+		$tap->expects($this->exactly(2))->method('getFilesAssociatedFilesWithMe')->willReturnCallback(
+			function (IUser $user, array $filter, int $page, int $limit, array $sort) use ($mapper, $older): array {
+				if ($page === 2) {
+					$older->setStatus(FileStatus::SIGNED->value);
+					Server::get(FileMapper::class)->update($older);
+				}
+				return $mapper->getFilesAssociatedFilesWithMe($user, $filter, $page, $limit, $sort);
+			},
+		);
+		(new \ReflectionProperty($this->widget, 'signRequestMapper'))->setValue($this->widget, $tap);
+		$this->assertCount(0, $this->widget->getItemsV2($this->alice->getUID(), null, 1)->getItems());
+	}
 }

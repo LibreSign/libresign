@@ -18,6 +18,7 @@ use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Service\File\FileResponseOptions;
 use OCA\Libresign\Service\File\SignersLoader;
 use OCA\Libresign\Service\IdentifyMethodService;
+use OCA\Libresign\Vendor\Pagerfanta\Exception\OutOfRangeCurrentPageException;
 use OCP\Dashboard\IAPIWidget;
 use OCP\Dashboard\IAPIWidgetV2;
 use OCP\Dashboard\IButtonWidget;
@@ -100,13 +101,17 @@ class PendingSignaturesWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget
 		$lastPage = null;
 
 		while ($limit > 0) {
-			$result = $this->signRequestMapper->getFilesAssociatedFilesWithMe(
-				$user,
-				['status' => [FileStatus::ABLE_TO_SIGN->value, FileStatus::PARTIAL_SIGNED->value]],
-				$page,
-				$limit,
-				['sortBy' => 'created_at', 'sortDirection' => 'desc']
-			);
+			try {
+				$result = $this->signRequestMapper->getFilesAssociatedFilesWithMe(
+					$user,
+					['status' => [FileStatus::ABLE_TO_SIGN->value, FileStatus::PARTIAL_SIGNED->value]],
+					$page,
+					$limit,
+					['sortBy' => 'created_at', 'sortDirection' => 'desc']
+				);
+			} catch (OutOfRangeCurrentPageException) {
+				break;
+			}
 			$lastPage ??= $result['pagination']->getNbPages();
 
 			foreach ($result['data'] as $fileEntity) {
