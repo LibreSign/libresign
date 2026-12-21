@@ -178,6 +178,8 @@ final class BeforeNodeDeletedListenerTest extends \OCA\Libresign\Tests\Integrati
 		$this->mountTeamFolder();
 		$signed = $this->userFolder->newFile('contract.signed.pdf', 'signed pdf');
 		$request = $this->createSigningRequest(['signed_node_id' => $signed->getId()]);
+		$signRequestIds = array_column($this->readSigningData($request)['sign_requests'], 'id');
+		$this->assertSame(1, $this->countIdentifyMethods($signRequestIds));
 		$moved = $this->moveToTeamFolder($signed);
 
 		// Same call that emptying the trash or a rescan ends up making.
@@ -188,7 +190,7 @@ final class BeforeNodeDeletedListenerTest extends \OCA\Libresign\Tests\Integrati
 		$this->assertNull($after['signed_node_id']);
 		$this->assertNull($after['signed_hash']);
 		$this->assertSame([], $after['sign_requests']);
-		$this->assertSame(0, $after['identify_methods']);
+		$this->assertSame(0, $this->countIdentifyMethods($signRequestIds));
 	}
 
 	/**
@@ -277,14 +279,17 @@ final class BeforeNodeDeletedListenerTest extends \OCA\Libresign\Tests\Integrati
 			->executeQuery()
 			->fetchAll();
 
-		$qb = $this->db->getQueryBuilder();
-		$file['identify_methods'] = (int)$qb->select($qb->func()->count('*'))
-			->from('libresign_identify_method', 'im')
-			->join('im', 'libresign_sign_request', 'sr', $qb->expr()->eq('sr.id', 'im.sign_request_id'))
-			->where($qb->expr()->eq('sr.file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))
-			->executeQuery()
-			->fetchOne();
+		$file['identify_methods'] = $this->countIdentifyMethods(array_column($file['sign_requests'], 'id'));
 
 		return $file;
+	}
+
+	private function countIdentifyMethods(array $signRequestIds): int {
+		$qb = $this->db->getQueryBuilder();
+		return (int)$qb->select($qb->func()->count('*'))
+			->from('libresign_identify_method')
+			->where($qb->expr()->in('sign_request_id', $qb->createNamedParameter($signRequestIds, IQueryBuilder::PARAM_INT_ARRAY)))
+			->executeQuery()
+			->fetchOne();
 	}
 }
