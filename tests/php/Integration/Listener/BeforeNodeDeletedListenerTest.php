@@ -279,7 +279,14 @@ final class BeforeNodeDeletedListenerTest extends \OCA\Libresign\Tests\Integrati
 			->executeQuery()
 			->fetchAll();
 
-		$file['identify_methods'] = $this->countIdentifyMethods(array_column($file['sign_requests'], 'id'));
+		$signRequestIds = array_column($file['sign_requests'], 'id');
+		$qb = $this->db->getQueryBuilder();
+		$file['identify_methods'] = $qb->select('id', 'sign_request_id', 'identifier_key', 'identifier_value', 'mandatory')
+			->from('libresign_identify_method')
+			->where($qb->expr()->in('sign_request_id', $qb->createNamedParameter($signRequestIds, IQueryBuilder::PARAM_INT_ARRAY)))
+			->orderBy('id')
+			->executeQuery()
+			->fetchAll();
 
 		return $file;
 	}
