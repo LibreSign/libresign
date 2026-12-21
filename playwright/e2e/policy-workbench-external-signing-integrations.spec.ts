@@ -48,7 +48,7 @@ test.describe.configure({ mode: 'serial', retries: 0, timeout: 120000 })
 
 let adminRequest: APIRequestContext
 let originalExperimentalFeatures: string | null
-let originalExternalSigningPolicy: SystemPolicySnapshot
+let originalExternalSigningPolicy: SystemPolicySnapshot | undefined
 
 async function listIntegrations(): Promise<IntegrationSummary[]> {
 	const integrations: IntegrationSummary[] = []
@@ -119,6 +119,10 @@ test.beforeAll(async () => {
 })
 
 test.afterAll(async () => {
+	if (originalExternalSigningPolicy === undefined) {
+		await adminRequest?.dispose()
+		return
+	}
 	try {
 		await setAppConfig(adminRequest, 'libresign', 'experimental_features', '1')
 		await removeIntegrationsCreatedByThisRun()
