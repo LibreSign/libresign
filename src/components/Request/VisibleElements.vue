@@ -416,53 +416,52 @@ function toVisibleElementsDocument(document: EditableRequestFile): DocumentLike 
 	}
 }
 
-const normalizeVisibleElements = (elements: VisibleElementRecord[]): VisibleElementRecord[] =>
-	elements.flatMap((element) => {
-		if (element.type !== 'signature') {
-			return []
-		}
+const normalizeVisibleElements = (elements: VisibleElementRecord[]): VisibleElementRecord[] => elements.flatMap((element) => {
+	if (element.type !== 'signature') {
+		return []
+	}
 
-		if (!element.coordinates) {
-			return []
-		}
+	if (!element.coordinates) {
+		return []
+	}
 
-		const page = Number(element.coordinates.page)
-		const left = Number(element.coordinates.left)
-		const top = Number(element.coordinates.top)
-		const normalizedFileId = Number(element.fileId)
-		const normalizedSignRequestId = Number(element.signRequestId)
-		const normalizedElementId = Number(element.elementId)
-		const rawWidth = element.coordinates.width
-		const rawHeight = element.coordinates.height
-		const width = rawWidth === undefined ? undefined : Number(rawWidth)
-		const height = rawHeight === undefined ? undefined : Number(rawHeight)
+	const page = Number(element.coordinates.page)
+	const left = Number(element.coordinates.left)
+	const top = Number(element.coordinates.top)
+	const normalizedFileId = Number(element.fileId)
+	const normalizedSignRequestId = Number(element.signRequestId)
+	const normalizedElementId = Number(element.elementId)
+	const rawWidth = element.coordinates.width
+	const rawHeight = element.coordinates.height
+	const width = rawWidth === undefined ? undefined : Number(rawWidth)
+	const height = rawHeight === undefined ? undefined : Number(rawHeight)
 
-		if (![page, left, top].every(Number.isFinite)) {
-			return []
-		}
+	if (![page, left, top].every(Number.isFinite)) {
+		return []
+	}
 
-		if (!Number.isFinite(normalizedFileId) || !Number.isFinite(normalizedSignRequestId) || !Number.isFinite(normalizedElementId)) {
-			return []
-		}
+	if (!Number.isFinite(normalizedFileId) || !Number.isFinite(normalizedSignRequestId) || !Number.isFinite(normalizedElementId)) {
+		return []
+	}
 
-		if ((width !== undefined && !Number.isFinite(width)) || (height !== undefined && !Number.isFinite(height))) {
-			return []
-		}
+	if ((width !== undefined && !Number.isFinite(width)) || (height !== undefined && !Number.isFinite(height))) {
+		return []
+	}
 
-		return [{
-			type: 'signature',
-			elementId: normalizedElementId,
-			fileId: normalizedFileId,
-			signRequestId: normalizedSignRequestId,
-			coordinates: {
-				page,
-				left,
-				top,
-				...(width !== undefined ? { width } : {}),
-				...(height !== undefined ? { height } : {}),
-			},
-		} satisfies VisibleElementRecord]
-	})
+	return [{
+		type: 'signature',
+		elementId: normalizedElementId,
+		fileId: normalizedFileId,
+		signRequestId: normalizedSignRequestId,
+		coordinates: {
+			page,
+			left,
+			top,
+			...(width !== undefined ? { width } : {}),
+			...(height !== undefined ? { height } : {}),
+		},
+	} satisfies VisibleElementRecord]
+})
 
 const filesStore = useFilesStore() as FilesStore
 const instance = getCurrentInstance()
