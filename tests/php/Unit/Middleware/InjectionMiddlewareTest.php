@@ -115,6 +115,21 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->userId = null;
 	}
 
+	/** @return array<string, string> */
+	private function getProvidedInitialStates(): array {
+		if (!method_exists($this->initialStateService, 'getInitialStatesJson')) {
+			return $this->initialStateService->getInitialStates();
+		}
+		$statesByApp = json_decode($this->initialStateService->getInitialStatesJson(), true, 512, JSON_THROW_ON_ERROR);
+		$states = [];
+		foreach ($statesByApp as $appId => $statesByKey) {
+			foreach ($statesByKey as $key => $value) {
+				$states[$appId . '-' . $key] = json_encode($value, JSON_THROW_ON_ERROR);
+			}
+		}
+		return $states;
+	}
+
 	/** @return array<string, array{string|null, string, string|null}> */
 	public static function uuidSourceProvider(): array {
 		return [
@@ -251,7 +266,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 						$actual,
 						'The response need to be TemplateResponse'
 					);
-					$states = $self->initialStateService->getInitialStates();
+					$states = $self->getProvidedInitialStates();
 					$self->assertArrayHasKey('libresign-error', $states);
 					$self->assertJsonStringEqualsJsonString(
 						json_encode(['message' => $message]),
@@ -274,7 +289,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 						$actual,
 						'The response need to be TemplateResponse'
 					);
-					$states = $self->initialStateService->getInitialStates();
+					$states = $self->getProvidedInitialStates();
 					$self->assertJsonStringEqualsJsonString(
 						json_encode([
 							'libresign-action' => '1000',
@@ -326,10 +341,8 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('error')
 			->with(
 				'Unexpected exception in LibreSign middleware',
-				$this->callback(static function (array $context): bool {
-					return ($context['app'] ?? null) === 'libresign'
-						&& ($context['exception'] ?? null) instanceof \Exception;
-				})
+				$this->callback(static fn (array $context): bool => ($context['app'] ?? null) === 'libresign'
+					&& ($context['exception'] ?? null) instanceof \Exception)
 			);
 
 		$response = $this->getInjectionMiddleware()->afterException(
@@ -394,7 +407,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->assertSame($expectedStatus, $response->getStatus());
 		$this->assertJsonStringEqualsJsonString(
 			json_encode(['message' => 'a text here']),
-			$this->initialStateService->getInitialStates()['libresign-error'],
+			$this->getProvidedInitialStates()['libresign-error'],
 		);
 	}
 
@@ -432,11 +445,9 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->request
 			->expects($this->once())
 			->method('getParam')
-			->willReturnCallback(function (string $key, $default = null) {
-				return match ($key) {
-					'uuid' => 'valid-uuid',
-					default => $default,
-				};
+			->willReturnCallback(fn (string $key, $default = null) => match ($key) {
+				'uuid' => 'valid-uuid',
+				default => $default,
 			});
 
 		$this->request

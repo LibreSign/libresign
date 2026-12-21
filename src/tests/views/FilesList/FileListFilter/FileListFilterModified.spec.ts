@@ -1,13 +1,12 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createTestingPinia } from '@pinia/testing'
 import { mount } from '@vue/test-utils'
 import { setActivePinia } from 'pinia'
-import { createTestingPinia } from '@pinia/testing'
-
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import FileListFilterModified from '../../../../views/FilesList/FileListFilter/FileListFilterModified.vue'
 import { useFiltersStore } from '../../../../store/filters.js'
 

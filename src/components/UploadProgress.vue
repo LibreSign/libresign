@@ -27,14 +27,12 @@
 </template>
 
 <script setup lang="ts">
+import { mdiCancel } from '@mdi/js'
 import { t } from '@nextcloud/l10n'
 import { computed } from 'vue'
-
-import { mdiCancel } from '@mdi/js'
-
 import NcButton from '@nextcloud/vue/components/NcButton'
-import NcProgressBar from '@nextcloud/vue/components/NcProgressBar'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcProgressBar from '@nextcloud/vue/components/NcProgressBar'
 
 defineOptions({
 	name: 'UploadProgress',

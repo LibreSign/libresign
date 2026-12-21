@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2024 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -70,9 +70,13 @@ export default [
 	{
 		name: 'libresign/disabled-during-migration',
 		rules: {
-			// Translations — changes user-visible strings
-			'@nextcloud/l10n-enforce-ellipsis': 'off', // ~6 hits; changes translation strings
-			'@nextcloud/l10n-non-breaking-space': 'off', // ~6 hits; changes translation strings
+			// Translations
+			// Replacing three dots with an ellipsis changes existing translation keys.
+			// Enable after migrating the affected keys through the translation workflow.
+			'@nextcloud/l10n-enforce-ellipsis': 'off',
+			// Replacing a regular space with a non-breaking space changes translation keys and exact text assertions.
+			// Enable after migrating the affected keys and updating the corresponding tests.
+			'@nextcloud/l10n-non-breaking-space': 'off',
 
 			// Behavior/API risk — may rename Vue events, slots, attrs, or break DOM contracts
 			'vue/attribute-hyphenation': 'off', // ~404 hits; large + DOM attr naming
@@ -89,10 +93,6 @@ export default [
 			'@stylistic/implicit-arrow-linebreak': 'off', // ~39 hits
 			'@stylistic/indent': 'off', // ~778 hits; tabs vs spaces migration
 			'@stylistic/no-tabs': 'off', // ~190 hits; tabs vs spaces migration
-
-			// Import sorting — large churn; needs dedicated PR
-			'perfectionist/sort-imports': 'off', // ~1216 hits
-			'perfectionist/sort-named-imports': 'off', // ~198 hits
 
 			// Documentation debt
 			'jsdoc/require-jsdoc': 'off', // ~1144 hits; needs real docs not stubs

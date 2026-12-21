@@ -137,13 +137,11 @@ final class PageControllerTest extends TestCase {
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->urlGenerator
 			->method('linkToRouteAbsolute')
-			->willReturnCallback(static function (string $route, array $params = []): string {
-				return match ($route) {
-					'libresign.page.index' => 'https://localhost/apps/libresign/',
-					'libresign.page.indexF' => 'https://localhost/apps/libresign/f/',
-					'libresign.page.indexFPath' => 'https://localhost/apps/libresign/f/' . ($params['path'] ?? ''),
-					default => 'https://localhost/',
-				};
+			->willReturnCallback(static fn (string $route, array $params = []): string => match ($route) {
+				'libresign.page.index' => 'https://localhost/apps/libresign/',
+				'libresign.page.indexF' => 'https://localhost/apps/libresign/f/',
+				'libresign.page.indexFPath' => 'https://localhost/apps/libresign/f/' . ($params['path'] ?? ''),
+				default => 'https://localhost/',
 			});
 
 		$this->controller = new PageController(

@@ -1,14 +1,15 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import type { TranslationFunction, PluralTranslationFunction } from '../../test-types.ts'
 import type * as envelopeValidationModule from '../../../components/validation/EnvelopeValidation.vue'
 import type * as viewerModule from '../../../utils/viewer.js'
+import type { PluralTranslationFunction, TranslationFunction } from '../../test-types.ts'
+
+import { mount } from '@vue/test-utils'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 type EnvelopeFile = {
 	id: number

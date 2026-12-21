@@ -1,11 +1,11 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 
+import { expect, test } from '@playwright/test'
 import { createMailpitClient, extractSignLink, waitForEmailTo } from '../support/mailpit.ts'
 import { configureOpenSsl, setCertificateEngine, setSystemPolicy } from '../support/nc-provisioning.ts'
 import { getSmallValidPdfBase64 } from '../support/pdf-fixtures.ts'
@@ -115,12 +115,6 @@ async function enableEnvelopeScenario(request: APIRequestContext) {
 	}))
 }
 
-function findSigner(files: OcsEnvelopeChildFile[] | undefined, scenario: EnvelopeSigningScenario) {
-	return files?.[0]?.signers?.find((signer) => {
-		return signer.email === scenario.signerEmail || signer.displayName === scenario.signerName
-	})
-}
-
 async function createEnvelopeWithVisibleSignatureRequirement(
 	request: APIRequestContext,
 	scenario: EnvelopeSigningScenario,
@@ -144,20 +138,20 @@ async function createEnvelopeWithVisibleSignatureRequirement(
 	})
 
 	const envelope = createResponse.ocs.data
-	const targetFile = envelope.files?.[0]
-	const targetSigner = findSigner(envelope.files, scenario)
-
-	if (!envelope.uuid || !targetFile?.id || !targetSigner?.signRequestId) {
-		throw new Error('Failed to create envelope payload for issue #7344 e2e test')
+	if (!envelope.uuid || envelope.files?.length !== 2) {
+		throw new Error('Expected an envelope containing two PDFs')
 	}
 
-	await requestLibreSignApiAsAdmin(request, 'PATCH', '/request-signature', {
-		uuid: envelope.uuid,
-		status: 1,
-		visibleElements: [{
+	const visibleElements = envelope.files.map((file) => {
+		const signer = file.signers?.find(signer =>
+			signer.email === scenario.signerEmail || signer.displayName === scenario.signerName)
+		if (!file.id || !signer?.signRequestId) {
+			throw new Error('Missing file or signer ID in envelope response')
+		}
+		return {
 			type: 'signature',
-			fileId: targetFile.id,
-			signRequestId: targetSigner.signRequestId,
+			fileId: file.id,
+			signRequestId: signer.signRequestId,
 			coordinates: {
 				page: 1,
 				left: 32,
@@ -165,7 +159,12 @@ async function createEnvelopeWithVisibleSignatureRequirement(
 				width: 180,
 				height: 64,
 			},
-		}],
+		}
+	})
+	await requestLibreSignApiAsAdmin(request, 'PATCH', '/request-signature', {
+		uuid: envelope.uuid,
+		status: 1,
+		visibleElements,
 	})
 }
 
@@ -265,6 +264,11 @@ async function expectEnvelopeSigned(page: Page, envelopeName: string) {
 	await expect(page.getByText('Congratulations you have digitally signed a document using LibreSign')).toBeVisible()
 	await expect(envelopeInformationSection.getByText(envelopeName)).toBeVisible()
 	await expect(page.getByText('You need to define a visible signature or initials to sign this document.')).not.toBeVisible()
+	const documents = page.locator('.documents-list .document-item')
+	await expect(documents).toHaveCount(2)
+	for (const document of await documents.all()) {
+		await expect(document).toContainText('Status: Signed')
+	}
 }
 
 test('unauthenticated signer can define a visible signature for an envelope with multiple PDFs', async ({ page }) => {
@@ -274,7 +278,7 @@ test('unauthenticated signer can define a visible signature for an envelope with
 		await enableEnvelopeScenario(page.request)
 	})
 
-	await test.step('And an envelope with two PDFs is created requiring a visible signature on the first document', async () => {
+	await test.step('And an envelope with two PDFs is created requiring a visible signature on both documents', async () => {
 		await createEnvelopeWithVisibleSignatureRequirement(page.request, scenario)
 	})
 
@@ -295,7 +299,7 @@ test('unauthenticated signer can define a visible signature for an envelope with
 		await expectEnvelopeSigned(page, scenario.envelopeName)
 	})
 
-	await test.step('The signed PDF opens by UUID without using an Office handler', async () => {
+	await test.step('Both PDFs contain exactly one signature and open without using an Office handler', async () => {
 		const context = page.context()
 		const openedPopups: Page[] = []
 		page.on('popup', popup => {
@@ -336,7 +340,29 @@ test('unauthenticated signer can define a visible signature for an envelope with
 
 		const signedPdf = await page.request.get(response.url())
 		expect(signedPdf.status()).toBe(200)
-		expect((await signedPdf.body()).toString('latin1')).toContain('/ByteRange')
+		expect((await signedPdf.body()).toString('latin1').match(/\/ByteRange\s*\[/g)).toHaveLength(1)
+
+		// Reopen the validation page for the second document, independently of the first viewer.
+		await page.reload({ waitUntil: 'domcontentloaded' })
+		const secondDocument = page.locator('.documents-list .document-item').nth(1)
+		await expect(secondDocument).toContainText('Status: Signed')
+		const secondPdfResponse = context.waitForEvent('response', response =>
+			response.request().method() === 'GET'
+			&& response.url().includes('/apps/libresign/p/pdf/'))
+		await secondDocument.getByRole('button', { name: 'Show details' }).click()
+		await secondDocument.getByRole('button', { name: 'View document' }).click()
+
+		const secondResponse = await secondPdfResponse
+		expect(secondResponse.status()).toBe(200)
+		expect(secondResponse.headers()['content-type']).toContain('application/pdf')
+		const secondPath = new URL(secondResponse.url()).pathname
+		expect(secondPath).toMatch(/\/apps\/libresign\/p\/pdf\/[^/]+$/)
+		expect(secondPath).not.toBe(new URL(response.url()).pathname)
+		const secondPdf = await page.request.get(secondResponse.url())
+		expect(secondPdf.status()).toBe(200)
+		expect((await secondPdf.body()).toString('latin1').match(/\/ByteRange\s*\[/g)).toHaveLength(1)
+		await expect(nativeViewer).toBeVisible({ timeout: 15_000 })
+		expect(openedPopups).toHaveLength(0)
 		expect(officeRequests).toHaveLength(0)
 	})
 })

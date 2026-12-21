@@ -1,13 +1,13 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
-
-import FileEntryActions from '../../../views/FilesList/FileEntry/FileEntryActions.vue'
 import type { FileEntrySource } from '../../../composables/useFileEntry.js'
+
+import { mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import FileEntryActions from '../../../views/FilesList/FileEntry/FileEntryActions.vue'
 
 type FileDetailMock = Partial<FileEntrySource> & {
 	id: number

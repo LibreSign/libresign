@@ -259,7 +259,7 @@ class ReminderService {
 			$dates[$dateTime->format('Y-m-d')] = $dateTime;
 		}
 		$dates = array_values($dates);
-		usort($dates, fn ($a, $b) => $a <=> $b);
+		usort($dates, fn ($a, $b): int => $a <=> $b);
 		return [
 			'first' => $dates[0],
 			'last' => end($dates),

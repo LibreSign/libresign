@@ -38,7 +38,7 @@ namespace OCA\Libresign\Tests\Unit\SetupCheck {
 
 			$this->l10n = $this->createMock(IL10N::class);
 			$this->l10n->method('t')
-				->willReturnCallback(fn (string $text, array $parameters = []) => vsprintf($text, $parameters));
+				->willReturnCallback(fn (string $text, array $parameters = []): string => vsprintf($text, $parameters));
 
 			$this->check = new ImagickSetupCheck(
 				$this->l10n

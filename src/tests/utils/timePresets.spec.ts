@@ -1,10 +1,9 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
 import { getTimePresetRange, getTimePresets } from '../../utils/timePresets.js'
 
 describe('getTimePresets', () => {

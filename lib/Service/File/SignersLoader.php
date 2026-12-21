@@ -52,7 +52,7 @@ class SignersLoader {
 		if (empty($signers)) {
 			return;
 		}
-		$signRequestIds = array_column(array_map(fn ($s) => ['id' => $s->getId()], $signers), 'id');
+		$signRequestIds = array_column(array_map(fn ($s): array => ['id' => $s->getId()], $signers), 'id');
 		$identifyMethodsBatch = $this->identifyMethodService
 			->setIsRequest(false)
 			->getIdentifyMethodsFromSignRequestIds($signRequestIds);
@@ -71,7 +71,7 @@ class SignersLoader {
 		foreach ($signers as $signer) {
 			$identifyMethods = $identifyMethodsBatch[$signer->getId()] ?? [];
 			if (!empty($fileData->signers)) {
-				$found = array_filter($fileData->signers, function (\stdClass $found) use ($identifyMethods) {
+				$found = array_filter($fileData->signers, function (\stdClass $found) use ($identifyMethods): bool {
 					if (!isset($found->uid)) {
 						return false;
 					}
@@ -94,9 +94,7 @@ class SignersLoader {
 			} else {
 				$index = 0;
 			}
-			if (!isset($fileData->signers[$index])) {
-				$fileData->signers[$index] = new \stdClass();
-			}
+			$fileData->signers[$index] ??= new \stdClass();
 			$fileData->signers[$index]->signRequestId = $signer->getId();
 			$fileData->signers[$index]->signed = $signer->getSigned()?->format(DateTimeInterface::ATOM);
 			$this->signatureRejectionVisibilityService->presentSigner(
@@ -152,11 +150,6 @@ class SignersLoader {
 							}
 							break;
 						case 'signatureinit':
-							$fileData->signers[$index]->signatureMethod = 'password';
-							if (!isset($fileData->signers[$index]->email)) {
-								$fileData->signers[$index]->email = '';
-							}
-							break;
 						case 'password':
 							$fileData->signers[$index]->signatureMethod = 'password';
 							if (!isset($fileData->signers[$index]->email)) {

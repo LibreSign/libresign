@@ -1,13 +1,15 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import { describe, expect, it, vi } from 'vitest'
 
+/* eslint-disable perfectionist/sort-imports -- testHelpers/l10n.js must initialize before modules that invoke hoisted vi.mock('@nextcloud/l10n'). */
 import { createL10nMock } from '../../../../../testHelpers/l10n.js'
 import { emailSignerSignatureRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/email-signer-signature/realDefinition.ts'
 import { resolveEmailSignerSignature } from '../../../../../../views/Settings/PolicyWorkbench/settings/email-signer-signature/model.ts'
+/* eslint-enable perfectionist/sort-imports */
 
 vi.mock('@nextcloud/l10n', () => createL10nMock())
 

@@ -1,12 +1,11 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import { computed } from '@vue/reactivity'
-
-import { useSignStore } from '../store/sign.js'
 import { useSidebarStore } from '../store/sidebar.js'
+import { useSignStore } from '../store/sign.js'
 import { openFilesListSidebarForFile } from '../utils/filesListSidebar.ts'
 
 type FileEntryMetadata = {

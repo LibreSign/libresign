@@ -32,7 +32,7 @@ final class ApprovalGroupsPolicyValue {
 			return self::normalizeGroupIds($decoded);
 		}
 
-		return self::normalizeGroupIds(array_map('trim', explode(',', $trimmed)));
+		return self::normalizeGroupIds(array_map(trim(...), explode(',', $trimmed)));
 	}
 
 	public static function encode(mixed $rawValue): string {

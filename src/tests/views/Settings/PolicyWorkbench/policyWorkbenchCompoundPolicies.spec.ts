@@ -1,12 +1,17 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, vi } from 'vitest'
-
 import type { EffectivePolicyValue } from '../../../../types/index.ts'
+import type {
+	CompoundPolicyMemberRecords,
+	PersistedSystemPolicyRecord,
+	PolicyRuleRecord,
+} from '../../../../views/Settings/PolicyWorkbench/policyWorkbenchCompoundPolicies.ts'
+import type { RealPolicyCompoundBehavior } from '../../../../views/Settings/PolicyWorkbench/settings/realTypes.ts'
 
+import { describe, expect, it, vi } from 'vitest'
 import {
 	clearCompoundPolicyTarget,
 	clearCompoundUserPreferences,
@@ -19,13 +24,7 @@ import {
 	SIGNING_EXECUTION_POLICY_KEY,
 	SIGNING_EXECUTION_WORKER_KEY,
 } from '../../../../views/Settings/PolicyWorkbench/policyWorkbenchCompoundPolicies.ts'
-import type {
-	CompoundPolicyMemberRecords,
-	PersistedSystemPolicyRecord,
-	PolicyRuleRecord,
-} from '../../../../views/Settings/PolicyWorkbench/policyWorkbenchCompoundPolicies.ts'
 import { maximumValidityRealDefinition } from '../../../../views/Settings/PolicyWorkbench/settings/expiration-rules/realDefinitions.ts'
-import type { RealPolicyCompoundBehavior } from '../../../../views/Settings/PolicyWorkbench/settings/realTypes.ts'
 import { signatureTextRealDefinition } from '../../../../views/Settings/PolicyWorkbench/settings/signature-text/realDefinition.ts'
 
 const createPolicyRule = (overrides: Partial<PolicyRuleRecord> = {}): PolicyRuleRecord => ({

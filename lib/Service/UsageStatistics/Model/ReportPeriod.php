@@ -11,10 +11,10 @@ namespace OCA\Libresign\Service\UsageStatistics\Model;
 /**
  * A calendar month in UTC, start-inclusive and end-exclusive.
  */
-final class ReportPeriod {
+final readonly class ReportPeriod {
 	private function __construct(
-		private readonly \DateTimeImmutable $start,
-		private readonly \DateTimeImmutable $end,
+		private \DateTimeImmutable $start,
+		private \DateTimeImmutable $end,
 	) {
 	}
 

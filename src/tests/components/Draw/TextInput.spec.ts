@@ -1,12 +1,13 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, beforeEach, vi, afterEach } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
-import TextInput from '../../../components/Draw/TextInput.vue'
 import type { TranslationFunction } from '../../test-types.ts'
+
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import TextInput from '../../../components/Draw/TextInput.vue'
 
 const t: TranslationFunction = (_app, text) => text
 

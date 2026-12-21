@@ -1,9 +1,10 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import type { EffectivePolicyState } from '../../types/index.ts'
+
 import { realDefinitions } from '../Settings/PolicyWorkbench/settings/realDefinitions.ts'
 
 const getWorkbenchDefinition = (policyKey: string) => {

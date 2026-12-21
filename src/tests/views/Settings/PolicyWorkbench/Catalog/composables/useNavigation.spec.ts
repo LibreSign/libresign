@@ -1,11 +1,11 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import { mount } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
 import { pickCategoryWithFullyVisibleCard, useNavigation } from '../../../../../../views/Settings/PolicyWorkbench/Catalog/composables/useNavigation.ts'
 
 function createRect(top: number): DOMRect {

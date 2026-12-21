@@ -29,10 +29,12 @@ use OCA\Libresign\Service\Install\SignSetupService;
 use OCA\Libresign\SetupCheck\JavaSetupCheck;
 use OCA\Libresign\Tests\Mock\ExecMock;
 use OCA\Libresign\Tests\Mock\FileSystemMock;
+use OCA\Libresign\Vendor\LibreSign\WhatOSAmI\OperatingSystem;
 use OCP\App\IAppManager;
 use OCP\IConfig;
 use OCP\IL10N;
 use OCP\IURLGenerator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -45,6 +47,7 @@ class JavaSetupCheckTest extends TestCase {
 	private IAppManager&MockObject $appManager;
 	private LoggerInterface&MockObject $logger;
 	private IConfig&MockObject $systemConfig;
+	private OperatingSystem&MockObject $operatingSystem;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -58,6 +61,7 @@ class JavaSetupCheckTest extends TestCase {
 		$this->appManager = $this->createMock(IAppManager::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->systemConfig = $this->createMock(IConfig::class);
+		$this->operatingSystem = $this->createMock(OperatingSystem::class);
 	}
 
 	public function tearDown(): void {
@@ -74,6 +78,7 @@ class JavaSetupCheckTest extends TestCase {
 			$this->urlGenerator,
 			$this->appManager,
 			$this->logger,
+			$this->operatingSystem,
 			$this->systemConfig
 		);
 	}
@@ -101,7 +106,7 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->l10n->expects($this->any())
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -132,7 +137,7 @@ class JavaSetupCheckTest extends TestCase {
 			'result_code' => 0,
 		];
 		$this->signSetupService->method('verify')->willReturn([]);
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 		$result = $this->getInstance()->run();
 		$this->assertSame('error', $result->getSeverity());
 		$this->assertStringContainsString($wrongBuild, $result->getDescription());
@@ -157,7 +162,7 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->l10n->expects($this->any())
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -168,6 +173,8 @@ class JavaSetupCheckTest extends TestCase {
 
 	public function testJavaSuccess(): void {
 		$javaPath = '/fake/java';
+		$this->operatingSystem->expects($this->never())
+			->method('getSELinuxStatus');
 		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
 		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
 		FileSystemMock::$files[$javaPath] = true;
@@ -184,7 +191,7 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->l10n->expects($this->any())
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -213,7 +220,7 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->l10n->expects($this->any())
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -237,7 +244,7 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->l10n->expects($this->any())
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -261,13 +268,91 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->l10n->expects($this->any())
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
 
 		$this->assertEquals('error', $result->getSeverity());
 		$this->assertStringContainsString('Failed to execute Java', $result->getDescription());
+	}
+
+	public static function selinuxStatusProvider(): array {
+		return [
+			'enforcing' => [OperatingSystem::SELINUX_ENFORCING],
+			'permissive' => [OperatingSystem::SELINUX_PERMISSIVE],
+			'unavailable' => [OperatingSystem::SELINUX_UNAVAILABLE],
+			'unknown' => [OperatingSystem::SELINUX_UNKNOWN],
+		];
+	}
+
+	#[DataProvider('selinuxStatusProvider')]
+	public function testJavaExecutionFailsWithSELinux(string $status): void {
+		$javaPath = '/fake/java';
+
+		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
+		$this->systemConfig->method('getSystemValueBool')->willReturn(false);
+		FileSystemMock::$files[$javaPath] = true;
+
+		$this->signSetupService->method('verify')->willReturn([]);
+
+		ExecMock::$commands[$javaPath . ' -version 2>&1'] = [
+			'output' => ['Permission denied'],
+			'result_code' => 1,
+		];
+
+		$this->operatingSystem->expects($this->once())
+			->method('getSELinuxStatus')
+			->willReturn($status);
+
+		$this->l10n->method('t')
+			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+
+		$result = $this->getInstance()->run();
+
+		$this->assertSame('error', $result->getSeverity());
+
+		if ($status === OperatingSystem::SELINUX_ENFORCING) {
+			$this->assertStringContainsString('SELinux is enforcing', $result->getDescription());
+			$this->assertStringContainsString('SELinux audit logs', $result->getDescription());
+		} else {
+			$this->assertSame('Failure to check Java version.', $result->getDescription());
+		}
+	}
+
+	#[DataProvider('selinuxStatusProvider')]
+	public function testJavaEmptyOutputWithSELinux(string $status): void {
+		$javaPath = '/fake/java';
+
+		$this->javaHelper->method('getJavaPath')->willReturn($javaPath);
+		$this->systemConfig->method('getSystemValueBool')->willReturn(false);
+
+		FileSystemMock::$files[$javaPath] = true;
+
+		$this->signSetupService->method('verify')->willReturn([]);
+
+		ExecMock::$commands[$javaPath . ' -version 2>&1'] = [
+			'output' => [],
+			'result_code' => 0,
+		];
+
+		$this->operatingSystem->expects($this->once())
+			->method('getSELinuxStatus')
+			->willReturn($status);
+
+		$this->l10n->method('t')
+			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+
+		$result = $this->getInstance()->run();
+
+		$this->assertSame('error', $result->getSeverity());
+
+		if ($status === OperatingSystem::SELINUX_ENFORCING) {
+			$this->assertStringContainsString('SELinux is enforcing', $result->getDescription());
+			$this->assertStringContainsString('SELinux audit logs', $result->getDescription());
+		} else {
+			$this->assertStringContainsString('Failed to execute Java', $result->getDescription());
+		}
 	}
 
 	public function testJavaEncodingNotFound(): void {
@@ -290,7 +375,7 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->l10n->expects($this->any())
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -319,7 +404,7 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->l10n->expects($this->any())
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -350,7 +435,7 @@ class JavaSetupCheckTest extends TestCase {
 			->with(php_uname('m'), 'java', SetupTrustMode::Production)
 			->willReturn($verifyResult);
 
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -371,7 +456,7 @@ class JavaSetupCheckTest extends TestCase {
 			->with(php_uname('m'), 'java', SetupTrustMode::Production)
 			->willReturn($verifyResult);
 
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -400,7 +485,7 @@ class JavaSetupCheckTest extends TestCase {
 			'result_code' => 0
 		];
 
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -431,7 +516,7 @@ class JavaSetupCheckTest extends TestCase {
 			->willReturn([]);
 
 		$this->l10n->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$result = $this->getInstance()->run();
 
@@ -468,7 +553,7 @@ class JavaSetupCheckTest extends TestCase {
 			);
 
 		$this->l10n->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$result = $this->getInstance()->run();
 
@@ -499,7 +584,7 @@ class JavaSetupCheckTest extends TestCase {
 			->willReturn($verifyResult);
 
 		$this->l10n->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$result = $this->getInstance()->run();
 
@@ -536,7 +621,7 @@ class JavaSetupCheckTest extends TestCase {
 			);
 
 		$this->l10n->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$result = $this->getInstance()->run();
 
@@ -562,7 +647,7 @@ class JavaSetupCheckTest extends TestCase {
 				}
 			);
 
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -594,7 +679,7 @@ class JavaSetupCheckTest extends TestCase {
 			->method('error')
 			->with('Unable to verify binary integrity', $this->anything());
 
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
@@ -621,7 +706,7 @@ class JavaSetupCheckTest extends TestCase {
 			->method('error')
 			->with('Unable to verify binary integrity', $this->anything());
 
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();

@@ -122,7 +122,7 @@ class ProgressService {
 			$currentProgress = $this->getSignRequestProgress($file, $signRequest);
 			$currentHash = $this->buildProgressHash($currentProgress);
 
-			if ($currentHash !== $initialHash) {
+			if (!hash_equals($initialHash, $currentHash)) {
 				return $this->pollDecisionPolicy->statusFromProgressChange(
 					$newCachedStatusValue,
 					$initialCachedStatus,
@@ -482,9 +482,9 @@ class ProgressService {
 			return $this->mapSignRequestFileProgressWithContext($child, $signRequest, $childSignRequest);
 		}, $children);
 		$total = count($files);
-		$signed = count(array_filter($files, fn (array $file) => $file['status'] === FileStatus::SIGNED->value));
-		$inProgress = count(array_filter($files, fn (array $file) => $file['status'] === FileStatus::SIGNING_IN_PROGRESS->value));
-		$errors = count(array_filter($files, fn (array $file) => !empty($file['error'])));
+		$signed = count(array_filter($files, fn (array $file): bool => $file['status'] === FileStatus::SIGNED->value));
+		$inProgress = count(array_filter($files, fn (array $file): bool => $file['status'] === FileStatus::SIGNING_IN_PROGRESS->value));
+		$errors = count(array_filter($files, fn (array $file): bool => !empty($file['error'])));
 		$pending = max(0, $total - $signed - $inProgress - $errors);
 
 		return [
@@ -526,20 +526,6 @@ class ProgressService {
 		];
 	}
 
-	/**
-	 * Map file progress data
-	 *
-	 * @return array<string, mixed>
-	 */
-	private function mapFileProgress(FileEntity $file): array {
-		return [
-			'id' => $file->getId(),
-			'name' => $file->getName(),
-			'status' => $file->getStatus(),
-			'statusText' => $this->fileMapper->getTextOfStatus($file->getStatus()),
-		];
-	}
-
 	private function mapSignRequestFileProgress(FileEntity $file, SignRequestEntity $signRequest): array {
 		$statusCode = $this->getSignRequestStatusCode($file, $signRequest);
 		$error = $this->getFileError($signRequest->getUuid(), $file->getId());
@@ -563,9 +549,7 @@ class ProgressService {
 		$statusCode = $this->getSignRequestStatusCode($file, $effectiveSignRequest);
 		$errorUuid = $childSignRequest?->getUuid() ?? $defaultSignRequest->getUuid();
 		$error = $this->getFileError($errorUuid, $file->getId());
-		if ($error === null) {
-			$error = $this->findFileErrorAcrossSignRequests($file->getId());
-		}
+		$error ??= $this->findFileErrorAcrossSignRequests($file->getId());
 
 		$mapped = [
 			'id' => $file->getId(),

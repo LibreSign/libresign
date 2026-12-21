@@ -1,10 +1,9 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-type InkMetrics = Pick<TextMetrics,
-	'actualBoundingBoxLeft' | 'actualBoundingBoxRight'
+type InkMetrics = Pick<TextMetrics, 'actualBoundingBoxLeft' | 'actualBoundingBoxRight'
 	| 'actualBoundingBoxAscent' | 'actualBoundingBoxDescent'
 	| 'fontBoundingBoxAscent' | 'fontBoundingBoxDescent'>
 

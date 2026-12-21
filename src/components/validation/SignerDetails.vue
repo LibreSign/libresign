@@ -310,13 +310,10 @@
 </template>
 
 <script setup lang="ts">
-import { n, t } from '@nextcloud/l10n'
-import Moment from '@nextcloud/moment'
-import NcAvatar from '@nextcloud/vue/components/NcAvatar'
-import NcButton from '@nextcloud/vue/components/NcButton'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-import NcListItem from '@nextcloud/vue/components/NcListItem'
-import { computed, ref } from 'vue'
+import type { DeviceReportedLocation as DeviceReportedLocationData } from '../../helpers/signerGeolocation.ts'
+import type { SignerIpGeolocationEvidence } from '../../helpers/signerIpGeolocation.ts'
+import type { DocumentModificationState } from '../../services/validationDocument.ts'
+import type { CertificateChainEntry, SignerDetailRecord, VisibleElementRecord } from '../../types/index.ts'
 
 import {
 	mdiAlert,
@@ -333,23 +330,26 @@ import {
 	mdiUnfoldLessHorizontal,
 	mdiUnfoldMoreHorizontal,
 } from '@mdi/js'
-
+import { n, t } from '@nextcloud/l10n'
+import Moment from '@nextcloud/moment'
+import { computed, ref } from 'vue'
+import NcAvatar from '@nextcloud/vue/components/NcAvatar'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcListItem from '@nextcloud/vue/components/NcListItem'
 import CertificateChain from './CertificateChain.vue'
 import SignerGeolocationEvidence from './SignerGeolocationEvidence.vue'
+import SignerTimestamp from './SignerTimestamp.vue'
 import {
 	getStoredDeviceGeolocation,
 	getStoredIpGeolocation,
 } from '../../helpers/signerStoredGeolocation.ts'
-import SignerTimestamp from './SignerTimestamp.vue'
 import { isObserverParticipant } from '../../utils/participantRole.ts'
-import type { DeviceReportedLocation as DeviceReportedLocationData } from '../../helpers/signerGeolocation.ts'
-import type { SignerIpGeolocationEvidence } from '../../helpers/signerIpGeolocation.ts'
 import { getSignerStatusLabel, isSignedSigner } from '../../utils/signerStatusPresentation.ts'
-import type { DocumentModificationState } from '../../services/validationDocument.ts'
-import type { CertificateChainEntry, SignerDetailRecord, VisibleElementRecord } from '../../types/index.ts'
 
 type ValidationState = {
 	id?: number
+	label?: string
 	message?: string
 	trustedBy?: string
 }
@@ -640,6 +640,10 @@ function getSignatureValidationMessage(signer: SignerModel) {
 	if (signer.signature_validation?.id === 1) {
 		// TRANSLATORS Validation message indicating signature cryptographic integrity check passed.
 		return t('libresign', 'Document integrity verified')
+	}
+	if (signer.signature_validation?.id === 5) {
+		// TRANSLATORS Fallback when signature verification is inconclusive, not an integrity failure.
+		return signer.signature_validation.label || t('libresign', 'Signature could not be verified')
 	}
 	// TRANSLATORS Fallback validation message when signature integrity check fails and backend does not provide custom detail.
 	return signer.signature_validation?.message || t('libresign', 'Document integrity check failed')
