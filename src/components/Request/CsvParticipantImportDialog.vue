@@ -34,6 +34,20 @@
 			<!-- TRANSLATORS Explain why CSV confirmation is unavailable after the draft or permission changes. -->
 			{{ t('libresign', 'Save pending changes and reopen CSV import on an editable draft document.') }}
 		</NcNoteCard>
+		<label v-if="rows.length" class="csv-selection">
+			<input
+				type="checkbox"
+				:checked="validRecords.length > 0 && selected.length === validRecords.length"
+				:indeterminate="selected.length > 0 && selected.length < validRecords.length"
+				:disabled="busy || imported || !enabled || !validRecords.length"
+				@change="toggleAll">
+			<!-- TRANSLATORS Select all CSV participants that passed preview validation. -->
+			{{ t('libresign', 'Select all valid participants') }}
+			<span role="status">
+				<!-- TRANSLATORS Number of CSV participants selected for import. -->
+				{{ t('libresign', '{count} selected', { count: selected.length }) }}
+			</span>
+		</label>
 		<!-- TRANSLATORS Accessible label for the CSV preview table scroll area. -->
 		<div
 			v-if="rows.length"
@@ -97,7 +111,7 @@ import type { operations } from '../../types/openapi/openapi.ts'
 import axios from '@nextcloud/axios'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
@@ -111,11 +125,15 @@ const props = defineProps<{ uuid: string, enabled: boolean }>()
 const emit = defineEmits<{ close: [], imported: [] }>()
 const filesStore = useFilesStore()
 const rows = ref<PreviewResponse['ocs']['data']['rows']>([])
+const validRecords = computed(() => rows.value.filter(row => !row.errors.length).map(row => row.record))
 const selected = ref<number[]>([])
 const csv = ref('')
 const busy = ref(false)
 const imported = ref(false)
 const error = ref('')
+function toggleAll(event: Event): void {
+	selected.value = (event.target as HTMLInputElement).checked ? [...validRecords.value] : []
+}
 function close(): void {
 	if (!busy.value) {
 		emit('close')
@@ -174,7 +192,8 @@ async function confirmImport(): Promise<void> {
 	busy.value = true
 	error.value = ''
 	try {
-		const payload: ImportBody = { csv: csv.value, records: selected.value.filter(record => rows.value.some(row => row.record === record && row.errors.length === 0)) }
+		const valid = new Set(validRecords.value)
+		const payload: ImportBody = { csv: csv.value, records: selected.value.filter(record => valid.has(record)) }
 		if (payload.records.length === 0) {
 			return
 		}
@@ -190,6 +209,17 @@ async function confirmImport(): Promise<void> {
 </script>
 
 <style scoped>
+.csv-selection {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.csv-selection span {
+	margin-inline-start: auto;
+}
+
 .csv-preview-table {
 	max-width: 100%;
 	overflow-x: auto;

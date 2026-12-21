@@ -32,7 +32,7 @@ async function upload(wrapper: ReturnType<typeof open>, csv = 'email,name\nnew@e
 }
 describe('CSV participant import dialog', () => {
 	beforeEach(async () => {
-		vi.clearAllMocks()
+		vi.mocked(axios.post).mockReset()
 		setActivePinia(createPinia())
 		await useFilesStore().addFile({ id: 1, uuid: 'draft-uuid', detailsLoaded: true })
 	})
@@ -45,7 +45,7 @@ describe('CSV participant import dialog', () => {
 		expect(wrapper.find('script').exists()).toBe(false)
 		expect(axios.post).toHaveBeenCalledTimes(1)
 		expect(wrapper.emitted('imported')).toBeUndefined()
-		const boxes = wrapper.findAll('input[type="checkbox"]')
+		const boxes = wrapper.findAll('tbody input[type="checkbox"]')
 		expect(boxes[1].attributes('disabled')).toBeDefined()
 		await boxes[0].setValue(true)
 		const confirm = wrapper.findAll('button').find(button => button.text() === 'Import selected')!
@@ -55,17 +55,56 @@ describe('CSV participant import dialog', () => {
 		expect(wrapper.emitted('imported')).toHaveLength(1)
 	})
 
+	it('selects only valid records and allows individual changes before confirmation', async () => {
+		const observer = { ...rows[0], record: 12, signer: { ...rows[0].signer, identifyMethods: [{ method: 'email', value: 'observer@example.test' }], participantRole: 'observer' } }
+		vi.mocked(axios.post)
+			.mockResolvedValueOnce({ data: { ocs: { data: { rows: [...rows, observer] } } } })
+			.mockResolvedValueOnce({ data: { ocs: { data: { id: 1 } } } })
+		const wrapper = open()
+		const csv = 'email,role\nnew@example.test,signer\nbad,signer\nobserver@example.test,observer'
+		await upload(wrapper, csv)
+		const all = wrapper.get<HTMLInputElement>('label.csv-selection input')
+		const boxes = wrapper.findAll<HTMLInputElement>('tbody input')
+		expect(all.element.checked).toBe(false)
+		await all.setValue(true)
+		expect(boxes.map(box => box.element.checked)).toEqual([true, false, true])
+		expect(wrapper.text()).toContain('2 selected')
+		await all.setValue(false)
+		expect(boxes.every(box => !box.element.checked)).toBe(true)
+		await boxes[2].setValue(true)
+		expect(all.element.indeterminate).toBe(true)
+		await all.setValue(true)
+		expect(all.element.indeterminate).toBe(false)
+		await wrapper.setProps({ enabled: false })
+		expect(all.element.disabled).toBe(true)
+		await wrapper.setProps({ enabled: true })
+		expect(axios.post).toHaveBeenCalledTimes(1)
+		await wrapper.findAll('button').find(button => button.text() === 'Import selected')!.trigger('click')
+		await flushPromises()
+		expect(axios.post).toHaveBeenLastCalledWith(expect.stringContaining('/csv/import'), { csv, records: [7, 12] })
+		expect(all.element.disabled).toBe(true)
+	})
+
+	it('disables bulk selection when every record has errors', async () => {
+		vi.mocked(axios.post).mockResolvedValueOnce({ data: { ocs: { data: { rows: [rows[1]] } } } })
+		const wrapper = open()
+		await upload(wrapper)
+		const all = wrapper.get<HTMLInputElement>('label.csv-selection input')
+		expect(all.element.disabled).toBe(true)
+		expect(all.element.checked).toBe(false)
+	})
+
 	it('retains errors and selection after a refused import, and prevents duplicate pending submissions', async () => {
 		vi.mocked(axios.post).mockResolvedValueOnce({ data: { ocs: { data: { rows } } } })
 		const wrapper = open()
 		await upload(wrapper)
-		await wrapper.findAll('input[type="checkbox"]')[0].setValue(true)
+		await wrapper.findAll('tbody input[type="checkbox"]')[0].setValue(true)
 		vi.mocked(axios.post).mockRejectedValueOnce({ response: { data: { ocs: { data: { message: 'Draft is no longer editable' } } } } })
 		const confirm = () => wrapper.findAll('button').find(button => button.text() === 'Import selected')!
 		await confirm().trigger('click')
 		await flushPromises()
 		expect(wrapper.text()).toContain('Draft is no longer editable')
-		expect((wrapper.findAll('input[type="checkbox"]')[0].element as HTMLInputElement).checked).toBe(true)
+		expect((wrapper.findAll('tbody input[type="checkbox"]')[0].element as HTMLInputElement).checked).toBe(true)
 		expect(wrapper.emitted('imported')).toBeUndefined()
 		let finish!: (value: Awaited<ReturnType<typeof axios.post>>) => void
 		const pending = new Promise<Awaited<ReturnType<typeof axios.post>>>(resolve => {
@@ -83,7 +122,7 @@ describe('CSV participant import dialog', () => {
 		vi.mocked(axios.post).mockResolvedValueOnce({ data: { ocs: { data: { rows } } } })
 		const wrapper = open()
 		await upload(wrapper)
-		await wrapper.findAll('input[type="checkbox"]')[0].setValue(true)
+		await wrapper.findAll('tbody input[type="checkbox"]')[0].setValue(true)
 		await wrapper.setProps({ enabled: false })
 		await wrapper.findAll('button').find(button => button.text() === 'Import selected')!.trigger('click')
 		expect(axios.post).toHaveBeenCalledTimes(1)
