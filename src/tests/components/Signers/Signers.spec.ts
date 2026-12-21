@@ -11,6 +11,7 @@ import { shallowMount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Signers from '../../../components/Signers/Signers.vue'
+import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../../constants.js'
 import { useFilesStore } from '../../../store/files.js'
 import { PARTICIPANT_ROLE } from '../../../utils/participantRole.ts'
 
@@ -65,7 +66,12 @@ describe('Signers', () => {
 			global: {
 				plugins: [pinia],
 				stubs: {
-					Signer: true,
+					Signer: { name: 'Signer', props: ['signer'], template: '<li>{{ signer.displayName }}</li>' },
+					NcCheckboxRadioSwitch: {
+						props: ['modelValue'],
+						emits: ['update:modelValue'],
+						template: '<label><input type="checkbox" :checked="modelValue" @change="$emit(\'update:modelValue\', $event.target.checked)" /><slot /></label>',
+					},
 					// Stub for vuedraggable 4 (Vue 3) which uses #item slot per element
 					draggable: {
 						name: 'draggable',
@@ -118,6 +124,89 @@ describe('Signers', () => {
 			wrapper = createWrapper()
 
 			expect(wrapper.vm.signers).toBeUndefined()
+		})
+	})
+
+	describe('Signing progress in the request sidebar', () => {
+		beforeEach(() => {
+			filesStore.canSave.mockReturnValue(false)
+			filesStore.selectedFile = {
+				id: 42,
+				nodeType: 'file',
+				status: FILE_STATUS.PARTIAL_SIGNED,
+				detailsLoaded: true,
+				signatureFlow: 'ordered_numeric',
+				signers: [
+					{ localKey: 'a', displayName: 'Alice', signed: '2026-01-10T10:00:00Z' },
+					{ localKey: 'b', displayName: 'Bob', signed: null, status: SIGN_REQUEST_STATUS.ABLE_TO_SIGN },
+					{ localKey: 'c', displayName: 'Clara', signed: [], status: SIGN_REQUEST_STATUS.DRAFT },
+					{ localKey: 'd', displayName: 'Dan', participantRole: PARTICIPANT_ROLE.OBSERVER },
+				],
+			}
+		})
+
+		it('hides signed people without changing the stored participants or their order', async () => {
+			wrapper = createWrapper({ roleFilter: PARTICIPANT_ROLE.SIGNER })
+			const names = () => wrapper!.findAll('li').map(item => item.text())
+			expect(wrapper.text()).toContain('1 of 3 signed')
+			expect(names()).toEqual(['Alice', 'Bob', 'Clara'])
+			await wrapper.get('input').setValue(true)
+			expect(names()).toEqual(['Bob', 'Clara'])
+			expect(filesStore.selectedFile.signers?.map(signer => signer.localKey)).toEqual(['a', 'b', 'c', 'd'])
+			await wrapper.get('input').setValue(false)
+			expect(names()).toEqual(['Alice', 'Bob', 'Clara'])
+		})
+
+		it('updates as people sign and resets the filter on document changes', async () => {
+			wrapper = createWrapper({ roleFilter: PARTICIPANT_ROLE.SIGNER })
+			await wrapper.get('input').setValue(true)
+			filesStore.selectedFile.signers![1].signed = true
+			await wrapper.vm.$nextTick()
+			expect(wrapper.text()).toContain('2 of 3 signed')
+			expect(wrapper.findAll('li').map(item => item.text())).toEqual(['Clara'])
+			filesStore.selectedFile = { ...filesStore.selectedFile, id: 43 }
+			await wrapper.vm.$nextTick()
+			expect(wrapper.findAll('li')).toHaveLength(3)
+			expect(wrapper.get<HTMLInputElement>('input').element.checked).toBe(false)
+		})
+
+		it('keeps a visible rejection distinct from a signature in parallel requests', async () => {
+			filesStore.selectedFile.signatureFlow = 'parallel'
+			filesStore.selectedFile.signers![2].status = SIGN_REQUEST_STATUS.REJECTED
+			wrapper = createWrapper({ roleFilter: PARTICIPANT_ROLE.SIGNER })
+			await wrapper.get('input').setValue(true)
+			expect(wrapper.text()).toContain('1 of 3 signed')
+			expect(wrapper.findAll('li').map(item => item.text())).toEqual(['Bob', 'Clara'])
+		})
+
+		it('keeps the full list visible when the last signer finishes', async () => {
+			wrapper = createWrapper({ roleFilter: PARTICIPANT_ROLE.SIGNER })
+			await wrapper.get('input').setValue(true)
+			for (const signer of filesStore.selectedFile.signers!) {
+				signer.signed = true
+			}
+			await wrapper.vm.$nextTick()
+			expect(wrapper.find('input').exists()).toBe(false)
+			expect(wrapper.findAll('li')).toHaveLength(3)
+		})
+
+		it.each([
+			{ status: FILE_STATUS.DRAFT },
+			{ status: FILE_STATUS.CANCELED },
+			{ status: FILE_STATUS.SIGNED },
+			{ detailsLoaded: false },
+			{ nodeType: 'envelope' },
+		])('does not offer a filter for %o', (overrides) => {
+			filesStore.selectedFile = { ...filesStore.selectedFile, ...overrides }
+			wrapper = createWrapper({ roleFilter: PARTICIPANT_ROLE.SIGNER })
+			expect(wrapper.find('input').exists()).toBe(false)
+			expect(wrapper.findAll('li')).toHaveLength(3)
+		})
+
+		it('leaves observers in their separate list', () => {
+			wrapper = createWrapper({ roleFilter: PARTICIPANT_ROLE.OBSERVER })
+			expect(wrapper.find('input').exists()).toBe(false)
+			expect(wrapper.get('li').text()).toBe('Dan')
 		})
 	})
 

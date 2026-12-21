@@ -24,25 +24,40 @@
 			</Signer>
 		</template>
 	</draggable>
-	<ul v-else>
-		<Signer
-			v-for="signer in signers"
-			:key="signer.localKey"
-			:signer="signer"
-			:event="event">
-			<template #actions="{closeActions}">
-				<slot name="actions" :signer="signer" :closeActions="closeActions" />
-			</template>
-		</Signer>
-	</ul>
+	<template v-else>
+		<div v-if="showProgress" class="signer-progress">
+			<span role="status">
+				<!-- TRANSLATORS Completed signatures out of all signers on this document, excluding observers. -->
+				{{ t('libresign', '{signed} of {total} signed', { signed: signedCount, total: signers?.length ?? 0 }) }}
+			</span>
+			<NcCheckboxRadioSwitch v-model="hideSigned">
+				<!-- TRANSLATORS Filter the sidebar list without changing the signature request. -->
+				{{ t('libresign', 'Hide people who have signed') }}
+			</NcCheckboxRadioSwitch>
+		</div>
+		<ul>
+			<Signer
+				v-for="signer in visibleSigners"
+				:key="signer.localKey"
+				:signer="signer"
+				:event="event">
+				<template #actions="{closeActions}">
+					<slot name="actions" :signer="signer" :closeActions="closeActions" />
+				</template>
+			</Signer>
+		</ul>
+	</template>
 </template>
 
 <script setup lang="ts">
 import type { ParticipantRole } from '../../utils/participantRole.ts'
 
-import { computed } from 'vue'
+import { t } from '@nextcloud/l10n'
+import { computed, ref, watch } from 'vue'
 import draggable from 'vuedraggable'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import Signer from './Signer.vue'
+import { FILE_STATUS } from '../../constants.js'
 import { useFilesStore } from '../../store/files.js'
 import {
 	filterParticipantsByRole,
@@ -79,6 +94,26 @@ const signers = computed<SignerListItem[] | undefined>(() => {
 	}
 
 	return filterParticipantsByRole(allSigners, props.roleFilter)
+})
+
+const hideSigned = ref(false)
+const unsignedSigners = computed(() => signers.value?.filter(({ signed }) => {
+	return Array.isArray(signed) ? signed.length === 0 : !signed
+}) ?? [])
+const signedCount = computed(() => (signers.value?.length ?? 0) - unsignedSigners.value.length)
+const showProgress = computed(() => {
+	const file = filesStore.getFile()
+	return props.roleFilter === PARTICIPANT_ROLE.SIGNER
+		&& file?.nodeType === 'file'
+		&& file.detailsLoaded
+		&& file.status === FILE_STATUS.PARTIAL_SIGNED
+		&& signedCount.value > 0
+		&& unsignedSigners.value.length > 0
+})
+const visibleSigners = computed(() => showProgress.value && hideSigned.value ? unsignedSigners.value : signers.value)
+
+watch([() => filesStore.getFile()?.id, showProgress], () => {
+	hideSigned.value = false
 })
 
 function mergeReorderedParticipants(reordered: SignerListItem[]) {
@@ -158,6 +193,13 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
+.signer-progress {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+}
+
 .signers-list {
 	list-style: none;
 	padding: 0;
