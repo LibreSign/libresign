@@ -75,9 +75,10 @@ final class PendingSignaturesWidgetTest extends TestCase {
 		return $file;
 	}
 
-	private function signer(int $id, int $order = 1, SignRequestStatus $status = SignRequestStatus::ABLE_TO_SIGN): SignRequest {
+	private function signer(int $id, int $order = 1, SignRequestStatus $status = SignRequestStatus::ABLE_TO_SIGN, int $fileId = 1): SignRequest {
 		$signer = new SignRequest();
 		$signer->setId($id);
+		$signer->setFileId($fileId);
 		$signer->setUuid('request-' . $id);
 		$signer->setDisplayName('Participant ' . $id);
 		$signer->setSigningOrder($order);
@@ -104,7 +105,7 @@ final class PendingSignaturesWidgetTest extends TestCase {
 
 	public function testDoesNotListAnotherParticipantsRequest(): void {
 		$this->mapper->method('getFilesAssociatedFilesWithMe')->willReturn($this->page([$this->file()]));
-		$this->mapper->method('getByFileId')->willReturn([$this->signer(1), $this->signer(2)]);
+		$this->mapper->method('getByMultipleFileId')->willReturn([$this->signer(1), $this->signer(2)]);
 		$this->identifyMethods->method('getIdentifyMethodsFromSignRequestIds')->willReturn([
 			1 => ['account' => [$this->identity('account', 'alice')]],
 			2 => ['account' => [$this->identity('account', 'bob')]],
@@ -163,7 +164,7 @@ final class PendingSignaturesWidgetTest extends TestCase {
 				break;
 		}
 		$this->mapper->method('getFilesAssociatedFilesWithMe')->willReturn($this->page([$file]));
-		$this->mapper->method('getByFileId')->willReturn([$mine, $other]);
+		$this->mapper->method('getByMultipleFileId')->willReturn([$mine, $other]);
 		$this->identifyMethods->method('getIdentifyMethodsFromSignRequestIds')->willReturn([1 => $methods]);
 		$items = $this->widget->getItemsV2('alice')->getItems();
 		$this->assertCount($expected ? 1 : 0, $items);
@@ -197,7 +198,7 @@ final class PendingSignaturesWidgetTest extends TestCase {
 		$this->mapper->method('getFilesAssociatedFilesWithMe')->willReturnCallback(
 			function (IUser $user, array $filter, int $page, int $length, array $sort) use (&$pages): array {
 				$pages[] = $page;
-				$this->assertSame(1, $length);
+				$this->assertSame(100, $length);
 				$this->assertSame(['sortBy' => 'created_at', 'sortDirection' => 'desc'], $sort);
 				$pagination = $this->createMock(Pagination::class);
 				$pagination->method('getNbPages')->willReturn(2);
@@ -205,7 +206,7 @@ final class PendingSignaturesWidgetTest extends TestCase {
 				return ['data' => [$this->file($page)], 'pagination' => $pagination];
 			},
 		);
-		$this->mapper->method('getByFileId')->willReturnCallback(fn (int $id): array => [$this->signer($id)]);
+		$this->mapper->method('getByMultipleFileId')->willReturnCallback(fn (array $ids): array => array_map(fn (int $id): SignRequest => $this->signer($id, fileId: $id), $ids));
 		$this->identifyMethods->method('getIdentifyMethodsFromSignRequestIds')->willReturn([
 			1 => ['account' => [$this->identity('account', 'bob')]],
 			2 => ['account' => [$this->identity('account', 'alice')]],
@@ -218,7 +219,7 @@ final class PendingSignaturesWidgetTest extends TestCase {
 
 	public function testStopsAtTheRequestedItemLimit(): void {
 		$this->mapper->expects($this->once())->method('getFilesAssociatedFilesWithMe')->willReturn($this->page([$this->file()], true));
-		$this->mapper->method('getByFileId')->willReturn([$this->signer(1), $this->signer(2)]);
+		$this->mapper->method('getByMultipleFileId')->willReturn([$this->signer(1), $this->signer(2)]);
 		$this->identifyMethods->method('getIdentifyMethodsFromSignRequestIds')->willReturn([
 			1 => ['account' => [$this->identity('account', 'alice')]],
 			2 => ['email' => [$this->identity('email', 'alice@example.test')]],
@@ -234,15 +235,57 @@ final class PendingSignaturesWidgetTest extends TestCase {
 		$this->mapper->expects($this->exactly(3))->method('getFilesAssociatedFilesWithMe')->willReturn([
 			'data' => [$this->file()], 'pagination' => $pagination,
 		]);
-		$this->mapper->method('getByFileId')->willReturn([$this->signer(1)]);
+		$this->mapper->method('getByMultipleFileId')->willReturn([$this->signer(1)]);
 		$this->identifyMethods->method('getIdentifyMethodsFromSignRequestIds')->willReturn([]);
 		$this->assertSame([], $this->widget->getItemsV2('alice', null, 1)->getItems());
 	}
 
 	public function testEmptyPageDoesNotReadSigners(): void {
 		$this->mapper->expects($this->once())->method('getFilesAssociatedFilesWithMe')->willReturn($this->page([]));
-		$this->mapper->expects($this->never())->method('getByFileId');
+		$this->mapper->expects($this->never())->method('getByMultipleFileId');
 		$this->assertSame([], $this->widget->getItemsV2('alice')->getItems());
+	}
+
+	public function testReadsEachPageInBulkWhenNothingCanBeSigned(): void {
+		$calls = ['files' => 0, 'signers' => 0, 'methods' => 0, 'cleared' => 0];
+		$this->mapper->method('getFilesAssociatedFilesWithMe')->willReturnCallback(
+			function (IUser $user, array $filter, int $page, int $length) use (&$calls): array {
+				$calls['files']++;
+				$pagination = $this->createMock(Pagination::class);
+				$pagination->method('getNbPages')->willReturn((int)ceil(1000 / $length));
+				$first = ($page - 1) * $length + 1;
+				return [
+					'data' => array_map(fn (int $id): File => $this->file($id), range($first, min(1000, $first + $length - 1))),
+					'pagination' => $pagination,
+				];
+			},
+		);
+		$this->mapper->method('getByMultipleFileId')->willReturnCallback(function (array $ids) use (&$calls): array {
+			$calls['signers']++;
+			return array_map(fn (int $id): SignRequest => $this->signer($id, fileId: $id), $ids);
+		});
+		$this->mapper->expects($this->never())->method('getByFileId');
+		$this->identifyMethods->method('getIdentifyMethodsFromSignRequestIds')->willReturnCallback(function () use (&$calls): array {
+			$calls['methods']++;
+			return [];
+		});
+		$this->identifyMethods->method('clearCache')->willReturnCallback(function () use (&$calls): void {
+			$calls['cleared']++;
+		});
+
+		$this->assertSame([], $this->widget->getItemsV2('alice', null, 1)->getItems());
+		$this->assertSame(['files' => 10, 'signers' => 10, 'methods' => 10, 'cleared' => 10], $calls);
+	}
+
+	public function testIgnoresTheSignersOfEnvelopeChildren(): void {
+		$this->mapper->method('getFilesAssociatedFilesWithMe')->willReturn($this->page([$this->file(1)]));
+		$this->mapper->method('getByMultipleFileId')->willReturn([$this->signer(1, fileId: 1), $this->signer(2, fileId: 50)]);
+		$this->identifyMethods->expects($this->once())->method('getIdentifyMethodsFromSignRequestIds')->with([1])->willReturn([
+			1 => ['account' => [$this->identity('account', 'alice')]],
+		]);
+		$items = $this->widget->getItemsV2('alice')->getItems();
+		$this->assertCount(1, $items);
+		$this->assertSame('libresign.page.signFPath/request-1', $items[0]->getLink());
 	}
 
 	public function testZeroLimitDoesNotQuery(): void {
@@ -261,7 +304,7 @@ final class PendingSignaturesWidgetTest extends TestCase {
 				return ['data' => [$this->file()], 'pagination' => $pagination];
 			},
 		);
-		$this->mapper->method('getByFileId')->willReturn([$this->signer(1)]);
+		$this->mapper->method('getByMultipleFileId')->willReturn([$this->signer(1)]);
 		$this->identifyMethods->method('getIdentifyMethodsFromSignRequestIds')->willReturn([
 			1 => ['account' => [$this->identity('account', 'alice')]],
 		]);

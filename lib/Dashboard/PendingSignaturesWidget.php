@@ -33,6 +33,8 @@ use OCP\IUserSession;
 use Override;
 
 class PendingSignaturesWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget, IConditionalWidget, IIconWidget {
+	private const FILES_PER_PAGE = 100;
+
 	public function __construct(
 		private IL10N $l10n,
 		private IURLGenerator $urlGenerator,
@@ -106,7 +108,7 @@ class PendingSignaturesWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget
 					$user,
 					['status' => [FileStatus::ABLE_TO_SIGN->value, FileStatus::PARTIAL_SIGNED->value]],
 					$page,
-					$limit,
+					self::FILES_PER_PAGE,
 					['sortBy' => 'created_at', 'sortDirection' => 'desc']
 				);
 			} catch (OutOfRangeCurrentPageException) {
@@ -114,11 +116,15 @@ class PendingSignaturesWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget
 			}
 			$lastPage ??= $result['pagination']->getNbPages();
 
+			$signRequestsByFile = $this->getSignRequestsByFile($result['data']);
+			$identifyMethods = $this->identifyMethodService->setIsRequest(false)->getIdentifyMethodsFromSignRequestIds(
+				array_map(static fn (SignRequest $signRequest): int => $signRequest->getId(), array_merge(...$signRequestsByFile)),
+			);
+			// The service scans every instance it has kept, so keep only one page of them.
+			$this->identifyMethodService->clearCache();
+
 			foreach ($result['data'] as $fileEntity) {
-				$signRequests = $this->signRequestMapper->getByFileId($fileEntity->getId());
-				$identifyMethods = $this->identifyMethodService->setIsRequest(false)->getIdentifyMethodsFromSignRequestIds(
-					array_map(static fn (SignRequest $signRequest): int => $signRequest->getId(), $signRequests),
-				);
+				$signRequests = $signRequestsByFile[$fileEntity->getId()] ?? [];
 
 				foreach ($signRequests as $signRequest) {
 					if (!$options->isViewerOfSigner($identifyMethods[$signRequest->getId()] ?? [])
@@ -154,6 +160,25 @@ class PendingSignaturesWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget
 			// TRANSLATORS Empty dashboard state shown when there are no documents waiting for the current user's signature.
 			empty($items) ? $this->l10n->t('No pending signatures') : '',
 		);
+	}
+
+	/**
+	 * @param list<File> $files
+	 * @return array<int, list<SignRequest>>
+	 */
+	private function getSignRequestsByFile(array $files): array {
+		if ($files === []) {
+			return [];
+		}
+		$fileIds = array_map(static fn (File $file): int => $file->getId(), $files);
+		$signRequestsByFile = [];
+		foreach ($this->signRequestMapper->getByMultipleFileId($fileIds) as $signRequest) {
+			// The mapper also returns the signers of envelope children.
+			if (in_array($signRequest->getFileId(), $fileIds, true)) {
+				$signRequestsByFile[$signRequest->getFileId()][] = $signRequest;
+			}
+		}
+		return $signRequestsByFile;
 	}
 
 	private function getSubtitle(SignRequest $signRequest, File $fileEntity): string {

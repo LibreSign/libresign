@@ -77,6 +77,30 @@ final class IdentifyMethodServiceTest extends \OCA\Libresign\Tests\Integration\T
 		);
 	}
 
+	public function testSignRequestsSharingAnIdentifierKeepTheirOwnIdentifyMethod(): void {
+		$entities = [];
+		foreach ([10, 20] as $signRequestId) {
+			$entity = new IdentifyMethod();
+			$entity->setId($signRequestId + 1);
+			$entity->setSignRequestId($signRequestId);
+			$entity->setIdentifierKey(IdentifyMethodService::IDENTIFY_EMAIL);
+			$entity->setIdentifierValue('shared@example.com');
+			$entities[$signRequestId] = $entity;
+		}
+		$this->identifyMethodMapper->expects($this->once())
+			->method('getIdentifyMethodsFromSignRequestIds')
+			->with([10, 20])
+			->willReturn([[$entities[10]], [$entities[20]]]);
+
+		$methods = $this->service->setIsRequest(false)->getIdentifyMethodsFromSignRequestIds([10, 20]);
+
+		$this->assertSame([10, 20], array_keys($methods));
+		foreach ($entities as $signRequestId => $entity) {
+			$this->assertCount(1, $methods[$signRequestId][IdentifyMethodService::IDENTIFY_EMAIL] ?? []);
+			$this->assertSame($entity, $methods[$signRequestId][IdentifyMethodService::IDENTIFY_EMAIL][0]->getEntity());
+		}
+	}
+
 	#[DataProvider('providerFindMethodsInMatrix')]
 	public function testFindMethodsInMatrix(
 		?string $expectedIdentifiedKey,

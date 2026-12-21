@@ -34,6 +34,8 @@ use Sabre\DAV\UUIDUtil;
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState(false)]
 final class PendingSignaturesWidgetTest extends TestCase {
+	private const FILES_PER_PAGE = 100;
+
 	private IUser $alice;
 	private IUser $bob;
 	private IUserSession $session;
@@ -97,6 +99,12 @@ final class PendingSignaturesWidgetTest extends TestCase {
 		Server::get(IdentifyMethodMapper::class)->insert($method);
 	}
 
+	private function fillPageWithOutgoingRequests(): void {
+		for ($i = 0; $i < self::FILES_PER_PAGE; $i++) {
+			$this->signer($this->file('outgoing-' . $i, $this->alice, '2026-01-02'), $this->bob);
+		}
+	}
+
 	private function link(SignRequest $signer): string {
 		return Server::get(IURLGenerator::class)->linkToRouteAbsolute('libresign.page.signFPath', ['uuid' => $signer->getUuid(), 'path' => 'pdf']);
 	}
@@ -127,16 +135,15 @@ final class PendingSignaturesWidgetTest extends TestCase {
 	public function testFindsOlderEligibleRequestBeyondAnUnactionableFirstPage(): void {
 		$eligible = $this->file('older-eligible', $this->bob, '2026-01-01');
 		$mine = $this->signer($eligible, $this->alice);
-		$newer = $this->file('newer-outgoing-only', $this->alice, '2026-01-02');
-		$this->signer($newer, $this->bob);
+		$this->fillPageWithOutgoingRequests();
 		$page = Server::get(SignRequestMapper::class)->getFilesAssociatedFilesWithMe(
 			$this->alice,
 			['status' => [FileStatus::ABLE_TO_SIGN->value, FileStatus::PARTIAL_SIGNED->value]],
 			1,
-			1,
+			self::FILES_PER_PAGE,
 			['sortBy' => 'created_at', 'sortDirection' => 'desc'],
 		);
-		$this->assertSame([$newer->getId()], array_map(static fn (File $file): int => $file->getId(), $page['data']));
+		$this->assertNotContains($eligible->getId(), array_map(static fn (File $file): int => $file->getId(), $page['data']));
 		$this->assertSame(2, $page['pagination']->getNbPages());
 
 		$items = $this->widget->getItemsV2($this->alice->getUID(), null, 1)->getItems();
@@ -179,10 +186,10 @@ final class PendingSignaturesWidgetTest extends TestCase {
 	public function testConcurrentShrinkUsesRealMapperOutOfRangeBehavior(): void {
 		$older = $this->file('shrinking-older', $this->bob, '2026-01-01');
 		$this->signer($older, $this->alice);
-		$this->signer($this->file('shrinking-newer', $this->alice, '2026-01-02'), $this->bob);
+		$this->fillPageWithOutgoingRequests();
 		$mapper = Server::get(SignRequestMapper::class);
 		$tap = $this->createMock(SignRequestMapper::class);
-		$tap->method('getByFileId')->willReturnCallback($mapper->getByFileId(...));
+		$tap->method('getByMultipleFileId')->willReturnCallback($mapper->getByMultipleFileId(...));
 		$tap->expects($this->exactly(2))->method('getFilesAssociatedFilesWithMe')->willReturnCallback(
 			function (IUser $user, array $filter, int $page, int $limit, array $sort) use ($mapper, $older): array {
 				if ($page === 2) {
