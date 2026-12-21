@@ -5,6 +5,12 @@
 				"description": "Fix loadCRL method parameter type annotation",
 				"url": ".patches/x509-loadcrl-param-fix.diff"
 			}
+		],
+		"jeidison/signer-php": [
+			{
+				"description": "Request document timestamps over the whole signed ByteRange",
+				"url": ".patches/signer-php-document-timestamp-byterange.diff"
+			}
 		]
 	}
 }

@@ -1,5 +1,5 @@
 {
-    "_hash": "ab356137968384649e209979dfb836f69e34d12fc79faf576840ce575607c97d",
+    "_hash": "3cf27edf3c2164b67fedfaa4c9a33c3db197ce4359583f26939a3154a3fe91b1",
     "patches": {
         "phpseclib/phpseclib": [
             {
@@ -7,6 +7,18 @@
                 "description": "Fix loadCRL method parameter type annotation",
                 "url": ".patches/x509-loadcrl-param-fix.diff",
                 "sha256": "7990fc3bc256994a610159301b92128e88e52940f2d8146b6822f1882af4cf07",
+                "depth": 1,
+                "extra": {
+                    "provenance": "patches-file:patches.json"
+                }
+            }
+        ],
+        "jeidison/signer-php": [
+            {
+                "package": "jeidison/signer-php",
+                "description": "Request document timestamps over the whole signed ByteRange",
+                "url": ".patches/signer-php-document-timestamp-byterange.diff",
+                "sha256": "0c80d5396fc853b52fb8ed2781ce1431447a362dddf93561fb0a9dcec14ce64f",
                 "depth": 1,
                 "extra": {
                     "provenance": "patches-file:patches.json"

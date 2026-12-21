@@ -30,6 +30,8 @@ use SignerPHP\Application\DTO\CertificationLevel;
 use SignerPHP\Application\DTO\HashAlgorithm;
 use SignerPHP\Application\DTO\SignatureAppearanceDto;
 use SignerPHP\Application\DTO\TimestampOptionsDto;
+use SignerPHP\Infrastructure\Native\Contract\TimestampTokenProviderInterface;
+use SignerPHP\Infrastructure\Native\Service\DocumentTimestampApplier;
 
 final class PhpNativeHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IAppConfig $appConfig;
@@ -539,6 +541,38 @@ final class PhpNativeHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->assertNotFalse(
 			$parsed,
 			"ServerSignatureDate must be a valid ATOM/ISO 8601 string, got: {$serverSignatureDate}"
+		);
+	}
+
+	/**
+	 * Guards .patches/signer-php-document-timestamp-byterange.diff: without it
+	 * the timestamp leaves out everything after /Contents.
+	 */
+	public function testDocumentTimestampCoversTheWholeByteRange(): void {
+		$tokenProvider = new class implements TimestampTokenProviderInterface {
+			public string $timestampedBytes = '';
+
+			#[\Override]
+			public function requestTokenHex(string $signableDocument, array $byteRange, TimestampOptionsDto $options): string {
+				[$offset1, $length1, $offset2, $length2] = $byteRange;
+				$this->timestampedBytes = substr($signableDocument, $offset1, $length1)
+					. substr($signableDocument, $offset2, $length2);
+				return 'A1B2C3';
+			}
+		};
+
+		$pdf = (new DocumentTimestampApplier(timestampTokenProvider: $tokenProvider))->apply(
+			file_get_contents(__DIR__ . '/../../../fixtures/pdfs/small_valid.pdf'),
+			new TimestampOptionsDto(tsaUrl: 'https://tsa.example.com'),
+		);
+
+		$this->assertSame(1, preg_match('/\/ByteRange\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]/', $pdf, $matches));
+		[, $offset1, $length1, $offset2, $length2] = array_map(intval(...), $matches);
+		$this->assertGreaterThan(0, $length2);
+		$this->assertSame(strlen($pdf), $offset2 + $length2, 'The ByteRange must reach the end of the file');
+		$this->assertSame(
+			hash('sha256', substr($pdf, $offset1, $length1) . substr($pdf, $offset2, $length2)),
+			hash('sha256', $tokenProvider->timestampedBytes),
 		);
 	}
 
