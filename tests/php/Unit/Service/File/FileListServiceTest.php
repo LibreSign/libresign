@@ -1445,8 +1445,7 @@ final class FileListServiceTest extends TestCase {
 		$service = $this->getService();
 		$result = $service->enrichValidatedFileSignersGeolocationMetadata($file, $this->user);
 
-		$signerMetadata = $result['signers'][0]['metadata'] ?? [];
-		$this->assertArrayNotHasKey('certificate_info', $signerMetadata);
+		$this->assertArrayNotHasKey('metadata', $result['signers'][0]);
 	}
 
 	public function testEnrichValidatedFileSignersGeolocationMetadataKeepsCertificateInfoForSignerOnly(): void {

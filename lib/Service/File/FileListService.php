@@ -1228,6 +1228,9 @@ class FileListService {
 				if (!$canViewSensitive) {
 					if (is_array($signer['metadata'] ?? null) && array_key_exists('certificate_info', $signer['metadata'])) {
 						unset($signer['metadata']['certificate_info']);
+						if ($signer['metadata'] === []) {
+							unset($signer['metadata']);
+						}
 					}
 					continue;
 				}
