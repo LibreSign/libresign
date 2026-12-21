@@ -48,8 +48,22 @@ type SignersVm = {
 
 type SignersWrapper = VueWrapper<SignersVm>
 
+const { axiosPut, userConfig } = vi.hoisted(() => ({
+	axiosPut: vi.fn(() => Promise.resolve({ data: {} })),
+	userConfig: { signers_hide_signed: false },
+}))
+
+vi.mock('@nextcloud/axios', () => ({
+	default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn(), put: axiosPut },
+}))
+
+vi.mock('@nextcloud/router', async (importOriginal) => ({
+	...await importOriginal<Record<string, unknown>>(),
+	generateOcsUrl: (url: string, params: Record<string, string> = {}) => url.replace('{key}', params.key ?? ''),
+}))
+
 vi.mock('@nextcloud/initial-state', () => ({
-	loadState: vi.fn(),
+	loadState: vi.fn((_app: string, key: string, fallback?: unknown) => key === 'config' ? { ...userConfig } : fallback),
 }))
 
 describe('Signers', () => {
@@ -90,6 +104,7 @@ describe('Signers', () => {
 	}
 
 	beforeEach(() => {
+		userConfig.signers_hide_signed = false
 		pinia = createPinia()
 		setActivePinia(pinia)
 		filesStore = useFilesStore() as FilesStoreMock
@@ -157,7 +172,7 @@ describe('Signers', () => {
 			expect(names()).toEqual(['Alice', 'Bob', 'Clara'])
 		})
 
-		it('updates as people sign and resets the filter on document changes', async () => {
+		it('updates as people sign and keeps the filter on document changes', async () => {
 			wrapper = createWrapper({ roleFilter: PARTICIPANT_ROLE.SIGNER })
 			await wrapper.get('input').setValue(true)
 			filesStore.selectedFile.signers![1].signed = true
@@ -166,8 +181,24 @@ describe('Signers', () => {
 			expect(wrapper.findAll('li').map(item => item.text())).toEqual(['Clara'])
 			filesStore.selectedFile = { ...filesStore.selectedFile, id: 43 }
 			await wrapper.vm.$nextTick()
-			expect(wrapper.findAll('li')).toHaveLength(3)
-			expect(wrapper.get<HTMLInputElement>('input').element.checked).toBe(false)
+			expect(wrapper.findAll('li').map(item => item.text())).toEqual(['Clara'])
+			expect(wrapper.get<HTMLInputElement>('input').element.checked).toBe(true)
+		})
+
+		it('starts from the saved preference', () => {
+			userConfig.signers_hide_signed = true
+			wrapper = createWrapper({ roleFilter: PARTICIPANT_ROLE.SIGNER })
+			expect(wrapper.get<HTMLInputElement>('input').element.checked).toBe(true)
+			expect(wrapper.findAll('li').map(item => item.text())).toEqual(['Bob', 'Clara'])
+			expect(axiosPut).not.toHaveBeenCalled()
+		})
+
+		it.each([true, false])('saves the preference when it changes to %s', async (value) => {
+			userConfig.signers_hide_signed = !value
+			wrapper = createWrapper({ roleFilter: PARTICIPANT_ROLE.SIGNER })
+			await wrapper.get('input').setValue(value)
+			expect(axiosPut).toHaveBeenCalledOnce()
+			expect(axiosPut).toHaveBeenCalledWith('/apps/libresign/api/v1/account/config/signers_hide_signed', { value })
 		})
 
 		it('keeps a visible rejection distinct from a signature in parallel requests', async () => {

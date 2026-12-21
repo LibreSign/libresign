@@ -53,12 +53,13 @@
 import type { ParticipantRole } from '../../utils/participantRole.ts'
 
 import { t } from '@nextcloud/l10n'
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import draggable from 'vuedraggable'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import Signer from './Signer.vue'
 import { FILE_STATUS } from '../../constants.js'
 import { useFilesStore } from '../../store/files.js'
+import { useUserConfigStore } from '../../store/userconfig.js'
 import {
 	filterParticipantsByRole,
 	isObserverParticipant,
@@ -85,6 +86,7 @@ type SelectedFile = ReturnType<FilesStoreContract['getFile']>
 type SignerListItem = NonNullable<NonNullable<SelectedFile['signers']>[number]>
 
 const filesStore = useFilesStore()
+const userConfigStore = useUserConfigStore()
 
 const signers = computed<SignerListItem[] | undefined>(() => {
 	const file = filesStore.getFile()
@@ -96,7 +98,10 @@ const signers = computed<SignerListItem[] | undefined>(() => {
 	return filterParticipantsByRole(allSigners, props.roleFilter)
 })
 
-const hideSigned = ref(false)
+const hideSigned = computed({
+	get: () => Boolean(userConfigStore.signers_hide_signed),
+	set: (value: boolean) => userConfigStore.update('signers_hide_signed', value),
+})
 const unsignedSigners = computed(() => signers.value?.filter(({ signed }) => {
 	return Array.isArray(signed) ? signed.length === 0 : !signed
 }) ?? [])
@@ -111,10 +116,6 @@ const showProgress = computed(() => {
 		&& unsignedSigners.value.length > 0
 })
 const visibleSigners = computed(() => showProgress.value && hideSigned.value ? unsignedSigners.value : signers.value)
-
-watch([() => filesStore.getFile()?.id, showProgress], () => {
-	hideSigned.value = false
-})
 
 function mergeReorderedParticipants(reordered: SignerListItem[]) {
 	const file = filesStore.getFile()
