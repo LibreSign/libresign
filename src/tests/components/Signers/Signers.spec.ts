@@ -7,7 +7,8 @@ import type { VueWrapper } from '@vue/test-utils'
 import type { Pinia } from 'pinia'
 import type { SignatureFlowValue } from '../../../types/index.ts'
 
-import { shallowMount } from '@vue/test-utils'
+import { showError } from '@nextcloud/dialogs'
+import { flushPromises, shallowMount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Signers from '../../../components/Signers/Signers.vue'
@@ -55,6 +56,14 @@ const { axiosPut, userConfig } = vi.hoisted(() => ({
 
 vi.mock('@nextcloud/axios', () => ({
 	default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn(), put: axiosPut },
+}))
+
+vi.mock('@nextcloud/dialogs', () => ({
+	showError: vi.fn(),
+}))
+
+vi.mock('../../../logger.js', () => ({
+	default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }))
 
 vi.mock('@nextcloud/router', async (importOriginal) => ({
@@ -199,6 +208,16 @@ describe('Signers', () => {
 			await wrapper.get('input').setValue(value)
 			expect(axiosPut).toHaveBeenCalledOnce()
 			expect(axiosPut).toHaveBeenCalledWith('/apps/libresign/api/v1/account/config/signers_hide_signed', { value })
+		})
+
+		it('restores the previous choice and reports the error when saving fails', async () => {
+			axiosPut.mockRejectedValueOnce(new Error('Network Error'))
+			wrapper = createWrapper({ roleFilter: PARTICIPANT_ROLE.SIGNER })
+			await wrapper.get('input').setValue(true)
+			await flushPromises()
+			expect(showError).toHaveBeenCalledWith('Could not save your preference. Try again.')
+			expect(wrapper.get<HTMLInputElement>('input').element.checked).toBe(false)
+			expect(wrapper.findAll('li')).toHaveLength(3)
 		})
 
 		it('keeps a visible rejection distinct from a signature in parallel requests', async () => {
