@@ -22,7 +22,8 @@
 			<!-- TRANSLATORS Shown when the signing service signs without asking the signer to authorize it, so the signature does not prove who signed. -->
 			{{ t('libresign', 'Experimental: this signing service does not ask you to authorize the signature yourself, so the signature does not prove your personal identity. Use it only for testing.') }}
 		</NcNoteCard>
-		<div v-if="needsCode" class="external-signing__identity">
+		<slot v-if="awaitingDrawing" name="drawing" />
+		<div v-else-if="needsCode" class="external-signing__identity">
 			<p v-if="locked">
 				<!-- TRANSLATORS Shown after a reload to a signer whose signature at a signing service is not finished yet. -->
 				{{ t('libresign', 'You have a signature in progress at a signing service. Confirm your identity to check its status.') }}
@@ -170,6 +171,7 @@ import type {
 	ExternalSigningIntegration,
 	ExternalSigningSession,
 } from '../../../services/externalSigning.ts'
+import type { ExternalSigningElements } from '../../../services/externalSigning.ts'
 
 import { t } from '@nextcloud/l10n'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -191,13 +193,18 @@ const props = withDefaults(defineProps<{
 	identity: ExternalSigningIdentity
 	active: boolean
 	heldBySubmission?: boolean
+	elements?: ExternalSigningElements
+	needsDrawing?: boolean
 }>(), {
 	heldBySubmission: false,
+	elements: () => [],
+	needsDrawing: false,
 })
 
 const emit = defineEmits<{
 	(event: 'offered', offered: boolean): void
 	(event: 'submission-lock', locked: boolean): void
+	(event: 'drawing-lock', locked: boolean): void
 	(event: 'signed', payload: { signRequestUuid: string }): void
 	(event: 'code-required'): void
 	(event: 'code-rejected'): void
@@ -235,6 +242,13 @@ const mayContinue = computed(() => session.value !== null && mayContinueExternal
 const signatureReceived = computed(() => session.value !== null && ['signature_received', 'completing'].includes(session.value.status))
 const locked = computed(() => signingUnconfirmed.value || (session.value !== null && SUBMITTED_STATES.includes(session.value.status)))
 
+const awaitingDrawing = computed(() => props.needsDrawing && session.value === null && !signingUnconfirmed.value)
+const drawingLocked = computed(() => busyAction.value === 'prepare'
+	|| signingUnconfirmed.value
+	|| mustCheckStatus.value
+	|| (session.value !== null && !['expired', 'rejected'].includes(session.value.status)))
+
+watch(drawingLocked, (value) => emit('drawing-lock', value), { immediate: true })
 watch(locked, (value) => emit('submission-lock', value), { immediate: true })
 watch(() => props.heldBySubmission, (held) => {
 	if (held) {
@@ -334,8 +348,32 @@ function isInvalidCode(error: unknown): boolean {
 	return response?.status === 403 && response.data?.ocs?.data?.error === 'external_signing_invalid_code'
 }
 
-function timestampBlockMessage(error: string | undefined): string {
+function visibleSignatureChangedMessage(): string {
+	// TRANSLATORS The person who sent the document added, moved or removed the place of the visible signature after the signer opened the page. The signature was not requested yet.
+	return t('libresign', 'The place of your visible signature in this document has changed. Reload the page and try again. Nothing was signed.')
+}
+
+function preparationRefusalMessage(error: string | undefined): string {
 	switch (error) {
+	case 'external_signing_preparation_too_large':
+		return props.elements.length > 0
+			// TRANSLATORS The PDF plus the image of the visible signature exceed what external signing accepts. The signature was not requested yet.
+			? t('libresign', 'This document and your signature image are too large together. Use a simpler signature image or ask the sender for a smaller PDF. Nothing was signed.')
+			// TRANSLATORS The PDF is larger than what external signing accepts.
+			: t('libresign', 'This document is too large for this signing service. Ask the sender for a smaller PDF.')
+	case 'external_signing_visible_signature_missing':
+		return props.elements.length > 0
+			// TRANSLATORS The image the signer drew or uploaded as visible signature is no longer available. The signature was not requested yet.
+			? t('libresign', 'Your signature image could not be read. Edit your signature and try again. Nothing was signed.')
+			: visibleSignatureChangedMessage()
+	case 'external_signing_visible_signature_outdated':
+		return visibleSignatureChangedMessage()
+	case 'external_signing_stamp_text_unsupported':
+		// TRANSLATORS The font of the visible signature has no characters for the name of the signer, for example in Japanese. The signature was not requested yet.
+		return t('libresign', 'The visible signature cannot show some characters of your name. Contact the person who sent the document. Nothing was signed.')
+	case 'external_signing_stamp_unusable':
+		// TRANSLATORS LibreSign could not generate the visible signature because of a server configuration problem. The signature was not requested yet.
+		return t('libresign', 'The visible signature could not be created. Contact the person who sent the document. Nothing was signed.')
 	case 'external_signing_timestamp_not_ready':
 		// TRANSLATORS The document needs a certified date and time (timestamp authority), but that service is not reachable. The signature was not requested yet.
 		return t('libresign', 'The date and time service required for this document is not available. Try again later. Nothing was signed.')
@@ -389,17 +427,11 @@ function handleError(action: SigningAction, error: unknown) {
 		signingUnconfirmed.value = true
 		mustCheckStatus.value = true
 	}
-	if (action === 'prepare' && response?.status === 400
-		&& response.data?.ocs?.data?.error === 'external_signing_preparation_too_large') {
-		// TRANSLATORS The PDF is larger than what external signing accepts.
-		errorMessage.value = t('libresign', 'This document is too large for this signing service. Ask the sender for a smaller PDF.')
-		return
-	}
-	const blockedByTimestamp = timestampBlockMessage(response?.data?.ocs?.data?.error)
-	if ((action === 'prepare' || action === 'sign') && blockedByTimestamp !== '') {
+	const refusal = preparationRefusalMessage(response?.data?.ocs?.data?.error)
+	if ((action === 'prepare' || action === 'sign') && refusal !== '') {
 		mustCheckStatus.value = holdsRaised !== holdsRaisedBeforeAction
 		signingUnconfirmed.value = holdsRaised !== holdsRaisedBeforeAction
-		errorMessage.value = blockedByTimestamp
+		errorMessage.value = refusal
 		return
 	}
 	if (action === 'sign' && session.value !== null && response?.status === 503
@@ -542,7 +574,7 @@ async function load() {
 }
 
 function loadCredentialsWhenShown() {
-	if (props.active && !needsCode.value && session.value === null && !signingUnconfirmed.value && selectedIntegrationId.value && !credentialsLoaded.value && !mustCheckStatus.value) {
+	if (props.active && !awaitingDrawing.value && !needsCode.value && session.value === null && !signingUnconfirmed.value && selectedIntegrationId.value && !credentialsLoaded.value && !mustCheckStatus.value) {
 		void loadCredentials()
 	}
 }
@@ -631,7 +663,7 @@ function prepare() {
 	attemptId ||= newRandomId()
 	const integrationId = selectedIntegrationId.value
 	const credentialId = selectedCredentialId.value
-	return execute('prepare', () => startExternalSigning(props.identity, integrationId, credentialId, attemptId), applySession)
+	return execute('prepare', () => startExternalSigning(props.identity, integrationId, credentialId, attemptId, props.elements), applySession)
 }
 
 function sign() {
@@ -830,7 +862,7 @@ async function startAnotherAttempt() {
 	}
 }
 
-watch(() => props.active, loadCredentialsWhenShown)
+watch([() => props.active, awaitingDrawing], loadCredentialsWhenShown)
 watch(needsCode, (missing) => {
 	if (missing) {
 		return
