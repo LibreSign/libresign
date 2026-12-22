@@ -6,6 +6,7 @@
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page, Request, Route } from '@playwright/test'
 
+import { drawSignature, requestWithVisibleSignature, visibleStampPolicy } from '../support/draw-signature.ts'
 import { createMailpitClient, extractSignLink, extractTokenFromEmail, waitForEmailTo } from '../support/mailpit.ts'
 import { configureOpenSsl, deleteAppConfig, getAppConfig, setAppConfig } from '../support/nc-provisioning.ts'
 import { getSmallValidPdfBase64 } from '../support/pdf-fixtures.ts'
@@ -34,6 +35,7 @@ let adminRequest: APIRequestContext
 let originalExperimentalFeatures: string | null
 let originalExternalSigningPolicy: SystemPolicySnapshot
 let originalIdentifyMethods: SystemPolicySnapshot
+let originalSignatureStamp: SystemPolicySnapshot
 let originalIdentificationDocuments: SystemPolicySnapshot
 
 test.describe.configure({ mode: 'serial' })
@@ -44,6 +46,7 @@ test.beforeAll(async () => {
 	originalExperimentalFeatures = await getAppConfig(adminRequest, 'libresign', 'experimental_features')
 	originalExternalSigningPolicy = await getSystemPolicySnapshot(adminRequest, 'external_signing_enabled')
 	originalIdentifyMethods = await getSystemPolicySnapshot(adminRequest, 'identify_methods')
+	originalSignatureStamp = await getSystemPolicySnapshot(adminRequest, 'signature_stamp')
 	originalIdentificationDocuments = await getSystemPolicySnapshot(adminRequest, 'identification_documents')
 	await configureOpenSsl(adminRequest, 'LibreSign Test', {
 		C: 'BR',
@@ -54,6 +57,7 @@ test.beforeAll(async () => {
 	})
 	await setAppConfig(adminRequest, 'libresign', 'experimental_features', '1')
 	await setSystemPolicyEntry(adminRequest, 'external_signing_enabled', JSON.stringify(true), true)
+	await setSystemPolicyEntry(adminRequest, 'signature_stamp', visibleStampPolicy, true)
 	await setSystemPolicyEntry(adminRequest, 'identification_documents', JSON.stringify({ enabled: false, approvers: [adminUser] }), true)
 	await setSystemPolicyEntry(adminRequest, 'identify_methods', JSON.stringify({
 		can_create_account: false,
@@ -67,6 +71,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
 	try {
 		await restoreSystemPolicySnapshot(adminRequest, 'identify_methods', originalIdentifyMethods)
+		await restoreSystemPolicySnapshot(adminRequest, 'signature_stamp', originalSignatureStamp)
 		await restoreSystemPolicySnapshot(adminRequest, 'identification_documents', originalIdentificationDocuments)
 		await restoreSystemPolicySnapshot(adminRequest, 'external_signing_enabled', originalExternalSigningPolicy)
 	} finally {
@@ -90,6 +95,10 @@ async function createRequestForGuest(guestEmail: string): Promise<string> {
 		},
 	})
 	expect(response.ok(), await response.text()).toBeTruthy()
+	return signRequestUuidFromInvitation(guestEmail)
+}
+
+async function signRequestUuidFromInvitation(guestEmail: string): Promise<string> {
 	const invitation = await waitForEmailTo(createMailpitClient(), guestEmail, 'LibreSign: A document is ready for your signature')
 	const signRequestUuid = extractSignLink(invitation.Text)?.match(/\/p\/sign\/([^/?#]+)/)?.[1]
 	expect(signRequestUuid, 'the invitation carries the signing link').toBeTruthy()
@@ -234,6 +243,44 @@ test('a guest confirms the email code and signs with a signing service', async (
 		expect(request.url()).not.toContain(validCode)
 		expect(request.postDataJSON()).toMatchObject({ method: 'emailToken', identifyValue: email, token: validCode })
 	}
+})
+
+test('a guest draws the visible signature before confirming the email code', async ({ page }) => {
+	const email = guestEmail()
+	await requestWithVisibleSignature(adminRequest, {
+		displayName: 'Guest with a drawing',
+		identifyMethods: [{ method: 'email', value: email, mandatory: 1 }],
+		signingMethodRequirement: 'signer_choice',
+	}, await getSmallValidPdfBase64())
+	const signRequestUuid = await signRequestUuidFromInvitation(email)
+	await tellThePageAboutExternalSigning(page, { offered: true, unresolved: false })
+	await simulateCodeSigning(page, {
+		status: () => null,
+		continue: () => ({
+			status: 200,
+			data: {
+				session: session('completed'),
+				publication: { status: 'completed', sessionId: 'synthetic-session', signedNodeId: 1, signedHash: 'ff'.repeat(32) },
+			},
+		}),
+	})
+
+	await openSigningPageAsGuest(page, signRequestUuid)
+	await signingSidebar(page).getByText('Use a certificate from a signing service').click()
+	await expect(signingSidebar(page).getByRole('button', { name: 'Confirm your identity' })).toBeHidden()
+	await signingSidebar(page).getByRole('button', { name: 'Define your signature.' }).click()
+	await drawSignature(page)
+	await expect(signingSidebar(page).getByText('Save my signature for future documents')).toBeHidden()
+
+	await confirmIdentity(page, email, validCode)
+	const preparation = page.waitForRequest('**/api/v1/signing/external/*/sessions')
+	await signingSidebar(page).getByRole('button', { name: 'Continue to sign' }).click()
+	expect((await preparation).postDataJSON()).toMatchObject({
+		token: validCode,
+		elements: [{ documentElementId: expect.any(Number), profileNodeId: expect.any(Number) }],
+	})
+	await signingSidebar(page).getByRole('button', { name: 'Sign this document' }).click()
+	await page.waitForURL(`**/validation/${signRequestUuid}`)
 })
 
 test('a refused code is asked again without leaving the signing service', async ({ page }) => {
