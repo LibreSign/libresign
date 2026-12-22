@@ -1368,8 +1368,10 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		if ($elements !== []) {
 			$libreSignFile->setId(1);
 			$this->fileElementService
-				->expects($this->exactly(count($elements)))
-				->method('saveVisibleElement');
+				->expects($this->once())
+				->method('saveVisibleElements')
+				->with($elements)
+				->willReturn(array_fill(0, count($elements), new FileElement()));
 		}
 		$actual = self::invokePrivate($this->getService(), 'saveVisibleElements', [
 			['visibleElements' => $elements], $libreSignFile
@@ -1421,11 +1423,11 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 		$this->fileElementService
 			->expects($this->once())
-			->method('saveVisibleElement')
-			->willReturnCallback(function (array $element) use ($expectedPersistedSignRequestId): \OCA\Libresign\Db\FileElement {
-				$this->assertSame(545, $element['fileId']);
-				$this->assertSame($expectedPersistedSignRequestId, $element['signRequestId']);
-				return new FileElement();
+			->method('saveVisibleElements')
+			->willReturnCallback(function (array $elements) use ($expectedPersistedSignRequestId): array {
+				$this->assertSame(545, $elements[0]['fileId']);
+				$this->assertSame($expectedPersistedSignRequestId, $elements[0]['signRequestId']);
+				return [new FileElement()];
 			});
 
 		$actual = self::invokePrivate($this->getService(), 'saveVisibleElements', [[

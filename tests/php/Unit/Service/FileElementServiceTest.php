@@ -68,6 +68,27 @@ final class FileElementServiceTest extends TestCase {
 			->saveVisibleElement($this->visibleElementFor(45));
 	}
 
+	public function testTheLimitOfVisibleSignaturesIsCheckedAfterAllOfThemAreSaved(): void {
+		$steps = [];
+		$signRequestMapper = $this->createMock(SignRequestMapper::class);
+		$signRequestMapper->method('getById')->willReturn(new SignRequest());
+		$validator = $this->createMock(RequestedSigningMethodValidator::class);
+		$validator->method('assertCanHaveVisibleSignature')->willReturnCallback(function () use (&$steps): void {
+			$steps[] = 'checked';
+		});
+		$fileElementMapper = $this->createMock(FileElementMapper::class);
+		$fileElementMapper->method('insert')->willReturnCallback(function (FileElement $fileElement) use (&$steps): FileElement {
+			$steps[] = 'saved';
+			return $fileElement;
+		});
+
+		$saved = $this->getService($this->fileMapperWithFile(), $fileElementMapper, $signRequestMapper, $validator)
+			->saveVisibleElements([$this->visibleElementFor(45), $this->visibleElementFor(46)]);
+
+		self::assertSame([45, 46], array_map(static fn (FileElement $fileElement): int => $fileElement->getSignRequestId(), $saved));
+		self::assertSame(['saved', 'saved', 'checked', 'checked'], $steps);
+	}
+
 	private function fileMapperWithFile(): FileMapper {
 		$file = new File();
 		$file->setId(67);
