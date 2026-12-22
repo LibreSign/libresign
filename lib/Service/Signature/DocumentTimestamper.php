@@ -47,6 +47,11 @@ final class DocumentTimestamper {
 		} catch (LibresignException $exception) {
 			throw new ExternalSigningTimestampNotReadyException('The timestamp service is not ready', 0, $exception);
 		}
+		$this->assertCanBeTimestamped($pdf);
+	}
+
+	/** @throws ExternalSigningTimestampUnsupportedException */
+	private function assertCanBeTimestamped(string $pdf): void {
 		try {
 			(new DocumentTimestampObjectAssembler())->assemble((new PdfDocumentPreparer())->prepare($pdf));
 		} catch (SignerException|PdfCoreException $exception) {
@@ -57,12 +62,16 @@ final class DocumentTimestamper {
 		}
 	}
 
-	/** @throws ExternalSigningTimestampUnavailableException */
+	/**
+	 * @throws ExternalSigningTimestampUnavailableException
+	 * @throws ExternalSigningTimestampUnsupportedException
+	 */
 	public function request(#[\SensitiveParameter] string $signedPdf): ?string {
 		$options = $this->timestampOptions->create();
 		if ($options === null) {
 			return null;
 		}
+		$this->assertCanBeTimestamped($signedPdf);
 		try {
 			$stampedPdf = $this->applier->apply($signedPdf, $options);
 			if (!str_starts_with($stampedPdf, $signedPdf)) {

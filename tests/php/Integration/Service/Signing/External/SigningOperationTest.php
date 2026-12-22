@@ -177,6 +177,24 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		self::assertSame([false, true], $this->documentTimestampsOf($result['pdf']));
 	}
 
+	public function testADocumentThatCannotReceiveATimestampEnabledAfterSigningEndsTheSession(): void {
+		$this->pdf = str_replace('/MediaBox', '/Annots [<< /Type /Annot /Subtype /Link /Rect [0 0 1 1] >>] /MediaBox', $this->pdf);
+		$provider = new SyntheticRemoteSigner($this->key);
+		[$operation, $integration, $session] = $this->prepared();
+		$operation->sign($provider, $this->certificate, $integration, (string)$session['id'],
+			self::SIGN_REQUEST_ID, self::ACTOR, self::DOCUMENT_REVISION, $this->pdf);
+		$this->timestampUrl = 'https://tsa.example.org';
+
+		try {
+			$operation->completeAndReserve((string)$session['id'], self::SIGN_REQUEST_ID, self::ACTOR,
+				self::DOCUMENT_REVISION, $this->pdf, $this->certificate->certificate->certificatePem);
+			self::fail('A document must not be published without the configured timestamp');
+		} catch (ExternalSigningPublicationClosedException) {
+		}
+
+		self::assertSame('failed', $this->sessions->getForSignRequest((string)$session['id'], self::SIGN_REQUEST_ID, self::ACTOR)['status']);
+	}
+
 	public function testAnUnavailableTimestampKeepsTheReceivedSignatureForAnotherAttempt(): void {
 		$this->timestampUrl = 'https://tsa.example.org';
 		$this->timestampAuthority->unavailable = true;

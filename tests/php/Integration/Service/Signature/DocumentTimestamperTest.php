@@ -106,11 +106,12 @@ final class DocumentTimestamperTest extends TestCase {
 		self::assertSame(0, $this->authority->calls);
 	}
 
-	public function testAStructureErrorWhileTimestampingIsNotAnUnknownError(): void {
+	#[DataProvider('documentsThatCannotBeTimestamped')]
+	public function testADocumentThatCannotBeTimestampedIsNotReportedAsAnUnavailableService(string $catalog, string $page, string $object): void {
 		$this->timestampUrl = 'https://tsa.example.org';
 
-		$this->expectException(ExternalSigningTimestampUnavailableException::class);
-		$this->timestamper($this->authority)->request($this->pdfWith('', '/Annots [<< /Type /Annot /Subtype /Link /Rect [0 0 1 1] >>]', '<< >>'));
+		$this->expectException(ExternalSigningTimestampUnsupportedException::class);
+		$this->timestamper($this->authority)->request($this->pdfWith($catalog, $page, $object));
 	}
 
 	private function pdfWith(string $catalog, string $page, string $object): string {

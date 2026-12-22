@@ -11,6 +11,7 @@ namespace OCA\Libresign\Service\Signing\External;
 use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCA\Libresign\Exception\ExternalSigningSourceDocumentChangedException;
+use OCA\Libresign\Exception\ExternalSigningTimestampUnsupportedException;
 use OCA\Libresign\Service\Signature\DocumentTimestamper;
 use OCA\Libresign\Service\Signature\Exception\ExternalSigningException;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
@@ -108,7 +109,12 @@ final class SigningOperation {
 			$this->sessions->failReceivedSignature($sessionId, $actorId, (int)$metadata['revision']);
 			throw new ExternalSigningPublicationClosedException('Returned signature failed validation', 0, $exception);
 		}
-		$documentTimestamp = $this->timestamper->request($validatedPdf);
+		try {
+			$documentTimestamp = $this->timestamper->request($validatedPdf);
+		} catch (ExternalSigningTimestampUnsupportedException $exception) {
+			$this->sessions->failReceivedSignature($sessionId, $actorId, (int)$metadata['revision']);
+			throw new ExternalSigningPublicationClosedException('The signed document cannot receive the required timestamp', 0, $exception);
+		}
 		$session = $this->sessions->reservePublication($sessionId, $actorId, (int)$metadata['revision'],
 			$documentRevision, $currentPdfBytes, $expectedCertificatePem, $documentTimestamp);
 		return ['session' => $session, 'pdf' => $documentTimestamp === null
