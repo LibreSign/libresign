@@ -91,6 +91,9 @@ final class Authorization {
 			throw new ExternalSigningAccessDeniedException('External signing request is unavailable');
 		}
 		$file = $this->files->getById($fileId);
+		if (!$inspecting && ($file->hasParent() || $file->isEnvelope())) {
+			throw new ExternalSigningAccessDeniedException('External signing request is unavailable');
+		}
 		if (!$completed) {
 			try {
 				$this->signingRequestValidator->fileCanBeSigned($file);
