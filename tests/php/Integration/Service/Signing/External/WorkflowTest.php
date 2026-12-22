@@ -85,6 +85,19 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertTrue(Server::get(SignRequestMapper::class)->getById($this->signRequest->getId())->hasCompletedSigning());
 	}
 
+	public function testThePublishedSignatureCarriesTheCertificateChainOfTheProvider(): void {
+		[$issuerPem] = $this->signer(commonName: 'Synthetic issuing authority');
+		$this->providers = new SyntheticRemoteSigningProviders(
+			new SyntheticCredentialDiscovery([new RemoteCertificate('signing-credential', new SigningCertificateDto($this->signerPem, [$issuerPem]))]),
+			new SyntheticRemoteSigner($this->signerKey),
+		);
+		$this->useProviders($this->providers);
+
+		$signedPdf = $this->signedByTheGuest('certificate-chain');
+
+		self::assertStringContainsString(bin2hex($this->derOf($issuerPem)), $signedPdf);
+	}
+
 	public function testAForgedPreparationIsRefusedWhenTheSignerHasAVisibleSignatureElement(): void {
 		$element = new FileElement();
 		$element->setFileId($this->signRequest->getFileId());
@@ -520,5 +533,23 @@ final class WorkflowTest extends AppDataTestCase {
 		$providers = new SelectiveRemoteSigningProviders();
 		$providers->refusesEveryIntegration = true;
 		return $providers;
+	}
+
+	private function signedByTheGuest(string $attemptId): string {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', $attemptId);
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+		self::assertSame(SessionState::COMPLETED->value, $result['session']['status']);
+		return $this->publishedPdf();
+	}
+
+	private function publishedPdf(): string {
+		$file = Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId());
+		return Server::get(DocumentSource::class)->get($file)->pdf;
+	}
+
+	private function derOf(string $certificatePem): string {
+		return (string)base64_decode((string)preg_replace('/-----[^-]+-----|\s+/', '', $certificatePem), true);
 	}
 }
