@@ -519,6 +519,65 @@ describe('ExternalSigning.vue', () => {
 		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
 	})
 
+	it('reads the current session when an unresolved session was failed and released meanwhile', async () => {
+		offering([laboratory])
+		status.mockResolvedValue(session('uncertain'))
+		await render()
+		status.mockImplementation(async (_identity, reference) => reference ? session('failed') : null)
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
+		expect(buttonNamed(wrapper!, 'Sign this document')).toBeUndefined()
+		expect(buttonNamed(wrapper!, 'Continue to sign')).toBeDefined()
+	})
+
+	it('prepares with a new attempt after the failed session was released', async () => {
+		offering([laboratory])
+		start.mockResolvedValueOnce(session('ready_to_sign'))
+		await render()
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		status.mockImplementation(async (_identity, reference) => reference ? session('failed') : null)
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+		start.mockResolvedValueOnce(session('ready_to_sign', 'session-2'))
+
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+
+		expect(start.mock.calls[1][3]).not.toBe(start.mock.calls[0][3])
+	})
+
+	it('keeps the signer locked and does not list services when the status cannot be read again', async () => {
+		status.mockRejectedValue(new Error('timeout'))
+		discover.mockRejectedValueOnce(new Error('timeout'))
+		await render()
+		offering([laboratory])
+		discover.mockClear()
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(discover).not.toHaveBeenCalled()
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+	})
+
+	it('lets the signer choose among several services for another attempt without an extra status check', async () => {
+		status.mockResolvedValue(session('expired'))
+		offering([{ ...laboratory, id: 'one' }, { ...laboratory, id: 'two' }])
+		await render()
+
+		await buttonNamed(wrapper!, 'Start another attempt')!.trigger('click')
+		await flushPromises()
+		await wrapper!.find('input[value="two"]').setValue(true)
+		await flushPromises()
+
+		expect(buttonNamed(wrapper!, 'Continue to sign')!.attributes('disabled')).toBeUndefined()
+	})
+
 	it('asks the signer to check the status when the request changed', async () => {
 		offering([laboratory])
 		start.mockRejectedValue(httpError(409))

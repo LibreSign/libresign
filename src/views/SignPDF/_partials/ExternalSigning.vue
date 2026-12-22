@@ -188,6 +188,7 @@ const mustCheckStatus = ref(false)
 const signingUnconfirmed = ref(false)
 let attemptId = ''
 let signedAnnounced = false
+let unmounted = false
 
 const selectedCredential = computed(() => credentials.value.find(credential => credential.id === selectedCredentialId.value))
 const currentIntegration = computed(() => integrations.value.find(integration => integration.id === (session.value?.integrationId ?? selectedIntegrationId.value)))
@@ -424,30 +425,52 @@ function sign() {
 	})
 }
 
+function selectOfferedIntegration() {
+	if (!integrations.value.some(integration => integration.id === selectedIntegrationId.value)) {
+		selectedIntegrationId.value = integrations.value.length === 1 ? integrations.value[0].id : ''
+	}
+}
+
+async function listIntegrationsAgain() {
+	await execute('credentials', () => discoverExternalSigning(props.identity), (overview) => {
+		integrations.value = overview.integrations
+		emit('offered', overview.integrations.length > 0)
+	})
+}
+
 async function checkStatus() {
-	const reference = session.value ? { sessionId: session.value.id } : { attemptId }
+	const reference = session.value ? { sessionId: session.value.id } : (attemptId ? { attemptId } : undefined)
+	let statusRead = false
 	await execute('status', async () => {
-		const result = await statusExternalSigning(props.identity, reference)
-		// A session read by id keeps its last state even after the backend released the
-		// signer, so ask for the current session when the one we hold is failed.
-		return (result === null && 'attemptId' in reference) || result?.status === 'failed'
-			? statusExternalSigning(props.identity)
-			: result
-	}, (result) => {
+		const first = await statusExternalSigning(props.identity, reference)
+		// A session read by reference keeps its last state even after the backend released the
+		// signer, so the current session is the authority when the reference gives nothing or failed.
+		const askCurrent = reference !== undefined && (first === null || first.status === 'failed')
+		const current = askCurrent ? await statusExternalSigning(props.identity) : first
+		return { current, askCurrent, released: first?.status === 'failed' && current === null }
+	}, ({ current, askCurrent, released }) => {
+		statusRead = true
 		signingUnconfirmed.value = false
 		mustCheckStatus.value = false
-		if (result !== null || session.value === null || session.value.status === 'failed') {
-			applySession(result)
+		if (released) {
+			attemptId = ''
+		}
+		if (askCurrent || current !== null || session.value === null) {
+			applySession(current)
+		}
+		if (session.value === null) {
+			selectOfferedIntegration()
 		}
 	})
+	if (!statusRead || unmounted) {
+		return
+	}
 	if (session.value === null && integrations.value.length === 0) {
-		await execute('credentials', () => discoverExternalSigning(props.identity), (overview) => {
-			integrations.value = overview.integrations
-			if (overview.integrations.length === 1) {
-				selectedIntegrationId.value = overview.integrations[0].id
-			}
-			emit('offered', overview.integrations.length > 0)
-		})
+		await listIntegrationsAgain()
+		if (unmounted) {
+			return
+		}
+		selectOfferedIntegration()
 		mustCheckStatus.value = integrations.value.length === 0 && errorMessage.value !== ''
 	}
 	loadCredentialsWhenShown()
@@ -461,23 +484,22 @@ async function startAnotherAttempt() {
 	session.value = null
 	mustCheckStatus.value = false
 	if (integrations.value.length === 0) {
-		await execute('credentials', () => discoverExternalSigning(props.identity), (overview) => {
-			integrations.value = overview.integrations
-		})
+		await listIntegrationsAgain()
 	}
-	if (!integrations.value.some(integration => integration.id === selectedIntegrationId.value)) {
-		selectedIntegrationId.value = integrations.value.length === 1 ? integrations.value[0].id : ''
-	}
+	selectOfferedIntegration()
 	if (selectedIntegrationId.value) {
 		return loadCredentials()
 	}
-	// Nothing to select (listing failed or empty): keep a way to retry instead of an empty panel.
-	mustCheckStatus.value = true
+	// Nothing to retry with (listing failed or empty): keep a way to read the state again.
+	mustCheckStatus.value = integrations.value.length === 0
 }
 
 watch(() => props.active, loadCredentialsWhenShown)
 onMounted(load)
-onBeforeUnmount(invalidate)
+onBeforeUnmount(() => {
+	unmounted = true
+	invalidate()
+})
 </script>
 
 <style scoped lang="scss">
