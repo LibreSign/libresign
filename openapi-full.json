@@ -6832,6 +6832,14 @@
                                     "attemptId": {
                                         "type": "string",
                                         "description": "Idempotency key chosen by the client; it grants no access"
+                                    },
+                                    "elements": {
+                                        "type": "array",
+                                        "default": [],
+                                        "description": "Visible signature of the signer, required when the signer has a field and draws the signature",
+                                        "items": {
+                                            "$ref": "#/components/schemas/SigningElement"
+                                        }
                                     }
                                 }
                             }
@@ -6903,7 +6911,7 @@
                         }
                     },
                     "400": {
-                        "description": "Invalid parameters, credential not offered, PDF too large or PDF that cannot be timestamped",
+                        "description": "Invalid parameters, credential not offered, visible signature missing or with text the font cannot write, preparation too large or PDF that cannot be timestamped",
                         "content": {
                             "application/json": {
                                 "schema": {

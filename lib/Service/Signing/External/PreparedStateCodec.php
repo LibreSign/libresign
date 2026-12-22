@@ -41,7 +41,7 @@ final class PreparedStateCodec {
 		$rawBytes = strlen($payload->inputBase64) + strlen($prepared->upstream->state)
 			+ strlen($prepared->preparationInputSha256) + strlen($certificatePem);
 		if ($rawBytes > self::MAX_JSON_BYTES) {
-			throw new \InvalidArgumentException('Prepared signing state exceeds safe storage limit');
+			throw new ExternalSigningPreparationTooLargeException('Prepared signing state exceeds safe storage limit');
 		}
 		$json = json_encode([
 			'version' => self::FORMAT,
@@ -55,7 +55,7 @@ final class PreparedStateCodec {
 			'certificatePem' => $certificatePem,
 		], JSON_THROW_ON_ERROR);
 		if (strlen($json) > self::MAX_JSON_BYTES) {
-			throw new \InvalidArgumentException('Prepared signing state exceeds safe storage limit');
+			throw new ExternalSigningPreparationTooLargeException('Prepared signing state exceeds safe storage limit');
 		}
 		try {
 			self::decode($json);

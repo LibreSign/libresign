@@ -8,17 +8,29 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Unit\Service\Signing\External;
 
+use OCA\Libresign\DataObjects\VisibleElementAssoc;
 use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\FileElement;
+use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\IdentifyMethod;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Exception\ExternalSigningStampTextUnsupportedException;
 use OCA\Libresign\Service\DocMdp\CertificationLevelResolver;
 use OCA\Libresign\Service\DocMdp\ConfigService;
+use OCA\Libresign\Service\FooterPolicyResolver;
 use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethodService;
+use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
+use OCA\Libresign\Service\Signature\SignatureStampContext;
 use OCA\Libresign\Service\Signature\SignerIdentity;
+use OCA\Libresign\Service\Signature\VisibleSignatureAppearance;
+use OCA\Libresign\Service\SignatureBackgroundService;
+use OCA\Libresign\Service\SignatureStampPreview\SignatureStampAppearanceBuilder;
+use OCA\Libresign\Service\SignatureTextService;
+use OCA\Libresign\Service\SignerElementsService;
 use OCA\Libresign\Service\Signing\External\AuthorizedRequest;
 use OCA\Libresign\Service\Signing\External\ContextFactory;
 use OCA\Libresign\Service\SubjectAlternativeNameService;
@@ -27,6 +39,8 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\CertificationLevel;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureProfile;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningContextDto;
+use OCP\IDateTimeZone;
+use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
@@ -35,6 +49,8 @@ use PHPUnit\Framework\TestCase;
 
 final class ContextFactoryTest extends TestCase {
 	private const UNREADABLE_CERTIFICATE = 'synthetic-certificate';
+
+	private string $renderedStamp = '';
 
 	public function testSignsWithTheBasicPdfProfileOfTheNativeFlow(): void {
 		$certificate = new SigningCertificateDto(self::UNREADABLE_CERTIFICATE, ['synthetic-issuer', 'synthetic-root']);
@@ -135,8 +151,48 @@ final class ContextFactoryTest extends TestCase {
 		self::assertNull($context->options->certificationLevel);
 	}
 
+	public function testASignerWithoutAVisibleSignatureGetsNoAppearance(): void {
+		self::assertNull($this->contextFor(new SigningCertificateDto(self::UNREADABLE_CERTIFICATE))->options->appearance);
+	}
+
+	public function testTheVisibleSignatureIsPlacedInTheFieldOfTheSigner(): void {
+		$context = $this->contextFor(new SigningCertificateDto($this->certificateOf('Certificate Name')), visibleElement: $this->visibleElement());
+
+		self::assertSame([10.0, 742.0, 210.0, 822.0], $context->options->appearance?->rect);
+		self::assertSame(0, $context->options->appearance?->page);
+		self::assertStringContainsString('Certificate Name', $this->renderedStamp);
+	}
+
+	public function testTheStampNamesTheSignerOfTheRequestWhenTheCertificateHasNoName(): void {
+		$this->contextFor(new SigningCertificateDto($this->certificateOf(null)), 'Name In The Request', visibleElement: $this->visibleElement());
+
+		self::assertStringContainsString('Name In The Request', $this->renderedStamp);
+	}
+
+	public function testTheStampTextIsNotEscapedTwice(): void {
+		$context = $this->contextFor(new SigningCertificateDto($this->certificateOf('ACME (Ltd)')), visibleElement: $this->visibleElement());
+
+		self::assertStringContainsString('ACME (Ltd)', $this->renderedStamp);
+		self::assertStringContainsString('ACME \\(Ltd\\)', (string)$context->options->appearance?->xObject?->stream);
+	}
+
+	public function testAStampTextTheFontCannotWriteIsReported(): void {
+		$this->expectException(ExternalSigningStampTextUnsupportedException::class);
+		$this->contextFor(new SigningCertificateDto($this->certificateOf('山田太郎')), visibleElement: $this->visibleElement());
+	}
+
+	private function visibleElement(): VisibleElementAssoc {
+		$fileElement = new FileElement();
+		$fileElement->setPage(1);
+		$fileElement->setLlx(10);
+		$fileElement->setLly(20);
+		$fileElement->setUrx(210);
+		$fileElement->setUry(100);
+		return new VisibleElementAssoc($fileElement);
+	}
+
 	private function contextFor(SigningCertificateDto $certificate, string $displayName = 'Signer', ?string $accountEmail = null, string $identifyMethodName = 'account',
-		?DocMdpLevel $storedLevel = null, DocMdpLevel $currentLevel = DocMdpLevel::NOT_CERTIFIED, string $pdf = '%PDF-1.4'): SigningContextDto {
+		?DocMdpLevel $storedLevel = null, DocMdpLevel $currentLevel = DocMdpLevel::NOT_CERTIFIED, string $pdf = '%PDF-1.4', ?VisibleElementAssoc $visibleElement = null): SigningContextDto {
 		$identifier = new IdentifyMethod();
 		$identifier->setIdentifierValue(match ($identifyMethodName) {
 			'account' => 'signer',
@@ -167,13 +223,26 @@ final class ContextFactoryTest extends TestCase {
 		$currentConfiguration = $this->createMock(ConfigService::class);
 		$currentConfiguration->method('isEnabled')->willReturn($currentLevel->isCertifying());
 		$currentConfiguration->method('getLevel')->willReturn($currentLevel);
+		$file->setMetadata(($file->getMetadata() ?? []) + ['d' => [['w' => 595, 'h' => 842]]]);
+		$signerIdentity = new SignerIdentity(new SubjectAlternativeNameService($this->createMock(IUserManager::class)), $identifyMethods);
+		$timeZone = $this->createMock(IDateTimeZone::class);
+		$timeZone->method('getTimeZone')->willReturn(new \DateTimeZone('UTC'));
+		$signatureText = $this->createMock(SignatureTextService::class);
+		$signatureText->method('getRenderMode')->willReturn(SignerElementsService::RENDER_MODE_DESCRIPTION_ONLY);
+		$signatureText->method('parse')->willReturnCallback(function (string $template, array $stampContext): array {
+			$this->renderedStamp = 'Signed by ' . $stampContext['SignerCommonName'];
+			return ['parsed' => $this->renderedStamp, 'templateFontSize' => 9.0];
+		});
 		$factory = new ContextFactory(
-			new SignerIdentity(new SubjectAlternativeNameService($this->createMock(IUserManager::class)), $identifyMethods),
+			$signerIdentity,
 			$userSession,
 			new CertificationLevelResolver($currentConfiguration),
+			new SignatureStampContext($signerIdentity, $timeZone, $this->createMock(IURLGenerator::class),
+				new FooterPolicyResolver($this->createMock(FileMapper::class), $this->createMock(PolicyService::class))),
+			new VisibleSignatureAppearance($signatureText, new SignatureStampAppearanceBuilder($signatureText), $this->createMock(SignatureBackgroundService::class)),
 		);
 
-		return $factory->create($pdf, new AuthorizedRequest($file, $signRequest, 'sign-request:171'), $certificate);
+		return $factory->create($pdf, new AuthorizedRequest($file, $signRequest, 'sign-request:171'), $certificate, $visibleElement);
 	}
 
 	private function certificateOf(?string $commonName, ?string $email = null): string {

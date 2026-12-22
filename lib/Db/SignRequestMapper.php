@@ -70,6 +70,32 @@ class SignRequestMapper extends CachedQBMapper {
 	}
 
 	/**
+	 * @param array<string, mixed> $changes
+	 * @return array<string, mixed> the metadata stored after the merge
+	 */
+	public function mergeMetadata(int $signRequestId, array $changes): array {
+		return $this->atomic(function () use ($signRequestId, $changes): array {
+			$stored = $this->lockFromDatabase($signRequestId);
+			$metadata = array_merge($stored->getMetadata() ?? [], $changes);
+			$stored->setMetadata($metadata);
+			$this->update($stored);
+			return $metadata;
+		}, $this->db);
+	}
+
+	private function lockFromDatabase(int $signRequestId): SignRequest {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($signRequestId, IQueryBuilder::PARAM_INT)));
+		if ($this->db->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {
+			$qb->forUpdate();
+		}
+		/** @var SignRequest */
+		return $this->findEntity($qb);
+	}
+
+	/**
 	 * @return boolean true when is the first notification
 	 */
 	public function incrementNotificationCounter(SignRequest $signRequest, string $method): bool {
@@ -77,15 +103,7 @@ class SignRequestMapper extends CachedQBMapper {
 			// Bypass entity caches: mail, activity and in-app notification
 			// listeners share this JSON log. Lock the latest DB row so two
 			// writers cannot replace each other's entries.
-			$qb = $this->db->getQueryBuilder();
-			$qb->select('*')
-				->from($this->getTableName())
-				->where($qb->expr()->eq('id', $qb->createNamedParameter($signRequest->getId(), IQueryBuilder::PARAM_INT)));
-			if ($this->db->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {
-				$qb->forUpdate();
-			}
-			/** @var SignRequest $fromDatabase */
-			$fromDatabase = $this->findEntity($qb);
+			$fromDatabase = $this->lockFromDatabase($signRequest->getId());
 			$metadata = $fromDatabase->getMetadata() ?? [];
 			// First in THIS channel, not first across unrelated channels.
 			// The shared legacy history and its reminder dates are preserved.

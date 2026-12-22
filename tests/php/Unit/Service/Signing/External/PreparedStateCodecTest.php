@@ -139,7 +139,7 @@ final class PreparedStateCodecTest extends TestCase {
 	}
 
 	public function testEncodingRejectsOversizedOpaquePreparation(): void {
-		$this->expectException(\InvalidArgumentException::class);
+		$this->expectException(ExternalSigningPreparationTooLargeException::class);
 		PreparedStateCodec::encode(self::prepared(str_repeat('x', PreparedStateCodec::MAX_JSON_BYTES)), self::CERTIFICATE);
 	}
 

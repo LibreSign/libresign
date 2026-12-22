@@ -3187,6 +3187,11 @@ export interface operations {
                     credentialId: string;
                     /** @description Idempotency key chosen by the client; it grants no access */
                     attemptId: string;
+                    /**
+                     * @description Visible signature of the signer, required when the signer has a field and draws the signature
+                     * @default []
+                     */
+                    elements?: components["schemas"]["SigningElement"][];
                 };
             };
         };
@@ -3205,7 +3210,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Invalid parameters, credential not offered, PDF too large or PDF that cannot be timestamped */
+            /** @description Invalid parameters, credential not offered, visible signature missing or with text the font cannot write, preparation too large or PDF that cannot be timestamped */
             400: {
                 headers: {
                     [name: string]: unknown;

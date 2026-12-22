@@ -12,10 +12,12 @@ use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Exception\ExternalSigningInvalidCodeException;
 use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
+use OCA\Libresign\Exception\ExternalSigningStampTextUnsupportedException;
 use OCA\Libresign\Exception\ExternalSigningStorageLimitException;
 use OCA\Libresign\Exception\ExternalSigningTimestampNotReadyException;
 use OCA\Libresign\Exception\ExternalSigningTimestampUnavailableException;
 use OCA\Libresign\Exception\ExternalSigningTimestampUnsupportedException;
+use OCA\Libresign\Exception\ExternalSigningVisibleSignatureMissingException;
 use OCA\Libresign\ResponseDefinitions;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signing\External\SessionState;
@@ -42,6 +44,7 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type LibresignExternalSigningStartResponse from ResponseDefinitions
  * @psalm-import-type LibresignExternalSigningStatusResponse from ResponseDefinitions
  * @psalm-import-type LibresignExternalSigningContinueResponse from ResponseDefinitions
+ * @psalm-import-type LibresignSigningElement from ResponseDefinitions
  */
 final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSController {
 	private const CODE_THROTTLE_ACTION = 'libresign_external_signing_code';
@@ -101,10 +104,11 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	 * @param string $integrationId Integration offered to the signer
 	 * @param string $credentialId Credential offered by the integration
 	 * @param string $attemptId Idempotency key chosen by the client; it grants no access
+	 * @param list<LibresignSigningElement> $elements Visible signature of the signer, required when the signer has a field and draws the signature
 	 * @return DataResponse<Http::STATUS_OK, LibresignExternalSigningStartResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR|Http::STATUS_SERVICE_UNAVAILABLE, LibresignErrorResponse, array{}>
 	 *
 	 * 200: Signing session prepared, or the session of the same attempt
-	 * 400: Invalid parameters, credential not offered, PDF too large or PDF that cannot be timestamped
+	 * 400: Invalid parameters, credential not offered, visible signature missing or with text the font cannot write, preparation too large or PDF that cannot be timestamped
 	 * 403: Signer authorization denied
 	 * 404: External signing unavailable or request not found
 	 * 409: Session, integration or document conflict
@@ -120,9 +124,9 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	#[OpenAPI(tags: ['signing'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/signing/external/{uuid}/sessions', requirements: ['apiVersion' => '(v1)'])]
 	public function start(string $uuid, string $method, string $identifyValue, #[\SensitiveParameter] string $token,
-		string $integrationId, string $credentialId, string $attemptId): DataResponse {
+		string $integrationId, string $credentialId, string $attemptId, array $elements = []): DataResponse {
 		return $this->respond($uuid, fn (): array => ['session' => self::publicSession(
-			$this->workflow->start($uuid, $method, $identifyValue, $token, $integrationId, $credentialId, $attemptId),
+			$this->workflow->start($uuid, $method, $identifyValue, $token, $integrationId, $credentialId, $attemptId, $elements),
 		)], false, true);
 	}
 
@@ -250,6 +254,10 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 			return new DataResponse(['error' => 'external_signing_preparation_too_large'], Http::STATUS_BAD_REQUEST);
 		} catch (ExternalSigningPreparationTooLargeException) {
 			return new DataResponse(['error' => 'external_signing_preparation_too_large'], Http::STATUS_BAD_REQUEST);
+		} catch (ExternalSigningVisibleSignatureMissingException) {
+			return new DataResponse(['error' => 'external_signing_visible_signature_missing'], Http::STATUS_BAD_REQUEST);
+		} catch (ExternalSigningStampTextUnsupportedException) {
+			return new DataResponse(['error' => 'external_signing_stamp_text_unsupported'], Http::STATUS_BAD_REQUEST);
 		} catch (\InvalidArgumentException) {
 			return new DataResponse(['error' => 'Invalid external signing request'], Http::STATUS_BAD_REQUEST);
 		} catch (ExternalSigningInvalidCodeException) {
