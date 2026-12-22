@@ -767,6 +767,14 @@ const externalSigningIdentity = computed<ExternalSigningIdentity | null>(() => {
 const externalSigningActive = computed(() => externalSubmissionLocked.value
 	|| (externalSigningOffered.value && externalSigningChosen.value))
 
+watch(externalSubmissionLocked, (locked) => {
+	if (locked) {
+		Object.keys(signMethodsStore.modal || {}).forEach((key) => {
+			signMethodsStore.closeModal(key)
+		})
+	}
+})
+
 watch(externalSigningIdentity, (identity) => {
 	if (identity === null) {
 		externalSigningOffered.value = false
@@ -884,6 +892,9 @@ async function useSavedSignature() {
 }
 
 const submitSignature = async (methodConfig: SignatureMethodConfig = {}) => {
+	if (externalSigningActive.value) {
+		return
+	}
 	geolocationFailureReason.value = null
 
 	if (requiresDeviceGeolocation.value && !collectedGeolocation.value) {

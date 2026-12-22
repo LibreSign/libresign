@@ -467,6 +467,58 @@ describe('ExternalSigning.vue', () => {
 		expect(buttonNamed(wrapper!, 'Sign this document')).toBeDefined()
 	})
 
+	it('reads the current session when the failed one was released by the backend', async () => {
+		offering([laboratory])
+		status.mockResolvedValue(session('failed'))
+		await render()
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		status.mockImplementation(async (_identity, reference) => reference ? session('failed') : null)
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(status).toHaveBeenLastCalledWith(identity)
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
+	})
+
+	it('keeps the failed session locked while the backend still holds the signer', async () => {
+		offering([laboratory])
+		status.mockResolvedValue(session('failed'))
+		await render()
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+	})
+
+	it('lists the signing services again after the status check when they could not be listed', async () => {
+		status.mockRejectedValueOnce(new Error('timeout'))
+		discover.mockRejectedValueOnce(new Error('timeout'))
+		await render()
+		offering([laboratory])
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(discover).toHaveBeenCalledWith(identity)
+		expect(wrapper!.emitted('offered')?.at(-1)).toEqual([true])
+		expect(buttonNamed(wrapper!, 'Continue to sign')).toBeDefined()
+	})
+
+	it('keeps a retry action when the services cannot be listed for another attempt', async () => {
+		status.mockResolvedValue(session('expired'))
+		offering([laboratory])
+		discover.mockRejectedValueOnce(new Error('timeout'))
+		await render()
+		discover.mockRejectedValue(new Error('timeout'))
+
+		await buttonNamed(wrapper!, 'Start another attempt')!.trigger('click')
+		await flushPromises()
+
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+	})
+
 	it('asks the signer to check the status when the request changed', async () => {
 		offering([laboratory])
 		start.mockRejectedValue(httpError(409))

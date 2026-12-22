@@ -428,14 +428,28 @@ async function checkStatus() {
 	const reference = session.value ? { sessionId: session.value.id } : { attemptId }
 	await execute('status', async () => {
 		const result = await statusExternalSigning(props.identity, reference)
-		return result === null && 'attemptId' in reference ? statusExternalSigning(props.identity) : result
+		// A session read by id keeps its last state even after the backend released the
+		// signer, so ask for the current session when the one we hold is failed.
+		return (result === null && 'attemptId' in reference) || result?.status === 'failed'
+			? statusExternalSigning(props.identity)
+			: result
 	}, (result) => {
 		signingUnconfirmed.value = false
 		mustCheckStatus.value = false
-		if (result !== null || session.value === null) {
+		if (result !== null || session.value === null || session.value.status === 'failed') {
 			applySession(result)
 		}
 	})
+	if (session.value === null && integrations.value.length === 0) {
+		await execute('credentials', () => discoverExternalSigning(props.identity), (overview) => {
+			integrations.value = overview.integrations
+			if (overview.integrations.length === 1) {
+				selectedIntegrationId.value = overview.integrations[0].id
+			}
+			emit('offered', overview.integrations.length > 0)
+		})
+		mustCheckStatus.value = integrations.value.length === 0 && errorMessage.value !== ''
+	}
 	loadCredentialsWhenShown()
 }
 
@@ -457,6 +471,8 @@ async function startAnotherAttempt() {
 	if (selectedIntegrationId.value) {
 		return loadCredentials()
 	}
+	// Nothing to select (listing failed or empty): keep a way to retry instead of an empty panel.
+	mustCheckStatus.value = true
 }
 
 watch(() => props.active, loadCredentialsWhenShown)

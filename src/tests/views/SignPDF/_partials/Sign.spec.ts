@@ -336,6 +336,19 @@ describe('Sign.vue external signing path', () => {
 		expect(Boolean(useSignMethodsStore().modal.clickToSign)).toBe(opened)
 	})
 
+	it('closes a native confirmation opened before the external submission lock arrives', async () => {
+		await renderSigner()
+		external().vm.$emit('offered', true)
+		useSignStore().queueAction('sign')
+		await flushPromises()
+		expect(useSignMethodsStore().modal.clickToSign).toBe(true)
+
+		external().vm.$emit('submission-lock', true)
+		await flushPromises()
+
+		expect(useSignMethodsStore().modal.clickToSign).toBe(false)
+	})
+
 	it('returns to native signing when the external path stops applying to the signer', async () => {
 		await renderSigner()
 		external().vm.$emit('offered', true)
