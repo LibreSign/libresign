@@ -1355,6 +1355,63 @@ PHP);
 			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
 	}
 
+	/** @return array<string, int|string> */
+	private function reservedWithTimestamp(string $documentTimestamp): array {
+		$received = $this->submittedSession(SessionState::SIGNATURE_RECEIVED);
+		return $this->sessions->reservePublication((string)$received['id'], 'synthetic-user', (int)$received['revision'],
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate, $documentTimestamp);
+	}
+
+	private function storedTimestamp(string $id): ?string {
+		$qb = $this->db->getQueryBuilder();
+		return $qb->select('timestamp_enc')->from('libresign_ext_sign_session')
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+			->executeQuery()->fetchOne();
+	}
+
+	public function testTheDocumentTimestampIsKeptEncryptedAndCompressedWithTheReservedPublication(): void {
+		$documentTimestamp = "\x00\xffsynthetic-timestamp" . str_repeat('0', 262144);
+
+		$session = $this->reservedWithTimestamp($documentTimestamp);
+
+		self::assertSame(SessionState::COMPLETING->value, $session['status']);
+		self::assertTrue($this->sessions->documentTimestamp((string)$session['id'], 'synthetic-user') === $documentTimestamp);
+		$stored = (string)$this->storedTimestamp((string)$session['id']);
+		self::assertStringNotContainsString('synthetic-timestamp', $stored);
+		self::assertLessThan(8192, strlen($stored));
+	}
+
+	public function testAPublicationReservedWithoutATimestampHasNone(): void {
+		$session = $this->submittedSession(SessionState::COMPLETING);
+
+		self::assertNull($this->sessions->documentTimestamp((string)$session['id'], 'synthetic-user'));
+	}
+
+	public function testTheDocumentTimestampBelongsToOneActor(): void {
+		$session = $this->reservedWithTimestamp('synthetic-timestamp');
+
+		$this->expectException(\OutOfBoundsException::class);
+		$this->sessions->documentTimestamp((string)$session['id'], 'another-user');
+	}
+
+	public function testTheDocumentTimestampIsDroppedWhenTheSessionEnds(): void {
+		$session = $this->reservedWithTimestamp('synthetic-timestamp');
+
+		$this->sessions->failPublication((string)$session['id'], 'synthetic-user', (int)$session['revision']);
+
+		self::assertNull($this->storedTimestamp((string)$session['id']));
+	}
+
+	public function testTheDocumentTimestampIsDroppedWhenTheSignerIsReleased(): void {
+		$session = $this->reservedWithTimestamp('synthetic-timestamp');
+		$this->moveExpiryToThePast((string)$session['id']);
+		$this->sessions->abandonForOperator((string)$session['id'], (int)$session['revision']);
+
+		$this->sessions->releaseForOperator((string)$session['id'], (int)$session['revision'] + 1);
+
+		self::assertNull($this->storedTimestamp((string)$session['id']));
+	}
+
 	private function artifact(string $marker = 'a'): PublicationArtifact {
 		return new PublicationArtifact(42, 'synthetic-owner', 'contract_signed_7_9_' . str_repeat($marker, 32) . '.pdf', hash('sha256', $marker));
 	}
