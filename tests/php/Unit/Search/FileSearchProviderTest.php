@@ -157,6 +157,61 @@ class FileSearchProviderTest extends TestCase {
 		$this->assertSame(['doc-1.pdf', 'doc-2.pdf', 'doc-3.pdf', 'doc-4.pdf', 'doc-5.pdf'], $titles);
 	}
 
+	public static function providerViewer(): array {
+		return [
+			'owner' => ['owner', 'in Clients/Acme', ['fileId' => '10', 'path' => '/Clients/Acme/contract.pdf']],
+			'other participant' => ['signer', '', []],
+		];
+	}
+
+	/**
+	 * Participants find documents of other people. They must not learn where
+	 * the owner keeps the file.
+	 */
+	#[DataProvider('providerViewer')]
+	public function testOnlyTheOwnerSeesWhereTheFileIsStored(string $viewerId, string $expectedSubline, array $expectedAttributes): void {
+		$file = new File();
+		$file->setId(7);
+		$file->setUserId('owner');
+		$file->setUuid('uuid-7');
+		$file->setName('contract.pdf');
+		$file->setNodeId(10);
+		$this->fileMapper->method('getFilesToSearchProvider')->willReturn([$file]);
+
+		$node = $this->createMock(\OCP\Files\File::class);
+		$node->method('getMimetype')->willReturn('application/pdf');
+		$node->method('getPath')->willReturn('/owner/files/Clients/Acme/contract.pdf');
+		$ownerFolder = $this->createMock(\OCP\Files\IUserFolder::class);
+		$ownerFolder->method('getById')->with(10)->willReturn([$node]);
+		$ownerFolder->method('getRelativePath')->with('/owner/files/Clients/Acme/contract.pdf')->willReturn('/Clients/Acme/contract.pdf');
+		$rootFolder = $this->createMock(IRootFolder::class);
+		$rootFolder->method('getUserFolder')->with('owner')->willReturn($ownerFolder);
+		$urlGenerator = $this->createMock(IURLGenerator::class);
+		$urlGenerator->method('linkToRouteAbsolute')->willReturn('https://cloud.example/apps/libresign/link');
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => vsprintf($text, $parameters));
+		$mimeTypeDetector = $this->createMock(IMimeTypeDetector::class);
+		$mimeTypeDetector->method('mimeTypeIcon')->willReturn('/core/img/filetypes/application-pdf.svg');
+		$provider = new FileSearchProvider(
+			$l10n,
+			$urlGenerator,
+			$rootFolder,
+			$this->appManager,
+			$mimeTypeDetector,
+			$this->fileMapper,
+		);
+		$viewer = $this->createMock(IUser::class);
+		$viewer->method('getUID')->willReturn($viewerId);
+
+		$entries = $provider->search($viewer, $this->buildQuery(0, self::LIMIT))->jsonSerialize()['entries'];
+
+		$this->assertCount(1, $entries);
+		$entry = $entries[0]->jsonSerialize();
+		$this->assertSame('contract.pdf', $entry['title']);
+		$this->assertSame($expectedSubline, $entry['subline']);
+		$this->assertSame($expectedAttributes, $entry['attributes']);
+	}
+
 	private function buildQuery(mixed $cursor, int $limit): ISearchQuery&MockObject {
 		$query = $this->createMock(ISearchQuery::class);
 		$query->method('getTerm')->willReturn('contrat');
