@@ -8,16 +8,23 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
+use OCA\Libresign\Db\FileElement;
+use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
+use OCA\Libresign\Service\Policy\Provider\SignatureText\SignatureTextPolicy;
+use OCA\Libresign\Service\SessionService;
 use OCA\Libresign\Service\Signature\DocumentTimestamper;
+use OCA\Libresign\Service\Signature\SignatureImage;
+use OCA\Libresign\Service\SignerElementsService;
 use OCA\Libresign\Service\Signing\External\Authorization;
 use OCA\Libresign\Service\Signing\External\CredentialEligibility;
 use OCA\Libresign\Service\Signing\External\CredentialSelection;
 use OCA\Libresign\Service\Signing\External\IntegrationAccess;
 use OCA\Libresign\Service\Signing\External\NativeSigningRequirements;
 use OCA\Libresign\Service\Signing\External\SigningOperation;
+use OCA\Libresign\Service\Signing\External\VisibleSignature;
 use OCA\Libresign\Service\Signing\External\Workflow;
 use OCA\Libresign\Service\Signing\ExternalIntegrationAvailability;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
@@ -25,6 +32,7 @@ use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
 use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscDriver;
 use OCA\Libresign\Service\Signing\Provider\ExternalSigningDriverCatalog;
 use OCA\Libresign\Service\Signing\Provider\RemoteSigningProviders;
+use OCA\Libresign\Service\Validation\VisibleElementValidator;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -53,9 +61,18 @@ trait ExternalSigningScenario {
 	private array $createdIntegrations = [];
 	/** @var list<int> */
 	private array $signRequestIds = [];
+	/** @var list<FileElement> */
+	private array $visibleFields = [];
+	/** @var list<int> */
+	private array $drawnSignatures = [];
 
 	private function setUpScenario(): void {
 		$this->enableExternalSigningIdentification();
+		$this->configureForEveryService(SignatureTextPolicy::SYSTEM_APP_CONFIG_KEY, json_encode([
+			'template' => 'Signed with LibreSign by {{SignerCommonName}}',
+			'render_mode' => 'default',
+		], JSON_THROW_ON_ERROR));
+		$this->keepDrawingsOfTheBrowserSession();
 		Server::get(IUserSession::class)->setUser($this->createAccount(self::ADMIN, 'password', 'admin'));
 		$this->policies = Server::get(PolicyService::class);
 		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
@@ -101,6 +118,13 @@ trait ExternalSigningScenario {
 		try {
 			$this->restoreReplacedConfiguration();
 			$this->deleteSessions();
+			foreach ($this->visibleFields as $field) {
+				Server::get(FileElementMapper::class)->delete($field);
+			}
+			$signerElements = Server::get(SignerElementsService::class);
+			foreach ($this->drawnSignatures as $nodeId) {
+				$signerElements->deleteSignatureElement(null, $signerElements->getSessionStorageId(), $nodeId);
+			}
 			Server::get(IUserSession::class)->setUser(Server::get(IUserManager::class)->get(self::ADMIN));
 			$this->policies->clearSystem(ExternalSigningPolicy::KEY);
 			foreach ($this->createdIntegrations as $publicId) {
@@ -132,6 +156,43 @@ trait ExternalSigningScenario {
 		$signRequest = $this->emailSignRequest($email, self::SIGNING_CODE);
 		$this->signRequestIds[] = $signRequest->getId();
 		return $signRequest;
+	}
+
+	private function keepDrawingsOfTheBrowserSession(): void {
+		$sessions = $this->createMock(SessionService::class);
+		$sessions->method('getSessionId')->willReturn('external-signing-' . bin2hex(random_bytes(8)));
+		$this->overwriteService(SessionService::class, $sessions);
+		$appContainer = \OC::$server->getRegisteredAppContainer('libresign');
+		foreach ([SignerElementsService::class, VisibleElementValidator::class, SignatureImage::class, VisibleSignature::class] as $serviceReadingTheSession) {
+			$this->overwriteService($serviceReadingTheSession, $appContainer->resolve($serviceReadingTheSession));
+		}
+	}
+
+	private function visibleField(): FileElement {
+		$field = new FileElement();
+		$field->setFileId((int)$this->signRequest->getFileId());
+		$field->setSignRequestId($this->signRequest->getId());
+		$field->setType('signature');
+		$field->setPage(1);
+		$field->setLlx(100);
+		$field->setLly(50);
+		$field->setUrx(200);
+		$field->setUry(100);
+		$field->setCreatedAt(new \DateTime());
+		return $this->visibleFields[] = Server::get(FileElementMapper::class)->insert($field);
+	}
+
+	private function drawnSignature(): int {
+		$canvas = imagecreatetruecolor(40, 20);
+		self::assertNotFalse($canvas);
+		ob_start();
+		imagepng($canvas);
+		$drawing = (string)ob_get_clean();
+		$signerElements = Server::get(SignerElementsService::class);
+		$signerElements->saveVisibleElements([['type' => 'signature', 'file' => ['base64' => base64_encode($drawing)]]], $signerElements->getSessionStorageId(), null);
+		$drawings = $signerElements->getElementsFromSession();
+		self::assertNotSame([], $drawings);
+		return $this->drawnSignatures[] = end($drawings)->getId();
 	}
 
 	private function enabledIntegration(string $name): ExternalIntegrationRecord {

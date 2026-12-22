@@ -15,6 +15,8 @@ use OCA\Libresign\Enum\SignerGeolocationMode;
 use OCA\Libresign\Service\SignerGeolocation\SignerGeolocationPolicyService;
 
 final class NativeSigningRequirements {
+	private const MAX_EXTERNAL_VISIBLE_SIGNATURES = 1;
+
 	public function __construct(
 		private FileElementMapper $elements,
 		private SignerGeolocationPolicyService $geolocation,
@@ -23,7 +25,7 @@ final class NativeSigningRequirements {
 
 	public function requiredFor(File $file, SignRequest $signRequest): bool {
 		return $this->requiredRegardlessOfVisibleSignature($file, $signRequest)
-			|| $this->hasVisibleSignature($file, $signRequest);
+			|| $this->countVisibleSignatures($file, $signRequest) > self::MAX_EXTERNAL_VISIBLE_SIGNATURES;
 	}
 
 	public function requiredRegardlessOfVisibleSignature(File $file, SignRequest $signRequest): bool {
@@ -33,6 +35,10 @@ final class NativeSigningRequirements {
 	}
 
 	public function hasVisibleSignature(File $file, SignRequest $signRequest): bool {
-		return $this->elements->getByFileIdAndSignRequestId($file->getId(), $signRequest->getId()) !== [];
+		return $this->countVisibleSignatures($file, $signRequest) > 0;
+	}
+
+	private function countVisibleSignatures(File $file, SignRequest $signRequest): int {
+		return count($this->elements->getByFileIdAndSignRequestId($file->getId(), $signRequest->getId()));
 	}
 }

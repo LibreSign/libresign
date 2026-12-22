@@ -17,8 +17,13 @@ use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\External\SigningOperation;
 use OCA\Libresign\Tests\Integration\AppDataTestCase;
 use OCA\Libresign\Tests\Integration\Service\Signing\External\ExternalSigningScenario;
+use OCA\Libresign\Tests\Integration\Service\Signing\External\SyntheticCredentialDiscovery;
+use OCA\Libresign\Tests\Integration\Service\Signing\External\SyntheticRemoteSigner;
+use OCA\Libresign\Tests\Integration\Service\Signing\External\SyntheticRemoteSigningProviders;
 use OCA\Libresign\Tests\Integration\Service\Signing\External\SyntheticTimestampAuthority;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\RemoteSigningOutcomeUnknownException;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 use OCP\AppFramework\Http;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
@@ -279,6 +284,41 @@ final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
 
 		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
 		self::assertSame(['error' => 'external_signing_timestamp_unsupported'], $response->getData());
+	}
+
+	public function testAMissingDrawnSignatureIsABadRequestWithItsOwnError(): void {
+		$this->visibleField();
+
+		$response = $this->controller()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'api-missing-drawing');
+
+		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		self::assertSame(['error' => 'external_signing_visible_signature_missing'], $response->getData());
+	}
+
+	public function testAnElementThatIsNotOfTheSignerIsABadRequest(): void {
+		$this->visibleField();
+
+		$response = $this->controller()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'api-foreign-element', [['documentElementId' => PHP_INT_MAX, 'profileNodeId' => 1]]);
+
+		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		self::assertSame(['error' => 'Invalid external signing request'], $response->getData());
+	}
+
+	public function testAStampTheFontCannotWriteIsABadRequestWithItsOwnError(): void {
+		[$certificatePem, $key] = $this->signer(commonName: '山田太郎');
+		$this->useProviders(new SyntheticRemoteSigningProviders(
+			new SyntheticCredentialDiscovery([new RemoteCertificate('signing-credential', new SigningCertificateDto($certificatePem))]),
+			new SyntheticRemoteSigner($key),
+		));
+		$field = $this->visibleField();
+
+		$response = $this->controller()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'api-stamp-text', [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]]);
+
+		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		self::assertSame(['error' => 'external_signing_stamp_text_unsupported'], $response->getData());
 	}
 
 	public function testTheApiDoesNotExistWhileExperimentalFeaturesAreOff(): void {
