@@ -3847,7 +3847,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Invalid parameters, credential not offered, visible signature missing or with text the font cannot write, preparation too large or PDF that cannot be timestamped */
+            /** @description Invalid parameters, credential not offered, visible signature missing, impossible to create or with text the font cannot write, preparation too large or PDF that cannot be timestamped */
             400: {
                 headers: {
                     [name: string]: unknown;

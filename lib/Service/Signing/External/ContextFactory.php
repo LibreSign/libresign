@@ -10,6 +10,8 @@ namespace OCA\Libresign\Service\Signing\External;
 
 use OCA\Libresign\DataObjects\VisibleElementAssoc;
 use OCA\Libresign\Exception\ExternalSigningStampTextUnsupportedException;
+use OCA\Libresign\Exception\ExternalSigningStampUnusableException;
+use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\DocMdp\CertificationLevelResolver;
 use OCA\Libresign\Service\Signature\SignatureStampContext;
 use OCA\Libresign\Service\Signature\SignerIdentity;
@@ -58,11 +60,11 @@ final class ContextFactory {
 		$stampContext['SignerCommonName'] = $this->signerName($signer, $certificateData);
 		try {
 			return $this->appearances->create($visibleElement->getFileElement(), $stampContext, $visibleElement->getTempFile(), null);
-		} catch (\InvalidArgumentException $exception) {
+		} catch (\InvalidArgumentException|LibresignException $exception) {
 			if ($exception->getMessage() === self::FONT_CANNOT_WRITE_TEXT) {
 				throw new ExternalSigningStampTextUnsupportedException('The stamp font cannot write the signature text', 0, $exception);
 			}
-			throw $exception;
+			throw new ExternalSigningStampUnusableException('The stamp could not be created', 0, $exception);
 		}
 	}
 

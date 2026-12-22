@@ -572,6 +572,7 @@ describe('ExternalSigning.vue', () => {
 			['external_signing_preparation_too_large', 'This document and your signature image are too large together. Use a simpler signature image or ask the sender for a smaller PDF. Nothing was signed.'],
 			['external_signing_visible_signature_missing', 'Your signature image could not be read. Edit your signature and try again. Nothing was signed.'],
 			['external_signing_stamp_text_unsupported', 'The visible signature cannot show some characters of your name. Contact the person who sent the document. Nothing was signed.'],
+			['external_signing_stamp_unusable', 'The visible signature could not be created. Contact the person who sent the document. Nothing was signed.'],
 		])('explains %s and lets the signer try again', async (error, message) => {
 			offering([laboratory])
 			start.mockRejectedValue(httpError(400, error))

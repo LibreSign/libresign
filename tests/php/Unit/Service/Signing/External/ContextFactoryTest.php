@@ -17,6 +17,8 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Exception\ExternalSigningStampTextUnsupportedException;
+use OCA\Libresign\Exception\ExternalSigningStampUnusableException;
+use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\DocMdp\CertificationLevelResolver;
 use OCA\Libresign\Service\DocMdp\ConfigService;
 use OCA\Libresign\Service\FooterPolicyResolver;
@@ -51,6 +53,7 @@ final class ContextFactoryTest extends TestCase {
 	private const UNREADABLE_CERTIFICATE = 'synthetic-certificate';
 
 	private string $renderedStamp = '';
+	private ?\Exception $stampFailure = null;
 
 	public function testSignsWithTheBasicPdfProfileOfTheNativeFlow(): void {
 		$certificate = new SigningCertificateDto(self::UNREADABLE_CERTIFICATE, ['synthetic-issuer', 'synthetic-root']);
@@ -181,6 +184,25 @@ final class ContextFactoryTest extends TestCase {
 		$this->contextFor(new SigningCertificateDto($this->certificateOf('山田太郎')), visibleElement: $this->visibleElement());
 	}
 
+	/** @return array<string, array{\Exception}> */
+	public static function stampFailures(): array {
+		return [
+			'program that shapes complex scripts is missing' => [new \InvalidArgumentException('A working HarfBuzz/FriBidi runtime is required.')],
+			'template of the policy is not supported' => [new LibresignException('The configured signature stamp template is not supported.')],
+		];
+	}
+
+	#[DataProvider('stampFailures')]
+	public function testAStampThatCannotBeCreatedIsReportedWithItsReason(\Exception $failure): void {
+		$this->stampFailure = $failure;
+		try {
+			$this->contextFor(new SigningCertificateDto(self::UNREADABLE_CERTIFICATE), visibleElement: $this->visibleElement());
+			self::fail('A document must not be prepared without its stamp');
+		} catch (ExternalSigningStampUnusableException $exception) {
+			self::assertSame($failure, $exception->getPrevious());
+		}
+	}
+
 	private function visibleElement(): VisibleElementAssoc {
 		$fileElement = new FileElement();
 		$fileElement->setPage(1);
@@ -230,6 +252,9 @@ final class ContextFactoryTest extends TestCase {
 		$signatureText = $this->createMock(SignatureTextService::class);
 		$signatureText->method('getRenderMode')->willReturn(SignerElementsService::RENDER_MODE_DESCRIPTION_ONLY);
 		$signatureText->method('parse')->willReturnCallback(function (string $template, array $stampContext): array {
+			if ($this->stampFailure !== null) {
+				throw $this->stampFailure;
+			}
 			$this->renderedStamp = 'Signed by ' . $stampContext['SignerCommonName'];
 			return ['parsed' => $this->renderedStamp, 'templateFontSize' => 9.0];
 		});
