@@ -27,7 +27,14 @@ class RequestedSigningMethodValidator {
 	}
 
 	public function assertCanRequire(File $file, SignRequest $signRequest, RequestedSigningMethod $requested): void {
-		if ($requested === RequestedSigningMethod::LIBRESIGN || $this->isAlreadySaved($signRequest, $requested)) {
+		if ($requested === RequestedSigningMethod::LIBRESIGN) {
+			return;
+		}
+		if ($this->isAlreadySaved($signRequest, $requested)) {
+			if ($requested === RequestedSigningMethod::EXTERNAL_CERTIFICATE
+				&& $this->nativeRequirements->requiredRegardlessOfVisibleSignature($file, $signRequest)) {
+				throw $this->cannotRequire();
+			}
 			return;
 		}
 		if (!$this->experimentalFeatures->isEnabled()
@@ -35,12 +42,16 @@ class RequestedSigningMethodValidator {
 			|| $this->nativeRequirements->requiredRegardlessOfVisibleSignature($file, $signRequest)
 			|| ($requested === RequestedSigningMethod::EXTERNAL_CERTIFICATE && $this->nativeRequirements->hasVisibleSignature($file, $signRequest))
 			|| !$this->integrationAccess->ownerPolicyAllows($file)) {
-			throw new LibresignException(
-				// TRANSLATORS Error shown to the person requesting signatures who asked a signer to sign with a certificate from an external signing service, which this signer or document cannot do.
-				$this->l10n->t('This signer cannot be asked to sign with a certificate from an external signing service.'),
-				Http::STATUS_UNPROCESSABLE_ENTITY,
-			);
+			throw $this->cannotRequire();
 		}
+	}
+
+	private function cannotRequire(): LibresignException {
+		return new LibresignException(
+			// TRANSLATORS Error shown to the person requesting signatures who asked a signer to sign with a certificate from an external signing service, which this signer or document cannot do.
+			$this->l10n->t('This signer cannot be asked to sign with a certificate from an external signing service.'),
+			Http::STATUS_UNPROCESSABLE_ENTITY,
+		);
 	}
 
 	public function assertCanHaveVisibleSignature(SignRequest $signRequest): void {

@@ -204,6 +204,41 @@ final class RequestedSigningMethodValidatorTest extends TestCase {
 		$this->assertRefused($this->file(), $signRequest, RequestedSigningMethod::EXTERNAL_CERTIFICATE);
 	}
 
+	/** @return array<string, array{\Closure(File, SignRequest): void}> */
+	public static function conditionsOnlyTheUsualSignatureMeets(): array {
+		return [
+			'geolocation required' => [static fn (File $file, SignRequest $signRequest) => $signRequest->setMetadata([
+				...$signRequest->getMetadata() ?? [],
+				'deviceGeolocationRequirement' => 'required',
+			])],
+			'envelope' => [static fn (File $file, SignRequest $signRequest) => $file->setNodeTypeEnum(NodeType::ENVELOPE)],
+			'document inside an envelope' => [static fn (File $file, SignRequest $signRequest) => $file->setParentFileId(4141)],
+		];
+	}
+
+	/** @param \Closure(File, SignRequest): void $requireTheUsualSignature */
+	#[DataProvider('conditionsOnlyTheUsualSignatureMeets')]
+	public function testASavedExternalCertificateRequirementIsRefusedOnceOnlyTheUsualSignatureCanBeUsed(\Closure $requireTheUsualSignature): void {
+		$file = $this->file();
+		$signRequest = $this->signRequest();
+		$signRequest->setMetadata([RequestedSigningMethod::METADATA_KEY => RequestedSigningMethod::EXTERNAL_CERTIFICATE->value]);
+		$requireTheUsualSignature($file, $signRequest);
+
+		$this->assertRefused($file, $signRequest, RequestedSigningMethod::EXTERNAL_CERTIFICATE);
+	}
+
+	public function testASavedSignerChoiceSurvivesWhenOnlyTheUsualSignatureCanBeUsed(): void {
+		$signRequest = $this->signRequest();
+		$signRequest->setMetadata([
+			RequestedSigningMethod::METADATA_KEY => RequestedSigningMethod::SIGNER_CHOICE->value,
+			'deviceGeolocationRequirement' => 'required',
+		]);
+
+		$this->validator->assertCanRequire($this->file(), $signRequest, RequestedSigningMethod::SIGNER_CHOICE);
+
+		$this->addToAssertionCount(1);
+	}
+
 	public function testASignerWhoMustSignExternallyCannotGetAVisibleSignature(): void {
 		$signRequest = $this->signRequest();
 		$signRequest->setMetadata([RequestedSigningMethod::METADATA_KEY => RequestedSigningMethod::EXTERNAL_CERTIFICATE->value]);

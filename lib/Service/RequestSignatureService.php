@@ -689,8 +689,12 @@ class RequestSignatureService {
 								);
 							}
 
+							$this->requestedSigningMethodValidator->assertCanRequire(
+								$file,
+								$signRequest,
+								$requesterSigningMethod ?? RequestedSigningMethod::forRequest($signRequest),
+							);
 							if ($requesterSigningMethod !== null) {
-								$this->requestedSigningMethodValidator->assertCanRequire($file, $signRequest, $requesterSigningMethod);
 								$metadata = $signRequest->getMetadata() ?? [];
 								$metadata[RequestedSigningMethod::METADATA_KEY] = $requesterSigningMethod->value;
 								$signRequest->setMetadata($metadata);

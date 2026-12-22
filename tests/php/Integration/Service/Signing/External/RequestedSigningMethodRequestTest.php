@@ -13,11 +13,13 @@ use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Enum\SignerGeolocationMode;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\FolderService;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
+use OCA\Libresign\Service\Policy\Provider\SignerGeolocation\SignerGeolocationPolicy;
 use OCA\Libresign\Service\RequestSignatureService;
 use OCA\Libresign\Service\Signing\External\IntegrationAccess;
 use OCA\Libresign\Service\Signing\External\NativeSigningRequirements;
@@ -33,6 +35,7 @@ use OCP\AppFramework\Http;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * @group DB
@@ -60,6 +63,7 @@ final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 		try {
 			Server::get(IUserSession::class)->setUser(Server::get(\OCP\IUserManager::class)->get(self::ADMIN));
 			$this->policies->clearSystem(ExternalSigningPolicy::KEY);
+			$this->policies->clearSystem(SignerGeolocationPolicy::KEY);
 			$this->restoreReplacedConfiguration();
 		} finally {
 			parent::tearDown();
@@ -94,6 +98,28 @@ final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 		self::assertSame(RequestedSigningMethod::SIGNER_CHOICE, RequestedSigningMethod::forRequest($signer));
 	}
 
+	/** @return array<string, array{?RequestedSigningMethod}> */
+	public static function editsOfASignerWhoMustSignExternally(): array {
+		return [
+			'requirement sent again' => [RequestedSigningMethod::EXTERNAL_CERTIFICATE],
+			'requirement left out' => [null],
+		];
+	}
+
+	#[DataProvider('editsOfASignerWhoMustSignExternally')]
+	public function testGeolocationCannotBeRequiredFromASignerWhoMustSignExternally(?RequestedSigningMethod $requirementSentInEdit): void {
+		$this->policies->saveSystem(SignerGeolocationPolicy::KEY, ['mode' => SignerGeolocationMode::OPTIONAL->value]);
+		$file = $this->saveRequest(RequestedSigningMethod::EXTERNAL_CERTIFICATE);
+
+		try {
+			$this->saveRequest($requirementSentInEdit, $file, signerChanges: ['deviceGeolocationRequired' => true]);
+			self::fail('A signer who must sign externally was asked for a geolocation that only the usual signature can collect');
+		} catch (LibresignException $exception) {
+			self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $exception->getCode());
+		}
+		self::assertNotSame('required', $this->onlySignerOf($file)->getMetadata()['deviceGeolocationRequirement'] ?? null);
+	}
+
 	private function useRequestServicesOfThisTest(): void {
 		$experimentalFeatures = new ExperimentalFeaturesService($this->getMockAppConfig());
 		$nativeRequirements = Server::get(NativeSigningRequirements::class);
@@ -114,20 +140,25 @@ final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 		$this->overwriteService(RequestSignatureService::class, $appContainer->resolve(RequestSignatureService::class));
 	}
 
-	private function saveRequest(RequestedSigningMethod $requirement, ?File $existing = null, string $displayName = 'Signer'): File {
+	/** @param array<string, mixed> $signerChanges */
+	private function saveRequest(?RequestedSigningMethod $requirement, ?File $existing = null, string $displayName = 'Signer', array $signerChanges = []): File {
 		$this->requestOwnerId ??= 'requested-method-owner-' . bin2hex(random_bytes(4));
 		$owner = $this->account($this->requestOwnerId);
 		$folders = Server::get(FolderService::class);
 		$previousFolderUser = $folders->getUserId();
 		$folders->setUserId($owner->getUID());
+		$signer = [
+			'displayName' => $displayName,
+			'identifyMethods' => [['method' => 'email', 'value' => self::SIGNER_EMAIL, 'mandatory' => 1]],
+			...$signerChanges,
+		];
+		if ($requirement !== null) {
+			$signer[RequestedSigningMethod::METADATA_KEY] = $requirement->value;
+		}
 		$request = [
 			'name' => 'requested signing method',
 			'status' => FileStatus::ABLE_TO_SIGN->value,
-			'signers' => [[
-				'displayName' => $displayName,
-				'identifyMethods' => [['method' => 'email', 'value' => self::SIGNER_EMAIL, 'mandatory' => 1]],
-				RequestedSigningMethod::METADATA_KEY => $requirement->value,
-			]],
+			'signers' => [$signer],
 			'userManager' => $owner,
 		];
 		if ($existing === null) {
