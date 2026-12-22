@@ -63,12 +63,27 @@ final class CscIntegrationTest extends TestCase {
 		]);
 	}
 
-	public function testRejectsDisabledDnsPinning(): void {
+	/** @return array<string, array{string, bool}> */
+	public static function unprotectedOutgoingRequests(): array {
+		return [
+			'local addresses allowed' => ['allow_local_remote_servers', true],
+			'DNS pinning disabled' => ['dns_pinning', false],
+		];
+	}
+
+	#[DataProvider('unprotectedOutgoingRequests')]
+	public function testRejectsUnprotectedOutgoingRequests(string $setting, bool $value): void {
 		$config = $this->createMock(IConfig::class);
 		$config->method('getSystemValueBool')->willReturnCallback(
-			static fn (string $key, bool $default = false): bool => $key === 'dns_pinning' ? false : $default,
+			static fn (string $key, bool $default = false): bool => $key === $setting ? $value : $default,
 		);
+		$config->method('getSystemValueString')->willReturnCallback(static fn (string $key, string $default = ''): string => match ($key) {
+			'libresign_csc_synthetic_lab_url' => 'https://sign.example.org',
+			'libresign_csc_synthetic_lab_certificate_sha256' => str_repeat('a', 64),
+			default => $default,
+		});
 		$this->expectException(\LogicException::class);
+		$this->expectExceptionMessage('CSC requires Nextcloud local-address blocking and DNS pinning.');
 		CscIntegration::fromConfiguredSyntheticLab($this->createMock(IClientService::class), $config, new NullLogger(), ['baseUrl' => 'https://sign.example.org']);
 	}
 
