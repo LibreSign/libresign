@@ -619,6 +619,15 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->assertSame(\OCA\Libresign\Enum\FileStatus::ABLE_TO_SIGN->value, $envelope->getStatus());
 	}
 
+	public function testDeletingARequestKeepsTheFilesButRemovesEveryRecordLikeDeletingTheFile(): void {
+		$file = new \OCA\Libresign\Db\File();
+		$file->setId(31);
+		$this->fileMapper->method('getById')->with(31)->willReturn($file);
+		$this->fileService->expects($this->once())->method('delete')->with(31, false);
+
+		$this->getService()->deleteRequestSignature(['file' => ['fileId' => 31]]);
+	}
+
 	public function testFailedSignerWriteCanBeRetriedWithoutLosingReadyEvent(): void {
 		$storedStatus = \OCA\Libresign\Enum\FileStatus::DRAFT->value;
 		$this->fileMapper->method('getByUuid')->willReturnCallback(
