@@ -572,7 +572,8 @@ async function checkStatus() {
 	if (!statusRead || unmounted) {
 		return
 	}
-	if (session.value === null && !needsCode.value) {
+	// While the signer is still held, only the status can say what to do next.
+	if (!signingUnconfirmed.value && session.value === null && !needsCode.value) {
 		// The services offered before may have been withdrawn or replaced meanwhile.
 		await listIntegrationsAgain()
 		if (unmounted) {

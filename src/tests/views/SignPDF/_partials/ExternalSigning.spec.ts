@@ -257,6 +257,25 @@ describe('ExternalSigning.vue', () => {
 		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
 	})
 
+	it('keeps Check status while a hold raised during a status check has no session and no service to show', async () => {
+		offering([])
+		await render()
+		let answerStatus: (value: null) => void = () => {}
+		status.mockReturnValueOnce(new Promise(resolve => {
+			answerStatus = resolve
+		}))
+		await wrapper!.setProps({ heldBySubmission: true })
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+
+		await wrapper!.setProps({ heldBySubmission: false })
+		await wrapper!.setProps({ heldBySubmission: true })
+		answerStatus(null)
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+	})
+
 	it('keeps the signer on this path when the session could not be restored and no service is listed', async () => {
 		status.mockRejectedValueOnce(new Error('timeout'))
 		discover.mockRejectedValue(new Error('timeout'))
