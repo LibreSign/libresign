@@ -22,6 +22,7 @@ use OCA\Libresign\Service\Signature\SignerIdentity;
 use OCA\Libresign\Service\Signing\External\AuthorizedRequest;
 use OCA\Libresign\Service\Signing\External\ContextFactory;
 use OCA\Libresign\Service\SubjectAlternativeNameService;
+use OCA\Libresign\Vendor\SignerPHP\PdfCore\SignatureObject;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\CertificationLevel;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureProfile;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateDto;
@@ -74,13 +75,21 @@ final class ContextFactoryTest extends TestCase {
 	public function testTheNameCannotBreakTheSignatureDictionary(): void {
 		$context = $this->contextFor(new SigningCertificateDto($this->certificateOf('ACME ) /Key (\\ Ltd')));
 
-		self::assertSame('ACME \\) /Key \\(\\\\ Ltd', $context->options->metadata?->actor?->name);
+		self::assertSame('ACME \\051 \\057Key \\050\\134 Ltd', $context->options->metadata?->actor?->name);
+	}
+
+	public function testANameThatStartsWithASlashIsWrittenAsText(): void {
+		$context = $this->contextFor(new SigningCertificateDto($this->certificateOf('/Admin')));
+
+		$signature = (string)(new SignatureObject(1))->withName($context->options->metadata?->actor?->name);
+
+		self::assertStringContainsString('/Name(\\057Admin)', $signature);
 	}
 
 	public function testALongNameIsShortenedBeforeItIsEscaped(): void {
 		$context = $this->contextFor(new SigningCertificateDto(self::UNREADABLE_CERTIFICATE), str_repeat('(', 200));
 
-		self::assertSame(str_repeat('\\(', 128), $context->options->metadata?->actor?->name);
+		self::assertSame(str_repeat('\\050', 128), $context->options->metadata?->actor?->name);
 	}
 
 	/** @return array<string, array{?string, ?string, string, ?string}> */

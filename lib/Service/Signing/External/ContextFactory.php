@@ -56,6 +56,10 @@ final class ContextFactory {
 	}
 
 	private static function escapeForPdf(string $text): string {
-		return addcslashes($text, '\\()');
+		return (string)preg_replace_callback(
+			'/[\\\\()\/<>\[\]]/',
+			static fn (array $delimiter): string => sprintf('\\%03o', ord($delimiter[0])),
+			$text,
+		);
 	}
 }
