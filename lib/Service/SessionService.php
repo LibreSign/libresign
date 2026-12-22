@@ -40,7 +40,6 @@ class SessionService {
 		if ($this->isAuthenticated() || $this->session->get('libresign-uuid') === $signRequestUuid) {
 			return;
 		}
-		$this->session->reopen();
 		$this->session->set('libresign-uuid', $signRequestUuid);
 	}
 
