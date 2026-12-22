@@ -508,6 +508,24 @@ describe('Sign.vue external signing path', () => {
 			expect(external().props('heldBySubmission')).toBe(true)
 		})
 
+		it('keeps a signer who confirms with a code by message on the external path when the page moves to another sign request', async () => {
+			await renderSigner({ account: null, loggedUser: null, codeSigner: { ...guest, method: 'smsToken', identifyMethod: 'sms', value: '+5511999999999' } })
+			external().vm.$emit('code-required')
+			await flushPromises()
+			codeDialog()!.vm.$emit('confirmed', '123456')
+			await flushPromises()
+
+			const signStore = useSignStore()
+			const signerOfAnotherRequest = { ...signStore.document!.signers![0], signRequestId: 602, sign_request_uuid: 'another-sign-request-uuid', externalSigning: { offered: false, unresolved: true } }
+			signStore.document = { ...signStore.document!, signers: [signerOfAnotherRequest] }
+			currentRoute.params.uuid = 'another-sign-request-uuid'
+			await flushPromises()
+
+			expect(useSignMethodsStore().settings.emailToken).toBeUndefined()
+			expect(external().props('identity')).toEqual({ uuid: 'another-sign-request-uuid', method: 'smsToken', identifyValue: '+5511999999999', token: '' })
+			expect(external().props('heldBySubmission')).toBe(true)
+		})
+
 		it('gives the code dialog the phone number of a signed in signer', async () => {
 			vi.mocked(axios.get).mockImplementation(async (url: string) => ({
 				data: { ocs: { data: url.endsWith('/account/me') ? { settings: { canRequestSign: false, hasSignatureFile: false, phoneNumber: '+5511999999999' } } : { elements: [] } } },

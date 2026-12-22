@@ -1242,7 +1242,9 @@ watch(signRequestUuid, (newUuid, oldUuid) => {
 		externalCodeDialogOpen.value = false
 		if (externalSigningCode.value !== '') {
 			externalSigningCode.value = ''
-			signMethodsStore.setEmailToken('')
+			if (Object.hasOwn(signMethodsStore.settings, 'emailToken')) {
+				signMethodsStore.setEmailToken('')
+			}
 		}
 		const codeSignerOnNewRequest = externalSigningIdentity.value !== null && externalSigningIdentity.value.method !== 'clickToSign'
 		externalSigningOffered.value = codeSignerOnNewRequest

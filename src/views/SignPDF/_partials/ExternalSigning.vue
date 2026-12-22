@@ -408,8 +408,10 @@ function applySession(result: ExternalSigningSession | null) {
 async function restoreSession() {
 	try {
 		const restored = await statusExternalSigning(props.identity)
-		signingUnconfirmed.value = false
-		mustCheckStatus.value = false
+		if (restored === null) {
+			signingUnconfirmed.value = false
+			mustCheckStatus.value = false
+		}
 		return restored
 	} catch (error) {
 		const statusCode = (error as { response?: { status?: number } } | null)?.response?.status
@@ -437,6 +439,11 @@ async function load() {
 	}, ({ restored, overview }) => {
 		integrations.value = overview.integrations
 		applySession(restored)
+		if (restored !== null) {
+			// Release the hold only once the session that now holds the signer is applied
+			signingUnconfirmed.value = false
+			mustCheckStatus.value = false
+		}
 		if (restored === null && overview.integrations.length === 1) {
 			selectedIntegrationId.value = overview.integrations[0].id
 		}
@@ -571,9 +578,14 @@ async function startAnotherAttempt() {
 
 watch(() => props.active, loadCredentialsWhenShown)
 watch(needsCode, (missing) => {
-	if (!missing && !loaded) {
-		void load()
+	if (missing) {
+		return
 	}
+	if (!loaded || session.value === null) {
+		void load()
+		return
+	}
+	errorMessage.value = ''
 })
 onMounted(() => {
 	if (!needsCode.value) {

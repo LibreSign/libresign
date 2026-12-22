@@ -685,6 +685,26 @@ describe('ExternalSigning.vue', () => {
 			expect(wrapper!.text()).toContain('We could not confirm the result')
 		})
 
+		it('never releases a held signer while the signing services are still loading', async () => {
+			let finishDiscovery: (value: { integrations: typeof laboratory[], credentials: never[] }) => void = () => {}
+			discover.mockReturnValue(new Promise(resolve => {
+				finishDiscovery = resolve
+			}))
+			status.mockResolvedValue(session('uncertain'))
+			await renderForCode({ heldBySubmission: true })
+
+			await wrapper!.setProps({ identity: withCode })
+			await flushPromises()
+
+			expect(wrapper!.emitted('submission-lock')?.some(([locked]) => locked === false)).toBe(false)
+
+			finishDiscovery({ integrations: [laboratory], credentials: [] })
+			await flushPromises()
+
+			expect(wrapper!.emitted('submission-lock')?.some(([locked]) => locked === false)).toBe(false)
+			expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		})
+
 		it('releases the signer when the held signature was resolved meanwhile', async () => {
 			offering([laboratory])
 			await renderForCode({ heldBySubmission: true })
@@ -770,6 +790,22 @@ describe('ExternalSigning.vue', () => {
 			expect(proceed).toHaveBeenCalledTimes(1)
 			expect(buttonNamed(wrapper!, 'Sign this document')!.attributes('disabled')).toBeDefined()
 			expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+		})
+
+		it('clears the refused code message once a new code is confirmed', async () => {
+			offering([laboratory])
+			status.mockResolvedValue(session('ready_to_sign'))
+			proceed.mockRejectedValue(invalidCode())
+			await renderForCode({ identity: withCode })
+
+			await buttonNamed(wrapper!, 'Sign this document')!.trigger('click')
+			await flushPromises()
+			expect(wrapper!.text()).toContain('This code is not valid. Confirm your identity again.')
+			await wrapper!.setProps({ identity: withoutCode })
+			await wrapper!.setProps({ identity: withNewCode })
+			await flushPromises()
+
+			expect(wrapper!.text()).not.toContain('This code is not valid. Confirm your identity again.')
 		})
 
 		it('does not ask for the code while an operation is running', async () => {
