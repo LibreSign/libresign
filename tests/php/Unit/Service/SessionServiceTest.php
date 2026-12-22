@@ -53,6 +53,14 @@ final class SessionServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->assertSame($idOfTheFirstRequest, $service->getSessionId());
 	}
 
+	public function testFollowingASignRequestDoesNotLeaveTheSessionOfTheBrowserLocked(): void {
+		$session = $this->createMock(ISession::class);
+		$session->expects($this->once())->method('set')->with('libresign-uuid', 'sign-request-a');
+		$session->expects($this->never())->method('reopen');
+
+		(new SessionService($session))->followSignRequest('sign-request-a');
+	}
+
 	public function testFollowingASignRequestDoesNotTouchAnAuthenticatedSession(): void {
 		$values = ['user_id' => 'user-a', 'libresign-uuid' => 'sign-request-b'];
 
