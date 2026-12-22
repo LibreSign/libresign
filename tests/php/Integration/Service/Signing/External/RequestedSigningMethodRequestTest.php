@@ -111,6 +111,29 @@ final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 		self::assertCount(1, Server::get(FileElementMapper::class)->getByFileIdAndSignRequestId($file->getId(), $signRequestId));
 	}
 
+	public function testTheRequesterSwapsTheVisibleSignaturesOfTwoSignersWhoMustSignExternally(): void {
+		$secondSigner = ['displayName' => 'Second signer', 'identifyMethods' => [['method' => 'email', 'value' => 'requested-method-second@example.org', 'mandatory' => 1]],
+			RequestedSigningMethod::METADATA_KEY => RequestedSigningMethod::EXTERNAL_CERTIFICATE->value];
+		$file = $this->saveRequest(RequestedSigningMethod::EXTERNAL_CERTIFICATE, otherSigners: [$secondSigner]);
+		[$first, $second] = array_map(static fn (SignRequest $signRequest): int => $signRequest->getId(), Server::get(SignRequestMapper::class)->getByFileId($file->getId()));
+		$element = static fn (int $signRequestId, ?int $elementId = null): array => [
+			'elementId' => $elementId,
+			'fileId' => $file->getId(),
+			'signRequestId' => $signRequestId,
+			'type' => 'signature',
+			'coordinates' => ['page' => 1, 'left' => 10, 'top' => 10, 'width' => 100, 'height' => 50],
+		];
+		$elements = Server::get(FileElementService::class);
+		$ofFirst = $elements->saveVisibleElement($element($first))->getId();
+		$ofSecond = $elements->saveVisibleElement($element($second))->getId();
+
+		$elements->saveVisibleElements([$element($second, $ofFirst), $element($first, $ofSecond)]);
+
+		$saved = Server::get(FileElementMapper::class);
+		self::assertSame([$ofSecond], array_map(static fn (FileElement $field): int => $field->getId(), $saved->getByFileIdAndSignRequestId($file->getId(), $first)));
+		self::assertSame([$ofFirst], array_map(static fn (FileElement $field): int => $field->getId(), $saved->getByFileIdAndSignRequestId($file->getId(), $second)));
+	}
+
 	public function testTheSavedRequirementSurvivesAnEditAfterExternalSigningWasSwitchedOff(): void {
 		$file = $this->saveRequest(RequestedSigningMethod::SIGNER_CHOICE);
 		$this->configureForEveryService('experimental_features', false);
@@ -166,8 +189,11 @@ final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 		$this->overwriteService(RequestSignatureService::class, $appContainer->resolve(RequestSignatureService::class));
 	}
 
-	/** @param array<string, mixed> $signerChanges */
-	private function saveRequest(?RequestedSigningMethod $requirement, ?File $existing = null, string $displayName = 'Signer', array $signerChanges = []): File {
+	/**
+	 * @param array<string, mixed> $signerChanges
+	 * @param list<array<string, mixed>> $otherSigners
+	 */
+	private function saveRequest(?RequestedSigningMethod $requirement, ?File $existing = null, string $displayName = 'Signer', array $signerChanges = [], array $otherSigners = []): File {
 		$this->requestOwnerId ??= 'requested-method-owner-' . bin2hex(random_bytes(4));
 		$owner = $this->account($this->requestOwnerId);
 		$folders = Server::get(FolderService::class);
@@ -184,7 +210,7 @@ final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 		$request = [
 			'name' => 'requested signing method',
 			'status' => FileStatus::ABLE_TO_SIGN->value,
-			'signers' => [$signer],
+			'signers' => [$signer, ...$otherSigners],
 			'userManager' => $owner,
 		];
 		if ($existing === null) {

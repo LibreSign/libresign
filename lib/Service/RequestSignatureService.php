@@ -717,7 +717,7 @@ class RequestSignatureService {
 		if (empty($data['visibleElements'])) {
 			return [];
 		}
-		$persisted = [];
+		$elements = [];
 		foreach ($data['visibleElements'] as $element) {
 			if ($file->isEnvelope() && !empty($element['signRequestId'])) {
 				$envelopeSignRequest = $this->signRequestMapper->getById((int)$element['signRequestId']);
@@ -733,9 +733,9 @@ class RequestSignatureService {
 				}
 			}
 
-			$persisted[] = $this->fileElementService->saveVisibleElement($element);
+			$elements[] = $element;
 		}
-		return $persisted;
+		return $this->fileElementService->saveVisibleElements($elements);
 	}
 
 	public function validateNewRequestToFile(array $data): void {
