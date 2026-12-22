@@ -830,6 +830,25 @@ describe('ExternalSigning.vue', () => {
 			expect(discover.mock.calls.every(([identity]) => (identity as { token: string }).token !== '')).toBe(true)
 		})
 
+		it('does not look for signing services without a code when the code is refused on checking the status', async () => {
+			status.mockRejectedValueOnce(httpError(500)).mockRejectedValue(invalidCode())
+			discover.mockRejectedValueOnce(httpError(500))
+			wrapper = mount(ExternalSigning, {
+				props: {
+					identity: withCode,
+					active: true,
+					'onCode-rejected': () => wrapper!.setProps({ identity: withoutCode }),
+				},
+			})
+			await flushPromises()
+
+			await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+			await flushPromises()
+
+			expect(wrapper!.text()).toContain('This code is not valid. Confirm your identity again.')
+			expect(discover.mock.calls.every(([identity]) => (identity as { token: string }).token !== '')).toBe(true)
+		})
+
 		it('does not ask for the code while an operation is running', async () => {
 			offering([laboratory])
 			let finishPreparation: (value: ReturnType<typeof session>) => void = () => {}
