@@ -8,8 +8,6 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service;
 
-use OCA\Libresign\BackgroundJob\SignFileJob;
-use OCA\Libresign\BackgroundJob\SignSingleFileJob;
 use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest as SignRequestEntity;
@@ -21,8 +19,6 @@ use OCA\Libresign\Service\IdDoc\IdDocApprovalGuard;
 use OCA\Libresign\Service\Signing\External\NativeSigningHold;
 use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCA\Libresign\Service\SignRequest\ProgressService;
-use OCP\BackgroundJob\IJob;
-use OCP\BackgroundJob\IJobList;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Security\ICredentialsManager;
@@ -44,7 +40,7 @@ class SignJobCoordinator {
 		private NativeSigningHold $nativeSigningHold,
 		private SigningWorkflowStatusResolver $statusResolver,
 		private SigningAttemptGuard $attemptGuard,
-		private IJobList $jobList,
+		private QueuedSigningJobs $queuedJobs,
 	) {
 	}
 
@@ -252,15 +248,10 @@ class SignJobCoordinator {
 
 	/** @param list<SignRequestEntity> $signers */
 	private function anotherSignerIsQueued(FileEntity $file, SignRequestEntity $refusedSignRequest, array $signers): bool {
-		foreach ([SignFileJob::class, SignSingleFileJob::class] as $jobClass) {
-			foreach ($this->jobList->getJobsIterator($jobClass, null, 0) as $job) {
-				$argument = $job->getArgument();
-				if (is_array($argument)
-					&& ($argument['fileId'] ?? null) === $file->getId()
-					&& ($argument['signRequestId'] ?? null) !== $refusedSignRequest->getId()
-					&& !$this->jobAlreadyRefused($job, $argument['signRequestId'] ?? null, $signers)) {
-					return true;
-				}
+		foreach ($this->queuedJobs->forFile($file->getId()) as $job) {
+			if ($job['signRequestId'] !== $refusedSignRequest->getId()
+				&& !$this->jobAlreadyRefused($job, $signers)) {
+				return true;
 			}
 		}
 		return false;
@@ -270,16 +261,17 @@ class SignJobCoordinator {
 	 * A job leaves the queue only after its handler returns, so a worker refused at
 	 * the same moment is still listed. Its failed attempt tells it will not sign.
 	 *
+	 * @param array{id: int, signRequestId: int} $job
 	 * @param list<SignRequestEntity> $signers
 	 */
-	private function jobAlreadyRefused(IJob $job, mixed $signRequestId, array $signers): bool {
+	private function jobAlreadyRefused(array $job, array $signers): bool {
 		foreach ($signers as $signer) {
-			if ($signer->getId() !== $signRequestId) {
+			if ($signer->getId() !== $job['signRequestId']) {
 				continue;
 			}
 			$attempt = $signer->getMetadata()[SigningAttemptGuard::METADATA_KEY] ?? [];
 			return ($attempt['phase'] ?? null) === 'failed'
-				&& ($attempt['jobId'] ?? null) === (string)$job->getId();
+				&& ($attempt['jobId'] ?? null) === (string)$job['id'];
 		}
 		return false;
 	}
