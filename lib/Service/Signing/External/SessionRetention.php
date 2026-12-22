@@ -71,6 +71,9 @@ final class SessionRetention {
 				'status' => $session['status'],
 				'revision' => $session['revision'],
 			]);
+			// Close the session first: a publication still running for the deleted request can then
+			// neither record nor keep a signed PDF that the cleanup below would no longer find.
+			$this->sessions->abandonForOperator($session['id'], $session['revision']);
 		}
 		$this->artifacts->discard($session['id']);
 		$this->sessions->purge($session['id']);

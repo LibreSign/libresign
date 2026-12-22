@@ -1225,6 +1225,27 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		$this->sessions->inspectForOperator((string)$session['id']);
 	}
 
+	public function testRetentionClosesTheSessionBeforeRemovingTheSignedPdfOfADeletedRequest(): void {
+		$session = $this->completingSession();
+		$sessionId = (string)$session['id'];
+		$orphan = $this->preparer()->prepare($this->file, $this->request, $this->actor, $sessionId, $this->certificate)->output;
+		Server::get(SignRequestMapper::class)->delete($this->request);
+		$this->expire($sessionId);
+		$statusWhenTheFileWasRemoved = null;
+		Server::get(IEventDispatcher::class)->addListener('\\OCP\\Files::preDelete',
+			function (GenericEvent $event) use (&$statusWhenTheFileWasRemoved, $sessionId, $orphan): void {
+				$node = $event->getSubject();
+				if ($statusWhenTheFileWasRemoved === null && $node instanceof Node && $node->getName() === $orphan->getName()) {
+					$statusWhenTheFileWasRemoved = $this->sessions->inspectForOperator($sessionId)['status'];
+				}
+			});
+
+		$this->retentionJob()->run(null);
+
+		self::assertSame('failed', $statusWhenTheFileWasRemoved);
+		self::assertFalse($this->folder->nodeExists($orphan->getName()));
+	}
+
 	public function testAMissingOwnerCountsAsARemovedSignedPdfAndIsLogged(): void {
 		$session = $this->completingSession();
 		$context = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
