@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service;
 
 use OCA\Libresign\BackgroundJob\SignFileJob;
+use OCA\Libresign\BackgroundJob\SignSingleFileJob;
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest;
@@ -19,6 +20,7 @@ use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\File\SigningWorkflowStatusResolver;
 use OCA\Libresign\Service\FileService;
 use OCA\Libresign\Service\FolderService;
+use OCA\Libresign\Service\IdDoc\IdDocApprovalGuard;
 use OCA\Libresign\Service\SignFileService;
 use OCA\Libresign\Service\Signing\External\NativeSigningHold;
 use OCA\Libresign\Service\SigningAttemptGuard;
@@ -50,6 +52,7 @@ class SignJobCoordinatorTest extends TestCase {
 	private SigningWorkflowStatusResolver&MockObject $statusResolver;
 	private SigningAttemptGuard&MockObject $attemptGuard;
 	private IJobList&MockObject $jobList;
+	private IdDocApprovalGuard&MockObject $idDocApprovalGuard;
 	private SignJobCoordinator $coordinator;
 
 	public function setUp(): void {
@@ -71,6 +74,7 @@ class SignJobCoordinatorTest extends TestCase {
 		);
 		$this->attemptGuard = $this->createMock(SigningAttemptGuard::class);
 		$this->jobList = $this->createMock(IJobList::class);
+		$this->idDocApprovalGuard = $this->createMock(IdDocApprovalGuard::class);
 		$this->coordinator = new SignJobCoordinator(
 			$this->fileMapper,
 			$this->signRequestMapper,
@@ -82,7 +86,7 @@ class SignJobCoordinatorTest extends TestCase {
 			$this->errorReporter,
 			$this->logger,
 			$this->fileService,
-			$this->createMock(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class),
+			$this->idDocApprovalGuard,
 			$this->nativeSigningHold,
 			$this->statusResolver,
 			$this->attemptGuard,
@@ -187,6 +191,65 @@ class SignJobCoordinatorTest extends TestCase {
 		$queuedJobOfAnotherSigner->method('getArgument')->willReturn(['fileId' => 10, 'signRequestId' => 21]);
 		$this->jobList->method('getJobsIterator')->willReturnCallback(
 			static fn (string $jobClass): array => $jobClass === SignFileJob::class ? [$queuedJobOfAnotherSigner] : [],
+		);
+		$this->fileService->expects($this->never())->method('update');
+
+		$this->assertFalse($this->coordinator->runSignFile($this->heldJobArguments()));
+		$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $file->getStatus());
+	}
+
+	public function testAQueuedIdentificationDocumentRefusedForAnExternalSignatureIsReleasedBeforeItsAttemptFails(): void {
+		[$file, $signRequest] = $this->heldSigning(FileStatus::SIGNING_IN_PROGRESS);
+		$this->signRequestMapper->method('getByFileId')->willReturn([$signRequest]);
+		$calls = [];
+		$this->idDocApprovalGuard->expects($this->once())->method('releaseQueuedBeforeSigning')
+			->with($file, $signRequest)
+			->willReturnCallback(function () use (&$calls): void {
+				$calls[] = 'reservation';
+			});
+		$this->attemptGuard->expects($this->once())->method('releaseRefusedAttempt')->with(20)
+			->willReturnCallback(function () use (&$calls): void {
+				$calls[] = 'attempt';
+			});
+
+		$this->assertFalse($this->coordinator->runSignFile($this->heldJobArguments()));
+		$this->assertSame(['reservation', 'attempt'], $calls);
+	}
+
+	public function testARefusalRaisedInsideTheSigningServiceStillReleasesTheIdentificationDocument(): void {
+		[$file, $signRequest] = $this->signingRefusedOnlyByTheSigningService(FileStatus::SIGNING_IN_PROGRESS);
+		$this->signFileService->method('sign')
+			->willThrowException(new ExternalSigningHoldException('held', NativeSigningHold::HELD_BY_EXTERNAL_SIGNING));
+		$this->idDocApprovalGuard->expects($this->once())->method('releaseQueuedBeforeSigning')
+			->with($file, $signRequest);
+
+		$this->assertFalse($this->coordinator->runSignFile($this->heldJobArguments()));
+	}
+
+	public function testARefusedSigningGivesTheStatusBackWhenTheOtherSignerWasRefusedAtTheSameTime(): void {
+		[$file, $held] = $this->heldSigning(FileStatus::SIGNING_IN_PROGRESS);
+		$refused = new SignRequest();
+		$refused->setId(21);
+		$refused->setFileId(10);
+		$refused->setMetadata([SigningAttemptGuard::METADATA_KEY => ['jobId' => '8', 'phase' => 'failed']]);
+		$this->signRequestMapper->method('getByFileId')->willReturn([$held, $refused]);
+		$stillListed = $this->createMock(IJob::class);
+		$stillListed->method('getId')->willReturn(8);
+		$stillListed->method('getArgument')->willReturn(['fileId' => 10, 'signRequestId' => 21]);
+		$this->jobList->method('getJobsIterator')->willReturn([$stillListed]);
+
+		$this->assertFalse($this->coordinator->runSignSingleFile($this->heldJobArguments()));
+		$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $file->getStatus());
+	}
+
+	public function testAQueuedSingleFileJobOfAnotherSignerKeepsTheDocumentInProgress(): void {
+		[$file] = $this->signingRefusedOnlyByTheSigningService(FileStatus::SIGNING_IN_PROGRESS);
+		$this->signFileService->method('sign')
+			->willThrowException(new ExternalSigningHoldException('held', NativeSigningHold::HELD_BY_EXTERNAL_SIGNING));
+		$queued = $this->createMock(IJob::class);
+		$queued->method('getArgument')->willReturn(['fileId' => 10, 'signRequestId' => 21]);
+		$this->jobList->method('getJobsIterator')->willReturnCallback(
+			static fn (string $jobClass): array => $jobClass === SignSingleFileJob::class ? [$queued] : [],
 		);
 		$this->fileService->expects($this->never())->method('update');
 
