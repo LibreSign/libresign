@@ -221,6 +221,7 @@ const signingUnconfirmed = ref(props.heldBySubmission)
 const loadThrottled = ref(false)
 let attemptId = ''
 let holdsRaised = 0
+let holdsRaisedBeforeAction = 0
 let signedAnnounced = false
 let unmounted = false
 let loaded = false
@@ -322,6 +323,7 @@ function formatDate(value: string): string {
 function execute<T>(action: SigningAction, work: () => Promise<T>, onSuccess: (result: T) => void): Promise<void> {
 	return run(action, () => {
 		errorMessage.value = ''
+		holdsRaisedBeforeAction = holdsRaised
 		return work()
 	}, onSuccess, error => handleError(action, error))
 }
@@ -384,8 +386,8 @@ function handleError(action: SigningAction, error: unknown) {
 	}
 	const blockedByTimestamp = timestampBlockMessage(response?.data?.ocs?.data?.error)
 	if ((action === 'prepare' || action === 'sign') && blockedByTimestamp !== '') {
-		mustCheckStatus.value = false
-		signingUnconfirmed.value = false
+		mustCheckStatus.value = holdsRaised !== holdsRaisedBeforeAction
+		signingUnconfirmed.value = holdsRaised !== holdsRaisedBeforeAction
 		errorMessage.value = blockedByTimestamp
 		return
 	}

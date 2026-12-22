@@ -520,6 +520,27 @@ describe('ExternalSigning.vue', () => {
 		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
 	})
 
+	it.each([
+		['Continue to sign', (answer: Promise<never>) => start.mockReturnValueOnce(answer), null],
+		['Sign this document', (answer: Promise<never>) => proceed.mockReturnValueOnce(answer), session('preparing')],
+	])('keeps a hold raised while "%s" is refused for the timestamp', async (button, answerWith, restored) => {
+		offering([laboratory])
+		status.mockResolvedValueOnce(restored)
+		let refuse: (error: unknown) => void = () => {}
+		answerWith(new Promise<never>((_resolve, reject) => {
+			refuse = reject
+		}))
+		await render()
+		await buttonNamed(wrapper!, button)!.trigger('click')
+
+		await wrapper!.setProps({ heldBySubmission: true })
+		refuse(httpError(503, 'external_signing_timestamp_not_ready'))
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+	})
+
 	it('signs the prepared document and announces the published signature', async () => {
 		offering([laboratory])
 		start.mockResolvedValue(session('preparing'))
