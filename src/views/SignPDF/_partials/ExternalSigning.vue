@@ -140,8 +140,7 @@
 				variant="primary"
 				:disabled="busy || signingUnconfirmed"
 				@click="sign">
-				<!-- TRANSLATORS Button that sends the prepared document to the signing service. -->
-				{{ t('libresign', 'Sign this document') }}
+				{{ continueLabel }}
 			</NcButton>
 			<NcButton
 				v-if="session.status === 'expired' || session.status === 'rejected'"
@@ -231,6 +230,7 @@ const needsCode = computed(() => props.identity.method !== 'clickToSign' && prop
 const selectedCredential = computed(() => credentials.value.find(credential => credential.id === selectedCredentialId.value))
 const currentIntegration = computed(() => integrations.value.find(integration => integration.id === (session.value?.integrationId ?? selectedIntegrationId.value)))
 const mayContinue = computed(() => session.value !== null && mayContinueExternalSigning(session.value.status))
+const signatureReceived = computed(() => session.value !== null && ['signature_received', 'completing'].includes(session.value.status))
 const locked = computed(() => signingUnconfirmed.value || (session.value !== null && SUBMITTED_STATES.includes(session.value.status)))
 
 watch(locked, value => emit('submission-lock', value), { immediate: true })
@@ -306,6 +306,12 @@ const stateGuidance = computed(() => {
 	}
 })
 
+const continueLabel = computed(() => signatureReceived.value
+	// TRANSLATORS Button that saves the signed document after the signature was already received; nothing is signed again.
+	? t('libresign', 'Finish signing')
+	// TRANSLATORS Button that sends the prepared document to the signing service.
+	: t('libresign', 'Sign this document'))
+
 function formatDate(value: string): string {
 	const date = new Date(value)
 	return Number.isNaN(date.getTime())
@@ -361,6 +367,14 @@ function handleError(action: SigningAction, error: unknown) {
 		&& response.data?.ocs?.data?.error === 'external_signing_preparation_too_large') {
 		// TRANSLATORS The PDF is larger than what external signing accepts.
 		errorMessage.value = t('libresign', 'This document is too large for this signing service. Ask the sender for a smaller PDF.')
+		return
+	}
+	if (action === 'sign' && session.value !== null && response?.status === 503
+		&& response.data?.ocs?.data?.error === 'external_signing_timestamp_unavailable') {
+		signingUnconfirmed.value = false
+		session.value = { ...session.value, status: 'signature_received' }
+		// TRANSLATORS The signature arrived, but the service that certifies the date and time of the signature (timestamp authority) did not answer, so the document was not saved yet.
+		errorMessage.value = t('libresign', 'Your signature was received, but the date and time service is not responding. Try again in a few minutes. You do not need to sign again.')
 		return
 	}
 	switch (response?.status) {

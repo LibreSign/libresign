@@ -516,6 +516,43 @@ describe('ExternalSigning.vue', () => {
 		expect(wrapper!.emitted('signed')).toEqual([[{ signRequestUuid: 'sign-request-uuid' }]])
 	})
 
+	it('keeps the received signature and finishes later when the timestamp service does not answer', async () => {
+		offering([laboratory])
+		start.mockResolvedValue(session('preparing'))
+		proceed.mockRejectedValueOnce(httpError(503, 'external_signing_timestamp_unavailable'))
+		await render()
+
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		await buttonNamed(wrapper!, 'Sign this document')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.text()).toContain('Your signature was received, but the date and time service is not responding. Try again in a few minutes. You do not need to sign again.')
+		expect(buttonNamed(wrapper!, 'Sign this document')).toBeUndefined()
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+
+		proceed.mockResolvedValue({
+			session: session('completed'),
+			publication: { status: 'completed', sessionId: 'session-1', signedNodeId: 9, signedHash: 'ff'.repeat(32) },
+		})
+		await buttonNamed(wrapper!, 'Finish signing')!.trigger('click')
+		await flushPromises()
+
+		expect(proceed).toHaveBeenLastCalledWith(identity, 'session-1')
+		expect(wrapper!.text()).not.toContain('is not responding')
+		expect(wrapper!.emitted('signed')).toEqual([[{ signRequestUuid: 'sign-request-uuid' }]])
+	})
+
+	it.each(['signature_received', 'completing'])('offers to finish instead of signing again from %s', async (state) => {
+		offering([laboratory])
+		status.mockResolvedValue(session(state))
+
+		await render()
+
+		expect(buttonNamed(wrapper!, 'Finish signing')).toBeDefined()
+		expect(buttonNamed(wrapper!, 'Sign this document')).toBeUndefined()
+	})
+
 	it('never submits again after an uncertain result and keeps the signer on this path', async () => {
 		offering([laboratory])
 		start.mockResolvedValue(session('preparing'))
