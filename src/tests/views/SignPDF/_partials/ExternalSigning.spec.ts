@@ -578,6 +578,45 @@ describe('ExternalSigning.vue', () => {
 		expect(buttonNamed(wrapper!, 'Continue to sign')!.attributes('disabled')).toBeUndefined()
 	})
 
+	it('drops the certificate of the previous service when another one is adopted from a session', async () => {
+		const other = { ...laboratory, id: 'other', name: 'Other service' }
+		discover.mockImplementation(async (_identity, integrationId) => integrationId
+			? { integrations: [], credentials: integrationId === 'other' ? [otherCredential] : [credential] }
+			: { integrations: [laboratory, other], credentials: [] })
+		await render()
+		await wrapper!.find(`input[value="${laboratory.id}"]`).setValue(true)
+		await flushPromises()
+		start.mockRejectedValueOnce(httpError(409))
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		status.mockResolvedValueOnce({ ...session('ready_to_sign', 'session-other-tab'), integrationId: 'other' })
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+		status.mockImplementation(async (_identity, reference) => reference ? session('failed', 'session-other-tab') : null)
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.text()).toContain(otherCredential.subject)
+		expect(wrapper!.text()).not.toContain(credential.subject)
+	})
+
+	it('lists the services again on a status check without session so a withdrawn one is not offered', async () => {
+		offering([laboratory])
+		start.mockRejectedValueOnce(httpError(403))
+		await render()
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		offering([qualified])
+		discover.mockClear()
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(discover).toHaveBeenCalledWith(identity)
+		expect(discover).toHaveBeenLastCalledWith(identity, qualified.id)
+	})
+
 	it('asks the signer to check the status when the request changed', async () => {
 		offering([laboratory])
 		start.mockRejectedValue(httpError(409))

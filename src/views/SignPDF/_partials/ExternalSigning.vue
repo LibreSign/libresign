@@ -197,6 +197,13 @@ const locked = computed(() => signingUnconfirmed.value || (session.value !== nul
 
 watch(locked, value => emit('submission-lock', value), { immediate: true })
 
+// The certificates belong to the signing service they were listed for.
+watch(selectedIntegrationId, () => {
+	credentials.value = []
+	credentialsLoaded.value = false
+	selectedCredentialId.value = ''
+}, { flush: 'sync' })
+
 const busyMessage = computed(() => {
 	switch (busyAction.value) {
 	case 'credentials': return t('libresign', 'Loading your certificates…')
@@ -465,7 +472,8 @@ async function checkStatus() {
 	if (!statusRead || unmounted) {
 		return
 	}
-	if (session.value === null && integrations.value.length === 0) {
+	if (session.value === null) {
+		// The services offered before may have been withdrawn or replaced meanwhile.
 		await listIntegrationsAgain()
 		if (unmounted) {
 			return
