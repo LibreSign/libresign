@@ -50,8 +50,12 @@ final class ContextFactory {
 			return null;
 		}
 		return new SignatureActorDto(
-			name: $name === '' ? null : mb_substr($name, 0, self::MAX_NAME_LENGTH),
-			contactInfo: empty($email) ? null : $email,
+			name: $name === '' ? null : self::escapeForPdf(mb_substr($name, 0, self::MAX_NAME_LENGTH)),
+			contactInfo: empty($email) ? null : self::escapeForPdf($email),
 		);
+	}
+
+	private static function escapeForPdf(string $text): string {
+		return addcslashes($text, '\\()');
 	}
 }

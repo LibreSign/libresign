@@ -71,6 +71,18 @@ final class ContextFactoryTest extends TestCase {
 		self::assertSame(str_repeat('é', 128), $context->options->metadata?->actor?->name);
 	}
 
+	public function testTheNameCannotBreakTheSignatureDictionary(): void {
+		$context = $this->contextFor(new SigningCertificateDto($this->certificateOf('ACME ) /Key (\\ Ltd')));
+
+		self::assertSame('ACME \\) /Key \\(\\\\ Ltd', $context->options->metadata?->actor?->name);
+	}
+
+	public function testALongNameIsShortenedBeforeItIsEscaped(): void {
+		$context = $this->contextFor(new SigningCertificateDto(self::UNREADABLE_CERTIFICATE), str_repeat('(', 200));
+
+		self::assertSame(str_repeat('\\(', 128), $context->options->metadata?->actor?->name);
+	}
+
 	/** @return array<string, array{?string, ?string, string, ?string}> */
 	public static function signerEmails(): array {
 		return [
