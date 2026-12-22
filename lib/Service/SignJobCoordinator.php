@@ -220,7 +220,8 @@ class SignJobCoordinator {
 
 	private function releaseRefusedSigning(FileEntity $file, SignRequestEntity $refusedSignRequest): void {
 		try {
-			$this->attemptGuard->releaseRefusedAttempt($refusedSignRequest->getId());
+			$jobId = $refusedSignRequest->getMetadata()[SigningAttemptGuard::METADATA_KEY]['jobId'] ?? null;
+			$this->attemptGuard->releaseRefusedAttempt($refusedSignRequest->getId(), is_string($jobId) ? $jobId : null);
 			$this->restoreQueuedStatus($file, $refusedSignRequest);
 		} catch (\Exception $e) {
 			$this->logger->warning('Unable to release a signing refused for an external signature', ['exception' => $e]);
