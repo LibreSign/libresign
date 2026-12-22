@@ -18,6 +18,8 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Service\Docum
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Service\OpenSslRfc3161TimestampTokenValidator;
 
 final class DocumentTimestamper {
+	private const HASH_BYTES = 32;
+
 	public function __construct(
 		private TimestampOptionsFactory $timestampOptions,
 		private DocumentTimestampApplierInterface $applier = new DocumentTimestampApplier(),
@@ -35,9 +37,8 @@ final class DocumentTimestamper {
 			if (!str_starts_with($stampedPdf, $signedPdf)) {
 				throw new ExternalSigningException('The timestamp changed the signed document');
 			}
-			$documentTimestamp = substr($stampedPdf, strlen($signedPdf));
-			$this->append($signedPdf, $documentTimestamp);
-			return $documentTimestamp;
+			$this->assertAddsOneTimestamp($signedPdf, $stampedPdf);
+			return hash('sha256', $stampedPdf, true) . substr($stampedPdf, strlen($signedPdf));
 		} catch (SignerException|ExternalSigningException $exception) {
 			throw new ExternalSigningTimestampUnavailableException('The document timestamp could not be obtained', 0, $exception);
 		}
@@ -45,7 +46,14 @@ final class DocumentTimestamper {
 
 	/** @throws ExternalSigningException */
 	public function append(#[\SensitiveParameter] string $signedPdf, #[\SensitiveParameter] string $documentTimestamp): string {
-		$stampedPdf = $signedPdf . $documentTimestamp;
+		$stampedPdf = $signedPdf . substr($documentTimestamp, self::HASH_BYTES);
+		if (!hash_equals(hash('sha256', $stampedPdf, true), substr($documentTimestamp, 0, self::HASH_BYTES))) {
+			throw new ExternalSigningException('The stored timestamp does not belong to the signed document');
+		}
+		return $stampedPdf;
+	}
+
+	private function assertAddsOneTimestamp(string $signedPdf, string $stampedPdf): void {
 		$inventoryReader = new PdfSignatureInventoryReader();
 		$previous = $inventoryReader->readFromString($signedPdf);
 		$current = $inventoryReader->readFromString($stampedPdf);
@@ -57,7 +65,6 @@ final class DocumentTimestamper {
 			throw new ExternalSigningException('Expected exactly one new document timestamp after the existing signatures');
 		}
 		$this->assertCoversTheDocument($added, $stampedPdf);
-		return $stampedPdf;
 	}
 
 	/**

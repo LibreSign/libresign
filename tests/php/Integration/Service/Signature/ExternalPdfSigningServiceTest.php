@@ -714,7 +714,8 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		$prepared = $this->service->prepare($this->buildContext($pdf, $first['certificate'], [$first['ca']]));
 		$signature = $this->externalSign($prepared->upstream->payload->input(), $first['privateKey'], 'rsa');
 		$signed = $this->service->complete($prepared, $signature, $pdf, $first['certificate']);
-		$stamped = $signed . $this->timestamper(new SyntheticTimestampAuthority())->request($signed);
+		$timestamper = $this->timestamper(new SyntheticTimestampAuthority());
+		$stamped = $timestamper->append($signed, (string)$timestamper->request($signed));
 
 		$second = $this->generateIdentity('rsa');
 		$prepared = $this->service->prepare($this->buildContext($stamped, $second['certificate'], [$second['ca']]));

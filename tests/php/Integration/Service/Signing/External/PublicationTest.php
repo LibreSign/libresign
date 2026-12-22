@@ -44,6 +44,7 @@ use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
+use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureInventoryReader;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\PdfContentDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureActorDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureMetadataDto;
@@ -304,14 +305,12 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 
 	public function testARetriedPublicationWritesTheSameTimestampedPdf(): void {
 		$session = $this->completingSession(timestamped: true);
-		$documentTimestamp = (string)$this->sessions->documentTimestamp((string)$session['id'], $this->actor);
 		$first = $this->preparer()->prepare($this->storedFile(), $this->storedRequest(), $this->actor, (string)$session['id'], $this->certificate);
 
 		$published = $this->publication()->publish($this->storedFile(), $this->storedRequest(), $this->actor, (string)$session['id'], $this->certificate);
 
-		self::assertNotSame('', $documentTimestamp);
 		self::assertSame($first->signedHash, $published['signedHash']);
-		self::assertTrue(str_ends_with($first->output->getContent(), $documentTimestamp));
+		self::assertSame(2, (new PdfSignatureInventoryReader())->readFromString($first->output->getContent())->activeSignatureCount);
 	}
 
 	public function testATimestampThatDoesNotBelongToTheSignedPdfClosesThePublication(): void {

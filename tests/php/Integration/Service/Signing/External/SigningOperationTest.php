@@ -140,7 +140,7 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 			self::DOCUMENT_REVISION, $this->pdf, $this->certificate->certificate->certificatePem);
 
 		self::assertSame(1, $this->timestampAuthority->calls);
-		self::assertTrue(str_ends_with($result['pdf'], (string)$this->sessions->documentTimestamp((string)$session['id'], self::ACTOR)));
+		self::assertNotNull($this->sessions->documentTimestamp((string)$session['id'], self::ACTOR));
 		self::assertSame([false, true], $this->documentTimestampsOf($result['pdf']));
 	}
 

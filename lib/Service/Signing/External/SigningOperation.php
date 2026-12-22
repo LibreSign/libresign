@@ -109,7 +109,9 @@ final class SigningOperation {
 		$documentTimestamp = $this->timestamper->request($validatedPdf);
 		$session = $this->sessions->reservePublication($sessionId, $actorId, (int)$metadata['revision'],
 			$documentRevision, $currentPdfBytes, $expectedCertificatePem, $documentTimestamp);
-		return ['session' => $session, 'pdf' => $validatedPdf . $documentTimestamp];
+		return ['session' => $session, 'pdf' => $documentTimestamp === null
+			? $validatedPdf
+			: $this->timestamper->append($validatedPdf, $documentTimestamp)];
 	}
 
 	/** @param array<string, int|string> $session */

@@ -45,7 +45,7 @@ final class DocumentTimestamperTest extends TestCase {
 		self::assertNotNull($documentTimestamp);
 		$stamped = $timestamper->append($this->pdf, $documentTimestamp);
 
-		self::assertTrue($stamped === $this->pdf . $documentTimestamp);
+		self::assertTrue(str_starts_with($stamped, $this->pdf));
 		$signatures = (new PdfSignatureInventoryReader())->readFromString($stamped)->activeSignatures;
 		self::assertCount(1, $signatures);
 		self::assertTrue($signatures[0]->isDocumentTimestamp);
@@ -55,9 +55,9 @@ final class DocumentTimestamperTest extends TestCase {
 	public function testAPdfThatAlreadyHasATimestampCanReceiveAnother(): void {
 		$this->timestampUrl = 'https://tsa.example.org';
 		$timestamper = $this->timestamper($this->authority);
-		$stamped = $this->pdf . $timestamper->request($this->pdf);
+		$stamped = $timestamper->append($this->pdf, (string)$timestamper->request($this->pdf));
 
-		$twiceStamped = $stamped . $timestamper->request($stamped);
+		$twiceStamped = $timestamper->append($stamped, (string)$timestamper->request($stamped));
 
 		self::assertSame(2, (new PdfSignatureInventoryReader())->readFromString($twiceStamped)->activeSignatureCount);
 	}
@@ -104,6 +104,21 @@ final class DocumentTimestamperTest extends TestCase {
 
 		$this->expectException(ExternalSigningTimestampUnavailableException::class);
 		$this->timestamper(applier: $applier)->request($this->pdf);
+	}
+
+	public function testAStoredTimestampIsAppendedWithoutRunningAnyProgram(): void {
+		$this->timestampUrl = 'https://tsa.example.org';
+		$timestamper = $this->timestamper($this->authority);
+		$documentTimestamp = (string)$timestamper->request($this->pdf);
+		$path = (string)getenv('PATH');
+		putenv('PATH=/nonexistent');
+		try {
+			$stamped = $timestamper->append($this->pdf, $documentTimestamp);
+		} finally {
+			putenv('PATH=' . $path);
+		}
+
+		self::assertSame(1, (new PdfSignatureInventoryReader())->readFromString($stamped)->activeSignatureCount);
 	}
 
 	public function testAStoredTimestampIsNotAppendedToAnotherPdf(): void {
