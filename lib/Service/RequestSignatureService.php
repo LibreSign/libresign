@@ -627,6 +627,7 @@ class RequestSignatureService {
 
 			$this->sequentialSigningService->resetOrderCounter();
 			$fileStatus = $data['status'] ?? null;
+			$notifyBySignRequestId = [];
 
 			foreach ($normalizedSigners as $signer) {
 				$participantRole = ParticipantRole::fromNullable($signer['participantRole'] ?? null);
@@ -682,10 +683,39 @@ class RequestSignatureService {
 						deliveryEventId: $deliveryEventId,
 					);
 					$return[] = $lastSignRequest;
+					$notifyBySignRequestId[$lastSignRequest->getId()] = $shouldNotify;
+				}
+			}
+			$this->activateCurrentOrder($file, $fileStatus, $notifyBySignRequestId);
+		}
+		return $return;
+	}
+
+	/**
+	 * Saving signers one at a time can leave the order the workflow has reached
+	 * with nobody able to sign: when it does not start at 1, or when a signer
+	 * joins an order whose earlier orders are already signed.
+	 *
+	 * @param array<int, bool> $notifyBySignRequestId
+	 */
+	private function activateCurrentOrder(FileEntity $file, ?int $fileStatus, array $notifyBySignRequestId): void {
+		if ($fileStatus !== FileStatus::ABLE_TO_SIGN->value && $fileStatus !== FileStatus::PARTIAL_SIGNED->value) {
+			return;
+		}
+		foreach ($this->sequentialSigningService->activateCurrentOrder($file->getId()) as $activated) {
+			if (!($notifyBySignRequestId[$activated->getId()] ?? false)) {
+				continue;
+			}
+			// As when the request is saved, the delivery is queued with the
+			// transaction and sent once it commits.
+			$deliveryEventId = 'sign-request-write:' . bin2hex(random_bytes(16));
+			foreach ($this->identifyMethod->getIdentifyMethodsFromSignRequestId($activated->getId()) as $methods) {
+				foreach ($methods as $identifyMethod) {
+					$identifyMethod->willNotifyUser(true);
+					$identifyMethod->notify($deliveryEventId);
 				}
 			}
 		}
-		return $return;
 	}
 
 	private function saveVisibleElements(array $data, FileEntity $file): array {

@@ -17,6 +17,7 @@ use OCA\Libresign\Db\IdentifyMethod;
 use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\ParticipantRole;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\DocMdpHandler;
@@ -923,6 +924,60 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 		$this->assertCount(2, $actual);
 		$this->assertSame([], $expectedCalls);
+	}
+
+	public static function activationAfterSavingSignersProvider(): array {
+		return [
+			'request sent' => [FileStatus::ABLE_TO_SIGN->value, true],
+			'request partially signed' => [FileStatus::PARTIAL_SIGNED->value, true],
+			'request not sent yet' => [FileStatus::DRAFT->value, false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('activationAfterSavingSignersProvider')]
+	public function testSavingSignersActivatesTheOrderTheWorkflowHasReached(int $fileStatus, bool $activates): void {
+		$file = new \OCA\Libresign\Db\File();
+		$file->setId(77);
+		$data = [
+			'status' => $fileStatus,
+			'signers' => [
+				['displayName' => 'Notified', 'signingOrder' => 2, 'identifyMethods' => [['method' => 'account', 'value' => 'notified']]],
+				['displayName' => 'Silent', 'signingOrder' => 2, 'notify' => 0, 'identifyMethods' => [['method' => 'account', 'value' => 'silent']]],
+			],
+		];
+
+		$this->signerValidator->method('normalizeRequestSigners')
+			->willReturnCallback(static fn (array $signers): array => $signers);
+		$this->signRequestMapper->method('getByFileId')->with(77)->willReturn([]);
+		$this->sequentialSigningService->method('determineSigningOrder')->willReturn(2);
+
+		$saved = [];
+		foreach ([11, 12] as $id) {
+			$signRequest = new SignRequest();
+			$signRequest->setId($id);
+			$saved[] = $signRequest;
+		}
+		$this->signRequestService->method('createOrUpdateSignRequest')
+			->willReturnOnConsecutiveCalls(...$saved);
+
+		$this->sequentialSigningService->expects($activates ? $this->once() : $this->never())
+			->method('activateCurrentOrder')
+			->with(77)
+			->willReturn($saved);
+
+		$identifyMethod = $this->createMock(\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod::class);
+		$this->identifyMethodService->expects($activates ? $this->once() : $this->never())
+			->method('getIdentifyMethodsFromSignRequestId')
+			->with(11)
+			->willReturn(['account' => [$identifyMethod]]);
+		$identifyMethod->expects($activates ? $this->once() : $this->never())
+			->method('willNotifyUser')
+			->with(true);
+		$identifyMethod->expects($activates ? $this->once() : $this->never())
+			->method('notify')
+			->with($this->stringStartsWith('sign-request-write:'));
+
+		self::invokePrivate($this->getService(), 'associateToSigners', [$data, $file]);
 	}
 
 	public function testAssociateToSignersSharesOneEventPerExplicitWriteAcrossIdentifyMethods(): void {
