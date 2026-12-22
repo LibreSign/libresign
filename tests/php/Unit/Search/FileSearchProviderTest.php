@@ -11,6 +11,9 @@ namespace OCA\Libresign\Tests\Unit\Search;
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Search\FileSearchProvider;
+use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
+use OCA\Libresign\Service\Policy\PolicyService;
+use OCA\Libresign\Service\Policy\Provider\SearchProvider\SearchProviderPolicy;
 use OCA\Libresign\Tests\Unit\TestCase;
 use OCP\App\IAppManager;
 use OCP\Files\IMimeTypeDetector;
@@ -22,6 +25,7 @@ use OCP\Search\ISearchQuery;
 use OCP\Search\SearchResultEntry;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use Psr\Log\LoggerInterface;
 
 class FileSearchProviderTest extends TestCase {
 	private const LIMIT = 5;
@@ -29,6 +33,9 @@ class FileSearchProviderTest extends TestCase {
 	private IL10N&MockObject $l10n;
 	private IAppManager&MockObject $appManager;
 	private SignRequestMapper&MockObject $fileMapper;
+	private PolicyService&MockObject $policyService;
+	private LoggerInterface&MockObject $logger;
+	private ResolvedPolicy $policy;
 	private FileSearchProvider $provider;
 
 	protected function setUp(): void {
@@ -42,6 +49,10 @@ class FileSearchProviderTest extends TestCase {
 
 		$this->fileMapper = $this->createMock(SignRequestMapper::class);
 
+		$this->policy = (new ResolvedPolicy())->setEffectiveValue(true);
+		$this->policyService = $this->createMock(PolicyService::class);
+		$this->logger = $this->createMock(LoggerInterface::class);
+
 		$this->provider = new FileSearchProvider(
 			$this->l10n,
 			$this->createMock(IURLGenerator::class),
@@ -49,6 +60,8 @@ class FileSearchProviderTest extends TestCase {
 			$this->appManager,
 			$this->createMock(IMimeTypeDetector::class),
 			$this->fileMapper,
+			$this->policyService,
+			$this->logger,
 		);
 	}
 
@@ -57,6 +70,7 @@ class FileSearchProviderTest extends TestCase {
 	 */
 	#[DataProvider('providerInvalidCursorOrLimit')]
 	public function testSearchReturnsEmptyWithoutQueryingTheDatabase(mixed $cursor, int $limit): void {
+		$this->policyService->method('resolveForUser')->willReturn($this->policy);
 		$this->fileMapper->expects($this->never())->method('getFilesToSearchProvider');
 
 		$data = $this->provider->search(
@@ -88,6 +102,7 @@ class FileSearchProviderTest extends TestCase {
 	 */
 	#[DataProvider('providerValidCursor')]
 	public function testSearchAsksTheMapperForOneExtraRow(mixed $cursor, int $expectedOffset): void {
+		$this->policyService->method('resolveForUser')->willReturn($this->policy);
 		$user = $this->createMock(IUser::class);
 
 		$this->fileMapper->expects($this->once())
@@ -114,6 +129,7 @@ class FileSearchProviderTest extends TestCase {
 	 */
 	#[DataProvider('providerPagination')]
 	public function testSearchPaginationMetadata(int $rowsReturned, int $offset, bool $isPaginated, int $expectedEntries, ?int $expectedCursor): void {
+		$this->policyService->method('resolveForUser')->willReturn($this->policy);
 		$this->fileMapper->method('getFilesToSearchProvider')
 			->willReturn($this->buildFiles($rowsReturned));
 
@@ -142,6 +158,7 @@ class FileSearchProviderTest extends TestCase {
 	 * The extra row fetched only to detect the next page must never be shown.
 	 */
 	public function testSearchDoesNotReturnTheExtraRow(): void {
+		$this->policyService->method('resolveForUser')->willReturn($this->policy);
 		$this->fileMapper->method('getFilesToSearchProvider')
 			->willReturn($this->buildFiles(self::LIMIT + 1));
 
@@ -155,6 +172,74 @@ class FileSearchProviderTest extends TestCase {
 			$data['entries'],
 		);
 		$this->assertSame(['doc-1.pdf', 'doc-2.pdf', 'doc-3.pdf', 'doc-4.pdf', 'doc-5.pdf'], $titles);
+	}
+
+	#[DataProvider('providerOrder')]
+	public function testProviderIsListedWhenThePolicyIsEnabled(string $route, int $expectedOrder): void {
+		$this->policyService->expects($this->once())
+			->method('resolve')
+			->with(SearchProviderPolicy::KEY)
+			->willReturn($this->policy);
+
+		$this->assertSame($expectedOrder, $this->provider->getOrder($route, []));
+	}
+
+	public static function providerOrder(): array {
+		return [
+			'inside LibreSign' => ['libresign.page.index', 0],
+			'elsewhere' => ['files.view.index', 10],
+		];
+	}
+
+	#[DataProvider('providerOrder')]
+	public function testProviderIsHiddenWhenThePolicyIsDisabled(string $route): void {
+		$this->policy->setEffectiveValue(false);
+		$this->policyService->method('resolve')->willReturn($this->policy);
+
+		$this->assertNull($this->provider->getOrder($route, []));
+	}
+
+	/**
+	 * Nextcloud builds the list of every app's providers from getOrder(), so it
+	 * must never throw.
+	 */
+	public function testProviderIsHiddenWhenThePolicyCannotBeResolved(): void {
+		$this->policyService->method('resolve')->willThrowException(new \RuntimeException('Database is gone'));
+		$this->logger->expects($this->once())->method('error');
+
+		$this->assertNull($this->provider->getOrder('files.view.index', []));
+	}
+
+	/**
+	 * Hiding the provider does not stop a direct request, so search() checks the
+	 * policy of the account it receives before touching the database.
+	 */
+	public function testSearchDoesNotQueryDocumentsWhenThePolicyIsDisabled(): void {
+		$user = $this->createMock(IUser::class);
+		$this->policy->setEffectiveValue(false);
+		$this->policyService->expects($this->once())
+			->method('resolveForUser')
+			->with(SearchProviderPolicy::KEY, $user)
+			->willReturn($this->policy);
+		$this->fileMapper->expects($this->never())->method('getFilesToSearchProvider');
+
+		$data = $this->provider->search($user, $this->buildQuery(0, self::LIMIT))->jsonSerialize();
+
+		$this->assertFalse($data['isPaginated']);
+		$this->assertSame([], $data['entries']);
+	}
+
+	public function testSearchDoesNotQueryDocumentsWhenThePolicyCannotBeResolved(): void {
+		$this->policyService->method('resolveForUser')->willThrowException(new \RuntimeException('Database is gone'));
+		$this->logger->expects($this->once())->method('error');
+		$this->fileMapper->expects($this->never())->method('getFilesToSearchProvider');
+
+		$data = $this->provider->search(
+			$this->createMock(IUser::class),
+			$this->buildQuery(0, self::LIMIT),
+		)->jsonSerialize();
+
+		$this->assertSame([], $data['entries']);
 	}
 
 	private function buildQuery(mixed $cursor, int $limit): ISearchQuery&MockObject {
