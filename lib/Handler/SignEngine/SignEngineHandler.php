@@ -17,7 +17,7 @@ use OCA\Libresign\Exception\PasswordToSignNotDefinedException;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
 use OCA\Libresign\Service\FolderService;
-use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureInventoryReader;
+use OCA\Libresign\Service\Signature\ExistingSignatures;
 use OCP\Files\File;
 use OCP\Files\InvalidPathException;
 use OCP\Files\NotFoundException;
@@ -142,11 +142,7 @@ abstract class SignEngineHandler implements IPkcs12SignEngineHandler {
 	 * signature marker counts.
 	 */
 	protected function hasExistingSignatures(string $pdfContent): bool {
-		$inventory = (new PdfSignatureInventoryReader())->readFromString($pdfContent);
-		if ($inventory->isConclusive) {
-			return $inventory->activeSignatureCount > 0;
-		}
-		return (bool)preg_match('/\/ByteRange\s*\[|\/Type\s*\/Sig\b|\/DocMDP\b|\/Perms\b/', $pdfContent);
+		return ExistingSignatures::areIn($pdfContent);
 	}
 
 	public function setLeafExpiryOverrideInDays(?int $days): self {

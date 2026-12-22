@@ -16,6 +16,7 @@ use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
 use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Handler\SignEngine\PhpNativeHandler;
+use OCA\Libresign\Service\DocMdp\CertificationLevelResolver;
 use OCA\Libresign\Service\DocMdp\ConfigService;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
 use OCA\Libresign\Tests\Integration\TestCase;
@@ -289,7 +290,7 @@ final class DocMdpHandlerValidationDataTest extends TestCase {
 
 		$handler = new PhpNativeHandler(
 			$this->getMockAppConfigWithReset(),
-			$docMdpConfig,
+			new CertificationLevelResolver($docMdpConfig),
 			\OCP\Server::get(\OCA\Libresign\Service\SignatureTextService::class),
 			\OCP\Server::get(\OCA\Libresign\Service\SignatureStampPreview\SignatureStampAppearanceBuilder::class),
 			\OCP\Server::get(\OCA\Libresign\Service\SignatureBackgroundService::class),

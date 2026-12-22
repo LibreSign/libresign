@@ -10,7 +10,7 @@ namespace OCA\Libresign\Handler\SignEngine;
 
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
-use OCA\Libresign\Service\DocMdp\ConfigService as DocMdpConfigService;
+use OCA\Libresign\Service\DocMdp\CertificationLevelResolver;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\Tsa\TsaPolicy;
 use OCA\Libresign\Service\Policy\Provider\Tsa\TsaPolicyValue;
@@ -37,7 +37,7 @@ use OCP\IAppConfig;
 class PhpNativeHandler extends Pkcs12Handler {
 	public function __construct(
 		private IAppConfig $appConfig,
-		private DocMdpConfigService $docMdpConfigService,
+		private CertificationLevelResolver $certificationLevels,
 		private SignatureTextService $signatureTextService,
 		private SignatureStampAppearanceBuilder $signatureStampAppearanceBuilder,
 		private SignatureBackgroundService $signatureBackgroundService,
@@ -249,20 +249,7 @@ class PhpNativeHandler extends Pkcs12Handler {
 	}
 
 	private function resolveCertificationLevel(string $pdfContent): ?CertificationLevel {
-		$level = $this->getDocMdpLevel();
-		if ($level === null && $this->docMdpConfigService->isEnabled()) {
-			$level = $this->docMdpConfigService->getLevel();
-		}
-		if ($level === null || !$level->isCertifying()) {
-			return null;
-		}
-
-		if ($this->hasExistingSignatures($pdfContent)) {
-			return null;
-		}
-
-		// DocMDP values mirror CertificationLevel: 1=NoChanges, 2=FormFilling, 3=FormFillAndAnnotations
-		return CertificationLevel::fromInt($level->value);
+		return $this->certificationLevels->resolve($this->getDocMdpLevel(), $pdfContent);
 	}
 
 	private function buildXObject(int $width, int $height, string $renderMode): SignatureAppearanceXObjectDto {

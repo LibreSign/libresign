@@ -13,6 +13,7 @@ use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\SignEngine\PhpNativeHandler;
+use OCA\Libresign\Service\DocMdp\CertificationLevelResolver;
 use OCA\Libresign\Service\DocMdp\ConfigService as DocMdpConfigService;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
@@ -476,7 +477,7 @@ final class PhpNativeHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$handler = new PhpNativeHandler(
 			$this->appConfig,
-			$this->docMdpConfigService,
+			new CertificationLevelResolver($this->docMdpConfigService),
 			$signatureTextService,
 			$appearanceBuilder,
 			$this->signatureBackgroundService,
@@ -517,7 +518,7 @@ final class PhpNativeHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		return new PhpNativeHandler(
 			$this->appConfig,
-			$this->docMdpConfigService,
+			new CertificationLevelResolver($this->docMdpConfigService),
 			$this->signatureTextService,
 			$this->signatureStampAppearanceBuilder,
 			$this->signatureBackgroundService,
