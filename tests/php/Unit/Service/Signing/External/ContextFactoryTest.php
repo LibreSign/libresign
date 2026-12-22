@@ -23,6 +23,12 @@ final class ContextFactoryTest extends TestCase {
 		self::assertFalse($context->options->useDefaultAppearance);
 	}
 
+	public function testTheChainOfTheRemoteCertificateIsKept(): void {
+		$context = ContextFactory::create('%PDF-1.4', 'Signer', 'synthetic-certificate', ['intermediate-one', 'intermediate-two']);
+
+		self::assertSame(['intermediate-one', 'intermediate-two'], $context->certificate->chainPem);
+	}
+
 	public function testABlankSignerNameLeavesTheSignerOutOfTheMetadataLikeTheNativeFlow(): void {
 		$context = ContextFactory::create('%PDF-1.4', '  ', 'synthetic-certificate');
 
