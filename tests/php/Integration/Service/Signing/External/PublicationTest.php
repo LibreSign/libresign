@@ -1096,6 +1096,20 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		self::assertFalse($this->folder->nodeExists($orphan->getName()));
 	}
 
+	public function testTheOperatorRemovesTheOrphanWhenOnlyTheFileRowIsGone(): void {
+		$session = $this->completingSession();
+		$orphan = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate)->output;
+		Server::get(FileMapper::class)->delete($this->file);
+		$this->expire((string)$session['id']);
+		$revision = $this->sessions->inspectForOperator((string)$session['id'])['revision'];
+		$command = new CommandTester(new ReconcileExternal($this->sessions, $this->cleanup()));
+
+		self::assertSame(0, $command->execute(['session' => (string)$session['id'], '--abandon' => (string)$revision]));
+
+		self::assertTrue($this->sessions->inspectForOperator((string)$session['id'])['artifactRemoved']);
+		self::assertFalse($this->folder->nodeExists($orphan->getName()));
+	}
+
 	public function testTheOperatorCanRetryTheRemovalOfAFailedPublication(): void {
 		$session = $this->completingSession();
 		$context = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
