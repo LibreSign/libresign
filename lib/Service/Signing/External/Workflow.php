@@ -98,7 +98,8 @@ final class Workflow {
 		$this->connection->record($actor->signRequest);
 		$context = $this->contexts->create($source->pdf, $actor, $certificate->certificate, $visibleElement);
 		return $this->operation->prepare($certificate, $integration, $context, $actor->actorId,
-			$actor->signRequest->getId(), $attemptId, $source->revision, new \DateTimeImmutable(self::SESSION_LIFETIME));
+			$actor->signRequest->getId(), $attemptId, $source->revision, new \DateTimeImmutable(self::SESSION_LIFETIME),
+			$this->visibleSignature->describe($visibleElement, $elements));
 	}
 
 	/** @return array{session: array<string, int|string>, publication: array{status: string, sessionId: string, signedNodeId: int, signedHash: string}|null} */
@@ -120,11 +121,13 @@ final class Workflow {
 			return ['session' => $session, 'publication' => null];
 		}
 		$source = $this->documents->get($actor->file);
-		if ($unsubmitted && ($session['documentRevision'] !== $source->revision
+		$visibleSignatureChanged = $unsubmitted && !$this->visibleSignature->isCurrent($actor,
+			$this->sessions->preparedVisibleSignature($sessionId, $signRequestId, $actor->actorId));
+		if ($unsubmitted && ($visibleSignatureChanged || $session['documentRevision'] !== $source->revision
 			|| !hash_equals((string)$session['documentSha256'], hash('sha256', $source->pdf)))) {
 			$this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 			return [
-				'session' => $this->sessions->discardOutdatedPreparation($sessionId, $signRequestId, $actor->actorId, $source->revision, $source->pdf),
+				'session' => $this->sessions->discardOutdatedPreparation($sessionId, $signRequestId, $actor->actorId, $source->revision, $source->pdf, $visibleSignatureChanged),
 				'publication' => null,
 			];
 		}

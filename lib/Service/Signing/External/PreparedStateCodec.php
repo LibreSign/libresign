@@ -24,7 +24,7 @@ final class PreparedStateCodec {
 	private const MAX_CERTIFICATE_BYTES = 16384;
 	private const KEYS = [
 		'version', 'inputBase64', 'inputType', 'digestAlgorithm', 'signatureAlgorithm',
-		'signatureEncoding', 'state', 'preparationInputSha256', 'certificatePem',
+		'signatureEncoding', 'state', 'preparationInputSha256', 'certificatePem', 'visibleSignature',
 	];
 
 	public static function assertSourceSize(int $bytes): void {
@@ -33,7 +33,7 @@ final class PreparedStateCodec {
 		}
 	}
 
-	public static function encode(PreparedExternalOperation $prepared, string $certificatePem): string {
+	public static function encode(PreparedExternalOperation $prepared, string $certificatePem, string $visibleSignature = ''): string {
 		if (!self::isValidCertificateField($certificatePem)) {
 			throw new \InvalidArgumentException('Invalid pinned signing certificate');
 		}
@@ -53,6 +53,7 @@ final class PreparedStateCodec {
 			'state' => $prepared->upstream->state,
 			'preparationInputSha256' => $prepared->preparationInputSha256,
 			'certificatePem' => $certificatePem,
+			'visibleSignature' => $visibleSignature,
 		], JSON_THROW_ON_ERROR);
 		if (strlen($json) > self::MAX_JSON_BYTES) {
 			throw new ExternalSigningPreparationTooLargeException('Prepared signing state exceeds safe storage limit');
@@ -92,6 +93,14 @@ final class PreparedStateCodec {
 		}
 	}
 
+	public static function visibleSignature(#[\SensitiveParameter] string $json): string {
+		try {
+			return self::parse($json)['visibleSignature'];
+		} catch (\Throwable) {
+			throw new \UnexpectedValueException('Prepared signing session cannot be restored');
+		}
+	}
+
 	private static function isValidCertificateField(string $certificatePem): bool {
 		return $certificatePem !== '' && strlen($certificatePem) <= self::MAX_CERTIFICATE_BYTES;
 	}
@@ -102,6 +111,9 @@ final class PreparedStateCodec {
 			throw new \UnexpectedValueException('Oversized prepared state');
 		}
 		$data = json_decode($json, true, 16, JSON_THROW_ON_ERROR);
+		if (is_array($data)) {
+			$data += ['visibleSignature' => ''];
+		}
 		if (!is_array($data) || array_keys($data) !== self::KEYS || $data['version'] !== self::FORMAT) {
 			throw new \UnexpectedValueException('Unsupported prepared state schema');
 		}

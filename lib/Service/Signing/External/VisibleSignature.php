@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Signing\External;
 
 use OCA\Libresign\DataObjects\VisibleElementAssoc;
+use OCA\Libresign\Db\FileElement;
 use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Exception\ExternalSigningVisibleSignatureMissingException;
 use OCA\Libresign\Exception\ExternalSigningVisibleSignatureOutdatedException;
@@ -33,7 +34,7 @@ final class VisibleSignature {
 
 	/** @param array<array-key, mixed> $elements */
 	public function select(AuthorizedRequest $signer, array $elements): ?VisibleElementAssoc {
-		$field = $this->fileElements->getByFileIdAndSignRequestId($signer->file->getId(), $signer->signRequest->getId())[0] ?? null;
+		$field = $this->fieldOf($signer);
 		if ($field === null && $elements === []) {
 			return null;
 		}
@@ -63,8 +64,51 @@ final class VisibleSignature {
 		}
 		try {
 			return new VisibleElementAssoc($field, $this->signatureImage->temporaryPathOf($element['profileNodeId']));
-		} catch (LibresignException $exception) {
+		} catch (LibresignException|DoesNotExistException $exception) {
 			throw new ExternalSigningVisibleSignatureMissingException('The visible signature could not be read', 0, $exception);
 		}
+	}
+
+	/** @param array<array-key, mixed> $elements */
+	public function describe(?VisibleElementAssoc $selected, array $elements): string {
+		if ($selected === null) {
+			return '';
+		}
+		$drawing = $selected->getTempFile();
+		return json_encode([
+			'field' => $this->placementOf($selected->getFileElement()),
+			'drawingNodeId' => $drawing === '' ? 0 : (int)($elements[0]['profileNodeId'] ?? 0),
+			'drawingSha256' => $drawing === '' ? '' : (string)hash_file('sha256', $drawing),
+		], JSON_THROW_ON_ERROR);
+	}
+
+	public function isCurrent(AuthorizedRequest $signer, string $description): bool {
+		$field = $this->fieldOf($signer);
+		if ($field === null || $description === '') {
+			return $field === null && $description === '';
+		}
+		/** @var array{field: list<int>, drawingNodeId: int, drawingSha256: string} $prepared */
+		$prepared = json_decode($description, true, 4, JSON_THROW_ON_ERROR);
+		if ($prepared['field'] !== $this->placementOf($field)) {
+			return false;
+		}
+		if ($prepared['drawingNodeId'] === 0) {
+			return true;
+		}
+		$this->session->followSignRequest($signer->signRequest->getUuid());
+		try {
+			return hash_equals($prepared['drawingSha256'], (string)hash_file('sha256', $this->signatureImage->temporaryPathOf($prepared['drawingNodeId'])));
+		} catch (LibresignException|DoesNotExistException) {
+			return false;
+		}
+	}
+
+	private function fieldOf(AuthorizedRequest $signer): ?FileElement {
+		return $this->fileElements->getByFileIdAndSignRequestId($signer->file->getId(), $signer->signRequest->getId())[0] ?? null;
+	}
+
+	/** @return list<int> */
+	private function placementOf(FileElement $field): array {
+		return [$field->getId(), (int)$field->getPage(), (int)$field->getLlx(), (int)$field->getLly(), (int)$field->getUrx(), (int)$field->getUry()];
 	}
 }

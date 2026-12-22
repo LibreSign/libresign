@@ -5,7 +5,7 @@
 <template>
 	<div class="document-sign">
 		<div class="sign-elements">
-			<Signatures v-if="hasSignatures" :locked="externalDrawingLocked" />
+			<Signatures v-if="hasSignatures" :locked="externalSigningActive && externalDrawingLocked" />
 		</div>
 		<div v-if="!loading" class="button-wrapper">
 			<!-- TRANSLATORS Heading for a reviewer signing a submitted document to record organizational approval. -->

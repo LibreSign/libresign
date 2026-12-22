@@ -35,6 +35,7 @@ final class PreparedStateCodecTest extends TestCase {
 			'state' => 'opaque-server-side-preparation',
 			'preparationInputSha256' => hash('sha256', 'synthetic-pdf'),
 			'certificatePem' => self::CERTIFICATE,
+			'visibleSignature' => '',
 		];
 	}
 
@@ -96,6 +97,16 @@ final class PreparedStateCodecTest extends TestCase {
 		$this->expectException(\UnexpectedValueException::class);
 		$this->expectExceptionMessage('Prepared signing session cannot be restored');
 		PreparedStateCodec::decode($json);
+	}
+
+	public function testTheVisibleSignatureUsedInThePreparationIsKept(): void {
+		$json = PreparedStateCodec::encode(self::prepared(), self::CERTIFICATE, 'synthetic-visible-signature');
+
+		self::assertSame('synthetic-visible-signature', PreparedStateCodec::visibleSignature($json));
+	}
+
+	public function testAPreparationStoredWithoutThatInformationHadNoVisibleSignature(): void {
+		self::assertSame('', PreparedStateCodec::visibleSignature(json_encode(array_diff_key(self::validData(), ['visibleSignature' => true]), JSON_THROW_ON_ERROR)));
 	}
 
 	public function testPinnedCertificateIsRejectedFromUntrustedState(): void {

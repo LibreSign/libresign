@@ -414,7 +414,7 @@ describe('Sign.vue external signing path', () => {
 			expect(external().props('elements')).toEqual([{ documentElementId: 31, profileNodeId: 42 }])
 		})
 
-		it('locks the drawing once the external signature is prepared', async () => {
+		it('locks the drawing of a prepared external signature only on the external path', async () => {
 			await chooseExternal({ drawing: true })
 			const signatures = () => wrapper!.findComponent(Signatures)
 			expect(signatures().props('locked')).toBe(false)
@@ -423,6 +423,10 @@ describe('Sign.vue external signing path', () => {
 			await flushPromises()
 
 			expect(signatures().props('locked')).toBe(true)
+
+			await wrapper!.find('input[value="libresign"]').setValue(true)
+
+			expect(signatures().props('locked')).toBe(false)
 		})
 
 		it('offers to save the drawing for future documents only when signing with LibreSign', async () => {

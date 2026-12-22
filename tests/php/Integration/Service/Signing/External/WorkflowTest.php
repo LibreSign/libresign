@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
+use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\DocMdpLevel;
@@ -201,6 +202,41 @@ final class WorkflowTest extends AppDataTestCase {
 		} catch (ExternalSigningAccessDeniedException) {
 			self::assertSame(0, $this->providers->signer->calls);
 		}
+	}
+
+	/** @return array<string, array{bool, string}> */
+	public static function changesAfterThePreparation(): array {
+		return [
+			'a field placed for a signer who had none' => [false, 'place'],
+			'the field moved' => [true, 'move'],
+			'the field removed' => [true, 'remove'],
+			'the drawing removed' => [true, 'remove drawing'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('changesAfterThePreparation')]
+	public function testAPreparationWithAnOutdatedVisibleSignatureIsDiscardedBeforeSigning(bool $startsWithField, string $change): void {
+		$fields = Server::get(FileElementMapper::class);
+		$field = $startsWithField ? $this->visibleField() : null;
+		$elements = $field === null ? [] : [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]];
+		$session = $this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'outdated-visible-signature', $elements);
+		if ($field === null) {
+			$this->visibleField();
+		} elseif ($change === 'move') {
+			$field->setLlx(110);
+			$fields->update($field);
+		} elseif ($change === 'remove') {
+			$fields->delete($field);
+		} else {
+			$this->deleteDrawnSignatures();
+		}
+
+		$continued = $this->workflow()->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::EXPIRED->value, $continued['session']['status']);
+		self::assertNull($continued['publication']);
+		self::assertSame(0, $this->providers->signer->calls);
 	}
 
 	/** @return array<string, array{bool, string, array<string, string>}> */

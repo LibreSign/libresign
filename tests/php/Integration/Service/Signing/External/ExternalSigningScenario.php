@@ -121,10 +121,7 @@ trait ExternalSigningScenario {
 			foreach ($this->visibleFields as $field) {
 				Server::get(FileElementMapper::class)->delete($field);
 			}
-			$signerElements = Server::get(SignerElementsService::class);
-			foreach ($this->drawnSignatures as $nodeId) {
-				$signerElements->deleteSignatureElement(null, $signerElements->getSessionStorageId(), $nodeId);
-			}
+			$this->deleteDrawnSignatures();
 			Server::get(IUserSession::class)->setUser(Server::get(IUserManager::class)->get(self::ADMIN));
 			$this->policies->clearSystem(ExternalSigningPolicy::KEY);
 			foreach ($this->createdIntegrations as $publicId) {
@@ -193,6 +190,14 @@ trait ExternalSigningScenario {
 		$drawings = $signerElements->getElementsFromSession();
 		self::assertNotSame([], $drawings);
 		return $this->drawnSignatures[] = end($drawings)->getId();
+	}
+
+	private function deleteDrawnSignatures(): void {
+		$signerElements = Server::get(SignerElementsService::class);
+		foreach ($this->drawnSignatures as $nodeId) {
+			$signerElements->deleteSignatureElement(null, $signerElements->getSessionStorageId(), $nodeId);
+		}
+		$this->drawnSignatures = [];
 	}
 
 	private function enabledIntegration(string $name): ExternalIntegrationRecord {
