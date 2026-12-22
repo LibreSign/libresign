@@ -18,6 +18,7 @@ use OCA\Libresign\Tests\Integration\TestCase;
 use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureInventoryReader;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\TimestampOptionsDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Contract\DocumentTimestampApplierInterface;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Contract\ProcessRunnerInterface;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Service\DocumentTimestampApplier;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -112,6 +113,28 @@ final class DocumentTimestamperTest extends TestCase {
 
 		$this->expectException(ExternalSigningTimestampUnsupportedException::class);
 		$this->timestamper($this->authority)->request($this->pdfWith($catalog, $page, $object));
+	}
+
+	public function testAServerWithoutTheOpensslProgramIsNotReady(): void {
+		$this->timestampUrl = 'https://tsa.example.org';
+		$timestamper = $this->timestamper($this->authority);
+		$path = (string)getenv('PATH');
+		putenv('PATH=/nonexistent');
+		try {
+			$this->expectException(ExternalSigningTimestampNotReadyException::class);
+			$timestamper->assertReadyFor($this->pdf);
+		} finally {
+			putenv('PATH=' . $path);
+		}
+	}
+
+	public function testAServerThatCannotRunProgramsIsNotReady(): void {
+		$this->timestampUrl = 'https://tsa.example.org';
+		$processRunner = $this->createMock(ProcessRunnerInterface::class);
+		$processRunner->method('run')->willThrowException(new \Error('Call to undefined function exec()'));
+
+		$this->expectException(ExternalSigningTimestampNotReadyException::class);
+		$this->timestamper($this->authority, processRunner: $processRunner)->assertReadyFor($this->pdf);
 	}
 
 	private function pdfWith(string $catalog, string $page, string $object): string {

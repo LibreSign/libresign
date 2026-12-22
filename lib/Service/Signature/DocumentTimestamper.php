@@ -21,8 +21,10 @@ use OCA\Libresign\Vendor\SignerPHP\PdfCore\Service\DocumentTimestampObjectAssemb
 use OCA\Libresign\Vendor\SignerPHP\PdfCore\Service\PdfDocumentPreparer;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\SignerException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Contract\DocumentTimestampApplierInterface;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Contract\ProcessRunnerInterface;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Service\DocumentTimestampApplier;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Service\OpenSslRfc3161TimestampTokenValidator;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Service\ShellProcessRunner;
 
 final class DocumentTimestamper {
 	private const HASH_BYTES = 32;
@@ -31,6 +33,7 @@ final class DocumentTimestamper {
 		private TimestampOptionsFactory $timestampOptions,
 		private TsaValidationService $configuration,
 		private DocumentTimestampApplierInterface $applier = new DocumentTimestampApplier(),
+		private ProcessRunnerInterface $processRunner = new ShellProcessRunner(),
 	) {
 	}
 
@@ -47,7 +50,18 @@ final class DocumentTimestamper {
 		} catch (LibresignException $exception) {
 			throw new ExternalSigningTimestampNotReadyException('The timestamp service is not ready', 0, $exception);
 		}
+		if (!$this->canRunOpenssl()) {
+			throw new ExternalSigningTimestampNotReadyException('The server cannot run the openssl program');
+		}
 		$this->assertCanBeTimestamped($pdf);
+	}
+
+	private function canRunOpenssl(): bool {
+		try {
+			return $this->processRunner->run('openssl version')->succeeded();
+		} catch (\Error) {
+			return false;
+		}
 	}
 
 	/** @throws ExternalSigningTimestampUnsupportedException */
