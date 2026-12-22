@@ -519,6 +519,18 @@ describe('ExternalSigning.vue', () => {
 		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
 	})
 
+	it('does not keep a status action when nothing is offered for another attempt', async () => {
+		status.mockResolvedValue(session('expired'))
+		offering([])
+		await render()
+
+		await buttonNamed(wrapper!, 'Start another attempt')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('offered')?.at(-1)).toEqual([false])
+		expect(buttonNamed(wrapper!, 'Check status')).toBeUndefined()
+	})
+
 	it('reads the current session when an unresolved session was failed and released meanwhile', async () => {
 		offering([laboratory])
 		status.mockResolvedValue(session('uncertain'))

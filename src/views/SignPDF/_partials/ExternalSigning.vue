@@ -498,8 +498,9 @@ async function startAnotherAttempt() {
 	if (selectedIntegrationId.value) {
 		return loadCredentials()
 	}
-	// Nothing to retry with (listing failed or empty): keep a way to read the state again.
-	mustCheckStatus.value = integrations.value.length === 0
+	// Keep a way to read the state again only when the listing failed; an empty listing that
+	// succeeded means nothing is offered, and the parent hides the panel.
+	mustCheckStatus.value = integrations.value.length === 0 && errorMessage.value !== ''
 }
 
 watch(() => props.active, loadCredentialsWhenShown)
