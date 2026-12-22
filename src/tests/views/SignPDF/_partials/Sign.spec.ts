@@ -11,6 +11,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../../../constants.js'
 import { useSignMethodsStore } from '../../../../store/signMethods.js'
 import { useSignStore } from '../../../../store/sign.js'
+import { useSignatureElementsStore } from '../../../../store/signatureElements.js'
+import Signatures from '../../../../views/Account/partials/Signatures.vue'
 import Sign from '../../../../views/SignPDF/_partials/Sign.vue'
 import ExternalSigning from '../../../../views/SignPDF/_partials/ExternalSigning.vue'
 import ModalVerificationCode from '../../../../views/SignPDF/_partials/ModalVerificationCode.vue'
@@ -219,7 +221,7 @@ describe('Sign.vue external signing path', () => {
 		externalSigning?: { offered: boolean, unresolved: boolean }
 	}
 
-	async function renderSigner({ experimental = true, method = 'clickToSign', account = 'signer', loggedUser = account, codeSigner, requirement, externalSigning }: { experimental?: boolean, method?: string, account?: string | null, loggedUser?: string | null, codeSigner?: CodeSigner, requirement?: RequestedSigningMethod, externalSigning?: { offered: boolean, unresolved: boolean } } = {}) {
+	async function renderSigner({ experimental = true, method = 'clickToSign', account = 'signer', loggedUser = account, codeSigner, requirement, externalSigning, visibleField = false, drawing = false }: { visibleField?: boolean, drawing?: boolean, experimental?: boolean, method?: string, account?: string | null, loggedUser?: string | null, codeSigner?: CodeSigner, requirement?: RequestedSigningMethod, externalSigning?: { offered: boolean, unresolved: boolean } } = {}) {
 		setActivePinia(createPinia())
 		vi.mocked(getCurrentUser).mockReturnValue(loggedUser === null ? null : { uid: loggedUser, displayName: loggedUser, isAdmin: false } as ReturnType<typeof getCurrentUser>)
 		vi.mocked(loadState).mockImplementation((_app, key, defaultValue) => key === 'experimental_features' ? experimental : defaultValue)
@@ -255,8 +257,11 @@ describe('Sign.vue external signing path', () => {
 				...(externalSigning ? { externalSigning } : {}),
 				...(requirement ? { metadata: { signingMethodRequirement: requirement } } : {}),
 			}],
-			visibleElements: [],
+			visibleElements: visibleField ? [{ elementId: 31, signRequestId: 601, fileId: 42, type: 'signature', coordinates: { page: 1, left: 10, top: 10, width: 100, height: 50 } }] : [],
 			settings: { canSign: true, signatureMethods: methods },
+		} as unknown as typeof signStore.document
+		if (drawing) {
+			useSignatureElementsStore().signs.signature = { id: 9, type: 'signature', createdAt: '2026-01-01', file: { url: '/drawing', nodeId: 42 } } as never
 		}
 		signMethodsStore.settings = methods
 		currentRoute.name = 'SignPDF'
@@ -272,7 +277,7 @@ describe('Sign.vue external signing path', () => {
 					ManagePassword: true,
 					CreatePassword: true,
 					UploadCertificate: true,
-					ExternalSigning: true,
+					ExternalSigning: { ...ExternalSigning, setup: undefined, render: undefined, template: '<div><slot name="drawing" /></div>' },
 					ModalVerificationCode: true,
 				},
 			},
@@ -292,6 +297,8 @@ describe('Sign.vue external signing path', () => {
 			identity: { uuid, method: 'clickToSign', identifyValue: 'signer', token: '' },
 			active: false,
 			heldBySubmission: false,
+			elements: [],
+			needsDrawing: false,
 		})
 		expect(wrapper!.text()).not.toContain('Choose how to sign this document')
 	})
@@ -375,6 +382,59 @@ describe('Sign.vue external signing path', () => {
 
 			expect(wrapper!.text()).toContain('Choose how to sign this document')
 			expect(nativeSignButton()).toBeDefined()
+		})
+	})
+
+	describe('with a visible signature field', () => {
+		const button = (label: string) => wrapper!.findAll('button').filter(candidate => candidate.text().trim() === label)
+
+		async function chooseExternal(options: Parameters<typeof renderSigner>[0]) {
+			await renderSigner({ visibleField: true, ...options })
+			external().vm.$emit('offered', true)
+			await flushPromises()
+			await wrapper!.find('input[value="external"]').setValue(true)
+		}
+
+		it('asks for the drawing inside the external path', async () => {
+			await chooseExternal({})
+
+			expect(external().props('needsDrawing')).toBe(true)
+			expect(external().props('elements')).toEqual([])
+			expect(button('Define your signature.')).toHaveLength(1)
+
+			await button('Define your signature.')[0]!.trigger('click')
+
+			expect(useSignMethodsStore().modal.createSignature).toBe(true)
+		})
+
+		it('hands the drawing to the external path', async () => {
+			await chooseExternal({ drawing: true })
+
+			expect(external().props('needsDrawing')).toBe(false)
+			expect(external().props('elements')).toEqual([{ documentElementId: 31, profileNodeId: 42 }])
+		})
+
+		it('locks the drawing once the external signature is prepared', async () => {
+			await chooseExternal({ drawing: true })
+			const signatures = () => wrapper!.findComponent(Signatures)
+			expect(signatures().props('locked')).toBe(false)
+
+			external().vm.$emit('drawing-lock', true)
+			await flushPromises()
+
+			expect(signatures().props('locked')).toBe(true)
+		})
+
+		it('offers to save the drawing for future documents only when signing with LibreSign', async () => {
+			await renderSigner({ visibleField: true, drawing: true })
+			useSignatureElementsStore().emailSigner = { confirmMethod: 'emailToken' } as never
+			external().vm.$emit('offered', true)
+			await flushPromises()
+			expect(wrapper!.text()).toContain('Save my signature for future documents')
+
+			await wrapper!.find('input[value="external"]').setValue(true)
+
+			expect(wrapper!.text()).not.toContain('Save my signature for future documents')
 		})
 	})
 

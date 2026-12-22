@@ -6,7 +6,7 @@
 	<div v-if="isSignaturesAvailable()" class="signatures">
 		<h1>{{ t('libresign', 'Your signatures') }}</h1>
 
-		<Signature type="signature">
+		<Signature type="signature" :locked="locked">
 			<template #title>
 				{{ t('libresign', 'Signature') }}
 			</template>
@@ -38,6 +38,12 @@ import type { LibresignCapabilities } from '../../../types/index.ts'
 
 defineOptions({
 	name: 'Signatures',
+})
+
+withDefaults(defineProps<{
+	locked?: boolean
+}>(), {
+	locked: false,
 })
 
 function isSignaturesAvailable() {

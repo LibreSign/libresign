@@ -5,7 +5,7 @@
 <template>
 	<div class="document-sign">
 		<div class="sign-elements">
-			<Signatures v-if="hasSignatures" />
+			<Signatures v-if="hasSignatures" :locked="externalDrawingLocked" />
 		</div>
 		<div v-if="!loading" class="button-wrapper">
 			<!-- TRANSLATORS Heading for a reviewer signing a submitted document to record organizational approval. -->
@@ -17,7 +17,7 @@
 				{{ t('libresign', 'Review the identification document uploaded by the signer according to the procedure defined by your organization. Signing records your approval. Once all required identification documents are approved, the signer can continue the signing process, subject to other requirements.') }}
 			</NcNoteCard>
 			<NcCheckboxRadioSwitch
-				v-if="signatureElementsStore.emailSigner && hasSignatures && hasVisibleSignatureField"
+				v-if="signatureElementsStore.emailSigner && hasSignatures && hasVisibleSignatureField && !externalSigningActive"
 				v-model="rememberSignature">
 				<!-- TRANSLATORS Opt-in to remember an external email signer's visible signature after confirmed signing. -->
 				{{ t('libresign', 'Save my signature for future documents') }}
@@ -87,29 +87,12 @@
 				<!-- TRANSLATORS Shown instead of the usual LibreSign signature when the person who sent the document asked for a signature with a certificate from an external signing service, and no such service is available to this signer now. -->
 				{{ t('libresign', 'The person who requested this signature asked you to sign with a certificate from an external signing service, which is not available right now. Contact them to continue.') }}
 			</NcNoteCard>
-			<div v-else-if="needCreateSignature" class="no-signature-warning">
-				<p>
-					<!-- TRANSLATORS Warning shown when the signer has not created any reusable signature yet. -->
-					{{ t('libresign', 'You do not have any signature defined.') }}
-				</p>
-				<NcButton
-					v-if="canUseSavedSignature"
-					:wide="true"
-					:disabled="loading"
-					variant="primary"
-					@click="useSavedSignature">
-					<!-- TRANSLATORS Button label for a signer identified by email to reuse the signature saved while signing an earlier document. -->
-					{{ t('libresign', 'Use my saved signature') }}
-				</NcButton>
-				<NcButton
-					:wide="true"
-					:disabled="loading"
-					variant="primary"
-					@click="openModal('createSignature')">
-					<!-- TRANSLATORS Button label that opens the signature creation flow. -->
-					{{ t('libresign', 'Define your signature.') }}
-				</NcButton>
-			</div>
+			<DefineSignature
+				v-else-if="needCreateSignature"
+				:can-use-saved="canUseSavedSignature"
+				:disabled="loading"
+				@use-saved="useSavedSignature"
+				@define="openModal('createSignature')" />
 			<div v-else-if="signMethodsStore.needCertificate()">
 				<p>
 					<!-- TRANSLATORS Warning shown when the signer must upload a certificate before signing the document. -->
@@ -175,11 +158,22 @@
 				:identity="externalSigningIdentity"
 				:active="externalSigningActive"
 				:held-by-submission="externalSigningHeld"
+				:elements="externalSigningElements"
+				:needs-drawing="needCreateSignature"
+				@drawing-lock="externalDrawingLocked = $event"
 				@offered="onExternalSigningOffered"
 				@submission-lock="onExternalSubmissionLock"
 				@signed="onExternalSigned"
 				@code-required="externalCodeDialogOpen = true"
-				@code-rejected="onExternalSigningCodeRejected" />
+				@code-rejected="onExternalSigningCodeRejected">
+				<template #drawing>
+					<DefineSignature
+						:can-use-saved="canUseSavedSignature"
+						:disabled="loading"
+						@use-saved="useSavedSignature"
+						@define="openModal('createSignature')" />
+				</template>
+			</ExternalSigning>
 		</div>
 		<NcDialog
 			v-if="signMethodsStore.modal.clickToSign"
@@ -361,6 +355,7 @@ import NcPasswordField from '@nextcloud/vue/components/NcPasswordField'
 import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
 
+import DefineSignature from './DefineSignature.vue'
 import ExternalSigning from './ExternalSigning.vue'
 import ModalVerificationCode from './ModalVerificationCode.vue'
 import { isHeldByExternalSigning, NON_RETRIABLE_SIGN_ERROR_CODE, shouldCloseCurrentModalOnSignError } from './signErrorUtils.ts'
@@ -770,6 +765,7 @@ const experimentalFeaturesEnabled = loadState<boolean>('libresign', 'experimenta
 const externalSigningOffered = ref(false)
 const externalSigningChosen = ref(false)
 const externalSubmissionLocked = ref(false)
+const externalDrawingLocked = ref(false)
 const externalSigningCode = ref('')
 const externalCodeDialogOpen = ref(false)
 const CODE_SIGNATURE_METHODS: SignMethodKey[] = ['emailToken', 'smsToken', 'whatsappToken', 'signalToken', 'telegramToken', 'xmppToken']
@@ -809,6 +805,13 @@ const externalSigningRequired = computed(() => requestedSigningMethod(currentSig
 const externalSigningActive = computed(() => externalSubmissionLocked.value
 	|| (externalSigningOffered.value && (externalSigningChosen.value || externalSigningRequired.value)))
 
+const externalSigningElements = computed(() => buildSubmitSignaturePayload({
+	basePayload: {},
+	elements: elements.value,
+	canCreateSignature: canCreateSignature.value,
+	signatures: signatureElementsStore.signs,
+}).elements ?? [])
+
 watch(externalSubmissionLocked, (locked) => {
 	if (locked) {
 		Object.keys(signMethodsStore.modal || {}).forEach((key) => {
@@ -828,6 +831,7 @@ watch(externalSigningIdentity, (identity, previous) => {
 		externalSigningOfferAnswered.value = false
 		externalSigningChosen.value = false
 		externalSubmissionLocked.value = false
+		externalDrawingLocked.value = false
 		externalSigningCode.value = ''
 		externalCodeDialogOpen.value = false
 		return
@@ -1370,10 +1374,6 @@ defineExpose({
 
 .geolocation-retry {
 	margin-inline-start: 0;
-}
-
-.no-signature-warning {
-	margin-top: 1em;
 }
 
 .no-identification-warning {

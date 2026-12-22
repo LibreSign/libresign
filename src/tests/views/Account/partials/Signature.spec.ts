@@ -75,6 +75,28 @@ describe('Signature', () => {
 		expect(wrapper.vm.mdiDraw).toBeTruthy()
 	})
 
+	it('keeps the signature visible without letting it be changed while locked', async () => {
+		const wrapper = mount(Signature, {
+			props: { type: 'signature', locked: true },
+			global: {
+				stubs: {
+					NcActions: { template: '<div class="actions"><slot /></div>' },
+					NcActionButton: true,
+					PreviewSignature: { template: '<img class="preview">' },
+					Draw: { template: '<div class="draw" />' },
+				},
+			},
+		}) as SignatureWrapper
+
+		wrapper.vm.signatureLoaded(true)
+		wrapper.vm.edit()
+		await wrapper.vm.$nextTick()
+
+		expect(wrapper.find('.preview').exists()).toBe(true)
+		expect(wrapper.find('.actions').exists()).toBe(false)
+		expect(wrapper.find('.draw').exists()).toBe(false)
+	})
+
 	it('renders Draw editor when entering edit mode', async () => {
 		const wrapper = mount(Signature, {
 			props: {
