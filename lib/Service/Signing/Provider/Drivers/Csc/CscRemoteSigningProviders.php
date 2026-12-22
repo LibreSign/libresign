@@ -35,18 +35,26 @@ final class CscRemoteSigningProviders implements RemoteSigningProviders {
 	}
 
 	private function laboratoryFor(ExternalIntegrationRecord $integration): ?CscIntegration {
-		if ($integration->driverId !== CscDriver::ID || $integration->hasSecrets) {
+		if ($integration->driverId !== CscDriver::ID) {
+			return null;
+		}
+		if ($integration->hasSecrets) {
+			$this->logUnserved($integration, 'CSC integration holds an access token; only the tokenless synthetic laboratory is served.');
 			return null;
 		}
 		try {
 			return CscIntegration::fromConfiguredSyntheticLab($this->clientService, $this->systemConfig, $this->logger,
 				$integration->configuration);
 		} catch (\LogicException $unusable) {
-			$this->logger->warning('CSC integration cannot be offered to signers', [
-				'integrationId' => $integration->id,
-				'reason' => $unusable->getMessage(),
-			]);
+			$this->logUnserved($integration, $unusable->getMessage());
 			return null;
 		}
+	}
+
+	private function logUnserved(ExternalIntegrationRecord $integration, string $reason): void {
+		$this->logger->warning('CSC integration cannot be offered to signers', [
+			'integrationId' => $integration->id,
+			'reason' => $reason,
+		]);
 	}
 }
