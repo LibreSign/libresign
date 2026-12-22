@@ -93,9 +93,7 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 	private function createHandler(DocMdpConfigService $docMdpConfigService): PhpNativeHandler {
 		return new PhpNativeHandler(
 			new CertificationLevelResolver($docMdpConfigService),
-			\OCP\Server::get(\OCA\Libresign\Service\SignatureTextService::class),
-			\OCP\Server::get(\OCA\Libresign\Service\SignatureStampPreview\SignatureStampAppearanceBuilder::class),
-			\OCP\Server::get(\OCA\Libresign\Service\SignatureBackgroundService::class),
+			\OCP\Server::get(\OCA\Libresign\Service\Signature\VisibleSignatureAppearance::class),
 			new TimestampOptionsFactory(\OCP\Server::get(\OCA\Libresign\Service\Policy\PolicyService::class), $this->appConfig),
 			$this->certificateEngineFactory,
 		);

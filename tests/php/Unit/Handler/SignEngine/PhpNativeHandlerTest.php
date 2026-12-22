@@ -19,13 +19,12 @@ use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\Tsa\TsaPolicy;
 use OCA\Libresign\Service\Signature\TimestampOptionsFactory;
+use OCA\Libresign\Service\Signature\VisibleSignatureAppearance;
 use OCA\Libresign\Service\SignatureBackgroundService;
 use OCA\Libresign\Service\SignatureStampPreview\SignatureStampAppearanceBuilder;
 use OCA\Libresign\Service\SignatureTextService;
-use OCA\Libresign\Service\SignerElementsService;
 use OCA\Libresign\Tests\Fixtures\PdfGenerator;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\CertificationLevel;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureAppearanceDto;
 use OCP\IAppConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -33,9 +32,6 @@ use PHPUnit\Framework\MockObject\MockObject;
 final class PhpNativeHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IAppConfig $appConfig;
 	private DocMdpConfigService&MockObject $docMdpConfigService;
-	private SignatureTextService&MockObject $signatureTextService;
-	private SignatureStampAppearanceBuilder $signatureStampAppearanceBuilder;
-	private SignatureBackgroundService&MockObject $signatureBackgroundService;
 	private CertificateEngineFactory&MockObject $certificateEngineFactory;
 	private PolicyService&MockObject $policyService;
 
@@ -44,9 +40,6 @@ final class PhpNativeHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		parent::setUp();
 		$this->appConfig = $this->getMockAppConfigWithReset();
 		$this->docMdpConfigService = $this->createMock(DocMdpConfigService::class);
-		$this->signatureTextService = $this->createMock(SignatureTextService::class);
-		$this->signatureStampAppearanceBuilder = new SignatureStampAppearanceBuilder($this->signatureTextService);
-		$this->signatureBackgroundService = $this->createMock(SignatureBackgroundService::class);
 		$this->certificateEngineFactory = $this->createMock(CertificateEngineFactory::class);
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->policyService
@@ -62,67 +55,6 @@ final class PhpNativeHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					->setPolicyKey($key)
 					->setEffectiveValue($value);
 			});
-	}
-
-	public function testBuildAppearanceSkipsBackgroundWhenDisabled(): void {
-		$handler = $this->getHandler();
-
-		$this->signatureBackgroundService
-			->expects($this->once())
-			->method('isEnabled')
-			->willReturn(false);
-		$this->signatureBackgroundService
-			->expects($this->never())
-			->method('getImagePath');
-
-		$appearance = $this->callPrivateMethod(
-			$handler,
-			'buildAppearanceForElement',
-			10.0,
-			20.0,
-			110.0,
-			70.0,
-			800.0,
-			0,
-			100,
-			50,
-		);
-
-		$this->assertInstanceOf(SignatureAppearanceDto::class, $appearance);
-		$this->assertNull($appearance->backgroundImagePath);
-	}
-
-	public function testBuildAppearanceConvertsPdfCoordinatesToScreenCoordinates(): void {
-		$handler = $this->getHandler();
-
-		$this->signatureBackgroundService->method('isEnabled')->willReturn(false);
-
-		$appearance = $this->callPrivateMethod(
-			$handler,
-			'buildAppearanceForElement',
-			10.0,
-			20.0,
-			110.0,
-			70.0,
-			800.0,
-			1,
-			100,
-			50,
-		);
-
-		$this->assertSame([10.0, 730.0, 110.0, 780.0], $appearance->rect);
-		$this->assertSame(1, $appearance->page);
-		$this->assertNotNull($appearance->xObject);
-		$this->assertStringContainsString('Signed by', $appearance->xObject->stream);
-	}
-
-	public function testResolvePageHeightThrowsWhenDimensionsAreMissing(): void {
-		$handler = $this->getHandler();
-
-		$this->expectException(\RuntimeException::class);
-		$this->expectExceptionMessage('Missing or invalid PageDimensions for page index 0.');
-
-		$this->callPrivateMethod($handler, 'resolvePageHeight', [], 0);
 	}
 
 	#[DataProvider('providerHasExistingSignatures')]
@@ -207,234 +139,15 @@ final class PhpNativeHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 
-	public function testBuildAppearanceForElementSetsSignatureImageInGraphicAndDescriptionMode(): void {
-		$imagePath = realpath(__DIR__ . '/../../../../../img/app-dark.png');
-		$this->assertNotFalse($imagePath, 'Test image must exist');
-
-		$handler = $this->getHandlerWithMode(SignerElementsService::RENDER_MODE_GRAPHIC_AND_DESCRIPTION);
-		$this->signatureBackgroundService->method('isEnabled')->willReturn(false);
-
-		$appearance = $this->callPrivateMethod(
-			$handler,
-			'buildAppearanceForElement',
-			10.0, 20.0, 110.0, 70.0, 800.0, 0, 100, 50,
-			$imagePath,
-		);
-
-		$this->assertInstanceOf(SignatureAppearanceDto::class, $appearance);
-		$this->assertSame($imagePath, $appearance->signatureImagePath);
-		// Frame positions the image on the left half: [0, 0, width/2, height]
-		$this->assertSame([0.0, 0.0, 50.0, 50.0], $appearance->signatureImageFrame);
-	}
-
-	public function testBuildAppearanceForElementDoesNotSetSignatureImageWhenNoFile(): void {
-		$handler = $this->getHandlerWithMode(SignerElementsService::RENDER_MODE_GRAPHIC_AND_DESCRIPTION);
-		$this->signatureBackgroundService->method('isEnabled')->willReturn(false);
-
-		$appearance = $this->callPrivateMethod(
-			$handler,
-			'buildAppearanceForElement',
-			10.0, 20.0, 110.0, 70.0, 800.0, 0, 100, 50,
-			'', // empty path
-		);
-
-		$this->assertNull($appearance->signatureImagePath);
-		$this->assertNull($appearance->signatureImageFrame);
-	}
-
-	public function testBuildXObjectDescriptionOnlyPositionsTextAtLeftPadding(): void {
-		// leftPadding = max(2.0, 10.0 * 0.15) = 2.0; currentY = 50 - 10 - 2 = 38.0
-		$handler = $this->getHandlerWithMode(SignerElementsService::RENDER_MODE_DESCRIPTION_ONLY);
-		$xObject = $this->callPrivateMethod(
-			$handler, 'buildXObject', 100, 50, SignerElementsService::RENDER_MODE_DESCRIPTION_ONLY,
-		);
-
-		// Description text must begin at X = leftPadding = 2.00 (full width, not offset to right half)
-		$this->assertMatchesRegularExpression('/1 0 0 1 2(?:\.0+)? 38(?:\.0+)? Tm/', $xObject->stream);
-		$this->assertDoesNotMatchRegularExpression('/1 0 0 1 52(?:\.0+)? /', $xObject->stream);
-	}
-
-	public function testBuildXObjectGraphicAndDescriptionPositionsTextAtRightHalf(): void {
-		// textStartX = width/2 + leftPadding = 50 + 2 = 52.0; currentY = 50 - 10 - 2 = 38.0
-		$handler = $this->getHandlerWithMode(SignerElementsService::RENDER_MODE_GRAPHIC_AND_DESCRIPTION);
-		$xObject = $this->callPrivateMethod(
-			$handler, 'buildXObject', 100, 50, SignerElementsService::RENDER_MODE_GRAPHIC_AND_DESCRIPTION,
-		);
-
-		// Text must start at the right half (X = 52.00), not at leftPadding alone
-		$this->assertMatchesRegularExpression('/1 0 0 1 52(?:\.0+)? 38(?:\.0+)? Tm/', $xObject->stream);
-		// Ensure text is NOT starting at leftPadding only (would be X = 2.00 in DESCRIPTION_ONLY)
-		$this->assertDoesNotMatchRegularExpression('/1 0 0 1 2(?:\.0+)? 38(?:\.0+)? Tm/', $xObject->stream);
-	}
-
-	public function testBuildXObjectSignameAndDescriptionIncludesNameAndDescriptionBlocks(): void {
-		$handler = $this->getHandlerWithMode(SignerElementsService::RENDER_MODE_SIGNAME_AND_DESCRIPTION);
-		$handler->setSignatureParams(['SignerCommonName' => 'Test User']);
-		$xObject = $this->callPrivateMethod(
-			$handler, 'buildXObject', 200, 80, SignerElementsService::RENDER_MODE_SIGNAME_AND_DESCRIPTION,
-		);
-
-		// Name block uses the larger signature font (20.0)
-		$this->assertMatchesRegularExpression('~/F1 20(?:\.0+)? Tf~', $xObject->stream);
-		$this->assertStringContainsString('(Test User) Tj', $xObject->stream);
-		// Description block uses the description font (10.0)
-		$this->assertMatchesRegularExpression('~/F1 10(?:\.0+)? Tf~', $xObject->stream);
-		// Description text positioned on the right half (X = 200/2 + 2 = 102.0)
-		$this->assertMatchesRegularExpression('/1 0 0 1 102(?:\.0+)? /', $xObject->stream);
-	}
-
-	/**
-	 * Regression: GRAPHIC_ONLY mode must not render any text in the n2 xObject layer.
-	 * Before the fix, the method fell through to the description block and wrote text
-	 * into the stamp.
-	 */
-	public function testBuildXObjectGraphicOnlyReturnsEmptyStream(): void {
-		$handler = $this->getHandlerWithMode(SignerElementsService::RENDER_MODE_GRAPHIC_ONLY);
-		$xObject = $this->callPrivateMethod(
-			$handler, 'buildXObject', 100, 50, SignerElementsService::RENDER_MODE_GRAPHIC_ONLY,
-		);
-
-		$this->assertSame('', $xObject->stream);
-		$this->assertSame([], $xObject->resources);
-	}
-
-	/**
-	 * Regression: GRAPHIC_ONLY mode must assign the user's drawn image to the full bbox
-	 * (signatureImageFrame = null).  Before the fix only GRAPHIC_AND_DESCRIPTION set
-	 * signatureImagePath, leaving GRAPHIC_ONLY with no image (blank stamp).
-	 */
-	public function testBuildAppearanceForElementSetsSignatureImageInGraphicOnlyMode(): void {
-		$imagePath = realpath(__DIR__ . '/../../../../../img/app-dark.png');
-		$this->assertNotFalse($imagePath, 'Test image must exist');
-
-		$handler = $this->getHandlerWithMode(SignerElementsService::RENDER_MODE_GRAPHIC_ONLY);
-		$this->signatureBackgroundService->method('isEnabled')->willReturn(false);
-
-		$appearance = $this->callPrivateMethod(
-			$handler,
-			'buildAppearanceForElement',
-			10.0, 20.0, 110.0, 70.0, 800.0, 0, 100, 50,
-			$imagePath,
-		);
-
-		$this->assertInstanceOf(SignatureAppearanceDto::class, $appearance);
-		// Image must fill the entire stamp bbox (no split)
-		$this->assertSame($imagePath, $appearance->signatureImagePath);
-		$this->assertNull($appearance->signatureImageFrame);
-	}
-
-	/**
-	 * Regression: in SIGNAME_AND_DESCRIPTION the signer name must be horizontally
-	 * centred within the left half of the stamp, not pinned to leftPadding (left edge).
-	 *
-	 * Layout math for width=200, height=80, fontSize=20, name="Al":
-	 *   leftHalfW      = 100.0
-	 *   lineWidth      = (667 + 222) / 1000 * 20 = 17.78
-	 *   nameX          = max(2.0, (100 - 17.78) / 2) = 41.11
-	 *   totalNameHeight = 1 * 20 * 1.0 = 20  (lineHeight factor = 1.0)
-	 *   nameStartY     = (80 + 20) / 2 - 20 = 30.0           →  "30.00"
-	 * Old (broken) code always used leftPadding=2.0  →  "2.00 30.00"
-	 */
-	public function testBuildXObjectSignameAndDescriptionCentersNameInLeftHalf(): void {
-		$handler = $this->getHandlerWithMode(SignerElementsService::RENDER_MODE_SIGNAME_AND_DESCRIPTION);
-		$handler->setSignatureParams(['SignerCommonName' => 'Al']);
-		$xObject = $this->callPrivateMethod(
-			$handler, 'buildXObject', 200, 80, SignerElementsService::RENDER_MODE_SIGNAME_AND_DESCRIPTION,
-		);
-
-		// Centred position must appear
-		$this->assertMatchesRegularExpression('/1 0 0 1 41\.110* 30(?:\.0+)? Tm/', $xObject->stream);
-		// Old left-aligned position must NOT appear
-		$this->assertDoesNotMatchRegularExpression('/1 0 0 1 2(?:\.0+)? 30(?:\.0+)? Tm/', $xObject->stream);
-	}
-
-	public function testBuildXObjectSignameAndDescriptionWithEmptyNameOmitsNameBlock(): void {
-		// When SignerCommonName is absent and certificate has no CN, no name block should appear
-		$engine = $this->createMock(\OCA\Libresign\Handler\CertificateEngine\IEngineHandler::class);
-		$engine->method('readCertificate')->willReturn(['subject' => ['CN' => '']]);
-		$this->certificateEngineFactory->method('getEngine')->willReturn($engine);
-
-		$handler = $this->getHandlerWithMode(SignerElementsService::RENDER_MODE_SIGNAME_AND_DESCRIPTION);
-		$handler->setSignatureParams([]); // no SignerCommonName
-		$handler->setCertificate('cert');
-		$handler->setPassword('pass');
-
-		$xObject = $this->callPrivateMethod(
-			$handler, 'buildXObject', 200, 80, SignerElementsService::RENDER_MODE_SIGNAME_AND_DESCRIPTION,
-		);
-
-		// Large font (20.0) must NOT appear when there is no name to render
-		$this->assertStringNotContainsString('/F1 20.00 Tf', $xObject->stream);
-		// The stream may be empty or contain only description lines, but no name Tj
-		$this->assertStringNotContainsString('() Tj', $xObject->stream);
-	}
-
-	/**
-	 * Regression: ServerSignatureDate must be passed to signatureTextService->parse()
-	 * as a valid ISO 8601 (ATOM) string so that Twig's |date() filter can parse it.
-	 * Before the fix the value was "Y.m.d H:i:s UTC" which Twig's date filter
-	 * would fail to parse reliably across PHP versions.
-	 */
-	public function testBuildXObjectPassesAtomFormatServerSignatureDateToParseContext(): void {
-		$capturedContext = null;
-
-		$signatureTextService = $this->createMock(SignatureTextService::class);
-		$signatureTextService->method('getRenderMode')
-			->willReturn(SignerElementsService::RENDER_MODE_DESCRIPTION_ONLY);
-		$signatureTextService->method('parse')
-			->willReturnCallback(function (string $template = '', array $context = []) use (&$capturedContext): array {
-				$capturedContext = $context;
-				return ['parsed' => 'Signed by', 'templateFontSize' => 10.0];
-			});
-		$signatureTextService->method('getTemplateFontSize')->willReturn(10.0);
-		$signatureTextService->method('getSignatureFontSize')->willReturn(20.0);
-		$appearanceBuilder = new SignatureStampAppearanceBuilder($signatureTextService);
-
-		$handler = new PhpNativeHandler(
-			new CertificationLevelResolver($this->docMdpConfigService),
-			$signatureTextService,
-			$appearanceBuilder,
-			$this->signatureBackgroundService,
-			new TimestampOptionsFactory($this->policyService, $this->appConfig),
-			$this->certificateEngineFactory,
-		);
-
-		$this->callPrivateMethod($handler, 'buildXObject', 100, 50, SignerElementsService::RENDER_MODE_DESCRIPTION_ONLY);
-
-		$this->assertIsArray($capturedContext);
-		$this->assertArrayHasKey('ServerSignatureDate', $capturedContext);
-		$serverSignatureDate = $capturedContext['ServerSignatureDate'];
-
-		// Must be parseable as a valid date by PHP (required for Twig |date() filter)
-		$parsed = \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $serverSignatureDate);
-		$this->assertNotFalse(
-			$parsed,
-			"ServerSignatureDate must be a valid ATOM/ISO 8601 string, got: {$serverSignatureDate}"
-		);
-	}
-
 	private function getHandler(): PhpNativeHandler {
-		return $this->getHandlerWithMode(SignerElementsService::RENDER_MODE_DESCRIPTION_ONLY);
-	}
-
-	private function getHandlerWithMode(string $renderMode): PhpNativeHandler {
-		$this->signatureTextService->method('getRenderMode')
-			->willReturn($renderMode);
-		$this->signatureTextService->method('parse')
-			->willReturn([
-				'parsed' => 'Signed by',
-				'templateFontSize' => 10.0,
-			]);
-		$this->signatureTextService->method('getTemplateFontSize')
-			->willReturn(10.0);
-		$this->signatureTextService->method('getSignatureFontSize')
-			->willReturn(20.0);
-
+		$signatureTextService = $this->createMock(SignatureTextService::class);
 		return new PhpNativeHandler(
 			new CertificationLevelResolver($this->docMdpConfigService),
-			$this->signatureTextService,
-			$this->signatureStampAppearanceBuilder,
-			$this->signatureBackgroundService,
+			new VisibleSignatureAppearance(
+				$signatureTextService,
+				new SignatureStampAppearanceBuilder($signatureTextService),
+				$this->createMock(SignatureBackgroundService::class),
+			),
 			new TimestampOptionsFactory($this->policyService, $this->appConfig),
 			$this->certificateEngineFactory,
 		);
