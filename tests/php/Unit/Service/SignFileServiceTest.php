@@ -47,6 +47,7 @@ use OCA\Libresign\Service\File\SigningWorkflowStatusResolver;
 use OCA\Libresign\Service\FileStatusService;
 use OCA\Libresign\Service\FolderService;
 use OCA\Libresign\Service\IdentifyMethod\AccountResolver;
+use OCA\Libresign\Service\FooterPolicyResolver;
 use OCA\Libresign\Service\IdentifyMethod\Email as EmailIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethod\IdentifyService;
 use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
@@ -62,6 +63,8 @@ use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicyValue;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
+use OCA\Libresign\Service\Signature\SignatureImage;
+use OCA\Libresign\Service\Signature\SignatureStampContext;
 use OCA\Libresign\Service\Signature\SignerIdentity;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionPolicyService;
 use OCA\Libresign\Service\SignerElementsService;
@@ -560,7 +563,21 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	private function getService(array $methods = []): SignFileService|MockObject {
-		if ($methods !== []) {
+		$footerPolicies = new FooterPolicyResolver($this->fileMapper, $this->policyService);
+		$signatureStampContext = new SignatureStampContext(
+			new SignerIdentity($this->subjectAlternativeNameService, $this->identifyMethodService, $this->createMock(AccountResolver::class)),
+			$this->dateTimeZone,
+			$this->urlGenerator,
+			$footerPolicies,
+		);
+		$signatureImage = new SignatureImage(
+			$this->folderService,
+			$this->signerElementsService,
+			new TemporarySignatureImageService($this->tempManager, $this->l10n),
+			$this->l10n,
+			$this->logger,
+		);
+		if ($methods) {
 			return $this->getMockBuilder(SignFileService::class)
 				->setConstructorArgs([
 					$this->l10n,
@@ -575,7 +592,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					$this->signerValidator,
 					$this->signerElementsService,
 					$this->userSession,
-					$this->dateTimeZone,
 					$this->fileElementMapper,
 					$this->userElementMapper,
 					$this->eventDispatcher,
@@ -599,7 +615,9 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					$this->envelopeStatusDeterminer,
 					$this->tsaValidationService,
 					$this->pfxProvider,
-					new SignerIdentity($this->subjectAlternativeNameService, $this->identifyMethodService, $this->createMock(AccountResolver::class)),
+					$signatureStampContext,
+					$footerPolicies,
+					$signatureImage,
 					$this->signRequestService,
 					$this->policyService,
 					new TemporarySignatureImageService($this->tempManager, $this->l10n),
@@ -625,7 +643,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->signerValidator,
 			$this->signerElementsService,
 			$this->userSession,
-			$this->dateTimeZone,
 			$this->fileElementMapper,
 			$this->userElementMapper,
 			$this->eventDispatcher,
@@ -649,7 +666,9 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->envelopeStatusDeterminer,
 			$this->tsaValidationService,
 			$this->pfxProvider,
-			new SignerIdentity($this->subjectAlternativeNameService, $this->identifyMethodService, $this->createMock(AccountResolver::class)),
+			$signatureStampContext,
+			$footerPolicies,
+			$signatureImage,
 			$this->signRequestService,
 			$this->policyService,
 			new TemporarySignatureImageService($this->tempManager, $this->l10n),
@@ -3158,15 +3177,29 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testWorkerResolvesGuestImagesFromCapturedBrowserStorage(): void {
 		$this->folderService->method('getFileByNodeId')->willThrowException(new \OCP\Files\NotFoundException());
-		$file = $this->createMock(\OCP\Files\File::class);
-		$file->method('getId')->willReturn(42);
+		$image = $this->createMock(\OCP\Files\File::class);
+		$image->method('getId')->willReturn(42);
+		$image->method('getContent')->willReturn('drawn-signature');
+		$this->signerElementsService->method('canCreateSignature')->willReturn(true);
 		$this->signerElementsService->expects($this->once())->method('getElementsFromSession')
-			->with('browser-request-storage')->willReturn([$file]);
+			->with('browser-request-storage')->willReturn([$image]);
+		$temporaryPath = tempnam(sys_get_temp_dir(), 'ls-image-');
+		$this->tempManager->method('getTemporaryFile')->willReturn($temporaryPath);
+		$fileElement = new \OCA\Libresign\Db\FileElement();
+		$fileElement->setId(5);
+		$this->fileElementMapper->method('getByFileIdAndSignRequestId')->willReturn([$fileElement]);
 		$service = $this->getService();
+		$service->setSignRequest($this->createSignRequestMock(['getId' => 171, 'getFileId' => 7]));
 		$service->setSignatureSessionId('browser-request-storage');
 
-		$this->assertSame($file, self::invokePrivate($service, 'getNode', [42]));
-		$this->assertSame('browser-request-storage', $service->getJobArgumentsWithoutCredentials()['signatureSessionId']);
+		try {
+			$service->setVisibleElements([['documentElementId' => 5, 'profileNodeId' => 42]]);
+
+			$this->assertStringEqualsFile($service->getVisibleElements()[5]->getTempFile(), 'drawn-signature');
+			$this->assertSame('browser-request-storage', $service->getJobArgumentsWithoutCredentials()['signatureSessionId']);
+		} finally {
+			unlink($temporaryPath);
+		}
 	}
 
 	public function testCreateSignedFileRunsAsOwnerAndRestoresSession(): void {
