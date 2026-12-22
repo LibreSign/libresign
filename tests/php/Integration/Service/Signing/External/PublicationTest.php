@@ -235,11 +235,11 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 			$this->pdfSigning, $this->integrations, Server::get(PublicationEligibility::class));
 	}
 
-	private function committer(?IDBConnection $db = null): PublicationCommitter {
+	private function committer(?IDBConnection $db = null, ?NotificationDeliveryMapper $deliveries = null): PublicationCommitter {
 		return new PublicationCommitter($db ?? $this->db, $this->sessions, Server::get(FileMapper::class),
 			Server::get(SignRequestMapper::class), Server::get(FileStatusService::class),
 			Server::get(SigningWorkflowStatusResolver::class), Server::get(SequentialSigningService::class),
-			Server::get(NotificationDeliveryMapper::class), Server::get(PublicationEligibility::class),
+			$deliveries ?? Server::get(NotificationDeliveryMapper::class), Server::get(PublicationEligibility::class),
 			Server::get(IdDocApprovalGuard::class), Server::get(LoggerInterface::class), Server::get(IUserSession::class));
 	}
 
@@ -467,6 +467,26 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		try {
 			$this->committer()->commit($context);
 			self::fail('An edited signed PDF must not be overwritten');
+		} catch (ExternalSigningPublicationClosedException) {
+		}
+
+		self::assertSame($edited, $signed->getContent());
+		self::assertSame(SignRequestStatus::ABLE_TO_SIGN, $this->storedSignRequest((int)$second->getId())->getStatusEnum());
+	}
+
+	public function testASignedPdfEditedWhileTheUpdateIsBeingCommittedClosesThePublicationAndKeepsTheEdit(): void {
+		[$second, $secondActor, $session, $signed, $previous] = $this->laterSignerSession();
+		$context = $this->preparer()->prepare($this->storedFile(), $second, $secondActor, (string)$session['id'], $this->certificate);
+		$edited = $previous . "\n%edited";
+		$deliveries = $this->createMock(NotificationDeliveryMapper::class);
+		$deliveries->method('cancelPendingInvitations')->willReturnCallback(function () use ($signed, $edited): int {
+			$signed->putContent($edited);
+			return 0;
+		});
+
+		try {
+			$this->committer(null, $deliveries)->commit($context);
+			self::fail('A signed PDF edited during the commit must not be overwritten');
 		} catch (ExternalSigningPublicationClosedException) {
 		}
 
