@@ -577,6 +577,12 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 
 		self::assertSame($kept, $this->sessions->inspectForOperator((string)$session['id'])['artifactKept']);
 		self::assertSame($kept ? 'failed' : null, $this->sessions->findForSignRequest($this->request->getId(), $this->actor)['status'] ?? null);
+		$qb = $this->db->getQueryBuilder();
+		$released = $qb->select('id')->from('libresign_ext_sign_audit')
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter((string)$session['id'])))
+			->andWhere($qb->expr()->eq('event', $qb->createNamedParameter('released_after_source_change')))
+			->executeQuery()->fetchOne();
+		self::assertSame(!$kept, $released !== false);
 	}
 
 	public function testASignatureThatFailsValidationClosesThePublicationWithoutPublishing(): void {

@@ -23,16 +23,21 @@ final class SessionRetention {
 	}
 
 	public function run(): void {
-		foreach ($this->sessions->expiredPreparations($this->batchSize) as $preparation) {
-			try {
-				$this->sessions->closeExpiredPreparation($preparation['id'], $preparation['actorId']);
-			} catch (\Throwable $exception) {
-				$this->logger->warning('Expired external signing preparation could not be closed yet', [
-					'session' => $preparation['id'],
-					'exceptionClass' => $exception::class,
-				]);
+		$after = 0;
+		do {
+			$preparations = $this->sessions->expiredPreparations($this->batchSize, $after);
+			foreach ($preparations as $preparation) {
+				$after = $preparation['position'];
+				try {
+					$this->sessions->closeExpiredPreparation($preparation['id'], $preparation['actorId']);
+				} catch (\Throwable $exception) {
+					$this->logger->warning('Expired external signing preparation could not be closed yet', [
+						'session' => $preparation['id'],
+						'exceptionClass' => $exception::class,
+					]);
+				}
 			}
-		}
+		} while (count($preparations) === $this->batchSize);
 		$after = 0;
 		do {
 			$sessions = $this->sessions->sessionsOfDeletedSignRequests($this->batchSize, $after);
@@ -60,6 +65,13 @@ final class SessionRetention {
 
 	/** @param array{position:int,id:string,status:string,revision:int,expired:bool} $session */
 	private function forget(array $session): void {
+		if (in_array($session['status'], self::UNRESOLVED_SUBMISSIONS, true)) {
+			$this->logger->warning('Purging an expired external signing submission that was never resolved; the provider may have signed', [
+				'session' => $session['id'],
+				'status' => $session['status'],
+				'revision' => $session['revision'],
+			]);
+		}
 		$this->artifacts->discard($session['id']);
 		$this->sessions->purge($session['id']);
 	}

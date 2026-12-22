@@ -336,6 +336,7 @@ final class SessionStore {
 			$this->assertRevisionAndBump($row, $expectedRevision, $actorId, SessionState::FAILED);
 			$this->releaseUnusedPreparation($id);
 			$this->audit($id, $actorId, SessionState::FAILED->value);
+			$this->audit($id, $actorId, 'released_after_source_change');
 		}, $this->db);
 		return $this->get($id, $actorId);
 	}
@@ -427,12 +428,13 @@ final class SessionStore {
 		}, $this->db);
 	}
 
-	/** @return list<array{id:string,actorId:string}> */
-	public function expiredPreparations(int $limit): array {
+	/** @return list<array{position:int,id:string,actorId:string}> */
+	public function expiredPreparations(int $limit, int $after = 0): array {
 		$qb = $this->db->getQueryBuilder();
-		$rows = $qb->select('s.public_id', 's.actor_id')->from(self::TABLE, 's')
+		$rows = $qb->select('s.id', 's.public_id', 's.actor_id')->from(self::TABLE, 's')
 			->leftJoin('s', self::ATTEMPT_TABLE, 'a', $qb->expr()->eq('a.session_id', 's.public_id'))
-			->where($qb->expr()->isNotNull('s.active_request_id'))
+			->where($qb->expr()->gt('s.id', $qb->createNamedParameter($after, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->isNotNull('s.active_request_id'))
 			->andWhere($qb->expr()->isNull('a.id'))
 			->andWhere($qb->expr()->orX(
 				$qb->expr()->in('s.status', $qb->createNamedParameter(['expired', 'rejected', 'failed'], IQueryBuilder::PARAM_STR_ARRAY)),
@@ -446,6 +448,7 @@ final class SessionStore {
 			->orderBy('s.id', 'ASC')->setMaxResults($limit)
 			->executeQuery()->fetchAllAssociative();
 		return array_map(static fn (array $row): array => [
+			'position' => (int)$row['id'],
 			'id' => (string)$row['public_id'],
 			'actorId' => (string)$row['actor_id'],
 		], $rows);

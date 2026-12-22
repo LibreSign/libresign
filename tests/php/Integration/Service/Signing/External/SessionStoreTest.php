@@ -1474,6 +1474,7 @@ PHP);
 		$failed = $this->sessions->inspectForOperator((string)$row['id']);
 		self::assertSame('failed', $failed['status']);
 		self::assertSame('received', $failed['attemptStatus']);
+		self::assertSame(1, $this->auditEvents((string)$row['id'], 'released_after_source_change'));
 	}
 
 	/** @return array<string, int|string> */
@@ -1610,6 +1611,14 @@ PHP);
 		return $rows;
 	}
 
+	private function auditEvents(string $sessionId, string $event): int {
+		$qb = $this->db->getQueryBuilder();
+		return (int)$qb->select($qb->func()->count('id'))->from('libresign_ext_sign_audit')
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($sessionId)))
+			->andWhere($qb->expr()->eq('event', $qb->createNamedParameter($event)))
+			->executeQuery()->fetchOne();
+	}
+
 	private function retentionJob(?SessionStore $sessions = null, int $batchSize = 500): \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions {
 		return new \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions(
 			\OCP\Server::get(\OCP\AppFramework\Utility\ITimeFactory::class),
@@ -1673,6 +1682,37 @@ PHP);
 
 		self::assertContains((string)$stale['id'], $candidates);
 		self::assertNotContains((string)$abandoned['id'], $candidates);
+	}
+
+	public function testRetentionPagesThroughTheExpiredPreparations(): void {
+		$first = $this->sessionFor($this->signRequest(), 'first-stale-preparation');
+		$second = $this->sessionFor($this->signRequest(), 'second-stale-preparation');
+		$this->moveExpiryToThePast((string)$first['id']);
+		$this->moveExpiryToThePast((string)$second['id']);
+
+		$this->retentionJob(batchSize: 1)->run(null);
+
+		self::assertSame('expired', $this->sessions->get((string)$first['id'], 'synthetic-user')['status']);
+		self::assertSame('expired', $this->sessions->get((string)$second['id'], 'synthetic-user')['status']);
+	}
+
+	public function testRetentionLogsAnUnresolvedSubmissionBeforePurgingIt(): void {
+		$expiredSubmission = $this->uncertainFor($this->missingSignRequest());
+		$this->moveExpiryToThePast((string)$expiredSubmission['id']);
+		$this->enabled = false;
+		$logger = $this->createMock(\Psr\Log\LoggerInterface::class);
+		$logger->expects(self::once())->method('warning')->with(
+			self::stringContains('never resolved'),
+			self::callback(static fn (array $context): bool => $context['session'] === (string)$expiredSubmission['id'] && $context['status'] === 'uncertain'),
+		);
+		$job = new \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions(
+			\OCP\Server::get(\OCP\AppFramework\Utility\ITimeFactory::class),
+			new \OCA\Libresign\Service\Signing\External\SessionRetention($this->sessions, $this->artifactCleanup(), $logger),
+		);
+
+		$job->run(null);
+
+		self::assertSame(0, $this->storedRows((string)$expiredSubmission['id']));
 	}
 
 	public function testAPreparationRemovedDuringRetentionDoesNotStopTheRestOfTheCleanup(): void {
