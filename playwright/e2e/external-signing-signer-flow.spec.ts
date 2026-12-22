@@ -7,8 +7,10 @@ import type { APIRequestContext, Page, Route } from '@playwright/test'
 import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 
 import { expect, test } from '@playwright/test'
+import { drawSignature, requestWithVisibleSignature, visibleStampPolicy } from '../support/draw-signature.ts'
 import { login } from '../support/nc-login.ts'
 import { configureOpenSsl, deleteAppConfig, getAppConfig, setAppConfig } from '../support/nc-provisioning.ts'
+import { deleteUser, ensureUserExists } from '../support/nc-provisioning.ts'
 import { getSmallValidPdfBase64 } from '../support/pdf-fixtures.ts'
 import {
 	createAuthenticatedRequestContext,
@@ -33,6 +35,7 @@ let adminRequest: APIRequestContext
 let originalExperimentalFeatures: string | null
 let originalExternalSigningPolicy: SystemPolicySnapshot
 let originalIdentifyMethods: SystemPolicySnapshot
+let originalSignatureStamp: SystemPolicySnapshot
 
 test.describe.configure({ mode: 'serial' })
 
@@ -41,6 +44,7 @@ test.beforeAll(async () => {
 	originalExperimentalFeatures = await getAppConfig(adminRequest, 'libresign', 'experimental_features')
 	originalExternalSigningPolicy = await getSystemPolicySnapshot(adminRequest, 'external_signing_enabled')
 	originalIdentifyMethods = await getSystemPolicySnapshot(adminRequest, 'identify_methods')
+	originalSignatureStamp = await getSystemPolicySnapshot(adminRequest, 'signature_stamp')
 	await configureOpenSsl(adminRequest, 'LibreSign Test', {
 		C: 'BR',
 		OU: ['Organization Unit'],
@@ -50,6 +54,7 @@ test.beforeAll(async () => {
 	})
 	await setAppConfig(adminRequest, 'libresign', 'experimental_features', '1')
 	await setSystemPolicyEntry(adminRequest, 'external_signing_enabled', JSON.stringify(true), true)
+	await setSystemPolicyEntry(adminRequest, 'signature_stamp', visibleStampPolicy, true)
 	await setSystemPolicyEntry(adminRequest, 'identify_methods', JSON.stringify({
 		factors: [
 			{ name: 'account', enabled: true, requirement: 'required', signatureMethods: { clickToSign: { enabled: true } } },
@@ -61,6 +66,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
 	try {
 		await restoreSystemPolicySnapshot(adminRequest, 'identify_methods', originalIdentifyMethods)
+		await restoreSystemPolicySnapshot(adminRequest, 'signature_stamp', originalSignatureStamp)
 		await restoreSystemPolicySnapshot(adminRequest, 'external_signing_enabled', originalExternalSigningPolicy)
 	} finally {
 		if (originalExperimentalFeatures === null || originalExperimentalFeatures === '') {
@@ -172,6 +178,60 @@ test('an account signer signs with the certificate of a signing service', async 
 
 	await page.waitForURL(`**/validation/${signRequestUuid}`)
 	expect(calls).toEqual({ sessions: 1, continue: 1 })
+})
+
+async function onlySignRequestOf(page: Page): Promise<string> {
+	const response = await page.request.get('./ocs/v2.php/apps/libresign/api/v1/file/list?details=true', {
+		headers: { 'OCS-ApiRequest': 'true', Accept: 'application/json' },
+	})
+	expect(response.ok(), await response.text()).toBeTruthy()
+	const body = await response.json() as { ocs: { data: { data: Array<{ signers: Array<{ me: boolean, sign_request_uuid?: string }> }> } } }
+	const signRequestUuid = body.ocs.data.data[0]?.signers.find((signer) => signer.me)?.sign_request_uuid
+	expect(signRequestUuid, 'the signer sees the document to sign').toBeTruthy()
+	return signRequestUuid!
+}
+
+test('an account signer draws the visible signature before using the signing service', async ({ page }) => {
+	const signer = `external-visible-${Date.now()}`
+	await ensureUserExists(adminRequest, signer, signer)
+	try {
+		await login(page.request, signer, signer)
+		await requestWithVisibleSignature(adminRequest, {
+			displayName: 'Signer with a drawing',
+			identifyMethods: [{ method: 'account', value: signer, mandatory: 1 }],
+			signingMethodRequirement: 'external_certificate',
+		}, await getSmallValidPdfBase64())
+		const signRequestUuid = await onlySignRequestOf(page)
+		await simulateExternalSigning(page, {
+			status: () => null,
+			continue: () => ({
+				status: 200,
+				data: {
+					session: session('completed'),
+					publication: { status: 'completed', sessionId: 'synthetic-session', signedNodeId: 1, signedHash: 'ff'.repeat(32) },
+				},
+			}),
+		})
+
+		await openSigningPage(page, signRequestUuid)
+		await expect(signingSidebar(page).getByRole('button', { name: 'Continue to sign' })).toBeHidden()
+		await signingSidebar(page).getByRole('button', { name: 'Define your signature.' }).click()
+		await drawSignature(page)
+		await expect(page.getByRole('button', { name: 'Edit signature' })).toBeVisible()
+
+		const preparation = page.waitForRequest('**/api/v1/signing/external/*/sessions')
+		await signingSidebar(page).getByRole('button', { name: 'Continue to sign' }).click()
+		expect((await preparation).postDataJSON()).toMatchObject({
+			elements: [{ documentElementId: expect.any(Number), profileNodeId: expect.any(Number) }],
+		})
+		await expect(signingSidebar(page).getByRole('button', { name: 'Sign this document' })).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Edit signature' })).toBeHidden()
+
+		await signingSidebar(page).getByRole('button', { name: 'Sign this document' }).click()
+		await page.waitForURL(`**/validation/${signRequestUuid}`)
+	} finally {
+		await deleteUser(adminRequest, signer)
+	}
 })
 
 test('an uncertain result survives a reload without a second submission', async ({ page }) => {
