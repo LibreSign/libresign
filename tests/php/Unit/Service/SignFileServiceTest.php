@@ -3455,7 +3455,12 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				$updatedRequestIds[] = $request->getId();
 				return $request;
 			});
-		$this->sequentialSigningService->expects($this->never())->method('releaseNextOrder');
+		$this->sequentialSigningService->method('setFile')->willReturnSelf();
+		$releasedFileIds = [];
+		$this->sequentialSigningService->method('releaseNextOrder')
+			->willReturnCallback(function (int $fileId) use (&$releasedFileIds): void {
+				$releasedFileIds[] = $fileId;
+			});
 
 		try {
 			$service->setLibreSignFile($envelope)->setSignRequest($envelopeRequest)->setCurrentUser(null)->sign();
@@ -3465,6 +3470,8 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		}
 
 		$this->assertSame([20], $updatedRequestIds);
+		// The signed document releases its own next order; the envelope does not.
+		$this->assertSame([2], $releasedFileIds);
 		$this->assertNotNull($firstRequest->getSigned());
 		$this->assertNull($secondRequest->getSigned());
 		$this->assertNull($envelopeRequest->getSigned());
