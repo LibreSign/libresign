@@ -21,6 +21,7 @@ use OCA\Libresign\Middleware\Attribute\RequireSetupOk;
 use OCA\Libresign\Middleware\Attribute\RequireSignRequestUuid;
 use OCA\Libresign\Service\AccountService;
 use OCA\Libresign\Service\EmailSignerElementsService;
+use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\File\FileListService;
 use OCA\Libresign\Service\FileService;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\TokenService;
@@ -84,6 +85,7 @@ class PageController extends AEnvironmentPageAwareController {
 		private IEventDispatcher $eventDispatcher,
 		private IURLGenerator $urlGenerator,
 		private EmailSignerElementsService $emailSignerElementsService,
+		private ExperimentalFeaturesService $experimentalFeatures,
 	) {
 		parent::__construct(
 			request: $request,
@@ -121,6 +123,7 @@ class PageController extends AEnvironmentPageAwareController {
 		$this->initialState->provideInitialState('effective_policies', [
 			'policies' => $this->policyService->resolveKnownPolicyStates(),
 		]);
+		$this->initialState->provideInitialState('experimental_features', $this->experimentalFeatures->isEnabled());
 
 		Util::addScript(Application::APP_ID, 'libresign-main');
 		Util::addStyle(Application::APP_ID, 'libresign-main');

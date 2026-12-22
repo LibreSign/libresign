@@ -3,14 +3,25 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { shallowMount } from '@vue/test-utils'
+import { flushPromises, shallowMount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 
-const { mockWorkbenchStateStore } = vi.hoisted(() => ({
+const { mockWorkbenchStateStore, catalogPresentationInput, initialState, fetchExternalSigningDrivers } = vi.hoisted(() => ({
 	mockWorkbenchStateStore: {
 		overrides: {} as Record<string, unknown>,
 	},
+	catalogPresentationInput: { visibleSettingSummaries: null as null | { value: Array<{ key: string }> } },
+	initialState: { experimental_features: false } as Record<string, unknown>,
+	fetchExternalSigningDrivers: vi.fn(),
+}))
+
+vi.mock('@nextcloud/initial-state', () => ({
+	loadState: (_app: string, key: string, fallback?: unknown) => key in initialState ? initialState[key] : fallback,
+}))
+
+vi.mock('../../../../../services/externalSigningAdmin', () => ({
+	fetchExternalSigningDrivers,
 }))
 
 function resetWorkbenchStateOverrides() {
@@ -136,7 +147,9 @@ vi.mock('../../../../../views/Settings/PolicyWorkbench/Catalog/composables/useCa
 }))
 
 vi.mock('../../../../../views/Settings/PolicyWorkbench/Catalog/composables/useCatalogPresentation', () => ({
-	useCatalogPresentation: () => ({
+	useCatalogPresentation: (options: { visibleSettingSummaries: { value: Array<{ key: string }> } }) => {
+		catalogPresentationInput.visibleSettingSummaries = options.visibleSettingSummaries
+		return {
 		filteredSettingSummaries: computed(() => []),
 		visibleCategorySections: computed(() => []),
 		effectiveCatalogLayout: computed(() => 'cards'),
@@ -145,7 +158,8 @@ vi.mock('../../../../../views/Settings/PolicyWorkbench/Catalog/composables/useCa
 		showCategoryNavigation: computed(() => false),
 		catalogViewButtonLabel: computed(() => 'view'),
 		catalogCollapseButtonLabel: computed(() => 'collapse'),
-	}),
+		}
+	},
 }))
 
 vi.mock('../../../../../views/Settings/PolicyWorkbench/Catalog/composables/useCatalogInteractions', () => ({
@@ -222,6 +236,38 @@ import Catalog from '../../../../../views/Settings/PolicyWorkbench/Catalog/Catal
 
 afterEach(() => {
 	resetWorkbenchStateOverrides()
+	initialState.experimental_features = false
+	fetchExternalSigningDrivers.mockReset()
+})
+
+describe('Catalog.vue external signing policy visibility', () => {
+	const summaries = [{ key: 'signature_flow' }, { key: 'external_signing_enabled' }]
+
+	async function catalogKeys(viewMode: 'system-admin' | 'group-admin', experimentalFeatures: boolean): Promise<string[]> {
+		initialState.experimental_features = experimentalFeatures
+		if (viewMode === 'system-admin' && experimentalFeatures) {
+			fetchExternalSigningDrivers.mockResolvedValue([])
+		} else {
+			fetchExternalSigningDrivers.mockRejectedValue({ response: { status: viewMode === 'system-admin' ? 404 : 403 } })
+		}
+		mockWorkbenchStateStore.overrides = { viewMode, visibleSettingSummaries: summaries }
+		shallowMount(Catalog, { global: { stubs: { teleport: true, transition: true } } })
+		await flushPromises()
+		return catalogPresentationInput.visibleSettingSummaries!.value.map(summary => summary.key)
+	}
+
+	it.each(['system-admin', 'group-admin'] as const)('shows the policy to a %s when experimental features are on', async viewMode => {
+		expect(await catalogKeys(viewMode, true)).toEqual(['signature_flow', 'external_signing_enabled'])
+	})
+
+	it.each(['system-admin', 'group-admin'] as const)('hides the policy from a %s when experimental features are off', async viewMode => {
+		expect(await catalogKeys(viewMode, false)).toEqual(['signature_flow'])
+	})
+
+	it('does not call the system administrator driver endpoint to decide visibility', async () => {
+		await catalogKeys('group-admin', true)
+		expect(fetchExternalSigningDrivers).not.toHaveBeenCalled()
+	})
 })
 
 describe('Catalog.vue CRUD permissions rendering', () => {
