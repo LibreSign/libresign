@@ -8,12 +8,9 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Handler\SignEngine;
 
-use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Service\DocMdp\CertificationLevelResolver;
-use OCA\Libresign\Service\Policy\PolicyService;
-use OCA\Libresign\Service\Policy\Provider\Tsa\TsaPolicy;
-use OCA\Libresign\Service\Policy\Provider\Tsa\TsaPolicyValue;
+use OCA\Libresign\Service\Signature\TimestampOptionsFactory;
 use OCA\Libresign\Service\SignatureBackgroundService;
 use OCA\Libresign\Service\SignatureStampPreview\SignatureStampAppearanceBuilder;
 use OCA\Libresign\Service\SignatureTextService;
@@ -27,21 +24,18 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureAppearance
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureMetadataDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningOptionsDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignPdfRequestDto;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\TimestampOptionsDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\Service\PdfSigningService;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Legacy\OpenSslCertificateValidator;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\NativePdfSigningEngine;
 use OCP\Files\File;
-use OCP\IAppConfig;
 
 class PhpNativeHandler extends Pkcs12Handler {
 	public function __construct(
-		private IAppConfig $appConfig,
 		private CertificationLevelResolver $certificationLevels,
 		private SignatureTextService $signatureTextService,
 		private SignatureStampAppearanceBuilder $signatureStampAppearanceBuilder,
 		private SignatureBackgroundService $signatureBackgroundService,
-		private PolicyService $policyService,
+		private TimestampOptionsFactory $timestampOptions,
 		protected CertificateEngineFactory $certificateEngineFactory,
 	) {
 	}
@@ -68,7 +62,7 @@ class PhpNativeHandler extends Pkcs12Handler {
 
 		$visibleElements = $this->getVisibleElements();
 		$metadata = $this->buildMetadata();
-		$timestamp = $this->buildTimestampOptions();
+		$timestamp = $this->timestampOptions->create();
 		$certificationLevel = $this->resolveCertificationLevel($pdfContent);
 
 		if (empty($visibleElements)) {
@@ -214,38 +208,6 @@ class PhpNativeHandler extends Pkcs12Handler {
 			throw new \RuntimeException(sprintf('Missing or invalid PageDimensions for page index %d.', $pageIndex));
 		}
 		return (float)$pageHeight;
-	}
-
-	private function buildTimestampOptions(): ?TimestampOptionsDto {
-		$tsaSettings = $this->getTsaSettings();
-		$tsaUrl = $tsaSettings['url'];
-		if (empty($tsaUrl)) {
-			return null;
-		}
-
-		$username = null;
-		$password = null;
-		$authType = $tsaSettings['auth_type'];
-		if ($authType === 'basic') {
-			$username = $tsaSettings['username'] ?: null;
-			$password = $this->appConfig->getValueString(Application::APP_ID, TsaPolicy::PASSWORD_APP_CONFIG_KEY, '') ?: null;
-		}
-
-		return new TimestampOptionsDto(
-			tsaUrl: $tsaUrl,
-			hashAlgorithm: $tsaSettings['hash_algorithm'],
-			username: $username,
-			password: $password,
-		);
-	}
-
-	/**
-	 * @return array{url: string, policy_oid: string, auth_type: string, username: string, hash_algorithm: string}
-	 */
-	private function getTsaSettings(): array {
-		$resolved = $this->policyService->resolve(TsaPolicy::KEY)->getEffectiveValue();
-		$settings = TsaPolicyValue::decode($resolved);
-		return $settings;
 	}
 
 	private function resolveCertificationLevel(string $pdfContent): ?CertificationLevel {
