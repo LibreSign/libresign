@@ -13,7 +13,9 @@ use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Exception\ExternalSigningInvalidCodeException;
 use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
 use OCA\Libresign\Exception\ExternalSigningStorageLimitException;
+use OCA\Libresign\Exception\ExternalSigningTimestampNotReadyException;
 use OCA\Libresign\Exception\ExternalSigningTimestampUnavailableException;
+use OCA\Libresign\Exception\ExternalSigningTimestampUnsupportedException;
 use OCA\Libresign\ResponseDefinitions;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signing\External\SessionState;
@@ -99,14 +101,15 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	 * @param string $integrationId Integration offered to the signer
 	 * @param string $credentialId Credential offered by the integration
 	 * @param string $attemptId Idempotency key chosen by the client; it grants no access
-	 * @return DataResponse<Http::STATUS_OK, LibresignExternalSigningStartResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignExternalSigningStartResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR|Http::STATUS_SERVICE_UNAVAILABLE, LibresignErrorResponse, array{}>
 	 *
 	 * 200: Signing session prepared, or the session of the same attempt
-	 * 400: Invalid parameters, credential not offered or PDF too large
+	 * 400: Invalid parameters, credential not offered, PDF too large or PDF that cannot be timestamped
 	 * 403: Signer authorization denied
 	 * 404: External signing unavailable or request not found
 	 * 409: Session, integration or document conflict
 	 * 500: Server error
+	 * 503: The timestamp service is not ready; nothing was prepared
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
@@ -120,7 +123,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 		string $integrationId, string $credentialId, string $attemptId): DataResponse {
 		return $this->respond($uuid, fn (): array => ['session' => self::publicSession(
 			$this->workflow->start($uuid, $method, $identifyValue, $token, $integrationId, $credentialId, $attemptId),
-		)], false);
+		)], false, true);
 	}
 
 	/**
@@ -142,7 +145,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	 * 404: External signing unavailable or session not found
 	 * 409: Session, integration or document conflict
 	 * 500: Server error
-	 * 503: The timestamp service is unavailable; the received signature is kept for another attempt
+	 * 503: The timestamp service is unavailable; a signature already received is kept for another attempt
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
@@ -156,7 +159,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 		return $this->respond($uuid, function () use ($uuid, $method, $identifyValue, $token, $sessionId): array {
 			$result = $this->workflow->continue($uuid, $method, $identifyValue, $token, $sessionId);
 			return ['session' => self::publicSession($result['session']), 'publication' => $result['publication']];
-		}, true);
+		}, true, true);
 	}
 
 	/**
@@ -212,11 +215,13 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	/**
 	 * @template TData of array
 	 * @template TMayBePending of bool
+	 * @template TNeedsTimestamp of bool
 	 * @param callable(): TData $operation
 	 * @param TMayBePending $mayBePending
-	 * @return DataResponse<(TMayBePending is true ? Http::STATUS_OK|Http::STATUS_ACCEPTED : Http::STATUS_OK), TData, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR|(TMayBePending is true ? Http::STATUS_SERVICE_UNAVAILABLE : Http::STATUS_INTERNAL_SERVER_ERROR), LibresignErrorResponse, array{}>
+	 * @param TNeedsTimestamp $needsTimestamp
+	 * @return DataResponse<(TMayBePending is true ? Http::STATUS_OK|Http::STATUS_ACCEPTED : Http::STATUS_OK), TData, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR|(TNeedsTimestamp is true ? Http::STATUS_SERVICE_UNAVAILABLE : Http::STATUS_INTERNAL_SERVER_ERROR), LibresignErrorResponse, array{}>
 	 */
-	private function respond(string $uuid, callable $operation, bool $mayBePending): DataResponse {
+	private function respond(string $uuid, callable $operation, bool $mayBePending, bool $needsTimestamp = false): DataResponse {
 		if (!$this->experimentalFeatures->isEnabled()) {
 			return new DataResponse(['error' => 'External signing is not available'], Http::STATUS_NOT_FOUND);
 		}
@@ -258,6 +263,13 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 				'reason' => ($exception->getPrevious() ?? $exception)->getMessage(),
 			]);
 			return new DataResponse(['error' => 'external_signing_timestamp_unavailable'], Http::STATUS_SERVICE_UNAVAILABLE);
+		} catch (ExternalSigningTimestampNotReadyException $exception) {
+			$this->logger->warning('The timestamp service is not usable; nothing was sent to the signing service', [
+				'reason' => ($exception->getPrevious() ?? $exception)->getMessage(),
+			]);
+			return new DataResponse(['error' => 'external_signing_timestamp_not_ready'], Http::STATUS_SERVICE_UNAVAILABLE);
+		} catch (ExternalSigningTimestampUnsupportedException) {
+			return new DataResponse(['error' => 'external_signing_timestamp_unsupported'], Http::STATUS_BAD_REQUEST);
 		} catch (\DomainException) {
 			return new DataResponse(['error' => 'External signing request unavailable or conflicted'], Http::STATUS_CONFLICT);
 		} catch (\Throwable $exception) {

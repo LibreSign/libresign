@@ -244,6 +244,43 @@ final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
 		self::assertSame(['error' => 'external_signing_timestamp_unavailable'], $response->getData());
 	}
 
+	public function testAWrongTimestampAddressIsReportedBeforeThePreparation(): void {
+		$this->timestampHostUnknown = true;
+		$this->useTimestampAuthority(new SyntheticTimestampAuthority());
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())->method('warning')
+			->with($this->stringContains('timestamp'), ['reason' => 'Synthetic timestamp host is unknown']);
+
+		$response = $this->controller(logger: $logger)->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'api-timestamp-address');
+
+		self::assertSame(Http::STATUS_SERVICE_UNAVAILABLE, $response->getStatus());
+		self::assertSame(['error' => 'external_signing_timestamp_not_ready'], $response->getData());
+		self::assertSame(0, $this->sessionCount());
+	}
+
+	public function testADocumentThatCannotBeTimestampedIsABadRequestWithItsOwnError(): void {
+		$this->useTimestampAuthority(new SyntheticTimestampAuthority());
+		$file = Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId());
+		$node = Server::get(IRootFolder::class)->getUserFolder((string)$file->getUserId())->getFirstNodeById((int)$file->getNodeId());
+		self::assertInstanceOf(File::class, $node);
+		$bodies = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+			'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [<< /Type /Annot /Subtype /Link /Rect [0 0 1 1] >>] >>'];
+		$pdf = "%PDF-1.4\n";
+		$entries = '';
+		foreach ($bodies as $index => $body) {
+			$entries .= sprintf("%010d 00000 n \n", strlen($pdf));
+			$pdf .= ($index + 1) . " 0 obj\n$body\nendobj\n";
+		}
+		$node->putContent($pdf . "xref\n0 4\n0000000000 65535 f \n{$entries}trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n" . strlen($pdf) . "\n%%EOF\n");
+
+		$response = $this->controller()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'api-timestamp-document');
+
+		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		self::assertSame(['error' => 'external_signing_timestamp_unsupported'], $response->getData());
+	}
+
 	public function testTheApiDoesNotExistWhileExperimentalFeaturesAreOff(): void {
 		$response = $this->controller(experimental: false)
 			->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE);

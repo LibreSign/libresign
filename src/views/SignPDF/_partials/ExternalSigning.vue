@@ -331,6 +331,19 @@ function isInvalidCode(error: unknown): boolean {
 	return response?.status === 403 && response.data?.ocs?.data?.error === 'external_signing_invalid_code'
 }
 
+function timestampBlockMessage(error: string | undefined): string {
+	switch (error) {
+	case 'external_signing_timestamp_not_ready':
+		// TRANSLATORS The document needs a certified date and time (timestamp authority), but that service is not reachable. The signature was not requested yet.
+		return t('libresign', 'The date and time service required for this document is not available. Try again later. Nothing was signed.')
+	case 'external_signing_timestamp_unsupported':
+		// TRANSLATORS The internal structure of this PDF does not allow adding the certified date and time (timestamp). The signature was not requested yet.
+		return t('libresign', 'This document cannot receive the required date and time stamp. Ask the sender for another PDF. Nothing was signed.')
+	default:
+		return ''
+	}
+}
+
 function handleError(action: SigningAction, error: unknown) {
 	if (isInvalidCode(error)) {
 		if (action === 'load') {
@@ -367,6 +380,13 @@ function handleError(action: SigningAction, error: unknown) {
 		&& response.data?.ocs?.data?.error === 'external_signing_preparation_too_large') {
 		// TRANSLATORS The PDF is larger than what external signing accepts.
 		errorMessage.value = t('libresign', 'This document is too large for this signing service. Ask the sender for a smaller PDF.')
+		return
+	}
+	const blockedByTimestamp = timestampBlockMessage(response?.data?.ocs?.data?.error)
+	if ((action === 'prepare' || action === 'sign') && blockedByTimestamp !== '') {
+		mustCheckStatus.value = false
+		signingUnconfirmed.value = false
+		errorMessage.value = blockedByTimestamp
 		return
 	}
 	if (action === 'sign' && session.value !== null && response?.status === 503

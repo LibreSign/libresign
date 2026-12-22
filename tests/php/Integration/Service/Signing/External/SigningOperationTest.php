@@ -12,6 +12,7 @@ use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
 use OCA\Libresign\Exception\ExternalSigningOutcomeUncertainException;
 use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
+use OCA\Libresign\Exception\ExternalSigningTimestampNotReadyException;
 use OCA\Libresign\Exception\ExternalSigningTimestampUnavailableException;
 use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
@@ -127,6 +128,38 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		self::assertSame(SessionState::COMPLETING->value, $result['session']['status']);
 		self::assertStringStartsWith($this->pdf, $result['pdf']);
 		self::assertGreaterThan(strlen($this->pdf), strlen($result['pdf']));
+	}
+
+	public function testNothingIsPreparedWhileTheTimestampServiceIsMisconfigured(): void {
+		$this->timestampUrl = 'https://tsa.example.org';
+		$this->timestampHostUnknown = true;
+
+		$this->expectException(ExternalSigningTimestampNotReadyException::class);
+		try {
+			$this->prepared();
+		} finally {
+			self::assertNull($this->sessions->findForSignRequest(self::SIGN_REQUEST_ID, self::ACTOR));
+		}
+	}
+
+	public function testAMisconfiguredTimestampServiceIsNoticedBeforeTheProviderSigns(): void {
+		$this->timestampUrl = 'https://tsa.example.org';
+		$provider = new SyntheticRemoteSigner($this->key);
+		[$operation, $integration, $session] = $this->prepared();
+		$sign = fn () => $operation->sign($provider, $this->certificate, $integration, (string)$session['id'],
+			self::SIGN_REQUEST_ID, self::ACTOR, self::DOCUMENT_REVISION, $this->pdf);
+		$this->timestampHostUnknown = true;
+		try {
+			$sign();
+			self::fail('The signing service must not be used while the document cannot be finished');
+		} catch (ExternalSigningTimestampNotReadyException) {
+		}
+		self::assertSame(0, $provider->calls);
+
+		$this->timestampHostUnknown = false;
+		$sign();
+
+		self::assertSame(1, $provider->calls);
 	}
 
 	public function testThePublicationIsReservedTogetherWithTheTimestampOfTheSignedPdf(): void {

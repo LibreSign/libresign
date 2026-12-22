@@ -8,10 +8,17 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signature;
 
+use OCA\Libresign\Exception\ExternalSigningTimestampNotReadyException;
 use OCA\Libresign\Exception\ExternalSigningTimestampUnavailableException;
+use OCA\Libresign\Exception\ExternalSigningTimestampUnsupportedException;
+use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\Signature\Exception\ExternalSigningException;
+use OCA\Libresign\Service\TsaValidationService;
 use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Model\ActiveSignature;
 use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureInventoryReader;
+use OCA\Libresign\Vendor\SignerPHP\PdfCore\Exception\PdfCoreException;
+use OCA\Libresign\Vendor\SignerPHP\PdfCore\Service\DocumentTimestampObjectAssembler;
+use OCA\Libresign\Vendor\SignerPHP\PdfCore\Service\PdfDocumentPreparer;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\SignerException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Contract\DocumentTimestampApplierInterface;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Service\DocumentTimestampApplier;
@@ -22,8 +29,32 @@ final class DocumentTimestamper {
 
 	public function __construct(
 		private TimestampOptionsFactory $timestampOptions,
+		private TsaValidationService $configuration,
 		private DocumentTimestampApplierInterface $applier = new DocumentTimestampApplier(),
 	) {
+	}
+
+	/**
+	 * @throws ExternalSigningTimestampNotReadyException
+	 * @throws ExternalSigningTimestampUnsupportedException
+	 */
+	public function assertReadyFor(#[\SensitiveParameter] string $pdf): void {
+		if ($this->timestampOptions->create() === null) {
+			return;
+		}
+		try {
+			$this->configuration->validateConfiguration();
+		} catch (LibresignException $exception) {
+			throw new ExternalSigningTimestampNotReadyException('The timestamp service is not ready', 0, $exception);
+		}
+		try {
+			(new DocumentTimestampObjectAssembler())->assemble((new PdfDocumentPreparer())->prepare($pdf));
+		} catch (SignerException|PdfCoreException $exception) {
+			throw new ExternalSigningTimestampUnsupportedException('The document cannot be timestamped', 0, $exception);
+		}
+		if (!(new PdfSignatureInventoryReader())->readFromString($pdf)->isConclusive) {
+			throw new ExternalSigningTimestampUnsupportedException('The signatures of the document cannot be read');
+		}
 	}
 
 	/** @throws ExternalSigningTimestampUnavailableException */
@@ -39,7 +70,7 @@ final class DocumentTimestamper {
 			}
 			$this->assertAddsOneTimestamp($signedPdf, $stampedPdf);
 			return hash('sha256', $stampedPdf, true) . substr($stampedPdf, strlen($signedPdf));
-		} catch (SignerException|ExternalSigningException $exception) {
+		} catch (SignerException|PdfCoreException|ExternalSigningException $exception) {
 			throw new ExternalSigningTimestampUnavailableException('The document timestamp could not be obtained', 0, $exception);
 		}
 	}

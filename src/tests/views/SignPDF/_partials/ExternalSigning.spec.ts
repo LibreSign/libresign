@@ -497,6 +497,29 @@ describe('ExternalSigning.vue', () => {
 		expect(wrapper!.text()).toContain('This document is too large for this signing service. Ask the sender for a smaller PDF.')
 	})
 
+	it.each([
+		[503, 'external_signing_timestamp_not_ready', 'The date and time service required for this document is not available. Try again later. Nothing was signed.'],
+		[400, 'external_signing_timestamp_unsupported', 'This document cannot receive the required date and time stamp. Ask the sender for another PDF. Nothing was signed.'],
+	])('explains a %s %s before anything is signed', async (code, error, message) => {
+		offering([laboratory])
+		start.mockRejectedValueOnce(httpError(code, error)).mockResolvedValue(session('preparing'))
+		proceed.mockRejectedValue(httpError(code, error))
+		await render()
+
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		expect(wrapper!.text()).toContain(message)
+
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		await buttonNamed(wrapper!, 'Sign this document')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.text()).toContain(message)
+		expect(buttonNamed(wrapper!, 'Sign this document')!.attributes('disabled')).toBeUndefined()
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
+	})
+
 	it('signs the prepared document and announces the published signature', async () => {
 		offering([laboratory])
 		start.mockResolvedValue(session('preparing'))

@@ -8,7 +8,9 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Integration\Service\Signature;
 
+use OCA\Libresign\Exception\ExternalSigningTimestampNotReadyException;
 use OCA\Libresign\Exception\ExternalSigningTimestampUnavailableException;
+use OCA\Libresign\Exception\ExternalSigningTimestampUnsupportedException;
 use OCA\Libresign\Service\Signature\Exception\ExternalSigningException;
 use OCA\Libresign\Tests\Integration\Service\Signing\External\SyntheticTimestampAuthority;
 use OCA\Libresign\Tests\Integration\Service\Signing\External\SyntheticTimestamps;
@@ -67,6 +69,60 @@ final class DocumentTimestamperTest extends TestCase {
 
 		$this->expectException(ExternalSigningTimestampUnavailableException::class);
 		$this->timestamper()->request($this->pdf);
+	}
+
+	public function testAWrongAuthorityAddressIsReportedBeforeAnythingIsSigned(): void {
+		$this->timestampUrl = 'https://tsa.example.org';
+		$this->timestampHostUnknown = true;
+
+		$this->expectException(ExternalSigningTimestampNotReadyException::class);
+		$this->timestamper($this->authority)->assertReadyFor($this->pdf);
+	}
+
+	/** @return array<string, array{string, string, string}> */
+	public static function documentsThatCannotBeTimestamped(): array {
+		return [
+			'an annotation written inside the page' => ['', '/Annots [<< /Type /Annot /Subtype /Link /Rect [0 0 1 1] >>]', '<< >>'],
+			'signatures that cannot be read' => ['/Perms << /DocMDP 4 0 R >>', '', '<< /Type /Sig /Filter /Adobe.PPKLite /ByteRange [0 1] /Contents <00> >>'],
+		];
+	}
+
+	#[DataProvider('documentsThatCannotBeTimestamped')]
+	public function testADocumentThatCannotBeTimestampedIsReportedBeforeAnythingIsSigned(string $catalog, string $page, string $object): void {
+		$pdf = $this->pdfWith($catalog, $page, $object);
+		$this->timestamper($this->authority)->assertReadyFor($pdf);
+		$this->timestampUrl = 'https://tsa.example.org';
+
+		$this->expectException(ExternalSigningTimestampUnsupportedException::class);
+		$this->timestamper($this->authority)->assertReadyFor($pdf);
+	}
+
+	public function testADocumentThatCanBeTimestampedIsAcceptedWithoutCallingTheAuthority(): void {
+		$this->timestampUrl = 'https://tsa.example.org';
+
+		$this->timestamper($this->authority)->assertReadyFor($this->pdf);
+		$this->timestamper($this->authority)->assertReadyFor($this->pdfWith('', '', '<< >>'));
+
+		self::assertSame(0, $this->authority->calls);
+	}
+
+	public function testAStructureErrorWhileTimestampingIsNotAnUnknownError(): void {
+		$this->timestampUrl = 'https://tsa.example.org';
+
+		$this->expectException(ExternalSigningTimestampUnavailableException::class);
+		$this->timestamper($this->authority)->request($this->pdfWith('', '/Annots [<< /Type /Annot /Subtype /Link /Rect [0 0 1 1] >>]', '<< >>'));
+	}
+
+	private function pdfWith(string $catalog, string $page, string $object): string {
+		$bodies = ["<< /Type /Catalog /Pages 2 0 R $catalog >>", '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+			"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] $page >>", $object];
+		$pdf = "%PDF-1.4\n";
+		$entries = '';
+		foreach ($bodies as $index => $body) {
+			$entries .= sprintf("%010d 00000 n \n", strlen($pdf));
+			$pdf .= ($index + 1) . " 0 obj\n$body\nendobj\n";
+		}
+		return $pdf . "xref\n0 5\n0000000000 65535 f \n{$entries}trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n" . strlen($pdf) . "\n%%EOF\n";
 	}
 
 	public function testATokenForOtherContentIsNotAccepted(): void {

@@ -41,6 +41,7 @@ final class SigningOperation {
 		\DateTimeImmutable $expiresAt,
 	): array {
 		$this->assertExpectedCertificate($trustedContext, $certificate);
+		$this->timestamper->assertReadyFor($trustedContext->pdf->content);
 		$prepared = $this->pdfSigning->prepare($trustedContext);
 
 		return $this->sessions->create(
@@ -74,6 +75,7 @@ final class SigningOperation {
 			throw new ExternalSigningRevisionConflictException('Signing session is not available for a new signing submission');
 		}
 
+		$this->timestamper->assertReadyFor($currentPdfBytes);
 		$this->submissions->execute($sessionId, $actorId, (int)$session['revision'],
 			$documentRevision, $currentPdfBytes, $provider, $prepared->upstream->payload, $certificate);
 	}
