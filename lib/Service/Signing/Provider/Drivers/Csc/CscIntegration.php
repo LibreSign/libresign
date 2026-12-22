@@ -129,6 +129,9 @@ final class CscIntegration implements RemoteSigningProvider {
 			|| preg_match('~(?:^|/)\.\.(?:/|$)|//~', $path)) {
 			throw new \InvalidArgumentException('CSC endpoint has an unsafe path.');
 		}
+		if (preg_match('~/csc/v1/?$~Di', $path) === 1) {
+			throw new \InvalidArgumentException('CSC endpoint must be the service root, without the /csc/v1 suffix.');
+		}
 
 		return $url;
 	}

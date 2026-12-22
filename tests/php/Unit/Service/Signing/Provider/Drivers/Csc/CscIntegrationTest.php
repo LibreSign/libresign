@@ -52,6 +52,9 @@ final class CscIntegrationTest extends TestCase {
 			'encoded path' => ['https://sign.example.org/%2e%2e'],
 			'traversal' => ['https://sign.example.org/a/../b'],
 			'backslash' => ['https://sign.example.org\@127.0.0.1'],
+			'CSC API suffix' => ['https://sign.example.org/csc/v1'],
+			'CSC API suffix with trailing slash' => ['https://sign.example.org/csc/v1/'],
+			'CSC API suffix behind a prefix' => ['https://sign.example.org/api/csc/v1'],
 			'CRLF' => ["https://sign.example.org\r\nHost: localhost"],
 		];
 	}
