@@ -124,6 +124,35 @@ final class NotifyServiceTest extends TestCase {
 		$this->service->signers(12, [['email' => 'selected@example.invalid']]);
 	}
 
+	public function testBulkNotifyRefusesParticipantsWhoCannotSignNow(): void {
+		foreach ([SignRequestStatus::REJECTED, SignRequestStatus::DRAFT] as $status) {
+			$request = $this->request($status->value);
+			$requests = $this->createMock(SignRequestMapper::class);
+			$requests->method('getByFileId')->willReturn([$request]);
+			$index = $this->createMock(SignerIndexProvider::class);
+			$index->method('build')->willReturn(['email:waiting@example.invalid' => [$request]]);
+			$identifiers = $this->createMock(IdentifyMethodService::class);
+			$identifiers->expects($this->never())->method('getIdentifyMethodsFromSignRequestId');
+			$session = $this->createMock(IUserSession::class);
+			$session->method('getUser')->willReturn($this->createMock(IUser::class));
+			$l10n = $this->createMock(IL10N::class);
+			$l10n->method('t')->willReturnCallback(static fn (string $message): string => $message);
+			$service = new NotifyService(
+				$this->createMock(SigningRequestValidator::class), $this->createMock(FileInputValidator::class),
+				$this->createMock(IdentityDocumentValidator::class), $session,
+				$requests, $identifiers, $index,
+				new SignerNotificationPolicy(),
+				$this->createMock(ITimeFactory::class), $this->createMock(IManager::class), $l10n,
+			);
+			try {
+				$service->signers(12, [['email' => 'waiting@example.invalid']]);
+				$this->fail('A participant who cannot sign now must not be notified: ' . $status->name);
+			} catch (LibresignException $e) {
+				$this->assertStringContainsString('not waiting', $e->getMessage());
+			}
+		}
+	}
+
 	public function testInvalidManualRequestIdDoesNotNotify(): void {
 		$this->requests->method('getByFileIdAndSignRequestId')
 			->willReturn($this->request(SignRequestStatus::ABLE_TO_SIGN->value));

@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service;
 
 use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Enum\SignRequestStatus;
 
 class SignerNotificationPolicy {
 	/**
@@ -33,6 +34,18 @@ class SignerNotificationPolicy {
 			if ($signRequest->getSigned() !== null) {
 				return [
 					'code' => 'already_signed',
+					'params' => [$signRequest->getDisplayName()],
+				];
+			}
+		}
+
+		// Same rule as notifying one participant: only people who can sign now,
+		// or observers. Not those whose signing order is not reached yet, nor
+		// those who rejected.
+		foreach ($matchingSignRequests as $signRequest) {
+			if (!in_array($signRequest->getStatusEnum(), [SignRequestStatus::ABLE_TO_SIGN, SignRequestStatus::OBSERVING], true)) {
+				return [
+					'code' => 'not_waiting',
 					'params' => [$signRequest->getDisplayName()],
 				];
 			}
