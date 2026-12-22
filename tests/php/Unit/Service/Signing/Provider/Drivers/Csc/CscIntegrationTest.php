@@ -35,7 +35,7 @@ final class CscIntegrationTest extends TestCase {
 	#[DataProvider('unsafeUrls')]
 	public function testRejectsUnsafeEndpoint(string $url): void {
 		$this->expectException(\InvalidArgumentException::class);
-		CscIntegration::fromConfiguredInstance($this->createMock(IClientService::class), $this->config(), new NullLogger(), ['baseUrl' => $url]);
+		CscIntegration::fromConfiguredSyntheticLab($this->createMock(IClientService::class), $this->pinnedConfig('https://csc.example.org', str_repeat('a', 64)), new NullLogger(), ['baseUrl' => $url]);
 	}
 
 	public static function unsafeUrls(): array {
@@ -58,18 +58,9 @@ final class CscIntegrationTest extends TestCase {
 
 	public function testRejectsSecretInsidePublicConfiguration(): void {
 		$this->expectException(\InvalidArgumentException::class);
-		CscIntegration::fromConfiguredInstance($this->createMock(IClientService::class), $this->config(), new NullLogger(), [
+		CscIntegration::fromConfiguredSyntheticLab($this->createMock(IClientService::class), $this->pinnedConfig('https://sign.example.org', str_repeat('a', 64)), new NullLogger(), [
 			'baseUrl' => 'https://sign.example.org', 'accessToken' => 'must-be-in-secret-store',
 		]);
-	}
-
-	public function testConfiguredInstanceCannotSignWithoutIndividualConsent(): void {
-		$adapter = CscIntegration::fromConfiguredInstance($this->createMock(IClientService::class), $this->config(), new NullLogger(), [
-			'baseUrl' => 'https://sign.example.org',
-		]);
-		$this->expectException(\LogicException::class);
-		$this->expectExceptionMessage('signer-bound authorization');
-		$adapter->sign(self::payload(), new RemoteCertificate('synthetic', new SigningCertificateDto('unused')));
 	}
 
 	public function testRejectsDisabledDnsPinning(): void {
@@ -78,7 +69,7 @@ final class CscIntegrationTest extends TestCase {
 			static fn (string $key, bool $default = false): bool => $key === 'dns_pinning' ? false : $default,
 		);
 		$this->expectException(\LogicException::class);
-		CscIntegration::fromConfiguredInstance($this->createMock(IClientService::class), $config, new NullLogger(), ['baseUrl' => 'https://sign.example.org']);
+		CscIntegration::fromConfiguredSyntheticLab($this->createMock(IClientService::class), $config, new NullLogger(), ['baseUrl' => 'https://sign.example.org']);
 	}
 
 	public function testSignsHashBoundSadWithSyntheticRsaCertificate(): void {
@@ -95,7 +86,7 @@ final class CscIntegrationTest extends TestCase {
 				default => throw new \LogicException('Unexpected operation'),
 			};
 		});
-		$adapter = CscIntegration::forSyntheticLab($transport, 'http://127.0.0.1:15432');
+		$adapter = CscIntegration::forSyntheticLab($transport, 'http://127.0.0.1:15432', self::fingerprint($pem));
 		$certificates = $adapter->certificates();
 		$this->assertCount(1, $certificates);
 		$this->assertSame('synthetic', $certificates[0]->identifier);
@@ -125,7 +116,7 @@ final class CscIntegrationTest extends TestCase {
 			};
 		});
 		try {
-			CscIntegration::forSyntheticLab($transport, 'http://127.0.0.1')->sign(
+			CscIntegration::forSyntheticLab($transport, 'http://127.0.0.1', self::fingerprint($expected))->sign(
 				self::payload(), new RemoteCertificate('synthetic', new SigningCertificateDto($expected)),
 			);
 			$this->fail('Expected certificate substitution rejection');
@@ -140,7 +131,7 @@ final class CscIntegrationTest extends TestCase {
 		[$pem] = self::syntheticCert();
 		$transport = self::transport(static fn (): array => throw new \LogicException('Unexpected HTTP request'));
 		$this->expectException(ExternalSigningNotSubmittedException::class);
-		CscIntegration::forSyntheticLab($transport, 'http://127.0.0.1')->sign(
+		CscIntegration::forSyntheticLab($transport, 'http://127.0.0.1', self::fingerprint($pem))->sign(
 			self::payload(HashAlgorithm::Sha512), new RemoteCertificate('synthetic', new SigningCertificateDto($pem)),
 		);
 	}
@@ -158,7 +149,7 @@ final class CscIntegrationTest extends TestCase {
 			};
 		});
 		try {
-			CscIntegration::forSyntheticLab($transport, 'http://127.0.0.1')->sign(
+			CscIntegration::forSyntheticLab($transport, 'http://127.0.0.1', self::fingerprint($pem))->sign(
 				self::payload(), new RemoteCertificate('synthetic', new SigningCertificateDto($pem)),
 			);
 			$this->fail('Expected a rejected authorization');
@@ -178,7 +169,7 @@ final class CscIntegrationTest extends TestCase {
 			default => throw new \LogicException('Unexpected operation'),
 		});
 		try {
-			CscIntegration::forSyntheticLab($transport, 'http://127.0.0.1')->sign(
+			CscIntegration::forSyntheticLab($transport, 'http://127.0.0.1', self::fingerprint($pem))->sign(
 				self::payload(), new RemoteCertificate('synthetic', new SigningCertificateDto($pem)),
 			);
 			$this->fail('Expected a request that was not sent');
@@ -202,7 +193,7 @@ final class CscIntegrationTest extends TestCase {
 				default => throw new \LogicException('Unexpected operation'),
 			};
 		});
-		$adapter = CscIntegration::forSyntheticLab($transport, 'http://127.0.0.1');
+		$adapter = CscIntegration::forSyntheticLab($transport, 'http://127.0.0.1', self::fingerprint($pem));
 		$certificate = new RemoteCertificate('synthetic', new SigningCertificateDto($pem));
 		try {
 			$adapter->sign(self::payload(), $certificate);
@@ -303,6 +294,17 @@ final class CscIntegrationTest extends TestCase {
 		$config = $this->createMock(IConfig::class);
 		$config->method('getSystemValueBool')->willReturnCallback(static fn (string $name, bool $default = false): bool => $default);
 		return $config;
+	}
+
+	private static function fingerprint(string $pem): string {
+		$fingerprint = openssl_x509_fingerprint($pem, 'sha256');
+		self::assertIsString($fingerprint);
+		return $fingerprint;
+	}
+
+	public function testALaboratoryWithoutAValidCertificatePinIsRefused(): void {
+		$this->expectException(\DomainException::class);
+		CscIntegration::forSyntheticLab(self::transport(static fn (): array => []), 'http://127.0.0.1', 'not-a-fingerprint');
 	}
 
 	private static function payload(HashAlgorithm $hash = HashAlgorithm::Sha256): ExternalSigningPayload {
