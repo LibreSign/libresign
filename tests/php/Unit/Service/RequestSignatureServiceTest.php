@@ -18,6 +18,7 @@ use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\ParticipantRole;
+use OCA\Libresign\Enum\SignatureFlow;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Helper\FileUploadHelper;
@@ -619,8 +620,22 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->assertSame(\OCA\Libresign\Enum\FileStatus::ABLE_TO_SIGN->value, $envelope->getStatus());
 	}
 
-	public function testNewEnvelopeGetsTheRequesterFlowBeforeItsSignersAreAdded(): void {
+	public static function requesterFlowProvider(): array {
+		return [
+			'ordered flow numbers the signers' => [SignatureFlow::ORDERED_NUMERIC, [1, 2]],
+			'parallel flow lets everybody sign at once' => [SignatureFlow::PARALLEL, [1, 1]],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('requesterFlowProvider')]
+	public function testNewEnvelopeGetsTheRequesterFlowBeforeItsSignersAreAdded(SignatureFlow $requesterFlow, array $expectedOrders): void {
 		$service = $this->getService(['saveFile']);
+		// The real order logic, so the orders show which flow the signers were saved with.
+		self::invokePrivate($service, 'sequentialSigningService', [new SequentialSigningService(
+			$this->signRequestMapper,
+			$this->identifyMethodService,
+			$this->createMock(LoggerInterface::class),
+		)]);
 		$envelope = new \OCA\Libresign\Db\File();
 		$envelope->setId(52);
 		$envelope->setUuid('envelope-ordered');
@@ -632,39 +647,54 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$node->method('getName')->willReturn('contract.pdf');
 		$node->method('getId')->willReturn(207);
 		$this->user->method('getUID')->willReturn('synthetic-requester');
-		$this->envelopeService->method('createEnvelope')->willReturn($envelope);
+		// The request data also carries the observer policy the envelope snapshots.
+		$this->envelopeService->expects($this->once())->method('createEnvelope')
+			->with('Ordered package', 'synthetic-requester', 2, null, $this->callback(
+				fn (array $policyData): bool => ($policyData['userManager'] ?? null) === $this->user,
+			))
+			->willReturn($envelope);
 		$this->envelopeService->method('getEnvelopeFolder')->willReturn($folder);
 		$this->envelopeService->method('addFileToEnvelope')->willReturn(new \OCA\Libresign\Db\File());
 		$this->fileService->method('getNodeFromData')->willReturn($node);
 		$this->envelopeFileRelocator->method('ensureFileInEnvelopeFolder')->willReturn($node);
 		$service->method('saveFile')->willReturn(new \OCA\Libresign\Db\File());
+		$this->fileMapper->method('getChildrenFiles')->willReturn([]);
 
-		$steps = [];
+		$signers = [
+			['identifyMethods' => [['method' => 'account', 'value' => 'first']]],
+			['identifyMethods' => [['method' => 'account', 'value' => 'second']]],
+		];
 		$data = [
 			'files' => [['name' => 'a.pdf', 'file' => ['path' => '/a.pdf']],
 				['name' => 'b.pdf', 'file' => ['path' => '/b.pdf']]],
 			'name' => 'Ordered package',
 			'userManager' => $this->user,
 			'settings' => [],
-			'signers' => [['identifyMethods' => [['method' => 'account', 'value' => 'first']], 'signingOrder' => 1]],
+			'signers' => $signers,
 			'status' => \OCA\Libresign\Enum\FileStatus::ABLE_TO_SIGN->value,
 		];
+		// What the core flow policy applier stores for the requester.
 		$this->filePolicyApplier->expects($this->once())->method('syncCoreFlowPolicies')
-			->with($envelope, $this->callback(static fn (array $received): bool => $received['signers'] === $data['signers']))
-			->willReturnCallback(static function () use (&$steps): void {
-				$steps[] = 'envelope flow';
+			->with($envelope, $this->callback(static fn (array $received): bool => $received['signers'] === $signers))
+			->willReturnCallback(static function (\OCA\Libresign\Db\File $file) use ($requesterFlow): void {
+				$file->setSignatureFlowEnum($requesterFlow);
 			});
-		$this->signerValidator->method('normalizeRequestSigners')->willReturnCallback(
-			static function () use (&$steps): array {
-				$steps[] = 'signers';
-				return [];
+		$this->signerValidator->method('normalizeRequestSigners')
+			->willReturnCallback(static fn (array $received): array => $received);
+
+		$ordersOnTheEnvelope = [];
+		$this->signRequestService->method('createOrUpdateSignRequest')->willReturnCallback(
+			static function (array $identifyMethods, string $displayName, ?string $description, bool $notify, int $fileId, int $signingOrder = 0) use (&$ordersOnTheEnvelope): SignRequest {
+				if ($fileId === 52) {
+					$ordersOnTheEnvelope[] = $signingOrder;
+				}
+				return new SignRequest();
 			},
 		);
 
 		$service->saveEnvelope($data);
 
-		$this->assertSame('envelope flow', $steps[0] ?? null);
-		$this->assertContains('signers', $steps);
+		$this->assertSame($expectedOrders, $ordersOnTheEnvelope);
 	}
 
 	public function testFailedSignerWriteCanBeRetriedWithoutLosingReadyEvent(): void {
