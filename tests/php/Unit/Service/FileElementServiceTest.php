@@ -43,7 +43,7 @@ final class FileElementServiceTest extends TestCase {
 		$signRequestMapper = $this->createMock(SignRequestMapper::class);
 		$signRequestMapper->method('getById')->with(45)->willReturn($signRequest);
 		$validator = $this->createMock(RequestedSigningMethodValidator::class);
-		$validator->expects($this->once())->method('assertCanHaveVisibleSignature')->with($signRequest)
+		$validator->expects($this->once())->method('assertCanHaveVisibleSignature')->with($signRequest, self::isInstanceOf(FileElement::class))
 			->willThrowException(new LibresignException('refused', 422));
 		$fileElementMapper = $this->createMock(FileElementMapper::class);
 		$fileElementMapper->expects($this->never())->method('insert');
@@ -60,7 +60,7 @@ final class FileElementServiceTest extends TestCase {
 		$signRequestMapper = $this->createMock(SignRequestMapper::class);
 		$signRequestMapper->method('getById')->with(45)->willReturn($signRequest);
 		$validator = $this->createMock(RequestedSigningMethodValidator::class);
-		$validator->expects($this->once())->method('assertCanHaveVisibleSignature')->with($signRequest);
+		$validator->expects($this->once())->method('assertCanHaveVisibleSignature')->with($signRequest, self::isInstanceOf(FileElement::class));
 		$fileElementMapper = $this->createMock(FileElementMapper::class);
 		$fileElementMapper->expects($this->once())->method('insert');
 
