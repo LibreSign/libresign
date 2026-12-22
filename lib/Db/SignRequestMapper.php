@@ -412,12 +412,14 @@ class SignRequestMapper extends CachedQBMapper {
 			->join('sr', 'libresign_identify_method', 'im', 'sr.id = im.sign_request_id')
 			->join('sr', 'libresign_file', 'f', 'sr.file_id = f.id')
 			->where($qb->expr()->isNull('sr.signed'))
+			// Only people who can sign now: not observers, people who rejected,
+			// or signers whose signing order has not been reached yet.
+			->andWhere($qb->expr()->eq('sr.status', $qb->createNamedParameter(SignRequestStatus::ABLE_TO_SIGN->value, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->neq('im.identifier_value', $qb->createNamedParameter('deleted_users')))
 			->andWhere($qb->expr()->in('f.status', $qb->createNamedParameter([
 				FileStatus::ABLE_TO_SIGN->value,
 				FileStatus::PARTIAL_SIGNED->value
 			], IQueryBuilder::PARAM_INT_ARRAY)))
-			->setParameter('st', [1,2], IQueryBuilder::PARAM_INT_ARRAY)
 			->orderBy('sr.id', 'ASC');
 
 		$result = $qb->executeQuery();

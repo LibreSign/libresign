@@ -307,6 +307,50 @@ final class SignRequestMapperTest extends \OCA\Libresign\Tests\Integration\TestC
 	 *
 	 * @return list<int> ids in the order the search must return them
 	 */
+	/**
+	 * Reminders say "you have a document to sign". Only people who can sign
+	 * the document now may receive them.
+	 */
+	public function testRemindersOnlyGoToSignersWhoCanSignNow(): void {
+		$file = $this->insertFile('reminders', new \DateTime('2026-01-01 10:00:00'), status: FileStatus::ABLE_TO_SIGN->value);
+		$expected = $this->insertParticipantWithEmail($file, 'can sign now', SignRequestStatus::ABLE_TO_SIGN);
+		$this->insertParticipantWithEmail($file, 'waiting for their turn', SignRequestStatus::DRAFT);
+		$this->insertParticipantWithEmail($file, 'observer', SignRequestStatus::OBSERVING);
+		$this->insertParticipantWithEmail($file, 'rejected', SignRequestStatus::REJECTED);
+		$this->insertParticipantWithEmail($file, 'signed', SignRequestStatus::SIGNED, signed: true);
+
+		$candidates = [];
+		foreach ($this->signRequestMapper->findRemindersCandidates() as $identifyMethod) {
+			if ($identifyMethod->getSignRequestId() >= $expected->getId()) {
+				$candidates[] = $identifyMethod->getSignRequestId();
+			}
+		}
+
+		$this->assertSame([$expected->getId()], $candidates);
+	}
+
+	private function insertParticipantWithEmail(File $file, string $name, SignRequestStatus $status, bool $signed = false): SignRequest {
+		$signRequest = new SignRequest();
+		$signRequest->setUuid(bin2hex(random_bytes(16)));
+		$signRequest->setFileId($file->getId());
+		$signRequest->setStatusEnum($status);
+		$signRequest->setCreatedAt(new \DateTime('2026-01-01 10:00:00', new \DateTimeZone('UTC')));
+		$signRequest->setDisplayName($name);
+		if ($signed) {
+			$signRequest->setSigned(new \DateTime('2026-01-02 10:00:00', new \DateTimeZone('UTC')));
+		}
+		$inserted = $this->signRequestMapper->insert($signRequest);
+		$this->insertedSignRequests[] = $inserted;
+
+		$method = new IdentifyMethod();
+		$method->setSignRequestId($inserted->getId());
+		$method->setIdentifierKey('email');
+		$method->setIdentifierValue(str_replace(' ', '-', $name) . '-' . uniqid() . '@example.com');
+		$method->setMandatory(1);
+		$this->identifyMethodMapper->insert($method);
+		return $inserted;
+	}
+
 	private function insertFilesWithTwoCreationTimes(): array {
 		$older = new \DateTime('2026-01-01 10:00:00', new \DateTimeZone('UTC'));
 		$newer = new \DateTime('2026-01-02 10:00:00', new \DateTimeZone('UTC'));
