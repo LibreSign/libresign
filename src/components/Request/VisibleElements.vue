@@ -1011,6 +1011,22 @@ function buildVisibleElements() {
 	const visibleElements: EditableVisibleElementPayload[] = []
 	const currentFiles = documentFilesForMapping.value
 	const numDocuments = currentFiles.length
+	// A copy of a saved element keeps its elementId, so send each id once and
+	// let the server create a new element for the copy instead of moving the
+	// original to where the copy is.
+	const savedElementIds = new Set<number>()
+	const pushOnce = (element: EditableVisibleElementPayload) => {
+		if (element.elementId !== undefined) {
+			if (savedElementIds.has(element.elementId)) {
+				const copy = { ...element }
+				delete copy.elementId
+				visibleElements.push(copy)
+				return
+			}
+			savedElementIds.add(element.elementId)
+		}
+		visibleElements.push(element)
+	}
 
 	for (let docIndex = 0; docIndex < numDocuments; docIndex++) {
 		const objects = getPdfObjectsForDocument(docIndex)
@@ -1021,7 +1037,7 @@ function buildVisibleElements() {
 
 			const placed = buildPlacedVisibleElement(object, docIndex, currentFiles)
 			if (placed) {
-				visibleElements.push(placed)
+				pushOnce(placed)
 				return
 			}
 
@@ -1030,7 +1046,7 @@ function buildVisibleElements() {
 			if (object.visibleElement?.fileId !== undefined
 				&& object.visibleElement?.signRequestId !== undefined
 				&& object.visibleElement?.coordinates) {
-				visibleElements.push({
+				pushOnce({
 					type: 'signature',
 					fileId: object.visibleElement.fileId,
 					signRequestId: object.visibleElement.signRequestId,

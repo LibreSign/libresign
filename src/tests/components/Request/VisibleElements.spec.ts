@@ -1136,6 +1136,39 @@ describe('VisibleElements Component - Business Rules', () => {
 			}])
 		})
 
+		it('saves a copy of a saved element as a new element and keeps the original in place', () => {
+			filesStore.files[1].files = [{
+				id: 10,
+				name: 'doc1',
+				file: '/path/to/doc1.pdf',
+				metadata: { p: 1, d: [{ w: 80, h: 100 }] },
+				signers: [{ signRequestId: 101, identifyMethods: [{ method: 'email', value: 'a', requirement: 'optional' }] } as any],
+			}]
+			wrapper.vm.buildFilePagesMap()
+			const signer = { signRequestId: 101, identifyMethods: [{ method: 'email', value: 'a' }] }
+			// The editor copies the object, visibleElement included.
+			mockEditorObjects([
+				{ signer, visibleElement: savedElement, pageNumber: 1, x: 10, y: 20, width: 30, height: 40 },
+				{ signer, visibleElement: savedElement, pageNumber: 1, x: 22, y: 32, width: 30, height: 40 },
+			])
+
+			expect(wrapper.vm.buildVisibleElements()).toEqual([
+				{
+					type: 'signature',
+					fileId: 10,
+					signRequestId: 101,
+					elementId: 7,
+					coordinates: { page: 1, left: 10, top: 20, width: 30, height: 40 },
+				},
+				{
+					type: 'signature',
+					fileId: 10,
+					signRequestId: 101,
+					coordinates: { page: 1, left: 22, top: 32, width: 30, height: 40 },
+				},
+			])
+		})
+
 		it('falls back to the only file signer when placed object lacks signer identifiers', () => {
 			filesStore.files[1].id = 1
 			filesStore.files[1].name = 'contract'
