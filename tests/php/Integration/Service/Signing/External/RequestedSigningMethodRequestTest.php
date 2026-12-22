@@ -110,6 +110,7 @@ final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 	public function testGeolocationCannotBeRequiredFromASignerWhoMustSignExternally(?RequestedSigningMethod $requirementSentInEdit): void {
 		$this->policies->saveSystem(SignerGeolocationPolicy::KEY, ['mode' => SignerGeolocationMode::OPTIONAL->value]);
 		$file = $this->saveRequest(RequestedSigningMethod::EXTERNAL_CERTIFICATE);
+		$signRequestId = $this->onlySignerOf($file)->getId();
 
 		try {
 			$this->saveRequest($requirementSentInEdit, $file, signerChanges: ['deviceGeolocationRequired' => true]);
@@ -117,6 +118,7 @@ final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 		} catch (LibresignException $exception) {
 			self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $exception->getCode());
 		}
+		self::assertNotSame('required', Server::get(SignRequestMapper::class)->getById($signRequestId)->getMetadata()['deviceGeolocationRequirement'] ?? null);
 		self::assertNotSame('required', $this->onlySignerOf($file)->getMetadata()['deviceGeolocationRequirement'] ?? null);
 	}
 

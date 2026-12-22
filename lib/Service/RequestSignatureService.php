@@ -184,6 +184,9 @@ class RequestSignatureService {
 				try {
 					$this->fileMapper->invalidateCachedEntity($file);
 					$this->fileStatusService->invalidateCachedStatus($file);
+					foreach ($this->signRequestMapper->getByFileId($file->getId()) as $signRequest) {
+						$this->signRequestMapper->invalidateCachedEntity($signRequest);
+					}
 				} catch (\Throwable $cacheError) {
 					$this->logger->warning('Unable to invalidate request caches after rollback', [
 						'errorType' => get_debug_type($cacheError),
