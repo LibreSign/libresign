@@ -696,6 +696,23 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		);
 	}
 
+	public function testASignatureInADocumentWithAnInlineFormPreventsTheCertification(): void {
+		$identity = $this->generateIdentity('rsa');
+		$pdf = $this->makePdf('q Q', '/AcroForm << /Fields [] >>');
+		self::assertFalse(ExistingSignatures::areIn($pdf));
+		$prepared = $this->service->prepare($this->buildContext($pdf, $identity['certificate'], [$identity['ca']]));
+		$signature = $this->externalSign($prepared->upstream->payload->input(), $identity['privateKey'], 'rsa');
+		$approved = $this->service->complete($prepared, $signature, $pdf, $identity['certificate']);
+
+		self::assertTrue(ExistingSignatures::areIn($approved));
+
+		$this->expectException(ExternalSigningException::class);
+		$this->expectExceptionMessage('cannot be added after an existing signature');
+		$this->service->prepare(
+			$this->buildContext($approved, $identity['certificate'], [$identity['ca']], CertificationLevel::FormFillAndSignatures),
+		);
+	}
+
 	public function testSecondCertificationIsRejectedEvenWhenDocMdpAllowsApprovals(): void {
 		$identity = $this->generateIdentity('rsa');
 		$certified = $this->makeCertifiedPdf($identity, CertificationLevel::FormFillAndSignatures);
@@ -1332,9 +1349,9 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		);
 	}
 
-	private function makePdf(string $textLine): string {
+	private function makePdf(string $textLine, string $catalogEntries = ''): string {
 		$objects = [
-			1 => '<< /Type /Catalog /Pages 2 0 R >>',
+			1 => "<< /Type /Catalog /Pages 2 0 R $catalogEntries >>",
 			2 => '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
 			3 => '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>',
 			4 => '<< /Length ' . strlen($textLine) . " >>\nstream\n{$textLine}\nendstream",
