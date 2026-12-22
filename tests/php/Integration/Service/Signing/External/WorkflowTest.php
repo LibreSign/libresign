@@ -193,6 +193,21 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertSame(0, $this->providers->discovery->calls);
 	}
 
+	public function testAnEnvelopeChildIsNotOfferedAnyIntegrationOrCredential(): void {
+		$mapper = Server::get(FileMapper::class);
+		$file = $mapper->getById((int)$this->signRequest->getFileId());
+		$file->setParentFileId($file->getId());
+		$mapper->update($file);
+		$workflow = $this->workflow();
+
+		$integrations = $workflow->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE);
+		$credentials = $workflow->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $this->integration->id);
+
+		self::assertSame(['integrations' => [], 'credentials' => []], $integrations);
+		self::assertSame(['integrations' => [], 'credentials' => []], $credentials);
+		self::assertSame(0, $this->providers->discovery->calls);
+	}
+
 	public function testASignerWhoLosesAccessWhileTheProviderSignsIsDeniedBeforeThePublicationIsReserved(): void {
 		$userSession = Server::get(IUserSession::class);
 		$accountSigner = $this->account('workflow-account-signer');
