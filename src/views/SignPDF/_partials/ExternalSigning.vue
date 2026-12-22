@@ -121,7 +121,7 @@
 			<NcButton
 				v-if="selectedCredential"
 				variant="primary"
-				:disabled="busy || mustCheckStatus"
+				:disabled="busy || mustCheckStatus || signingUnconfirmed"
 				@click="prepare">
 				<!-- TRANSLATORS Button that prepares the document for the signing service; nothing is signed yet. -->
 				{{ t('libresign', 'Continue to sign') }}
@@ -498,7 +498,7 @@ function loadCredentials() {
 }
 
 function prepare() {
-	if (session.value || mustCheckStatus.value || !selectedCredential.value) {
+	if (session.value || mustCheckStatus.value || signingUnconfirmed.value || !selectedCredential.value) {
 		return
 	}
 	attemptId ||= newRandomId()
@@ -582,7 +582,7 @@ async function checkStatus() {
 			return
 		}
 		selectOfferedIntegration()
-		mustCheckStatus.value = integrations.value.length === 0 && errorMessage.value !== ''
+		mustCheckStatus.value = signingUnconfirmed.value || (integrations.value.length === 0 && errorMessage.value !== '')
 	}
 	loadCredentialsWhenShown()
 }
@@ -602,7 +602,7 @@ async function startAnotherAttempt() {
 		return loadCredentials()
 	}
 	// Nothing to retry with (listing failed or empty): keep a way to read the state again.
-	mustCheckStatus.value = integrations.value.length === 0
+	mustCheckStatus.value = signingUnconfirmed.value || integrations.value.length === 0
 }
 
 watch(() => props.active, loadCredentialsWhenShown)

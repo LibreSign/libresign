@@ -297,6 +297,31 @@ describe('ExternalSigning.vue', () => {
 		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
 	})
 
+	it('does not prepare again when a hold is raised while the same service is listed again', async () => {
+		offering([laboratory])
+		start.mockRejectedValueOnce(new Error('timeout'))
+		await render()
+		await buttonNamed(wrapper!, 'Continue to sign')?.trigger('click')
+		await flushPromises()
+		status.mockResolvedValueOnce(null)
+		let answerDiscover: (value: { integrations: typeof laboratory[], credentials: typeof credential[] }) => void = () => {}
+		discover.mockReturnValueOnce(new Promise(resolve => {
+			answerDiscover = resolve
+		}))
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		await wrapper!.setProps({ heldBySubmission: true })
+		answerDiscover({ integrations: [laboratory], credentials: [credential] })
+		await flushPromises()
+		start.mockClear()
+		await buttonNamed(wrapper!, 'Continue to sign')?.trigger('click')
+		await flushPromises()
+
+		expect(start).not.toHaveBeenCalled()
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+	})
+
 	it('does not offer another attempt while the signer is still held', async () => {
 		offering([laboratory])
 		status.mockResolvedValueOnce(session('expired'))
