@@ -17,6 +17,7 @@ use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\External\SigningOperation;
 use OCA\Libresign\Tests\Integration\AppDataTestCase;
 use OCA\Libresign\Tests\Integration\Service\Signing\External\ExternalSigningScenario;
+use OCA\Libresign\Tests\Integration\Service\Signing\External\SyntheticTimestampAuthority;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\RemoteSigningOutcomeUnknownException;
 use OCP\AppFramework\Http;
 use OCP\Files\File;
@@ -224,6 +225,23 @@ final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
 
 		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
 		self::assertSame(['error' => 'external_signing_preparation_too_large'], $response->getData());
+	}
+
+	public function testAnUnavailableTimestampServiceIsReportedAndTellsTheAdministratorWhy(): void {
+		$authority = new SyntheticTimestampAuthority();
+		$authority->unavailable = true;
+		$this->useTimestampAuthority($authority);
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())->method('warning')
+			->with($this->stringContains('timestamp'), ['reason' => 'Synthetic timestamp authority is unavailable']);
+		$controller = $this->controller(logger: $logger);
+		$session = $controller->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'api-timestamp')->getData()['session'];
+
+		$response = $controller->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $session['id']);
+
+		self::assertSame(Http::STATUS_SERVICE_UNAVAILABLE, $response->getStatus());
+		self::assertSame(['error' => 'external_signing_timestamp_unavailable'], $response->getData());
 	}
 
 	public function testTheApiDoesNotExistWhileExperimentalFeaturesAreOff(): void {

@@ -4041,6 +4041,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description The timestamp service is unavailable; the received signature is kept for another attempt */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ErrorResponse"];
+                        };
+                    };
+                };
+            };
         };
     };
     "external_signing_workflow-status": {

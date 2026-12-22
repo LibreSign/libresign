@@ -11,11 +11,13 @@ namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
+use OCA\Libresign\Service\Signature\DocumentTimestamper;
 use OCA\Libresign\Service\Signing\External\Authorization;
 use OCA\Libresign\Service\Signing\External\CredentialEligibility;
 use OCA\Libresign\Service\Signing\External\CredentialSelection;
 use OCA\Libresign\Service\Signing\External\IntegrationAccess;
 use OCA\Libresign\Service\Signing\External\NativeSigningRequirements;
+use OCA\Libresign\Service\Signing\External\SigningOperation;
 use OCA\Libresign\Service\Signing\External\Workflow;
 use OCA\Libresign\Service\Signing\ExternalIntegrationAvailability;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
@@ -34,6 +36,7 @@ use OCP\Server;
 trait ExternalSigningScenario {
 	use SignRequestFixtures;
 	use SyntheticSigningKeys;
+	use SyntheticTimestamps;
 
 	private const ADMIN = 'external-signing-workflow-admin';
 	private const SIGNING_CODE = '577215';
@@ -84,6 +87,14 @@ trait ExternalSigningScenario {
 		$this->overwriteService(CredentialSelection::class,
 			new CredentialSelection(Server::get(Authorization::class), $access, Server::get(CredentialEligibility::class)));
 		$this->overwriteService(RemoteSigningProviders::class, $providers);
+	}
+
+	private function useTimestampAuthority(SyntheticTimestampAuthority $authority): void {
+		Server::get(SigningOperation::class);
+		$this->timestampUrl = 'https://tsa.example.org';
+		$this->overwriteService(DocumentTimestamper::class, $this->timestamper($authority));
+		$operation = \OC::$server->getRegisteredAppContainer('libresign')->resolve(SigningOperation::class);
+		$this->overwriteService(SigningOperation::class, $operation);
 	}
 
 	private function tearDownScenario(): void {

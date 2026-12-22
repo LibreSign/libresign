@@ -14,6 +14,8 @@ use OCA\Libresign\Service\Signature\ExistingSignatures;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
 use OCA\Libresign\Service\Signature\PreparedExternalOperation;
+use OCA\Libresign\Tests\Integration\Service\Signing\External\SyntheticTimestampAuthority;
+use OCA\Libresign\Tests\Integration\Service\Signing\External\SyntheticTimestamps;
 use OCA\Libresign\Tests\Integration\TestCase;
 use OCA\Libresign\Vendor\phpseclib4\File\X509;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\CertificationLevel;
@@ -58,6 +60,8 @@ use Psr\Log\LoggerInterface;
  * state.
  */
 final class ExternalPdfSigningServiceTest extends TestCase {
+	use SyntheticTimestamps;
+
 	private ExternalPdfSigningService $service;
 	private PdfSignatureValidationService $validation;
 	private ITempManager $tempManager;
@@ -701,6 +705,24 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		$this->service->prepare(
 			$this->buildContext($certified, $identity['certificate'], [$identity['ca']], CertificationLevel::FormFillAndSignatures),
 		);
+	}
+
+	public function testALaterSignatureKeepsTheDocumentTimestampOfThePreviousOne(): void {
+		$this->timestampUrl = 'https://tsa.example.org';
+		$first = $this->generateIdentity('rsa');
+		$pdf = $this->makePdf('Timestamped before the next signer');
+		$prepared = $this->service->prepare($this->buildContext($pdf, $first['certificate'], [$first['ca']]));
+		$signature = $this->externalSign($prepared->upstream->payload->input(), $first['privateKey'], 'rsa');
+		$signed = $this->service->complete($prepared, $signature, $pdf, $first['certificate']);
+		$stamped = $signed . $this->timestamper(new SyntheticTimestampAuthority())->request($signed);
+
+		$second = $this->generateIdentity('rsa');
+		$prepared = $this->service->prepare($this->buildContext($stamped, $second['certificate'], [$second['ca']]));
+		$signature = $this->externalSign($prepared->upstream->payload->input(), $second['privateKey'], 'rsa');
+		$completed = $this->service->complete($prepared, $signature, $stamped, $second['certificate']);
+
+		$this->assertTrue(str_starts_with($completed, $stamped));
+		$this->assertCount(3, $this->extractSignatures($completed));
 	}
 
 	public function testUnsupportedTimestampOptionRejected(): void {

@@ -13,6 +13,7 @@ use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Exception\ExternalSigningInvalidCodeException;
 use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
 use OCA\Libresign\Exception\ExternalSigningStorageLimitException;
+use OCA\Libresign\Exception\ExternalSigningTimestampUnavailableException;
 use OCA\Libresign\ResponseDefinitions;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signing\External\SessionState;
@@ -132,7 +133,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	 * @param string $identifyValue Identity bound to the signer
 	 * @param string $token Signer verification code, empty for an authenticated account; never sent in the URL
 	 * @param string $sessionId Signing session returned when it was prepared
-	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_ACCEPTED, LibresignExternalSigningContinueResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_ACCEPTED, LibresignExternalSigningContinueResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR|Http::STATUS_SERVICE_UNAVAILABLE, LibresignErrorResponse, array{}>
 	 *
 	 * 200: Signed PDF published, or the session reached a final state
 	 * 202: Signature pending or outcome uncertain; do not submit again
@@ -141,6 +142,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	 * 404: External signing unavailable or session not found
 	 * 409: Session, integration or document conflict
 	 * 500: Server error
+	 * 503: The timestamp service is unavailable; the received signature is kept for another attempt
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
@@ -212,7 +214,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	 * @template TMayBePending of bool
 	 * @param callable(): TData $operation
 	 * @param TMayBePending $mayBePending
-	 * @return DataResponse<(TMayBePending is true ? Http::STATUS_OK|Http::STATUS_ACCEPTED : Http::STATUS_OK), TData, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>
+	 * @return DataResponse<(TMayBePending is true ? Http::STATUS_OK|Http::STATUS_ACCEPTED : Http::STATUS_OK), TData, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR|(TMayBePending is true ? Http::STATUS_SERVICE_UNAVAILABLE : Http::STATUS_INTERNAL_SERVER_ERROR), LibresignErrorResponse, array{}>
 	 */
 	private function respond(string $uuid, callable $operation, bool $mayBePending): DataResponse {
 		if (!$this->experimentalFeatures->isEnabled()) {
@@ -251,6 +253,11 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 			return $response;
 		} catch (ExternalSigningAccessDeniedException) {
 			return new DataResponse(['error' => 'External signing authorization required'], Http::STATUS_FORBIDDEN);
+		} catch (ExternalSigningTimestampUnavailableException $exception) {
+			$this->logger->warning('The timestamp service did not return a usable document timestamp; the received signature is kept for another attempt', [
+				'reason' => ($exception->getPrevious() ?? $exception)->getMessage(),
+			]);
+			return new DataResponse(['error' => 'external_signing_timestamp_unavailable'], Http::STATUS_SERVICE_UNAVAILABLE);
 		} catch (\DomainException) {
 			return new DataResponse(['error' => 'External signing request unavailable or conflicted'], Http::STATUS_CONFLICT);
 		} catch (\Throwable $exception) {

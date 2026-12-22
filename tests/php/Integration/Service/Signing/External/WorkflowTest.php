@@ -16,6 +16,7 @@ use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
 use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
+use OCA\Libresign\Exception\ExternalSigningTimestampUnavailableException;
 use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
 use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
 use OCA\Libresign\Service\Signing\External\DocumentSource;
@@ -113,6 +114,38 @@ final class WorkflowTest extends AppDataTestCase {
 		$inventory = (new PdfSignatureInventoryReader())->readFromString($signedPdf);
 		self::assertSame(1, $inventory->activeSignatureCount);
 		self::assertSame(DocMdpLevel::CERTIFIED_FORM_FILLING->value, $inventory->docMdpPermission?->value);
+	}
+
+	public function testThePublishedPdfCarriesTheConfiguredDocumentTimestamp(): void {
+		$authority = new SyntheticTimestampAuthority();
+		$this->useTimestampAuthority($authority);
+
+		$signatures = (new PdfSignatureInventoryReader())->readFromString($this->signedByTheGuest('timestamped'))->activeSignatures;
+
+		self::assertCount(2, $signatures);
+		self::assertFalse($signatures[0]->isDocumentTimestamp);
+		self::assertTrue($signatures[1]->isDocumentTimestamp);
+		self::assertSame(1, $authority->calls);
+	}
+
+	public function testContinuingAfterTheTimestampServiceRecoversPublishesWithoutSigningAgain(): void {
+		$authority = new SyntheticTimestampAuthority();
+		$authority->unavailable = true;
+		$this->useTimestampAuthority($authority);
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'timestamp-recovery');
+		$continue = fn (): array => $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+		try {
+			$continue();
+			self::fail('A document must not be published without the configured timestamp');
+		} catch (ExternalSigningTimestampUnavailableException) {
+		}
+
+		$authority->unavailable = false;
+
+		self::assertSame(SessionState::COMPLETED->value, $continue()['session']['status']);
+		self::assertSame(1, $this->providers->signer->calls);
 	}
 
 	public function testAForgedPreparationIsRefusedWhenTheSignerHasAVisibleSignatureElement(): void {
