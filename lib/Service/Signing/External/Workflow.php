@@ -36,6 +36,7 @@ final class Workflow {
 		private SigningOperation $operation,
 		private Publication $publication,
 		private DocumentSource $documents,
+		private ContextFactory $contexts,
 	) {
 	}
 
@@ -87,8 +88,7 @@ final class Workflow {
 		}
 		$certificate = $this->selection->requireCredentialForSigning($signRequestUuid, $signatureMethod, $identifyValue,
 			$signingToken, $integrationId, $this->providerForIntegration(), $credentialId, $chosen[0]['certificateSha256']);
-		$context = ContextFactory::create($source->pdf, (string)$actor->signRequest->getDisplayName(),
-			$certificate->certificate);
+		$context = $this->contexts->create($source->pdf, $actor, $certificate->certificate);
 		return $this->operation->prepare($certificate, $integration, $context, $actor->actorId,
 			$actor->signRequest->getId(), $attemptId, $source->revision, new \DateTimeImmutable(self::SESSION_LIFETIME));
 	}

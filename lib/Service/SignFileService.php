@@ -52,6 +52,7 @@ use OCA\Libresign\Service\Policy\Provider\CollectMetadata\CollectMetadataPolicy;
 use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicyValue;
+use OCA\Libresign\Service\Signature\SignerIdentity;
 use OCA\Libresign\Service\Signing\External\NativeSigningHold;
 use OCA\Libresign\Service\SignRequest\SignRequestService;
 use OCA\Libresign\Service\SignRequest\StatusService;
@@ -138,7 +139,7 @@ class SignFileService {
 		private EnvelopeStatusDeterminer $envelopeStatusDeterminer,
 		private TsaValidationService $tsaValidationService,
 		private PfxProvider $pfxProvider,
-		private SubjectAlternativeNameService $subjectAlternativeNameService,
+		private SignerIdentity $signerIdentity,
 		private SignRequestService $signRequestService,
 		private PolicyService $policyService,
 		private TemporarySignatureImageService $temporarySignatureImageService,
@@ -1029,8 +1030,8 @@ class SignFileService {
 	}
 
 	private function buildBaseSignatureParams(array $certificateData): array {
-		$issuerCommonName = $this->normalizeCertificateFieldToString($certificateData['issuer']['CN'] ?? '');
-		$signerCommonName = $this->normalizeCertificateFieldToString($certificateData['subject']['CN'] ?? '');
+		$issuerCommonName = SignerIdentity::displayValue($certificateData['issuer']['CN'] ?? '');
+		$signerCommonName = $this->signerIdentity->commonName($certificateData);
 		$documentUuid = $this->libreSignFile?->getUuid() ?? '';
 		$validationUrl = $documentUuid ? $this->buildValidationUrl($documentUuid) : '';
 
@@ -1057,39 +1058,10 @@ class SignFileService {
 		]);
 	}
 
-	private function normalizeCertificateFieldToString(mixed $value): string {
-		if (is_array($value)) {
-			$flattened = [];
-			array_walk_recursive($value, static function (mixed $item) use (&$flattened): void {
-				if ($item !== null) {
-					$flattened[] = (string)$item;
-				}
-			});
-			$displayValues = array_values(array_filter(
-				$flattened,
-				static fn (string $item) => !preg_match('/^account:\s*/i', $item),
-			));
-			return implode(', ', $displayValues);
-		}
-
-		return $value === null ? '' : (string)$value;
-	}
-
 	private function addEmailToSignatureParams(array $signatureParams, array $certificateData): array {
-		$email = $this->subjectAlternativeNameService->extractEmailFromCertificate($certificateData);
-		if ($email) {
+		$email = $this->signerIdentity->email($certificateData, $this->user, $this->signRequest);
+		if ($email !== null || $this->user instanceof IUser) {
 			$signatureParams['SignerEmail'] = $email;
-		}
-
-		if (empty($signatureParams['SignerEmail']) && $this->user instanceof IUser) {
-			$signatureParams['SignerEmail'] = $this->user->getEMailAddress();
-		}
-
-		if (empty($signatureParams['SignerEmail']) && $this->signRequest instanceof SignRequestEntity) {
-			$identifyMethod = $this->identifyMethodService->getIdentifiedMethod($this->signRequest->getId());
-			if ($identifyMethod->getName() === IdentifyMethodService::IDENTIFY_EMAIL) {
-				$signatureParams['SignerEmail'] = $identifyMethod->getEntity()->getIdentifierValue();
-			}
 		}
 		return $signatureParams;
 	}

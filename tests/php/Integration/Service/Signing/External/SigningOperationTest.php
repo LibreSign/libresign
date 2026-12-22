@@ -16,7 +16,6 @@ use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
-use OCA\Libresign\Service\Signing\External\ContextFactory;
 use OCA\Libresign\Service\Signing\External\DatabasePacketLimit;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
@@ -24,7 +23,10 @@ use OCA\Libresign\Service\Signing\External\SigningOperation;
 use OCA\Libresign\Service\Signing\External\SubmissionExecutor;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\PdfContentDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateDto;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningContextDto;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningOptionsDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\RemoteSigningOutcomeUnknownException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\SignProcessException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
@@ -232,7 +234,7 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		$this->expectException(\DomainException::class);
 		try {
 			$operation->prepare($this->certificate, $integration,
-				ContextFactory::create($this->pdf, 'Synthetic signer', new SigningCertificateDto($otherPem)),
+				$this->contextWith(new SigningCertificateDto($otherPem)),
 				self::ACTOR, self::SIGN_REQUEST_ID, 'attempt-' . bin2hex(random_bytes(4)), self::DOCUMENT_REVISION,
 				new \DateTimeImmutable('+15 minutes'));
 		} finally {
@@ -245,7 +247,7 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		$operation = $this->operation();
 		$integration = $this->integration();
 		$session = $operation->prepare($this->certificate, $integration,
-			ContextFactory::create($this->pdf, 'Synthetic signer', $this->certificate->certificate),
+			$this->contextWith($this->certificate->certificate),
 			self::ACTOR, self::SIGN_REQUEST_ID, 'attempt-' . bin2hex(random_bytes(4)), self::DOCUMENT_REVISION,
 			new \DateTimeImmutable('+15 minutes'));
 		$this->createdSessions[] = (string)$session['id'];
@@ -260,5 +262,9 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		$record = $this->integrations->create('csc', 'Synthetic provider', ['serviceUrl' => 'https://example.invalid'], []);
 		$this->createdIntegrations[] = $record->id;
 		return $this->integrations->setEnabled($record->id, $record->revision, true);
+	}
+
+	private function contextWith(SigningCertificateDto $certificate): SigningContextDto {
+		return new SigningContextDto(new PdfContentDto($this->pdf), new SigningOptionsDto(useDefaultAppearance: false), $certificate);
 	}
 }
