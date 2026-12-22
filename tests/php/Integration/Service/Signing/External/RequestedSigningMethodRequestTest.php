@@ -10,12 +10,15 @@ namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\FileElement;
+use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\SignerGeolocationMode;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
+use OCA\Libresign\Service\FileElementService;
 use OCA\Libresign\Service\FolderService;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
@@ -85,6 +88,27 @@ final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 		} catch (LibresignException $exception) {
 			self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $exception->getCode());
 		}
+	}
+
+	public function testTheRequesterPlacesOneVisibleSignatureForASignerWhoMustSignExternally(): void {
+		$file = $this->saveRequest(RequestedSigningMethod::EXTERNAL_CERTIFICATE);
+		$signRequestId = $this->onlySignerOf($file)->getId();
+		$place = static fn (): FileElement => Server::get(FileElementService::class)->saveVisibleElement([
+			'fileId' => $file->getId(),
+			'signRequestId' => $signRequestId,
+			'type' => 'signature',
+			'coordinates' => ['page' => 1, 'left' => 10, 'top' => 10, 'width' => 100, 'height' => 50],
+		]);
+
+		$place();
+		try {
+			$place();
+			self::fail('A second visible signature was saved for a signer who must sign externally');
+		} catch (LibresignException $exception) {
+			self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $exception->getCode());
+		}
+
+		self::assertCount(1, Server::get(FileElementMapper::class)->getByFileIdAndSignRequestId($file->getId(), $signRequestId));
 	}
 
 	public function testTheSavedRequirementSurvivesAnEditAfterExternalSigningWasSwitchedOff(): void {

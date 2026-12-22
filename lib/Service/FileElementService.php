@@ -34,6 +34,7 @@ class FileElementService {
 		$fileElement = $this->getVisibleElementFromProperties($element);
 		$this->requestedSigningMethodValidator->assertCanHaveVisibleSignature(
 			$this->signRequestMapper->getById($fileElement->getSignRequestId()),
+			$fileElement,
 		);
 		if ($fileElement->getId()) {
 			$this->fileElementMapper->update($fileElement);
