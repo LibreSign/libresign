@@ -26,7 +26,7 @@ final class SignerConnection {
 		if (!$this->policies->resolve(CollectMetadataPolicy::KEY)->getEffectiveValue()) {
 			return;
 		}
-		$connection = array_filter($this->requestMetadata->collectMetadata(), static fn (?string $value): bool => $value !== null);
+		$connection = array_filter($this->requestMetadata->collectMetadata(), static fn (?string $value): bool => $value !== null && $value !== '');
 		if ($connection !== []) {
 			$signRequest->setMetadata($this->signRequests->mergeMetadata($signRequest->getId(), $connection));
 		}
