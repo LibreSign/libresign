@@ -235,8 +235,10 @@ const locked = computed(() => signingUnconfirmed.value || (session.value !== nul
 
 watch(locked, value => emit('submission-lock', value), { immediate: true })
 watch(() => props.heldBySubmission, (held) => {
-	if (held && !signingUnconfirmed.value) {
+	if (held) {
 		holdsRaised++
+	}
+	if (held && !signingUnconfirmed.value) {
 		signingUnconfirmed.value = true
 		mustCheckStatus.value = true
 		emit('offered', true)
@@ -437,6 +439,7 @@ async function restoreSession() {
 async function load() {
 	loaded = true
 	loadThrottled.value = false
+	const holdsRaisedBeforeLoading = holdsRaised
 	await execute('load', async () => {
 		const { restored, statusRead } = await restoreSession()
 		const overview = await discoverExternalSigning(props.identity).catch((error: unknown) => {
@@ -449,7 +452,7 @@ async function load() {
 	}, ({ restored, statusRead, overview }) => {
 		integrations.value = overview.integrations
 		applySession(restored)
-		if (restored !== null) {
+		if (restored !== null && holdsRaised === holdsRaisedBeforeLoading) {
 			// Release the hold only once the session that now holds the signer is applied
 			signingUnconfirmed.value = false
 			mustCheckStatus.value = false
@@ -538,7 +541,13 @@ async function checkStatus() {
 		// A session read by reference keeps its last state even after the backend released the
 		// signer, so the current session is the authority when the reference gives nothing or failed.
 		const askCurrent = reference !== undefined && (first === null || first.status === 'failed')
-		const current = askCurrent ? await statusExternalSigning(props.identity) : first
+		let current = first
+		if (askCurrent) {
+			current = await statusExternalSigning(props.identity)
+		} else if (first !== null && first.status !== 'completed' && !SUBMITTED_STATES.includes(first.status)) {
+			// A session read by reference may have been replaced by one another tab submitted since.
+			current = (await statusExternalSigning(props.identity)) ?? first
+		}
 		return { current, askCurrent, released: first?.status === 'failed' && current === null }
 	}, ({ current, askCurrent, released }) => {
 		statusRead = true

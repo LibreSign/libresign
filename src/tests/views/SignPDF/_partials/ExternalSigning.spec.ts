@@ -207,6 +207,56 @@ describe('ExternalSigning.vue', () => {
 		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
 	})
 
+	it('keeps a hold raised while the first load is still on its way and restores a session that does not hold the signer', async () => {
+		offering([laboratory])
+		let answerStatus: (value: ReturnType<typeof session>) => void = () => {}
+		status.mockReturnValueOnce(new Promise(resolve => {
+			answerStatus = resolve
+		}))
+		wrapper = mount(ExternalSigning, { props: { identity, active: true } })
+		await flushPromises()
+
+		await wrapper.setProps({ heldBySubmission: true })
+		answerStatus(session('ready_to_sign'))
+		await flushPromises()
+
+		expect(wrapper.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(buttonNamed(wrapper, 'Check status')).toBeDefined()
+	})
+
+	it('keeps a hold raised while a status check is on its way after the status could not be read', async () => {
+		offering([laboratory])
+		status.mockRejectedValueOnce(httpError(500))
+		await render()
+		let answerStatus: (value: null) => void = () => {}
+		status.mockReturnValueOnce(new Promise(resolve => {
+			answerStatus = resolve
+		}))
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+
+		await wrapper!.setProps({ heldBySubmission: true })
+		answerStatus(null)
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+	})
+
+	it('reads the current session when the one held by this tab was replaced by another tab', async () => {
+		offering([laboratory])
+		status.mockResolvedValueOnce(session('expired', 'session-1'))
+		await render()
+		status.mockImplementation(async (_identity, reference) => reference
+			? session('expired', 'session-1')
+			: session('signing_pending', 'session-2'))
+		await wrapper!.setProps({ heldBySubmission: true })
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(status).toHaveBeenLastCalledWith(identity)
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+	})
+
 	it('keeps the signer on this path when the session could not be restored and no service is listed', async () => {
 		status.mockRejectedValueOnce(new Error('timeout'))
 		discover.mockRejectedValue(new Error('timeout'))
