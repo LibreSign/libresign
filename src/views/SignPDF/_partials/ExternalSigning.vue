@@ -456,7 +456,7 @@ async function load() {
 }
 
 function loadCredentialsWhenShown() {
-	if (props.active && session.value === null && !signingUnconfirmed.value && selectedIntegrationId.value && !credentialsLoaded.value) {
+	if (props.active && !needsCode.value && session.value === null && !signingUnconfirmed.value && selectedIntegrationId.value && !credentialsLoaded.value) {
 		void loadCredentials()
 	}
 }

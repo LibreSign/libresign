@@ -808,6 +808,28 @@ describe('ExternalSigning.vue', () => {
 			expect(wrapper!.text()).not.toContain('This code is not valid. Confirm your identity again.')
 		})
 
+		it('does not ask for the signing certificates without a code after a second refused code', async () => {
+			offering([laboratory])
+			discover.mockImplementation(async (_identity: unknown, integrationId?: string) => integrationId
+				? Promise.reject(invalidCode())
+				: { integrations: [laboratory], credentials: [] })
+			wrapper = mount(ExternalSigning, {
+				props: {
+					identity: withCode,
+					active: true,
+					'onCode-rejected': () => wrapper!.setProps({ identity: withoutCode }),
+				},
+			})
+			await flushPromises()
+			status.mockRejectedValue(invalidCode())
+
+			await wrapper!.setProps({ identity: withNewCode })
+			await flushPromises()
+
+			expect(wrapper!.text()).toContain('This code is not valid. Confirm your identity again.')
+			expect(discover.mock.calls.every(([identity]) => (identity as { token: string }).token !== '')).toBe(true)
+		})
+
 		it('does not ask for the code while an operation is running', async () => {
 			offering([laboratory])
 			let finishPreparation: (value: ReturnType<typeof session>) => void = () => {}
