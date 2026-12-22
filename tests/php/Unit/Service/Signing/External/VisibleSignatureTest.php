@@ -13,6 +13,7 @@ use OCA\Libresign\Db\FileElement;
 use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Exception\ExternalSigningVisibleSignatureMissingException;
+use OCA\Libresign\Exception\ExternalSigningVisibleSignatureOutdatedException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\FolderService;
 use OCA\Libresign\Service\SessionService;
@@ -127,7 +128,6 @@ final class VisibleSignatureTest extends TestCase {
 				['documentElementId' => self::FILE_ELEMENT_ID, 'profileNodeId' => self::IMAGE_NODE_ID],
 				['documentElementId' => self::FILE_ELEMENT_ID, 'profileNodeId' => 43],
 			]],
-			'a field of someone else' => [[['documentElementId' => 99, 'profileNodeId' => self::IMAGE_NODE_ID]]],
 		];
 	}
 
@@ -140,6 +140,23 @@ final class VisibleSignatureTest extends TestCase {
 		$this->select($elements);
 	}
 
+	/** @return array<string, array{bool}> */
+	public static function fieldsChangedAfterThePageWasOpened(): array {
+		return [
+			'replaced by another field' => [true],
+			'removed' => [false],
+		];
+	}
+
+	#[DataProvider('fieldsChangedAfterThePageWasOpened')]
+	public function testAFieldThatIsNoLongerInTheDocumentIsReportedAsOutdated(bool $hasField): void {
+		$this->hasField = $hasField;
+		$this->folders->expects($this->never())->method('getFileByNodeId');
+
+		$this->expectException(ExternalSigningVisibleSignatureOutdatedException::class);
+		$this->select([['documentElementId' => 99, 'profileNodeId' => self::IMAGE_NODE_ID]]);
+	}
+
 	/** @return array<string, array{\Exception}> */
 	public static function refusals(): array {
 		return [
@@ -149,11 +166,11 @@ final class VisibleSignatureTest extends TestCase {
 	}
 
 	#[DataProvider('refusals')]
-	public function testAnElementTheUsualFlowRefusesIsRefusedBeforeReadingTheImage(\Exception $refusal): void {
+	public function testADrawingTheUsualFlowRefusesIsAskedAgainWithoutReadingTheImage(\Exception $refusal): void {
 		$this->validator->method('validateVisibleElementsRelation')->willThrowException($refusal);
 		$this->folders->expects($this->never())->method('getFileByNodeId');
 
-		$this->expectException(\InvalidArgumentException::class);
+		$this->expectException(ExternalSigningVisibleSignatureMissingException::class);
 		$this->select([['documentElementId' => self::FILE_ELEMENT_ID, 'profileNodeId' => self::IMAGE_NODE_ID]]);
 	}
 
