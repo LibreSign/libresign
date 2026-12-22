@@ -56,7 +56,8 @@ class Notifier implements INotifier {
 			'file_signed' => $this->parseSigned($notification, $l),
 			'sign_request_canceled' => $this->parseCanceled($notification, $l),
 			'identification_document_rejected' => $this->parseIdentificationDocumentRejected($notification, $l),
-			'identification_document_submitted', 'identification_document_approved' => $this->idDocEvents->parse($notification, $l),
+			'identification_document_submitted' => $this->idDocEvents->parse($notification, $l),
+			'identification_document_approved' => $this->idDocEvents->parse($notification, $l),
 			default => throw new UnknownNotificationException(),
 		};
 	}
