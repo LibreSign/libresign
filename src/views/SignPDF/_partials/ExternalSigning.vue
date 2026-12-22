@@ -145,14 +145,14 @@
 			</NcButton>
 			<NcButton
 				v-if="session.status === 'expired' || session.status === 'rejected'"
-				:disabled="busy"
+				:disabled="busy || signingUnconfirmed"
 				@click="startAnotherAttempt">
 				<!-- TRANSLATORS Button that prepares the document again after an expired or refused attempt. -->
 				{{ t('libresign', 'Start another attempt') }}
 			</NcButton>
 		</div>
 		<NcButton
-			v-if="!needsCode && (session || mustCheckStatus)"
+			v-if="!needsCode && (session || mustCheckStatus || signingUnconfirmed)"
 			:disabled="busy"
 			@click="checkStatus">
 			<!-- TRANSLATORS Button that reads the signature state again without signing. -->
@@ -528,7 +528,8 @@ function selectOfferedIntegration() {
 async function listIntegrationsAgain() {
 	await execute('credentials', () => discoverExternalSigning(props.identity), (overview) => {
 		integrations.value = overview.integrations
-		emit('offered', overview.integrations.length > 0)
+		// A hold raised while the services were being listed still keeps the signer on this path.
+		emit('offered', signingUnconfirmed.value || overview.integrations.length > 0)
 	})
 }
 
@@ -565,8 +566,9 @@ async function checkStatus() {
 		if (session.value === null) {
 			selectOfferedIntegration()
 		}
-		if (releasesTheSigner) {
-			emit('offered', session.value !== null || integrations.value.length > 0)
+		// Without a session or a known service, the listing that follows says whether one is offered.
+		if (releasesTheSigner && (session.value !== null || integrations.value.length > 0)) {
+			emit('offered', true)
 		}
 	})
 	if (!statusRead || unmounted) {
@@ -586,7 +588,7 @@ async function checkStatus() {
 }
 
 async function startAnotherAttempt() {
-	if (!session.value || !['expired', 'rejected'].includes(session.value.status)) {
+	if (!session.value || !['expired', 'rejected'].includes(session.value.status) || signingUnconfirmed.value) {
 		return
 	}
 	attemptId = ''

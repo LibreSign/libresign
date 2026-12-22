@@ -276,6 +276,42 @@ describe('ExternalSigning.vue', () => {
 		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
 	})
 
+	it('keeps Check status when a hold is raised while the signing services are listed again', async () => {
+		offering([laboratory])
+		status.mockRejectedValueOnce(httpError(500))
+		await render()
+		status.mockResolvedValueOnce(null)
+		let answerDiscover: (value: { integrations: never[], credentials: never[] }) => void = () => {}
+		discover.mockReturnValueOnce(new Promise(resolve => {
+			answerDiscover = resolve
+		}))
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		await wrapper!.setProps({ heldBySubmission: true })
+		answerDiscover({ integrations: [], credentials: [] })
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(wrapper!.emitted('offered')?.at(-1)).toEqual([true])
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+	})
+
+	it('does not offer another attempt while the signer is still held', async () => {
+		offering([laboratory])
+		status.mockResolvedValueOnce(session('expired'))
+		await render()
+		await wrapper!.setProps({ heldBySubmission: true })
+
+		const another = buttonNamed(wrapper!, 'Start another attempt')
+		await another?.trigger('click')
+		await flushPromises()
+
+		expect(another?.attributes('disabled')).toBeDefined()
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+	})
+
 	it('keeps the signer on this path when the session could not be restored and no service is listed', async () => {
 		status.mockRejectedValueOnce(new Error('timeout'))
 		discover.mockRejectedValue(new Error('timeout'))
