@@ -96,6 +96,7 @@ const MANAGEABLE_POLICY_KEYS = [
 	'default_user_folder',
 	'make_validation_url_private',
 	'signing_mode',
+	'search_provider_enabled',
 ] as const
 
 let adminLifecycleContext: APIRequestContext | null = null
