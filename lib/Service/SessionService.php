@@ -36,6 +36,14 @@ class SessionService {
 		return $this->session->getId();
 	}
 
+	public function followSignRequest(string $signRequestUuid): void {
+		if ($this->isAuthenticated() || $this->session->get('libresign-uuid') === $signRequestUuid) {
+			return;
+		}
+		$this->session->reopen();
+		$this->session->set('libresign-uuid', $signRequestUuid);
+	}
+
 	public function setIdentifyMethodId(int $id): void {
 		$this->session->set('identify_method_id', $id);
 	}

@@ -42,6 +42,25 @@ final class SessionServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->assertNotSame($firstId, $service->getSessionId());
 	}
 
+	public function testFollowingASignRequestFindsItsElementsAfterTheBrowserOpenedAnotherOne(): void {
+		$values = ['libresign-uuid' => 'sign-request-a'];
+		$service = $this->createService('browser-a', $values);
+		$idOfTheFirstRequest = $service->getSessionId();
+		$values['libresign-uuid'] = 'sign-request-b';
+
+		$service->followSignRequest('sign-request-a');
+
+		$this->assertSame($idOfTheFirstRequest, $service->getSessionId());
+	}
+
+	public function testFollowingASignRequestDoesNotTouchAnAuthenticatedSession(): void {
+		$values = ['user_id' => 'user-a', 'libresign-uuid' => 'sign-request-b'];
+
+		$this->createService('browser-a', $values)->followSignRequest('sign-request-a');
+
+		$this->assertSame('sign-request-b', $values['libresign-uuid']);
+	}
+
 	public function testVerifiedEmailKeyCannotBeUsedOnAnotherSigningRequest(): void {
 		$values = ['libresign-uuid' => 'sign-request-a'];
 		$service = $this->createService('browser-a', $values);

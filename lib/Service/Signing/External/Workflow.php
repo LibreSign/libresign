@@ -42,6 +42,8 @@ final class Workflow {
 		private Publication $publication,
 		private DocumentSource $documents,
 		private ContextFactory $contexts,
+		private VisibleSignature $visibleSignature,
+		private SignerConnection $connection,
 	) {
 	}
 
@@ -72,7 +74,10 @@ final class Workflow {
 		];
 	}
 
-	/** @return array<string, int|string> */
+	/**
+	 * @param array<array-key, mixed> $elements
+	 * @return array<string, int|string>
+	 */
 	public function start(
 		string $signRequestUuid,
 		string $signatureMethod,
@@ -81,10 +86,12 @@ final class Workflow {
 		string $integrationId,
 		string $credentialId,
 		string $attemptId,
+		array $elements = [],
 	): array {
 		$actor = $this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 		$integration = $this->integrationAccess->requireUsable($actor, $integrationId);
 		$source = $this->documents->forPreparation($actor->file);
+		$visibleElement = $this->visibleSignature->select($actor, $elements);
 		$offered = $this->selection->discover($signRequestUuid, $signatureMethod, $identifyValue,
 			$signingToken, $integrationId, $this->providerForIntegration());
 		$chosen = array_values(array_filter($offered, static fn (array $credential): bool => hash_equals($credential['id'], $credentialId)));
@@ -93,7 +100,8 @@ final class Workflow {
 		}
 		$certificate = $this->selection->requireCredentialForSigning($signRequestUuid, $signatureMethod, $identifyValue,
 			$signingToken, $integrationId, $this->providerForIntegration(), $credentialId, $chosen[0]['certificateSha256']);
-		$context = $this->contexts->create($source->pdf, $actor, $certificate->certificate);
+		$this->connection->record($actor->signRequest);
+		$context = $this->contexts->create($source->pdf, $actor, $certificate->certificate, $visibleElement);
 		return $this->operation->prepare($certificate, $integration, $context, $actor->actorId,
 			$actor->signRequest->getId(), $attemptId, $source->revision, new \DateTimeImmutable(self::SESSION_LIFETIME));
 	}
