@@ -306,14 +306,14 @@ final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
 		self::assertSame(['error' => 'external_signing_visible_signature_missing'], $response->getData());
 	}
 
-	public function testAnElementThatIsNotOfTheSignerIsABadRequest(): void {
+	public function testAFieldThatIsNoLongerOfTheSignerIsABadRequestWithItsOwnError(): void {
 		$this->visibleField();
 
 		$response = $this->controller()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
 			$this->integration->id, 'signing-credential', 'api-foreign-element', [['documentElementId' => PHP_INT_MAX, 'profileNodeId' => 1]]);
 
 		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
-		self::assertSame(['error' => 'Invalid external signing request'], $response->getData());
+		self::assertSame(['error' => 'external_signing_visible_signature_outdated'], $response->getData());
 	}
 
 	public function testAStampTheFontCannotWriteIsABadRequestWithItsOwnError(): void {

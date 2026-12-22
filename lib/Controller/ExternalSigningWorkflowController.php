@@ -19,6 +19,7 @@ use OCA\Libresign\Exception\ExternalSigningTimestampNotReadyException;
 use OCA\Libresign\Exception\ExternalSigningTimestampUnavailableException;
 use OCA\Libresign\Exception\ExternalSigningTimestampUnsupportedException;
 use OCA\Libresign\Exception\ExternalSigningVisibleSignatureMissingException;
+use OCA\Libresign\Exception\ExternalSigningVisibleSignatureOutdatedException;
 use OCA\Libresign\ResponseDefinitions;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signing\External\SessionState;
@@ -109,7 +110,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	 * @return DataResponse<Http::STATUS_OK, LibresignExternalSigningStartResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR|Http::STATUS_SERVICE_UNAVAILABLE, LibresignErrorResponse, array{}>
 	 *
 	 * 200: Signing session prepared, or the session of the same attempt
-	 * 400: Invalid parameters, credential not offered, visible signature missing, impossible to create or with text the font cannot write, preparation too large or PDF that cannot be timestamped
+	 * 400: Invalid parameters, credential not offered, visible signature missing, outdated, impossible to create or with text the font cannot write, preparation too large or PDF that cannot be timestamped
 	 * 403: Signer authorization denied
 	 * 404: External signing unavailable or request not found
 	 * 409: Session, integration or document conflict
@@ -257,6 +258,8 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 			return new DataResponse(['error' => 'external_signing_preparation_too_large'], Http::STATUS_BAD_REQUEST);
 		} catch (ExternalSigningVisibleSignatureMissingException) {
 			return new DataResponse(['error' => 'external_signing_visible_signature_missing'], Http::STATUS_BAD_REQUEST);
+		} catch (ExternalSigningVisibleSignatureOutdatedException) {
+			return new DataResponse(['error' => 'external_signing_visible_signature_outdated'], Http::STATUS_BAD_REQUEST);
 		} catch (ExternalSigningStampTextUnsupportedException) {
 			return new DataResponse(['error' => 'external_signing_stamp_text_unsupported'], Http::STATUS_BAD_REQUEST);
 		} catch (ExternalSigningStampUnusableException $exception) {

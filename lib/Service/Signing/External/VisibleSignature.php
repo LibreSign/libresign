@@ -11,6 +11,7 @@ namespace OCA\Libresign\Service\Signing\External;
 use OCA\Libresign\DataObjects\VisibleElementAssoc;
 use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Exception\ExternalSigningVisibleSignatureMissingException;
+use OCA\Libresign\Exception\ExternalSigningVisibleSignatureOutdatedException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\SessionService;
 use OCA\Libresign\Service\Signature\SignatureImage;
@@ -44,16 +45,18 @@ final class VisibleSignature {
 			return new VisibleElementAssoc($field);
 		}
 		$element = $elements[0] ?? null;
-		if ($field === null || count($elements) !== 1 || !is_array($element)
-			|| ($element['documentElementId'] ?? null) !== $field->getId()
+		if (count($elements) !== 1 || !is_array($element) || !is_int($element['documentElementId'] ?? null)
 			|| ($drawsSignature && !is_int($element['profileNodeId'] ?? null))) {
 			throw new \InvalidArgumentException('Invalid visible signature element');
+		}
+		if ($element['documentElementId'] !== $field?->getId()) {
+			throw new ExternalSigningVisibleSignatureOutdatedException('The field of the visible signature has changed');
 		}
 		$this->session->followSignRequest($signer->signRequest->getUuid());
 		try {
 			$this->validator->validateVisibleElementsRelation([$element], $signer->signRequest, $this->userSession->getUser());
 		} catch (LibresignException|DoesNotExistException $exception) {
-			throw new \InvalidArgumentException('Visible signature element refused', 0, $exception);
+			throw new ExternalSigningVisibleSignatureMissingException('The visible signature was refused', 0, $exception);
 		}
 		if (!$drawsSignature) {
 			return new VisibleElementAssoc($field);

@@ -6155,7 +6155,7 @@
                         }
                     },
                     "400": {
-                        "description": "Invalid parameters, credential not offered, visible signature missing, impossible to create or with text the font cannot write, preparation too large or PDF that cannot be timestamped",
+                        "description": "Invalid parameters, credential not offered, visible signature missing, outdated, impossible to create or with text the font cannot write, preparation too large or PDF that cannot be timestamped",
                         "content": {
                             "application/json": {
                                 "schema": {

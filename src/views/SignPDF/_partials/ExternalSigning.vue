@@ -347,6 +347,11 @@ function isInvalidCode(error: unknown): boolean {
 	return response?.status === 403 && response.data?.ocs?.data?.error === 'external_signing_invalid_code'
 }
 
+function visibleSignatureChangedMessage(): string {
+	// TRANSLATORS The person who sent the document added, moved or removed the place of the visible signature after the signer opened the page. The signature was not requested yet.
+	return t('libresign', 'The place of your visible signature in this document has changed. Reload the page and try again. Nothing was signed.')
+}
+
 function preparationRefusalMessage(error: string | undefined): string {
 	switch (error) {
 	case 'external_signing_preparation_too_large':
@@ -356,8 +361,12 @@ function preparationRefusalMessage(error: string | undefined): string {
 			// TRANSLATORS The PDF is larger than what external signing accepts.
 			: t('libresign', 'This document is too large for this signing service. Ask the sender for a smaller PDF.')
 	case 'external_signing_visible_signature_missing':
-		// TRANSLATORS The image the signer drew or uploaded as visible signature is no longer available. The signature was not requested yet.
-		return t('libresign', 'Your signature image could not be read. Edit your signature and try again. Nothing was signed.')
+		return props.elements.length > 0
+			// TRANSLATORS The image the signer drew or uploaded as visible signature is no longer available. The signature was not requested yet.
+			? t('libresign', 'Your signature image could not be read. Edit your signature and try again. Nothing was signed.')
+			: visibleSignatureChangedMessage()
+	case 'external_signing_visible_signature_outdated':
+		return visibleSignatureChangedMessage()
 	case 'external_signing_stamp_text_unsupported':
 		// TRANSLATORS The font of the visible signature has no characters for the name of the signer, for example in Japanese. The signature was not requested yet.
 		return t('libresign', 'The visible signature cannot show some characters of your name. Contact the person who sent the document. Nothing was signed.')
