@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
+use OCA\Libresign\Service\DocMdp\CertificationLevelResolver;
 use OCA\Libresign\Service\Signature\SignerIdentity;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\PdfContentDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureActorDto;
@@ -24,6 +25,7 @@ final class ContextFactory {
 	public function __construct(
 		private SignerIdentity $signerIdentity,
 		private IUserSession $userSession,
+		private CertificationLevelResolver $certificationLevels,
 	) {
 	}
 
@@ -34,6 +36,7 @@ final class ContextFactory {
 				metadata: new SignatureMetadataDto(actor: $this->actor($signer, $certificate)),
 				signatureProfile: SignatureProfile::PdfBasic,
 				useDefaultAppearance: false,
+				certificationLevel: $this->certificationLevels->resolve(CertificationLevelResolver::storedLevel($signer->file, null), $pdf),
 			),
 			$certificate,
 		);

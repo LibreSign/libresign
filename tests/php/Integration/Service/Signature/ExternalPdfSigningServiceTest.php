@@ -10,6 +10,7 @@ namespace OCA\Libresign\Tests\Integration\Service\Signature;
 
 use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Service\Signature\Exception\ExternalSigningException;
+use OCA\Libresign\Service\Signature\ExistingSignatures;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
 use OCA\Libresign\Service\Signature\PreparedExternalOperation;
@@ -663,6 +664,19 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		} finally {
 			fclose($resource);
 		}
+	}
+
+	public function testASignatureObjectThatNothingUsesDoesNotPreventTheCertification(): void {
+		$identity = $this->generateIdentity('rsa');
+		$pdf = $this->makePdf('q Q') . "9 0 obj\n<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /ByteRange [0 10 20 10] /Contents <3000> >>\nendobj\n";
+		self::assertFalse(ExistingSignatures::areIn($pdf));
+
+		$prepared = $this->service->prepare($this->buildContext($pdf, $identity['certificate'], [], CertificationLevel::FormFillAndSignatures));
+
+		$signature = $this->externalSign($prepared->upstream->payload->input(), $identity['privateKey'], 'rsa');
+		$completed = $this->service->complete($prepared, $signature, $pdf, $identity['certificate']);
+		$docMdp = (new DocMdpHandler($this->l10n()))->extractDocMdpData($this->toResource($completed));
+		self::assertSame(2, $docMdp['docmdp']['level']);
 	}
 
 	public function testCertificationAfterApprovalSignatureIsRejected(): void {

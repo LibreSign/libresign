@@ -11,12 +11,18 @@ namespace OCA\Libresign\Tests\Unit\Service\Signing\External;
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\IdentifyMethod;
 use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Enum\DocMdpLevel;
+use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Service\DocMdp\CertificationLevelResolver;
+use OCA\Libresign\Service\DocMdp\ConfigService;
 use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethodService;
+use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
 use OCA\Libresign\Service\Signature\SignerIdentity;
 use OCA\Libresign\Service\Signing\External\AuthorizedRequest;
 use OCA\Libresign\Service\Signing\External\ContextFactory;
 use OCA\Libresign\Service\SubjectAlternativeNameService;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\CertificationLevel;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureProfile;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningContextDto;
@@ -83,7 +89,32 @@ final class ContextFactoryTest extends TestCase {
 		self::assertSame($expected, $context->options->metadata?->actor?->contactInfo);
 	}
 
-	private function contextFor(SigningCertificateDto $certificate, string $displayName = 'Signer', ?string $accountEmail = null, string $identifyMethodName = 'account'): SigningContextDto {
+	/** @return array<string, array{?DocMdpLevel, DocMdpLevel, ?CertificationLevel}> */
+	public static function certificationLevels(): array {
+		return [
+			'the level stored in the request' => [DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED, DocMdpLevel::CERTIFIED_FORM_FILLING, CertificationLevel::NoChangesAllowed],
+			'a request stored without certification' => [DocMdpLevel::NOT_CERTIFIED, DocMdpLevel::CERTIFIED_FORM_FILLING, null],
+			'the current level when the request stores none' => [null, DocMdpLevel::CERTIFIED_FORM_FILLING, CertificationLevel::FormFillAndSignatures],
+			'no certification anywhere' => [null, DocMdpLevel::NOT_CERTIFIED, null],
+		];
+	}
+
+	#[DataProvider('certificationLevels')]
+	public function testTheFirstSignatureCertifiesTheDocumentLikeTheNativeFlow(?DocMdpLevel $storedLevel, DocMdpLevel $currentLevel, ?CertificationLevel $expected): void {
+		$context = $this->contextFor(new SigningCertificateDto(self::UNREADABLE_CERTIFICATE), storedLevel: $storedLevel, currentLevel: $currentLevel);
+
+		self::assertSame($expected, $context->options->certificationLevel);
+	}
+
+	public function testALaterSignatureDoesNotCertifyTheDocument(): void {
+		$context = $this->contextFor(new SigningCertificateDto(self::UNREADABLE_CERTIFICATE), currentLevel: DocMdpLevel::CERTIFIED_FORM_FILLING,
+			pdf: '%PDF-1.4 << /Type /Sig /ByteRange [0 1 2 3] >>');
+
+		self::assertNull($context->options->certificationLevel);
+	}
+
+	private function contextFor(SigningCertificateDto $certificate, string $displayName = 'Signer', ?string $accountEmail = null, string $identifyMethodName = 'account',
+		?DocMdpLevel $storedLevel = null, DocMdpLevel $currentLevel = DocMdpLevel::NOT_CERTIFIED, string $pdf = '%PDF-1.4'): SigningContextDto {
 		$identifier = new IdentifyMethod();
 		$identifier->setIdentifierValue('invited@example.org');
 		$identifyMethod = $this->createMock(IIdentifyMethod::class);
@@ -100,12 +131,22 @@ final class ContextFactoryTest extends TestCase {
 		$signRequest = new SignRequest();
 		$signRequest->setId(171);
 		$signRequest->setDisplayName($displayName);
+		$file = new File();
+		$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
+		if ($storedLevel !== null) {
+			$file->setDocmdpLevelEnum($storedLevel);
+			$file->setMetadata(['policy_snapshot' => [DocMdpPolicy::KEY => ['effectiveValue' => $storedLevel->value]]]);
+		}
+		$currentConfiguration = $this->createMock(ConfigService::class);
+		$currentConfiguration->method('isEnabled')->willReturn($currentLevel->isCertifying());
+		$currentConfiguration->method('getLevel')->willReturn($currentLevel);
 		$factory = new ContextFactory(
 			new SignerIdentity(new SubjectAlternativeNameService($this->createMock(IUserManager::class)), $identifyMethods),
 			$userSession,
+			new CertificationLevelResolver($currentConfiguration),
 		);
 
-		return $factory->create('%PDF-1.4', new AuthorizedRequest(new File(), $signRequest, 'sign-request:171'), $certificate);
+		return $factory->create($pdf, new AuthorizedRequest($file, $signRequest, 'sign-request:171'), $certificate);
 	}
 
 	private function certificateOf(?string $commonName, ?string $email = null): string {

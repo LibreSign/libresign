@@ -12,9 +12,11 @@ use OCA\Libresign\Db\FileElement;
 use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
 use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
+use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
 use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
 use OCA\Libresign\Service\Signing\External\DocumentSource;
 use OCA\Libresign\Service\Signing\External\PreparedStateCodec;
@@ -22,6 +24,7 @@ use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscDriver;
 use OCA\Libresign\Tests\Integration\AppDataTestCase;
+use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureInventoryReader;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\RemoteSigningOutcomeUnknownException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
@@ -96,6 +99,20 @@ final class WorkflowTest extends AppDataTestCase {
 		$signedPdf = $this->signedByTheGuest('certificate-chain');
 
 		self::assertStringContainsString(bin2hex($this->derOf($issuerPem)), $signedPdf);
+	}
+
+	public function testTheFirstExternalSignatureCertifiesTheDocumentWithTheLevelOfTheRequest(): void {
+		$files = Server::get(FileMapper::class);
+		$file = $files->getById((int)$this->signRequest->getFileId());
+		$file->setDocmdpLevelEnum(DocMdpLevel::CERTIFIED_FORM_FILLING);
+		$file->setMetadata(array_merge($file->getMetadata() ?? [], ['policy_snapshot' => [DocMdpPolicy::KEY => ['effectiveValue' => 2]]]));
+		$files->update($file);
+
+		$signedPdf = $this->signedByTheGuest('certifying-signature');
+
+		$inventory = (new PdfSignatureInventoryReader())->readFromString($signedPdf);
+		self::assertSame(1, $inventory->activeSignatureCount);
+		self::assertSame(DocMdpLevel::CERTIFIED_FORM_FILLING->value, $inventory->docMdpPermission?->value);
 	}
 
 	public function testAForgedPreparationIsRefusedWhenTheSignerHasAVisibleSignatureElement(): void {
