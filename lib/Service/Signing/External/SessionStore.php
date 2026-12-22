@@ -331,7 +331,7 @@ final class SessionStore {
 	}
 
 	/** @return array<string, int|string> */
-	public function failReceivedSignatureOfChangedDocument(string $id, string $actorId, int $expectedRevision): array {
+	public function failReceivedSignatureAndReleaseSigner(string $id, string $actorId, int $expectedRevision): array {
 		$row = $this->receivedSignature($id, $actorId);
 		$this->atomic(function () use ($row, $id, $actorId, $expectedRevision): void {
 			$this->assertRevisionAndBump($row, $expectedRevision, $actorId, SessionState::FAILED);

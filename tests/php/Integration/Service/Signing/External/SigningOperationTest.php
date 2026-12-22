@@ -177,7 +177,7 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		self::assertSame([false, true], $this->documentTimestampsOf($result['pdf']));
 	}
 
-	public function testADocumentThatCannotReceiveATimestampEnabledAfterSigningEndsTheSession(): void {
+	public function testADocumentThatCannotReceiveATimestampEnabledAfterSigningReleasesTheSigner(): void {
 		$this->pdf = str_replace('/MediaBox', '/Annots [<< /Type /Annot /Subtype /Link /Rect [0 0 1 1] >>] /MediaBox', $this->pdf);
 		$provider = new SyntheticRemoteSigner($this->key);
 		[$operation, $integration, $session] = $this->prepared();
@@ -192,7 +192,11 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		} catch (ExternalSigningPublicationClosedException) {
 		}
 
-		self::assertSame('failed', $this->sessions->getForSignRequest((string)$session['id'], self::SIGN_REQUEST_ID, self::ACTOR)['status']);
+		self::assertSame(SessionState::FAILED->value, $this->sessions->getForSignRequest((string)$session['id'], self::SIGN_REQUEST_ID, self::ACTOR)['status']);
+		self::assertNull($this->sessions->findForSignRequest(self::SIGN_REQUEST_ID, self::ACTOR));
+		$this->timestampUrl = '';
+		[, , $nextSession] = $this->prepared();
+		self::assertNotSame($session['id'], $nextSession['id']);
 	}
 
 	public function testAnUnavailableTimestampKeepsTheReceivedSignatureForAnotherAttempt(): void {

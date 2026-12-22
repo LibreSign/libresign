@@ -1524,7 +1524,7 @@ PHP);
 	public function testAReceivedSignatureOfAChangedDocumentReleasesTheSignerAndKeepsTheSubmissionLedger(): void {
 		$row = $this->submittedSession(SessionState::SIGNATURE_RECEIVED);
 
-		$this->sessions->failReceivedSignatureOfChangedDocument((string)$row['id'], 'synthetic-user', (int)$row['revision']);
+		$this->sessions->failReceivedSignatureAndReleaseSigner((string)$row['id'], 'synthetic-user', (int)$row['revision']);
 
 		self::assertNull($this->sessions->findForSignRequest(12345, 'synthetic-user'));
 		self::assertSame('preparing', $this->retry('retry-after-failed-signature')['status']);

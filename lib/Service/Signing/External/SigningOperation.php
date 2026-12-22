@@ -96,7 +96,7 @@ final class SigningOperation {
 		}
 		if ($metadata['documentRevision'] !== $documentRevision
 			|| !hash_equals((string)$metadata['documentSha256'], hash('sha256', $currentPdfBytes))) {
-			$this->sessions->failReceivedSignatureOfChangedDocument($sessionId, $actorId, (int)$metadata['revision']);
+			$this->sessions->failReceivedSignatureAndReleaseSigner($sessionId, $actorId, (int)$metadata['revision']);
 			throw new ExternalSigningSourceDocumentChangedException('Source document changed after signing');
 		}
 		$prepared = $this->sessions->preparedForCompletion($sessionId, $actorId,
@@ -112,7 +112,7 @@ final class SigningOperation {
 		try {
 			$documentTimestamp = $this->timestamper->request($validatedPdf);
 		} catch (ExternalSigningTimestampUnsupportedException $exception) {
-			$this->sessions->failReceivedSignature($sessionId, $actorId, (int)$metadata['revision']);
+			$this->sessions->failReceivedSignatureAndReleaseSigner($sessionId, $actorId, (int)$metadata['revision']);
 			throw new ExternalSigningPublicationClosedException('The signed document cannot receive the required timestamp', 0, $exception);
 		}
 		$session = $this->sessions->reservePublication($sessionId, $actorId, (int)$metadata['revision'],
