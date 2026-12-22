@@ -649,11 +649,11 @@ class RequestSignatureService {
 				$deliveryEventId = $shouldNotify ? 'sign-request-write:' . bin2hex(random_bytes(16)) : null;
 				$lastSignRequest = null;
 
-				// Absent key means "leave frozen requirement unchanged" on updates.
-				// Only default to false when creating a sign request that has no freeze yet.
 				$requesterSigningMethod = array_key_exists(RequestedSigningMethod::METADATA_KEY, $signer)
 					? RequestedSigningMethod::fromInput($signer[RequestedSigningMethod::METADATA_KEY])
 					: null;
+				// Absent key means "leave frozen requirement unchanged" on updates.
+				// Only default to false when creating a sign request that has no freeze yet.
 				$requesterRequiresGeolocation = null;
 				if (array_key_exists('deviceGeolocationRequired', $signer)) {
 					$requesterRequiresGeolocation = filter_var(
