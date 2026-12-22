@@ -96,15 +96,16 @@ final class ContextFactoryTest extends TestCase {
 	public static function signerEmails(): array {
 		return [
 			'the certificate comes first' => ['certificate@example.org', 'account@example.org', 'email', 'certificate@example.org'],
-			'then the account' => [null, 'account@example.org', 'email', 'account@example.org'],
+			'then the account of the signer' => [null, 'account@example.org', 'account', 'account@example.org'],
 			'then the invited address' => [null, null, 'email', 'invited@example.org'],
-			'an account without address falls back to the invited one' => [null, '', 'email', 'invited@example.org'],
+			'the invited address wins over an unrelated account' => [null, 'account@example.org', 'email', 'invited@example.org'],
+			'an unrelated account is not the signer invited by phone' => [null, 'account@example.org', 'sms', null],
 			'an identity that is not an email address is left out' => [null, null, 'account', null],
 		];
 	}
 
 	#[DataProvider('signerEmails')]
-	public function testTheSignerEmailFollowsTheOrderOfTheNativeFlow(?string $certificateEmail, ?string $accountEmail, string $identifyMethod, ?string $expected): void {
+	public function testTheSignerEmailBelongsToTheSigner(?string $certificateEmail, ?string $accountEmail, string $identifyMethod, ?string $expected): void {
 		$context = $this->contextFor(new SigningCertificateDto($this->certificateOf('Signer', $certificateEmail)), 'Signer', $accountEmail, $identifyMethod);
 
 		self::assertSame($expected, $context->options->metadata?->actor?->contactInfo);
@@ -137,7 +138,11 @@ final class ContextFactoryTest extends TestCase {
 	private function contextFor(SigningCertificateDto $certificate, string $displayName = 'Signer', ?string $accountEmail = null, string $identifyMethodName = 'account',
 		?DocMdpLevel $storedLevel = null, DocMdpLevel $currentLevel = DocMdpLevel::NOT_CERTIFIED, string $pdf = '%PDF-1.4'): SigningContextDto {
 		$identifier = new IdentifyMethod();
-		$identifier->setIdentifierValue('invited@example.org');
+		$identifier->setIdentifierValue(match ($identifyMethodName) {
+			'account' => 'signer',
+			'email' => 'invited@example.org',
+			default => '+5521999999999',
+		});
 		$identifyMethod = $this->createMock(IIdentifyMethod::class);
 		$identifyMethod->method('getName')->willReturn($identifyMethodName);
 		$identifyMethod->method('getEntity')->willReturn($identifier);
@@ -146,6 +151,7 @@ final class ContextFactoryTest extends TestCase {
 		$userSession = $this->createMock(IUserSession::class);
 		if ($accountEmail !== null) {
 			$user = $this->createMock(IUser::class);
+			$user->method('getUID')->willReturn('signer');
 			$user->method('getEMailAddress')->willReturn($accountEmail);
 			$userSession->method('getUser')->willReturn($user);
 		}

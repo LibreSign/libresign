@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Signature;
 
 use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\SubjectAlternativeNameService;
 use OCP\IUser;
@@ -30,16 +31,23 @@ final class SignerIdentity {
 			return $certificateEmail;
 		}
 		$accountEmail = $user?->getEMailAddress();
-		if (!empty($accountEmail)) {
-			return $accountEmail;
-		}
 		if ($signRequest === null) {
 			return $accountEmail;
 		}
-		$identifyMethod = $this->identifyMethods->getIdentifiedMethod($signRequest->getId());
-		return $identifyMethod->getName() === IdentifyMethodService::IDENTIFY_EMAIL
-			? $identifyMethod->getEntity()->getIdentifierValue()
-			: $accountEmail;
+		try {
+			$identifyMethod = $this->identifyMethods->getIdentifiedMethod($signRequest->getId());
+		} catch (LibresignException) {
+			return $accountEmail;
+		}
+		$invitedIdentity = $identifyMethod->getEntity()->getIdentifierValue();
+		$isInvitedByEmail = $identifyMethod->getName() === IdentifyMethodService::IDENTIFY_EMAIL;
+		if (!$isInvitedByEmail && $identifyMethod->getName() !== IdentifyMethodService::IDENTIFY_ACCOUNT) {
+			return null;
+		}
+		if (!empty($accountEmail) && in_array($invitedIdentity, [$user->getUID(), $accountEmail], true)) {
+			return $accountEmail;
+		}
+		return $isInvitedByEmail ? $invitedIdentity : null;
 	}
 
 	public static function displayValue(mixed $certificateField): string {
