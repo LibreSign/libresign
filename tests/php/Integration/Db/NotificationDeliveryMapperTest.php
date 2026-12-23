@@ -97,7 +97,7 @@ final class NotificationDeliveryMapperTest extends \OCA\Libresign\Tests\Integrat
 		$this->assertSame(NotificationDeliveryState::TEMPORARY_FAILURE->value, $this->deliveries->findById($delivery->getId())->getState());
 		$this->assertNotNull($this->deliveries->findById($delivery->getId())->getNextAttemptAt());
 		$this->assertSame('encrypted-handoff-test-data', $this->deliveries->findById($delivery->getId())->getMessageEnc());
-		$this->assertFalse(in_array($delivery->getId(), array_map(static fn (NotificationDelivery $row): int => $row->getId(), $this->deliveries->findDue(500)), true));
+		$this->assertNotContains($delivery->getId(), array_map(static fn (NotificationDelivery $row): int => $row->getId(), $this->deliveries->findDue(500)));
 	}
 
 	public function testDueRetryHasOneAtomicWinnerAndPreservesEventIdentity(): void {
