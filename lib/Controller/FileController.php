@@ -87,7 +87,6 @@ class FileController extends AEnvironmentAwareOCSController {
 		private SigningRequestValidator $signingRequestValidator,
 		private FileInputValidator $fileInputValidator,
 		private SettingsLoader $settingsLoader,
-		private IURLGenerator $urlGenerator,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}

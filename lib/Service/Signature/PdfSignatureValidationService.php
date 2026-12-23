@@ -32,7 +32,6 @@ class PdfSignatureValidationService {
 	public function __construct(
 		private IAppConfig $appConfig,
 		private IL10N $l10n,
-		private LoggerInterface $logger,
 	) {
 		$this->validator = new PdfSignatureValidator();
 		$this->loadLibreSignCaCertificate();

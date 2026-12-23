@@ -24,7 +24,6 @@ final class NotificationDeliveryRegistrar {
 		private NotificationDeliveryMapper $deliveries,
 		private NotificationDeliveryKeyFactory $keys,
 		private ICrypto $crypto,
-		private IDBConnection $db,
 	) {
 	}
 

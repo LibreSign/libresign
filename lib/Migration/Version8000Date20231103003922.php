@@ -16,9 +16,7 @@ use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
 class Version8000Date20231103003922 extends SimpleMigrationStep {
-	public function __construct(
-		private IDBConnection $connection,
-	) {
+	public function __construct() {
 	}
 
 	/**

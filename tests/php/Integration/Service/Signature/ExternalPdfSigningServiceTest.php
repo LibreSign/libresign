@@ -28,7 +28,6 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\SignerException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Presentation\Signer;
 use OCP\ITempManager;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Psr\Log\LoggerInterface;
 
 /**
  * Integration tests for the internal resumable external PDF-signing
@@ -68,7 +67,6 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		$this->validation = new PdfSignatureValidationService(
 			$appConfig,
 			$l10n,
-			\OCP\Server::get(LoggerInterface::class),
 		);
 		$this->service = new ExternalPdfSigningService(
 			$this->validation,
