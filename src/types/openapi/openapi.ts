@@ -1153,9 +1153,15 @@ export type components = {
         };
         CertificatePfxData: {
             name: string;
-            subject: string;
-            issuer: string;
-            extensions: string;
+            subject: {
+                [key: string]: string | string[];
+            };
+            issuer: {
+                [key: string]: string | string[];
+            };
+            extensions: {
+                [key: string]: string;
+            };
             serialNumber: string;
             serialNumberHex: string;
             valid_from: string;

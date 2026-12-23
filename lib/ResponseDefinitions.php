@@ -452,9 +452,9 @@ namespace OCA\Libresign;
  * @psalm-type LibresignConfigureChecksResponse = list<LibresignConfigureCheck>
  * @psalm-type LibresignCertificatePfxData = array{
  *     name: string,
- *     subject: string,
- *     issuer: string,
- *     extensions: string,
+ *     subject: array<string, string|list<string>>,
+ *     issuer: array<string, string|list<string>>,
+ *     extensions: array<string, string>,
  *     serialNumber: string,
  *     serialNumberHex: string,
  *     valid_from: string,

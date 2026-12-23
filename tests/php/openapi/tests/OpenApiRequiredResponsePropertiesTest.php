@@ -198,6 +198,11 @@ final class OpenApiRequiredResponsePropertiesTest extends TestCase {
 		$schema = self::responseData('policy-effective', 200);
 		self::assertNotSame([], self::errors($schema, $withoutCounts));
 		self::assertConforms($schema, $withCounts);
+		foreach (['groupCount', 'userCount', 'everyoneCount'] as $count) {
+			$withoutOne = $withCounts;
+			unset($withoutOne['policies']['signature_flow'][$count]);
+			self::assertNotSame([], self::errors($schema, $withoutOne), $count . ' must stay required');
+		}
 	}
 
 	public static function publicValidationOperations(): array {
@@ -299,14 +304,20 @@ final class OpenApiRequiredResponsePropertiesTest extends TestCase {
 		self::assertConforms(self::component('FileRuntimeMetadata'), $metadata);
 	}
 
-	public function testPfxDataDocumentsTheValidityDatesThatAreSent(): void {
-		$schema = self::spec()['components']['schemas']['CertificatePfxData'];
+	public function testPfxDataMatchesWhatTheCertificateParserSends(): void {
+		// Same keys as AEngineHandler::parseX509(): openssl_x509_parse() plus valid_from/valid_to.
+		$key = openssl_pkey_new();
+		$csr = openssl_csr_new(['commonName' => 'Signer', 'organizationName' => 'Org'], $key);
+		$certificate = openssl_csr_sign($csr, null, $key, 1);
+		$parsed = openssl_x509_parse(openssl_x509_read($certificate));
+		self::assertArrayNotHasKey('validate', $parsed);
+		$parsed['valid_from'] = date(DATE_ATOM, $parsed['validFrom_time_t']);
+		$parsed['valid_to'] = date(DATE_ATOM, $parsed['validTo_time_t']);
 
-		self::assertContains('valid_from', $schema['required']);
-		self::assertContains('valid_to', $schema['required']);
-		// openssl_x509_parse() has no "validate" entry and the handler never adds one.
-		self::assertNotContains('validate', $schema['required']);
-		self::assertArrayNotHasKey('validate', $schema['properties']);
+		self::assertConforms(self::responseData('account-read-pfx-data', 202), $parsed);
+		$missing = $parsed;
+		unset($missing['valid_to']);
+		self::assertNotSame([], self::errors(self::responseData('account-read-pfx-data', 202), $missing));
 	}
 
 	public function testValidatedFileDoesNotRequireDocMdpLevel(): void {
