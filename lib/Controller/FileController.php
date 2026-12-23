@@ -833,12 +833,7 @@ class FileController extends AEnvironmentAwareOCSController {
 				['message' => $this->l10n->t('Envelope not found')],
 				Http::STATUS_NOT_FOUND,
 			);
-		} catch (LibresignException $e) {
-			return new DataResponse(
-				['message' => $e->getMessage()],
-				Http::STATUS_UNPROCESSABLE_ENTITY,
-			);
-		} catch (InvalidArgumentException $e) {
+		} catch (LibresignException|InvalidArgumentException $e) {
 			return new DataResponse(
 				['message' => $e->getMessage()],
 				Http::STATUS_UNPROCESSABLE_ENTITY,
