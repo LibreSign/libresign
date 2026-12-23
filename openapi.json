@@ -2974,6 +2974,29 @@
                     "lookup_failed"
                 ]
             },
+            "SignerLoginRequiredResponse": {
+                "type": "object",
+                "required": [
+                    "action",
+                    "errors",
+                    "redirect"
+                ],
+                "properties": {
+                    "action": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "redirect": {
+                        "type": "string"
+                    }
+                }
+            },
             "SignerMetadata": {
                 "type": "object",
                 "properties": {
@@ -3014,6 +3037,34 @@
                     },
                     "commentPrivate": {
                         "type": "boolean"
+                    }
+                }
+            },
+            "SignerRenewPromptResponse": {
+                "type": "object",
+                "required": [
+                    "action",
+                    "title",
+                    "body",
+                    "uuid",
+                    "renewButton"
+                ],
+                "properties": {
+                    "action": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "body": {
+                        "type": "string"
+                    },
+                    "uuid": {
+                        "type": "string"
+                    },
+                    "renewButton": {
+                        "type": "string"
                     }
                 }
             },
@@ -14074,7 +14125,7 @@
                         }
                     },
                     "404": {
-                        "description": "The sign request UUID is malformed or unknown",
+                        "description": "The sign request UUID is malformed or unknown, or the signed file is no longer available",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -14775,7 +14826,7 @@
                         }
                     },
                     "404": {
-                        "description": "The sign request UUID is malformed or unknown",
+                        "description": "The sign request UUID is malformed or unknown, or the signed file is no longer available",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -14805,7 +14856,7 @@
                         }
                     },
                     "422": {
-                        "description": "The saved elements cannot be used",
+                        "description": "The saved elements cannot be used or the signer must renew the link, log in or create an account first",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -14831,6 +14882,15 @@
                                                         },
                                                         {
                                                             "$ref": "#/components/schemas/ActionErrorResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/ActionMessageResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/SignerRenewPromptResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/SignerLoginRequiredResponse"
                                                         }
                                                     ]
                                                 }

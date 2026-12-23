@@ -174,7 +174,20 @@ final class OpenApiErrorBodyContractTest extends TestCase {
 		$operation = $this->load($file)['paths'][self::BASE . 'signature/elements/saved']['post'];
 
 		self::assertSame(self::ACTION_ERROR, $this->errorData($operation, '404')['$ref'] ?? null);
-		$this->assertBothBodies($operation, 'signature/elements/saved');
+		// validateToIdentify() also throws a renew prompt, a login redirect with
+		// plain-string errors and a create-account message before the controller.
+		$any = $this->errorData($operation, '422')['anyOf'] ?? [];
+		self::assertCount(5, $any);
+		self::assertEqualsCanonicalizing(
+			[
+				self::MESSAGE,
+				self::ACTION_ERROR,
+				'#/components/schemas/ActionMessageResponse',
+				'#/components/schemas/SignerRenewPromptResponse',
+				'#/components/schemas/SignerLoginRequiredResponse',
+			],
+			array_column($any, '$ref'),
+		);
 	}
 
 	#[DataProvider('specificationProvider')]
