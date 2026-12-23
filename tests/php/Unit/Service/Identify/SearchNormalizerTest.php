@@ -24,17 +24,15 @@ class SearchNormalizerTest extends TestCase {
 		$this->config = $this->createMock(IConfig::class);
 		$this->phoneNumberUtil = $this->createMock(IPhoneNumberUtil::class);
 		$this->phoneNumberUtil->method('convertToStandardFormat')
-			->willReturnCallback(static function (string $number, string $region): ?string {
-				return match ($region . ':' . $number) {
-					'BR:21969501266' => '+5521969501266',
-					'BR:11987654321' => '+5511987654321',
-					'US:2025551234' => '+12025551234',
-					'US:4155551234' => '+14155551234',
-					'DE:30123456' => '+4930123456',
-					'FR:123456789' => '+33123456789',
-					'BR:21987776666' => '+5521987776666',
-					default => null,
-				};
+			->willReturnCallback(static fn (string $number, string $region): ?string => match ($region . ':' . $number) {
+				'BR:21969501266' => '+5521969501266',
+				'BR:11987654321' => '+5511987654321',
+				'US:2025551234' => '+12025551234',
+				'US:4155551234' => '+14155551234',
+				'DE:30123456' => '+4930123456',
+				'FR:123456789' => '+33123456789',
+				'BR:21987776666' => '+5521987776666',
+				default => null,
 			});
 		$this->normalizer = new SearchNormalizer($this->config, $this->phoneNumberUtil);
 	}

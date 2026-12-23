@@ -1,13 +1,13 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { operations } from '../types/openapi/openapi.ts'
+import type { SubmitSignaturePayload } from './signSubmit.ts'
+
 import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
-
-import type { SubmitSignaturePayload } from './signSubmit.ts'
-import type { operations } from '../types/openapi/openapi.ts'
 
 type OcsData<T> = { ocs: { data: T } }
 type AvailabilityResponse = operations['external_signing_workflow-availability']['responses'][200]['content']['application/json']['ocs']['data']

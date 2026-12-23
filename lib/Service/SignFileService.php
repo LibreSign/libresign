@@ -100,7 +100,7 @@ class SignFileService {
 		private FooterStamper $footerStamper,
 		protected FolderService $folderService,
 		protected LoggerInterface $logger,
-		private IAppConfig $appConfig,
+		IAppConfig $appConfig,
 		protected IdentityDocumentValidator $identityDocumentValidator,
 		protected SigningRequestValidator $signingRequestValidator,
 		protected SignerValidator $signerValidator,
@@ -158,7 +158,7 @@ class SignFileService {
 			throw new \Exception($this->l10n->t('Document already signed'));
 		}
 		array_walk($data['signers'], function ($signer) use ($signatures): void {
-			$exists = array_filter($signatures, function (SignRequestEntity $signRequest) use ($signer) {
+			$exists = array_filter($signatures, function (SignRequestEntity $signRequest) use ($signer): bool {
 				$identifyMethod = $this->identifyMethodService->getIdentifiedMethod($signRequest->getId());
 				if ($identifyMethod->getName() === 'email') {
 					return $identifyMethod->getEntity()->getIdentifierValue() === $signer['email'];
@@ -624,12 +624,16 @@ class SignFileService {
 			: $this->libreSignFile;
 		$previousCompletionStatus = $completionTarget->getStatus();
 
-		foreach ($signRequests as $index => $signRequestData) {
+		foreach ($signRequests as $signRequestData) {
 			$this->libreSignFile = $signRequestData['file'];
 			if ($this->libreSignFile->getStatus() === FileStatus::SIGNED->value) {
 				continue;
 			}
 			$this->signRequest = $signRequestData['signRequest'];
+			if ($this->signRequest->getSigned()) {
+				// Never sign a child twice for the same signer: a retried request would stack signatures
+				continue;
+			}
 			$this->engine = null;
 			$this->fileToSign = null;
 
@@ -726,7 +730,7 @@ class SignFileService {
 		foreach ($childSignRequests as $childSignRequest) {
 			$childFile = $this->array_find(
 				$childFiles,
-				fn (FileEntity $file) => $file->getId() === $childSignRequest->getFileId()
+				fn (FileEntity $file): bool => $file->getId() === $childSignRequest->getFileId()
 			);
 
 			if ($childFile) {
@@ -1227,7 +1231,7 @@ class SignFileService {
 
 		try {
 			$this->sequentialSigningService->setFile($file);
-			$signRequest = $this->signRequestService->createOrUpdateSignRequest(
+			return $this->signRequestService->createOrUpdateSignRequest(
 				identifyMethods: [IdentifyMethodService::IDENTIFY_ACCOUNT => $user->getUID()],
 				displayName: $user->getDisplayName(),
 				description: null,
@@ -1236,8 +1240,6 @@ class SignFileService {
 				signingOrder: 0,
 				fileStatus: FileStatus::ABLE_TO_SIGN->value,
 			);
-
-			return $signRequest;
 		} catch (\Throwable $e) {
 			$this->logger->error('Failed to create/get SignRequest for approver', [
 				'exception' => $e,
@@ -1472,8 +1474,6 @@ class SignFileService {
 		} catch (NotPermittedException) {
 			// TRANSLATORS Permission error shown when the current user cannot perform the requested signing action.
 			throw new LibresignException($this->l10n->t('You do not have permission for this action.'));
-		} catch (\Exception $e) {
-			throw $e;
 		}
 	}
 
@@ -1536,8 +1536,15 @@ class SignFileService {
 			]), AppFrameworkHttp::STATUS_NOT_FOUND);
 		}
 		$storageUserId = $this->fileMapper->getStorageUserIdByUuid($fileData->getUuid());
+		$previousUserId = $this->folderService->getUserId();
 		$this->folderService->setUserId($storageUserId);
-		$fileToSign = $this->folderService->getFileByNodeId($nodeId);
+		try {
+			$fileToSign = $this->folderService->getFileByNodeId($nodeId);
+		} finally {
+			// Restore the signer context, otherwise later lookups (e.g. visible elements of the next
+			// envelope child) run as the file owner
+			$this->folderService->setUserId($previousUserId);
+		}
 		if (!$fileToSign instanceof File) {
 			throw new LibresignException(json_encode([
 				'action' => JSActions::ACTION_DO_NOTHING,
@@ -1568,14 +1575,13 @@ class SignFileService {
 
 	public function getAvailableIdentifyMethodsFromSettings(): array {
 		$identifyMethods = $this->identifyMethodService->getIdentifyMethodsSettings();
-		$return = array_map(fn (array $identifyMethod): array => [
+		return array_map(fn (array $identifyMethod): array => [
 			'requirement' => IdentifyMethodRequirement::tryFrom((string)($identifyMethod['requirement'] ?? ''))?->value
 				?? IdentifyMethodRequirement::OPTIONAL->value,
 			'identifiedAtDate' => null,
 			'validateCode' => false,
 			'method' => $identifyMethod['name'],
 		], $identifyMethods);
-		return $return;
 	}
 
 	public function getFileUrl(int $fileId, string $uuid): string {
@@ -1624,9 +1630,7 @@ class SignFileService {
 
 		$metadata = $this->libreSignFile->getMetadata() ?? [];
 
-		if (!isset($metadata['signature_attempts'])) {
-			$metadata['signature_attempts'] = [];
-		}
+		$metadata['signature_attempts'] ??= [];
 
 		$attempt = [
 			'timestamp' => (new DateTime())->format(\DateTime::ATOM),

@@ -112,7 +112,7 @@ final class FileElementServiceTest extends TestCase {
 	public function testFormatVisibleElements(array $visibleElements, array $expectedChecks): void {
 		$service = $this->getService();
 
-		$fileElements = array_map(function ($data) {
+		$fileElements = array_map(function ($data): FileElement {
 			$element = new FileElement();
 			$element->setId($data['id']);
 			$element->setSignRequestId($data['sign_request_id']);

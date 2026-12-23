@@ -48,8 +48,7 @@ class SessionService {
 	}
 
 	public function getIdentifyMethodId(): ?int {
-		$id = $this->session->get('identify_method_id');
-		return $id;
+		return $this->session->get('identify_method_id');
 	}
 
 	public function resetDurationOfSignPage(int $renewalInterval): void {

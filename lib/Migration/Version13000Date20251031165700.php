@@ -36,7 +36,7 @@ class Version13000Date20251031165700 extends SimpleMigrationStep {
 		private CertificateEngineFactory $certificateEngineFactory,
 		private CaIdentifierService $caIdentifierService,
 		private IDBConnection $connection,
-		private IAppDataFactory $appDataFactory,
+		IAppDataFactory $appDataFactory,
 		private LoggerInterface $logger,
 	) {
 		$this->appData = $appDataFactory->get('libresign');

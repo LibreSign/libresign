@@ -127,7 +127,7 @@ class FileListService {
 	): array {
 		$formattedFiles = [];
 		foreach ($files as $file) {
-			$fileSigners = array_filter($signers, fn ($signer) => $signer->getFileId() === $file->getId());
+			$fileSigners = array_filter($signers, fn ($signer): bool => $signer->getFileId() === $file->getId());
 			$formattedFiles[] = $this->formatSingleFileSummary($file, $fileSigners, $identifyMethods, $user, $envelopes[$file->getId()] ?? null);
 		}
 		return $formattedFiles;
@@ -231,7 +231,7 @@ class FileListService {
 	): array {
 		$formattedFiles = [];
 		foreach ($files as $file) {
-			$fileSigners = array_filter($signers, fn ($signer) => $signer->getFileId() === $file->getId());
+			$fileSigners = array_filter($signers, fn ($signer): bool => $signer->getFileId() === $file->getId());
 			$formattedFiles[] = $this->formatSingleFileData($file, $fileSigners, $identifyMethods, $visibleElements, $user, null, $envelopes[$file->getId()] ?? null);
 		}
 		return $formattedFiles;
@@ -358,7 +358,7 @@ class FileListService {
 			? max(0, (int)($metadata['filesCount'] ?? 0))
 			: 1;
 
-		$mySigners = array_values(array_filter($signers, fn (SignRequest $signer)
+		$mySigners = array_values(array_filter($signers, fn (SignRequest $signer): bool
 			=> $this->isCurrentUserSigner($identifyMethods[$signer->getId()] ?? [], $user),
 		));
 		$mySigningParticipants = array_values(array_filter(
@@ -367,7 +367,7 @@ class FileListService {
 		));
 		$pendingSigners = array_values(array_filter(
 			$signers,
-			fn (SignRequest $signer) => $signer->getSigned() === null
+			fn (SignRequest $signer): bool => $signer->getSigned() === null
 				&& $signer->getStatusEnum() !== SignRequestStatus::REJECTED
 				&& $signer->getParticipantRoleEnum()->canSign(),
 		));
@@ -379,9 +379,9 @@ class FileListService {
 		$canSign = $fileEntity->getStatus() > 0
 			&& !empty($mySigningParticipants)
 			&& !empty($pendingSigners)
-			&& !array_filter($mySigningParticipants, fn (SignRequest $signer) => $signer->getSigned() !== null)
-			&& !array_filter($mySigningParticipants, fn (SignRequest $signer) => $signer->getStatusEnum() === SignRequestStatus::REJECTED)
-			&& (!$isOrderedNumeric || array_filter($mySigningParticipants, fn (SignRequest $signer) => ($signer->getSigningOrder() ?: 1) === $minOrder));
+			&& !array_filter($mySigningParticipants, fn (SignRequest $signer): bool => $signer->getSigned() !== null)
+			&& !array_filter($mySigningParticipants, fn (SignRequest $signer): bool => $signer->getStatusEnum() === SignRequestStatus::REJECTED)
+			&& (!$isOrderedNumeric || array_filter($mySigningParticipants, fn (SignRequest $signer): bool => ($signer->getSigningOrder() ?: 1) === $minOrder));
 
 		/** @var LibresignFileSummary */
 		return [
@@ -463,7 +463,7 @@ class FileListService {
 		];
 
 		if ($data['me'] && !empty($identifyMethodsOfSigner)) {
-			$temp = array_map(function (IdentifyMethod $identifyMethodEntity) use ($signer): array {
+			$temp = array_map(function (IdentifyMethod $identifyMethodEntity): array {
 				$this->identifyMethodService->setCurrentIdentifyMethod($identifyMethodEntity);
 				$identifyMethod = $this->identifyMethodService
 					->setIsRequest(false)
@@ -1085,13 +1085,13 @@ class FileListService {
 			$signersByFileId[$signer->getFileId()][] = $signer;
 		}
 
-		return array_values(array_map(function (File $file) use ($signersByFileId, $identifyMethods, $user, $meSignRequestId) {
+		return array_values(array_map(function (File $file) use ($signersByFileId, $identifyMethods, $user, $meSignRequestId): array {
 			$signers = $signersByFileId[$file->getId()] ?? [];
 			$metadata = self::publicMetadata($file);
 			$size = $this->getFileSize($file);
 			$rejectionViewer = $this->rejectionViewer($file, $signers, $identifyMethods, $user, $meSignRequestId);
 			$hiddenRejection = $this->signatureRejectionVisibilityService->hasHiddenRejection($file, $signers, $rejectionViewer);
-			$signersFormatted = array_map(function (SignRequest $signer) use ($identifyMethods, $file, $rejectionViewer, $hiddenRejection) {
+			$signersFormatted = array_map(function (SignRequest $signer) use ($identifyMethods, $file, $rejectionViewer, $hiddenRejection): array {
 				$identifyMethodsOfSigner = $identifyMethods[$signer->getId()] ?? [];
 				$email = array_reduce($identifyMethodsOfSigner, function (string $carry, IdentifyMethod $identifyMethod): string {
 					if ($identifyMethod->getIdentifierKey() === IdentifyMethodService::IDENTIFY_EMAIL) {

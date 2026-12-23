@@ -224,7 +224,7 @@ final class Version19001Date20261022200000Test extends \OCA\Libresign\Tests\Inte
 
 	private function runMigration(): void {
 		(new Version19001Date20261022200000($this->connection, $this->appConfig))
-			->postSchemaChange(new NullOutput(), static fn () => null, []);
+			->postSchemaChange(new NullOutput(), static fn (): null => null, []);
 	}
 
 	private function assertStored(string $key, string $raw, int $type, int $lazy = 0, string $appId = Application::APP_ID): void {

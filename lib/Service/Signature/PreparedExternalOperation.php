@@ -27,11 +27,11 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\PreparedExternalSig
  * requires server-side session infrastructure that is deliberately out of
  * scope here.
  */
-final class PreparedExternalOperation {
+final readonly class PreparedExternalOperation {
 	public function __construct(
-		public readonly PreparedExternalSignature $upstream,
-		public readonly string $preparationInputSha256,
-		public readonly int $preparationInputLength = 0,
+		public PreparedExternalSignature $upstream,
+		public string $preparationInputSha256,
+		public int $preparationInputLength = 0,
 	) {
 	}
 }

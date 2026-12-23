@@ -28,7 +28,7 @@ final class CscSignatureProfilesTest extends TestCase {
 		$certificate = openssl_csr_sign($certificateRequest, null, $key, 1, ['digest_alg' => 'sha256']);
 		self::assertNotFalse($certificate);
 		self::assertTrue(openssl_x509_export($certificate, $certificatePem));
-		$adapter = CscIntegration::forSyntheticLab(self::cscService($certificatePem, $key), 'http://127.0.0.1');
+		$adapter = CscIntegration::forSyntheticLab(self::cscService($certificatePem, $key), 'http://127.0.0.1', (string)openssl_x509_fingerprint($certificatePem, 'sha256'));
 		$credentials = $adapter->certificates(self::CREDENTIAL);
 		self::assertCount(1, $credentials);
 		$pdf = file_get_contents(dirname(__DIR__, 6) . '/fixtures/pdfs/small_valid.pdf');

@@ -1,10 +1,11 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RouteLocationNormalized } from 'vue-router'
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ACTION_CODES } from '../../helpers/ActionMapping.ts'
 
 type LoadStateValue = string | boolean
