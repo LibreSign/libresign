@@ -213,7 +213,7 @@ class VisibleElementValidator {
 			}
 		}
 		$total = array_filter($fileElements, function (FileElement $fileElement) use ($list, $user): bool {
-			$found = array_filter($list, fn ($item): bool => $item['documentElementId'] === $fileElement->getId());
+			$found = array_filter($list, fn (array $item): bool => $item['documentElementId'] === $fileElement->getId());
 			if (!$found && $this->signerElementsService->canCreateSignature()) {
 				try {
 					if (!$user instanceof IUser) {

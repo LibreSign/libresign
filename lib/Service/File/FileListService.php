@@ -318,7 +318,7 @@ class FileListService {
 		$file['signersCount'] = count($file['signers']);
 
 		if (count($file['signers']) > 0) {
-			usort($file['signers'], function ($a, $b) {
+			usort($file['signers'], function (array $a, array $b) {
 				$orderA = $a['signingOrder'] ?? PHP_INT_MAX;
 				$orderB = $b['signingOrder'] ?? PHP_INT_MAX;
 				return $orderA <=> $orderB ?: (($a['signRequestId'] ?? 0) <=> ($b['signRequestId'] ?? 0));

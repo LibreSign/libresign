@@ -1923,7 +1923,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			);
 		$service->setSignRequest($signRequest);
 
-		$fileElements = array_map(function ($value): FileElement {
+		$fileElements = array_map(function (array $value): FileElement {
 			$fileElement = new FileElement();
 			$fileElement->setId($value['id']);
 			return $fileElement;
