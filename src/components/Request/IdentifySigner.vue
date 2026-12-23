@@ -169,6 +169,7 @@ type SignerMethodValue = {
 type SignerToEdit = {
 	localKey?: string
 	displayName?: string
+	acceptsEmailNotifications?: boolean
 	description?: string
 	participantRole?: ParticipantRole
 	identifyMethods?: SignerMethodValue[]
@@ -447,6 +448,7 @@ onBeforeMount(() => {
 	deviceGeolocationRequired.value = props.signerToEdit.deviceGeolocationRequired === true
 		|| props.signerToEdit.metadata?.deviceGeolocationRequirement === 'required'
 	identify.value = getSignerToEditIdentify(props.signerToEdit)
+	acceptsEmailNotifications.value = props.signerToEdit.acceptsEmailNotifications
 	if (Object.keys(props.signerToEdit).length > 0 && props.signerToEdit.identifyMethods?.length) {
 		const method = props.signerToEdit.identifyMethods[0]
 		identifyMethod.value = method.method as IdentifyAccountRecord['method']
