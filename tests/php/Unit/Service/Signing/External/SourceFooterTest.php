@@ -83,17 +83,18 @@ final class SourceFooterTest extends TestCase {
 		self::assertSame($source->pdf, $this->footer()->addTo($source, $this->document));
 	}
 
-	/** @return array<string, array{string, \Exception}> */
+	/** @return array<string, array{string, \Throwable}> */
 	public static function failures(): array {
 		return [
 			'template refused' => ['getFooter', new LibresignException('The template is not supported')],
 			'footer that could not be rendered' => ['getFooter', new \ErrorException('Rendering failed')],
+			'PHP error while rendering' => ['getFooter', new \TypeError('A value of the footer is invalid')],
 			'stamp that failed' => ['applyStamp', new \RuntimeException('Failed to merge the PDF with the footer.')],
 		];
 	}
 
 	#[DataProvider('failures')]
-	public function testAFooterThatFailsIsReportedWithItsCause(string $failingStep, \Exception $failure): void {
+	public function testAFooterThatFailsIsReportedWithItsCause(string $failingStep, \Throwable $failure): void {
 		if ($failingStep === 'getFooter') {
 			$this->footerHandler->method('getFooter')->willThrowException($failure);
 		} else {
