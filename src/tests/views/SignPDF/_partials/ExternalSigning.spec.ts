@@ -158,7 +158,7 @@ describe('ExternalSigning.vue', () => {
 	it('keeps a hold raised while the first status read is still on its way', async () => {
 		offering([laboratory])
 		let answerStatus: (value: null) => void = () => {}
-		status.mockReturnValueOnce(new Promise(resolve => {
+		status.mockReturnValueOnce(new Promise((resolve) => {
 			answerStatus = resolve
 		}))
 		wrapper = mount(ExternalSigning, { props: { identity, active: true } })
@@ -194,7 +194,7 @@ describe('ExternalSigning.vue', () => {
 		status.mockResolvedValueOnce(session('expired'))
 		await render()
 		let answerStatus: (value: null) => void = () => {}
-		status.mockReturnValueOnce(new Promise(resolve => {
+		status.mockReturnValueOnce(new Promise((resolve) => {
 			answerStatus = resolve
 		}))
 		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
@@ -210,7 +210,7 @@ describe('ExternalSigning.vue', () => {
 	it('keeps a hold raised while the first load is still on its way and restores a session that does not hold the signer', async () => {
 		offering([laboratory])
 		let answerStatus: (value: ReturnType<typeof session>) => void = () => {}
-		status.mockReturnValueOnce(new Promise(resolve => {
+		status.mockReturnValueOnce(new Promise((resolve) => {
 			answerStatus = resolve
 		}))
 		wrapper = mount(ExternalSigning, { props: { identity, active: true } })
@@ -229,7 +229,7 @@ describe('ExternalSigning.vue', () => {
 		status.mockRejectedValueOnce(httpError(500))
 		await render()
 		let answerStatus: (value: null) => void = () => {}
-		status.mockReturnValueOnce(new Promise(resolve => {
+		status.mockReturnValueOnce(new Promise((resolve) => {
 			answerStatus = resolve
 		}))
 		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
@@ -261,7 +261,7 @@ describe('ExternalSigning.vue', () => {
 		offering([])
 		await render()
 		let answerStatus: (value: null) => void = () => {}
-		status.mockReturnValueOnce(new Promise(resolve => {
+		status.mockReturnValueOnce(new Promise((resolve) => {
 			answerStatus = resolve
 		}))
 		await wrapper!.setProps({ heldBySubmission: true })
@@ -282,7 +282,7 @@ describe('ExternalSigning.vue', () => {
 		await render()
 		status.mockResolvedValueOnce(null)
 		let answerDiscover: (value: { integrations: never[], credentials: never[] }) => void = () => {}
-		discover.mockReturnValueOnce(new Promise(resolve => {
+		discover.mockReturnValueOnce(new Promise((resolve) => {
 			answerDiscover = resolve
 		}))
 		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
@@ -305,7 +305,7 @@ describe('ExternalSigning.vue', () => {
 		await flushPromises()
 		status.mockResolvedValueOnce(null)
 		let answerDiscover: (value: { integrations: typeof laboratory[], credentials: typeof credential[] }) => void = () => {}
-		discover.mockReturnValueOnce(new Promise(resolve => {
+		discover.mockReturnValueOnce(new Promise((resolve) => {
 			answerDiscover = resolve
 		}))
 		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
