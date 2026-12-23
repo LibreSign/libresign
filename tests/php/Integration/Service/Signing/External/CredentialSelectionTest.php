@@ -74,6 +74,7 @@ final class CredentialSelectionTest extends AppDataTestCase {
 				new ExternalIntegrationAvailability($experimentalFeatures),
 				new ExternalSigningDriverCatalog($experimentalFeatures, Server::get(CscDriver::class)),
 				$this->policies,
+				new SelectiveRemoteSigningProviders(),
 			),
 			new CredentialEligibility(Server::get(ITimeFactory::class)),
 		);
@@ -356,7 +357,7 @@ final class CredentialSelectionTest extends AppDataTestCase {
 	}
 
 	private function enabledIntegration(string $name): ExternalIntegrationRecord {
-		$created = $this->store->create(CscDriver::ID, $name, ['baseUrl' => 'https://csc.example.org/csc/v1'], []);
+		$created = $this->store->create(CscDriver::ID, $name, ['baseUrl' => 'https://csc.example.org'], []);
 		$this->createdIntegrations[] = $created->id;
 		return $this->store->setEnabled($created->id, $created->revision, true);
 	}

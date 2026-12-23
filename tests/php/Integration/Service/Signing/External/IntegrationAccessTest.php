@@ -39,6 +39,7 @@ final class IntegrationAccessTest extends TestCase {
 	private IntegrationAccess $access;
 	private ExternalIntegrationStore $store;
 	private PolicyService $policies;
+	private SelectiveRemoteSigningProviders $providers;
 	/** @var list<string> */
 	private array $createdIntegrations = [];
 
@@ -55,11 +56,13 @@ final class IntegrationAccessTest extends TestCase {
 		$this->clearPolicies();
 		$this->store = Server::get(ExternalIntegrationStore::class);
 		$experimentalFeatures = new ExperimentalFeaturesService($this->getMockAppConfig());
+		$this->providers = new SelectiveRemoteSigningProviders();
 		$this->access = new IntegrationAccess(
 			$this->store,
 			new ExternalIntegrationAvailability($experimentalFeatures),
 			new ExternalSigningDriverCatalog($experimentalFeatures, Server::get(CscDriver::class)),
 			$this->policies,
+			$this->providers,
 		);
 	}
 
@@ -179,6 +182,28 @@ final class IntegrationAccessTest extends TestCase {
 		self::assertNotContains($disabled->id, $usableIds);
 	}
 
+	public function testIntegrationThatNoProviderAcceptsIsNotUsable(): void {
+		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
+		$integration = $this->enabledIntegration('Service without a provider');
+		$this->providers->refusedIds[] = $integration->id;
+
+		$this->expectException(ExternalSigningAccessDeniedException::class);
+		$this->access->requireUsable($this->requestOwnedBy(self::OWNER_ELSEWHERE), $integration->id);
+	}
+
+	public function testListLeavesOutIntegrationsThatNoProviderAccepts(): void {
+		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
+		$accepted = $this->enabledIntegration('Service with a provider');
+		$refused = $this->enabledIntegration('Service without a provider');
+		$this->providers->refusedIds[] = $refused->id;
+
+		$usableIds = array_map(static fn (ExternalIntegrationRecord $record): string => $record->id,
+			$this->access->listUsable($this->requestOwnedBy(self::OWNER_ELSEWHERE)));
+
+		self::assertContains($accepted->id, $usableIds);
+		self::assertNotContains($refused->id, $usableIds);
+	}
+
 	public function testListIsEmptyWhenThePolicyDeniesTheRequestOwner(): void {
 		$this->policies->saveSystem(ExternalSigningPolicy::KEY, false);
 		$this->enabledIntegration('Hidden service');
@@ -187,7 +212,7 @@ final class IntegrationAccessTest extends TestCase {
 	}
 
 	private function enabledIntegration(string $name): ExternalIntegrationRecord {
-		$created = $this->store->create(CscDriver::ID, $name, ['baseUrl' => 'https://csc.example.org/csc/v1'], []);
+		$created = $this->store->create(CscDriver::ID, $name, ['baseUrl' => 'https://csc.example.org'], []);
 		$this->createdIntegrations[] = $created->id;
 		return $this->store->setEnabled($created->id, $created->revision, true);
 	}

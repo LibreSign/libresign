@@ -69,6 +69,11 @@ final class CredentialEligibilityTest extends TestCase {
 		$this->eligibility->describe(self::remote(self::certificate('rsa', 'Encryption Only', 'keyEncipherment')));
 	}
 
+	public function testRsaKeyShorterThan2048BitsIsNotEligible(): void {
+		$this->expectException(\DomainException::class);
+		$this->eligibility->describe(self::remote(self::certificate('rsa', 'Short Key Signer', 'digitalSignature', rsaBits: 1024)));
+	}
+
 	public function testCertificateAuthorityIsNotEligible(): void {
 		$this->expectException(\DomainException::class);
 		$this->eligibility->describe(self::remote(self::certificate('rsa', 'Issuing Authority', 'digitalSignature,keyCertSign', 'critical,CA:TRUE')));
