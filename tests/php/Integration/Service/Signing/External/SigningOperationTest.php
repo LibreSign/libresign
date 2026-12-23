@@ -14,6 +14,7 @@ use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCA\Libresign\Exception\ExternalSigningTimestampNotReadyException;
 use OCA\Libresign\Exception\ExternalSigningTimestampUnavailableException;
+use OCA\Libresign\Exception\ExternalSigningTimestampUnsupportedException;
 use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
@@ -128,6 +129,36 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		self::assertSame(SessionState::COMPLETING->value, $result['session']['status']);
 		self::assertStringStartsWith($this->pdf, $result['pdf']);
 		self::assertGreaterThan(strlen($this->pdf), strlen($result['pdf']));
+	}
+
+	public function testAPdfPreparedFromTheSourceIsSignedWhileTheSourceStaysTheReference(): void {
+		$this->timestampUrl = 'https://tsa.example.org';
+		$preparedPdf = $this->pdf . "% footer\n";
+		[$operation, $integration, $session] = $this->prepared($preparedPdf);
+		self::assertSame(hash('sha256', $this->pdf), $session['documentSha256']);
+		$operation->sign(new SyntheticRemoteSigner($this->key), $this->certificate, $integration, (string)$session['id'],
+			self::SIGN_REQUEST_ID, self::ACTOR, self::DOCUMENT_REVISION, $this->pdf);
+
+		$result = $operation->completeAndReserve((string)$session['id'], self::SIGN_REQUEST_ID, self::ACTOR,
+			self::DOCUMENT_REVISION, $this->pdf, $this->certificate->certificate->certificatePem);
+
+		self::assertStringStartsWith($preparedPdf, $result['pdf']);
+		self::assertSame([false, true], $this->documentTimestampsOf($result['pdf']));
+	}
+
+	public function testThePreparedPdfIsTheOneCheckedForTheTimestampBeforeTheProviderSigns(): void {
+		$withAnnotation = str_replace('/MediaBox', '/Annots [<< /Type /Annot /Subtype /Link /Rect [0 0 1 1] >>] /MediaBox', $this->pdf);
+		$provider = new SyntheticRemoteSigner($this->key);
+		[$operation, $integration, $session] = $this->prepared($withAnnotation);
+		$this->timestampUrl = 'https://tsa.example.org';
+
+		$this->expectException(ExternalSigningTimestampUnsupportedException::class);
+		try {
+			$operation->sign($provider, $this->certificate, $integration, (string)$session['id'],
+				self::SIGN_REQUEST_ID, self::ACTOR, self::DOCUMENT_REVISION, $this->pdf);
+		} finally {
+			self::assertSame(0, $provider->calls);
+		}
 	}
 
 	public function testNothingIsPreparedWhileTheTimestampServiceIsMisconfigured(): void {
@@ -361,7 +392,7 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		try {
 			$operation->prepare($this->certificate, $integration,
 				$this->contextWith(new SigningCertificateDto($otherPem)),
-				self::ACTOR, self::SIGN_REQUEST_ID, 'attempt-' . bin2hex(random_bytes(4)), self::DOCUMENT_REVISION,
+				self::ACTOR, self::SIGN_REQUEST_ID, 'attempt-' . bin2hex(random_bytes(4)), self::DOCUMENT_REVISION, $this->pdf,
 				new \DateTimeImmutable('+15 minutes'));
 		} finally {
 			self::assertNull($this->sessions->findForSignRequest(self::SIGN_REQUEST_ID, self::ACTOR));
@@ -369,12 +400,12 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 	}
 
 	/** @return array{SigningOperation, ExternalIntegrationRecord, array<string, int|string>} */
-	private function prepared(): array {
+	private function prepared(?string $preparedPdf = null): array {
 		$operation = $this->operation();
 		$integration = $this->integration();
 		$session = $operation->prepare($this->certificate, $integration,
-			$this->contextWith($this->certificate->certificate),
-			self::ACTOR, self::SIGN_REQUEST_ID, 'attempt-' . bin2hex(random_bytes(4)), self::DOCUMENT_REVISION,
+			$this->contextWith($this->certificate->certificate, $preparedPdf),
+			self::ACTOR, self::SIGN_REQUEST_ID, 'attempt-' . bin2hex(random_bytes(4)), self::DOCUMENT_REVISION, $this->pdf,
 			new \DateTimeImmutable('+15 minutes'));
 		$this->createdSessions[] = (string)$session['id'];
 		return [$operation, $integration, $session];
@@ -391,7 +422,7 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		return $this->integrations->setEnabled($record->id, $record->revision, true);
 	}
 
-	private function contextWith(SigningCertificateDto $certificate): SigningContextDto {
-		return new SigningContextDto(new PdfContentDto($this->pdf), new SigningOptionsDto(useDefaultAppearance: false), $certificate);
+	private function contextWith(SigningCertificateDto $certificate, ?string $preparedPdf = null): SigningContextDto {
+		return new SigningContextDto(new PdfContentDto($preparedPdf ?? $this->pdf), new SigningOptionsDto(useDefaultAppearance: false), $certificate);
 	}
 }

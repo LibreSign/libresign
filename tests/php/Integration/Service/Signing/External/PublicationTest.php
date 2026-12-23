@@ -210,13 +210,13 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	}
 
 	/** @return array<string, int|string> */
-	private function completingSession(?\OpenSSLAsymmetricKey $signingKey = null, ?SignRequest $request = null, ?File $source = null, bool $timestamped = false): array {
+	private function completingSession(?\OpenSSLAsymmetricKey $signingKey = null, ?SignRequest $request = null, ?File $source = null, bool $timestamped = false, string $addedToTheSource = ''): array {
 		$request ??= $this->request;
 		$source ??= $this->source;
 		$actor = 'sign-request:' . $request->getId();
 		$pdf = $source->getContent();
 		$etag = DocumentRevision::freshEntry($source)->getEtag();
-		$prepared = $this->pdfSigning->prepare($this->context($pdf));
+		$prepared = $this->pdfSigning->prepare($this->context($pdf . $addedToTheSource));
 		$session = $this->sessions->create($actor, $request->getId(), 'publication-attempt',
 			$this->integration(), 'synthetic-credential', $this->certificate, $etag, $pdf, $prepared,
 			new \DateTimeImmutable('+1 hour'));
@@ -311,6 +311,17 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 
 		self::assertSame($first->signedHash, $published['signedHash']);
 		self::assertSame(2, (new PdfSignatureInventoryReader())->readFromString($first->output->getContent())->activeSignatureCount);
+	}
+
+	public function testARetriedPublicationWritesTheSamePreparedPdf(): void {
+		$session = $this->completingSession(addedToTheSource: "% footer\n");
+		$first = $this->preparer()->prepare($this->storedFile(), $this->storedRequest(), $this->actor, (string)$session['id'], $this->certificate);
+
+		$published = $this->publication()->publish($this->storedFile(), $this->storedRequest(), $this->actor, (string)$session['id'], $this->certificate);
+
+		self::assertSame($first->signedHash, $published['signedHash']);
+		self::assertStringStartsWith($this->pdf() . "% footer\n", $first->output->getContent());
+		self::assertSame($this->pdf(), $this->source->getContent());
 	}
 
 	public function testATimestampThatDoesNotBelongToTheSignedPdfClosesThePublication(): void {

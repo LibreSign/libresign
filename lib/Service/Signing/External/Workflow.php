@@ -98,7 +98,7 @@ final class Workflow {
 		$this->connection->record($actor->signRequest);
 		$context = $this->contexts->create($source->pdf, $actor, $certificate->certificate, $visibleElement);
 		return $this->operation->prepare($certificate, $integration, $context, $actor->actorId,
-			$actor->signRequest->getId(), $attemptId, $source->revision, new \DateTimeImmutable(self::SESSION_LIFETIME),
+			$actor->signRequest->getId(), $attemptId, $source->revision, $source->pdf, new \DateTimeImmutable(self::SESSION_LIFETIME),
 			$this->visibleSignature->describe($visibleElement, $elements));
 	}
 

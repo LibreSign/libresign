@@ -31,6 +31,7 @@ final class PreparedExternalOperation {
 	public function __construct(
 		public readonly PreparedExternalSignature $upstream,
 		public readonly string $preparationInputSha256,
+		public readonly int $preparationInputLength = 0,
 	) {
 	}
 }

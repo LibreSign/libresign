@@ -74,7 +74,8 @@ final class PublicationPreparer implements PublicationPreparation {
 		$signature = $this->sessions->readSignature($sessionId, $actorId);
 		$documentTimestamp = $this->sessions->documentTimestamp($sessionId, $actorId);
 		try {
-			$signedPdf = $this->pdfSigning->complete($prepared, $signature, $document->pdf, $expectedCertificatePem);
+			$signedPdf = $this->pdfSigning->complete($prepared, $signature,
+				$this->pdfSigning->preparationInput($prepared, $document->pdf), $expectedCertificatePem);
 			if ($documentTimestamp !== null) {
 				$signedPdf = $this->timestamper->append($signedPdf, $documentTimestamp);
 			}
