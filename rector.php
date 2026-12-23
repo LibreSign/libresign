@@ -64,6 +64,8 @@ return RectorConfig::configure()
 		\Rector\TypeDeclaration\Rector\FuncCall\AddArrayAnyAllClosureParamTypeRector::class,
 		\Rector\TypeDeclaration\Rector\Closure\AddClosureNeverReturnTypeRector::class,
 		\Rector\TypeDeclaration\Rector\FuncCall\AddArrowFunctionParamArrayWhereDimFetchRector::class,
+		\Rector\CodeQuality\Rector\Empty_\SimplifyEmptyCheckOnEmptyArrayRector::class,
+		\Rector\CodeQuality\Rector\If_\ArrayExplicitBoolCompareRector::class,
 	])
 	->withSkip([
 		ReadOnlyPropertyRector::class,
