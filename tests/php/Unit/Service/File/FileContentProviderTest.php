@@ -192,7 +192,7 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getService();
 		$result = $service->getContentFromBase64($base64);
 
-		$this->assertEquals($expectedContent, $result);
+		$this->assertSame($expectedContent, $result);
 	}
 
 	public function testGetContentFromBase64WithoutMimeType(): void {
@@ -207,7 +207,7 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getService();
 		$result = $service->getContentFromBase64($base64);
 
-		$this->assertEquals($expectedContent, $result);
+		$this->assertSame($expectedContent, $result);
 	}
 
 	public function testGetContentFromBase64MimeTypeMismatch(): void {
@@ -255,7 +255,7 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getService();
 		$result = $service->getContentFromData($data);
 
-		$this->assertEquals('Hello World', $result);
+		$this->assertSame('Hello World', $result);
 	}
 
 	public function testGetContentFromDataNoSource(): void {
@@ -282,7 +282,7 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getService();
 		$result = $service->getContentFromLibresignFile($file);
 
-		$this->assertEquals('PDF content', $result);
+		$this->assertSame('PDF content', $result);
 	}
 
 	public function testGetContentFromLibresignFileUsesNodeId(): void {
@@ -300,7 +300,7 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getService();
 		$result = $service->getContentFromLibresignFile($file);
 
-		$this->assertEquals('PDF content', $result);
+		$this->assertSame('PDF content', $result);
 	}
 
 	public function testGetContentFromLibresignFileNotFound(): void {

@@ -149,7 +149,7 @@ class FileStatusServiceTest extends TestCase {
 	#[DataProvider('dataCanNotifySigners')]
 	public function testCanNotifySigners(?int $fileStatus, bool $expected): void {
 		$result = $this->service->canNotifySigners($fileStatus);
-		$this->assertEquals($expected, $result);
+		$this->assertSame($expected, $result);
 	}
 
 	public function testUpdateFileStatusIfUpgradeSetsStatusChangedAt(): void {

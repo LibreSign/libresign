@@ -113,12 +113,12 @@ final class SequentialSigningServiceTest extends TestCase {
 
 		$this->service->setFile($file);
 
-		$this->assertEquals(1, $this->service->determineSigningOrder(null));
-		$this->assertEquals(2, $this->service->determineSigningOrder(null));
+		$this->assertSame(1, $this->service->determineSigningOrder(null));
+		$this->assertSame(2, $this->service->determineSigningOrder(null));
 
 		$this->service->resetOrderCounter();
 
-		$this->assertEquals(1, $this->service->determineSigningOrder(null));
+		$this->assertSame(1, $this->service->determineSigningOrder(null));
 	}
 
 	public function testReleaseNextOrderSkipsWhenNotOrdered(): void {

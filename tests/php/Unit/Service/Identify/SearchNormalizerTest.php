@@ -50,7 +50,7 @@ class SearchNormalizerTest extends TestCase {
 			->willReturn($defaultRegion);
 
 		$result = $this->normalizer->normalize($input, $method);
-		$this->assertEquals($expected, $result, $description);
+		$this->assertSame($expected, $result, $description);
 	}
 
 	public static function providerNormalizeScenarios(): array {

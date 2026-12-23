@@ -97,7 +97,7 @@ final class MimeServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getService();
 		$extension = $service->getExtension($content);
 
-		$this->assertEquals('pdf', $extension);
+		$this->assertSame('pdf', $extension);
 	}
 
 	public function testGetExtensionSkipsInternalMappings(): void {
@@ -121,7 +121,7 @@ final class MimeServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getService();
 		$extension = $service->getExtension($content);
 
-		$this->assertEquals('pdf', $extension);
+		$this->assertSame('pdf', $extension);
 	}
 
 	public function testGetExtensionReturnsEmptyForUnknownMime(): void {
@@ -145,7 +145,7 @@ final class MimeServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getService();
 		$extension = $service->getExtension($content);
 
-		$this->assertEquals('', $extension);
+		$this->assertSame('', $extension);
 	}
 
 	public function testSetMimeTypeValidatesAndSets(): void {

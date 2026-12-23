@@ -1488,7 +1488,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		);
 
 		// In parallel flow with ABLE_TO_SIGN file status, signer should be ABLE_TO_SIGN
-		$this->assertEquals(
+		$this->assertSame(
 			\OCA\Libresign\Enum\SignRequestStatus::ABLE_TO_SIGN,
 			$result,
 			'Parallel flow should set all signers to ABLE_TO_SIGN when file status is ABLE_TO_SIGN'
@@ -1517,7 +1517,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$result1 = $statusService->determineInitialStatus(
 			1, 123, $fileStatus, $signerStatus, null
 		);
-		$this->assertEquals(
+		$this->assertSame(
 			\OCA\Libresign\Enum\SignRequestStatus::ABLE_TO_SIGN,
 			$result1,
 			'First signer in ordered flow should be ABLE_TO_SIGN'
@@ -1527,7 +1527,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$result2 = $statusService->determineInitialStatus(
 			2, 123, $fileStatus, $signerStatus, null
 		);
-		$this->assertEquals(
+		$this->assertSame(
 			\OCA\Libresign\Enum\SignRequestStatus::DRAFT,
 			$result2,
 			'Second signer in ordered flow should remain DRAFT until first signs'

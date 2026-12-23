@@ -764,7 +764,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$this->signatureTextService->method('isEnabled')->willReturn($text);
 		$this->signatureTextService->method('getRenderMode')->willReturn($renderMode);
 		$available = $this->getService()->isSignElementsAvailable();
-		$this->assertEquals($expected, $available);
+		$this->assertSame($expected, $available);
 	}
 
 	/**

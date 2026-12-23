@@ -1112,7 +1112,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->setLibreSignFile($libreSignFile)
 			->sign();
 
-		$this->assertEquals($finalStatus, $libreSignFile->getStatus());
+		$this->assertSame($finalStatus, $libreSignFile->getStatus());
 
 		$updatedFields = $libreSignFile->getUpdatedFields();
 		if ($fileStatus !== $finalStatus) {
@@ -3030,7 +3030,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('update')
 			->with($this->callback(function (SignRequest $sr) use ($signedDate): bool {
 				$this->assertEquals($signedDate, $sr->getSigned());
-				$this->assertEquals(\OCA\Libresign\Enum\SignRequestStatus::SIGNED, $sr->getStatusEnum());
+				$this->assertSame(\OCA\Libresign\Enum\SignRequestStatus::SIGNED, $sr->getStatusEnum());
 				return true;
 			}));
 
