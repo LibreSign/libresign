@@ -50,7 +50,7 @@
 				<!-- TRANSLATORS Retry loading certificates when a signing service did not respond. -->
 				{{ t('libresign', 'Try loading certificates again') }}
 			</NcButton>
-			<NcNoteCard v-if="credentialsLoaded && credentials.length === 0 && !verifyingEmptyCertificates && !mustCheckStatus && !busy" type="info">
+			<NcNoteCard v-if="credentialsLoaded && credentials.length === 0 && !verifyingEmptyCertificates && !mustCheckStatus && !busy && !errorMessage" type="info">
 				<!-- TRANSLATORS The signing service has no certificate the signer can use for this document. -->
 				{{ t('libresign', 'This signing service has no certificate you can use for this document. Contact the person who sent it for help.') }}
 			</NcNoteCard>
@@ -124,7 +124,7 @@
 			</NcButton>
 		</div>
 		<NcButton
-			v-if="session || mustCheckStatus"
+			v-if="session || mustCheckStatus || staleService"
 			:disabled="busy"
 			@click="checkStatus">
 			<!-- TRANSLATORS Button that reads the signature state again without signing. -->
@@ -185,6 +185,7 @@ const selectedCredentialId = ref('')
 const session = ref<ExternalSigningSession | null>(null)
 const errorMessage = ref('')
 const mustCheckStatus = ref(false)
+const staleService = ref(false)
 const verifyingEmptyCertificates = ref(false)
 const signingUnconfirmed = ref(false)
 let attemptId = ''
@@ -286,8 +287,9 @@ function handleError(action: SigningAction, error: unknown) {
 	}
 	const response = (error as { response?: { status?: number, data?: { ocs?: { data?: { error?: string } } } } } | null)?.response
 	if (action === 'credentials' && (response?.status === 403 || response?.status === 409)) {
-		// The service or the request changed: the status check also lists the services again.
-		mustCheckStatus.value = true
+		// The service or the request changed: the status check also lists the services again,
+		// but another service can still be chosen meanwhile.
+		staleService.value = true
 	}
 	if (action === 'status' && response?.status !== 403 && response?.status !== 404) {
 		// The state could not be read, so another tab may have moved it: do not allow native signing yet.
@@ -419,6 +421,7 @@ function chooseIntegration(integrationId: string) {
 
 async function loadCredentials() {
 	const integrationId = selectedIntegrationId.value
+	staleService.value = false
 	credentials.value = []
 	credentialsLoaded.value = false
 	selectedCredentialId.value = ''
@@ -440,12 +443,7 @@ async function loadCredentials() {
 
 // No certificate is also what the backend answers once another tab finished signing meanwhile.
 async function followSessionWhenNoCertificate() {
-	const found: { session: ExternalSigningSession | null } = { session: null }
-	let read = false
-	await execute('status', () => statusExternalSigning(props.identity), (current) => {
-		read = true
-		found.session = current
-	})
+	const found = await readCurrentStatus()
 	verifyingEmptyCertificates.value = false
 	if (unmounted) {
 		return
@@ -456,11 +454,30 @@ async function followSessionWhenNoCertificate() {
 		emit('offered', true)
 		return
 	}
-	if (!read) {
+	if (!found.read && !found.unavailable) {
 		// The signature may have finished meanwhile: do not leave the native path selectable.
 		signingUnconfirmed.value = true
 		mustCheckStatus.value = true
 	}
+}
+
+// Reads the current session. `unavailable` tells that the server refused (403/404), which is not
+// a transient failure and must not lock the signer.
+async function readCurrentStatus(): Promise<{ session: ExternalSigningSession | null, read: boolean, unavailable: boolean }> {
+	const found: { session: ExternalSigningSession | null, read: boolean, unavailable: boolean } = { session: null, read: false, unavailable: false }
+	await execute('status', async () => {
+		try {
+			return await statusExternalSigning(props.identity)
+		} catch (error) {
+			const statusCode = (error as { response?: { status?: number } } | null)?.response?.status
+			found.unavailable = statusCode === 403 || statusCode === 404
+			throw error
+		}
+	}, (current) => {
+		found.read = true
+		found.session = current
+	})
+	return found
 }
 
 function prepare() {
@@ -509,12 +526,7 @@ async function followSessionWhenNothingIsOffered(previousId = ''): Promise<'foll
 	if (integrations.value.length > 0) {
 		return 'none'
 	}
-	const found: { session: ExternalSigningSession | null } = { session: null }
-	let read = false
-	await execute('status', () => statusExternalSigning(props.identity), (current) => {
-		read = true
-		found.session = current
-	})
+	const found = await readCurrentStatus()
 	if (unmounted) {
 		return 'none'
 	}
@@ -524,7 +536,7 @@ async function followSessionWhenNothingIsOffered(previousId = ''): Promise<'foll
 		emit('offered', true)
 		return 'followed'
 	}
-	if (!read) {
+	if (!found.read && !found.unavailable) {
 		// The signature may have finished meanwhile: do not leave the native path selectable.
 		signingUnconfirmed.value = true
 		mustCheckStatus.value = true
@@ -552,27 +564,31 @@ async function checkStatus() {
 				current = await statusExternalSigning(props.identity)
 			} catch (error) {
 				const statusCode = (error as { response?: { status?: number } } | null)?.response?.status
-				if (statusCode === 403 || statusCode === 404) {
+				const refused = statusCode === 403 || statusCode === 404
+				if (refused && !historical && first?.status !== 'failed') {
 					throw error
 				}
-				// The session read by reference is known, but the current one is not: stay locked.
+				// The session read by reference is known, but the current one is not. A transient
+				// failure keeps the signer locked; a refusal (403/404) does not lock but still
+				// applies what is known.
 				current = null
-				unconfirmed = true
+				unconfirmed = !refused
 				unreadError = error
 			}
 		}
 		return {
 			unreadError,
-			current: current ?? (historical || unconfirmed ? first : null),
+			current: current ?? (historical || unreadError !== null ? first : null),
 			askCurrent,
 			unconfirmed,
-			released: first?.status === 'failed' && current === null && !unconfirmed,
+			released: first?.status === 'failed' && current === null && unreadError === null,
 		}
 	}, ({ current, askCurrent, unconfirmed, unreadError, released }) => {
 		statusRead = true
 		signingUnconfirmed.value = unconfirmed
 		mustCheckStatus.value = unconfirmed
-		if (unconfirmed) {
+		staleService.value = false
+		if (unreadError !== null) {
 			handleError('status', unreadError)
 		}
 		if (released) {
@@ -639,6 +655,9 @@ async function startAnotherAttempt() {
 	signingUnconfirmed.value = false
 	mustCheckStatus.value = false
 	// The services offered before may have been withdrawn or replaced while the session ran.
+	credentials.value = []
+	credentialsLoaded.value = false
+	selectedCredentialId.value = ''
 	const listed = await listIntegrationsAgain(false)
 	if (unmounted) {
 		return
