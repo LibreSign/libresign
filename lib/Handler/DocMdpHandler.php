@@ -272,7 +272,7 @@ class DocMdpHandler {
 		}
 
 		return [
-			'modified' => array_reduce($modifications, fn ($carry, $item): bool => $carry || $item['modified'], false),
+			'modified' => array_reduce($modifications, fn ($carry, array $item): bool => $carry || $item['modified'], false),
 			'revisionCount' => count($coveredEnds),
 			'details' => $modifications,
 		];

@@ -11,6 +11,7 @@ namespace OCA\Libresign\Tests\Unit\Service;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
+use OCA\Libresign\Service\SetupCheck\ConfigureCheckResult;
 use OCA\Libresign\Service\SetupCheckResultService;
 use OCA\Libresign\SetupCheck\ImagickSetupCheck;
 use OCA\Libresign\SetupCheck\JavaSetupCheck;
@@ -87,7 +88,7 @@ class SetupCheckResultServiceTest extends TestCase {
 		$result = $this->service->getFormattedChecks();
 
 		$this->assertCount(5, $result);
-		$resources = array_map(static fn ($check) => $check->getResource(), $result);
+		$resources = array_map(static fn (ConfigureCheckResult $check) => $check->getResource(), $result);
 		$this->assertSame(['java', 'jsignpdf', 'pdftk', 'poppler', 'imagick'], $resources);
 		foreach ($result as $check) {
 			$this->assertNotSame('', $check->getCategory());
@@ -104,7 +105,7 @@ class SetupCheckResultServiceTest extends TestCase {
 
 		$result = $this->service->getFormattedChecks();
 
-		$resources = array_map(static fn ($check) => $check->getResource(), $result);
+		$resources = array_map(static fn (ConfigureCheckResult $check) => $check->getResource(), $result);
 		$this->assertSame(['java', 'pdftk', 'poppler', 'imagick'], $resources);
 	}
 

@@ -11,6 +11,7 @@ namespace OCA\Libresign\Tests\Integration\Service;
 use OCA\Libresign\BackgroundJob\DeliverNotification;
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Db\NotificationAttempt;
 use OCA\Libresign\Db\NotificationAttemptMapper;
 use OCA\Libresign\Db\NotificationDeliveryMapper;
 use OCA\Libresign\Db\SignRequest;
@@ -207,7 +208,7 @@ final class NotificationDeliveryServiceTest extends \OCA\Libresign\Tests\Integra
 			$observed[] = [
 				'inTransaction' => $db->inTransaction(),
 				'ledgerState' => $delivery->getState(),
-				'attemptStates' => array_map(static fn ($attempt): string => $attempt->getState(), $attempts),
+				'attemptStates' => array_map(static fn (NotificationAttempt $attempt): string => $attempt->getState(), $attempts),
 				'payload' => $event->getWebhookSerializable(),
 			];
 		};

@@ -356,7 +356,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			'start' => $start,
 			'end' => $end,
 			'parentFileId' => $parentFileId,
-		], static fn ($var): bool => $var !== null);
+		], static fn (string|array|int|null $var): bool => $var !== null);
 		$sort = [
 			'sortBy' => $sortBy,
 			'sortDirection' => $sortDirection,

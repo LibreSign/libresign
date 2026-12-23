@@ -73,7 +73,7 @@ class IdentifyMethodMapper extends QBMapper {
 			$cursor->closeCursor();
 		}
 
-		return array_map(fn ($id) => $this->methodsBySignRequest[$id] ?? [], $signRequestIds);
+		return array_map(fn (int $id) => $this->methodsBySignRequest[$id] ?? [], $signRequestIds);
 	}
 
 	public function neutralizeDeletedUser(string $userId, string $displayName): void {

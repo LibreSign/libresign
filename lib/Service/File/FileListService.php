@@ -126,7 +126,7 @@ class FileListService {
 	): array {
 		$formattedFiles = [];
 		foreach ($files as $file) {
-			$fileSigners = array_filter($signers, fn ($signer): bool => $signer->getFileId() === $file->getId());
+			$fileSigners = array_filter($signers, fn (SignRequest $signer): bool => $signer->getFileId() === $file->getId());
 			$formattedFiles[] = $this->formatSingleFileSummary($file, $fileSigners, $identifyMethods, $user, $envelopes[$file->getId()] ?? null);
 		}
 		return $formattedFiles;
@@ -230,7 +230,7 @@ class FileListService {
 	): array {
 		$formattedFiles = [];
 		foreach ($files as $file) {
-			$fileSigners = array_filter($signers, fn ($signer): bool => $signer->getFileId() === $file->getId());
+			$fileSigners = array_filter($signers, fn (SignRequest $signer): bool => $signer->getFileId() === $file->getId());
 			$formattedFiles[] = $this->formatSingleFileData($file, $fileSigners, $identifyMethods, $visibleElements, $user, null, $envelopes[$file->getId()] ?? null);
 		}
 		return $formattedFiles;
