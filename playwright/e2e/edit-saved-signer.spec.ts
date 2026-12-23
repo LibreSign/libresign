@@ -8,7 +8,7 @@ import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 
 import { expect, test } from '@playwright/test'
 import { login } from '../support/nc-login.ts'
-import { configureOpenSsl, deleteUser, ensureUserExists, setSystemPolicy } from '../support/nc-provisioning.ts'
+import { deleteUser, ensureOpenSslRootCertificate, ensureUserExists, setSystemPolicy } from '../support/nc-provisioning.ts'
 import { getSystemPolicySnapshot, restoreSystemPolicySnapshot } from '../support/policy-api.ts'
 import {
 	clickAddSigner,
@@ -20,7 +20,7 @@ import { makeAdminContext, useRequestSignPolicyGuard } from '../support/system-p
 
 useRequestSignPolicyGuard()
 
-const ACCOUNT_USER = 'edit-saved-signer'
+const ACCOUNT_USER = `edit-saved-signer-${Date.now()}`
 const SIGNER_EMAIL = 'edit-saved-signer@libresign.coop'
 
 let identifyMethodsSnapshot: SystemPolicySnapshot
@@ -30,7 +30,7 @@ test.beforeEach(async () => {
 	try {
 		identifyMethodsSnapshot = await getSystemPolicySnapshot(adminContext, 'identify_methods')
 		await ensureUserExists(adminContext, ACCOUNT_USER)
-		await configureOpenSsl(adminContext, 'LibreSign Test')
+		await ensureOpenSslRootCertificate(adminContext, 'LibreSign Test')
 		await setSystemPolicy(adminContext, 'identify_methods', JSON.stringify({
 			factors: [
 				{ name: 'account', enabled: true, requirement: 'optional', signatureMethods: { clickToSign: { enabled: true } } },
@@ -56,9 +56,13 @@ function getSignerLinks(page: Page) {
 	return page.locator('#request-signature-tab').getByRole('link', { name: /^Edit signer / })
 }
 
-async function saveRequest(page: Page, buttonName: 'Save' | 'Update'): Promise<string> {
-	const responsePromise = page.waitForResponse((response) => response.url().includes('/apps/libresign/api/v1/request-signature')
+function waitForRequestSaved(page: Page) {
+	return page.waitForResponse((response) => response.url().includes('/apps/libresign/api/v1/request-signature')
 		&& ['POST', 'PATCH'].includes(response.request().method()))
+}
+
+async function saveRequest(page: Page, buttonName: 'Save' | 'Update'): Promise<string> {
+	const responsePromise = waitForRequestSaved(page)
 	await page.getByRole('dialog').getByRole('button', { name: buttonName, exact: true }).locator('visible=true').click()
 	const response = await responsePromise
 	expect(response.ok()).toBe(true)
@@ -94,7 +98,9 @@ test('requester edits saved account and email signers from the sidebar', async (
 	await signerNameInput.fill('Email signer')
 	const requestUuid = await saveRequest(page, 'Save')
 
+	const signingOrderSaved = waitForRequestSaved(page)
 	await requestSignatureTab.getByText('Sign in order', { exact: true }).click()
+	expect((await signingOrderSaved).ok()).toBe(true)
 	await expect(requestSignatureTab.getByLabel('Sign in order')).toBeChecked()
 	await expect(getSignerLinks(page)).toHaveCount(2)
 
