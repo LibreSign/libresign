@@ -25,7 +25,7 @@ final class PreparedStateCodec {
 	private const KEYS = [
 		'version', 'inputBase64', 'inputType', 'digestAlgorithm', 'signatureAlgorithm',
 		'signatureEncoding', 'state', 'preparationInputSha256', 'certificatePem', 'visibleSignature',
-		'preparationInputLength', 'footerPolicy',
+		'preparationInputLength', 'footer',
 	];
 
 	public static function assertSourceSize(int $bytes): void {
@@ -34,7 +34,7 @@ final class PreparedStateCodec {
 		}
 	}
 
-	public static function encode(PreparedExternalOperation $prepared, string $certificatePem, string $visibleSignature = '', string $footerPolicy = ''): string {
+	public static function encode(PreparedExternalOperation $prepared, string $certificatePem, string $visibleSignature = '', string $footer = ''): string {
 		if (!self::isValidCertificateField($certificatePem)) {
 			throw new \InvalidArgumentException('Invalid pinned signing certificate');
 		}
@@ -56,7 +56,7 @@ final class PreparedStateCodec {
 			'certificatePem' => $certificatePem,
 			'visibleSignature' => $visibleSignature,
 			'preparationInputLength' => (string)$prepared->preparationInputLength,
-			'footerPolicy' => $footerPolicy,
+			'footer' => $footer,
 		], JSON_THROW_ON_ERROR);
 		if (strlen($json) > self::MAX_JSON_BYTES) {
 			throw new ExternalSigningPreparationTooLargeException('Prepared signing state exceeds safe storage limit');
@@ -105,9 +105,9 @@ final class PreparedStateCodec {
 		}
 	}
 
-	public static function footerPolicy(#[\SensitiveParameter] string $json): string {
+	public static function footer(#[\SensitiveParameter] string $json): string {
 		try {
-			return self::parse($json)['footerPolicy'];
+			return self::parse($json)['footer'];
 		} catch (\Throwable) {
 			throw new \UnexpectedValueException('Prepared signing session cannot be restored');
 		}
@@ -124,7 +124,7 @@ final class PreparedStateCodec {
 		}
 		$data = json_decode($json, true, 16, JSON_THROW_ON_ERROR);
 		if (is_array($data)) {
-			$data += ['visibleSignature' => '', 'preparationInputLength' => '0', 'footerPolicy' => ''];
+			$data += ['visibleSignature' => '', 'preparationInputLength' => '0', 'footer' => ''];
 		}
 		if (!is_array($data) || array_keys($data) !== self::KEYS || $data['version'] !== self::FORMAT) {
 			throw new \UnexpectedValueException('Unsupported prepared state schema');

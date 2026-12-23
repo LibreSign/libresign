@@ -117,20 +117,35 @@ final class SourceFooterTest extends TestCase {
 
 	public function testThePolicyIsDescribedOnlyWhenTheDocumentReceivesTheFooter(): void {
 		$source = $this->source('small_valid.pdf');
-		$enabled = $this->footer()->describePolicy($source, $this->document);
+		$enabled = $this->footer()->describe($source, $this->document);
 		$this->storePolicy('{"enabled":true,"writeQrcodeOnFooter":false}');
-		$changed = $this->footer()->describePolicy($source, $this->document);
+		$changed = $this->footer()->describe($source, $this->document);
 		$this->storePolicy('{"enabled":false}');
-		$disabled = $this->footer()->describePolicy($source, $this->document);
+		$disabled = $this->footer()->describe($source, $this->document);
 		$this->storePolicy('{"enabled":true}');
 
 		self::assertNotSame('', $enabled);
 		self::assertNotSame($enabled, $changed);
 		self::assertSame('', $disabled);
-		self::assertSame($enabled, $this->footer()->describePolicy($source, $this->document));
-		self::assertSame('', $this->footer()->describePolicy($this->source('small_valid-signed.pdf'), $this->document));
+		self::assertSame($enabled, $this->footer()->describe($source, $this->document));
+		self::assertSame('', $this->footer()->describe($this->source('small_valid-signed.pdf'), $this->document));
 		$this->document->setSignedNodeId(99);
-		self::assertSame('', $this->footer()->describePolicy($source, $this->document));
+		self::assertSame('', $this->footer()->describe($source, $this->document));
+	}
+
+	public function testAnotherSetOfSignersIsDescribedDifferently(): void {
+		$source = $this->source('small_valid.pdf');
+		$onlyAnn = $this->footer([$this->signer(1, 'Ann')])->describe($source, $this->document);
+
+		self::assertNotSame($onlyAnn, $this->footer([$this->signer(1, 'Ann'), $this->signer(2, 'Bob')])->describe($source, $this->document));
+		self::assertSame($onlyAnn, $this->footer([$this->signer(1, 'Ann Smith')])->describe($source, $this->document));
+	}
+
+	private function signer(int $id, string $displayName): SignRequest {
+		$signer = new SignRequest();
+		$signer->setId($id);
+		$signer->setDisplayName($displayName);
+		return $signer;
 	}
 
 	private function storePolicy(string $footerPolicy): void {
@@ -141,12 +156,13 @@ final class SourceFooterTest extends TestCase {
 		return new DocumentRevision($this->createMock(File::class), (string)file_get_contents(self::FIXTURES . $fixture), 'revision');
 	}
 
-	private function footer(): SourceFooter {
+	/** @param list<SignRequest> $signers */
+	private function footer(array $signers = []): SourceFooter {
 		$temporaryFiles = $this->createMock(ITempManager::class);
 		$temporaryFiles->method('getTemporaryFile')->willReturnCallback(
 			fn (): string => $this->temporaryFiles[] = (string)tempnam(sys_get_temp_dir(), 'source-footer-'));
 		$signRequests = $this->createMock(SignRequestMapper::class);
-		$signRequests->method('getByFileId')->with(7)->willReturn([new SignRequest()]);
+		$signRequests->method('getByFileId')->with(7)->willReturn($signers);
 		$footerPolicies = new FooterPolicyResolver($this->createMock(FileMapper::class), $this->createMock(PolicyService::class));
 
 		return new SourceFooter(

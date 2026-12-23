@@ -37,7 +37,7 @@ final class PreparedStateCodecTest extends TestCase {
 			'certificatePem' => self::CERTIFICATE,
 			'visibleSignature' => '',
 			'preparationInputLength' => '13',
-			'footerPolicy' => '',
+			'footer' => '',
 		];
 	}
 
@@ -110,21 +110,21 @@ final class PreparedStateCodecTest extends TestCase {
 	}
 
 	public function testAPreparationStoredWithoutThatInformationHadNoVisibleSignature(): void {
-		self::assertSame('', PreparedStateCodec::visibleSignature(json_encode(array_diff_key(self::validData(), ['visibleSignature' => true, 'preparationInputLength' => true, 'footerPolicy' => true]), JSON_THROW_ON_ERROR)));
+		self::assertSame('', PreparedStateCodec::visibleSignature(json_encode(array_diff_key(self::validData(), ['visibleSignature' => true, 'preparationInputLength' => true, 'footer' => true]), JSON_THROW_ON_ERROR)));
 	}
 
 	public function testTheFooterPolicyUsedInThePreparationIsKept(): void {
-		$json = PreparedStateCodec::encode(self::prepared(), self::CERTIFICATE, footerPolicy: 'synthetic-footer-policy');
+		$json = PreparedStateCodec::encode(self::prepared(), self::CERTIFICATE, footer: 'synthetic-footer');
 
-		self::assertSame('synthetic-footer-policy', PreparedStateCodec::footerPolicy($json));
+		self::assertSame('synthetic-footer', PreparedStateCodec::footer($json));
 	}
 
 	public function testAPreparationStoredWithoutThatInformationHadNoFooter(): void {
-		self::assertSame('', PreparedStateCodec::footerPolicy(json_encode(array_diff_key(self::validData(), ['footerPolicy' => true]), JSON_THROW_ON_ERROR)));
+		self::assertSame('', PreparedStateCodec::footer(json_encode(array_diff_key(self::validData(), ['footer' => true]), JSON_THROW_ON_ERROR)));
 	}
 
 	public function testAPreparationStoredWithoutTheLengthOfItsPdfIsStillRestored(): void {
-		$json = json_encode(array_diff_key(self::validData(), ['preparationInputLength' => true, 'footerPolicy' => true]), JSON_THROW_ON_ERROR);
+		$json = json_encode(array_diff_key(self::validData(), ['preparationInputLength' => true, 'footer' => true]), JSON_THROW_ON_ERROR);
 
 		self::assertSame(0, PreparedStateCodec::decode($json)->preparationInputLength);
 	}

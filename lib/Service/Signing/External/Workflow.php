@@ -88,6 +88,7 @@ final class Workflow {
 		$integration = $this->integrationAccess->requireUsable($actor, $integrationId);
 		$source = $this->documents->forPreparation($actor->file);
 		$visibleElement = $this->visibleSignature->select($actor, $elements);
+		$footer = $this->sourceFooter->describe($source, $actor->file);
 		$pdfToSign = $this->sourceFooter->addTo($source, $actor->file);
 		$offered = $this->selection->discover($signRequestUuid, $signatureMethod, $identifyValue,
 			$signingToken, $integrationId, $this->providerForIntegration());
@@ -101,7 +102,7 @@ final class Workflow {
 		$context = $this->contexts->create($pdfToSign, $actor, $certificate->certificate, $visibleElement);
 		return $this->operation->prepare($certificate, $integration, $context, $actor->actorId,
 			$actor->signRequest->getId(), $attemptId, $source->revision, $source->pdf, new \DateTimeImmutable(self::SESSION_LIFETIME),
-			$this->visibleSignature->describe($visibleElement, $elements), $this->sourceFooter->describePolicy($source, $actor->file));
+			$this->visibleSignature->describe($visibleElement, $elements), $footer);
 	}
 
 	/** @return array{session: array<string, int|string>, publication: array{status: string, sessionId: string, signedNodeId: int, signedHash: string}|null} */
@@ -125,7 +126,7 @@ final class Workflow {
 		$source = $this->documents->get($actor->file);
 		$preparationChanged = $unsubmitted && (!$this->visibleSignature->isCurrent($actor,
 			$this->sessions->preparedVisibleSignature($sessionId, $signRequestId, $actor->actorId))
-			|| !hash_equals($this->sessions->preparedFooterPolicy($sessionId, $signRequestId, $actor->actorId), $this->sourceFooter->describePolicy($source, $actor->file)));
+			|| !hash_equals($this->sessions->preparedFooter($sessionId, $signRequestId, $actor->actorId), $this->sourceFooter->describe($source, $actor->file)));
 		if ($unsubmitted && ($preparationChanged || $session['documentRevision'] !== $source->revision
 			|| !hash_equals((string)$session['documentSha256'], hash('sha256', $source->pdf)))) {
 			$this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);

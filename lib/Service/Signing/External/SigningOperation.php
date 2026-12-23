@@ -42,7 +42,7 @@ final class SigningOperation {
 		#[\SensitiveParameter] string $sourcePdf,
 		\DateTimeImmutable $expiresAt,
 		string $visibleSignature = '',
-		string $footerPolicy = '',
+		string $footer = '',
 	): array {
 		$this->assertExpectedCertificate($trustedContext, $certificate);
 		$this->timestamper->assertReadyFor($trustedContext->pdf->content);
@@ -52,7 +52,7 @@ final class SigningOperation {
 			$actorId, $signRequestId, $attemptId, $integration,
 			$certificate->identifier, $certificate->certificate->certificatePem,
 			$documentRevision, $sourcePdf, $prepared, $expiresAt,
-			$trustedContext->options->signatureProfile->value, $visibleSignature, $footerPolicy,
+			$trustedContext->options->signatureProfile->value, $visibleSignature, $footer,
 		);
 	}
 

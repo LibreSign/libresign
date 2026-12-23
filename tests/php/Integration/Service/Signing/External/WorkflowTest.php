@@ -10,6 +10,7 @@ namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
 use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
@@ -39,6 +40,7 @@ use OCP\Files\IRootFolder;
 use OCP\IDBConnection;
 use OCP\IUserSession;
 use OCP\Server;
+use Sabre\DAV\UUIDUtil;
 
 /**
  * @group DB
@@ -220,6 +222,33 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertSame(SessionState::EXPIRED->value, $continued['session']['status']);
 		self::assertNull($continued['publication']);
 		self::assertSame(0, $this->providers->signer->calls);
+	}
+
+	public function testASignerAddedWhileTheFooterWasCreatedDiscardsThePreparation(): void {
+		$signRequests = Server::get(SignRequestMapper::class);
+		$addedSigner = null;
+		$this->stampFootersWith(function (string $input) use ($signRequests, &$addedSigner): string {
+			$signer = new SignRequest();
+			$signer->setFileId($this->signRequest->getFileId());
+			$signer->setUuid(UUIDUtil::getUUID());
+			$signer->setDisplayName('Added signer');
+			$signer->setCreatedAt(new \DateTime('now', new \DateTimeZone('UTC')));
+			$addedSigner = $signRequests->insert($signer);
+			return $input . "% footer\n";
+		});
+		try {
+			$session = $this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+				$this->integration->id, 'signing-credential', 'added-signer');
+
+			$continued = $this->workflow()->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+			self::assertSame(SessionState::EXPIRED->value, $continued['session']['status']);
+			self::assertSame(0, $this->providers->signer->calls);
+		} finally {
+			if ($addedSigner !== null) {
+				$signRequests->delete($addedSigner);
+			}
+		}
 	}
 
 	public function testAFooterThatFailsStopsThePreparationBeforeAnyProviderCall(): void {
