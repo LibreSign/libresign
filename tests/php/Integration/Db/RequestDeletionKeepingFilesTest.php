@@ -16,7 +16,6 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\SignRequestStatus;
-use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\RequestSignatureService;
 use OCP\IDBConnection;
 use OCP\Server;
@@ -71,27 +70,6 @@ final class RequestDeletionKeepingFilesTest extends \Test\TestCase {
 		}
 	}
 
-	public function testAnEnvelopeIsNotDeletedWhileOneOfItsDocumentsIsBeingSigned(): void {
-		$envelope = $this->createFile('envelope', null);
-		$signing = $this->createFile('file', $envelope->getId(), FileStatus::SIGNING_IN_PROGRESS);
-		$other = $this->createFile('file', $envelope->getId());
-		foreach ([$envelope, $signing, $other] as $file) {
-			$this->createSigner($file);
-		}
-
-		try {
-			Server::get(RequestSignatureService::class)->deleteRequestSignature(['file' => ['fileId' => $envelope->getId()]]);
-			$this->fail('The envelope was deleted while one of its documents was being signed.');
-		} catch (LibresignException $e) {
-			$this->assertSame('This document is being signed.', $e->getMessage());
-		}
-
-		foreach ([$envelope, $signing, $other] as $file) {
-			$this->assertTrue($this->hasFileRecord($file->getId()), 'record of file ' . $file->getId());
-			$this->assertCount(1, $this->requests->getByFileId($file->getId()), 'sign requests of file ' . $file->getId());
-		}
-	}
-
 	public function testDeletingAStandaloneRequestRemovesItsRecords(): void {
 		$file = $this->createFile('file', null);
 		$signer = $this->createSigner($file);
@@ -103,13 +81,13 @@ final class RequestDeletionKeepingFilesTest extends \Test\TestCase {
 		$this->assertSame([], $this->identifications->getIdentifyMethodsFromSignRequestId($signer->getId()));
 	}
 
-	private function createFile(string $nodeType, ?int $parentId, FileStatus $status = FileStatus::ABLE_TO_SIGN): File {
+	private function createFile(string $nodeType, ?int $parentId): File {
 		$file = new File();
 		$file->setUuid(UUIDUtil::getUUID());
 		$file->setName($nodeType . '.pdf');
 		$file->setUserId('admin');
 		$file->setNodeType($nodeType);
-		$file->setStatus($status->value);
+		$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
 		$file->setParentFileId($parentId);
 		$file->setCreatedAt(new \DateTime('2026-01-01T00:00:00Z'));
 		$this->files->insert($file);

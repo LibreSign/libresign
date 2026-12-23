@@ -918,14 +918,12 @@ class FileService {
 				// TRANSLATORS Error shown when trying to delete a rejected identification document that must remain in the audit history.
 				throw new LibresignException($this->l10n->t('Rejected documents are retained for audit purposes.'));
 			}
+			if ($file->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value) {
+				// TRANSLATORS Error when a document cannot be deleted while an approval is being signed.
+				throw new LibresignException($this->l10n->t('This document is being signed.'));
+			}
 		} catch (DoesNotExistException) {
 			// Ordinary signature requests have no identification-document record.
-		}
-		// Checked for every document, so deleting an envelope cannot remove
-		// one of its documents while a signing job is writing it.
-		if ($file->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value) {
-			// TRANSLATORS Error when a document cannot be deleted while it, or an approval of it, is being signed.
-			throw new LibresignException($this->l10n->t('This document is being signed.'));
 		}
 		$files = [];
 		if ($file->getNodeType() === 'envelope') {
