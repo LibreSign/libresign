@@ -332,6 +332,38 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 
+	#[DataProvider('documentBeingSignedCases')]
+	public function testADocumentBeingSignedIsNotDeletedEvenWithoutAnIdentificationDocument(bool $insideAnEnvelope, bool $deletePhysicalFile): void {
+		$envelope = new \OCA\Libresign\Db\File();
+		$envelope->setId(1);
+		$envelope->setNodeType('envelope');
+		$envelope->setStatus(FileStatus::PARTIAL_SIGNED->value);
+		$document = new \OCA\Libresign\Db\File();
+		$document->setId(2);
+		$document->setNodeId(20);
+		$document->setStatus(FileStatus::SIGNING_IN_PROGRESS->value);
+		$this->fileMapper->method('lockForIdDocDecision')->willReturnMap([[1, $envelope], [2, $document]]);
+		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$document]);
+		$this->idDocsMapper->method('getByFileId')->willThrowException(new DoesNotExistException('No identification document'));
+		$this->l10n->method('t')->willReturnArgument(0);
+		$this->fileMapper->expects($this->never())->method('delete');
+		$this->fileElementService->expects($this->never())->method('deleteVisibleElements');
+		$this->signRequestMapper->expects($this->never())->method('delete');
+		$this->folderService->expects($this->never())->method('getFileByNodeId');
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionMessage('This document is being signed.');
+		$this->createFileService()->delete($insideAnEnvelope ? 1 : 2, $deletePhysicalFile);
+	}
+
+	public static function documentBeingSignedCases(): array {
+		return [
+			'document, deleting its file' => [false, true],
+			'document, keeping its file' => [false, false],
+			'document of an envelope, deleting the files' => [true, true],
+			'document of an envelope, keeping the files' => [true, false],
+		];
+	}
+
 	#[DataProvider('childDeletionOutcomes')]
 	public function testChildDeletionDoesNotPublishUncommittedEnvelopeCount(bool $fail): void {
 		$envelope = new \OCA\Libresign\Db\File();
