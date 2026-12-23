@@ -26,6 +26,11 @@ return RectorConfig::configure()
 	])
 	->withPhpSets(php83: true)
 	->withRules([
+		\Rector\PHPUnit\PHPUnit120\Rector\CallLike\CreateStubOverCreateMockArgRector::class,
+		\Rector\PHPUnit\PHPUnit120\Rector\Class_\PropertyCreateMockToCreateStubRector::class,
+		\Rector\PHPUnit\PHPUnit120\Rector\ClassMethod\ExpressionCreateMockToCreateStubRector::class,
+	])
+	->withRules([
 		\Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPromotedPropertyRector::class,
 		\Rector\DeadCode\Rector\ClassMethod\RemoveUselessAssignFromPropertyPromotionRector::class,
 		\Rector\DeadCode\Rector\Node\RemoveNonExistingVarAnnotationRector::class,
