@@ -254,7 +254,7 @@ final class NotificationDeliveryServiceTest extends \OCA\Libresign\Tests\Integra
 		$this->keys[] = $key;
 		try {
 			$this->send($source, 'sign_request', $this->file(), $this->request(), 'synthetic@example.invalid',
-				static function (): void {
+				static function (): never {
 					throw new MailTransportException('Synthetic timeout after DATA', NotificationDeliveryState::UNKNOWN, 'smtp_outcome_unknown');
 				},
 			);
@@ -264,7 +264,7 @@ final class NotificationDeliveryServiceTest extends \OCA\Libresign\Tests\Integra
 		}
 
 		$this->assertFalse($this->send($source, 'sign_request', $this->file(), $this->request(), 'synthetic@example.invalid',
-			static function (): void {
+			static function (): never {
 				throw new \LogicException('An ambiguous send must not retry');
 			},
 		));
@@ -279,7 +279,7 @@ final class NotificationDeliveryServiceTest extends \OCA\Libresign\Tests\Integra
 		array_push($this->keys, $mailKey, $gatewayKey);
 		try {
 			$this->send($source, 'sign_request', $this->file(), $this->request(), 'synthetic@example.invalid',
-				static function (): void {
+				static function (): never {
 					throw new MailTransportException('SMTP response was lost', NotificationDeliveryState::UNKNOWN, 'smtp_outcome_unknown');
 				},
 			);

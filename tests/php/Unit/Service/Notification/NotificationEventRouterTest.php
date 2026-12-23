@@ -85,7 +85,7 @@ final class NotificationEventRouterTest extends TestCase {
 	public function testAutomaticMailFailureDoesNotPreventOtherChannels(): void {
 		$calls = [];
 		$mail = $this->createMock(IEventListener::class);
-		$mail->method('handle')->willReturnCallback(static function () use (&$calls): void {
+		$mail->method('handle')->willReturnCallback(static function () use (&$calls): never {
 			$calls[] = 'mail';
 			throw new \RuntimeException('synthetic SMTP failure');
 		});

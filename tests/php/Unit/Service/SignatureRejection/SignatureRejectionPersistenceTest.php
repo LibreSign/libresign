@@ -213,7 +213,7 @@ final class SignatureRejectionPersistenceTest extends TestCase {
 		$signer = $this->signer();
 		$this->workflow->method('collectSignRequestsToReject')->willReturn([$signer]);
 		$this->workflow->method('cancelWorkflow')->willReturnCallback(
-			static function ($file): void {
+			static function ($file): never {
 				$file->setStatusEnum(FileStatus::CANCELED);
 				throw new \RuntimeException('failed to update envelope');
 			},
