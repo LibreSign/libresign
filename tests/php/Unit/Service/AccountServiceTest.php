@@ -284,7 +284,7 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	#[DataProvider('provideCertificateDelegation')]
 	public function testCertificateMethodsDelegate(string $method, mixed $expected): void {
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 		$arguments = match ($method) {
 			'validateCertificateData' => [['user' => ['email' => 'signer@example.com']]],
 			'uploadPfx' => [['name' => 'certificate.pfx'], $user],

@@ -179,7 +179,7 @@ final class IdDocRejectionNotifierTest extends TestCase {
 		$requests->expects($this->never())->method('getById');
 		$delivery = $this->createMock(NotificationDeliveryService::class);
 		$delivery->expects($this->never())->method('dispatch');
-		$manager = $this->createMock(IManager::class);
+		$manager = $this->createStub(IManager::class);
 		$notifier = new IdDocRejectionNotifier(
 			$resolver, $requests, $this->createMock(ITimeFactory::class), $delivery,
 			new MailChannel($this->createMock(MailService::class)),
@@ -193,7 +193,7 @@ final class IdDocRejectionNotifierTest extends TestCase {
 	public function testFlushCommittedUsesExistingOutbox(): void {
 		$delivery = $this->createMock(NotificationDeliveryService::class);
 		$delivery->expects($this->once())->method('flushCommitted');
-		$manager = $this->createMock(IManager::class);
+		$manager = $this->createStub(IManager::class);
 		$notifier = new IdDocRejectionNotifier(
 			$this->createMock(IdDocRejectionRecipientResolver::class),
 			$this->createMock(SignRequestMapper::class),

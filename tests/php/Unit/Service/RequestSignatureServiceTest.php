@@ -1464,8 +1464,8 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			->method('isOrderedNumericFlow')
 			->willReturn(false); // Parallel flow
 
-		$fileStatusService = $this->createMock(FileStatusService::class);
-		$statusCacheService = $this->createMock(StatusCacheService::class);
+		$fileStatusService = $this->createStub(FileStatusService::class);
+		$statusCacheService = $this->createStub(StatusCacheService::class);
 		$statusService = new StatusService(
 			$sequentialSigningService,
 			$fileStatusService,
@@ -1501,8 +1501,8 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			->method('isOrderedNumericFlow')
 			->willReturn(true); // Ordered flow
 
-		$fileStatusService = $this->createMock(FileStatusService::class);
-		$statusCacheService = $this->createMock(StatusCacheService::class);
+		$fileStatusService = $this->createStub(FileStatusService::class);
+		$statusCacheService = $this->createStub(StatusCacheService::class);
 		$statusService = new StatusService(
 			$sequentialSigningService,
 			$fileStatusService,

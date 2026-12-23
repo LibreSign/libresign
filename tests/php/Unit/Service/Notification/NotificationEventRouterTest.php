@@ -148,7 +148,7 @@ final class NotificationEventRouterTest extends TestCase {
 		$gateway = $this->createMock(IEventListener::class);
 		$gateway->expects($this->never())->method('handle');
 
-		$method = $this->createMock(IIdentifyMethod::class);
+		$method = $this->createStub(IIdentifyMethod::class);
 		$router = new NotificationEventRouter([
 			SendSignNotificationEvent::class => [$requests, $mail, $gateway],
 			SignRequestCanceledEvent::class => [$requests, $mail],

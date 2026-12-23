@@ -296,7 +296,7 @@ class ProcessManagerTest extends TestCase {
 			->with(8888)
 			->willReturn([111, 222]);
 
-		$signaler = $this->createMock(ProcessSignaler::class);
+		$signaler = $this->createStub(ProcessSignaler::class);
 
 		$manager = new ProcessManager($this->appConfig, $this->logger, $signaler, $resolver);
 
@@ -305,7 +305,7 @@ class ProcessManagerTest extends TestCase {
 
 	#[DataProvider('provideIsRunningDelegation')]
 	public function testIsRunningDelegatesToSignaler(int $pid, bool $expected): void {
-		$resolver = $this->createMock(ListeningPidResolver::class);
+		$resolver = $this->createStub(ListeningPidResolver::class);
 		$signaler = $this->createMock(ProcessSignaler::class);
 		$signaler->expects($this->once())
 			->method('isRunning')

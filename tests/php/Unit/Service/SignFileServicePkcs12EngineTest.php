@@ -43,7 +43,7 @@ final class SignFileServicePkcs12EngineTest extends \OCA\Libresign\Tests\Unit\Te
 	}
 
 	public function testGetPkcs12EngineRejectsAnEngineWithoutThePkcs12Contract(): void {
-		$engine = $this->createMock(ISignEngineHandler::class);
+		$engine = $this->createStub(ISignEngineHandler::class);
 		$service = $this->getService($engine);
 
 		$this->expectException(LibresignException::class);
@@ -66,7 +66,7 @@ final class SignFileServicePkcs12EngineTest extends \OCA\Libresign\Tests\Unit\Te
 	}
 
 	public function testReadCertificateRejectsAnEngineWithoutThePkcs12Contract(): void {
-		$engine = $this->createMock(ISignEngineHandler::class);
+		$engine = $this->createStub(ISignEngineHandler::class);
 		$service = $this->getService($engine);
 
 		$this->expectException(LibresignException::class);

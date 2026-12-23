@@ -292,7 +292,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 
 		$sessionFolder = $this->createMock(Folder::class);
 		$targetFile = $this->createMock(File::class);
-		$otherFile = $this->createMock(File::class);
+		$otherFile = $this->createStub(File::class);
 
 		// Should call delete on the specific FILE, not on the FOLDER
 		$targetFile->expects($this->once())
@@ -614,7 +614,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 	public function testWorkerCanResolveTheStorageContextCapturedByTheServer(): void {
 		$root = $this->createMock(Folder::class);
 		$folder = $this->createMock(Folder::class);
-		$file = $this->createMock(File::class);
+		$file = $this->createStub(File::class);
 		$this->folderService->method('getUnauthenticatedFolder')->willReturn($root);
 		$this->sessionService->expects($this->never())->method('getSessionId');
 		$root->expects($this->once())->method('get')->with('browser-request-storage')->willReturn($folder);

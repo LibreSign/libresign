@@ -445,7 +445,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$file->setParentFileId(null);
 
 		$parentFolder = $this->createMock(\OCP\Files\Folder::class);
-		$existingFile = $this->createMock(\OCP\Files\File::class);
+		$existingFile = $this->createStub(\OCP\Files\File::class);
 		$parentFolder->expects($this->once())
 			->method('getDirectoryListing')
 			->willReturn([$existingFile]);
