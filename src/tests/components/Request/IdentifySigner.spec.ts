@@ -521,6 +521,25 @@ describe('IdentifySigner rules', () => {
 			expect(signers[0].participantRole).toBe(savedRole)
 		})
 
+		it('keeps every identification method of the updated signer', async () => {
+			const identifyMethods = [
+				{ method: 'account', value: 'account-user', requirement: 'required' },
+				{ method: 'email', value: 'john@example.com', requirement: 'optional' },
+			]
+			filesStore.getFile.mockReturnValue({ signers: [{ localKey: 'signer:1', displayName: 'John', identifyMethods }] })
+			wrapper = createWrapper({
+				signerToEdit: { localKey: 'signer:1', displayName: 'John', identifyMethods },
+			})
+			wrapper.vm.displayName = 'John Updated'
+
+			await wrapper.vm.saveSigner()
+
+			const { signers } = filesStore.saveOrUpdateSignatureRequest.mock.calls[0][0]
+			expect(signers).toHaveLength(1)
+			expect(signers[0].displayName).toBe('John Updated')
+			expect(signers[0].identifyMethods).toEqual(identifyMethods)
+		})
+
 		it('trims description before saving', async () => {
 			wrapper.vm.identifyMethod = 'email'
 			wrapper.vm.identify = 'john@example.com'

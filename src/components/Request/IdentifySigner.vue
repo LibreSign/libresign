@@ -396,7 +396,12 @@ async function saveSigner() {
 	if (editedSignerIndex === -1) {
 		signers.push(signerData)
 	} else {
-		signers[editedSignerIndex] = { ...signers[editedSignerIndex], ...signerData }
+		const savedSigner = signers[editedSignerIndex]
+		signers[editedSignerIndex] = {
+			...savedSigner,
+			...signerData,
+			identifyMethods: savedSigner.identifyMethods,
+		}
 	}
 
 	try {
