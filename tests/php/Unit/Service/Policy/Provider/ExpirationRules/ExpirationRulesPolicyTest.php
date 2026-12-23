@@ -11,6 +11,7 @@ namespace OCA\Libresign\Tests\Unit\Service\Policy\Provider\ExpirationRules;
 use OCA\Libresign\Service\Policy\Model\ActorRole;
 use OCA\Libresign\Service\Policy\Model\PolicyContext;
 use OCA\Libresign\Service\Policy\Model\PolicyLayer;
+use OCA\Libresign\Service\Policy\Model\PolicySpec;
 use OCA\Libresign\Service\Policy\Provider\ExpirationRules\ExpirationRulesPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -62,6 +63,18 @@ final class ExpirationRulesPolicyTest extends TestCase {
 
 		$this->assertSame([ExpirationRulesPolicy::KEY_RENEWAL_INTERVAL], $definition->compositeChildren());
 		$this->assertFalse($definition->isHelper());
+	}
+
+	#[DataProvider('provideRequestLifecycles')]
+	public function testOnlyTheMaximumValidityIsKeptBySentRequests(string $policyKey, string $lifecycle): void {
+		$this->assertSame($lifecycle, (new ExpirationRulesPolicy())->get($policyKey)->requestLifecycle());
+	}
+
+	/** @return iterable<string, array{0: string, 1: string}> */
+	public static function provideRequestLifecycles(): iterable {
+		yield 'maximum validity' => [ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY, PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT];
+		yield 'renewal interval' => [ExpirationRulesPolicy::KEY_RENEWAL_INTERVAL, PolicySpec::LIFECYCLE_RUNTIME];
+		yield 'expiry in days' => [ExpirationRulesPolicy::KEY_EXPIRY_IN_DAYS, PolicySpec::LIFECYCLE_RUNTIME];
 	}
 
 	public function testRenewalIntervalIsMarkedAsHelperOfMaximumValidity(): void {

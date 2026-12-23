@@ -12,13 +12,16 @@ use DateTime;
 use InvalidArgumentException;
 use OC\AppFramework\Http as AppFrameworkHttp;
 use OCA\Libresign\Db\IdentifyMethod;
+use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\IdentifyMethodRequirement;
 use OCA\Libresign\Events\SendSignNotificationEvent;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Helper\JSActions;
+use OCA\Libresign\Service\FileStatusService;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\AbstractSignatureMethod;
 use OCA\Libresign\Service\Policy\Provider\ExpirationRules\ExpirationRulesPolicy;
+use OCA\Libresign\Service\Policy\Provider\ExpirationRules\MaximumValidityPolicyValue;
 use OCA\Libresign\Service\SessionService;
 use OCA\Libresign\Vendor\Wobeto\EmailBlur\Blur;
 use OCP\Files\NotFoundException;
@@ -242,11 +245,11 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 	}
 
 	protected function throwIfMaximumValidityExpired(): void {
-		$maximumValidity = $this->getRuntimeConfigInt(ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY, SessionService::NO_MAXIMUM_VALIDITY);
+		$signRequest = $this->identifyService->getSignRequestMapper()->getById($this->getEntity()->getSignRequestId());
+		$maximumValidity = $this->getRequestMaximumValidity($signRequest);
 		if ($maximumValidity <= 0) {
 			return;
 		}
-		$signRequest = $this->identifyService->getSignRequestMapper()->getById($this->getEntity()->getSignRequestId());
 		$now = $this->identifyService->getTimeFactory()->getDateTime();
 		$expirationDate = (clone $signRequest->getCreatedAt())
 			->add(new \DateInterval('PT' . $maximumValidity . 'S'));
@@ -344,6 +347,29 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 			'email' => JSActions::ACTION_RENEW_EMAIL,
 			default => throw new InvalidArgumentException('Invalid identify method name'),
 		};
+	}
+
+	/**
+	 * The maximum validity stored on the request when it was sent, resolved for
+	 * the requester. A request sent before the value was stored, or not sent
+	 * yet, uses the requester's current policy.
+	 */
+	private function getRequestMaximumValidity(SignRequest $signRequest): int {
+		$fileId = $signRequest->getFileId();
+		if ($fileId === null) {
+			return $this->getRuntimeConfigInt(ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY, SessionService::NO_MAXIMUM_VALIDITY);
+		}
+		$fileMapper = $this->identifyService->getFileMapper();
+		$file = $fileMapper->getById($fileId);
+		if (FileStatusService::isPolicySnapshotFrozen($file, $fileMapper->findEnvelope($file))) {
+			$stored = MaximumValidityPolicyValue::snapshotResolver($fileMapper)->findSnapshot($file);
+			if ($stored !== null) {
+				return $stored['seconds'];
+			}
+		}
+		return MaximumValidityPolicyValue::normalize($this->identifyService->getPolicyService()
+			->resolveForUserId(ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY, $file->getUserId())
+			->getEffectiveValue());
 	}
 
 	private function getRuntimeConfigInt(string $key, int $default): int {
