@@ -439,6 +439,12 @@ async function load() {
 	let nothingOffered = false
 	loaded = true
 	loadThrottled.value = false
+	if (staleService.value) {
+		staleService.value = false
+		credentials.value = []
+		credentialsLoaded.value = false
+		selectedCredentialId.value = ''
+	}
 	await execute('load', async () => {
 		const restored = await restoreSession()
 		const overview = await discoverExternalSigning(props.identity).catch((error: unknown) => {

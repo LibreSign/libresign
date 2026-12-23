@@ -538,6 +538,20 @@ describe('Sign.vue external signing path', () => {
 			expect(external().props('heldBySubmission')).toBe(true)
 		})
 
+		it('keeps the external panel open when the lock of another sign request is released after the page moves to it', async () => {
+			await renderSigner({ account: null, loggedUser: null, codeSigner: { ...guest, externalSigning: { offered: true, unresolved: true } } })
+			const signStore = useSignStore()
+			const signerOfAnotherRequest = { ...signStore.document!.signers![0], signRequestId: 602, sign_request_uuid: 'another-sign-request-uuid' }
+			signStore.document = { ...signStore.document!, signers: [signerOfAnotherRequest] }
+			currentRoute.params.uuid = 'another-sign-request-uuid'
+			await flushPromises()
+
+			external().vm.$emit('submission-lock', false)
+			await flushPromises()
+
+			expect(external().props('active')).toBe(true)
+		})
+
 		it('gives the code dialog the phone number of a signed in signer', async () => {
 			vi.mocked(axios.get).mockImplementation(async (url: string) => ({
 				data: { ocs: { data: url.endsWith('/account/me') ? { settings: { canRequestSign: false, hasSignatureFile: false, phoneNumber: '+5511999999999' } } : { elements: [] } } },

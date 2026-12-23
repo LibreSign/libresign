@@ -1345,6 +1345,22 @@ describe('ExternalSigning.vue', () => {
 			expect(discover.mock.calls.every(([identity]) => (identity as { token: string }).token !== '')).toBe(true)
 		})
 
+		it('loads the certificates again when the code was refused while an empty list was being confirmed', async () => {
+			offering([laboratory], [])
+			status.mockResolvedValueOnce(null).mockRejectedValueOnce(invalidCode())
+			await renderForCode({ identity: withCode })
+			expect(wrapper!.emitted('code-rejected')).toEqual([[]])
+			await wrapper!.setProps({ identity: withoutCode })
+			offering([laboratory])
+
+			await wrapper!.setProps({ identity: withNewCode })
+			await flushPromises()
+
+			expect(wrapper!.text()).toContain('CN=Synthetic Signer')
+			expect(buttonNamed(wrapper!, 'Continue to sign')!.attributes('disabled')).toBeUndefined()
+			expect(buttonNamed(wrapper!, 'Check status')).toBeUndefined()
+		})
+
 		it('does not ask for the code while an operation is running', async () => {
 			offering([laboratory])
 			let finishPreparation: (value: ReturnType<typeof session>) => void = () => {}

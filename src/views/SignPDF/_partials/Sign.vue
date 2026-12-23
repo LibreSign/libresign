@@ -1236,7 +1236,6 @@ watch(signRequestUuid, (newUuid, oldUuid) => {
 		signStore.clearSigningErrors()
 		showManagePassword.value = false
 		signPassword.value = ''
-		externalSigningChosen.value = false
 		externalCodeDialogOpen.value = false
 		if (externalSigningCode.value !== '') {
 			externalSigningCode.value = ''
@@ -1247,6 +1246,7 @@ watch(signRequestUuid, (newUuid, oldUuid) => {
 		const codeSignerOnNewRequest = externalSigningIdentity.value !== null && externalSigningIdentity.value.method !== 'clickToSign'
 		externalSigningOffered.value = codeSignerOnNewRequest
 		externalSubmissionLocked.value = codeSignerOnNewRequest && externalSigningHeld.value
+		externalSigningChosen.value = externalSubmissionLocked.value
 	}
 })
 
