@@ -98,6 +98,7 @@ trait ExternalSigningScenario {
 
 	/** @param \Closure(string, string): string $applyStamp */
 	private function stampFootersWith(\Closure $applyStamp): void {
+		Server::get(SourceFooter::class);
 		$pdf = $this->createMock(Pdf::class);
 		$pdf->method('applyStamp')->willReturnCallback(
 			static fn (string $input, string $stamp): string => $applyStamp((string)file_get_contents($input), (string)file_get_contents($stamp)));
