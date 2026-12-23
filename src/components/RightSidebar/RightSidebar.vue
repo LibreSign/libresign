@@ -31,13 +31,10 @@
 import { t } from '@nextcloud/l10n'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-
 import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
 import NcAppSidebarTab from '@nextcloud/vue/components/NcAppSidebarTab'
-
 import RequestSignatureTab from '../RightSidebar/RequestSignatureTab.vue'
 import SignTab from '../RightSidebar/SignTab.vue'
-
 import { useFilesStore } from '../../store/files.js'
 import { useSidebarStore } from '../../store/sidebar.js'
 import { useSignStore } from '../../store/sign.js'

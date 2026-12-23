@@ -50,16 +50,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { TsaHashAlgorithm, TsaSettingsConfig } from './model.ts'
 
 import { t } from '@nextcloud/l10n'
+import { computed } from 'vue'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-
-import type { EffectivePolicyValue } from '../../../../../types/index.ts'
-import { DEFAULT_TSA_HASH_ALGORITHM, DEFAULT_TSA_SETTINGS, TSA_HASH_ALGORITHMS, normalizeTsaSettings, serializeTsaSettings } from './model.ts'
-import type { TsaHashAlgorithm, TsaSettingsConfig } from './model.ts'
+import { DEFAULT_TSA_HASH_ALGORITHM, DEFAULT_TSA_SETTINGS, normalizeTsaSettings, serializeTsaSettings, TSA_HASH_ALGORITHMS } from './model.ts'
 
 defineOptions({
 	name: 'TsaRuleEditor',
@@ -110,14 +109,14 @@ const authOptions: AuthOption[] = [
 	{ id: 'basic', label: t('libresign', 'Username / Password') },
 ]
 
-const hashAlgorithmOptions: HashAlgorithmOption[] = TSA_HASH_ALGORITHMS.map(algorithm => ({
+const hashAlgorithmOptions: HashAlgorithmOption[] = TSA_HASH_ALGORITHMS.map((algorithm) => ({
 	id: algorithm,
 	label: algorithm.replace('SHA', 'SHA-'),
 }))
 
 const selectedHashAlgorithm = computed<HashAlgorithmOption>({
 	get() {
-		return hashAlgorithmOptions.find(option => option.id === config.value.hash_algorithm) ?? hashAlgorithmOptions[0]
+		return hashAlgorithmOptions.find((option) => option.id === config.value.hash_algorithm) ?? hashAlgorithmOptions[0]
 	},
 	set(value) {
 		emitConfig({ hash_algorithm: value?.id ?? DEFAULT_TSA_HASH_ALGORITHM })
@@ -126,7 +125,7 @@ const selectedHashAlgorithm = computed<HashAlgorithmOption>({
 
 const selectedAuthType = computed<AuthOption>({
 	get() {
-		return authOptions.find(option => option.id === config.value.auth_type) ?? authOptions[0]
+		return authOptions.find((option) => option.id === config.value.auth_type) ?? authOptions[0]
 	},
 	set(value) {
 		const nextAuthType = value?.id ?? 'none'

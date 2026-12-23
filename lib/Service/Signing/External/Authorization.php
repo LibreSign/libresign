@@ -16,6 +16,7 @@ use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\File\SettingsLoader;
+use OCA\Libresign\Service\IdentifyMethod\Account;
 use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
 use OCA\Libresign\Service\IdentifyMethodService;
@@ -91,6 +92,9 @@ final class Authorization {
 			throw new ExternalSigningAccessDeniedException('External signing request is unavailable');
 		}
 		$file = $this->files->getById($fileId);
+		if (!$inspecting && ($file->hasParent() || $file->isEnvelope())) {
+			throw new ExternalSigningAccessDeniedException('External signing request is unavailable');
+		}
 		if (!$completed) {
 			try {
 				$this->signingRequestValidator->fileCanBeSigned($file);
@@ -163,9 +167,8 @@ final class Authorization {
 		if ($signatureMethod === ISignatureMethod::SIGNATURE_METHOD_PASSWORD) {
 			throw new ExternalSigningAccessDeniedException('External signing requires verified signer authorization');
 		}
-		$entity = $factor->getEntity();
-		if ($entity->getIdentifierKey() === IdentifyMethodService::IDENTIFY_ACCOUNT) {
-			if (!$user instanceof IUser || !hash_equals($user->getUID(), $entity->getIdentifierValue())) {
+		if ($factor->getEntity()->getIdentifierKey() === IdentifyMethodService::IDENTIFY_ACCOUNT) {
+			if (!$user instanceof IUser || !$factor instanceof Account || !$factor->belongsTo($user)) {
 				throw new ExternalSigningAccessDeniedException('External signing account identity is not authorized');
 			}
 			if ($signatureMethod === ISignatureMethod::SIGNATURE_METHOD_CLICK_TO_SIGN) {

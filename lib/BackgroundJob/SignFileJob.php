@@ -30,7 +30,7 @@ class SignFileJob extends RecoverableSigningJob {
 		$argument = is_array($argument) ? $argument : [];
 		$this->executeSigning(
 			$argument,
-			fn () => $this->coordinator->runSignFile($argument),
+			fn (): bool => $this->coordinator->runSignFile($argument),
 			fn () => $this->coordinator->discardJobCredentials($argument),
 		);
 	}

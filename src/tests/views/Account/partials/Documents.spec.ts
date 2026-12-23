@@ -1,12 +1,13 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import type * as documentsModule from '../../../../views/Account/partials/Documents.vue'
+
+import { flushPromises, mount } from '@vue/test-utils'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const loadStateMock = vi.fn()
 const getCurrentUserMock = vi.fn()
@@ -110,7 +111,7 @@ describe('Documents', () => {
 		expect(wrapper.text()).toContain('This identification document is expired')
 		expect(wrapper.text()).toContain('Upload a replacement.')
 		expect(wrapper.text()).not.toContain('private-reviewer-uid')
-		const actionLabels = wrapper.findAll('button').map(button => button.text().trim())
+		const actionLabels = wrapper.findAll('button').map((button) => button.text().trim())
 		expect(actionLabels).toContain('Upload file')
 		expect(actionLabels.includes('Choose from Files')).toBe(canPickFromFiles)
 		expect(actionLabels).not.toContain('Delete file')

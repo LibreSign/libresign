@@ -42,7 +42,7 @@ class MailService {
 		private FileMapper $fileMapper,
 		private IL10N $l10n,
 		private IURLGenerator $urlGenerator,
-		private IAppConfig $appConfig,
+		IAppConfig $appConfig,
 		private PolicyService $policyService,
 		private IMailProviderManager $mailProviderManager,
 		private IUserManager $userManager,
@@ -54,9 +54,7 @@ class MailService {
 	 * @psalm-suppress MixedReturnStatement
 	 */
 	private function getFileById(int $fileId): File {
-		if (!isset($this->files[$fileId])) {
-			$this->files[$fileId] = $this->fileMapper->getById($fileId);
-		}
+		$this->files[$fileId] ??= $this->fileMapper->getById($fileId);
 		return $this->files[$fileId];
 	}
 

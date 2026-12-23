@@ -1,11 +1,12 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { ExternalSigningDriver } from '../../../services/externalSigningAdmin.ts'
+
 import { ref } from 'vue'
 import { fetchExternalSigningDrivers } from '../../../services/externalSigningAdmin.ts'
-import type { ExternalSigningDriver } from '../../../services/externalSigningAdmin.ts'
 
 export function useExternalSigningDiscovery(loader: () => Promise<ExternalSigningDriver[]> = fetchExternalSigningDrivers) {
 	const drivers = ref<ExternalSigningDriver[]>([])

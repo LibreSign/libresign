@@ -116,7 +116,7 @@ class EmailSignerElementsService {
 		} catch (LibresignException) {
 			return null;
 		}
-		$profileNodeIds = array_map('intval', array_column(array_filter($elements, 'is_array'), 'profileNodeId'));
+		$profileNodeIds = array_map(intval(...), array_column(array_filter($elements, is_array(...)), 'profileNodeId'));
 		$toSave = [];
 		foreach ($this->signerElementsService->getElementsFromSession() as $element) {
 			if (!$element instanceof File || !in_array($element->getId(), $profileNodeIds, true)) {

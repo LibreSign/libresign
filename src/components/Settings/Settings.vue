@@ -49,14 +49,24 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
+import type { EffectivePolicyState } from '../../types/index.ts'
+import type { RealPolicyPersonalPreferenceContext } from '../../views/Settings/PolicyWorkbench/settings/realTypes.ts'
+
+import {
+	mdiAccount,
+	mdiCogOutline,
+	mdiShieldCheckOutline,
+	mdiStar,
+	mdiTuneVariant,
+} from '@mdi/js'
 import { getCurrentUser } from '@nextcloud/auth'
 import { loadState } from '@nextcloud/initial-state'
+import { t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
 import { computed, onMounted } from 'vue'
-
+import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import { usePoliciesStore } from '../../store/policies.ts'
-import type { EffectivePolicyState } from '../../types/index.ts'
 import {
 	canRenderPersonalPreferencePolicy,
 	canRenderWorkbenchPolicyForGroupAdmin,
@@ -64,17 +74,6 @@ import {
 	isWorkbenchPolicyKey,
 } from '../../views/Preferences/personalPreferenceVisibility.ts'
 import { realDefinitions } from '../../views/Settings/PolicyWorkbench/settings/realDefinitions.ts'
-import type { RealPolicyPersonalPreferenceContext } from '../../views/Settings/PolicyWorkbench/settings/realTypes.ts'
-
-import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-import {
-	mdiAccount,
-	mdiCogOutline,
-	mdiStar,
-	mdiShieldCheckOutline,
-	mdiTuneVariant,
-} from '@mdi/js'
 
 defineOptions({
 	name: 'Settings',

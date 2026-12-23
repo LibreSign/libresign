@@ -16,10 +16,12 @@ namespace OCA\Libresign\Service\Crl\Ldap;
  * LDAP server or the PHP ldap extension to be loaded.
  */
 interface ILdapConnection {
-	/** @return \LDAP\Connection
+	/**
+	 * @param string $uri LDAP URI with scheme, host and port, e.g. ldap://host:389
+	 * @return \LDAP\Connection
 	 * @throws \RuntimeException when the connection cannot be established
 	 */
-	public function connect(string $host, int $port): mixed;
+	public function connect(string $uri): mixed;
 
 	/**
 	 * Apply the recommended default options (protocol version, timeout,

@@ -1,4 +1,4 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -34,7 +34,7 @@ if (typeof window !== 'undefined') {
 		getItem: (key) => store[key] || null,
 		setItem: (key, value) => { store[key] = String(value) },
 		removeItem: (key) => { delete store[key] },
-		clear: () => { Object.keys(store).forEach(key => delete store[key]) },
+		clear: () => { Object.keys(store).forEach((key) => delete store[key]) },
 		get length() { return Object.keys(store).length },
 		key: (index) => Object.keys(store)[index] || null,
 	}

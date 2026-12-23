@@ -1,17 +1,18 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MockedFunction } from 'vitest'
-import { mount } from '@vue/test-utils'
-import type { VueWrapper } from '@vue/test-utils'
-import { ref, nextTick } from 'vue'
-import type { TranslationFunction } from '../../test-types.ts'
-import type * as settingsModule from '../../../components/Settings/Settings.vue'
 import type * as authModule from '@nextcloud/auth'
 import type * as initialStateModule from '@nextcloud/initial-state'
+import type { VueWrapper } from '@vue/test-utils'
+import type { MockedFunction } from 'vitest'
+import type * as settingsModule from '../../../components/Settings/Settings.vue'
+import type { TranslationFunction } from '../../test-types.ts'
+
+import { mount } from '@vue/test-utils'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, ref } from 'vue'
 
 type SettingsComponent = typeof settingsModule.default
 type AuthModule = typeof authModule
@@ -870,10 +871,10 @@ describe('Settings', () => {
 
 			expect(items).toHaveLength(3)
 
-			const hasAccount = items.some(i => i.props('name')?.includes('Account'))
-			const hasPreferences = items.some(i => i.props('name')?.includes('Preferences'))
-			const hasRate = items.some(i => i.props('name')?.includes('Rate'))
-			const hasAdmin = items.some(i => i.props('name')?.includes('Administration'))
+			const hasAccount = items.some((i) => i.props('name')?.includes('Account'))
+			const hasPreferences = items.some((i) => i.props('name')?.includes('Preferences'))
+			const hasRate = items.some((i) => i.props('name')?.includes('Rate'))
+			const hasAdmin = items.some((i) => i.props('name')?.includes('Administration'))
 
 			expect(hasAccount).toBe(true)
 			expect(hasPreferences).toBe(true)
@@ -887,11 +888,11 @@ describe('Settings', () => {
 
 			expect(items).toHaveLength(5)
 
-			const hasAccount = items.some(i => i.props('name')?.includes('Account'))
-			const hasPreferences = items.some(i => i.props('name')?.includes('Preferences'))
-			const hasPolicies = items.some(i => i.props('name')?.includes('Policies'))
-			const hasRate = items.some(i => i.props('name')?.includes('Rate'))
-			const hasAdmin = items.some(i => i.props('name')?.includes('Administration'))
+			const hasAccount = items.some((i) => i.props('name')?.includes('Account'))
+			const hasPreferences = items.some((i) => i.props('name')?.includes('Preferences'))
+			const hasPolicies = items.some((i) => i.props('name')?.includes('Policies'))
+			const hasRate = items.some((i) => i.props('name')?.includes('Rate'))
+			const hasAdmin = items.some((i) => i.props('name')?.includes('Administration'))
 
 			expect(hasAccount).toBe(true)
 			expect(hasPreferences).toBe(true)
@@ -912,11 +913,11 @@ describe('Settings', () => {
 
 			expect(items).toHaveLength(2)
 
-			const hasAccount = items.some(i => i.props('name')?.includes('Account'))
-			const hasPreferences = items.some(i => i.props('name')?.includes('Preferences'))
-			const hasPolicies = items.some(i => i.props('name')?.includes('Policies'))
-			const hasRate = items.some(i => i.props('name')?.includes('Rate'))
-			const hasAdmin = items.some(i => i.props('name')?.includes('Administration'))
+			const hasAccount = items.some((i) => i.props('name')?.includes('Account'))
+			const hasPreferences = items.some((i) => i.props('name')?.includes('Preferences'))
+			const hasPolicies = items.some((i) => i.props('name')?.includes('Policies'))
+			const hasRate = items.some((i) => i.props('name')?.includes('Rate'))
+			const hasAdmin = items.some((i) => i.props('name')?.includes('Administration'))
 
 			expect(hasAccount).toBe(true)
 			expect(hasPreferences).toBe(false)
@@ -936,8 +937,8 @@ describe('Settings', () => {
 
 			expect(items).toHaveLength(2)
 
-			const hasPreferences = items.some(i => i.props('name')?.includes('Preferences'))
-			const hasPolicies = items.some(i => i.props('name')?.includes('Policies'))
+			const hasPreferences = items.some((i) => i.props('name')?.includes('Preferences'))
+			const hasPolicies = items.some((i) => i.props('name')?.includes('Policies'))
 
 			expect(hasPreferences).toBe(false)
 			expect(hasPolicies).toBe(false)
@@ -957,8 +958,8 @@ describe('Settings', () => {
 
 			expect(items).toHaveLength(3)
 
-			const hasPolicies = items.some(i => i.props('name')?.includes('Policies'))
-			const hasAdmin = items.some(i => i.props('name')?.includes('Administration'))
+			const hasPolicies = items.some((i) => i.props('name')?.includes('Policies'))
+			const hasAdmin = items.some((i) => i.props('name')?.includes('Administration'))
 
 			expect(hasPolicies).toBe(true)
 			expect(hasAdmin).toBe(false)
@@ -970,7 +971,7 @@ describe('Settings', () => {
 			wrapper = createWrapper(true, false, false, {})
 			const items = getItems()
 
-			const hasPolicies = items.some(i => i.props('name')?.includes('Policies'))
+			const hasPolicies = items.some((i) => i.props('name')?.includes('Policies'))
 			expect(hasPolicies).toBe(true)
 		})
 

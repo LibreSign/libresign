@@ -1,22 +1,22 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
+import type * as focusTrapModule from 'focus-trap'
+import type * as vueRouterModule from 'vue-router'
 
-import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../../../constants.js'
-import { useSignMethodsStore } from '../../../../store/signMethods.js'
-import { useSignStore } from '../../../../store/sign.js'
-import Sign from '../../../../views/SignPDF/_partials/Sign.vue'
-import ExternalSigning from '../../../../views/SignPDF/_partials/ExternalSigning.vue'
 import { getCurrentUser } from '@nextcloud/auth'
 import { loadState } from '@nextcloud/initial-state'
-import type * as vueRouterModule from 'vue-router'
-import type * as focusTrapModule from 'focus-trap'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import ExternalSigning from '../../../../views/SignPDF/_partials/ExternalSigning.vue'
+import Sign from '../../../../views/SignPDF/_partials/Sign.vue'
+import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../../../constants.js'
+import { useSignStore } from '../../../../store/sign.js'
+import { useSignMethodsStore } from '../../../../store/signMethods.js'
 
 const currentRoute = vi.hoisted(() => ({
 	name: 'SignPDF',
@@ -262,7 +262,7 @@ describe('Sign.vue external signing path', () => {
 	}
 
 	const external = () => wrapper!.findComponent(ExternalSigning)
-	const nativeSignButton = () => wrapper!.findAll('button').find(button => button.text().trim() === 'Sign document')
+	const nativeSignButton = () => wrapper!.findAll('button').find((button) => button.text().trim() === 'Sign document')
 
 	it('looks for a signing service for an account signer who signs with a click', async () => {
 		await renderSigner()

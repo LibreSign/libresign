@@ -1,10 +1,9 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import { describe, expect, it, vi } from 'vitest'
-
 import {
 	composeSignatureRejectionValue,
 	decomposeSignatureRejectionValue,
@@ -13,8 +12,7 @@ import {
 	summarizeSignatureRejectionDraftValue,
 } from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-rejection/model.ts'
 
-const tFn = (_app: string, text: string, vars?: Record<string, string>) =>
-	text.replace(/\{(\w+)\}/g, (_match, key: string) => vars?.[key] ?? `{${key}}`)
+const tFn = (_app: string, text: string, vars?: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_match, key: string) => vars?.[key] ?? `{${key}}`)
 
 const configured = {
 	enabled: true,
