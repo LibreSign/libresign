@@ -44,7 +44,7 @@ class Cleanup extends Command {
 			);
 	}
 
-	private const PERIOD_PART = '(\\d+)\\s*(minute|hour|day|week|month|year)s?';
+	private const PERIOD_PART = '(\\d{1,4})\\s*(minute|hour|day|week|month|year)s?';
 
 	/**
 	 * Only explicit amounts are accepted. DateTime::modify() parses other text
@@ -61,7 +61,9 @@ class Cleanup extends Command {
 		foreach ($parts as [, $amount, $unit]) {
 			$cleanupDate->modify('-' . (int)$amount . ' ' . strtolower($unit));
 		}
-		return $cleanupDate;
+		// Certificates expiring before the cutoff are deleted: never let it
+		// reach the future, where it would include valid ones.
+		return $cleanupDate <= new DateTime() ? $cleanupDate : null;
 	}
 
 	#[\Override]

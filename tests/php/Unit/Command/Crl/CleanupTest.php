@@ -53,6 +53,8 @@ final class CleanupTest extends TestCase {
 			'relative words' => ['last year', 'Invalid period format'],
 			'a date' => ['2020-01-01', 'Invalid period format'],
 			'trailing text' => ['1 year ago', 'Invalid period format'],
+			'an amount too large to subtract safely' => ['9223372036854775807 minutes', 'Invalid period format'],
+			'an amount over four digits' => ['10000 days', 'Invalid period format'],
 		];
 	}
 
@@ -227,7 +229,7 @@ final class CleanupTest extends TestCase {
 	}
 
 	#[DataProvider('providerCleanupDates')]
-	public function testEveryPartOfThePeriodIsSubtracted(string $period, string $expectedAgo): void {
+	public function testEveryPartOfThePeriodIsSubtracted(string $period, array $expectedSteps): void {
 		$stats = $this->getDefaultStatistics();
 		$this->crlService->method('getStatistics')->willReturn($stats);
 		$cleanupDates = [];
@@ -238,9 +240,16 @@ final class CleanupTest extends TestCase {
 				return 0;
 			});
 
-		$before = new \DateTime($expectedAgo);
+		$subtract = static function (array $steps): \DateTime {
+			$date = new \DateTime();
+			foreach ($steps as $step) {
+				$date->modify($step);
+			}
+			return $date;
+		};
+		$before = $subtract($expectedSteps);
 		[$status] = $this->runCommand(['--period' => $period]);
-		$after = new \DateTime($expectedAgo);
+		$after = $subtract($expectedSteps);
 
 		$this->assertSame(Command::SUCCESS, $status);
 		$this->assertGreaterThanOrEqual($before, $cleanupDates[0]);
@@ -249,8 +258,10 @@ final class CleanupTest extends TestCase {
 
 	public static function providerCleanupDates(): array {
 		return [
-			'one part' => ['30 days', '-30 days'],
-			'two parts' => ['1 year 6 months', '-18 months'],
+			'one part' => ['30 days', ['-30 days']],
+			// One step after the other, as on 29 February a year and then six
+			// months is not the same as eighteen months.
+			'two parts' => ['1 year 6 months', ['-1 year', '-6 months']],
 		];
 	}
 
