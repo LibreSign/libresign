@@ -877,6 +877,82 @@ describe('ExternalSigning.vue', () => {
 		expect(wrapper!.text()).toContain('Could not check the signature status. Try again.')
 	})
 
+	it('does not claim a missing certificate while the status is checked again', async () => {
+		offering([laboratory], [])
+		status.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('timeout'))
+		await render()
+		status.mockResolvedValue(null)
+		discover.mockImplementation((_identity, integrationId) => integrationId
+			? Promise.resolve({ integrations: [], credentials: [] })
+			: new Promise(() => {}))
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.text()).not.toContain('no certificate you can use')
+	})
+
+	it('locks the signer when the first status read of a held session fails', async () => {
+		offering([laboratory])
+		status.mockResolvedValueOnce(session('ready_to_sign'))
+		await render()
+		status.mockRejectedValue(new Error('timeout'))
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect((buttonNamed(wrapper!, 'Sign this document')?.element as HTMLButtonElement | undefined)?.disabled).toBe(true)
+		expect(wrapper!.text()).toContain('Could not check the signature status. Try again.')
+	})
+
+	it('does not lock the signer when the status is not available at all', async () => {
+		offering([laboratory])
+		status.mockResolvedValueOnce(session('ready_to_sign'))
+		await render()
+		status.mockRejectedValue(httpError(404))
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
+		expect(wrapper!.text()).toContain('not available right now')
+	})
+
+	it.each([403, 409])('offers a status check when the certificates request answers %s', async (statusCode) => {
+		discover.mockImplementation(async (_identity, integrationId) => {
+			if (integrationId) {
+				throw httpError(statusCode)
+			}
+			return { integrations: [laboratory], credentials: [] }
+		})
+
+		await render()
+
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+		expect(buttonNamed(wrapper!, 'Try loading certificates again')).toBeUndefined()
+	})
+
+	it('keeps the rate limit message when the current session cannot be read', async () => {
+		offering([laboratory])
+		start.mockRejectedValueOnce(httpError(409))
+		await render()
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		status.mockImplementation(async (_identity, reference) => {
+			if (reference) {
+				return null
+			}
+			throw httpError(429)
+		})
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.text()).toContain('Too many attempts. Try again later.')
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+	})
+
 	it('keeps the expired session when no other one replaced it', async () => {
 		offering([laboratory])
 		status.mockResolvedValueOnce(session('expired'))

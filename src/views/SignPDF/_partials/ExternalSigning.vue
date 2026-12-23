@@ -50,7 +50,7 @@
 				<!-- TRANSLATORS Retry loading certificates when a signing service did not respond. -->
 				{{ t('libresign', 'Try loading certificates again') }}
 			</NcButton>
-			<NcNoteCard v-if="credentialsLoaded && credentials.length === 0 && !verifyingEmptyCertificates && !mustCheckStatus" type="info">
+			<NcNoteCard v-if="credentialsLoaded && credentials.length === 0 && !verifyingEmptyCertificates && !mustCheckStatus && !busy" type="info">
 				<!-- TRANSLATORS The signing service has no certificate the signer can use for this document. -->
 				{{ t('libresign', 'This signing service has no certificate you can use for this document. Contact the person who sent it for help.') }}
 			</NcNoteCard>
@@ -285,6 +285,15 @@ function handleError(action: SigningAction, error: unknown) {
 		mustCheckStatus.value = true
 	}
 	const response = (error as { response?: { status?: number, data?: { ocs?: { data?: { error?: string } } } } } | null)?.response
+	if (action === 'credentials' && (response?.status === 403 || response?.status === 409)) {
+		// The service or the request changed: the status check also lists the services again.
+		mustCheckStatus.value = true
+	}
+	if (action === 'status' && response?.status !== 403 && response?.status !== 404) {
+		// The state could not be read, so another tab may have moved it: do not allow native signing yet.
+		signingUnconfirmed.value = true
+		mustCheckStatus.value = true
+	}
 	if (action === 'prepare' && response?.status === 400
 		&& response.data?.ocs?.data?.error === 'external_signing_preparation_too_large') {
 		// TRANSLATORS The PDF is larger than what external signing accepts.
@@ -537,27 +546,34 @@ async function checkStatus() {
 		const askCurrent = reference !== undefined && (first === null || first.status === 'failed' || historical)
 		let current = first
 		let unconfirmed = false
+		let unreadError: unknown = null
 		if (askCurrent) {
 			try {
 				current = await statusExternalSigning(props.identity)
-			} catch {
+			} catch (error) {
+				const statusCode = (error as { response?: { status?: number } } | null)?.response?.status
+				if (statusCode === 403 || statusCode === 404) {
+					throw error
+				}
 				// The session read by reference is known, but the current one is not: stay locked.
 				current = null
 				unconfirmed = true
+				unreadError = error
 			}
 		}
 		return {
+			unreadError,
 			current: current ?? (historical || unconfirmed ? first : null),
 			askCurrent,
 			unconfirmed,
 			released: first?.status === 'failed' && current === null && !unconfirmed,
 		}
-	}, ({ current, askCurrent, unconfirmed, released }) => {
+	}, ({ current, askCurrent, unconfirmed, unreadError, released }) => {
 		statusRead = true
 		signingUnconfirmed.value = unconfirmed
 		mustCheckStatus.value = unconfirmed
 		if (unconfirmed) {
-			reportUnreadStatus()
+			handleError('status', unreadError)
 		}
 		if (released) {
 			attemptId = ''
@@ -575,7 +591,11 @@ async function checkStatus() {
 		return
 	}
 	if (session.value === null) {
-		// The services offered before may have been withdrawn or replaced meanwhile.
+		// The services offered before may have been withdrawn or replaced meanwhile, and the
+		// certificates of a service may have changed under the same identifier.
+		credentials.value = []
+		credentialsLoaded.value = false
+		selectedCredentialId.value = ''
 		const listed = await listIntegrationsAgain(false)
 		if (unmounted) {
 			return
@@ -591,10 +611,6 @@ async function checkStatus() {
 			return
 		}
 		emit('offered', integrations.value.length > 0)
-		// The certificates of a service may have changed under the same identifier.
-		credentials.value = []
-		credentialsLoaded.value = false
-		selectedCredentialId.value = ''
 	}
 	loadCredentialsWhenShown()
 }
