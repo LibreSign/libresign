@@ -1,0 +1,153 @@
+<?php
+
+declare(strict_types=1);
+/**
+ * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Libresign\Tests\Integration\Controller;
+
+use OCA\Libresign\Controller\ExternalSigningWorkflowController;
+use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Service\ExperimentalFeaturesService;
+use OCA\Libresign\Service\Signing\External\PreparedStateCodec;
+use OCA\Libresign\Tests\Integration\AppDataTestCase;
+use OCA\Libresign\Tests\Integration\Service\Signing\External\ExternalSigningScenario;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\RemoteSigningOutcomeUnknownException;
+use OCP\AppFramework\Http;
+use OCP\Files\File;
+use OCP\Files\IRootFolder;
+use OCP\IRequest;
+use OCP\IUser;
+use OCP\IUserSession;
+use OCP\Server;
+use Psr\Log\LoggerInterface;
+
+/**
+ * @group DB
+ */
+final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
+	use ExternalSigningScenario;
+
+	private const SESSION_FIELDS = ['id', 'status', 'revision', 'integrationId', 'credentialId', 'certificateSha256', 'expiresAt'];
+
+	#[\Override]
+	public function setUp(): void {
+		parent::setUp();
+		$this->setUpScenario();
+	}
+
+	#[\Override]
+	public function tearDown(): void {
+		try {
+			$this->tearDownScenario();
+		} finally {
+			parent::tearDown();
+		}
+	}
+
+	public function testAGuestSignsThroughTheApiWithoutReceivingPrivateSessionData(): void {
+		$controller = $this->controller();
+
+		$available = $controller->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $this->integration->id);
+		$started = $controller->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'api-attempt');
+		$session = $started->getData()['session'];
+		$continued = $controller->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $session['id']);
+
+		self::assertSame(Http::STATUS_OK, $available->getStatus());
+		self::assertSame(['signing-credential'], array_column($available->getData()['credentials'], 'id'));
+		self::assertSame(Http::STATUS_OK, $started->getStatus());
+		self::assertSame(self::SESSION_FIELDS, array_keys($session));
+		self::assertSame('preparing', $session['status']);
+		self::assertSame(Http::STATUS_OK, $continued->getStatus());
+		self::assertSame(self::SESSION_FIELDS, array_keys($continued->getData()['session']));
+		self::assertSame('completed', $continued->getData()['session']['status']);
+		self::assertSame(['status', 'sessionId', 'signedNodeId', 'signedHash'], array_keys($continued->getData()['publication']));
+	}
+
+	public function testAnUncertainOutcomeIsAcceptedWithoutRetrying(): void {
+		$this->providers->signer->failure = new RemoteSigningOutcomeUnknownException('timeout after sending');
+		$controller = $this->controller();
+		$session = $controller->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'api-uncertain')->getData()['session'];
+
+		$first = $controller->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $session['id']);
+		$second = $controller->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $session['id']);
+
+		self::assertSame(Http::STATUS_ACCEPTED, $first->getStatus());
+		self::assertSame(Http::STATUS_ACCEPTED, $second->getStatus());
+		self::assertSame('uncertain', $second->getData()['session']['status']);
+		self::assertSame(1, $this->providers->signer->calls);
+	}
+
+	public function testTheStatusOfASignerWithoutASessionIsEmpty(): void {
+		$response = $this->controller()->status($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE);
+
+		self::assertSame(Http::STATUS_OK, $response->getStatus());
+		self::assertSame(['session' => null], $response->getData());
+	}
+
+	public function testASigningTokenInTheQueryStringIsRejectedBeforeAnyWork(): void {
+		$response = $this->controller(query: 'token=' . self::SIGNING_CODE)
+			->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $this->integration->id);
+
+		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		self::assertSame(0, $this->providers->discovery->calls);
+	}
+
+	public function testAnAuthenticatedRequestWithoutCsrfProtectionIsForbidden(): void {
+		$response = $this->controller(user: $this->createMock(IUser::class), csrf: false)
+			->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $this->integration->id);
+
+		self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
+		self::assertSame(0, $this->providers->discovery->calls);
+	}
+
+	public function testAWrongSigningCodeIsForbidden(): void {
+		$response = $this->controller()->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, '000000', $this->integration->id);
+
+		self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
+		self::assertSame(['error' => 'External signing authorization required'], $response->getData());
+		self::assertSame(0, $this->providers->discovery->calls);
+	}
+
+	public function testAnUnknownSessionIsNotFound(): void {
+		$response = $this->controller()->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, str_repeat('a', 32));
+
+		self::assertSame(Http::STATUS_NOT_FOUND, $response->getStatus());
+	}
+
+	public function testAPdfOverThePreparationBudgetIsABadRequestWithAClearError(): void {
+		$file = Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId());
+		$node = Server::get(IRootFolder::class)->getUserFolder((string)$file->getUserId())->getFirstNodeById((int)$file->getNodeId());
+		self::assertInstanceOf(File::class, $node);
+		$node->putContent($node->getContent() . str_repeat("\n", PreparedStateCodec::MAX_SOURCE_BYTES));
+
+		$response = $this->controller()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'api-large');
+
+		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		self::assertSame(['error' => 'external_signing_preparation_too_large'], $response->getData());
+	}
+
+	public function testTheApiDoesNotExistWhileExperimentalFeaturesAreOff(): void {
+		$response = $this->controller(experimental: false)
+			->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE);
+
+		self::assertSame(Http::STATUS_NOT_FOUND, $response->getStatus());
+		self::assertSame(0, $this->providers->discovery->calls);
+	}
+
+	private function controller(string $query = '', ?IUser $user = null, bool $csrf = true, bool $experimental = true): ExternalSigningWorkflowController {
+		$request = $this->createMock(IRequest::class);
+		$request->method('getRequestUri')->willReturn('/ocs/v2.php/apps/libresign/api/v1/signing/external/request' . ($query === '' ? '' : '?' . $query));
+		$request->method('passesCSRFCheck')->willReturn($csrf);
+		$session = $this->createMock(IUserSession::class);
+		$session->method('getUser')->willReturn($user);
+		$features = $this->createMock(ExperimentalFeaturesService::class);
+		$features->method('isEnabled')->willReturn($experimental);
+		return new ExternalSigningWorkflowController($request, $session, $features, $this->workflow(), Server::get(LoggerInterface::class));
+	}
+}

@@ -15,6 +15,7 @@ final class SyntheticCredentialDiscovery implements RemoteCertificateDiscoveryIn
 	public int $calls = 0;
 	/** @var list<?string> */
 	public array $requestedIdentifiers = [];
+	public ?\Closure $beforeListing = null;
 
 	/** @param list<RemoteCertificate> $credentials */
 	public function __construct(
@@ -27,6 +28,11 @@ final class SyntheticCredentialDiscovery implements RemoteCertificateDiscoveryIn
 	public function certificates(?string $identifier = null): array {
 		$this->calls++;
 		$this->requestedIdentifiers[] = $identifier;
+		if ($this->beforeListing !== null) {
+			$hook = $this->beforeListing;
+			$this->beforeListing = null;
+			$hook();
+		}
 		if ($identifier === null || $this->ignoreFilter) {
 			return $this->credentials;
 		}

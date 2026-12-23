@@ -52,6 +52,10 @@ class IdentifyMethod extends Entity {
 		$this->addType('metadata', Types::JSON);
 	}
 
+	public function isIdentifiedOnceValidated(): bool {
+		return !$this->getCode() || $this->getIdentifiedAtDate() !== null;
+	}
+
 	public function setIdentifiedAtDate(null|string|\DateTime $identifiedAtDate): void {
 		if ($identifiedAtDate) {
 			if (!$identifiedAtDate instanceof \DateTime) {

@@ -19,6 +19,7 @@ use OCA\Libresign\Tests\Integration\TestCase;
 use OCA\Libresign\Tests\Mock\CertificateChainFixture;
 use OCA\Libresign\Vendor\Symfony\Component\Process\ExecutableFinder;
 use OCA\Libresign\Vendor\Symfony\Component\Process\Process;
+use OCP\AppFramework\Services\IAppConfig;
 use OCP\Files\File;
 use OCP\ITempManager;
 use OCP\L10N\IFactory;
@@ -42,10 +43,11 @@ final class PhpNativeVisibleStampTest extends TestCase {
 		}
 
 		$appConfig = $this->getMockAppConfig();
+		$policyConfig = \OC::$server->getRegisteredAppContainer(Application::APP_ID)->get(IAppConfig::class);
 		$key = SignatureTextPolicy::SYSTEM_APP_CONFIG_KEY;
-		$hadValue = $appConfig->hasKey(Application::APP_ID, $key);
-		$previous = $appConfig->getValueString(Application::APP_ID, $key);
-		$appConfig->setValueString(Application::APP_ID, $key, SignatureTextPolicyValue::encode(array_replace(
+		$hadValue = $policyConfig->hasAppKey($key);
+		$previous = $policyConfig->getAppValueString($key);
+		$policyConfig->setAppValueString($key, SignatureTextPolicyValue::encode(array_replace(
 			SignatureTextPolicyValue::DEFAULTS,
 			[
 				'template' => $template,
@@ -96,9 +98,9 @@ final class PhpNativeVisibleStampTest extends TestCase {
 			$this->assertTrue($signatures[0]['signatureValidation']['isValid']);
 		} finally {
 			if ($hadValue) {
-				$appConfig->setValueString(Application::APP_ID, $key, $previous);
+				$policyConfig->setAppValueString($key, $previous);
 			} else {
-				$appConfig->deleteKey(Application::APP_ID, $key);
+				$policyConfig->deleteAppValue($key);
 			}
 		}
 	}

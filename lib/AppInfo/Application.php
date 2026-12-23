@@ -36,6 +36,8 @@ use OCA\Libresign\Service\Signing\External\PublicationNotifications;
 use OCA\Libresign\Service\Signing\External\PublicationPreparation;
 use OCA\Libresign\Service\Signing\External\PublicationPreparer;
 use OCA\Libresign\Service\Signing\External\PublicationTransaction;
+use OCA\Libresign\Service\Signing\Provider\RemoteSigningProviders;
+use OCA\Libresign\Service\Signing\Provider\UnsupportedRemoteSigningProviders;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
@@ -89,6 +91,7 @@ class Application extends App implements IBootstrap {
 		$context->registerServiceAlias(PublicationPreparation::class, PublicationPreparer::class);
 		$context->registerServiceAlias(PublicationTransaction::class, PublicationCommitter::class);
 		$context->registerServiceAlias(PublicationNotifications::class, PublicationEvents::class);
+		$context->registerServiceAlias(RemoteSigningProviders::class, UnsupportedRemoteSigningProviders::class);
 		$context->registerService(NotificationModuleCatalog::class, static fn (ContainerInterface $container): NotificationModuleCatalog => new NotificationModuleCatalog([
 			$container->get(NotificationListener::class),
 			$container->get(MailNotifyListener::class),

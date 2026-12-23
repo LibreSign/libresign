@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
+use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
 use OCA\Libresign\Service\Signature\PreparedExternalOperation;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\HashAlgorithm;
@@ -19,11 +20,18 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningInputType;
 final class PreparedStateCodec {
 	public const FORMAT = 1;
 	public const MAX_JSON_BYTES = 8 * 1024 * 1024 - 1024;
+	public const MAX_SOURCE_BYTES = 4 * 1024 * 1024;
 	private const MAX_CERTIFICATE_BYTES = 16384;
 	private const KEYS = [
 		'version', 'inputBase64', 'inputType', 'digestAlgorithm', 'signatureAlgorithm',
 		'signatureEncoding', 'state', 'preparationInputSha256', 'certificatePem',
 	];
+
+	public static function assertSourceSize(int $bytes): void {
+		if ($bytes > self::MAX_SOURCE_BYTES) {
+			throw new ExternalSigningPreparationTooLargeException('New external signing preparations support PDF files up to 4 MiB');
+		}
+	}
 
 	public static function encode(PreparedExternalOperation $prepared, string $certificatePem): string {
 		if (!self::isValidCertificateField($certificatePem)) {
