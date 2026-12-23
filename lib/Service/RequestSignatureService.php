@@ -16,6 +16,7 @@ use OCA\Libresign\Db\SignRequest as SignRequestEntity;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\ParticipantRole;
+use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\FileProcessingValidationException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\DocMdpHandler;
@@ -50,7 +51,7 @@ class RequestSignatureService {
 	use TTransactional;
 
 	/**
-	 * Sign requests made able to sign by the current write. The mapper caches
+	 * Sign requests the current write may make able to sign. The mapper caches
 	 * them as they are updated, so they are evicted if the write rolls back.
 	 *
 	 * @var list<SignRequestEntity>
@@ -711,11 +712,21 @@ class RequestSignatureService {
 	 * @param array<int, bool> $notifyBySignRequestId
 	 */
 	private function activateCurrentOrder(FileEntity $file, ?int $fileStatus, array $notifyBySignRequestId): void {
-		if ($fileStatus !== FileStatus::ABLE_TO_SIGN->value && $fileStatus !== FileStatus::PARTIAL_SIGNED->value) {
+		// A request already sent stays sent when the payload asks for DRAFT: the
+		// status is never lowered. A new envelope is upgraded after its signers
+		// are saved, so its payload status counts too.
+		$sent = [FileStatus::ABLE_TO_SIGN->value, FileStatus::PARTIAL_SIGNED->value];
+		if (!in_array($file->getStatus(), $sent, true) && !in_array($fileStatus, $sent, true)) {
 			return;
 		}
+		// Registered before activating: an update can fail after others were
+		// already cached.
+		foreach ($this->signRequestMapper->getByFileId($file->getId()) as $signRequest) {
+			if ($signRequest->getStatusEnum() === SignRequestStatus::DRAFT) {
+				$this->activatedSignRequests[] = $signRequest;
+			}
+		}
 		foreach ($this->sequentialSigningService->activateCurrentOrder($file->getId()) as $activated) {
-			$this->activatedSignRequests[] = $activated;
 			if (!($notifyBySignRequestId[$activated->getId()] ?? false)) {
 				continue;
 			}
