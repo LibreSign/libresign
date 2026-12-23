@@ -504,7 +504,7 @@ describe('IdentifySigner rules', () => {
 		it.each([
 			{ savedRole: 'signer' as const, roleToAdd: 'observer' as const },
 			{ savedRole: 'observer' as const, roleToAdd: 'signer' as const },
-		])('keeps a saved $savedRole after the form to add an $roleToAdd was opened', async ({ savedRole, roleToAdd }) => {
+		])('keeps the saved $savedRole role when the add form was last used for the $roleToAdd role', async ({ savedRole, roleToAdd }) => {
 			const savedParticipant = {
 				localKey: 'signer:1',
 				displayName: 'John',
