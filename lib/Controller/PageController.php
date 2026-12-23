@@ -593,9 +593,8 @@ class PageController extends AEnvironmentPageAwareController {
 		}
 
 		$this->registerValidationAssets();
-		$response = new TemplateResponse(Application::APP_ID, 'external', [], TemplateResponse::RENDER_AS_BASE);
 
-		return $response;
+		return new TemplateResponse(Application::APP_ID, 'external', [], TemplateResponse::RENDER_AS_BASE);
 	}
 
 	/**
@@ -642,9 +641,8 @@ class PageController extends AEnvironmentPageAwareController {
 
 		Util::addScript(Application::APP_ID, 'libresign-main');
 		Util::addStyle(Application::APP_ID, 'libresign-main');
-		$response = new TemplateResponse(Application::APP_ID, 'reset_password');
 
-		return $response;
+		return new TemplateResponse(Application::APP_ID, 'reset_password');
 	}
 
 	/**
@@ -715,9 +713,8 @@ class PageController extends AEnvironmentPageAwareController {
 		if (class_exists(LoadViewer::class)) {
 			$this->eventDispatcher->dispatchTyped(new LoadViewer());
 		}
-		$response = new TemplateResponse(Application::APP_ID, 'external', [], TemplateResponse::RENDER_AS_BASE);
 
-		return $response;
+		return new TemplateResponse(Application::APP_ID, 'external', [], TemplateResponse::RENDER_AS_BASE);
 	}
 
 	/**

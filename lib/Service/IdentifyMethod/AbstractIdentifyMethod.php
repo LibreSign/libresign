@@ -59,8 +59,7 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 
 	#[\Override]
 	public static function getId(): string {
-		$id = lcfirst(substr(strrchr(static::class, '\\'), 1));
-		return $id;
+		return lcfirst(substr(strrchr(static::class, '\\'), 1));
 	}
 
 	#[\Override]
@@ -102,7 +101,7 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 
 	#[\Override]
 	public function signatureMethodsToArray(): array {
-		return array_map(fn (AbstractSignatureMethod $method) => $method->toArray(), $this->signatureMethods);
+		return array_map(fn (AbstractSignatureMethod $method): array => $method->toArray(), $this->signatureMethods);
 	}
 
 	public function getAvailableSignatureMethods(): array {
@@ -408,9 +407,7 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 		$this->removeKeysThatDontExists($default);
 		$this->overrideImmutable($immutable);
 		$this->settings = $this->applyDefault($this->settings, $default);
-		if (!isset($this->settings['requirement'])) {
-			$this->settings['requirement'] = IdentifyMethodRequirement::REQUIRED->value;
-		}
+		$this->settings['requirement'] ??= IdentifyMethodRequirement::REQUIRED->value;
 		return $this->settings;
 	}
 

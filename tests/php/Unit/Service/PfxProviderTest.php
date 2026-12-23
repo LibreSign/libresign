@@ -92,7 +92,7 @@ class PfxProviderTest extends TestCase {
 		$this->configurePasswordEvent('temp-pass-123');
 		$engine = $this->createEngine();
 
-		$result = $this->createProvider()->getOrGeneratePfx(
+		$this->createProvider()->getOrGeneratePfx(
 			$engine,
 			signWithoutPassword: true,
 			signatureMethodName: ISignatureMethod::SIGNATURE_METHOD_CLICK_TO_SIGN,

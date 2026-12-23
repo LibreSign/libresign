@@ -1,11 +1,11 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
+import { expect, test } from '@playwright/test'
 import { login } from '../support/nc-login.ts'
 import { configureOpenSsl, deleteAppConfig, resetUserSigningCertificate, setAppConfig, setCertificateEngine, setSystemPolicy } from '../support/nc-provisioning.ts'
 import { clickAddSigner, selectAccountSigner } from '../support/request-signature.ts'
@@ -65,8 +65,7 @@ async function runSelfSigningFlow(page: Page): Promise<void> {
 	await expect(signButton).toBeVisible({ timeout: 15_000 })
 	await signButton.click({ force: true })
 
-	const signResponsePromise = page.waitForResponse((response) =>
-		response.request().method() === 'POST'
+	const signResponsePromise = page.waitForResponse((response) => response.request().method() === 'POST'
 		&& response.url().includes('/apps/libresign/api/v1/sign/'))
 	await page.getByRole('dialog', { name: 'Sign document' }).getByRole('button', { name: 'Sign document' }).click()
 	const signResponse = await signResponsePromise

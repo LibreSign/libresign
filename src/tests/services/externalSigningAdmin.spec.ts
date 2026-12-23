@@ -1,14 +1,20 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
+import type { ExternalSigningAdminAdapter, ExternalSigningDraft, ExternalSigningDriver, ExternalSigningInstance } from '../../services/externalSigningAdmin.ts'
+
 import { describe, expect, it } from 'vitest'
 import { validateExternalSigningDraft } from '../../services/externalSigningAdmin.ts'
-import type { ExternalSigningAdminAdapter, ExternalSigningDriver, ExternalSigningDraft, ExternalSigningInstance } from '../../services/externalSigningAdmin.ts'
 
 const driver: ExternalSigningDriver = {
-	id: 'csc-v1', name: 'CSC v1', description: 'Test fixture, not live integration',
-	experimental: true, available: true, unavailableReason: null,
+	id: 'csc-v1',
+name: 'CSC v1',
+description: 'Test fixture, not live integration',
+	experimental: true,
+available: true,
+unavailableReason: null,
 	fields: [
 		{ key: 'baseUrl', label: 'Service URL', type: 'url', required: true, secret: false, validation: { schemes: ['https'], allowUserInfo: false } },
 		{ key: 'accessToken', label: 'Access token', type: 'password', required: false, secret: true, validation: {} },
@@ -26,7 +32,7 @@ describe('external signing administration: driver metadata and synthetic instanc
 	it('requires name and metadata-driven URL', () => {
 		expect(validateExternalSigningDraft(driver, draft({ name: '', configuration: {} }))).toEqual({ name: 'required', baseUrl: 'required' })
 	})
-	it.each(['http://service.invalid', 'https://user:password@service.invalid', 'not a URL'])('rejects unsafe input %s without calling backend', value => {
+	it.each(['http://service.invalid', 'https://user:password@service.invalid', 'not a URL'])('rejects unsafe input %s without calling backend', (value) => {
 			expect(validateExternalSigningDraft(driver, draft({ configuration: { baseUrl: value } }))).toEqual({ baseUrl: 'invalid' })
 		})
 	it.each([
@@ -42,7 +48,7 @@ describe('external signing administration: driver metadata and synthetic instanc
 		'https://csc.example.org/api#',
 		'https://csc.example.org/contains space',
 		'https://csc.example.org/' + 'a'.repeat(2050),
-	])('rejects endpoint values that the administrative API rejects: %s', value => {
+	])('rejects endpoint values that the administrative API rejects: %s', (value) => {
 		expect(validateExternalSigningDraft(driver, draft({ configuration: { baseUrl: value } }))).toEqual({ baseUrl: 'invalid' })
 	})
 
@@ -73,9 +79,9 @@ describe('external signing administration: driver metadata and synthetic instanc
 	it('supports two distinct instances of the same driver without coupling their state', async () => {
 		const fixtureRows = [first, second]
 		const mockAdapter: ExternalSigningAdminAdapter = {
-			list: async () => fixtureRows.map(row => ({ ...row, configuration: { ...row.configuration } })),
-			save: async next => {
-				const row = fixtureRows.find(item => item.id === next.id)
+			list: async () => fixtureRows.map((row) => ({ ...row, configuration: { ...row.configuration } })),
+			save: async (next) => {
+				const row = fixtureRows.find((item) => item.id === next.id)
 				if (!row) {
 					throw new Error('Unknown fixture row')
 				}
@@ -86,7 +92,7 @@ describe('external signing administration: driver metadata and synthetic instanc
 			remove: async () => {},
 		}
 		const rows = await mockAdapter.list()
-		expect(rows.map(row => row.id)).toEqual(['one', 'two'])
+		expect(rows.map((row) => row.id)).toEqual(['one', 'two'])
 		expect(rows[0].configuration.baseUrl).not.toBe(rows[1].configuration.baseUrl)
 		await mockAdapter.save(draft({ id: 'two', name: 'Changed second' }))
 		expect(fixtureRows[0].name).toBe('First')

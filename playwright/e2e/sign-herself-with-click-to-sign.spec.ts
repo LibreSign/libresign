@@ -1,10 +1,9 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import { expect, test } from '@playwright/test'
-
 import { login } from '../support/nc-login.ts'
 import { configureOpenSsl, resetUserSigningCertificate, setSystemPolicy } from '../support/nc-provisioning.ts'
 import { clickAddSigner, selectAccountSigner } from '../support/request-signature.ts'
@@ -55,8 +54,7 @@ test('sign herself with click to sign', async ({ page }) => {
 	await expect(signButton).toBeVisible({ timeout: 15_000 })
 	await expect(page.getByText('No visible signature is required')).toBeVisible()
 	await signButton.click({ force: true })
-	const signResponsePromise = page.waitForResponse((response) =>
-		response.request().method() === 'POST'
+	const signResponsePromise = page.waitForResponse((response) => response.request().method() === 'POST'
 		&& response.url().includes('/apps/libresign/api/v1/sign/'))
 	await page.getByRole('dialog', { name: 'Sign document' }).getByRole('button', { name: 'Sign document' }).click()
 	const signResponse = await signResponsePromise

@@ -1,11 +1,12 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-import * as assert from 'node:assert/strict'
-import { Agent } from 'node:https'
-import axios from 'axios'
+
 import type { AxiosInstance } from 'axios'
+
+import axios from 'axios'
+import * as assert from 'node:assert/strict'
 import { CertificatesApi, IdentityApi, PoliciesApi } from '../../build/sdk-generation/typescript/api.js'
 import { Configuration } from '../../build/sdk-generation/typescript/configuration.js'
 
@@ -20,8 +21,9 @@ async function main() {
   if (url.protocol !== 'https:' || !(url.hostname === 'localhost' || url.hostname.endsWith('.localhost'))) {
     throw new Error('Only local HTTPS Nextcloud instances are supported')
   }
-  // NCDD uses a local self-signed certificate; never use this for remote hosts.
-  const instance = axios.create({ httpsAgent: new Agent({ rejectUnauthorized: false }), proxy: false, timeout: 15000 })
+  // TLS is always verified. To trust NCDD's local self-signed certificate,
+  // point NODE_EXTRA_CA_CERTS at it (PEM) when running this script.
+  const instance = axios.create({ proxy: false, timeout: 15000 })
   if (!await runLiveChecks(basePath, username, password, instance)) {
     process.exitCode = 1
   }
@@ -71,7 +73,7 @@ export async function runLiveChecks(basePath: string, username: string, password
   return !failed
 }
 if (require.main === module) {
-  main().catch(error => {
+  main().catch((error) => {
     if (axios.isAxiosError(error)) {
       console.error('Live request failed with HTTP status', error.response?.status ?? 'unavailable', 'code', error.code ?? 'none')
     } else {

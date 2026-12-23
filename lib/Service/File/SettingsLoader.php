@@ -101,12 +101,12 @@ class SettingsLoader {
 			return self::IDENTIFICATION_DOCUMENTS_NEED_SEND;
 		}
 
-		$deleted = array_filter($files, fn (File $file) => $file->getStatus() === FileStatus::DELETED->value);
+		$deleted = array_filter($files, fn (File $file): bool => $file->getStatus() === FileStatus::DELETED->value);
 		if (count($deleted) === count($files)) {
 			return self::IDENTIFICATION_DOCUMENTS_NEED_SEND;
 		}
 
-		$signed = array_filter($files, fn (File $file) => $file->getStatus() === FileStatus::SIGNED->value);
+		$signed = array_filter($files, fn (File $file): bool => $file->getStatus() === FileStatus::SIGNED->value);
 		if (count($signed) !== count($files)) {
 			return self::IDENTIFICATION_DOCUMENTS_NEED_APPROVAL;
 		}

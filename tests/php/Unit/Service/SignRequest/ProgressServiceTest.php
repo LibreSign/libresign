@@ -98,7 +98,7 @@ class ProgressServiceTest extends TestCase {
 		$uuids = [];
 		$this->statusCacheService
 			->method('getStatus')
-			->willReturnCallback(function (string $uuid) use (&$uuids) {
+			->willReturnCallback(function (string $uuid) use (&$uuids): bool {
 				$uuids[] = $uuid;
 				return false;
 			});
@@ -138,7 +138,7 @@ class ProgressServiceTest extends TestCase {
 
 		$this->cache
 			->method('get')
-			->willReturnCallback(function (string $key) use ($errorKey) {
+			->willReturnCallback(function (string $key) use ($errorKey): array|false {
 				if ($key === $errorKey) {
 					return ['message' => 'child error'];
 				}

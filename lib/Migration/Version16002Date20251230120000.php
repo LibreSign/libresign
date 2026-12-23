@@ -23,7 +23,7 @@ class Version16002Date20251230120000 extends SimpleMigrationStep {
 
 	public function __construct(
 		private IDBConnection $connection,
-		private IAppDataFactory $appDataFactory,
+		IAppDataFactory $appDataFactory,
 	) {
 		$this->appData = $appDataFactory->get('libresign');
 	}

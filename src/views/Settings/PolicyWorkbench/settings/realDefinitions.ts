@@ -1,7 +1,9 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
+import type { RealPolicySettingDefinition } from './realTypes.ts'
 
 import { collectMetadataRealDefinition } from './collect-metadata/realDefinition.ts'
 import { confettiRealDefinition } from './confetti/realDefinition.ts'
@@ -10,18 +12,17 @@ import { defaultUserFolderRealDefinition } from './default-user-folder/realDefin
 import { docMdpRealDefinition } from './docmdp/realDefinition.ts'
 import { emailSignerSignatureRealDefinition } from './email-signer-signature/realDefinition.ts'
 import { envelopeRealDefinition } from './envelope/realDefinition.ts'
-import { externalSigningRealDefinition } from './external-signing/realDefinition.ts'
 import {
 	expiryInDaysRealDefinition,
 	maximumValidityRealDefinition,
 } from './expiration-rules/realDefinitions.ts'
+import { externalSigningRealDefinition } from './external-signing/realDefinition.ts'
 import { identificationDocumentsRealDefinition } from './identification-documents/realDefinition.ts'
 import { identifyMethodsRealDefinition } from './identify-methods/realDefinition.ts'
 import { legalInformationRealDefinition } from './legal-information/realDefinition.ts'
 import { mailSenderStrategyRealDefinition } from './mail-sender-strategy/realDefinition.ts'
 import { notificationDeliveryRealDefinition } from './notification-delivery/realDefinition.ts'
 import { observerProfileRealDefinition } from './observer-profile/realDefinition.ts'
-import type { RealPolicySettingDefinition } from './realTypes.ts'
 import { reminderRealDefinition } from './reminder/realDefinition.ts'
 import { requestSignGroupsRealDefinition } from './request-sign-groups/realDefinition.ts'
 import { signatureFlowRealDefinition } from './signature-flow/realDefinition.ts'

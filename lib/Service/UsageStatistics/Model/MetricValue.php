@@ -12,10 +12,10 @@ namespace OCA\Libresign\Service\UsageStatistics\Model;
  * A collector answer for one metric: either a value or an explicit statement
  * that the metric cannot be known for the requested period.
  */
-final class MetricValue {
+final readonly class MetricValue {
 	private function __construct(
-		private readonly bool $available,
-		private readonly int|bool|string|null $value,
+		private bool $available,
+		private int|bool|string|null $value,
 	) {
 	}
 

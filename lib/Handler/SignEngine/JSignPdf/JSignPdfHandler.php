@@ -388,17 +388,22 @@ class JSignPdfHandler extends Pkcs12Handler {
 
 	#[\Override]
 	public function readCertificate(): array {
+		$normalizedCertificate = null;
 		$result = $this->certificateEngineFactory
 			->getEngine()
 			->readCertificate(
 				$this->getCertificate(),
-				$this->getPassword()
+				$this->getPassword(),
+				$normalizedCertificate,
 			);
 
 		if (!is_array($result)) {
 			throw new \RuntimeException('Failed to read certificate data');
 		}
 
+		if ($normalizedCertificate !== null) {
+			$this->setCertificate($normalizedCertificate);
+		}
 		return $result;
 	}
 
@@ -631,8 +636,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 	 */
 	private function getTsaSettings(): array {
 		$resolved = $this->policyService->resolve(TsaPolicy::KEY)->getEffectiveValue();
-		$settings = TsaPolicyValue::decode($resolved);
-		return $settings;
+		return TsaPolicyValue::decode($resolved);
 	}
 
 	private function signWrapper(JSignPDF $jSignPDF): string {
@@ -696,7 +700,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 
 	private function checkHashAlgorithmError(string $errorMessage): void {
 		$rows = str_getcsv($errorMessage);
-		$hashAlgorithm = array_filter($rows, fn ($r) => str_contains((string)$r, 'The chosen hash algorithm'));
+		$hashAlgorithm = array_filter($rows, fn ($r): bool => str_contains((string)$r, 'The chosen hash algorithm'));
 
 		if (!empty($hashAlgorithm)) {
 			$hashAlgorithm = current($hashAlgorithm);

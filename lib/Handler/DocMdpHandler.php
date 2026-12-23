@@ -113,18 +113,6 @@ class DocMdpHandler {
 		return DocMdpLevel::tryFrom($pValue) ?? DocMdpLevel::NOT_CERTIFIED;
 	}
 
-	/**
-	 * Validate all ISO 32000-1 DocMDP requirements
-	 *
-	 * @return bool True if all validations pass
-	 */
-	private function validateIsoCompliance(string $content): bool {
-		return $this->validateSingleDocMdpSignature($content)
-			&& $this->validateDocMdpIsFirstSignature($content)
-			&& $this->validateSignatureDictionary($content)
-			&& $this->validateSignatureReference($content);
-	}
-
 	private function getIsoComplianceStatus(string $content): array {
 		return [
 			'single_docmdp' => $this->validateSingleDocMdpSignature($content),
@@ -284,7 +272,7 @@ class DocMdpHandler {
 		}
 
 		return [
-			'modified' => array_reduce($modifications, fn ($carry, $item) => $carry || $item['modified'], false),
+			'modified' => array_reduce($modifications, fn ($carry, $item): bool => $carry || $item['modified'], false),
 			'revisionCount' => count($coveredEnds),
 			'details' => $modifications,
 		];
@@ -515,7 +503,7 @@ class DocMdpHandler {
 			return false;
 		}
 
-		usort($certifyingSignatures, fn ($a, $b) => $a['position'] <=> $b['position']);
+		usort($certifyingSignatures, fn ($a, $b): int => $a['position'] <=> $b['position']);
 
 		return $this->signatureHasDocMdp($content, $certifyingSignatures[0]['dict']);
 	}
@@ -527,7 +515,7 @@ class DocMdpHandler {
 	 * @return array Certifying signatures with /Filter, /ByteRange, /Contents, /Reference
 	 */
 	private function filterCertifyingSignatures(array $objects): array {
-		return array_filter($objects, function ($obj) {
+		return array_filter($objects, function ($obj): bool {
 			$dict = $obj['dict'];
 			return preg_match('/\/Filter\s*\//', $dict)
 				&& preg_match('/\/ByteRange\s*\[/', $dict)

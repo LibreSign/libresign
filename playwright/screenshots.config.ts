@@ -1,10 +1,9 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import { defineConfig, devices } from '@playwright/test'
-
 import baseConfig from '../playwright.config'
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'https://localhost'
