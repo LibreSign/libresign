@@ -700,6 +700,40 @@ describe('ExternalSigning.vue', () => {
 		expect(wrapper!.emitted('signed')).toEqual([[{ signRequestUuid: identity.uuid }]])
 	})
 
+	it('stays locked when the session read by reference expired and the current one cannot be read', async () => {
+		offering([laboratory])
+		status.mockResolvedValueOnce(session('ready_to_sign'))
+		await render()
+		status.mockImplementation(async (_identity, reference) => {
+			if (reference) {
+				return session('expired')
+			}
+			throw new Error('timeout')
+		})
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(buttonNamed(wrapper!, 'Sign this document')).toBeUndefined()
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+		expect(wrapper!.text()).toContain('Could not check the signature status. Try again.')
+	})
+
+	it('follows a signature another tab completed while the services were being listed for another attempt', async () => {
+		offering([laboratory])
+		status.mockResolvedValueOnce(session('expired'))
+		await render()
+		offering([])
+		status.mockResolvedValueOnce(null).mockResolvedValueOnce(session('completed', 'session-2'))
+
+		await buttonNamed(wrapper!, 'Start another attempt')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('signed')).toEqual([[{ signRequestUuid: identity.uuid }]])
+		expect(wrapper!.emitted('offered')?.some(args => args[0] === false)).toBe(false)
+	})
+
 	it('keeps the expired session when no other one replaced it', async () => {
 		offering([laboratory])
 		status.mockResolvedValueOnce(session('expired'))

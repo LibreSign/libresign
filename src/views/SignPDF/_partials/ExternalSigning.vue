@@ -438,12 +438,14 @@ function selectOfferedIntegration() {
 	}
 }
 
-async function listIntegrationsAgain(): Promise<boolean> {
+async function listIntegrationsAgain(announce = true): Promise<boolean> {
 	let listed = false
 	await execute('credentials', () => discoverExternalSigning(props.identity), (overview) => {
 		listed = true
 		integrations.value = overview.integrations
-		emit('offered', overview.integrations.length > 0)
+		if (announce) {
+			emit('offered', overview.integrations.length > 0)
+		}
 	})
 	return listed
 }
@@ -458,16 +460,33 @@ async function checkStatus() {
 		// An expired or rejected session may have been replaced by one started in another tab.
 		const historical = first !== null && (first.status === 'expired' || first.status === 'rejected')
 		const askCurrent = reference !== undefined && (first === null || first.status === 'failed' || historical)
-		const current = askCurrent ? await statusExternalSigning(props.identity) : first
+		let current = first
+		let unconfirmed = false
+		if (askCurrent) {
+			try {
+				current = await statusExternalSigning(props.identity)
+			} catch (error) {
+				if (!historical) {
+					throw error
+				}
+				// The old session is known to be inactive, but a newer one may exist: stay locked.
+				current = null
+				unconfirmed = true
+			}
+		}
 		return {
 			current: current ?? (historical ? first : null),
 			askCurrent,
+			unconfirmed,
 			released: first?.status === 'failed' && current === null,
 		}
-	}, ({ current, askCurrent, released }) => {
+	}, ({ current, askCurrent, unconfirmed, released }) => {
 		statusRead = true
-		signingUnconfirmed.value = false
-		mustCheckStatus.value = false
+		signingUnconfirmed.value = unconfirmed
+		mustCheckStatus.value = unconfirmed
+		if (unconfirmed) {
+			reportUnreadStatus()
+		}
 		if (released) {
 			attemptId = ''
 		}
@@ -524,7 +543,7 @@ async function startAnotherAttempt() {
 	session.value = null
 	mustCheckStatus.value = false
 	// The services offered before may have been withdrawn or replaced while the session ran.
-	const listed = await listIntegrationsAgain()
+	const listed = await listIntegrationsAgain(false)
 	if (unmounted) {
 		return
 	}
@@ -533,6 +552,30 @@ async function startAnotherAttempt() {
 		mustCheckStatus.value = true
 		return
 	}
+	if (integrations.value.length === 0) {
+		// Nothing is offered: make sure that is not because another tab finished signing meanwhile.
+		let late: ExternalSigningSession | null = null
+		let read = false
+		await execute('status', () => statusExternalSigning(props.identity), (current) => {
+			read = true
+			late = current
+		})
+		if (unmounted) {
+			return
+		}
+		const replacement = late as ExternalSigningSession | null
+		if (replacement !== null && replacement.id !== previousId) {
+			signingUnconfirmed.value = false
+			applySession(replacement)
+			emit('offered', true)
+			return
+		}
+		if (!read) {
+			mustCheckStatus.value = true
+			return
+		}
+	}
+	emit('offered', integrations.value.length > 0)
 	selectOfferedIntegration()
 	if (selectedIntegrationId.value) {
 		return loadCredentials()
