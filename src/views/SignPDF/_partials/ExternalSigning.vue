@@ -450,6 +450,34 @@ async function listIntegrationsAgain(announce = true): Promise<boolean> {
 	return listed
 }
 
+// An empty listing also happens when another tab finished signing meanwhile: read the current
+// session once more so the signature is announced instead of falling back to native signing.
+async function followSessionWhenNothingIsOffered(previousId = ''): Promise<'followed' | 'unread' | 'none'> {
+	if (integrations.value.length > 0) {
+		return 'none'
+	}
+	const found: { session: ExternalSigningSession | null } = { session: null }
+	let read = false
+	await execute('status', () => statusExternalSigning(props.identity), (current) => {
+		read = true
+		found.session = current
+	})
+	if (unmounted) {
+		return 'none'
+	}
+	if (found.session !== null && found.session.id !== previousId) {
+		signingUnconfirmed.value = false
+		applySession(found.session)
+		emit('offered', true)
+		return 'followed'
+	}
+	if (!read) {
+		mustCheckStatus.value = true
+		return 'unread'
+	}
+	return 'none'
+}
+
 async function checkStatus() {
 	const reference = session.value ? { sessionId: session.value.id } : (attemptId ? { attemptId } : undefined)
 	let statusRead = false
@@ -466,19 +494,19 @@ async function checkStatus() {
 			try {
 				current = await statusExternalSigning(props.identity)
 			} catch (error) {
-				if (!historical) {
+				if (!historical && first?.status !== 'failed') {
 					throw error
 				}
-				// The old session is known to be inactive, but a newer one may exist: stay locked.
+				// The session read by reference is known, but the current one is not: stay locked.
 				current = null
 				unconfirmed = true
 			}
 		}
 		return {
-			current: current ?? (historical ? first : null),
+			current: current ?? (historical || unconfirmed ? first : null),
 			askCurrent,
 			unconfirmed,
-			released: first?.status === 'failed' && current === null,
+			released: first?.status === 'failed' && current === null && !unconfirmed,
 		}
 	}, ({ current, askCurrent, unconfirmed, released }) => {
 		statusRead = true
@@ -502,7 +530,7 @@ async function checkStatus() {
 	}
 	if (session.value === null) {
 		// The services offered before may have been withdrawn or replaced meanwhile.
-		const listed = await listIntegrationsAgain()
+		const listed = await listIntegrationsAgain(false)
 		if (unmounted) {
 			return
 		}
@@ -512,6 +540,11 @@ async function checkStatus() {
 			return
 		}
 		selectOfferedIntegration()
+		const outcome = await followSessionWhenNothingIsOffered()
+		if (unmounted || outcome !== 'none') {
+			return
+		}
+		emit('offered', integrations.value.length > 0)
 		// The certificates of a service may have changed under the same identifier.
 		credentials.value = []
 		credentialsLoaded.value = false
@@ -541,6 +574,7 @@ async function startAnotherAttempt() {
 	}
 	attemptId = ''
 	session.value = null
+	signingUnconfirmed.value = false
 	mustCheckStatus.value = false
 	// The services offered before may have been withdrawn or replaced while the session ran.
 	const listed = await listIntegrationsAgain(false)
@@ -552,31 +586,12 @@ async function startAnotherAttempt() {
 		mustCheckStatus.value = true
 		return
 	}
-	if (integrations.value.length === 0) {
-		// Nothing is offered: make sure that is not because another tab finished signing meanwhile.
-		let late: ExternalSigningSession | null = null
-		let read = false
-		await execute('status', () => statusExternalSigning(props.identity), (current) => {
-			read = true
-			late = current
-		})
-		if (unmounted) {
-			return
-		}
-		const replacement = late as ExternalSigningSession | null
-		if (replacement !== null && replacement.id !== previousId) {
-			signingUnconfirmed.value = false
-			applySession(replacement)
-			emit('offered', true)
-			return
-		}
-		if (!read) {
-			mustCheckStatus.value = true
-			return
-		}
+	selectOfferedIntegration()
+	const outcome = await followSessionWhenNothingIsOffered(previousId)
+	if (unmounted || outcome !== 'none') {
+		return
 	}
 	emit('offered', integrations.value.length > 0)
-	selectOfferedIntegration()
 	if (selectedIntegrationId.value) {
 		return loadCredentials()
 	}
