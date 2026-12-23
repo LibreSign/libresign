@@ -11,10 +11,12 @@ namespace OCA\Libresign\Service\Policy\Provider\ExpirationRules\FilePolicy;
 use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Exception\LibresignException;
+use OCA\Libresign\Service\FileStatusService;
 use OCA\Libresign\Service\Policy\AbstractFilePolicyApplier;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\Provider\ExpirationRules\ExpirationRulesPolicy;
 use OCA\Libresign\Service\Policy\Provider\ExpirationRules\MaximumValidityPolicyValue;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
 use OCP\IUser;
 
@@ -39,6 +41,7 @@ final class ExpirationRulesFilePolicyApplier extends AbstractFilePolicyApplier {
 			: $this->policyService->resolveForUser(self::KEY, $user, $requestOverrides, $activeContext);
 		$this->assertOverrideAllowed($requestOverrides, $resolvedPolicy);
 		$this->storeMaximumValidity($file, $resolvedPolicy);
+		$this->storeOnDraftEnvelope($file, $resolvedPolicy);
 	}
 
 	#[\Override]
@@ -59,6 +62,7 @@ final class ExpirationRulesFilePolicyApplier extends AbstractFilePolicyApplier {
 		if (($file->getMetadata() ?? []) !== $metadataBeforeUpdate) {
 			$this->fileService->update($file);
 		}
+		$this->storeOnDraftEnvelope($file, $resolvedPolicy);
 	}
 
 	#[\Override]
@@ -90,6 +94,11 @@ final class ExpirationRulesFilePolicyApplier extends AbstractFilePolicyApplier {
 		$stored = $this->fileMapper instanceof FileMapper
 			? MaximumValidityPolicyValue::snapshotResolver($this->fileMapper)->findSnapshot($file)['seconds'] ?? null
 			: MaximumValidityPolicyValue::getStoredValue($file);
+		// A request sent before values were stored expires with its requester's
+		// current value, so that is the value it keeps.
+		$stored ??= MaximumValidityPolicyValue::normalize(
+			$this->policyService->resolveForUserId(self::KEY, $file->getUserId())->getEffectiveValue(),
+		);
 		if ($stored === $requestOverrides[self::KEY]) {
 			return;
 		}
@@ -100,6 +109,31 @@ final class ExpirationRulesFilePolicyApplier extends AbstractFilePolicyApplier {
 				?? 'The maximum validity cannot be changed after the signing flow has started.',
 			Http::STATUS_UNPROCESSABLE_ENTITY,
 		);
+	}
+
+	/**
+	 * The envelope answers for its documents. Storing the value on it while it
+	 * is a draft means it holds one whichever document freezes it first, and
+	 * removing a document cannot change it.
+	 */
+	private function storeOnDraftEnvelope(FileEntity $document, ResolvedPolicy $resolvedPolicy): void {
+		$envelopeId = $document->getParentFileId();
+		if ($envelopeId === null || !$this->fileMapper instanceof FileMapper) {
+			return;
+		}
+		try {
+			$envelope = $this->fileMapper->getById($envelopeId);
+		} catch (DoesNotExistException) {
+			return;
+		}
+		if (!$envelope->isEnvelope() || FileStatusService::isPolicySnapshotFrozen($envelope)) {
+			return;
+		}
+		$metadataBeforeUpdate = $envelope->getMetadata() ?? [];
+		$this->storeMaximumValidity($envelope, $resolvedPolicy);
+		if (($envelope->getMetadata() ?? []) !== $metadataBeforeUpdate) {
+			$this->fileService->update($envelope);
+		}
 	}
 
 	private function storeMaximumValidity(FileEntity $file, ResolvedPolicy $resolvedPolicy): void {

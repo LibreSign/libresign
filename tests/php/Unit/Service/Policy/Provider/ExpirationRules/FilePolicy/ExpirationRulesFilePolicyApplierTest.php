@@ -139,6 +139,80 @@ final class ExpirationRulesFilePolicyApplierTest extends \OCA\Libresign\Tests\Un
 		$this->getApplier()->sync($file, ['policyOverrides' => [self::KEY => 86400]]);
 	}
 
+	#[DataProvider('valuesSentAgainForALegacyRequest')]
+	public function testARequestSentBeforeValuesWereStoredKeepsTheValueItExpiresWith(int $sentAgain, bool $refused): void {
+		$file = $this->file(FileStatus::ABLE_TO_SIGN, stored: 0);
+		$file->setMetadata([]);
+		$this->policyService->method('resolveForUserId')
+			->with(self::KEY, 'requester')
+			->willReturn($this->resolved(3600, 'group'));
+		$this->fileService->expects($this->never())->method('update');
+
+		if ($refused) {
+			$this->expectException(LibresignException::class);
+			$this->expectExceptionMessage('The maximum validity cannot be changed after the signing flow has started.');
+		}
+		$this->getApplier()->sync($file, ['policyOverrides' => [self::KEY => $sentAgain]]);
+		$this->assertSame([], $file->getMetadata());
+	}
+
+	public static function valuesSentAgainForALegacyRequest(): array {
+		return [
+			'the value it expires with' => [3600, false],
+			'another value' => [86400, true],
+		];
+	}
+
+	#[DataProvider('waysADocumentGetsItsValue')]
+	public function testADocumentOfADraftEnvelopeStoresItsValueOnTheEnvelopeToo(string $way): void {
+		$envelope = $this->envelope(FileStatus::DRAFT);
+		$document = $this->file(FileStatus::DRAFT, stored: 3600);
+		$document->setParentFileId(1);
+		$this->fileMapper->method('getById')->with(1)->willReturn($envelope);
+		$this->policyService->method('resolveForUserId')->willReturn($this->resolved(86400, 'user'));
+		$this->policyService->method('resolveForUser')->willReturn($this->resolved(86400, 'user'));
+		$updated = [];
+		$this->fileService->method('update')->willReturnCallback(static function (File $file) use (&$updated): File {
+			$updated[] = $file->getId();
+			return $file;
+		});
+
+		$way === 'sync' ? $this->getApplier()->sync($document, []) : $this->getApplier()->apply($document, []);
+
+		$this->assertSame(['effectiveValue' => 86400, 'sourceScope' => 'user'], $envelope->getMetadata()['policy_snapshot'][self::KEY]);
+		$this->assertSame(1, $envelope->getMetadata()['filesCount'], 'the rest of the envelope metadata');
+		$this->assertContains(1, $updated, 'the envelope is saved');
+	}
+
+	public static function waysADocumentGetsItsValue(): array {
+		return ['added to the envelope' => ['apply'], 'synced when sent' => ['sync']];
+	}
+
+	public function testASentEnvelopeIsNotChangedByItsDocuments(): void {
+		$envelope = $this->envelope(FileStatus::ABLE_TO_SIGN);
+		$envelope->setMetadata(['filesCount' => 1, 'policy_snapshot' => [self::KEY => ['effectiveValue' => 3600, 'sourceScope' => 'group']]]);
+		$before = $envelope->getMetadata();
+		$document = new File();
+		$document->setParentFileId(1);
+		$this->fileMapper->method('getById')->with(1)->willReturn($envelope);
+		$this->policyService->method('resolveForUser')->willReturn($this->resolved(86400, 'user'));
+		$this->fileService->expects($this->never())->method('update');
+
+		$this->getApplier()->apply($document, []);
+
+		$this->assertSame($before, $envelope->getMetadata());
+	}
+
+	private function envelope(FileStatus $status): File {
+		$envelope = new File();
+		$envelope->setId(1);
+		$envelope->setUserId('requester');
+		$envelope->setNodeType('envelope');
+		$envelope->setStatusEnum($status);
+		$envelope->setMetadata(['filesCount' => 1]);
+		return $envelope;
+	}
+
 	private function file(FileStatus $status, int $stored): File {
 		$file = new File();
 		$file->setId(10);
