@@ -16,6 +16,7 @@ use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Service\IdDoc\IdDocApprovalGuard;
 use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCA\Libresign\Service\SignRequest\ProgressService;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Security\ICredentialsManager;
@@ -202,6 +203,14 @@ class SignJobCoordinator {
 	 * the stale timeout.
 	 */
 	private function markInProgress(FileEntity $file): void {
+		try {
+			// The cache can still hold a file deleted while the job was queued;
+			// writing it would put the deleted file back in the cache.
+			$this->fileMapper->getByIdForUpdate($file->getId());
+		} catch (DoesNotExistException $e) {
+			$this->fileMapper->invalidateCachedEntity($file);
+			throw new \RuntimeException('The file was deleted before signing started', 0, $e);
+		}
 		$file->setStatusEnum(FileStatus::SIGNING_IN_PROGRESS);
 		$metadata = $file->getMetadata() ?? [];
 		$metadata['status_changed_at'] = (new \DateTime())->format(\DateTimeInterface::ATOM);

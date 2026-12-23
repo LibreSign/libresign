@@ -127,6 +127,26 @@ class SignJobCoordinatorTest extends TestCase {
 		$this->assertTrue($this->coordinator->$job(['fileId' => 10, 'signRequestId' => 20, 'userId' => '', 'isExternalSigner' => true]));
 	}
 
+	#[\PHPUnit\Framework\Attributes\DataProvider('jobsStartingLate')]
+	public function testAFileDeletedWhileTheJobWaitedIsNotSignedNorCachedAgain(string $job, FileStatus $status, string $signMethod): void {
+		$file = new File();
+		$file->setId(10);
+		$file->setStatusEnum($status);
+		$signRequest = new SignRequest();
+		$signRequest->setId(20);
+		$signRequest->setFileId(10);
+		$signRequest->setUuid('sign-request-uuid');
+		$this->fileMapper->method('getById')->willReturn($file);
+		$this->fileMapper->method('getByIdForUpdate')->with(10)->willThrowException(new \OCP\AppFramework\Db\DoesNotExistException('deleted'));
+		$this->fileMapper->expects($this->once())->method('invalidateCachedEntity')->with($file);
+		$this->signRequestMapper->method('getById')->willReturn($signRequest);
+		$this->signFileService->method($this->logicalNot($this->equalTo($signMethod)))->willReturnSelf();
+		$this->fileService->expects($this->never())->method('update');
+		$this->signFileService->expects($this->never())->method($signMethod);
+
+		$this->assertFalse($this->coordinator->$job(['fileId' => 10, 'signRequestId' => 20, 'userId' => '', 'isExternalSigner' => true]));
+	}
+
 	public function testRunSignSingleFileMarksInProgressAndDeletesCredentialsOnSuccess(): void {
 		$file = new File();
 		$file->setId(10);
