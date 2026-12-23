@@ -137,16 +137,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { t } from '@nextcloud/l10n'
+import type {
+	ExternalSigningCredential,
+	ExternalSigningIdentity,
+	ExternalSigningIntegration,
+	ExternalSigningSession,
+} from '../../../services/externalSigning.ts'
 
+import { t } from '@nextcloud/l10n'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
-
 import { useLatestOperation } from '../../../composables/useLatestOperation.ts'
-import { newRandomId } from '../../../utils/randomId.ts'
 import {
 	continueExternalSigning,
 	discoverExternalSigning,
@@ -154,12 +158,7 @@ import {
 	startExternalSigning,
 	statusExternalSigning,
 } from '../../../services/externalSigning.ts'
-import type {
-	ExternalSigningCredential,
-	ExternalSigningIdentity,
-	ExternalSigningIntegration,
-	ExternalSigningSession,
-} from '../../../services/externalSigning.ts'
+import { newRandomId } from '../../../utils/randomId.ts'
 
 const props = defineProps<{
 	identity: ExternalSigningIdentity
@@ -192,12 +191,12 @@ let attemptId = ''
 let signedAnnounced = false
 let unmounted = false
 
-const selectedCredential = computed(() => credentials.value.find(credential => credential.id === selectedCredentialId.value))
-const currentIntegration = computed(() => integrations.value.find(integration => integration.id === (session.value?.integrationId ?? selectedIntegrationId.value)))
+const selectedCredential = computed(() => credentials.value.find((credential) => credential.id === selectedCredentialId.value))
+const currentIntegration = computed(() => integrations.value.find((integration) => integration.id === (session.value?.integrationId ?? selectedIntegrationId.value)))
 const mayContinue = computed(() => session.value !== null && mayContinueExternalSigning(session.value.status))
 const locked = computed(() => signingUnconfirmed.value || (session.value !== null && SUBMITTED_STATES.includes(session.value.status)))
 
-watch(locked, value => emit('submission-lock', value), { immediate: true })
+watch(locked, (value) => emit('submission-lock', value), { immediate: true })
 
 // The certificates belong to the signing service they were listed for.
 watch(selectedIntegrationId, () => {
@@ -271,7 +270,7 @@ function execute<T>(action: SigningAction, work: () => Promise<T>, onSuccess: (r
 	return run(action, () => {
 		errorMessage.value = ''
 		return work()
-	}, onSuccess, error => handleError(action, error))
+	}, onSuccess, (error) => handleError(action, error))
 }
 
 function handleError(action: SigningAction, error: unknown) {
@@ -412,7 +411,7 @@ function loadCredentialsWhenShown() {
 }
 
 function chooseIntegration(integrationId: string) {
-	if (busy.value || mustCheckStatus.value || !integrations.value.some(integration => integration.id === integrationId)) {
+	if (busy.value || mustCheckStatus.value || !integrations.value.some((integration) => integration.id === integrationId)) {
 		return
 	}
 	selectedIntegrationId.value = integrationId
@@ -510,7 +509,7 @@ function sign() {
 }
 
 function selectOfferedIntegration() {
-	if (!integrations.value.some(integration => integration.id === selectedIntegrationId.value)) {
+	if (!integrations.value.some((integration) => integration.id === selectedIntegrationId.value)) {
 		selectedIntegrationId.value = integrations.value.length === 1 ? integrations.value[0].id : ''
 	}
 }

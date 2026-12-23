@@ -1,12 +1,13 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
+import type * as externalSigningModule from '../../../../services/externalSigning.ts'
 
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ExternalSigning from '../../../../views/SignPDF/_partials/ExternalSigning.vue'
 import {
 	continueExternalSigning,
@@ -14,7 +15,6 @@ import {
 	startExternalSigning,
 	statusExternalSigning,
 } from '../../../../services/externalSigning.ts'
-import type * as externalSigningModule from '../../../../services/externalSigning.ts'
 
 vi.mock('../../../../services/externalSigning.ts', async (importOriginal) => ({
 	...await importOriginal<typeof externalSigningModule>(),
@@ -66,7 +66,7 @@ function offering(integrations: typeof laboratory[], credentials: typeof credent
 }
 
 function buttonNamed(wrapper: VueWrapper, label: string) {
-	return wrapper.findAll('button').find(button => button.text().trim() === label)
+	return wrapper.findAll('button').find((button) => button.text().trim() === label)
 }
 
 describe('ExternalSigning.vue', () => {
@@ -731,7 +731,7 @@ describe('ExternalSigning.vue', () => {
 		await flushPromises()
 
 		expect(wrapper!.emitted('signed')).toEqual([[{ signRequestUuid: identity.uuid }]])
-		expect(wrapper!.emitted('offered')?.some(args => args[0] === false)).toBe(false)
+		expect(wrapper!.emitted('offered')?.some((args) => args[0] === false)).toBe(false)
 	})
 
 	it.each([
@@ -790,7 +790,7 @@ describe('ExternalSigning.vue', () => {
 		await flushPromises()
 
 		expect(wrapper!.emitted('signed')).toEqual([[{ signRequestUuid: identity.uuid }]])
-		expect(wrapper!.emitted('offered')?.some(args => args[0] === false)).toBe(false)
+		expect(wrapper!.emitted('offered')?.some((args) => args[0] === false)).toBe(false)
 	})
 
 	it('drops the certificates of the ended attempt when nothing is offered and the status cannot be read', async () => {
@@ -820,7 +820,7 @@ describe('ExternalSigning.vue', () => {
 		await render()
 
 		expect(wrapper!.emitted('signed')).toEqual([[{ signRequestUuid: identity.uuid }]])
-		expect(wrapper!.emitted('offered')?.some(args => args[0] === false)).toBe(false)
+		expect(wrapper!.emitted('offered')?.some((args) => args[0] === false)).toBe(false)
 	})
 
 	it('locks the signer when nothing is offered and the status cannot be read again', async () => {
