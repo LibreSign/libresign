@@ -1,15 +1,15 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { n, t } from '@nextcloud/l10n'
-
 import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 import type { RealPolicySettingDefinition } from '../realTypes.ts'
+
+import { n, t } from '@nextcloud/l10n'
 import ExpiryInDaysRuleEditor from './ExpiryInDaysRuleEditor.vue'
-import RequestExpirationRuleEditor from './RequestExpirationRuleEditor.vue'
 import RenewalIntervalRuleEditor from './RenewalIntervalRuleEditor.vue'
+import RequestExpirationRuleEditor from './RequestExpirationRuleEditor.vue'
 import {
 	DEFAULT_EXPIRY_IN_DAYS,
 	DEFAULT_MAXIMUM_VALIDITY,
@@ -71,12 +71,11 @@ export const maximumValidityRealDefinition: RealPolicySettingDefinition = {
 		return normalizeRequestExpirationDraftValue(DEFAULT_MAXIMUM_VALIDITY)
 	},
 	summarizeValue: (value: EffectivePolicyValue) => summarizeRequestExpirationDraftValue(value, t),
-	formatAllowOverride: (allowChildOverride: boolean) =>
-		allowChildOverride
-			// TRANSLATORS Policy inheritance message indicating group and account levels may define their own expiration rules.
-			? t('libresign', 'Groups and accounts can set their own rule')
-			// TRANSLATORS Policy inheritance message indicating child scopes must use this expiration value.
-			: t('libresign', 'Groups and accounts must follow this value'),
+	formatAllowOverride: (allowChildOverride: boolean) => allowChildOverride
+		// TRANSLATORS Policy inheritance message indicating group and account levels may define their own expiration rules.
+		? t('libresign', 'Groups and accounts can set their own rule')
+		// TRANSLATORS Policy inheritance message indicating child scopes must use this expiration value.
+		: t('libresign', 'Groups and accounts must follow this value'),
 }
 
 export const renewalIntervalRealDefinition: RealPolicySettingDefinition = {
@@ -107,12 +106,11 @@ export const renewalIntervalRealDefinition: RealPolicySettingDefinition = {
 		// TRANSLATORS Summary value. {value} is renewal interval in seconds.
 		return t('libresign', '{value} seconds', { value: String(normalized) })
 	},
-	formatAllowOverride: (allowChildOverride: boolean) =>
-		allowChildOverride
-			// TRANSLATORS Policy inheritance message indicating group and account levels may set their own renewal interval.
-			? t('libresign', 'Groups and accounts can set their own rule')
-			// TRANSLATORS Policy inheritance message indicating child scopes must keep this renewal interval.
-			: t('libresign', 'Groups and accounts must follow this value'),
+	formatAllowOverride: (allowChildOverride: boolean) => allowChildOverride
+		// TRANSLATORS Policy inheritance message indicating group and account levels may set their own renewal interval.
+		? t('libresign', 'Groups and accounts can set their own rule')
+		// TRANSLATORS Policy inheritance message indicating child scopes must keep this renewal interval.
+		: t('libresign', 'Groups and accounts must follow this value'),
 }
 
 export const expiryInDaysRealDefinition: RealPolicySettingDefinition = {
@@ -149,10 +147,9 @@ export const expiryInDaysRealDefinition: RealPolicySettingDefinition = {
 		// TRANSLATORS Summary value. %n is number of days before generated certificate expiration.
 		return n('libresign', '%n day', '%n days', normalized)
 	},
-	formatAllowOverride: (allowChildOverride: boolean) =>
-		allowChildOverride
-			// TRANSLATORS Policy inheritance message indicating child scopes may define their own certificate validity duration.
-			? t('libresign', 'Groups and accounts can set their own rule')
-			// TRANSLATORS Policy inheritance message indicating child scopes must use this certificate validity duration.
-			: t('libresign', 'Groups and accounts must follow this value'),
+	formatAllowOverride: (allowChildOverride: boolean) => allowChildOverride
+		// TRANSLATORS Policy inheritance message indicating child scopes may define their own certificate validity duration.
+		? t('libresign', 'Groups and accounts can set their own rule')
+		// TRANSLATORS Policy inheritance message indicating child scopes must use this certificate validity duration.
+		: t('libresign', 'Groups and accounts must follow this value'),
 }

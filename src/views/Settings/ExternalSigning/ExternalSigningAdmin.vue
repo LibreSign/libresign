@@ -60,7 +60,7 @@
 					<p role="alert">
 						{{ loadErrorMessage }}
 					</p>
-					<NcButton variant="secondary" @click="load">
+					<NcButton variant="secondary" @click="retryLoad">
 						{{ t('libresign', 'Retry') }}
 					</NcButton>
 				</div>
@@ -170,19 +170,20 @@
 </template>
 
 <script setup lang="ts">
+import type { ExternalSigningAdminAdapter, ExternalSigningDraft, ExternalSigningDriver, ExternalSigningInstance } from '../../../services/externalSigningAdmin.ts'
+
 import { mdiDelete, mdiPencil, mdiPower, mdiPowerOff } from '@mdi/js'
-import { computed, ref, watch } from 'vue'
 import { t } from '@nextcloud/l10n'
+import { computed, ref, watch } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import ExternalSigningIntegrationForm from './ExternalSigningIntegrationForm.vue'
+import { ExternalSigningAdminError, isExternalSigningMutationOutcomeUnknown } from '../../../services/externalSigningAdminOcs.ts'
 import { administrationErrorMessage } from './administrationErrorMessage.ts'
 import { useExternalSigningDiscovery } from './useExternalSigningDiscovery.ts'
-import { ExternalSigningAdminError, isExternalSigningMutationOutcomeUnknown } from '../../../services/externalSigningAdminOcs.ts'
-import type { ExternalSigningAdminAdapter, ExternalSigningDraft, ExternalSigningDriver, ExternalSigningInstance } from '../../../services/externalSigningAdmin.ts'
-import ExternalSigningIntegrationForm from './ExternalSigningIntegrationForm.vue'
 
 const props = defineProps<{ adapter?: ExternalSigningAdminAdapter, catalogLoader?: () => Promise<ExternalSigningDriver[]>, layout?: 'cards' | 'compact', embedded?: boolean }>()
 const { drivers, visible, discoveryError, discovering, discover } = useExternalSigningDiscovery(props.catalogLoader)
@@ -203,6 +204,7 @@ const creating = ref(false)
 const pendingRemoval = ref<ExternalSigningInstance | null>(null)
 let loadGeneration = 0
 let editGeneration = 0
+let latestVersionNoticePending = false
 const formGeneration = ref(0)
 const selectedDriver = computed(() => driverById(selectedDriverId.value))
 const formOpen = computed(() => Boolean(selectedDriver.value) || creating.value)
@@ -215,7 +217,7 @@ function getDriverOptionLabel(driver: ExternalSigningDriver): string {
 	return t('libresign', '{name} (unavailable)', { name: driver.name })
 }
 function driverById(id: string) {
-	return drivers.value.find(driver => driver.id === id)
+	return drivers.value.find((driver) => driver.id === id)
 }
 function isDriverInstalled(instance: ExternalSigningInstance): boolean {
 	return Boolean(driverById(instance.driverId))
@@ -259,6 +261,7 @@ function resetForm() {
 	selectedInstance.value = undefined
 	selectedDriverId.value = ''
 	creating.value = false
+	latestVersionNoticePending = false
 }
 function beginCreate() {
 	resetForm()
@@ -342,6 +345,17 @@ async function load(): Promise<boolean> {
 		}
 	}
 }
+async function retryLoad() {
+	const reloaded = await load()
+	if (reloaded && latestVersionNoticePending) {
+		showLatestVersionNotice()
+	}
+}
+function showLatestVersionNotice() {
+	latestVersionNoticePending = false
+	// TRANSLATORS Another administrator changed the signing service while it was being edited; the form now shows their version.
+	operationError.value = t('libresign', 'Another administrator changed this service. The latest version was loaded. Review it and save again.')
+}
 function handleReloadResult(reloaded: boolean, savedMessage: string) {
 	if (reloaded) {
 		operationSuccess.value = savedMessage
@@ -398,12 +412,15 @@ async function onSaveConflict() {
 	busy.value = true
 	const reloaded = await load()
 	busy.value = false
-	if (!reloaded || !dialogOpen.value || selectedInstance.value !== conflicted) {
+	if (!dialogOpen.value || selectedInstance.value !== conflicted) {
 		return
 	}
 	openForm(latest, ++editGeneration)
-	// TRANSLATORS Another administrator changed the signing service while it was being edited; the form now shows their version.
-	operationError.value = t('libresign', 'Another administrator changed this service. The latest version was loaded. Review it and save again.')
+	if (reloaded) {
+		showLatestVersionNotice()
+	} else {
+		latestVersionNoticePending = true
+	}
 }
 async function onSaved() {
 	operationError.value = ''
@@ -433,6 +450,7 @@ async function mutate(action: () => Promise<unknown>) {
 		return
 	}
 	busy.value = true
+	pendingRemoval.value = null
 	operationError.value = ''
 	operationSuccess.value = ''
 	try {
@@ -466,14 +484,12 @@ function requestRemoval(instance: ExternalSigningInstance) {
 }
 function confirmRemoval() {
 	const target = pendingRemoval.value
-	if (!target || busy.value) {
+	if (!target) {
 		return
 	}
-	pendingRemoval.value = null
-	const current = instances.value.find(instance => instance.id === target.id) ?? target
-	void mutate(() => props.adapter!.remove(current))
+	void mutate(() => props.adapter!.remove(target))
 }
-watch(dialogOpen, isOpen => {
+watch(dialogOpen, (isOpen) => {
 	if (isOpen) {
 		void load()
 	}

@@ -1,16 +1,15 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { createPinia } from 'pinia'
-import { createApp } from 'vue'
 import type { App as VueApp } from 'vue'
 
-import { loadState } from '@nextcloud/initial-state'
-import { t, n } from '@nextcloud/l10n'
 import { FileType, registerSidebarTab } from '@nextcloud/files'
-
+import { loadState } from '@nextcloud/initial-state'
+import { n, t } from '@nextcloud/l10n'
+import { createPinia } from 'pinia'
+import { createApp } from 'vue'
 import LibreSignLogoDarkSvg from '../img/app-dark.svg?raw'
 
 import './style/icons.scss'

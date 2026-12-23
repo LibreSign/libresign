@@ -67,18 +67,18 @@
 					:key="integration.id"
 					name="external-signing-integration"
 					:value="integration.id"
-					:disabled="busy">
+					:disabled="busy || mustCheckStatus">
 					{{ integration.name }}
 				</NcCheckboxRadioSwitch>
 			</NcRadioGroup>
 			<NcButton
-				v-if="selectedIntegrationId && !credentialsLoaded && errorMessage"
+				v-if="selectedIntegrationId && !credentialsLoaded && errorMessage && !mustCheckStatus"
 				:disabled="busy"
 				@click="loadCredentials">
 				<!-- TRANSLATORS Retry loading certificates when a signing service did not respond. -->
 				{{ t('libresign', 'Try loading certificates again') }}
 			</NcButton>
-			<NcNoteCard v-if="credentialsLoaded && credentials.length === 0" type="info">
+			<NcNoteCard v-if="credentialsLoaded && credentials.length === 0 && !verifyingEmptyCertificates && !mustCheckStatus && !busy && !errorMessage" type="info">
 				<!-- TRANSLATORS The signing service has no certificate the signer can use for this document. -->
 				{{ t('libresign', 'This signing service has no certificate you can use for this document. Contact the person who sent it for help.') }}
 			</NcNoteCard>
@@ -152,7 +152,7 @@
 			</NcButton>
 		</div>
 		<NcButton
-			v-if="!needsCode && (session || mustCheckStatus)"
+			v-if="!needsCode && (session || mustCheckStatus || staleService)"
 			:disabled="busy"
 			@click="checkStatus">
 			<!-- TRANSLATORS Button that reads the signature state again without signing. -->
@@ -165,16 +165,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { t } from '@nextcloud/l10n'
+import type {
+	ExternalSigningCredential,
+	ExternalSigningIdentity,
+	ExternalSigningIntegration,
+	ExternalSigningSession,
+} from '../../../services/externalSigning.ts'
 
+import { t } from '@nextcloud/l10n'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
-
 import { useLatestOperation } from '../../../composables/useLatestOperation.ts'
-import { newRandomId } from '../../../utils/randomId.ts'
 import {
 	continueExternalSigning,
 	discoverExternalSigning,
@@ -182,12 +186,7 @@ import {
 	startExternalSigning,
 	statusExternalSigning,
 } from '../../../services/externalSigning.ts'
-import type {
-	ExternalSigningCredential,
-	ExternalSigningIdentity,
-	ExternalSigningIntegration,
-	ExternalSigningSession,
-} from '../../../services/externalSigning.ts'
+import { newRandomId } from '../../../utils/randomId.ts'
 
 const props = withDefaults(defineProps<{
 	identity: ExternalSigningIdentity
@@ -218,6 +217,8 @@ const selectedCredentialId = ref('')
 const session = ref<ExternalSigningSession | null>(null)
 const errorMessage = ref('')
 const mustCheckStatus = ref(props.heldBySubmission)
+const staleService = ref(false)
+const verifyingEmptyCertificates = ref(false)
 const signingUnconfirmed = ref(props.heldBySubmission)
 const loadThrottled = ref(false)
 let attemptId = ''
@@ -227,12 +228,12 @@ let loaded = false
 
 const needsCode = computed(() => props.identity.method !== 'clickToSign' && props.identity.token === '')
 
-const selectedCredential = computed(() => credentials.value.find(credential => credential.id === selectedCredentialId.value))
-const currentIntegration = computed(() => integrations.value.find(integration => integration.id === (session.value?.integrationId ?? selectedIntegrationId.value)))
+const selectedCredential = computed(() => credentials.value.find((credential) => credential.id === selectedCredentialId.value))
+const currentIntegration = computed(() => integrations.value.find((integration) => integration.id === (session.value?.integrationId ?? selectedIntegrationId.value)))
 const mayContinue = computed(() => session.value !== null && mayContinueExternalSigning(session.value.status))
 const locked = computed(() => signingUnconfirmed.value || (session.value !== null && SUBMITTED_STATES.includes(session.value.status)))
 
-watch(locked, value => emit('submission-lock', value), { immediate: true })
+watch(locked, (value) => emit('submission-lock', value), { immediate: true })
 
 // The certificates belong to the signing service they were listed for.
 watch(selectedIntegrationId, () => {
@@ -306,7 +307,7 @@ function execute<T>(action: SigningAction, work: () => Promise<T>, onSuccess: (r
 	return run(action, () => {
 		errorMessage.value = ''
 		return work()
-	}, onSuccess, error => handleError(action, error))
+	}, onSuccess, (error) => handleError(action, error))
 }
 
 function isInvalidCode(error: unknown): boolean {
@@ -344,6 +345,16 @@ function handleError(action: SigningAction, error: unknown) {
 		return
 	}
 	if (action === 'prepare') {
+		mustCheckStatus.value = true
+	}
+	if (action === 'credentials' && (response?.status === 403 || response?.status === 409)) {
+		// The service or the request changed: the status check also lists the services again,
+		// but another service can still be chosen meanwhile.
+		staleService.value = true
+	}
+	if (action === 'status' && response?.status !== 403 && response?.status !== 404) {
+		// The state could not be read, so another tab may have moved it: do not allow native signing yet.
+		signingUnconfirmed.value = true
 		mustCheckStatus.value = true
 	}
 	if (action === 'prepare' && response?.status === 400
@@ -425,6 +436,7 @@ async function restoreSession() {
 }
 
 async function load() {
+	let nothingOffered = false
 	loaded = true
 	loadThrottled.value = false
 	await execute('load', async () => {
@@ -450,38 +462,102 @@ async function load() {
 		if (signingUnconfirmed.value) {
 			reportUnreadStatus()
 		}
-		emit('offered', signingUnconfirmed.value || restored !== null || overview.integrations.length > 0)
+		nothingOffered = !signingUnconfirmed.value && restored === null && overview.integrations.length === 0
+		if (!nothingOffered) {
+			emit('offered', true)
+		}
 	})
+	if (nothingOffered) {
+		// Another tab may have finished signing between the status read and the listing.
+		const outcome = await followSessionWhenNothingIsOffered()
+		if (unmounted) {
+			return
+		}
+		emit('offered', outcome !== 'none')
+	}
 	loadCredentialsWhenShown()
 }
 
 function loadCredentialsWhenShown() {
-	if (props.active && !needsCode.value && session.value === null && !signingUnconfirmed.value && selectedIntegrationId.value && !credentialsLoaded.value) {
+	if (props.active && !needsCode.value && session.value === null && !signingUnconfirmed.value && selectedIntegrationId.value && !credentialsLoaded.value && !mustCheckStatus.value) {
 		void loadCredentials()
 	}
 }
 
 function chooseIntegration(integrationId: string) {
-	if (busy.value || !integrations.value.some(integration => integration.id === integrationId)) {
+	if (busy.value || mustCheckStatus.value || !integrations.value.some((integration) => integration.id === integrationId)) {
 		return
 	}
 	selectedIntegrationId.value = integrationId
 	void loadCredentials()
 }
 
-function loadCredentials() {
+async function loadCredentials() {
+	if (busy.value) {
+		// Another operation is running: starting this one would be ignored, so keep the state.
+		return
+	}
 	const integrationId = selectedIntegrationId.value
+	staleService.value = false
 	credentials.value = []
 	credentialsLoaded.value = false
 	selectedCredentialId.value = ''
-	return execute('credentials', () => discoverExternalSigning(props.identity, integrationId), (result) => {
+	let empty = false
+	await execute('credentials', () => discoverExternalSigning(props.identity, integrationId), (result) => {
 		if (integrationId !== selectedIntegrationId.value) {
 			return
 		}
 		credentials.value = result.credentials
 		credentialsLoaded.value = true
 		selectedCredentialId.value = result.credentials.length === 1 ? result.credentials[0].id : ''
+		empty = result.credentials.length === 0
+		verifyingEmptyCertificates.value = empty
 	})
+	if (empty && !unmounted) {
+		await followSessionWhenNoCertificate()
+	}
+}
+
+// No certificate is also what the backend answers once another tab finished signing meanwhile.
+async function followSessionWhenNoCertificate() {
+	const found = await readCurrentStatus()
+	verifyingEmptyCertificates.value = false
+	if (unmounted) {
+		return
+	}
+	if (found.session !== null) {
+		signingUnconfirmed.value = false
+		applySession(found.session)
+		emit('offered', true)
+		return
+	}
+	if (found.unavailable) {
+		// Refused, not transient: keep a way to read the state again without locking the signer.
+		staleService.value = true
+	} else if (!found.read) {
+		// The signature may have finished meanwhile: do not leave the native path selectable.
+		signingUnconfirmed.value = true
+		mustCheckStatus.value = true
+	}
+}
+
+// Reads the current session. `unavailable` tells that the server refused (403/404), which is not
+// a transient failure and must not lock the signer.
+async function readCurrentStatus(): Promise<{ session: ExternalSigningSession | null, read: boolean, unavailable: boolean }> {
+	const found: { session: ExternalSigningSession | null, read: boolean, unavailable: boolean } = { session: null, read: false, unavailable: false }
+	await execute('status', async () => {
+		try {
+			return await statusExternalSigning(props.identity)
+		} catch (error) {
+			const statusCode = (error as { response?: { status?: number } } | null)?.response?.status
+			found.unavailable = statusCode === 403 || statusCode === 404
+			throw error
+		}
+	}, (current) => {
+		found.read = true
+		found.session = current
+	})
+	return found
 }
 
 function prepare() {
@@ -507,53 +583,130 @@ function sign() {
 }
 
 function selectOfferedIntegration() {
-	if (!integrations.value.some(integration => integration.id === selectedIntegrationId.value)) {
+	if (!integrations.value.some((integration) => integration.id === selectedIntegrationId.value)) {
 		selectedIntegrationId.value = integrations.value.length === 1 ? integrations.value[0].id : ''
 	}
 }
 
-async function listIntegrationsAgain() {
+async function listIntegrationsAgain(announce = true): Promise<boolean> {
+	let listed = false
 	await execute('credentials', () => discoverExternalSigning(props.identity), (overview) => {
+		listed = true
 		integrations.value = overview.integrations
-		emit('offered', overview.integrations.length > 0)
+		if (announce) {
+			emit('offered', overview.integrations.length > 0)
+		}
 	})
+	return listed
+}
+
+// An empty listing also happens when another tab finished signing meanwhile: read the current
+// session once more so the signature is announced instead of falling back to native signing.
+async function followSessionWhenNothingIsOffered(previousId = ''): Promise<'followed' | 'unread' | 'none'> {
+	if (integrations.value.length > 0) {
+		return 'none'
+	}
+	const found = await readCurrentStatus()
+	if (unmounted) {
+		return 'none'
+	}
+	if (found.session !== null && found.session.id !== previousId) {
+		signingUnconfirmed.value = false
+		applySession(found.session)
+		emit('offered', true)
+		return 'followed'
+	}
+	if (!found.read && !found.unavailable) {
+		// The signature may have finished meanwhile: do not leave the native path selectable.
+		signingUnconfirmed.value = true
+		mustCheckStatus.value = true
+		return 'unread'
+	}
+	return 'none'
 }
 
 async function checkStatus() {
 	const reference = session.value ? { sessionId: session.value.id } : (attemptId ? { attemptId } : undefined)
 	let statusRead = false
+	let unreadCurrent = false
 	await execute('status', async () => {
 		const first = await statusExternalSigning(props.identity, reference)
 		// A session read by reference keeps its last state even after the backend released the
 		// signer, so the current session is the authority when the reference gives nothing or failed.
-		const askCurrent = reference !== undefined && (first === null || first.status === 'failed')
-		const current = askCurrent ? await statusExternalSigning(props.identity) : first
-		return { current, askCurrent, released: first?.status === 'failed' && current === null }
-	}, ({ current, askCurrent, released }) => {
+		// An expired or rejected session may have been replaced by one started in another tab.
+		const historical = first !== null && (first.status === 'expired' || first.status === 'rejected')
+		const askCurrent = reference !== undefined && (first === null || first.status === 'failed' || historical)
+		let current = first
+		let unconfirmed = false
+		let unreadError: unknown = null
+		if (askCurrent) {
+			try {
+				current = await statusExternalSigning(props.identity)
+			} catch (error) {
+				const statusCode = (error as { response?: { status?: number } } | null)?.response?.status
+				const refused = statusCode === 403 || statusCode === 404
+				if (refused && !historical && first?.status !== 'failed') {
+					throw error
+				}
+				// The session read by reference is known, but the current one is not. A transient
+				// failure keeps the signer locked; a refusal (403/404) does not lock but still
+				// applies what is known.
+				current = null
+				unconfirmed = !refused
+				unreadError = error
+			}
+		}
+		return {
+			unreadError,
+			current: current ?? (historical || unreadError !== null ? first : null),
+			askCurrent,
+			unconfirmed,
+			released: first?.status === 'failed' && current === null && unreadError === null,
+		}
+	}, ({ current, askCurrent, unconfirmed, unreadError, released }) => {
 		statusRead = true
-		signingUnconfirmed.value = false
-		mustCheckStatus.value = false
+		signingUnconfirmed.value = unconfirmed
+		mustCheckStatus.value = unconfirmed
+		staleService.value = false
+		if (unreadError !== null) {
+			handleError('status', unreadError)
+		}
 		if (released) {
 			attemptId = ''
 		}
-		if (askCurrent || current !== null || session.value === null) {
+		unreadCurrent = unconfirmed
+		// An unreadable current session leaves the session held as it is.
+		if (!(unconfirmed && current === null) && (askCurrent || current !== null || session.value === null)) {
 			applySession(current)
 		}
 		if (session.value === null) {
 			selectOfferedIntegration()
 		}
 	})
-	if (!statusRead || unmounted) {
+	if (!statusRead || unreadCurrent || unmounted) {
 		return
 	}
 	if (session.value === null && !needsCode.value) {
-		// The services offered before may have been withdrawn or replaced meanwhile.
-		await listIntegrationsAgain()
+		// The services offered before may have been withdrawn or replaced meanwhile, and the
+		// certificates of a service may have changed under the same identifier.
+		credentials.value = []
+		credentialsLoaded.value = false
+		selectedCredentialId.value = ''
+		const listed = await listIntegrationsAgain(false)
 		if (unmounted) {
 			return
 		}
+		if (!listed) {
+			// Without a fresh listing the services and certificates held may be stale.
+			mustCheckStatus.value = true
+			return
+		}
 		selectOfferedIntegration()
-		mustCheckStatus.value = integrations.value.length === 0 && errorMessage.value !== ''
+		const outcome = await followSessionWhenNothingIsOffered()
+		if (unmounted || outcome !== 'none') {
+			return
+		}
+		emit('offered', integrations.value.length > 0)
 	}
 	loadCredentialsWhenShown()
 }
@@ -562,18 +715,47 @@ async function startAnotherAttempt() {
 	if (!session.value || !['expired', 'rejected'].includes(session.value.status)) {
 		return
 	}
+	const previousId = session.value.id
+	let checked = false
+	let replaced = false
+	await execute('status', () => statusExternalSigning(props.identity), (current) => {
+		checked = true
+		if (current !== null && current.id !== previousId) {
+			// Another tab already started the next attempt; follow it instead of starting a third one.
+			replaced = true
+			signingUnconfirmed.value = false
+			applySession(current)
+		}
+	})
+	if (!checked || replaced || unmounted) {
+		return
+	}
 	attemptId = ''
 	session.value = null
+	signingUnconfirmed.value = false
 	mustCheckStatus.value = false
-	if (integrations.value.length === 0) {
-		await listIntegrationsAgain()
+	// The services offered before may have been withdrawn or replaced while the session ran.
+	credentials.value = []
+	credentialsLoaded.value = false
+	selectedCredentialId.value = ''
+	const listed = await listIntegrationsAgain(false)
+	if (unmounted) {
+		return
+	}
+	if (!listed) {
+		// Keep a way to read the state again; the parent keeps the panel while the listing is unknown.
+		mustCheckStatus.value = true
+		return
 	}
 	selectOfferedIntegration()
+	const outcome = await followSessionWhenNothingIsOffered(previousId)
+	if (unmounted || outcome !== 'none') {
+		return
+	}
+	emit('offered', integrations.value.length > 0)
 	if (selectedIntegrationId.value) {
 		return loadCredentials()
 	}
-	// Nothing to retry with (listing failed or empty): keep a way to read the state again.
-	mustCheckStatus.value = integrations.value.length === 0
 }
 
 watch(() => props.active, loadCredentialsWhenShown)

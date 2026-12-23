@@ -48,7 +48,11 @@ final class PublicationArtifactCleanup {
 		$fileId = $this->requestFileId($state['signRequestId']) ?? $this->updatedFileId($state['artifact']);
 		return $this->atomic(function () use ($sessionId, $fileId): string {
 			if ($fileId !== null) {
-				$this->files->getByIdForUpdate($fileId);
+				try {
+					$this->files->getByIdForUpdate($fileId);
+				} catch (DoesNotExistException) {
+					// The file row is gone while its signing request remains: there is nothing to lock.
+				}
 			}
 			$state = $this->sessions->inspectForOperator($sessionId);
 			$artifact = $state['artifact'];

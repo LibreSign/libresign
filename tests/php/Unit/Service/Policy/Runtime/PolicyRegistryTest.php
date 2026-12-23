@@ -158,12 +158,10 @@ final class PolicyRegistryTest extends TestCase {
 
 	public function testRegistryResolvesWorkerPoliciesAndKeepsHelperRelationship(): void {
 		$container = $this->createMock(ContainerInterface::class);
-		$container->method('get')->willReturnCallback(static function (string $class): object {
-			return match ($class) {
-				SigningModePolicy::class => new SigningModePolicy(),
-				WorkerConfigPolicy::class => new WorkerConfigPolicy(),
-				default => throw new \RuntimeException('Unexpected provider class: ' . $class),
-			};
+		$container->method('get')->willReturnCallback(static fn (string $class): object => match ($class) {
+			SigningModePolicy::class => new SigningModePolicy(),
+			WorkerConfigPolicy::class => new WorkerConfigPolicy(),
+			default => throw new \RuntimeException('Unexpected provider class: ' . $class),
 		});
 		$registry = new PolicyRegistry($container, [SigningModePolicy::class, WorkerConfigPolicy::class]);
 

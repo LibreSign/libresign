@@ -1,12 +1,13 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
+import type * as externalSigningModule from '../../../../services/externalSigning.ts'
 
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ExternalSigning from '../../../../views/SignPDF/_partials/ExternalSigning.vue'
 import {
 	continueExternalSigning,
@@ -14,7 +15,6 @@ import {
 	startExternalSigning,
 	statusExternalSigning,
 } from '../../../../services/externalSigning.ts'
-import type * as externalSigningModule from '../../../../services/externalSigning.ts'
 
 vi.mock('../../../../services/externalSigning.ts', async (importOriginal) => ({
 	...await importOriginal<typeof externalSigningModule>(),
@@ -66,7 +66,7 @@ function offering(integrations: typeof laboratory[], credentials: typeof credent
 }
 
 function buttonNamed(wrapper: VueWrapper, label: string) {
-	return wrapper.findAll('button').find(button => button.text().trim() === label)
+	return wrapper.findAll('button').find((button) => button.text().trim() === label)
 }
 
 describe('ExternalSigning.vue', () => {
@@ -519,6 +519,18 @@ describe('ExternalSigning.vue', () => {
 		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
 	})
 
+	it('does not keep a status action when nothing is offered for another attempt', async () => {
+		status.mockResolvedValue(session('expired'))
+		offering([])
+		await render()
+
+		await buttonNamed(wrapper!, 'Start another attempt')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('offered')?.at(-1)).toEqual([false])
+		expect(buttonNamed(wrapper!, 'Check status')).toBeUndefined()
+	})
+
 	it('reads the current session when an unresolved session was failed and released meanwhile', async () => {
 		offering([laboratory])
 		status.mockResolvedValue(session('uncertain'))
@@ -615,6 +627,490 @@ describe('ExternalSigning.vue', () => {
 
 		expect(discover).toHaveBeenCalledWith(identity)
 		expect(discover).toHaveBeenLastCalledWith(identity, qualified.id)
+	})
+
+	it('lists the services again before another attempt so a replaced one is not used', async () => {
+		offering([laboratory])
+		status.mockResolvedValue(session('expired'))
+		await render()
+		offering([qualified])
+		discover.mockClear()
+
+		await buttonNamed(wrapper!, 'Start another attempt')!.trigger('click')
+		await flushPromises()
+
+		expect(discover).toHaveBeenNthCalledWith(1, identity)
+		expect(discover).toHaveBeenLastCalledWith(identity, qualified.id)
+		expect(discover).not.toHaveBeenCalledWith(identity, laboratory.id)
+	})
+
+	it('reloads the certificates of the same service on a status check without session', async () => {
+		offering([laboratory])
+		start.mockRejectedValueOnce(httpError(400))
+		await render()
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		offering([laboratory], [otherCredential])
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.text()).toContain('CN=Second Signer')
+		expect(wrapper!.text()).not.toContain(credential.subject)
+	})
+
+	it('does not offer the held service again when it could not be listed on a status check', async () => {
+		offering([laboratory])
+		start.mockRejectedValueOnce(httpError(403))
+		await render()
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		discover.mockRejectedValue(new Error('timeout'))
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+		expect((buttonNamed(wrapper!, 'Continue to sign')?.element as HTMLButtonElement | undefined)?.disabled ?? true).toBe(true)
+		expect(wrapper!.text()).toContain('Could not load your certificates')
+	})
+
+	it.each(['expired', 'rejected'])('follows the session another tab started after a %s one on a status check', async (state) => {
+		offering([laboratory])
+		status.mockResolvedValue(session(state))
+		await render()
+		status.mockImplementation(async (_identity, reference) => reference ? session(state) : session('signing_pending', 'session-2'))
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.text()).toContain('Your signature is being processed')
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+	})
+
+	it('announces the signature that another tab completed after an expired session', async () => {
+		offering([laboratory])
+		status.mockResolvedValue(session('expired'))
+		await render()
+		status.mockImplementation(async (_identity, reference) => reference ? session('expired') : session('completed', 'session-2'))
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('signed')).toEqual([[{ signRequestUuid: identity.uuid }]])
+	})
+
+	it('stays locked when the session read by reference expired and the current one cannot be read', async () => {
+		offering([laboratory])
+		status.mockResolvedValueOnce(session('ready_to_sign'))
+		await render()
+		status.mockImplementation(async (_identity, reference) => {
+			if (reference) {
+				return session('expired')
+			}
+			throw new Error('timeout')
+		})
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(buttonNamed(wrapper!, 'Sign this document')).toBeUndefined()
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+		expect(wrapper!.text()).toContain('Could not check the signature status. Try again.')
+	})
+
+	it('follows a signature another tab completed while the services were being listed for another attempt', async () => {
+		offering([laboratory])
+		status.mockResolvedValueOnce(session('expired'))
+		await render()
+		offering([])
+		status.mockResolvedValueOnce(null).mockResolvedValueOnce(session('completed', 'session-2'))
+
+		await buttonNamed(wrapper!, 'Start another attempt')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('signed')).toEqual([[{ signRequestUuid: identity.uuid }]])
+		expect(wrapper!.emitted('offered')?.some((args) => args[0] === false)).toBe(false)
+	})
+
+	it.each([
+		['a service is offered', () => offering([laboratory])],
+		['nothing is offered', () => offering([])],
+	])('releases the lock of an unread status once another attempt starts and %s', async (_name, offer) => {
+		offering([laboratory])
+		status.mockResolvedValueOnce(session('ready_to_sign'))
+		await render()
+		status.mockImplementation(async (_identity, reference) => {
+			if (reference) {
+				return session('expired')
+			}
+			throw new Error('timeout')
+		})
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		status.mockResolvedValue(null)
+		offer()
+
+		await buttonNamed(wrapper!, 'Start another attempt')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
+	})
+
+	it('stays locked when the session read by reference failed and the current one cannot be read', async () => {
+		offering([laboratory])
+		status.mockResolvedValueOnce(session('ready_to_sign'))
+		await render()
+		status.mockImplementation(async (_identity, reference) => {
+			if (reference) {
+				return session('failed')
+			}
+			throw new Error('timeout')
+		})
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(buttonNamed(wrapper!, 'Sign this document')).toBeUndefined()
+	})
+
+	it('follows a signature another tab completed while the services were listed after a status check', async () => {
+		offering([laboratory])
+		start.mockRejectedValueOnce(httpError(403))
+		await render()
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		offering([])
+		status.mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce(session('completed', 'session-2'))
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('signed')).toEqual([[{ signRequestUuid: identity.uuid }]])
+		expect(wrapper!.emitted('offered')?.some((args) => args[0] === false)).toBe(false)
+	})
+
+	it('drops the certificates of the ended attempt when nothing is offered and the status cannot be read', async () => {
+		offering([laboratory])
+		start.mockResolvedValue(session('ready_to_sign'))
+		await render()
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		status.mockResolvedValue(session('expired'))
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+		offering([])
+		status.mockReset()
+		status.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('timeout'))
+
+		await buttonNamed(wrapper!, 'Start another attempt')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.text()).not.toContain(credential.subject)
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+	})
+
+	it('follows a signature another tab completed between the first status read and the listing', async () => {
+		offering([])
+		status.mockResolvedValueOnce(null).mockResolvedValueOnce(session('completed', 'session-2'))
+
+		await render()
+
+		expect(wrapper!.emitted('signed')).toEqual([[{ signRequestUuid: identity.uuid }]])
+		expect(wrapper!.emitted('offered')?.some((args) => args[0] === false)).toBe(false)
+	})
+
+	it('locks the signer when nothing is offered and the status cannot be read again', async () => {
+		offering([])
+		status.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('timeout'))
+
+		await render()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(wrapper!.emitted('offered')?.at(-1)).toEqual([true])
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+	})
+
+	it('stays locked when the attempt lookup finds nothing and the current session cannot be read', async () => {
+		offering([laboratory])
+		start.mockRejectedValueOnce(httpError(409))
+		await render()
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		status.mockImplementation(async (_identity, reference) => {
+			if (reference) {
+				return null
+			}
+			throw new Error('timeout')
+		})
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+		expect(wrapper!.text()).toContain('Could not check the signature status. Try again.')
+	})
+
+	it('follows a signature another tab completed before the certificates were requested', async () => {
+		offering([laboratory], [])
+		status.mockResolvedValueOnce(null).mockResolvedValueOnce(session('completed', 'session-2'))
+
+		await render()
+
+		expect(wrapper!.emitted('signed')).toEqual([[{ signRequestUuid: identity.uuid }]])
+		expect(wrapper!.text()).not.toContain('no certificate you can use')
+	})
+
+	it('keeps a status action when the signer has no certificate and the status cannot be read', async () => {
+		offering([laboratory], [])
+		status.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('timeout'))
+
+		await render()
+
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(wrapper!.text()).not.toContain('no certificate you can use')
+		expect(wrapper!.text()).toContain('Could not check the signature status. Try again.')
+	})
+
+	it('does not claim a missing certificate while the status is checked again', async () => {
+		offering([laboratory], [])
+		status.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('timeout'))
+		await render()
+		status.mockResolvedValue(null)
+		discover.mockImplementation((_identity, integrationId) => integrationId
+			? Promise.resolve({ integrations: [], credentials: [] })
+			: new Promise(() => {}))
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.text()).not.toContain('no certificate you can use')
+	})
+
+	it('locks the signer when the first status read of a held session fails', async () => {
+		offering([laboratory])
+		status.mockResolvedValueOnce(session('ready_to_sign'))
+		await render()
+		status.mockRejectedValue(new Error('timeout'))
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect((buttonNamed(wrapper!, 'Sign this document')?.element as HTMLButtonElement | undefined)?.disabled).toBe(true)
+		expect(wrapper!.text()).toContain('Could not check the signature status. Try again.')
+	})
+
+	it('does not lock the signer when the status is not available at all', async () => {
+		offering([laboratory])
+		status.mockResolvedValueOnce(session('ready_to_sign'))
+		await render()
+		status.mockRejectedValue(httpError(404))
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
+		expect(wrapper!.text()).toContain('not available right now')
+	})
+
+	it.each([403, 409])('offers a status check when the certificates request answers %s', async (statusCode) => {
+		discover.mockImplementation(async (_identity, integrationId) => {
+			if (integrationId) {
+				throw httpError(statusCode)
+			}
+			return { integrations: [laboratory], credentials: [] }
+		})
+
+		await render()
+
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+	})
+
+	it('lets the signer choose another service after one keeps answering 409 for its certificates', async () => {
+		const broken = { ...laboratory, id: 'broken', name: 'Broken provider' }
+		discover.mockImplementation(async (_identity, integrationId) => {
+			if (integrationId === 'broken') {
+				throw httpError(409)
+			}
+			return integrationId
+				? { integrations: [], credentials: [credential] }
+				: { integrations: [broken, qualified], credentials: [] }
+		})
+		await render()
+		await wrapper!.find('input[value="broken"]').setValue(true)
+		await flushPromises()
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		const radio = wrapper!.find('input[value="qualified"]')
+		expect((radio.element as HTMLInputElement).disabled).toBe(false)
+		await radio.setValue(true)
+		await flushPromises()
+
+		expect(wrapper!.text()).toContain(credential.subject)
+	})
+
+	it('does not lock the signer when the late status read is refused', async () => {
+		offering([])
+		status.mockResolvedValueOnce(null).mockRejectedValueOnce(httpError(404))
+
+		await render()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
+		expect(wrapper!.emitted('offered')?.at(-1)).toEqual([false])
+	})
+
+	it('does not lock the signer nor claim a missing certificate when the status is refused', async () => {
+		offering([laboratory], [])
+		status.mockResolvedValueOnce(null).mockRejectedValueOnce(httpError(404))
+
+		await render()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
+		expect(wrapper!.text()).not.toContain('no certificate you can use')
+		expect(wrapper!.text()).toContain('not available right now')
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+	})
+
+	it('keeps the status action when the path is toggled while a status check runs', async () => {
+		discover.mockImplementation(async (_identity, integrationId) => {
+			if (integrationId) {
+				throw httpError(409)
+			}
+			return { integrations: [laboratory], credentials: [] }
+		})
+		await render()
+		let refuse: (error: unknown) => void = () => {}
+		status.mockImplementation(() => new Promise((_resolve, reject) => {
+			refuse = reject
+		}))
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await wrapper!.setProps({ active: false })
+		await wrapper!.setProps({ active: true })
+		refuse(httpError(404))
+		await flushPromises()
+
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+	})
+
+	it('applies the expiry already read when the current session read is refused', async () => {
+		offering([laboratory])
+		status.mockResolvedValueOnce(session('ready_to_sign'))
+		await render()
+		status.mockImplementation(async (_identity, reference) => {
+			if (reference) {
+				return session('expired')
+			}
+			throw httpError(404)
+		})
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.text()).toContain('Your signing session expired')
+		expect(buttonNamed(wrapper!, 'Sign this document')).toBeUndefined()
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
+	})
+
+	it('drops the certificates of the ended attempt when the services cannot be listed for another attempt', async () => {
+		offering([laboratory])
+		start.mockResolvedValue(session('ready_to_sign'))
+		await render()
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		status.mockResolvedValue(session('expired'))
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+		status.mockReset()
+		status.mockResolvedValue(null)
+		discover.mockRejectedValue(new Error('timeout'))
+
+		await buttonNamed(wrapper!, 'Start another attempt')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.text()).not.toContain(credential.subject)
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+	})
+
+	it('keeps the rate limit message when the current session cannot be read', async () => {
+		offering([laboratory])
+		start.mockRejectedValueOnce(httpError(409))
+		await render()
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		status.mockImplementation(async (_identity, reference) => {
+			if (reference) {
+				return null
+			}
+			throw httpError(429)
+		})
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.text()).toContain('Too many attempts. Try again later.')
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+	})
+
+	it('keeps the expired session when no other one replaced it', async () => {
+		offering([laboratory])
+		status.mockResolvedValueOnce(session('expired'))
+		await render()
+		status.mockImplementation(async (_identity, reference) => reference ? session('expired') : null)
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.text()).toContain('Your signing session expired')
+		expect(buttonNamed(wrapper!, 'Start another attempt')).toBeDefined()
+	})
+
+	it('follows the session another tab completed instead of listing services for another attempt', async () => {
+		offering([laboratory])
+		status.mockResolvedValue(session('expired'))
+		await render()
+		status.mockResolvedValue(session('completed', 'session-2'))
+		discover.mockClear()
+
+		await buttonNamed(wrapper!, 'Start another attempt')!.trigger('click')
+		await flushPromises()
+
+		expect(discover).not.toHaveBeenCalled()
+		expect(wrapper!.emitted('signed')).toEqual([[{ signRequestUuid: identity.uuid }]])
+		expect(wrapper!.emitted('offered')?.at(-1)).not.toEqual([false])
+	})
+
+	it('does not offer to load certificates while the signature status is unknown', async () => {
+		offering([laboratory])
+		status.mockRejectedValueOnce(new Error('timeout'))
+		await render()
+
+		expect(wrapper!.text()).toContain('Could not check the signature status. Try again.')
+		expect(buttonNamed(wrapper!, 'Try loading certificates again')).toBeUndefined()
+	})
+
+	it('does not change the signing service while the status must be checked', async () => {
+		offering([laboratory, qualified])
+		start.mockRejectedValueOnce(httpError(409))
+		await render()
+		await wrapper!.find('input[value="laboratory"]').setValue(true)
+		await flushPromises()
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		discover.mockClear()
+
+		const radio = wrapper!.find('input[value="qualified"]')
+		expect((radio.element as HTMLInputElement).disabled).toBe(true)
+		await radio.setValue(true)
+		await flushPromises()
+
+		expect(discover).not.toHaveBeenCalled()
+		expect(wrapper!.text()).toContain('Check its status')
 	})
 
 	it('asks the signer to check the status when the request changed', async () => {

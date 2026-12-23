@@ -171,6 +171,44 @@ final class AuthorizationTest extends AppDataTestCase {
 		$this->authorization->authorize($signRequest->getUuid(), 'clickToSign', 'external-signing-alice');
 	}
 
+	public function testAccountSignerInvitedByTheirUniqueEmailIsAuthorized(): void {
+		$signer = $this->accountWithEmail('external-signing-unique-email', 'unique-signer@example.org');
+		$signRequest = $this->accountSignRequest('unique-signer@example.org');
+		Server::get(IUserSession::class)->setUser($signer);
+
+		$authorized = $this->authorization->authorize($signRequest->getUuid(), 'clickToSign', 'unique-signer@example.org');
+
+		self::assertSame($signRequest->getId(), $authorized->signRequest->getId());
+	}
+
+	public function testAnotherAccountIsDeniedWhenTheSignerWasInvitedByEmail(): void {
+		$this->accountWithEmail('external-signing-invited', 'invited-signer@example.org');
+		$signRequest = $this->accountSignRequest('invited-signer@example.org');
+		Server::get(IUserSession::class)->setUser($this->accountWithEmail('external-signing-other', 'other-signer@example.org'));
+
+		$this->expectException(ExternalSigningAccessDeniedException::class);
+		$this->authorization->authorize($signRequest->getUuid(), 'clickToSign', 'invited-signer@example.org');
+	}
+
+	public function testAccountInvitedByAnEmailThatBecameSharedIsDenied(): void {
+		$signer = $this->accountWithEmail('external-signing-first-owner', 'shared-signer@example.org');
+		$signRequest = $this->accountSignRequest('shared-signer@example.org');
+		$this->accountWithEmail('external-signing-second-owner', 'shared-signer@example.org');
+		Server::get(IUserSession::class)->setUser($signer);
+
+		$this->expectException(ExternalSigningAccessDeniedException::class);
+		$this->authorization->authorize($signRequest->getUuid(), 'clickToSign', 'shared-signer@example.org');
+	}
+
+	public function testAccountWhoseEmailIsTheUidOfTheSignerIsDenied(): void {
+		$this->account('uid-signer@example.org');
+		$signRequest = $this->accountSignRequest('uid-signer@example.org');
+		Server::get(IUserSession::class)->setUser($this->accountWithEmail('external-signing-same-email', 'uid-signer@example.org'));
+
+		$this->expectException(ExternalSigningAccessDeniedException::class);
+		$this->authorization->authorize($signRequest->getUuid(), 'clickToSign', 'uid-signer@example.org');
+	}
+
 	public function testGuestCannotUseTheAccountIdentityOfTheSigner(): void {
 		$this->account('external-signing-alice');
 		$signRequest = $this->accountSignRequest('external-signing-alice');

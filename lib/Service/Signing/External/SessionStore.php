@@ -336,6 +336,7 @@ final class SessionStore {
 			$this->assertRevisionAndBump($row, $expectedRevision, $actorId, SessionState::FAILED);
 			$this->releaseUnusedPreparation($id);
 			$this->audit($id, $actorId, SessionState::FAILED->value);
+			$this->audit($id, $actorId, 'released_after_source_change');
 		}, $this->db);
 		return $this->get($id, $actorId);
 	}
@@ -427,12 +428,13 @@ final class SessionStore {
 		}, $this->db);
 	}
 
-	/** @return list<array{id:string,actorId:string}> */
-	public function expiredPreparations(int $limit): array {
+	/** @return list<array{position:int,id:string,actorId:string}> */
+	public function expiredPreparations(int $limit, int $after = 0): array {
 		$qb = $this->db->getQueryBuilder();
-		$rows = $qb->select('s.public_id', 's.actor_id')->from(self::TABLE, 's')
+		$rows = $qb->select('s.id', 's.public_id', 's.actor_id')->from(self::TABLE, 's')
 			->leftJoin('s', self::ATTEMPT_TABLE, 'a', $qb->expr()->eq('a.session_id', 's.public_id'))
-			->where($qb->expr()->isNotNull('s.active_request_id'))
+			->where($qb->expr()->gt('s.id', $qb->createNamedParameter($after, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->isNotNull('s.active_request_id'))
 			->andWhere($qb->expr()->isNull('a.id'))
 			->andWhere($qb->expr()->orX(
 				$qb->expr()->in('s.status', $qb->createNamedParameter(['expired', 'rejected', 'failed'], IQueryBuilder::PARAM_STR_ARRAY)),
@@ -446,6 +448,7 @@ final class SessionStore {
 			->orderBy('s.id', 'ASC')->setMaxResults($limit)
 			->executeQuery()->fetchAllAssociative();
 		return array_map(static fn (array $row): array => [
+			'position' => (int)$row['id'],
 			'id' => (string)$row['public_id'],
 			'actorId' => (string)$row['actor_id'],
 		], $rows);
@@ -993,6 +996,7 @@ final class SessionStore {
 			throw new \DomainException('Expired or terminal signing session cannot change');
 		}
 		$this->atomic(function () use ($row, $expectedRevision, $actorId, $id, $json): void {
+			$this->lockSessionRow($id, $actorId);
 			$this->assertRevisionAndBump($row, $expectedRevision, $actorId, requireUnexpired: true);
 			$qb = $this->db->getQueryBuilder();
 			$updated = $qb->update(self::PRIVATE_TABLE)
@@ -1010,7 +1014,7 @@ final class SessionStore {
 	/** @return array<string, string> */
 	public function readContinuation(string $id, string $actorId): array {
 		$this->assertFeatureEnabled();
-		$row = $this->load($id, $actorId);
+		$row = $this->loadWithContinuation($id, $actorId);
 		if (in_array($row['status'], ['completed', 'rejected', 'expired', 'failed'], true)) {
 			throw new \DomainException('Terminal session continuation is unavailable');
 		}
@@ -1018,13 +1022,10 @@ final class SessionStore {
 			&& $this->expiryTimestamp($row) <= time()) {
 			throw new \DomainException('Expired session continuation is unavailable');
 		}
-		$qb = $this->db->getQueryBuilder();
-		$cipher = $qb->select('secrets_enc')->from(self::PRIVATE_TABLE)
-			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
-			->executeQuery()->fetchOne();
-		if ($cipher === false) {
+		if ($row['private_session_id'] === null) {
 			throw new \UnexpectedValueException('Private session record missing');
 		}
+		$cipher = $row['secrets_enc'];
 		if ($cipher === null || $cipher === '') {
 			return [];
 		}
@@ -1146,18 +1147,34 @@ final class SessionStore {
 		return $row;
 	}
 
+	/** @return array<string, mixed> */
+	private function loadWithContinuation(string $id, string $actorId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select(...array_map(static fn (string $column): string => 'signing_session.' . $column, self::METADATA_COLUMNS))
+			->addSelect('private_data.secrets_enc')
+			->selectAlias('private_data.session_id', 'private_session_id')
+			->from(self::TABLE, 'signing_session')
+			->leftJoin('signing_session', self::PRIVATE_TABLE, 'private_data', $qb->expr()->eq('private_data.session_id', 'signing_session.public_id'));
+		return $this->fetchSession($qb, $id, $actorId, 'signing_session.');
+	}
+
 	/**
 	 * @param list<string> $columns
 	 * @return array<string, mixed>
 	 */
 	private function loadColumns(string $id, string $actorId, array $columns): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select(...$columns)->from(self::TABLE);
+		return $this->fetchSession($qb, $id, $actorId);
+	}
+
+	/** @return array<string, mixed> */
+	private function fetchSession(IQueryBuilder $qb, string $id, string $actorId, string $columnPrefix = ''): array {
 		if (preg_match('/^[a-f0-9]{32}$/D', $id) !== 1 || $actorId === '') {
 			throw new \OutOfBoundsException('Signing session not found');
 		}
-		$qb = $this->db->getQueryBuilder();
-		$row = $qb->select(...$columns)->from(self::TABLE)
-			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
-			->andWhere($qb->expr()->eq('actor_id', $qb->createNamedParameter($actorId)))
+		$row = $qb->where($qb->expr()->eq($columnPrefix . 'public_id', $qb->createNamedParameter($id)))
+			->andWhere($qb->expr()->eq($columnPrefix . 'actor_id', $qb->createNamedParameter($actorId)))
 			->executeQuery()->fetchAssociative();
 		if ($row === false) {
 			throw new \OutOfBoundsException('Signing session not found');

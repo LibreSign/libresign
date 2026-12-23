@@ -50,7 +50,7 @@ final class Workflow {
 		string $integrationId = '',
 	): array {
 		$actor = $this->authorization->authorizeToInspect($signRequestUuid, $signatureMethod, $identifyValue, $signingToken, allowCompleted: true);
-		if ($actor->signRequest->hasCompletedSigning()) {
+		if ($actor->signRequest->hasCompletedSigning() || $actor->file->hasParent() || $actor->file->isEnvelope()) {
 			return ['integrations' => [], 'credentials' => []];
 		}
 		if ($integrationId === '') {
@@ -88,7 +88,7 @@ final class Workflow {
 		$certificate = $this->selection->requireCredentialForSigning($signRequestUuid, $signatureMethod, $identifyValue,
 			$signingToken, $integrationId, $this->providerForIntegration(), $credentialId, $chosen[0]['certificateSha256']);
 		$context = ContextFactory::create($source->pdf, (string)$actor->signRequest->getDisplayName(),
-			$certificate->certificate->certificatePem);
+			$certificate->certificate->certificatePem, $certificate->certificate->chainPem);
 		return $this->operation->prepare($certificate, $integration, $context, $actor->actorId,
 			$actor->signRequest->getId(), $attemptId, $source->revision, new \DateTimeImmutable(self::SESSION_LIFETIME));
 	}
@@ -154,7 +154,11 @@ final class Workflow {
 				return ['session' => $this->sessions->getForSignRequest($sessionId, $signRequestId, $actor->actorId), 'publication' => null];
 			}
 		}
-		$published = $this->publication->publish($publisher->file, $publisher->signRequest, $publisher->actorId, $sessionId, $certificatePem);
+		try {
+			$published = $this->publication->publish($publisher->file, $publisher->signRequest, $publisher->actorId, $sessionId, $certificatePem);
+		} catch (ExternalSigningPublicationClosedException) {
+			return ['session' => $this->sessions->getForSignRequest($sessionId, $signRequestId, $actor->actorId), 'publication' => null];
+		}
 		$completed = $published['session'];
 		unset($published['session']);
 		return ['session' => $completed, 'publication' => $published];

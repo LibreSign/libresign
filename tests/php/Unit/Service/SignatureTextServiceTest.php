@@ -45,9 +45,7 @@ final class SignatureTextServiceTest extends \OCA\Libresign\Tests\Unit\TestCase 
 	#[\Override]
 	public function setUp(): void {
 		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnCallback(static function (string $text, array $parameters = []): string {
-			return $parameters === [] ? $text : vsprintf($text, $parameters);
-		});
+		$this->l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
 		$this->dateTimeZone = $this->createMock(IDateTimeZone::class);
 		$this->dateTimeZone->method('getTimeZone')->willReturn(new \DateTimeZone('UTC'));
 		$this->request = $this->createMock(IRequest::class);

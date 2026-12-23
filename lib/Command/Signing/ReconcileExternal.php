@@ -41,7 +41,8 @@ final class ReconcileExternal extends Command {
 			->setHelp(
 				"Read-only unless --abandon=REVISION or --release-signer=REVISION is supplied. First try normal signer recovery.\n"
 				. "Abandonment is irreversible: it does not establish whether the remote provider signed.\n"
-				. "The submission ledger is retained, and the signer keeps the request slot until --release-signer=REVISION is supplied.\n"
+				. "The submission ledger is retained while its sign request exists, and the signer keeps the request slot until --release-signer=REVISION is supplied.\n"
+				. "Once the sign request is deleted and the session has expired, the retention job removes the session with its ledger.\n"
 				. "Releasing lets that signer submit again, so the provider may produce a second signature for the request.\n"
 				. 'An unpublished signed PDF left by the session is removed when it is unchanged and no document uses it,'
 				. ' and an unpublished update of a signed PDF is undone when the file still holds exactly that update;'

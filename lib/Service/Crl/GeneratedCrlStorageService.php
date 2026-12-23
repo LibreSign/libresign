@@ -12,9 +12,6 @@ namespace OCA\Libresign\Service\Crl;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Enum\CertificateEngineType;
 use OCP\Files\AppData\IAppDataFactory;
-use OCP\Files\File;
-use OCP\Files\Folder;
-use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
 use OCP\Files\SimpleFS\ISimpleFolder;
 
@@ -25,7 +22,6 @@ class GeneratedCrlStorageService {
 
 	public function __construct(
 		private IAppDataFactory $appDataFactory,
-		private IRootFolder $rootFolder,
 	) {
 	}
 
@@ -175,10 +171,6 @@ class GeneratedCrlStorageService {
 		return self::STORAGE_ROOT . '/' . $this->getScopeKey($instanceId, $generation, $engineType);
 	}
 
-	private function getScopeAbsolutePath(string $relativePath): string {
-		return '/' . $this->rootFolder->getAppDataDirectoryName() . '/' . Application::APP_ID . '/' . ltrim($relativePath, '/');
-	}
-
 	private function ensureFolderExists(string $relativePath): ?ISimpleFolder {
 		$folder = $this->getAppDataRootFolder();
 		if ($folder === null) {
@@ -229,51 +221,6 @@ class GeneratedCrlStorageService {
 		}
 	}
 
-	private function getScopeFolderNode(string $relativePath): Folder {
-		$scopeFolder = $this->rootFolder->get($this->getScopeAbsolutePath($relativePath));
-		if (!$scopeFolder instanceof Folder) {
-			throw new \RuntimeException('Generated CRL storage scope is not a folder');
-		}
-
-		return $scopeFolder;
-	}
-
-	private function getFileNode(Folder $folder, string $fileName): ?File {
-		if (!$folder->nodeExists($fileName)) {
-			return null;
-		}
-
-		$file = $folder->get($fileName);
-		if (!$file instanceof File) {
-			return null;
-		}
-
-		return $file;
-	}
-
-	private function writeScopeFile(string $relativePath, ISimpleFolder $simpleFolder, string $fileName, string $content): void {
-		try {
-			$this->writeFileAtomically($this->getScopeFolderNode($relativePath), $fileName, $content);
-		} catch (NotFoundException $exception) {
-			// Some unit-test/bootstrap environments cannot resolve AppData root nodes,
-			// so fall back to the SimpleFS handle we already created for this scope.
-			$this->writeFileWithSimpleFolder($simpleFolder, $fileName, $content);
-		} catch (\TypeError $exception) {
-			if (!$this->isKnownAppDataBootstrapFailure($exception)) {
-				throw $exception;
-			}
-
-			// Some unit-test/bootstrap environments cannot resolve AppData root nodes,
-			// so fall back to the SimpleFS handle we already created for this scope.
-			$this->writeFileWithSimpleFolder($simpleFolder, $fileName, $content);
-		} catch (\Exception) {
-			// The atomic write path can fail in environments where AppData is exposed
-			// through a wrapped storage (e.g. Files_Trashbin) whose file-cache does
-			// not track the temporary file created here. Fall back to a simple write.
-			$this->writeFileWithSimpleFolder($simpleFolder, $fileName, $content);
-		}
-	}
-
 	private function writeFileWithSimpleFolder(ISimpleFolder $folder, string $fileName, string $content): void {
 		if ($folder->fileExists($fileName)) {
 			$folder->getFile($fileName)->putContent($content);
@@ -281,59 +228,6 @@ class GeneratedCrlStorageService {
 		}
 
 		$folder->newFile($fileName, $content);
-	}
-
-	private function writeFileAtomically(Folder $folder, string $fileName, string $content): void {
-		$tmpName = sprintf('.%s.tmp.%s', $fileName, bin2hex(random_bytes(8)));
-		$tmpFile = $folder->newFile($tmpName, $content);
-
-		try {
-			if ($this->replaceFileAtomicallyOnLocalStorage($folder, $tmpFile, $fileName)) {
-				return;
-			}
-
-			if ($folder->nodeExists($fileName)) {
-				$folder->get($fileName)->delete();
-			}
-
-			$tmpFile->move($folder->getFullPath($fileName));
-		} finally {
-			if ($folder->nodeExists($tmpName)) {
-				$folder->get($tmpName)->delete();
-			}
-		}
-	}
-
-	private function replaceFileAtomicallyOnLocalStorage(Folder $folder, File $tmpFile, string $fileName): bool {
-		$storage = $folder->getStorage();
-		if (!$storage->isLocal() || !($storage instanceof \OC\Files\Storage\Local)) {
-			return false;
-		}
-
-		$tmpInternalPath = $tmpFile->getInternalPath();
-		$targetInternalPath = $this->getChildInternalPath($folder, $fileName);
-
-		$tmpLocalPath = $storage->getLocalFile($tmpInternalPath);
-		$targetLocalPath = $storage->getLocalFile($targetInternalPath);
-		if (!is_string($tmpLocalPath) || $tmpLocalPath === '' || !is_string($targetLocalPath) || $targetLocalPath === '') {
-			return false;
-		}
-
-		if (!@rename($tmpLocalPath, $targetLocalPath)) {
-			return false;
-		}
-
-		$storage->getUpdater()->renameFromStorage($storage, $tmpInternalPath, $targetInternalPath);
-		return true;
-	}
-
-	private function getChildInternalPath(Folder $folder, string $childName): string {
-		$folderInternalPath = trim($folder->getInternalPath(), '/');
-		if ($folderInternalPath === '') {
-			return $childName;
-		}
-
-		return $folderInternalPath . '/' . $childName;
 	}
 
 	private function isKnownAppDataBootstrapFailure(\TypeError $exception): bool {
