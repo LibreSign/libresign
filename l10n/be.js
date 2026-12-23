@@ -169,6 +169,8 @@ OC.L10N.register(
     "Dependencies" : "Залежнасці",
     "Enabled" : "Уключаны",
     "Disabled" : "Адключаны",
+    "Disable" : "Адключыць",
+    "Enable" : "Уключыць",
     "Retry" : "Паўтарыць спробу",
     "Edit" : "Рэдагаваць",
     "Configuration" : "Канфігурацыя",
