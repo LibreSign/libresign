@@ -1,11 +1,10 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Account from '../../../views/Account/Account.vue'
 
 const { getCurrentUserMock, axiosGetMock } = vi.hoisted(() => ({

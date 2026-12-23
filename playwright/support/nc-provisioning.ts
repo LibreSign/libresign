@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  *
@@ -592,6 +592,28 @@ export async function configureOpenSsl(
 	}
 
 	await clearSignatureElements(request)
+}
+
+/**
+ * Generates the OpenSSL root certificate only when the instance has none.
+ *
+ * Unlike configureOpenSsl, an existing root certificate is reused as is, so
+ * the administrator's saved signature elements are left untouched.
+ */
+export async function ensureOpenSslRootCertificate(
+	request: APIRequestContext,
+	commonName: string,
+	names: OpenSslCertNames = {},
+): Promise<void> {
+	const rootCertCheck = await ocsRequest<HasRootCertResponse>(
+		request,
+		'GET',
+		'/apps/libresign/api/v1/setting/has-root-cert',
+	)
+	if (rootCertCheck.ocs.data?.hasRootCert) {
+		return
+	}
+	await configureOpenSsl(request, commonName, names)
 }
 
 /**

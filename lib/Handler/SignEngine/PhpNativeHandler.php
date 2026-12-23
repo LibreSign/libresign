@@ -182,17 +182,22 @@ class PhpNativeHandler extends Pkcs12Handler {
 
 	#[\Override]
 	public function readCertificate(): array {
+		$normalizedCertificate = null;
 		$result = $this->certificateEngineFactory
 			->getEngine()
 			->readCertificate(
 				$this->getCertificate(),
-				$this->getPassword()
+				$this->getPassword(),
+				$normalizedCertificate,
 			);
 
 		if (!is_array($result)) {
 			throw new \RuntimeException('Failed to read certificate data');
 		}
 
+		if ($normalizedCertificate !== null) {
+			$this->setCertificate($normalizedCertificate);
+		}
 		return $result;
 	}
 
@@ -244,8 +249,7 @@ class PhpNativeHandler extends Pkcs12Handler {
 	 */
 	private function getTsaSettings(): array {
 		$resolved = $this->policyService->resolve(TsaPolicy::KEY)->getEffectiveValue();
-		$settings = TsaPolicyValue::decode($resolved);
-		return $settings;
+		return TsaPolicyValue::decode($resolved);
 	}
 
 	private function resolveCertificationLevel(string $pdfContent): ?CertificationLevel {

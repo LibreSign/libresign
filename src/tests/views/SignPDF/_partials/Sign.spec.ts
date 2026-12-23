@@ -1,25 +1,25 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
+import type * as focusTrapModule from 'focus-trap'
+import type * as vueRouterModule from 'vue-router'
+import type { RequestedSigningMethod } from '../../../../utils/requestedSigningMethod.ts'
 
-import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../../../constants.js'
-import { useSignMethodsStore } from '../../../../store/signMethods.js'
-import { useSignStore } from '../../../../store/sign.js'
-import Sign from '../../../../views/SignPDF/_partials/Sign.vue'
+import { getCurrentUser } from '@nextcloud/auth'
+import axios from '@nextcloud/axios'
+import { loadState } from '@nextcloud/initial-state'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import ExternalSigning from '../../../../views/SignPDF/_partials/ExternalSigning.vue'
 import ModalVerificationCode from '../../../../views/SignPDF/_partials/ModalVerificationCode.vue'
-import axios from '@nextcloud/axios'
-import { getCurrentUser } from '@nextcloud/auth'
-import { loadState } from '@nextcloud/initial-state'
-import type * as vueRouterModule from 'vue-router'
-import type * as focusTrapModule from 'focus-trap'
-import type { RequestedSigningMethod } from '../../../../utils/requestedSigningMethod.ts'
+import Sign from '../../../../views/SignPDF/_partials/Sign.vue'
+import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../../../constants.js'
+import { useSignStore } from '../../../../store/sign.js'
+import { useSignMethodsStore } from '../../../../store/signMethods.js'
 
 const currentRoute = vi.hoisted(() => ({
 	name: 'SignPDF',
@@ -282,7 +282,7 @@ describe('Sign.vue external signing path', () => {
 	}
 
 	const external = () => wrapper!.findComponent(ExternalSigning)
-	const nativeSignButton = () => wrapper!.findAll('button').find(button => button.text().trim() === 'Sign document')
+	const nativeSignButton = () => wrapper!.findAll('button').find((button) => button.text().trim() === 'Sign document')
 
 	it('looks for a signing service for an account signer who signs with a click', async () => {
 		await renderSigner()
@@ -417,6 +417,18 @@ describe('Sign.vue external signing path', () => {
 		expect(useSignMethodsStore().modal.clickToSign).toBe(false)
 	})
 
+	it('keeps the external panel open when a lock restored on load is released', async () => {
+		await renderSigner()
+		external().vm.$emit('offered', true)
+		external().vm.$emit('submission-lock', true)
+		await flushPromises()
+
+		external().vm.$emit('submission-lock', false)
+		await flushPromises()
+
+		expect(external().props('active')).toBe(true)
+	})
+
 	it('returns to native signing when the external path stops applying to the signer', async () => {
 		await renderSigner()
 		external().vm.$emit('offered', true)
@@ -490,6 +502,7 @@ describe('Sign.vue external signing path', () => {
 		external().vm.$emit('submission-lock', false)
 		await flushPromises()
 		expect(external().props('heldBySubmission')).toBe(false)
+		await wrapper!.find('input[value="libresign"]').setValue(true)
 		const signStore = useSignStore()
 		signStore.submitSignature = vi.fn().mockRejectedValue({
 			type: 'signError',
@@ -531,7 +544,7 @@ describe('Sign.vue external signing path', () => {
 
 	describe('for a signer who confirms their identity with a code', () => {
 		const guest = { method: 'emailToken', identifyMethod: 'email', value: 'signer@example.org', externalSigning: { offered: true, unresolved: false } }
-		const codeDialog = () => wrapper!.findAllComponents(ModalVerificationCode).find(dialog => dialog.props('purpose') === 'externalSigning')
+		const codeDialog = () => wrapper!.findAllComponents(ModalVerificationCode).find((dialog) => dialog.props('purpose') === 'externalSigning')
 
 		it('offers a signing service to a guest before the code is confirmed', async () => {
 			await renderSigner({ account: null, loggedUser: null, codeSigner: guest })
@@ -664,6 +677,20 @@ describe('Sign.vue external signing path', () => {
 			expect(useSignMethodsStore().settings.emailToken).toBeUndefined()
 			expect(external().props('identity')).toEqual({ uuid: 'another-sign-request-uuid', method: 'smsToken', identifyValue: '+5511999999999', token: '' })
 			expect(external().props('heldBySubmission')).toBe(true)
+		})
+
+		it('keeps the external panel open when the lock of another sign request is released after the page moves to it', async () => {
+			await renderSigner({ account: null, loggedUser: null, codeSigner: { ...guest, externalSigning: { offered: true, unresolved: true } } })
+			const signStore = useSignStore()
+			const signerOfAnotherRequest = { ...signStore.document!.signers![0], signRequestId: 602, sign_request_uuid: 'another-sign-request-uuid' }
+			signStore.document = { ...signStore.document!, signers: [signerOfAnotherRequest] }
+			currentRoute.params.uuid = 'another-sign-request-uuid'
+			await flushPromises()
+
+			external().vm.$emit('submission-lock', false)
+			await flushPromises()
+
+			expect(external().props('active')).toBe(true)
 		})
 
 		it('gives the code dialog the phone number of a signed in signer', async () => {

@@ -27,13 +27,12 @@ use Psr\Log\LoggerInterface;
 final class CscIntegration implements RemoteSigningProvider {
 	private function __construct(
 		private readonly CscClient $client,
-		private readonly bool $syntheticLab,
-		private readonly ?string $syntheticCertificateSha256 = null,
+		private readonly string $certificateSha256,
 	) {
 	}
 
 	/** @param array<string, mixed> $configuration */
-	public static function fromConfiguredInstance(
+	public static function fromConfiguredSyntheticLab(
 		IClientService $clientService,
 		IConfig $systemConfig,
 		LoggerInterface $logger,
@@ -44,51 +43,32 @@ final class CscIntegration implements RemoteSigningProvider {
 			throw new \LogicException('CSC requires Nextcloud local-address blocking and DNS pinning.');
 		}
 		$baseUrl = self::validatedEndpoint($configuration, false);
-
-		return new self(new CscClient(new NextcloudHttpTransport($clientService, $systemConfig, $logger), $baseUrl), false);
-	}
-
-	/** @param array<string, mixed> $configuration */
-	public static function fromConfiguredSyntheticLab(
-		IClientService $clientService,
-		IConfig $systemConfig,
-		LoggerInterface $logger,
-		array $configuration,
-	): self {
-		$configuredInstance = self::fromConfiguredInstance($clientService, $systemConfig, $logger, $configuration);
-		$baseUrl = self::validatedEndpoint($configuration, false);
 		$pinnedUrl = $systemConfig->getSystemValueString('libresign_csc_synthetic_lab_url', '');
-		$fingerprint = strtolower(str_replace(':', '', $systemConfig->getSystemValueString('libresign_csc_synthetic_lab_certificate_sha256', '')));
-		if ($pinnedUrl === '' || !hash_equals($pinnedUrl, $baseUrl)
-			|| preg_match('/^[a-f0-9]{64}$/D', $fingerprint) !== 1) {
+		if ($pinnedUrl === '' || !hash_equals($pinnedUrl, $baseUrl)) {
 			throw new \DomainException('CSC synthetic laboratory endpoint or certificate is not pinned by the server operator');
 		}
-		return new self($configuredInstance->client, true, $fingerprint);
+		$fingerprint = self::normalizedFingerprint($systemConfig->getSystemValueString('libresign_csc_synthetic_lab_certificate_sha256', ''));
+
+		return new self(new CscClient(new NextcloudHttpTransport($clientService, $systemConfig, $logger), $baseUrl), $fingerprint);
 	}
 
-	public static function forSyntheticLab(HttpClientInterface $httpClient, string $baseUrl): self {
+	public static function forSyntheticLab(HttpClientInterface $httpClient, string $baseUrl, string $certificateSha256): self {
 		$baseUrl = self::validatedEndpoint(['baseUrl' => $baseUrl], true);
 
-		return new self(new CscClient($httpClient, $baseUrl), true);
+		return new self(new CscClient($httpClient, $baseUrl), self::normalizedFingerprint($certificateSha256));
 	}
 
 	/** @return list<RemoteCertificate> */
 	#[\Override]
 	public function certificates(?string $identifier = null): array {
 		$certificates = (new CscCertificateDiscovery($this->client))->certificates($identifier);
-		if ($this->syntheticCertificateSha256 === null) {
-			return $certificates;
-		}
 		return array_values(array_filter($certificates,
-			fn (RemoteCertificate $certificate): bool => $this->hasPinnedSyntheticCertificate($certificate)));
+			fn (RemoteCertificate $certificate): bool => $this->hasPinnedCertificate($certificate)));
 	}
 
 	#[\Override]
 	public function sign(ExternalSigningPayload $payload, RemoteCertificate $certificate): SignatureValue {
-		if (!$this->syntheticLab) {
-			throw new \LogicException('CSC personal signing requires verified signer-bound authorization.');
-		}
-		if ($this->syntheticCertificateSha256 !== null && !$this->hasPinnedSyntheticCertificate($certificate)) {
+		if (!$this->hasPinnedCertificate($certificate)) {
 			throw new ExternalSigningNotSubmittedException('CSC credential certificate does not match the pinned synthetic laboratory');
 		}
 		try {
@@ -100,12 +80,17 @@ final class CscIntegration implements RemoteSigningProvider {
 		}
 	}
 
-	private function hasPinnedSyntheticCertificate(RemoteCertificate $certificate): bool {
-		if ($this->syntheticCertificateSha256 === null) {
-			return false;
+	private static function normalizedFingerprint(string $pin): string {
+		$fingerprint = strtolower(str_replace(':', '', $pin));
+		if (preg_match('/^[a-f0-9]{64}$/D', $fingerprint) !== 1) {
+			throw new \DomainException('CSC synthetic laboratory endpoint or certificate is not pinned by the server operator');
 		}
+		return $fingerprint;
+	}
+
+	private function hasPinnedCertificate(RemoteCertificate $certificate): bool {
 		$fingerprint = @openssl_x509_fingerprint($certificate->certificate->certificatePem, 'sha256');
-		return is_string($fingerprint) && hash_equals($this->syntheticCertificateSha256, strtolower($fingerprint));
+		return is_string($fingerprint) && hash_equals($this->certificateSha256, strtolower($fingerprint));
 	}
 
 	/** @param array<string, mixed> $configuration */
@@ -143,6 +128,9 @@ final class CscIntegration implements RemoteSigningProvider {
 		if (!preg_match('#^[/a-zA-Z0-9._~-]*$#', $path)
 			|| preg_match('~(?:^|/)\.\.(?:/|$)|//~', $path)) {
 			throw new \InvalidArgumentException('CSC endpoint has an unsafe path.');
+		}
+		if (preg_match('~/csc/v1/?$~Di', $path) === 1) {
+			throw new \InvalidArgumentException('CSC endpoint must be the service root, without the /csc/v1 suffix.');
 		}
 
 		return $url;

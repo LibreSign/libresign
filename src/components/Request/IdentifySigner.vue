@@ -118,15 +118,19 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed, onBeforeMount, ref } from 'vue'
+import type { IdentifyAccountRecord } from '../../types/index.ts'
+import type { ParticipantRole } from '../../utils/participantRole.ts'
+import type { RequestedSigningMethod } from '../../utils/requestedSigningMethod.ts'
 
 import svgAccount from '@mdi/svg/svg/account.svg?raw'
 import svgEmail from '@mdi/svg/svg/email.svg?raw'
 import svgSms from '@mdi/svg/svg/message-processing.svg?raw'
 import svgWhatsapp from '@mdi/svg/svg/whatsapp.svg?raw'
 import svgXmpp from '@mdi/svg/svg/xmpp.svg?raw'
-
+import { showError } from '@nextcloud/dialogs'
+import { loadState } from '@nextcloud/initial-state'
+import { t } from '@nextcloud/l10n'
+import { computed, onBeforeMount, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
@@ -134,23 +138,16 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import { showError } from '@nextcloud/dialogs'
-import { loadState } from '@nextcloud/initial-state'
-
 import SignerSelect from './SignerSelect.vue'
-
 import svgSignal from '../../../img/logo-signal-app.svg?raw'
 import svgTelegram from '../../../img/logo-telegram-app.svg?raw'
 import { SIGN_REQUEST_STATUS } from '../../constants.js'
 import { useFilesStore } from '../../store/files.js'
 import { usePoliciesStore } from '../../store/policies.ts'
-import { resolveSignerGeolocationMode } from '../../views/Settings/PolicyWorkbench/settings/signer-geolocation/model.ts'
 import { getSignRequestStatusText } from '../../utils/getSignRequestStatusText.ts'
-import { requestedSigningMethod } from '../../utils/requestedSigningMethod.ts'
-import type { RequestedSigningMethod } from '../../utils/requestedSigningMethod.ts'
 import { isObserverParticipant, PARTICIPANT_ROLE } from '../../utils/participantRole.ts'
-import type { ParticipantRole } from '../../utils/participantRole.ts'
-import type { IdentifyAccountRecord } from '../../types/index.ts'
+import { requestedSigningMethod } from '../../utils/requestedSigningMethod.ts'
+import { resolveSignerGeolocationMode } from '../../views/Settings/PolicyWorkbench/settings/signer-geolocation/model.ts'
 
 defineOptions({
 	name: 'IdentifySigner',

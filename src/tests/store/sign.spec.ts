@@ -1,12 +1,12 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, beforeEach, vi } from 'vitest'
-import { setActivePinia, createPinia } from 'pinia'
-import { useSignStore } from '../../store/sign.js'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FILE_STATUS } from '../../constants.js'
+import { useSignStore } from '../../store/sign.js'
 
 type SignStore = ReturnType<typeof useSignStore>
 type SignDocument = NonNullable<SignStore['document']>
@@ -30,7 +30,7 @@ vi.mock('@nextcloud/router', () => ({
 	generateOcsUrl: vi.fn((path, params) => {
 		let url = `/ocs/v2.php/apps/libresign${path}`
 		if (params) {
-			Object.keys(params).forEach(key => {
+			Object.keys(params).forEach((key) => {
 				url = url.replace(`{${key}}`, params[key])
 			})
 		}

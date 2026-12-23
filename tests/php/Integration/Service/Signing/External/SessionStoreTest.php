@@ -1474,6 +1474,7 @@ PHP);
 		$failed = $this->sessions->inspectForOperator((string)$row['id']);
 		self::assertSame('failed', $failed['status']);
 		self::assertSame('received', $failed['attemptStatus']);
+		self::assertSame(1, $this->auditEvents((string)$row['id'], 'released_after_source_change'));
 	}
 
 	/** @return array<string, int|string> */
@@ -1610,6 +1611,14 @@ PHP);
 		return $rows;
 	}
 
+	private function auditEvents(string $sessionId, string $event): int {
+		$qb = $this->db->getQueryBuilder();
+		return (int)$qb->select($qb->func()->count('id'))->from('libresign_ext_sign_audit')
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($sessionId)))
+			->andWhere($qb->expr()->eq('event', $qb->createNamedParameter($event)))
+			->executeQuery()->fetchOne();
+	}
+
 	private function retentionJob(?SessionStore $sessions = null, int $batchSize = 500): \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions {
 		return new \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions(
 			\OCP\Server::get(\OCP\AppFramework\Utility\ITimeFactory::class),
@@ -1673,6 +1682,37 @@ PHP);
 
 		self::assertContains((string)$stale['id'], $candidates);
 		self::assertNotContains((string)$abandoned['id'], $candidates);
+	}
+
+	public function testRetentionPagesThroughTheExpiredPreparations(): void {
+		$first = $this->sessionFor($this->signRequest(), 'first-stale-preparation');
+		$second = $this->sessionFor($this->signRequest(), 'second-stale-preparation');
+		$this->moveExpiryToThePast((string)$first['id']);
+		$this->moveExpiryToThePast((string)$second['id']);
+
+		$this->retentionJob(batchSize: 1)->run(null);
+
+		self::assertSame('expired', $this->sessions->get((string)$first['id'], 'synthetic-user')['status']);
+		self::assertSame('expired', $this->sessions->get((string)$second['id'], 'synthetic-user')['status']);
+	}
+
+	public function testRetentionLogsAnUnresolvedSubmissionBeforePurgingIt(): void {
+		$expiredSubmission = $this->uncertainFor($this->missingSignRequest());
+		$this->moveExpiryToThePast((string)$expiredSubmission['id']);
+		$this->enabled = false;
+		$logger = $this->createMock(\Psr\Log\LoggerInterface::class);
+		$logger->expects(self::once())->method('warning')->with(
+			self::stringContains('never resolved'),
+			self::callback(static fn (array $context): bool => $context['session'] === (string)$expiredSubmission['id'] && $context['status'] === 'uncertain'),
+		);
+		$job = new \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions(
+			\OCP\Server::get(\OCP\AppFramework\Utility\ITimeFactory::class),
+			new \OCA\Libresign\Service\Signing\External\SessionRetention($this->sessions, $this->artifactCleanup(), $logger),
+		);
+
+		$job->run(null);
+
+		self::assertSame(0, $this->storedRows((string)$expiredSubmission['id']));
 	}
 
 	public function testAPreparationRemovedDuringRetentionDoesNotStopTheRestOfTheCleanup(): void {
@@ -1870,10 +1910,20 @@ PHP);
 		$row = $this->advance($this->create(), SessionState::READY_TO_SIGN);
 		$reservation = $this->sessions->claimSigning((string)$row['id'], 'synthetic-user', (int)$row['revision'],
 			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
-		$script = tempnam(sys_get_temp_dir(), 'ls-concurrent-write-');
+
+		$this->whileAnotherProcessWritesTheSession($reservation->sessionId, 'revision', 1,
+			fn (SessionStore $store) => $store->recordReservedSignature($reservation, 'synthetic-signature'));
+
+		self::assertSame('signature_received', $this->sessions->get($reservation->sessionId, 'synthetic-user')['status']);
+	}
+
+	public function testProviderResultIsRecordedWhileHoldingTheSessionRow(): void {
+		$row = $this->advance($this->create(), SessionState::READY_TO_SIGN);
+		$reservation = $this->sessions->claimSigning((string)$row['id'], 'synthetic-user', (int)$row['revision'],
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		$script = tempnam(sys_get_temp_dir(), 'ls-attempted-write-');
 		self::assertIsString($script);
-		try {
-			file_put_contents($script, <<<'PHP'
+		file_put_contents($script, <<<'PHP'
 <?php
 declare(strict_types=1);
 define('PHPUNIT_RUN', 1);
@@ -1882,19 +1932,118 @@ if ($argv[4] !== '') {
 }
 require $argv[1] . '/lib/base.php';
 $db = \OCP\Server::get(\OCP\IDBConnection::class);
-$db->beginTransaction();
+$db->executeStatement(match ($db->getDatabaseProvider()) {
+	\OCP\IDBConnection::PLATFORM_POSTGRES => "SET lock_timeout = '1s'",
+	\OCP\IDBConnection::PLATFORM_SQLITE => 'PRAGMA busy_timeout = 1000',
+	default => 'SET SESSION innodb_lock_wait_timeout = 1',
+});
+echo "READY\n";
+fflush(STDOUT);
+fgets(STDIN);
 $qb = $db->getQueryBuilder();
 $qb->update('libresign_ext_sign_session')
 	->set('revision', $qb->createFunction('revision + 1'))
-	->where($qb->expr()->eq('public_id', $qb->createNamedParameter($argv[2])))
-	->executeStatement();
+	->where($qb->expr()->eq('public_id', $qb->createNamedParameter($argv[2])));
+try {
+	$qb->executeStatement();
+	echo 'WRITTEN';
+} catch (\OCP\DB\Exception $exception) {
+	if (preg_match('/lock/i', $exception->getMessage()) !== 1) {
+		throw $exception;
+	}
+	echo 'BLOCKED';
+}
+PHP);
+		$input = new InputStream();
+		$worker = $this->sessionWorker($script, $reservation->sessionId, '', $input);
+		try {
+			$worker->start();
+			while (!str_contains($worker->getOutput(), "READY\n") && $worker->isRunning()) {
+				$worker->checkTimeout();
+				usleep(10_000);
+			}
+			self::assertSame("READY\n", $worker->getOutput(), $worker->getErrorOutput());
+			$store = $this->storeObservingQueries(function (int $query) use ($worker, $input): void {
+				if ($query === 2) {
+					$input->write("GO\n");
+					$input->close();
+					$worker->wait();
+				}
+			});
+
+			$store->recordReservedSignature($reservation, 'synthetic-signature');
+
+			self::assertSame("READY\nBLOCKED", $worker->getOutput(), $worker->getErrorOutput());
+		} finally {
+			$input->close();
+			$worker->stop(0);
+			@unlink($script);
+		}
+		self::assertSame('signature_received', $this->sessions->get($reservation->sessionId, 'synthetic-user')['status']);
+	}
+
+	public function testContinuationIsNotSavedForASessionThatExpiresWhileTheWriteWaits(): void {
+		$row = $this->claim($this->advance($this->create(), SessionState::READY_TO_SIGN));
+
+		$this->whileAnotherProcessWritesTheSession((string)$row['id'], 'expiry', 2, function (SessionStore $store) use ($row): void {
+			try {
+				$store->saveContinuation((string)$row['id'], 'synthetic-user', (int)$row['revision'], ['pollingToken' => 'synthetic-token']);
+				self::fail('A continuation was saved for a session that expired while the write waited');
+			} catch (\OCA\Libresign\Exception\ExternalSigningRevisionConflictException) {
+			}
+		});
+
+		self::assertSame([], $this->sessions->readContinuation((string)$row['id'], 'synthetic-user'));
+		self::assertSame((int)$row['revision'], (int)$this->sessions->get((string)$row['id'], 'synthetic-user')['revision']);
+	}
+
+	/** @param \Closure(SessionStore): void $operation */
+	private function whileAnotherProcessWritesTheSession(string $id, string $change, int $contestedQuery, \Closure $operation): void {
+		$script = tempnam(sys_get_temp_dir(), 'ls-concurrent-write-');
+		self::assertIsString($script);
+		$contestedTransactionReached = $script . '.reached';
+		file_put_contents($script, <<<'PHP'
+<?php
+declare(strict_types=1);
+define('PHPUNIT_RUN', 1);
+if ($argv[4] !== '') {
+	define('PHPUNIT_CONFIG_DIR', $argv[4]);
+}
+require $argv[1] . '/lib/base.php';
+$db = \OCP\Server::get(\OCP\IDBConnection::class);
+$updateSession = function (string $column, mixed $value) use ($db, $argv): void {
+	$qb = $db->getQueryBuilder();
+	$qb->update('libresign_ext_sign_session')
+		->set($column, $value instanceof \DateTime ? $qb->createNamedParameter($value, 'datetime') : $qb->createFunction($value))
+		->where($qb->expr()->eq('public_id', $qb->createNamedParameter($argv[2])))
+		->executeStatement();
+};
+$db->beginTransaction();
+$updateSession('revision', $argv[3] === 'revision' ? 'revision + 1' : 'revision');
 echo "LOCKED\n";
 fflush(STDOUT);
-usleep(2_000_000);
+$deadline = microtime(true) + 30;
+while (!file_exists(__FILE__ . '.reached')) {
+	if (microtime(true) > $deadline) {
+		fwrite(STDERR, 'The contested transaction was never reached');
+		exit(1);
+	}
+	usleep(10_000);
+	clearstatcache();
+}
+if ($argv[3] === 'expiry') {
+	$expiresAt = time() + 2;
+	$updateSession('expires_at', new \DateTime('@' . $expiresAt));
+	time_sleep_until($expiresAt + 1);
+} else {
+	usleep(500_000);
+}
+$releasedAt = microtime(true);
 $db->commit();
-echo 'COMMITTED ' . microtime(true) . "\n";
+echo $releasedAt . "\n";
 PHP);
-			$worker = $this->sessionWorker($script, $reservation->sessionId, '');
+		$worker = $this->sessionWorker($script, $id, $change);
+		try {
 			$worker->start();
 			while (!str_contains($worker->getOutput(), "LOCKED\n") && $worker->isRunning()) {
 				$worker->checkTimeout();
@@ -1902,17 +2051,46 @@ PHP);
 			}
 			self::assertSame("LOCKED\n", $worker->getOutput(), $worker->getErrorOutput());
 
-			$recordingStartedAt = microtime(true);
-			$this->sessions->recordReservedSignature($reservation, 'synthetic-signature');
+			$contestedQueryFinishedAt = null;
+			$operation($this->storeObservingQueries(function (int $query) use ($contestedQuery, &$contestedQueryFinishedAt): void {
+				if ($query === $contestedQuery + 1) {
+					$contestedQueryFinishedAt = microtime(true);
+				}
+			}, static fn () => touch($contestedTransactionReached)));
 
 			self::assertSame(0, $worker->wait(), $worker->getErrorOutput());
-			self::assertMatchesRegularExpression('/^LOCKED\nCOMMITTED ([0-9.]+)\n$/', $worker->getOutput());
-			$committedAt = (float)substr($worker->getOutput(), strlen("LOCKED\nCOMMITTED "));
-			self::assertLessThan($committedAt, $recordingStartedAt, 'The result was recorded after the concurrent write had already committed');
-			self::assertSame('signature_received', $this->sessions->get($reservation->sessionId, 'synthetic-user')['status']);
+			self::assertNotNull($contestedQueryFinishedAt);
+			self::assertGreaterThanOrEqual((float)substr($worker->getOutput(), strlen("LOCKED\n")), $contestedQueryFinishedAt,
+				'The contested query did not wait for the concurrent write');
 		} finally {
+			$worker->stop(0);
+			@unlink($contestedTransactionReached);
 			@unlink($script);
 		}
+	}
+
+	/**
+	 * @param \Closure(int): void $beforeQuery
+	 * @param null|\Closure(): mixed $beforeTransaction
+	 */
+	private function storeObservingQueries(\Closure $beforeQuery, ?\Closure $beforeTransaction = null): SessionStore {
+		$queries = 0;
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('getQueryBuilder')->willReturnCallback(function () use (&$queries, $beforeQuery) {
+			$beforeQuery(++$queries);
+			return $this->db->getQueryBuilder();
+		});
+		$connection->method('beginTransaction')->willReturnCallback(function () use ($beforeTransaction): void {
+			if ($beforeTransaction !== null) {
+				$beforeTransaction();
+			}
+			$this->db->beginTransaction();
+		});
+		$connection->method('commit')->willReturnCallback(fn () => $this->db->commit());
+		$connection->method('rollBack')->willReturnCallback(fn () => $this->db->rollBack());
+		$features = $this->createMock(ExperimentalFeaturesService::class);
+		$features->method('isEnabled')->willReturn(true);
+		return new SessionStore($connection, Server::get(ICrypto::class), $features, $this->integrations, new DatabasePacketLimit($this->db));
 	}
 
 	/** @return array<string, array{array<string, string>, int}> */
@@ -2012,6 +2190,14 @@ PHP);
 		$prepared = $store->resume((string)$row['id'], 'synthetic-user', 'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
 
 		self::assertSame($this->prepared('synthetic-source-pdf')->upstream->state, $prepared->upstream->state);
+	}
+
+	public function testContinuationIsReadFromTheSameSnapshotAsItsStatus(): void {
+		$created = $this->create();
+		$row = $this->sessions->saveContinuation((string)$created['id'], 'synthetic-user', (int)$created['revision'], ['sad' => 'synthetic-authorization']);
+		$store = $this->storeWithConcurrentChangeBeforeQuery(2, fn () => $this->advance($row, SessionState::REJECTED));
+
+		self::assertSame(['sad' => 'synthetic-authorization'], $store->readContinuation((string)$row['id'], 'synthetic-user'));
 	}
 
 	public function testContinuationIsNotSavedForASessionThatExpiresBeforeTheWrite(): void {

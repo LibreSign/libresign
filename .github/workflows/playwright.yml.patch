@@ -1,0 +1,70 @@
+--- a/.github/workflows/playwright.yml
++++ b/.github/workflows/playwright.yml
+@@ -30,10 +30,6 @@
+   pull_request:
+     branches:
+       - main
+-      - master
+-      - stable35
+-      - stable34
+-      - stable33
+ 
+ permissions:
+   contents: read
+@@ -50,6 +46,7 @@
+     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+       with:
+         persist-credentials: false
++        submodules: true
+     - name: Read package.json
+       uses: nextcloud-libraries/parse-package-engines-action@39fcc545a815c353dd0a3fd8fd2ef6e59fd02b92 # v0.2.0
+       id: versions
+@@ -62,7 +59,7 @@
+       if: steps.check_composer.outputs.files_exists == 'true'
+       uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+       with:
+-        composer-options: '--no-dev'
++        composer-options: '--no-dev --no-scripts'
+     - name: Set up node
+       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+       with:
+@@ -92,6 +89,11 @@
+     outputs:
+       node-version: ${{ steps.versions.outputs.node-version }}
+       package-manager-version: ${{ steps.versions.outputs.package-manager-version }}
++    services:
++      mailpit:
++        image: axllent/mailpit:v1.31.4
++        ports:
++          - 8025:8025/tcp
+ 
+     steps:
+     - name: Restore context
+@@ -128,8 +130,18 @@
+       run: npm run playwright:install-ci --if-present
+ 
+     - name: Run Playwright tests
++      env:
++        NEXTCLOUD_E2E_LOG_FILE: nextcloud-logs/nextcloud.log
+       run: npm run playwright -- --shard='${{ matrix.shardIndex }}/${{ matrix.shardTotal }}'
+ 
++    - name: Upload Nextcloud log
++      if: ${{ !cancelled() }}
++      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
++      with:
++        name: nextcloud-log-${{ matrix.shardIndex }}-attempt-${{ github.run_attempt }}
++        path: nextcloud-logs
++        if-no-files-found: ignore
++
+     - name: Upload blob report to GitHub Actions Artifacts
+       if: ${{ !cancelled() }}
+       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+@@ -193,7 +205,7 @@
+     - name: Merge into HTML Report
+       id: merge
+       if: steps.report-ids.outputs.artifact-ids != '' && hashFiles('all-blob-reports/*.zip') != ''
+-      run: npx playwright merge-reports --config tests/playwright/merge.config.ts --reporter html,github ./all-blob-reports
++      run: npx playwright merge-reports --config playwright/merge.config.ts --reporter html,github ./all-blob-reports
+ 
+     - name: Upload HTML report
+       if: steps.merge.outcome == 'success'

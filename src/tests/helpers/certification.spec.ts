@@ -1,10 +1,10 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { selectCustonOption, options } from '../../helpers/certification.ts'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { options, selectCustonOption } from '../../helpers/certification.ts'
 
 // Mock @nextcloud packages to avoid import-time errors
 vi.mock('@nextcloud/logger', () => ({

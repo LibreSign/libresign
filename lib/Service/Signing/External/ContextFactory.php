@@ -17,7 +17,8 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningContextDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningOptionsDto;
 
 final class ContextFactory {
-	public static function create(string $pdf, string $signerName, string $certificatePem): SigningContextDto {
+	/** @param list<string> $chainPem */
+	public static function create(string $pdf, string $signerName, string $certificatePem, array $chainPem = []): SigningContextDto {
 		$name = trim($signerName);
 		return new SigningContextDto(
 			new PdfContentDto($pdf),
@@ -26,7 +27,7 @@ final class ContextFactory {
 				signatureProfile: SignatureProfile::PdfBasic,
 				useDefaultAppearance: false,
 			),
-			new SigningCertificateDto($certificatePem),
+			new SigningCertificateDto($certificatePem, $chainPem),
 		);
 	}
 }

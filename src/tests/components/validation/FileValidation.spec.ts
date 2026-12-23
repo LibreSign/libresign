@@ -1,13 +1,14 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import type { LoadedValidationFileDocument } from '../../../types/index.ts'
 import type * as fileValidationModule from '../../../components/validation/FileValidation.vue'
+import type { LoadedValidationFileDocument } from '../../../types/index.ts'
+
+import { mount } from '@vue/test-utils'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 type FileValidationComponent = typeof fileValidationModule.default
 type FileValidationWrapper = VueWrapper<any>

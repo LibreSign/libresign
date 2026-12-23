@@ -1,11 +1,11 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import type { IdentifyMethodPolicyEntry } from '../../../../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRealPolicyWorkbenchState } from '../../../../views/Settings/PolicyWorkbench/useRealPolicyWorkbench.ts'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())

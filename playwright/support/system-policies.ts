@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  *
@@ -11,9 +11,9 @@
  * requires PDFtk/Java which may not be available in every environment.
  */
 
-import { test, request } from '@playwright/test'
 import type { APIRequestContext } from '@playwright/test'
 
+import { request, test } from '@playwright/test'
 import {
 	deleteAppConfig,
 	getAppConfig,

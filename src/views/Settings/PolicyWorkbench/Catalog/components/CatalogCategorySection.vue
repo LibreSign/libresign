@@ -124,17 +124,17 @@
 </template>
 
 <script setup lang="ts">
-import { mdiChevronDown, mdiChevronUp } from '@mdi/js'
-import { t } from '@nextcloud/l10n'
-import NcButton from '@nextcloud/vue/components/NcButton'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import type { VNodeRef } from 'vue'
-
+import type { RealPolicySettingCategory } from '../../settings/realTypes.ts'
 import type {
 	CatalogCategorySection as CatalogCategorySectionModel,
 	CatalogLayout,
 } from '../composables/useCatalogPresentation.ts'
-import type { RealPolicySettingCategory } from '../../settings/realTypes.ts'
+
+import { mdiChevronDown, mdiChevronUp } from '@mdi/js'
+import { t } from '@nextcloud/l10n'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 
 defineOptions({
 	name: 'CatalogCategorySection',
