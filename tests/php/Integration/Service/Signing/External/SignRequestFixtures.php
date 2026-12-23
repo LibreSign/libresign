@@ -112,8 +112,14 @@ trait SignRequestFixtures {
 		return $this->createAccount($userId, 'password');
 	}
 
-	private function accountSignRequest(string $userId): SignRequest {
-		$signRequest = $this->signRequestFor(['method' => 'account', 'value' => $userId, 'mandatory' => 1], 'account ' . $userId);
+	private function accountWithEmail(string $userId, string $email): IUser {
+		$account = $this->account($userId);
+		$account->setSystemEMailAddress($email);
+		return $account;
+	}
+
+	private function accountSignRequest(string $identifier): SignRequest {
+		$signRequest = $this->signRequestFor(['method' => 'account', 'value' => $identifier, 'mandatory' => 1], 'account ' . $identifier);
 		$identifyMethods = Server::get(IdentifyMethodMapper::class);
 		$entities = $identifyMethods->getIdentifyMethodsFromSignRequestId($signRequest->getId());
 		self::assertCount(1, $entities);
