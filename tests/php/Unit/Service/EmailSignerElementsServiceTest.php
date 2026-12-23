@@ -46,7 +46,6 @@ final class EmailSignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\Tes
 	private Folder&MockObject $storageFolder;
 	private SignRequest $signRequest;
 
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
 		$this->policyService = $this->createMock(PolicyService::class);

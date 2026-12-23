@@ -58,7 +58,6 @@ final class SetupSignatureVerifierTest extends TestCase {
 		);
 	}
 
-	#[\Override]
 	protected function tearDown(): void {
 		foreach ($this->temporaryFiles as $file) {
 			if (is_file($file)) {

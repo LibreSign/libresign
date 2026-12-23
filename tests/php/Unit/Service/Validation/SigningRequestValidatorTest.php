@@ -27,7 +27,6 @@ final class SigningRequestValidatorTest extends \OCA\Libresign\Tests\Unit\TestCa
 	private FileInputValidator $fileInputValidator;
 	private SigningRequestValidator $validator;
 
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
 		$l10n = $this->createMock(IL10N::class);

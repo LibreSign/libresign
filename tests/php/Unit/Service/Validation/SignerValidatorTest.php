@@ -47,7 +47,6 @@ final class SignerValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private ObserverProfilePolicyService $observerProfilePolicyService;
 	private SignerValidator $validator;
 
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
 		$l10n = $this->createMock(IL10N::class);

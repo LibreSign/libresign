@@ -23,7 +23,6 @@ final class TwofactorGatewayServiceTest extends TestCase {
 	private IAppManager&MockObject $appManager;
 	private LoggerInterface&MockObject $logger;
 
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
 

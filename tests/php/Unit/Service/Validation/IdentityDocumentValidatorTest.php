@@ -26,7 +26,6 @@ final class IdentityDocumentValidatorTest extends \OCA\Libresign\Tests\Unit\Test
 	private IUserManager $userManager;
 	private IdentityDocumentValidator $validator;
 
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
 		$l10n = $this->createMock(IL10N::class);

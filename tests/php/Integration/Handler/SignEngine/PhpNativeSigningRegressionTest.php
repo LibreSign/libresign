@@ -98,7 +98,6 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 		);
 	}
 
-	#[\Override]
 	public function tearDown(): void {
 		// A test may throw during signing. Fixtures must always be removed.
 		foreach ($this->testSignRequests as $request) {
