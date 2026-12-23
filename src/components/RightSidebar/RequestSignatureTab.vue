@@ -648,7 +648,6 @@ type IdentifySignerMethod = Pick<IdentifyMethodRecord, 'method' | 'value'>
 type IdentifySignerToEdit = {
 	localKey?: string
 	displayName?: string
-	acceptsEmailNotifications?: boolean
 	description?: string
 	participantRole?: ParticipantRole
 	identifyMethods?: IdentifySignerMethod[]
@@ -1027,9 +1026,6 @@ function toIdentifySignerToEdit(signer: EditableRequestSigner): IdentifySignerTo
 		displayName: signer.displayName,
 		description: signer.description ?? undefined,
 		participantRole: signer.participantRole as ParticipantRole | undefined,
-		...(typeof signer.acceptsEmailNotifications === 'boolean'
-			? { acceptsEmailNotifications: signer.acceptsEmailNotifications }
-			: {}),
 		...(typeof signer.deviceGeolocationRequired === 'boolean'
 			? { deviceGeolocationRequired: signer.deviceGeolocationRequired }
 			: {}),

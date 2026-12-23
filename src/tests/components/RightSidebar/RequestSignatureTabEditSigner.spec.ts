@@ -155,18 +155,6 @@ describe('RequestSignatureTab - open a saved signer from the sidebar', () => {
 		})
 	})
 
-	it.each([
-		{ acceptsEmailNotifications: true, messageOffered: true },
-		{ acceptsEmailNotifications: false, messageOffered: false },
-	])('offers the custom message to an account signer only when emails are accepted ($acceptsEmailNotifications)', async ({ acceptsEmailNotifications, messageOffered }) => {
-		useFilesStore().getFile().signers![0].acceptsEmailNotifications = acceptsEmailNotifications
-
-		await wrapper.get('a[aria-label="Edit signer Account signer"]').trigger('click')
-		await flushPromises()
-
-		expect(wrapper.get('[role="dialog"]').text().includes('Add custom message')).toBe(messageOffered)
-	})
-
 	it('still opens an empty form to add a signer after editing another one', async () => {
 		await wrapper.get('a[aria-label="Edit signer Email signer"]').trigger('click')
 		await flushPromises()
