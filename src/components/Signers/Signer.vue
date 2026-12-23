@@ -53,8 +53,8 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed, ref } from 'vue'
+import type { SignatureFlowMode } from '../../types/index.ts'
+import type { IdentifyMethodPolicyEntry } from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
 
 import {
 	mdiCheckCircle,
@@ -64,9 +64,11 @@ import {
 } from '@mdi/js'
 import { emit as emitEventBus } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
+import { t } from '@nextcloud/l10n'
+import { computed, ref } from 'vue'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcChip from '@nextcloud/vue/components/NcChip'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import { SIGN_REQUEST_STATUS } from '../../constants.js'
 import { useFilesStore } from '../../store/files.js'
@@ -78,8 +80,6 @@ import {
 import {
 	normalizeIdentifyMethodsPolicy,
 } from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
-import type { IdentifyMethodPolicyEntry } from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
-import type { SignatureFlowMode } from '../../types/index.ts'
 defineOptions({
 	name: 'Signer',
 })
@@ -154,7 +154,7 @@ const isMethodDisabled = computed(() => {
 		return false
 	}
 	const signerMethod = signer.value.identifyMethods[0].method
-	const methodConfig = methods.value.find(m => m.name === signerMethod)
+	const methodConfig = methods.value.find((m) => m.name === signerMethod)
 	return methodConfig ? !methodConfig.enabled : false
 })
 
@@ -163,7 +163,7 @@ const disabledMethodLabel = computed(() => {
 		return ''
 	}
 	const signerMethod = signer.value.identifyMethods[0].method
-	const methodConfig = methods.value.find(m => m.name === signerMethod)
+	const methodConfig = methods.value.find((m) => m.name === signerMethod)
 	return methodConfig?.friendly_name || signerMethod
 })
 
@@ -205,7 +205,7 @@ const identifyMethodsNames = computed(() => {
 	if (!signer.value?.identifyMethods) {
 		return []
 	}
-	return signer.value.identifyMethods.map(method => method.method)
+	return signer.value.identifyMethods.map((method) => method.method)
 })
 
 function getIdentificationMethodAriaLabel(method: string) {

@@ -112,6 +112,15 @@ class Account extends AbstractIdentifyMethod {
 		$this->throwIfFileNotFound();
 	}
 
+	public function belongsTo(IUser $user): bool {
+		$identifierValue = $this->entity->getIdentifierValue();
+		$userId = $user->getUID();
+		if ($this->resolveSignerUser($identifierValue)?->getUID() !== $userId) {
+			return false;
+		}
+		return $userId === $identifierValue || count($this->userManager->getByEmail($identifierValue)) === 1;
+	}
+
 	private function getSigner(): IUser {
 		$identifierValue = $this->entity->getIdentifierValue();
 		$signer = $this->resolveSignerUser($identifierValue);
@@ -234,7 +243,7 @@ class Account extends AbstractIdentifyMethod {
 		$config = $this->identifyService->getSavedSettings();
 
 		// Remove not enabled
-		$config = array_filter($config, fn ($i) => isset($i['enabled']) && $i['enabled'] ? true : false);
+		$config = array_filter($config, fn ($i): bool => isset($i['enabled']) && $i['enabled'] ? true : false);
 
 		$current = array_reduce($config, function ($carry, $config) {
 			if ($config['name'] === $this->name) {

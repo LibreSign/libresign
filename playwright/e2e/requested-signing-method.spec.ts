@@ -1,11 +1,12 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page, Route } from '@playwright/test'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 
+import { expect, test } from '@playwright/test'
 import { login } from '../support/nc-login.ts'
 import { configureOpenSsl, deleteAppConfig, getAppConfig, setAppConfig } from '../support/nc-provisioning.ts'
 import { getSmallValidPdfBase64, getSmallValidPdfBuffer } from '../support/pdf-fixtures.ts'
@@ -15,7 +16,6 @@ import {
 	restoreSystemPolicySnapshot,
 	setSystemPolicyEntry,
 } from '../support/policy-api.ts'
-import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 import { clickAddSigner } from '../support/request-signature.ts'
 
 const adminUser = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
@@ -116,7 +116,7 @@ function ocs(route: Route, data: unknown) {
 }
 
 async function offerASigningService(page: Page) {
-	await page.route('**/api/v1/signing/external/*/status', route => ocs(route, { session: null }))
+	await page.route('**/api/v1/signing/external/*/status', (route) => ocs(route, { session: null }))
 	await page.route('**/api/v1/signing/external/*/availability', (route) => {
 		const body = route.request().postDataJSON() as { integrationId?: string }
 		return ocs(route, body.integrationId
@@ -145,7 +145,7 @@ test('the requester requires a certificate from a signing service for a signer',
 
 	await expect(dialog.getByRole('radio', { name: 'Sign using LibreSign' })).toBeChecked()
 	await dialog.getByText('Require a digital certificate from a signing service').click()
-	const saved = page.waitForResponse(response => response.url().includes('/api/v1/request-signature') && response.request().method() !== 'GET')
+	const saved = page.waitForResponse((response) => response.url().includes('/api/v1/request-signature') && response.request().method() !== 'GET')
 	await dialog.getByRole('button', { name: 'Save' }).click()
 	const response = await saved
 	expect(response.ok(), await response.text()).toBeTruthy()

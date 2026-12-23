@@ -51,7 +51,7 @@ class ResultFilter {
 	}
 
 	public function excludeEmpty(array $list): array {
-		return array_filter($list, fn ($result) => strlen((string)($result['value']['shareWith'] ?? '')) > 0);
+		return array_filter($list, fn ($result): bool => strlen((string)($result['value']['shareWith'] ?? '')) > 0);
 	}
 
 	public function excludeNotAllowed(array $list, array $allowedMethods = []): array {

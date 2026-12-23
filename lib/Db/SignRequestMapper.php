@@ -648,7 +648,6 @@ class SignRequestMapper extends CachedQBMapper {
 		$qb = $this->getFilesAssociatedFilesWithMeQueryBuilder($user->getUID(), $filter, false, $sort);
 		$qb->setFirstResult($offset);
 		$qb->setMaxResults($limit);
-		$qb->addOrderBy('f.id', 'DESC');
 
 		$result = $qb->executeQuery();
 		$files = [];
@@ -753,7 +752,9 @@ class SignRequestMapper extends CachedQBMapper {
 			->leftJoin('f', 'libresign_identify_method', 'im', $qb->expr()->eq('sr.id', 'im.sign_request_id'))
 			->leftJoin('f', 'libresign_id_docs', 'id', 'id.file_id = f.id');
 		if ($count) {
-			$qb->select($qb->func()->count())
+			// The joins above multiply rows per document (one per signer
+			// and identify method), so count distinct documents, not rows.
+			$qb->select($qb->createFunction('COUNT(DISTINCT f.id)'))
 				->setFirstResult(0)
 				->setMaxResults(null);
 		} else {
@@ -872,25 +873,39 @@ class SignRequestMapper extends CachedQBMapper {
 		}
 
 		if (!empty($sort['sortBy']) && !empty($sort['sortDirection'])) {
+			$direction = $sort['sortDirection'] == 'asc' ? 'asc' : 'desc';
+			$withTieBreaker = true;
 			switch ($sort['sortBy']) {
 				case 'name':
 					$qb->orderBy(
 						$qb->func()->lower('f.' . $sort['sortBy']),
-						$sort['sortDirection'] == 'asc' ? 'asc' : 'desc'
+						$direction
 					);
 					break;
 				case 'status':
 				case 'created_at':
 					$qb->orderBy(
 						'f.' . $sort['sortBy'],
-						$sort['sortDirection'] == 'asc' ? 'asc' : 'desc'
+						$direction
 					);
 					break;
 				case 'signers':
-					if (!$count) {
-						$qb->addOrderBy($qb->createFunction('COUNT(DISTINCT sr.id)'), $sort['sortDirection'] == 'asc' ? 'asc' : 'desc');
+					if ($count) {
+						$withTieBreaker = false;
+					} else {
+						$qb->addOrderBy($qb->createFunction('COUNT(DISTINCT sr.id)'), $direction);
 					}
 					break;
+				default:
+					// Unsupported sort field: no primary ordering to tie-break.
+					$withTieBreaker = false;
+					break;
+			}
+			if ($withTieBreaker) {
+				// Documents can share the same sort value, so use the unique
+				// document id as a secondary criterion to keep the order (and
+				// therefore offset-based pagination) deterministic.
+				$qb->addOrderBy('f.id', $direction);
 			}
 		}
 
@@ -909,9 +924,7 @@ class SignRequestMapper extends CachedQBMapper {
 			filter: $filter,
 			count: true,
 		);
-
-		$pagination = new Pagination($qb, $this->urlGenerator, $countQb);
-		return $pagination;
+		return new Pagination($qb, $this->urlGenerator, $countQb);
 	}
 
 	public function getTextOfSignerStatus(int $status): string {

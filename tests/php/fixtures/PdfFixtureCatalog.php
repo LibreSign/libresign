@@ -39,7 +39,7 @@ class PdfFixtureCatalog {
 	 * @example getBy(['signature_count' => 1, 'tool' => 'libresign'])
 	 */
 	public function getBy(array $criteria): array {
-		return array_filter($this->getAll(), function (PdfFixture $fixture) use ($criteria) {
+		return array_filter($this->getAll(), function (PdfFixture $fixture) use ($criteria): bool {
 			$metadata = $fixture->getMetadata();
 
 			foreach ($criteria as $key => $value) {

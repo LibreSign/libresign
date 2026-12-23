@@ -1,14 +1,14 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { mkdir } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 
 import { expect, test } from '@playwright/test'
-import type { APIRequestContext, Locator, Page } from '@playwright/test'
-
+import { mkdir } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import { login } from '../support/nc-login.ts'
 import {
 	createAuthenticatedRequestContext,
@@ -16,7 +16,6 @@ import {
 	policyRequest,
 	restoreSystemPolicySnapshot,
 } from '../support/policy-api.ts'
-import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 
 const POLICY_KEY = 'identification_documents'
 const SCREENSHOT_DIR = resolve(process.cwd(), 'build/playwright/visual-output')
@@ -82,7 +81,7 @@ async function clearExistingIdDocument(page: Page): Promise<void> {
 			break
 		}
 		const [deleteResponse] = await Promise.all([
-			page.waitForResponse(response => response.request().method() === 'DELETE'
+			page.waitForResponse((response) => response.request().method() === 'DELETE'
 				&& response.url().includes('/apps/libresign/api/v1/id-docs/')),
 			deleteButton(page).click(),
 		])
@@ -118,7 +117,7 @@ test('identification documents appear on the account page after upload', async (
 		uploadButton(page).click(),
 	])
 	const [uploadResponse] = await Promise.all([
-		page.waitForResponse(response => response.request().method() === 'POST'
+		page.waitForResponse((response) => response.request().method() === 'POST'
 			&& response.url().includes('/apps/libresign/api/v1/id-docs')),
 		fileChooser.setFiles(resolve(process.cwd(), 'tests/php/fixtures/pdfs/small_valid.pdf')),
 	])

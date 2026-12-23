@@ -324,6 +324,72 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertSame(1, $this->providers->signer->calls);
 	}
 
+	public function testADocumentThatChangesWhileTheProviderSignsIsReportedAsFailedOnTheFirstContinue(): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'document-changes-while-signing');
+		$this->providers->signer->whileSigning = function (): void {
+			$file = Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId());
+			$node = Server::get(IRootFolder::class)->getUserFolder((string)$file->getUserId())->getFirstNodeById((int)$file->getNodeId());
+			self::assertInstanceOf(File::class, $node);
+			$node->putContent($node->getContent() . "\n");
+		};
+
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::FAILED->value, $result['session']['status']);
+		self::assertNull($result['publication']);
+		self::assertSame(1, $this->providers->signer->calls);
+	}
+
+	public function testAPreparedSessionIsNotSubmittedWhenTheCodeIsNoLongerValid(): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'code-not-valid-on-continue');
+
+		try {
+			$workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, 'wrong-code', (string)$session['id']);
+			self::fail('A wrong code must not submit the prepared session');
+		} catch (ExternalSigningAccessDeniedException) {
+		}
+
+		self::assertSame(0, $this->providers->signer->calls);
+		$stored = Server::get(SessionStore::class)->get((string)$session['id'], 'sign-request:' . $this->signRequest->getId());
+		self::assertSame(SessionState::PREPARING->value, $stored['status']);
+	}
+
+	public function testADocumentThatIsAnEnvelopeChildIsRefusedBeforeAnyProviderCall(): void {
+		$mapper = Server::get(FileMapper::class);
+		$file = $mapper->getById((int)$this->signRequest->getFileId());
+		$file->setParentFileId($file->getId());
+		$mapper->update($file);
+
+		try {
+			$this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+				$this->integration->id, 'signing-credential', 'envelope-child');
+			self::fail('An envelope child must not be prepared');
+		} catch (ExternalSigningAccessDeniedException) {
+		}
+
+		self::assertSame(0, $this->providers->signer->calls);
+		self::assertSame(0, $this->providers->discovery->calls);
+	}
+
+	public function testAnEnvelopeChildIsNotOfferedAnyIntegrationOrCredential(): void {
+		$mapper = Server::get(FileMapper::class);
+		$file = $mapper->getById((int)$this->signRequest->getFileId());
+		$file->setParentFileId($file->getId());
+		$mapper->update($file);
+		$workflow = $this->workflow();
+
+		$integrations = $workflow->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE);
+		$credentials = $workflow->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $this->integration->id);
+
+		self::assertSame(['integrations' => [], 'credentials' => []], $integrations);
+		self::assertSame(['integrations' => [], 'credentials' => []], $credentials);
+		self::assertSame(0, $this->providers->discovery->calls);
+	}
+
 	public function testASignerWhoLosesAccessWhileTheProviderSignsIsDeniedBeforeThePublicationIsReserved(): void {
 		$userSession = Server::get(IUserSession::class);
 		$accountSigner = $this->account('workflow-account-signer');

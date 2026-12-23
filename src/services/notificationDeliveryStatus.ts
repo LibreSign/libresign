@@ -1,14 +1,13 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { components, operations } from '../types/openapi/openapi.js'
+
 import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
-
 import { newRandomId } from '../utils/randomId.ts'
-
-import type { components, operations } from '../types/openapi/openapi.js'
 
 export type NotificationStatus = components['schemas']['NotificationStatusResponse']
 
@@ -25,10 +24,10 @@ interface WatchOptions {
 	maxChecks?: number
 }
 
-export type NotificationSubmitResult
-	= | { kind: 'accepted' | 'not_found' | 'status_unavailable', message?: string }
-		| { kind: 'unconfirmed' }
-		| { kind: 'invalid_request', error: unknown }
+export type NotificationSubmitResult =
+	| { kind: 'accepted' | 'not_found' | 'status_unavailable', message?: string }
+	| { kind: 'unconfirmed' }
+	| { kind: 'invalid_request', error: unknown }
 
 type NotifySignerSuccess = operations['notify-signer']['responses'][200]['content']['application/json']
 
@@ -55,7 +54,7 @@ function sleepUnlessCanceled(ms: number, signal: AbortSignal): Promise<void> {
 	if (signal.aborted) {
 		return Promise.resolve()
 	}
-	return new Promise(resolve => {
+	return new Promise((resolve) => {
 		const pending: { timer?: ReturnType<typeof setTimeout> } = {}
 		const onDone = () => {
 			clearTimeout(pending.timer)

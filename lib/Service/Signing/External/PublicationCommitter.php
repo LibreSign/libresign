@@ -193,6 +193,9 @@ final class PublicationCommitter implements PublicationTransaction {
 		if ($context->update === null || $context->pendingContent === null) {
 			return;
 		}
+		if (!hash_equals($context->update->previousSha256, hash('sha256', $context->output->getContent()))) {
+			throw new ExternalSigningPublicationClosedException('Signed PDF changed during publication');
+		}
 		$owner = $context->output->getOwner();
 		$currentUser = $this->userSession->getUser();
 		$switchUser = $owner !== null && $currentUser?->getUID() !== $owner->getUID();

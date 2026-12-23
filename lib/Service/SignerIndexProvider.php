@@ -24,7 +24,7 @@ class SignerIndexProvider {
 		if (empty($signRequests)) {
 			return [];
 		}
-		$signRequestIds = array_column(array_map(fn ($sr) => ['id' => $sr->getId()], $signRequests), 'id');
+		$signRequestIds = array_column(array_map(fn ($sr): array => ['id' => $sr->getId()], $signRequests), 'id');
 		$identifyMethodsBatch = $this->identifyMethodService->getIdentifyMethodsFromSignRequestIds($signRequestIds);
 
 		$index = [];

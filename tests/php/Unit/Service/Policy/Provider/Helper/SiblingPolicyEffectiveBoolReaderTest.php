@@ -67,32 +67,28 @@ final class SiblingPolicyEffectiveBoolReaderTest extends TestCase {
 		$this->definitions[ValidationAccessPolicy::KEY] = $this->boolPolicy(ValidationAccessPolicy::KEY);
 		$this->definitions[ObserverProfilePolicy::KEY] = $this->boolPolicy(
 			ObserverProfilePolicy::KEY,
-			resolvedStateMeta: function (PolicyContext $context): array {
-				return [
-					'validationUrlIsPrivate' => $this->createReader()->getEffectiveBool(
-						ValidationAccessPolicy::KEY,
-						$context,
-					),
-				];
-			},
+			resolvedStateMeta: fn (PolicyContext $context): array => [
+				'validationUrlIsPrivate' => $this->createReader()->getEffectiveBool(
+					ValidationAccessPolicy::KEY,
+					$context,
+				),
+			],
 		);
 
 		$this->source
 			->method('loadSystemPolicy')
-			->willReturnCallback(static function (string $policyKey): ?PolicyLayer {
-				return match ($policyKey) {
-					ValidationAccessPolicy::KEY => (new PolicyLayer())
-						->setScope('system')
-						->setValue(false)
-						->setAllowChildOverride(true)
-						->setVisibleToChild(true),
-					ObserverProfilePolicy::KEY => (new PolicyLayer())
-						->setScope('system')
-						->setValue(true)
-						->setAllowChildOverride(true)
-						->setVisibleToChild(true),
-					default => null,
-				};
+			->willReturnCallback(static fn (string $policyKey): ?PolicyLayer => match ($policyKey) {
+				ValidationAccessPolicy::KEY => (new PolicyLayer())
+					->setScope('system')
+					->setValue(false)
+					->setAllowChildOverride(true)
+					->setVisibleToChild(true),
+				ObserverProfilePolicy::KEY => (new PolicyLayer())
+					->setScope('system')
+					->setValue(true)
+					->setAllowChildOverride(true)
+					->setVisibleToChild(true),
+				default => null,
 			});
 
 		$this->source
@@ -136,26 +132,22 @@ final class SiblingPolicyEffectiveBoolReaderTest extends TestCase {
 		$this->definitions[ValidationAccessPolicy::KEY] = $this->boolPolicy(
 			ValidationAccessPolicy::KEY,
 			defaultSystemValue: true,
-			resolvedStateMeta: function (PolicyContext $context): array {
-				return [
-					'observerProfileEnabled' => $this->createReader()->getEffectiveBool(
-						ObserverProfilePolicy::KEY,
-						$context,
-					),
-				];
-			},
+			resolvedStateMeta: fn (PolicyContext $context): array => [
+				'observerProfileEnabled' => $this->createReader()->getEffectiveBool(
+					ObserverProfilePolicy::KEY,
+					$context,
+				),
+			],
 		);
 		$this->definitions[ObserverProfilePolicy::KEY] = $this->boolPolicy(
 			ObserverProfilePolicy::KEY,
 			defaultSystemValue: true,
-			resolvedStateMeta: function (PolicyContext $context): array {
-				return [
-					'validationUrlIsPrivate' => $this->createReader()->getEffectiveBool(
-						ValidationAccessPolicy::KEY,
-						$context,
-					),
-				];
-			},
+			resolvedStateMeta: fn (PolicyContext $context): array => [
+				'validationUrlIsPrivate' => $this->createReader()->getEffectiveBool(
+					ValidationAccessPolicy::KEY,
+					$context,
+				),
+			],
 		);
 
 		$reader = $this->createReader();

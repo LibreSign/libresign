@@ -1,11 +1,12 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page, Request, Route } from '@playwright/test'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 
+import { expect, test } from '@playwright/test'
 import { drawSignature, requestWithVisibleSignature, visibleStampPolicy } from '../support/draw-signature.ts'
 import { createMailpitClient, extractSignLink, extractTokenFromEmail, waitForEmailTo } from '../support/mailpit.ts'
 import { configureOpenSsl, deleteAppConfig, getAppConfig, setAppConfig } from '../support/nc-provisioning.ts'
@@ -16,7 +17,6 @@ import {
 	restoreSystemPolicySnapshot,
 	setSystemPolicyEntry,
 } from '../support/policy-api.ts'
-import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 
 const adminUser = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
 const adminPassword = process.env.NEXTCLOUD_ADMIN_PASSWORD ?? 'admin'
@@ -130,7 +130,7 @@ function session(state: string) {
 }
 
 async function tellThePageAboutExternalSigning(page: Page, externalSigning: { offered: boolean, unresolved: boolean }) {
-	await page.route(url => /\/apps\/libresign\/p\/sign\/[^/]+(\/pdf)?$/.test(url.pathname), async (route) => {
+	await page.route((url) => /\/apps\/libresign\/p\/sign\/[^/]+(\/pdf)?$/.test(url.pathname), async (route) => {
 		if (route.request().resourceType() !== 'document') {
 			return route.fallback()
 		}
@@ -140,7 +140,7 @@ async function tellThePageAboutExternalSigning(page: Page, externalSigning: { of
 		expect(html, 'the signing page carries the signers initial state').toMatch(pattern)
 		const body = html.replace(pattern, (_match, before: string, encoded: string, after: string) => {
 			const signers = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8')) as Array<Record<string, unknown>>
-			const changed = signers.map(signer => signer.me ? { ...signer, externalSigning } : signer)
+			const changed = signers.map((signer) => signer.me ? { ...signer, externalSigning } : signer)
 			return before + Buffer.from(JSON.stringify(changed), 'utf8').toString('base64') + after
 		})
 		return route.fulfill({ response, body })
@@ -160,8 +160,8 @@ async function simulateCodeSigning(page: Page, responses: ExternalSigningRespons
 		const body = route.request().postDataJSON() as { token?: string }
 		return body.token === validCode ? null : ocs(route, { error: 'external_signing_invalid_code' }, 403)
 	}
-	await page.route('**/api/v1/sign/uuid/*/code', route => ocs(route, { message: 'The code to sign file was successfully requested.' }))
-	await page.route('**/api/v1/signing/external/*/status', route => refuseAnotherCode(route) ?? ocs(route, { session: responses.status() }))
+	await page.route('**/api/v1/sign/uuid/*/code', (route) => ocs(route, { message: 'The code to sign file was successfully requested.' }))
+	await page.route('**/api/v1/signing/external/*/status', (route) => refuseAnotherCode(route) ?? ocs(route, { session: responses.status() }))
 	await page.route('**/api/v1/signing/external/*/availability', (route) => {
 		const refused = refuseAnotherCode(route)
 		if (refused) {

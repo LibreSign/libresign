@@ -1,4 +1,4 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -6,10 +6,12 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
+/* eslint-disable perfectionist/sort-imports -- testHelpers/l10n.js must initialize before modules that invoke hoisted vi.mock('@nextcloud/l10n'). */
 import { createL10nMock } from '../../../../../testHelpers/l10n.js'
 import ObserverProfileRuleEditor from '../../../../../../views/Settings/PolicyWorkbench/settings/observer-profile/ObserverProfileRuleEditor.vue'
 import { getObserverPrivateValidationWarningMessage } from '../../../../../../views/Settings/PolicyWorkbench/settings/observerValidationAccessConflict.ts'
 import { observerProfileRealDefinition } from '../../../../../../views/Settings/PolicyWorkbench/settings/observer-profile/realDefinition.ts'
+/* eslint-enable perfectionist/sort-imports */
 
 vi.mock('@nextcloud/l10n', () => createL10nMock())
 

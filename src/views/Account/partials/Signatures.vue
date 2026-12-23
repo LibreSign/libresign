@@ -29,12 +29,11 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
+import type { LibresignCapabilities } from '../../../types/index.ts'
 
 import { getCapabilities } from '@nextcloud/capabilities'
-
+import { t } from '@nextcloud/l10n'
 import Signature from './Signature.vue'
-import type { LibresignCapabilities } from '../../../types/index.ts'
 
 defineOptions({
 	name: 'Signatures',

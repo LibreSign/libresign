@@ -1,16 +1,17 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, beforeEach, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
-import { loadState } from '@nextcloud/initial-state'
-import IdentifySigner from '../../../components/Request/IdentifySigner.vue'
 import type { useFilesStore } from '../../../store/files.js'
 import type { IdentifyAccountRecord } from '../../../types/index.ts'
+
+import { loadState } from '@nextcloud/initial-state'
+import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import IdentifySigner from '../../../components/Request/IdentifySigner.vue'
 
 const signerSelectStub = {
 	name: 'SignerSelect',
@@ -181,7 +182,7 @@ describe('IdentifySigner rules', () => {
 				metadata: { signingMethodRequirement: requirement },
 			} })
 			expect(wrapper.vm.externalSigningAvailable).toBe(false)
-			const save = wrapper.findAllComponents({ name: 'NcButton' }).find(button => button.props('variant') === 'primary')
+			const save = wrapper.findAllComponents({ name: 'NcButton' }).find((button) => button.props('variant') === 'primary')
 			expect(save?.props('disabled')).toBe(false)
 			wrapper.vm.displayName = 'Corrected name'
 			await wrapper.vm.saveSigner()
