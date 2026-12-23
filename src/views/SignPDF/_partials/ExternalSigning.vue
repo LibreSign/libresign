@@ -420,6 +420,10 @@ function chooseIntegration(integrationId: string) {
 }
 
 async function loadCredentials() {
+	if (busy.value) {
+		// Another operation is running: starting this one would be ignored, so keep the state.
+		return
+	}
 	const integrationId = selectedIntegrationId.value
 	staleService.value = false
 	credentials.value = []
@@ -454,7 +458,10 @@ async function followSessionWhenNoCertificate() {
 		emit('offered', true)
 		return
 	}
-	if (!found.read && !found.unavailable) {
+	if (found.unavailable) {
+		// Refused, not transient: keep a way to read the state again without locking the signer.
+		staleService.value = true
+	} else if (!found.read) {
 		// The signature may have finished meanwhile: do not leave the native path selectable.
 		signingUnconfirmed.value = true
 		mustCheckStatus.value = true

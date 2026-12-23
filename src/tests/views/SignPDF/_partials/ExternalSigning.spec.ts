@@ -975,6 +975,28 @@ describe('ExternalSigning.vue', () => {
 		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
 		expect(wrapper!.text()).not.toContain('no certificate you can use')
 		expect(wrapper!.text()).toContain('not available right now')
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+	})
+
+	it('keeps the status action when the path is toggled while a status check runs', async () => {
+		discover.mockImplementation(async (_identity, integrationId) => {
+			if (integrationId) {
+				throw httpError(409)
+			}
+			return { integrations: [laboratory], credentials: [] }
+		})
+		await render()
+		let refuse: (error: unknown) => void = () => {}
+		status.mockImplementation(() => new Promise((_resolve, reject) => {
+			refuse = reject
+		}))
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await wrapper!.setProps({ active: false })
+		await wrapper!.setProps({ active: true })
+		refuse(httpError(404))
+		await flushPromises()
+
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
 	})
 
 	it('applies the expiry already read when the current session read is refused', async () => {
