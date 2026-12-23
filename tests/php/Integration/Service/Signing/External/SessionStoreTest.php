@@ -2090,7 +2090,7 @@ PHP);
 		$connection->method('rollBack')->willReturnCallback(fn () => $this->db->rollBack());
 		$features = $this->createMock(ExperimentalFeaturesService::class);
 		$features->method('isEnabled')->willReturn(true);
-		return new SessionStore($connection, Server::get(ICrypto::class), $features, $this->integrations);
+		return new SessionStore($connection, Server::get(ICrypto::class), $features, $this->integrations, new DatabasePacketLimit($this->db));
 	}
 
 	/** @return array<string, array{array<string, string>, int}> */
