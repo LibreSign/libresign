@@ -50,6 +50,9 @@ class SignJobCoordinator {
 			[$file, $signRequest] = $this->loadEntities($fileId, $signRequestId);
 			$this->progressService->clearSignRequestError($signRequest->getUuid());
 			$this->hydrateSignService($argument, $file, $signRequest);
+			if ($file->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value) {
+				$this->markInProgress($file);
+			}
 
 			$signingStarted = true;
 			$this->signFileService->sign(true);
@@ -193,13 +196,16 @@ class SignJobCoordinator {
 			->setVisibleElements($argument['visibleElements'] ?? []);
 	}
 
+	/**
+	 * The status time tells a running job from an interrupted one, so it is
+	 * set when the worker starts: a job can wait in the queue for longer than
+	 * the stale timeout.
+	 */
 	private function markInProgress(FileEntity $file): void {
-		$statusBefore = $file->getStatus();
-		if ($statusBefore === FileStatus::SIGNING_IN_PROGRESS->value) {
-			return;
-		}
-
 		$file->setStatusEnum(FileStatus::SIGNING_IN_PROGRESS);
+		$metadata = $file->getMetadata() ?? [];
+		$metadata['status_changed_at'] = (new \DateTime())->format(\DateTimeInterface::ATOM);
+		$file->setMetadata($metadata);
 		$this->fileService->update($file);
 	}
 

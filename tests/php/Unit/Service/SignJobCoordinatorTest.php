@@ -89,6 +89,44 @@ class SignJobCoordinatorTest extends TestCase {
 		$this->coordinator->discardJobCredentials(['userId' => 'user-1', 'credentialsId' => 'cred']);
 	}
 
+	public static function jobsStartingLate(): array {
+		return [
+			'a document queued 30 minutes ago' => ['runSignFile', FileStatus::SIGNING_IN_PROGRESS, 'sign'],
+			'a document of an envelope' => ['runSignSingleFile', FileStatus::ABLE_TO_SIGN, 'signSingleFile'],
+			'a document of an envelope already marked' => ['runSignSingleFile', FileStatus::SIGNING_IN_PROGRESS, 'signSingleFile'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('jobsStartingLate')]
+	public function testTheSigningTimeStartsWhenTheWorkerStarts(string $job, FileStatus $status, string $signMethod): void {
+		$file = new File();
+		$file->setId(10);
+		$file->setStatusEnum($status);
+		$file->setMetadata(['status_changed_at' => (new \DateTime('-30 minutes'))->format(\DateTimeInterface::ATOM), 'kept' => true]);
+		$signRequest = new SignRequest();
+		$signRequest->setId(20);
+		$signRequest->setFileId(10);
+		$signRequest->setUuid('sign-request-uuid');
+		$this->fileMapper->method('getById')->willReturn($file);
+		$this->signRequestMapper->method('getById')->willReturn($signRequest);
+		$this->signFileService->method($this->logicalNot($this->equalTo($signMethod)))->willReturnSelf();
+
+		$markedBeforeSigning = false;
+		$this->fileService->expects($this->once())->method('update')->willReturnCallback(function (File $updated) use (&$markedBeforeSigning): File {
+			$markedBeforeSigning = true;
+			$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updated->getStatus());
+			$this->assertGreaterThan(new \DateTime('-1 minute'), new \DateTime($updated->getMetadata()['status_changed_at']));
+			$this->assertTrue($updated->getMetadata()['kept']);
+			return $updated;
+		});
+		$this->signFileService->expects($this->once())->method($signMethod)->willReturnCallback(function () use (&$markedBeforeSigning) {
+			$this->assertTrue($markedBeforeSigning, 'marked before signing');
+			return null;
+		});
+
+		$this->assertTrue($this->coordinator->$job(['fileId' => 10, 'signRequestId' => 20, 'userId' => '', 'isExternalSigner' => true]));
+	}
+
 	public function testRunSignSingleFileMarksInProgressAndDeletesCredentialsOnSuccess(): void {
 		$file = new File();
 		$file->setId(10);
