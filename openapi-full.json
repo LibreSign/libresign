@@ -891,53 +891,7 @@
                 ]
             },
             "DynamicMetadataValue": {
-                "nullable": true,
-                "anyOf": [
-                    {
-                        "type": "boolean"
-                    },
-                    {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    {
-                        "type": "number",
-                        "format": "double"
-                    },
-                    {
-                        "type": "string"
-                    },
-                    {
-                        "type": "array",
-                        "items": {
-                            "nullable": true,
-                            "anyOf": [
-                                {
-                                    "type": "boolean"
-                                },
-                                {
-                                    "type": "integer",
-                                    "format": "int64"
-                                },
-                                {
-                                    "type": "number",
-                                    "format": "double"
-                                },
-                                {
-                                    "type": "string"
-                                },
-                                {
-                                    "type": "object",
-                                    "additionalProperties": true
-                                }
-                            ]
-                        }
-                    },
-                    {
-                        "type": "object",
-                        "additionalProperties": true
-                    }
-                ]
+                "type": "object"
             },
             "EffectiveCompoundPolicyWriteResponse": {
                 "allOf": [
@@ -1559,9 +1513,7 @@
                     },
                     {
                         "type": "object",
-                        "additionalProperties": {
-                            "$ref": "#/components/schemas/DynamicMetadataValue"
-                        }
+                        "additionalProperties": true
                     }
                 ]
             },

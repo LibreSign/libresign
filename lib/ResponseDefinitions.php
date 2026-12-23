@@ -263,7 +263,7 @@ namespace OCA\Libresign;
  *     userId: string,
  *     displayName: ?string,
  * }
- * @psalm-type LibresignDynamicMetadataValue = null|bool|int|float|string|list<null|bool|int|float|string|array<string, mixed>>|array<string, mixed>
+ * @psalm-type LibresignDynamicMetadataValue = mixed
  * @psalm-type LibresignSignerCertificateInfo = array{
  *     serialNumber?: string,
  *     serialNumberHex?: string,
@@ -720,7 +720,7 @@ namespace OCA\Libresign;
  *     pdfVersion?: string,
  *     status_changed_at?: string,
  * }
- * @psalm-type LibresignFileRuntimeMetadata = LibresignValidateMetadata|array<string, LibresignDynamicMetadataValue>
+ * @psalm-type LibresignFileRuntimeMetadata = LibresignValidateMetadata|array<string, mixed>
  * @psalm-type LibresignValidationPageResolution = array{
  *     w: float,
  *     h: float,

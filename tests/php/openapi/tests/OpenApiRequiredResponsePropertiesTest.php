@@ -59,7 +59,8 @@ final class OpenApiRequiredResponsePropertiesTest extends TestCase {
 
 	/**
 	 * Errors found validating $data against $schema; empty when it conforms.
-	 * Covers the keywords the generated specification uses.
+	 * Covers the keywords the generated specification uses. A PHP empty array
+	 * is a JSON array, so it never satisfies an object schema.
 	 *
 	 * @return list<string>
 	 */
@@ -71,36 +72,53 @@ final class OpenApiRequiredResponsePropertiesTest extends TestCase {
 		if ($data === null && ($schema['nullable'] ?? false)) {
 			return [];
 		}
-		foreach (['anyOf', 'oneOf'] as $keyword) {
-			if (isset($schema[$keyword])) {
-				$all = [];
-				foreach ($schema[$keyword] as $branch) {
-					$branchErrors = self::errors($branch, $data, $path);
-					if ($branchErrors === []) {
-						return [];
-					}
-					$all = array_merge($all, $branchErrors);
-				}
-				return $all;
-			}
-		}
 		$errors = [];
 		foreach ($schema['allOf'] ?? [] as $branch) {
 			$errors = array_merge($errors, self::errors($branch, $data, $path));
+		}
+		foreach (['anyOf', 'oneOf'] as $keyword) {
+			if (!isset($schema[$keyword])) {
+				continue;
+			}
+			$matches = 0;
+			$branchErrors = [];
+			foreach ($schema[$keyword] as $branch) {
+				$found = self::errors($branch, $data, $path);
+				if ($found === []) {
+					$matches++;
+				}
+				$branchErrors = array_merge($branchErrors, $found);
+			}
+			if ($matches === 0) {
+				$errors = array_merge($errors, $branchErrors);
+			} elseif ($keyword === 'oneOf' && $matches > 1) {
+				$errors[] = $path . ' matches more than one oneOf branch';
+			}
 		}
 		$type = $schema['type'] ?? null;
 		if ($type !== null && !self::matchesType($type, $data)) {
 			return array_merge($errors, [$path . ' must be ' . $type]);
 		}
-		if ($type === 'array') {
+		if (isset($schema['enum']) && !in_array($data, $schema['enum'], true)) {
+			$errors[] = $path . ' is not one of the allowed values';
+		}
+		if (isset($schema['minimum']) && is_numeric($data) && $data < $schema['minimum']) {
+			$errors[] = $path . ' is below the minimum';
+		}
+		if (is_array($data) && $type === 'array') {
 			foreach ($data as $index => $item) {
 				$errors = array_merge($errors, self::errors($schema['items'] ?? [], $item, $path . '/' . $index));
 			}
-			return $errors;
 		}
-		if ($type !== 'object') {
-			return $errors;
+		if (is_array($data) && ($type === 'object' || isset($schema['required']) || isset($schema['properties']))) {
+			$errors = array_merge($errors, self::objectErrors($schema, $data, $path));
 		}
+		return $errors;
+	}
+
+	/** @return list<string> */
+	private static function objectErrors(array $schema, array $data, string $path): array {
+		$errors = [];
 		foreach ($schema['required'] ?? [] as $name) {
 			if (!array_key_exists($name, $data)) {
 				$errors[] = $path . ' is missing required property ' . $name;
@@ -111,6 +129,8 @@ final class OpenApiRequiredResponsePropertiesTest extends TestCase {
 				$errors = array_merge($errors, self::errors($schema['properties'][$name], $value, $path . '/' . $name));
 			} elseif (is_array($schema['additionalProperties'] ?? null)) {
 				$errors = array_merge($errors, self::errors($schema['additionalProperties'], $value, $path . '/' . $name));
+			} elseif (($schema['additionalProperties'] ?? true) === false) {
+				$errors[] = $path . ' has unexpected property ' . $name;
 			}
 		}
 		return $errors;
@@ -118,7 +138,7 @@ final class OpenApiRequiredResponsePropertiesTest extends TestCase {
 
 	private static function matchesType(string $type, mixed $data): bool {
 		return match ($type) {
-			'object' => is_array($data) && ($data === [] || !array_is_list($data)),
+			'object' => is_array($data) && !array_is_list($data),
 			'array' => is_array($data) && array_is_list($data),
 			'string' => is_string($data),
 			'boolean' => is_bool($data),
@@ -298,5 +318,18 @@ final class OpenApiRequiredResponsePropertiesTest extends TestCase {
 		// Registered files always carry it.
 		self::assertContains('docmdpLevel', $schemas['FileSummary']['required']);
 		self::assertContains('docmdpLevel', $schemas['DetailedFile']['required']);
+	}
+
+	public function testValidatorRejectsWhatTheContractForbids(): void {
+		// Guards the helper above: a validator that accepts everything proves nothing.
+		$schema = self::component('IdentifyAccount');
+		$valid = ['identify' => 'a', 'isNoUser' => false, 'displayName' => 'A', 'subname' => 'a', 'method' => 'account'];
+
+		self::assertSame([], self::errors($schema, $valid));
+		self::assertNotSame([], self::errors($schema, ['method' => 'bogus'] + $valid));
+		self::assertNotSame([], self::errors($schema, array_diff_key($valid, ['subname' => 1])));
+		self::assertNotSame([], self::errors(self::component('PublicValidationEffectivePoliciesResponse'), ['policies' => []]));
+		self::assertNotSame([], self::errors(['type' => 'integer', 'minimum' => 0], -1));
+		self::assertNotSame([], self::errors(['oneOf' => [['type' => 'integer'], ['type' => 'number']]], 1));
 	}
 }

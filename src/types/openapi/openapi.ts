@@ -1254,11 +1254,7 @@ export type components = {
         DetailedFileResponse: components["schemas"]["DetailedFile"] & {
             message: string;
         };
-        DynamicMetadataValue: (boolean | number | string | ((boolean | number | string | {
-            [key: string]: unknown;
-        }) | null)[] | {
-            [key: string]: unknown;
-        }) | null;
+        DynamicMetadataValue: Record<string, never>;
         EffectiveCompoundPolicyWriteResponse: components["schemas"]["MessageResponse"] & {
             policies: {
                 [key: string]: components["schemas"]["EffectivePolicyWriteState"];
@@ -1352,7 +1348,7 @@ export type components = {
             settings?: components["schemas"]["Settings"];
         };
         FileRuntimeMetadata: components["schemas"]["ValidateMetadata"] | {
-            [key: string]: components["schemas"]["DynamicMetadataValue"];
+            [key: string]: unknown;
         };
         FileSummary: {
             /** Format: int64 */
