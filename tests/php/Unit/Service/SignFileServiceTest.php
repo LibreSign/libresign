@@ -1945,7 +1945,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->folderService->method('getFileByNodeId')
 			->willReturnCallback(function ($id) use ($signatureFile) {
 				if (isset($signatureFile[$id]) && $signatureFile[$id]['valid']) {
-					$file = $this->getMockBuilder(\OCP\Files\File::class)->getMock();
+					$file = $this->createMock(\OCP\Files\File::class);
 					$file->method('getContent')->willReturn($signatureFile[$id]['content']);
 					return $file;
 				}
