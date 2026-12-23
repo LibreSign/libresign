@@ -1523,6 +1523,14 @@ PHP);
 		self::assertSame($this->prepared('synthetic-source-pdf')->upstream->state, $prepared->upstream->state);
 	}
 
+	public function testContinuationIsReadFromTheSameSnapshotAsItsStatus(): void {
+		$created = $this->create();
+		$row = $this->sessions->saveContinuation((string)$created['id'], 'synthetic-user', (int)$created['revision'], ['sad' => 'synthetic-authorization']);
+		$store = $this->storeWithConcurrentChangeBeforeQuery(2, fn () => $this->advance($row, SessionState::REJECTED));
+
+		self::assertSame(['sad' => 'synthetic-authorization'], $store->readContinuation((string)$row['id'], 'synthetic-user'));
+	}
+
 	public function testContinuationIsNotSavedForASessionThatExpiresBeforeTheWrite(): void {
 		$row = $this->claim($this->advance($this->create(), SessionState::READY_TO_SIGN));
 		$store = $this->storeWithConcurrentChangeBeforeQuery(2, fn () => $this->moveExpiryToThePast((string)$row['id']));
