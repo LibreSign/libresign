@@ -44,6 +44,26 @@ class Cleanup extends Command {
 			);
 	}
 
+	private const PERIOD_PART = '(\\d+)\\s*(minute|hour|day|week|month|year)s?';
+
+	/**
+	 * Only explicit amounts are accepted. DateTime::modify() parses other text
+	 * too, and how it reads a sign depends on the PHP version: on some, "-1 year"
+	 * became a cleanup of everything older than a year.
+	 */
+	private function getCleanupDate(string $period): ?DateTime {
+		if (preg_match('/^\\s*(?:' . self::PERIOD_PART . '\\s*)+$/i', $period) !== 1) {
+			return null;
+		}
+		preg_match_all('/' . self::PERIOD_PART . '/i', $period, $parts, PREG_SET_ORDER);
+		$cleanupDate = new DateTime();
+		// Each part is subtracted: "-1 year 6 months" would add the months.
+		foreach ($parts as [, $amount, $unit]) {
+			$cleanupDate->modify('-' . (int)$amount . ' ' . strtolower($unit));
+		}
+		return $cleanupDate;
+	}
+
 	#[\Override]
 	protected function execute(InputInterface $input, OutputInterface $output): int {
 		$io = new SymfonyStyle($input, $output);
@@ -56,17 +76,8 @@ class Cleanup extends Command {
 
 		$io->title('LibreSign CRL Cleanup');
 
-		try {
-			$cleanupDate = new DateTime();
-			$result = @$cleanupDate->modify("-{$period}");
-			if ($result === false) {
-				throw new \InvalidArgumentException("Invalid period format: {$period}");
-			}
-			$now = new DateTime();
-			if ($cleanupDate > $now) {
-				throw new \InvalidArgumentException('Period must result in a past date for cleanup');
-			}
-		} catch (\Exception $e) {
+		$cleanupDate = $this->getCleanupDate(is_string($period) ? $period : '');
+		if ($cleanupDate === null) {
 			$io->error("Invalid period format: {$period}. Use formats like '1 year', '6 months', '30 days'");
 			return Command::FAILURE;
 		}

@@ -49,6 +49,10 @@ final class CleanupTest extends TestCase {
 			'negative-period' => ['-1 year', 'Invalid period format'],
 			'empty-period' => ['', 'Invalid period format'],
 			'numeric-only' => ['365', 'Invalid period format'],
+			'positive sign' => ['+1 year', 'Invalid period format'],
+			'relative words' => ['last year', 'Invalid period format'],
+			'a date' => ['2020-01-01', 'Invalid period format'],
+			'trailing text' => ['1 year ago', 'Invalid period format'],
 		];
 	}
 
@@ -217,6 +221,36 @@ final class CleanupTest extends TestCase {
 			'1-year' => ['1 year'],
 			'2-years' => ['2 years'],
 			'1-week' => ['1 week'],
+			'combined' => ['1 year 6 months'],
+			'singular unit with capitals' => ['12 Hours'],
+		];
+	}
+
+	#[DataProvider('providerCleanupDates')]
+	public function testEveryPartOfThePeriodIsSubtracted(string $period, string $expectedAgo): void {
+		$stats = $this->getDefaultStatistics();
+		$this->crlService->method('getStatistics')->willReturn($stats);
+		$cleanupDates = [];
+		$this->crlService->expects($this->once())
+			->method('cleanupExpiredCertificates')
+			->willReturnCallback(static function (\DateTime $date) use (&$cleanupDates): int {
+				$cleanupDates[] = $date;
+				return 0;
+			});
+
+		$before = new \DateTime($expectedAgo);
+		[$status] = $this->runCommand(['--period' => $period]);
+		$after = new \DateTime($expectedAgo);
+
+		$this->assertSame(Command::SUCCESS, $status);
+		$this->assertGreaterThanOrEqual($before, $cleanupDates[0]);
+		$this->assertLessThanOrEqual($after, $cleanupDates[0]);
+	}
+
+	public static function providerCleanupDates(): array {
+		return [
+			'one part' => ['30 days', '-30 days'],
+			'two parts' => ['1 year 6 months', '-18 months'],
 		];
 	}
 
