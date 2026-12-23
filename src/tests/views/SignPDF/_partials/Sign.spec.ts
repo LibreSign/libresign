@@ -349,6 +349,18 @@ describe('Sign.vue external signing path', () => {
 		expect(useSignMethodsStore().modal.clickToSign).toBe(false)
 	})
 
+	it('keeps the external panel open when a lock restored on load is released', async () => {
+		await renderSigner()
+		external().vm.$emit('offered', true)
+		external().vm.$emit('submission-lock', true)
+		await flushPromises()
+
+		external().vm.$emit('submission-lock', false)
+		await flushPromises()
+
+		expect(external().props('active')).toBe(true)
+	})
+
 	it('returns to native signing when the external path stops applying to the signer', async () => {
 		await renderSigner()
 		external().vm.$emit('offered', true)

@@ -769,6 +769,8 @@ const externalSigningActive = computed(() => externalSubmissionLocked.value
 
 watch(externalSubmissionLocked, (locked) => {
 	if (locked) {
+		// A lock restored on load must keep the panel open after it is released.
+		externalSigningChosen.value = true
 		Object.keys(signMethodsStore.modal || {}).forEach((key) => {
 			signMethodsStore.closeModal(key)
 		})

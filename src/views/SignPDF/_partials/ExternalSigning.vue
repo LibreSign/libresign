@@ -39,12 +39,12 @@
 					:key="integration.id"
 					name="external-signing-integration"
 					:value="integration.id"
-					:disabled="busy">
+					:disabled="busy || mustCheckStatus">
 					{{ integration.name }}
 				</NcCheckboxRadioSwitch>
 			</NcRadioGroup>
 			<NcButton
-				v-if="selectedIntegrationId && !credentialsLoaded && errorMessage"
+				v-if="selectedIntegrationId && !credentialsLoaded && errorMessage && !mustCheckStatus"
 				:disabled="busy"
 				@click="loadCredentials">
 				<!-- TRANSLATORS Retry loading certificates when a signing service did not respond. -->
@@ -382,13 +382,13 @@ async function load() {
 }
 
 function loadCredentialsWhenShown() {
-	if (props.active && session.value === null && !signingUnconfirmed.value && selectedIntegrationId.value && !credentialsLoaded.value) {
+	if (props.active && session.value === null && !signingUnconfirmed.value && selectedIntegrationId.value && !credentialsLoaded.value && !mustCheckStatus.value) {
 		void loadCredentials()
 	}
 }
 
 function chooseIntegration(integrationId: string) {
-	if (busy.value || !integrations.value.some(integration => integration.id === integrationId)) {
+	if (busy.value || mustCheckStatus.value || !integrations.value.some(integration => integration.id === integrationId)) {
 		return
 	}
 	selectedIntegrationId.value = integrationId
@@ -455,9 +455,15 @@ async function checkStatus() {
 		const first = await statusExternalSigning(props.identity, reference)
 		// A session read by reference keeps its last state even after the backend released the
 		// signer, so the current session is the authority when the reference gives nothing or failed.
-		const askCurrent = reference !== undefined && (first === null || first.status === 'failed')
+		// An expired or rejected session may have been replaced by one started in another tab.
+		const historical = first !== null && (first.status === 'expired' || first.status === 'rejected')
+		const askCurrent = reference !== undefined && (first === null || first.status === 'failed' || historical)
 		const current = askCurrent ? await statusExternalSigning(props.identity) : first
-		return { current, askCurrent, released: first?.status === 'failed' && current === null }
+		return {
+			current: current ?? (historical ? first : null),
+			askCurrent,
+			released: first?.status === 'failed' && current === null,
+		}
 	}, ({ current, askCurrent, released }) => {
 		statusRead = true
 		signingUnconfirmed.value = false
@@ -497,6 +503,21 @@ async function checkStatus() {
 
 async function startAnotherAttempt() {
 	if (!session.value || !['expired', 'rejected'].includes(session.value.status)) {
+		return
+	}
+	const previousId = session.value.id
+	let checked = false
+	let replaced = false
+	await execute('status', () => statusExternalSigning(props.identity), (current) => {
+		checked = true
+		if (current !== null && current.id !== previousId) {
+			// Another tab already started the next attempt; follow it instead of starting a third one.
+			replaced = true
+			signingUnconfirmed.value = false
+			applySession(current)
+		}
+	})
+	if (!checked || replaced || unmounted) {
 		return
 	}
 	attemptId = ''
