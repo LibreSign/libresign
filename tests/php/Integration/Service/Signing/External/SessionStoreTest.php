@@ -1389,6 +1389,71 @@ PHP);
 		self::assertSame('signature_received', $this->sessions->get($reservation->sessionId, 'synthetic-user')['status']);
 	}
 
+	public function testProviderResultIsRecordedWhileHoldingTheSessionRow(): void {
+		$row = $this->advance($this->create(), SessionState::READY_TO_SIGN);
+		$reservation = $this->sessions->claimSigning((string)$row['id'], 'synthetic-user', (int)$row['revision'],
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+		$script = tempnam(sys_get_temp_dir(), 'ls-attempted-write-');
+		self::assertIsString($script);
+		file_put_contents($script, <<<'PHP'
+<?php
+declare(strict_types=1);
+define('PHPUNIT_RUN', 1);
+if ($argv[4] !== '') {
+	define('PHPUNIT_CONFIG_DIR', $argv[4]);
+}
+require $argv[1] . '/lib/base.php';
+$db = \OCP\Server::get(\OCP\IDBConnection::class);
+$db->executeStatement(match ($db->getDatabaseProvider()) {
+	\OCP\IDBConnection::PLATFORM_POSTGRES => "SET lock_timeout = '1s'",
+	\OCP\IDBConnection::PLATFORM_SQLITE => 'PRAGMA busy_timeout = 1000',
+	default => 'SET SESSION innodb_lock_wait_timeout = 1',
+});
+echo "READY\n";
+fflush(STDOUT);
+fgets(STDIN);
+$qb = $db->getQueryBuilder();
+$qb->update('libresign_ext_sign_session')
+	->set('revision', $qb->createFunction('revision + 1'))
+	->where($qb->expr()->eq('public_id', $qb->createNamedParameter($argv[2])));
+try {
+	$qb->executeStatement();
+	echo 'WRITTEN';
+} catch (\OCP\DB\Exception $exception) {
+	if (preg_match('/lock/i', $exception->getMessage()) !== 1) {
+		throw $exception;
+	}
+	echo 'BLOCKED';
+}
+PHP);
+		$input = new InputStream();
+		$worker = $this->sessionWorker($script, $reservation->sessionId, '', $input);
+		try {
+			$worker->start();
+			while (!str_contains($worker->getOutput(), "READY\n") && $worker->isRunning()) {
+				$worker->checkTimeout();
+				usleep(10_000);
+			}
+			self::assertSame("READY\n", $worker->getOutput(), $worker->getErrorOutput());
+			$store = $this->storeObservingQueries(function (int $query) use ($worker, $input): void {
+				if ($query === 2) {
+					$input->write("GO\n");
+					$input->close();
+					$worker->wait();
+				}
+			});
+
+			$store->recordReservedSignature($reservation, 'synthetic-signature');
+
+			self::assertSame("READY\nBLOCKED", $worker->getOutput(), $worker->getErrorOutput());
+		} finally {
+			$input->close();
+			$worker->stop(0);
+			@unlink($script);
+		}
+		self::assertSame('signature_received', $this->sessions->get($reservation->sessionId, 'synthetic-user')['status']);
+	}
+
 	public function testContinuationIsNotSavedForASessionThatExpiresWhileTheWriteWaits(): void {
 		$row = $this->claim($this->advance($this->create(), SessionState::READY_TO_SIGN));
 
