@@ -23,16 +23,17 @@ use OCP\SetupCheck\ISetupCheck;
 use OCP\SetupCheck\SetupResult;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 class SetupCheckResultServiceTest extends TestCase {
 	private CertificateEngineFactory&MockObject $certificateEngineFactory;
 	private IAppConfig&MockObject $appConfig;
-	private JavaSetupCheck&MockObject $javaSetupCheck;
+	private JavaSetupCheck&Stub $javaSetupCheck;
 	private JSignPdfSetupCheck&MockObject $jSignPdfSetupCheck;
-	private PDFtkSetupCheck&MockObject $pdftkSetupCheck;
-	private PopplerSetupCheck&MockObject $popplerSetupCheck;
-	private ImagickSetupCheck&MockObject $imagickSetupCheck;
+	private PDFtkSetupCheck&Stub $pdftkSetupCheck;
+	private PopplerSetupCheck&Stub $popplerSetupCheck;
+	private ImagickSetupCheck&Stub $imagickSetupCheck;
 	private SetupCheckResultService $service;
 
 	public function setUp(): void {
@@ -45,11 +46,11 @@ class SetupCheckResultServiceTest extends TestCase {
 		$engine->method('configureCheck')->willReturn([]);
 		$this->certificateEngineFactory->method('getEngine')->willReturn($engine);
 
-		$this->javaSetupCheck = $this->createMock(JavaSetupCheck::class);
+		$this->javaSetupCheck = $this->createStub(JavaSetupCheck::class);
 		$this->jSignPdfSetupCheck = $this->createMock(JSignPdfSetupCheck::class);
-		$this->pdftkSetupCheck = $this->createMock(PDFtkSetupCheck::class);
-		$this->popplerSetupCheck = $this->createMock(PopplerSetupCheck::class);
-		$this->imagickSetupCheck = $this->createMock(ImagickSetupCheck::class);
+		$this->pdftkSetupCheck = $this->createStub(PDFtkSetupCheck::class);
+		$this->popplerSetupCheck = $this->createStub(PopplerSetupCheck::class);
+		$this->imagickSetupCheck = $this->createStub(ImagickSetupCheck::class);
 
 		$this->configureCheck($this->javaSetupCheck, 'system', 'success', 'Java OK', 'https://example.com');
 		$this->configureCheck($this->jSignPdfSetupCheck, 'system', 'success', 'JSignPdf OK', 'https://example.com/jsignpdf');

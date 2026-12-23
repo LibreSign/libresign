@@ -36,20 +36,21 @@ use OCP\IUser;
 use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 final class SignersLoaderTest extends TestCase {
 	private SignRequestMapper&MockObject $signRequestMapper;
 	private IdentifyMethodService&MockObject $identifyMethodService;
-	private SubjectAlternativeNameService&MockObject $subjectAlternativeNameService;
-	private IAccountManager&MockObject $accountManager;
+	private SubjectAlternativeNameService&Stub $subjectAlternativeNameService;
+	private IAccountManager&Stub $accountManager;
 	private IUserManager&MockObject $userManager;
 
 	public function setUp(): void {
 		parent::setUp();
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
 		$this->identifyMethodService = $this->createMock(IdentifyMethodService::class);
-		$this->subjectAlternativeNameService = $this->createMock(SubjectAlternativeNameService::class);
-		$this->accountManager = $this->createMock(IAccountManager::class);
+		$this->subjectAlternativeNameService = $this->createStub(SubjectAlternativeNameService::class);
+		$this->accountManager = $this->createStub(IAccountManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 	}
 

@@ -30,6 +30,7 @@ use OCP\IUser;
 use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 /**
  * @internal
@@ -40,12 +41,12 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IdDocsMapper&MockObject $idDocsMapper;
 	private FileMapper&MockObject $fileMapper;
 	private SignRequestMapper&MockObject $signRequestMapper;
-	private IdentifyMethodMapper&MockObject $identifyMethodMapper;
+	private IdentifyMethodMapper&Stub $identifyMethodMapper;
 	private FileInputValidator&MockObject $fileInputValidator;
 	private IdentityDocumentValidator&MockObject $identityDocumentValidator;
 	private RequestSignatureService&MockObject $requestSignatureService;
-	private TimeFactory&MockObject $timeFactory;
-	private IAppConfig&MockObject $appConfig;
+	private TimeFactory&Stub $timeFactory;
+	private IAppConfig&Stub $appConfig;
 	private IUserManager&MockObject $userManager;
 
 	public function setUp(): void {
@@ -58,12 +59,12 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->idDocsMapper = $this->createMock(IdDocsMapper::class);
 		$this->fileMapper = $this->createMock(FileMapper::class);
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
-		$this->identifyMethodMapper = $this->createMock(IdentifyMethodMapper::class);
+		$this->identifyMethodMapper = $this->createStub(IdentifyMethodMapper::class);
 		$this->fileInputValidator = $this->createMock(FileInputValidator::class);
 		$this->identityDocumentValidator = $this->createMock(IdentityDocumentValidator::class);
 		$this->requestSignatureService = $this->createMock(RequestSignatureService::class);
-		$this->timeFactory = $this->createMock(TimeFactory::class);
-		$this->appConfig = $this->createMock(IAppConfig::class);
+		$this->timeFactory = $this->createStub(TimeFactory::class);
+		$this->appConfig = $this->createStub(IAppConfig::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 	}
 

@@ -30,6 +30,7 @@ use OCP\IUser;
 use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 final class FileListServiceTest extends TestCase {
 	private SignRequestMapper&MockObject $signRequestMapper;
@@ -38,7 +39,7 @@ final class FileListServiceTest extends TestCase {
 	private FileMapper&MockObject $fileMapper;
 	private IURLGenerator&MockObject $urlGenerator;
 	private IAppConfig&MockObject $appConfig;
-	private IL10N&MockObject $l10n;
+	private IL10N&Stub $l10n;
 	private IUserManager&MockObject $userManager;
 	private FolderService&MockObject $folderService;
 	private SignatureRejectionVisibilityService $signatureRejectionVisibilityService;
@@ -56,7 +57,7 @@ final class FileListServiceTest extends TestCase {
 		$this->fileMapper = $this->createMock(FileMapper::class);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->appConfig = $this->createMock(IAppConfig::class);
-		$this->l10n = $this->createMock(IL10N::class);
+		$this->l10n = $this->createStub(IL10N::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->folderService = $this->createMock(FolderService::class);
 		$this->signatureRejectionPolicyService = $this->createMock(SignatureRejectionPolicyService::class);

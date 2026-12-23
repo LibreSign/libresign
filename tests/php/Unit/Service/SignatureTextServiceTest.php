@@ -28,16 +28,17 @@ use OCP\IURLGenerator;
 use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
 
 final class SignatureTextServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private SignatureTextService $service;
 	private IL10N $l10n;
 	private IDateTimeZone $dateTimeZone;
-	private IRequest&MockObject $request;
-	private IUserSession&MockObject $userSession;
+	private IRequest&Stub $request;
+	private IUserSession&Stub $userSession;
 	private IURLGenerator&MockObject $urlGenerator;
-	private LoggerInterface&MockObject $logger;
+	private LoggerInterface&Stub $logger;
 	private PolicyService&MockObject $policyService;
 	/** @var array<string, mixed> */
 	private array $policyValues = [];
@@ -48,13 +49,13 @@ final class SignatureTextServiceTest extends \OCA\Libresign\Tests\Unit\TestCase 
 		$this->l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
 		$this->dateTimeZone = $this->createMock(IDateTimeZone::class);
 		$this->dateTimeZone->method('getTimeZone')->willReturn(new \DateTimeZone('UTC'));
-		$this->request = $this->createMock(IRequest::class);
-		$this->userSession = $this->createMock(IUserSession::class);
+		$this->request = $this->createStub(IRequest::class);
+		$this->userSession = $this->createStub(IUserSession::class);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->urlGenerator
 			->method('linkToRouteAbsolute')
 			->willReturnCallback(fn (string $route, array $params): string => 'https://example.test/' . $route . '/' . ($params['uuid'] ?? ''));
-		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->logger = $this->createStub(LoggerInterface::class);
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->policyValues = [
 			CollectMetadataPolicy::KEY => false,

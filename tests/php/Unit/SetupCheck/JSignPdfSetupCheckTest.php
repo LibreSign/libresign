@@ -36,6 +36,7 @@ use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\SetupCheck\SetupResult;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -44,8 +45,8 @@ class JSignPdfSetupCheckTest extends TestCase {
 	private IAppConfig&MockObject $appConfig;
 	private JSignPdfHandler&MockObject $jSignPdfHandler;
 	private SignSetupService&MockObject $signSetupService;
-	private IURLGenerator&MockObject $urlGenerator;
-	private IAppManager&MockObject $appManager;
+	private IURLGenerator&Stub $urlGenerator;
+	private IAppManager&Stub $appManager;
 	private LoggerInterface&MockObject $logger;
 	private IConfig&MockObject $systemConfig;
 	private JavaHelper&MockObject $javaHelper;
@@ -60,8 +61,8 @@ class JSignPdfSetupCheckTest extends TestCase {
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->jSignPdfHandler = $this->createMock(JSignPdfHandler::class);
 		$this->signSetupService = $this->createMock(SignSetupService::class);
-		$this->urlGenerator = $this->createMock(IURLGenerator::class);
-		$this->appManager = $this->createMock(IAppManager::class);
+		$this->urlGenerator = $this->createStub(IURLGenerator::class);
+		$this->appManager = $this->createStub(IAppManager::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->systemConfig = $this->createMock(IConfig::class);
 		$this->javaHelper = $this->createMock(JavaHelper::class);

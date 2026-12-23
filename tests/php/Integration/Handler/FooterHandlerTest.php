@@ -25,11 +25,12 @@ use OCP\IURLGenerator;
 use OCP\L10N\IFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 final class FooterHandlerTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private IAppConfig $appConfig;
-	private PdfMetadataExtractor&MockObject $pdfMetadataExtractor;
-	private IURLGenerator&MockObject $urlGenerator;
+	private PdfMetadataExtractor&Stub $pdfMetadataExtractor;
+	private IURLGenerator&Stub $urlGenerator;
 	private PolicyService&MockObject $policyService;
 	private IL10N $l10n;
 	private IFactory $l10nFactory;
@@ -40,8 +41,8 @@ final class FooterHandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 	public function setUp(): void {
 		parent::setUp();
 		$this->appConfig = $this->getMockAppConfigWithReset();
-		$this->pdfMetadataExtractor = $this->createMock(PdfMetadataExtractor::class);
-		$this->urlGenerator = $this->createMock(IURLGenerator::class);
+		$this->pdfMetadataExtractor = $this->createStub(PdfMetadataExtractor::class);
+		$this->urlGenerator = $this->createStub(IURLGenerator::class);
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->policyService
 			->method('resolve')

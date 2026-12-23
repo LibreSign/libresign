@@ -25,6 +25,7 @@ use OCP\Collaboration\Collaborators\ISearch;
 use OCP\IRequest;
 use OCP\Share\IShare;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 class FakeCollaboratorSearch implements ISearch {
@@ -51,11 +52,11 @@ class FakeCollaboratorSearch implements ISearch {
 }
 
 class IdentifyControllerTest extends TestCase {
-	private IRequest&MockObject $request;
+	private IRequest&Stub $request;
 	private FakeCollaboratorSearch $collaboratorSearch;
 	private ShareTypeResolver&MockObject $shareTypeResolver;
 	private SearchNormalizer&MockObject $searchNormalizer;
-	private SignerSearchContext&MockObject $signerSearchContext;
+	private SignerSearchContext&Stub $signerSearchContext;
 	private ResultFilter&MockObject $resultFilter;
 	private ResultFormatter&MockObject $resultFormatter;
 	private ResultEnricher&MockObject $resultEnricher;
@@ -63,11 +64,11 @@ class IdentifyControllerTest extends TestCase {
 	private IdentifyController $controller;
 
 	protected function setUp(): void {
-		$this->request = $this->createMock(IRequest::class);
+		$this->request = $this->createStub(IRequest::class);
 		$this->collaboratorSearch = new FakeCollaboratorSearch();
 		$this->shareTypeResolver = $this->createMock(ShareTypeResolver::class);
 		$this->searchNormalizer = $this->createMock(SearchNormalizer::class);
-		$this->signerSearchContext = $this->createMock(SignerSearchContext::class);
+		$this->signerSearchContext = $this->createStub(SignerSearchContext::class);
 		$this->resultFilter = $this->createMock(ResultFilter::class);
 		$this->resultFormatter = $this->createMock(ResultFormatter::class);
 		$this->resultEnricher = $this->createMock(ResultEnricher::class);

@@ -16,6 +16,7 @@ use OCA\Libresign\Tests\Unit\TestCase;
 use OCP\IAppConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
 
 class ProcessManagerTest extends TestCase {
@@ -23,12 +24,12 @@ class ProcessManagerTest extends TestCase {
 	private const string WORKER_SOURCE = 'worker';
 
 	private IAppConfig&MockObject $appConfig;
-	private LoggerInterface&MockObject $logger;
+	private LoggerInterface&Stub $logger;
 
 	public function setUp(): void {
 		parent::setUp();
 		$this->appConfig = $this->createMock(IAppConfig::class);
-		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->logger = $this->createStub(LoggerInterface::class);
 	}
 
 	/**

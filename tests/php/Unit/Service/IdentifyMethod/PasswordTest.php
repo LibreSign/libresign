@@ -27,6 +27,7 @@ use OCP\IL10N;
 use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
 
 final class PasswordTest extends \OCA\Libresign\Tests\Unit\TestCase {
@@ -35,14 +36,14 @@ final class PasswordTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IUserSession&MockObject $userSession;
 	private IAppConfig $appConfig;
 	private FolderService&MockObject $folderService;
-	private CertificateEngineFactory&MockObject $certificateEngineFactory;
+	private CertificateEngineFactory&Stub $certificateEngineFactory;
 	private IL10N $l10n;
-	private FooterHandler&MockObject $footerHandler;
+	private FooterHandler&Stub $footerHandler;
 	private LoggerInterface&MockObject $logger;
-	private CaIdentifierService&MockObject $caIdentifierService;
-	private DocMdpHandler&MockObject $docMdpHandler;
-	private CrlService&MockObject $crlService;
-	private PdfSignatureValidationService&MockObject $pdfSignatureValidationService;
+	private CaIdentifierService&Stub $caIdentifierService;
+	private DocMdpHandler&Stub $docMdpHandler;
+	private CrlService&Stub $crlService;
+	private PdfSignatureValidationService&Stub $pdfSignatureValidationService;
 	private PdfSignatureExtractor $pdfSignatureExtractor;
 
 	#[\Override]
@@ -50,10 +51,10 @@ final class PasswordTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->identifyService = $this->createMock(IdentifyService::class);
 		$this->appConfig = $this->getMockAppConfigWithReset();
 		$this->folderService = $this->createMock(FolderService::class);
-		$this->certificateEngineFactory = $this->createMock(CertificateEngineFactory::class);
+		$this->certificateEngineFactory = $this->createStub(CertificateEngineFactory::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
-		$this->footerHandler = $this->createMock(FooterHandler::class);
+		$this->footerHandler = $this->createStub(FooterHandler::class);
 		$this->userSession = $this->createMock(IUserSession::class);
 		$user = $this->createMock(\OCP\IUser::class);
 		$user->method('getUID')->willReturn('signer');
@@ -61,10 +62,10 @@ final class PasswordTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->identifyService->method('getL10n')->willReturn($this->l10n);
 		$this->identifyService->method('getLogger')->willReturn($this->logger);
-		$this->caIdentifierService = $this->createMock(CaIdentifierService::class);
-		$this->docMdpHandler = $this->createMock(DocMdpHandler::class);
-		$this->crlService = $this->createMock(CrlService::class);
-		$this->pdfSignatureValidationService = $this->createMock(PdfSignatureValidationService::class);
+		$this->caIdentifierService = $this->createStub(CaIdentifierService::class);
+		$this->docMdpHandler = $this->createStub(DocMdpHandler::class);
+		$this->crlService = $this->createStub(CrlService::class);
+		$this->pdfSignatureValidationService = $this->createStub(PdfSignatureValidationService::class);
 		$this->pdfSignatureExtractor = new PdfSignatureExtractor();
 		$this->pkcs12Handler = $this->getPkcs12Instance();
 	}
