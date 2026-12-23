@@ -54,7 +54,7 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n
 			->method('t')
-			->will($this->returnArgument(0));
+			->willReturnArgument(0);
 		$this->fileTypeMapper = $this->createMock(FileTypeMapper::class);
 		$this->idDocsMapper = $this->createMock(IdDocsMapper::class);
 		$this->fileMapper = $this->createMock(FileMapper::class);
