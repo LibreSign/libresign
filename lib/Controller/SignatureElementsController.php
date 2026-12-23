@@ -45,10 +45,13 @@ use Psr\Log\LoggerInterface;
 
 /**
  * @psalm-import-type LibresignActionErrorResponse from \OCA\Libresign\ResponseDefinitions
+ * @psalm-import-type LibresignActionMessageResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignMessageResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignSavedSignatureElement from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignSavedSignatureFile from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignSessionElementsResponse from \OCA\Libresign\ResponseDefinitions
+ * @psalm-import-type LibresignSignerLoginRequiredResponse from \OCA\Libresign\ResponseDefinitions
+ * @psalm-import-type LibresignSignerRenewPromptResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignUserElement from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignUserElementsMessageResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignUserElementsResponse from \OCA\Libresign\ResponseDefinitions
@@ -175,11 +178,11 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 	 * identification factor.
 	 *
 	 * @param string $token Verification code, required when the confirm method is the email token
-	 * @return DataResponse<Http::STATUS_OK, LibresignSessionElementsResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignActionErrorResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignSessionElementsResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignActionErrorResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse|LibresignActionMessageResponse|LibresignSignerRenewPromptResponse|LibresignSignerLoginRequiredResponse, array{}>
 	 *
 	 * 200: OK
-	 * 404: The sign request UUID is malformed or unknown
-	 * 422: The saved elements cannot be used
+	 * 404: The sign request UUID is malformed or unknown, or the signed file is no longer available
+	 * 422: The saved elements cannot be used or the signer must renew the link, log in or create an account first
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]

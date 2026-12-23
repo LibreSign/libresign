@@ -383,6 +383,18 @@ namespace OCA\Libresign;
  *     action: int,
  *     message: string,
  * }
+ * @psalm-type LibresignSignerRenewPromptResponse = array{
+ *     action: int,
+ *     title: string,
+ *     body: string,
+ *     uuid: string,
+ *     renewButton: string,
+ * }
+ * @psalm-type LibresignSignerLoginRequiredResponse = array{
+ *     action: int,
+ *     errors: list<string>,
+ *     redirect: string,
+ * }
  * @psalm-type LibresignFileUuidReference = array{
  *     uuid: string,
  * }

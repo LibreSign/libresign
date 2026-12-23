@@ -2530,6 +2530,12 @@ export type components = {
         SignerIpGeolocationStatus: "resolved" | "not_found" | "unavailable";
         /** @enum {string} */
         SignerIpGeolocationUnavailableReason: "database_not_ready" | "address_unavailable" | "lookup_failed";
+        SignerLoginRequiredResponse: {
+            /** Format: int64 */
+            action: number;
+            errors: string[];
+            redirect: string;
+        };
         SignerMetadata: {
             "remote-address"?: string;
             "user-agent"?: string;
@@ -2542,6 +2548,14 @@ export type components = {
             rejectedAt: string;
             comment?: string;
             commentPrivate?: boolean;
+        };
+        SignerRenewPromptResponse: {
+            /** Format: int64 */
+            action: number;
+            title: string;
+            body: string;
+            uuid: string;
+            renewButton: string;
         };
         SignerSummary: {
             /** Format: int64 */
@@ -7260,7 +7274,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description The sign request UUID is malformed or unknown */
+            /** @description The sign request UUID is malformed or unknown, or the signed file is no longer available */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -7558,7 +7572,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description The sign request UUID is malformed or unknown */
+            /** @description The sign request UUID is malformed or unknown, or the signed file is no longer available */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -7572,7 +7586,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description The saved elements cannot be used */
+            /** @description The saved elements cannot be used or the signer must renew the link, log in or create an account first */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7581,7 +7595,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"] | components["schemas"]["ActionMessageResponse"] | components["schemas"]["SignerRenewPromptResponse"] | components["schemas"]["SignerLoginRequiredResponse"];
                         };
                     };
                 };
