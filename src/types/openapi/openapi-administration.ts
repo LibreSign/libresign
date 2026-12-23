@@ -573,7 +573,7 @@ export type components = {
         };
         EffectiveCompoundPolicyWriteResponse: components["schemas"]["MessageResponse"] & {
             policies: {
-                [key: string]: components["schemas"]["EffectivePolicyState"];
+                [key: string]: components["schemas"]["EffectivePolicyWriteState"];
             };
         };
         EffectivePolicyMeta: {
@@ -593,10 +593,10 @@ export type components = {
             validationUrlIsPrivate?: boolean;
             observerProfileEnabled?: boolean;
         };
-        EffectivePolicyResponse: {
-            policy: components["schemas"]["EffectivePolicyState"];
-        };
-        EffectivePolicyState: {
+        EffectivePolicyValue: (boolean | number | string | {
+            [key: string]: unknown;
+        }) | null;
+        EffectivePolicyWriteState: {
             policyKey: string;
             effectiveValue: components["schemas"]["EffectivePolicyValue"];
             meta?: components["schemas"]["EffectivePolicyMeta"];
@@ -608,16 +608,7 @@ export type components = {
             canUseAsRequestOverride: boolean;
             preferenceWasCleared: boolean;
             blockedBy: string | null;
-            /** Format: int64 */
-            groupCount: number;
-            /** Format: int64 */
-            userCount: number;
-            /** Format: int64 */
-            everyoneCount: number;
         };
-        EffectivePolicyValue: (boolean | number | string | {
-            [key: string]: unknown;
-        }) | null;
         EngineHandler: {
             configPath: string;
             cfsslUri?: string;
@@ -763,7 +754,9 @@ export type components = {
             visibleToChild: boolean;
             allowedValues: components["schemas"]["EffectivePolicyValue"][];
         };
-        SystemPolicyWriteResponse: components["schemas"]["MessageResponse"] & components["schemas"]["EffectivePolicyResponse"];
+        SystemPolicyWriteResponse: components["schemas"]["MessageResponse"] & {
+            policy: components["schemas"]["EffectivePolicyWriteState"];
+        };
     };
     responses: never;
     parameters: never;

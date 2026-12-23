@@ -421,7 +421,7 @@
                             "policies": {
                                 "type": "object",
                                 "additionalProperties": {
-                                    "$ref": "#/components/schemas/EffectivePolicyState"
+                                    "$ref": "#/components/schemas/EffectivePolicyWriteState"
                                 }
                             }
                         }
@@ -484,18 +484,25 @@
                     }
                 }
             },
-            "EffectivePolicyResponse": {
-                "type": "object",
-                "required": [
-                    "policy"
-                ],
-                "properties": {
-                    "policy": {
-                        "$ref": "#/components/schemas/EffectivePolicyState"
+            "EffectivePolicyValue": {
+                "nullable": true,
+                "oneOf": [
+                    {
+                        "type": "boolean"
+                    },
+                    {
+                        "type": "number"
+                    },
+                    {
+                        "type": "string"
+                    },
+                    {
+                        "type": "object",
+                        "additionalProperties": true
                     }
-                }
+                ]
             },
-            "EffectivePolicyState": {
+            "EffectivePolicyWriteState": {
                 "type": "object",
                 "required": [
                     "policyKey",
@@ -507,10 +514,7 @@
                     "canSaveAsUserDefault",
                     "canUseAsRequestOverride",
                     "preferenceWasCleared",
-                    "blockedBy",
-                    "groupCount",
-                    "userCount",
-                    "everyoneCount"
+                    "blockedBy"
                 ],
                 "properties": {
                     "policyKey": {
@@ -549,41 +553,8 @@
                     "blockedBy": {
                         "type": "string",
                         "nullable": true
-                    },
-                    "groupCount": {
-                        "type": "integer",
-                        "format": "int64",
-                        "minimum": 0
-                    },
-                    "userCount": {
-                        "type": "integer",
-                        "format": "int64",
-                        "minimum": 0
-                    },
-                    "everyoneCount": {
-                        "type": "integer",
-                        "format": "int64",
-                        "minimum": 0
                     }
                 }
-            },
-            "EffectivePolicyValue": {
-                "nullable": true,
-                "oneOf": [
-                    {
-                        "type": "boolean"
-                    },
-                    {
-                        "type": "number"
-                    },
-                    {
-                        "type": "string"
-                    },
-                    {
-                        "type": "object",
-                        "additionalProperties": true
-                    }
-                ]
             },
             "EngineHandler": {
                 "type": "object",
@@ -1149,7 +1120,15 @@
                         "$ref": "#/components/schemas/MessageResponse"
                     },
                     {
-                        "$ref": "#/components/schemas/EffectivePolicyResponse"
+                        "type": "object",
+                        "required": [
+                            "policy"
+                        ],
+                        "properties": {
+                            "policy": {
+                                "$ref": "#/components/schemas/EffectivePolicyWriteState"
+                            }
+                        }
                     }
                 ]
             }

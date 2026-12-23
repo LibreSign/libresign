@@ -1624,10 +1624,8 @@ export type components = {
             extensions: string;
             serialNumber: string;
             serialNumberHex: string;
-            validate: {
-                from: string;
-                to: string;
-            };
+            valid_from: string;
+            valid_to: string;
         };
         CertificatePolicyResponse: {
             /** @enum {string} */
@@ -1771,10 +1769,14 @@ export type components = {
         DetailedFileResponse: components["schemas"]["DetailedFile"] & {
             message: string;
         };
-        DynamicMetadataValue: Record<string, never>;
+        DynamicMetadataValue: (boolean | number | string | ((boolean | number | string | {
+            [key: string]: unknown;
+        }) | null)[] | {
+            [key: string]: unknown;
+        }) | null;
         EffectiveCompoundPolicyWriteResponse: components["schemas"]["MessageResponse"] & {
             policies: {
-                [key: string]: components["schemas"]["EffectivePolicyState"];
+                [key: string]: components["schemas"]["EffectivePolicyWriteState"];
             };
         };
         EffectivePoliciesResponse: {
@@ -1799,10 +1801,18 @@ export type components = {
             validationUrlIsPrivate?: boolean;
             observerProfileEnabled?: boolean;
         };
-        EffectivePolicyResponse: {
-            policy: components["schemas"]["EffectivePolicyState"];
+        EffectivePolicyState: components["schemas"]["EffectivePolicyWriteState"] & {
+            /** Format: int64 */
+            groupCount: number;
+            /** Format: int64 */
+            userCount: number;
+            /** Format: int64 */
+            everyoneCount: number;
         };
-        EffectivePolicyState: {
+        EffectivePolicyValue: (boolean | number | string | {
+            [key: string]: unknown;
+        }) | null;
+        EffectivePolicyWriteState: {
             policyKey: string;
             effectiveValue: components["schemas"]["EffectivePolicyValue"];
             meta?: components["schemas"]["EffectivePolicyMeta"];
@@ -1814,16 +1824,7 @@ export type components = {
             canUseAsRequestOverride: boolean;
             preferenceWasCleared: boolean;
             blockedBy: string | null;
-            /** Format: int64 */
-            groupCount: number;
-            /** Format: int64 */
-            userCount: number;
-            /** Format: int64 */
-            everyoneCount: number;
         };
-        EffectivePolicyValue: (boolean | number | string | {
-            [key: string]: unknown;
-        }) | null;
         EngineHandler: {
             configPath: string;
             cfsslUri?: string;
@@ -2099,7 +2100,7 @@ export type components = {
              * Format: int64
              * @enum {integer}
              */
-            shareType: 0 | 4;
+            shareType?: 0 | 4;
             /** @enum {string} */
             method?: "account" | "email" | "signal" | "sms" | "telegram" | "whatsapp" | "whatsappbusiness" | "xmpp";
             /** @enum {string} */
@@ -2344,6 +2345,15 @@ export type components = {
         };
         PublicCapabilities: {
             libresign?: components["schemas"]["Capabilities"];
+        };
+        PublicValidationEffectivePoliciesResponse: {
+            policies: {
+                [key: string]: components["schemas"]["PublicValidationPolicyState"];
+            };
+        };
+        PublicValidationPolicyState: {
+            policyKey: string;
+            effectiveValue: string;
         };
         RequestPolicy: {
             overrides?: components["schemas"]["RequestPolicyOverrides"];
@@ -2625,7 +2635,9 @@ export type components = {
             visibleToChild: boolean;
             allowedValues: components["schemas"]["EffectivePolicyValue"][];
         };
-        SystemPolicyWriteResponse: components["schemas"]["MessageResponse"] & components["schemas"]["EffectivePolicyResponse"];
+        SystemPolicyWriteResponse: components["schemas"]["MessageResponse"] & {
+            policy: components["schemas"]["EffectivePolicyWriteState"];
+        };
         UserCompoundPolicyWriteResponse: components["schemas"]["MessageResponse"] & {
             policies: {
                 [key: string]: components["schemas"]["UserPolicyState"];
@@ -2738,7 +2750,7 @@ export type components = {
             signatureFlow: "none" | "parallel" | "ordered_numeric";
             policySnapshotFrozen?: boolean;
             /** Format: int64 */
-            docmdpLevel: number;
+            docmdpLevel?: number;
             /** Format: int64 */
             filesCount: number;
             files: components["schemas"]["ValidatedChildFile"][];
@@ -2762,7 +2774,7 @@ export type components = {
             visibleElements?: components["schemas"]["VisibleElement"][];
         };
         ValidatedFileResponse: components["schemas"]["ValidatedFile"] & {
-            effective_policies?: components["schemas"]["EffectivePoliciesResponse"];
+            effective_policies?: components["schemas"]["PublicValidationEffectivePoliciesResponse"];
         };
         ValidationPage: {
             /** Format: int64 */
@@ -7259,6 +7271,11 @@ export interface operations {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["MessageResponse"];
                         };
+                    } | {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["SignActionErrorResponse"];
+                        };
                     };
                 };
             };
@@ -7386,6 +7403,11 @@ export interface operations {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["MessageResponse"];
                         };
+                    } | {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["SignActionErrorResponse"];
+                        };
                     };
                 };
             };
@@ -7448,6 +7470,11 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["MessageResponse"];
+                        };
+                    } | {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["SignActionErrorResponse"];
                         };
                     };
                 };
