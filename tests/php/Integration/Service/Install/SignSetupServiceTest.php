@@ -101,7 +101,7 @@ final class SignSetupServiceTest extends \OCA\Libresign\Tests\Integration\AppDat
 		$signSetupService = $this->getInstance([
 			'getAppInfoDirectory',
 		]);
-		$signSetupService->expects($this->any())
+		$signSetupService
 			->method('getAppInfoDirectory')
 			->willReturn('vfs://home/appinfo');
 
