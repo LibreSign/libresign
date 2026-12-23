@@ -206,7 +206,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testGetContainerFolderAsUnauthenticatedWhenUserIdIsInvalid():void {
-		$folder = $this->createMock(\OCP\Files\Folder::class);
+		$folder = $this->createStub(\OCP\Files\Folder::class);
 		$fakeFolder = new FakeFolder();
 		$fakeFolder->folder = $folder;
 		$appData = $this->createMock(IAppData::class);

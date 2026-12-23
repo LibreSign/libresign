@@ -34,7 +34,7 @@ final class SignFileServicePkcs12EngineTest extends \OCA\Libresign\Tests\Unit\Te
 
 	#[DataProvider('providerSupportedHandler')]
 	public function testGetPkcs12EngineReturnsTheResolvedEngine(string $handlerClass): void {
-		$engine = $this->createMock($handlerClass);
+		$engine = $this->createStub($handlerClass);
 		$service = $this->getService($engine);
 
 		$result = self::invokePrivate($service, 'getPkcs12Engine');
