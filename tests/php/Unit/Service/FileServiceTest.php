@@ -332,6 +332,55 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 
+	#[DataProvider('documentsBeingSigned')]
+	public function testADocumentIsKeptWhileItsSigningJobMayStillBeRunning(array $metadata, string $createdAt, bool $insideAnEnvelope, bool $deletePhysicalFile, bool $deleted): void {
+		$envelope = new \OCA\Libresign\Db\File();
+		$envelope->setId(1);
+		$envelope->setNodeType('envelope');
+		$envelope->setStatus(FileStatus::PARTIAL_SIGNED->value);
+		$document = new \OCA\Libresign\Db\File();
+		$document->setId(2);
+		$document->setStatus(FileStatus::SIGNING_IN_PROGRESS->value);
+		$document->setMetadata($metadata);
+		$document->setCreatedAt(new \DateTime($createdAt));
+		if ($insideAnEnvelope) {
+			$document->setParentFileId(1);
+		}
+		$this->fileMapper->method('lockForIdDocDecision')->willReturnMap([[1, $envelope], [2, $document]]);
+		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$document]);
+		$this->fileMapper->method('getById')->with(1)->willReturn($envelope);
+		$this->fileMapper->method('getByIdForUpdate')->with(1)->willReturn($envelope);
+		$this->idDocsMapper->method('getByFileId')->willThrowException(new DoesNotExistException('No identification document'));
+		$this->signRequestMapper->method('getByFileId')->willReturn([]);
+		$this->l10n->method('t')->willReturnArgument(0);
+
+		if ($deleted) {
+			$this->fileMapper->expects($this->exactly($insideAnEnvelope ? 2 : 1))->method('delete');
+		} else {
+			$this->fileMapper->expects($this->never())->method('delete');
+			$this->fileElementService->expects($this->never())->method('deleteVisibleElements');
+			$this->expectException(LibresignException::class);
+			$this->expectExceptionMessage('This document is being signed.');
+		}
+		$this->createFileService()->delete($insideAnEnvelope ? 1 : 2, $deletePhysicalFile);
+	}
+
+	public static function documentsBeingSigned(): array {
+		$recent = ['status_changed_at' => (new \DateTime('-1 minute'))->format(\DateTimeInterface::ATOM)];
+		$old = ['status_changed_at' => (new \DateTime('-30 minutes'))->format(\DateTimeInterface::ATOM)];
+		return [
+			'signing started a minute ago' => [$recent, '-1 day', false, true, false],
+			'signing started a minute ago, keeping the file' => [$recent, '-1 day', false, false, false],
+			'a document of the envelope started a minute ago' => [$recent, '-1 day', true, false, false],
+			'created a minute ago, no status time' => [[], '-1 minute', false, true, false],
+			'unreadable status time' => [['status_changed_at' => 'not a date'], '-1 day', false, true, false],
+			'interrupted 30 minutes ago' => [$old, '-1 day', false, true, true],
+			'interrupted 30 minutes ago, keeping the file' => [$old, '-1 day', false, false, true],
+			'a document of the envelope interrupted 30 minutes ago' => [$old, '-1 day', true, false, true],
+			'created a day ago, no status time' => [[], '-1 day', false, false, true],
+		];
+	}
+
 	#[DataProvider('childDeletionOutcomes')]
 	public function testChildDeletionDoesNotPublishUncommittedEnvelopeCount(bool $fail): void {
 		$envelope = new \OCA\Libresign\Db\File();
