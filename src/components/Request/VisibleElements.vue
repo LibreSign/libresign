@@ -134,6 +134,7 @@ import {
 import { useFilesStore } from '../../store/files.js'
 import { isSigningParticipant } from '../../utils/participantRole.ts'
 import { getSigningRouteUuid } from '../../utils/signRequestUuid.ts'
+import { ownsSavedVisibleElement } from '../PdfEditor/pdfEditorModel.ts'
 
 type FilesStoreContract = ReturnType<typeof useFilesStore>
 type EditableRequestFile = ReturnType<FilesStoreContract['getEditableFile']>
@@ -163,6 +164,7 @@ type PdfObject = {
 	height: number
 	signer?: SignerSummaryRecord | null
 	visibleElement?: VisibleElementRecord | null
+	visibleElementObjectId?: string
 	documentIndex?: number
 	pageNumber: number
 }
@@ -1011,23 +1013,6 @@ function buildVisibleElements() {
 	const visibleElements: EditableVisibleElementPayload[] = []
 	const currentFiles = documentFilesForMapping.value
 	const numDocuments = currentFiles.length
-	// A copy of a saved element keeps its elementId, so send each id once and
-	// let the server create a new element for the copy instead of moving the
-	// original to where the copy is.
-	const savedElementIds = new Set<number>()
-	const pushOnce = (element: EditableVisibleElementPayload) => {
-		if (element.elementId !== undefined) {
-			if (savedElementIds.has(element.elementId)) {
-				const copy = { ...element }
-				delete copy.elementId
-				visibleElements.push(copy)
-				return
-			}
-			savedElementIds.add(element.elementId)
-		}
-		visibleElements.push(element)
-	}
-
 	for (let docIndex = 0; docIndex < numDocuments; docIndex++) {
 		const objects = getPdfObjectsForDocument(docIndex)
 		objects.forEach((object: PdfObject) => {
@@ -1037,16 +1022,18 @@ function buildVisibleElements() {
 
 			const placed = buildPlacedVisibleElement(object, docIndex, currentFiles)
 			if (placed) {
-				pushOnce(placed)
+				visibleElements.push(placed)
 				return
 			}
 
 			// Keep a saved element as stored when its page is not measured yet,
 			// so saving does not drop it.
-			if (object.visibleElement?.fileId !== undefined
+			if (object.visibleElement
+				&& ownsSavedVisibleElement(object)
+				&& object.visibleElement.fileId !== undefined
 				&& object.visibleElement?.signRequestId !== undefined
 				&& object.visibleElement?.coordinates) {
-				pushOnce({
+				visibleElements.push({
 					type: 'signature',
 					fileId: object.visibleElement.fileId,
 					signRequestId: object.visibleElement.signRequestId,
@@ -1113,7 +1100,10 @@ function buildPlacedVisibleElement(
 		type: 'signature',
 		fileId: targetFileId,
 		signRequestId,
-		...(object.visibleElement?.elementId !== undefined ? { elementId: object.visibleElement.elementId } : {}),
+		// A copy of a saved element is saved as a new element.
+		...(object.visibleElement?.elementId !== undefined && ownsSavedVisibleElement(object)
+			? { elementId: object.visibleElement.elementId }
+			: {}),
 		coordinates: {
 			...coordinates,
 			page: pageNumber,

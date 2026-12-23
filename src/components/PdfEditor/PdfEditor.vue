@@ -88,6 +88,7 @@ import {
 	createPdfEditorObject,
 	findPdfObjectLocation,
 	getPdfEditorSignerLabel,
+	ownsSavedVisibleElement,
 	resolvePdfEditorSignerChange,
 } from './pdfEditorModel.ts'
 
@@ -111,6 +112,7 @@ type PdfEditorObject = {
 	height: number
 	signer?: SignerSummaryRecord | SignerDetailRecord | null
 	visibleElement?: VisibleElementRecord | null
+	visibleElementObjectId?: string
 	documentIndex?: number
 }
 type PdfDocument = {
@@ -238,7 +240,8 @@ function onDeleteSigner(visibleElement: VisibleElementRecord) {
 }
 
 function handleDeleteObject({ object }: { object?: PdfEditorObject }) {
-	if (object?.visibleElement) {
+	// Deleting a copy of a saved box must not delete the saved box.
+	if (object?.visibleElement && ownsSavedVisibleElement(object)) {
 		onDeleteSigner(object.visibleElement)
 	}
 }
