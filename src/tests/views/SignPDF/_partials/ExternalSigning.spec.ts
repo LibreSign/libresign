@@ -613,6 +613,7 @@ describe('ExternalSigning.vue', () => {
 	it.each([
 		[503, 'external_signing_timestamp_not_ready', 'The date and time service required for this document is not available. Try again later. Nothing was signed.'],
 		[400, 'external_signing_timestamp_unsupported', 'This document cannot receive the required date and time stamp. Ask the sender for another PDF. Nothing was signed.'],
+		[400, 'external_signing_footer_failed', 'The footer of this document could not be created. Contact the person who sent the document. Nothing was signed.'],
 	])('explains a %s %s before anything is signed', async (code, error, message) => {
 		offering([laboratory])
 		start.mockRejectedValueOnce(httpError(code, error)).mockResolvedValue(session('preparing'))
