@@ -194,6 +194,34 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertSame(1, (new PdfSignatureInventoryReader())->readFromString($signedPdf)->activeSignatureCount);
 	}
 
+	/** @return array<string, array{array<string, bool>, array<string, bool>}> */
+	public static function footerPolicyChanges(): array {
+		return [
+			'the footer changed' => [['enabled' => true], ['enabled' => true, 'writeQrcodeOnFooter' => false]],
+			'the footer was turned off' => [['enabled' => true], ['enabled' => false]],
+			'the footer was turned on' => [['enabled' => false], ['enabled' => true]],
+		];
+	}
+
+	/**
+	 * @param array<string, bool> $preparedWith
+	 * @param array<string, bool> $changedTo
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider('footerPolicyChanges')]
+	public function testAPreparationWithAnOutdatedFooterIsDiscardedBeforeSigning(array $preparedWith, array $changedTo): void {
+		$this->stampFootersWith(static fn (string $input): string => $input . "% footer\n");
+		$this->storeFooterPolicy($preparedWith);
+		$session = $this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'outdated-footer');
+		$this->storeFooterPolicy($changedTo);
+
+		$continued = $this->workflow()->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::EXPIRED->value, $continued['session']['status']);
+		self::assertNull($continued['publication']);
+		self::assertSame(0, $this->providers->signer->calls);
+	}
+
 	public function testAFooterThatFailsStopsThePreparationBeforeAnyProviderCall(): void {
 		$this->stampFootersWith(static fn (): string => throw new \RuntimeException('Failed to merge the PDF with the footer.'));
 

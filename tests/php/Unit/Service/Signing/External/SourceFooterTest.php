@@ -51,7 +51,7 @@ final class SourceFooterTest extends TestCase {
 		$this->document->setId(7);
 		$this->document->setUuid('document-uuid');
 		$this->document->setStatus(FileStatus::ABLE_TO_SIGN->value);
-		$this->document->setMetadata(['policy_snapshot' => [FooterPolicy::KEY => ['effectiveValue' => '{"enabled":true}']]]);
+		$this->storePolicy('{"enabled":true}');
 	}
 
 	#[\Override]
@@ -115,6 +115,28 @@ final class SourceFooterTest extends TestCase {
 		$this->footer()->addTo($this->source('small_valid.pdf'), $this->document);
 	}
 
+	public function testThePolicyIsDescribedOnlyWhenTheDocumentReceivesTheFooter(): void {
+		$source = $this->source('small_valid.pdf');
+		$enabled = $this->footer()->describePolicy($source, $this->document);
+		$this->storePolicy('{"enabled":true,"writeQrcodeOnFooter":false}');
+		$changed = $this->footer()->describePolicy($source, $this->document);
+		$this->storePolicy('{"enabled":false}');
+		$disabled = $this->footer()->describePolicy($source, $this->document);
+		$this->storePolicy('{"enabled":true}');
+
+		self::assertNotSame('', $enabled);
+		self::assertNotSame($enabled, $changed);
+		self::assertSame('', $disabled);
+		self::assertSame($enabled, $this->footer()->describePolicy($source, $this->document));
+		self::assertSame('', $this->footer()->describePolicy($this->source('small_valid-signed.pdf'), $this->document));
+		$this->document->setSignedNodeId(99);
+		self::assertSame('', $this->footer()->describePolicy($source, $this->document));
+	}
+
+	private function storePolicy(string $footerPolicy): void {
+		$this->document->setMetadata(['policy_snapshot' => [FooterPolicy::KEY => ['effectiveValue' => $footerPolicy]]]);
+	}
+
 	private function source(string $fixture): DocumentRevision {
 		return new DocumentRevision($this->createMock(File::class), (string)file_get_contents(self::FIXTURES . $fixture), 'revision');
 	}
@@ -130,6 +152,7 @@ final class SourceFooterTest extends TestCase {
 		return new SourceFooter(
 			new FooterStamper($this->footerHandler, $footerPolicies, $this->pdf, $temporaryFiles, $this->createMock(LoggerInterface::class)),
 			$signRequests,
+			$footerPolicies,
 		);
 	}
 }

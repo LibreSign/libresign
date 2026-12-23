@@ -101,7 +101,7 @@ final class Workflow {
 		$context = $this->contexts->create($pdfToSign, $actor, $certificate->certificate, $visibleElement);
 		return $this->operation->prepare($certificate, $integration, $context, $actor->actorId,
 			$actor->signRequest->getId(), $attemptId, $source->revision, $source->pdf, new \DateTimeImmutable(self::SESSION_LIFETIME),
-			$this->visibleSignature->describe($visibleElement, $elements));
+			$this->visibleSignature->describe($visibleElement, $elements), $this->sourceFooter->describePolicy($source, $actor->file));
 	}
 
 	/** @return array{session: array<string, int|string>, publication: array{status: string, sessionId: string, signedNodeId: int, signedHash: string}|null} */
@@ -123,13 +123,14 @@ final class Workflow {
 			return ['session' => $session, 'publication' => null];
 		}
 		$source = $this->documents->get($actor->file);
-		$visibleSignatureChanged = $unsubmitted && !$this->visibleSignature->isCurrent($actor,
-			$this->sessions->preparedVisibleSignature($sessionId, $signRequestId, $actor->actorId));
-		if ($unsubmitted && ($visibleSignatureChanged || $session['documentRevision'] !== $source->revision
+		$preparationChanged = $unsubmitted && (!$this->visibleSignature->isCurrent($actor,
+			$this->sessions->preparedVisibleSignature($sessionId, $signRequestId, $actor->actorId))
+			|| !hash_equals($this->sessions->preparedFooterPolicy($sessionId, $signRequestId, $actor->actorId), $this->sourceFooter->describePolicy($source, $actor->file)));
+		if ($unsubmitted && ($preparationChanged || $session['documentRevision'] !== $source->revision
 			|| !hash_equals((string)$session['documentSha256'], hash('sha256', $source->pdf)))) {
 			$this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 			return [
-				'session' => $this->sessions->discardOutdatedPreparation($sessionId, $signRequestId, $actor->actorId, $source->revision, $source->pdf, $visibleSignatureChanged),
+				'session' => $this->sessions->discardOutdatedPreparation($sessionId, $signRequestId, $actor->actorId, $source->revision, $source->pdf, $preparationChanged),
 				'publication' => null,
 			];
 		}

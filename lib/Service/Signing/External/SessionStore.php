@@ -60,6 +60,7 @@ final class SessionStore {
 		\DateTimeImmutable $expiresAt,
 		string $profile = 'pdf-basic',
 		string $visibleSignature = '',
+		string $footerPolicy = '',
 	): array {
 		$this->assertFeatureEnabled();
 		if ($attemptId === '' || strlen($attemptId) > 128 || $signRequestId < 1 || $actorId === '' || strlen($actorId) > 255
@@ -75,7 +76,7 @@ final class SessionStore {
 			throw new \DomainException('Prepared payload does not match authoritative document');
 		}
 		$certificateHash = $this->certificateFingerprint($certificatePem);
-		$encrypted = $this->protect(PreparedStateCodec::encode($prepared, $certificatePem, $visibleSignature));
+		$encrypted = $this->protect(PreparedStateCodec::encode($prepared, $certificatePem, $visibleSignature, $footerPolicy));
 		$this->assertFitsDatabasePacket(strlen($encrypted) + strlen($actorId) + strlen($credentialId) + strlen($documentRevision));
 		$id = bin2hex(random_bytes(16));
 		$attemptKey = hash('sha256', $signRequestId . ':' . strlen($actorId) . ':' . $actorId . ':' . $attemptId);
@@ -622,15 +623,15 @@ final class SessionStore {
 	}
 
 	/** @return array<string, int|string> */
-	public function discardOutdatedPreparation(string $id, int $signRequestId, string $actorId, string $documentRevision, #[\SensitiveParameter] string $currentPdfBytes, bool $visibleSignatureChanged = false): array {
+	public function discardOutdatedPreparation(string $id, int $signRequestId, string $actorId, string $documentRevision, #[\SensitiveParameter] string $currentPdfBytes, bool $preparationChanged = false): array {
 		$this->getForSignRequest($id, $signRequestId, $actorId);
-		$this->atomic(function () use ($id, $actorId, $documentRevision, $currentPdfBytes, $visibleSignatureChanged): void {
+		$this->atomic(function () use ($id, $actorId, $documentRevision, $currentPdfBytes, $preparationChanged): void {
 			$this->lockSessionRow($id, $actorId);
 			$row = $this->load($id, $actorId);
 			if (!in_array($row['status'], ['preparing', 'interaction_required', 'authorization_pending', 'ready_to_sign'], true)) {
 				throw new ExternalSigningRevisionConflictException('Signing session was already submitted or closed');
 			}
-			if (!$visibleSignatureChanged && $row['document_revision'] === $documentRevision
+			if (!$preparationChanged && $row['document_revision'] === $documentRevision
 				&& hash_equals((string)$row['document_sha256'], hash('sha256', $currentPdfBytes))) {
 				throw new \DomainException('Signing preparation still matches the document');
 			}
@@ -961,6 +962,11 @@ final class SessionStore {
 	public function preparedVisibleSignature(string $id, int $signRequestId, string $actorId): string {
 		$this->getForSignRequest($id, $signRequestId, $actorId);
 		return PreparedStateCodec::visibleSignature($this->unprotect((string)$this->loadWithProtected($id, $actorId, 'prepared_enc')['prepared_enc']));
+	}
+
+	public function preparedFooterPolicy(string $id, int $signRequestId, string $actorId): string {
+		$this->getForSignRequest($id, $signRequestId, $actorId);
+		return PreparedStateCodec::footerPolicy($this->unprotect((string)$this->loadWithProtected($id, $actorId, 'prepared_enc')['prepared_enc']));
 	}
 
 	public function certificateForCompletion(string $id, int $signRequestId, string $actorId): string {
