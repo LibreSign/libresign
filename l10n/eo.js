@@ -124,6 +124,7 @@ OC.L10N.register(
     "Enable" : "Ŝalti",
     "Retry" : "Reprovi",
     "Edit" : "Modifi",
+    "Saving…" : "Konservado...",
     "Save changes" : "Konservi ŝanĝojn",
     "Configure" : "Agordi",
     "Everyone" : "Ĉiuj",

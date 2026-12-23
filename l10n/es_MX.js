@@ -157,6 +157,7 @@ OC.L10N.register(
     "Enable" : "Activar",
     "Retry" : "Reintentar",
     "Edit" : "Editar",
+    "Administration documentation" : "Documentación de administración",
     "Saving…" : "Guardando...",
     "Save changes" : "Guardar cambios",
     "none" : "ninguno",
