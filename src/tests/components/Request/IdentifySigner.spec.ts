@@ -6,6 +6,7 @@
 import type { VueWrapper } from '@vue/test-utils'
 import type { useFilesStore } from '../../../store/files.js'
 import type { IdentifyAccountRecord } from '../../../types/index.ts'
+import type { ParticipantRole } from '../../../utils/participantRole.ts'
 
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -42,6 +43,7 @@ type IdentifyMethodConfig = {
 
 type SignerToEdit = {
 	localKey?: string
+	participantRole?: ParticipantRole
 	displayName?: string
 	description?: string
 	identifyMethods?: Array<{ method: string, value: string }>
@@ -113,6 +115,7 @@ describe('IdentifySigner rules', () => {
 		placeholder?: string
 		methods?: IdentifyMethodConfig[]
 		disabled?: boolean
+		participantRole?: ParticipantRole
 	} = {}) => mount(IdentifySigner, {
 		props: {
 			signerToEdit: {},
@@ -495,6 +498,26 @@ describe('IdentifySigner rules', () => {
 				identifyMethods: [{ method, value }],
 			})
 			expect(signers[1]).toEqual(otherSigner)
+		})
+
+		it.each([
+			{ savedRole: 'signer' as const, roleToAdd: 'observer' as const },
+			{ savedRole: 'observer' as const, roleToAdd: 'signer' as const },
+		])('keeps a saved $savedRole after the form to add an $roleToAdd was opened', async ({ savedRole, roleToAdd }) => {
+			const savedParticipant = {
+				localKey: 'signer:1',
+				displayName: 'John',
+				participantRole: savedRole,
+				identifyMethods: [{ method: 'email', value: 'john@example.com' }],
+			}
+			filesStore.getFile.mockReturnValue({ signers: [savedParticipant] })
+			wrapper = createWrapper({ signerToEdit: savedParticipant, participantRole: roleToAdd })
+
+			await wrapper.vm.saveSigner()
+
+			const { signers } = filesStore.saveOrUpdateSignatureRequest.mock.calls[0][0]
+			expect(signers).toHaveLength(1)
+			expect(signers[0].participantRole).toBe(savedRole)
 		})
 
 		it('trims description before saving', async () => {
