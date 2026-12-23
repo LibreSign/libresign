@@ -174,8 +174,9 @@ class PendingSignaturesWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget
 		$signRequestsByFile = [];
 		foreach ($this->signRequestMapper->getByMultipleFileId($fileIds) as $signRequest) {
 			// The mapper also returns the signers of envelope children.
-			if (in_array($signRequest->getFileId(), $fileIds, true)) {
-				$signRequestsByFile[$signRequest->getFileId()][] = $signRequest;
+			$fileId = $signRequest->getFileId();
+			if ($fileId !== null && in_array($fileId, $fileIds, true)) {
+				$signRequestsByFile[$fileId][] = $signRequest;
 			}
 		}
 		return $signRequestsByFile;
