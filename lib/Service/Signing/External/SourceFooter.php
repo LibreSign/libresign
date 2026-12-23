@@ -12,16 +12,19 @@ use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Exception\ExternalSigningFooterFailedException;
+use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
 use OCA\Libresign\Service\FooterPolicyResolver;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicyValue;
 use OCA\Libresign\Service\Signature\ExistingSignatures;
 use OCA\Libresign\Service\Signature\FooterStamper;
+use Psr\Log\LoggerInterface;
 
 final class SourceFooter {
 	public function __construct(
 		private FooterStamper $footerStamper,
 		private SignRequestMapper $signRequests,
 		private FooterPolicyResolver $footerPolicies,
+		private LoggerInterface $logger,
 	) {
 	}
 
@@ -35,7 +38,15 @@ final class SourceFooter {
 		} catch (\Exception $exception) {
 			throw new ExternalSigningFooterFailedException('The footer could not be added', 0, $exception);
 		}
-		PreparedStateCodec::assertSourceSize(strlen($pdfWithFooter));
+		try {
+			PreparedStateCodec::assertSourceSize(strlen($pdfWithFooter));
+		} catch (ExternalSigningPreparationTooLargeException $exception) {
+			$this->logger->warning('The document exceeds the external signing limit only after the footer is added', [
+				'sourceBytes' => strlen($source->pdf),
+				'bytesWithFooter' => strlen($pdfWithFooter),
+			]);
+			throw $exception;
+		}
 		return $pdfWithFooter;
 	}
 

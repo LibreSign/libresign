@@ -37,6 +37,7 @@ final class SourceFooterTest extends TestCase {
 
 	private FooterHandler&MockObject $footerHandler;
 	private Pdf&MockObject $pdf;
+	private LoggerInterface&MockObject $logger;
 	private FileEntity $document;
 	/** @var list<string> */
 	private array $temporaryFiles = [];
@@ -47,6 +48,7 @@ final class SourceFooterTest extends TestCase {
 		$this->footerHandler->method('getMetadata')->willReturn(['d' => [['w' => 595, 'h' => 842]]]);
 		$this->footerHandler->method('setTemplateVar')->willReturnSelf();
 		$this->pdf = $this->createMock(Pdf::class);
+		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->document = new FileEntity();
 		$this->document->setId(7);
 		$this->document->setUuid('document-uuid');
@@ -111,8 +113,14 @@ final class SourceFooterTest extends TestCase {
 		$this->footerHandler->method('getFooter')->willReturn('%PDF-footer');
 		$this->pdf->method('applyStamp')->willReturn(str_repeat('x', PreparedStateCodec::MAX_SOURCE_BYTES + 1));
 
+		$source = $this->source('small_valid.pdf');
+		$this->logger->expects(self::once())->method('warning')->with(self::stringContains('footer'), [
+			'sourceBytes' => strlen($source->pdf),
+			'bytesWithFooter' => PreparedStateCodec::MAX_SOURCE_BYTES + 1,
+		]);
+
 		$this->expectException(ExternalSigningPreparationTooLargeException::class);
-		$this->footer()->addTo($this->source('small_valid.pdf'), $this->document);
+		$this->footer()->addTo($source, $this->document);
 	}
 
 	public function testThePolicyIsDescribedOnlyWhenTheDocumentReceivesTheFooter(): void {
@@ -169,6 +177,7 @@ final class SourceFooterTest extends TestCase {
 			new FooterStamper($this->footerHandler, $footerPolicies, $this->pdf, $temporaryFiles, $this->createMock(LoggerInterface::class)),
 			$signRequests,
 			$footerPolicies,
+			$this->logger,
 		);
 	}
 }
