@@ -820,7 +820,7 @@ class CrlServiceTest extends TestCase {
 
 		$this->crlMapper->expects($this->exactly(2))
 			->method('getRevokedCertificates')
-			->willReturnOnConsecutiveCalls([], []);
+			->willReturn([]);
 
 		$this->crlMapper->expects($this->exactly(2))
 			->method('getLastCrlNumber')
