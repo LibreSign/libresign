@@ -79,11 +79,11 @@ final class AdminTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testGetSessionReturningAppId():void {
-		$this->assertSame($this->admin->getSection(), Application::APP_ID);
+		$this->assertSame(Application::APP_ID, $this->admin->getSection());
 	}
 
 	public function testGetPriority():void {
-		$this->assertSame($this->admin->getPriority(), 100);
+		$this->assertSame(100, $this->admin->getPriority());
 	}
 
 	public function testGetFormSetsWorkerSrcCspForPdfPreview(): void {
