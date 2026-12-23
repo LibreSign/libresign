@@ -4665,6 +4665,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description The UUID is malformed or does not identify a sign request, rejected before the method runs */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
         };
     };
     "footer_template-get-footer-template": {
@@ -5544,6 +5558,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Request cannot be processed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
                         };
                     };
                 };
@@ -7232,6 +7260,34 @@ export interface operations {
                     };
                 };
             };
+            /** @description The sign request UUID is malformed or unknown */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description The sign request cannot be renewed, for example an invalid identification method, an expired or already signed request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["SignActionErrorResponse"];
+                        };
+                    };
+                };
+            };
         };
     };
     "sign_file-request-code-by-signer-uuid": {
@@ -7502,6 +7558,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description The sign request UUID is malformed or unknown */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
             /** @description The saved elements cannot be used */
             422: {
                 headers: {
@@ -7511,7 +7581,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["MessageResponse"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
                         };
                     };
                 };

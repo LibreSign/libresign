@@ -44,6 +44,7 @@ use OCP\Preview\IMimeIconProvider;
 use Psr\Log\LoggerInterface;
 
 /**
+ * @psalm-import-type LibresignActionErrorResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignMessageResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignSavedSignatureElement from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignSavedSignatureFile from \OCA\Libresign\ResponseDefinitions
@@ -174,9 +175,10 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 	 * identification factor.
 	 *
 	 * @param string $token Verification code, required when the confirm method is the email token
-	 * @return DataResponse<Http::STATUS_OK, LibresignSessionElementsResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignSessionElementsResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignActionErrorResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: OK
+	 * 404: The sign request UUID is malformed or unknown
 	 * 422: The saved elements cannot be used
 	 */
 	#[NoAdminRequired]

@@ -135,6 +135,49 @@ final class OpenApiErrorBodyContractTest extends TestCase {
 	}
 
 	#[DataProvider('specificationProvider')]
+	public function testProgressDocumentsTheMiddleware422(string $file): void {
+		// #[RequireSignerUuid] rejects a malformed or unknown UUID with 422 and an
+		// {action, errors} body before the method runs. The catch block of the
+		// method answers 404 with {message, status}.
+		$operation = $this->load($file)['paths'][self::BASE . 'file/progress/{uuid}']['get'];
+
+		self::assertSame(self::ACTION_ERROR, $this->errorData($operation, '422')['$ref'] ?? null);
+		self::assertSame('#/components/schemas/StatusMessageResponse', $this->errorData($operation, '404')['$ref'] ?? null);
+	}
+
+	#[DataProvider('specificationProvider')]
+	public function testSignRenewDocumentsItsFailures(string $file): void {
+		// #[CanSignRequestUuid] answers 404 {action, errors} for an unknown UUID.
+		// 422 is {message} for an invalid identification method and an
+		// {action, errors[, redirect]} body from validateToRenew().
+		$operation = $this->load($file)['paths'][self::BASE . 'sign/uuid/{uuid}/renew/{method}']['post'];
+
+		self::assertSame(self::ACTION_ERROR, $this->errorData($operation, '404')['$ref'] ?? null);
+		self::assertEqualsCanonicalizing(
+			[self::MESSAGE, '#/components/schemas/SignActionErrorResponse'],
+			array_column($this->errorData($operation, '422')['anyOf'] ?? [], '$ref'),
+		);
+	}
+
+	#[DataProvider('specificationProvider')]
+	public function testNotifyStatusDocumentsBothBodiesAt422(string $file): void {
+		// canRequestSign() throws an action/errors body; an invalid file id, owner
+		// or request id throws a message body. The method has no try block.
+		$this->assertBothBodies($this->load($file)['paths'][self::BASE . 'notify/status']['get'], 'notify/status');
+	}
+
+	#[DataProvider('specificationProvider')]
+	public function testUseSavedSignatureElementsDocumentsTheMiddleware404(string $file): void {
+		// #[RequireSignRequestUuid] answers 404 {action, errors} for a missing,
+		// malformed or unknown libresign-sign-request-uuid header; the signer
+		// validation that follows answers 422 {action, errors}.
+		$operation = $this->load($file)['paths'][self::BASE . 'signature/elements/saved']['post'];
+
+		self::assertSame(self::ACTION_ERROR, $this->errorData($operation, '404')['$ref'] ?? null);
+		$this->assertBothBodies($operation, 'signature/elements/saved');
+	}
+
+	#[DataProvider('specificationProvider')]
 	public function testFileSchemasWithTheEntityNodeIdAreNullable(string $file): void {
 		// libresign_file.node_id is nullable (BeforeNodeDeletedListener clears it
 		// when the original file is deleted) and the value is copied as is.
