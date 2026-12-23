@@ -19,6 +19,7 @@ use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\File\SettingsLoader;
+use OCA\Libresign\Service\IdentifyMethod\Account;
 use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
 use OCA\Libresign\Service\IdentifyMethodService;
@@ -43,6 +44,8 @@ final class AuthorizationTest extends TestCase {
 	private ?IUser $currentUser = null;
 	/** @var array<string, list<IIdentifyMethod>> */
 	private array $boundMethods = [];
+	/** @var array<string, string> */
+	private array $accountIdsByEmail = [];
 
 	#[\Override]
 	public function setUp(): void {
@@ -90,7 +93,14 @@ final class AuthorizationTest extends TestCase {
 			$signatureMethod->method('isEnabled')->willReturn(true);
 			$enabledMethods[$signatureMethodName] = $signatureMethod;
 		}
-		$factor = $this->createMock(IIdentifyMethod::class);
+		if ($factorName === IdentifyMethodService::IDENTIFY_ACCOUNT) {
+			$factor = $this->createMock(Account::class);
+			$factor->method('belongsTo')->willReturnCallback(
+				fn (IUser $user): bool => $user->getUID() === ($this->accountIdsByEmail[$identity] ?? $identity),
+			);
+		} else {
+			$factor = $this->createMock(IIdentifyMethod::class);
+		}
 		$factor->method('getEntity')->willReturn($entity);
 		$factor->method('getSignatureMethods')->willReturn($enabledMethods);
 		$this->boundMethods = [$factorName => [$factor]];
@@ -157,6 +167,16 @@ final class AuthorizationTest extends TestCase {
 		$this->signerValidator->expects($this->once())->method('validateCredentials')
 			->with($this->signRequest, 'clickToSign', 'alice', '');
 		$context = $this->authorization->authorize(self::REQUEST_UUID, 'clickToSign', 'alice');
+		self::assertSame('sign-request:12345', $context->actorId);
+	}
+
+	public function testAccountInvitedByEmailIsValidatedWithTheStoredIdentifier(): void {
+		$this->accountIdsByEmail = ['alice@example.org' => 'alice'];
+		$this->bind('account', 'alice@example.org', 'clickToSign');
+		$this->authenticateAs('alice');
+		$this->signerValidator->expects($this->once())->method('validateCredentials')
+			->with($this->signRequest, 'clickToSign', 'alice@example.org', '');
+		$context = $this->authorization->authorize(self::REQUEST_UUID, 'clickToSign', 'alice@example.org');
 		self::assertSame('sign-request:12345', $context->actorId);
 	}
 

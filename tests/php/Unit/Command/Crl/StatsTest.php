@@ -186,7 +186,7 @@ final class StatsTest extends TestCase {
 			'expired' => 0,
 		];
 		$revokedCertificates = array_map(
-			fn ($i) => [
+			fn ($i): array => [
 				'serial_number' => 'SN' . str_pad((string)$i, 3, '0', STR_PAD_LEFT),
 				'description' => 'Reason ' . $i,
 				'revoked_at' => '2025-01-' . str_pad((string)($i % 31), 2, '0', STR_PAD_LEFT) . ' 10:00:00',

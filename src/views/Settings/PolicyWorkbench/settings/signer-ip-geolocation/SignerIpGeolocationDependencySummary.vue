@@ -39,17 +39,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { t } from '@nextcloud/l10n'
+import type { GeoIpConfig, GeoIpDatabaseStatus } from '../../../../../helpers/geoipConfig.ts'
 
+import { t } from '@nextcloud/l10n'
+import { computed, onMounted, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-
 import {
 	geoIpStatusLabel,
 	resolveGeoIpDatabaseStatus,
 } from '../../../../../helpers/geoipConfig.ts'
-import type { GeoIpConfig, GeoIpDatabaseStatus } from '../../../../../helpers/geoipConfig.ts'
 import { getGeoIpConfig } from '../../../../../services/geoip.ts'
 import { usePoliciesStore } from '../../../../../store/policies.ts'
 import { resolveSignerIpGeolocationMode } from './model.ts'

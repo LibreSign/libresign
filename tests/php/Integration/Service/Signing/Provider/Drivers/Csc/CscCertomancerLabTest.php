@@ -19,11 +19,13 @@ final class CscCertomancerLabTest extends TestCase {
 	public function testSyntheticCertomancerSignsValidPdf(bool $pades): void {
 		$url = getenv('CSC_LAB_BASE_URL');
 		$credentialId = getenv('CSC_LAB_CREDENTIAL_ID');
+		$certificateSha256 = getenv('CSC_LAB_CERTIFICATE_SHA256');
 		if (getenv('CSC_LAB_SYNTHETIC_ONLY') !== '1' || !is_string($url) || $url === ''
-			|| !is_string($credentialId) || $credentialId === '') {
+			|| !is_string($credentialId) || $credentialId === ''
+			|| !is_string($certificateSha256) || $certificateSha256 === '') {
 			$this->markTestSkipped('CSC Certomancer integration is opt-in and synthetic-only.');
 		}
-		$adapter = CscIntegration::forSyntheticLab(new CurlHttpClient(), $url);
+		$adapter = CscIntegration::forSyntheticLab(new CurlHttpClient(), $url, $certificateSha256);
 		$certificates = $adapter->certificates($credentialId);
 		$this->assertCount(1, $certificates);
 		$certificate = $certificates[0];
@@ -60,13 +62,15 @@ final class CscCertomancerLabTest extends TestCase {
 	public function testSyntheticCertomancerPreservesExistingSignature(): void {
 		$url = getenv('CSC_LAB_BASE_URL');
 		$credentialId = getenv('CSC_LAB_CREDENTIAL_ID');
+		$certificateSha256 = getenv('CSC_LAB_CERTIFICATE_SHA256');
 		if (getenv('CSC_LAB_SYNTHETIC_ONLY') !== '1' || !is_string($url) || $url === ''
-			|| !is_string($credentialId) || $credentialId === '') {
+			|| !is_string($credentialId) || $credentialId === ''
+			|| !is_string($certificateSha256) || $certificateSha256 === '') {
 			$this->markTestSkipped('CSC Certomancer integration is opt-in and synthetic-only.');
 		}
 		$pdf = file_get_contents(dirname(__DIR__, 6) . '/fixtures/pdfs/small_valid.pdf');
 		$this->assertIsString($pdf);
-		$certificates = CscIntegration::forSyntheticLab(new CurlHttpClient(), $url)->certificates($credentialId);
+		$certificates = CscIntegration::forSyntheticLab(new CurlHttpClient(), $url, $certificateSha256)->certificates($credentialId);
 		$this->assertCount(1, $certificates);
 		$certificate = $certificates[0];
 		$revisions = [];
@@ -79,7 +83,7 @@ final class CscCertomancerLabTest extends TestCase {
 				$builder->withPadesBaselineB();
 			}
 			$prepared = $builder->prepare();
-			$signature = CscIntegration::forSyntheticLab(new CurlHttpClient(), $url)->sign($prepared->payload, $certificate);
+			$signature = CscIntegration::forSyntheticLab(new CurlHttpClient(), $url, $certificateSha256)->sign($prepared->payload, $certificate);
 			$pdf = $builder->complete($prepared->state, $signature->bytes);
 			$verification = Signer::validation()->withPdfContent($pdf)->disableTrustChainValidation()->validate();
 			$this->assertTrue($verification->allValid);

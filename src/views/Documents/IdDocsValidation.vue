@@ -267,15 +267,14 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import type { components, operations } from '../../types/openapi/openapi.ts'
+
 import {
 	mdiAccount,
 	mdiCheckCircle,
 	mdiClockAlert,
-	mdiCloseCircleOutline,
 	mdiClose,
+	mdiCloseCircleOutline,
 	mdiDelete,
 	mdiEye,
 	mdiFileDocument,
@@ -283,29 +282,28 @@ import {
 	mdiFilter,
 	mdiPencil,
 } from '@mdi/js'
-
 import axios from '@nextcloud/axios'
 import { showError, showSuccess } from '@nextcloud/dialogs'
+import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
-
-import { FILE_STATUS } from '../../constants.js'
-import { openDocument } from '../../utils/viewer.js'
-import { useUserConfigStore } from '../../store/userconfig.js'
-import logger from '../../logger.js'
-import type { operations, components } from '../../types/openapi/openapi.ts'
-
-import NcActions from '@nextcloud/vue/components/NcActions'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionInput from '@nextcloud/vue/components/NcActionInput'
+import NcActions from '@nextcloud/vue/components/NcActions'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
+import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
-import NcTextArea from '@nextcloud/vue/components/NcTextArea'
-import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
-import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import NcTextArea from '@nextcloud/vue/components/NcTextArea'
+import { FILE_STATUS } from '../../constants.js'
+import logger from '../../logger.js'
+import { useUserConfigStore } from '../../store/userconfig.js'
+import { openDocument } from '../../utils/viewer.js'
 
 type SortField = 'owner' | 'file_type' | 'status'
 type SortOrder = 'ASC' | 'DESC' | null
@@ -416,18 +414,18 @@ const filteredDocuments = computed(() => {
 
 	if (filters.owner) {
 		const ownerLower = filters.owner.toLowerCase()
-		docs = docs.filter(doc => {
+		docs = docs.filter((doc) => {
 			const displayName = doc.account.displayName || doc.account.userId
 			return displayName.toLowerCase().includes(ownerLower)
 		})
 	}
 
 	if (filters.status?.value === 'signed') {
-		docs = docs.filter(doc => !doc.rejection && doc.file.status === FILE_STATUS.SIGNED)
+		docs = docs.filter((doc) => !doc.rejection && doc.file.status === FILE_STATUS.SIGNED)
 	} else if (filters.status?.value === 'pending') {
-		docs = docs.filter(doc => !doc.rejection && doc.file.status !== FILE_STATUS.SIGNED)
+		docs = docs.filter((doc) => !doc.rejection && doc.file.status !== FILE_STATUS.SIGNED)
 	} else if (filters.status?.value === 'rejected') {
-		docs = docs.filter(doc => Boolean(doc.rejection))
+		docs = docs.filter((doc) => Boolean(doc.rejection))
 	}
 
 	return docs
@@ -460,7 +458,7 @@ function getStatusOption(status: UserConfigFilters['status']): StatusOption | nu
 		return null
 	}
 
-	return STATUS_OPTIONS.find(option => option.value === status) || null
+	return STATUS_OPTIONS.find((option) => option.value === status) || null
 }
 
 function getErrorMessage(error: unknown): string | null {
@@ -672,7 +670,7 @@ function clearFilters() {
 
 function setStatusFilter(status: StatusOption['value'], value: boolean) {
 	if (value) {
-		filters.status = STATUS_OPTIONS.find(option => option.value === status) || null
+		filters.status = STATUS_OPTIONS.find((option) => option.value === status) || null
 	} else {
 		filters.status = null
 	}

@@ -1,12 +1,13 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { ExternalSigningAdminAdapter, ExternalSigningInstance } from './externalSigningAdmin.ts'
+
 import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
 import { pendingSecretChanges } from './externalSigningAdmin.ts'
-import type { ExternalSigningAdminAdapter, ExternalSigningInstance } from './externalSigningAdmin.ts'
 
 const ROOT = '/apps/libresign/api/v1/admin/signing/integrations'
 const PAGE_SIZE = 50
@@ -96,7 +97,7 @@ function toModel(row: IntegrationSummary, detail?: IntegrationDetail): ExternalS
 		hasSecrets: row.hasSecrets,
 		driverAvailable: row.driverAvailable,
 		revision: row.revision,
-		configuredSecretFields: fields.filter(field => field.isConfigured === true && typeof field.key === 'string').map(field => field.key),
+		configuredSecretFields: fields.filter((field) => field.isConfigured === true && typeof field.key === 'string').map((field) => field.key),
 	}
 }
 
@@ -117,7 +118,7 @@ export function createExternalSigningAdminOcsAdapter(): ExternalSigningAdminAdap
 				if (!Array.isArray(page.items)) {
 					throw new Error('Invalid external integration list response')
 				}
-				results.push(...page.items.map(row => toModel(row)))
+				results.push(...page.items.map((row) => toModel(row)))
 				if (page.nextCursor === null) {
 					return results
 				}
@@ -128,7 +129,7 @@ export function createExternalSigningAdminOcsAdapter(): ExternalSigningAdminAdap
 			}
 			throw new Error('External integration list exceeds the supported page limit')
 		},
-		get: instance => getDetail(instance.id),
+		get: (instance) => getDetail(instance.id),
 		async save(draft) {
 			const secrets = pendingSecretChanges(draft)
 			if (draft.id) {

@@ -110,25 +110,24 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
+import type { LibresignCapabilities } from '../../types/index.ts'
 
 import {
 	mdiFitToPageOutline,
 	mdiMagnifyMinusOutline,
 	mdiMagnifyPlusOutline,
 } from '@mdi/js'
+import { getCapabilities } from '@nextcloud/capabilities'
+import { t } from '@nextcloud/l10n'
 import { computed, nextTick, ref, watch } from 'vue'
 import { Cropper } from 'vue-advanced-cropper'
-import { getCapabilities } from '@nextcloud/capabilities'
-
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
-import NcTextField from '@nextcloud/vue/components/NcTextField'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcTextField from '@nextcloud/vue/components/NcTextField'
+import logger from '../../logger.js'
 
 import 'vue-advanced-cropper/dist/style.css'
-import type { LibresignCapabilities } from '../../types/index.ts'
-import logger from '../../logger.js'
 
 type CropperResult = {
 	canvas?: {
@@ -308,7 +307,7 @@ function fileSelect(event: Event) {
 		image.value = String(fileReader.result || '')
 	})
 
-	fileReader.addEventListener('error', error => {
+	fileReader.addEventListener('error', (error) => {
 		logger.error('Failed to read file', { error })
 	})
 
@@ -367,7 +366,7 @@ function close() {
 	emit('close')
 }
 
-watch(hasImage, value => {
+watch(hasImage, (value) => {
 	if (!value) {
 		zoomLevel.value = 1
 		pendingFitCenter.value = false

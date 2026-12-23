@@ -1,12 +1,12 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
 import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 import type { EffectivePolicyState, RealPolicySettingDefinition } from '../realTypes.ts'
+
+import { t } from '@nextcloud/l10n'
 import ValidationAccessRuleEditor from './ValidationAccessRuleEditor.vue'
 
 function resolveValidationAccess(value: EffectivePolicyValue): boolean | null {
@@ -84,10 +84,9 @@ export const validationAccessRealDefinition: RealPolicySettingDefinition = {
 		// TRANSLATORS Fallback policy summary shown when no explicit value is set.
 		return t('libresign', 'Not configured')
 	},
-	formatAllowOverride: (allowChildOverride: boolean) =>
-		allowChildOverride
-			// TRANSLATORS Policy inheritance message indicating group and user scopes may define their own access rule.
-			? t('libresign', 'Groups and accounts can set their own rule')
-			// TRANSLATORS Policy inheritance message indicating child scopes cannot override this access rule.
-			: t('libresign', 'Groups and accounts must follow this value'),
+	formatAllowOverride: (allowChildOverride: boolean) => allowChildOverride
+		// TRANSLATORS Policy inheritance message indicating group and user scopes may define their own access rule.
+		? t('libresign', 'Groups and accounts can set their own rule')
+		// TRANSLATORS Policy inheritance message indicating child scopes cannot override this access rule.
+		: t('libresign', 'Groups and accounts must follow this value'),
 }

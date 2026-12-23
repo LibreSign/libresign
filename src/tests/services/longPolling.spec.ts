@@ -1,12 +1,13 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import type { MockedFunction } from 'vitest'
-import { generateOCSResponse } from '../test-helpers.ts'
 import type * as routerModule from '@nextcloud/router'
+import type { MockedFunction } from 'vitest'
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { generateOCSResponse } from '../test-helpers.ts'
 
 type AxiosGet = (url: string, config?: { params?: { currentStatus?: number, timeout?: number }, timeout?: number }) => Promise<{ data: unknown }>
 type GenerateOcsUrl = typeof routerModule.generateOcsUrl

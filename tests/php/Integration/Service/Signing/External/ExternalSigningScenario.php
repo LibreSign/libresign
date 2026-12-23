@@ -135,7 +135,7 @@ trait ExternalSigningScenario {
 	}
 
 	private function enabledIntegration(string $name): ExternalIntegrationRecord {
-		$created = $this->store->create(CscDriver::ID, $name, ['baseUrl' => 'https://csc.example.org/csc/v1'], []);
+		$created = $this->store->create(CscDriver::ID, $name, ['baseUrl' => 'https://csc.example.org'], []);
 		$this->createdIntegrations[] = $created->id;
 		return $this->store->setEnabled($created->id, $created->revision, true);
 	}

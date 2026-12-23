@@ -1,9 +1,9 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, beforeEach, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Mock console.warn to suppress logs during tests
 const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})

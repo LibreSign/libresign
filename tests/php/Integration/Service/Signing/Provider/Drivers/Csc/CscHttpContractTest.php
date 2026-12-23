@@ -16,6 +16,8 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Service\CurlH
 use PHPUnit\Framework\TestCase;
 
 final class CscHttpContractTest extends TestCase {
+	private const PINNED_CERTIFICATE_SHA256 = '0000000000000000000000000000000000000000000000000000000000000000';
+
 	private static MockWebServer $server;
 
 	public static function setUpBeforeClass(): void {
@@ -30,7 +32,7 @@ final class CscHttpContractTest extends TestCase {
 	public function testRealHttpDiscoveryUsesCscPostPaths(): void {
 		self::$server->setResponseOfPath('/csc/v1/info', new Response('{"specs":"1.0.4.0"}'));
 		self::$server->setResponseOfPath('/csc/v1/credentials/list', new Response('{"credentialIDs":[]}'));
-		$adapter = CscIntegration::forSyntheticLab(new CurlHttpClient(), self::$server->getServerRoot());
+		$adapter = CscIntegration::forSyntheticLab(new CurlHttpClient(), self::$server->getServerRoot(), self::PINNED_CERTIFICATE_SHA256);
 		$this->assertSame([], $adapter->certificates());
 		$last = self::$server->getLastRequest();
 		$this->assertNotNull($last);
@@ -41,19 +43,19 @@ final class CscHttpContractTest extends TestCase {
 	public function testUnsupportedCscVersionFails(): void {
 		self::$server->setResponseOfPath('/csc/v1/info', new Response('{"specs":"2.2.0.0"}'));
 		$this->expectException(SignerException::class);
-		CscIntegration::forSyntheticLab(new CurlHttpClient(), self::$server->getServerRoot())->certificates();
+		CscIntegration::forSyntheticLab(new CurlHttpClient(), self::$server->getServerRoot(), self::PINNED_CERTIFICATE_SHA256)->certificates();
 	}
 
 	public function testMalformedJsonFails(): void {
 		self::$server->setResponseOfPath('/csc/v1/info', new Response('not-json'));
 		$this->expectException(SignerException::class);
-		CscIntegration::forSyntheticLab(new CurlHttpClient(), self::$server->getServerRoot())->certificates();
+		CscIntegration::forSyntheticLab(new CurlHttpClient(), self::$server->getServerRoot(), self::PINNED_CERTIFICATE_SHA256)->certificates();
 	}
 
 	public function testHttp302IsNotFollowed(): void {
 		self::$server->setResponseOfPath('/csc/v1/info', new Response('', ['Location' => 'http://127.0.0.1:1/private'], 302));
 		$this->expectException(SignerException::class);
 		$this->expectExceptionMessage('HTTP 302');
-		CscIntegration::forSyntheticLab(new CurlHttpClient(), self::$server->getServerRoot())->certificates();
+		CscIntegration::forSyntheticLab(new CurlHttpClient(), self::$server->getServerRoot(), self::PINNED_CERTIFICATE_SHA256)->certificates();
 	}
 }

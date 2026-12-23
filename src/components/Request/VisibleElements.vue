@@ -95,37 +95,8 @@
 </template>
 
 <script setup lang="ts">
-import axios from '@nextcloud/axios'
-import { getCapabilities } from '@nextcloud/capabilities'
-import { showSuccess, showError } from '@nextcloud/dialogs'
-import { subscribe, unsubscribe } from '@nextcloud/event-bus'
-import type { Event as NextcloudEvent, EventHandler } from '@nextcloud/event-bus'
-import { loadState } from '@nextcloud/initial-state'
-import { t } from '@nextcloud/l10n'
-import { generateOcsUrl, generateUrl } from '@nextcloud/router'
-import NcButton from '@nextcloud/vue/components/NcButton'
-import NcChip from '@nextcloud/vue/components/NcChip'
-import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-import NcModal from '@nextcloud/vue/components/NcModal'
-import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import type { EventHandler, Event as NextcloudEvent } from '@nextcloud/event-bus'
 import type { ComponentPublicInstance } from 'vue'
-
-import PdfEditor from '../PdfEditor/PdfEditor.vue'
-import Signer from '../Signers/Signer.vue'
-
-import { FILE_STATUS } from '../../constants.js'
-import { isSigningParticipant } from '../../utils/participantRole.ts'
-import { getSigningRouteUuid } from '../../utils/signRequestUuid.ts'
-import { useFilesStore } from '../../store/files.js'
-import {
-	aggregateVisibleElementsByFiles,
-	findFileById,
-	getFileSigners,
-	getFileUrl,
-	getVisibleElementsFromDocument,
-	idsMatch,
-} from '../../services/visibleElementsService.ts'
 import type { DocumentLike, FileLike, SignerLike } from '../../services/visibleElementsService.ts'
 import type {
 	IdentifyMethodRecord,
@@ -135,6 +106,34 @@ import type {
 	ValidationMetadataRecord,
 	VisibleElementRecord,
 } from '../../types/index.ts'
+
+import axios from '@nextcloud/axios'
+import { getCapabilities } from '@nextcloud/capabilities'
+import { showError, showSuccess } from '@nextcloud/dialogs'
+import { subscribe, unsubscribe } from '@nextcloud/event-bus'
+import { loadState } from '@nextcloud/initial-state'
+import { t } from '@nextcloud/l10n'
+import { generateOcsUrl, generateUrl } from '@nextcloud/router'
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcChip from '@nextcloud/vue/components/NcChip'
+import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import NcModal from '@nextcloud/vue/components/NcModal'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import PdfEditor from '../PdfEditor/PdfEditor.vue'
+import Signer from '../Signers/Signer.vue'
+import { FILE_STATUS } from '../../constants.js'
+import {
+	aggregateVisibleElementsByFiles,
+	findFileById,
+	getFileSigners,
+	getFileUrl,
+	getVisibleElementsFromDocument,
+	idsMatch,
+} from '../../services/visibleElementsService.ts'
+import { useFilesStore } from '../../store/files.js'
+import { isSigningParticipant } from '../../utils/participantRole.ts'
+import { getSigningRouteUuid } from '../../utils/signRequestUuid.ts'
 
 type FilesStoreContract = ReturnType<typeof useFilesStore>
 type EditableRequestFile = ReturnType<FilesStoreContract['getEditableFile']>
@@ -417,53 +416,52 @@ function toVisibleElementsDocument(document: EditableRequestFile): DocumentLike 
 	}
 }
 
-const normalizeVisibleElements = (elements: VisibleElementRecord[]): VisibleElementRecord[] =>
-	elements.flatMap((element) => {
-		if (element.type !== 'signature') {
-			return []
-		}
+const normalizeVisibleElements = (elements: VisibleElementRecord[]): VisibleElementRecord[] => elements.flatMap((element) => {
+	if (element.type !== 'signature') {
+		return []
+	}
 
-		if (!element.coordinates) {
-			return []
-		}
+	if (!element.coordinates) {
+		return []
+	}
 
-		const page = Number(element.coordinates.page)
-		const left = Number(element.coordinates.left)
-		const top = Number(element.coordinates.top)
-		const normalizedFileId = Number(element.fileId)
-		const normalizedSignRequestId = Number(element.signRequestId)
-		const normalizedElementId = Number(element.elementId)
-		const rawWidth = element.coordinates.width
-		const rawHeight = element.coordinates.height
-		const width = rawWidth === undefined ? undefined : Number(rawWidth)
-		const height = rawHeight === undefined ? undefined : Number(rawHeight)
+	const page = Number(element.coordinates.page)
+	const left = Number(element.coordinates.left)
+	const top = Number(element.coordinates.top)
+	const normalizedFileId = Number(element.fileId)
+	const normalizedSignRequestId = Number(element.signRequestId)
+	const normalizedElementId = Number(element.elementId)
+	const rawWidth = element.coordinates.width
+	const rawHeight = element.coordinates.height
+	const width = rawWidth === undefined ? undefined : Number(rawWidth)
+	const height = rawHeight === undefined ? undefined : Number(rawHeight)
 
-		if (![page, left, top].every(Number.isFinite)) {
-			return []
-		}
+	if (![page, left, top].every(Number.isFinite)) {
+		return []
+	}
 
-		if (!Number.isFinite(normalizedFileId) || !Number.isFinite(normalizedSignRequestId) || !Number.isFinite(normalizedElementId)) {
-			return []
-		}
+	if (!Number.isFinite(normalizedFileId) || !Number.isFinite(normalizedSignRequestId) || !Number.isFinite(normalizedElementId)) {
+		return []
+	}
 
-		if ((width !== undefined && !Number.isFinite(width)) || (height !== undefined && !Number.isFinite(height))) {
-			return []
-		}
+	if ((width !== undefined && !Number.isFinite(width)) || (height !== undefined && !Number.isFinite(height))) {
+		return []
+	}
 
-		return [{
-			type: 'signature',
-			elementId: normalizedElementId,
-			fileId: normalizedFileId,
-			signRequestId: normalizedSignRequestId,
-			coordinates: {
-				page,
-				left,
-				top,
-				...(width !== undefined ? { width } : {}),
-				...(height !== undefined ? { height } : {}),
-			},
-		} satisfies VisibleElementRecord]
-	})
+	return [{
+		type: 'signature',
+		elementId: normalizedElementId,
+		fileId: normalizedFileId,
+		signRequestId: normalizedSignRequestId,
+		coordinates: {
+			page,
+			left,
+			top,
+			...(width !== undefined ? { width } : {}),
+			...(height !== undefined ? { height } : {}),
+		},
+	} satisfies VisibleElementRecord]
+})
 
 const filesStore = useFilesStore() as FilesStore
 const instance = getCurrentInstance()
@@ -596,7 +594,7 @@ const pdfFiles = computed<PdfInput[]>(() => visibleElementsFiles.value.flatMap((
 	const fileUrl = getFileUrl(file)
 	return fileUrl ? [fileUrl] : []
 }))
-const pdfFileNames = computed(() => documentFiles.value.map(file => `${file.name}.${file.metadata?.extension || 'pdf'}`))
+const pdfFileNames = computed(() => documentFiles.value.map((file) => `${file.name}.${file.metadata?.extension || 'pdf'}`))
 const documentNameWithExtension = computed(() => {
 	const currentDocument = document.value
 	if (!currentDocument.metadata?.extension) {
@@ -776,7 +774,7 @@ function closeModal() {
 
 function getPageHeightForFile(fileId: number, page: number) {
 	const filesToSearch = documentFilesForMapping.value
-	const fileInfo = filesToSearch.find(file => file.id === fileId)
+	const fileInfo = filesToSearch.find((file) => file.id === fileId)
 	return fileInfo?.metadata?.d?.[page - 1]?.h
 }
 
@@ -907,7 +905,7 @@ async function goToSign() {
 async function save() {
 	loading.value = true
 	await nextTick()
-	await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+	await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 	const visibleElements = buildVisibleElements()
 
 	try {

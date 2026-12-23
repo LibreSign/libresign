@@ -1,10 +1,11 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test } from '@playwright/test'
 import type { Locator } from '@playwright/test'
+
+import { expect, test } from '@playwright/test'
 import { login } from '../support/nc-login.ts'
 import { configureOpenSsl, setSystemPolicy } from '../support/nc-provisioning.ts'
 import { clickAddSigner, selectAccountSigner } from '../support/request-signature.ts'
@@ -77,8 +78,7 @@ test('visible signature element persists and can be deleted', async ({ page }) =
 	await page.getByRole('textbox', { name: 'Signer name' }).fill('Admin Name')
 
 	// Save the signer first, then open the signature positions modal
-	const createRequestResponsePromise = page.waitForResponse(response =>
-		response.url().includes('/apps/libresign/api/v1/request-signature')
+	const createRequestResponsePromise = page.waitForResponse((response) => response.url().includes('/apps/libresign/api/v1/request-signature')
 		&& ['POST', 'PATCH'].includes(response.request().method()))
 	await page.getByRole('button', { name: 'Save' }).click()
 	const createRequestResponse = await createRequestResponsePromise

@@ -56,8 +56,6 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 	private array $cleanupResources = [];
 	/** @var string[] */
 	private array $cleanupPaths = [];
-	/** @var array<string, string> */
-	private array $nodeContents = [];
 	/** @var list<SignRequest> */
 	private array $testSignRequests = [];
 	/** @var list<LibreSignFile> */
@@ -127,6 +125,40 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 	 * A synthetic RSA PKCS#12 credential signs through LibreSign's native
 	 * path and the produced PDF carries a cryptographically valid signature.
 	 */
+	public function testLegacyPkcs12SignsAfterCredentialNormalization(): void {
+		$provider = new \OCA\Libresign\Vendor\Symfony\Component\Process\Process(['openssl', 'list', '-providers', '-provider', 'legacy']);
+		if ($provider->run() !== 0) {
+			$this->markTestSkipped('The OpenSSL CLI legacy provider is required to generate this fixture.');
+		}
+		$identity = $this->generatePkcs12('rsa');
+		$this->assertTrue(openssl_pkcs12_read($identity['pfx'], $contents, $identity['password']));
+		$export = new \OCA\Libresign\Vendor\Symfony\Component\Process\Process([
+			'openssl', 'pkcs12', '-export', '-legacy', '-certpbe', 'PBE-SHA1-RC2-40',
+			'-passout', 'pass:' . $identity['password'],
+		]);
+		$export->setInput($contents['pkey'] . $contents['cert']);
+		$export->mustRun();
+		$legacy = $export->getOutput();
+		if (openssl_pkcs12_read($legacy, $unused, $identity['password'])) {
+			$this->markTestSkipped('The current PHP OpenSSL configuration already reads this legacy fixture.');
+		}
+		while (openssl_error_string() !== false) {
+		}
+		$this->assertFalse(openssl_pkcs12_read($identity['pfx'], $unused, 'incorrect'));
+
+		$factory = $this->createMock(CertificateEngineFactory::class);
+		$factory->method('getEngine')->willReturn(\OCP\Server::get(\OCA\Libresign\Handler\CertificateEngine\OpenSslHandler::class));
+		$this->certificateEngineFactory = $factory;
+		$handler = $this->createHandler(\OCP\Server::get(DocMdpConfigService::class));
+		$handler->setInputFile($this->fileNode($this->simplePdf()))
+			->setCertificate($legacy)
+			->setPassword($identity['password']);
+		$this->assertSame('Native Signing Regression Signer', $handler->readCertificate()['subject']['CN']);
+		$this->assertNotSame($legacy, $handler->getCertificate());
+		$this->assertSame($identity['password'], $handler->getPassword());
+		$this->assertCryptographicallyValid($handler->getSignedContent(), 1);
+	}
+
 	public function testNativeRsaPkcs12SignsCryptographicallyValidPdf(): void {
 		$identity = $this->generatePkcs12('rsa');
 

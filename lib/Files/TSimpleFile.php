@@ -36,7 +36,6 @@ trait TSimpleFile {
 		$reflection = new \ReflectionClass($node);
 		$reflectionProperty = $reflection->getProperty('folder');
 		$folder = $reflectionProperty->getValue($node);
-		$path = $folder->getInternalPath();
-		return $path;
+		return $folder->getInternalPath();
 	}
 }

@@ -183,6 +183,6 @@ class ContactPhonePlugin implements ISearchPlugin {
 				$values[] = $phone;
 			}
 		}
-		return array_filter($values, fn (string $value) => $value !== '');
+		return array_filter($values, fn (string $value): bool => $value !== '');
 	}
 }

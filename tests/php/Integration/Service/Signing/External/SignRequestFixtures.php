@@ -114,8 +114,14 @@ trait SignRequestFixtures {
 		return $this->createAccount($userId, 'password');
 	}
 
-	private function accountSignRequest(string $userId, bool $identified = true): SignRequest {
-		$signRequest = $this->signRequestFor(['method' => 'account', 'value' => $userId, 'mandatory' => 1], 'account ' . $userId);
+	private function accountWithEmail(string $userId, string $email): IUser {
+		$account = $this->account($userId);
+		$account->setSystemEMailAddress($email);
+		return $account;
+	}
+
+	private function accountSignRequest(string $identifier, bool $identified = true): SignRequest {
+		$signRequest = $this->signRequestFor(['method' => 'account', 'value' => $identifier, 'mandatory' => 1], 'account ' . $identifier);
 		$identifyMethods = Server::get(IdentifyMethodMapper::class);
 		$entities = $identifyMethods->getIdentifyMethodsFromSignRequestId($signRequest->getId());
 		self::assertCount(1, $entities);
@@ -168,7 +174,7 @@ trait SignRequestFixtures {
 				'file' => ['base64' => base64_encode((string)file_get_contents(__DIR__ . '/../../../../fixtures/pdfs/small_valid.pdf'))],
 				'name' => 'external signing ' . $name,
 				'status' => FileStatus::ABLE_TO_SIGN->value,
-				'signers' => [['identifyMethods' => [$identifyMethod]]],
+				'signers' => [['displayName' => 'Synthetic signer', 'identifyMethods' => [$identifyMethod]]],
 				'userManager' => $owner,
 			]);
 		} finally {

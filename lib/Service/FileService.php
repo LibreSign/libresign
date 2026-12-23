@@ -307,19 +307,19 @@ class FileService {
 	}
 
 	public function setFileById(int $fileId): self {
-		return $this->setFileOrFail(fn () => $this->fileMapper->getById($fileId));
+		return $this->setFileOrFail(fn (): File => $this->fileMapper->getById($fileId));
 	}
 
 	public function setFileByUuid(string $uuid): self {
-		return $this->setFileOrFail(fn () => $this->fileMapper->getByUuid($uuid));
+		return $this->setFileOrFail(fn (): File => $this->fileMapper->getByUuid($uuid));
 	}
 
 	public function setFileBySignerUuid(string $uuid): self {
-		return $this->setFileOrFail(fn () => $this->fileMapper->getBySignerUuid($uuid));
+		return $this->setFileOrFail(fn (): File => $this->fileMapper->getBySignerUuid($uuid));
 	}
 
 	public function setFileByNodeId(int $nodeId): self {
-		return $this->setFileOrFail(fn () => $this->fileMapper->getByNodeId($nodeId));
+		return $this->setFileOrFail(fn (): File => $this->fileMapper->getByNodeId($nodeId));
 	}
 
 	public function validateUploadedFile(array $file): void {

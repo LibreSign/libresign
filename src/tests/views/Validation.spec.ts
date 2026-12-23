@@ -1,15 +1,15 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest'
-import { interpolateL10n } from '../testHelpers/l10n.js'
-import { shallowMount } from '@vue/test-utils'
 import axios from '@nextcloud/axios'
 import { getCapabilities } from '@nextcloud/capabilities'
+import { shallowMount } from '@vue/test-utils'
 import JSConfetti from 'js-confetti'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Validation from '../../views/Validation.vue'
+import { interpolateL10n } from '../testHelpers/l10n.js'
 
 type ValidationVm = {
 	uuidToValidate: string
@@ -1253,7 +1253,7 @@ describe('Validation.vue - Business Logic', () => {
 				wrapper.vm.handleSigningComplete(null)
 
 				// Wait for the async polling loop to run
-				await new Promise(resolve => setTimeout(resolve, 0))
+				await new Promise((resolve) => setTimeout(resolve, 0))
 
 				expect(mockAddConfetti).toHaveBeenCalledOnce()
 			})
@@ -1273,7 +1273,7 @@ describe('Validation.vue - Business Logic', () => {
 				})
 
 				wrapper.vm.handleSigningComplete(null)
-				await new Promise(resolve => setTimeout(resolve, 0))
+				await new Promise((resolve) => setTimeout(resolve, 0))
 
 				expect(mockAddConfetti).toHaveBeenCalledOnce()
 			})

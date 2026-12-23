@@ -19,7 +19,6 @@
 <script setup lang="ts">
 import { t } from '@nextcloud/l10n'
 import { computed } from 'vue'
-
 import NcCounterBubble from '@nextcloud/vue/components/NcCounterBubble'
 
 defineOptions({

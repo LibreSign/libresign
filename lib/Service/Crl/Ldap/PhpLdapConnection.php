@@ -19,13 +19,13 @@ namespace OCA\Libresign\Service\Crl\Ldap;
 class PhpLdapConnection implements ILdapConnection {
 
 	#[\Override]
-	public function connect(string $host, int $port): mixed {
+	public function connect(string $uri): mixed {
 		if (!function_exists('ldap_connect')) {
 			throw new \RuntimeException('PHP ldap extension is not loaded');
 		}
-		$conn = @ldap_connect("{$host}:{$port}");
+		$conn = @ldap_connect($uri);
 		if (!$conn) {
-			throw new \RuntimeException(sprintf('ldap_connect failed for %s:%d', $host, $port));
+			throw new \RuntimeException(sprintf('ldap_connect failed for %s', $uri));
 		}
 		return $conn;
 	}
