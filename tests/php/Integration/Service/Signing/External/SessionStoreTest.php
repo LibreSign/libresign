@@ -1473,7 +1473,7 @@ PHP);
 	private function whileAnotherProcessWritesTheSession(string $id, string $change, int $contestedQuery, \Closure $operation): void {
 		$script = tempnam(sys_get_temp_dir(), 'ls-concurrent-write-');
 		self::assertIsString($script);
-		$contestedQueryReached = $script . '.reached';
+		$contestedTransactionReached = $script . '.reached';
 		file_put_contents($script, <<<'PHP'
 <?php
 declare(strict_types=1);
@@ -1497,7 +1497,7 @@ fflush(STDOUT);
 $deadline = microtime(true) + 30;
 while (!file_exists(__FILE__ . '.reached')) {
 	if (microtime(true) > $deadline) {
-		fwrite(STDERR, 'The contested query was never reached');
+		fwrite(STDERR, 'The contested transaction was never reached');
 		exit(1);
 	}
 	usleep(10_000);
@@ -1524,13 +1524,11 @@ PHP);
 			self::assertSame("LOCKED\n", $worker->getOutput(), $worker->getErrorOutput());
 
 			$contestedQueryFinishedAt = null;
-			$operation($this->storeObservingQueries(function (int $query) use ($contestedQuery, $contestedQueryReached, &$contestedQueryFinishedAt): void {
-				if ($query === $contestedQuery) {
-					touch($contestedQueryReached);
-				} elseif ($query === $contestedQuery + 1) {
+			$operation($this->storeObservingQueries(function (int $query) use ($contestedQuery, &$contestedQueryFinishedAt): void {
+				if ($query === $contestedQuery + 1) {
 					$contestedQueryFinishedAt = microtime(true);
 				}
-			}));
+			}, static fn () => touch($contestedTransactionReached)));
 
 			self::assertSame(0, $worker->wait(), $worker->getErrorOutput());
 			self::assertNotNull($contestedQueryFinishedAt);
@@ -1538,20 +1536,28 @@ PHP);
 				'The contested query did not wait for the concurrent write');
 		} finally {
 			$worker->stop(0);
-			@unlink($contestedQueryReached);
+			@unlink($contestedTransactionReached);
 			@unlink($script);
 		}
 	}
 
-	/** @param \Closure(int): void $beforeQuery */
-	private function storeObservingQueries(\Closure $beforeQuery): SessionStore {
+	/**
+	 * @param \Closure(int): void $beforeQuery
+	 * @param null|\Closure(): mixed $beforeTransaction
+	 */
+	private function storeObservingQueries(\Closure $beforeQuery, ?\Closure $beforeTransaction = null): SessionStore {
 		$queries = 0;
 		$connection = $this->createMock(IDBConnection::class);
 		$connection->method('getQueryBuilder')->willReturnCallback(function () use (&$queries, $beforeQuery) {
 			$beforeQuery(++$queries);
 			return $this->db->getQueryBuilder();
 		});
-		$connection->method('beginTransaction')->willReturnCallback(fn () => $this->db->beginTransaction());
+		$connection->method('beginTransaction')->willReturnCallback(function () use ($beforeTransaction): void {
+			if ($beforeTransaction !== null) {
+				$beforeTransaction();
+			}
+			$this->db->beginTransaction();
+		});
 		$connection->method('commit')->willReturnCallback(fn () => $this->db->commit());
 		$connection->method('rollBack')->willReturnCallback(fn () => $this->db->rollBack());
 		$features = $this->createMock(ExperimentalFeaturesService::class);
