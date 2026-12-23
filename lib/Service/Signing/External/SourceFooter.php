@@ -35,7 +35,7 @@ final class SourceFooter {
 		$signers = $this->signRequests->getByFileId((int)$document->getId());
 		try {
 			$pdfWithFooter = $this->footerStamper->stamp($source->pdf, $source->node, $document, $signers);
-		} catch (\Exception $exception) {
+		} catch (\Throwable $exception) {
 			throw new ExternalSigningFooterFailedException('The footer could not be added', 0, $exception);
 		}
 		try {
