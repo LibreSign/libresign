@@ -68,4 +68,11 @@ final class AccountControllerSignatureGenerateTest extends TestCase {
 		$this->assertSame($status, $response->getStatus());
 		$this->assertSame(['message' => $failure->getMessage()], $response->getData());
 	}
+
+	public function testSignatureGenerateSuccessSerializesAnEmptyJsonObject(): void {
+		$response = $this->controller->signatureGenerate('secret');
+
+		$this->assertSame(Http::STATUS_OK, $response->getStatus());
+		$this->assertSame('{}', json_encode($response->getData()));
+	}
 }

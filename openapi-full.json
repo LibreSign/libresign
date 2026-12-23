@@ -421,6 +421,22 @@
                     }
                 }
             },
+            "CertificateSubject": {
+                "type": "object",
+                "additionalProperties": {
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    ]
+                }
+            },
             "ConfigValueResponse": {
                 "type": "object",
                 "required": [
@@ -1694,7 +1710,15 @@
                                     "type": "string"
                                 },
                                 "example": {
-                                    "type": "string"
+                                    "oneOf": [
+                                        {
+                                            "type": "string"
+                                        },
+                                        {
+                                            "type": "integer",
+                                            "format": "int64"
+                                        }
+                                    ]
                                 },
                                 "default": {
                                     "type": "string"
@@ -3455,7 +3479,7 @@
                                 "nullable": true
                             },
                             "subject": {
-                                "type": "string"
+                                "$ref": "#/components/schemas/CertificateSubject"
                             },
                             "request_sign_date": {
                                 "type": "string"
@@ -4878,7 +4902,8 @@
                                                     "$ref": "#/components/schemas/OCSMeta"
                                                 },
                                                 "data": {
-                                                    "type": "object"
+                                                    "type": "object",
+                                                    "additionalProperties": true
                                                 }
                                             }
                                         }
@@ -11130,7 +11155,8 @@
                                                     "$ref": "#/components/schemas/OCSMeta"
                                                 },
                                                 "data": {
-                                                    "type": "object"
+                                                    "type": "object",
+                                                    "additionalProperties": true
                                                 }
                                             }
                                         }
