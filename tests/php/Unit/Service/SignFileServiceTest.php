@@ -3392,7 +3392,15 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	 * the signer must get the error, keep a pending envelope request so they
 	 * can retry, and the next signing order must not be released.
 	 */
-	public function testEnvelopeDocumentFailureIsReportedAndKeepsTheEnvelopePending(): void {
+	public static function envelopeDocumentFailureCases(): array {
+		return [
+			'the first document fails' => [0],
+			'the last document fails' => [1],
+		];
+	}
+
+	#[DataProvider('envelopeDocumentFailureCases')]
+	public function testEnvelopeDocumentFailureIsReportedAndKeepsTheEnvelopePending(int $failingIndex): void {
 		$service = $this->getService([
 			'getEngine',
 			'validateDocMdpAllowsSignatures',
@@ -3416,6 +3424,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$firstRequest = new SignRequest();
 		$firstRequest->setId(20);
 		$firstRequest->setFileId(2);
+		$firstRequest->setSigningOrder(3);
 
 		$secondFile = new File();
 		$secondFile->setId(3);
@@ -3424,6 +3433,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$secondRequest = new SignRequest();
 		$secondRequest->setId(30);
 		$secondRequest->setFileId(3);
+		$secondRequest->setSigningOrder(4);
 
 		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$firstFile, $secondFile]);
 		$this->signRequestMapper->method('getByEnvelopeChildrenAndIdentifyMethod')
@@ -3442,10 +3452,9 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signedFile->method('getId')->willReturn(103);
 		$failure = new LibresignException('Could not fetch RFC3161 timestamp response from TSA endpoint.');
 		$engine = $this->createMock(Pkcs12Handler::class);
-		$engine->method('sign')->willReturnOnConsecutiveCalls(
-			$signedFile,
-			$this->throwException($failure),
-		);
+		$engine->method('sign')->willReturnOnConsecutiveCalls(...($failingIndex === 0
+			? [$this->throwException($failure), $signedFile]
+			: [$signedFile, $this->throwException($failure)]));
 		$engine->method('getLastSignedDate')->willReturn(new DateTime('2026-01-01T11:00:00Z'));
 		$service->method('getEngine')->willReturn($engine);
 
@@ -3456,10 +3465,10 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				return $request;
 			});
 		$this->sequentialSigningService->method('setFile')->willReturnSelf();
-		$releasedFileIds = [];
+		$released = [];
 		$this->sequentialSigningService->method('releaseNextOrder')
-			->willReturnCallback(function (int $fileId) use (&$releasedFileIds): void {
-				$releasedFileIds[] = $fileId;
+			->willReturnCallback(function (int $fileId, int $completedOrder) use (&$released): void {
+				$released[] = [$fileId, $completedOrder];
 			});
 
 		try {
@@ -3469,11 +3478,13 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->assertSame($failure, $e);
 		}
 
-		$this->assertSame([20], $updatedRequestIds);
-		// The signed document releases its own next order; the envelope does not.
-		$this->assertSame([2], $releasedFileIds);
-		$this->assertNotNull($firstRequest->getSigned());
-		$this->assertNull($secondRequest->getSigned());
+		// The other document is still signed, whichever one fails.
+		[$signed, $failed] = $failingIndex === 0 ? [$secondRequest, $firstRequest] : [$firstRequest, $secondRequest];
+		$this->assertSame([$signed->getId()], $updatedRequestIds);
+		// The signed document releases the order after its own; the envelope does not.
+		$this->assertSame([[$signed->getFileId(), $signed->getSigningOrder()]], $released);
+		$this->assertNotNull($signed->getSigned());
+		$this->assertNull($failed->getSigned());
 		$this->assertNull($envelopeRequest->getSigned());
 		$this->assertNotSame(SignRequestStatus::SIGNED, $envelopeRequest->getStatusEnum());
 	}
