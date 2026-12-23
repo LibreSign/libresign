@@ -980,6 +980,49 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		self::invokePrivate($this->getService(), 'associateToSigners', [$data, $file]);
 	}
 
+	public function testRollingBackASaveEvictsTheSignersItActivatedFromTheCache(): void {
+		$this->fileMapper->method('getByUuid')->willReturnCallback(static function (): File {
+			$file = new \OCA\Libresign\Db\File();
+			$file->setId(77);
+			$file->setUuid('activation-rollback');
+			$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
+			return $file;
+		});
+		$this->fileStatusService->method('updateFileStatusIfUpgrade')->willReturnArgument(0);
+		$this->signerValidator->method('normalizeRequestSigners')
+			->willReturnCallback(static fn (array $signers): array => $signers);
+		$this->signRequestMapper->method('getByFileId')->willReturn([]);
+		$this->sequentialSigningService->method('determineSigningOrder')->willReturn(2);
+		$activated = new SignRequest();
+		$activated->setId(11);
+		$this->signRequestService->method('createOrUpdateSignRequest')->willReturn($activated);
+		// Saving the signers activates order 2, then the visible elements fail.
+		$this->sequentialSigningService->expects($this->once())
+			->method('activateCurrentOrder')
+			->with(77)
+			->willReturn([$activated]);
+		$this->fileElementService->method('saveVisibleElement')
+			->willThrowException(new \RuntimeException('synthetic element write failed'));
+		$this->db->expects($this->once())->method('rollBack');
+		$this->db->expects($this->never())->method('commit');
+
+		$this->signRequestMapper->expects($this->once())
+			->method('invalidateEntityCache')
+			->with($this->identicalTo($activated));
+
+		try {
+			$this->getService()->save([
+				'uuid' => 'activation-rollback',
+				'status' => FileStatus::ABLE_TO_SIGN->value,
+				'signers' => [['displayName' => 'Next', 'signingOrder' => 2, 'notify' => 0, 'identifyMethods' => [['method' => 'account', 'value' => 'next']]]],
+				'visibleElements' => [['type' => 'signature', 'fileId' => 77, 'signRequestId' => 11]],
+			]);
+			$this->fail('The visible element failure must roll the save back.');
+		} catch (\RuntimeException $e) {
+			$this->assertSame('synthetic element write failed', $e->getMessage());
+		}
+	}
+
 	public function testAssociateToSignersSharesOneEventPerExplicitWriteAcrossIdentifyMethods(): void {
 		$file = new \OCA\Libresign\Db\File();
 		$file->setId(77);

@@ -49,6 +49,14 @@ use Sabre\DAV\UUIDUtil;
 class RequestSignatureService {
 	use TTransactional;
 
+	/**
+	 * Sign requests made able to sign by the current write. The mapper caches
+	 * them as they are updated, so they are evicted if the write rolls back.
+	 *
+	 * @var list<SignRequestEntity>
+	 */
+	private array $activatedSignRequests = [];
+
 	public function __construct(
 		protected FileService $fileService,
 		protected IL10N $l10n,
@@ -153,6 +161,7 @@ class RequestSignatureService {
 			unset($data['uploadedFile']);
 		}
 
+		$this->activatedSignRequests = [];
 		try {
 			$result = $this->atomic(function () use ($data, &$file, $createdNode): array {
 				$result = $this->persistFile($data, $createdNode);
@@ -181,6 +190,7 @@ class RequestSignatureService {
 				try {
 					$this->fileMapper->invalidateCachedEntity($file);
 					$this->fileStatusService->invalidateCachedStatus($file);
+					$this->forgetActivatedSignRequests();
 				} catch (\Throwable $cacheError) {
 					$this->logger->warning('Unable to invalidate request caches after rollback', [
 						'errorType' => get_debug_type($cacheError),
@@ -261,6 +271,7 @@ class RequestSignatureService {
 
 			$makeReady = ($data['status'] ?? FileStatus::DRAFT->value) === FileStatus::ABLE_TO_SIGN->value;
 			if (!empty($data['signers']) || $makeReady) {
+				$this->activatedSignRequests = [];
 				$this->atomic(function () use ($envelope, $data, $makeReady): void {
 					if (!empty($data['signers'])) {
 						$this->sequentialSigningService->setFile($envelope);
@@ -278,6 +289,7 @@ class RequestSignatureService {
 				$this->notifications->flushCommitted();
 			}
 		} catch (\Throwable $e) {
+			$this->forgetActivatedSignRequests();
 			$this->rollbackEnvelopeCreation($envelope, $files, $createdNodes);
 			throw $e;
 		}
@@ -703,6 +715,7 @@ class RequestSignatureService {
 			return;
 		}
 		foreach ($this->sequentialSigningService->activateCurrentOrder($file->getId()) as $activated) {
+			$this->activatedSignRequests[] = $activated;
 			if (!($notifyBySignRequestId[$activated->getId()] ?? false)) {
 				continue;
 			}
@@ -715,6 +728,20 @@ class RequestSignatureService {
 					$identifyMethod->notify($deliveryEventId);
 				}
 			}
+		}
+	}
+
+	private function forgetActivatedSignRequests(): void {
+		$activated = $this->activatedSignRequests;
+		$this->activatedSignRequests = [];
+		try {
+			foreach ($activated as $signRequest) {
+				$this->signRequestMapper->invalidateEntityCache($signRequest);
+			}
+		} catch (\Throwable $cacheError) {
+			$this->logger->warning('Unable to invalidate activated sign requests after rollback', [
+				'errorType' => get_debug_type($cacheError),
+			]);
 		}
 	}
 
