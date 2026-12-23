@@ -268,7 +268,8 @@ final class TemplateLoaderTest extends TestCase {
 				Application::APP_ID,
 				$this->callback(static function (string $style): bool {
 					self::assertNotSame('icons', $style, 'The "icons" CSS must not be registered separately because it is bundled in libresign-tab (issue #7632).');
-					return $style === 'libresign-tab';
+					self::assertSame('libresign-tab', $style);
+					return true;
 				})
 			);
 		$this->assets
