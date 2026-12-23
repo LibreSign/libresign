@@ -13,6 +13,7 @@ use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
+use OCA\Libresign\Exception\ExternalSigningFooterFailedException;
 use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
 use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
 use OCA\Libresign\Exception\ExternalSigningTimestampUnavailableException;
@@ -175,6 +176,35 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertSame([100.0, 100.0, 200.0, 50.0], array_map(static fn (string $edge): float => round((float)$edge), explode(' ', $field[1])));
 		self::assertStringContainsString('/n2 ', $signedPdf);
 		self::assertGreaterThan(0, substr_count($signedPdf, '/Subtype/Image'));
+	}
+
+	public function testThePublishedPdfIsTheSourceWithTheFooterAndTheSignature(): void {
+		$stampedPdfs = [];
+		$this->stampFootersWith(static function (string $input, string $stamp) use (&$stampedPdfs): string {
+			self::assertStringStartsWith('%PDF-', $stamp);
+			return $stampedPdfs[] = $input . '% footer ' . bin2hex(random_bytes(8)) . "\n";
+		});
+		$source = $this->publishedPdf();
+
+		$signedPdf = $this->signedByTheGuest('footer');
+
+		self::assertCount(1, $stampedPdfs);
+		self::assertStringStartsWith($source, $stampedPdfs[0]);
+		self::assertStringStartsWith($stampedPdfs[0], $signedPdf);
+		self::assertSame(1, (new PdfSignatureInventoryReader())->readFromString($signedPdf)->activeSignatureCount);
+	}
+
+	public function testAFooterThatFailsStopsThePreparationBeforeAnyProviderCall(): void {
+		$this->stampFootersWith(static fn (): string => throw new \RuntimeException('Failed to merge the PDF with the footer.'));
+
+		try {
+			$this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+				$this->integration->id, 'signing-credential', 'failed-footer');
+			self::fail('The document must not be prepared without its footer');
+		} catch (ExternalSigningFooterFailedException) {
+		}
+		self::assertSame(0, $this->providers->discovery->calls);
+		self::assertSame(0, $this->sessionCount());
 	}
 
 	public function testTheDrawnSignatureIsAskedBeforeAnyProviderCall(): void {
