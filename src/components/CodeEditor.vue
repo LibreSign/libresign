@@ -24,15 +24,15 @@
 </template>
 
 <script setup lang="ts">
+import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
+import { defaultKeymap, indentWithTab } from '@codemirror/commands'
+import { bracketMatching, indentUnit } from '@codemirror/language'
+import { EditorView, lineNumbers } from '@codemirror/view'
+import { keymap } from '@codemirror/view'
+import { twig } from '@ssddanbrown/codemirror-lang-twig'
+import { material } from '@uiw/codemirror-theme-material'
 import { computed } from 'vue'
 import CodeMirror from 'vue-codemirror6'
-import { twig } from '@ssddanbrown/codemirror-lang-twig'
-import { EditorView, lineNumbers } from '@codemirror/view'
-import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
-import { keymap } from '@codemirror/view'
-import { indentUnit, bracketMatching } from '@codemirror/language'
-import { defaultKeymap, indentWithTab } from '@codemirror/commands'
-import { material } from '@uiw/codemirror-theme-material'
 
 defineOptions({
 	name: 'CodeEditor',

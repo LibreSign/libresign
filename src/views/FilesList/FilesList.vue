@@ -109,11 +109,6 @@
 
 <script setup lang="ts">
 
-import { t } from '@nextcloud/l10n'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
-
-import HomeSvg from '@mdi/svg/svg/home.svg?raw'
 import {
 	mdiChevronDown,
 	mdiChevronUp,
@@ -123,7 +118,10 @@ import {
 	mdiUpload,
 	mdiViewGridOutline,
 } from '@mdi/js'
-
+import HomeSvg from '@mdi/svg/svg/home.svg?raw'
+import { t } from '@nextcloud/l10n'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcBreadcrumb from '@nextcloud/vue/components/NcBreadcrumb'
@@ -132,16 +130,14 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-
+import RequestPicker from '../../components/Request/RequestPicker.vue'
 import FileListFilters from './FileListFilters.vue'
 import FilesListVirtual from './FilesListVirtual.vue'
-import RequestPicker from '../../components/Request/RequestPicker.vue'
-
 import { useFilesStore } from '../../store/files.js'
 import { useFiltersStore } from '../../store/filters.js'
+import { useSidebarStore } from '../../store/sidebar.js'
 import { useSignStore } from '../../store/sign.js'
 import { useUserConfigStore } from '../../store/userconfig.js'
-import { useSidebarStore } from '../../store/sidebar.js'
 import { openFilesListSidebarForFile } from '../../utils/filesListSidebar.ts'
 
 defineOptions({

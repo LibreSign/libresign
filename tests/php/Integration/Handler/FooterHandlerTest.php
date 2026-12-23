@@ -314,7 +314,7 @@ final class FooterHandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		];
 
 		// LTR langages was ignored at CI because the returned text is flipped by MPDF
-		return array_filter($data, fn ($key) => !in_array($key, ['he']), ARRAY_FILTER_USE_KEY);
+		return array_filter($data, fn ($key): bool => !in_array($key, ['he']), ARRAY_FILTER_USE_KEY);
 	}
 
 	private function extractPdfContent(string $content, array $keys, string $direction): array {
@@ -326,13 +326,13 @@ final class FooterHandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		$this->assertNotEmpty($text, 'PDF without text');
 		$content = explode("\n", (string)$text);
 		$this->assertNotEmpty($content, 'PDF without any row');
-		$content = array_map(fn ($row) => str_getcsv($row, ':', '"', '\\'), $content);
+		$content = array_map(fn ($row): array => str_getcsv($row, ':', '"', '\\'), $content);
 
 		// Necessary flip key/value when the language is LTR
 		$columnKey = $direction === 'rtl' ? 1 : 0;
 		$columnValue = $direction === 'rtl' ? 0 : 1;
 
-		$content = array_filter($content, fn ($row) => in_array($row[$columnKey], $keys));
+		$content = array_filter($content, fn ($row): bool => in_array($row[$columnKey], $keys));
 		$this->assertNotEmpty($content, 'Fields not found at PDF file');
 		return array_column($content, $columnValue, $columnKey);
 	}

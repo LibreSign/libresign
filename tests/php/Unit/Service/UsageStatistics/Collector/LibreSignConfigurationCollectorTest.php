@@ -26,7 +26,7 @@ final class LibreSignConfigurationCollectorTest extends TestCase {
 
 	public function tearDown(): void {
 		if ($this->pkiPath !== '') {
-			array_map('unlink', glob($this->pkiPath . '/*') ?: []);
+			array_map(unlink(...), glob($this->pkiPath . '/*') ?: []);
 			rmdir($this->pkiPath);
 		}
 	}

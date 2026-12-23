@@ -36,7 +36,7 @@ use OCA\Libresign\Enum\SignatureRejectionVisibility;
  *     rejection_comment_visibility: 'requester'|'participants'|'public',
  * }
  */
-final class SignatureRejectionPolicyConfig {
+final readonly class SignatureRejectionPolicyConfig {
 	/**
 	 * Signature rejection is opt-in: with the defaults below LibreSign keeps the
 	 * behavior it had before the rejection workflow existed.
@@ -52,11 +52,11 @@ final class SignatureRejectionPolicyConfig {
 	public const DEFAULT_COMMENT_VISIBILITY = SignatureRejectionVisibility::REQUESTER;
 
 	private function __construct(
-		private readonly bool $enabled,
-		private readonly SignatureRejectionBehavior $behavior,
-		private readonly SignatureRejectionCommentMode $commentMode,
-		private readonly SignatureRejectionVisibility $visibility,
-		private readonly SignatureRejectionVisibility $commentVisibility,
+		private bool $enabled,
+		private SignatureRejectionBehavior $behavior,
+		private SignatureRejectionCommentMode $commentMode,
+		private SignatureRejectionVisibility $visibility,
+		private SignatureRejectionVisibility $commentVisibility,
 	) {
 	}
 

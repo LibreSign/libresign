@@ -73,7 +73,7 @@ class EnvelopeAssembler {
 		if (empty($signRequests)) {
 			return $fileData;
 		}
-		$signRequestIds = array_column(array_map(fn ($sr) => ['id' => $sr->getId()], $signRequests), 'id');
+		$signRequestIds = array_column(array_map(fn ($sr): array => ['id' => $sr->getId()], $signRequests), 'id');
 		$identifyMethodsBatch = $this->identifyMethodService
 			->setIsRequest(false)
 			->getIdentifyMethodsFromSignRequestIds($signRequestIds);

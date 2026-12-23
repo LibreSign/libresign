@@ -38,10 +38,10 @@
 </template>
 
 <script setup lang="ts">
+import type { ParticipantRole } from '../../utils/participantRole.ts'
+
 import { computed } from 'vue'
-
 import draggable from 'vuedraggable'
-
 import Signer from './Signer.vue'
 import { useFilesStore } from '../../store/files.js'
 import {
@@ -50,7 +50,6 @@ import {
 	isSigningParticipant,
 	PARTICIPANT_ROLE,
 } from '../../utils/participantRole.ts'
-import type { ParticipantRole } from '../../utils/participantRole.ts'
 
 defineOptions({
 	name: 'Signers',

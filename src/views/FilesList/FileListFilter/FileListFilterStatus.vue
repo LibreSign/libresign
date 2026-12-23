@@ -28,19 +28,15 @@
 </template>
 
 <script setup lang="ts">
+import { mdiListStatus } from '@mdi/js'
 import { t } from '@nextcloud/l10n'
 import { computed, onMounted, ref, watch } from 'vue'
-
-import { mdiListStatus } from '@mdi/js'
-
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-
 import FileListFilter from './FileListFilter.vue'
-
 import { FILE_STATUS } from '../../../constants.js'
-import { getStatusLabel, getStatusIcon } from '../../../utils/fileStatus.js'
 import { useFiltersStore } from '../../../store/filters.js'
+import { getStatusIcon, getStatusLabel } from '../../../utils/fileStatus.js'
 
 defineOptions({
 	name: 'FileListFilterStatus',

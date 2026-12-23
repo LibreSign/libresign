@@ -1,11 +1,11 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import { getFilePickerBuilder, showError, showSuccess, showWarning } from '@nextcloud/dialogs'
 import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
-import { getFilePickerBuilder, showError, showSuccess, showWarning } from '@nextcloud/dialogs'
 
 describe('Nextcloud dialogs integration', () => {
 	it.each([
@@ -17,7 +17,7 @@ describe('Nextcloud dialogs integration', () => {
 		const toast = showToast(message, { timeout: -1 })
 		await nextTick()
 		const notification = [...document.querySelectorAll(`[role="${role}"]`)]
-			.find(element => element.textContent?.includes(message))
+			.find((element) => element.textContent?.includes(message))
 		expect(notification).toBeDefined()
 		toast.hideToast()
 		await nextTick()

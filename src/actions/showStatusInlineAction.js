@@ -1,11 +1,11 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2025 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-import { registerFileAction, getSidebar } from '@nextcloud/files'
+
+import { getSidebar, registerFileAction } from '@nextcloud/files'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
-
 import { FILE_STATUS } from '../constants.js'
 import { getStatusLabel, getStatusSvgInline } from '../utils/fileStatus.js'
 
@@ -58,14 +58,13 @@ const action = {
 	inline: () => true,
 	enabled: ({ nodes }) => {
 		const certificateOk = loadState('libresign', 'certificate_ok')
-		const allHaveStatus = nodes?.every(node => node.attributes?.['libresign-signature-status'] !== undefined)
+		const allHaveStatus = nodes?.every((node) => node.attributes?.['libresign-signature-status'] !== undefined)
 
 		if (!certificateOk || !allHaveStatus) {
 			return false
 		}
 
-		const allPdfOrFolder = nodes?.length > 0 && nodes.every(node =>
-			getNodeMime(node) === 'application/pdf' || node.type === 'folder')
+		const allPdfOrFolder = nodes?.length > 0 && nodes.every((node) => getNodeMime(node) === 'application/pdf' || node.type === 'folder')
 
 		return allPdfOrFolder
 	},
