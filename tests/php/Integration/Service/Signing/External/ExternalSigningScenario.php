@@ -14,6 +14,7 @@ use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Handler\FooterHandler;
 use OCA\Libresign\Handler\PdfTk\Pdf;
+use OCA\Libresign\Service\FooterPolicyResolver;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
@@ -97,15 +98,11 @@ trait ExternalSigningScenario {
 
 	/** @param \Closure(string, string): string $applyStamp */
 	private function stampFootersWith(\Closure $applyStamp): void {
-		$this->storeFooterPolicy(FooterPolicyValue::defaults());
 		$pdf = $this->createMock(Pdf::class);
 		$pdf->method('applyStamp')->willReturnCallback(
 			static fn (string $input, string $stamp): string => $applyStamp((string)file_get_contents($input), (string)file_get_contents($stamp)));
 		$this->overwriteService(Pdf::class, $pdf);
-		$appContainer = \OC::$server->getRegisteredAppContainer('libresign');
-		foreach ([FooterHandler::class, FooterStamper::class, SourceFooter::class] as $serviceUsingTheStamp) {
-			$this->overwriteService($serviceUsingTheStamp, $appContainer->resolve($serviceUsingTheStamp));
-		}
+		$this->storeFooterPolicy(FooterPolicyValue::defaults());
 	}
 
 	private function useProviders(RemoteSigningProviders $providers): void {
@@ -134,6 +131,11 @@ trait ExternalSigningScenario {
 		$metadata['policy_snapshot'][FooterPolicy::KEY] = ['effectiveValue' => FooterPolicyValue::encode($footerPolicy)];
 		$file->setMetadata($metadata);
 		$files->update($file);
+		$appContainer = \OC::$server->getRegisteredAppContainer('libresign');
+		foreach ([FooterPolicyResolver::class, FooterHandler::class, FooterStamper::class, SourceFooter::class] as $serviceKeepingTheFooter) {
+			$this->restoreService($serviceKeepingTheFooter);
+			$this->overwriteService($serviceKeepingTheFooter, $appContainer->resolve($serviceKeepingTheFooter));
+		}
 	}
 
 	private function useTimestampAuthority(SyntheticTimestampAuthority $authority): void {

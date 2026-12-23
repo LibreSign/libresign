@@ -11,6 +11,8 @@ namespace OCA\Libresign\Service\Signing\External;
 use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Exception\ExternalSigningFooterFailedException;
+use OCA\Libresign\Service\FooterPolicyResolver;
+use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicyValue;
 use OCA\Libresign\Service\Signature\ExistingSignatures;
 use OCA\Libresign\Service\Signature\FooterStamper;
 
@@ -18,6 +20,7 @@ final class SourceFooter {
 	public function __construct(
 		private FooterStamper $footerStamper,
 		private SignRequestMapper $signRequests,
+		private FooterPolicyResolver $footerPolicies,
 	) {
 	}
 
@@ -33,6 +36,13 @@ final class SourceFooter {
 		}
 		PreparedStateCodec::assertSourceSize(strlen($pdfWithFooter));
 		return $pdfWithFooter;
+	}
+
+	public function describePolicy(DocumentRevision $source, FileEntity $document): string {
+		$footerPolicy = $this->footerPolicies->valueFor($document);
+		return FooterPolicyValue::isEnabled($footerPolicy) && $this->receivesFooter($source, $document)
+			? hash('sha256', $footerPolicy)
+			: '';
 	}
 
 	private function receivesFooter(DocumentRevision $source, FileEntity $document): bool {
