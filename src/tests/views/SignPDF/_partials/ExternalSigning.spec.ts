@@ -1183,7 +1183,7 @@ describe('ExternalSigning.vue', () => {
 
 		it('never releases a held signer while the signing services are still loading', async () => {
 			let finishDiscovery: (value: { integrations: typeof laboratory[], credentials: never[] }) => void = () => {}
-			discover.mockReturnValue(new Promise(resolve => {
+			discover.mockReturnValue(new Promise((resolve) => {
 				finishDiscovery = resolve
 			}))
 			status.mockResolvedValue(session('uncertain'))
@@ -1364,7 +1364,7 @@ describe('ExternalSigning.vue', () => {
 		it('does not ask for the code while an operation is running', async () => {
 			offering([laboratory])
 			let finishPreparation: (value: ReturnType<typeof session>) => void = () => {}
-			start.mockReturnValue(new Promise(resolve => {
+			start.mockReturnValue(new Promise((resolve) => {
 				finishPreparation = resolve
 			}))
 			await renderForCode({ identity: withCode })
