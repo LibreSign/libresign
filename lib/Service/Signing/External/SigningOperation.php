@@ -46,7 +46,7 @@ final class SigningOperation {
 		\DateTimeImmutable $expiresAt,
 		string $visibleSignature = '',
 		array $connection = [],
-		string $footerPolicy = '',
+		string $footer = '',
 	): array {
 		$this->assertExpectedCertificate($trustedContext, $certificate);
 		$this->timestamper->assertReadyFor($trustedContext->pdf->content);
@@ -56,7 +56,7 @@ final class SigningOperation {
 			$actorId, $signRequestId, $attemptId, $integration,
 			$certificate->identifier, $certificate->certificate->certificatePem,
 			$documentRevision, $sourcePdf, $prepared, $expiresAt,
-			$trustedContext->options->signatureProfile->value, $visibleSignature, $connection, $footerPolicy,
+			$trustedContext->options->signatureProfile->value, $visibleSignature, $connection, $footer,
 		);
 	}
 

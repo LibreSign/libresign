@@ -64,7 +64,7 @@ final class SessionStore {
 		string $profile = 'pdf-basic',
 		string $visibleSignature = '',
 		array $connection = [],
-		string $footerPolicy = '',
+		string $footer = '',
 	): array {
 		$this->assertFeatureEnabled();
 		if ($attemptId === '' || strlen($attemptId) > 128 || $signRequestId < 1 || $actorId === '' || strlen($actorId) > 255
@@ -80,7 +80,7 @@ final class SessionStore {
 			throw new \DomainException('Prepared payload does not match authoritative document');
 		}
 		$certificateHash = $this->certificateFingerprint($certificatePem);
-		$encrypted = $this->protect(PreparedStateCodec::encode($prepared, $certificatePem, $visibleSignature, $connection, $footerPolicy));
+		$encrypted = $this->protect(PreparedStateCodec::encode($prepared, $certificatePem, $visibleSignature, $connection, $footer));
 		$this->assertFitsDatabasePacket(strlen($encrypted) + strlen($actorId) + strlen($credentialId) + strlen($documentRevision));
 		$id = bin2hex(random_bytes(16));
 		$attemptKey = hash('sha256', $signRequestId . ':' . strlen($actorId) . ':' . $actorId . ':' . $attemptId);
@@ -983,9 +983,9 @@ final class SessionStore {
 		return PreparedStateCodec::connection($this->unprotect((string)$row['prepared_enc']));
 	}
 
-	public function preparedFooterPolicy(string $id, int $signRequestId, string $actorId): string {
+	public function preparedFooter(string $id, int $signRequestId, string $actorId): string {
 		$this->getForSignRequest($id, $signRequestId, $actorId);
-		return PreparedStateCodec::footerPolicy($this->unprotect((string)$this->loadWithProtected($id, $actorId, 'prepared_enc')['prepared_enc']));
+		return PreparedStateCodec::footer($this->unprotect((string)$this->loadWithProtected($id, $actorId, 'prepared_enc')['prepared_enc']));
 	}
 
 	public function certificateForCompletion(string $id, int $signRequestId, string $actorId): string {
