@@ -219,7 +219,7 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		$prepared = $this->pdfSigning->prepare($this->context($pdf . $addedToTheSource));
 		$session = $this->sessions->create($actor, $request->getId(), 'publication-attempt',
 			$this->integration(), 'synthetic-credential', $this->certificate, $etag, $pdf, $prepared,
-			new \DateTimeImmutable('+1 hour'));
+			new \DateTimeImmutable('+1 hour'), footer: $addedToTheSource);
 		$this->createdSessions[] = (string)$session['id'];
 		$session = $this->sessions->advance((string)$session['id'], $actor, (int)$session['revision'],
 			SessionState::READY_TO_SIGN, $etag, $pdf, $this->certificate);

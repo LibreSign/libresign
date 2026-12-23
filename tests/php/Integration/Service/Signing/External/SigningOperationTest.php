@@ -406,7 +406,7 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		$session = $operation->prepare($this->certificate, $integration,
 			$this->contextWith($this->certificate->certificate, $preparedPdf),
 			self::ACTOR, self::SIGN_REQUEST_ID, 'attempt-' . bin2hex(random_bytes(4)), self::DOCUMENT_REVISION, $this->pdf,
-			new \DateTimeImmutable('+15 minutes'));
+			new \DateTimeImmutable('+15 minutes'), footer: $preparedPdf === null ? '' : 'synthetic-footer');
 		$this->createdSessions[] = (string)$session['id'];
 		return [$operation, $integration, $session];
 	}

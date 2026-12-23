@@ -72,7 +72,7 @@ final class SessionStore {
 			throw new \InvalidArgumentException('Invalid external signing session context');
 		}
 		$documentHash = hash('sha256', $pdfBytes);
-		if ($prepared->preparationInputLength === 0 && !hash_equals($documentHash, $prepared->preparationInputSha256)) {
+		if ($footer === '' && !hash_equals($documentHash, $prepared->preparationInputSha256)) {
 			throw new \DomainException('Prepared payload does not match authoritative document');
 		}
 		$certificateHash = $this->certificateFingerprint($certificatePem);

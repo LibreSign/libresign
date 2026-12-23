@@ -138,6 +138,7 @@ final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 				'{"unsignedPdf":"synthetic-opaque-state","schemaVersion":1}',
 			),
 			hash('sha256', $pdf),
+			strlen($pdf),
 		);
 	}
 
@@ -1184,6 +1185,24 @@ PHP);
 		$row = $this->sessions->receiveSignature((string)$row['id'], 'synthetic-user', (int)$row['revision'],
 			'synthetic-signature', 'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
 		return $state === SessionState::COMPLETING ? $this->reserve($row) : $row;
+	}
+
+	public function testAPreparationOfAnotherPdfIsRefusedWhenNoFooterWasExpected(): void {
+		$this->expectExceptionMessage('Prepared payload does not match authoritative document');
+
+		$this->createFor('synthetic-source-pdf with footer', '');
+	}
+
+	public function testAPreparationWithTheExpectedFooterIsAccepted(): void {
+		self::assertSame(SessionState::PREPARING->value, $this->createFor('synthetic-source-pdf with footer', 'synthetic-footer')['status']);
+	}
+
+	/** @return array<string, int|string> */
+	private function createFor(string $preparedPdf, string $footer): array {
+		$session = $this->sessions->create('synthetic-user', 12345, 'synthetic-footer-attempt', $this->integration(), 'synthetic-credential',
+			$this->certificate, 'file-123-etag-456', 'synthetic-source-pdf', $this->prepared($preparedPdf), new \DateTimeImmutable('+1 hour'), footer: $footer);
+		$this->createdSessions[] = $session['id'];
+		return $session;
 	}
 
 	public function testAnOutdatedPreparationIsClosedAndReleasesTheSigner(): void {
