@@ -1,4 +1,4 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -253,14 +253,14 @@ describe('Catalog.vue external signing policy visibility', () => {
 		mockWorkbenchStateStore.overrides = { viewMode, visibleSettingSummaries: summaries }
 		shallowMount(Catalog, { global: { stubs: { teleport: true, transition: true } } })
 		await flushPromises()
-		return catalogPresentationInput.visibleSettingSummaries!.value.map(summary => summary.key)
+		return catalogPresentationInput.visibleSettingSummaries!.value.map((summary) => summary.key)
 	}
 
-	it.each(['system-admin', 'group-admin'] as const)('shows the policy to a %s when experimental features are on', async viewMode => {
+	it.each(['system-admin', 'group-admin'] as const)('shows the policy to a %s when experimental features are on', async (viewMode) => {
 		expect(await catalogKeys(viewMode, true)).toEqual(['signature_flow', 'external_signing_enabled'])
 	})
 
-	it.each(['system-admin', 'group-admin'] as const)('hides the policy from a %s when experimental features are off', async viewMode => {
+	it.each(['system-admin', 'group-admin'] as const)('hides the policy from a %s when experimental features are off', async (viewMode) => {
 		expect(await catalogKeys(viewMode, false)).toEqual(['signature_flow'])
 	})
 

@@ -49,10 +49,9 @@ class Pkcs7Handler extends SignEngineHandler {
 
 	protected function getP7sFile(): File {
 		$newName = $this->getInputFile()->getName() . '.p7s';
-		$p7sFile = $this->getInputFile()
+		return $this->getInputFile()
 			->getParent()
 			->newFile($newName);
-		return $p7sFile;
 	}
 
 	/**

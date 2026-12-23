@@ -19,13 +19,44 @@ return RectorConfig::configure()
 		__DIR__ . '/templates',
 		__DIR__ . '/tests/php',
 	])
+	->withRules([
+		\Rector\TypeDeclaration\Rector\ArrowFunction\AddArrowFunctionReturnTypeRector::class,
+		\Rector\TypeDeclaration\Rector\Closure\ClosureReturnTypeRector::class,
+		\Rector\DeadCode\Rector\FunctionLike\NarrowWideUnionReturnTypeRector::class,
+	])
 	->withPhpSets(php83: true)
+	->withRules([
+		\Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPromotedPropertyRector::class,
+		\Rector\DeadCode\Rector\ClassMethod\RemoveUselessAssignFromPropertyPromotionRector::class,
+		\Rector\DeadCode\Rector\Node\RemoveNonExistingVarAnnotationRector::class,
+		\Rector\CodeQuality\Rector\FunctionLike\SimplifyUselessVariableRector::class,
+		\Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPrivateMethodRector::class,
+		\Rector\DeadCode\Rector\Property\RemoveUnusedPrivatePropertyRector::class,
+	])
 	->withSets([
 		NextcloudSets::NEXTCLOUD_30,
 	])
+	->withRules([
+		\Rector\DeadCode\Rector\Assign\RemoveUnusedVariableAssignRector::class,
+		\Rector\DeadCode\Rector\Foreach_\RemoveUnusedForeachKeyRector::class,
+		\Rector\DeadCode\Rector\Closure\RemoveUnusedClosureVariableUseRector::class,
+	])
 	->withTypeCoverageLevel(0)
+	->withRules([
+		\Rector\DeadCode\Rector\Stmt\RemoveUnreachableStatementRector::class,
+		\Rector\DeadCode\Rector\TryCatch\RemoveDeadCatchRector::class,
+		\Rector\DeadCode\Rector\Assign\RemoveDoubleAssignRector::class,
+		\Rector\DeadCode\Rector\Switch_\RemoveDuplicatedCaseInSwitchRector::class,
+		\Rector\DeadCode\Rector\Stmt\RemoveNextSameValueConditionRector::class,
+	])
 	->withSkip([
 		ReadOnlyPropertyRector::class,
 		__DIR__ . '/lib/Vendor',
+		// used by tests via reflection
+		\Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPrivateMethodRector::class => [
+			__DIR__ . '/lib/Handler/CertificateEngine/CfsslHandler.php',
+			__DIR__ . '/lib/Service/SignatureBackgroundService.php',
+			__DIR__ . '/lib/Service/SignRequest/ProgressService.php',
+		],
 	]);
 ;

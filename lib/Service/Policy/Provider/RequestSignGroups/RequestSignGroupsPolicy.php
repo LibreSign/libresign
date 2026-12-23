@@ -55,9 +55,7 @@ final class RequestSignGroupsPolicy implements IPolicyDefinitionProvider {
 				supportsRequestOverride: false,
 				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 				supportedScopes: [PolicySpec::SCOPE_SYSTEM, PolicySpec::SCOPE_GROUP],
-				visibleGroupCountFilter: static function (PolicyContext $context, ?PolicyLayer $systemPolicy): bool {
-					return !$context->getActorRole()->canManageSystemPolicies;
-				},
+				visibleGroupCountFilter: static fn (PolicyContext $context, ?PolicyLayer $systemPolicy): bool => !$context->getActorRole()->canManageSystemPolicies,
 				groupPolicyManager: static function (PolicyContext $context, ?PolicyLayer $systemPolicy, array $groupLayers): bool {
 					$actorRole = $context->getActorRole();
 					if ($actorRole->canManageSystemPolicies) {

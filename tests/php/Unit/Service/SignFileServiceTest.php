@@ -39,7 +39,6 @@ use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Handler\SignEngine\Pkcs7Handler;
 use OCA\Libresign\Handler\SignEngine\SignEngineFactory;
 use OCA\Libresign\Handler\SignEngine\SignEngineHandler;
-use OCA\Libresign\Helper\JavaHelper;
 use OCA\Libresign\Service\CaIdentifierService;
 use OCA\Libresign\Service\CertificateValidityPolicy;
 use OCA\Libresign\Service\Crl\CrlService;
@@ -123,7 +122,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private ITempManager|MockObject $tempManager;
 	private IdentifyMethodService&MockObject $identifyMethodService;
 	private ITimeFactory&MockObject $timeFactory;
-	private JavaHelper&MockObject $javaHelper;
 	private SignEngineFactory&MockObject $signEngineFactory;
 	private SignedEventFactory&MockObject $signedEventFactory;
 	private Pdf&MockObject $pdf;
@@ -187,7 +185,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->tempManager = $this->createMock(ITempManager::class);
 		$this->identifyMethodService = $this->createMock(IdentifyMethodService::class);
 		$this->timeFactory = $this->createMock(ITimeFactory::class);
-		$this->javaHelper = $this->createMock(JavaHelper::class);
 		$this->signEngineFactory = $this->createMock(SignEngineFactory::class);
 		$this->signedEventFactory = $this->createMock(SignedEventFactory::class);
 		$this->pdf = $this->createMock(Pdf::class);
@@ -749,7 +746,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					$totalCalls++;
 					break;
 				case 'getFileId':
-					return 1;
 				case 'getSigningOrder':
 					return 1;
 				case 'getDocmdpLevelEnum':
@@ -1009,7 +1005,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->fileMapper->expects($this->once())
 			->method('update')
-			->with($this->callback(function (File $updated) {
+			->with($this->callback(function (File $updated): bool {
 				$metadata = $updated->getMetadata();
 				$this->assertIsArray($metadata);
 				$this->assertArrayHasKey('status_changed_at', $metadata);
@@ -1064,7 +1060,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$capturedCredentials = [];
 		$this->credentialsManager->expects($this->exactly(2))
 			->method('store')
-			->willReturnCallback(function (string $uid, string $credentialsId, array $data) use (&$capturedCredentials) {
+			->willReturnCallback(function (string $uid, string $credentialsId, array $data) use (&$capturedCredentials): bool {
 				$this->assertSame('user1', $uid);
 				$this->assertStringStartsWith('libresign_sign_', $credentialsId);
 				$this->assertSame('s3cret', $data['password']);
@@ -1077,7 +1073,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('add')
 			->with(
 				SignSingleFileJob::class,
-				$this->callback(function (array $args) use (&$capturedCredentials, &$callIndex, $signRequestA, $signRequestB, $fileA, $fileB) {
+				$this->callback(function (array $args) use (&$capturedCredentials, &$callIndex, $signRequestA, $signRequestB, $fileA, $fileB): bool {
 					$expected = [
 						['fileId' => $fileA->getId(), 'signRequestId' => $signRequestA->getId()],
 						['fileId' => $fileB->getId(), 'signRequestId' => $signRequestB->getId()],
@@ -1966,7 +1962,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			);
 		$service->setSignRequest($signRequest);
 
-		$fileElements = array_map(function ($value) {
+		$fileElements = array_map(function ($value): FileElement {
 			$fileElement = new FileElement();
 			$fileElement->setId($value['id']);
 			return $fileElement;
@@ -1975,7 +1971,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->signerElementsService->method('canCreateSignature')->willReturn($canCreateSignature);
 
-		$this->userElementMapper->method('findOne')->willReturnCallback(function () use ($signatureFile) {
+		$this->userElementMapper->method('findOne')->willReturnCallback(function () use ($signatureFile): UserElement {
 			if (!empty($signatureFile)) {
 				$userElement = new UserElement();
 				$userElement->setFileId(1);
@@ -1996,10 +1992,9 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		\bovigo\vfs\vfsStream::setup('home');
 		$this->tempManager->method('getTemporaryFile')
-			->willReturnCallback(function ($postFix) {
+			->willReturnCallback(function ($postFix): string {
 				preg_match('/.*(\d+).*/', $postFix, $matches);
-				$path = 'vfs://home/_' . $matches[1] . '.png';
-				return $path;
+				return 'vfs://home/_' . $matches[1] . '.png';
 			});
 
 		if ($exception) {
@@ -2276,12 +2271,10 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->expectExceptionMessageMatches($exceptionMessage);
 		}
 		$leaf = $this->createMock($typeOfNode);
-		$this->folderService->method('getReadableNodeById')->willReturnCallback(function () use ($leaf, $exceptionMessage) {
-			return match ($exceptionMessage) {
-				'/User not found/' => throw new UserNotFoundException(),
-				'/not have permission/' => throw new NotPermittedException(),
-				default => $leaf,
-			};
+		$this->folderService->method('getReadableNodeById')->willReturnCallback(fn () => match ($exceptionMessage) {
+			'/User not found/' => throw new UserNotFoundException(),
+			'/not have permission/' => throw new NotPermittedException(),
+			default => $leaf,
 		});
 
 		$actual = $this->invokePrivate($service, 'getNodeByIdUsingUid', ['', 1]);
@@ -2387,37 +2380,37 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	public static function provideValidateDocMdpAllowsSignaturesScenarios(): array {
 		return [
 			'Unsigned PDF - should NOT throw exception' => [
-				'pdfContentGenerator' => fn (self $test) => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createMinimalPdf(),
+				'pdfContentGenerator' => fn (self $test): string => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createMinimalPdf(),
 				'fileDocMdpLevel' => DocMdpLevel::NOT_CERTIFIED,
 				'shouldThrowException' => false,
 			],
 			'Stored level 1, unsigned PDF - should NOT throw exception' => [
-				'pdfContentGenerator' => fn (self $test) => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createMinimalPdf(),
+				'pdfContentGenerator' => fn (self $test): string => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createMinimalPdf(),
 				'fileDocMdpLevel' => DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED,
 				'shouldThrowException' => false,
 			],
 			'DocMDP level 0 (not certified) - should NOT throw exception' => [
-				'pdfContentGenerator' => fn (self $test) => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createPdfWithDocMdp(0, false),
+				'pdfContentGenerator' => fn (self $test): string => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createPdfWithDocMdp(0, false),
 				'fileDocMdpLevel' => DocMdpLevel::NOT_CERTIFIED,
 				'shouldThrowException' => false,
 			],
 			'DocMDP level 1 (no changes allowed) - SHOULD throw exception' => [
-				'pdfContentGenerator' => fn (self $test) => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createPdfWithDocMdp(1, false),
+				'pdfContentGenerator' => fn (self $test): string => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createPdfWithDocMdp(1, false),
 				'fileDocMdpLevel' => DocMdpLevel::NOT_CERTIFIED,
 				'shouldThrowException' => true,
 			],
 			'DocMDP level 2 (form filling allowed) - should NOT throw exception' => [
-				'pdfContentGenerator' => fn (self $test) => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createPdfWithDocMdp(2, false),
+				'pdfContentGenerator' => fn (self $test): string => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createPdfWithDocMdp(2, false),
 				'fileDocMdpLevel' => DocMdpLevel::NOT_CERTIFIED,
 				'shouldThrowException' => false,
 			],
 			'DocMDP level 3 (annotations allowed) - should NOT throw exception' => [
-				'pdfContentGenerator' => fn (self $test) => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createPdfWithDocMdp(3, false),
+				'pdfContentGenerator' => fn (self $test): string => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createPdfWithDocMdp(3, false),
 				'fileDocMdpLevel' => DocMdpLevel::NOT_CERTIFIED,
 				'shouldThrowException' => false,
 			],
 			'DocMDP level 1 with modifications - SHOULD throw exception' => [
-				'pdfContentGenerator' => fn (self $test) => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createPdfWithDocMdp(1, true),
+				'pdfContentGenerator' => fn (self $test): string => \OCA\Libresign\Tests\Fixtures\PdfGenerator::createPdfWithDocMdp(1, true),
 				'fileDocMdpLevel' => DocMdpLevel::NOT_CERTIFIED,
 				'shouldThrowException' => true,
 			],
@@ -3074,7 +3067,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->signRequestMapper->expects($this->once())
 			->method('update')
-			->with($this->callback(function (SignRequest $sr) use ($signedDate) {
+			->with($this->callback(function (SignRequest $sr) use ($signedDate): bool {
 				$this->assertEquals($signedDate, $sr->getSigned());
 				$this->assertEquals(\OCA\Libresign\Enum\SignRequestStatus::SIGNED, $sr->getStatusEnum());
 				return true;
@@ -3330,5 +3323,140 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		self::invokePrivate($service, 'cleanupUnsignedSignedFile');
 
 		$this->assertNull(self::invokePrivate($service, 'createdSignedFile'));
+	}
+
+	#[DataProvider('provideFolderServiceContexts')]
+	public function testGetNextcloudFilesRestoresFolderServiceUserId(?string $initialUserId, bool $lookupFails): void {
+		$fileData = new File();
+		$fileData->setNodeId(42);
+		$fileData->setUuid('file-uuid');
+
+		$this->fileMapper->method('getStorageUserIdByUuid')->with('file-uuid')->willReturn('owner');
+		$userId = $initialUserId;
+		$this->folderService->method('getUserId')->willReturnCallback(function () use (&$userId): ?string {
+			return $userId;
+		});
+		$this->folderService->method('setUserId')
+			->willReturnCallback(function (?string $newUserId) use (&$userId): void {
+				$userId = $newUserId;
+			});
+
+		$file = $this->createMock(\OCP\Files\File::class);
+		$failure = new NotFoundException('File not found');
+		$this->folderService->expects($this->once())
+			->method('getFileByNodeId')->with(42)
+			->willReturnCallback(function () use (&$userId, $file, $failure, $lookupFails): \OCP\Files\File {
+				$this->assertSame('owner', $userId);
+				if ($lookupFails) {
+					throw $failure;
+				}
+				return $file;
+			});
+
+		try {
+			$this->assertSame([$file], $this->getService()->getNextcloudFiles($fileData));
+			$this->assertFalse($lookupFails, 'The lookup exception must propagate');
+		} catch (NotFoundException $exception) {
+			$this->assertTrue($lookupFails);
+			$this->assertSame($failure, $exception);
+		} finally {
+			$this->assertSame($initialUserId, $userId);
+		}
+	}
+
+	public static function provideFolderServiceContexts(): array {
+		return [
+			'authenticated signer' => ['signer', false],
+			'guest signer' => [null, false],
+			'guest lookup throws' => [null, true],
+		];
+	}
+
+	public function testEnvelopeRetrySignsOnlyPendingChildForCurrentSigner(): void {
+		$service = $this->getService([
+			'getEngine',
+			'validateDocMdpAllowsSignatures',
+			'setNewStatusIfNecessary',
+			'dispatchSignedEvent',
+		]);
+
+		$envelope = new File();
+		$envelope->setId(1);
+		$envelope->setNodeType('envelope');
+		$envelope->setStatusEnum(FileStatus::PARTIAL_SIGNED);
+		$envelopeRequest = new SignRequest();
+		$envelopeRequest->setId(10);
+		$envelopeRequest->setFileId(1);
+
+		$firstFile = new File();
+		$firstFile->setId(2);
+		$firstFile->setParentFileId(1);
+		$firstFile->setStatusEnum(FileStatus::PARTIAL_SIGNED);
+		$firstFile->setSignedNodeId(102);
+		$firstFile->setSignedHash('previous-hash');
+		$firstRequest = new SignRequest();
+		$firstRequest->setId(20);
+		$firstRequest->setFileId(2);
+		$previousDate = new DateTime('2026-01-01T10:00:00Z');
+		$firstRequest->setSigned($previousDate);
+		$firstRequest->setSignedHash('previous-hash');
+		$firstRequest->setStatusEnum(SignRequestStatus::SIGNED);
+
+		// The first PDF is not globally signed yet: another participant is pending.
+		$otherRequest = new SignRequest();
+		$otherRequest->setId(21);
+		$otherRequest->setFileId(2);
+
+		$secondFile = new File();
+		$secondFile->setId(3);
+		$secondFile->setParentFileId(1);
+		$secondFile->setStatusEnum(FileStatus::ABLE_TO_SIGN);
+		$secondRequest = new SignRequest();
+		$secondRequest->setId(30);
+		$secondRequest->setFileId(3);
+
+		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$firstFile, $secondFile]);
+		$this->signRequestMapper->method('getByEnvelopeChildrenAndIdentifyMethod')
+			->with(1, 10)->willReturn([$firstRequest, $secondRequest]);
+		$this->signRequestMapper->method('getByFileId')->willReturnMap([
+			[2, [$firstRequest, $otherRequest]],
+			[3, [$secondRequest]],
+		]);
+		$this->signingCoordinatorService->method('shouldUseParallelProcessing')->willReturn(false);
+		$this->envelopeStatusDeterminer->method('determineStatus')->willReturn(FileStatus::PARTIAL_SIGNED->value);
+		$this->fileMapper->method('update')->willReturnArgument(0);
+
+		$signedFile = $this->createMock(\OCP\Files\File::class);
+		$signedFile->method('getContent')->willReturn('new signed content');
+		$signedFile->method('getId')->willReturn(103);
+		$newDate = new DateTime('2026-01-01T11:00:00Z');
+		$engine = $this->createMock(Pkcs12Handler::class);
+		$engine->expects($this->once())->method('sign')->willReturn($signedFile);
+		$engine->method('getLastSignedDate')->willReturn($newDate);
+		$service->method('getEngine')->willReturn($engine);
+
+		$updatedRequestIds = [];
+		$this->signRequestMapper->expects($this->exactly(2))->method('update')
+			->willReturnCallback(function (SignRequest $request) use (&$updatedRequestIds): SignRequest {
+				$updatedRequestIds[] = $request->getId();
+				return $request;
+			});
+		$this->fileStatusService->expects($this->once())->method('update')
+			->with($secondFile)->willReturnArgument(0);
+		$service->expects($this->once())->method('dispatchSignedEvent');
+
+		$service->setLibreSignFile($envelope)->setSignRequest($envelopeRequest)->setCurrentUser(null)->sign();
+
+		$this->assertSame([30, 10], $updatedRequestIds);
+		$this->assertSame($previousDate, $firstRequest->getSigned());
+		$this->assertSame('previous-hash', $firstRequest->getSignedHash());
+		$this->assertSame('previous-hash', $firstFile->getSignedHash());
+		$this->assertSame(102, $firstFile->getSignedNodeId());
+		$this->assertNull($otherRequest->getSigned());
+		$this->assertSame($newDate, $secondRequest->getSigned());
+		$this->assertSame(SignRequestStatus::SIGNED, $secondRequest->getStatusEnum());
+		$this->assertSame(hash('sha256', 'new signed content'), $secondRequest->getSignedHash());
+		$this->assertSame($secondRequest->getSignedHash(), $secondFile->getSignedHash());
+		$this->assertSame(103, $secondFile->getSignedNodeId());
 	}
 }

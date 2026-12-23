@@ -1,15 +1,16 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockedFunction } from 'vitest'
-import { createPinia, setActivePinia } from 'pinia'
+import type * as filtersModule from '../../store/filters.js'
+
 import axios from '@nextcloud/axios'
 import { emit } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
-import type * as filtersModule from '../../store/filters.js'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 type AxiosMock = {
 	put: MockedFunction<(url: string, data?: unknown) => Promise<{ data: { success: boolean } }>>

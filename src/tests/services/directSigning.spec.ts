@@ -1,11 +1,10 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import axios from '@nextcloud/axios'
-
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { canSignDirectly, signPdfDirectly } from '../../services/directSigning.ts'
 
 vi.mock('@nextcloud/axios', () => ({ default: { post: vi.fn() } }))

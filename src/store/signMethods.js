@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2020-2024 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -110,8 +110,7 @@ export const useSignMethodsStore = defineStore('signMethods', () => {
 
 	const needTokenCode = () => {
 		const tokenMethods = ['smsToken', 'whatsappToken', 'signalToken', 'telegramToken', 'xmppToken']
-		return tokenMethods.some(method =>
-			Object.hasOwn(settings.value, method) && settings.value[method].needCode)
+		return tokenMethods.some((method) => Object.hasOwn(settings.value, method) && settings.value[method].needCode)
 	}
 
 	const needCertificate = () => certificateEngine.value === 'none' && !hasSignatureFile()

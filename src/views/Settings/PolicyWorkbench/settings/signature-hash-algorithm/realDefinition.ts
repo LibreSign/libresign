@@ -1,15 +1,14 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
-import SignatureHashAlgorithmRuleEditor from './SignatureHashAlgorithmRuleEditor.vue'
-
 import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 import type { EffectivePolicyState } from '../realTypes.ts'
 import type { RealPolicySettingDefinition } from '../realTypes.ts'
+
+import { t } from '@nextcloud/l10n'
+import SignatureHashAlgorithmRuleEditor from './SignatureHashAlgorithmRuleEditor.vue'
 import { DEFAULT_HASH_ALGORITHM, HASH_ALGORITHMS, isHashAlgorithm, normalizeHashAlgorithm } from './model.ts'
 
 export const signatureHashAlgorithmRealDefinition: RealPolicySettingDefinition = {
@@ -45,10 +44,9 @@ export const signatureHashAlgorithmRealDefinition: RealPolicySettingDefinition =
 		return DEFAULT_HASH_ALGORITHM
 	},
 	summarizeValue: (value: EffectivePolicyValue) => normalizeHashAlgorithm(value),
-	formatAllowOverride: (allowChildOverride: boolean) =>
-		allowChildOverride
-			// TRANSLATORS Policy inheritance message indicating group and user scopes may select a different hash algorithm.
-			? t('libresign', 'Groups and accounts can set their own rule')
-			// TRANSLATORS Policy inheritance message indicating child scopes must use the hash algorithm configured at this scope.
-			: t('libresign', 'Groups and accounts must follow this value'),
+	formatAllowOverride: (allowChildOverride: boolean) => allowChildOverride
+		// TRANSLATORS Policy inheritance message indicating group and user scopes may select a different hash algorithm.
+		? t('libresign', 'Groups and accounts can set their own rule')
+		// TRANSLATORS Policy inheritance message indicating child scopes must use the hash algorithm configured at this scope.
+		: t('libresign', 'Groups and accounts must follow this value'),
 }

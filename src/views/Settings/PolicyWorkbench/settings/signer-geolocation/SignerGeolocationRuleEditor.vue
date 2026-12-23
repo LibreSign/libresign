@@ -22,16 +22,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { t } from '@nextcloud/l10n'
-
-import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { SignerGeolocationMode } from './model.ts'
+
+import { t } from '@nextcloud/l10n'
+import { computed } from 'vue'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import {
 	normalizeSignerGeolocationValue,
 	resolveSignerGeolocationMode,
 } from './model.ts'
-import type { SignerGeolocationMode } from './model.ts'
 
 defineOptions({
 	name: 'SignerGeolocationRuleEditor',
