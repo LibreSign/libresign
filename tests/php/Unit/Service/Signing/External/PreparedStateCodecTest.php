@@ -37,6 +37,7 @@ final class PreparedStateCodecTest extends TestCase {
 			'certificatePem' => self::CERTIFICATE,
 			'visibleSignature' => '',
 			'connection' => '[]',
+			'preparationInputLength' => '13',
 		];
 	}
 
@@ -54,6 +55,7 @@ final class PreparedStateCodecTest extends TestCase {
 				$state,
 			),
 			(string)$data['preparationInputSha256'],
+			(int)$data['preparationInputLength'],
 		);
 	}
 
@@ -80,6 +82,7 @@ final class PreparedStateCodecTest extends TestCase {
 			'empty opaque state' => array_replace($valid, ['state' => '']),
 			'invalid base64' => array_replace($valid, ['inputBase64' => '***']),
 			'invalid document hash' => array_replace($valid, ['preparationInputSha256' => str_repeat('z', 64)]),
+			'length of the prepared PDF that is not a number' => array_replace($valid, ['preparationInputLength' => '-1']),
 			'unknown signature algorithm' => array_replace($valid, ['signatureAlgorithm' => 'invented']),
 		];
 		$values = [
@@ -107,7 +110,13 @@ final class PreparedStateCodecTest extends TestCase {
 	}
 
 	public function testAPreparationStoredWithoutThatInformationHadNoVisibleSignature(): void {
-		self::assertSame('', PreparedStateCodec::visibleSignature(json_encode(array_diff_key(self::validData(), ['visibleSignature' => true, 'connection' => true]), JSON_THROW_ON_ERROR)));
+		self::assertSame('', PreparedStateCodec::visibleSignature(json_encode(array_diff_key(self::validData(), ['visibleSignature' => true, 'connection' => true, 'preparationInputLength' => true]), JSON_THROW_ON_ERROR)));
+	}
+
+	public function testAPreparationStoredWithoutTheLengthOfItsPdfIsStillRestored(): void {
+		$json = json_encode(array_diff_key(self::validData(), ['preparationInputLength' => true]), JSON_THROW_ON_ERROR);
+
+		self::assertSame(0, PreparedStateCodec::decode($json)->preparationInputLength);
 	}
 
 	public function testPinnedCertificateIsRejectedFromUntrustedState(): void {

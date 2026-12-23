@@ -42,6 +42,7 @@ final class SigningOperation {
 		int $signRequestId,
 		string $attemptId,
 		string $documentRevision,
+		#[\SensitiveParameter] string $sourcePdf,
 		\DateTimeImmutable $expiresAt,
 		string $visibleSignature = '',
 		array $connection = [],
@@ -53,7 +54,7 @@ final class SigningOperation {
 		return $this->sessions->create(
 			$actorId, $signRequestId, $attemptId, $integration,
 			$certificate->identifier, $certificate->certificate->certificatePem,
-			$documentRevision, $trustedContext->pdf->content, $prepared, $expiresAt,
+			$documentRevision, $sourcePdf, $prepared, $expiresAt,
 			$trustedContext->options->signatureProfile->value, $visibleSignature, $connection,
 		);
 	}
@@ -81,7 +82,7 @@ final class SigningOperation {
 			throw new ExternalSigningRevisionConflictException('Signing session is not available for a new signing submission');
 		}
 
-		$this->timestamper->assertReadyFor($currentPdfBytes);
+		$this->timestamper->assertReadyFor($this->pdfSigning->preparationInput($prepared, $currentPdfBytes));
 		$this->submissions->execute($sessionId, $actorId, (int)$session['revision'],
 			$documentRevision, $currentPdfBytes, $provider, $prepared->upstream->payload, $certificate);
 	}
@@ -109,7 +110,7 @@ final class SigningOperation {
 		$signature = $this->sessions->readSignature($sessionId, $actorId);
 		try {
 			$validatedPdf = $this->pdfSigning->complete($prepared, $signature,
-				$currentPdfBytes, $expectedCertificatePem);
+				$this->pdfSigning->preparationInput($prepared, $currentPdfBytes), $expectedCertificatePem);
 		} catch (ExternalSigningException|SignerException $exception) {
 			$this->sessions->failReceivedSignature($sessionId, $actorId, (int)$metadata['revision']);
 			throw new ExternalSigningPublicationClosedException('Returned signature failed validation', 0, $exception);
