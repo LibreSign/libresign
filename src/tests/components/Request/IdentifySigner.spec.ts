@@ -459,14 +459,14 @@ describe('IdentifySigner rules', () => {
 		})
 
 		it.each([
-			{ method: 'account', value: 'account-user' },
-			{ method: 'email', value: 'john@example.com' },
-		])('updates the $method signer in place and keeps the signing order', async ({ method, value }) => {
+			{ method: 'account', value: 'account-user', editedIndex: 0 },
+			{ method: 'email', value: 'john@example.com', editedIndex: 1 },
+		])('updates the $method signer in place and keeps the signing order', async ({ method, value, editedIndex }) => {
 			const editedSigner = {
 				localKey: 'signer:1',
 				signRequestId: 1,
 				displayName: 'John',
-				signingOrder: 1,
+				signingOrder: editedIndex + 1,
 				status: 1,
 				statusText: 'Available for signature',
 				identifyMethods: [{ method, value, requirement: 'optional' }],
@@ -475,10 +475,11 @@ describe('IdentifySigner rules', () => {
 				localKey: 'signer:2',
 				signRequestId: 2,
 				displayName: 'Jane',
-				signingOrder: 2,
+				signingOrder: 2 - editedIndex,
 				identifyMethods: [{ method: 'email', value: 'jane@example.com', requirement: 'optional' }],
 			}
-			filesStore.getFile.mockReturnValue({ signers: [editedSigner, otherSigner] })
+			const savedSigners = editedIndex === 0 ? [editedSigner, otherSigner] : [otherSigner, editedSigner]
+			filesStore.getFile.mockReturnValue({ signers: savedSigners })
 			wrapper = createWrapper({
 				signerToEdit: {
 					localKey: 'signer:1',
@@ -492,12 +493,12 @@ describe('IdentifySigner rules', () => {
 
 			const { signers } = filesStore.saveOrUpdateSignatureRequest.mock.calls[0][0]
 			expect(signers).toHaveLength(2)
-			expect(signers[0]).toMatchObject({
+			expect(signers[editedIndex]).toMatchObject({
 				displayName: 'John Updated',
-				signingOrder: 1,
+				signingOrder: editedIndex + 1,
 				identifyMethods: [{ method, value }],
 			})
-			expect(signers[1]).toEqual(otherSigner)
+			expect(signers[1 - editedIndex]).toEqual(otherSigner)
 		})
 
 		it.each([
