@@ -285,7 +285,7 @@ final class NotificationDeliveryMapperTest extends \OCA\Libresign\Tests\Integrat
 		// The table creation was verified using real inserts above. A second
 		// migration pass should not request any schema modifications.
 		$schema = $this->createMock(ISchemaWrapper::class);
-		$schema->method('hasTable')->willReturnMap([
+		$schema->expects($this->atLeast(2))->method('hasTable')->willReturnMap([
 			['libresign_notification_delivery', true],
 			['libresign_notification_attempt', true],
 		]);

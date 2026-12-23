@@ -667,7 +667,7 @@ final class FileListServiceTest extends TestCase {
 		$mockAdminUser = $this->createMock(IUser::class);
 		$mockAdminUser->method('getDisplayName')->willReturn('Admin Name');
 
-		$this->userManager->method('get')->willReturnMap([
+		$this->userManager->expects($this->atLeast(2))->method('get')->willReturnMap([
 			['creator123', $mockCreatorUser],
 			['admin', $mockAdminUser],
 		]);
@@ -699,7 +699,7 @@ final class FileListServiceTest extends TestCase {
 		$mockAdminUser = $this->createMock(IUser::class);
 		$mockAdminUser->method('getDisplayName')->willReturn('Admin Name');
 
-		$this->userManager->method('get')->willReturnMap([
+		$this->userManager->expects($this->atLeast(2))->method('get')->willReturnMap([
 			['creator123', $mockCreatorUser],
 			['admin', $mockAdminUser],
 		]);
@@ -731,7 +731,7 @@ final class FileListServiceTest extends TestCase {
 		$mockAdminUser = $this->createMock(IUser::class);
 		$mockAdminUser->method('getDisplayName')->willReturn('Admin Name');
 
-		$this->userManager->method('get')->willReturnMap([
+		$this->userManager->expects($this->atLeast(2))->method('get')->willReturnMap([
 			['creator123', $mockCreatorUser],
 			['admin', $mockAdminUser],
 		]);
@@ -958,7 +958,7 @@ final class FileListServiceTest extends TestCase {
 		$fileNodeA->method('getSize')->willReturn(1024);
 		$fileNodeB = $this->createMock(NodeFile::class);
 		$fileNodeB->method('getSize')->willReturn(2048);
-		$this->folderService->method('getReadableNodeById')->willReturnMap([
+		$this->folderService->expects($this->atLeast(2))->method('getReadableNodeById')->willReturnMap([
 			['creator123', 200, $fileNodeA],
 			['creator123', 300, $fileNodeB],
 		]);

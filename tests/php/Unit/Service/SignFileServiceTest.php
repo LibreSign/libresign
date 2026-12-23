@@ -2992,7 +2992,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest2->setId(3);
 		$signRequest2->setFileId(20);
 
-		$this->signRequestMapper->method('getByFileId')
+		$this->signRequestMapper->expects($this->atLeast(2))->method('getByFileId')
 			->willReturnMap([
 				[10, [$signRequest1a, $signRequest1b]],
 				[20, [$signRequest2]],
@@ -3380,7 +3380,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$firstFile, $secondFile]);
 		$this->signRequestMapper->method('getByEnvelopeChildrenAndIdentifyMethod')
 			->with(1, 10)->willReturn([$firstRequest, $secondRequest]);
-		$this->signRequestMapper->method('getByFileId')->willReturnMap([
+		$this->signRequestMapper->expects($this->atLeast(2))->method('getByFileId')->willReturnMap([
 			[2, [$firstRequest, $otherRequest]],
 			[3, [$secondRequest]],
 		]);

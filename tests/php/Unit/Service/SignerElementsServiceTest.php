@@ -376,7 +376,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$second = new UserElement();
 		$second->setId(20);
 		$second->setStarred(1);
-		$this->userElementMapper->method('findOne')->willReturnMap([
+		$this->userElementMapper->expects($this->atLeast(2))->method('findOne')->willReturnMap([
 			[['id' => 10], $first],
 			[['id' => 20], $second],
 		]);

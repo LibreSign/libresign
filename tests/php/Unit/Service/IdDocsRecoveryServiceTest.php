@@ -207,7 +207,7 @@ final class IdDocsRecoveryServiceTest extends TestCase {
 		$this->folderService->expects($this->once())->method('getFolderForUserFile')
 			->with($owner, ['name' => 'recovered-id-doc-10'])
 			->willReturn($folder);
-		$this->folderService->method('getReadableNodeById')->willReturnMap([
+		$this->folderService->expects($this->atLeast(2))->method('getReadableNodeById')->willReturnMap([
 			['owner', 100, null],
 			['owner', 200, $copy],
 		]);
@@ -245,7 +245,7 @@ final class IdDocsRecoveryServiceTest extends TestCase {
 		$folder->method('newFile')->willReturn($copy);
 		$folder->expects($this->once())->method('delete');
 		$this->folderService->method('getFolderForUserFile')->willReturn($folder);
-		$this->folderService->method('getReadableNodeById')->willReturnMap([
+		$this->folderService->expects($this->atLeast(2))->method('getReadableNodeById')->willReturnMap([
 			['owner', 100, null],
 			['owner', 200, $copyReadable ? $copy : null],
 		]);
@@ -289,7 +289,7 @@ final class IdDocsRecoveryServiceTest extends TestCase {
 		$folder->method('newFile')->willReturn($copy);
 		$folder->method('delete')->willThrowException(new \RuntimeException('storage unavailable'));
 		$this->folderService->method('getFolderForUserFile')->willReturn($folder);
-		$this->folderService->method('getReadableNodeById')->willReturnMap([
+		$this->folderService->expects($this->atLeast(2))->method('getReadableNodeById')->willReturnMap([
 			['owner', 100, null],
 			['owner', 200, $copy],
 		]);
