@@ -1781,7 +1781,7 @@ final class PolicySourceTest extends TestCase {
 			->expects($this->once())
 			->method('insert')
 			->with($this->callback(function (PermissionSet $permissionSet): bool {
-				$this->assertSame(true, $permissionSet->getDecodedPolicyJson()['signature_flow']['createdBySystemAdmin'] ?? null);
+				$this->assertTrue($permissionSet->getDecodedPolicyJson()['signature_flow']['createdBySystemAdmin'] ?? null);
 				$this->assertSame('system', $permissionSet->getDecodedPolicyJson()['signature_flow']['createdByActorScope'] ?? null);
 				return true;
 			}))

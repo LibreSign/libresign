@@ -1868,7 +1868,7 @@ final class PolicyControllerTest extends TestCase {
 
 		$this->assertSame(Http::STATUS_OK, $response->getStatus());
 		$this->assertSame('group', $response->getData()['policy']['scope']);
-		$this->assertSame(true, $response->getData()['policy']['effectiveValue']);
+		$this->assertTrue($response->getData()['policy']['effectiveValue']);
 	}
 
 	public function testSetGroupReturnsBadRequestWhenTsaDoesNotSupportGroupScope(): void {

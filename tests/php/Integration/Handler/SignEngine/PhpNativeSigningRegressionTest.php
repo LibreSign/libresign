@@ -362,8 +362,7 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 		$entries = $validationService->validateFromResource($temp);
 		$this->assertCount($expectedSignatureCount, $entries, 'the validator must see every signature');
 		foreach ($entries as $index => $entry) {
-			$this->assertSame(
-				true,
+			$this->assertTrue(
 				$entry['signatureValidation']['isValid'] ?? null,
 				"signature #$index must be cryptographically valid per LibreSign's validation service"
 				. ' (failure reason: ' . ($entry['signatureValidation']['reason'] ?? 'n/a') . ')',
