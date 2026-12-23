@@ -358,6 +358,7 @@ async function restoreSession() {
 }
 
 async function load() {
+	let nothingOffered = false
 	await execute('load', async () => {
 		const restored = await restoreSession()
 		const overview = await discoverExternalSigning(props.identity).catch((error: unknown) => {
@@ -376,8 +377,19 @@ async function load() {
 		if (signingUnconfirmed.value) {
 			reportUnreadStatus()
 		}
-		emit('offered', signingUnconfirmed.value || restored !== null || overview.integrations.length > 0)
+		nothingOffered = !signingUnconfirmed.value && restored === null && overview.integrations.length === 0
+		if (!nothingOffered) {
+			emit('offered', true)
+		}
 	})
+	if (nothingOffered) {
+		// Another tab may have finished signing between the status read and the listing.
+		const outcome = await followSessionWhenNothingIsOffered()
+		if (unmounted) {
+			return
+		}
+		emit('offered', outcome !== 'none')
+	}
 	loadCredentialsWhenShown()
 }
 
@@ -395,19 +407,46 @@ function chooseIntegration(integrationId: string) {
 	void loadCredentials()
 }
 
-function loadCredentials() {
+async function loadCredentials() {
 	const integrationId = selectedIntegrationId.value
 	credentials.value = []
 	credentialsLoaded.value = false
 	selectedCredentialId.value = ''
-	return execute('credentials', () => discoverExternalSigning(props.identity, integrationId), (result) => {
+	let empty = false
+	await execute('credentials', () => discoverExternalSigning(props.identity, integrationId), (result) => {
 		if (integrationId !== selectedIntegrationId.value) {
 			return
 		}
 		credentials.value = result.credentials
 		credentialsLoaded.value = true
 		selectedCredentialId.value = result.credentials.length === 1 ? result.credentials[0].id : ''
+		empty = result.credentials.length === 0
 	})
+	if (empty && !unmounted) {
+		await followSessionWhenNoCertificate()
+	}
+}
+
+// No certificate is also what the backend answers once another tab finished signing meanwhile.
+async function followSessionWhenNoCertificate() {
+	const found: { session: ExternalSigningSession | null } = { session: null }
+	let read = false
+	await execute('status', () => statusExternalSigning(props.identity), (current) => {
+		read = true
+		found.session = current
+	})
+	if (unmounted) {
+		return
+	}
+	if (found.session !== null) {
+		signingUnconfirmed.value = false
+		applySession(found.session)
+		emit('offered', true)
+		return
+	}
+	if (!read) {
+		mustCheckStatus.value = true
+	}
 }
 
 function prepare() {
@@ -472,6 +511,8 @@ async function followSessionWhenNothingIsOffered(previousId = ''): Promise<'foll
 		return 'followed'
 	}
 	if (!read) {
+		// The signature may have finished meanwhile: do not leave the native path selectable.
+		signingUnconfirmed.value = true
 		mustCheckStatus.value = true
 		return 'unread'
 	}
@@ -481,6 +522,7 @@ async function followSessionWhenNothingIsOffered(previousId = ''): Promise<'foll
 async function checkStatus() {
 	const reference = session.value ? { sessionId: session.value.id } : (attemptId ? { attemptId } : undefined)
 	let statusRead = false
+	let unreadCurrent = false
 	await execute('status', async () => {
 		const first = await statusExternalSigning(props.identity, reference)
 		// A session read by reference keeps its last state even after the backend released the
@@ -493,10 +535,7 @@ async function checkStatus() {
 		if (askCurrent) {
 			try {
 				current = await statusExternalSigning(props.identity)
-			} catch (error) {
-				if (!historical && first?.status !== 'failed') {
-					throw error
-				}
+			} catch {
 				// The session read by reference is known, but the current one is not: stay locked.
 				current = null
 				unconfirmed = true
@@ -518,14 +557,16 @@ async function checkStatus() {
 		if (released) {
 			attemptId = ''
 		}
-		if (askCurrent || current !== null || session.value === null) {
+		unreadCurrent = unconfirmed
+		// An unreadable current session leaves the session held as it is.
+		if (!(unconfirmed && current === null) && (askCurrent || current !== null || session.value === null)) {
 			applySession(current)
 		}
 		if (session.value === null) {
 			selectOfferedIntegration()
 		}
 	})
-	if (!statusRead || unmounted) {
+	if (!statusRead || unreadCurrent || unmounted) {
 		return
 	}
 	if (session.value === null) {

@@ -813,6 +813,67 @@ describe('ExternalSigning.vue', () => {
 		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
 	})
 
+	it('follows a signature another tab completed between the first status read and the listing', async () => {
+		offering([])
+		status.mockResolvedValueOnce(null).mockResolvedValueOnce(session('completed', 'session-2'))
+
+		await render()
+
+		expect(wrapper!.emitted('signed')).toEqual([[{ signRequestUuid: identity.uuid }]])
+		expect(wrapper!.emitted('offered')?.some(args => args[0] === false)).toBe(false)
+	})
+
+	it('locks the signer when nothing is offered and the status cannot be read again', async () => {
+		offering([])
+		status.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('timeout'))
+
+		await render()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(wrapper!.emitted('offered')?.at(-1)).toEqual([true])
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+	})
+
+	it('stays locked when the attempt lookup finds nothing and the current session cannot be read', async () => {
+		offering([laboratory])
+		start.mockRejectedValueOnce(httpError(409))
+		await render()
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		status.mockImplementation(async (_identity, reference) => {
+			if (reference) {
+				return null
+			}
+			throw new Error('timeout')
+		})
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+		expect(wrapper!.text()).toContain('Could not check the signature status. Try again.')
+	})
+
+	it('follows a signature another tab completed before the certificates were requested', async () => {
+		offering([laboratory], [])
+		status.mockResolvedValueOnce(null).mockResolvedValueOnce(session('completed', 'session-2'))
+
+		await render()
+
+		expect(wrapper!.emitted('signed')).toEqual([[{ signRequestUuid: identity.uuid }]])
+		expect(wrapper!.text()).not.toContain('no certificate you can use')
+	})
+
+	it('keeps a status action when the signer has no certificate and the status cannot be read', async () => {
+		offering([laboratory], [])
+		status.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('timeout'))
+
+		await render()
+
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+	})
+
 	it('keeps the expired session when no other one replaced it', async () => {
 		offering([laboratory])
 		status.mockResolvedValueOnce(session('expired'))
