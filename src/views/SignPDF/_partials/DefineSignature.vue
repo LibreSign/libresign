@@ -30,7 +30,6 @@
 
 <script setup lang="ts">
 import { t } from '@nextcloud/l10n'
-
 import NcButton from '@nextcloud/vue/components/NcButton'
 
 defineOptions({ name: 'DefineSignature' })
