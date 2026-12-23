@@ -438,11 +438,14 @@ function selectOfferedIntegration() {
 	}
 }
 
-async function listIntegrationsAgain() {
+async function listIntegrationsAgain(): Promise<boolean> {
+	let listed = false
 	await execute('credentials', () => discoverExternalSigning(props.identity), (overview) => {
+		listed = true
 		integrations.value = overview.integrations
 		emit('offered', overview.integrations.length > 0)
 	})
+	return listed
 }
 
 async function checkStatus() {
@@ -474,12 +477,20 @@ async function checkStatus() {
 	}
 	if (session.value === null) {
 		// The services offered before may have been withdrawn or replaced meanwhile.
-		await listIntegrationsAgain()
+		const listed = await listIntegrationsAgain()
 		if (unmounted) {
 			return
 		}
+		if (!listed) {
+			// Without a fresh listing the services and certificates held may be stale.
+			mustCheckStatus.value = true
+			return
+		}
 		selectOfferedIntegration()
-		mustCheckStatus.value = integrations.value.length === 0 && errorMessage.value !== ''
+		// The certificates of a service may have changed under the same identifier.
+		credentials.value = []
+		credentialsLoaded.value = false
+		selectedCredentialId.value = ''
 	}
 	loadCredentialsWhenShown()
 }
@@ -491,16 +502,20 @@ async function startAnotherAttempt() {
 	attemptId = ''
 	session.value = null
 	mustCheckStatus.value = false
-	if (integrations.value.length === 0) {
-		await listIntegrationsAgain()
+	// The services offered before may have been withdrawn or replaced while the session ran.
+	const listed = await listIntegrationsAgain()
+	if (unmounted) {
+		return
+	}
+	if (!listed) {
+		// Keep a way to read the state again; the parent keeps the panel while the listing is unknown.
+		mustCheckStatus.value = true
+		return
 	}
 	selectOfferedIntegration()
 	if (selectedIntegrationId.value) {
 		return loadCredentials()
 	}
-	// Keep a way to read the state again only when the listing failed; an empty listing that
-	// succeeded means nothing is offered, and the parent hides the panel.
-	mustCheckStatus.value = integrations.value.length === 0 && errorMessage.value !== ''
 }
 
 watch(() => props.active, loadCredentialsWhenShown)

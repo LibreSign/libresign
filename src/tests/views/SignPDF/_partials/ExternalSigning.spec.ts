@@ -629,6 +629,52 @@ describe('ExternalSigning.vue', () => {
 		expect(discover).toHaveBeenLastCalledWith(identity, qualified.id)
 	})
 
+	it('lists the services again before another attempt so a replaced one is not used', async () => {
+		offering([laboratory])
+		status.mockResolvedValue(session('expired'))
+		await render()
+		offering([qualified])
+		discover.mockClear()
+
+		await buttonNamed(wrapper!, 'Start another attempt')!.trigger('click')
+		await flushPromises()
+
+		expect(discover).toHaveBeenNthCalledWith(1, identity)
+		expect(discover).toHaveBeenLastCalledWith(identity, qualified.id)
+		expect(discover).not.toHaveBeenCalledWith(identity, laboratory.id)
+	})
+
+	it('reloads the certificates of the same service on a status check without session', async () => {
+		offering([laboratory])
+		start.mockRejectedValueOnce(httpError(400))
+		await render()
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		offering([laboratory], [otherCredential])
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.text()).toContain('CN=Second Signer')
+		expect(wrapper!.text()).not.toContain(credential.subject)
+	})
+
+	it('does not offer the held service again when it could not be listed on a status check', async () => {
+		offering([laboratory])
+		start.mockRejectedValueOnce(httpError(403))
+		await render()
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		discover.mockRejectedValue(new Error('timeout'))
+
+		await buttonNamed(wrapper!, 'Check status')!.trigger('click')
+		await flushPromises()
+
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+		expect((buttonNamed(wrapper!, 'Continue to sign')?.element as HTMLButtonElement | undefined)?.disabled ?? true).toBe(true)
+		expect(wrapper!.text()).toContain('Could not load your certificates')
+	})
+
 	it('asks the signer to check the status when the request changed', async () => {
 		offering([laboratory])
 		start.mockRejectedValue(httpError(409))
