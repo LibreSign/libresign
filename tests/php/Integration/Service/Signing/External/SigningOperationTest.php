@@ -17,6 +17,7 @@ use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
 use OCA\Libresign\Service\Signing\External\ContextFactory;
+use OCA\Libresign\Service\Signing\External\DatabasePacketLimit;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\External\SigningOperation;
@@ -60,7 +61,7 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		$this->integrations = Server::get(ExternalIntegrationStore::class);
 		$features = $this->createMock(ExperimentalFeaturesService::class);
 		$features->method('isEnabled')->willReturn(true);
-		$this->sessions = new SessionStore($this->db, Server::get(ICrypto::class), $features, $this->integrations);
+		$this->sessions = new SessionStore($this->db, Server::get(ICrypto::class), $features, $this->integrations, new DatabasePacketLimit($this->db));
 		$l10n = Server::get(IFactory::class)->get('libresign');
 		$this->pdfSigning = new ExternalPdfSigningService(
 			new PdfSignatureValidationService($this->getMockAppConfigWithReset(), $l10n, Server::get(LoggerInterface::class)),
@@ -134,6 +135,27 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		}
 
 		self::assertSame(SessionState::FAILED->value, $this->sessions->get((string)$session['id'], self::ACTOR)['status']);
+		self::assertNull($this->sessions->findForSignRequest(self::SIGN_REQUEST_ID, self::ACTOR));
+	}
+
+	public function testAReceivedSignatureThatFailsValidationKeepsTheSignerForTheOperator(): void {
+		[, $otherKey] = $this->signer();
+		$provider = new SyntheticRemoteSigner($otherKey);
+		[$operation, $integration, $session] = $this->prepared();
+		$operation->sign($provider, $this->certificate, $integration, (string)$session['id'],
+			self::SIGN_REQUEST_ID, self::ACTOR, self::DOCUMENT_REVISION, $this->pdf);
+
+		try {
+			$operation->completeAndReserve((string)$session['id'], self::SIGN_REQUEST_ID, self::ACTOR,
+				self::DOCUMENT_REVISION, $this->pdf, $this->certificate->certificate->certificatePem);
+			self::fail('A signature that fails validation must not be published');
+		} catch (ExternalSigningPublicationClosedException) {
+		}
+
+		$held = $this->sessions->findForSignRequest(self::SIGN_REQUEST_ID, self::ACTOR);
+		self::assertSame(SessionState::FAILED->value, $held['status'] ?? null);
+		$this->sessions->releaseForOperator((string)$session['id'], (int)$held['revision']);
+		self::assertNull($this->sessions->findForSignRequest(self::SIGN_REQUEST_ID, self::ACTOR));
 	}
 
 	public function testAnUncertainOutcomeIsNeverSubmittedAgain(): void {
