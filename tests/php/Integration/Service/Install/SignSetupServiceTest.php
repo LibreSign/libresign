@@ -50,7 +50,7 @@ final class SignSetupServiceTest extends \OCA\Libresign\Tests\Integration\AppDat
 	}
 
 	/**
-	 * @return SignSetupService|MockObject
+	 * @return SignSetupService&MockObject
 	 */
 	private function getInstance(array $methods = []) {
 		$this->config
