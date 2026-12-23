@@ -701,6 +701,7 @@ final class SessionStore {
 			throw new \DomainException('Expired or terminal signing session cannot change');
 		}
 		$this->atomic(function () use ($row, $expectedRevision, $actorId, $id, $json): void {
+			$this->lockSessionRow($id, $actorId);
 			$this->assertRevisionAndBump($row, $expectedRevision, $actorId, requireUnexpired: true);
 			$qb = $this->db->getQueryBuilder();
 			$updated = $qb->update(self::PRIVATE_TABLE)

@@ -1382,10 +1382,34 @@ PHP);
 		$row = $this->advance($this->create(), SessionState::READY_TO_SIGN);
 		$reservation = $this->sessions->claimSigning((string)$row['id'], 'synthetic-user', (int)$row['revision'],
 			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+
+		$this->whileAnotherProcessWritesTheSession($reservation->sessionId, 'revision', 1,
+			fn (SessionStore $store) => $store->recordReservedSignature($reservation, 'synthetic-signature'));
+
+		self::assertSame('signature_received', $this->sessions->get($reservation->sessionId, 'synthetic-user')['status']);
+	}
+
+	public function testContinuationIsNotSavedForASessionThatExpiresWhileTheWriteWaits(): void {
+		$row = $this->claim($this->advance($this->create(), SessionState::READY_TO_SIGN));
+
+		$this->whileAnotherProcessWritesTheSession((string)$row['id'], 'expiry', 2, function (SessionStore $store) use ($row): void {
+			try {
+				$store->saveContinuation((string)$row['id'], 'synthetic-user', (int)$row['revision'], ['pollingToken' => 'synthetic-token']);
+				self::fail('A continuation was saved for a session that expired while the write waited');
+			} catch (\OCA\Libresign\Exception\ExternalSigningRevisionConflictException) {
+			}
+		});
+
+		self::assertSame([], $this->sessions->readContinuation((string)$row['id'], 'synthetic-user'));
+		self::assertSame((int)$row['revision'], (int)$this->sessions->get((string)$row['id'], 'synthetic-user')['revision']);
+	}
+
+	/** @param \Closure(SessionStore): void $operation */
+	private function whileAnotherProcessWritesTheSession(string $id, string $change, int $contestedQuery, \Closure $operation): void {
 		$script = tempnam(sys_get_temp_dir(), 'ls-concurrent-write-');
 		self::assertIsString($script);
-		try {
-			file_put_contents($script, <<<'PHP'
+		$contestedQueryReached = $script . '.reached';
+		file_put_contents($script, <<<'PHP'
 <?php
 declare(strict_types=1);
 define('PHPUNIT_RUN', 1);
@@ -1394,19 +1418,39 @@ if ($argv[4] !== '') {
 }
 require $argv[1] . '/lib/base.php';
 $db = \OCP\Server::get(\OCP\IDBConnection::class);
+$updateSession = function (string $column, mixed $value) use ($db, $argv): void {
+	$qb = $db->getQueryBuilder();
+	$qb->update('libresign_ext_sign_session')
+		->set($column, $value instanceof \DateTime ? $qb->createNamedParameter($value, 'datetime') : $qb->createFunction($value))
+		->where($qb->expr()->eq('public_id', $qb->createNamedParameter($argv[2])))
+		->executeStatement();
+};
 $db->beginTransaction();
-$qb = $db->getQueryBuilder();
-$qb->update('libresign_ext_sign_session')
-	->set('revision', $qb->createFunction('revision + 1'))
-	->where($qb->expr()->eq('public_id', $qb->createNamedParameter($argv[2])))
-	->executeStatement();
+$updateSession('revision', $argv[3] === 'revision' ? 'revision + 1' : 'revision');
 echo "LOCKED\n";
 fflush(STDOUT);
-usleep(2_000_000);
+$deadline = microtime(true) + 30;
+while (!file_exists(__FILE__ . '.reached')) {
+	if (microtime(true) > $deadline) {
+		fwrite(STDERR, 'The contested query was never reached');
+		exit(1);
+	}
+	usleep(10_000);
+	clearstatcache();
+}
+if ($argv[3] === 'expiry') {
+	$expiresAt = time() + 2;
+	$updateSession('expires_at', new \DateTime('@' . $expiresAt));
+	time_sleep_until($expiresAt + 1);
+} else {
+	usleep(500_000);
+}
+$releasedAt = microtime(true);
 $db->commit();
-echo 'COMMITTED ' . microtime(true) . "\n";
+echo $releasedAt . "\n";
 PHP);
-			$worker = $this->sessionWorker($script, $reservation->sessionId, '');
+		$worker = $this->sessionWorker($script, $id, $change);
+		try {
 			$worker->start();
 			while (!str_contains($worker->getOutput(), "LOCKED\n") && $worker->isRunning()) {
 				$worker->checkTimeout();
@@ -1414,17 +1458,40 @@ PHP);
 			}
 			self::assertSame("LOCKED\n", $worker->getOutput(), $worker->getErrorOutput());
 
-			$recordingStartedAt = microtime(true);
-			$this->sessions->recordReservedSignature($reservation, 'synthetic-signature');
+			$contestedQueryFinishedAt = null;
+			$operation($this->storeObservingQueries(function (int $query) use ($contestedQuery, $contestedQueryReached, &$contestedQueryFinishedAt): void {
+				if ($query === $contestedQuery) {
+					touch($contestedQueryReached);
+				} elseif ($query === $contestedQuery + 1) {
+					$contestedQueryFinishedAt = microtime(true);
+				}
+			}));
 
 			self::assertSame(0, $worker->wait(), $worker->getErrorOutput());
-			self::assertMatchesRegularExpression('/^LOCKED\nCOMMITTED ([0-9.]+)\n$/', $worker->getOutput());
-			$committedAt = (float)substr($worker->getOutput(), strlen("LOCKED\nCOMMITTED "));
-			self::assertLessThan($committedAt, $recordingStartedAt, 'The result was recorded after the concurrent write had already committed');
-			self::assertSame('signature_received', $this->sessions->get($reservation->sessionId, 'synthetic-user')['status']);
+			self::assertNotNull($contestedQueryFinishedAt);
+			self::assertGreaterThanOrEqual((float)substr($worker->getOutput(), strlen("LOCKED\n")), $contestedQueryFinishedAt,
+				'The contested query did not wait for the concurrent write');
 		} finally {
+			$worker->stop(0);
+			@unlink($contestedQueryReached);
 			@unlink($script);
 		}
+	}
+
+	/** @param \Closure(int): void $beforeQuery */
+	private function storeObservingQueries(\Closure $beforeQuery): SessionStore {
+		$queries = 0;
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('getQueryBuilder')->willReturnCallback(function () use (&$queries, $beforeQuery) {
+			$beforeQuery(++$queries);
+			return $this->db->getQueryBuilder();
+		});
+		$connection->method('beginTransaction')->willReturnCallback(fn () => $this->db->beginTransaction());
+		$connection->method('commit')->willReturnCallback(fn () => $this->db->commit());
+		$connection->method('rollBack')->willReturnCallback(fn () => $this->db->rollBack());
+		$features = $this->createMock(ExperimentalFeaturesService::class);
+		$features->method('isEnabled')->willReturn(true);
+		return new SessionStore($connection, Server::get(ICrypto::class), $features, $this->integrations);
 	}
 
 	/** @return array<string, array{array<string, string>, int}> */
