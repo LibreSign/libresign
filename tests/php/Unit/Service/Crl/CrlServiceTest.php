@@ -236,7 +236,7 @@ class CrlServiceTest extends TestCase {
 			$callCount = 0;
 			$this->crlMapper->expects($this->exactly($certificateCount))
 				->method('revokeCertificateEntity')
-				->willReturnCallback(function ($certificate) use (&$callCount, $failOnIndex) {
+				->willReturnCallback(function (Crl $certificate) use (&$callCount, $failOnIndex): Crl {
 					$callCount++;
 					if ($failOnIndex !== null && $callCount === $failOnIndex) {
 						throw new \Exception('Database error');

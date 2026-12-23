@@ -80,6 +80,7 @@ use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\IRootFolder;
+use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\IAppConfig;
@@ -1943,7 +1944,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		});
 
 		$this->folderService->method('getFileByNodeId')
-			->willReturnCallback(function ($id) use ($signatureFile) {
+			->willReturnCallback(function (int $id) use ($signatureFile): \OCP\Files\File {
 				if (isset($signatureFile[$id]) && $signatureFile[$id]['valid']) {
 					$file = $this->getMockBuilder(\OCP\Files\File::class)->getMock();
 					$file->method('getContent')->willReturn($signatureFile[$id]['content']);
@@ -2233,7 +2234,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->expectExceptionMessageMatches($exceptionMessage);
 		}
 		$leaf = $this->createStub($typeOfNode);
-		$this->folderService->method('getReadableNodeById')->willReturnCallback(fn () => match ($exceptionMessage) {
+		$this->folderService->method('getReadableNodeById')->willReturnCallback(fn (): ?Node => match ($exceptionMessage) {
 			'/User not found/' => throw new UserNotFoundException(),
 			'/not have permission/' => throw new NotPermittedException(),
 			default => $leaf,

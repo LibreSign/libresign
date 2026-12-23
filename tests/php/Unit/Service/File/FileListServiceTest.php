@@ -451,7 +451,7 @@ final class FileListServiceTest extends TestCase {
 		$this->signRequestMapper->method('getTextOfSignerStatus')->willReturn('pending');
 
 		$this->fileElementService->method('formatVisibleElements')->willReturnCallback(
-			fn ($elements): array => array_map(fn ($el): array => ['signRequestId' => $el->getSignRequestId()], $elements)
+			fn (array $elements): array => array_map(fn ($el): array => ['signRequestId' => $el->getSignRequestId()], $elements)
 		);
 
 		$service = $this->getService();
