@@ -872,6 +872,9 @@ describe('ExternalSigning.vue', () => {
 		await render()
 
 		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(wrapper!.text()).not.toContain('no certificate you can use')
+		expect(wrapper!.text()).toContain('Could not check the signature status. Try again.')
 	})
 
 	it('keeps the expired session when no other one replaced it', async () => {

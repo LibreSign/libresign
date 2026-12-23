@@ -50,7 +50,7 @@
 				<!-- TRANSLATORS Retry loading certificates when a signing service did not respond. -->
 				{{ t('libresign', 'Try loading certificates again') }}
 			</NcButton>
-			<NcNoteCard v-if="credentialsLoaded && credentials.length === 0" type="info">
+			<NcNoteCard v-if="credentialsLoaded && credentials.length === 0 && !verifyingEmptyCertificates && !mustCheckStatus" type="info">
 				<!-- TRANSLATORS The signing service has no certificate the signer can use for this document. -->
 				{{ t('libresign', 'This signing service has no certificate you can use for this document. Contact the person who sent it for help.') }}
 			</NcNoteCard>
@@ -185,6 +185,7 @@ const selectedCredentialId = ref('')
 const session = ref<ExternalSigningSession | null>(null)
 const errorMessage = ref('')
 const mustCheckStatus = ref(false)
+const verifyingEmptyCertificates = ref(false)
 const signingUnconfirmed = ref(false)
 let attemptId = ''
 let signedAnnounced = false
@@ -421,6 +422,7 @@ async function loadCredentials() {
 		credentialsLoaded.value = true
 		selectedCredentialId.value = result.credentials.length === 1 ? result.credentials[0].id : ''
 		empty = result.credentials.length === 0
+		verifyingEmptyCertificates.value = empty
 	})
 	if (empty && !unmounted) {
 		await followSessionWhenNoCertificate()
@@ -435,6 +437,7 @@ async function followSessionWhenNoCertificate() {
 		read = true
 		found.session = current
 	})
+	verifyingEmptyCertificates.value = false
 	if (unmounted) {
 		return
 	}
@@ -445,6 +448,8 @@ async function followSessionWhenNoCertificate() {
 		return
 	}
 	if (!read) {
+		// The signature may have finished meanwhile: do not leave the native path selectable.
+		signingUnconfirmed.value = true
 		mustCheckStatus.value = true
 	}
 }
