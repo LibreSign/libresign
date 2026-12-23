@@ -728,11 +728,10 @@ const stopPollingFunction = ref<null | (() => void)>(null)
 const signatureFlowPolicy = computed(() => policiesStore.getPolicy('signature_flow'))
 const footerPolicy = computed(() => policiesStore.getPolicy('add_footer'))
 const observerProfilePolicy = computed(() => policiesStore.getPolicy('enable_observer_profile'))
-const observerProfileEnabled = computed(() => observerProfilePolicy.value?.effectiveValue === true)
 const canChooseSigningOrderAtRequestLevel = computed(() => policiesStore.canUseRequestOverride('signature_flow'))
 const canChooseFooterTemplateAtRequestLevel = computed(() => policiesStore.canUseRequestOverride('add_footer'))
 const isAdminFlowForced = computed(() => !canChooseSigningOrderAtRequestLevel.value)
-// Once sent, a request keeps its signature flow and footer even if it returns to draft, so the status alone does not tell.
+// Once sent, a request keeps its signature flow, footer and observer profile even if it returns to draft, so the status alone does not tell.
 const isPolicySnapshotFrozen = computed(() => filesStore.getFile()?.policySnapshotFrozen === true)
 
 watch(() => policiesStore.getEffectiveValue('identify_methods'), (value) => {
@@ -762,6 +761,22 @@ const signatureFlow = computed(() => {
 	}
 
 	return 'parallel'
+})
+
+const observerProfileEnabled = computed(() => {
+	const file = filesStore.getFile()
+
+	if (isPolicySnapshotFrozen.value) {
+		// An envelope that stores no value of its own keeps the first one its documents store.
+		const storedValue = [file, ...(file?.files ?? [])]
+			.map((document) => document?.metadata?.policy_snapshot?.enable_observer_profile?.effectiveValue)
+			.find((value) => value !== undefined)
+		if (storedValue !== undefined) {
+			return storedValue
+		}
+	}
+
+	return observerProfilePolicy.value?.effectiveValue === true
 })
 
 const canSaveSignatureFlowPreference = computed(() => signatureFlowPolicy.value?.canSaveAsUserDefault ?? false)
