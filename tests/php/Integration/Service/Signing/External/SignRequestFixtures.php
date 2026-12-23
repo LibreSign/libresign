@@ -155,7 +155,7 @@ trait SignRequestFixtures {
 				'file' => ['base64' => base64_encode((string)file_get_contents(__DIR__ . '/../../../../fixtures/pdfs/small_valid.pdf'))],
 				'name' => 'external signing ' . $name,
 				'status' => FileStatus::ABLE_TO_SIGN->value,
-				'signers' => [['identifyMethods' => [$identifyMethod]]],
+				'signers' => [['displayName' => 'Synthetic signer', 'identifyMethods' => [$identifyMethod]]],
 				'userManager' => $owner,
 			]);
 		} finally {
