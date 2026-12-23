@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+/**
+ * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Libresign\Tests\Unit\Service\Signing\External;
+
+use OCA\Libresign\Db\File as FileEntity;
+use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Exception\ExternalSigningFooterFailedException;
+use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
+use OCA\Libresign\Exception\LibresignException;
+use OCA\Libresign\Handler\FooterHandler;
+use OCA\Libresign\Handler\PdfTk\Pdf;
+use OCA\Libresign\Service\FooterPolicyResolver;
+use OCA\Libresign\Service\Policy\PolicyService;
+use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
+use OCA\Libresign\Service\Signature\FooterStamper;
+use OCA\Libresign\Service\Signing\External\DocumentRevision;
+use OCA\Libresign\Service\Signing\External\PreparedStateCodec;
+use OCA\Libresign\Service\Signing\External\SourceFooter;
+use OCP\Files\File;
+use OCP\ITempManager;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
+
+final class SourceFooterTest extends TestCase {
+	private const FIXTURES = __DIR__ . '/../../../../fixtures/pdfs/';
+
+	private FooterHandler&MockObject $footerHandler;
+	private Pdf&MockObject $pdf;
+	private FileEntity $document;
+	/** @var list<string> */
+	private array $temporaryFiles = [];
+
+	#[\Override]
+	protected function setUp(): void {
+		$this->footerHandler = $this->createMock(FooterHandler::class);
+		$this->footerHandler->method('getMetadata')->willReturn(['d' => [['w' => 595, 'h' => 842]]]);
+		$this->footerHandler->method('setTemplateVar')->willReturnSelf();
+		$this->pdf = $this->createMock(Pdf::class);
+		$this->document = new FileEntity();
+		$this->document->setId(7);
+		$this->document->setUuid('document-uuid');
+		$this->document->setStatus(FileStatus::ABLE_TO_SIGN->value);
+		$this->document->setMetadata(['policy_snapshot' => [FooterPolicy::KEY => ['effectiveValue' => '{"enabled":true}']]]);
+	}
+
+	#[\Override]
+	protected function tearDown(): void {
+		array_map(unlink(...), $this->temporaryFiles);
+	}
+
+	public function testTheFirstSignatureReceivesTheFooter(): void {
+		$this->footerHandler->method('getFooter')->willReturn('%PDF-footer');
+		$this->pdf->method('applyStamp')->willReturn('%PDF-with-footer');
+
+		self::assertSame('%PDF-with-footer', $this->footer()->addTo($this->source('small_valid.pdf'), $this->document));
+	}
+
+	public function testADocumentWithASignedFileKeepsTheFooterItAlreadyHas(): void {
+		$this->document->setSignedNodeId(99);
+		$this->footerHandler->expects(self::never())->method('getFooter');
+		$source = $this->source('small_valid.pdf');
+
+		self::assertSame($source->pdf, $this->footer()->addTo($source, $this->document));
+	}
+
+	public function testAPdfThatArrivedSignedIsNotChanged(): void {
+		$this->footerHandler->expects(self::never())->method('getFooter');
+		$source = $this->source('small_valid-signed.pdf');
+
+		self::assertSame($source->pdf, $this->footer()->addTo($source, $this->document));
+	}
+
+	/** @return array<string, array{string, \Exception}> */
+	public static function failures(): array {
+		return [
+			'template refused' => ['getFooter', new LibresignException('The template is not supported')],
+			'footer that could not be rendered' => ['getFooter', new \ErrorException('Rendering failed')],
+			'stamp that failed' => ['applyStamp', new \RuntimeException('Failed to merge the PDF with the footer.')],
+		];
+	}
+
+	#[DataProvider('failures')]
+	public function testAFooterThatFailsIsReportedWithItsCause(string $failingStep, \Exception $failure): void {
+		if ($failingStep === 'getFooter') {
+			$this->footerHandler->method('getFooter')->willThrowException($failure);
+		} else {
+			$this->footerHandler->method('getFooter')->willReturn('%PDF-footer');
+			$this->pdf->method('applyStamp')->willThrowException($failure);
+		}
+
+		try {
+			$this->footer()->addTo($this->source('small_valid.pdf'), $this->document);
+			self::fail('The document must not be prepared without its footer');
+		} catch (ExternalSigningFooterFailedException $exception) {
+			self::assertSame($failure->getMessage(), $exception->getPrevious()?->getMessage());
+		}
+	}
+
+	public function testADocumentThatExceedsTheLimitWithTheFooterIsRefused(): void {
+		$this->footerHandler->method('getFooter')->willReturn('%PDF-footer');
+		$this->pdf->method('applyStamp')->willReturn(str_repeat('x', PreparedStateCodec::MAX_SOURCE_BYTES + 1));
+
+		$this->expectException(ExternalSigningPreparationTooLargeException::class);
+		$this->footer()->addTo($this->source('small_valid.pdf'), $this->document);
+	}
+
+	private function source(string $fixture): DocumentRevision {
+		return new DocumentRevision($this->createMock(File::class), (string)file_get_contents(self::FIXTURES . $fixture), 'revision');
+	}
+
+	private function footer(): SourceFooter {
+		$temporaryFiles = $this->createMock(ITempManager::class);
+		$temporaryFiles->method('getTemporaryFile')->willReturnCallback(
+			fn (): string => $this->temporaryFiles[] = (string)tempnam(sys_get_temp_dir(), 'source-footer-'));
+		$signRequests = $this->createMock(SignRequestMapper::class);
+		$signRequests->method('getByFileId')->with(7)->willReturn([new SignRequest()]);
+		$footerPolicies = new FooterPolicyResolver($this->createMock(FileMapper::class), $this->createMock(PolicyService::class));
+
+		return new SourceFooter(
+			new FooterStamper($this->footerHandler, $footerPolicies, $this->pdf, $temporaryFiles, $this->createMock(LoggerInterface::class)),
+			$signRequests,
+		);
+	}
+}
