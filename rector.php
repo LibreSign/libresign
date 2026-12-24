@@ -45,6 +45,9 @@ return RectorConfig::configure()
 		\Rector\PHPUnit\CodeQuality\Rector\MethodCall\AssertEqualsToSameRector::class,
 	])
 	->withRules([
+		\Rector\PHPUnit\CodeQuality\Rector\Class_\NarrowUnusedSetUpDefinedPropertyRector::class,
+	])
+	->withRules([
 		\Rector\DeadCode\Rector\Assign\RemoveUnusedVariableAssignRector::class,
 		\Rector\DeadCode\Rector\Foreach_\RemoveUnusedForeachKeyRector::class,
 		\Rector\DeadCode\Rector\Closure\RemoveUnusedClosureVariableUseRector::class,
