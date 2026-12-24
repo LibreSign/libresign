@@ -30,7 +30,6 @@ use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\Security\IHasher;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
 
 final class IdentifyServiceTest extends TestCase {

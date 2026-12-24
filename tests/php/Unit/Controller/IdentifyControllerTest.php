@@ -25,7 +25,6 @@ use OCP\Collaboration\Collaborators\ISearch;
 use OCP\IRequest;
 use OCP\Share\IShare;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 class FakeCollaboratorSearch implements ISearch {

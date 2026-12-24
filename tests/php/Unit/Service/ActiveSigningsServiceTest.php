@@ -19,7 +19,6 @@ use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Service\ActiveSigningsService;
 use OCA\Libresign\Service\IdentifyMethodService;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 final class ActiveSigningsServiceTest extends TestCase {

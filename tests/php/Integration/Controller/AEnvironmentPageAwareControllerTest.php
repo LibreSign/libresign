@@ -19,7 +19,6 @@ use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUserSession;
 use OCP\L10N\IFactory as IL10NFactory;
-use PHPUnit\Framework\MockObject\Stub;
 
 class MockController extends AEnvironmentPageAwareController {
 }

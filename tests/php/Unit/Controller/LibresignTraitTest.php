@@ -19,7 +19,6 @@ use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUserSession;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\MockObject\Stub;
 
 final class LibresignTraitControllerStub extends AEnvironmentPageAwareController {
 }

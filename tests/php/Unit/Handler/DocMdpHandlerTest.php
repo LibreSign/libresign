@@ -15,7 +15,6 @@ use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Tests\Fixtures\PdfGenerator;
 use OCP\IL10N;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 final class DocMdpHandlerTest extends TestCase {
