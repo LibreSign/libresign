@@ -3445,7 +3445,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description The timestamp service is unavailable; a signature already received is kept for another attempt */
+            /** @description The timestamp service or the signing service is unavailable; a signature already received is kept, otherwise nothing was submitted */
             503: {
                 headers: {
                     [name: string]: unknown;

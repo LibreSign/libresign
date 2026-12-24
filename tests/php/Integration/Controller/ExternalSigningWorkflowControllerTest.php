@@ -10,6 +10,7 @@ namespace OCA\Libresign\Tests\Integration\Controller;
 
 use OCA\Libresign\Controller\ExternalSigningWorkflowController;
 use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Exception\ExternalSigningRequestNotSentException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signing\External\DatabasePacketLimit;
 use OCA\Libresign\Service\Signing\External\PreparedStateCodec;
@@ -87,6 +88,23 @@ final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
 		self::assertSame(Http::STATUS_ACCEPTED, $second->getStatus());
 		self::assertSame('uncertain', $second->getData()['session']['status']);
 		self::assertSame(1, $this->providers->signer->calls);
+	}
+
+	public function testAProviderThatIsDownBeforeSubmissionIsReportedAsUnavailable(): void {
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects(self::once())->method('warning')
+			->with(self::anything(), ['exceptionClass' => ExternalSigningRequestNotSentException::class]);
+		$logger->expects(self::never())->method('error');
+		$controller = $this->controller(logger: $logger);
+		$session = $controller->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'api-provider-down')->getData()['session'];
+		$this->providers->discovery->beforeListing = static fn () => throw new ExternalSigningRequestNotSentException('connection refused');
+
+		$response = $controller->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $session['id']);
+
+		self::assertSame(Http::STATUS_SERVICE_UNAVAILABLE, $response->getStatus());
+		self::assertSame(['error' => 'external_signing_provider_unavailable'], $response->getData());
+		self::assertSame(0, $this->providers->signer->calls);
 	}
 
 	public function testTheStatusOfASignerWithoutASessionIsEmpty(): void {
