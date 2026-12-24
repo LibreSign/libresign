@@ -97,7 +97,8 @@ final class AccountControllerTest extends ApiTestCase {
 			->withPath('/api/v1/account/signature')
 			->expectStatus(200);
 
-		$this->assertRequest();
+		$body = json_decode($this->assertRequest()->getBody()->getContents());
+		self::assertEquals(new \stdClass(), $body->ocs->data);
 		self::assertFileExists($userFilesDirectory . '/LibreSign/signature.pfx');
 	}
 
