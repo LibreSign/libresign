@@ -305,6 +305,81 @@ PHP);
 		}
 	}
 
+	#[DataProvider('completionSteps')]
+	public function testConcurrentPhpProcessesCompleteEachStepOnlyOnce(SessionState $before, string $operation, SessionState $after): void {
+		$row = $this->submittedSession($before);
+		$script = tempnam(sys_get_temp_dir(), 'ls-completion-');
+		$certificateFile = tempnam(sys_get_temp_dir(), 'ls-cert-');
+		self::assertIsString($script);
+		self::assertIsString($certificateFile);
+		try {
+			file_put_contents($certificateFile, $this->certificate);
+			file_put_contents($script, str_replace('COMPLETION_STEP', $operation, <<<'PHP'
+<?php
+declare(strict_types=1);
+define('PHPUNIT_RUN', 1);
+if ($argv[4] !== '') {
+	define('PHPUNIT_CONFIG_DIR', $argv[4]);
+}
+require $argv[1] . '/lib/base.php';
+\OCP\Server::get(\OCP\App\IAppManager::class)->loadApp('libresign');
+$gate = new class(\OCP\Server::get(\OCP\IAppConfig::class)) extends \OCA\Libresign\Service\ExperimentalFeaturesService {
+	public function isEnabled(): bool { return true; }
+};
+$store = new \OCA\Libresign\Service\Signing\External\SessionStore(
+	\OCP\Server::get(\OCP\IDBConnection::class),
+	\OCP\Server::get(\OCP\Security\ICrypto::class),
+	$gate,
+	\OCP\Server::get(\OCA\Libresign\Service\Signing\ExternalIntegrationStore::class),
+	new \OCA\Libresign\Service\Signing\External\DatabasePacketLimit(\OCP\Server::get(\OCP\IDBConnection::class)),
+);
+$id = $argv[2];
+$current = $store->get($id, 'synthetic-user');
+echo "READY\n";
+fflush(STDOUT);
+if (fgets(STDIN) !== "GO\n") { exit(9); }
+try {
+	$store->COMPLETION_STEP($id, 'synthetic-user', (int)$current['revision'],
+		'file-123-etag-456', 'synthetic-source-pdf', file_get_contents($argv[3]));
+	echo "DONE\n";
+} catch (\OCA\Libresign\Exception\ExternalSigningRevisionConflictException) {
+	echo "CONFLICT\n";
+} catch (\OCP\DB\Exception $e) {
+	$db = \OCP\Server::get(\OCP\IDBConnection::class);
+	if (in_array($e->getReason(), [\OCP\DB\Exception::REASON_DEADLOCK, \OCP\DB\Exception::REASON_LOCK_WAIT_TIMEOUT], true)
+		|| ($db->getDatabaseProvider() === 'sqlite' && str_contains(strtolower($e->getMessage()), 'database is locked'))) {
+		echo "CONTENTION\n";
+	} else {
+		throw $e;
+	}
+}
+PHP));
+			$outcomes = $this->raceWorkers($script, (string)$row['id'], $certificateFile, overlapOnTheSession: true);
+			$this->assertNotEmpty(array_intersect($outcomes, ['DONE']));
+			$this->assertEmpty(array_diff($outcomes, ['DONE', 'CONFLICT', 'CONTENTION']));
+			$stored = $this->sessions->get((string)$row['id'], 'synthetic-user');
+			$this->assertSame($after->value, $stored['status']);
+			$this->assertSame((int)$row['revision'] + 1, $stored['revision']);
+			$qb = $this->db->getQueryBuilder();
+			$transitions = $qb->select($qb->func()->count('id'))->from('libresign_ext_sign_audit')
+				->where($qb->expr()->eq('session_id', $qb->createNamedParameter($row['id'])))
+				->andWhere($qb->expr()->eq('event', $qb->createNamedParameter($after->value)))
+				->executeQuery()->fetchOne();
+			$this->assertSame(1, (int)$transitions);
+		} finally {
+			@unlink($script);
+			@unlink($certificateFile);
+		}
+	}
+
+	/** @return array<string, array{SessionState, string, SessionState}> */
+	public static function completionSteps(): array {
+		return [
+			'reserving the publication' => [SessionState::SIGNATURE_RECEIVED, 'reservePublication', SessionState::COMPLETING],
+			'completing the publication' => [SessionState::COMPLETING, 'markCompleted', SessionState::COMPLETED],
+		];
+	}
+
 	private function sessionWorker(string $script, string $id, string $certificate, ?InputStream $input = null): Process {
 		return new Process([
 			PHP_BINARY, $script, dirname(__DIR__, 8), $id, $certificate,
@@ -313,7 +388,7 @@ PHP);
 	}
 
 	/** @return list<string> */
-	private function raceWorkers(string $script, string $id, string $certificate): array {
+	private function raceWorkers(string $script, string $id, string $certificate, bool $overlapOnTheSession = false): array {
 		$workers = [];
 		try {
 			for ($i = 0; $i < 2; $i++) {
@@ -329,9 +404,28 @@ PHP);
 				}
 				$this->assertSame("READY\n", $worker->getOutput());
 			}
+			if ($overlapOnTheSession) {
+				$this->db->beginTransaction();
+				$qb = $this->db->getQueryBuilder();
+				$qb->update('libresign_ext_sign_session')
+					->set('revision', $qb->createFunction('revision'))
+					->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+					->executeStatement();
+			}
 			foreach ($workers as [, $input]) {
 				$input->write("GO\n");
 				$input->close();
+			}
+			$overlapEnd = microtime(true) + 0.5;
+			while (array_filter($workers, static fn (array $running): bool => $running[0]->isRunning()) !== []) {
+				foreach ($workers as [$worker]) {
+					$worker->getOutput();
+					$worker->checkTimeout();
+				}
+				if ($this->db->inTransaction() && microtime(true) >= $overlapEnd) {
+					$this->db->commit();
+				}
+				usleep(1_000);
 			}
 			$outcomes = [];
 			foreach ($workers as [$worker]) {
@@ -341,6 +435,9 @@ PHP);
 			}
 			return $outcomes;
 		} finally {
+			if ($this->db->inTransaction()) {
+				$this->db->rollBack();
+			}
 			foreach ($workers as [$worker, $input]) {
 				$input->close();
 				$worker->stop(0);
@@ -1246,6 +1343,20 @@ PHP);
 		$this->sessions->abandonForOperator((string)$row['id'], (int)$row['revision']);
 
 		self::assertSame('failed', $this->sessions->get((string)$row['id'], 'synthetic-user')['status']);
+	}
+
+	#[DataProvider('abandonableStates')]
+	public function testAnAbandonedSessionKeepsNeitherThePreparedStateNorTheSignature(SessionState $state): void {
+		$row = $this->submittedSession($state);
+		$this->moveExpiryToThePast((string)$row['id']);
+
+		$this->sessions->abandonForOperator((string)$row['id'], (int)$row['revision']);
+
+		$qb = $this->db->getQueryBuilder();
+		$stored = $qb->select('prepared_enc', 'signature_enc')->from('libresign_ext_sign_session')
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($row['id'])))
+			->executeQuery()->fetchAssociative();
+		self::assertSame(['prepared_enc' => '', 'signature_enc' => ''], array_map(strval(...), $stored));
 	}
 
 	public function testUnsetContinuationStoredAsNullReadsAsEmpty(): void {
