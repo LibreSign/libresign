@@ -63,7 +63,7 @@ class PDFtkSetupCheckTest extends TestCase {
 		$this->javaHelper = $this->createMock(JavaHelper::class);
 
 		$this->l10n->method('t')
-			->willReturnCallback(fn ($text, $parameters = []): string => vsprintf($text, $parameters));
+			->willReturnCallback(fn (string $text, $parameters = []): string => vsprintf($text, $parameters));
 
 		FileSystemMock::$files = [];
 		ExecMock::$commands = [];
@@ -107,7 +107,7 @@ class PDFtkSetupCheckTest extends TestCase {
 		$result = $check->run();
 
 		$this->assertInstanceOf(SetupResult::class, $result);
-		$this->assertEquals(SetupResult::ERROR, $result->getSeverity());
+		$this->assertSame(SetupResult::ERROR, $result->getSeverity());
 		$this->assertStringContainsString('PDFtk not found', $result->getDescription());
 	}
 
@@ -133,7 +133,7 @@ class PDFtkSetupCheckTest extends TestCase {
 		$result = $check->run();
 
 		$this->assertInstanceOf(SetupResult::class, $result);
-		$this->assertEquals(SetupResult::ERROR, $result->getSeverity());
+		$this->assertSame(SetupResult::ERROR, $result->getSeverity());
 		$this->assertStringContainsString('Binary integrity signature data not found', $result->getDescription());
 	}
 
@@ -156,7 +156,7 @@ class PDFtkSetupCheckTest extends TestCase {
 		$result = $check->run();
 
 		$this->assertInstanceOf(SetupResult::class, $result);
-		$this->assertEquals(SetupResult::ERROR, $result->getSeverity());
+		$this->assertSame(SetupResult::ERROR, $result->getSeverity());
 		$this->assertStringContainsString('PDFtk binary not found', $result->getDescription());
 	}
 
@@ -180,7 +180,7 @@ class PDFtkSetupCheckTest extends TestCase {
 		$result = $check->run();
 
 		$this->assertInstanceOf(SetupResult::class, $result);
-		$this->assertEquals(SetupResult::ERROR, $result->getSeverity());
+		$this->assertSame(SetupResult::ERROR, $result->getSeverity());
 		$this->assertStringContainsString('Necessary Java to run PDFtk', $result->getDescription());
 	}
 
@@ -206,7 +206,7 @@ class PDFtkSetupCheckTest extends TestCase {
 		$result = $check->run();
 
 		$this->assertInstanceOf(SetupResult::class, $result);
-		$this->assertEquals(SetupResult::ERROR, $result->getSeverity());
+		$this->assertSame(SetupResult::ERROR, $result->getSeverity());
 		$this->assertStringContainsString('Necessary Java to run PDFtk', $result->getDescription());
 	}
 
@@ -238,7 +238,7 @@ class PDFtkSetupCheckTest extends TestCase {
 		$result = $check->run();
 
 		$this->assertInstanceOf(SetupResult::class, $result);
-		$this->assertEquals(SetupResult::ERROR, $result->getSeverity());
+		$this->assertSame(SetupResult::ERROR, $result->getSeverity());
 		$this->assertStringContainsString('Failure to check PDFtk version', $result->getDescription());
 	}
 
@@ -270,7 +270,7 @@ class PDFtkSetupCheckTest extends TestCase {
 		$result = $check->run();
 
 		$this->assertInstanceOf(SetupResult::class, $result);
-		$this->assertEquals(SetupResult::ERROR, $result->getSeverity());
+		$this->assertSame(SetupResult::ERROR, $result->getSeverity());
 		$this->assertStringContainsString('PDFtk binary is invalid', $result->getDescription());
 	}
 
@@ -303,7 +303,7 @@ class PDFtkSetupCheckTest extends TestCase {
 		$result = $check->run();
 
 		$this->assertInstanceOf(SetupResult::class, $result);
-		$this->assertEquals(SetupResult::ERROR, $result->getSeverity());
+		$this->assertSame(SetupResult::ERROR, $result->getSeverity());
 		$this->assertStringContainsString('Necessary install the version', $result->getDescription());
 	}
 
@@ -337,7 +337,7 @@ class PDFtkSetupCheckTest extends TestCase {
 		$result = $check->run();
 
 		$this->assertInstanceOf(SetupResult::class, $result);
-		$this->assertEquals(SetupResult::SUCCESS, $result->getSeverity());
+		$this->assertSame(SetupResult::SUCCESS, $result->getSeverity());
 		$this->assertStringContainsString("PDFtk version: $expectedVersion", $result->getDescription());
 		$this->assertStringContainsString("PDFtk path: $pdftkPath", $result->getDescription());
 	}
@@ -374,7 +374,7 @@ class PDFtkSetupCheckTest extends TestCase {
 		$result = $check->run();
 
 		$this->assertInstanceOf(SetupResult::class, $result);
-		$this->assertEquals(SetupResult::SUCCESS, $result->getSeverity());
+		$this->assertSame(SetupResult::SUCCESS, $result->getSeverity());
 	}
 
 	public function testRunEmptyCommandOutput(): void {
@@ -405,7 +405,7 @@ class PDFtkSetupCheckTest extends TestCase {
 		$result = $check->run();
 
 		$this->assertInstanceOf(SetupResult::class, $result);
-		$this->assertEquals(SetupResult::ERROR, $result->getSeverity());
+		$this->assertSame(SetupResult::ERROR, $result->getSeverity());
 		$this->assertStringContainsString('Failure to check PDFtk version', $result->getDescription());
 	}
 }

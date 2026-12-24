@@ -63,7 +63,7 @@ final class CapabilitiesTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	#[DataProvider('providerSignElementsIsAvailable')]
-	public function testSignElementsIsAvailable($isEnabled, $expected): void {
+	public function testSignElementsIsAvailable(bool $isEnabled, bool $expected): void {
 		$this->mockResolvedPolicies();
 		$this->signerElementsService->method('isSignElementsAvailable')->willReturn($isEnabled);
 		$capabilities = $this->getClass()->getCapabilities();

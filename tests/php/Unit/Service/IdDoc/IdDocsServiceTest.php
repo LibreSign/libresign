@@ -315,13 +315,12 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$savedFile->setId(77);
 		$this->requestSignatureService->expects($this->once())
 			->method('saveFile')
-			->with($this->callback(function (array $data) use ($owner, $signRequest): bool {
+			->willReturnCallback(function (array $data) use ($owner, $signRequest, $savedFile): \OCA\Libresign\Db\File {
 				$this->assertSame($owner, $data['userManager']);
 				$this->assertSame($signRequest, $data['signRequest']);
 				$this->assertSame('id-front.pdf', $data['name']);
-				return true;
-			}))
-			->willReturn($savedFile);
+				return $savedFile;
+			});
 
 		$this->idDocsMapper->expects($this->once())
 			->method('save')
@@ -355,11 +354,10 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$savedFile->setId(77);
 		$this->requestSignatureService->expects($this->once())
 			->method('saveFile')
-			->with($this->callback(function (array $data): bool {
+			->willReturnCallback(function (array $data) use ($savedFile): \OCA\Libresign\Db\File {
 				$this->assertSame(9007199254740993, $data['file']['nodeId']);
-				return true;
-			}))
-			->willReturn($savedFile);
+				return $savedFile;
+			});
 
 		$service = $this->getIdDocsService();
 		$service->addFilesToDocumentFolder(
@@ -421,11 +419,10 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$savedFile->setId(77);
 		$this->requestSignatureService->expects($this->once())
 			->method('saveFile')
-			->with($this->callback(function (array $data): bool {
+			->willReturnCallback(function (array $data) use ($savedFile): \OCA\Libresign\Db\File {
 				$this->assertArrayNotHasKey('userManager', $data);
-				return true;
-			}))
-			->willReturn($savedFile);
+				return $savedFile;
+			});
 
 		$this->idDocsMapper->expects($this->once())
 			->method('save')
@@ -457,11 +454,10 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$savedFile->setId(77);
 		$this->requestSignatureService->expects($this->once())
 			->method('saveFile')
-			->with($this->callback(function (array $data): bool {
+			->willReturnCallback(function (array $data) use ($savedFile): \OCA\Libresign\Db\File {
 				$this->assertArrayNotHasKey('userManager', $data);
-				return true;
-			}))
-			->willReturn($savedFile);
+				return $savedFile;
+			});
 
 		$service = $this->getIdDocsService();
 		$service->addFilesToDocumentFolder(

@@ -39,8 +39,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 	private const int SCALE_FACTOR_MIN = 5;
 
 	private ?JSignPDF $jSignPdf = null;
-	/** @var JSignParam */
-	private $jSignParam;
+	private ?\OCA\Libresign\Vendor\Jeidison\JSignPDF\Sign\JSignParam $jSignParam = null;
 	private array $parsedSignatureText = [];
 
 	public function __construct(
@@ -247,7 +246,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 
 	private function signUsingVisibleElements(string $normalizedPdf, string $hashAlgorithm): string {
 		$visibleElements = $this->getVisibleElements();
-		if ($visibleElements) {
+		if ($visibleElements !== []) {
 			$signed = '';
 			$jSignPdf = $this->getJSignPdf();
 

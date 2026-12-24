@@ -572,7 +572,7 @@ class FileStatusServiceTest extends TestCase {
 		$this->service->propagateStatusToChildren($envelopeId, FileStatus::ABLE_TO_SIGN->value);
 
 		// Assert: Both children were updated
-		$this->assertEquals(2, $updateCount, 'Both children should have been updated');
+		$this->assertSame(2, $updateCount, 'Both children should have been updated');
 	}
 
 	public function testEnvelopeStatusTransitionFromDraftToAbleToSign(): void {

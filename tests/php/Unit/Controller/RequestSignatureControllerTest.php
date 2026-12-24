@@ -148,10 +148,11 @@ final class RequestSignatureControllerTest extends TestCase {
 				if (($payload['policyOverrides']['add_footer'] ?? null) !== ['enabled' => true]) {
 					return false;
 				}
-				return ($payload['policyActiveContext'] ?? null) === [
+				self::assertSame([
 					'type' => 'group',
 					'id' => 'group-a',
-				];
+				], $payload['policyActiveContext'] ?? null);
+				return true;
 			}));
 
 		$this->requestSignatureService

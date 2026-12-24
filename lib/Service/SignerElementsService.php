@@ -367,7 +367,8 @@ class SignerElementsService {
 			[
 				self::RENDER_MODE_DESCRIPTION_ONLY,
 				self::RENDER_MODE_SIGNAME_AND_DESCRIPTION,
-			]
+			],
+			true
 		);
 	}
 }

@@ -28,12 +28,12 @@ use OCP\IUserSession;
  */
 class TemplateLoader implements IEventListener {
 	public function __construct(
-		private IRequest $request,
+		IRequest $request,
 		private IUserSession $userSession,
 		private AccountService $accountService,
 		private IInitialState $initialState,
 		private SigningRequestValidator $signingRequestValidator,
-		private IdentifyMethodService $identifyMethodService,
+		IdentifyMethodService $identifyMethodService,
 		private CertificateEngineFactory $certificateEngineFactory,
 		private PolicyService $policyService,
 		private IAppManager $appManager,

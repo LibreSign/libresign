@@ -18,9 +18,9 @@ use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
  * choose another color in the pad, so only the system scope is supported.
  */
 final class DrawInkColorPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'draw_ink_color';
-	public const SYSTEM_APP_CONFIG_KEY = self::KEY;
-	public const DEFAULT_COLOR = '#000000';
+	public const string KEY = 'draw_ink_color';
+	public const string SYSTEM_APP_CONFIG_KEY = self::KEY;
+	public const string DEFAULT_COLOR = '#000000';
 	private const string COLOR_PATTERN = '/^#[0-9a-f]{6}$/';
 
 	public static function colorOrDefault(mixed $value): string {

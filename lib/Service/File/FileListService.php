@@ -318,7 +318,7 @@ class FileListService {
 		$file['signersCount'] = count($file['signers']);
 
 		if (count($file['signers']) > 0) {
-			usort($file['signers'], function (array $a, array $b) {
+			usort($file['signers'], function (array $a, array $b): int {
 				$orderA = $a['signingOrder'] ?? PHP_INT_MAX;
 				$orderB = $b['signingOrder'] ?? PHP_INT_MAX;
 				return $orderA <=> $orderB ?: (($a['signRequestId'] ?? 0) <=> ($b['signRequestId'] ?? 0));
@@ -362,7 +362,7 @@ class FileListService {
 		));
 		$mySigningParticipants = array_values(array_filter(
 			$mySigners,
-			fn (SignRequest $signer) => $signer->getParticipantRoleEnum()->canSign(),
+			fn (SignRequest $signer): bool => $signer->getParticipantRoleEnum()->canSign(),
 		));
 		$pendingSigners = array_values(array_filter(
 			$signers,
@@ -382,7 +382,6 @@ class FileListService {
 			&& !array_filter($mySigningParticipants, fn (SignRequest $signer): bool => $signer->getStatusEnum() === SignRequestStatus::REJECTED)
 			&& (!$isOrderedNumeric || array_filter($mySigningParticipants, fn (SignRequest $signer): bool => ($signer->getSigningOrder() ?: 1) === $minOrder));
 
-		/** @var LibresignFileSummary */
 		return [
 			'id' => $fileEntity->getId(),
 			'nodeId' => $fileEntity->getNodeId(),
@@ -1017,7 +1016,7 @@ class FileListService {
 				continue;
 			}
 			$elements = $visibleElementsByKey[$signerKey] ?? [];
-			if (empty($elements)) {
+			if ($elements === []) {
 				continue;
 			}
 			$existingElements = $signerData['visibleElements'] ?? [];

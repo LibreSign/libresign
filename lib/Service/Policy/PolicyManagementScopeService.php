@@ -103,7 +103,7 @@ final class PolicyManagementScopeService {
 		}
 
 		$managedGroupIds = array_values(array_map(
-			static fn ($group): string => $group->getGID(),
+			static fn (\OCP\IGroup $group): string => $group->getGID(),
 			$this->subAdmin->getSubAdminsGroups($user),
 		));
 		if ($managedGroupIds === []) {

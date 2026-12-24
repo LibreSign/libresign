@@ -98,7 +98,7 @@ final class IdDocsRecoveryServiceTest extends AppDataTestCase {
 		$service->setUserId($this->owner->getUID());
 		return array_values(array_filter(
 			$service->getFolder()->getDirectoryListing(),
-			static fn ($node): bool => str_contains($node->getName(), 'recovered-id-doc-'),
+			static fn (\OCP\Files\Node $node): bool => str_contains($node->getName(), 'recovered-id-doc-'),
 		));
 	}
 

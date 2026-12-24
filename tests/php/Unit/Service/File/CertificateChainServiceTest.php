@@ -57,7 +57,7 @@ final class CertificateChainServiceTest extends TestCase {
 
 	public function testGetCertificateChainHandlesInvalidResourceGracefully(): void {
 		$fileNode = new class() {
-			public function fopen($mode) {
+			public function fopen($mode): bool {
 				return false;
 			}
 		};

@@ -24,7 +24,7 @@ use OCP\IDBConnection;
  */
 final class PruneNotificationHistory extends TimedJob {
 	use TTransactional;
-	private const BATCH_SIZE = 500;
+	private const int BATCH_SIZE = 500;
 
 	public function __construct(
 		ITimeFactory $time,
