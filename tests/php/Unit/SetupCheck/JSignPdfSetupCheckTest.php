@@ -197,7 +197,7 @@ class JSignPdfSetupCheckTest extends TestCase {
 		$this->assertStringContainsString('Necessary Java to run JSignPdf', $result->getDescription());
 	}
 
-	private function createJSignParamMock() {
+	private function createJSignParamMock(): \OCA\Libresign\Vendor\Jeidison\JSignPDF\Sign\JSignParam&MockObject {
 		return $this->createMock(\OCA\Libresign\Vendor\Jeidison\JSignPDF\Sign\JSignParam::class);
 	}
 
