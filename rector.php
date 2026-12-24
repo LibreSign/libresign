@@ -31,6 +31,9 @@ return RectorConfig::configure()
 		\Rector\PHPUnit\PHPUnit120\Rector\ClassMethod\ExpressionCreateMockToCreateStubRector::class,
 	])
 	->withRules([
+		\Rector\PHPUnit\CodeQuality\Rector\Class_\TypeWillReturnCallableArrowFunctionRector::class,
+	])
+	->withRules([
 		\Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPromotedPropertyRector::class,
 		\Rector\DeadCode\Rector\ClassMethod\RemoveUselessAssignFromPropertyPromotionRector::class,
 		\Rector\DeadCode\Rector\Node\RemoveNonExistingVarAnnotationRector::class,
