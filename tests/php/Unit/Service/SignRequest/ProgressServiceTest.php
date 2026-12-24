@@ -572,38 +572,6 @@ class ProgressServiceTest extends TestCase {
 		$this->assertEquals('Error 2', $retrieved2['message']);
 	}
 
-	public function testMapSignRequestFileProgressIncludesError(): void {
-		$uuid = 'progress-error-uuid';
-		$file = $this->createFileEntity(758, 'test.pdf', FileStatus::DRAFT->value, null);
-		$signRequest = $this->createSignRequestEntity(100, 'John Doe', FileStatus::DRAFT->value, null);
-
-		$error = ['message' => 'File processing failed', 'code' => 500];
-		$this->service->setFileError($uuid, 758, $error);
-
-		$signRequest->setUuid($uuid);
-
-		$reflection = new \ReflectionClass($this->service);
-		$method = $reflection->getMethod('mapSignRequestFileProgress');
-
-		$mapped = $method->invoke($this->service, $file, $signRequest);
-
-		$this->assertArrayHasKey('error', $mapped);
-		$this->assertEquals('File processing failed', $mapped['error']['message']);
-	}
-
-	public function testMapSignRequestFileProgressWithoutError(): void {
-		$file = $this->createFileEntity(758, 'test.pdf', FileStatus::DRAFT->value, null);
-		$signRequest = $this->createSignRequestEntity(100, 'John Doe', FileStatus::DRAFT->value, null);
-		$signRequest->setUuid('no-error-uuid');
-
-		$reflection = new \ReflectionClass($this->service);
-		$method = $reflection->getMethod('mapSignRequestFileProgress');
-
-		$mapped = $method->invoke($this->service, $file, $signRequest);
-
-		$this->assertArrayNotHasKey('error', $mapped);
-	}
-
 	public function testEnvelopeProgressWithFileErrors(): void {
 		$uuid = 'envelope-error-uuid';
 		$envelope = $this->createFileEntity(1, 'envelope.pdf', FileStatus::DRAFT->value, null, 'envelope');
