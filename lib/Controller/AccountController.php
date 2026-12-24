@@ -405,6 +405,10 @@ class AccountController extends AEnvironmentAwareOCSController implements ISigna
 				Http::STATUS_BAD_REQUEST
 			);
 		}
+		if (isset($data['extensions']) && $data['extensions'] === []) {
+			// The contract declares an object, and an empty PHP array would be sent as a JSON list.
+			$data['extensions'] = new \stdClass();
+		}
 		return new DataResponse(
 			$data,
 			Http::STATUS_ACCEPTED

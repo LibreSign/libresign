@@ -72,6 +72,11 @@ final class OpenApiRequiredResponsePropertiesTest extends TestCase {
 		if ($data === null && ($schema['nullable'] ?? false)) {
 			return [];
 		}
+		// json_encode() writes a stdClass as {}, whereas an empty PHP array becomes [].
+		$isJsonObject = $data instanceof \stdClass;
+		if ($isJsonObject) {
+			$data = (array)$data;
+		}
 		$errors = [];
 		foreach ($schema['allOf'] ?? [] as $branch) {
 			$errors = array_merge($errors, self::errors($branch, $data, $path));
@@ -96,7 +101,7 @@ final class OpenApiRequiredResponsePropertiesTest extends TestCase {
 			}
 		}
 		$type = $schema['type'] ?? null;
-		if ($type !== null && !self::matchesType($type, $data)) {
+		if ($type !== null && !($isJsonObject && $type === 'object') && !self::matchesType($type, $data)) {
 			return array_merge($errors, [$path . ' must be ' . $type]);
 		}
 		if (isset($schema['enum']) && !in_array($data, $schema['enum'], true)) {
@@ -318,6 +323,23 @@ final class OpenApiRequiredResponsePropertiesTest extends TestCase {
 		$missing = $parsed;
 		unset($missing['valid_to']);
 		self::assertNotSame([], self::errors(self::responseData('account-read-pfx-data', 202), $missing));
+	}
+
+	public function testPfxDataWithoutExtensionsSerializesAsAnObject(): void {
+		// openssl_x509_parse() returns [] for a certificate without extensions, which JSON writes as [].
+		$key = openssl_pkey_new();
+		$csr = openssl_csr_new(['commonName' => 'Signer'], $key);
+		$certificate = openssl_csr_sign($csr, null, $key, 1);
+		$parsed = openssl_x509_parse(openssl_x509_read($certificate));
+		$parsed['extensions'] = [];
+		$parsed['valid_from'] = date(DATE_ATOM, $parsed['validFrom_time_t']);
+		$parsed['valid_to'] = date(DATE_ATOM, $parsed['validTo_time_t']);
+		$schema = self::responseData('account-read-pfx-data', 202);
+
+		self::assertNotSame([], self::errors($schema, $parsed));
+		// AccountController::readPfxData() sends an empty object instead.
+		$parsed['extensions'] = new \stdClass();
+		self::assertConforms($schema, $parsed);
 	}
 
 	public function testValidatedFileDoesNotRequireDocMdpLevel(): void {
