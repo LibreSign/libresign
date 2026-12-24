@@ -45,7 +45,7 @@ final class OrderCertificatesTraitTest extends \OCA\Libresign\Tests\Unit\TestCas
 	}
 
 	#[DataProvider('dataIncompleteCertificateChain')]
-	public function testIncompleteCertificateChain($certList, $expectedOrder): void {
+	public function testIncompleteCertificateChain(array $certList, array $expectedOrder): void {
 		$result = $this->orderCertificates->orderCertificates($certList);
 		$this->assertEquals($expectedOrder, $result);
 	}

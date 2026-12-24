@@ -158,7 +158,6 @@ final class VisibleElementAuthorizationApiTest extends ApiTestCase {
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState(false)]
 	#[DataProvider('envelopeFieldDeletionCases')]
-	#[RunInSeparateProcess]
 	public function testDeleteFieldViaEnvelopeUuidChecksDirectChild(bool $sameEnvelope): void {
 		$owner = $this->createAccount('envelope-element-owner', 'password');
 		$owner->setEMailAddress('owner@example.invalid');
