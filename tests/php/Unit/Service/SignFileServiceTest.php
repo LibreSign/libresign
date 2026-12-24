@@ -388,7 +388,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				'',
 				$this->stringContains('libresign_sign_'),
 				$this->callback(function (array $payload): bool {
-					$this->assertSame(true, $payload['signWithoutPassword']);
+					$this->assertTrue($payload['signWithoutPassword']);
 					$this->assertArrayHasKey('expires', $payload);
 					$this->assertNotNull($payload['expires']);
 					return true;
