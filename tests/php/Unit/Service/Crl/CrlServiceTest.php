@@ -255,7 +255,13 @@ class CrlServiceTest extends TestCase {
 				->method('warning')
 				->with(
 					'Failed to revoke certificate {serial}',
-					$this->callback(fn ($context): bool => isset($context['serial']) && isset($context['error']))
+					$this->callback(function ($context): bool {
+						$this->assertArrayHasKey('serial', $context);
+						$this->assertNotNull($context['serial']);
+						$this->assertArrayHasKey('error', $context);
+						$this->assertNotNull($context['error']);
+						return true;
+					})
 				);
 		} else {
 			$this->logger->expects($this->never())
@@ -397,7 +403,13 @@ class CrlServiceTest extends TestCase {
 			->method('debug')
 			->with(
 				'Failed to invalidate CRL cache after revocation (non-critical)',
-				$this->callback(fn (array $context): bool => isset($context['serial']) && isset($context['error']))
+				$this->callback(function (array $context): bool {
+					$this->assertArrayHasKey('serial', $context);
+					$this->assertNotNull($context['serial']);
+					$this->assertArrayHasKey('error', $context);
+					$this->assertNotNull($context['error']);
+					return true;
+				})
 			);
 
 		$result = $this->service->revokeCertificate($serialNumber);

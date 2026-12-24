@@ -86,7 +86,7 @@ class SignFileService {
 	private string $password = '';
 	private ?FileEntity $libreSignFile = null;
 	/** @var array<int, VisibleElementAssoc> indexed by fileElementId */
-	private $elements = [];
+	private array $elements = [];
 	private array $elementsInput = [];
 	private bool $signWithoutPassword = false;
 	private ?string $signatureMethodName = null;
@@ -166,7 +166,7 @@ class SignFileService {
 			// TRANSLATORS Error shown when trying to sign a document that is already fully signed.
 			throw new \Exception($this->l10n->t('Document already signed'));
 		}
-		array_walk($data['signers'], function ($signer) use ($signatures): void {
+		array_walk($data['signers'], function (array $signer) use ($signatures): void {
 			$exists = array_filter($signatures, function (SignRequestEntity $signRequest) use ($signer): bool {
 				$identifyMethod = $this->identifyMethodService->getIdentifiedMethod($signRequest->getId());
 				if ($identifyMethod->getName() === 'email') {
@@ -429,7 +429,7 @@ class SignFileService {
 			$args['friendlyName'] = $this->friendlyName;
 		}
 
-		if (!empty($this->elements)) {
+		if ($this->elements !== []) {
 			$args['visibleElements'] = $this->elements;
 		}
 
@@ -1631,7 +1631,7 @@ class SignFileService {
 			basename($originalFile->getPath())
 		);
 		$owner = $originalFile->getOwner();
-		$ownerUid = $owner->getUID();
+		$owner->getUID();
 
 		$fileId = $this->libreSignFile->getId();
 		$extension = $originalFile->getExtension();

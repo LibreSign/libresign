@@ -35,8 +35,8 @@ class PdfSignatureDetectionServiceTest extends TestCase {
 		$unsignedPdf = $unsignedFixture instanceof PdfFixture ? file_get_contents($unsignedFixture->getFilePath()) : '';
 
 		return [
-			'signed PDF from catalog' => [fn () => $signedPdf, true],
-			'unsigned PDF from catalog' => [fn () => $unsignedPdf, false],
+			'signed PDF from catalog' => [fn (): string|false => $signedPdf, true],
+			'unsigned PDF from catalog' => [fn (): string|false => $unsignedPdf, false],
 			'synthetic PDF with DocMDP level 1' => [fn (): string => PdfGenerator::createPdfWithDocMdp(1), false],
 			'synthetic PDF with DocMDP level 2' => [fn (): string => PdfGenerator::createPdfWithDocMdp(2), false],
 			'synthetic PDF with DocMDP level 3' => [fn (): string => PdfGenerator::createPdfWithDocMdp(3), false],

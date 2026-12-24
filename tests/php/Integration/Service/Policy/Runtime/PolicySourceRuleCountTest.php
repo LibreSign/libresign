@@ -29,7 +29,7 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 final class PolicySourceRuleCountTest extends \Test\TestCase {
 	private const string LEGAL_INFORMATION = LegalInformationPolicy::SYSTEM_APP_CONFIG_KEY;
 	private const string LEGAL_INFORMATION_OVERRIDE = LegalInformationPolicy::SYSTEM_APP_CONFIG_KEY . '.allow_child_override';
-	private const SIGNING_MODE = SigningModePolicy::SYSTEM_APP_CONFIG_KEY_SIGNING_MODE;
+	private const string SIGNING_MODE = SigningModePolicy::SYSTEM_APP_CONFIG_KEY_SIGNING_MODE;
 	private const string SIGNING_MODE_OVERRIDE = SigningModePolicy::SYSTEM_APP_CONFIG_KEY_SIGNING_MODE . '.allow_child_override';
 
 	private const array TOUCHED_KEYS = [

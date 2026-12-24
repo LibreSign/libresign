@@ -146,16 +146,12 @@ class SignersLoader {
 						case 'email':
 							$fileData->signers[$index]->email = $entity->getIdentifierValue();
 							$fileData->signers[$index]->uid = $entity->getUniqueIdentifier();
-							if (!isset($fileData->signers[$index]->displayName)) {
-								$fileData->signers[$index]->displayName = $entity->getIdentifierValue();
-							}
+							$fileData->signers[$index]->displayName ??= $entity->getIdentifierValue();
 							break;
 						case 'signatureinit':
 						case 'password':
 							$fileData->signers[$index]->signatureMethod = 'password';
-							if (!isset($fileData->signers[$index]->email)) {
-								$fileData->signers[$index]->email = '';
-							}
+							$fileData->signers[$index]->email ??= '';
 							break;
 					}
 				}

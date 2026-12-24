@@ -14,13 +14,13 @@ use function in_array;
 use function sprintf;
 
 final class PolicySpec implements IPolicyDefinition {
-	public const RESOLUTION_MODE_RESOLVED = 'resolved';
-	public const RESOLUTION_MODE_VALUE_CHOICE = 'value_choice';
-	public const SCOPE_SYSTEM = 'system';
-	public const SCOPE_GROUP = 'group';
-	public const SCOPE_USER = 'user';
-	public const LIFECYCLE_RUNTIME = 'runtime';
-	public const LIFECYCLE_REQUEST_SNAPSHOT = 'request_snapshot';
+	public const string RESOLUTION_MODE_RESOLVED = 'resolved';
+	public const string RESOLUTION_MODE_VALUE_CHOICE = 'value_choice';
+	public const string SCOPE_SYSTEM = 'system';
+	public const string SCOPE_GROUP = 'group';
+	public const string SCOPE_USER = 'user';
+	public const string LIFECYCLE_RUNTIME = 'runtime';
+	public const string LIFECYCLE_REQUEST_SNAPSHOT = 'request_snapshot';
 
 	/** @var list<mixed>|Closure(PolicyContext): list<mixed> */
 	private array|Closure $allowedValuesResolver;

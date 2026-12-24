@@ -82,7 +82,7 @@ class Revoke extends Command {
 		}
 
 		if (!CRLReason::isValid($reasonCode)) {
-			$validCodes = array_map(fn ($case) => $case->value, CRLReason::cases());
+			$validCodes = array_map(fn (\OCA\Libresign\Enum\CRLReason $case) => $case->value, CRLReason::cases());
 			$io->error("Invalid reason code: {$reasonCode}. Valid codes are: " . implode(', ', $validCodes));
 			return Command::FAILURE;
 		}

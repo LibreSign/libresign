@@ -349,7 +349,7 @@ abstract class AEngineHandler implements IEngineHandler {
 		if ($rootCert === []) {
 			$rootCert = $this->appConfig->getValueArray(Application::APP_ID, 'rootCert');
 		}
-		if (!$rootCert) {
+		if ($rootCert === []) {
 			return $this;
 		}
 		if (!empty($rootCert['names'])) {
@@ -489,7 +489,7 @@ abstract class AEngineHandler implements IEngineHandler {
 		if ($uid = $this->getUID()) {
 			$names['UID'] = $uid;
 		}
-		return array_filter($names, fn ($v): bool => !empty($v));
+		return array_filter($names, fn (string|array $v): bool => !empty($v));
 	}
 
 	public function getUID(): string {

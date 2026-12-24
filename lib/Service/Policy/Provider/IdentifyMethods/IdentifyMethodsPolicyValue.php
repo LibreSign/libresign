@@ -476,7 +476,7 @@ final class IdentifyMethodsPolicyValue {
 	 */
 	public static function extractFactors(array $normalizedPayload): array {
 		if (isset($normalizedPayload['factors']) && is_array($normalizedPayload['factors'])) {
-			return array_values(array_filter($normalizedPayload['factors'], static fn (mixed $entry): bool => is_array($entry)));
+			return array_values(array_filter($normalizedPayload['factors'], is_array(...)));
 		}
 
 		return [];

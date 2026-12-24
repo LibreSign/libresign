@@ -13,8 +13,8 @@ use OCA\Libresign\Service\Policy\Contract\IPolicyDefinitionProvider;
 use OCA\Libresign\Service\Policy\Model\PolicySpec;
 
 final class WorkerConfigPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'worker_config';
-	public const SYSTEM_APP_CONFIG_KEY = 'worker_config';
+	public const string KEY = 'worker_config';
+	public const string SYSTEM_APP_CONFIG_KEY = 'worker_config';
 
 	private const string DEFAULT_WORKER_TYPE = 'local';
 	private const int DEFAULT_PARALLEL_WORKERS = 4;

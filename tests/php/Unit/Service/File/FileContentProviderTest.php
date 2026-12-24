@@ -36,7 +36,7 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->folderService = $this->createMock(FolderService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnCallback(fn ($text) => $text);
+		$this->l10n->method('t')->willReturnCallback(fn (string $text): string => $text);
 	}
 
 	private function getService(): FileContentProvider {
@@ -67,7 +67,7 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getService();
 		$result = $service->getContentFromUrl($url);
 
-		$this->assertEquals($content, $result);
+		$this->assertSame($content, $result);
 	}
 
 	public function testGetContentFromUrlInvalidUrl(): void {
@@ -117,7 +117,7 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getService();
 		$result = $service->getContentFromUrl($url);
 
-		$this->assertEquals($content, $result);
+		$this->assertSame($content, $result);
 	}
 
 	public function testGetContentFromUrlMimeTypeWithParameters(): void {
@@ -138,7 +138,7 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getService();
 		$result = $service->getContentFromUrl($url);
 
-		$this->assertEquals($content, $result);
+		$this->assertSame($content, $result);
 	}
 
 	public function testGetContentFromUrlEmptyContent(): void {
@@ -242,7 +242,7 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getService();
 		$result = $service->getContentFromData($data);
 
-		$this->assertEquals($content, $result);
+		$this->assertSame($content, $result);
 	}
 
 	public function testGetContentFromDataWithBase64(): void {

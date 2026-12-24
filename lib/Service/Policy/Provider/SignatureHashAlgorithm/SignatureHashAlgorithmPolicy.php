@@ -17,8 +17,8 @@ use OCA\Libresign\Service\Policy\Provider\Helper\DelegationLayerHelper;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class SignatureHashAlgorithmPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'signature_hash_algorithm';
-	public const SYSTEM_APP_CONFIG_KEY = 'signature_hash_algorithm';
+	public const string KEY = 'signature_hash_algorithm';
+	public const string SYSTEM_APP_CONFIG_KEY = 'signature_hash_algorithm';
 
 	/** @var string[] */
 	private const array ALGORITHMS = [

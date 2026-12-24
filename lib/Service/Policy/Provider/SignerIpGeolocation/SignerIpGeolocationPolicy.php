@@ -18,8 +18,8 @@ use OCA\Libresign\Service\Policy\Provider\Helper\DelegationLayerHelper;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class SignerIpGeolocationPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'signer_ip_geolocation';
-	public const SYSTEM_APP_CONFIG_KEY = 'signer_ip_geolocation';
+	public const string KEY = 'signer_ip_geolocation';
+	public const string SYSTEM_APP_CONFIG_KEY = 'signer_ip_geolocation';
 
 	#[\Override]
 	public function keys(): array {
