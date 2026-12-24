@@ -2456,11 +2456,32 @@ export type components = {
         };
         /** @enum {string} */
         SignatureRejectionVisibility: "requester" | "participants" | "public";
+        SignerAuthenticationRequiredResponse: {
+            /** Format: int64 */
+            action: number;
+            /** @enum {string} */
+            page_state: "authentication_required";
+            page_state_data: {
+                title: string;
+                description: string;
+                noteType: string;
+                icon: string;
+            };
+            errors: components["schemas"]["ErrorItem"][];
+        };
         SignerCertificateInfo: {
             serialNumber?: string;
             serialNumberHex?: string;
             hash?: string;
             subject?: components["schemas"]["DynamicMetadataValue"];
+        };
+        SignerCreateAccountResponse: {
+            /** Format: int64 */
+            action: number;
+            settings: {
+                accountHash: string;
+            };
+            message: string;
         };
         SignerDetail: components["schemas"]["SignerSummary"] & {
             description: string | null;
@@ -7586,7 +7607,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description The saved elements cannot be used or the signer must renew the link, log in or create an account first */
+            /** @description The saved elements cannot be used or the signer must renew the link, log in, switch accounts or create an account first */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7595,7 +7616,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"] | components["schemas"]["ActionMessageResponse"] | components["schemas"]["SignerRenewPromptResponse"] | components["schemas"]["SignerLoginRequiredResponse"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"] | components["schemas"]["SignerCreateAccountResponse"] | components["schemas"]["SignerAuthenticationRequiredResponse"] | components["schemas"]["SignerRenewPromptResponse"] | components["schemas"]["SignerLoginRequiredResponse"];
                         };
                     };
                 };
