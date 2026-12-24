@@ -17,7 +17,7 @@ class WorkerJobCounterTest extends TestCase {
 	public function testDoesNotReadQueueWithoutVacancies(): void {
 		$db = $this->createMock(IDBConnection::class);
 		$db->expects($this->never())->method('getQueryBuilder');
-		$counter = new WorkerJobCounter($db, $this->createMock(WorkerConfiguration::class));
+		$counter = new WorkerJobCounter($db, $this->createStub(WorkerConfiguration::class));
 		$this->assertSame(0, $counter->countEligibleJobs(0));
 		$this->assertSame(0, $counter->countEligibleJobs(-1));
 	}
@@ -26,6 +26,6 @@ class WorkerJobCounterTest extends TestCase {
 		$db = $this->createMock(IDBConnection::class);
 		$db->method('getQueryBuilder')->willThrowException(new \RuntimeException('Database unavailable'));
 		$this->expectException(\RuntimeException::class);
-		(new WorkerJobCounter($db, $this->createMock(WorkerConfiguration::class)))->countEligibleJobs(2);
+		(new WorkerJobCounter($db, $this->createStub(WorkerConfiguration::class)))->countEligibleJobs(2);
 	}
 }

@@ -341,7 +341,7 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 			\OCP\Server::get(SignRequestMapper::class),
 			\OCP\Server::get(ILockingProvider::class),
 			\OCP\Server::get(IJobList::class),
-			$this->createMock(SignRequestErrorReporter::class),
+			$this->createStub(SignRequestErrorReporter::class),
 			$this->logger,
 		);
 	}

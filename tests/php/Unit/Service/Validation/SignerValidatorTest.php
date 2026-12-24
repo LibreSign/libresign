@@ -70,7 +70,7 @@ final class SignerValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->identifyMethodService,
 			$this->sequentialSigningService,
 			$this->docMdpValidator,
-			$this->createMock(RuntimeRequirementValidator::class),
+			$this->createStub(RuntimeRequirementValidator::class),
 			$this->observerProfilePolicyService,
 		);
 	}
@@ -548,7 +548,7 @@ final class SignerValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->identifyMethodService,
 			$this->sequentialSigningService,
 			$this->docMdpValidator,
-			$this->createMock(RuntimeRequirementValidator::class),
+			$this->createStub(RuntimeRequirementValidator::class),
 			$this->observerProfilePolicyService,
 		);
 	}

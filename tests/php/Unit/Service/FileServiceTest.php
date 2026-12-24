@@ -109,7 +109,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->settingsLoader,
 			$this->messagesLoader,
 			$this->fileStatusService,
-			$this->createMock(\OCP\IDBConnection::class),
+			$this->createStub(\OCP\IDBConnection::class),
 		);
 	}
 

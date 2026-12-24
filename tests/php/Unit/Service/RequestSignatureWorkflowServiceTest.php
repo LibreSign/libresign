@@ -56,10 +56,10 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 			$this->fileMapper,
 			new FileInputValidator(
 				$l10n,
-				$this->createMock(SignRequestMapper::class),
+				$this->createStub(SignRequestMapper::class),
 				$this->fileMapper,
-				$this->createMock(IMimeTypeDetector::class),
-				$this->createMock(FolderService::class),
+				$this->createStub(IMimeTypeDetector::class),
+				$this->createStub(FolderService::class),
 			),
 		);
 	}
