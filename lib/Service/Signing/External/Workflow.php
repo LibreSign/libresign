@@ -10,11 +10,14 @@ namespace OCA\Libresign\Service\Signing\External;
 
 use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
 use OCA\Libresign\Exception\ExternalSigningOutcomeUncertainException;
+use OCA\Libresign\Exception\ExternalSigningProviderUnavailableException;
 use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
+use OCA\Libresign\Exception\ExternalSigningRequestNotSentException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\Provider\RemoteSigningProvider;
 use OCA\Libresign\Service\Signing\Provider\RemoteSigningProviders;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\SignerException;
 
 final class Workflow {
 	private const SESSION_LIFETIME = '+15 minutes';
@@ -135,13 +138,17 @@ final class Workflow {
 			if ($integration->revision !== (int)$session['integrationRevision']) {
 				throw new \DomainException('External signing integration changed during signing');
 			}
-			$certificate = $this->selection->requireCredentialForSigning($signRequestUuid, $signatureMethod, $identifyValue,
-				$signingToken, $integration->id, $this->providerForIntegration(), (string)$session['credentialId'],
-				(string)$session['certificateSha256']);
 			try {
+				try {
+					$certificate = $this->selection->requireCredentialForSigning($signRequestUuid, $signatureMethod, $identifyValue,
+						$signingToken, $integration->id, $this->providerForIntegration(), (string)$session['credentialId'],
+						(string)$session['certificateSha256']);
+				} catch (SignerException|ExternalSigningRequestNotSentException $failure) {
+					throw new ExternalSigningProviderUnavailableException('The signing service did not provide the credential', 0, $failure);
+				}
 				$this->operation->sign($this->providers->forIntegration($integration), $certificate, $integration, $sessionId,
 					$signRequestId, $actor->actorId, $source->revision, $source->pdf);
-			} catch (ExternalSigningRevisionConflictException|ExternalSigningOutcomeUncertainException|ExternalSigningNotSubmittedException $exception) {
+			} catch (ExternalSigningRevisionConflictException|ExternalSigningOutcomeUncertainException|ExternalSigningNotSubmittedException|ExternalSigningProviderUnavailableException $exception) {
 				$current = $this->sessions->getForSignRequest($sessionId, $signRequestId, $actor->actorId);
 				if ($this->hasNothingToContinue($current)) {
 					return ['session' => $current, 'publication' => null];

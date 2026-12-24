@@ -15,6 +15,8 @@ use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
 use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
+use OCA\Libresign\Exception\ExternalSigningProviderUnavailableException;
+use OCA\Libresign\Exception\ExternalSigningRequestNotSentException;
 use OCA\Libresign\Exception\ExternalSigningTimestampUnavailableException;
 use OCA\Libresign\Exception\ExternalSigningVisibleSignatureMissingException;
 use OCA\Libresign\Service\Policy\Provider\CollectMetadata\CollectMetadataPolicy;
@@ -31,6 +33,7 @@ use OCA\Libresign\Tests\Integration\AppDataTestCase;
 use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureInventoryReader;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\RemoteSigningOutcomeUnknownException;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\SignerException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\File;
@@ -38,6 +41,7 @@ use OCP\Files\IRootFolder;
 use OCP\IDBConnection;
 use OCP\IUserSession;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * @group DB
@@ -285,6 +289,51 @@ final class WorkflowTest extends AppDataTestCase {
 			$this->integration->id, 'signing-credential', 'concurrent-continuation');
 		$this->providers->discovery->beforeListing = function () use ($session): void {
 			$this->receiveSignatureFor($session);
+		};
+
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::COMPLETED->value, $result['session']['status']);
+		self::assertIsArray($result['publication']);
+	}
+
+	/** @return array<string, array{\Throwable}> */
+	public static function providerFailuresBeforeSubmission(): array {
+		return [
+			'request not sent' => [new ExternalSigningRequestNotSentException('connection refused')],
+			'unusable answer' => [new SignerException('CSC transport failed.')],
+		];
+	}
+
+	#[DataProvider('providerFailuresBeforeSubmission')]
+	public function testAProviderThatIsDownBeforeSubmissionKeepsThePreparationForAnotherTry(\Throwable $failure): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'provider-down');
+		$this->providers->discovery->beforeListing = static fn () => throw $failure;
+
+		try {
+			$workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+			self::fail('The unavailable provider was not reported');
+		} catch (ExternalSigningProviderUnavailableException $unavailable) {
+			self::assertSame($failure, $unavailable->getPrevious());
+		}
+		self::assertSame(0, $this->providers->signer->calls);
+
+		$retried = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame($session['id'], $retried['session']['id']);
+		self::assertSame(SessionState::COMPLETED->value, $retried['session']['status']);
+		self::assertSame(1, $this->providers->signer->calls);
+	}
+
+	public function testAProviderThatGoesDownDuringAConcurrentContinuationIsNotReportedAsNothingSigned(): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'down-after-concurrent-signature');
+		$this->providers->discovery->beforeListing = function () use ($session): void {
+			$this->receiveSignatureFor($session);
+			throw new ExternalSigningRequestNotSentException('connection refused');
 		};
 
 		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);

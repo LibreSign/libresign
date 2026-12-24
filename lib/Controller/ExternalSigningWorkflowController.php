@@ -12,6 +12,7 @@ use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Exception\ExternalSigningInvalidCodeException;
 use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
+use OCA\Libresign\Exception\ExternalSigningProviderUnavailableException;
 use OCA\Libresign\Exception\ExternalSigningStampTextUnsupportedException;
 use OCA\Libresign\Exception\ExternalSigningStampUnusableException;
 use OCA\Libresign\Exception\ExternalSigningStorageLimitException;
@@ -151,7 +152,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	 * 404: External signing unavailable or session not found
 	 * 409: Session, integration or document conflict
 	 * 500: Server error
-	 * 503: The timestamp service is unavailable; a signature already received is kept for another attempt
+	 * 503: The timestamp service or the signing service is unavailable; a signature already received is kept, otherwise nothing was submitted
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
@@ -287,6 +288,10 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 			return new DataResponse(['error' => 'external_signing_timestamp_not_ready'], Http::STATUS_SERVICE_UNAVAILABLE);
 		} catch (ExternalSigningTimestampUnsupportedException) {
 			return new DataResponse(['error' => 'external_signing_timestamp_unsupported'], Http::STATUS_BAD_REQUEST);
+		} catch (ExternalSigningProviderUnavailableException $exception) {
+			$previous = $exception->getPrevious() ?? $exception;
+			$this->logger->warning('The signing service was unavailable before the signature was submitted', ['exceptionClass' => $previous::class]);
+			return new DataResponse(['error' => 'external_signing_provider_unavailable'], Http::STATUS_SERVICE_UNAVAILABLE);
 		} catch (\DomainException) {
 			return new DataResponse(['error' => 'External signing request unavailable or conflicted'], Http::STATUS_CONFLICT);
 		} catch (\Throwable $exception) {

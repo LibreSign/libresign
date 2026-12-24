@@ -442,6 +442,14 @@ function handleError(action: SigningAction, error: unknown) {
 		errorMessage.value = t('libresign', 'Your signature was received, but the date and time service is not responding. Try again in a few minutes. You do not need to sign again.')
 		return
 	}
+	if (action === 'sign' && response?.status === 503
+		&& response.data?.ocs?.data?.error === 'external_signing_provider_unavailable') {
+		mustCheckStatus.value = holdsRaised !== holdsRaisedBeforeAction
+		signingUnconfirmed.value = holdsRaised !== holdsRaisedBeforeAction
+		// TRANSLATORS The signing service did not answer before anything was sent to it, so the signer can safely try again.
+		errorMessage.value = t('libresign', 'The document was not signed because the signing service is not responding. Try again in a few minutes.')
+		return
+	}
 	switch (response?.status) {
 	case 403:
 		// TRANSLATORS The server no longer allows this signer to use a signing service for this document.
