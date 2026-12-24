@@ -15,7 +15,6 @@ use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\SignFileService;
 use OCA\Libresign\Tests\Integration\AppDataTestCase;
 use OCP\Files\IRootFolder;
-use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUserSession;
 use OCP\L10N\IFactory as IL10NFactory;

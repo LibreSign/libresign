@@ -18,7 +18,6 @@ use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Settings\Admin;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
-use OCP\IAppConfig;
 use OCP\IUser;
 use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
