@@ -54,14 +54,10 @@ final class PageControllerTest extends TestCase {
 	private AccountService&MockObject $accountService;
 	private CertificateEngineFactory&MockObject $certificateEngineFactory;
 	private IEngineHandler&MockObject $certificateEngine;
-	private FileService&MockObject $fileService;
 	private SignFileService&MockObject $signFileService;
 	private SignerElementsService&MockObject $signerElementsService;
 	private IInitialState&MockObject $initialState;
 	private ExperimentalFeaturesService&MockObject $experimentalFeatures;
-	private IGroupManager&MockObject $groupManager;
-	private ISubAdmin&MockObject $subAdmin;
-	private PolicyService&MockObject $policyService;
 	private PolicyAuthorizationService $policyAuthorizationService;
 	private IURLGenerator&MockObject $urlGenerator;
 	private PageController $controller;
@@ -95,19 +91,19 @@ final class PageControllerTest extends TestCase {
 		$this->certificateEngineFactory = $this->createMock(CertificateEngineFactory::class);
 		$this->certificateEngineFactory->method('getEngine')->willReturn($this->certificateEngine);
 
-		$this->fileService = $this->createMock(FileService::class);
-		$this->fileService->method('setFile')->willReturnSelf();
-		$this->fileService->method('setSignRequest')->willReturnSelf();
-		$this->fileService->method('setHost')->willReturnSelf();
-		$this->fileService->method('setMe')->willReturnSelf();
-		$this->fileService->method('setSignerIdentified')->willReturnSelf();
-		$this->fileService->method('setIdentifyMethodId')->willReturnSelf();
-		$this->fileService->method('showVisibleElements')->willReturnSelf();
-		$this->fileService->method('showSigners')->willReturnSelf();
-		$this->fileService->method('showSettings')->willReturnSelf();
-		$this->fileService->method('showMessages')->willReturnSelf();
-		$this->fileService->method('showValidateFile')->willReturnSelf();
-		$this->fileService->method('toArray')->willReturnCallback(fn (): array => [
+		$fileService = $this->createMock(FileService::class);
+		$fileService->method('setFile')->willReturnSelf();
+		$fileService->method('setSignRequest')->willReturnSelf();
+		$fileService->method('setHost')->willReturnSelf();
+		$fileService->method('setMe')->willReturnSelf();
+		$fileService->method('setSignerIdentified')->willReturnSelf();
+		$fileService->method('setIdentifyMethodId')->willReturnSelf();
+		$fileService->method('showVisibleElements')->willReturnSelf();
+		$fileService->method('showSigners')->willReturnSelf();
+		$fileService->method('showSettings')->willReturnSelf();
+		$fileService->method('showMessages')->willReturnSelf();
+		$fileService->method('showValidateFile')->willReturnSelf();
+		$fileService->method('toArray')->willReturnCallback(fn (): array => [
 			'id' => 5,
 			'nodeId' => 50,
 			'status' => 1,
@@ -126,16 +122,16 @@ final class PageControllerTest extends TestCase {
 
 		$this->initialState = $this->createMock(IInitialState::class);
 		$this->experimentalFeatures = $this->createMock(ExperimentalFeaturesService::class);
-		$this->groupManager = $this->createMock(IGroupManager::class);
-		$this->groupManager->method('isAdmin')->willReturn(false);
-		$this->subAdmin = $this->createMock(ISubAdmin::class);
-		$this->subAdmin->method('isSubAdmin')->willReturn(false);
-		$this->policyService = $this->createMock(PolicyService::class);
-		$this->policyService->method('resolveKnownPolicyStates')->willReturn([]);
+		$groupManager = $this->createMock(IGroupManager::class);
+		$groupManager->method('isAdmin')->willReturn(false);
+		$subAdmin = $this->createMock(ISubAdmin::class);
+		$subAdmin->method('isSubAdmin')->willReturn(false);
+		$policyService = $this->createMock(PolicyService::class);
+		$policyService->method('resolveKnownPolicyStates')->willReturn([]);
 		$this->policyAuthorizationService = new PolicyAuthorizationService(
-			$this->groupManager,
-			$this->subAdmin,
-			$this->policyService,
+			$groupManager,
+			$subAdmin,
+			$policyService,
 		);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->urlGenerator
@@ -156,8 +152,8 @@ final class PageControllerTest extends TestCase {
 			certificateEngineFactory: $this->certificateEngineFactory,
 			signFileService: $this->signFileService,
 			requestSignatureService: \OCP\Server::get(RequestSignatureService::class),
-			policyService: $this->policyService,
-			validationEffectivePolicyService: new ValidationEffectivePolicyService($this->policyService),
+			policyService: $policyService,
+			validationEffectivePolicyService: new ValidationEffectivePolicyService($policyService),
 			policyAuthorizationService: $this->policyAuthorizationService,
 			signerElementsService: $this->signerElementsService,
 			l10n: $this->createMock(IL10N::class),
@@ -165,7 +161,7 @@ final class PageControllerTest extends TestCase {
 				'getIdentifyMethodsSettings' => [],
 			]),
 			appConfig: \OCP\Server::get(IAppConfig::class),
-			fileService: $this->fileService,
+			fileService: $fileService,
 			fileListService: \OCP\Server::get(FileListService::class),
 			fileMapper: \OCP\Server::get(\OCA\Libresign\Db\FileMapper::class),
 			signRequestMapper: \OCP\Server::get(\OCA\Libresign\Db\SignRequestMapper::class),

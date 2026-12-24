@@ -37,7 +37,6 @@ class CrlServiceTest extends TestCase {
 	private FileService&MockObject $certificateFileService;
 	private GeneratedCrlStorageService&MockObject $generatedCrlStorage;
 	private IMemcache&MockObject $lockCache;
-	private ICacheFactory&MockObject $cacheFactory;
 
 	protected function setUp(): void {
 		$this->crlMapper = $this->createMock(CrlMapper::class);
@@ -49,8 +48,8 @@ class CrlServiceTest extends TestCase {
 		$this->generatedCrlStorage->method('getScopeKey')
 			->willReturnCallback(static fn (string $instanceId, int $generation, string $engineType): string => $instanceId . '/' . $generation . '/' . $engineType);
 		$this->lockCache = $this->createMock(IMemcache::class);
-		$this->cacheFactory = $this->createMock(ICacheFactory::class);
-		$this->cacheFactory->method('createLocking')->willReturn($this->lockCache);
+		$cacheFactory = $this->createMock(ICacheFactory::class);
+		$cacheFactory->method('createLocking')->willReturn($this->lockCache);
 
 		$this->service = new CrlService(
 			$this->crlMapper,
@@ -58,7 +57,7 @@ class CrlServiceTest extends TestCase {
 			$this->certificateEngineFactory,
 			$this->crlUrlParserService,
 			$this->certificateFileService,
-			$this->cacheFactory,
+			$cacheFactory,
 			$this->generatedCrlStorage,
 		);
 	}

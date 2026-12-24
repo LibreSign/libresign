@@ -43,7 +43,6 @@ class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private LoggerInterface&Stub $logger;
 	private SessionService&Stub $sessionService;
 	private MailService&Stub $mailService;
-	private IL10N $l10n;
 
 	#[\Override]
 	public function setUp(): void {
@@ -60,9 +59,9 @@ class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->sessionService = $this->createStub(SessionService::class);
 		$this->mailService = $this->createStub(MailService::class);
 
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
-		$this->identifyService->method('getL10n')->willReturn($this->l10n);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
+		$this->identifyService->method('getL10n')->willReturn($l10n);
 		$this->identifyService->method('getAppConfig')->willReturn($this->getMockAppConfig());
 	}
 

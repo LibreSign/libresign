@@ -27,7 +27,6 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 final class RequestSignatureWorkflowServiceTest extends TestCase {
-	private IL10N&MockObject $l10n;
 	private RequestSignatureService&MockObject $requestSignatureService;
 	private SigningRequestValidator&MockObject $signingRequestValidator;
 	private SignerValidator&MockObject $signerValidator;
@@ -39,24 +38,24 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 	protected function setUp(): void {
 		parent::setUp();
 
-		$this->l10n = $this->createMock(IL10N::class);
+		$l10n = $this->createMock(IL10N::class);
 		$this->requestSignatureService = $this->createMock(RequestSignatureService::class);
 		$this->signingRequestValidator = $this->createMock(SigningRequestValidator::class);
 		$this->signerValidator = $this->createMock(SignerValidator::class);
 		$this->visibleElementValidator = $this->createMock(VisibleElementValidator::class);
 		$this->fileMapper = $this->createMock(FileMapper::class);
 		$this->user = $this->createMock(IUser::class);
-		$this->l10n->method('t')->willReturnCallback(static fn (string $message): string => $message);
+		$l10n->method('t')->willReturnCallback(static fn (string $message): string => $message);
 
 		$this->service = new RequestSignatureWorkflowService(
-			$this->l10n,
+			$l10n,
 			$this->requestSignatureService,
 			$this->signingRequestValidator,
 			$this->signerValidator,
 			$this->visibleElementValidator,
 			$this->fileMapper,
 			new FileInputValidator(
-				$this->l10n,
+				$l10n,
 				$this->createMock(SignRequestMapper::class),
 				$this->fileMapper,
 				$this->createMock(IMimeTypeDetector::class),

@@ -21,15 +21,14 @@ use PHPUnit\Framework\TestCase;
 final class CaIdentifierServiceTest extends TestCase {
 	private CaIdentifierService $service;
 	private IAppConfig&MockObject $appConfig;
-	private ISecureRandom&MockObject $secureRandom;
 
 	protected function setUp(): void {
 		$this->appConfig = $this->createMock(IAppConfig::class);
-		$this->secureRandom = $this->createMock(ISecureRandom::class);
-		$this->secureRandom
+		$secureRandom = $this->createMock(ISecureRandom::class);
+		$secureRandom
 			->method('generate')
 			->willReturn('abc1234567');
-		$this->service = new CaIdentifierService($this->appConfig, $this->secureRandom);
+		$this->service = new CaIdentifierService($this->appConfig, $secureRandom);
 	}
 
 	public function testGenerateCaIdWithOpenSSL(): void {

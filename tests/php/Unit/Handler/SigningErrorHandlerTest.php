@@ -21,16 +21,15 @@ use Psr\Log\LoggerInterface;
 
 class SigningErrorHandlerTest extends TestCase {
 	private SigningErrorHandler $handler;
-	private IL10N&MockObject $l10n;
 	private IRequest&MockObject $request;
 	private LoggerInterface&MockObject $logger;
 
 	protected function setUp(): void {
-		$this->l10n = $this->createMock(IL10N::class);
+		$l10n = $this->createMock(IL10N::class);
 		$this->request = $this->createMock(IRequest::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 
-		$this->l10n->method('t')->willReturnCallback(function (string $text, array $parameters = []): string {
+		$l10n->method('t')->willReturnCallback(function (string $text, array $parameters = []): string {
 			if ($parameters === []) {
 				return $text;
 			}
@@ -39,7 +38,7 @@ class SigningErrorHandlerTest extends TestCase {
 		});
 
 		$this->handler = new SigningErrorHandler(
-			$this->l10n,
+			$l10n,
 			$this->request,
 			$this->logger
 		);

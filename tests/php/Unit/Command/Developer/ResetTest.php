@@ -17,32 +17,29 @@ use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
 final class ResetTest extends TestCase {
-	private IConfig&Stub $config;
 	private IAppConfig&MockObject $appConfig;
 	private IDBConnection&MockObject $db;
-	private LoggerInterface&Stub $logger;
 	private Reset $command;
 
 	public function setUp(): void {
 		parent::setUp();
 
-		$this->config = $this->createStub(IConfig::class);
+		$config = $this->createStub(IConfig::class);
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->db = $this->createMock(IDBConnection::class);
-		$this->logger = $this->createStub(LoggerInterface::class);
+		$logger = $this->createStub(LoggerInterface::class);
 
 		$this->command = new Reset(
-			$this->config,
+			$config,
 			$this->appConfig,
 			$this->db,
-			$this->logger,
+			$logger,
 		);
 	}
 

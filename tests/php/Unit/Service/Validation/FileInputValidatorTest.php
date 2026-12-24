@@ -22,7 +22,6 @@ use OCP\IUser;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class FileInputValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
-	private IL10N $l10n;
 	private SignRequestMapper $signRequestMapper;
 	private FileMapper $fileMapper;
 	private IMimeTypeDetector $mimeTypeDetector;
@@ -31,14 +30,14 @@ final class FileInputValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function setUp(): void {
 		parent::setUp();
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnArgument(0);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnArgument(0);
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
 		$this->fileMapper = $this->createMock(FileMapper::class);
 		$this->mimeTypeDetector = $this->createMock(IMimeTypeDetector::class);
 		$this->folderService = $this->createMock(FolderService::class);
 		$this->validator = new FileInputValidator(
-			$this->l10n,
+			$l10n,
 			$this->signRequestMapper,
 			$this->fileMapper,
 			$this->mimeTypeDetector,
