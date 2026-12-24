@@ -20,6 +20,7 @@ use OCA\Libresign\Service\Signing\External\Authorization;
 use OCA\Libresign\Service\Signing\External\CredentialEligibility;
 use OCA\Libresign\Service\Signing\External\CredentialSelection;
 use OCA\Libresign\Service\Signing\External\IntegrationAccess;
+use OCA\Libresign\Service\Signing\External\NativeSigningRequirements;
 use OCA\Libresign\Service\Signing\ExternalIntegrationAvailability;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
@@ -51,6 +52,7 @@ final class CredentialSelectionTest extends AppDataTestCase {
 	private PolicyService $policies;
 	private SignRequest $signRequest;
 	private ExternalIntegrationRecord $integration;
+	private SelectiveRemoteSigningProviders $providers;
 	/** @var list<string> */
 	private array $createdIntegrations = [];
 	private static string $signerPem = '';
@@ -67,6 +69,7 @@ final class CredentialSelectionTest extends AppDataTestCase {
 		Server::get(IUserSession::class)->setUser(null);
 		$this->signRequest = $this->emailSignRequest(self::GUEST, self::SIGNING_CODE);
 		$experimentalFeatures = new ExperimentalFeaturesService($this->getMockAppConfig());
+		$this->providers = new SelectiveRemoteSigningProviders();
 		$this->selection = new CredentialSelection(
 			Server::get(Authorization::class),
 			new IntegrationAccess(
@@ -74,7 +77,8 @@ final class CredentialSelectionTest extends AppDataTestCase {
 				new ExternalIntegrationAvailability($experimentalFeatures),
 				new ExternalSigningDriverCatalog($experimentalFeatures, Server::get(CscDriver::class)),
 				$this->policies,
-				new SelectiveRemoteSigningProviders(),
+				$this->providers,
+				Server::get(NativeSigningRequirements::class),
 			),
 			new CredentialEligibility(Server::get(ITimeFactory::class)),
 		);
@@ -105,8 +109,18 @@ final class CredentialSelectionTest extends AppDataTestCase {
 
 		$integrations = $this->selection->listIntegrations($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE);
 
-		self::assertContains(['id' => $this->integration->id, 'name' => 'Remote signing service', 'driverId' => CscDriver::ID], $integrations);
-		self::assertContains(['id' => $second->id, 'name' => 'Second remote service', 'driverId' => CscDriver::ID], $integrations);
+		self::assertContains(['id' => $this->integration->id, 'name' => 'Remote signing service', 'driverId' => CscDriver::ID, 'personalAuthorization' => false], $integrations);
+		self::assertContains(['id' => $second->id, 'name' => 'Second remote service', 'driverId' => CscDriver::ID, 'personalAuthorization' => false], $integrations);
+	}
+
+	public function testEachListedIntegrationTellsWhetherItsProviderAuthorizesTheSignerPersonally(): void {
+		$personal = $this->enabledIntegration('Personal remote service');
+		$this->providers->personallyAuthorizingIds = [$personal->id];
+
+		$integrations = $this->selection->listIntegrations($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE);
+
+		self::assertContains(['id' => $personal->id, 'name' => 'Personal remote service', 'driverId' => CscDriver::ID, 'personalAuthorization' => true], $integrations);
+		self::assertContains(['id' => $this->integration->id, 'name' => 'Remote signing service', 'driverId' => CscDriver::ID, 'personalAuthorization' => false], $integrations);
 	}
 
 	public function testGuestWithOnlyTheDocumentLinkCannotListIntegrations(): void {

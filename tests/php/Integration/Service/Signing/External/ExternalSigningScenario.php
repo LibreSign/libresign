@@ -15,6 +15,7 @@ use OCA\Libresign\Service\Signing\External\Authorization;
 use OCA\Libresign\Service\Signing\External\CredentialEligibility;
 use OCA\Libresign\Service\Signing\External\CredentialSelection;
 use OCA\Libresign\Service\Signing\External\IntegrationAccess;
+use OCA\Libresign\Service\Signing\External\NativeSigningRequirements;
 use OCA\Libresign\Service\Signing\External\Workflow;
 use OCA\Libresign\Service\Signing\ExternalIntegrationAvailability;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
@@ -77,6 +78,7 @@ trait ExternalSigningScenario {
 			Server::get(ExternalSigningDriverCatalog::class),
 			Server::get(PolicyService::class),
 			$providers,
+			Server::get(NativeSigningRequirements::class),
 		);
 		$this->overwriteService(IntegrationAccess::class, $access);
 		$this->overwriteService(CredentialSelection::class,

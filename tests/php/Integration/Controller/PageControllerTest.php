@@ -192,6 +192,32 @@ final class PageControllerTest extends TestCase {
 		self::assertSame($enabled, $provided['experimental_features'] ?? null);
 	}
 
+	#[DataProvider('provideExperimentalFeaturesStates')]
+	public function testPublicSignProvidesTheExperimentalFeaturesGate(bool $enabled): void {
+		$this->experimentalFeatures->method('isEnabled')->willReturn($enabled);
+		$provided = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(static function (string $key, mixed $value) use (&$provided): void {
+				$provided[$key] = $value;
+			});
+		$fileEntity = new FileEntity();
+		$fileEntity->setId(5);
+		$fileEntity->setName('small_valid');
+		$fileEntity->setNodeId(50);
+		$fileEntity->setNodeType('file');
+		$signRequestEntity = new SignRequestEntity();
+		$signRequestEntity->setFileId(5);
+		$signRequestEntity->setUuid('sign-uuid');
+		$signRequestEntity->setDescription('');
+		$this->signFileService->method('getSignRequestByUuid')->willReturn($signRequestEntity);
+		$this->signFileService->method('getFile')->willReturn($fileEntity);
+		$this->controller->loadNextcloudFileFromUuid('sign-uuid');
+
+		$this->controller->sign('sign-uuid');
+
+		self::assertSame($enabled, $provided['experimental_features'] ?? null);
+	}
+
 	public static function provideExperimentalFeaturesStates(): array {
 		return ['enabled' => [true], 'disabled' => [false]];
 	}

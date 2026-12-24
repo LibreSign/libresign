@@ -66,7 +66,23 @@
 					{{ t('libresign', 'Your digital signature will still be added to the PDF and can be validated after signing.') }}
 				</p>
 			</NcNoteCard>
-			<div v-if="needCreateSignature" class="no-signature-warning">
+			<NcRadioGroup
+				v-if="externalSigningOffered"
+				:model-value="externalSigningActive ? 'external' : 'libresign'"
+				:label="t('libresign', 'Choose how to sign this document')"
+				class="signing-path"
+				@update:modelValue="chooseSigningPath">
+				<NcCheckboxRadioSwitch name="signing-path" value="libresign" :disabled="externalSubmissionLocked">
+					<!-- TRANSLATORS Option to sign with the usual LibreSign signing process. -->
+					{{ t('libresign', 'Sign with LibreSign') }}
+				</NcCheckboxRadioSwitch>
+				<NcCheckboxRadioSwitch name="signing-path" value="external" :disabled="externalSubmissionLocked">
+					<!-- TRANSLATORS Option to sign with a certificate kept by a separate signing service. -->
+					{{ t('libresign', 'Use a certificate from a signing service') }}
+				</NcCheckboxRadioSwitch>
+			</NcRadioGroup>
+			<template v-if="externalSigningActive" />
+			<div v-else-if="needCreateSignature" class="no-signature-warning">
 				<p>
 					<!-- TRANSLATORS Warning shown when the signer has not created any reusable signature yet. -->
 					{{ t('libresign', 'You do not have any signature defined.') }}
@@ -148,6 +164,14 @@
 					{{ t('libresign', 'Unable to sign.') }}
 				</p>
 			</div>
+			<ExternalSigning
+				v-if="externalSigningIdentity"
+				:key="externalSigningIdentity.uuid"
+				:identity="externalSigningIdentity"
+				:active="externalSigningActive"
+				@offered="externalSigningOffered = $event"
+				@submission-lock="externalSubmissionLocked = $event"
+				@signed="onExternalSigned" />
 		</div>
 		<NcDialog
 			v-if="signMethodsStore.modal.clickToSign"
@@ -302,6 +326,7 @@
 
 <script setup lang="ts">
 import type { CollectedGeolocation, GeolocationCollectionFailureReason } from '../../../helpers/signerGeolocation.ts'
+import type { ExternalSigningIdentity } from '../../../services/externalSigning.ts'
 import type {
 	SignatureMethodConfig,
 	SignResult,
@@ -332,6 +357,7 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcPasswordField from '@nextcloud/vue/components/NcPasswordField'
+import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
 import Draw from '../../../components/Draw/Draw.vue'
 import Documents from '../../../views/Account/partials/Documents.vue'
@@ -339,6 +365,7 @@ import Signatures from '../../../views/Account/partials/Signatures.vue'
 import CreatePassword from '../../../views/CreatePassword.vue'
 import UploadCertificate from '../../../views/UploadCertificate.vue'
 import ManagePassword from '../../Account/partials/ManagePassword.vue'
+import ExternalSigning from './ExternalSigning.vue'
 import ModalVerificationCode from './ModalVerificationCode.vue'
 import { FILE_STATUS } from '../../../constants.js'
 import {
@@ -369,6 +396,7 @@ import { useSignStore } from '../../../store/sign.js'
 import { useSignatureElementsStore } from '../../../store/signatureElements.js'
 import { useSignMethodsStore } from '../../../store/signMethods.js'
 import { getSigningRouteUuid } from '../../../utils/signRequestUuid.ts'
+import { getCurrentSigner } from '../../../utils/signRequestUuid.ts'
 import { NON_RETRIABLE_SIGN_ERROR_CODE, shouldCloseCurrentModalOnSignError } from './signErrorUtils.ts'
 
 type OpenApiAccountMe = operations['account-me']['responses'][200]['content']['application/json']['ocs']['data']
@@ -718,6 +746,54 @@ const canUseSavedSignature = computed(() => needCreateSignature.value && Boolean
 const hasVisibleSignatureField = computed(() => hasVisibleElementsForCurrentUser(visibleElementsDocument.value))
 const needIdentificationDocuments = computed(() => identificationDocumentStore.showDocumentsComponent())
 const ableToSign = computed(() => signStore.ableToSign)
+const experimentalFeaturesEnabled = loadState<boolean>('libresign', 'experimental_features', false)
+const externalSigningOffered = ref(false)
+const externalSigningChosen = ref(false)
+const externalSubmissionLocked = ref(false)
+const currentSignerAccount = computed(() => {
+	return getCurrentSigner(signStore.document)?.identifyMethods?.find((identifyMethod) => identifyMethod.method === 'account')?.value ?? ''
+})
+const externalSigningIdentity = computed<ExternalSigningIdentity | null>(() => {
+	const accountUid = currentSignerAccount.value
+	if (!experimentalFeaturesEnabled || accountUid === '' || isApprovalRoute.value || signRequestUuid.value === ''
+		|| !ableToSign.value || !Object.hasOwn(signMethodsStore.settings, 'clickToSign')) {
+		return null
+	}
+	return { uuid: signRequestUuid.value, method: 'clickToSign', identifyValue: accountUid, token: '' }
+})
+const externalSigningActive = computed(() => externalSubmissionLocked.value
+	|| (externalSigningOffered.value && externalSigningChosen.value))
+
+watch(externalSubmissionLocked, (locked) => {
+	if (locked) {
+		// A lock restored on load must keep the panel open after it is released.
+		externalSigningChosen.value = true
+		Object.keys(signMethodsStore.modal || {}).forEach((key) => {
+			signMethodsStore.closeModal(key)
+		})
+	}
+})
+
+watch(externalSigningIdentity, (identity) => {
+	if (identity === null) {
+		externalSigningOffered.value = false
+		externalSigningChosen.value = false
+		externalSubmissionLocked.value = false
+	}
+})
+
+function chooseSigningPath(path: string) {
+	if (!externalSubmissionLocked.value) {
+		externalSigningChosen.value = path === 'external'
+	}
+}
+
+function onExternalSigned(payload: { signRequestUuid: string }) {
+	externalSubmissionLocked.value = false
+	externalSigningChosen.value = false
+	sidebarStore.hideSidebar()
+	emit('signed', payload)
+}
 const hasBlockingSignError = computed(() => signStore.errors.some((error) => Number(error?.code) === NON_RETRIABLE_SIGN_ERROR_CODE))
 
 function openModal(modalCode: string) {
@@ -815,6 +891,9 @@ async function useSavedSignature() {
 }
 
 const submitSignature = async (methodConfig: SignatureMethodConfig = {}) => {
+	if (externalSigningActive.value) {
+		return
+	}
 	geolocationFailureReason.value = null
 
 	if (requiresDeviceGeolocation.value && !collectedGeolocation.value) {
@@ -1041,6 +1120,9 @@ function proceedWithSigning() {
 }
 
 function executeSigningAction(action: string) {
+	if (externalSigningActive.value) {
+		return
+	}
 	ensureServices()
 	signStore.clearSigningErrors()
 
@@ -1106,6 +1188,9 @@ watch(signRequestUuid, (newUuid, oldUuid) => {
 		signStore.clearSigningErrors()
 		showManagePassword.value = false
 		signPassword.value = ''
+		externalSigningOffered.value = false
+		externalSigningChosen.value = false
+		externalSubmissionLocked.value = false
 	}
 })
 

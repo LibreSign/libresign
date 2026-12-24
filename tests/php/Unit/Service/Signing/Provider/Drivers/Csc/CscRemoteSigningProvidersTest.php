@@ -64,4 +64,15 @@ final class CscRemoteSigningProvidersTest extends TestCase {
 			createdAt: '2026-12-15T00:00:00+00:00', updatedAt: '2026-12-15T00:00:00+00:00',
 		)));
 	}
+
+	public function testTheSyntheticLaboratoryNeverAuthorizesTheSignerPersonally(): void {
+		$providers = new CscRemoteSigningProviders($this->createMock(IClientService::class), $this->createMock(IConfig::class),
+			$this->createMock(LoggerInterface::class));
+
+		$this->assertFalse($providers->providesPersonalAuthorization(new ExternalIntegrationRecord(
+			id: str_repeat('d', 32), driverId: CscDriver::ID, name: 'CSC laboratory',
+			configuration: ['baseUrl' => 'https://csc.example.org'], enabled: true, hasSecrets: false, revision: 1,
+			createdAt: '2026-12-15T00:00:00+00:00', updatedAt: '2026-12-15T00:00:00+00:00',
+		)));
+	}
 }
