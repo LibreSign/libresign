@@ -51,6 +51,9 @@ return RectorConfig::configure()
 	])
 	->withTypeCoverageLevel(0)
 	->withRules([
+		\Rector\PHPUnit\CodeQuality\Rector\ClassMethod\BareCreateMockAssignToDirectUseRector::class,
+	])
+	->withRules([
 		\Rector\DeadCode\Rector\Stmt\RemoveUnreachableStatementRector::class,
 		\Rector\DeadCode\Rector\TryCatch\RemoveDeadCatchRector::class,
 		\Rector\DeadCode\Rector\Assign\RemoveDoubleAssignRector::class,
