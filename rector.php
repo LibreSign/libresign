@@ -89,11 +89,10 @@ return RectorConfig::configure()
 	->withSkip([
 		ReadOnlyPropertyRector::class,
 		__DIR__ . '/lib/Vendor',
-		// mocks are typed with the mocked class, e.g. IL10N&MockObject
-		\Rector\TypeDeclaration\Rector\Class_\ReturnTypeFromMockObjectRector::class,
-		\Rector\TypeDeclaration\Rector\Class_\TypedPropertyFromCreateMockAssignRector::class,
 		// openssl_x509_parse() returns false on failure
 		\Rector\TypeDeclaration\Rector\ClassMethod\StrictArrayParamDimFetchRector::class => [
 			__DIR__ . '/lib/Handler/CertificateEngine/AEngineHandler.php',
+			// the callback gets a string for the uuid and an array for the signers
+			__DIR__ . '/tests/php/Unit/Service/FooterServiceTest.php',
 		],
 	]);
