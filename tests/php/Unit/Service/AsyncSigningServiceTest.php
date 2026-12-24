@@ -128,7 +128,7 @@ class AsyncSigningServiceTest extends TestCase {
 			->with(
 				$userId ?? '',
 				$expectedCredentialsId,
-				$this->callback(function ($credentials) use ($signWithoutPassword, $password): bool {
+				$this->callback(function (array $credentials) use ($signWithoutPassword, $password): bool {
 					$this->assertSame($signWithoutPassword, $credentials['signWithoutPassword']);
 					$this->assertSame($password, $credentials['password']);
 					$this->assertArrayHasKey('timestamp', $credentials);

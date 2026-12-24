@@ -255,7 +255,7 @@ class CrlServiceTest extends TestCase {
 				->method('warning')
 				->with(
 					'Failed to revoke certificate {serial}',
-					$this->callback(function ($context): bool {
+					$this->callback(function (array $context): bool {
 						$this->assertArrayHasKey('serial', $context);
 						$this->assertNotNull($context['serial']);
 						$this->assertArrayHasKey('error', $context);
