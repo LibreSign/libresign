@@ -11,6 +11,7 @@ namespace OCA\Libresign\Tests\Integration\Service;
 use OCA\Libresign\BackgroundJob\DeliverNotification;
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Db\NotificationAttempt;
 use OCA\Libresign\Db\NotificationAttemptMapper;
 use OCA\Libresign\Db\NotificationDeliveryMapper;
 use OCA\Libresign\Db\SignRequest;
@@ -207,7 +208,7 @@ final class NotificationDeliveryServiceTest extends \OCA\Libresign\Tests\Integra
 			$observed[] = [
 				'inTransaction' => $db->inTransaction(),
 				'ledgerState' => $delivery->getState(),
-				'attemptStates' => array_map(static fn ($attempt): string => $attempt->getState(), $attempts),
+				'attemptStates' => array_map(static fn (NotificationAttempt $attempt): string => $attempt->getState(), $attempts),
 				'payload' => $event->getWebhookSerializable(),
 			];
 		};
@@ -253,7 +254,7 @@ final class NotificationDeliveryServiceTest extends \OCA\Libresign\Tests\Integra
 		$this->keys[] = $key;
 		try {
 			$this->send($source, 'sign_request', $this->file(), $this->request(), 'synthetic@example.invalid',
-				static function (): void {
+				static function (): never {
 					throw new MailTransportException('Synthetic timeout after DATA', NotificationDeliveryState::UNKNOWN, 'smtp_outcome_unknown');
 				},
 			);
@@ -263,7 +264,7 @@ final class NotificationDeliveryServiceTest extends \OCA\Libresign\Tests\Integra
 		}
 
 		$this->assertFalse($this->send($source, 'sign_request', $this->file(), $this->request(), 'synthetic@example.invalid',
-			static function (): void {
+			static function (): never {
 				throw new \LogicException('An ambiguous send must not retry');
 			},
 		));
@@ -278,7 +279,7 @@ final class NotificationDeliveryServiceTest extends \OCA\Libresign\Tests\Integra
 		array_push($this->keys, $mailKey, $gatewayKey);
 		try {
 			$this->send($source, 'sign_request', $this->file(), $this->request(), 'synthetic@example.invalid',
-				static function (): void {
+				static function (): never {
 					throw new MailTransportException('SMTP response was lost', NotificationDeliveryState::UNKNOWN, 'smtp_outcome_unknown');
 				},
 			);

@@ -30,6 +30,7 @@ use OCP\IRequest;
 use OCP\ISession;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 class AdminControllerTest extends TestCase {
@@ -38,10 +39,10 @@ class AdminControllerTest extends TestCase {
 	private SignatureBackgroundService&MockObject $signatureBackgroundService;
 	private InstallService&MockObject $installService;
 	private ValidateService&MockObject $validateService;
-	private IRequest&MockObject $request;
+	private IRequest&Stub $request;
 
 	protected function setUp(): void {
-		$this->request = $this->createMock(IRequest::class);
+		$this->request = $this->createStub(IRequest::class);
 		$appConfig = $this->createMock(IAppConfig::class);
 		$this->installService = $this->createMock(InstallService::class);
 		$certificateEngineFactory = $this->createMock(CertificateEngineFactory::class);

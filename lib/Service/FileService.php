@@ -14,6 +14,7 @@ use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\IdDocsMapper;
+use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\IdentifyMethodRequirement;
@@ -411,7 +412,7 @@ class FileService {
 		if ($this->file->getSignedNodeId()) {
 			$fileNode = $this->getFile();
 			$certData = $this->certificateChainService->getCertificateChain($fileNode, $this->file, $this->options);
-			if ($certData) {
+			if ($certData !== []) {
 				$this->signersLoader->loadSignersFromCertData($this->fileData, $certData, $this->options->getHost());
 			}
 		}
@@ -472,7 +473,7 @@ class FileService {
 
 			$childrenFiles = $this->fileMapper->getChildrenFiles($fileId);
 
-			if (!empty($childrenFiles)) {
+			if ($childrenFiles !== []) {
 				$this->file->setNodeType('envelope');
 				$this->fileMapper->update($this->file);
 
@@ -556,8 +557,8 @@ class FileService {
 		$childrenFiles = $this->fileMapper->getChildrenFiles($this->file->getId());
 		$latestDate = null;
 
-		$childFileIds = array_map(fn ($childFile) => $childFile->getId(), $childrenFiles);
-		if (empty($childFileIds)) {
+		$childFileIds = array_map(fn (File $childFile) => $childFile->getId(), $childrenFiles);
+		if ($childFileIds === []) {
 			return null;
 		}
 
@@ -832,11 +833,11 @@ class FileService {
 		}
 
 		$childrenFiles = $this->fileMapper->getChildrenFiles($this->file->getId());
-		if (empty($childrenFiles)) {
+		if ($childrenFiles === []) {
 			return;
 		}
 
-		$childFileIds = array_map(fn ($childFile) => $childFile->getId(), $childrenFiles);
+		$childFileIds = array_map(fn (File $childFile) => $childFile->getId(), $childrenFiles);
 		$allSignRequests = $this->signRequestMapper->getByMultipleFileId($childFileIds);
 
 		$signRequestsByFileId = array_fill_keys($childFileIds, []);
@@ -846,7 +847,7 @@ class FileService {
 
 		$identifyMethodsBySignRequest = [];
 		if (!empty($allSignRequests)) {
-			$allSignRequestIds = array_map(fn ($sr) => $sr->getId(), $allSignRequests);
+			$allSignRequestIds = array_map(fn (SignRequest $sr) => $sr->getId(), $allSignRequests);
 			$identifyMethodsBySignRequest = $this->identifyMethodService
 				->setIsRequest(false)
 				->getIdentifyMethodsFromSignRequestIds($allSignRequestIds);

@@ -175,7 +175,7 @@ final class PolicyRegistryTest extends TestCase {
 	}
 
 	public function testRegistryDoesNotResolveRemovedSignatureBackgroundHelper(): void {
-		$container = $this->createMock(ContainerInterface::class);
+		$container = $this->createStub(ContainerInterface::class);
 		$registry = new PolicyRegistry($container);
 
 		$this->expectException(\InvalidArgumentException::class);

@@ -53,6 +53,7 @@ use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
 
 final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
@@ -60,35 +61,35 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 	private IL10N&MockObject $l10n;
 	private FileMapper&MockObject $fileMapper;
 	private SignRequestMapper&MockObject $signRequestMapper;
-	private IdentifyMethodMapper&MockObject $identifyMethodMapper;
+	private IdentifyMethodMapper&Stub $identifyMethodMapper;
 	private IUser&MockObject $user;
 	private IClientService&MockObject $clientService;
-	private IUserManager&MockObject $userManager;
-	private FolderService&MockObject $folderService;
-	private FileInputValidator&MockObject $fileInputValidator;
-	private SigningRequestValidator&MockObject $signingRequestValidator;
+	private IUserManager&Stub $userManager;
+	private FolderService&Stub $folderService;
+	private FileInputValidator&Stub $fileInputValidator;
+	private SigningRequestValidator&Stub $signingRequestValidator;
 	private SignerValidator&MockObject $signerValidator;
-	private FileElementMapper&MockObject $fileElementMapper;
+	private FileElementMapper&Stub $fileElementMapper;
 	private FileElementService&MockObject $fileElementService;
 	private IdentifyMethodService&MockObject $identifyMethodService;
 	private PdfMetadataExtractor&MockObject $pdfMetadataExtractor;
-	private IMimeTypeDetector&MockObject $mimeTypeDetector;
-	private IClientService&MockObject $client;
-	private DocMdpHandler&MockObject $docMdpHandler;
-	private LoggerInterface&MockObject $loggerInterface;
+	private IMimeTypeDetector&Stub $mimeTypeDetector;
+	private IClientService&Stub $client;
+	private DocMdpHandler&Stub $docMdpHandler;
+	private LoggerInterface&Stub $loggerInterface;
 	private SequentialSigningService&MockObject $sequentialSigningService;
-	private IAppConfig&MockObject $appConfig;
+	private IAppConfig&Stub $appConfig;
 	private FileStatusService&MockObject $fileStatusService;
-	private SignerRemovalService&MockObject $signerRemovalService;
-	private DocMdpConfigService&MockObject $docMdpConfigService;
+	private SignerRemovalService&Stub $signerRemovalService;
+	private DocMdpConfigService&Stub $docMdpConfigService;
 	private EnvelopeService&MockObject $envelopeService;
 	private EnvelopeFileRelocator&MockObject $envelopeFileRelocator;
-	private FileUploadHelper&MockObject $uploadHelper;
+	private FileUploadHelper&Stub $uploadHelper;
 	private SignRequestService&MockObject $signRequestService;
 	private FilePolicyApplier&MockObject $filePolicyApplier;
 	private SignerGeolocationPolicyService&MockObject $signerGeolocationPolicyService;
 	private \OCP\IDBConnection&MockObject $db;
-	private \OCA\Libresign\Service\NotificationDeliveryService&MockObject $notifications;
+	private \OCA\Libresign\Service\NotificationDeliveryService&Stub $notifications;
 	private NativeWebhookEventPublisher&MockObject $webhooks;
 
 	public function setUp(): void {
@@ -100,41 +101,41 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			->willReturnArgument(0);
 		$this->fileMapper = $this->createMock(FileMapper::class);
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
-		$this->identifyMethodMapper = $this->createMock(IdentifyMethodMapper::class);
+		$this->identifyMethodMapper = $this->createStub(IdentifyMethodMapper::class);
 		$this->user = $this->createMock(IUser::class);
-		$this->folderService = $this->createMock(FolderService::class);
+		$this->folderService = $this->createStub(FolderService::class);
 		$this->clientService = $this->createMock(IClientService::class);
-		$this->userManager = $this->createMock(IUserManager::class);
+		$this->userManager = $this->createStub(IUserManager::class);
 		$this->folderService = $this->createMock(FolderService::class);
-		$this->fileInputValidator = $this->createMock(FileInputValidator::class);
-		$this->signingRequestValidator = $this->createMock(SigningRequestValidator::class);
+		$this->fileInputValidator = $this->createStub(FileInputValidator::class);
+		$this->signingRequestValidator = $this->createStub(SigningRequestValidator::class);
 		$this->signerValidator = $this->createMock(SignerValidator::class);
-		$this->fileElementMapper = $this->createMock(FileElementMapper::class);
+		$this->fileElementMapper = $this->createStub(FileElementMapper::class);
 		$this->fileElementService = $this->createMock(FileElementService::class);
 		$this->identifyMethodService = $this->createMock(IdentifyMethodService::class);
 		$this->pdfMetadataExtractor = $this->createMock(PdfMetadataExtractor::class);
-		$this->mimeTypeDetector = $this->createMock(IMimeTypeDetector::class);
-		$this->client = $this->createMock(IClientService::class);
-		$this->docMdpHandler = $this->createMock(DocMdpHandler::class);
-		$this->loggerInterface = $this->createMock(LoggerInterface::class);
+		$this->mimeTypeDetector = $this->createStub(IMimeTypeDetector::class);
+		$this->client = $this->createStub(IClientService::class);
+		$this->docMdpHandler = $this->createStub(DocMdpHandler::class);
+		$this->loggerInterface = $this->createStub(LoggerInterface::class);
 		$this->sequentialSigningService = $this->createMock(SequentialSigningService::class);
-		$this->appConfig = $this->createMock(IAppConfig::class);
+		$this->appConfig = $this->createStub(IAppConfig::class);
 		$this->fileStatusService = $this->createMock(FileStatusService::class);
-		$this->signerRemovalService = $this->createMock(SignerRemovalService::class);
-		$this->docMdpConfigService = $this->createMock(DocMdpConfigService::class);
+		$this->signerRemovalService = $this->createStub(SignerRemovalService::class);
+		$this->docMdpConfigService = $this->createStub(DocMdpConfigService::class);
 		$this->envelopeService = $this->createMock(EnvelopeService::class);
 		$this->envelopeFileRelocator = $this->createMock(EnvelopeFileRelocator::class);
-		$this->uploadHelper = $this->createMock(FileUploadHelper::class);
+		$this->uploadHelper = $this->createStub(FileUploadHelper::class);
 		$this->signRequestService = $this->createMock(SignRequestService::class);
 		$this->filePolicyApplier = $this->createMock(FilePolicyApplier::class);
 		$this->signerGeolocationPolicyService = $this->createMock(SignerGeolocationPolicyService::class);
 		$this->db = $this->createMock(\OCP\IDBConnection::class);
-		$this->notifications = $this->createMock(\OCA\Libresign\Service\NotificationDeliveryService::class);
+		$this->notifications = $this->createStub(\OCA\Libresign\Service\NotificationDeliveryService::class);
 		$this->webhooks = $this->createMock(NativeWebhookEventPublisher::class);
 	}
 
 	private function getService(array $methods = []): RequestSignatureService|MockObject {
-		if ($methods) {
+		if ($methods !== []) {
 			return $this->getMockBuilder(RequestSignatureService::class)
 				->setConstructorArgs([
 					$this->fileService,
@@ -346,7 +347,8 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->fileService->expects($this->once())->method('getNodeFromData')
 			->with($this->callback(function (array $data) use (&$inTransaction): bool {
 				$this->assertFalse($inTransaction, 'Storage creation must happen outside the database transaction');
-				return ($data['file']['url'] ?? null) === 'https://example.invalid/contract.pdf';
+				$this->assertSame('https://example.invalid/contract.pdf', ($data['file']['url'] ?? null));
+				return true;
 			}))
 			->willReturn($node);
 		$this->fileMapper->expects($this->once())->method('insert')->willReturnArgument(0);
@@ -682,11 +684,14 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 		$service->expects($this->once())
 			->method('save')
-			->with($this->callback(fn (array $payload): bool => $payload['name'] === 'My File'
-					&& $payload['status'] === \OCA\Libresign\Enum\FileStatus::DRAFT->value
-					&& $payload['settings'] === ['path' => '/docs']
-					&& $payload['policyOverrides'] === ['signature_flow' => 'parallel']
-					&& $payload['policyActiveContext'] === ['type' => 'group', 'id' => 'finance']
+			->with($this->callback(function (array $payload): bool {
+				$this->assertSame('My File', $payload['name']);
+				$this->assertSame(\OCA\Libresign\Enum\FileStatus::DRAFT->value, $payload['status']);
+				$this->assertSame(['path' => '/docs'], $payload['settings']);
+				$this->assertSame(['signature_flow' => 'parallel'], $payload['policyOverrides']);
+				$this->assertSame(['type' => 'group', 'id' => 'finance'], $payload['policyActiveContext']);
+				return true;
+			}
 			))
 			->willReturn($fileEntity);
 
@@ -716,8 +721,11 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 		$service->expects($this->once())
 			->method('saveEnvelope')
-			->with($this->callback(fn (array $payload): bool => $payload['policyOverrides'] === ['signature_flow' => 'parallel']
-				&& $payload['policyActiveContext'] === ['type' => 'group', 'id' => 'finance']))
+			->with($this->callback(function (array $payload): bool {
+				$this->assertSame(['signature_flow' => 'parallel'], $payload['policyOverrides']);
+				$this->assertSame(['type' => 'group', 'id' => 'finance'], $payload['policyActiveContext']);
+				return true;
+			}))
 			->willReturn([
 				'envelope' => $envelope,
 				'files' => [$fileA, $fileB],
@@ -1416,8 +1424,11 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->fileElementService
 			->expects($this->once())
 			->method('saveVisibleElement')
-			->with($this->callback(fn (array $element): bool => $element['fileId'] === 545
-					&& $element['signRequestId'] === $expectedPersistedSignRequestId))
+			->with($this->callback(function (array $element) use ($expectedPersistedSignRequestId): bool {
+				$this->assertSame(545, $element['fileId']);
+				$this->assertSame($expectedPersistedSignRequestId, $element['signRequestId']);
+				return true;
+			}))
 			->willReturn(new FileElement());
 
 		$actual = self::invokePrivate($this->getService(), 'saveVisibleElements', [[
@@ -1464,8 +1475,8 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			->method('isOrderedNumericFlow')
 			->willReturn(false); // Parallel flow
 
-		$fileStatusService = $this->createMock(FileStatusService::class);
-		$statusCacheService = $this->createMock(StatusCacheService::class);
+		$fileStatusService = $this->createStub(FileStatusService::class);
+		$statusCacheService = $this->createStub(StatusCacheService::class);
 		$statusService = new StatusService(
 			$sequentialSigningService,
 			$fileStatusService,
@@ -1488,7 +1499,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		);
 
 		// In parallel flow with ABLE_TO_SIGN file status, signer should be ABLE_TO_SIGN
-		$this->assertEquals(
+		$this->assertSame(
 			\OCA\Libresign\Enum\SignRequestStatus::ABLE_TO_SIGN,
 			$result,
 			'Parallel flow should set all signers to ABLE_TO_SIGN when file status is ABLE_TO_SIGN'
@@ -1501,8 +1512,8 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			->method('isOrderedNumericFlow')
 			->willReturn(true); // Ordered flow
 
-		$fileStatusService = $this->createMock(FileStatusService::class);
-		$statusCacheService = $this->createMock(StatusCacheService::class);
+		$fileStatusService = $this->createStub(FileStatusService::class);
+		$statusCacheService = $this->createStub(StatusCacheService::class);
 		$statusService = new StatusService(
 			$sequentialSigningService,
 			$fileStatusService,
@@ -1517,7 +1528,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$result1 = $statusService->determineInitialStatus(
 			1, 123, $fileStatus, $signerStatus, null
 		);
-		$this->assertEquals(
+		$this->assertSame(
 			\OCA\Libresign\Enum\SignRequestStatus::ABLE_TO_SIGN,
 			$result1,
 			'First signer in ordered flow should be ABLE_TO_SIGN'
@@ -1527,7 +1538,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$result2 = $statusService->determineInitialStatus(
 			2, 123, $fileStatus, $signerStatus, null
 		);
-		$this->assertEquals(
+		$this->assertSame(
 			\OCA\Libresign\Enum\SignRequestStatus::DRAFT,
 			$result2,
 			'Second signer in ordered flow should remain DRAFT until first signs'

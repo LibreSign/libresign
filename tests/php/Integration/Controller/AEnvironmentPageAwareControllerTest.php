@@ -19,7 +19,7 @@ use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUserSession;
 use OCP\L10N\IFactory as IL10NFactory;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 class MockController extends AEnvironmentPageAwareController {
 }
@@ -28,14 +28,14 @@ class MockController extends AEnvironmentPageAwareController {
  * @group DB
  */
 final class AEnvironmentPageAwareControllerTest extends AppDataTestCase {
-	private IRequest&MockObject $request;
+	private IRequest&Stub $request;
 	private SignFileService $signFileService;
 	private IL10N $l10n;
 	private IUserSession $userSession;
 	private MockController $controller;
 
 	public function setUp(): void {
-		$this->request = $this->createMock(IRequest::class);
+		$this->request = $this->createStub(IRequest::class);
 		$this->getMockAppConfig()->setValueArray(Application::APP_ID, 'identify_methods', [
 			[
 				'name' => 'email',

@@ -292,7 +292,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 
 		$sessionFolder = $this->createMock(Folder::class);
 		$targetFile = $this->createMock(File::class);
-		$otherFile = $this->createMock(File::class);
+		$otherFile = $this->createStub(File::class);
 
 		// Should call delete on the specific FILE, not on the FOLDER
 		$targetFile->expects($this->once())
@@ -474,11 +474,14 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 			'image',
 		)->willReturn($file);
 		$this->userElementMapper->expects($this->once())->method('insert')->with(
-			$this->callback(static fn (UserElement $element): bool => $element->getType() === 'signature'
-				&& $element->getNodeId() === 42
-				&& $element->getUserId() === 'signer'
-				&& $element->getStarred() === $expected
-				&& $element->getCreatedAt() === $createdAt),
+			$this->callback(static function (UserElement $element) use ($expected, $createdAt): bool {
+				self::assertSame('signature', $element->getType());
+				self::assertSame(42, $element->getNodeId());
+				self::assertSame('signer', $element->getUserId());
+				self::assertSame($expected, $element->getStarred());
+				self::assertSame($createdAt, $element->getCreatedAt());
+				return true;
+			}),
 		);
 
 		$this->getService()->saveVisibleElement($data, 'session-id', $user);
@@ -614,7 +617,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 	public function testWorkerCanResolveTheStorageContextCapturedByTheServer(): void {
 		$root = $this->createMock(Folder::class);
 		$folder = $this->createMock(Folder::class);
-		$file = $this->createMock(File::class);
+		$file = $this->createStub(File::class);
 		$this->folderService->method('getUnauthenticatedFolder')->willReturn($root);
 		$this->sessionService->expects($this->never())->method('getSessionId');
 		$root->expects($this->once())->method('get')->with('browser-request-storage')->willReturn($folder);
@@ -764,7 +767,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$this->signatureTextService->method('isEnabled')->willReturn($text);
 		$this->signatureTextService->method('getRenderMode')->willReturn($renderMode);
 		$available = $this->getService()->isSignElementsAvailable();
-		$this->assertEquals($expected, $available);
+		$this->assertSame($expected, $available);
 	}
 
 	/**

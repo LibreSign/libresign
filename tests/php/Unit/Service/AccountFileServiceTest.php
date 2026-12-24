@@ -152,7 +152,7 @@ final class AccountFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$file = new \OCA\Libresign\Db\File();
 		$file->setUserId('owner');
 		$file->setNodeId(11);
-		$node = $this->createMock(File::class);
+		$node = $this->createStub(File::class);
 		$error = new NotFoundException('Storage unavailable');
 		$this->signRequestMapper->method('getByUuid')->with('uuid-a')->willReturn($request);
 		$this->fileMapper->method('getById')->with(10)->willReturn($file);

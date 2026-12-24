@@ -25,9 +25,10 @@ use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserSession;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 final class TemplateLoaderTest extends TestCase {
-	private IRequest&MockObject $request;
+	private IRequest&Stub $request;
 	private IUserSession&MockObject $userSession;
 	private AccountService&MockObject $accountService;
 	private IInitialState&MockObject $initialState;
@@ -40,7 +41,7 @@ final class TemplateLoaderTest extends TestCase {
 
 	#[\Override]
 	public function setUp(): void {
-		$this->request = $this->createMock(IRequest::class);
+		$this->request = $this->createStub(IRequest::class);
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->accountService = $this->createMock(AccountService::class);
 		$this->initialState = $this->createMock(IInitialState::class);
@@ -267,7 +268,8 @@ final class TemplateLoaderTest extends TestCase {
 				Application::APP_ID,
 				$this->callback(static function (string $style): bool {
 					self::assertNotSame('icons', $style, 'The "icons" CSS must not be registered separately because it is bundled in libresign-tab (issue #7632).');
-					return $style === 'libresign-tab';
+					self::assertSame('libresign-tab', $style);
+					return true;
 				})
 			);
 		$this->assets

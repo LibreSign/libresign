@@ -26,6 +26,7 @@ use OCP\IL10N;
 use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 /**
  * @internal
@@ -34,7 +35,7 @@ final class IdentifyMethodServiceTest extends \OCA\Libresign\Tests\Integration\T
 	private IdentifyMethodService $service;
 	private IdentifyMethodMapper&MockObject $identifyMethodMapper;
 	private IL10N&MockObject $l10n;
-	private IUserManager&MockObject $userManager;
+	private IUserManager&Stub $userManager;
 	private Account&MockObject $account;
 	private Email&MockObject $email;
 	private Signal&MockObject $signal;
@@ -43,14 +44,14 @@ final class IdentifyMethodServiceTest extends \OCA\Libresign\Tests\Integration\T
 	private Whatsapp&MockObject $whatsapp;
 	private Whatsappbusiness&MockObject $whatsappbusiness;
 	private Xmpp&MockObject $xmpp;
-	private SubjectAlternativeNameService&MockObject $subjectAlternativeNameService;
+	private SubjectAlternativeNameService&Stub $subjectAlternativeNameService;
 
 	public function setUp(): void {
 		parent::setUp();
 		$this->identifyMethodMapper = $this->createMock(IdentifyMethodMapper::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')->willReturnArgument(0);
-		$this->userManager = $this->createMock(IUserManager::class);
+		$this->userManager = $this->createStub(IUserManager::class);
 		$this->account = $this->createMock(Account::class);
 		$this->email = $this->createMock(Email::class);
 		$this->signal = $this->createMock(Signal::class);
@@ -59,7 +60,7 @@ final class IdentifyMethodServiceTest extends \OCA\Libresign\Tests\Integration\T
 		$this->whatsapp = $this->createMock(Whatsapp::class);
 		$this->whatsappbusiness = $this->createMock(Whatsappbusiness::class);
 		$this->xmpp = $this->createMock(Xmpp::class);
-		$this->subjectAlternativeNameService = $this->createMock(SubjectAlternativeNameService::class);
+		$this->subjectAlternativeNameService = $this->createStub(SubjectAlternativeNameService::class);
 
 		$this->service = new IdentifyMethodService(
 			$this->identifyMethodMapper,

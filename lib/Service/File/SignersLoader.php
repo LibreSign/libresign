@@ -49,10 +49,10 @@ class SignersLoader {
 			return;
 		}
 		$signers = $this->signRequestMapper->getByFileId($file->getId());
-		if (empty($signers)) {
+		if ($signers === []) {
 			return;
 		}
-		$signRequestIds = array_column(array_map(fn ($s): array => ['id' => $s->getId()], $signers), 'id');
+		$signRequestIds = array_column(array_map(fn (SignRequest $s): array => ['id' => $s->getId()], $signers), 'id');
 		$identifyMethodsBatch = $this->identifyMethodService
 			->setIsRequest(false)
 			->getIdentifyMethodsFromSignRequestIds($signRequestIds);
@@ -86,7 +86,7 @@ class SignersLoader {
 					}
 					return false;
 				});
-				if (!empty($found)) {
+				if ($found !== []) {
 					$index = key($found);
 				} else {
 					$index = count($fileData->signers);

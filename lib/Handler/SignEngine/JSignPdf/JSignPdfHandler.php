@@ -702,7 +702,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 		$rows = str_getcsv($errorMessage);
 		$hashAlgorithm = array_filter($rows, fn ($r): bool => str_contains((string)$r, 'The chosen hash algorithm'));
 
-		if (!empty($hashAlgorithm)) {
+		if ($hashAlgorithm !== []) {
 			$hashAlgorithm = current($hashAlgorithm);
 			$hashAlgorithm = trim((string)$hashAlgorithm, 'INFO ');
 			$hashAlgorithm = str_replace('\"', '"', $hashAlgorithm);

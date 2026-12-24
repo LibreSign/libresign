@@ -66,7 +66,7 @@ class Check extends Base {
 			return false;
 		});
 
-		if (!empty($filteredRows)) {
+		if ($filteredRows !== []) {
 			$table = new Table($output);
 			$table->setColumnMaxWidth(3, 40);
 			foreach ($filteredRows as $row) {

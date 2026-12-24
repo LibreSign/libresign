@@ -306,7 +306,7 @@ class JavaSetupCheckTest extends TestCase {
 			->willReturn($status);
 
 		$this->l10n->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$result = $this->getInstance()->run();
 
@@ -341,7 +341,7 @@ class JavaSetupCheckTest extends TestCase {
 			->willReturn($status);
 
 		$this->l10n->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
 		$result = $this->getInstance()->run();
 
@@ -416,12 +416,12 @@ class JavaSetupCheckTest extends TestCase {
 
 	public function testGetName(): void {
 		$instance = $this->getInstance();
-		$this->assertEquals('Java', $instance->getName());
+		$this->assertSame('Java', $instance->getName());
 	}
 
 	public function testGetCategory(): void {
 		$instance = $this->getInstance();
-		$this->assertEquals('system', $instance->getCategory());
+		$this->assertSame('system', $instance->getCategory());
 	}
 
 	public function testVerifyResourceIntegritySignatureDataNotFoundWithoutDebug(): void {

@@ -93,7 +93,7 @@ class CrlServiceTest extends TestCase {
 		array $crlUrls,
 		array $parseResults,
 	): void {
-		if (empty($crlUrls)) {
+		if ($crlUrls === []) {
 			$this->crlUrlParserService->expects($this->never())
 				->method('parseUrl');
 		} else {
@@ -270,7 +270,7 @@ class CrlServiceTest extends TestCase {
 			'system'
 		);
 
-		$this->assertEquals($expectedRevoked, $revokedCount);
+		$this->assertSame($expectedRevoked, $revokedCount);
 	}
 
 	public function testRevokeCertificateWithValidReasonCode(): void {
@@ -656,7 +656,7 @@ class CrlServiceTest extends TestCase {
 
 		$this->assertIsString($result);
 		$this->assertNotEmpty($result);
-		$this->assertEquals(0x30, ord($result[0]));
+		$this->assertSame(0x30, ord($result[0]));
 	}
 
 	public function testGenerateCrlDerDoesNotWriteGeneratedBinaryToDistributedCache(): void {
@@ -893,7 +893,10 @@ class CrlServiceTest extends TestCase {
 
 		$this->logger->expects($this->once())
 			->method('error')
-			->with('Failed to generate CRL', $this->callback(static fn (array $context): bool => $context['exception'] instanceof \Error));
+			->with('Failed to generate CRL', $this->callback(static function (array $context): bool {
+				self::assertInstanceOf(\Error::class, $context['exception']);
+				return true;
+			}));
 
 		$this->logger->expects($this->never())
 			->method('warning');

@@ -72,7 +72,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 		$this->service = new NotificationDeliveryService(
 			new NotificationDeliveryRegistrar(
 				$this->deliveries, new NotificationDeliveryKeyFactory($config),
-				$crypto, $this->db,
+				$crypto,
 			),
 			new NotificationSubmissionService(
 				$this->deliveries, $this->attempts, $this->db,
@@ -131,7 +131,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 
 		$this->assertTrue($this->send(
 			'write:synthetic', 'sign_request', $this->file, $this->request, 'signer@example.invalid',
-			static function (): void {
+			static function (): never {
 				throw new \LogicException('The provider must not run before commit');
 			},
 		));
@@ -182,7 +182,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 		$this->activation->expects($this->once())->method('ensureNotificationWorkerRunning')->willReturn(false);
 		$this->assertTrue($this->send(
 			'manual:synthetic', 'sign_request', $this->file, $this->request, 'signer@example.invalid',
-			static function (): void {
+			static function (): never {
 				throw new \LogicException('Transport ran in the HTTP request');
 			},
 		));
@@ -198,7 +198,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 		$this->expectException(\LogicException::class);
 		$this->send(
 			'write:failure', 'sign_request', $this->file, $this->request, 'signer@example.invalid',
-			static function (): void {
+			static function (): never {
 				throw new \LogicException('Transport must not run during rollback');
 			},
 		);
@@ -246,7 +246,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 
 		$this->assertFalse($this->send(
 			'same-source', 'sign_request', $this->file, $this->request, 'signer@example.invalid',
-			static function (): void {
+			static function (): never {
 				throw new \LogicException('A completed event must not send another email');
 			},
 		));
@@ -282,7 +282,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 
 		$this->assertFalse($this->send(
 			'race-1', 'sign_request', $this->file, $this->request, 'signer@example.invalid',
-			static function (): void {
+			static function (): never {
 				throw new \LogicException('Lost claim must not reach SMTP');
 			},
 		));
@@ -297,7 +297,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 
 		$this->expectException(MailTransportException::class);
 		$this->send('failure-1', 'sign_request', $this->file, $this->request, 'signer@example.invalid',
-			static function (): void {
+			static function (): never {
 				throw new MailTransportException('Recipient rejected', NotificationDeliveryState::FAILED, 'recipient_rejected_unclassified');
 			},
 		);
@@ -313,7 +313,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 		$this->expectException(NotificationPreparationException::class);
 		$this->send(
 			'history-failed', 'sign_request', $this->file, $this->request, 'signer@example.invalid',
-			static function (): void {
+			static function (): never {
 				throw new NotificationPreparationException('history_write_failed');
 			},
 		);
@@ -328,7 +328,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 
 		$this->expectException(\RuntimeException::class);
 		$this->send('timeout', 'sign_request', $this->file, $this->request, 'signer@example.invalid',
-			static function (): void {
+			static function (): never {
 				throw new \RuntimeException('timeout after SMTP DATA');
 			},
 		);
@@ -341,7 +341,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 
 		$this->expectException(\TypeError::class);
 		$this->send('bug', 'sign_request', $this->file, $this->request, 'signer@example.invalid',
-			static function (): void {
+			static function (): never {
 				throw new \TypeError('programming error');
 			},
 		);

@@ -24,6 +24,7 @@ use OCP\Security\ICredentialsManager;
 use OCP\Security\ISecureRandom;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -34,7 +35,7 @@ class AsyncSigningServiceTest extends TestCase {
 	private ISecureRandom&MockObject $secureRandom;
 	private FileStatusService&MockObject $fileStatusService;
 	private IDBConnection&MockObject $db;
-	private WorkerActivationService&MockObject $workerActivationService;
+	private WorkerActivationService&Stub $workerActivationService;
 
 	protected function setUp(): void {
 		$this->jobList = $this->createMock(IJobList::class);
@@ -42,7 +43,7 @@ class AsyncSigningServiceTest extends TestCase {
 		$this->secureRandom = $this->createMock(ISecureRandom::class);
 		$this->fileStatusService = $this->createMock(FileStatusService::class);
 		$this->db = $this->createMock(IDBConnection::class);
-		$this->workerActivationService = $this->createMock(WorkerActivationService::class);
+		$this->workerActivationService = $this->createStub(WorkerActivationService::class);
 
 		$this->service = new AsyncSigningService(
 			$this->jobList,
@@ -136,7 +137,10 @@ class AsyncSigningServiceTest extends TestCase {
 
 		$this->fileStatusService->expects($this->once())
 			->method('updateForQueuedJob')
-			->with($this->callback(fn ($updatedFile): bool => $updatedFile->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
+			->with($this->callback(function ($updatedFile): bool {
+				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updatedFile->getStatus());
+				return true;
+			}))
 			->willReturnArgument(0);
 
 		$signatureMethod = 'clickToSign';
@@ -183,7 +187,10 @@ class AsyncSigningServiceTest extends TestCase {
 
 		$this->fileStatusService->expects($this->once())
 			->method('updateForQueuedJob')
-			->with($this->callback(fn ($updatedFile): bool => $updatedFile->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
+			->with($this->callback(function ($updatedFile): bool {
+				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updatedFile->getStatus());
+				return true;
+			}))
 			->willReturnArgument(0);
 
 		$signRequest = new SignRequest();
@@ -214,7 +221,10 @@ class AsyncSigningServiceTest extends TestCase {
 
 		$this->fileStatusService->expects($this->once())
 			->method('updateForQueuedJob')
-			->with($this->callback(fn ($updatedFile): bool => $updatedFile->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
+			->with($this->callback(function ($updatedFile): bool {
+				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updatedFile->getStatus());
+				return true;
+			}))
 			->willReturnArgument(0);
 
 		$signRequest = new SignRequest();

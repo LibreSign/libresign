@@ -192,7 +192,7 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->mockStrategy(MailSenderStrategyPolicy::STRATEGY_SYSTEM);
 		$this->mailer
 			->method('send')
-			->willReturnCallback(function ():void {
+			->willReturnCallback(function (): never {
 				throw new \Exception('Error Processing Request', 1);
 			});
 

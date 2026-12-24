@@ -146,10 +146,10 @@ class PopplerSetupCheckTest extends TestCase {
 	}
 
 	public function testGetName(): void {
-		$this->assertEquals('Poppler utils', $this->check->getName());
+		$this->assertSame('Poppler utils', $this->check->getName());
 	}
 
 	public function testGetCategory(): void {
-		$this->assertEquals('system', $this->check->getCategory());
+		$this->assertSame('system', $this->check->getCategory());
 	}
 }

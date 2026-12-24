@@ -76,7 +76,11 @@ final class TwofactorGatewayServiceTest extends TestCase {
 			->method('warning')
 			->with(
 				'Unable to determine twofactor gateway completeness.',
-				$this->callback(static fn (array $context): bool => ($context['reason'] ?? null) === 'integration_error' && count($context) === 1)
+				$this->callback(static function (array $context): bool {
+					self::assertSame('integration_error', ($context['reason'] ?? null));
+					self::assertCount(1, $context);
+					return true;
+				})
 			);
 		$this->container->method('get')
 			->with('OCA\\TwoFactorGateway\\Service\\GatewayDirectIntegrationService')

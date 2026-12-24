@@ -36,6 +36,7 @@ use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\SetupCheck\SetupResult;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -43,9 +44,9 @@ class PDFtkSetupCheckTest extends TestCase {
 	private IL10N&MockObject $l10n;
 	private IAppConfig&MockObject $appConfig;
 	private SignSetupService&MockObject $signSetupService;
-	private IURLGenerator&MockObject $urlGenerator;
-	private IAppManager&MockObject $appManager;
-	private LoggerInterface&MockObject $logger;
+	private IURLGenerator&Stub $urlGenerator;
+	private IAppManager&Stub $appManager;
+	private LoggerInterface&Stub $logger;
 	private IConfig&MockObject $systemConfig;
 	private JavaHelper&MockObject $javaHelper;
 
@@ -55,9 +56,9 @@ class PDFtkSetupCheckTest extends TestCase {
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->signSetupService = $this->createMock(SignSetupService::class);
-		$this->urlGenerator = $this->createMock(IURLGenerator::class);
-		$this->appManager = $this->createMock(IAppManager::class);
-		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->urlGenerator = $this->createStub(IURLGenerator::class);
+		$this->appManager = $this->createStub(IAppManager::class);
+		$this->logger = $this->createStub(LoggerInterface::class);
 		$this->systemConfig = $this->createMock(IConfig::class);
 		$this->javaHelper = $this->createMock(JavaHelper::class);
 
@@ -89,12 +90,12 @@ class PDFtkSetupCheckTest extends TestCase {
 
 	public function testGetName(): void {
 		$check = $this->getInstance();
-		$this->assertEquals('PDFtk', $check->getName());
+		$this->assertSame('PDFtk', $check->getName());
 	}
 
 	public function testGetCategory(): void {
 		$check = $this->getInstance();
-		$this->assertEquals('system', $check->getCategory());
+		$this->assertSame('system', $check->getCategory());
 	}
 
 	public function testRunNoPdftkPath(): void {

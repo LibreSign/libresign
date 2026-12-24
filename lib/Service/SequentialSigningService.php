@@ -201,7 +201,7 @@ class SequentialSigningService {
 				&& $sr->getStatusEnum() !== SignRequestStatus::REJECTED
 		);
 
-		return empty($pendingSigners);
+		return $pendingSigners === [];
 	}
 
 	private function findNextOrder(array $signRequests, int $completedOrder): ?int {
@@ -229,7 +229,7 @@ class SequentialSigningService {
 		$activated = [];
 		$signersToActivate = array_filter(
 			$signRequests,
-			fn ($sr): bool => $this->isSigningParticipant($sr)
+			fn (SignRequestEntity $sr): bool => $this->isSigningParticipant($sr)
 				&& $sr->getSigningOrder() === $order
 		);
 

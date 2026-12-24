@@ -256,7 +256,7 @@ final class PageControllerTest extends TestCase {
 	public static function provideCanSign(): array {
 		return [
 			'the signer may act now' => [['canSign' => true], true],
-			'not the signer\'s turn' => [['canSign' => false], false],
+			"not the signer's turn" => [['canSign' => false], false],
 			'no capability in the response' => [[], false],
 		];
 	}

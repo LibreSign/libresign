@@ -151,8 +151,9 @@ class FooterServiceTest extends TestCase {
 				FooterPolicy::KEY,
 				$this->callback(function (string $value): bool {
 					$normalized = FooterPolicyValue::normalize(json_decode($value, true));
-					return $normalized['customizeFooterTemplate'] === false
-						&& $normalized['footerTemplate'] === '';
+					$this->assertSame(false, $normalized['customizeFooterTemplate']);
+					$this->assertSame('', $normalized['footerTemplate']);
+					return true;
 				}),
 				false,
 			)
@@ -194,8 +195,9 @@ class FooterServiceTest extends TestCase {
 				FooterPolicy::KEY,
 				$this->callback(function (string $value) use ($customTemplate): bool {
 					$policy = FooterPolicyValue::normalize(json_decode($value, true));
-					return $policy['customizeFooterTemplate'] === true
-						&& $policy['footerTemplate'] === $customTemplate;
+					$this->assertSame(true, $policy['customizeFooterTemplate']);
+					$this->assertSame($customTemplate, $policy['footerTemplate']);
+					return true;
 				}),
 				false,
 			)
@@ -243,8 +245,9 @@ class FooterServiceTest extends TestCase {
 				FooterPolicy::KEY,
 				$this->callback(function (string $value): bool {
 					$policy = FooterPolicyValue::normalize(json_decode($value, true));
-					return $policy['customizeFooterTemplate'] === false
-						&& $policy['footerTemplate'] === '';
+					$this->assertSame(false, $policy['customizeFooterTemplate']);
+					$this->assertSame('', $policy['footerTemplate']);
+					return true;
 				}),
 				true,
 			)

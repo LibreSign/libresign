@@ -383,6 +383,36 @@ namespace OCA\Libresign;
  *     action: int,
  *     message: string,
  * }
+ * @psalm-type LibresignSignerCreateAccountResponse = array{
+ *     action: int,
+ *     settings: array{
+ *         accountHash: string,
+ *     },
+ *     message: string,
+ * }
+ * @psalm-type LibresignSignerAuthenticationRequiredResponse = array{
+ *     action: int,
+ *     page_state: 'authentication_required',
+ *     page_state_data: array{
+ *         title: string,
+ *         description: string,
+ *         noteType: string,
+ *         icon: string,
+ *     },
+ *     errors: list<LibresignErrorItem>,
+ * }
+ * @psalm-type LibresignSignerRenewPromptResponse = array{
+ *     action: int,
+ *     title: string,
+ *     body: string,
+ *     uuid: string,
+ *     renewButton: string,
+ * }
+ * @psalm-type LibresignSignerLoginRequiredResponse = array{
+ *     action: int,
+ *     errors: list<string>,
+ *     redirect: string,
+ * }
  * @psalm-type LibresignFileUuidReference = array{
  *     uuid: string,
  * }

@@ -52,13 +52,13 @@ class IdentifyMethodMapper extends QBMapper {
 	 * @return array<int, IdentifyMethod[]>
 	 */
 	public function getIdentifyMethodsFromSignRequestIds(array $signRequestIds): array {
-		if (empty($signRequestIds)) {
+		if ($signRequestIds === []) {
 			return [];
 		}
 
 		$missing = array_diff($signRequestIds, array_keys($this->methodsBySignRequest));
 
-		if (!empty($missing)) {
+		if ($missing !== []) {
 			$qb = $this->db->getQueryBuilder();
 			$qb->select('im.*')
 				->from('libresign_identify_method', 'im')
@@ -73,7 +73,7 @@ class IdentifyMethodMapper extends QBMapper {
 			$cursor->closeCursor();
 		}
 
-		return array_map(fn ($id) => $this->methodsBySignRequest[$id] ?? [], $signRequestIds);
+		return array_map(fn (int $id) => $this->methodsBySignRequest[$id] ?? [], $signRequestIds);
 	}
 
 	public function neutralizeDeletedUser(string $userId, string $displayName): void {

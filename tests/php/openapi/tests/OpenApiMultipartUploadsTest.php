@@ -64,9 +64,6 @@ final class OpenApiMultipartUploadsTest extends TestCase {
 		}
 	}
 
-	/**
-	 * @param string $file
-	 */
 	#[DataProvider('publicScopes')]
 	public function testFileUploadIsMultipartAndFileSaveStaysJson(string $file): void {
 		$upload = $this->findOperation($file, 'file-upload');

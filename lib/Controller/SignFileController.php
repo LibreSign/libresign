@@ -41,6 +41,7 @@ use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
 /**
+ * @psalm-import-type LibresignActionErrorResponse from ResponseDefinitions
  * @psalm-import-type LibresignMessageResponse from ResponseDefinitions
  * @psalm-import-type LibresignSignActionErrorResponse from ResponseDefinitions
  * @psalm-import-type LibresignSignActionResponse from ResponseDefinitions
@@ -375,9 +376,11 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 	 * Renew the signature method
 	 *
 	 * @param string $method Signature method
-	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignActionErrorResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignSignActionErrorResponse, array{}>
 	 *
 	 * 200: OK
+	 * 404: The sign request UUID is malformed or unknown, or the signed file is no longer available
+	 * 422: The sign request cannot be renewed, for example an invalid identification method, an expired or already signed request
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]

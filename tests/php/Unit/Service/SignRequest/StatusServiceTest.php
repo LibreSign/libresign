@@ -19,11 +19,12 @@ use OCA\Libresign\Service\SignRequest\StatusService;
 use OCA\Libresign\Service\SignRequest\StatusUpdatePolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 final class StatusServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private SequentialSigningService&MockObject $sequentialSigningService;
 	private FileStatusService&MockObject $fileStatusService;
-	private StatusCacheService&MockObject $statusCacheService;
+	private StatusCacheService&Stub $statusCacheService;
 	private StatusUpdatePolicy $statusUpdatePolicy;
 	private StatusService $service;
 
@@ -31,7 +32,7 @@ final class StatusServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		parent::setUp();
 		$this->sequentialSigningService = $this->createMock(SequentialSigningService::class);
 		$this->fileStatusService = $this->createMock(FileStatusService::class);
-		$this->statusCacheService = $this->createMock(StatusCacheService::class);
+		$this->statusCacheService = $this->createStub(StatusCacheService::class);
 		$this->statusUpdatePolicy = new StatusUpdatePolicy();
 		$this->service = new StatusService(
 			$this->sequentialSigningService,
