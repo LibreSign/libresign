@@ -19,6 +19,10 @@ return RectorConfig::configure()
 		__DIR__ . '/templates',
 		__DIR__ . '/tests/php',
 	])
+	// Load the real PHPUnit from its vendor-bin; Rector's own TestCase stub has no setUp() or tearDown()
+	->withBootstrapFiles([
+		__DIR__ . '/vendor-bin/phpunit/vendor/autoload.php',
+	])
 	->withRules([
 		\Rector\TypeDeclaration\Rector\ArrowFunction\AddArrowFunctionReturnTypeRector::class,
 		\Rector\TypeDeclaration\Rector\Closure\ClosureReturnTypeRector::class,
