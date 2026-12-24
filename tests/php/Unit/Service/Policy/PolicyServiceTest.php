@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\Policy;
 
 use OCA\Libresign\Service\IdentifyMethodService;
+use OCA\Libresign\Service\Policy\Model\PolicyContext;
 use OCA\Libresign\Service\Policy\Model\PolicyLayer;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
@@ -815,7 +816,7 @@ final class PolicyServiceTest extends TestCase {
 		$this->source->method('loadRequestOverride')->willReturn(null);
 		$this->source
 			->method('loadUserPreference')
-			->willReturnCallback(static function (string $policyKey, $context): ?PolicyLayer {
+			->willReturnCallback(static function (string $policyKey, PolicyContext $context): ?PolicyLayer {
 				if ($policyKey !== SignatureFlowPolicy::KEY) {
 					return null;
 				}
@@ -2217,7 +2218,7 @@ final class PolicyServiceTest extends TestCase {
 
 		$this->source
 			->method('loadAllGroupPolicies')
-			->willReturnCallback(static function (array $policyKeys, $context) use ($groupPolicies): array {
+			->willReturnCallback(static function (array $policyKeys, PolicyContext $context) use ($groupPolicies): array {
 				if ($context->getUserId() !== 'requester' || !in_array(LegalInformationPolicy::KEY, $policyKeys, true)) {
 					return [];
 				}
@@ -2229,7 +2230,7 @@ final class PolicyServiceTest extends TestCase {
 
 		$this->source
 			->method('loadAllUserPolicies')
-			->willReturnCallback(static function (array $policyKeys, $context) use ($userPolicy): array {
+			->willReturnCallback(static function (array $policyKeys, PolicyContext $context) use ($userPolicy): array {
 				if ($context->getUserId() !== 'requester' || !in_array(LegalInformationPolicy::KEY, $policyKeys, true) || $userPolicy === null) {
 					return [];
 				}
