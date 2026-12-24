@@ -369,6 +369,16 @@ final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
 		self::assertSame(['error' => 'external_signing_stamp_unusable'], $response->getData());
 	}
 
+	public function testAFooterThatCannotBeAddedIsABadRequestWithItsOwnError(): void {
+		$this->stampFootersWith(static fn (): string => throw new \RuntimeException('Failed to merge the PDF with the footer.'));
+
+		$response = $this->controller()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'api-footer');
+
+		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		self::assertSame(['error' => 'external_signing_footer_failed'], $response->getData());
+	}
+
 	public function testTheApiDoesNotExistWhileExperimentalFeaturesAreOff(): void {
 		$response = $this->controller(experimental: false)
 			->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE);

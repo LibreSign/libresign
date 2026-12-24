@@ -31,11 +31,8 @@ use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\IdentifyMethodRequirement;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Events\SignedEventFactory;
-use OCA\Libresign\Exception\FooterStampUnavailableException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\DocMdpHandler;
-use OCA\Libresign\Handler\FooterHandler;
-use OCA\Libresign\Handler\PdfTk\Pdf;
 use OCA\Libresign\Handler\SignEngine\IPkcs12SignEngineHandler;
 use OCA\Libresign\Handler\SignEngine\ISignEngineHandler;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
@@ -50,6 +47,7 @@ use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\IToken;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\CollectMetadata\CollectMetadataPolicy;
+use OCA\Libresign\Service\Signature\FooterStamper;
 use OCA\Libresign\Service\Signature\SignatureImage;
 use OCA\Libresign\Service\Signature\SignatureStampContext;
 use OCA\Libresign\Service\Signing\External\NativeSigningHold;
@@ -68,7 +66,6 @@ use OCP\Files\File;
 use OCP\Files\NotPermittedException;
 use OCP\IAppConfig;
 use OCP\IL10N;
-use OCP\ITempManager;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserSession;
@@ -76,7 +73,6 @@ use OCP\Security\ICredentialsManager;
 use OCP\Security\ISecureRandom;
 use OCP\User\Exceptions\UserNotFoundException;
 use Psr\Log\LoggerInterface;
-use RuntimeException;
 use Sabre\DAV\UUIDUtil;
 
 class SignFileService {
@@ -101,7 +97,7 @@ class SignFileService {
 		private FileMapper $fileMapper,
 		private SignRequestMapper $signRequestMapper,
 		private IdDocsMapper $idDocsMapper,
-		private FooterHandler $footerHandler,
+		private FooterStamper $footerStamper,
 		protected FolderService $folderService,
 		protected LoggerInterface $logger,
 		IAppConfig $appConfig,
@@ -116,13 +112,11 @@ class SignFileService {
 		protected ISecureRandom $secureRandom,
 		private IURLGenerator $urlGenerator,
 		private IdentifyMethodMapper $identifyMethodMapper,
-		private ITempManager $tempManager,
 		private SigningCoordinatorService $signingCoordinatorService,
 		private IdentifyMethodService $identifyMethodService,
 		private ITimeFactory $timeFactory,
 		protected SignEngineFactory $signEngineFactory,
 		private SignedEventFactory $signedEventFactory,
-		private Pdf $pdf,
 		private DocMdpHandler $docMdpHandler,
 		private PdfSignatureDetectionService $pdfSignatureDetectionService,
 		private SequentialSigningService $sequentialSigningService,
@@ -134,7 +128,6 @@ class SignFileService {
 		private TsaValidationService $tsaValidationService,
 		private PfxProvider $pfxProvider,
 		private SignatureStampContext $signatureStampContext,
-		private FooterPolicyResolver $footerPolicies,
 		private SignatureImage $signatureImage,
 		private SignRequestService $signRequestService,
 		private PolicyService $policyService,
@@ -1361,37 +1354,7 @@ class SignFileService {
 		if ($this->pdfSignatureDetectionService->hasSignatures($originalContent)) {
 			return $this->createSignedFile($originalFile, $originalContent);
 		}
-		$metadata = $this->footerHandler->getMetadata($originalFile, $this->libreSignFile);
-		$this->footerHandler->setPolicyValue($this->footerPolicies->valueFor($this->libreSignFile));
-		$footer = $this->footerHandler
-			->setTemplateVar('uuid', $this->libreSignFile->getUuid())
-			->setTemplateVar('signers', array_map(fn (SignRequestEntity $signer): array => [
-				'displayName' => $signer->getDisplayName(),
-				'signed' => $signer->getSigned()
-					? $signer->getSigned()->format(DateTimeInterface::ATOM)
-					: null,
-			], $this->getSigners()))
-			->getFooter($metadata['d']);
-		if ($footer) {
-			$stamp = $this->tempManager->getTemporaryFile('stamp.pdf');
-			file_put_contents($stamp, $footer);
-
-			$input = $this->tempManager->getTemporaryFile('input.pdf');
-			file_put_contents($input, $originalContent);
-
-			try {
-				$pdfContent = $this->pdf->applyStamp($input, $stamp);
-			} catch (FooterStampUnavailableException $e) {
-				$this->logger->warning('Using original PDF because footer stamping is unavailable.', [
-					'exception' => $e,
-				]);
-				$pdfContent = $originalContent;
-			} catch (RuntimeException|LibresignException $e) {
-				throw new LibresignException($e->getMessage());
-			}
-		} else {
-			$pdfContent = $originalContent;
-		}
+		$pdfContent = $this->footerStamper->stamp($originalContent, $originalFile, $this->libreSignFile, $this->getSigners());
 		return $this->createSignedFile($originalFile, $pdfContent);
 	}
 

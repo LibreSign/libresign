@@ -36,6 +36,8 @@ final class PreparedStateCodecTest extends TestCase {
 			'preparationInputSha256' => hash('sha256', 'synthetic-pdf'),
 			'certificatePem' => self::CERTIFICATE,
 			'visibleSignature' => '',
+			'preparationInputLength' => '13',
+			'footer' => '',
 		];
 	}
 
@@ -53,6 +55,7 @@ final class PreparedStateCodecTest extends TestCase {
 				$state,
 			),
 			(string)$data['preparationInputSha256'],
+			(int)$data['preparationInputLength'],
 		);
 	}
 
@@ -79,6 +82,7 @@ final class PreparedStateCodecTest extends TestCase {
 			'empty opaque state' => array_replace($valid, ['state' => '']),
 			'invalid base64' => array_replace($valid, ['inputBase64' => '***']),
 			'invalid document hash' => array_replace($valid, ['preparationInputSha256' => str_repeat('z', 64)]),
+			'length of the prepared PDF that is not a number' => array_replace($valid, ['preparationInputLength' => '-1']),
 			'unknown signature algorithm' => array_replace($valid, ['signatureAlgorithm' => 'invented']),
 		];
 		$values = [
@@ -106,7 +110,23 @@ final class PreparedStateCodecTest extends TestCase {
 	}
 
 	public function testAPreparationStoredWithoutThatInformationHadNoVisibleSignature(): void {
-		self::assertSame('', PreparedStateCodec::visibleSignature(json_encode(array_diff_key(self::validData(), ['visibleSignature' => true]), JSON_THROW_ON_ERROR)));
+		self::assertSame('', PreparedStateCodec::visibleSignature(json_encode(array_diff_key(self::validData(), ['visibleSignature' => true, 'preparationInputLength' => true, 'footer' => true]), JSON_THROW_ON_ERROR)));
+	}
+
+	public function testTheFooterPolicyUsedInThePreparationIsKept(): void {
+		$json = PreparedStateCodec::encode(self::prepared(), self::CERTIFICATE, footer: 'synthetic-footer');
+
+		self::assertSame('synthetic-footer', PreparedStateCodec::footer($json));
+	}
+
+	public function testAPreparationStoredWithoutThatInformationHadNoFooter(): void {
+		self::assertSame('', PreparedStateCodec::footer(json_encode(array_diff_key(self::validData(), ['footer' => true]), JSON_THROW_ON_ERROR)));
+	}
+
+	public function testAPreparationStoredWithoutTheLengthOfItsPdfIsStillRestored(): void {
+		$json = json_encode(array_diff_key(self::validData(), ['preparationInputLength' => true, 'footer' => true]), JSON_THROW_ON_ERROR);
+
+		self::assertSame(0, PreparedStateCodec::decode($json)->preparationInputLength);
 	}
 
 	public function testPinnedCertificateIsRejectedFromUntrustedState(): void {

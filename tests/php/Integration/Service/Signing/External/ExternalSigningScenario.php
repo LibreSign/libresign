@@ -10,12 +10,19 @@ namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
 use OCA\Libresign\Db\FileElement;
 use OCA\Libresign\Db\FileElementMapper;
+use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Handler\FooterHandler;
+use OCA\Libresign\Handler\PdfTk\Pdf;
+use OCA\Libresign\Service\FooterPolicyResolver;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
+use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
+use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicyValue;
 use OCA\Libresign\Service\Policy\Provider\SignatureText\SignatureTextPolicy;
 use OCA\Libresign\Service\SessionService;
 use OCA\Libresign\Service\Signature\DocumentTimestamper;
+use OCA\Libresign\Service\Signature\FooterStamper;
 use OCA\Libresign\Service\Signature\SignatureImage;
 use OCA\Libresign\Service\SignerElementsService;
 use OCA\Libresign\Service\Signing\External\Authorization;
@@ -24,6 +31,7 @@ use OCA\Libresign\Service\Signing\External\CredentialSelection;
 use OCA\Libresign\Service\Signing\External\IntegrationAccess;
 use OCA\Libresign\Service\Signing\External\NativeSigningRequirements;
 use OCA\Libresign\Service\Signing\External\SigningOperation;
+use OCA\Libresign\Service\Signing\External\SourceFooter;
 use OCA\Libresign\Service\Signing\External\VisibleSignature;
 use OCA\Libresign\Service\Signing\External\Workflow;
 use OCA\Libresign\Service\Signing\ExternalIntegrationAvailability;
@@ -88,6 +96,16 @@ trait ExternalSigningScenario {
 		$this->useProviders($this->providers);
 	}
 
+	/** @param \Closure(string, string): string $applyStamp */
+	private function stampFootersWith(\Closure $applyStamp): void {
+		Server::get(SourceFooter::class);
+		$pdf = $this->createMock(Pdf::class);
+		$pdf->method('applyStamp')->willReturnCallback(
+			static fn (string $input, string $stamp): string => $applyStamp((string)file_get_contents($input), (string)file_get_contents($stamp)));
+		$this->overwriteService(Pdf::class, $pdf);
+		$this->storeFooterPolicy(FooterPolicyValue::defaults());
+	}
+
 	private function useProviders(RemoteSigningProviders $providers): void {
 		foreach ([CredentialSelection::class, IntegrationAccess::class, RemoteSigningProviders::class] as $replaced) {
 			$this->restoreService($replaced);
@@ -104,6 +122,21 @@ trait ExternalSigningScenario {
 		$this->overwriteService(CredentialSelection::class,
 			new CredentialSelection(Server::get(Authorization::class), $access, Server::get(CredentialEligibility::class)));
 		$this->overwriteService(RemoteSigningProviders::class, $providers);
+	}
+
+	/** @param array<string, bool|int|string> $footerPolicy */
+	private function storeFooterPolicy(array $footerPolicy): void {
+		$files = Server::get(FileMapper::class);
+		$file = $files->getById((int)$this->signRequest->getFileId());
+		$metadata = $file->getMetadata() ?? [];
+		$metadata['policy_snapshot'][FooterPolicy::KEY] = ['effectiveValue' => FooterPolicyValue::encode($footerPolicy)];
+		$file->setMetadata($metadata);
+		$files->update($file);
+		$appContainer = \OC::$server->getRegisteredAppContainer('libresign');
+		foreach ([FooterPolicyResolver::class, FooterHandler::class, FooterStamper::class, SourceFooter::class] as $serviceKeepingTheFooter) {
+			$this->restoreService($serviceKeepingTheFooter);
+			$this->overwriteService($serviceKeepingTheFooter, $appContainer->resolve($serviceKeepingTheFooter));
+		}
 	}
 
 	private function useTimestampAuthority(SyntheticTimestampAuthority $authority): void {

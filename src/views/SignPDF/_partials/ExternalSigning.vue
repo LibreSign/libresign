@@ -374,6 +374,9 @@ function preparationRefusalMessage(error: string | undefined): string {
 	case 'external_signing_stamp_unusable':
 		// TRANSLATORS LibreSign could not generate the visible signature because of a server configuration problem. The signature was not requested yet.
 		return t('libresign', 'The visible signature could not be created. Contact the person who sent the document. Nothing was signed.')
+	case 'external_signing_footer_failed':
+		// TRANSLATORS LibreSign could not add the footer (validation link and QR code) printed on the pages of the PDF. The signature was not requested yet.
+		return t('libresign', 'The footer of this document could not be created. Contact the person who sent the document. Nothing was signed.')
 	case 'external_signing_timestamp_not_ready':
 		// TRANSLATORS The document needs a certified date and time (timestamp authority), but that service is not reachable. The signature was not requested yet.
 		return t('libresign', 'The date and time service required for this document is not available. Try again later. Nothing was signed.')

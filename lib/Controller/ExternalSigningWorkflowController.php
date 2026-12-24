@@ -10,6 +10,7 @@ namespace OCA\Libresign\Controller;
 
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
+use OCA\Libresign\Exception\ExternalSigningFooterFailedException;
 use OCA\Libresign\Exception\ExternalSigningInvalidCodeException;
 use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
 use OCA\Libresign\Exception\ExternalSigningProviderUnavailableException;
@@ -111,7 +112,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	 * @return DataResponse<Http::STATUS_OK, LibresignExternalSigningStartResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR|Http::STATUS_SERVICE_UNAVAILABLE, LibresignErrorResponse, array{}>
 	 *
 	 * 200: Signing session prepared, or the session of the same attempt
-	 * 400: Invalid parameters, credential not offered, visible signature missing, outdated, impossible to create or with text the font cannot write, preparation too large or PDF that cannot be timestamped
+	 * 400: Invalid parameters, credential not offered, visible signature missing, outdated, impossible to create or with text the font cannot write, footer that could not be added, preparation too large or PDF that cannot be timestamped
 	 * 403: Signer authorization denied
 	 * 404: External signing unavailable or request not found
 	 * 409: Session, integration or document conflict
@@ -268,6 +269,11 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 				'reason' => ($exception->getPrevious() ?? $exception)->getMessage(),
 			]);
 			return new DataResponse(['error' => 'external_signing_stamp_unusable'], Http::STATUS_BAD_REQUEST);
+		} catch (ExternalSigningFooterFailedException $exception) {
+			$this->logger->error('The footer could not be added to the document; nothing was sent to the signing service', [
+				'reason' => ($exception->getPrevious() ?? $exception)->getMessage(),
+			]);
+			return new DataResponse(['error' => 'external_signing_footer_failed'], Http::STATUS_BAD_REQUEST);
 		} catch (\InvalidArgumentException) {
 			return new DataResponse(['error' => 'Invalid external signing request'], Http::STATUS_BAD_REQUEST);
 		} catch (ExternalSigningInvalidCodeException) {

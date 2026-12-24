@@ -115,6 +115,7 @@ function session(state: string) {
 
 type ExternalSigningResponses = {
 	status: () => unknown
+	preparationRefusal?: string
 	continue: () => { data: unknown, status: number }
 }
 
@@ -129,6 +130,9 @@ async function simulateExternalSigning(page: Page, responses: ExternalSigningRes
 	})
 	await page.route('**/api/v1/signing/external/*/sessions', (route) => {
 		calls.sessions++
+		if (responses.preparationRefusal) {
+			return ocs(route, { error: responses.preparationRefusal }, 400)
+		}
 		return ocs(route, { session: session('preparing') })
 	})
 	await page.route('**/api/v1/signing/external/*/continue', (route) => {
@@ -232,6 +236,25 @@ test('an account signer draws the visible signature before using the signing ser
 	} finally {
 		await deleteUser(adminRequest, signer)
 	}
+})
+
+test('a footer that cannot be added is explained before the signing service is used', async ({ page }) => {
+	await login(page.request, adminUser, adminPassword)
+	const signRequestUuid = await createRequestForAdmin()
+	const calls = await simulateExternalSigning(page, {
+		status: () => null,
+		preparationRefusal: 'external_signing_footer_failed',
+		continue: () => ({ status: 500, data: {} }),
+	})
+
+	await openSigningPage(page, signRequestUuid)
+	await chooseSigningService(page)
+	await signingSidebar(page).getByRole('button', { name: 'Continue to sign' }).click()
+
+	await expect(signingSidebar(page).getByText('The footer of this document could not be created.')).toBeVisible()
+	await expect(signingSidebar(page).getByRole('button', { name: 'Continue to sign' })).toBeEnabled()
+	await expect(signingSidebar(page).getByRole('button', { name: 'Sign this document' })).toBeHidden()
+	expect(calls).toEqual({ sessions: 1, continue: 0 })
 })
 
 test('an uncertain result survives a reload without a second submission', async ({ page }) => {

@@ -382,6 +382,32 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		}
 	}
 
+	/** @return array<string, array{string}> */
+	public static function keyTypes(): array {
+		return ['RSA' => ['rsa'], 'EC' => ['ec']];
+	}
+
+	#[DataProvider('keyTypes')]
+	public function testThePreparedPdfIsRecoveredBeforeAnySignatureExists(string $keyType): void {
+		$identity = $this->generateIdentity($keyType);
+		$source = $this->makePdf('Source document');
+		$preparedPdf = $source . "% footer\n";
+		$prepared = $this->service->prepare($this->buildContext($preparedPdf, $identity['certificate'], [$identity['ca']]));
+
+		$this->assertSame($preparedPdf, $this->service->preparationInput($prepared, $source));
+		$this->assertSame($preparedPdf, $this->service->preparationInput($prepared, $preparedPdf));
+	}
+
+	public function testAPreparedPdfThatDoesNotMatchItsFingerprintIsRejected(): void {
+		$identity = $this->generateIdentity('rsa');
+		$pdf = $this->makePdf('Source document');
+		$prepared = $this->service->prepare($this->buildContext($pdf, $identity['certificate'], [$identity['ca']]));
+		$shortened = new PreparedExternalOperation($prepared->upstream, $prepared->preparationInputSha256, $prepared->preparationInputLength - 1);
+
+		$this->expectException(ExternalSigningException::class);
+		$this->service->preparationInput($shortened, 'another document');
+	}
+
 	public function testCorruptedStateRejectedDuringCompletion(): void {
 		$identity = $this->generateIdentity('rsa');
 		$pdf = $this->makePdf('Corrupted state test');
