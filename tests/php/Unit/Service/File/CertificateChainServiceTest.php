@@ -41,7 +41,7 @@ final class CertificateChainServiceTest extends TestCase {
 
 		$pkcs12 = new PolicyAwarePkcs12HandlerDouble();
 
-		$logger = $this->createMock(LoggerInterface::class);
+		$logger = $this->createStub(LoggerInterface::class);
 
 		$service = new CertificateChainService($pkcs12, $logger);
 

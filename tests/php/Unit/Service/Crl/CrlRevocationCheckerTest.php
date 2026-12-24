@@ -24,6 +24,7 @@ use OCP\ITempManager;
 use OCP\IURLGenerator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -112,7 +113,7 @@ class CrlRevocationCheckerTest extends TestCase {
 	private LoggerInterface&MockObject $logger;
 	private ICacheFactory&MockObject $cacheFactory;
 	private ICache&MockObject $crlCache;
-	private LdapCrlDownloader&MockObject $ldapDownloader;
+	private LdapCrlDownloader&Stub $ldapDownloader;
 	private CrlRevocationCheckerTestable $checker;
 	private bool $externalValidationEnabled = true;
 	private int $resolveCallCount = 0;
@@ -136,7 +137,7 @@ class CrlRevocationCheckerTest extends TestCase {
 		$this->crlCache = $this->createMock(ICache::class);
 		$this->cacheFactory = $this->createMock(ICacheFactory::class);
 		$this->cacheFactory->method('createDistributed')->willReturn($this->crlCache);
-		$this->ldapDownloader = $this->createMock(LdapCrlDownloader::class);
+		$this->ldapDownloader = $this->createStub(LdapCrlDownloader::class);
 
 		$this->checker = new CrlRevocationCheckerTestable(
 			$this->config,

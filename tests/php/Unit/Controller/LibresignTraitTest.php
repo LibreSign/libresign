@@ -19,12 +19,13 @@ use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUserSession;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 final class LibresignTraitControllerStub extends AEnvironmentPageAwareController {
 }
 
 final class LibresignTraitTest extends TestCase {
-	private IRequest&MockObject $request;
+	private IRequest&Stub $request;
 	private SignFileService&MockObject $signFileService;
 	private IL10N&MockObject $l10n;
 	private IUserSession&MockObject $userSession;
@@ -33,7 +34,7 @@ final class LibresignTraitTest extends TestCase {
 	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
-		$this->request = $this->createMock(IRequest::class);
+		$this->request = $this->createStub(IRequest::class);
 		$this->signFileService = $this->createMock(SignFileService::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')->willReturnCallback(static fn (string $text): string => $text);

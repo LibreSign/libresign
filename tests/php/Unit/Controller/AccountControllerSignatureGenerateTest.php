@@ -19,18 +19,19 @@ use OCP\IUser;
 use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use ReflectionClass;
 
 final class AccountControllerSignatureGenerateTest extends TestCase {
 	private AccountService&MockObject $accountService;
-	private Pkcs12Handler&MockObject $pkcs12Handler;
+	private Pkcs12Handler&Stub $pkcs12Handler;
 	private AccountController $controller;
 
 	protected function setUp(): void {
 		$this->accountService = $this->createMock(AccountService::class);
-		$this->pkcs12Handler = $this->createMock(Pkcs12Handler::class);
+		$this->pkcs12Handler = $this->createStub(Pkcs12Handler::class);
 		$user = $this->createMock(IUser::class);
 		$user->method('getEMailAddress')->willReturn('user@example.test');
 		$user->method('getUID')->willReturn('user');

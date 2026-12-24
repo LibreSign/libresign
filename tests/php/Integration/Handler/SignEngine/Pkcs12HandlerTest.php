@@ -31,6 +31,7 @@ use OCP\IL10N;
 use OCP\L10N\IFactory as IL10NFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
 
 final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase {
@@ -38,13 +39,13 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 	protected FolderService&MockObject $folderService;
 	private IAppConfig $appConfig;
 	private IL10N $l10n;
-	private FooterHandler&MockObject $footerHandler;
+	private FooterHandler&Stub $footerHandler;
 	private LoggerInterface&MockObject $logger;
 	private CertificateEngineFactory&MockObject $certificateEngineFactory;
 	private IEngineHandler&MockObject $certificateEngine;
-	private CaIdentifierService&MockObject $caIdentifierService;
+	private CaIdentifierService&Stub $caIdentifierService;
 	private DocMdpHandler&MockObject $docMdpHandler;
-	private CrlService&MockObject $crlService;
+	private CrlService&Stub $crlService;
 	private PdfSignatureValidationService&MockObject $pdfSignatureValidationService;
 	private array $nativeValidation = [];
 	private ?\Throwable $nativeValidationException = null;
@@ -73,11 +74,11 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		});
 		$this->certificateEngineFactory->method('getEngine')->willReturn($this->certificateEngine);
 		$this->l10n = \OCP\Server::get(IL10NFactory::class)->get(Application::APP_ID);
-		$this->footerHandler = $this->createMock(FooterHandler::class);
+		$this->footerHandler = $this->createStub(FooterHandler::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
-		$this->caIdentifierService = $this->createMock(CaIdentifierService::class);
+		$this->caIdentifierService = $this->createStub(CaIdentifierService::class);
 		$this->docMdpHandler = $this->createMock(DocMdpHandler::class);
-		$this->crlService = $this->createMock(CrlService::class);
+		$this->crlService = $this->createStub(CrlService::class);
 		$this->pdfSignatureValidationService = $this->createMock(PdfSignatureValidationService::class);
 		$this->pdfSignatureValidationService->method('validateFromResource')
 			->willReturnCallback(function ($resource): array {

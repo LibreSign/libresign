@@ -22,21 +22,22 @@ use OCP\IConfig;
 use OCP\ITempManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 final class SignatureBackgroundServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private SignatureBackgroundService $service;
 	private IAppConfig $appConfig;
-	private IAppData&MockObject $appData;
-	private IConfig&MockObject $config;
+	private IAppData&Stub $appData;
+	private IConfig&Stub $config;
 	private ITempManager&MockObject $tempManager;
 	private SignatureTextService&MockObject $signatureTextService;
 	private PolicyService&MockObject $policyService;
 
 	#[\Override]
 	public function setUp(): void {
-		$this->appData = $this->createMock(IAppData::class);
+		$this->appData = $this->createStub(IAppData::class);
 		$this->appConfig = $this->getMockAppConfigWithReset();
-		$this->config = $this->createMock(IConfig::class);
+		$this->config = $this->createStub(IConfig::class);
 		$this->tempManager = $this->createMock(ITempManager::class);
 		$this->tempManager->method('getTempBaseDir')->willReturn(sys_get_temp_dir());
 		$this->signatureTextService = $this->createMock(SignatureTextService::class);

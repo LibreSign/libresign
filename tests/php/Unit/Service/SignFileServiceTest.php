@@ -93,6 +93,7 @@ use OCP\Security\ISecureRandom;
 use OCP\User\Exceptions\UserNotFoundException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
 
 final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
@@ -103,7 +104,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private \OCA\Libresign\Db\NotificationDeliveryMapper&MockObject $notificationDeliveries;
 	private IdDocsMapper&MockObject $idDocsMapper;
 	private FolderService&MockObject $folderService;
-	private LoggerInterface&MockObject $logger;
+	private LoggerInterface&Stub $logger;
 	private IAppConfig $appConfig;
 	private IdentityDocumentValidator&MockObject $identityDocumentValidator;
 	private SigningRequestValidator&MockObject $signingRequestValidator;
@@ -120,7 +121,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IdentifyMethodMapper&MockObject $identifyMethodMapper;
 	private ITempManager|MockObject $tempManager;
 	private IdentifyMethodService&MockObject $identifyMethodService;
-	private ITimeFactory&MockObject $timeFactory;
+	private ITimeFactory&Stub $timeFactory;
 	private SignEngineFactory&MockObject $signEngineFactory;
 	private SignedEventFactory&MockObject $signedEventFactory;
 	private Pdf&MockObject $pdf;
@@ -131,7 +132,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private SigningCoordinatorService&MockObject $signingCoordinatorService;
 	private IJobList&MockObject $jobList;
 	private ICredentialsManager&MockObject $credentialsManager;
-	private StatusService&MockObject $statusService;
+	private StatusService&Stub $statusService;
 	private EnvelopeStatusDeterminer&MockObject $envelopeStatusDeterminer;
 	private TsaValidationService&MockObject $tsaValidationService;
 	private CertificateValidityPolicy $certificateValidityPolicy;
@@ -159,7 +160,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->idDocsMapper = $this->createMock(IdDocsMapper::class);
 		$this->footerHandler = $this->createMock(FooterHandler::class);
 		$this->folderService = $this->createMock(FolderService::class);
-		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->logger = $this->createStub(LoggerInterface::class);
 		$this->appConfig = $this->getMockAppConfigWithReset();
 		$this->identityDocumentValidator = $this->createMock(IdentityDocumentValidator::class);
 		$this->signingRequestValidator = $this->createMock(SigningRequestValidator::class);
@@ -181,7 +182,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->identifyMethodMapper = $this->createMock(IdentifyMethodMapper::class);
 		$this->tempManager = $this->createMock(ITempManager::class);
 		$this->identifyMethodService = $this->createMock(IdentifyMethodService::class);
-		$this->timeFactory = $this->createMock(ITimeFactory::class);
+		$this->timeFactory = $this->createStub(ITimeFactory::class);
 		$this->signEngineFactory = $this->createMock(SignEngineFactory::class);
 		$this->signedEventFactory = $this->createMock(SignedEventFactory::class);
 		$this->pdf = $this->createMock(Pdf::class);
@@ -193,7 +194,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->signingCoordinatorService = $this->createMock(SigningCoordinatorService::class);
 		$this->jobList = $this->createMock(IJobList::class);
 		$this->credentialsManager = $this->createMock(ICredentialsManager::class);
-		$this->statusService = $this->createMock(StatusService::class);
+		$this->statusService = $this->createStub(StatusService::class);
 		$this->envelopeStatusDeterminer = $this->createMock(EnvelopeStatusDeterminer::class);
 		$this->tsaValidationService = $this->createMock(TsaValidationService::class);
 		$this->certificateValidityPolicy = new CertificateValidityPolicy();
@@ -2231,7 +2232,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		if ($exceptionMessage) {
 			$this->expectExceptionMessageMatches($exceptionMessage);
 		}
-		$leaf = $this->createMock($typeOfNode);
+		$leaf = $this->createStub($typeOfNode);
 		$this->folderService->method('getReadableNodeById')->willReturnCallback(fn () => match ($exceptionMessage) {
 			'/User not found/' => throw new UserNotFoundException(),
 			'/not have permission/' => throw new NotPermittedException(),

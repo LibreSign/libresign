@@ -15,20 +15,21 @@ use OCA\Libresign\Service\FolderService;
 use OCP\IL10N;
 use OCP\L10N\IFactory as IL10NFactory;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
 
 final class Pkcs7HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private IL10N $l10n;
-	private FolderService&MockObject $folderService;
-	private LoggerInterface&MockObject $logger;
-	private CertificateEngineFactory&MockObject $certificateEngineFactory;
+	private FolderService&Stub $folderService;
+	private LoggerInterface&Stub $logger;
+	private CertificateEngineFactory&Stub $certificateEngineFactory;
 
 	public function setUp(): void {
 		parent::setUp();
 		$this->l10n = \OCP\Server::get(IL10NFactory::class)->get(\OCA\Libresign\AppInfo\Application::APP_ID);
-		$this->folderService = $this->createMock(\OCA\Libresign\Service\FolderService::class);
-		$this->logger = $this->createMock(LoggerInterface::class);
-		$this->certificateEngineFactory = $this->createMock(CertificateEngineFactory::class);
+		$this->folderService = $this->createStub(\OCA\Libresign\Service\FolderService::class);
+		$this->logger = $this->createStub(LoggerInterface::class);
+		$this->certificateEngineFactory = $this->createStub(CertificateEngineFactory::class);
 	}
 
 	protected function getInstance(array $methods = []): Pkcs7Handler|MockObject {

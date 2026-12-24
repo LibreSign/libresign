@@ -30,32 +30,33 @@ use OCP\IUser;
 use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class RequestSignatureControllerTest extends TestCase {
 	private RequestSignatureController $controller;
-	private IRequest&MockObject $request;
+	private IRequest&Stub $request;
 	private IL10N&MockObject $l10n;
 	private IUserSession&MockObject $userSession;
 	private FileListService&MockObject $fileListService;
 	private SigningRequestValidator&MockObject $signingRequestValidator;
 	private SignerValidator&MockObject $signerValidator;
-	private VisibleElementValidator&MockObject $visibleElementValidator;
+	private VisibleElementValidator&Stub $visibleElementValidator;
 	private RequestSignatureService&MockObject $requestSignatureService;
-	private FileMapper&MockObject $fileMapper;
+	private FileMapper&Stub $fileMapper;
 	private RequestSignatureWorkflowService $requestSignatureWorkflowService;
 	private IUser&MockObject $user;
 
 	protected function setUp(): void {
-		$this->request = $this->createMock(IRequest::class);
+		$this->request = $this->createStub(IRequest::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->fileListService = $this->createMock(FileListService::class);
 		$this->signingRequestValidator = $this->createMock(SigningRequestValidator::class);
 		$this->signerValidator = $this->createMock(SignerValidator::class);
-		$this->visibleElementValidator = $this->createMock(VisibleElementValidator::class);
+		$this->visibleElementValidator = $this->createStub(VisibleElementValidator::class);
 		$this->requestSignatureService = $this->createMock(RequestSignatureService::class);
-		$this->fileMapper = $this->createMock(FileMapper::class);
+		$this->fileMapper = $this->createStub(FileMapper::class);
 		$this->user = $this->createMock(IUser::class);
 
 		$this->userSession->method('getUser')->willReturn($this->user);

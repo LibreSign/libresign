@@ -15,18 +15,19 @@ use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 final class DependencyDownloaderTest extends TestCase {
 	private IClientService&MockObject $clientService;
-	private LoggerInterface&MockObject $logger;
+	private LoggerInterface&Stub $logger;
 	private DependencyDownloader $downloader;
 
 	#[\Override]
 	protected function setUp(): void {
 		$this->clientService = $this->createMock(IClientService::class);
-		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->logger = $this->createStub(LoggerInterface::class);
 		$this->downloader = new DependencyDownloader($this->clientService, $this->logger);
 		vfsStream::setup('download');
 	}

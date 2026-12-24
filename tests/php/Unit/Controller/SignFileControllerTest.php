@@ -29,6 +29,7 @@ use OCP\IUser;
 use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -37,7 +38,7 @@ final class SignFileControllerTest extends TestCase {
 	private IL10N&MockObject $l10n;
 	private SignRequestMapper&MockObject $signRequestMapper;
 	private IUserSession&MockObject $userSession;
-	private SigningRequestValidator&MockObject $signingRequestValidator;
+	private SigningRequestValidator&Stub $signingRequestValidator;
 	private SignFileService&MockObject $signFileService;
 	private LoggerInterface&MockObject $logger;
 	private EmailSignerElementsService&MockObject $emailSignerElementsService;
@@ -51,7 +52,7 @@ final class SignFileControllerTest extends TestCase {
 		$this->l10n->method('t')->willReturnArgument(0);
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
 		$this->userSession = $this->createMock(IUserSession::class);
-		$this->signingRequestValidator = $this->createMock(SigningRequestValidator::class);
+		$this->signingRequestValidator = $this->createStub(SigningRequestValidator::class);
 		$this->signFileService = $this->createMock(SignFileService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->emailSignerElementsService = $this->createMock(EmailSignerElementsService::class);
