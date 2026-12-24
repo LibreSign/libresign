@@ -15,34 +15,34 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
-	private $fileMapper;
-	private $signRequestMapper;
-	private $fileElementMapper;
-	private $fileElementService;
-	private $folderService;
-	private $idDocsMapper;
-	private $identifyMethodService;
-	private $userManager;
-	private $urlGenerator;
-	private $mimeTypeDetector;
-	private $pkcs12Handler;
-	private $docMdpHandler;
-	private $pdfValidator;
-	private $logger;
-	private $l10n;
-	private $envelopeService;
-	private $signersLoader;
-	private $uploadHelper;
-	private $envelopeAssembler;
-	private $envelopeProgressService;
-	private $certificateChainService;
-	private $mimeService;
-	private $contentProvider;
-	private $uploadProcessor;
-	private $metadataLoader;
-	private $settingsLoader;
-	private $messagesLoader;
-	private $fileStatusService;
+	private \PHPUnit\Framework\MockObject\MockObject $fileMapper;
+	private \PHPUnit\Framework\MockObject\MockObject $signRequestMapper;
+	private \PHPUnit\Framework\MockObject\MockObject $fileElementMapper;
+	private \PHPUnit\Framework\MockObject\MockObject $fileElementService;
+	private \PHPUnit\Framework\MockObject\MockObject $folderService;
+	private \PHPUnit\Framework\MockObject\MockObject $idDocsMapper;
+	private \PHPUnit\Framework\MockObject\MockObject $identifyMethodService;
+	private \PHPUnit\Framework\MockObject\MockObject $userManager;
+	private \PHPUnit\Framework\MockObject\MockObject $urlGenerator;
+	private \PHPUnit\Framework\MockObject\MockObject $mimeTypeDetector;
+	private \PHPUnit\Framework\MockObject\MockObject $pkcs12Handler;
+	private \PHPUnit\Framework\MockObject\MockObject $docMdpHandler;
+	private \PHPUnit\Framework\MockObject\MockObject $pdfValidator;
+	private \PHPUnit\Framework\MockObject\MockObject $logger;
+	private \PHPUnit\Framework\MockObject\MockObject $l10n;
+	private \PHPUnit\Framework\MockObject\MockObject $envelopeService;
+	private \PHPUnit\Framework\MockObject\MockObject $signersLoader;
+	private \PHPUnit\Framework\MockObject\MockObject $uploadHelper;
+	private \PHPUnit\Framework\MockObject\MockObject $envelopeAssembler;
+	private \PHPUnit\Framework\MockObject\MockObject $envelopeProgressService;
+	private \PHPUnit\Framework\MockObject\MockObject $certificateChainService;
+	private \PHPUnit\Framework\MockObject\MockObject $mimeService;
+	private \PHPUnit\Framework\MockObject\MockObject $contentProvider;
+	private \PHPUnit\Framework\MockObject\MockObject $uploadProcessor;
+	private \PHPUnit\Framework\MockObject\MockObject $metadataLoader;
+	private \PHPUnit\Framework\MockObject\MockObject $settingsLoader;
+	private \PHPUnit\Framework\MockObject\MockObject $messagesLoader;
+	private \PHPUnit\Framework\MockObject\MockObject $fileStatusService;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -384,7 +384,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$second->setId(3);
 		$second->setParentFileId(1);
 		$second->setNodeId(30);
-		$this->fileMapper->method('lockForIdDocDecision')->willReturnMap([[1, $envelope], [2, $first], [3, $second]]);
+		$this->fileMapper->expects($this->atLeast(3))->method('lockForIdDocDecision')->willReturnMap([[1, $envelope], [2, $first], [3, $second]]);
 		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$first, $second]);
 		$this->fileMapper->method('getById')->with(1)->willReturn($envelope);
 		$this->fileMapper->method('getByIdForUpdate')->with(1)->willReturn($envelope);
@@ -607,7 +607,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->userManager->method('get')->willReturn($user);
 		$this->fileMapper->method('getTextOfStatus')->willReturn('Pending');
 		$this->signersLoader->method('loadLibreSignSigners')->willReturnCallback(
-			static function ($file, \stdClass $fileData): void {
+			static function (?\OCA\Libresign\Db\File $file, \stdClass $fileData): void {
 				$fileData->signers = [
 					(object)['signRequestId' => 20, 'visibleElements' => []],
 					(object)['signRequestId' => 10, 'visibleElements' => []],
@@ -756,7 +756,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->urlGenerator->method('linkToRoute')->willReturnCallback(static fn (string $route, array $params): string => sprintf('%s:%s', $route, $params['uuid']));
 		$this->signersLoader->expects($this->once())
 			->method('loadLibreSignSigners')
-			->willReturnCallback(static function ($fileEntity, \stdClass $fileData): void {
+			->willReturnCallback(static function (?\OCA\Libresign\Db\File $fileEntity, \stdClass $fileData): void {
 				$fileData->signers = [
 					(object)[
 						'me' => true,

@@ -55,7 +55,7 @@
     "@nextcloud/capabilities": "^1.2.1",
     "@nextcloud/dialogs": "^8.0.0",
     "@nextcloud/event-bus": "^3.3.3",
-    "@nextcloud/files": "^4.2.0",
+    "@nextcloud/files": "^4.2.1",
     "@nextcloud/initial-state": "^3.0.0",
     "@nextcloud/l10n": "^3.5.0",
     "@nextcloud/logger": "^3.0.3",
@@ -67,7 +67,7 @@
     "@nextcloud/viewer": "2.0.0-beta.22",
     "@nextcloud/vue": "^9.15.0",
     "@ssddanbrown/codemirror-lang-twig": "^1.1.1",
-    "@uiw/codemirror-theme-material": "^4.25.14",
+    "@uiw/codemirror-theme-material": "^4.25.15",
     "@vue/devtools-api": "^8.2.1",
     "@vuelidate/core": "^2.0.3",
     "@vuelidate/validators": "^2.0.4",
@@ -82,7 +82,7 @@
     "sortablejs": "^1.15.7",
     "vue": "^3.5.48",
     "vue-advanced-cropper": "^2.8.9",
-    "vue-codemirror6": "^1.8.2",
+    "vue-codemirror6": "^1.9.0",
     "vue-router": "^5.7.6",
     "vuedraggable": "^4.1.0"
   },
@@ -111,10 +111,10 @@
     "pixelmatch": "^8.0.0",
     "pngjs": "^7.0.0",
     "typescript": "^6.0.3",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vite-plugin-node-polyfills": "^0.28.0",
     "vitest": "^5.0.0",
-    "vue-tsc": "^3.4.1"
+    "vue-tsc": "^3.4.4"
   },
   "engines": {
     "node": "^24.0.0",

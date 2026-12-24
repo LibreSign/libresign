@@ -579,7 +579,7 @@ class CrlService {
 
 		/** @var list<LibresignCrlListItem> $formattedData */
 		$formattedData = array_values(array_map(
-			fn (CrlEntity $entity): array => $this->formatCrlListEntry($entity),
+			$this->formatCrlListEntry(...),
 			$result['data']
 		));
 

@@ -225,7 +225,7 @@ class Email extends AbstractIdentifyMethod {
 
 	#[\Override]
 	public function getSettings(): array {
-		if (!empty($this->settings)) {
+		if ($this->settings !== []) {
 			return $this->settings;
 		}
 		$this->settings = parent::getSettingsFromDatabase(

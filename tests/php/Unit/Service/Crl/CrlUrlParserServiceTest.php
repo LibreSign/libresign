@@ -10,19 +10,13 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\Crl;
 
 use OCA\Libresign\Service\Crl\CrlUrlParserService;
-use OCP\IURLGenerator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class CrlUrlParserServiceTest extends TestCase {
-	private IURLGenerator $urlGenerator;
 	private CrlUrlParserService $service;
 
 	protected function setUp(): void {
-		$this->urlGenerator = $this->createMock(IURLGenerator::class);
-		$this->urlGenerator->method('getAbsoluteURL')->willReturnCallback(
-			static fn (string $path): string => 'https://cloud.example.com' . $path,
-		);
 		$this->service = new CrlUrlParserService();
 	}
 
@@ -111,6 +105,6 @@ class CrlUrlParserServiceTest extends TestCase {
 			return $path;
 		}
 
-		return $this->urlGenerator->getAbsoluteURL($path);
+		return 'https://cloud.example.com' . $path;
 	}
 }

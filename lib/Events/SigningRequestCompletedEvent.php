@@ -14,7 +14,7 @@ use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IWebhookCompatibleEvent;
 
 final class SigningRequestCompletedEvent extends Event implements IWebhookCompatibleEvent {
-	public const CONTRACT_VERSION = 1;
+	public const int CONTRACT_VERSION = 1;
 
 	private function __construct(
 		private readonly string $requestUuid,

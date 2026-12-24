@@ -56,31 +56,6 @@ final class SignatureBackgroundServiceTest extends \OCA\Libresign\Tests\Unit\Tes
 		return $this->service;
 	}
 
-	/**
-	 * @return array{width: int, height: int, x: int, y: int}
-	 */
-	#[DataProvider('providerFitWithinBounds')]
-	public function testFitWithinBounds(
-		int $width,
-		int $height,
-		int $maxWidth,
-		int $maxHeight,
-		array $expected,
-	): void {
-		$class = $this->getClass();
-		$result = self::invokePrivate($class, 'fitWithinBounds', [$width, $height, $maxWidth, $maxHeight]);
-
-		$this->assertSame($expected, $result);
-	}
-
-	public static function providerFitWithinBounds(): array {
-		return [
-			'fits with identical ratio' => [1000, 500, 200, 100, ['width' => 200, 'height' => 100, 'x' => 0, 'y' => 0]],
-			'letterbox horizontally' => [1000, 1000, 200, 100, ['width' => 100, 'height' => 100, 'x' => 50, 'y' => 0]],
-			'upscales small image without distortion' => [100, 50, 200, 100, ['width' => 200, 'height' => 100, 'x' => 0, 'y' => 0]],
-		];
-	}
-
 	#[DataProvider('providerScaleDimensions')]
 	public function testScaleDimensions(
 		int $inputWidth,

@@ -96,10 +96,4 @@ return RectorConfig::configure()
 		\Rector\TypeDeclaration\Rector\ClassMethod\StrictArrayParamDimFetchRector::class => [
 			__DIR__ . '/lib/Handler/CertificateEngine/AEngineHandler.php',
 		],
-		// used by tests via reflection
-		\Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPrivateMethodRector::class => [
-			__DIR__ . '/lib/Handler/CertificateEngine/CfsslHandler.php',
-			__DIR__ . '/lib/Service/SignatureBackgroundService.php',
-			__DIR__ . '/lib/Service/SignRequest/ProgressService.php',
-		],
 	]);
