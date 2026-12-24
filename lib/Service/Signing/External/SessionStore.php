@@ -273,11 +273,7 @@ final class SessionStore {
 		}
 		$this->atomic(function () use ($row, $id, $expectedRevision): void {
 			$this->assertRevisionAndBump($row, $expectedRevision, (string)$row['actor_id'], SessionState::FAILED);
-			$qb = $this->db->getQueryBuilder();
-			$qb->update(self::PRIVATE_TABLE)
-				->set('secrets_enc', $qb->createNamedParameter(''))
-				->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
-				->executeStatement();
+			$this->clearProtectedState($id);
 			$this->audit($id, 'system:occ', 'operator_abandoned');
 		}, $this->db);
 	}
@@ -774,16 +770,7 @@ final class SessionStore {
 				SessionState::EXPIRED,
 				SessionState::FAILED,
 			], true)) {
-				$purge = $this->db->getQueryBuilder();
-				$purge->update(self::TABLE)
-					->set('prepared_enc', $purge->createNamedParameter(''))
-					->set('signature_enc', $purge->createNamedParameter(null))
-					->where($purge->expr()->eq('public_id', $purge->createNamedParameter((string)$row['public_id'])))
-					->executeStatement();
-				$qb = $this->db->getQueryBuilder();
-				$qb->update(self::PRIVATE_TABLE)->set('secrets_enc', $qb->createNamedParameter(''))
-					->where($qb->expr()->eq('session_id', $qb->createNamedParameter((string)$row['public_id'])))
-					->executeStatement();
+				$this->clearProtectedState((string)$row['public_id']);
 			}
 			if ($next === SessionState::UNCERTAIN) {
 				$this->updateAttempt((string)$row['public_id'], 'uncertain');
@@ -791,6 +778,20 @@ final class SessionStore {
 			$this->audit((string)$row['public_id'], $actorId, $next->value);
 		}, $this->db);
 		return $this->get((string)$row['public_id'], $actorId);
+	}
+
+	private function clearProtectedState(string $id): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update(self::TABLE)
+			->set('prepared_enc', $qb->createNamedParameter(''))
+			->set('signature_enc', $qb->createNamedParameter(null))
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+			->executeStatement();
+		$qb = $this->db->getQueryBuilder();
+		$qb->update(self::PRIVATE_TABLE)
+			->set('secrets_enc', $qb->createNamedParameter(''))
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
+			->executeStatement();
 	}
 
 	private function updateAttempt(string $sessionId, string $status): void {

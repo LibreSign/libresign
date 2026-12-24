@@ -1171,6 +1171,20 @@ PHP);
 		self::assertSame('failed', $this->sessions->get((string)$row['id'], 'synthetic-user')['status']);
 	}
 
+	#[DataProvider('abandonableStates')]
+	public function testAnAbandonedSessionKeepsNeitherThePreparedStateNorTheSignature(SessionState $state): void {
+		$row = $this->submittedSession($state);
+		$this->moveExpiryToThePast((string)$row['id']);
+
+		$this->sessions->abandonForOperator((string)$row['id'], (int)$row['revision']);
+
+		$qb = $this->db->getQueryBuilder();
+		$stored = $qb->select('prepared_enc', 'signature_enc')->from('libresign_ext_sign_session')
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($row['id'])))
+			->executeQuery()->fetchAssociative();
+		self::assertSame(['prepared_enc' => '', 'signature_enc' => ''], array_map(strval(...), $stored));
+	}
+
 	public function testUnsetContinuationStoredAsNullReadsAsEmpty(): void {
 		$row = $this->create();
 		$qb = $this->db->getQueryBuilder();
