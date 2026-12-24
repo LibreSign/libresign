@@ -52,7 +52,7 @@ class SigningAttemptGuardTest extends TestCase {
 			$phases[] = 'sign';
 		}));
 		$this->assertSame(['running', 'sign', 'finished'], $phases);
-		$this->assertFalse($this->guard->execute(['signRequestId' => 42], 'job-123', function (): void {
+		$this->assertFalse($this->guard->execute(['signRequestId' => 42], 'job-123', function (): never {
 			$this->fail('Finished job must not sign twice');
 		}));
 	}
@@ -85,7 +85,7 @@ class SigningAttemptGuardTest extends TestCase {
 		if ($signedHash !== null) {
 			$this->request->setSignedHash($signedHash);
 		}
-		$this->assertFalse($this->guard->execute(['signRequestId' => 42], 'replacement-job', function (): void {
+		$this->assertFalse($this->guard->execute(['signRequestId' => 42], 'replacement-job', function (): never {
 			$this->fail('A completed signing attempt must never run twice');
 		}));
 	}
@@ -101,7 +101,7 @@ class SigningAttemptGuardTest extends TestCase {
 				return true;
 			}),
 		);
-		$this->assertFalse($this->guard->execute(['signRequestId' => 42, 'fileId' => 7], 'new-job', function (): void {
+		$this->assertFalse($this->guard->execute(['signRequestId' => 42, 'fileId' => 7], 'new-job', function (): never {
 			$this->fail('Ambiguous signing must not repeat');
 		}));
 		$this->assertSame('uncertain', $this->request->getMetadata()['async_signing_attempt']['phase']);
@@ -115,7 +115,7 @@ class SigningAttemptGuardTest extends TestCase {
 		$this->jobs->expects($this->once())->method('getDetailsById')->with('12345')->willReturn(['id' => '12345']);
 		$this->reporter->expects($this->never())->method('error');
 		$this->mapper->expects($this->never())->method('update');
-		$this->assertFalse($this->guard->execute(['signRequestId' => 42], '12346', function (): void {
+		$this->assertFalse($this->guard->execute(['signRequestId' => 42], '12346', function (): never {
 			$this->fail('Duplicate job must not sign');
 		}));
 		$this->assertSame('running', $this->request->getMetadata()['async_signing_attempt']['phase']);
@@ -127,7 +127,7 @@ class SigningAttemptGuardTest extends TestCase {
 		]]);
 		$this->jobs->expects($this->never())->method('getDetailsById');
 		$this->reporter->expects($this->once())->method('error');
-		$this->assertFalse($this->guard->execute(['signRequestId' => 42], '12346', function (): void {
+		$this->assertFalse($this->guard->execute(['signRequestId' => 42], '12346', function (): never {
 			$this->fail('A malformed previous job ID cannot authorize another signature');
 		}));
 		$this->assertSame('uncertain', $this->request->getMetadata()['async_signing_attempt']['phase']);
