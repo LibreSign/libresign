@@ -42,10 +42,10 @@ class CrlService {
 	 * 7 days (+7 days in createAndSignCrl).
 	 */
 	private const GENERATED_CRL_MAX_STALE_AGE = 7 * 86400; // 7 days
-	private const GENERATED_CRL_REFRESH_DATE_FORMAT = 'Y-m-d';
-	private const GENERATED_CRL_LOCK_TTL = 60;
-	private const GENERATED_CRL_LOCK_WAIT_USEC = 100000;
-	private const GENERATED_CRL_LOCK_WAIT_ATTEMPTS = 10;
+	private const string GENERATED_CRL_REFRESH_DATE_FORMAT = 'Y-m-d';
+	private const int GENERATED_CRL_LOCK_TTL = 60;
+	private const int GENERATED_CRL_LOCK_WAIT_USEC = 100000;
+	private const int GENERATED_CRL_LOCK_WAIT_ATTEMPTS = 10;
 
 	public function __construct(
 		private CrlMapper $crlMapper,

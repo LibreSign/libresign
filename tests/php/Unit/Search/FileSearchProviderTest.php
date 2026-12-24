@@ -24,7 +24,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
 class FileSearchProviderTest extends TestCase {
-	private const LIMIT = 5;
+	private const int LIMIT = 5;
 
 	private SignRequestMapper&MockObject $fileMapper;
 	private FileSearchProvider $provider;

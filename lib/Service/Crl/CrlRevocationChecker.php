@@ -42,9 +42,9 @@ class CrlRevocationChecker {
 	/** Distributed cache for externally downloaded CRL content (TTL: 24 h). */
 	private ICache $cache;
 
-	private const BINARY_CACHE_PREFIX = 'base64:';
-	private const PARSED_TEXT_CACHE_PREFIX = 'parsed_text:';
-	private const PARSED_TEXT_CACHE_TTL = 86400;
+	private const string BINARY_CACHE_PREFIX = 'base64:';
+	private const string PARSED_TEXT_CACHE_PREFIX = 'parsed_text:';
+	private const int PARSED_TEXT_CACHE_TTL = 86400;
 
 	public function __construct(
 		private IConfig $config,
