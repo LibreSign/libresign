@@ -41,6 +41,7 @@ updates:
     exclude-paths:
       - ".github/workflows/appstore-build-publish.yml"
       - ".github/workflows/block-unconventional-commits.yml"
+      - ".github/workflows/cancel-closed-pr-runs.yml"
       - ".github/workflows/command-update-submodule.yml"
       - ".github/workflows/first-merged-pr-comment.yml"
       - ".github/workflows/lint-eslint.yml"
