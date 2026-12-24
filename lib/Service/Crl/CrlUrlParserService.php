@@ -9,8 +9,6 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Crl;
 
-use OCP\IURLGenerator;
-
 class CrlUrlParserService {
 	public function __construct() {
 	}

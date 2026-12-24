@@ -10,7 +10,6 @@ namespace OCA\Libresign\Service\Notification;
 
 use OCA\Libresign\Db\NotificationDelivery;
 use OCA\Libresign\Db\NotificationDeliveryMapper;
-use OCP\IDBConnection;
 use OCP\Security\ICrypto;
 
 /**

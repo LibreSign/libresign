@@ -17,7 +17,6 @@ use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Model\ValidationState;
 use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureValidator;
 use OCP\IAppConfig;
 use OCP\IL10N;
-use Psr\Log\LoggerInterface;
 
 /**
  * Validate PDF signatures using the pdf-signature-validator package.
