@@ -67,7 +67,7 @@
     "@nextcloud/viewer": "2.0.0-beta.22",
     "@nextcloud/vue": "^9.15.0",
     "@ssddanbrown/codemirror-lang-twig": "^1.1.1",
-    "@uiw/codemirror-theme-material": "^4.25.14",
+    "@uiw/codemirror-theme-material": "^4.25.15",
     "@vue/devtools-api": "^8.2.1",
     "@vuelidate/core": "^2.0.3",
     "@vuelidate/validators": "^2.0.4",
