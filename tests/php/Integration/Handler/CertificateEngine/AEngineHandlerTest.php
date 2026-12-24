@@ -199,11 +199,31 @@ final class AEngineHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 			'openssl', 'pkcs12', '-export', '-nomac', '-passout', 'pass:',
 		]);
 		$export->setInput($fixture['leafPrivateKey'] . $fixture['leafCertificate']);
-		$export->mustRun();
-		$certificate = $export->getOutput();
+		$attempts = 0;
+		do {
+			$this->assertLessThan(10, $attempts++, 'Could not create a container that rejects the wrong password.');
+			$export->mustRun();
+			$certificate = $export->getOutput();
+		} while ($this->wrongPasswordYieldsValidPadding($certificate, 'incorrect'));
 		$this->assertTrue(openssl_pkcs12_read($certificate, $contents, ''));
 		$this->expectException(\OCA\Libresign\Exception\InvalidPasswordException::class);
 		$this->getInstance()->opensslPkcs12Read($certificate, 'incorrect');
+	}
+
+	/**
+	 * Without a MAC, about 1 in 256 random salts makes the wrong password decrypt to
+	 * valid padding. OpenSSL then reports a parsing error instead of a decryption
+	 * error, which cannot be told apart from a malformed container.
+	 */
+	private function wrongPasswordYieldsValidPadding(string $certificate, string $password): bool {
+		while (openssl_error_string() !== false) {
+		}
+		$this->assertFalse(openssl_pkcs12_read($certificate, $contents, $password));
+		$yieldsValidPadding = false;
+		while (($error = openssl_error_string()) !== false) {
+			$yieldsValidPadding = $yieldsValidPadding || str_contains($error, 'asn1 encoding routines');
+		}
+		return $yieldsValidPadding;
 	}
 
 	public function testModernContainerRemainsByteIdentical(): void {
