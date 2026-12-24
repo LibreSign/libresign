@@ -43,7 +43,7 @@ class FileTypeMapper extends QBMapper {
 	}
 
 	public function getTypes(): array {
-		if (empty($this->types)) {
+		if ($this->types === []) {
 			$qb = $this->db->getQueryBuilder();
 			$qb->select('*')
 				->from($this->getTableName());

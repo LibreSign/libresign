@@ -91,12 +91,6 @@ return RectorConfig::configure()
 	->withSkip([
 		ReadOnlyPropertyRector::class,
 		__DIR__ . '/lib/Vendor',
-		// used by tests via reflection
-		\Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPrivateMethodRector::class => [
-			__DIR__ . '/lib/Handler/CertificateEngine/CfsslHandler.php',
-			__DIR__ . '/lib/Service/SignatureBackgroundService.php',
-			__DIR__ . '/lib/Service/SignRequest/ProgressService.php',
-		],
 		// coding style choices, kept as they are
 		\Rector\PHPUnit\CodeQuality\Rector\Class_\PreferPHPUnitThisCallRector::class,
 		\Rector\PHPUnit\CodeQuality\Rector\Class_\YieldDataProviderRector::class,

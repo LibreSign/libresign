@@ -71,8 +71,8 @@ final class CscDriver {
 	 * administrative instance is configured or ready to sign.
 	 */
 	private function isAdapterInstalled(): bool {
-		return class_exists('OCA\\Libresign\\Vendor\\SignerPHP\\PdfSigner\\Infrastructure\\Remote\\Csc\\CscClient')
-			&& is_subclass_of('OCA\\Libresign\\Vendor\\SignerPHP\\PdfSigner\\Infrastructure\\Remote\\Csc\\CscCertificateDiscovery', RemoteCertificateDiscoveryInterface::class)
-			&& is_subclass_of('OCA\\Libresign\\Vendor\\SignerPHP\\PdfSigner\\Infrastructure\\Remote\\Csc\\CscSignatureProvider', RemoteSignatureProviderInterface::class);
+		return class_exists(\OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Remote\Csc\CscClient::class)
+			&& is_subclass_of(\OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Remote\Csc\CscCertificateDiscovery::class, RemoteCertificateDiscoveryInterface::class)
+			&& is_subclass_of(\OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Remote\Csc\CscSignatureProvider::class, RemoteSignatureProviderInterface::class);
 	}
 }

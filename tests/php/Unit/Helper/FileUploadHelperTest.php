@@ -8,7 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Helper;
 
-function is_uploaded_file($filename) {
+function is_uploaded_file($filename): bool {
 	return file_exists($filename);
 }
 
@@ -29,7 +29,7 @@ class FileUploadHelperTest extends TestCase {
 	protected function setUp(): void {
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')
-			->willReturnCallback(fn ($text) => $text);
+			->willReturnCallback(fn (string $text): string => $text);
 
 		$this->filenameValidator = $this->createMock(IFilenameValidator::class);
 

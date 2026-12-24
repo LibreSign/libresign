@@ -59,7 +59,7 @@ class FooterHandler {
 			return '';
 		}
 
-		$htmlFooter = $this->getRenderedHtmlFooter($forceEnabled);
+		$htmlFooter = $this->getRenderedHtmlFooter();
 		foreach ($dimensions as $dimension) {
 			if (!isset($pdf)) {
 				$pdf = new Mpdf([
@@ -102,7 +102,7 @@ class FooterHandler {
 		return $metadata;
 	}
 
-	private function getRenderedHtmlFooter(bool $forceEnabled = false): string {
+	private function getRenderedHtmlFooter(): string {
 		try {
 			return SandboxedTemplateRenderer::render(
 				$this->getTemplate(),

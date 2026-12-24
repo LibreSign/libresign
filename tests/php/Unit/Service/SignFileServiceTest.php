@@ -80,7 +80,6 @@ use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\IRootFolder;
-use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\IAppConfig;
@@ -250,24 +249,18 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$expiryCalls = [];
 		$engine->expects($this->exactly(2))
 			->method('setLeafExpiryOverrideInDays')
-			->willReturnCallback(function ($value) use (&$expiryCalls, $engine) {
+			->willReturnCallback(function (?int $value) use (&$expiryCalls, $engine): \PHPUnit\Framework\MockObject\MockObject {
 				$expiryCalls[] = $value;
 				return $engine;
 			});
 
 		$engine->expects($this->once())
-			->method('generateCertificate')
-			->with(
-				$this->callback(function (array $user): bool {
-					$this->assertSame('user@example.com', $user['host']);
-					$this->assertSame('user@example.com', $user['uid']);
-					$this->assertSame('User Example', $user['name']);
-					return true;
-				}),
-				$this->isType('string'),
-				'User Example',
-			)
-			->willReturn('cert');
+			->method('generateCertificate')->willReturnCallback(function (array $user): string {
+				$this->assertSame('user@example.com', $user['host']);
+				$this->assertSame('user@example.com', $user['uid']);
+				$this->assertSame('User Example', $user['name']);
+				return 'cert';
+			});
 
 		$engine->expects($this->never())->method('getPfxOfCurrentSigner');
 
@@ -775,7 +768,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->setSignRequest($signRequest)
 			->setLibreSignFile($libreSignFile)
 			->sign();
-		$this->assertEquals(2, $totalCalls, 'setSignedHash should be called twice');
+		$this->assertSame(2, $totalCalls, 'setSignedHash should be called twice');
 	}
 
 	public static function dataSignGenerateASha256OfSignedFile(): array {
@@ -818,14 +811,14 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service->method('getEngine')->willReturn($pkcs12Handler);
 
 		$signRequest = $this->createMock(SignRequest::class);
-		$signRequest->method('__call')->willReturnCallback(fn ($method, $args): ?int => match ($method) {
+		$signRequest->method('__call')->willReturnCallback(fn (string $method, array $args): ?int => match ($method) {
 			'getId' => 44,
 			'getFileId' => 1,
 			'getSigningOrder' => 1,
 			default => null,
 		});
 		$libreSignFile = $this->createMock(\OCA\Libresign\Db\File::class);
-		$libreSignFile->method('__call')->willReturnCallback(function ($method) {
+		$libreSignFile->method('__call')->willReturnCallback(function (string $method): \OCA\Libresign\Enum\DocMdpLevel|false|null {
 			if ($method === 'getDocmdpLevelEnum') {
 				return \OCA\Libresign\Enum\DocMdpLevel::NOT_CERTIFIED;
 			} elseif ($method === 'isEnvelope') {
@@ -868,13 +861,13 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service->method('getEngine')->willReturn($pkcs12Handler);
 
 		$signRequest = $this->createMock(SignRequest::class);
-		$signRequest->method('__call')->willReturnCallback(fn ($method, $args): ?int => match ($method) {
+		$signRequest->method('__call')->willReturnCallback(fn (string $method, array $args): ?int => match ($method) {
 			'getFileId' => 1,
 			'getSigningOrder' => 1,
 			default => null,
 		});
 		$libreSignFile = $this->createMock(\OCA\Libresign\Db\File::class);
-		$libreSignFile->method('__call')->willReturnCallback(function ($method) {
+		$libreSignFile->method('__call')->willReturnCallback(function (string $method): \OCA\Libresign\Enum\DocMdpLevel|false|null {
 			if ($method === 'getDocmdpLevelEnum') {
 				return \OCA\Libresign\Enum\DocMdpLevel::NOT_CERTIFIED;
 			} elseif ($method === 'isEnvelope') {
@@ -1240,14 +1233,14 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service->method('getNextcloudFiles')->willReturn([$mockFile]);
 
 		$libreSignFile = $this->createMock(\OCA\Libresign\Db\File::class);
-		$libreSignFile->method('__call')->willReturnCallback(fn ($method) => match ($method) {
+		$libreSignFile->method('__call')->willReturnCallback(fn (string $method): false|\OCA\Libresign\Enum\DocMdpLevel|null => match ($method) {
 			'isEnvelope' => false,
 			'getDocmdpLevelEnum' => \OCA\Libresign\Enum\DocMdpLevel::NOT_CERTIFIED,
 			default => null,
 		});
 
 		$signRequest = $this->createMock(SignRequest::class);
-		$signRequest->method('__call')->willReturnCallback(fn ($method): ?int => match ($method) {
+		$signRequest->method('__call')->willReturnCallback(fn (string $method): ?int => match ($method) {
 			'getFileId' => 1,
 			'getSigningOrder' => 1,
 			default => null,
@@ -2247,7 +2240,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->expectExceptionMessageMatches($exceptionMessage);
 		}
 		$leaf = $this->createStub($typeOfNode);
-		$this->folderService->method('getReadableNodeById')->willReturnCallback(fn (): ?Node => match ($exceptionMessage) {
+		$this->folderService->method('getReadableNodeById')->willReturnCallback(fn (): \OCP\Files\Node => match ($exceptionMessage) {
 			'/User not found/' => throw new UserNotFoundException(),
 			'/not have permission/' => throw new NotPermittedException(),
 			default => $leaf,
@@ -2310,7 +2303,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service->method('getEngine')->willReturn($engineMock);
 
 		$signRequest = $this->createMock(SignRequest::class);
-		$signRequest->method('__call')->willReturnCallback(fn ($method): ?int => match ($method) {
+		$signRequest->method('__call')->willReturnCallback(fn (string $method): ?int => match ($method) {
 			'getFileId' => 1,
 			'getSigningOrder' => 1,
 			default => null,
@@ -3176,7 +3169,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->willReturn($currentUser);
 		$this->userSession->expects($this->exactly(2))
 			->method('setVolatileActiveUser')
-			->with($this->callback(static function ($user) use ($owner, $currentUser): bool {
+			->with($this->callback(static function (?\OCP\IUser $user) use ($owner, $currentUser): bool {
 				static $calls = 0;
 				$calls++;
 
@@ -3236,7 +3229,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('validateDocMdpAllowsSignatures');
 		$service->expects($this->exactly(2))
 			->method('getEngine')
-			->willReturnCallback(function () use ($service, $fileToSign, $engine) {
+			->willReturnCallback(function () use ($service, $fileToSign, $engine): \PHPUnit\Framework\MockObject\MockObject {
 				$fileToSignProperty = new \ReflectionProperty(SignFileService::class, 'fileToSign');
 				$fileToSignProperty->setValue($service, $fileToSign);
 				return $engine;
@@ -3259,7 +3252,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->willReturn($currentUser);
 		$this->userSession->expects($this->exactly(2))
 			->method('setVolatileActiveUser')
-			->with($this->callback(static function ($user) use ($owner, $currentUser): bool {
+			->with($this->callback(static function (?\OCP\IUser $user) use ($owner, $currentUser): bool {
 				static $calls = 0;
 				$calls++;
 

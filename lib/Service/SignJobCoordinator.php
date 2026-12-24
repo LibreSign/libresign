@@ -42,7 +42,7 @@ class SignJobCoordinator {
 		$signRequest = null;
 		$signingStarted = false;
 		try {
-			if (empty($argument)) {
+			if ($argument === []) {
 				throw new \InvalidArgumentException('SignFileJob: Cannot proceed with empty arguments');
 			}
 
@@ -78,7 +78,7 @@ class SignJobCoordinator {
 		$signingStarted = false;
 
 		try {
-			if (empty($argument)) {
+			if ($argument === []) {
 				throw new \InvalidArgumentException('SignSingleFileJob: Cannot proceed with empty arguments');
 			}
 

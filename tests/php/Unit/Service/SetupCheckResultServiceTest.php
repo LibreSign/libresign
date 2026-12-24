@@ -89,7 +89,7 @@ class SetupCheckResultServiceTest extends TestCase {
 		$result = $this->service->getFormattedChecks();
 
 		$this->assertCount(5, $result);
-		$resources = array_map(static fn (ConfigureCheckResult $check) => $check->getResource(), $result);
+		$resources = array_map(static fn (ConfigureCheckResult $check): string => $check->getResource(), $result);
 		$this->assertSame(['java', 'jsignpdf', 'pdftk', 'poppler', 'imagick'], $resources);
 		foreach ($result as $check) {
 			$this->assertNotSame('', $check->getCategory());
@@ -106,7 +106,7 @@ class SetupCheckResultServiceTest extends TestCase {
 
 		$result = $this->service->getFormattedChecks();
 
-		$resources = array_map(static fn (ConfigureCheckResult $check) => $check->getResource(), $result);
+		$resources = array_map(static fn (ConfigureCheckResult $check): string => $check->getResource(), $result);
 		$this->assertSame(['java', 'pdftk', 'poppler', 'imagick'], $resources);
 	}
 
