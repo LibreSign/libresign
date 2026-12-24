@@ -713,12 +713,82 @@ final class WorkflowTest extends AppDataTestCase {
 		}
 	}
 
-	public function testASignatureAlreadyReceivedIsPublishedAfterTheIntegrationIsDisabled(): void {
-		$session = $this->receivedSignature('received-then-disabled');
-		$this->asAdmin(function (): void {
+	/** @return array<string, array{string}> */
+	public static function integrationWithdrawals(): array {
+		return [
+			'disabled' => ['disable'],
+			'deleted' => ['delete'],
+		];
+	}
+
+	private function withdrawIntegration(string $withdrawal): void {
+		$this->asAdmin(function () use ($withdrawal): void {
 			$current = $this->store->get($this->integration->id);
-			$this->store->setEnabled($current->id, $current->revision, false);
+			match ($withdrawal) {
+				'disable' => $this->store->setEnabled($current->id, $current->revision, false),
+				'delete' => $this->store->softDelete($current->id, $current->revision),
+			};
 		});
+	}
+
+	#[DataProvider('integrationWithdrawals')]
+	public function testAWithdrawnIntegrationCannotStartASigning(string $withdrawal): void {
+		$this->withdrawIntegration($withdrawal);
+
+		try {
+			$this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+				$this->integration->id, 'signing-credential', 'withdrawn-before-starting');
+			self::fail('A withdrawn integration must not start a signing');
+		} catch (ExternalSigningAccessDeniedException) {
+		}
+		self::assertSame(0, $this->sessionCount());
+		self::assertSame(0, $this->providers->discovery->calls);
+		self::assertSame(0, $this->providers->signer->calls);
+	}
+
+	#[DataProvider('integrationWithdrawals')]
+	public function testAPreparationOfAWithdrawnIntegrationIsNotSubmittedAndTheSignerCanUseAnotherService(string $withdrawal): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'withdrawn-after-preparing');
+		$this->withdrawIntegration($withdrawal);
+
+		try {
+			$workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+			self::fail('A preparation of a withdrawn integration must not be submitted');
+		} catch (ExternalSigningAccessDeniedException) {
+		}
+		self::assertSame(0, $this->providers->signer->calls);
+
+		$this->asAdmin(function (): void {
+			$this->integration = $this->enabledIntegration('Replacement service');
+		});
+		$replacement = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'replacement-attempt');
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$replacement['id']);
+
+		self::assertSame(SessionState::COMPLETED->value, $result['session']['status']);
+		self::assertSame(1, $this->providers->signer->calls);
+	}
+
+	#[DataProvider('integrationWithdrawals')]
+	public function testASignatureIsPublishedWhenTheIntegrationIsWithdrawnWhileTheProviderSigns(string $withdrawal): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'withdrawn-while-signing');
+		$this->providers->signer->whileSigning = fn () => $this->withdrawIntegration($withdrawal);
+
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::COMPLETED->value, $result['session']['status']);
+		self::assertNotNull($result['publication']);
+		self::assertSame(1, $this->providers->signer->calls);
+	}
+
+	#[DataProvider('integrationWithdrawals')]
+	public function testASignatureAlreadyReceivedIsPublishedAfterTheIntegrationIsWithdrawn(string $withdrawal): void {
+		$session = $this->receivedSignature('received-then-withdrawn');
+		$this->withdrawIntegration($withdrawal);
 
 		$result = $this->workflow()->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
 
