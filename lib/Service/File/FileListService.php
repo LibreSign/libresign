@@ -947,7 +947,7 @@ class FileListService {
 	 */
 	private function getEnvelopeChildContext(array $childFiles): array {
 		$childFileIds = array_map(fn (File $file) => $file->getId(), $childFiles);
-		$childSigners = $childFileIds ? $this->signRequestMapper->getByMultipleFileId($childFileIds) : [];
+		$childSigners = $childFileIds !== [] ? $this->signRequestMapper->getByMultipleFileId($childFileIds) : [];
 		$childIdentifyMethods = $this->signRequestMapper->getIdentifyMethodsFromSigners($childSigners);
 		$childVisibleElements = [];
 		$fileElements = $this->fileElementService->getByFileIds($childFileIds);
@@ -1076,7 +1076,7 @@ class FileListService {
 		?int $meSignRequestId = null,
 	): array {
 		$fileIds = array_map(fn (File $file) => $file->getId(), $files);
-		$allSigners ??= $fileIds ? $this->signRequestMapper->getByMultipleFileId($fileIds) : [];
+		$allSigners ??= $fileIds !== [] ? $this->signRequestMapper->getByMultipleFileId($fileIds) : [];
 		$identifyMethods ??= $this->signRequestMapper->getIdentifyMethodsFromSigners($allSigners);
 
 		$signersByFileId = [];

@@ -412,7 +412,7 @@ class FileService {
 		if ($this->file->getSignedNodeId()) {
 			$fileNode = $this->getFile();
 			$certData = $this->certificateChainService->getCertificateChain($fileNode, $this->file, $this->options);
-			if ($certData) {
+			if ($certData !== []) {
 				$this->signersLoader->loadSignersFromCertData($this->fileData, $certData, $this->options->getHost());
 			}
 		}

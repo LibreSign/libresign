@@ -103,7 +103,7 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 	}
 
 	private function getHandler(array $methods = []): Pkcs12Handler|MockObject {
-		if ($methods) {
+		if ($methods !== []) {
 			return $this->getMockBuilder(Pkcs12Handler::class)
 				->setConstructorArgs([
 					$this->folderService,

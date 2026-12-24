@@ -135,7 +135,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 	}
 
 	private function getService(array $methods = []): RequestSignatureService|MockObject {
-		if ($methods) {
+		if ($methods !== []) {
 			return $this->getMockBuilder(RequestSignatureService::class)
 				->setConstructorArgs([
 					$this->fileService,
