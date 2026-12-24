@@ -137,7 +137,7 @@ class SignatureStampPreviewNativeService {
 			}
 		}
 
-		if ($previewSignatureImage !== null) {
+		if ($previewSignatureImage instanceof EmbeddedPdfImage) {
 			$maxSignatureWidth = $renderMode === SignerElementsService::RENDER_MODE_GRAPHIC_ONLY
 				? (int)round($width)
 				: (int)round($width / 2.0);

@@ -51,7 +51,7 @@ class FileElementService {
 			$file = $this->fileMapper->getById($properties['fileId']);
 			$fileElement->setFileId($properties['fileId']);
 		}
-		if (!$file) {
+		if (!$file instanceof File) {
 			throw new \InvalidArgumentException('File not found for visible element');
 		}
 		$coordinates = $this->translateCoordinatesToInternalNotation($properties, $file);

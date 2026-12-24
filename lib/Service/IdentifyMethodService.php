@@ -133,7 +133,7 @@ class IdentifyMethodService {
 	}
 
 	private function mergeWithCurrentIdentifyMethod(IIdentifyMethod $identifyMethod): IIdentifyMethod {
-		if ($this->currentIdentifyMethod === null) {
+		if (!$this->currentIdentifyMethod instanceof IdentifyMethod) {
 			return $identifyMethod;
 		}
 		if ($this->currentIdentifyMethod->getIdentifierKey() === $identifyMethod->getEntity()->getIdentifierKey()

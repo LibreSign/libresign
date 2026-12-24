@@ -257,7 +257,7 @@ class PageController extends AEnvironmentPageAwareController {
 				}
 			}
 
-			if ($signRequest) {
+			if ($signRequest instanceof SignRequest) {
 				$this->fileService->setSignRequest($signRequest);
 			}
 
@@ -687,7 +687,7 @@ class PageController extends AEnvironmentPageAwareController {
 			);
 		}
 
-		if ($signRequest) {
+		if ($signRequest instanceof SignRequest) {
 			$this->fileService->setSignRequest($signRequest);
 		}
 

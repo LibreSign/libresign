@@ -1420,7 +1420,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		// A regular signer could not submit this site, and a later admin change must not replace it.
 		$this->policyValues[FooterPolicy::KEY] = FooterPolicyValue::encode(['validationSite' => 'https://current.example/']);
 		$libreSignFile = $this->createRequestWithStoredFooter($status, $metadata, FooterPolicyValue::encode(['validationSite' => 'https://frozen.example/']));
-		if ($envelope !== null) {
+		if ($envelope instanceof File) {
 			$libreSignFile->setParentFileId(5);
 			$this->fileMapper->method('findEnvelope')->with($libreSignFile)->willReturn($envelope);
 		}
@@ -1527,7 +1527,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$libreSignFile->setStatus($status);
 		$libreSignFile->setMetadata($metadata);
 		$libreSignFile->setDocmdpLevelEnum(DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED);
-		if ($envelope !== null) {
+		if ($envelope instanceof File) {
 			$libreSignFile->setParentFileId(5);
 			$this->fileMapper->method('findEnvelope')->with($libreSignFile)->willReturn($envelope);
 		}
@@ -3277,7 +3277,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		if ($hasFile) {
 			$mockFile = $this->createMock(\OCP\Files\File::class);
 
-			if ($deleteException) {
+			if ($deleteException instanceof \Exception) {
 				$mockFile->method('delete')
 					->willThrowException($deleteException);
 			} else {

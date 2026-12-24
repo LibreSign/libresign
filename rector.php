@@ -33,6 +33,7 @@ return RectorConfig::configure()
 		\Rector\CodeQuality\Rector\Empty_\SimplifyEmptyCheckOnEmptyArrayRector::class,
 		\Rector\CodeQuality\Rector\FunctionLike\SimplifyUselessVariableRector::class,
 		\Rector\CodeQuality\Rector\If_\ArrayExplicitBoolCompareRector::class,
+		\Rector\CodeQuality\Rector\If_\ExplicitNullableObjectInstanceRector::class,
 	])
 	// CodingStyle
 	->withRules([
@@ -114,5 +115,10 @@ return RectorConfig::configure()
 			__DIR__ . '/lib/Handler/CertificateEngine/CfsslHandler.php',
 			__DIR__ . '/lib/Service/SignatureBackgroundService.php',
 			__DIR__ . '/lib/Service/SignRequest/ProgressService.php',
+		],
+		// nullable mocks, the check would name MockObject
+		\Rector\CodeQuality\Rector\If_\ExplicitNullableObjectInstanceRector::class => [
+			__DIR__ . '/tests/php/Unit/Controller/IdDocsRejectionControllerTest.php',
+			__DIR__ . '/tests/php/Unit/Service/File/AccountSettingsProviderTest.php',
 		],
 	]);

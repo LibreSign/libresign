@@ -114,7 +114,7 @@ class StatusService {
 	): SignRequestStatus {
 		$desiredStatus = SignRequestStatus::from($signerStatus);
 
-		if ($currentStatus !== null && !$this->sequentialSigningService->isStatusUpgrade($currentStatus, $desiredStatus)) {
+		if ($currentStatus instanceof SignRequestStatus && !$this->sequentialSigningService->isStatusUpgrade($currentStatus, $desiredStatus)) {
 			return $currentStatus;
 		}
 

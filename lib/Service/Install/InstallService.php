@@ -511,7 +511,7 @@ class InstallService {
 				$hash,
 				$hash_algo,
 				static function (int $downloadSize, int $downloaded) use ($progress, $progressBar): void {
-					if ($progressBar !== null) {
+					if ($progressBar instanceof ProgressBar) {
 						$progressBar->setMaxSteps($downloadSize);
 						$progressBar->setProgress($downloaded);
 					}
@@ -523,7 +523,7 @@ class InstallService {
 			try {
 				$progress->flush();
 			} finally {
-				if ($progressBar !== null) {
+				if ($progressBar instanceof ProgressBar) {
 					$progressBar->finish();
 					$this->output->writeln('');
 				}

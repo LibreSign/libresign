@@ -116,7 +116,7 @@ class NotifyController extends AEnvironmentAwareOCSController {
 		} catch (LibresignException $e) {
 			// MailService preserves the original classified transport exception
 			// in the exception chain. It is not a validation error.
-			for ($cause = $e->getPrevious(); $cause !== null; $cause = $cause->getPrevious()) {
+			for ($cause = $e->getPrevious(); $cause instanceof \Throwable; $cause = $cause->getPrevious()) {
 				if ($cause instanceof NotificationTransportException) {
 					return $this->unconfirmedResponse();
 				}

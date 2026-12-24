@@ -160,7 +160,7 @@ class SignJobCoordinator {
 		);
 
 		$credentials = null;
-		if ($user && !$argument['isExternalSigner']) {
+		if ($user instanceof IUser && !$argument['isExternalSigner']) {
 			$this->folderService->setUserId($user->getUID());
 			$credentials = $this->retrieveCredentials($user, $argument['credentialsId'] ?? null);
 		}

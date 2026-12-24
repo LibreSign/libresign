@@ -118,7 +118,7 @@ final class PolicyManagementScopeService {
 	 * @return array<string, array{groupCount: int, userCount: int, everyoneCount: int}>
 	 */
 	private function resolveVisibleRuleCountsForActor(?IUser $user): array {
-		if ($user === null) {
+		if (!$user instanceof IUser) {
 			return [];
 		}
 

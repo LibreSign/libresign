@@ -147,9 +147,9 @@ class IdDocApprovalGuard {
 				|| ($expectedPrevious !== null && $previous !== $expectedPrevious)) {
 				return false;
 			}
-			if ($queuedRequest !== null) {
+			if ($queuedRequest instanceof SignRequest) {
 				$updatedRequest = $this->markQueuedAttemptFailed($queuedRequest, $file->getId());
-				if ($updatedRequest === null) {
+				if (!$updatedRequest instanceof SignRequest) {
 					// A changed or completed receipt means this worker no longer owns the attempt.
 					return false;
 				}

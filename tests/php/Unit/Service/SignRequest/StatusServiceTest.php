@@ -93,7 +93,7 @@ final class StatusServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	): void {
 		$this->sequentialSigningService->method('isOrderedNumericFlow')->willReturn($isOrdered);
 
-		if ($signerStatus !== null && $currentStatus !== null) {
+		if ($signerStatus !== null && $currentStatus instanceof SignRequestStatus) {
 			$desired = SignRequestStatus::from($signerStatus);
 			$this->sequentialSigningService
 				->method('isStatusUpgrade')

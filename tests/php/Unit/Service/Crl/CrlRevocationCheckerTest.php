@@ -78,7 +78,7 @@ class CrlRevocationCheckerTestable extends CrlRevocationChecker {
 
 	#[\Override]
 	protected function getCrlService(): CrlService {
-		if ($this->crlService !== null) {
+		if ($this->crlService instanceof CrlService) {
 			return $this->crlService;
 		}
 

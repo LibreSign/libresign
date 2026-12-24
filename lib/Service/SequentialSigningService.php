@@ -152,7 +152,7 @@ class SequentialSigningService {
 	 * @param int $deletedOrder The order that was deleted
 	 */
 	public function reorderAfterDeletion(int $fileId, int $deletedOrder): void {
-		if ($this->file === null || $this->file->getId() !== $fileId) {
+		if (!$this->file instanceof FileEntity || $this->file->getId() !== $fileId) {
 			throw new \LogicException('File must be set before reordering signers');
 		}
 		$this->notifyActivatedSigners($this->activateAfterDeletion($this->file, $deletedOrder));
@@ -245,7 +245,7 @@ class SequentialSigningService {
 	}
 
 	private function getSignatureFlow(): SignatureFlow {
-		if ($this->file === null) {
+		if (!$this->file instanceof FileEntity) {
 			throw new \LogicException('File must be set before calling getSignatureFlow(). Call setFile() first.');
 		}
 		return $this->file->getSignatureFlowEnum();

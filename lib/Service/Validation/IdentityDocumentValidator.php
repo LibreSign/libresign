@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Validation;
 
 use OCA\Libresign\Db\FileTypeMapper;
+use OCA\Libresign\Db\IdDocs;
 use OCA\Libresign\Db\IdDocsMapper;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Helper\JSActions;
@@ -45,21 +46,21 @@ class IdentityDocumentValidator {
 	}
 
 	public function validateUserHasNoFileWithThisType(string $uid, string $type): void {
-		if ($this->idDocsMapper->getByUserAndType($uid, $type) !== null) {
+		if ($this->idDocsMapper->getByUserAndType($uid, $type) instanceof IdDocs) {
 			// TRANSLATORS Validation error when the user already has an active identification document of this type.
 			throw new LibresignException($this->l10n->t('A file of this type has been associated.'));
 		}
 	}
 
 	public function validateSignRequestHasNoActiveFileWithType(int $signRequestId, string $type): void {
-		if ($this->idDocsMapper->getActiveBySignRequestAndType($signRequestId, $type) !== null) {
+		if ($this->idDocsMapper->getActiveBySignRequestAndType($signRequestId, $type) instanceof IdDocs) {
 			// TRANSLATORS Validation error when the signing request already has an active identification document of this type.
 			throw new LibresignException($this->l10n->t('A file of this type has been associated.'));
 		}
 	}
 
 	public function canSignWithIdentificationDocumentStatus(?IUser $user, int $status): void {
-		if ($user && $this->userCanApproveValidationDocuments($user, false)) {
+		if ($user instanceof IUser && $this->userCanApproveValidationDocuments($user, false)) {
 			return;
 		}
 		$allowedStatus = [FileService::IDENTIFICATION_DOCUMENTS_DISABLED, FileService::IDENTIFICATION_DOCUMENTS_APPROVED];

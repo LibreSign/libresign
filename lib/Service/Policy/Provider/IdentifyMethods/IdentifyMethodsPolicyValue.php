@@ -22,7 +22,7 @@ final class IdentifyMethodsPolicyValue {
 		$isEmpty = $preparedInput['factors'] === null || (is_array($preparedInput['factors']) && count($preparedInput['factors']) === 0);
 		if ($isEmpty) {
 			$defaultFactors = [];
-			if ($identifyMethodService !== null) {
+			if ($identifyMethodService instanceof IdentifyMethodService) {
 				$defaultFactors = $identifyMethodService->getDefaultIdentifyMethodsPolicy();
 				if ($defaultFactors === []) {
 					$friendlyNames = $identifyMethodService->getFriendlyNamesMap();
@@ -42,7 +42,7 @@ final class IdentifyMethodsPolicyValue {
 				$normalized = self::mergeFactorsWithCatalog($normalized, $catalogFactors);
 			}
 
-			if ($identifyMethodService !== null) {
+			if ($identifyMethodService instanceof IdentifyMethodService) {
 				$normalized = self::enrichFriendlyNames($normalized, $identifyMethodService->getFriendlyNamesMap());
 			}
 			$normalized = self::canonicalizeFactorEntries($normalized);
@@ -61,7 +61,7 @@ final class IdentifyMethodsPolicyValue {
 			$normalized = self::mergeFactorsWithCatalog($normalized, $catalogFactors, false);
 		}
 
-		if ($identifyMethodService !== null) {
+		if ($identifyMethodService instanceof IdentifyMethodService) {
 			$normalized = self::enrichFriendlyNames($normalized, $identifyMethodService->getFriendlyNamesMap());
 		}
 		$normalized = self::canonicalizeFactorEntries($normalized);
@@ -165,7 +165,7 @@ final class IdentifyMethodsPolicyValue {
 	 * @return list<array<string, mixed>>
 	 */
 	private static function normalizeCatalogFactors(?IdentifyMethodService $identifyMethodService): array {
-		if ($identifyMethodService === null) {
+		if (!$identifyMethodService instanceof IdentifyMethodService) {
 			return [];
 		}
 
