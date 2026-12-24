@@ -8,7 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Helper;
 
-function is_uploaded_file($filename) {
+function is_uploaded_file($filename): bool {
 	return file_exists($filename);
 }
 
