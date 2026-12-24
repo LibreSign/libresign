@@ -573,6 +573,16 @@ final class SessionStore {
 		return $row === null || $this->isInactiveUnsubmitted($row) ? null : $this->metadata($row);
 	}
 
+	public function holdsSignRequest(int $signRequestId): bool {
+		$qb = $this->db->getQueryBuilder();
+		$row = $qb->select(...self::METADATA_COLUMNS)->from(self::TABLE)
+			->where($qb->expr()->eq('active_request_id', $qb->createNamedParameter($signRequestId, IQueryBuilder::PARAM_INT)))
+			->executeQuery()->fetchAssociative();
+		return $row !== false
+			&& SessionState::from((string)$row['status'])->holdsTheSigner()
+			&& !$this->isInactiveUnsubmitted($row);
+	}
+
 	/** @return array<string, int|string>|null */
 	public function findForStatus(int $signRequestId, string $actorId, string $sessionId, string $attemptId): ?array {
 		$this->assertFeatureEnabled();

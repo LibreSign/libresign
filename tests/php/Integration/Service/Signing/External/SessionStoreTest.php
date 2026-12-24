@@ -2324,4 +2324,101 @@ PHP);
 		self::assertSame([], $this->sessions->readContinuation((string)$row['id'], 'synthetic-user'));
 		self::assertSame((int)$row['revision'], (int)$this->sessions->get((string)$row['id'], 'synthetic-user')['revision']);
 	}
+
+	/** @return array<string, array{string, bool}> */
+	public static function signRequestHolders(): array {
+		return [
+			'preparing' => ['preparing', false],
+			'interaction required' => ['interaction_required', true],
+			'interaction required past its expiry' => ['expired interaction_required', false],
+			'authorization pending' => ['authorization_pending', true],
+			'ready to sign' => ['ready_to_sign', false],
+			'signing pending' => ['signing_pending', true],
+			'uncertain' => ['uncertain', true],
+			'signature received' => ['signature_received', true],
+			'completing' => ['completing', true],
+			'completed' => ['completed', false],
+			'rejected' => ['rejected', false],
+			'expired' => ['expired', false],
+			'failed before submission' => ['failed', false],
+			'failed after submission' => ['failed after submission', true],
+			'abandoned by the operator' => ['abandoned', true],
+			'abandoned and released by the operator' => ['released', false],
+		];
+	}
+
+	#[DataProvider('signRequestHolders')]
+	public function testTellsWhetherAnExternalSessionHoldsTheSignRequest(string $situation, bool $holds): void {
+		$this->sessionIn($situation);
+
+		self::assertSame($holds, $this->sessions->holdsSignRequest(12345));
+	}
+
+	public function testASignRequestWithoutExternalSessionIsNotHeld(): void {
+		$this->claim($this->advance($this->create(), SessionState::READY_TO_SIGN));
+
+		self::assertFalse($this->sessions->holdsSignRequest(12346));
+	}
+
+	public function testAnExternalSessionStillHoldsTheSignRequestWhileExperimentalFeaturesAreOff(): void {
+		$this->sessionIn('uncertain');
+		$this->enabled = false;
+
+		self::assertTrue($this->sessions->holdsSignRequest(12345));
+	}
+
+	private function sessionIn(string $situation): void {
+		$ready = fn (): array => $this->advance($this->create(), SessionState::READY_TO_SIGN);
+		match ($situation) {
+			'preparing' => $this->create(),
+			'interaction_required' => $this->advance($this->create(), SessionState::INTERACTION_REQUIRED),
+			'expired interaction_required' => $this->moveExpiryToThePast((string)$this->advance($this->create(), SessionState::INTERACTION_REQUIRED)['id']),
+			'authorization_pending' => $this->advance($this->create(), SessionState::AUTHORIZATION_PENDING),
+			'ready_to_sign' => $ready(),
+			'signing_pending' => $this->claim($ready()),
+			'uncertain', 'signature_received', 'completing' => $this->submittedSession(SessionState::from($situation)),
+			'completed' => $this->completedSession(),
+			'rejected' => $this->advance($ready(), SessionState::REJECTED),
+			'expired' => $this->expiredSession($ready()),
+			'failed' => $this->advance($ready(), SessionState::FAILED),
+			'failed after submission' => $this->failedSubmission(),
+			'abandoned' => $this->abandonedSubmission(),
+			'released' => $this->releasedSubmission(),
+		};
+	}
+
+	/** @return array<string, int|string> */
+	private function completedSession(): array {
+		$completing = $this->submittedSession(SessionState::COMPLETING);
+		return $this->sessions->markCompleted((string)$completing['id'], 'synthetic-user', (int)$completing['revision'],
+			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
+	}
+
+	/**
+	 * @param array<string, int|string> $ready
+	 * @return array<string, int|string>
+	 */
+	private function expiredSession(array $ready): array {
+		$this->moveExpiryToThePast((string)$ready['id']);
+		return $this->sessions->expire((string)$ready['id'], 'synthetic-user', (int)$ready['revision']);
+	}
+
+	/** @return array<string, int|string> */
+	private function failedSubmission(): array {
+		$received = $this->submittedSession(SessionState::SIGNATURE_RECEIVED);
+		return $this->sessions->failReceivedSignature((string)$received['id'], 'synthetic-user', (int)$received['revision']);
+	}
+
+	/** @return array<string, int|string> */
+	private function abandonedSubmission(): array {
+		$uncertain = $this->submittedSession(SessionState::UNCERTAIN);
+		$this->moveExpiryToThePast((string)$uncertain['id']);
+		$this->sessions->abandonForOperator((string)$uncertain['id'], (int)$uncertain['revision']);
+		return $this->sessions->get((string)$uncertain['id'], 'synthetic-user');
+	}
+
+	private function releasedSubmission(): void {
+		$abandoned = $this->abandonedSubmission();
+		$this->sessions->releaseForOperator((string)$abandoned['id'], (int)$abandoned['revision']);
+	}
 }

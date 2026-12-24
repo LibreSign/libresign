@@ -65,6 +65,7 @@ use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionPolicyService;
 use OCA\Libresign\Service\SignerElementsService;
 use OCA\Libresign\Service\SignFileService;
+use OCA\Libresign\Service\Signing\External\NativeSigningHold;
 use OCA\Libresign\Service\SigningCoordinatorService;
 use OCA\Libresign\Service\SignRequest\SignRequestService;
 use OCA\Libresign\Service\SignRequest\StatusService;
@@ -146,9 +147,11 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private array $resolvedPolicyKeys = [];
 
 	private \OCA\Libresign\Service\IdDoc\IdDocApprovalGuard&MockObject $approvalGuard;
+	private NativeSigningHold&MockObject $nativeSigningHold;
 
 	public function setUp(): void {
 		$this->approvalGuard = $this->createMock(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class);
+		$this->nativeSigningHold = $this->createMock(NativeSigningHold::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n
 			->method('t')
@@ -601,6 +604,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					new SigningWorkflowStatusResolver($this->idDocsMapper, $this->signatureRejectionPolicyService),
 					$this->webhooks,
 					$this->approvalGuard,
+					$this->nativeSigningHold,
 				])
 				->onlyMethods($methods)
 				->getMock();
@@ -651,6 +655,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			new SigningWorkflowStatusResolver($this->idDocsMapper, $this->signatureRejectionPolicyService),
 			$this->webhooks,
 			$this->approvalGuard,
+			$this->nativeSigningHold,
 		);
 	}
 
@@ -892,6 +897,40 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->webhooks->expects($this->once())->method('requestCompleted')
 			->with($file, FileStatus::PARTIAL_SIGNED->value);
 		$service->signSingleFile($file, new SignRequest());
+	}
+
+	public function testSignerHeldByExternalSigningIsRefusedBeforeAnySigningWork(): void {
+		$service = $this->getService(['getEngine']);
+		$file = new File();
+		$file->setId(41);
+		$signer = new SignRequest();
+		$signer->setId(42);
+		$refusal = new LibresignException('held', NativeSigningHold::HELD_BY_EXTERNAL_SIGNING);
+		$this->nativeSigningHold->expects($this->once())->method('assertNativeSigningAllowed')
+			->with($signer)->willThrowException($refusal);
+		$this->approvalGuard->expects($this->never())->method('beginSigning');
+		$service->expects($this->never())->method('getEngine');
+
+		$this->expectExceptionObject($refusal);
+		$service->signSingleFile($file, $signer);
+	}
+
+	public function testSigningABatchIsRefusedBeforeAnySignRequestIsSignedOrQueued(): void {
+		$service = $this->getService(['getEngine']);
+		$file = new File();
+		$file->setId(43);
+		$signer = new SignRequest();
+		$signer->setId(44);
+		$refusal = new LibresignException('held', NativeSigningHold::HELD_BY_EXTERNAL_SIGNING);
+		$this->nativeSigningHold->expects($this->once())->method('assertNativeSigningAllowed')
+			->with($signer)->willThrowException($refusal);
+		$this->signingCoordinatorService->expects($this->never())->method('shouldUseParallelProcessing');
+		$this->approvalGuard->expects($this->never())->method('beginSigning');
+		$this->jobList->expects($this->never())->method('add');
+		$service->expects($this->never())->method('getEngine');
+
+		$this->expectExceptionObject($refusal);
+		$service->setLibreSignFile($file)->setSignRequest($signer)->sign();
 	}
 
 	public function testLegacyListenerFailureDoesNotSuppressNativeSigningEvent(): void {

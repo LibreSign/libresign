@@ -52,6 +52,7 @@ use OCA\Libresign\Service\Policy\Provider\CollectMetadata\CollectMetadataPolicy;
 use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicyValue;
+use OCA\Libresign\Service\Signing\External\NativeSigningHold;
 use OCA\Libresign\Service\SignRequest\SignRequestService;
 use OCA\Libresign\Service\SignRequest\StatusService;
 use OCA\Libresign\Service\Validation\IdentityDocumentValidator;
@@ -145,6 +146,7 @@ class SignFileService {
 		private SigningWorkflowStatusResolver $signingWorkflowStatusResolver,
 		private NativeWebhookEventPublisher $webhooks,
 		private IdDocApprovalGuard $idDocApprovalGuard,
+		private NativeSigningHold $nativeSigningHold,
 	) {
 	}
 
@@ -453,6 +455,9 @@ class SignFileService {
 		if (empty($signRequests)) {
 			throw new LibresignException('No sign requests found to process');
 		}
+		foreach ($signRequests as $signRequestData) {
+			$this->nativeSigningHold->assertNativeSigningAllowed($signRequestData['signRequest']);
+		}
 
 		$this->executeSigningStrategy($signRequests, $queued);
 	}
@@ -505,6 +510,7 @@ class SignFileService {
 		$this->signRequest = $signRequest;
 
 		try {
+			$this->nativeSigningHold->assertNativeSigningAllowed($signRequest);
 			$previousApprovalStatus = $this->idDocApprovalGuard->beginSigning($libreSignFile, true);
 			try {
 				$this->setVisibleElements($this->elementsInput);
