@@ -27,17 +27,17 @@ class Filter implements IFilter {
 	}
 
 	#[\Override]
-	public function getIdentifier() {
+	public function getIdentifier(): string {
 		return Application::APP_ID;
 	}
 
 	#[\Override]
-	public function getName() {
+	public function getName(): string {
 		return 'LibreSign';
 	}
 
 	#[\Override]
-	public function getPriority() {
+	public function getPriority(): int {
 		return 31;
 	}
 
