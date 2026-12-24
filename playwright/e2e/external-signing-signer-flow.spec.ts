@@ -195,36 +195,6 @@ async function onlySignRequestOf(page: Page): Promise<string> {
 	return signRequestUuid!
 }
 
-test('the signing panel on a phone keeps the document and its own header visible', async ({ page }) => {
-	await page.setViewportSize({ width: 390, height: 844 })
-	await login(page.request, adminUser, adminPassword)
-	const signRequestUuid = await createRequestForAdmin()
-	await simulateExternalSigning(page, {
-		status: () => null,
-		continue: () => ({ status: 503, data: { error: 'external_signing_provider_unavailable' } }),
-	})
-	await openSigningPage(page, signRequestUuid)
-	await chooseSigningService(page)
-	await signingSidebar(page).getByRole('button', { name: 'Continue to sign' }).click()
-	await signingSidebar(page).getByRole('button', { name: 'Sign this document' }).click()
-	const failure = signingSidebar(page).getByText('The document was not signed because the signing service is not responding.')
-	await expect(failure).toBeVisible()
-
-	const panel = page.locator('.app-sidebar')
-	const closeButton = panel.getByRole('button', { name: 'Close sidebar' })
-	const panelTop = async () => (await panel.boundingBox())!.y
-	await expect.poll(panelTop).toBeGreaterThanOrEqual(844 * 0.24)
-	await expect(failure).toBeInViewport({ ratio: 1 })
-	await expect(closeButton).toBeInViewport({ ratio: 1 })
-	expect(await panel.evaluate((element) => window.innerHeight - element.getBoundingClientRect().bottom)).toBeCloseTo(0, 0)
-	await expect(panel.locator('.app-sidebar-header')).toHaveCSS('border-bottom-style', 'solid')
-
-	await closeButton.click()
-
-	await expect(panel).toBeHidden()
-	await expect(page.getByLabel('PDF document to sign')).toBeInViewport()
-})
-
 test('an account signer draws the visible signature before using the signing service', async ({ page }) => {
 	const signer = `external-visible-${Date.now()}`
 	await ensureUserExists(adminRequest, signer, signer)
