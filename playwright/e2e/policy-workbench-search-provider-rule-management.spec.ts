@@ -6,7 +6,8 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
-import { bootstrapLibreSignAdmin, ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench.ts'
+import { ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench.ts'
+import { login } from '../support/nc-login.ts'
 import {
 	createAuthenticatedRequestContext,
 	getSystemPolicySnapshot,
@@ -63,7 +64,7 @@ for (const { name, before, after } of [
 			await setSystemPolicyEntry(adminRequest, policyKey, JSON.stringify(before), false)
 			expect(await isSearchProviderListed(adminRequest)).toBe(before)
 
-			await bootstrapLibreSignAdmin(page)
+			await login(page.request, adminUser, adminPassword)
 			const ruleDialog = await openExistingRule(page)
 			await expect(ruleDialog.getByLabel(switchLabel)).toBeChecked({ checked: before })
 			await ruleDialog.getByText(switchLabel).click()
