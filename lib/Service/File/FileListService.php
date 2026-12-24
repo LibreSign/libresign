@@ -335,7 +335,7 @@ class FileListService {
 		}
 
 		ksort($file);
-		/** @var LibresignDetailedFile */
+		/** @var LibresignDetailedFile $file */
 		return $file;
 	}
 
