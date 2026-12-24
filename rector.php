@@ -24,6 +24,9 @@ return RectorConfig::configure()
 		\Rector\TypeDeclaration\Rector\Closure\ClosureReturnTypeRector::class,
 		\Rector\DeadCode\Rector\FunctionLike\NarrowWideUnionReturnTypeRector::class,
 	])
+	->withRules([
+		\Rector\PHPUnit\CodeQuality\Rector\ClassMethod\NoSetupWithParentCallOverrideRector::class,
+	])
 	->withPhpSets(php83: true)
 	->withRules([
 		\Rector\PHPUnit\PHPUnit120\Rector\CallLike\CreateStubOverCreateMockArgRector::class,
