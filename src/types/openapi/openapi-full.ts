@@ -4059,6 +4059,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Signing service unavailable; nothing was submitted and the same session can be continued */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ErrorResponse"];
+                        };
+                    };
+                };
+            };
         };
     };
     "external_signing_workflow-status": {
