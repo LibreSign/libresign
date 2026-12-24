@@ -1016,8 +1016,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$user = $this->createMock(\OCP\IUser::class);
 		$user->method('getUID')->willReturn('user1');
 
-		$mockFile = $this->createMock(\OCP\Files\File::class);
-		$this->folderService->method('getReadableNodeById')->willReturn($mockFile);
+		$this->folderService->method('getReadableNodeById')->willReturn($this->createMock(\OCP\Files\File::class));
 
 		$capturedCredentials = [];
 		$this->credentialsManager->expects($this->exactly(2))
@@ -2292,8 +2291,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$nextcloudFile->method('getContent')->willReturn(file_get_contents(__DIR__ . '/../../fixtures/pdfs/real_jsignpdf_level1.pdf'));
 		$service->method('getNextcloudFiles')->willReturn([$nextcloudFile]);
 
-		$engineMock = $this->createMock(Pkcs12Handler::class);
-		$service->method('getEngine')->willReturn($engineMock);
+		$service->method('getEngine')->willReturn($this->createMock(Pkcs12Handler::class));
 
 		$signRequest = $this->createMock(SignRequest::class);
 		$signRequest->method('__call')->willReturnCallback(fn ($method) => match ($method) {
@@ -2491,10 +2489,9 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->signRequestService->expects($this->never())->method('createOrUpdateSignRequest');
 		$this->signRequestMapper->expects($this->never())->method('getByUuid');
 		$this->signRequestMapper->expects($this->never())->method('getByFileId');
-		$user = $this->createMock(\OCP\IUser::class);
 		$this->expectException(LibresignException::class);
 		$this->expectExceptionMessage('Rejected identification documents cannot be signed.');
-		$service->getSignRequestToSign($file, $useUuid ? '123e4567-e89b-12d3-a456-426614174000' : null, $user);
+		$service->getSignRequestToSign($file, $useUuid ? '123e4567-e89b-12d3-a456-426614174000' : null, $this->createMock(\OCP\IUser::class));
 	}
 
 	public static function identificationDocumentRejectionSigningCases(): array {

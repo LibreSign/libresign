@@ -174,12 +174,11 @@ final class AccountCertificateServiceTest extends \OCA\Libresign\Tests\Unit\Test
 	}
 
 	public function testCreateForUserDoesNotStoreCertificateWhenGenerationFails(): void {
-		$user = $this->createMock(IUser::class);
 		$error = new LibresignException('Certificate generation failed');
 		$this->pkcs12Handler->method('generateCertificate')->willThrowException($error);
 		$this->pkcs12Handler->expects($this->never())->method('savePfx');
 		$this->expectExceptionObject($error);
-		$this->getService()->createForUser($user, 'secret');
+		$this->getService()->createForUser($this->createMock(IUser::class), 'secret');
 	}
 
 	public function testUploadPfxPropagatesStorageFailureAfterRemovingTemporaryFile(): void {

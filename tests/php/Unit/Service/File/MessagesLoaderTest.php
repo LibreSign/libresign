@@ -36,27 +36,25 @@ final class MessagesLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testLoadMessagesNotShown(): void {
-		$file = $this->createMock(File::class);
 		$fileData = new stdClass();
 		$fileData->settings = [];
 		$options = $this->createMock(FileResponseOptions::class);
 		$options->method('isShowMessages')->willReturn(false);
 
 		$service = $this->getService();
-		$service->loadMessages($file, $fileData, $options);
+		$service->loadMessages($this->createMock(File::class), $fileData, $options);
 
 		$this->assertFalse(property_exists($fileData, 'messages'));
 	}
 
 	public function testLoadMessagesCanSign(): void {
-		$file = $this->createMock(File::class);
 		$fileData = new stdClass();
 		$fileData->settings = ['canSign' => true];
 		$options = $this->createMock(FileResponseOptions::class);
 		$options->method('isShowMessages')->willReturn(true);
 
 		$service = $this->getService();
-		$service->loadMessages($file, $fileData, $options);
+		$service->loadMessages($this->createMock(File::class), $fileData, $options);
 
 		$this->assertTrue(isset($fileData->messages));
 		$this->assertCount(1, $fileData->messages);
@@ -65,7 +63,6 @@ final class MessagesLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testLoadMessagesCannotRequestSign(): void {
-		$file = $this->createMock(File::class);
 		$fileData = new stdClass();
 		$fileData->settings = ['canRequestSign' => true];
 		$fileData->signers = [];
@@ -75,7 +72,7 @@ final class MessagesLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->signersLoader->method('loadLibreSignSigners');
 
 		$service = $this->getService();
-		$service->loadMessages($file, $fileData, $options);
+		$service->loadMessages($this->createMock(File::class), $fileData, $options);
 
 		$this->assertTrue(isset($fileData->messages));
 		$this->assertCount(1, $fileData->messages);
@@ -83,7 +80,6 @@ final class MessagesLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testLoadMessagesCanRequestSignWithSigners(): void {
-		$file = $this->createMock(File::class);
 		$fileData = new stdClass();
 		$fileData->settings = ['canRequestSign' => true];
 		$fileData->signers = [
@@ -95,26 +91,24 @@ final class MessagesLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->signersLoader->method('loadLibreSignSigners');
 
 		$service = $this->getService();
-		$service->loadMessages($file, $fileData, $options);
+		$service->loadMessages($this->createMock(File::class), $fileData, $options);
 
 		// No message when there are signers
 		$this->assertFalse(property_exists($fileData, 'messages'));
 	}
 
 	public function testLoadMessagesNoSettings(): void {
-		$file = $this->createMock(File::class);
 		$fileData = new stdClass();
 		$options = $this->createMock(FileResponseOptions::class);
 		$options->method('isShowMessages')->willReturn(true);
 
 		$service = $this->getService();
-		$service->loadMessages($file, $fileData, $options);
+		$service->loadMessages($this->createMock(File::class), $fileData, $options);
 
 		$this->assertFalse(property_exists($fileData, 'messages'));
 	}
 
 	public function testLoadMessagesBothConditions(): void {
-		$file = $this->createMock(File::class);
 		$fileData = new stdClass();
 		$fileData->settings = [
 			'canSign' => true,
@@ -127,7 +121,7 @@ final class MessagesLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->signersLoader->method('loadLibreSignSigners');
 
 		$service = $this->getService();
-		$service->loadMessages($file, $fileData, $options);
+		$service->loadMessages($this->createMock(File::class), $fileData, $options);
 
 		$this->assertTrue(isset($fileData->messages));
 		$this->assertCount(2, $fileData->messages);
@@ -182,27 +176,25 @@ final class MessagesLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testLoadMessagesCanSignFalse(): void {
-		$file = $this->createMock(File::class);
 		$fileData = new stdClass();
 		$fileData->settings = ['canSign' => false];
 		$options = $this->createMock(FileResponseOptions::class);
 		$options->method('isShowMessages')->willReturn(true);
 
 		$service = $this->getService();
-		$service->loadMessages($file, $fileData, $options);
+		$service->loadMessages($this->createMock(File::class), $fileData, $options);
 
 		$this->assertFalse(property_exists($fileData, 'messages'));
 	}
 
 	public function testLoadMessagesCanRequestSignFalse(): void {
-		$file = $this->createMock(File::class);
 		$fileData = new stdClass();
 		$fileData->settings = ['canRequestSign' => false];
 		$options = $this->createMock(FileResponseOptions::class);
 		$options->method('isShowMessages')->willReturn(true);
 
 		$service = $this->getService();
-		$service->loadMessages($file, $fileData, $options);
+		$service->loadMessages($this->createMock(File::class), $fileData, $options);
 
 		$this->assertFalse(property_exists($fileData, 'messages'));
 	}

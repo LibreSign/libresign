@@ -197,7 +197,6 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	 * @dataProvider providerAfterException
 	 */
 	public function testAfterException(string $message, int $code, string $exception, callable $expected): void {
-		$controller = $this->createMock(Controller::class);
 		$methodName = 'fake';
 		try {
 			throw new $exception($message, $code);
@@ -210,7 +209,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				->willReturn('text/html');
 		}
 		$injectionMiddleware = $this->getInjectionMiddleware();
-		$actual = $injectionMiddleware->afterException($controller, $methodName, $exception);
+		$actual = $injectionMiddleware->afterException($this->createMock(Controller::class), $methodName, $exception);
 		$expected($this, $message, $code, $actual);
 	}
 
@@ -329,8 +328,6 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 	public function testAfterExceptionLogsUnexpectedHtmlExceptions(): void {
-		$controller = $this->createMock(Controller::class);
-
 		$this->request
 			->expects($this->once())
 			->method('getHeader')
@@ -347,7 +344,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			);
 
 		$response = $this->getInjectionMiddleware()->afterException(
-			$controller,
+			$this->createMock(Controller::class),
 			'fake',
 			new \Exception('boom', 0)
 		);

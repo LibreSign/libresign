@@ -49,8 +49,7 @@ class FileSignedTest extends TestCase {
 	}
 
 	public function testCanChangeNotificationFailure(): void {
-		$userMock = $this->createMock(IUser::class);
-		$this->userSessionMock->method('getUser')->willReturn($userMock);
+		$this->userSessionMock->method('getUser')->willReturn($this->createMock(IUser::class));
 		$this->signingRequestValidatorMock->method('canRequestSign')
 			->willThrowException(new LibresignException());
 
@@ -66,8 +65,7 @@ class FileSignedTest extends TestCase {
 	}
 
 	public function testCanChangeMailFailure(): void {
-		$userMock = $this->createMock(IUser::class);
-		$this->userSessionMock->method('getUser')->willReturn($userMock);
+		$this->userSessionMock->method('getUser')->willReturn($this->createMock(IUser::class));
 		$this->signingRequestValidatorMock->method('canRequestSign')
 			->willThrowException(new LibresignException());
 

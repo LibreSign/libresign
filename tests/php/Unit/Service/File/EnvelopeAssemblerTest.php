@@ -83,8 +83,7 @@ final class EnvelopeAssemblerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	private function mockFileNode(): void {
-		$fileNode = $this->createMock(File::class);
-		$this->folderService->method('getReadableNodeById')->willReturn($fileNode);
+		$this->folderService->method('getReadableNodeById')->willReturn($this->createMock(File::class));
 		$this->urlGenerator->method('linkToRoute')->willReturn('http://example.com/page.pdf');
 	}
 

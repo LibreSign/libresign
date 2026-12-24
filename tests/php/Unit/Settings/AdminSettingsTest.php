@@ -24,10 +24,9 @@ final class AdminSettingsTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$l10n
 			->method('t')
 			->willReturnArgument(0);
-		$urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->adminSettings = new AdminSettings(
 			$l10n,
-			$urlGenerator
+			$this->createMock(IURLGenerator::class)
 		);
 	}
 

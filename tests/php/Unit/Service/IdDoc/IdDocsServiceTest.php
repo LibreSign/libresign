@@ -368,7 +368,6 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testAddIdDocsReportsAnInvalidNodeIdWithTheIndexOfTheFile(): void {
-		$user = $this->createMock(IUser::class);
 		$this->fileInputValidator->expects($this->exactly(2))
 			->method('normalizeNodeId')
 			->with($this->anything(), FileInputValidator::TYPE_ACCOUNT_DOCUMENT)
@@ -387,7 +386,7 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					['type' => 'IDENTIFICATION', 'file' => ['base64' => 'ZmFrZQ==']],
 					['type' => 'IDENTIFICATION', 'file' => ['nodeId' => 'temp-node']],
 				],
-				$user,
+				$this->createMock(IUser::class),
 			);
 			$this->fail('An invalid node id must be rejected');
 		} catch (LibresignException $e) {
@@ -722,7 +721,6 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testValidateIdDocsDoesNotReclassifyUnexpectedInfrastructureFailure(): void {
-		$user = $this->createMock(IUser::class);
 		$this->fileTypeMapper->method('getTypes')->willReturn(['IDENTIFICATION' => []]);
 		$this->fileInputValidator->method('validateNewFile')
 			->willThrowException(new \RuntimeException('internal-canary-123'));
@@ -732,7 +730,7 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->getIdDocsService()->validateIdDocs(
 			[['type' => 'IDENTIFICATION', 'file' => ['nodeId' => 12]]],
-			$user,
+			$this->createMock(IUser::class),
 		);
 	}
 

@@ -95,8 +95,7 @@ class FileResponseOptionsTest extends TestCase {
 	}
 
 	public function testCanSetSignRequestToNull(): void {
-		$signRequest = $this->createMock(SignRequest::class);
-		$this->options->setSignRequest($signRequest);
+		$this->options->setSignRequest($this->createMock(SignRequest::class));
 		$this->options->setSignRequest(null);
 		$this->assertNull($this->options->getSignRequest());
 	}

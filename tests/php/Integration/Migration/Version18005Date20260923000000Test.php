@@ -145,10 +145,9 @@ final class Version18005Date20260923000000Test extends TestCase {
 
 		$schema = $this->createMock(ISchemaWrapper::class);
 		$schema->method('hasTable')->with('libresign_crl')->willReturn(true);
-		$output = $this->createMock(IOutput::class);
 
 		$migration = new Version18005Date20260923000000($appConfig, $this->connection);
-		$migration->preSchemaChange($output, static fn (): ISchemaWrapper => $schema, []);
+		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): ISchemaWrapper => $schema, []);
 	}
 
 	private function insertCertificate(

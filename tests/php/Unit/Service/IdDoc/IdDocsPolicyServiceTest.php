@@ -120,7 +120,6 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testRejectedIdentificationDocumentCannotBeApprovedEvenWhenFileStatusIsSignable(): void {
-		$user = $this->createMock(IUser::class);
 		$idDoc = new IdDocs();
 		$idDoc->setFileId(123);
 		$idDoc->setRejectedAt(new \DateTime('2026-11-11T13:00:00+00:00'));
@@ -131,14 +130,13 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->policyService->expects($this->never())->method('resolveForUser');
 		$this->groupManager->expects($this->never())->method('getUserGroupIds');
 		$this->assertFalse($this->getService()->canApproverSignIdDoc(
-			$user,
+			$this->createMock(IUser::class),
 			123,
 			FileStatus::ABLE_TO_SIGN->value,
 		));
 	}
 
 	public function testIsIdentificationDocumentsEnabledPrefersDocumentSnapshot(): void {
-		$user = $this->createMock(IUser::class);
 		$signRequest = new SignRequest();
 		$signRequest->setFileId(501);
 
@@ -169,11 +167,10 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->expects($this->never())
 			->method('resolve');
 
-		$this->assertTrue($this->getService()->isIdentificationDocumentsEnabled($user, $signRequest));
+		$this->assertTrue($this->getService()->isIdentificationDocumentsEnabled($this->createMock(IUser::class), $signRequest));
 	}
 
 	public function testDisabledSnapshotPreventsReviewEvenWhenCurrentPolicyEnabled(): void {
-		$user = $this->createMock(IUser::class);
 		$idDoc = new IdDocs();
 		$idDoc->setFileId(123);
 		$idDoc->setSignRequestId(77);
@@ -194,7 +191,7 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->policyService->expects($this->never())->method('resolveForUser');
 
 		$this->assertFalse($this->getService()->canApproverSignIdDoc(
-			$user, 123, FileStatus::ABLE_TO_SIGN->value,
+			$this->createMock(IUser::class), 123, FileStatus::ABLE_TO_SIGN->value,
 		));
 	}
 
@@ -269,7 +266,6 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	 * cannot be silently replaced by today's account policy if that link is gone.
 	 */
 	public function testMissingLinkedRequestCannotAuthorizeIdentityDocumentReview(): void {
-		$user = $this->createMock(IUser::class);
 		$idDoc = new IdDocs();
 		$idDoc->setFileId(123);
 		$idDoc->setSignRequestId(77);
@@ -278,11 +274,10 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->willThrowException(new DoesNotExistException('The original signing request is unavailable'));
 		$this->allowCurrentReviewerPolicy();
 
-		$this->assertFalse($this->getService()->canApproverSignIdDoc($user, 123, FileStatus::ABLE_TO_SIGN->value));
+		$this->assertFalse($this->getService()->canApproverSignIdDoc($this->createMock(IUser::class), 123, FileStatus::ABLE_TO_SIGN->value));
 	}
 
 	public function testUnexpectedLinkedRequestLookupFailureCannotFallBackToCurrentPolicy(): void {
-		$user = $this->createMock(IUser::class);
 		$idDoc = new IdDocs();
 		$idDoc->setFileId(123);
 		$idDoc->setSignRequestId(77);
@@ -293,11 +288,10 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->expectException(\RuntimeException::class);
 		$this->expectExceptionMessage('Synthetic database lookup failure');
-		$this->getService()->canApproverSignIdDoc($user, 123, FileStatus::ABLE_TO_SIGN->value);
+		$this->getService()->canApproverSignIdDoc($this->createMock(IUser::class), 123, FileStatus::ABLE_TO_SIGN->value);
 	}
 
 	public function testMissingOriginalDocumentCannotFallBackToEnabledCurrentPolicy(): void {
-		$user = $this->createMock(IUser::class);
 		$idDoc = new IdDocs();
 		$idDoc->setFileId(123);
 		$idDoc->setSignRequestId(77);
@@ -310,7 +304,7 @@ final class IdDocsPolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->willThrowException(new DoesNotExistException('Signed file was removed'));
 		$this->allowCurrentReviewerPolicy();
 
-		$this->assertFalse($this->getService()->canApproverSignIdDoc($user, 123, FileStatus::ABLE_TO_SIGN->value));
+		$this->assertFalse($this->getService()->canApproverSignIdDoc($this->createMock(IUser::class), 123, FileStatus::ABLE_TO_SIGN->value));
 	}
 
 	#[DataProvider('provideGetApproverGroupsScenarios')]

@@ -175,9 +175,8 @@ final class FileControllerUploadSettingsTest extends TestCase {
 	}
 
 	public function testUploadWithDocumentThatFailedToUploadReturns422(): void {
-		$user = $this->createMock(IUser::class);
 		$userSession = $this->createMock(IUserSession::class);
-		$userSession->method('getUser')->willReturn($user);
+		$userSession->method('getUser')->willReturn($this->createMock(IUser::class));
 		$fileService = $this->createMock(FileService::class);
 		$fileService->method('validateUploadedFile')
 			->willThrowException(new InvalidArgumentException('The uploaded file is invalid'));

@@ -18,7 +18,6 @@ use PHPUnit\Framework\TestCase;
 final class RemoveArgumentlessSigningJobsTest extends TestCase {
 	public function testRemovesOnlyArgumentlessSigningJobs(): void {
 		$jobList = $this->createMock(IJobList::class);
-		$output = $this->createMock(IOutput::class);
 
 		$removed = [];
 		$jobList->expects($this->exactly(2))
@@ -27,7 +26,7 @@ final class RemoveArgumentlessSigningJobsTest extends TestCase {
 				$removed[] = [$job, $argument];
 			});
 
-		(new RemoveArgumentlessSigningJobs($jobList))->run($output);
+		(new RemoveArgumentlessSigningJobs($jobList))->run($this->createMock(IOutput::class));
 
 		$this->assertSame([
 			[SignFileJob::class, null],

@@ -87,8 +87,7 @@ final class FileControllerInputSourceTest extends TestCase {
 		$l10n->method('t')->willReturnCallback(static fn (string $message): string => $message);
 		$reflection->getProperty('l10n')->setValue($controller, $l10n);
 
-		$fileService = $this->createMock(FileService::class);
-		$reflection->getProperty('fileService')->setValue($controller, $fileService);
+		$reflection->getProperty('fileService')->setValue($controller, $this->createMock(FileService::class));
 
 		$validator = $this->createMock(FileInputValidator::class);
 		$validator->method('normalizeNodeId')->willReturnCallback(static fn (array $file): array => $file);

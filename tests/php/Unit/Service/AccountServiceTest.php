@@ -133,8 +133,7 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->userManager->method('createUser')->willReturn($userToSign);
 		$this->identifyMethodService->method('getIdentifyMethodsFromSignRequestId')->willReturn([]);
 		$this->appConfig->method('getValueString')->willReturn('yes');
-		$template = $this->createMock(\OCP\Mail\IEMailTemplate::class);
-		$this->newUserMail->method('generateTemplate')->willReturn($template);
+		$this->newUserMail->method('generateTemplate')->willReturn($this->createMock(\OCP\Mail\IEMailTemplate::class));
 		$this->newUserMail->method('sendMail')->willReturnCallback(function (): never {
 			throw new \Exception('Error Processing Request', 1);
 		});

@@ -26,12 +26,11 @@ final class SignatureStampPreviewControllerTest extends TestCase {
 	private PolicyService&MockObject $policyService;
 
 	protected function setUp(): void {
-		$request = $this->createMock(IRequest::class);
 		$this->signatureStampPreviewNativeService = $this->createMock(SignatureStampPreviewNativeService::class);
 		$this->policyService = $this->createMock(PolicyService::class);
 
 		$this->controller = new SignatureStampPreviewController(
-			$request,
+			$this->createMock(IRequest::class),
 			$this->signatureStampPreviewNativeService,
 			$this->policyService,
 		);

@@ -262,13 +262,13 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$this->expectExceptionMessage('Element not found');
 
 		$sessionFolder = $this->createMock(Folder::class);
-		$folderNode = $this->createMock(Folder::class); // Not a File!
+		// Not a File!
 
 		$sessionFolder
 			->expects($this->once())
 			->method('getFirstNodeById')
 			->with(777)
-			->willReturn($folderNode);
+			->willReturn($this->createMock(Folder::class));
 
 		$rootFolder = $this->createMock(Folder::class);
 		$rootFolder
@@ -497,11 +497,10 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$this->timeFactory->method('getDateTime')->willReturn($createdAt);
 		$root = $this->createMock(Folder::class);
 		$folder = $this->createMock(Folder::class);
-		$file = $this->createMock(File::class);
 		$this->folderService->method('getUnauthenticatedFolder')->willReturn($root);
 		$root->method('getOrCreateFolder')->with('session-id')->willReturn($folder);
 		$folder->expects($this->once())->method('newFile')
-			->with('initial_' . $createdAt->getTimestamp() . '.png', 'image')->willReturn($file);
+			->with('initial_' . $createdAt->getTimestamp() . '.png', 'image')->willReturn($this->createMock(File::class));
 		$this->userElementMapper->expects($this->never())->method('insert');
 
 		$this->getService()->saveVisibleElement([

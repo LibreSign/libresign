@@ -39,14 +39,13 @@ final class FileElementControllerTest extends TestCase {
 		$this->service = $this->createMock(FileElementService::class);
 		$this->validator = $this->createMock(VisibleElementValidator::class);
 		$this->signingValidator = $this->createMock(SigningRequestValidator::class);
-		$logger = $this->createMock(LoggerInterface::class);
 		$this->controller = new FileElementController(
 			$this->createMock(IRequest::class),
 			$this->service,
 			$session,
 			$this->validator,
 			$this->signingValidator,
-			$logger,
+			$this->createMock(LoggerInterface::class),
 		);
 	}
 

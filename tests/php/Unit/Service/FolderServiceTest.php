@@ -587,8 +587,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->appConfig->method('getUserValue')->willReturn('/LibreSign');
 		$this->groupManager->method('isInGroup')->willReturn(false);
-		$user = $this->createMock(IUser::class);
-		$this->userManager->method('get')->willReturn($user);
+		$this->userManager->method('get')->willReturn($this->createMock(IUser::class));
 		$this->setupManager->method('isSetupComplete')->willReturn(true);
 
 		$userFolder = $this->createMock(IUserFolder::class);
@@ -612,11 +611,10 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$user->method('getUID')->willReturn('user1');
 
 		$mockUserFolder = $this->createMock(Folder::class);
-		$mockNewFolder = $this->createMock(Folder::class);
 
 		$mockUserFolder->expects($this->once())
 			->method('newFolder')
-			->willReturn($mockNewFolder);
+			->willReturn($this->createMock(Folder::class));
 
 		$this->appConfig->method('getUserValue')->willReturn('/LibreSign');
 		$this->groupManager->method('isInGroup')->willReturn(false);

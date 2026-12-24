@@ -15,11 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 final class FileElementServiceTest extends TestCase {
 	private function getService(): FileElementService {
-		$fileMapper = $this->createMock(\OCA\Libresign\Db\FileMapper::class);
-		$fileElementMapper = $this->createMock(\OCA\Libresign\Db\FileElementMapper::class);
-		$timeFactory = $this->createMock(\OCP\AppFramework\Utility\ITimeFactory::class);
-
-		return new FileElementService($fileMapper, $fileElementMapper, $timeFactory);
+		return new FileElementService($this->createMock(\OCA\Libresign\Db\FileMapper::class), $this->createMock(\OCA\Libresign\Db\FileElementMapper::class), $this->createMock(\OCP\AppFramework\Utility\ITimeFactory::class));
 	}
 
 	#[DataProvider('dataFormatVisibleElements')]

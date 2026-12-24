@@ -324,9 +324,7 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$file->setUserId('user123');
 		$file->setSignedNodeId(123);
 
-		$folderNode = $this->createMock(Folder::class);
-
-		$this->folderService->method('getReadableNodeById')->with('user123', 123)->willReturn($folderNode);
+		$this->folderService->method('getReadableNodeById')->with('user123', 123)->willReturn($this->createMock(Folder::class));
 
 		$this->expectException(LibresignException::class);
 

@@ -165,10 +165,9 @@ final class TemplateLoaderTest extends TestCase {
 			->method('canRequestSign')
 			->willThrowException(new \OCA\Libresign\Exception\LibresignException('no'));
 
-		$user = $this->createMock(IUser::class);
 		$this->userSession
 			->method('getUser')
-			->willReturn($user);
+			->willReturn($this->createMock(IUser::class));
 
 		$this->policyService
 			->method('resolveKnownPolicyStates')
@@ -257,10 +256,9 @@ final class TemplateLoaderTest extends TestCase {
 		$this->policyService
 			->method('resolveKnownPolicyStates')
 			->willReturn([]);
-		$user = $this->createMock(IUser::class);
 		$this->userSession
 			->method('getUser')
-			->willReturn($user);
+			->willReturn($this->createMock(IUser::class));
 		$this->assets
 			->expects($this->once())
 			->method('addStyle')
@@ -301,10 +299,9 @@ final class TemplateLoaderTest extends TestCase {
 		$this->policyService
 			->method('resolveKnownPolicyStates')
 			->willReturn([]);
-		$user = $this->createMock(IUser::class);
 		$this->userSession
 			->method('getUser')
-			->willReturn($user);
+			->willReturn($this->createMock(IUser::class));
 		$this->assets
 			->expects($this->once())
 			->method('addInitScript')

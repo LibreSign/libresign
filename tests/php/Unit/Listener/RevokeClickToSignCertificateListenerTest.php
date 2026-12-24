@@ -193,16 +193,13 @@ class RevokeClickToSignCertificateListenerTest extends TestCase {
 		$signRequest->setId(123);
 
 		$libreSignFile = new FileEntity();
-		$identifyMethod = $this->createMock(IIdentifyMethod::class);
-		$user = $this->createMock(IUser::class);
-		$signedFile = $this->createMock(File::class);
 
 		return new SignedEvent(
 			$signRequest,
 			$libreSignFile,
-			$identifyMethod,
-			$user,
-			$signedFile,
+			$this->createMock(IIdentifyMethod::class),
+			$this->createMock(IUser::class),
+			$this->createMock(File::class),
 			$signedWithoutPassword,
 			$certificateSerialHex
 		);
