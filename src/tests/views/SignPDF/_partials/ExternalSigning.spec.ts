@@ -877,6 +877,24 @@ describe('ExternalSigning.vue', () => {
 		expect(wrapper!.text()).not.toContain('The document was not signed')
 	})
 
+	it.each([
+		['an error', () => proceed.mockRejectedValueOnce(httpError(503, 'external_signing_provider_unavailable')), 'The document was not signed because the signing service is not responding.'],
+		['the guidance of an uncertain signature', () => proceed.mockResolvedValueOnce({ session: session('uncertain'), publication: null }), 'We could not confirm whether this document was signed.'],
+	])('brings %s into view when it appears', async (_message, answer, expectedText) => {
+		offering([laboratory])
+		start.mockResolvedValue(session('preparing'))
+		answer()
+		await render()
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+
+		await buttonNamed(wrapper!, 'Sign this document')!.trigger('click')
+		await flushPromises()
+
+		expect((scrollIntoView.mock.contexts.at(-1) as Element).textContent).toContain(expectedText)
+	})
+
 	it('keeps a hold raised while the signing service was unavailable', async () => {
 		offering([laboratory])
 		status.mockResolvedValueOnce(session('preparing'))

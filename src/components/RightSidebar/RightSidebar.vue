@@ -126,11 +126,20 @@ defineExpose({
 		right: unset;
 		left: unset;
 		bottom: 0;
+		max-height: 75%;
+		overflow: hidden;
+		:deep(.app-sidebar-header) {
+			flex-shrink: 0;
+			border-bottom: 1px solid var(--color-border);
+		}
+		:deep(.app-sidebar-tabs) {
+			flex: 0 1 auto;
+			overflow-y: auto;
+			scroll-padding-block: 12px;
+		}
 		:deep(.app-sidebar-tabs__content) {
 			min-height: unset;
 		}
-		transform: translateY(-1%) !important;
-		transition: transform 0.5s ease-in !important;
 	}
 }
 </style>
