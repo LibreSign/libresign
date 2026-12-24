@@ -13,12 +13,11 @@ use OCA\Libresign\Service\Policy\Provider\ApprovalGroups\ApprovalGroupsPolicy;
 use OCA\Libresign\Service\Policy\Provider\ApprovalGroups\ApprovalGroupsPolicyValue;
 use OCA\Libresign\Tests\Api\ApiTestCase;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 #[Group('DB')]
 final class IdDocsControllerTest extends ApiTestCase {
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testPostIdDocsWithInvalidData():void {
 		$this->createAccount('username', 'password');
 
@@ -51,9 +50,7 @@ final class IdDocsControllerTest extends ApiTestCase {
 		], $body['ocs']['data']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testPostIdDocsWithSuccess():void {
 		$this->createAccount('username', 'password');
 
@@ -78,9 +75,7 @@ final class IdDocsControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testApprovalListWithSuccess():void {
 		$this->createAccount('allowapprove', 'password', 'testGroup');
 

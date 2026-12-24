@@ -10,6 +10,7 @@ namespace OCA\Libresign\Tests\Unit\Migration;
 
 use OCA\Libresign\Migration\RefreshAutoloaderBeforeMigrations;
 use OCP\Migration\IOutput;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 final class RefreshAutoloaderBeforeMigrationsTest extends TestCase {
@@ -24,9 +25,7 @@ final class RefreshAutoloaderBeforeMigrationsTest extends TestCase {
 		self::assertSame('Refresh LibreSign autoloader before migrations', $step->getName());
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testRunRefreshesCurrentAppLoaderForNewMigrationFile(): void {
 		$appRoot = dirname(__DIR__, 4);
 		$helperFile = $appRoot . self::HELPER_FILE;

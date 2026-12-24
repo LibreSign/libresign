@@ -10,12 +10,11 @@ namespace OCA\Libresign\Tests\Api\Controller;
 
 use OCA\Libresign\Tests\Api\ApiTestCase;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 #[Group('DB')]
 final class AdminControllerTest extends ApiTestCase {
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testLoadCertificate():void {
 		$this->createAccount('admintest', 'password', 'admin');
 		$this->request
@@ -27,9 +26,7 @@ final class AdminControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testGenerateCertificateWithFailure():void {
 		// Configure request
 		$this->createAccount('admintest', 'password', 'admin');

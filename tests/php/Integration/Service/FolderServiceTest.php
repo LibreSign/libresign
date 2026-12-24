@@ -10,13 +10,14 @@ namespace OCA\Libresign\Tests\Integration\Service;
 
 use OCA\Libresign\Service\FolderService;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /**
  * @internal
  */
 #[Group('DB')]
 final class FolderServiceTest extends \OCA\Libresign\Tests\Integration\TestCase {
-	/** @runInSeparateProcess */
+	#[RunInSeparateProcess]
 	public function testGetFolderRestoresMissingUserFilesystemBeforeWriting(): void {
 		$user = $this->createAccount('folderserviceuser', 'password');
 		$userFilesDirectory = $user->getHome() . '/files';

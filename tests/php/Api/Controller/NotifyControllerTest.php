@@ -11,12 +11,11 @@ namespace OCA\Libresign\Tests\Api\Controller;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Tests\Api\ApiTestCase;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 #[Group('DB')]
 final class NotifyControllerTest extends ApiTestCase {
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testNotifySignersWithError():void {
 		$this->createAccount('username', 'password');
 		$this->request
@@ -39,9 +38,7 @@ final class NotifyControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testNotifySignersWithSuccess():void {
 		$user = $this->createAccount('allowrequestsign', 'password', 'testGroup');
 		$appConfig = $this->getMockAppConfig();
@@ -80,9 +77,7 @@ final class NotifyControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testStatusRejectsUserWithoutPermission(): void {
 		$this->createAccount('username', 'password');
 
@@ -91,9 +86,7 @@ final class NotifyControllerTest extends ApiTestCase {
 		$this->assertSame('You are not allowed to create signature requests', $data['errors'][0]['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testStatusRejectsInvalidFile(): void {
 		$this->createAccount('allowrequestsign', 'password', 'testGroup');
 		$this->getMockAppConfig()->setValueString(Application::APP_ID, 'groups_request_sign', '{"allowGroups":["admin","testGroup"],"denyGroups":[]}');

@@ -10,12 +10,11 @@ namespace OCA\Libresign\Tests\Api\Controller;
 
 use OCA\Libresign\Tests\Api\ApiTestCase;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 #[Group('DB')]
 final class SettingControllerTest extends ApiTestCase {
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testHasRootCertReturnSuccess():void {
 		$this->createAccount('username', 'password');
 		$this->request
