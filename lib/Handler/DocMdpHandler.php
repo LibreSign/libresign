@@ -457,7 +457,7 @@ class DocMdpHandler {
 	 */
 	private function validateSingleDocMdpSignature(string $content): bool {
 		$objects = $this->parsePdfObjects($content);
-		if (empty($objects)) {
+		if ($objects === []) {
 			return false;
 		}
 
@@ -499,7 +499,7 @@ class DocMdpHandler {
 	private function validateDocMdpIsFirstSignature(string $content): bool {
 		$certifyingSignatures = $this->filterCertifyingSignatures($this->parsePdfObjects($content));
 
-		if (empty($certifyingSignatures)) {
+		if ($certifyingSignatures === []) {
 			return false;
 		}
 

@@ -116,7 +116,7 @@ class InjectionMiddleware extends Middleware {
 
 	private function privateValidation(\ReflectionMethod $reflectionMethod): void {
 		$attributes = $reflectionMethod->getAttributes(PrivateValidation::class);
-		if (empty($attributes)) {
+		if ($attributes === []) {
 			return;
 		}
 
@@ -263,7 +263,7 @@ class InjectionMiddleware extends Middleware {
 
 	private function shouldForcePrivateValidationRedirect(\ReflectionMethod $reflectionMethod): bool {
 		$attributes = $reflectionMethod->getAttributes(PrivateValidation::class);
-		if (empty($attributes)) {
+		if ($attributes === []) {
 			return false;
 		}
 
@@ -400,7 +400,7 @@ class InjectionMiddleware extends Middleware {
 
 	private function requireSetupOk(\ReflectionMethod $reflectionMethod): void {
 		$attribute = $reflectionMethod->getAttributes(RequireSetupOk::class);
-		if (empty($attribute)) {
+		if ($attribute === []) {
 			return;
 		}
 		$attribute = current($attribute);

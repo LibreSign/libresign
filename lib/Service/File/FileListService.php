@@ -371,13 +371,13 @@ class FileListService {
 				&& $signer->getParticipantRoleEnum()->canSign(),
 		));
 		$isOrderedNumeric = SignatureFlow::fromNumeric($fileEntity->getSignatureFlow())->value === SignatureFlow::ORDERED_NUMERIC->value;
-		$minOrder = empty($pendingSigners)
+		$minOrder = $pendingSigners === []
 			? null
 			: min(array_map(fn (SignRequest $signer) => $signer->getSigningOrder() ?: 1, $pendingSigners));
 
 		$canSign = $fileEntity->getStatus() > 0
-			&& !empty($mySigningParticipants)
-			&& !empty($pendingSigners)
+			&& $mySigningParticipants !== []
+			&& $pendingSigners !== []
 			&& !array_filter($mySigningParticipants, fn (SignRequest $signer): bool => $signer->getSigned() !== null)
 			&& !array_filter($mySigningParticipants, fn (SignRequest $signer): bool => $signer->getStatusEnum() === SignRequestStatus::REJECTED)
 			&& (!$isOrderedNumeric || array_filter($mySigningParticipants, fn (SignRequest $signer): bool => ($signer->getSigningOrder() ?: 1) === $minOrder));
@@ -827,7 +827,7 @@ class FileListService {
 
 		$signRequestEntities = $this->signRequestMapper->getByFileId($mainEntity->getId());
 		$identifyMethods = $this->signRequestMapper->getIdentifyMethodsFromSigners($signRequestEntities);
-		$childContext = $mainEntity->getNodeType() === 'envelope' && !empty($childFiles)
+		$childContext = $mainEntity->getNodeType() === 'envelope' && $childFiles !== []
 			? $this->getEnvelopeChildContext($childFiles)
 			: null;
 		$visibleElementsData = $mainEntity->getNodeType() === 'envelope'
@@ -882,7 +882,7 @@ class FileListService {
 			],
 		];
 
-		if ($mainEntity->getNodeType() === 'envelope' && $user && !empty($childFiles) && count($signers) > 0) {
+		if ($mainEntity->getNodeType() === 'envelope' && $user && $childFiles !== [] && count($signers) > 0) {
 			$signers = $this->applyEnvelopeVisibleElementsByKey(
 				$signers,
 				$identifyMethods,
@@ -925,7 +925,7 @@ class FileListService {
 	 * @param array<int|string, IdentifyMethod> $identifyMethods
 	 */
 	private function buildIdentifyKey(array $identifyMethods): string {
-		if (empty($identifyMethods)) {
+		if ($identifyMethods === []) {
 			return '';
 		}
 		$pairs = array_map(
@@ -979,7 +979,7 @@ class FileListService {
 		array $childVisibleElements,
 		array $metadataByFileId,
 	): array {
-		if (empty($childVisibleElements)) {
+		if ($childVisibleElements === []) {
 			return $signers;
 		}
 

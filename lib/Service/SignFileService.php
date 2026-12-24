@@ -265,7 +265,7 @@ class SignFileService {
 		$fileId = $this->signRequest->getFileId();
 		$signRequestId = $this->signRequest->getId();
 
-		if (empty($list) && ($fileId === null || $signRequestId === null)) {
+		if ($list === [] && ($fileId === null || $signRequestId === null)) {
 			return $this;
 		}
 
@@ -450,7 +450,7 @@ class SignFileService {
 	public function sign(bool $queued = false): void {
 		$signRequests = $this->getSignRequestsToSign();
 
-		if (empty($signRequests)) {
+		if ($signRequests === []) {
 			throw new LibresignException('No sign requests found to process');
 		}
 
@@ -571,7 +571,7 @@ class SignFileService {
 
 	public function enqueueParallelSigningJobs(array $signRequests, array $jobArguments = []): int {
 
-		if (empty($signRequests)) {
+		if ($signRequests === []) {
 			throw new LibresignException('No sign requests found to process');
 		}
 
@@ -749,7 +749,7 @@ class SignFileService {
 			: $this->libreSignFile->getParentFileId();
 
 		$childFiles = $this->fileMapper->getChildrenFiles($envelopeId);
-		if (empty($childFiles)) {
+		if ($childFiles === []) {
 			throw new LibresignException('No files found in envelope');
 		}
 
@@ -758,7 +758,7 @@ class SignFileService {
 			$this->signRequest->getId()
 		);
 
-		if (empty($childSignRequests)) {
+		if ($childSignRequests === []) {
 			throw new LibresignException('No sign requests found for envelope files');
 		}
 
@@ -893,7 +893,7 @@ class SignFileService {
 	 */
 	protected function getLibreSignFileAsResource() {
 		$files = $this->getNextcloudFiles($this->libreSignFile);
-		if (empty($files)) {
+		if ($files === []) {
 			throw new LibresignException('File not found');
 		}
 		$fileToSign = current($files);
@@ -953,7 +953,7 @@ class SignFileService {
 			$certificateData['subject'] = $certificateInfo['subject'];
 		}
 
-		if (!empty($certificateData)) {
+		if ($certificateData !== []) {
 			$metadata['certificate_info'] = $certificateData;
 			$this->signRequest->setMetadata($metadata);
 		}

@@ -835,7 +835,7 @@ final class OpenSslHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 			$this->assertStringContainsString('Next Update:', $crlText, 'CRL should contain Next Update date');
 			$this->assertStringContainsString('Signature Algorithm:', $crlText, 'CRL should contain signature algorithm');
 
-			if (empty($certificates)) {
+			if ($certificates === []) {
 				$this->assertStringContainsString('No Revoked Certificates', $crlText, 'Empty CRL should show "No Revoked Certificates"');
 			} else {
 				$this->assertStringNotContainsString('No Revoked Certificates', $crlText, 'CRL with revocations should not show "No Revoked Certificates"');

@@ -296,7 +296,7 @@ class OpenSslHandler extends AEngineHandler implements IEngineHandler {
 		}
 		$this->lastOpenSslErrors = [];
 
-		if (empty($errors)) {
+		if ($errors === []) {
 			return new LibresignException($message . ': unknown OpenSSL error');
 		}
 
@@ -474,7 +474,7 @@ class OpenSslHandler extends AEngineHandler implements IEngineHandler {
 			$longName = lcfirst($longName) . 'Name';
 
 			if (is_array($value)) {
-				if (!empty($value)) {
+				if ($value !== []) {
 					$distinguishedNames[$longName] = implode(', ', $value);
 				}
 			} else {

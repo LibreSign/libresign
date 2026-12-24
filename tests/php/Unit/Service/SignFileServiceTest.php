@@ -1813,7 +1813,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			);
 		$service->setSignRequest($signRequest);
 		$actual = $this->invokePrivate($service, 'getSignatureParams');
-		if (empty($expected)) {
+		if ($expected === []) {
 			$this->assertArrayNotHasKey('SignerIP', $actual);
 			$this->assertArrayNotHasKey('SignerUserAgent', $actual);
 			return;
@@ -1934,7 +1934,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->signerElementsService->method('canCreateSignature')->willReturn($canCreateSignature);
 
 		$this->userElementMapper->method('findOne')->willReturnCallback(function () use ($signatureFile): UserElement {
-			if (!empty($signatureFile)) {
+			if ($signatureFile !== []) {
 				$userElement = new UserElement();
 				$userElement->setFileId(1);
 				return $userElement;

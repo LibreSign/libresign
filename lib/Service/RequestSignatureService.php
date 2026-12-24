@@ -584,7 +584,7 @@ class RequestSignatureService {
 		$signRequests = $this->signRequestMapper->getByFileId($file->getId());
 		foreach ($signRequests as $signRequest) {
 			$identifyMethods = $this->identifyMethod->getIdentifyMethodsFromSignRequestId($signRequest->getId());
-			if (empty($identifyMethods)) {
+			if ($identifyMethods === []) {
 				$this->unassociateToUser($file->getId(), $signRequest->getId());
 				continue;
 			}

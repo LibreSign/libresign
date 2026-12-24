@@ -102,7 +102,7 @@ class LdapCrlDownloader {
 		$attributeNames = array_filter(
 			array_map(fn (string $attr) => explode(';', trim($attr))[0], explode(',', $attributeStr))
 		);
-		if (empty($attributeNames)) {
+		if ($attributeNames === []) {
 			$attributeNames = ['certificateRevocationList'];
 		}
 
@@ -151,7 +151,7 @@ class LdapCrlDownloader {
 
 				$entries = $this->ldap->getEntries($ldapConn, $result);
 
-				if (empty($entries) || ($entries['count'] ?? 0) === 0) {
+				if ($entries === [] || ($entries['count'] ?? 0) === 0) {
 					return null;
 				}
 

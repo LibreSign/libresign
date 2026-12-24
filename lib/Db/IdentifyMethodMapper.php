@@ -52,13 +52,13 @@ class IdentifyMethodMapper extends QBMapper {
 	 * @return array<int, IdentifyMethod[]>
 	 */
 	public function getIdentifyMethodsFromSignRequestIds(array $signRequestIds): array {
-		if (empty($signRequestIds)) {
+		if ($signRequestIds === []) {
 			return [];
 		}
 
 		$missing = array_diff($signRequestIds, array_keys($this->methodsBySignRequest));
 
-		if (!empty($missing)) {
+		if ($missing !== []) {
 			$qb = $this->db->getQueryBuilder();
 			$qb->select('im.*')
 				->from('libresign_identify_method', 'im')

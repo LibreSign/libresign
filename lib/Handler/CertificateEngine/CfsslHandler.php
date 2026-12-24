@@ -223,7 +223,7 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 				$names[$key] = implode(', ', $value);
 			}
 		}
-		if (!empty($names)) {
+		if ($names !== []) {
 			$json['json']['request']['names'][] = $names;
 		}
 

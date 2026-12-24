@@ -473,7 +473,7 @@ class FileService {
 
 			$childrenFiles = $this->fileMapper->getChildrenFiles($fileId);
 
-			if (!empty($childrenFiles)) {
+			if ($childrenFiles !== []) {
 				$this->file->setNodeType('envelope');
 				$this->fileMapper->update($this->file);
 
@@ -558,7 +558,7 @@ class FileService {
 		$latestDate = null;
 
 		$childFileIds = array_map(fn (File $childFile) => $childFile->getId(), $childrenFiles);
-		if (empty($childFileIds)) {
+		if ($childFileIds === []) {
 			return null;
 		}
 
@@ -833,7 +833,7 @@ class FileService {
 		}
 
 		$childrenFiles = $this->fileMapper->getChildrenFiles($this->file->getId());
-		if (empty($childrenFiles)) {
+		if ($childrenFiles === []) {
 			return;
 		}
 
