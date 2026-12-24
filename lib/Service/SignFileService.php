@@ -85,7 +85,7 @@ class SignFileService {
 	private string $password = '';
 	private ?FileEntity $libreSignFile = null;
 	/** @var array<int, VisibleElementAssoc> indexed by fileElementId */
-	private $elements = [];
+	private array $elements = [];
 	private array $elementsInput = [];
 	private bool $signWithoutPassword = false;
 	private ?string $signatureMethodName = null;
