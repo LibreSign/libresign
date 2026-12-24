@@ -133,9 +133,15 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 
 		$this->requestSignatureService->expects($this->once())
 			->method('validateNewRequestToFile')
-			->with($this->callback(static fn (array $payload): bool => isset($payload['files'], $payload['visibleElements'])
-				&& $payload['settings'] === ['path' => '/bundle']
-				&& $payload['visibleElements'] === [['fileId' => 31]]));
+			->with($this->callback(static function (array $payload): bool {
+				self::assertArrayHasKey('files', $payload);
+				self::assertNotNull($payload['files']);
+				self::assertArrayHasKey('visibleElements', $payload);
+				self::assertNotNull($payload['visibleElements']);
+				self::assertSame(['path' => '/bundle'], $payload['settings']);
+				self::assertSame([['fileId' => 31]], $payload['visibleElements']);
+				return true;
+			}));
 
 		$this->requestSignatureService->expects($this->once())
 			->method('saveFiles')

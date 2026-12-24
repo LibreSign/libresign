@@ -387,15 +387,23 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->with(
 				'',
 				$this->stringContains('libresign_sign_'),
-				$this->callback(fn (array $payload): bool => $payload['signWithoutPassword'] === true
-						&& isset($payload['expires']))
+				$this->callback(function (array $payload): bool {
+					$this->assertSame(true, $payload['signWithoutPassword']);
+					$this->assertArrayHasKey('expires', $payload);
+					$this->assertNotNull($payload['expires']);
+					return true;
+				})
 			);
 
 		$this->jobList->expects($this->once())
 			->method('add')
 			->with(
 				SignSingleFileJob::class,
-				$this->callback(fn (array $args): bool => isset($args['credentialsId']))
+				$this->callback(function (array $args): bool {
+					$this->assertArrayHasKey('credentialsId', $args);
+					$this->assertNotNull($args['credentialsId']);
+					return true;
+				})
 			);
 
 		$enqueued = $service->enqueueParallelSigningJobs([
