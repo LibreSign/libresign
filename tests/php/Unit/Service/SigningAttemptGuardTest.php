@@ -38,7 +38,7 @@ class SigningAttemptGuardTest extends TestCase {
 		$this->request->setMetadata([]);
 		$this->mapper->method('getByIdUncached')->with(42)->willReturn($this->request);
 		$this->guard = new SigningAttemptGuard(
-			$this->mapper, $this->locking, $this->jobs, $this->reporter, $this->createMock(LoggerInterface::class),
+			$this->mapper, $this->locking, $this->jobs, $this->reporter, $this->createStub(LoggerInterface::class),
 		);
 	}
 

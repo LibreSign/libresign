@@ -28,10 +28,10 @@ final class PruneNotificationHistoryTest extends TestCase {
 		$config->method('getAppValue')->willReturn('0');
 
 		$job = new PruneNotificationHistory(
-			$this->createMock(ITimeFactory::class),
+			$this->createStub(ITimeFactory::class),
 			$attempts,
 			$deliveries,
-			$this->createMock(IDBConnection::class),
+			$this->createStub(IDBConnection::class),
 			$config,
 		);
 		$job->run(null);
@@ -49,9 +49,9 @@ final class PruneNotificationHistoryTest extends TestCase {
 		$config->method('getAppValue')->willReturn('365');
 
 		(new PruneNotificationHistory(
-			$this->createMock(ITimeFactory::class),
+			$this->createStub(ITimeFactory::class),
 			$attempts, $deliveries,
-			$this->createMock(IDBConnection::class),
+			$this->createStub(IDBConnection::class),
 			$config,
 		))->run(null);
 	}
@@ -71,9 +71,9 @@ final class PruneNotificationHistoryTest extends TestCase {
 		$db->expects($this->never())->method('rollBack');
 
 		(new PruneNotificationHistory(
-			$this->createMock(ITimeFactory::class),
+			$this->createStub(ITimeFactory::class),
 			$attempts, $deliveries, $db,
-			$this->createMock(IConfig::class),
+			$this->createStub(IConfig::class),
 		))->run(null);
 	}
 }

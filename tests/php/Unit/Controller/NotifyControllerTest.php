@@ -33,8 +33,8 @@ final class NotifyControllerTest extends TestCase {
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnCallback(static fn (string $message): string => $message);
 		$this->controller = new NotifyController(
-			$this->createMock(IRequest::class), $l10n, $this->service, $this->statusService,
-			$this->createMock(IUserSession::class), $this->createMock(LoggerInterface::class),
+			$this->createStub(IRequest::class), $l10n, $this->service, $this->statusService,
+			$this->createStub(IUserSession::class), $this->createStub(LoggerInterface::class),
 		);
 	}
 

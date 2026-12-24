@@ -50,7 +50,7 @@ final class IdDocsRecoveryServiceTest extends TestCase {
 			$this->folderService,
 			$this->userManager,
 			$this->db,
-			$this->createMock(LoggerInterface::class),
+			$this->createStub(LoggerInterface::class),
 		);
 	}
 

@@ -86,8 +86,8 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->timeFactory,
 			$this->appConfig,
 			$this->userManager,
-			$this->createMock(IDBConnection::class),
-			$this->createMock(\Psr\Log\LoggerInterface::class),
+			$this->createStub(IDBConnection::class),
+			$this->createStub(\Psr\Log\LoggerInterface::class),
 		);
 	}
 
