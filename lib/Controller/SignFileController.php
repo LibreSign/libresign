@@ -255,7 +255,7 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 	 *
 	 * @return DataResponse<Http::STATUS_OK, LibresignSignActionResponse, array{}>
 	 */
-	private function signSync($libreSignFile, array $elements, array $metadata): DataResponse {
+	private function signSync(File $libreSignFile, array $elements, array $metadata): DataResponse {
 		$this->signFileService
 			->setVisibleElements($elements)
 			->storeUserMetadata($metadata)
