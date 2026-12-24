@@ -138,22 +138,15 @@ final class RequestSignatureControllerTest extends TestCase {
 		$this->requestSignatureService
 			->expects($this->once())
 			->method('validateNewRequestToFile')
-			->with($this->callback(static function (array $payload): bool {
-				if (($payload['policyOverrides']['signature_flow'] ?? null) !== 'parallel') {
-					return false;
-				}
-				if (($payload['policyOverrides']['docmdp'] ?? null) !== 2) {
-					return false;
-				}
-				if (($payload['policyOverrides']['add_footer'] ?? null) !== ['enabled' => true]) {
-					return false;
-				}
+			->willReturnCallback(static function (array $payload): void {
+				self::assertSame('parallel', $payload['policyOverrides']['signature_flow'] ?? null);
+				self::assertSame(2, $payload['policyOverrides']['docmdp'] ?? null);
+				self::assertSame(['enabled' => true], $payload['policyOverrides']['add_footer'] ?? null);
 				self::assertSame([
 					'type' => 'group',
 					'id' => 'group-a',
 				], $payload['policyActiveContext'] ?? null);
-				return true;
-			}));
+			});
 
 		$this->requestSignatureService
 			->expects($this->once())
