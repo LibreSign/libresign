@@ -16,7 +16,7 @@ use Psr\Log\LoggerInterface;
 class ProcessSignalerTest extends TestCase {
 	#[DataProvider('provideInvalidPids')]
 	public function testIsRunningReturnsFalseForInvalidPid(int $pid): void {
-		$signaler = new ProcessSignaler($this->createMock(LoggerInterface::class));
+		$signaler = new ProcessSignaler($this->createStub(LoggerInterface::class));
 
 		$this->assertFalse($signaler->isRunning($pid));
 	}

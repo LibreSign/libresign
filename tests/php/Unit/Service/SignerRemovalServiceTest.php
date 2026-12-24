@@ -68,7 +68,7 @@ final class SignerRemovalServiceTest extends TestCase {
 			$l10n,
 			$this->db,
 			$this->logger,
-			$this->createMock(\OCA\Libresign\Service\NotificationDeliveryService::class),
+			$this->createStub(\OCA\Libresign\Service\NotificationDeliveryService::class),
 			$this->notificationDeliveries,
 		);
 	}

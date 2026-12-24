@@ -45,8 +45,8 @@ final class SignRequestServiceTest extends TestCase {
 			$this->userManager,
 			$this->identifyMethodService,
 			$this->statusService,
-			$this->createMock(\OCP\IDBConnection::class),
-			$this->createMock(\OCA\Libresign\Service\NotificationDeliveryService::class),
+			$this->createStub(\OCP\IDBConnection::class),
+			$this->createStub(\OCA\Libresign\Service\NotificationDeliveryService::class),
 		);
 	}
 

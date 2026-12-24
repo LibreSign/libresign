@@ -35,7 +35,7 @@ final class ExternalSigningDriversControllerTest extends TestCase {
 		$l10n->method('t')->willReturnCallback(static fn (string $label): string => $label);
 
 		$this->controller = new ExternalSigningDriversController(
-			$this->createMock(IRequest::class),
+			$this->createStub(IRequest::class),
 			$this->session,
 			$this->groups,
 			new ExternalSigningDriverCatalog($this->feature, new CscDriver($l10n)),
