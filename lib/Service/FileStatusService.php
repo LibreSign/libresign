@@ -65,7 +65,7 @@ class FileStatusService {
 
 		$children = $this->fileMapper->getChildrenFiles($parentId);
 
-		if (empty($children)) {
+		if ($children === []) {
 			return;
 		}
 

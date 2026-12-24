@@ -105,7 +105,7 @@ class IdDocsPolicyService {
 		}
 
 		$authorized = $this->getApprovalGroups($user);
-		if (empty($authorized)) {
+		if ($authorized === []) {
 			$authorized = ApprovalGroupsPolicyValue::DEFAULT_GROUPS;
 		}
 

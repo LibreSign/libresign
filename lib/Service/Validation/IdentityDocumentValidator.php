@@ -89,7 +89,7 @@ class IdentityDocumentValidator {
 		if ($type === FileInputValidator::TYPE_TO_SIGN) {
 			return;
 		}
-		if (empty($data)) {
+		if ($data === []) {
 			throw new LibresignException($this->l10n->t('No user data'));
 		}
 		if (empty($data['email'])) {

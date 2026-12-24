@@ -127,7 +127,7 @@ class EmailSignerElementsService {
 				$toSave[$type] = $element->getContent();
 			}
 		}
-		if (empty($toSave)) {
+		if ($toSave === []) {
 			return null;
 		}
 		return ['key' => $this->getKey($identifyMethod), 'elements' => $toSave];

@@ -909,7 +909,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			return $this->processUploadedFiles($uploadedFiles);
 		}
 
-		if (!empty($files)) {
+		if ($files !== []) {
 			/** @var list<array{fileNode?: Node, name?: string}> $normalizedFiles */
 			$normalizedFiles = array_map(
 				fn (mixed $each): mixed => is_array($each) ? $this->fileInputValidator->normalizeNodeId($each) : $each,
@@ -918,7 +918,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			return $normalizedFiles;
 		}
 
-		if (!empty($file)) {
+		if ($file !== []) {
 			/** @var array{fileNode?: Node, name?: string} $normalizedFile */
 			$normalizedFile = $this->fileInputValidator->normalizeNodeId($file);
 			return [$normalizedFile];
@@ -978,7 +978,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			}
 		}
 
-		if (empty($filesArray)) {
+		if ($filesArray === []) {
 			// TRANSLATORS Error shown when uploading files for a signature request and no usable files were received.
 			throw new LibresignException($this->l10n->t('No files uploaded'));
 		}
@@ -990,7 +990,7 @@ class FileController extends AEnvironmentAwareOCSController {
 	 * @return DataResponse<Http::STATUS_OK, LibresignDetailedFileResponse, array{}>
 	 */
 	private function saveFiles(array $files, string $name, array $settings): DataResponse {
-		if (empty($files)) {
+		if ($files === []) {
 			// TRANSLATORS Error shown when saving documents for a signature request and no files were provided.
 			throw new LibresignException($this->l10n->t('File or files parameter is required'));
 		}

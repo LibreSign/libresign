@@ -146,7 +146,7 @@ class SignatureTextService {
 				'renderMode' => $renderMode,
 			];
 		}
-		if (empty($context)) {
+		if ($context === []) {
 			$date = new \DateTime('now', new \DateTimeZone('UTC'));
 			$documentUuid = UUIDUtil::getUUID();
 			$validationUrl = $this->buildValidationUrl($documentUuid);
@@ -366,7 +366,7 @@ class SignatureTextService {
 			}
 		}
 
-		return !empty($results) ? max($results) : $length;
+		return $results !== [] ? max($results) : $length;
 	}
 
 	/**

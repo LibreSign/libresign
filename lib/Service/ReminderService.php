@@ -244,7 +244,7 @@ class ReminderService {
 	}
 
 	protected function getNotificationsSummarized(array $notifications): array {
-		if (empty($notifications)) {
+		if ($notifications === []) {
 			return [
 				'first' => null,
 				'last' => null,

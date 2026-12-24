@@ -77,6 +77,8 @@ return RectorConfig::configure()
 		\Rector\CodingStyle\Rector\String_\SimplifyQuoteEscapeRector::class,
 		\Rector\CodingStyle\Rector\FuncCall\StrictArraySearchRector::class,
 		\Rector\CodingStyle\Rector\FuncCall\StrictInArrayRector::class,
+		\Rector\CodeQuality\Rector\Empty_\SimplifyEmptyCheckOnEmptyArrayRector::class,
+		\Rector\CodeQuality\Rector\If_\ArrayExplicitBoolCompareRector::class,
 	])
 	->withSkip([
 		ReadOnlyPropertyRector::class,

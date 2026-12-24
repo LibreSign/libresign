@@ -93,7 +93,7 @@ class CrlServiceTest extends TestCase {
 		array $crlUrls,
 		array $parseResults,
 	): void {
-		if (empty($crlUrls)) {
+		if ($crlUrls === []) {
 			$this->crlUrlParserService->expects($this->never())
 				->method('parseUrl');
 		} else {

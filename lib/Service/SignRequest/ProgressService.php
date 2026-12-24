@@ -108,7 +108,7 @@ class ProgressService {
 		}
 
 		for ($elapsed = 0; $elapsed < $timeout; $elapsed += $interval) {
-			if (!empty($errorUuids) && $this->hasAnySignRequestError($errorUuids)) {
+			if ($errorUuids !== [] && $this->hasAnySignRequestError($errorUuids)) {
 				return $initialStatus;
 			}
 
@@ -153,7 +153,7 @@ class ProgressService {
 		}
 
 		for ($elapsed = 0; $elapsed < $timeout; $elapsed += $interval) {
-			if (!empty($errorUuids) && $this->hasAnySignRequestError($errorUuids)) {
+			if ($errorUuids !== [] && $this->hasAnySignRequestError($errorUuids)) {
 				return $initialStatus;
 			}
 
@@ -379,7 +379,7 @@ class ProgressService {
 		}
 
 		unset($fileErrors[$fileId]);
-		if (empty($fileErrors)) {
+		if ($fileErrors === []) {
 			unset($metadata['libresign_file_errors']);
 		} else {
 			$metadata['libresign_file_errors'] = $fileErrors;
@@ -463,7 +463,7 @@ class ProgressService {
 	 */
 	public function getEnvelopeProgressForSignRequest(FileEntity $envelope, SignRequestEntity $signRequest): array {
 		$children = $this->fileMapper->getChildrenFiles($envelope->getId());
-		if (empty($children)) {
+		if ($children === []) {
 			$children = [$envelope];
 		}
 

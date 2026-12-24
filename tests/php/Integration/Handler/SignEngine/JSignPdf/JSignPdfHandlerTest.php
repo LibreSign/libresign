@@ -138,7 +138,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 		$hashAlgorithmResolver = new HashAlgorithmResolver($policyService);
 		$temporarySignatureImageService = \OCP\Server::get(TemporarySignatureImageService::class);
 
-		if (empty($methods)) {
+		if ($methods === []) {
 			return new JSignPdfHandler(
 				$this->appConfig,
 				$this->loggerInterface,
