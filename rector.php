@@ -98,4 +98,9 @@ return RectorConfig::configure()
 		// mocks kept in named variables
 		\Rector\PHPUnit\CodeQuality\Rector\ClassMethod\BareCreateMockAssignToDirectUseRector::class,
 		\Rector\PHPUnit\CodeQuality\Rector\MethodCall\StringCastAssertStringContainsStringRector::class,
+		// test case classes are made final in a separate pull-request
+		\Rector\PHPUnit\CodeQuality\Rector\Class_\FinalizeTestCaseClassRector::class,
+		// mock types kept as they are
+		\Rector\PHPUnit\CodeQuality\Rector\Class_\TypedPropertyFromCreateMockAssignRector::class,
+		\Rector\TypeDeclaration\Rector\ClassMethod\ReturnTypeFromMockObjectRector::class,
 	]);
