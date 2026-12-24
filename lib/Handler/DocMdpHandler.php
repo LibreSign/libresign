@@ -272,7 +272,7 @@ class DocMdpHandler {
 		}
 
 		return [
-			'modified' => array_reduce($modifications, fn ($carry, $item): bool => $carry || $item['modified'], false),
+			'modified' => array_reduce($modifications, fn ($carry, array $item): bool => $carry || $item['modified'], false),
 			'revisionCount' => count($coveredEnds),
 			'details' => $modifications,
 		];
@@ -503,7 +503,7 @@ class DocMdpHandler {
 			return false;
 		}
 
-		usort($certifyingSignatures, fn ($a, $b): int => $a['position'] <=> $b['position']);
+		usort($certifyingSignatures, fn (array $a, array $b): int => $a['position'] <=> $b['position']);
 
 		return $this->signatureHasDocMdp($content, $certifyingSignatures[0]['dict']);
 	}
@@ -515,7 +515,7 @@ class DocMdpHandler {
 	 * @return array Certifying signatures with /Filter, /ByteRange, /Contents, /Reference
 	 */
 	private function filterCertifyingSignatures(array $objects): array {
-		return array_filter($objects, function ($obj): bool {
+		return array_filter($objects, function (array $obj): bool {
 			$dict = $obj['dict'];
 			return preg_match('/\/Filter\s*\//', $dict)
 				&& preg_match('/\/ByteRange\s*\[/', $dict)

@@ -583,7 +583,7 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				$locked = true;
 			});
 		$this->identityDocumentValidator->expects($this->once())->method('validateSignRequestHasNoActiveFileWithType')
-			->with(55, 'IDENTIFICATION')->willReturnCallback(function () use (&$locked): void {
+			->with(55, 'IDENTIFICATION')->willReturnCallback(function () use (&$locked): never {
 				$this->assertTrue($locked);
 				throw new LibresignException('A file of this type has been associated.');
 			});

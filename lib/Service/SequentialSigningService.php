@@ -229,7 +229,7 @@ class SequentialSigningService {
 		$activated = [];
 		$signersToActivate = array_filter(
 			$signRequests,
-			fn ($sr): bool => $this->isSigningParticipant($sr)
+			fn (SignRequestEntity $sr): bool => $this->isSigningParticipant($sr)
 				&& $sr->getSigningOrder() === $order
 		);
 

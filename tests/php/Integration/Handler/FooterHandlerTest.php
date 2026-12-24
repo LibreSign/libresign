@@ -332,7 +332,7 @@ final class FooterHandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		$columnKey = $direction === 'rtl' ? 1 : 0;
 		$columnValue = $direction === 'rtl' ? 0 : 1;
 
-		$content = array_filter($content, fn ($row): bool => in_array($row[$columnKey], $keys));
+		$content = array_filter($content, fn (array $row): bool => in_array($row[$columnKey], $keys));
 		$this->assertNotEmpty($content, 'Fields not found at PDF file');
 		return array_column($content, $columnValue, $columnKey);
 	}

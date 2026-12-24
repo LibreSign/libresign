@@ -151,7 +151,7 @@ class SigningAttemptGuardTest extends TestCase {
 	public function testUnhandledFailureRetainsRunningReceipt(): void {
 		$this->expectException(\RuntimeException::class);
 		try {
-			$this->guard->execute(['signRequestId' => 42], 'job-123', static function (): void {
+			$this->guard->execute(['signRequestId' => 42], 'job-123', static function (): never {
 				throw new \RuntimeException('Signing stopped unexpectedly');
 			});
 		} finally {

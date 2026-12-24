@@ -451,7 +451,7 @@ class TSA {
 
 		$parts = array_filter(
 			array_map(
-				fn ($field): ?string => empty($hints[$field])
+				fn (int|string $field): ?string => empty($hints[$field])
 					? null
 					: $mapping[$field] . '=' . addcslashes((string)$hints[$field], '/+<>"#;'),
 				array_keys($mapping)

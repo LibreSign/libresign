@@ -299,7 +299,7 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 		$pdfPath = $this->tempPath('');
 
 		try {
-			$guard->execute($args, '12345', function () use ($pdfPath): void {
+			$guard->execute($args, '12345', function () use ($pdfPath): never {
 				file_put_contents($pdfPath, $this->handler->getSignedContent());
 				throw new \RuntimeException('Simulated interruption after writing PDF');
 			});
