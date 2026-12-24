@@ -82,7 +82,7 @@ class CrlRevocationChecker {
 			? $this->policyService->resolveForUserId(CrlValidationPolicy::KEY, $normalizedPolicyUserId)->getEffectiveValueAsBool(true)
 			: $this->policyService->resolve(CrlValidationPolicy::KEY)->getEffectiveValueAsBool(true);
 
-		if (empty($crlUrls)) {
+		if ($crlUrls === []) {
 			// When external validation is disabled, treat an empty distribution-point
 			// list the same as if all points were intentionally skipped.
 			if (!$externalValidationEnabled) {

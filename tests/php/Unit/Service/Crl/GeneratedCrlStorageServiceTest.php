@@ -24,19 +24,18 @@ use PHPUnit\Framework\TestCase;
  * @internal
  */
 final class GeneratedCrlStorageServiceTest extends TestCase {
-	private IAppDataFactory&MockObject $appDataFactory;
 	private IAppData&MockObject $appData;
 	private GeneratedCrlStorageService $service;
 
 	protected function setUp(): void {
-		$this->appDataFactory = $this->createMock(IAppDataFactory::class);
+		$appDataFactory = $this->createMock(IAppDataFactory::class);
 		$this->appData = $this->createMock(IAppData::class);
 
 		$this->service = new GeneratedCrlStorageService(
-			$this->appDataFactory,
+			$appDataFactory,
 		);
 
-		$this->appDataFactory->method('get')
+		$appDataFactory->method('get')
 			->with(Application::APP_ID)
 			->willReturn($this->appData);
 	}

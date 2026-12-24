@@ -43,7 +43,6 @@ final class NotificationDeliveryServiceTest extends TestCase {
 	private NotificationDeliveryMapper&MockObject $deliveries;
 	private NotificationAttemptMapper&MockObject $attempts;
 	private IDBConnection&MockObject $db;
-	private NotificationDeliveryModeResolver&MockObject $mode;
 	private IJobList&MockObject $jobs;
 	private WorkerActivationService&MockObject $activation;
 	private NotificationDeliveryService $service;
@@ -59,8 +58,8 @@ final class NotificationDeliveryServiceTest extends TestCase {
 		$this->asyncMode = false;
 		$this->db = $this->createMock(IDBConnection::class);
 		$this->db->method('inTransaction')->willReturnCallback(fn (): bool => $this->insideTransaction);
-		$this->mode = $this->createMock(NotificationDeliveryModeResolver::class);
-		$this->mode->method('isAsync')->willReturnCallback(fn (): bool => $this->asyncMode);
+		$mode = $this->createMock(NotificationDeliveryModeResolver::class);
+		$mode->method('isAsync')->willReturnCallback(fn (): bool => $this->asyncMode);
 		$this->jobs = $this->createMock(IJobList::class);
 		$this->activation = $this->createMock(WorkerActivationService::class);
 		$crypto = $this->createMock(ICrypto::class);
@@ -72,7 +71,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 		$this->service = new NotificationDeliveryService(
 			new NotificationDeliveryRegistrar(
 				$this->deliveries, new NotificationDeliveryKeyFactory($config),
-				$crypto, $this->db,
+				$crypto,
 			),
 			new NotificationSubmissionService(
 				$this->deliveries, $this->attempts, $this->db,
@@ -82,7 +81,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 				$this->createMock(\OCA\Libresign\Service\Webhook\NativeWebhookEventPublisher::class),
 			),
 			new NotificationEnvelopeCodec($handoffCrypto, $this->createMock(IManager::class)),
-			$this->mode,
+			$mode,
 			$this->jobs,
 			$this->db,
 			$this->deliveries,

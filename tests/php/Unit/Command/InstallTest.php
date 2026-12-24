@@ -25,15 +25,14 @@ use Symfony\Component\Console\Tester\CommandTester;
 final class InstallTest extends TestCase {
 	private InstallService&MockObject $installService;
 	private IAppConfig&MockObject $appConfig;
-	private IConfig&MockObject $config;
 	private CommandTester $tester;
 
 	#[\Override]
 	protected function setUp(): void {
 		$this->installService = $this->createMock(InstallService::class);
 		$this->appConfig = $this->createMock(IAppConfig::class);
-		$this->config = $this->createMock(IConfig::class);
-		$this->config->method('getSystemValue')
+		$config = $this->createMock(IConfig::class);
+		$config->method('getSystemValue')
 			->with('debug', false)
 			->willReturn(false);
 		$this->installService->method('getAvailableResources')
@@ -43,7 +42,7 @@ final class InstallTest extends TestCase {
 			$this->installService,
 			$this->createMock(LoggerInterface::class),
 			$this->appConfig,
-			$this->config,
+			$config,
 		));
 	}
 

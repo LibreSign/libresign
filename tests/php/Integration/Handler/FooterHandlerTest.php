@@ -37,7 +37,6 @@ final class FooterHandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 	private ITempManager $tempManager;
 	private FooterHandler $footerHandler;
 	private string $footerPolicyValue;
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
 		$this->appConfig = $this->getMockAppConfigWithReset();

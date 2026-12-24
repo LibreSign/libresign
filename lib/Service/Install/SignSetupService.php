@@ -180,7 +180,7 @@ class SignSetupService {
 	}
 
 	private function getSignatureData(SetupTrustMode $trustMode): array {
-		if (!empty($this->signatureData)) {
+		if ($this->signatureData !== []) {
 			return $this->signatureData;
 		}
 		$filename = $this->getFileName();

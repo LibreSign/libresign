@@ -655,7 +655,7 @@ class SignRequestMapper extends CachedQBMapper {
 	 */
 	public function getVisibleElementsFromSigners(array $signRequests): array {
 		$signRequestIds = array_map(fn (SignRequest $signRequest): int => $signRequest->getId(), $signRequests);
-		if (!$signRequestIds) {
+		if ($signRequestIds === []) {
 			return [];
 		}
 		$qb = $this->db->getQueryBuilder();
@@ -683,7 +683,7 @@ class SignRequestMapper extends CachedQBMapper {
 	 */
 	public function getIdentifyMethodsFromSigners(array $signRequests): array {
 		$signRequestIds = array_map(fn (SignRequest $signRequest): int => $signRequest->getId(), $signRequests);
-		if (!$signRequestIds) {
+		if ($signRequestIds === []) {
 			return [];
 		}
 		$qb = $this->db->getQueryBuilder();
@@ -794,7 +794,7 @@ class SignRequestMapper extends CachedQBMapper {
 		$qb->where($qb->expr()->orX(...$or))
 			->andWhere($qb->expr()->isNull('id.id'));
 
-		if ($filter) {
+		if ($filter !== []) {
 			if (isset($filter['email']) && filter_var($filter['email'], FILTER_VALIDATE_EMAIL)) {
 				$or[] = $qb->expr()->andX(
 					$qb->expr()->eq('im.identifier_key', $qb->createNamedParameter(IdentifyMethodService::IDENTIFY_EMAIL)),

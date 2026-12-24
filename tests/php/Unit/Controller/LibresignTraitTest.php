@@ -19,33 +19,28 @@ use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUserSession;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\MockObject\Stub;
 
 final class LibresignTraitControllerStub extends AEnvironmentPageAwareController {
 }
 
 final class LibresignTraitTest extends TestCase {
-	private IRequest&Stub $request;
 	private SignFileService&MockObject $signFileService;
-	private IL10N&MockObject $l10n;
-	private IUserSession&MockObject $userSession;
 	private LibresignTraitControllerStub $controller;
 
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
-		$this->request = $this->createStub(IRequest::class);
+		$request = $this->createStub(IRequest::class);
 		$this->signFileService = $this->createMock(SignFileService::class);
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnCallback(static fn (string $text): string => $text);
-		$this->userSession = $this->createMock(IUserSession::class);
-		$this->userSession->method('getUser')->willReturn(null);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnCallback(static fn (string $text): string => $text);
+		$userSession = $this->createMock(IUserSession::class);
+		$userSession->method('getUser')->willReturn(null);
 
 		$this->controller = new LibresignTraitControllerStub(
-			$this->request,
+			$request,
 			$this->signFileService,
-			$this->l10n,
-			$this->userSession,
+			$l10n,
+			$userSession,
 		);
 	}
 

@@ -376,7 +376,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$second = new UserElement();
 		$second->setId(20);
 		$second->setStarred(1);
-		$this->userElementMapper->method('findOne')->willReturnMap([
+		$this->userElementMapper->expects($this->atLeast(2))->method('findOne')->willReturnMap([
 			[['id' => 10], $first],
 			[['id' => 20], $second],
 		]);
@@ -474,11 +474,14 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 			'image',
 		)->willReturn($file);
 		$this->userElementMapper->expects($this->once())->method('insert')->with(
-			$this->callback(static fn (UserElement $element): bool => $element->getType() === 'signature'
-				&& $element->getNodeId() === 42
-				&& $element->getUserId() === 'signer'
-				&& $element->getStarred() === $expected
-				&& $element->getCreatedAt() === $createdAt),
+			$this->callback(static function (UserElement $element) use ($expected, $createdAt): bool {
+				self::assertSame('signature', $element->getType());
+				self::assertSame(42, $element->getNodeId());
+				self::assertSame('signer', $element->getUserId());
+				self::assertSame($expected, $element->getStarred());
+				self::assertSame($createdAt, $element->getCreatedAt());
+				return true;
+			}),
 		);
 
 		$this->getService()->saveVisibleElement($data, 'session-id', $user);

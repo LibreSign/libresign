@@ -70,7 +70,7 @@ final class IdentificationDocumentsPolicyValue {
 				array_map(strval(...), $rawValue['approvers']),
 				static fn (string $v): bool => $v !== ''
 			);
-			if (!empty($filtered)) {
+			if ($filtered !== []) {
 				$approvers = array_values($filtered);
 			}
 		}

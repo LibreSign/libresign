@@ -47,7 +47,7 @@ class FileElementMapper extends QBMapper {
 	 * @return FileElement[]
 	 */
 	public function getByFileIds(array $fileIds): array {
-		if (empty($fileIds)) {
+		if ($fileIds === []) {
 			return [];
 		}
 

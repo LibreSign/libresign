@@ -263,7 +263,7 @@ class ProgressServiceTest extends TestCase {
 
 		$this->fileMapper
 			->method('getTextOfStatus')
-			->willReturnCallback(fn ($status) => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
+			->willReturnCallback(fn (int|FileStatus $status) => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
 
 		$signRequest = $this->createSignRequestEntity(100, 'John Doe', FileStatus::DRAFT->value, null);
 
@@ -288,7 +288,7 @@ class ProgressServiceTest extends TestCase {
 
 		$this->fileMapper
 			->method('getTextOfStatus')
-			->willReturnCallback(fn ($status) => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
+			->willReturnCallback(fn (int|FileStatus $status) => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
 
 		$signedTime = new \DateTime('2024-01-01');
 		$signRequest = $this->createSignRequestEntity(100, 'John Doe', FileStatus::SIGNED->value, $signedTime);
@@ -311,7 +311,7 @@ class ProgressServiceTest extends TestCase {
 
 		$this->fileMapper
 			->method('getTextOfStatus')
-			->willReturnCallback(fn ($status) => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
+			->willReturnCallback(fn (int|FileStatus $status) => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
 
 		// Child sign request has no fileId set (getFileId() returns null) — must be skipped
 		$orphanSignRequest = $this->createSignRequestEntity(300, 'Orphan', FileStatus::DRAFT->value, null);
@@ -342,7 +342,7 @@ class ProgressServiceTest extends TestCase {
 
 		$this->fileMapper
 			->method('getTextOfStatus')
-			->willReturnCallback(fn ($status) => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
+			->willReturnCallback(fn (int|FileStatus $status) => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
 
 		$signedTime = new \DateTime('2024-01-01');
 		$childSignRequest1 = $this->createSignRequestEntity(201, 'Child 1', FileStatus::SIGNED->value, $signedTime);
@@ -371,7 +371,7 @@ class ProgressServiceTest extends TestCase {
 
 		$this->fileMapper
 			->method('getTextOfStatus')
-			->willReturnCallback(fn ($status) => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
+			->willReturnCallback(fn (int|FileStatus $status) => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
 
 		$progress = $this->service->getFileProgressForSignRequest($childFile, $signRequest);
 
@@ -617,7 +617,7 @@ class ProgressServiceTest extends TestCase {
 
 		$this->fileMapper
 			->method('getTextOfStatus')
-			->willReturnCallback(fn ($status) => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
+			->willReturnCallback(fn (int|FileStatus $status) => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
 		$error = ['message' => 'Signature failed', 'code' => 422];
 		$this->service->setFileError($uuid, 3, $error);
 

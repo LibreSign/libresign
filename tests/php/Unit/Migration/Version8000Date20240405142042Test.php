@@ -24,7 +24,6 @@ final class Version8000Date20240405142042Test extends TestCase {
 	private IDBConnection&MockObject $connection;
 	private IOutput&MockObject $output;
 
-	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
 		$this->connection = $this->createMock(IDBConnection::class);

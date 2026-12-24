@@ -37,7 +37,6 @@ class CrlServiceTest extends TestCase {
 	private FileService&MockObject $certificateFileService;
 	private GeneratedCrlStorageService&MockObject $generatedCrlStorage;
 	private IMemcache&MockObject $lockCache;
-	private ICacheFactory&MockObject $cacheFactory;
 
 	protected function setUp(): void {
 		$this->crlMapper = $this->createMock(CrlMapper::class);
@@ -49,8 +48,8 @@ class CrlServiceTest extends TestCase {
 		$this->generatedCrlStorage->method('getScopeKey')
 			->willReturnCallback(static fn (string $instanceId, int $generation, string $engineType): string => $instanceId . '/' . $generation . '/' . $engineType);
 		$this->lockCache = $this->createMock(IMemcache::class);
-		$this->cacheFactory = $this->createMock(ICacheFactory::class);
-		$this->cacheFactory->method('createLocking')->willReturn($this->lockCache);
+		$cacheFactory = $this->createMock(ICacheFactory::class);
+		$cacheFactory->method('createLocking')->willReturn($this->lockCache);
 
 		$this->service = new CrlService(
 			$this->crlMapper,
@@ -58,7 +57,7 @@ class CrlServiceTest extends TestCase {
 			$this->certificateEngineFactory,
 			$this->crlUrlParserService,
 			$this->certificateFileService,
-			$this->cacheFactory,
+			$cacheFactory,
 			$this->generatedCrlStorage,
 		);
 	}
@@ -93,7 +92,7 @@ class CrlServiceTest extends TestCase {
 		array $crlUrls,
 		array $parseResults,
 	): void {
-		if (empty($crlUrls)) {
+		if ($crlUrls === []) {
 			$this->crlUrlParserService->expects($this->never())
 				->method('parseUrl');
 		} else {
@@ -236,7 +235,7 @@ class CrlServiceTest extends TestCase {
 			$callCount = 0;
 			$this->crlMapper->expects($this->exactly($certificateCount))
 				->method('revokeCertificateEntity')
-				->willReturnCallback(function ($certificate) use (&$callCount, $failOnIndex) {
+				->willReturnCallback(function (Crl $certificate) use (&$callCount, $failOnIndex): Crl {
 					$callCount++;
 					if ($failOnIndex !== null && $callCount === $failOnIndex) {
 						throw new \Exception('Database error');
@@ -820,7 +819,7 @@ class CrlServiceTest extends TestCase {
 
 		$this->crlMapper->expects($this->exactly(2))
 			->method('getRevokedCertificates')
-			->willReturnOnConsecutiveCalls([], []);
+			->willReturn([]);
 
 		$this->crlMapper->expects($this->exactly(2))
 			->method('getLastCrlNumber')
@@ -893,7 +892,10 @@ class CrlServiceTest extends TestCase {
 
 		$this->logger->expects($this->once())
 			->method('error')
-			->with('Failed to generate CRL', $this->callback(static fn (array $context): bool => $context['exception'] instanceof \Error));
+			->with('Failed to generate CRL', $this->callback(static function (array $context): bool {
+				self::assertInstanceOf(\Error::class, $context['exception']);
+				return true;
+			}));
 
 		$this->logger->expects($this->never())
 			->method('warning');

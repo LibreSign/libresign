@@ -46,7 +46,6 @@ final class AEngineHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 	private CrlRevocationChecker&MockObject $crlRevocationChecker;
 	private PolicyService&MockObject $policyService;
 
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
 		$this->config = \OCP\Server::get(IConfig::class);

@@ -33,7 +33,6 @@ final class SignSetupServiceTest extends \OCA\Libresign\Tests\Integration\AppDat
 	private IConfig&MockObject $config;
 	private IAppConfig $appConfig;
 	private IAppManager&MockObject $appManager;
-	private IAppDataFactory $appDataFactory;
 	private DependencyStorage $dependencyStorage;
 	private ITempManager $tempManager;
 
@@ -44,13 +43,13 @@ final class SignSetupServiceTest extends \OCA\Libresign\Tests\Integration\AppDat
 		$this->appManager = $this->createMock(IAppManager::class);
 		$this->config = $this->createMock(IConfig::class);
 		$this->appConfig = $this->getMockAppConfigWithReset();
-		$this->appDataFactory = \OCP\Server::get(IAppDataFactory::class);
-		$this->dependencyStorage = new DependencyStorage($this->appDataFactory, $this->config);
+		$appDataFactory = \OCP\Server::get(IAppDataFactory::class);
+		$this->dependencyStorage = new DependencyStorage($appDataFactory, $this->config);
 		$this->tempManager = \OCP\Server::get(ITempManager::class);
 	}
 
 	/**
-	 * @return SignSetupService|MockObject
+	 * @return SignSetupService&MockObject
 	 */
 	private function getInstance(array $methods = []) {
 		$this->config
@@ -101,7 +100,7 @@ final class SignSetupServiceTest extends \OCA\Libresign\Tests\Integration\AppDat
 		$signSetupService = $this->getInstance([
 			'getAppInfoDirectory',
 		]);
-		$signSetupService->expects($this->any())
+		$signSetupService
 			->method('getAppInfoDirectory')
 			->willReturn('vfs://home/appinfo');
 

@@ -51,10 +51,6 @@ final class DirectSigningServiceTest extends TestCase {
 	private SignedPdfProvider&MockObject $pdf;
 	private PolicyService&MockObject $policies;
 	private FileService&MockObject $files;
-	private FolderService&MockObject $folder;
-	private FileMapper&MockObject $mapper;
-	private FileInputValidator&MockObject $fileInput;
-	private NextcloudFile&MockObject $sourceNode;
 	private DirectSigningService $service;
 
 	protected function setUp(): void {
@@ -70,19 +66,19 @@ final class DirectSigningServiceTest extends TestCase {
 		$this->files = $this->createMock(FileService::class);
 		$this->policies = $this->createMock(PolicyService::class);
 
-		$this->fileInput = $this->createMock(FileInputValidator::class);
-		$this->fileInput->method('normalizeNodeId')->willReturnArgument(0);
-		$this->folder = $this->createMock(FolderService::class);
-		$this->mapper = $this->createMock(FileMapper::class);
-		$this->sourceNode = $this->createMock(NextcloudFile::class);
-		$this->sourceNode->method('getId')->willReturn(4);
-		$this->sourceNode->method('getMimeType')->willReturnCallback(fn (): string => $this->sourceMime);
+		$fileInput = $this->createMock(FileInputValidator::class);
+		$fileInput->method('normalizeNodeId')->willReturnArgument(0);
+		$folder = $this->createMock(FolderService::class);
+		$mapper = $this->createMock(FileMapper::class);
+		$sourceNode = $this->createMock(NextcloudFile::class);
+		$sourceNode->method('getId')->willReturn(4);
+		$sourceNode->method('getMimeType')->willReturnCallback(fn (): string => $this->sourceMime);
 		$owner = $this->createMock(IUser::class);
 		$owner->method('getUID')->willReturnCallback(fn (): string => $this->sourceOwnerId);
-		$this->sourceNode->method('getOwner')->willReturn($owner);
-		$this->folder->method('getReadableNodeById')->willReturn($this->sourceNode);
-		$this->folder->method('getFileByPath')->willReturn($this->sourceNode);
-		$this->mapper->method('getByNodeId')->willReturnCallback(function (): File {
+		$sourceNode->method('getOwner')->willReturn($owner);
+		$folder->method('getReadableNodeById')->willReturn($sourceNode);
+		$folder->method('getFileByPath')->willReturn($sourceNode);
+		$mapper->method('getByNodeId')->willReturnCallback(function (): File {
 			if (!$this->sourceHasRequest) {
 				throw new DoesNotExistException('No request');
 			}
@@ -96,8 +92,8 @@ final class DirectSigningServiceTest extends TestCase {
 			$this->createMock(SigningRequestValidator::class),
 			$this->signerValidator,
 			$this->createMock(VisibleElementValidator::class),
-			$this->mapper,
-			$this->fileInput,
+			$mapper,
+			$fileInput,
 		);
 		$this->service = new DirectSigningService(
 			$workflow,
@@ -108,9 +104,9 @@ final class DirectSigningServiceTest extends TestCase {
 			$this->pdf,
 			$this->policies,
 			$this->files,
-			$this->folder,
-			$this->mapper,
-			$this->fileInput,
+			$folder,
+			$mapper,
+			$fileInput,
 		);
 	}
 

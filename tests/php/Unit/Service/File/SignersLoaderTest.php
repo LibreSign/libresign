@@ -1004,7 +1004,7 @@ final class SignersLoaderTest extends TestCase {
 				[
 					function (array $signers): void {
 						assert(isset($signers[0]), 'signer should exist');
-						assert($signers[0]->uid === 'account:admin', "uid should be 'account:admin', got {$signers[0]->uid}");
+						\PHPUnit\Framework\Assert::assertSame('account:admin', $signers[0]->uid, "uid should be 'account:admin', got {$signers[0]->uid}");
 					},
 				],
 			],
@@ -1042,18 +1042,18 @@ final class SignersLoaderTest extends TestCase {
 				[
 					function (array $signers): void {
 						$signer = $signers[0];
-						assert($signer->hash === 'endentity123', 'root hash should be from chain[0]');
-						assert($signer->serialNumber === '111', 'root serialNumber should be from chain[0]');
-						assert($signer->crl_validation === CrlValidationStatus::VALID, 'root crl_validation should be from chain[0]');
-						assert($signer->chain[1]['hash'] === 'cacert456', 'chain[1] should retain its hash');
-						assert($signer->chain[1]['serialNumber'] === '222', 'chain[1] should retain its serialNumber');
+						\PHPUnit\Framework\Assert::assertSame('endentity123', $signer->hash, 'root hash should be from chain[0]');
+						\PHPUnit\Framework\Assert::assertSame('111', $signer->serialNumber, 'root serialNumber should be from chain[0]');
+						\PHPUnit\Framework\Assert::assertSame(CrlValidationStatus::VALID, $signer->crl_validation, 'root crl_validation should be from chain[0]');
+						\PHPUnit\Framework\Assert::assertSame('cacert456', $signer->chain[1]['hash'], 'chain[1] should retain its hash');
+						\PHPUnit\Framework\Assert::assertSame('222', $signer->chain[1]['serialNumber'], 'chain[1] should retain its serialNumber');
 					},
 					function (array $signers): void {
 						$signer = $signers[0];
-						assert($signer->chain[0]['valid_from'] === '2021-01-01T00:00:00+00:00', 'chain[0] valid_from should be ISO');
-						assert($signer->chain[0]['valid_to'] === '2022-01-01T00:00:00+00:00', 'chain[0] valid_to should be ISO');
-						assert($signer->chain[1]['valid_from'] === '2020-01-01T00:00:00+00:00', 'chain[1] valid_from should be ISO');
-						assert($signer->chain[1]['valid_to'] === '2023-01-01T00:00:00+00:00', 'chain[1] valid_to should be ISO');
+						\PHPUnit\Framework\Assert::assertSame('2021-01-01T00:00:00+00:00', $signer->chain[0]['valid_from'], 'chain[0] valid_from should be ISO');
+						\PHPUnit\Framework\Assert::assertSame('2022-01-01T00:00:00+00:00', $signer->chain[0]['valid_to'], 'chain[0] valid_to should be ISO');
+						\PHPUnit\Framework\Assert::assertSame('2020-01-01T00:00:00+00:00', $signer->chain[1]['valid_from'], 'chain[1] valid_from should be ISO');
+						\PHPUnit\Framework\Assert::assertSame('2023-01-01T00:00:00+00:00', $signer->chain[1]['valid_to'], 'chain[1] valid_to should be ISO');
 					},
 				],
 			],
@@ -1086,11 +1086,11 @@ final class SignersLoaderTest extends TestCase {
 				'should match by uid and not overwrite existing fields',
 				[
 					function (array $signers): void {
-						assert(count($signers) === 1, 'should match existing signer');
+						\PHPUnit\Framework\Assert::assertSame(1, count($signers), 'should match existing signer');
 						$signer = $signers[0];
-						assert($signer->hash === 'existing_hash', 'existing hash should NOT be overwritten');
-						assert($signer->serialNumber === '123', 'new serialNumber should be added');
-						assert($signer->displayName === 'Existing User', 'displayName should be preserved');
+						\PHPUnit\Framework\Assert::assertSame('existing_hash', $signer->hash, 'existing hash should NOT be overwritten');
+						\PHPUnit\Framework\Assert::assertSame('123', $signer->serialNumber, 'new serialNumber should be added');
+						\PHPUnit\Framework\Assert::assertSame('Existing User', $signer->displayName, 'displayName should be preserved');
 					},
 				],
 			],
