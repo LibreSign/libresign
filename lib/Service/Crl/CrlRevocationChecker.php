@@ -283,7 +283,7 @@ class CrlRevocationChecker {
 	}
 
 	protected function downloadCrlContent(string $url): ?string {
-		if (!filter_var($url, FILTER_VALIDATE_URL) || !in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'])) {
+		if (!filter_var($url, FILTER_VALIDATE_URL) || !in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true)) {
 			return null;
 		}
 

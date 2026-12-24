@@ -61,7 +61,7 @@ final class ActiveSigningsServiceTest extends TestCase {
 		array $expected,
 	): void {
 		$this->filesByStatus[FileStatus::SIGNING_IN_PROGRESS->value] = array_map(
-			fn (array $definition): FileEntity => $this->buildFile($definition),
+			$this->buildFile(...),
 			$files,
 		);
 		$this->signRequestsByFileId = $this->buildSignRequestsByFileId($signRequestsByFileId);

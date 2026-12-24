@@ -18,9 +18,9 @@ use OCP\IUserSession;
 use PHPUnit\Framework\TestCase;
 
 class FileSignedTest extends TestCase {
-	private $l10nMock;
-	private $signingRequestValidatorMock;
-	private $userSessionMock;
+	private \PHPUnit\Framework\MockObject\MockObject $l10nMock;
+	private \PHPUnit\Framework\MockObject\MockObject $signingRequestValidatorMock;
+	private \PHPUnit\Framework\MockObject\MockObject $userSessionMock;
 
 	protected function setUp(): void {
 		$this->l10nMock = $this->createMock(IL10N::class);

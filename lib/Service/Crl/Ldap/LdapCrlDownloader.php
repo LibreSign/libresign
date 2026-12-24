@@ -100,7 +100,7 @@ class LdapCrlDownloader {
 		$filter = $queryParts[2] ?? '(objectClass=*)';
 
 		$attributeNames = array_filter(
-			array_map(fn (string $attr) => explode(';', trim($attr))[0], explode(',', $attributeStr))
+			array_map(fn (string $attr): string => explode(';', trim($attr))[0], explode(',', $attributeStr))
 		);
 		if ($attributeNames === []) {
 			$attributeNames = ['certificateRevocationList'];

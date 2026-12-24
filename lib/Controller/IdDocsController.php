@@ -220,7 +220,7 @@ class IdDocsController extends AEnvironmentAwareOCSController implements ISignat
 			$filter = array_filter([
 				'userId' => $userId,
 				'signRequestId' => $signRequestId,
-			], static fn ($var): bool => $var !== null);
+			], static fn (string|int|null $var): bool => $var !== null);
 
 			$return = $this->idDocsService->list($filter, $page, $length);
 			return new DataResponse($return, Http::STATUS_OK);

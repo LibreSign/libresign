@@ -195,7 +195,7 @@ final class SignatureTextServiceTest extends \OCA\Libresign\Tests\Unit\TestCase 
 	}
 
 	#[DataProvider('providerSave')]
-	public function testSave($template, $context, $parsed): void {
+	public function testSave(string $template, array $context, string $parsed): void {
 		$fromSave = $this->getClass()->save($template);
 		$fromParse = $this->getClass()->parse($fromSave['template'], $context);
 		$this->assertEquals($parsed, $fromParse['parsed']);

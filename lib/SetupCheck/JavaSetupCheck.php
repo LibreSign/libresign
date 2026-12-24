@@ -78,7 +78,7 @@ class JavaSetupCheck implements ISetupCheck {
 		}
 
 		$verifyResult = $this->verifyResourceIntegrity('java', $debugEnabled);
-		if (!empty($verifyResult)) {
+		if ($verifyResult !== []) {
 			[$errorMsg, $tip] = $this->getErrorAndTipFromVerify($verifyResult, 'java', $debugEnabled, $this->l10n);
 			return SetupResult::error($errorMsg, $tip);
 		}

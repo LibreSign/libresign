@@ -140,7 +140,7 @@ class TestCase extends \Test\TestCase {
 			return null;
 		}
 		try {
-			$connection = \OC::$server->get(\OCP\IDBConnection::class);
+			$connection = \OCP\Server::get(\OCP\IDBConnection::class);
 		} catch (\Throwable) {
 			return null;
 		}

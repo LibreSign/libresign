@@ -151,7 +151,7 @@ class FooterServiceTest extends TestCase {
 				FooterPolicy::KEY,
 				$this->callback(function (string $value): bool {
 					$normalized = FooterPolicyValue::normalize(json_decode($value, true));
-					$this->assertSame(false, $normalized['customizeFooterTemplate']);
+					$this->assertFalse($normalized['customizeFooterTemplate']);
 					$this->assertSame('', $normalized['footerTemplate']);
 					return true;
 				}),
@@ -195,7 +195,7 @@ class FooterServiceTest extends TestCase {
 				FooterPolicy::KEY,
 				$this->callback(function (string $value) use ($customTemplate): bool {
 					$policy = FooterPolicyValue::normalize(json_decode($value, true));
-					$this->assertSame(true, $policy['customizeFooterTemplate']);
+					$this->assertTrue($policy['customizeFooterTemplate']);
 					$this->assertSame($customTemplate, $policy['footerTemplate']);
 					return true;
 				}),
@@ -245,7 +245,7 @@ class FooterServiceTest extends TestCase {
 				FooterPolicy::KEY,
 				$this->callback(function (string $value): bool {
 					$policy = FooterPolicyValue::normalize(json_decode($value, true));
-					$this->assertSame(false, $policy['customizeFooterTemplate']);
+					$this->assertFalse($policy['customizeFooterTemplate']);
 					$this->assertSame('', $policy['footerTemplate']);
 					return true;
 				}),
@@ -296,7 +296,7 @@ class FooterServiceTest extends TestCase {
 		$this->footerHandler
 			->expects($this->exactly(2))
 			->method('setTemplateVar')
-			->willReturnCallback(function (string $key, $value) {
+			->willReturnCallback(function (string $key, $value): \OCA\Libresign\Handler\FooterHandler|\PHPUnit\Framework\MockObject\MockObject {
 				if ($key === 'uuid') {
 					$this->assertMatchesRegularExpression('/^preview-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/', $value);
 				} elseif ($key === 'signers') {
