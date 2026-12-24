@@ -44,11 +44,11 @@ final class ExternalSigningIntegrationsControllerTest extends \OCA\Libresign\Tes
 		$features->method('isEnabled')->willReturn(true);
 
 		$this->controller = new ExternalSigningIntegrationsController(
-			$this->createMock(IRequest::class),
+			$this->createStub(IRequest::class),
 			$session,
 			$groups,
 			$features,
-			new ExternalSigningDriverCatalog($features, new CscDriver($this->createMock(IL10N::class))),
+			new ExternalSigningDriverCatalog($features, new CscDriver($this->createStub(IL10N::class))),
 			Server::get(ExternalIntegrationAdministration::class),
 			Server::get(\Psr\Log\LoggerInterface::class),
 		);

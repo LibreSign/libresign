@@ -709,8 +709,8 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$mimeTypeDetector->method('detectString')->with($content)->willReturn($detectedMime);
 		$this->fileInputValidator = new FileInputValidator(
 			$this->l10n,
-			$this->createMock(SignRequestMapper::class),
-			$this->createMock(FileMapper::class),
+			$this->createStub(SignRequestMapper::class),
+			$this->createStub(FileMapper::class),
 			$mimeTypeDetector,
 			$this->folderService,
 		);

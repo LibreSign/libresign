@@ -20,7 +20,7 @@ class WorkerStarterTest extends TestCase {
 	public function testCannotStartWithoutCliPhp(): void {
 		$finder = $this->createMock(IBinaryFinder::class);
 		$finder->method('findBinaryPath')->with('php')->willReturn(false);
-		$starter = new WorkerStarter($finder, $this->createMock(WorkerConfiguration::class));
+		$starter = new WorkerStarter($finder, $this->createStub(WorkerConfiguration::class));
 		$this->expectException(\RuntimeException::class);
 		$starter->startWorker();
 	}

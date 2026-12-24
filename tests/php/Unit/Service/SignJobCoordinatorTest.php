@@ -64,7 +64,7 @@ class SignJobCoordinatorTest extends TestCase {
 			$errorReporter,
 			$this->logger,
 			$this->fileService,
-			$this->createMock(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class),
+			$this->createStub(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class),
 		);
 	}
 

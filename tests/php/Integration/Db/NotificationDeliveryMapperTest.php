@@ -277,7 +277,7 @@ final class NotificationDeliveryMapperTest extends \OCA\Libresign\Tests\Integrat
 		$schema->method('getTable')->with('libresign_notification_delivery')->willReturn($table);
 		$migration = new Version19004Date20261029000000();
 		$schemaClosure = static fn () => $schema;
-		$output = $this->createMock(IOutput::class);
+		$output = $this->createStub(IOutput::class);
 		$this->assertSame($schema, $migration->changeSchema($output, $schemaClosure, []));
 		$this->assertNull($migration->changeSchema($output, $schemaClosure, []));
 	}
@@ -293,7 +293,7 @@ final class NotificationDeliveryMapperTest extends \OCA\Libresign\Tests\Integrat
 		$schema->expects($this->never())->method('createTable');
 		$migration = new Version19002Date20261025000000();
 		$this->assertNull($migration->changeSchema(
-			$this->createMock(IOutput::class),
+			$this->createStub(IOutput::class),
 			static fn () => $schema,
 			[],
 		));

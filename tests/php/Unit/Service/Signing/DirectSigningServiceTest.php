@@ -87,11 +87,11 @@ final class DirectSigningServiceTest extends TestCase {
 			return $file;
 		});
 		$workflow = new RequestSignatureWorkflowService(
-			$this->createMock(IL10N::class),
+			$this->createStub(IL10N::class),
 			$this->requests,
-			$this->createMock(SigningRequestValidator::class),
+			$this->createStub(SigningRequestValidator::class),
 			$this->signerValidator,
-			$this->createMock(VisibleElementValidator::class),
+			$this->createStub(VisibleElementValidator::class),
 			$mapper,
 			$fileInput,
 		);

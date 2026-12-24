@@ -145,7 +145,7 @@ final class PageControllerTest extends TestCase {
 		$this->controller = new PageController(
 			request: $this->request,
 			userSession: $this->userSession,
-			sessionService: $this->createMock(SessionService::class),
+			sessionService: $this->createStub(SessionService::class),
 			initialState: $this->initialState,
 			accountService: $this->accountService,
 			certificateEngineFactory: $this->certificateEngineFactory,
@@ -155,7 +155,7 @@ final class PageControllerTest extends TestCase {
 			validationEffectivePolicyService: new ValidationEffectivePolicyService($policyService),
 			policyAuthorizationService: $this->policyAuthorizationService,
 			signerElementsService: $this->signerElementsService,
-			l10n: $this->createMock(IL10N::class),
+			l10n: $this->createStub(IL10N::class),
 			identifyMethodService: $this->createConfiguredMock(IdentifyMethodService::class, [
 				'getIdentifyMethodsSettings' => [],
 			]),
@@ -165,8 +165,8 @@ final class PageControllerTest extends TestCase {
 			fileMapper: \OCP\Server::get(\OCA\Libresign\Db\FileMapper::class),
 			signRequestMapper: \OCP\Server::get(\OCA\Libresign\Db\SignRequestMapper::class),
 			logger: \OCP\Server::get(LoggerInterface::class),
-			signingRequestValidator: $this->createMock(SigningRequestValidator::class),
-			eventDispatcher: $this->createMock(IEventDispatcher::class),
+			signingRequestValidator: $this->createStub(SigningRequestValidator::class),
+			eventDispatcher: $this->createStub(IEventDispatcher::class),
 			urlGenerator: $this->urlGenerator,
 			emailSignerElementsService: $this->emailSignerElementsService,
 			experimentalFeatures: $this->experimentalFeatures,
@@ -396,7 +396,7 @@ final class PageControllerTest extends TestCase {
 		$controller = new PageController(
 			request: $this->request,
 			userSession: $this->userSession,
-			sessionService: $this->createMock(SessionService::class),
+			sessionService: $this->createStub(SessionService::class),
 			initialState: $initialState,
 			accountService: $this->accountService,
 			certificateEngineFactory: $this->certificateEngineFactory,
@@ -406,7 +406,7 @@ final class PageControllerTest extends TestCase {
 			validationEffectivePolicyService: new ValidationEffectivePolicyService($policyService),
 			policyAuthorizationService: $this->policyAuthorizationService,
 			signerElementsService: $this->signerElementsService,
-			l10n: $this->createMock(IL10N::class),
+			l10n: $this->createStub(IL10N::class),
 			identifyMethodService: $this->createConfiguredMock(IdentifyMethodService::class, [
 				'getIdentifyMethodsSettings' => [],
 			]),
@@ -416,10 +416,10 @@ final class PageControllerTest extends TestCase {
 			fileMapper: \OCP\Server::get(\OCA\Libresign\Db\FileMapper::class),
 			signRequestMapper: \OCP\Server::get(\OCA\Libresign\Db\SignRequestMapper::class),
 			logger: \OCP\Server::get(LoggerInterface::class),
-			signingRequestValidator: $this->createMock(SigningRequestValidator::class),
-			eventDispatcher: $this->createMock(IEventDispatcher::class),
+			signingRequestValidator: $this->createStub(SigningRequestValidator::class),
+			eventDispatcher: $this->createStub(IEventDispatcher::class),
 			urlGenerator: $this->urlGenerator,
-			emailSignerElementsService: $this->createMock(EmailSignerElementsService::class),
+			emailSignerElementsService: $this->createStub(EmailSignerElementsService::class),
 			experimentalFeatures: $this->experimentalFeatures,
 		);
 

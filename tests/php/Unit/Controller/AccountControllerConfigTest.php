@@ -67,18 +67,18 @@ final class AccountControllerConfigTest extends TestCase {
 		$userSession->method('getUser')->willReturn($user);
 
 		return new AccountController(
-			$this->createMock(IRequest::class),
-			$this->createMock(IL10N::class),
-			$this->createMock(IAccountManager::class),
-			$this->createMock(AccountService::class),
-			$this->createMock(SignFileService::class),
-			$this->createMock(SignerElementsService::class),
-			$this->createMock(Pkcs12Handler::class),
-			$this->createMock(Chain::class),
-			$this->createMock(IURLGenerator::class),
-			$this->createMock(LoggerInterface::class),
+			$this->createStub(IRequest::class),
+			$this->createStub(IL10N::class),
+			$this->createStub(IAccountManager::class),
+			$this->createStub(AccountService::class),
+			$this->createStub(SignFileService::class),
+			$this->createStub(SignerElementsService::class),
+			$this->createStub(Pkcs12Handler::class),
+			$this->createStub(Chain::class),
+			$this->createStub(IURLGenerator::class),
+			$this->createStub(LoggerInterface::class),
 			$userSession,
-			$this->createMock(SessionService::class),
+			$this->createStub(SessionService::class),
 			$config,
 		);
 	}
