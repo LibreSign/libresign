@@ -54,6 +54,7 @@ updates:
       - ".github/workflows/openapi.yml"
       - ".github/workflows/playwright.yml"
       - ".github/workflows/rector-apply.yml"
+      - ".github/workflows/rector.yml"
       - ".github/workflows/reuse.yml"
       - ".github/workflows/sync-workflow-templates.yml"
     # END workflow catalog managed exclude-paths
