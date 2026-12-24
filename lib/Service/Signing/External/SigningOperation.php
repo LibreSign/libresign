@@ -11,6 +11,8 @@ namespace OCA\Libresign\Service\Signing\External;
 use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
 use OCA\Libresign\Exception\ExternalSigningSourceDocumentChangedException;
+use OCA\Libresign\Exception\ExternalSigningTimestampUnsupportedException;
+use OCA\Libresign\Service\Signature\DocumentTimestamper;
 use OCA\Libresign\Service\Signature\Exception\ExternalSigningException;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
@@ -24,6 +26,7 @@ final class SigningOperation {
 		private ExternalPdfSigningService $pdfSigning,
 		private SessionStore $sessions,
 		private SubmissionExecutor $submissions,
+		private DocumentTimestamper $timestamper,
 	) {
 	}
 
@@ -39,6 +42,7 @@ final class SigningOperation {
 		\DateTimeImmutable $expiresAt,
 	): array {
 		$this->assertExpectedCertificate($trustedContext, $certificate);
+		$this->timestamper->assertReadyFor($trustedContext->pdf->content);
 		$prepared = $this->pdfSigning->prepare($trustedContext);
 
 		return $this->sessions->create(
@@ -72,6 +76,7 @@ final class SigningOperation {
 			throw new ExternalSigningRevisionConflictException('Signing session is not available for a new signing submission');
 		}
 
+		$this->timestamper->assertReadyFor($currentPdfBytes);
 		$this->submissions->execute($sessionId, $actorId, (int)$session['revision'],
 			$documentRevision, $currentPdfBytes, $provider, $prepared->upstream->payload, $certificate);
 	}
@@ -91,7 +96,7 @@ final class SigningOperation {
 		}
 		if ($metadata['documentRevision'] !== $documentRevision
 			|| !hash_equals((string)$metadata['documentSha256'], hash('sha256', $currentPdfBytes))) {
-			$this->sessions->failReceivedSignatureOfChangedDocument($sessionId, $actorId, (int)$metadata['revision']);
+			$this->sessions->failReceivedSignatureAndReleaseSigner($sessionId, $actorId, (int)$metadata['revision']);
 			throw new ExternalSigningSourceDocumentChangedException('Source document changed after signing');
 		}
 		$prepared = $this->sessions->preparedForCompletion($sessionId, $actorId,
@@ -104,9 +109,17 @@ final class SigningOperation {
 			$this->sessions->failReceivedSignature($sessionId, $actorId, (int)$metadata['revision']);
 			throw new ExternalSigningPublicationClosedException('Returned signature failed validation', 0, $exception);
 		}
+		try {
+			$documentTimestamp = $this->timestamper->request($validatedPdf);
+		} catch (ExternalSigningTimestampUnsupportedException $exception) {
+			$this->sessions->failReceivedSignatureAndReleaseSigner($sessionId, $actorId, (int)$metadata['revision']);
+			throw new ExternalSigningPublicationClosedException('The signed document cannot receive the required timestamp', 0, $exception);
+		}
 		$session = $this->sessions->reservePublication($sessionId, $actorId, (int)$metadata['revision'],
-			$documentRevision, $currentPdfBytes, $expectedCertificatePem);
-		return ['session' => $session, 'pdf' => $validatedPdf];
+			$documentRevision, $currentPdfBytes, $expectedCertificatePem, $documentTimestamp);
+		return ['session' => $session, 'pdf' => $documentTimestamp === null
+			? $validatedPdf
+			: $this->timestamper->append($validatedPdf, $documentTimestamp)];
 	}
 
 	/** @param array<string, int|string> $session */

@@ -62,6 +62,7 @@ use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicyValue;
 use OCA\Libresign\Service\SessionService;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
+use OCA\Libresign\Service\Signature\SignerIdentity;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionPolicyService;
 use OCA\Libresign\Service\SignerElementsService;
 use OCA\Libresign\Service\SignFileService;
@@ -596,7 +597,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					$this->envelopeStatusDeterminer,
 					$this->tsaValidationService,
 					$this->pfxProvider,
-					$this->subjectAlternativeNameService,
+					new SignerIdentity($this->subjectAlternativeNameService, $this->identifyMethodService),
 					$this->signRequestService,
 					$this->policyService,
 					new TemporarySignatureImageService($this->tempManager, $this->l10n),
@@ -647,7 +648,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->envelopeStatusDeterminer,
 			$this->tsaValidationService,
 			$this->pfxProvider,
-			$this->subjectAlternativeNameService,
+			new SignerIdentity($this->subjectAlternativeNameService, $this->identifyMethodService),
 			$this->signRequestService,
 			$this->policyService,
 			new TemporarySignatureImageService($this->tempManager, $this->l10n),

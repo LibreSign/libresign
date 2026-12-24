@@ -571,6 +571,50 @@ describe('ExternalSigning.vue', () => {
 		expect(wrapper!.text()).toContain('This document is too large for this signing service. Ask the sender for a smaller PDF.')
 	})
 
+	it.each([
+		[503, 'external_signing_timestamp_not_ready', 'The date and time service required for this document is not available. Try again later. Nothing was signed.'],
+		[400, 'external_signing_timestamp_unsupported', 'This document cannot receive the required date and time stamp. Ask the sender for another PDF. Nothing was signed.'],
+	])('explains a %s %s before anything is signed', async (code, error, message) => {
+		offering([laboratory])
+		start.mockRejectedValueOnce(httpError(code, error)).mockResolvedValue(session('preparing'))
+		proceed.mockRejectedValue(httpError(code, error))
+		await render()
+
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		expect(wrapper!.text()).toContain(message)
+
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		await buttonNamed(wrapper!, 'Sign this document')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.text()).toContain(message)
+		expect(buttonNamed(wrapper!, 'Sign this document')!.attributes('disabled')).toBeUndefined()
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
+	})
+
+	it.each([
+		['Continue to sign', (answer: Promise<never>) => start.mockReturnValueOnce(answer), null],
+		['Sign this document', (answer: Promise<never>) => proceed.mockReturnValueOnce(answer), session('preparing')],
+	])('keeps a hold raised while "%s" is refused for the timestamp', async (button, answerWith, restored) => {
+		offering([laboratory])
+		status.mockResolvedValueOnce(restored)
+		let refuse: (error: unknown) => void = () => {}
+		answerWith(new Promise<never>((_resolve, reject) => {
+			refuse = reject
+		}))
+		await render()
+		await buttonNamed(wrapper!, button)!.trigger('click')
+
+		await wrapper!.setProps({ heldBySubmission: true })
+		refuse(httpError(503, 'external_signing_timestamp_not_ready'))
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+	})
+
 	it('signs the prepared document and announces the published signature', async () => {
 		offering([laboratory])
 		start.mockResolvedValue(session('preparing'))
@@ -588,6 +632,43 @@ describe('ExternalSigning.vue', () => {
 		expect(proceed).toHaveBeenCalledExactlyOnceWith(identity, 'session-1')
 		expect(wrapper!.text()).toContain('Document signed successfully')
 		expect(wrapper!.emitted('signed')).toEqual([[{ signRequestUuid: 'sign-request-uuid' }]])
+	})
+
+	it('keeps the received signature and finishes later when the timestamp service does not answer', async () => {
+		offering([laboratory])
+		start.mockResolvedValue(session('preparing'))
+		proceed.mockRejectedValueOnce(httpError(503, 'external_signing_timestamp_unavailable'))
+		await render()
+
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		await buttonNamed(wrapper!, 'Sign this document')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.text()).toContain('Your signature was received, but the date and time service is not responding. Try again in a few minutes. You do not need to sign again.')
+		expect(buttonNamed(wrapper!, 'Sign this document')).toBeUndefined()
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+
+		proceed.mockResolvedValue({
+			session: session('completed'),
+			publication: { status: 'completed', sessionId: 'session-1', signedNodeId: 9, signedHash: 'ff'.repeat(32) },
+		})
+		await buttonNamed(wrapper!, 'Finish signing')!.trigger('click')
+		await flushPromises()
+
+		expect(proceed).toHaveBeenLastCalledWith(identity, 'session-1')
+		expect(wrapper!.text()).not.toContain('is not responding')
+		expect(wrapper!.emitted('signed')).toEqual([[{ signRequestUuid: 'sign-request-uuid' }]])
+	})
+
+	it.each(['signature_received', 'completing'])('offers to finish instead of signing again from %s', async (state) => {
+		offering([laboratory])
+		status.mockResolvedValue(session(state))
+
+		await render()
+
+		expect(buttonNamed(wrapper!, 'Finish signing')).toBeDefined()
+		expect(buttonNamed(wrapper!, 'Sign this document')).toBeUndefined()
 	})
 
 	it('never submits again after an uncertain result and keeps the signer on this path', async () => {

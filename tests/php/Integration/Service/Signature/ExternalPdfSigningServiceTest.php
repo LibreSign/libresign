@@ -10,9 +10,12 @@ namespace OCA\Libresign\Tests\Integration\Service\Signature;
 
 use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Service\Signature\Exception\ExternalSigningException;
+use OCA\Libresign\Service\Signature\ExistingSignatures;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
 use OCA\Libresign\Service\Signature\PreparedExternalOperation;
+use OCA\Libresign\Tests\Integration\Service\Signing\External\SyntheticTimestampAuthority;
+use OCA\Libresign\Tests\Integration\Service\Signing\External\SyntheticTimestamps;
 use OCA\Libresign\Tests\Integration\TestCase;
 use OCA\Libresign\Vendor\phpseclib4\File\X509;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\CertificationLevel;
@@ -57,6 +60,8 @@ use Psr\Log\LoggerInterface;
  * state.
  */
 final class ExternalPdfSigningServiceTest extends TestCase {
+	use SyntheticTimestamps;
+
 	private ExternalPdfSigningService $service;
 	private PdfSignatureValidationService $validation;
 	private ITempManager $tempManager;
@@ -665,12 +670,42 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		}
 	}
 
+	public function testASignatureObjectThatNothingUsesDoesNotPreventTheCertification(): void {
+		$identity = $this->generateIdentity('rsa');
+		$pdf = $this->makePdf('q Q') . "9 0 obj\n<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /ByteRange [0 10 20 10] /Contents <3000> >>\nendobj\n";
+		self::assertFalse(ExistingSignatures::areIn($pdf));
+
+		$prepared = $this->service->prepare($this->buildContext($pdf, $identity['certificate'], [], CertificationLevel::FormFillAndSignatures));
+
+		$signature = $this->externalSign($prepared->upstream->payload->input(), $identity['privateKey'], 'rsa');
+		$completed = $this->service->complete($prepared, $signature, $pdf, $identity['certificate']);
+		$docMdp = (new DocMdpHandler($this->l10n()))->extractDocMdpData($this->toResource($completed));
+		self::assertSame(2, $docMdp['docmdp']['level']);
+	}
+
 	public function testCertificationAfterApprovalSignatureIsRejected(): void {
 		$identity = $this->generateIdentity('rsa');
 		$pdf = $this->makePdf('Approval before certification');
 		$prepared = $this->service->prepare($this->buildContext($pdf, $identity['certificate'], [$identity['ca']]));
 		$signature = $this->externalSign($prepared->upstream->payload->input(), $identity['privateKey'], 'rsa');
 		$approved = $this->service->complete($prepared, $signature, $pdf, $identity['certificate']);
+		$this->expectException(ExternalSigningException::class);
+		$this->expectExceptionMessage('cannot be added after an existing signature');
+		$this->service->prepare(
+			$this->buildContext($approved, $identity['certificate'], [$identity['ca']], CertificationLevel::FormFillAndSignatures),
+		);
+	}
+
+	public function testASignatureInADocumentWithAnInlineFormPreventsTheCertification(): void {
+		$identity = $this->generateIdentity('rsa');
+		$pdf = $this->makePdf('q Q', '/AcroForm << /Fields [] >>');
+		self::assertFalse(ExistingSignatures::areIn($pdf));
+		$prepared = $this->service->prepare($this->buildContext($pdf, $identity['certificate'], [$identity['ca']]));
+		$signature = $this->externalSign($prepared->upstream->payload->input(), $identity['privateKey'], 'rsa');
+		$approved = $this->service->complete($prepared, $signature, $pdf, $identity['certificate']);
+
+		self::assertTrue(ExistingSignatures::areIn($approved));
+
 		$this->expectException(ExternalSigningException::class);
 		$this->expectExceptionMessage('cannot be added after an existing signature');
 		$this->service->prepare(
@@ -687,6 +722,25 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		$this->service->prepare(
 			$this->buildContext($certified, $identity['certificate'], [$identity['ca']], CertificationLevel::FormFillAndSignatures),
 		);
+	}
+
+	public function testALaterSignatureKeepsTheDocumentTimestampOfThePreviousOne(): void {
+		$this->timestampUrl = 'https://tsa.example.org';
+		$first = $this->generateIdentity('rsa');
+		$pdf = $this->makePdf('Timestamped before the next signer');
+		$prepared = $this->service->prepare($this->buildContext($pdf, $first['certificate'], [$first['ca']]));
+		$signature = $this->externalSign($prepared->upstream->payload->input(), $first['privateKey'], 'rsa');
+		$signed = $this->service->complete($prepared, $signature, $pdf, $first['certificate']);
+		$timestamper = $this->timestamper(new SyntheticTimestampAuthority());
+		$stamped = $timestamper->append($signed, (string)$timestamper->request($signed));
+
+		$second = $this->generateIdentity('rsa');
+		$prepared = $this->service->prepare($this->buildContext($stamped, $second['certificate'], [$second['ca']]));
+		$signature = $this->externalSign($prepared->upstream->payload->input(), $second['privateKey'], 'rsa');
+		$completed = $this->service->complete($prepared, $signature, $stamped, $second['certificate']);
+
+		$this->assertTrue(str_starts_with($completed, $stamped));
+		$this->assertCount(3, $this->extractSignatures($completed));
 	}
 
 	public function testUnsupportedTimestampOptionRejected(): void {
@@ -1295,9 +1349,9 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		);
 	}
 
-	private function makePdf(string $textLine): string {
+	private function makePdf(string $textLine, string $catalogEntries = ''): string {
 		$objects = [
-			1 => '<< /Type /Catalog /Pages 2 0 R >>',
+			1 => "<< /Type /Catalog /Pages 2 0 R $catalogEntries >>",
 			2 => '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
 			3 => '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>',
 			4 => '<< /Length ' . strlen($textLine) . " >>\nstream\n{$textLine}\nendstream",

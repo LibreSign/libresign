@@ -12,11 +12,12 @@ use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
 use OCA\Libresign\Exception\ExternalSigningOutcomeUncertainException;
 use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
+use OCA\Libresign\Exception\ExternalSigningTimestampNotReadyException;
+use OCA\Libresign\Exception\ExternalSigningTimestampUnavailableException;
 use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
-use OCA\Libresign\Service\Signing\External\ContextFactory;
 use OCA\Libresign\Service\Signing\External\DatabasePacketLimit;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
@@ -24,7 +25,12 @@ use OCA\Libresign\Service\Signing\External\SigningOperation;
 use OCA\Libresign\Service\Signing\External\SubmissionExecutor;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
+use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Model\ActiveSignature;
+use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureInventoryReader;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\PdfContentDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateDto;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningContextDto;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningOptionsDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\RemoteSigningOutcomeUnknownException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\SignProcessException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
@@ -37,6 +43,7 @@ use Psr\Log\LoggerInterface;
 /** @group DB */
 final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	use SyntheticSigningKeys;
+	use SyntheticTimestamps;
 
 	private const SIGN_REQUEST_ID = 917_000_001;
 	private const ACTOR = 'sign-request:917000001';
@@ -53,6 +60,7 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 	private RemoteCertificate $certificate;
 	private \OpenSSLAsymmetricKey $key;
 	private string $pdf;
+	private SyntheticTimestampAuthority $timestampAuthority;
 
 	#[\Override]
 	public function setUp(): void {
@@ -72,6 +80,7 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		$pdf = file_get_contents(dirname(__DIR__, 4) . '/fixtures/pdfs/small_valid.pdf');
 		self::assertIsString($pdf);
 		$this->pdf = $pdf;
+		$this->timestampAuthority = new SyntheticTimestampAuthority();
 	}
 
 	#[\Override]
@@ -119,6 +128,125 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		self::assertSame(SessionState::COMPLETING->value, $result['session']['status']);
 		self::assertStringStartsWith($this->pdf, $result['pdf']);
 		self::assertGreaterThan(strlen($this->pdf), strlen($result['pdf']));
+	}
+
+	public function testNothingIsPreparedWhileTheTimestampServiceIsMisconfigured(): void {
+		$this->timestampUrl = 'https://tsa.example.org';
+		$this->timestampHostUnknown = true;
+
+		$this->expectException(ExternalSigningTimestampNotReadyException::class);
+		try {
+			$this->prepared();
+		} finally {
+			self::assertNull($this->sessions->findForSignRequest(self::SIGN_REQUEST_ID, self::ACTOR));
+		}
+	}
+
+	public function testAMisconfiguredTimestampServiceIsNoticedBeforeTheProviderSigns(): void {
+		$this->timestampUrl = 'https://tsa.example.org';
+		$provider = new SyntheticRemoteSigner($this->key);
+		[$operation, $integration, $session] = $this->prepared();
+		$sign = fn () => $operation->sign($provider, $this->certificate, $integration, (string)$session['id'],
+			self::SIGN_REQUEST_ID, self::ACTOR, self::DOCUMENT_REVISION, $this->pdf);
+		$this->timestampHostUnknown = true;
+		try {
+			$sign();
+			self::fail('The signing service must not be used while the document cannot be finished');
+		} catch (ExternalSigningTimestampNotReadyException) {
+		}
+		self::assertSame(0, $provider->calls);
+
+		$this->timestampHostUnknown = false;
+		$sign();
+
+		self::assertSame(1, $provider->calls);
+	}
+
+	public function testThePublicationIsReservedTogetherWithTheTimestampOfTheSignedPdf(): void {
+		$this->timestampUrl = 'https://tsa.example.org';
+		$provider = new SyntheticRemoteSigner($this->key);
+		[$operation, $integration, $session] = $this->prepared();
+		$operation->sign($provider, $this->certificate, $integration, (string)$session['id'],
+			self::SIGN_REQUEST_ID, self::ACTOR, self::DOCUMENT_REVISION, $this->pdf);
+
+		$result = $operation->completeAndReserve((string)$session['id'], self::SIGN_REQUEST_ID, self::ACTOR,
+			self::DOCUMENT_REVISION, $this->pdf, $this->certificate->certificate->certificatePem);
+
+		self::assertSame(1, $this->timestampAuthority->calls);
+		self::assertNotNull($this->sessions->documentTimestamp((string)$session['id'], self::ACTOR));
+		self::assertSame([false, true], $this->documentTimestampsOf($result['pdf']));
+	}
+
+	public function testADocumentThatCannotReceiveATimestampEnabledAfterSigningReleasesTheSigner(): void {
+		$this->pdf = str_replace('/MediaBox', '/Annots [<< /Type /Annot /Subtype /Link /Rect [0 0 1 1] >>] /MediaBox', $this->pdf);
+		$provider = new SyntheticRemoteSigner($this->key);
+		[$operation, $integration, $session] = $this->prepared();
+		$operation->sign($provider, $this->certificate, $integration, (string)$session['id'],
+			self::SIGN_REQUEST_ID, self::ACTOR, self::DOCUMENT_REVISION, $this->pdf);
+		$this->timestampUrl = 'https://tsa.example.org';
+
+		try {
+			$operation->completeAndReserve((string)$session['id'], self::SIGN_REQUEST_ID, self::ACTOR,
+				self::DOCUMENT_REVISION, $this->pdf, $this->certificate->certificate->certificatePem);
+			self::fail('A document must not be published without the configured timestamp');
+		} catch (ExternalSigningPublicationClosedException) {
+		}
+
+		self::assertSame(SessionState::FAILED->value, $this->sessions->getForSignRequest((string)$session['id'], self::SIGN_REQUEST_ID, self::ACTOR)['status']);
+		self::assertNull($this->sessions->findForSignRequest(self::SIGN_REQUEST_ID, self::ACTOR));
+		$this->timestampUrl = '';
+		[, , $nextSession] = $this->prepared();
+		self::assertNotSame($session['id'], $nextSession['id']);
+	}
+
+	public function testAnUnavailableTimestampKeepsTheReceivedSignatureForAnotherAttempt(): void {
+		$this->timestampUrl = 'https://tsa.example.org';
+		$this->timestampAuthority->unavailable = true;
+		$provider = new SyntheticRemoteSigner($this->key);
+		[$operation, $integration, $session] = $this->prepared();
+		$operation->sign($provider, $this->certificate, $integration, (string)$session['id'],
+			self::SIGN_REQUEST_ID, self::ACTOR, self::DOCUMENT_REVISION, $this->pdf);
+		$complete = fn (): array => $operation->completeAndReserve((string)$session['id'], self::SIGN_REQUEST_ID, self::ACTOR,
+			self::DOCUMENT_REVISION, $this->pdf, $this->certificate->certificate->certificatePem);
+
+		try {
+			$complete();
+			self::fail('A document must not be published without the configured timestamp');
+		} catch (ExternalSigningTimestampUnavailableException) {
+		}
+		self::assertSame(SessionState::SIGNATURE_RECEIVED->value, $this->sessions->get((string)$session['id'], self::ACTOR)['status']);
+
+		$this->timestampAuthority->unavailable = false;
+		$result = $complete();
+
+		self::assertSame(SessionState::COMPLETING->value, $result['session']['status']);
+		self::assertSame([false, true], $this->documentTimestampsOf($result['pdf']));
+		self::assertSame(1, $provider->calls);
+	}
+
+	public function testTheNextAttemptPublishesWithoutTimestampOnceTheAdministratorDisablesIt(): void {
+		$this->timestampUrl = 'https://tsa.example.org';
+		$this->timestampAuthority->unavailable = true;
+		[$operation, $integration, $session] = $this->prepared();
+		$operation->sign(new SyntheticRemoteSigner($this->key), $this->certificate, $integration, (string)$session['id'],
+			self::SIGN_REQUEST_ID, self::ACTOR, self::DOCUMENT_REVISION, $this->pdf);
+		$complete = fn (): array => $operation->completeAndReserve((string)$session['id'], self::SIGN_REQUEST_ID, self::ACTOR,
+			self::DOCUMENT_REVISION, $this->pdf, $this->certificate->certificate->certificatePem);
+		try {
+			$complete();
+			self::fail('A document must not be published without the configured timestamp');
+		} catch (ExternalSigningTimestampUnavailableException) {
+		}
+
+		$this->timestampUrl = '';
+
+		self::assertSame([false], $this->documentTimestampsOf($complete()['pdf']));
+	}
+
+	/** @return list<bool> */
+	private function documentTimestampsOf(string $pdf): array {
+		return array_map(static fn (ActiveSignature $signature): bool => $signature->isDocumentTimestamp,
+			(new PdfSignatureInventoryReader())->readFromString($pdf)->activeSignatures);
 	}
 
 	public function testAReceivedSignatureForContentRewrittenUnderTheSameRevisionIsFailed(): void {
@@ -232,7 +360,7 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		$this->expectException(\DomainException::class);
 		try {
 			$operation->prepare($this->certificate, $integration,
-				ContextFactory::create($this->pdf, 'Synthetic signer', $otherPem),
+				$this->contextWith(new SigningCertificateDto($otherPem)),
 				self::ACTOR, self::SIGN_REQUEST_ID, 'attempt-' . bin2hex(random_bytes(4)), self::DOCUMENT_REVISION,
 				new \DateTimeImmutable('+15 minutes'));
 		} finally {
@@ -245,7 +373,7 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 		$operation = $this->operation();
 		$integration = $this->integration();
 		$session = $operation->prepare($this->certificate, $integration,
-			ContextFactory::create($this->pdf, 'Synthetic signer', $this->certificate->certificate->certificatePem),
+			$this->contextWith($this->certificate->certificate),
 			self::ACTOR, self::SIGN_REQUEST_ID, 'attempt-' . bin2hex(random_bytes(4)), self::DOCUMENT_REVISION,
 			new \DateTimeImmutable('+15 minutes'));
 		$this->createdSessions[] = (string)$session['id'];
@@ -253,12 +381,17 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 	}
 
 	private function operation(): SigningOperation {
-		return new SigningOperation($this->pdfSigning, $this->sessions, new SubmissionExecutor($this->sessions));
+		return new SigningOperation($this->pdfSigning, $this->sessions, new SubmissionExecutor($this->sessions),
+			$this->timestamper($this->timestampAuthority));
 	}
 
 	private function integration(): ExternalIntegrationRecord {
 		$record = $this->integrations->create('csc', 'Synthetic provider', ['serviceUrl' => 'https://example.invalid'], []);
 		$this->createdIntegrations[] = $record->id;
 		return $this->integrations->setEnabled($record->id, $record->revision, true);
+	}
+
+	private function contextWith(SigningCertificateDto $certificate): SigningContextDto {
+		return new SigningContextDto(new PdfContentDto($this->pdf), new SigningOptionsDto(useDefaultAppearance: false), $certificate);
 	}
 }

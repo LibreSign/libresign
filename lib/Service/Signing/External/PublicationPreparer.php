@@ -13,6 +13,7 @@ use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
 use OCA\Libresign\Exception\ExternalSigningSourceDocumentChangedException;
+use OCA\Libresign\Service\Signature\DocumentTimestamper;
 use OCA\Libresign\Service\Signature\Exception\ExternalSigningException;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
@@ -27,6 +28,7 @@ final class PublicationPreparer implements PublicationPreparation {
 		private ExternalPdfSigningService $pdfSigning,
 		private ExternalIntegrationStore $integrations,
 		private PublicationEligibility $eligibility,
+		private DocumentTimestamper $timestamper,
 	) {
 	}
 
@@ -70,8 +72,12 @@ final class PublicationPreparer implements PublicationPreparation {
 		$prepared = $this->sessions->preparedForCompletion($sessionId, $actorId,
 			$sessionRevision, $document->pdf, $expectedCertificatePem);
 		$signature = $this->sessions->readSignature($sessionId, $actorId);
+		$documentTimestamp = $this->sessions->documentTimestamp($sessionId, $actorId);
 		try {
 			$signedPdf = $this->pdfSigning->complete($prepared, $signature, $document->pdf, $expectedCertificatePem);
+			if ($documentTimestamp !== null) {
+				$signedPdf = $this->timestamper->append($signedPdf, $documentTimestamp);
+			}
 		} catch (ExternalSigningException|SignerException $exception) {
 			throw new ExternalSigningPublicationClosedException('Returned signature failed validation', 0, $exception);
 		}

@@ -44,6 +44,7 @@ use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
+use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureInventoryReader;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\PdfContentDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureActorDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureMetadataDto;
@@ -69,6 +70,8 @@ use Symfony\Component\Console\Tester\CommandTester;
 
 /** @group DB */
 final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
+	use SyntheticTimestamps;
+
 	private const DIGEST_INFO_SHA256 = '3031300d060960864801650304020105000420';
 
 	private IDBConnection $db;
@@ -207,7 +210,7 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	}
 
 	/** @return array<string, int|string> */
-	private function completingSession(?\OpenSSLAsymmetricKey $signingKey = null, ?SignRequest $request = null, ?File $source = null): array {
+	private function completingSession(?\OpenSSLAsymmetricKey $signingKey = null, ?SignRequest $request = null, ?File $source = null, bool $timestamped = false): array {
 		$request ??= $this->request;
 		$source ??= $this->source;
 		$actor = 'sign-request:' . $request->getId();
@@ -226,14 +229,20 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 			$signature, $signingKey ?? $this->key, OPENSSL_PKCS1_PADDING));
 		$this->sessions->recordReservedSignature($reservation, $signature);
 		$received = $this->sessions->get((string)$session['id'], $actor);
+		$documentTimestamp = null;
+		if ($timestamped) {
+			$this->timestampUrl = 'https://tsa.example.org';
+			$signedPdf = $this->pdfSigning->complete($prepared, $signature, $pdf, $this->certificate);
+			$documentTimestamp = $this->timestamper(new SyntheticTimestampAuthority())->request($signedPdf);
+		}
 		return $this->sessions->reservePublication((string)$session['id'], $actor, (int)$received['revision'],
-			$etag, $pdf, $this->certificate);
+			$etag, $pdf, $this->certificate, $documentTimestamp);
 	}
 
 	private function preparer(): PublicationPreparer {
 		return new PublicationPreparer($this->sessions, Server::get(FileMapper::class),
 			Server::get(DocumentSource::class), Server::get(ImmutableArtifactStore::class),
-			$this->pdfSigning, $this->integrations, Server::get(PublicationEligibility::class));
+			$this->pdfSigning, $this->integrations, Server::get(PublicationEligibility::class), $this->timestamper());
 	}
 
 	private function committer(?IDBConnection $db = null, ?NotificationDeliveryMapper $deliveries = null): PublicationCommitter {
@@ -292,6 +301,28 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 
 	public function testTheApplicationContainerBuildsThePublication(): void {
 		self::assertInstanceOf(Publication::class, Server::get(Publication::class));
+	}
+
+	public function testARetriedPublicationWritesTheSameTimestampedPdf(): void {
+		$session = $this->completingSession(timestamped: true);
+		$first = $this->preparer()->prepare($this->storedFile(), $this->storedRequest(), $this->actor, (string)$session['id'], $this->certificate);
+
+		$published = $this->publication()->publish($this->storedFile(), $this->storedRequest(), $this->actor, (string)$session['id'], $this->certificate);
+
+		self::assertSame($first->signedHash, $published['signedHash']);
+		self::assertSame(2, (new PdfSignatureInventoryReader())->readFromString($first->output->getContent())->activeSignatureCount);
+	}
+
+	public function testATimestampThatDoesNotBelongToTheSignedPdfClosesThePublication(): void {
+		$session = $this->completingSession(timestamped: true);
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('libresign_ext_sign_session')
+			->set('timestamp_enc', $qb->createNamedParameter(Server::get(ICrypto::class)->encrypt(base64_encode((string)gzcompress('another timestamp')))))
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter((string)$session['id'])))
+			->executeStatement();
+
+		$this->expectException(ExternalSigningPublicationClosedException::class);
+		$this->preparer()->prepare($this->storedFile(), $this->storedRequest(), $this->actor, (string)$session['id'], $this->certificate);
 	}
 
 	public function testTheSignedPdfIsPublishedIntoTheSigningRequestExactlyOnce(): void {

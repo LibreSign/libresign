@@ -6172,7 +6172,7 @@
                         }
                     },
                     "400": {
-                        "description": "Invalid parameters, credential not offered or PDF too large",
+                        "description": "Invalid parameters, credential not offered, PDF too large or PDF that cannot be timestamped",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -6293,6 +6293,36 @@
                     },
                     "500": {
                         "description": "Server error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/ErrorResponse"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The timestamp service is not ready; nothing was prepared",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -6620,7 +6650,7 @@
                         }
                     },
                     "503": {
-                        "description": "Signing service unavailable; nothing was submitted and the same session can be continued",
+                        "description": "The timestamp service or the signing service is unavailable; a signature already received is kept, otherwise nothing was submitted",
                         "content": {
                             "application/json": {
                                 "schema": {

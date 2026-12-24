@@ -13,20 +13,19 @@ use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\SignEngine\PhpNativeHandler;
+use OCA\Libresign\Service\DocMdp\CertificationLevelResolver;
 use OCA\Libresign\Service\DocMdp\ConfigService as DocMdpConfigService;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\Tsa\TsaPolicy;
-use OCA\Libresign\Service\Policy\Provider\Tsa\TsaPolicyValue;
+use OCA\Libresign\Service\Signature\TimestampOptionsFactory;
 use OCA\Libresign\Service\SignatureBackgroundService;
 use OCA\Libresign\Service\SignatureStampPreview\SignatureStampAppearanceBuilder;
 use OCA\Libresign\Service\SignatureTextService;
 use OCA\Libresign\Service\SignerElementsService;
 use OCA\Libresign\Tests\Fixtures\PdfGenerator;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\CertificationLevel;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\HashAlgorithm;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureAppearanceDto;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\TimestampOptionsDto;
 use OCP\IAppConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -142,89 +141,6 @@ final class PhpNativeHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			'plain PDF content has no signature' => ['%PDF-1.4 startxref 0 %%EOF', false],
 			'unreferenced signature dictionary is not an existing signature' => [PdfGenerator::createPdfWithStandaloneDocMdpSignature(1), false],
 			'certification the document uses is an existing signature' => [PdfGenerator::createPdfWithStandaloneDocMdpSignature(1, '/Perms << /DocMDP 5 0 R >>'), true],
-		];
-	}
-
-	#[DataProvider('providerBuildTimestampOptions')]
-	public function testBuildTimestampOptions(
-		string $tsaUrl,
-		string $authType,
-		string $username,
-		string $password,
-		bool $expectNull,
-		?string $expectedUrl,
-		?string $expectedUsername,
-		?string $expectedPassword,
-	): void {
-		$this->appConfig->setValueString(
-			Application::APP_ID,
-			TsaPolicy::SYSTEM_APP_CONFIG_KEY,
-			TsaPolicyValue::encode([
-				'url' => $tsaUrl,
-				'policy_oid' => '',
-				'auth_type' => $authType,
-				'username' => $username,
-			]),
-		);
-		$this->appConfig->setValueString('libresign', TsaPolicy::PASSWORD_APP_CONFIG_KEY, $password);
-
-		$handler = $this->getHandler();
-		$result = $this->callPrivateMethod($handler, 'buildTimestampOptions');
-
-		if ($expectNull) {
-			$this->assertNull($result);
-			return;
-		}
-
-		$this->assertInstanceOf(TimestampOptionsDto::class, $result);
-		$this->assertSame($expectedUrl, $result->tsaUrl);
-		$this->assertSame($expectedUsername, $result->username);
-		$this->assertSame($expectedPassword, $result->password);
-	}
-
-	public static function providerBuildTimestampOptions(): array {
-		return [
-			'no TSA URL returns null' => [
-				'', 'none', '', '', true, null, null, null,
-			],
-			'TSA URL with no auth returns DTO without credentials' => [
-				'http://tsa.example.com', 'none', 'ignored', 'ignored',
-				false, 'http://tsa.example.com', null, null,
-			],
-			'TSA URL with basic auth returns DTO with credentials' => [
-				'http://tsa.example.com', 'basic', 'alice', 's3cr3t',
-				false, 'http://tsa.example.com', 'alice', 's3cr3t',
-			],
-			'basic auth with empty username and password returns null credentials in DTO' => [
-				'http://tsa.example.com', 'basic', '', '',
-				false, 'http://tsa.example.com', null, null,
-			],
-		];
-	}
-
-	#[DataProvider('providerTimestampHashAlgorithm')]
-	public function testBuildTimestampOptionsUsesTheConfiguredHashAlgorithm(string $configured, HashAlgorithm $expected): void {
-		$this->appConfig->setValueString(
-			Application::APP_ID,
-			TsaPolicy::SYSTEM_APP_CONFIG_KEY,
-			TsaPolicyValue::encode([
-				'url' => 'http://tsa.example.com',
-				'hash_algorithm' => $configured,
-			]),
-		);
-
-		$result = $this->callPrivateMethod($this->getHandler(), 'buildTimestampOptions');
-
-		$this->assertInstanceOf(TimestampOptionsDto::class, $result);
-		$this->assertSame($expected, $result->hashAlgorithm);
-	}
-
-	public static function providerTimestampHashAlgorithm(): array {
-		return [
-			'SHA256 is the default' => ['SHA256', HashAlgorithm::Sha256],
-			'SHA384 is used when configured' => ['SHA384', HashAlgorithm::Sha384],
-			'SHA512 is used when configured' => ['SHA512', HashAlgorithm::Sha512],
-			'an algorithm the policy does not offer falls back' => ['SHA1', HashAlgorithm::Sha256],
 		];
 	}
 
@@ -475,12 +391,11 @@ final class PhpNativeHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$appearanceBuilder = new SignatureStampAppearanceBuilder($signatureTextService);
 
 		$handler = new PhpNativeHandler(
-			$this->appConfig,
-			$this->docMdpConfigService,
+			new CertificationLevelResolver($this->docMdpConfigService),
 			$signatureTextService,
 			$appearanceBuilder,
 			$this->signatureBackgroundService,
-			$this->policyService,
+			new TimestampOptionsFactory($this->policyService, $this->appConfig),
 			$this->certificateEngineFactory,
 		);
 
@@ -516,12 +431,11 @@ final class PhpNativeHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->willReturn(20.0);
 
 		return new PhpNativeHandler(
-			$this->appConfig,
-			$this->docMdpConfigService,
+			new CertificationLevelResolver($this->docMdpConfigService),
 			$this->signatureTextService,
 			$this->signatureStampAppearanceBuilder,
 			$this->signatureBackgroundService,
-			$this->policyService,
+			new TimestampOptionsFactory($this->policyService, $this->appConfig),
 			$this->certificateEngineFactory,
 		);
 	}

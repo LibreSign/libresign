@@ -212,6 +212,7 @@ final class SessionStore {
 			->set('signer_slot', $qb->createNamedParameter(hash('sha256', 'released:' . $id)))
 			->set('prepared_enc', $qb->createNamedParameter(''))
 			->set('signature_enc', $qb->createNamedParameter(null))
+			->set('timestamp_enc', $qb->createNamedParameter(null))
 			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
 			->executeStatement();
 		$qb = $this->db->getQueryBuilder();
@@ -330,7 +331,7 @@ final class SessionStore {
 	}
 
 	/** @return array<string, int|string> */
-	public function failReceivedSignatureOfChangedDocument(string $id, string $actorId, int $expectedRevision): array {
+	public function failReceivedSignatureAndReleaseSigner(string $id, string $actorId, int $expectedRevision): array {
 		$row = $this->receivedSignature($id, $actorId);
 		$this->atomic(function () use ($row, $id, $actorId, $expectedRevision): void {
 			$this->assertRevisionAndBump($row, $expectedRevision, $actorId, SessionState::FAILED);
@@ -758,7 +759,7 @@ final class SessionStore {
 	public function reservePublication(
 		string $id, string $actorId, int $expectedRevision,
 		string $documentRevision, #[\SensitiveParameter] string $currentPdfBytes,
-		string $expectedCertificatePem,
+		string $expectedCertificatePem, #[\SensitiveParameter] ?string $documentTimestamp = null,
 	): array {
 		$this->assertFeatureEnabled();
 		$row = $this->load($id, $actorId);
@@ -769,7 +770,31 @@ final class SessionStore {
 		if ($row['status'] !== SessionState::SIGNATURE_RECEIVED->value) {
 			throw new \DomainException('Publication cannot be reserved again');
 		}
-		return $this->cas($row, $actorId, $expectedRevision, SessionState::COMPLETING);
+		$encryptedTimestamp = $documentTimestamp === null ? null : $this->encryptTimestamp($documentTimestamp);
+		return $this->cas($row, $actorId, $expectedRevision, SessionState::COMPLETING, $encryptedTimestamp);
+	}
+
+	private function encryptTimestamp(#[\SensitiveParameter] string $documentTimestamp): string {
+		$compressed = gzcompress($documentTimestamp, 9);
+		if ($documentTimestamp === '' || $compressed === false) {
+			throw new \InvalidArgumentException('Invalid document timestamp');
+		}
+		$encrypted = $this->protect(base64_encode($compressed));
+		$this->assertFitsDatabasePacket(strlen($encrypted));
+		return $encrypted;
+	}
+
+	public function documentTimestamp(string $id, string $actorId): ?string {
+		$this->assertFeatureEnabled();
+		$encrypted = (string)$this->loadWithProtected($id, $actorId, 'timestamp_enc')['timestamp_enc'];
+		if ($encrypted === '') {
+			return null;
+		}
+		$documentTimestamp = @gzuncompress((string)base64_decode($this->unprotect($encrypted), true));
+		if (!is_string($documentTimestamp) || $documentTimestamp === '') {
+			throw new \UnexpectedValueException('Malformed stored document timestamp');
+		}
+		return $documentTimestamp;
 	}
 
 	public function recordReservedSignature(SubmissionReservation $reservation, #[\SensitiveParameter] string $signature): void {
@@ -1065,10 +1090,17 @@ final class SessionStore {
 		string $actorId,
 		int $expectedRevision,
 		SessionState $next,
-		?string $encryptedSignature = null,
+		?string $encryptedTimestamp = null,
 	): array {
-		$this->atomic(function () use ($row, $expectedRevision, $actorId, $next, $encryptedSignature): void {
-			$this->assertRevisionAndBump($row, $expectedRevision, $actorId, $next, $encryptedSignature);
+		$this->atomic(function () use ($row, $expectedRevision, $actorId, $next, $encryptedTimestamp): void {
+			$this->assertRevisionAndBump($row, $expectedRevision, $actorId, $next);
+			if ($encryptedTimestamp !== null) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->update(self::TABLE)
+					->set('timestamp_enc', $qb->createNamedParameter($encryptedTimestamp))
+					->where($qb->expr()->eq('public_id', $qb->createNamedParameter((string)$row['public_id'])))
+					->executeStatement();
+			}
 			if (in_array($next, [
 				SessionState::COMPLETED,
 				SessionState::REJECTED,
@@ -1090,6 +1122,7 @@ final class SessionStore {
 		$qb->update(self::TABLE)
 			->set('prepared_enc', $qb->createNamedParameter(''))
 			->set('signature_enc', $qb->createNamedParameter(null))
+			->set('timestamp_enc', $qb->createNamedParameter(null))
 			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
 			->executeStatement();
 		$qb = $this->db->getQueryBuilder();

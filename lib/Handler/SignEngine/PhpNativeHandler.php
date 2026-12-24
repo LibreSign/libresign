@@ -8,12 +8,9 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Handler\SignEngine;
 
-use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
-use OCA\Libresign\Service\DocMdp\ConfigService as DocMdpConfigService;
-use OCA\Libresign\Service\Policy\PolicyService;
-use OCA\Libresign\Service\Policy\Provider\Tsa\TsaPolicy;
-use OCA\Libresign\Service\Policy\Provider\Tsa\TsaPolicyValue;
+use OCA\Libresign\Service\DocMdp\CertificationLevelResolver;
+use OCA\Libresign\Service\Signature\TimestampOptionsFactory;
 use OCA\Libresign\Service\SignatureBackgroundService;
 use OCA\Libresign\Service\SignatureStampPreview\SignatureStampAppearanceBuilder;
 use OCA\Libresign\Service\SignatureTextService;
@@ -27,21 +24,18 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureAppearance
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureMetadataDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningOptionsDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignPdfRequestDto;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\TimestampOptionsDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\Service\PdfSigningService;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Legacy\OpenSslCertificateValidator;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\NativePdfSigningEngine;
 use OCP\Files\File;
-use OCP\IAppConfig;
 
 class PhpNativeHandler extends Pkcs12Handler {
 	public function __construct(
-		private IAppConfig $appConfig,
-		private DocMdpConfigService $docMdpConfigService,
+		private CertificationLevelResolver $certificationLevels,
 		private SignatureTextService $signatureTextService,
 		private SignatureStampAppearanceBuilder $signatureStampAppearanceBuilder,
 		private SignatureBackgroundService $signatureBackgroundService,
-		private PolicyService $policyService,
+		private TimestampOptionsFactory $timestampOptions,
 		protected CertificateEngineFactory $certificateEngineFactory,
 	) {
 	}
@@ -68,7 +62,7 @@ class PhpNativeHandler extends Pkcs12Handler {
 
 		$visibleElements = $this->getVisibleElements();
 		$metadata = $this->buildMetadata();
-		$timestamp = $this->buildTimestampOptions();
+		$timestamp = $this->timestampOptions->create();
 		$certificationLevel = $this->resolveCertificationLevel($pdfContent);
 
 		if (empty($visibleElements)) {
@@ -221,52 +215,8 @@ class PhpNativeHandler extends Pkcs12Handler {
 		return (float)$pageHeight;
 	}
 
-	private function buildTimestampOptions(): ?TimestampOptionsDto {
-		$tsaSettings = $this->getTsaSettings();
-		$tsaUrl = $tsaSettings['url'];
-		if (empty($tsaUrl)) {
-			return null;
-		}
-
-		$username = null;
-		$password = null;
-		$authType = $tsaSettings['auth_type'];
-		if ($authType === 'basic') {
-			$username = $tsaSettings['username'] ?: null;
-			$password = $this->appConfig->getValueString(Application::APP_ID, TsaPolicy::PASSWORD_APP_CONFIG_KEY, '') ?: null;
-		}
-
-		return new TimestampOptionsDto(
-			tsaUrl: $tsaUrl,
-			hashAlgorithm: $tsaSettings['hash_algorithm'],
-			username: $username,
-			password: $password,
-		);
-	}
-
-	/**
-	 * @return array{url: string, policy_oid: string, auth_type: string, username: string, hash_algorithm: string}
-	 */
-	private function getTsaSettings(): array {
-		$resolved = $this->policyService->resolve(TsaPolicy::KEY)->getEffectiveValue();
-		return TsaPolicyValue::decode($resolved);
-	}
-
 	private function resolveCertificationLevel(string $pdfContent): ?CertificationLevel {
-		$level = $this->getDocMdpLevel();
-		if ($level === null && $this->docMdpConfigService->isEnabled()) {
-			$level = $this->docMdpConfigService->getLevel();
-		}
-		if ($level === null || !$level->isCertifying()) {
-			return null;
-		}
-
-		if ($this->hasExistingSignatures($pdfContent)) {
-			return null;
-		}
-
-		// DocMDP values mirror CertificationLevel: 1=NoChanges, 2=FormFilling, 3=FormFillAndAnnotations
-		return CertificationLevel::fromInt($level->value);
+		return $this->certificationLevels->resolve($this->getDocMdpLevel(), $pdfContent);
 	}
 
 	private function buildXObject(int $width, int $height, string $renderMode): SignatureAppearanceXObjectDto {
