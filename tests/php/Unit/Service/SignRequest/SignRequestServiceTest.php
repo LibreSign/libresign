@@ -25,7 +25,6 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 final class SignRequestServiceTest extends TestCase {
-	private IL10N&MockObject $l10n;
 	private SignRequestMapper&MockObject $signRequestMapper;
 	private IUserManager&MockObject $userManager;
 	private IdentifyMethodService&MockObject $identifyMethodService;
@@ -33,15 +32,15 @@ final class SignRequestServiceTest extends TestCase {
 	private SignRequestService $service;
 
 	protected function setUp(): void {
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnArgument(0);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnArgument(0);
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->identifyMethodService = $this->createMock(IdentifyMethodService::class);
 		$this->statusService = $this->createMock(StatusService::class);
 
 		$this->service = new SignRequestService(
-			$this->l10n,
+			$l10n,
 			$this->signRequestMapper,
 			$this->userManager,
 			$this->identifyMethodService,

@@ -26,12 +26,11 @@ use ReflectionClass;
 
 final class AccountControllerSignatureGenerateTest extends TestCase {
 	private AccountService&MockObject $accountService;
-	private Pkcs12Handler&Stub $pkcs12Handler;
 	private AccountController $controller;
 
 	protected function setUp(): void {
 		$this->accountService = $this->createMock(AccountService::class);
-		$this->pkcs12Handler = $this->createStub(Pkcs12Handler::class);
+		$pkcs12Handler = $this->createStub(Pkcs12Handler::class);
 		$user = $this->createMock(IUser::class);
 		$user->method('getEMailAddress')->willReturn('user@example.test');
 		$user->method('getUID')->willReturn('user');
@@ -43,7 +42,7 @@ final class AccountControllerSignatureGenerateTest extends TestCase {
 		$this->controller = $reflection->newInstanceWithoutConstructor();
 		foreach ([
 			'accountService' => $this->accountService,
-			'pkcs12Handler' => $this->pkcs12Handler,
+			'pkcs12Handler' => $pkcs12Handler,
 			'userSession' => $userSession,
 			'logger' => $this->createMock(LoggerInterface::class),
 			'request' => $this->createMock(IRequest::class),

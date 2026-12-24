@@ -32,7 +32,6 @@ final class IdDocsRecoveryServiceTest extends AppDataTestCase {
 
 	private FileMapper $fileMapper;
 	private IdDocsMapper $idDocsMapper;
-	private SignRequestMapper $signRequestMapper;
 	private FolderService $folderService;
 	private IRootFolder $rootFolder;
 	private IUser $owner;
@@ -44,7 +43,7 @@ final class IdDocsRecoveryServiceTest extends AppDataTestCase {
 		parent::setUp();
 		$this->fileMapper = Server::get(FileMapper::class);
 		$this->idDocsMapper = Server::get(IdDocsMapper::class);
-		$this->signRequestMapper = Server::get(SignRequestMapper::class);
+		$signRequestMapper = Server::get(SignRequestMapper::class);
 		$this->folderService = Server::get(FolderService::class);
 		$this->rootFolder = Server::get(IRootFolder::class);
 
@@ -60,7 +59,7 @@ final class IdDocsRecoveryServiceTest extends AppDataTestCase {
 		$signRequest->setDisplayName('External signer');
 		$signRequest->setUuid(UUIDUtil::getUUID());
 		$signRequest->setCreatedAt(new \DateTime('now', new \DateTimeZone('UTC')));
-		$this->signRequestId = $this->signRequestMapper->insert($signRequest)->getId();
+		$this->signRequestId = $signRequestMapper->insert($signRequest)->getId();
 	}
 
 	public function tearDown(): void {

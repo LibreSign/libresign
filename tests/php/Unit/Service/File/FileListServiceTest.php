@@ -43,7 +43,6 @@ final class FileListServiceTest extends TestCase {
 	private IUserManager&MockObject $userManager;
 	private FolderService&MockObject $folderService;
 	private SignatureRejectionVisibilityService $signatureRejectionVisibilityService;
-	private SignatureRejectionPolicyService&MockObject $signatureRejectionPolicyService;
 	/** @var array<string, mixed> */
 	private ?SignatureRejectionPolicyConfig $rejectionPolicy = null;
 	private IUser&MockObject $user;
@@ -60,11 +59,11 @@ final class FileListServiceTest extends TestCase {
 		$this->l10n = $this->createStub(IL10N::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->folderService = $this->createMock(FolderService::class);
-		$this->signatureRejectionPolicyService = $this->createMock(SignatureRejectionPolicyService::class);
-		$this->signatureRejectionPolicyService->method('getConfig')->willReturnCallback(fn (): SignatureRejectionPolicyConfig => $this->rejectionPolicy ?? SignatureRejectionPolicyConfig::defaults());
+		$signatureRejectionPolicyService = $this->createMock(SignatureRejectionPolicyService::class);
+		$signatureRejectionPolicyService->method('getConfig')->willReturnCallback(fn (): SignatureRejectionPolicyConfig => $this->rejectionPolicy ?? SignatureRejectionPolicyConfig::defaults());
 		$visibilityL10n = $this->createMock(IL10N::class);
 		$visibilityL10n->method('t')->willReturnCallback(static fn (string $text, array $params = []): string => vsprintf($text, $params));
-		$this->signatureRejectionVisibilityService = new SignatureRejectionVisibilityService($this->signatureRejectionPolicyService, $visibilityL10n);
+		$this->signatureRejectionVisibilityService = new SignatureRejectionVisibilityService($signatureRejectionPolicyService, $visibilityL10n);
 
 		$this->user = $this->createMock(IUser::class);
 	}

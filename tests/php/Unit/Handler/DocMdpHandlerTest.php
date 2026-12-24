@@ -19,13 +19,12 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 final class DocMdpHandlerTest extends TestCase {
-	private IL10N&MockObject $l10n;
 	private DocMdpHandler $handler;
 
 	protected function setUp(): void {
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnArgument(0);
-		$this->handler = new DocMdpHandler($this->l10n);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnArgument(0);
+		$this->handler = new DocMdpHandler($l10n);
 	}
 
 	public function testUnsignedPdfIsDetectedAsLevelNone(): void {

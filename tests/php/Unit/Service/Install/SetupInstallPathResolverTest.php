@@ -24,21 +24,20 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 final class SetupInstallPathResolverTest extends TestCase {
-	private IConfig&MockObject $config;
 	private IAppConfig&MockObject $appConfig;
 	private DependencyStorage&MockObject $storage;
 	private SetupInstallPathResolver $resolver;
 
 	#[\Override]
 	protected function setUp(): void {
-		$this->config = $this->createMock(IConfig::class);
-		$this->config->method('getSystemValue')
+		$config = $this->createMock(IConfig::class);
+		$config->method('getSystemValue')
 			->with('instanceid')
 			->willReturn('1');
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->storage = $this->createMock(DependencyStorage::class);
 		$this->resolver = new SetupInstallPathResolver(
-			$this->config,
+			$config,
 			$this->appConfig,
 			$this->storage,
 		);

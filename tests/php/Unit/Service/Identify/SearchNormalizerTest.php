@@ -18,12 +18,11 @@ use PHPUnit\Framework\TestCase;
 class SearchNormalizerTest extends TestCase {
 	private SearchNormalizer $normalizer;
 	private IConfig&MockObject $config;
-	private IPhoneNumberUtil&MockObject $phoneNumberUtil;
 
 	protected function setUp(): void {
 		$this->config = $this->createMock(IConfig::class);
-		$this->phoneNumberUtil = $this->createMock(IPhoneNumberUtil::class);
-		$this->phoneNumberUtil->method('convertToStandardFormat')
+		$phoneNumberUtil = $this->createMock(IPhoneNumberUtil::class);
+		$phoneNumberUtil->method('convertToStandardFormat')
 			->willReturnCallback(static fn (string $number, string $region): ?string => match ($region . ':' . $number) {
 				'BR:21969501266' => '+5521969501266',
 				'BR:11987654321' => '+5511987654321',
@@ -34,7 +33,7 @@ class SearchNormalizerTest extends TestCase {
 				'BR:21987776666' => '+5521987776666',
 				default => null,
 			});
-		$this->normalizer = new SearchNormalizer($this->config, $this->phoneNumberUtil);
+		$this->normalizer = new SearchNormalizer($this->config, $phoneNumberUtil);
 	}
 
 	#[DataProvider('providerNormalizeScenarios')]

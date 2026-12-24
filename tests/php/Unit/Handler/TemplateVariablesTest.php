@@ -20,14 +20,13 @@ use PHPUnit\Framework\MockObject\MockObject;
  */
 final class TemplateVariablesTest extends TestCase {
 	private TemplateVariables $variables;
-	private IL10N&MockObject $l10n;
 
 	public function setUp(): void {
 		parent::setUp();
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnCallback(fn ($text) => $text);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnCallback(fn ($text) => $text);
 
-		$this->variables = new TemplateVariables($this->l10n);
+		$this->variables = new TemplateVariables($l10n);
 	}
 
 	public static function provideValidValues(): array {

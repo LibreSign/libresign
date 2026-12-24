@@ -23,8 +23,6 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 class PopplerSetupCheckTest extends TestCase {
-	private IL10N&MockObject $l10n;
-
 	private PopplerSetupCheck $check;
 
 	protected function setUp(): void {
@@ -32,11 +30,11 @@ class PopplerSetupCheckTest extends TestCase {
 
 		ExecMock::$commands = [];
 
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')
 			->willReturnCallback(fn ($text, $params = []): string => vsprintf($text, $params));
 
-		$this->check = new PopplerSetupCheck($this->l10n);
+		$this->check = new PopplerSetupCheck($l10n);
 	}
 
 	public function testBothToolsInstalled(): void {

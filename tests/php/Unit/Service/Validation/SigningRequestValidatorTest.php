@@ -22,9 +22,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 final class SigningRequestValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private FileMapper $fileMapper;
-	private SignRequestMapper $signRequestMapper;
 	private RequestSignAuthorizationService $authorizationService;
-	private FileInputValidator $fileInputValidator;
 	private SigningRequestValidator $validator;
 
 	#[\Override]
@@ -33,15 +31,15 @@ final class SigningRequestValidatorTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
 		$this->fileMapper = $this->createMock(FileMapper::class);
-		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
+		$signRequestMapper = $this->createMock(SignRequestMapper::class);
 		$this->authorizationService = $this->createMock(RequestSignAuthorizationService::class);
-		$this->fileInputValidator = $this->createMock(FileInputValidator::class);
+		$fileInputValidator = $this->createMock(FileInputValidator::class);
 		$this->validator = new SigningRequestValidator(
 			$l10n,
 			$this->fileMapper,
-			$this->signRequestMapper,
+			$signRequestMapper,
 			$this->authorizationService,
-			$this->fileInputValidator,
+			$fileInputValidator,
 		);
 	}
 

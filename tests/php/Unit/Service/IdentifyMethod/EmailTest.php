@@ -45,14 +45,13 @@ final class EmailTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private FileElementMapper&Stub $fileElementMapper;
 	private IUserSession&MockObject $userSession;
 	private LoggerInterface&Stub $logger;
-	private IL10N $l10n;
 
 	#[\Override]
 	public function setUp(): void {
 		$this->identifyService = $this->createMock(IdentifyService::class);
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
-		$this->identifyService->method('getL10n')->willReturn($this->l10n);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
+		$this->identifyService->method('getL10n')->willReturn($l10n);
 		$this->identifyService->method('getAppConfig')->willReturn($this->getMockAppConfig());
 		$this->identifyMethodMapper = $this->createStub(IdentifyMethodMapper::class);
 		$this->root = $this->createStub(IRootFolder::class);

@@ -30,7 +30,6 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 final class PolicyControllerTest extends TestCase {
-	private IRequest&MockObject $request;
 	private IL10N&MockObject $l10n;
 	private PolicyService&MockObject $policyService;
 	private IUserSession&MockObject $userSession;
@@ -39,16 +38,15 @@ final class PolicyControllerTest extends TestCase {
 	private ISubAdmin&MockObject $subAdmin;
 	private IUser&MockObject $currentUser;
 	private RequestSignGroupsPolicyGuard $requestSignGroupsPolicyGuard;
-	private PolicyAuthorizationService $policyAuthorizationService;
 	private PolicyManagementScopeService $policyManagementScopeService;
 	private PolicyController $controller;
 
 	protected function setUp(): void {
-		$this->request = $this->createMock(IRequest::class);
-		$this->request
+		$request = $this->createMock(IRequest::class);
+		$request
 			->method('getParam')
 			->willReturnCallback(static fn (string $key, mixed $default = null): mixed => $default);
-		$this->request
+		$request
 			->method('getParams')
 			->willReturn(['value' => null]);
 		$this->l10n = $this->createMock(IL10N::class);
@@ -64,7 +62,7 @@ final class PolicyControllerTest extends TestCase {
 		$this->userSession
 			->method('getUser')
 			->willReturn($this->currentUser);
-		$this->policyAuthorizationService = new PolicyAuthorizationService(
+		$policyAuthorizationService = new PolicyAuthorizationService(
 			$this->groupManager,
 			$this->subAdmin,
 			$this->policyService,
@@ -75,18 +73,18 @@ final class PolicyControllerTest extends TestCase {
 			$this->userManager,
 			$this->subAdmin,
 			$this->policyService,
-			$this->policyAuthorizationService,
+			$policyAuthorizationService,
 		);
 		$this->requestSignGroupsPolicyGuard = new RequestSignGroupsPolicyGuard(
 			$this->l10n,
 			$this->userSession,
 			$this->groupManager,
 			$this->subAdmin,
-			$this->policyAuthorizationService,
+			$policyAuthorizationService,
 		);
 
 		$this->controller = new PolicyController(
-			$this->request,
+			$request,
 			$this->l10n,
 			$this->policyService,
 			$this->requestSignGroupsPolicyGuard,

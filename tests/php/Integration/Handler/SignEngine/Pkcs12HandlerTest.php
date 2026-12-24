@@ -42,7 +42,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 	private FooterHandler&Stub $footerHandler;
 	private LoggerInterface&MockObject $logger;
 	private CertificateEngineFactory&MockObject $certificateEngineFactory;
-	private IEngineHandler&MockObject $certificateEngine;
 	private CaIdentifierService&Stub $caIdentifierService;
 	private DocMdpHandler&MockObject $docMdpHandler;
 	private CrlService&Stub $crlService;
@@ -56,9 +55,9 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		$this->folderService = $this->createMock(FolderService::class);
 		$this->appConfig = $this->getMockAppConfigWithReset();
 		$this->certificateEngineFactory = $this->createMock(CertificateEngineFactory::class);
-		$this->certificateEngine = $this->createMock(IEngineHandler::class);
-		$this->certificateEngine->method('setPolicyUserIdForValidation')->willReturnSelf();
-		$this->certificateEngine
+		$certificateEngine = $this->createMock(IEngineHandler::class);
+		$certificateEngine->method('setPolicyUserIdForValidation')->willReturnSelf();
+		$certificateEngine
 			->method('parseCertificate')
 			->willReturnCallback(static function (string $certificate): array {
 				$resource = openssl_x509_read($certificate);
@@ -69,10 +68,10 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 				$parsed = openssl_x509_parse($resource);
 				return is_array($parsed) ? $parsed : [];
 			});
-		$this->certificateEngine->method('isSetupOk')->willReturn(true);
-		$this->certificateEngine->method('validateRootCertificate')->willReturnCallback(static function (): void {
+		$certificateEngine->method('isSetupOk')->willReturn(true);
+		$certificateEngine->method('validateRootCertificate')->willReturnCallback(static function (): void {
 		});
-		$this->certificateEngineFactory->method('getEngine')->willReturn($this->certificateEngine);
+		$this->certificateEngineFactory->method('getEngine')->willReturn($certificateEngine);
 		$this->l10n = \OCP\Server::get(IL10NFactory::class)->get(Application::APP_ID);
 		$this->footerHandler = $this->createStub(FooterHandler::class);
 		$this->logger = $this->createMock(LoggerInterface::class);

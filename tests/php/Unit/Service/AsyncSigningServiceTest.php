@@ -35,7 +35,6 @@ class AsyncSigningServiceTest extends TestCase {
 	private ISecureRandom&MockObject $secureRandom;
 	private FileStatusService&MockObject $fileStatusService;
 	private IDBConnection&MockObject $db;
-	private WorkerActivationService&Stub $workerActivationService;
 
 	protected function setUp(): void {
 		$this->jobList = $this->createMock(IJobList::class);
@@ -43,7 +42,7 @@ class AsyncSigningServiceTest extends TestCase {
 		$this->secureRandom = $this->createMock(ISecureRandom::class);
 		$this->fileStatusService = $this->createMock(FileStatusService::class);
 		$this->db = $this->createMock(IDBConnection::class);
-		$this->workerActivationService = $this->createStub(WorkerActivationService::class);
+		$workerActivationService = $this->createStub(WorkerActivationService::class);
 
 		$this->service = new AsyncSigningService(
 			$this->jobList,
@@ -51,7 +50,7 @@ class AsyncSigningServiceTest extends TestCase {
 			$this->secureRandom,
 			$this->fileStatusService,
 			$this->db,
-			$this->workerActivationService,
+			$workerActivationService,
 			$this->createMock(LoggerInterface::class),
 			$this->createConfiguredMock(SessionService::class, ['getSessionId' => 'server-derived-session']),
 			$this->createMock(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class),

@@ -20,7 +20,6 @@ use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class IdentityDocumentValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
-	private IdDocsMapper $idDocsMapper;
 	private FileTypeMapper $fileTypeMapper;
 	private IdDocsPolicyService $policyService;
 	private IUserManager $userManager;
@@ -31,13 +30,13 @@ final class IdentityDocumentValidatorTest extends \OCA\Libresign\Tests\Unit\Test
 		parent::setUp();
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
-		$this->idDocsMapper = $this->createMock(IdDocsMapper::class);
+		$idDocsMapper = $this->createMock(IdDocsMapper::class);
 		$this->fileTypeMapper = $this->createMock(FileTypeMapper::class);
 		$this->policyService = $this->createMock(IdDocsPolicyService::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->validator = new IdentityDocumentValidator(
 			$l10n,
-			$this->idDocsMapper,
+			$idDocsMapper,
 			$this->fileTypeMapper,
 			$this->policyService,
 			$this->userManager,

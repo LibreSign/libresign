@@ -28,28 +28,25 @@ class MockController extends AEnvironmentPageAwareController {
  * @group DB
  */
 final class AEnvironmentPageAwareControllerTest extends AppDataTestCase {
-	private IRequest&Stub $request;
-	private SignFileService $signFileService;
-	private IL10N $l10n;
 	private IUserSession $userSession;
 	private MockController $controller;
 
 	public function setUp(): void {
-		$this->request = $this->createStub(IRequest::class);
+		$request = $this->createStub(IRequest::class);
 		$this->getMockAppConfig()->setValueArray(Application::APP_ID, 'identify_methods', [
 			[
 				'name' => 'email',
 				'enabled' => 1,
 			],
 		]);
-		$this->signFileService = \OCP\Server::get(SignFileService::class);
-		$this->l10n = \OCP\Server::get(IL10NFactory::class)->get(Application::APP_ID);
+		$signFileService = \OCP\Server::get(SignFileService::class);
+		$l10n = \OCP\Server::get(IL10NFactory::class)->get(Application::APP_ID);
 		$this->userSession = \OCP\Server::get(IUserSession::class);
 
 		$this->controller = new MockController(
-			$this->request,
-			$this->signFileService,
-			$this->l10n,
+			$request,
+			$signFileService,
+			$l10n,
 			$this->userSession,
 		);
 		parent::setUp();

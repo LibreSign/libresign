@@ -23,9 +23,6 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 final class ActiveSigningsServiceTest extends TestCase {
-	private FileMapper&MockObject $fileMapper;
-	private SignRequestMapper&MockObject $signRequestMapper;
-	private IdentifyMethodMapper&MockObject $identifyMethodMapper;
 	private ActiveSigningsService $service;
 	/** @var array<int, list<FileEntity>> */
 	private array $filesByStatus = [];
@@ -35,25 +32,25 @@ final class ActiveSigningsServiceTest extends TestCase {
 	private array $identifyMethodsBySignRequestId = [];
 
 	protected function setUp(): void {
-		$this->fileMapper = $this->createStub(FileMapper::class);
-		$this->fileMapper
+		$fileMapper = $this->createStub(FileMapper::class);
+		$fileMapper
 			->method('findByStatus')
 			->willReturnCallback(fn (int $status): array => $this->filesByStatus[$status] ?? []);
 
-		$this->signRequestMapper = $this->createStub(SignRequestMapper::class);
-		$this->signRequestMapper
+		$signRequestMapper = $this->createStub(SignRequestMapper::class);
+		$signRequestMapper
 			->method('getByFileId')
 			->willReturnCallback(fn (int $fileId): array => $this->signRequestsByFileId[$fileId] ?? []);
 
-		$this->identifyMethodMapper = $this->createStub(IdentifyMethodMapper::class);
-		$this->identifyMethodMapper
+		$identifyMethodMapper = $this->createStub(IdentifyMethodMapper::class);
+		$identifyMethodMapper
 			->method('getIdentifyMethodsFromSignRequestId')
 			->willReturnCallback(fn (int $signRequestId): array => $this->identifyMethodsBySignRequestId[$signRequestId] ?? []);
 
 		$this->service = new ActiveSigningsService(
-			$this->fileMapper,
-			$this->signRequestMapper,
-			$this->identifyMethodMapper,
+			$fileMapper,
+			$signRequestMapper,
+			$identifyMethodMapper,
 		);
 	}
 

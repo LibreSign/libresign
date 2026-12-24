@@ -135,7 +135,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private StatusService&Stub $statusService;
 	private EnvelopeStatusDeterminer&MockObject $envelopeStatusDeterminer;
 	private TsaValidationService&MockObject $tsaValidationService;
-	private CertificateValidityPolicy $certificateValidityPolicy;
 	private PfxProvider $pfxProvider;
 	private SubjectAlternativeNameService&MockObject $subjectAlternativeNameService;
 	private SignRequestService&MockObject $signRequestService;
@@ -197,9 +196,9 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->statusService = $this->createStub(StatusService::class);
 		$this->envelopeStatusDeterminer = $this->createMock(EnvelopeStatusDeterminer::class);
 		$this->tsaValidationService = $this->createMock(TsaValidationService::class);
-		$this->certificateValidityPolicy = new CertificateValidityPolicy();
+		$certificateValidityPolicy = new CertificateValidityPolicy();
 		$this->pfxProvider = new PfxProvider(
-			$this->certificateValidityPolicy,
+			$certificateValidityPolicy,
 			$this->eventDispatcher,
 			$this->secureRandom,
 		);

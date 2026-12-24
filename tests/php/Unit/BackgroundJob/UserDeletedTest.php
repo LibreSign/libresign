@@ -27,7 +27,6 @@ class UserDeletedTest extends TestCase {
 	private IdentifyMethodMapper&MockObject $identifyMethodMapper;
 	private UserElementMapper&MockObject $userElementMapper;
 	private CrlService&MockObject $crlService;
-	private ITimeFactory&Stub $time;
 	private LoggerInterface&MockObject $logger;
 	private UserDeleted $job;
 
@@ -38,7 +37,7 @@ class UserDeletedTest extends TestCase {
 		$this->identifyMethodMapper = $this->createMock(IdentifyMethodMapper::class);
 		$this->userElementMapper = $this->createMock(UserElementMapper::class);
 		$this->crlService = $this->createMock(CrlService::class);
-		$this->time = $this->createStub(ITimeFactory::class);
+		$time = $this->createStub(ITimeFactory::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 
 		$this->job = new UserDeleted(
@@ -46,7 +45,7 @@ class UserDeletedTest extends TestCase {
 			$this->identifyMethodMapper,
 			$this->userElementMapper,
 			$this->crlService,
-			$this->time,
+			$time,
 			$this->logger
 		);
 	}
