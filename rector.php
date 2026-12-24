@@ -62,6 +62,9 @@ return RectorConfig::configure()
 		\Rector\DeadCode\Rector\Stmt\RemoveNextSameValueConditionRector::class,
 	])
 	->withRules([
+		\Rector\PHPUnit\CodeQuality\Rector\MethodCall\WithCallbackIdenticalToStandaloneAssertsRector::class,
+	])
+	->withRules([
 		\Rector\TypeDeclaration\Rector\FuncCall\AddArrayFunctionClosureParamTypeRector::class,
 		\Rector\TypeDeclaration\Rector\FunctionLike\AddClosureParamTypeForArrayMapRector::class,
 		\Rector\TypeDeclaration\Rector\FunctionLike\AddClosureParamTypeForArrayReduceRector::class,

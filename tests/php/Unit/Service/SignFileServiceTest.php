@@ -258,9 +258,12 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$engine->expects($this->once())
 			->method('generateCertificate')
 			->with(
-				$this->callback(fn (array $user): bool => $user['host'] === 'user@example.com'
-						&& $user['uid'] === 'user@example.com'
-						&& $user['name'] === 'User Example'),
+				$this->callback(function (array $user): bool {
+					$this->assertSame('user@example.com', $user['host']);
+					$this->assertSame('user@example.com', $user['uid']);
+					$this->assertSame('User Example', $user['name']);
+					return true;
+				}),
 				$this->isType('string'),
 				'User Example',
 			)
@@ -345,9 +348,12 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('add')
 			->with(
 				SignSingleFileJob::class,
-				$this->callback(fn (array $args): bool => $args['fileId'] === 2
-						&& $args['signRequestId'] === 200
-						&& $args['signRequestUuid'] === 'uuid-b')
+				$this->callback(function (array $args): bool {
+					$this->assertSame(2, $args['fileId']);
+					$this->assertSame(200, $args['signRequestId']);
+					$this->assertSame('uuid-b', $args['signRequestUuid']);
+					return true;
+				})
 			);
 
 		$enqueued = $service->enqueueParallelSigningJobs([

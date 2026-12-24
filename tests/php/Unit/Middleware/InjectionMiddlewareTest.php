@@ -342,8 +342,11 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('error')
 			->with(
 				'Unexpected exception in LibreSign middleware',
-				$this->callback(static fn (array $context): bool => ($context['app'] ?? null) === 'libresign'
-					&& ($context['exception'] ?? null) instanceof \Exception)
+				$this->callback(static function (array $context): bool {
+					self::assertSame('libresign', ($context['app'] ?? null));
+					self::assertInstanceOf(\Exception::class, ($context['exception'] ?? null));
+					return true;
+				})
 			);
 
 		$response = $this->getInjectionMiddleware()->afterException(

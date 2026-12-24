@@ -83,7 +83,10 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$mapper->method('findById')->with(31)->willReturn($delivery);
 		$submission = $this->createMock(NotificationSubmissionService::class);
 		$submission->expects($this->once())->method('submit')
-			->with($delivery, $this->callback(static fn (NotificationMessage $msg): bool => $msg->recipient === 'signer@example.invalid'),
+			->with($delivery, $this->callback(static function (NotificationMessage $msg): bool {
+				self::assertSame('signer@example.invalid', $msg->recipient);
+				return true;
+			}),
 				$this->isInstanceOf(NotificationChannel::class))
 			->willReturn(true);
 		(new NotificationDeliveryProcessor(
