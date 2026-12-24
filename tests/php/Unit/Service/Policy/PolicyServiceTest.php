@@ -2210,7 +2210,7 @@ final class PolicyServiceTest extends TestCase {
 			->with($user)
 			->willReturn(['admin']);
 
-		$this->source
+		$this->source->expects($this->atLeast(1))
 			->method('loadSystemPolicy')
 			->willReturnMap([
 				[LegalInformationPolicy::KEY, $systemPolicy],

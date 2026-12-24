@@ -125,7 +125,7 @@ final class FileControllerInputSourceTest extends TestCase {
 		$reflection = new ReflectionClass(FileController::class);
 
 		$request = $this->createMock(IRequest::class);
-		$request->method('getUploadedFile')->willReturnMap([
+		$request->expects($this->atLeast(2))->method('getUploadedFile')->willReturnMap([
 			['file', self::upload('one.pdf')],
 			['files', self::batch()],
 		]);

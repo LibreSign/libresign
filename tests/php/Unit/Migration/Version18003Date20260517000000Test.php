@@ -475,7 +475,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 		$migration = new Version18003Date20260517000000($this->appConfig);
 		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
 
-		self::assertSame(true, $savedBools['collect_metadata']);
+		self::assertTrue($savedBools['collect_metadata']);
 		self::assertSame([
 			'enabled' => false,
 			'approvers' => ['admin'],

@@ -83,7 +83,7 @@ class MailNotifyListenerTest extends TestCase {
 	}
 
 	public function testAdminDisabledEmailChannelSuppressesInvitation(): void {
-		$this->preferences
+		$this->preferences->expects($this->atLeast(1))
 			->method('isEmailNotificationGloballyDisabled')
 			->willReturnMap([
 				[SendSignNotificationEvent::FILE_TO_SIGN, true],
@@ -136,7 +136,7 @@ class MailNotifyListenerTest extends TestCase {
 		$this->userManager
 			->method('get')
 			->willReturn($account);
-		$this->preferences
+		$this->preferences->expects($this->atLeast(1))
 			->method('isEmailNotificationDisabled')
 			->willReturnMap([
 				['bob-uid', SendSignNotificationEvent::FILE_TO_SIGN, true, $disabled],
@@ -157,7 +157,7 @@ class MailNotifyListenerTest extends TestCase {
 			$account,
 			$this->account('other-uid', 'shared@example.org'),
 		]);
-		$this->preferences
+		$this->preferences->expects($this->atLeast(1))
 			->method('isEmailNotificationDisabled')
 			->willReturnMap([
 				['bob-uid', SendSignNotificationEvent::FILE_TO_SIGN, true, true],
@@ -222,7 +222,7 @@ class MailNotifyListenerTest extends TestCase {
 		$this->userManager
 			->method('getByEmail')
 			->willReturn([$account]);
-		$this->preferences
+		$this->preferences->expects($this->atLeast(1))
 			->method('isEmailNotificationDisabled')
 			->willReturnMap([
 				['bob-uid', SignRequestCanceledEvent::SIGN_REQUEST_CANCELED, true, $disabled],
@@ -266,7 +266,7 @@ class MailNotifyListenerTest extends TestCase {
 		$this->userManager
 			->method('get')
 			->willReturn($account);
-		$this->preferences
+		$this->preferences->expects($this->atLeast(1))
 			->method('isEmailNotificationDisabled')
 			->willReturnMap([
 				['bob-uid', SignRequestCanceledEvent::SIGN_REQUEST_CANCELED, true, true],
@@ -286,7 +286,7 @@ class MailNotifyListenerTest extends TestCase {
 
 	#[DataProvider('signedMailPreferences')]
 	public function testSignedMailRespectsNotificationPreference(bool $disabled, bool $shouldDeliver): void {
-		$this->preferences
+		$this->preferences->expects($this->atLeast(1))
 			->method('isEmailNotificationDisabled')
 			->willReturnMap([
 				['admin', SignedEvent::FILE_SIGNED, true, $disabled],

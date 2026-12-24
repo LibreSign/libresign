@@ -87,7 +87,7 @@ class JavaSetupCheckTest extends TestCase {
 		$this->javaHelper->method('getJavaPath')->willReturn('');
 		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
 
-		$this->l10n->expects($this->any())
+		$this->l10n
 			->method('t')
 			->willReturnCallback(fn ($string) => $string);
 
@@ -104,7 +104,7 @@ class JavaSetupCheckTest extends TestCase {
 		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
 		FileSystemMock::$files[$javaPath] = false;
 
-		$this->l10n->expects($this->any())
+		$this->l10n
 			->method('t')
 			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
@@ -160,7 +160,7 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->signSetupService->method('verify')->willReturn([]);
 
-		$this->l10n->expects($this->any())
+		$this->l10n
 			->method('t')
 			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
@@ -189,7 +189,7 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->signSetupService->method('verify')->willReturn([]);
 
-		$this->l10n->expects($this->any())
+		$this->l10n
 			->method('t')
 			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
@@ -218,7 +218,7 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->appManager->method('isEnabledForUser')->with('logreader')->willReturn(false);
 
-		$this->l10n->expects($this->any())
+		$this->l10n
 			->method('t')
 			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
@@ -242,7 +242,7 @@ class JavaSetupCheckTest extends TestCase {
 			'result_code' => 1
 		];
 
-		$this->l10n->expects($this->any())
+		$this->l10n
 			->method('t')
 			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
@@ -266,7 +266,7 @@ class JavaSetupCheckTest extends TestCase {
 			'result_code' => 0
 		];
 
-		$this->l10n->expects($this->any())
+		$this->l10n
 			->method('t')
 			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
@@ -373,7 +373,7 @@ class JavaSetupCheckTest extends TestCase {
 			'result_code' => 0
 		];
 
-		$this->l10n->expects($this->any())
+		$this->l10n
 			->method('t')
 			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 
@@ -402,7 +402,7 @@ class JavaSetupCheckTest extends TestCase {
 			'result_code' => 0
 		];
 
-		$this->l10n->expects($this->any())
+		$this->l10n
 			->method('t')
 			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
 

@@ -143,7 +143,7 @@ final class SignFileControllerTest extends TestCase {
 	}
 
 	public function testRequestCodeBySignerUuidWithoutIdDocApprovalKeepsTheSignerLookup(): void {
-		$this->request->method('getParam')->willReturnMap([
+		$this->request->expects($this->atLeast(1))->method('getParam')->willReturnMap([
 			['idDocApproval', null, null],
 		]);
 

@@ -198,9 +198,7 @@ class JSignPdfSetupCheckTest extends TestCase {
 	}
 
 	private function createJSignParamMock() {
-		return $this->getMockBuilder(\OCA\Libresign\Vendor\Jeidison\JSignPDF\Sign\JSignParam::class)
-			->disableOriginalConstructor()
-			->getMock();
+		return $this->createMock(\OCA\Libresign\Vendor\Jeidison\JSignPDF\Sign\JSignParam::class);
 	}
 
 	public function testRunVersionEmpty(): void {

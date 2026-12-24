@@ -663,7 +663,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testCanDeleteRequestSignatureWhenDocumentAlreadySigned():void {
 		$file = $this->createMock(\OCA\Libresign\Db\File::class);
-		$file->method('__call')->with($this->equalTo('getId'))->willReturn(1);
+		$file->method('__call')->with('getId')->willReturn(1);
 		$this->fileMapper->method('getByUuid')->willReturn($file);
 		$signRequest = $this->createMock(\OCA\Libresign\Db\SignRequest::class);
 		$signRequest
@@ -680,7 +680,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testCanDeleteRequestSignatureWhenNoSignatureWasRequested():void {
 		$file = $this->createMock(\OCA\Libresign\Db\File::class);
-		$file->method('__call')->with($this->equalTo('getId'))->willReturn(1);
+		$file->method('__call')->with('getId')->willReturn(1);
 		$this->fileMapper->method('getByUuid')->willReturn($file);
 		$signRequest = $this->createMock(\OCA\Libresign\Db\SignRequest::class);
 		$signRequest
@@ -1951,7 +1951,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->folderService->method('getFileByNodeId')
 			->willReturnCallback(function (int $id) use ($signatureFile): \OCP\Files\File {
 				if (isset($signatureFile[$id]) && $signatureFile[$id]['valid']) {
-					$file = $this->getMockBuilder(\OCP\Files\File::class)->getMock();
+					$file = $this->createMock(\OCP\Files\File::class);
 					$file->method('getContent')->willReturn($signatureFile[$id]['content']);
 					return $file;
 				}
@@ -2998,7 +2998,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest2->setId(3);
 		$signRequest2->setFileId(20);
 
-		$this->signRequestMapper->method('getByFileId')
+		$this->signRequestMapper->expects($this->atLeast(2))->method('getByFileId')
 			->willReturnMap([
 				[10, [$signRequest1a, $signRequest1b]],
 				[20, [$signRequest2]],
@@ -3386,7 +3386,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$firstFile, $secondFile]);
 		$this->signRequestMapper->method('getByEnvelopeChildrenAndIdentifyMethod')
 			->with(1, 10)->willReturn([$firstRequest, $secondRequest]);
-		$this->signRequestMapper->method('getByFileId')->willReturnMap([
+		$this->signRequestMapper->expects($this->atLeast(2))->method('getByFileId')->willReturnMap([
 			[2, [$firstRequest, $otherRequest]],
 			[3, [$secondRequest]],
 		]);

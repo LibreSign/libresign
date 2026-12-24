@@ -56,7 +56,7 @@ class FileUploadHelperTest extends TestCase {
 
 		$this->helper->validateUploadedFile($uploadedFile);
 
-		$this->assertTrue(file_exists($this->tempFile));
+		$this->assertFileExists($this->tempFile);
 	}
 
 	public function testValidateUploadedFileWithUploadError(): void {
@@ -72,7 +72,7 @@ class FileUploadHelperTest extends TestCase {
 		try {
 			$this->helper->validateUploadedFile($uploadedFile);
 		} finally {
-			$this->assertFalse(file_exists($this->tempFile), 'File should be deleted after error');
+			$this->assertFileDoesNotExist($this->tempFile, 'File should be deleted after error');
 		}
 	}
 
@@ -104,7 +104,7 @@ class FileUploadHelperTest extends TestCase {
 		try {
 			$this->helper->validateUploadedFile($uploadedFile);
 		} finally {
-			$this->assertFalse(file_exists($this->tempFile), 'File should be deleted when too big');
+			$this->assertFileDoesNotExist($this->tempFile, 'File should be deleted when too big');
 		}
 	}
 
@@ -147,7 +147,7 @@ class FileUploadHelperTest extends TestCase {
 		try {
 			$this->helper->validateUploadedFile($uploadedFile);
 		} finally {
-			$this->assertFalse(file_exists($this->tempFile), 'File should be deleted after validation fails');
+			$this->assertFileDoesNotExist($this->tempFile, 'File should be deleted after validation fails');
 		}
 	}
 }

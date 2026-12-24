@@ -97,7 +97,7 @@ final class NotificationDeliveryMapperTest extends \OCA\Libresign\Tests\Integrat
 		$this->assertSame(NotificationDeliveryState::TEMPORARY_FAILURE->value, $this->deliveries->findById($delivery->getId())->getState());
 		$this->assertNotNull($this->deliveries->findById($delivery->getId())->getNextAttemptAt());
 		$this->assertSame('encrypted-handoff-test-data', $this->deliveries->findById($delivery->getId())->getMessageEnc());
-		$this->assertFalse(in_array($delivery->getId(), array_map(static fn (NotificationDelivery $row): int => $row->getId(), $this->deliveries->findDue(500)), true));
+		$this->assertNotContains($delivery->getId(), array_map(static fn (NotificationDelivery $row): int => $row->getId(), $this->deliveries->findDue(500)));
 	}
 
 	public function testDueRetryHasOneAtomicWinnerAndPreservesEventIdentity(): void {
@@ -285,7 +285,7 @@ final class NotificationDeliveryMapperTest extends \OCA\Libresign\Tests\Integrat
 		// The table creation was verified using real inserts above. A second
 		// migration pass should not request any schema modifications.
 		$schema = $this->createMock(ISchemaWrapper::class);
-		$schema->method('hasTable')->willReturnMap([
+		$schema->expects($this->atLeast(2))->method('hasTable')->willReturnMap([
 			['libresign_notification_delivery', true],
 			['libresign_notification_attempt', true],
 		]);

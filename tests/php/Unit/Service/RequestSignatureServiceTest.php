@@ -63,7 +63,6 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 	private SignRequestMapper&MockObject $signRequestMapper;
 	private IdentifyMethodMapper&Stub $identifyMethodMapper;
 	private IUser&MockObject $user;
-	private IClientService&MockObject $clientService;
 	private IUserManager&Stub $userManager;
 	private FolderService&Stub $folderService;
 	private FileInputValidator&Stub $fileInputValidator;
@@ -104,7 +103,6 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->identifyMethodMapper = $this->createStub(IdentifyMethodMapper::class);
 		$this->user = $this->createMock(IUser::class);
 		$this->folderService = $this->createStub(FolderService::class);
-		$this->clientService = $this->createMock(IClientService::class);
 		$this->userManager = $this->createStub(IUserManager::class);
 		$this->folderService = $this->createMock(FolderService::class);
 		$this->fileInputValidator = $this->createStub(FileInputValidator::class);
@@ -767,9 +765,6 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$client
 			->method('get')
 			->willReturn($response);
-		$this->clientService
-			->method('newClient')
-			->willReturn($client);
 
 		$this->getService()->validateNewRequestToFile([
 			'file' => ['url' => 'http://test.coop'],

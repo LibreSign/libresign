@@ -150,7 +150,7 @@ final class ExternalIntegrationStoreTest extends \OCA\Libresign\Tests\Integratio
 		$record = $this->createTracked('csc', 'No credentials yet', ['serviceUrl' => 'https://example.invalid'], []);
 		$this->assertFalse($record->hasSecrets);
 		$this->assertSame('', $this->encryptedValue($record->id));
-		$this->assertSame(false, $this->store->find($record->id)?->hasSecrets);
+		$this->assertFalse($this->store->find($record->id)?->hasSecrets);
 	}
 
 	public function testSecretReplacementAndExplicitClearingAreDurable(): void {
