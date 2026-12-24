@@ -1765,6 +1765,83 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 		})
 	})
 
+	describe('RULE: a frozen request keeps the observer profile it was sent with', () => {
+		const updateObserverProfilePolicy = async (effectiveValue: boolean) => {
+			usePoliciesStore().setPolicies({
+				enable_observer_profile: createSignatureFlowPolicy({
+					policyKey: 'enable_observer_profile',
+					effectiveValue,
+					allowedValues: [true, false],
+				}),
+			})
+			await wrapper.vm.$nextTick()
+		}
+		const storedObserverProfile = (effectiveValue: boolean) => ({
+			policy_snapshot: { enable_observer_profile: { effectiveValue, sourceScope: 'system' } },
+		})
+
+		it('does not offer observers when the request was sent without the profile', async () => {
+			await updateObserverProfilePolicy(true)
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				policySnapshotFrozen: true,
+				metadata: storedObserverProfile(false),
+			})
+
+			expect(wrapper.vm.observerProfileEnabled).toBe(false)
+		})
+
+		it('offers observers when the request was sent with the profile', async () => {
+			await updateObserverProfilePolicy(false)
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				policySnapshotFrozen: true,
+				metadata: storedObserverProfile(true),
+			})
+
+			expect(wrapper.vm.observerProfileEnabled).toBe(true)
+		})
+
+		it('uses the first value its documents store when the envelope stores none', async () => {
+			await updateObserverProfilePolicy(true)
+			await updateFile({
+				nodeType: 'envelope',
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				policySnapshotFrozen: true,
+				metadata: {},
+				files: [
+					{ id: 2, metadata: {} },
+					{ id: 3, metadata: storedObserverProfile(false) },
+					{ id: 4, metadata: storedObserverProfile(true) },
+				],
+			})
+
+			expect(wrapper.vm.observerProfileEnabled).toBe(false)
+		})
+
+		it('follows the current policy when the request stores no profile', async () => {
+			await updateObserverProfilePolicy(true)
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				policySnapshotFrozen: true,
+				metadata: {},
+			})
+
+			expect(wrapper.vm.observerProfileEnabled).toBe(true)
+		})
+
+		it('follows the current policy while the request is a draft', async () => {
+			await updateObserverProfilePolicy(true)
+			await updateFile({
+				status: FILE_STATUS.DRAFT,
+				policySnapshotFrozen: false,
+				metadata: storedObserverProfile(false),
+			})
+
+			expect(wrapper.vm.observerProfileEnabled).toBe(true)
+		})
+	})
+
 	describe('RULE: isAdminFlowForced detection', () => {
 		it('returns true when policy blocks request overrides', async () => {
 			await updatePolicies({ canUseAsRequestOverride: false })

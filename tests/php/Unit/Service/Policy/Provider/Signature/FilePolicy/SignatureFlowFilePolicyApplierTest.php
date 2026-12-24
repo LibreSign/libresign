@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\Policy\Provider\Signature\FilePolicy;
 
 use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\SignatureFlow;
@@ -21,17 +22,19 @@ use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\Signature\FilePolicy\SignatureFlowFilePolicyApplier;
 use OCA\Libresign\Service\Policy\Provider\Signature\SignatureFlowPolicy;
 use OCA\Libresign\Service\SequentialSigningService;
+use OCA\Libresign\Tests\Unit\Service\Policy\FrozenEnvelopeFixture;
 use OCP\IL10N;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
 final class SignatureFlowFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
-	private const FROZEN = ['policy_snapshot_frozen_at' => '2026-01-01T00:00:00+00:00'];
+	use FrozenEnvelopeFixture;
 
 	private PolicyService&MockObject $policyService;
 	private FileService&MockObject $fileService;
 	private IL10N&MockObject $l10n;
+	private FileMapper&MockObject $fileMapper;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -40,6 +43,7 @@ final class SignatureFlowFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit
 		$this->fileService = $this->createMock(FileService::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')->willReturnArgument(0);
+		$this->fileMapper = $this->createMock(FileMapper::class);
 	}
 
 	private function getApplier(): SignatureFlowFilePolicyApplier {
@@ -47,6 +51,7 @@ final class SignatureFlowFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit
 			$this->policyService,
 			$this->fileService,
 			$this->l10n,
+			$this->fileMapper,
 		);
 	}
 
@@ -147,16 +152,16 @@ final class SignatureFlowFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit
 
 	/** @return iterable<string, array{0: int, 1: array<string, mixed>, 2: array<string, ?string>}> */
 	public static function provideFrozenUpdates(): iterable {
-		yield 'nothing submitted' => [FileStatus::ABLE_TO_SIGN->value, self::FROZEN, []];
-		yield 'stored flow sent again' => [FileStatus::ABLE_TO_SIGN->value, self::FROZEN, [SignatureFlowPolicy::KEY => 'none']];
-		yield 'null submitted' => [FileStatus::ABLE_TO_SIGN->value, self::FROZEN, [SignatureFlowPolicy::KEY => null]];
-		yield 'returned to draft' => [FileStatus::DRAFT->value, self::FROZEN, []];
+		yield 'nothing submitted' => [FileStatus::ABLE_TO_SIGN->value, self::frozenMarker(), []];
+		yield 'stored flow sent again' => [FileStatus::ABLE_TO_SIGN->value, self::frozenMarker(), [SignatureFlowPolicy::KEY => 'none']];
+		yield 'null submitted' => [FileStatus::ABLE_TO_SIGN->value, self::frozenMarker(), [SignatureFlowPolicy::KEY => null]];
+		yield 'returned to draft' => [FileStatus::DRAFT->value, self::frozenMarker(), []];
 		yield 'sent before the freeze was recorded' => [FileStatus::ABLE_TO_SIGN->value, [], []];
 	}
 
 	#[DataProvider('provideFrozenChangeAttempts')]
 	public function testChangingTheFlowOfAFrozenRequestIsRefused(int $status, SignatureFlow $storedFlow, string $submittedFlow): void {
-		$file = $this->createStoredRequest($status, self::FROZEN, $storedFlow);
+		$file = $this->createStoredRequest($status, self::frozenMarker(), $storedFlow);
 
 		$this->fileService->expects($this->never())->method('update');
 		$this->expectException(LibresignException::class);
@@ -174,7 +179,7 @@ final class SignatureFlowFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit
 	}
 
 	public function testASignerAddedAfterTheFreezeFollowsTheStoredFlow(): void {
-		$file = $this->createStoredRequest(FileStatus::ABLE_TO_SIGN->value, self::FROZEN, SignatureFlow::ORDERED_NUMERIC);
+		$file = $this->createStoredRequest(FileStatus::ABLE_TO_SIGN->value, self::frozenMarker(), SignatureFlow::ORDERED_NUMERIC);
 		$this->getApplier()->sync($file, []);
 
 		$sequentialSigning = new SequentialSigningService(
@@ -187,6 +192,39 @@ final class SignatureFlowFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit
 			$sequentialSigning->determineSigningOrder(null),
 			$sequentialSigning->determineSigningOrder(null),
 		]);
+	}
+
+	public function testADocumentAddedToAFrozenEnvelopeFollowsTheFlowOfTheEnvelope(): void {
+		$file = new File();
+		$file->setSignatureFlowEnum(SignatureFlow::PARALLEL);
+		$this->addToEnvelope($this->fileMapper, $file, [
+			SignatureFlowPolicy::KEY => ['effectiveValue' => SignatureFlow::ORDERED_NUMERIC->value, 'sourceScope' => 'request'],
+		]);
+
+		$this->policyService->expects($this->never())->method('resolveForUser');
+
+		$this->getApplier()->apply($file, []);
+
+		$this->assertSame(SignatureFlow::ORDERED_NUMERIC, $file->getSignatureFlowEnum());
+		$this->assertSame([
+			'policy_snapshot' => [
+				SignatureFlowPolicy::KEY => ['effectiveValue' => SignatureFlow::ORDERED_NUMERIC->value, 'sourceScope' => 'request'],
+			],
+		], $file->getMetadata());
+	}
+
+	public function testADocumentAddedToAFrozenEnvelopeRefusesAnotherFlow(): void {
+		$file = new File();
+		$this->addToEnvelope($this->fileMapper, $file, [
+			SignatureFlowPolicy::KEY => ['effectiveValue' => SignatureFlow::ORDERED_NUMERIC->value, 'sourceScope' => 'request'],
+		]);
+
+		$this->policyService->expects($this->never())->method('resolveForUser');
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionCode(422);
+		$this->expectExceptionMessage('The signing order cannot be changed after the signing flow has started.');
+
+		$this->getApplier()->apply($file, ['policyOverrides' => [SignatureFlowPolicy::KEY => SignatureFlow::PARALLEL->value]]);
 	}
 
 	/** @param array<string, mixed> $metadata */

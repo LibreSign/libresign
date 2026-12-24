@@ -23,6 +23,11 @@ class FooterFilePolicyApplier extends AbstractFilePolicyApplier {
 	public function apply(FileEntity $file, array $data): void {
 		$user = ($data['userManager'] ?? null) instanceof IUser ? $data['userManager'] : null;
 		$requestOverrides = $this->getOverrides($data);
+		if ($this->inheritFrozenEnvelopeSnapshot($file, FooterPolicy::KEY)) {
+			$this->assertFrozenFooterIsKept($file, $requestOverrides);
+			return;
+		}
+
 		$activeContext = $this->extractActiveContext($data);
 		$resolvedPolicy = $activeContext === null
 			? $this->policyService->resolveForUser(FooterPolicy::KEY, $user, $requestOverrides)

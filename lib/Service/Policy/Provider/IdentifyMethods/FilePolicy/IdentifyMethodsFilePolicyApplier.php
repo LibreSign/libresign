@@ -19,6 +19,10 @@ class IdentifyMethodsFilePolicyApplier extends AbstractFilePolicyApplier {
 
 	#[\Override]
 	public function apply(FileEntity $file, array $data): void {
+		if ($this->inheritFrozenEnvelopeSnapshot($file, IdentifyMethodsPolicy::KEY)) {
+			return;
+		}
+
 		$user = ($data['userManager'] ?? null) instanceof IUser ? $data['userManager'] : null;
 		$resolvedPolicy = $this->policyService->resolveForUser(IdentifyMethodsPolicy::KEY, $user, []);
 		$this->storeIdentifyMethodsPolicySnapshot($file, $resolvedPolicy);
@@ -26,6 +30,12 @@ class IdentifyMethodsFilePolicyApplier extends AbstractFilePolicyApplier {
 
 	#[\Override]
 	public function sync(FileEntity $file, array $data): void {
+		// The factors are never part of a request override, so a frozen request has
+		// nothing to refuse: it only keeps the factors it was sent with.
+		if ($this->isPolicySnapshotFrozen($file, IdentifyMethodsPolicy::KEY)) {
+			return;
+		}
+
 		$resolvedPolicy = $this->policyService->resolveForUserId(IdentifyMethodsPolicy::KEY, $file->getUserId(), []);
 		$metadataBeforeUpdate = $file->getMetadata() ?? [];
 		$this->storeIdentifyMethodsPolicySnapshot($file, $resolvedPolicy);
