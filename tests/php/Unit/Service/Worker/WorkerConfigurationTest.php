@@ -108,7 +108,7 @@ class WorkerConfigurationTest extends \PHPUnit\Framework\TestCase {
 			->willReturn($this->encodeConfig('local', $configValue));
 
 		$service = $this->makeService();
-		$this->assertEquals($expected, $service->getDesiredWorkerCount());
+		$this->assertSame($expected, $service->getDesiredWorkerCount());
 	}
 
 	public static function desiredWorkerCountProvider(): array {
@@ -129,6 +129,6 @@ class WorkerConfigurationTest extends \PHPUnit\Framework\TestCase {
 			->willReturn('');
 
 		$service = $this->makeService();
-		$this->assertEquals(4, $service->getDesiredWorkerCount());
+		$this->assertSame(4, $service->getDesiredWorkerCount());
 	}
 }

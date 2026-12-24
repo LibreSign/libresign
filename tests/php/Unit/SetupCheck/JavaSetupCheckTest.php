@@ -416,12 +416,12 @@ class JavaSetupCheckTest extends TestCase {
 
 	public function testGetName(): void {
 		$instance = $this->getInstance();
-		$this->assertEquals('Java', $instance->getName());
+		$this->assertSame('Java', $instance->getName());
 	}
 
 	public function testGetCategory(): void {
 		$instance = $this->getInstance();
-		$this->assertEquals('system', $instance->getCategory());
+		$this->assertSame('system', $instance->getCategory());
 	}
 
 	public function testVerifyResourceIntegritySignatureDataNotFoundWithoutDebug(): void {

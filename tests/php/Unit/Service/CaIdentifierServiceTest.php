@@ -68,7 +68,7 @@ final class CaIdentifierServiceTest extends TestCase {
 
 	#[DataProvider('providerIsValidCaId')]
 	public function testIsValidCaId(string $caId, string $instanceId, bool $expected): void {
-		$this->assertEquals($expected, $this->service->isValidCaId($caId, $instanceId));
+		$this->assertSame($expected, $this->service->isValidCaId($caId, $instanceId));
 	}
 
 	public static function providerIsValidCaId(): array {
@@ -86,7 +86,7 @@ final class CaIdentifierServiceTest extends TestCase {
 		$caId = 'libresign-ca-id:abc1234567_g:1_e:o';
 		$result = $this->service->generatePkiDirectoryName($caId);
 
-		$this->assertEquals('pki/abc1234567_1_openssl', $result);
+		$this->assertSame('pki/abc1234567_1_openssl', $result);
 	}
 
 	#[DataProvider('providerGetCaIdParsedWithValidLegacyId')]

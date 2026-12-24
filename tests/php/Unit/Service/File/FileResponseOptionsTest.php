@@ -37,7 +37,7 @@ class FileResponseOptionsTest extends TestCase {
 	}
 
 	public function testDefaultHostIsEmptyString(): void {
-		$this->assertEquals('', $this->options->getHost());
+		$this->assertSame('', $this->options->getHost());
 	}
 
 	public function testCanSetShowSigners(): void {
@@ -56,12 +56,12 @@ class FileResponseOptionsTest extends TestCase {
 
 	public function testCanSetIdentifyMethodId(): void {
 		$this->options->setIdentifyMethodId(42);
-		$this->assertEquals(42, $this->options->getIdentifyMethodId());
+		$this->assertSame(42, $this->options->getIdentifyMethodId());
 	}
 
 	public function testCanSetHost(): void {
 		$this->options->setHost('localhost');
-		$this->assertEquals('localhost', $this->options->getHost());
+		$this->assertSame('localhost', $this->options->getHost());
 	}
 
 	public function testReturnsSelfForChaining(): void {
@@ -80,7 +80,7 @@ class FileResponseOptionsTest extends TestCase {
 		$this->assertTrue($this->options->isShowSigners());
 		$this->assertTrue($this->options->isShowSettings());
 		$this->assertSame($user, $this->options->getMe());
-		$this->assertEquals('example.com', $this->options->getHost());
+		$this->assertSame('example.com', $this->options->getHost());
 	}
 
 	public function testDefaultSignRequestIsNull(): void {

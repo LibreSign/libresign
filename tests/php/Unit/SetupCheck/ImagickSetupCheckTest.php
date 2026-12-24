@@ -73,11 +73,11 @@ namespace OCA\Libresign\Tests\Unit\SetupCheck {
 				->method('t')
 				->with('Imagick PHP extension')
 				->willReturn('Imagick PHP extension');
-			$this->assertEquals('Imagick PHP extension', $this->check->getName());
+			$this->assertSame('Imagick PHP extension', $this->check->getName());
 		}
 
 		public function testGetCategory(): void {
-			$this->assertEquals('system', $this->check->getCategory());
+			$this->assertSame('system', $this->check->getCategory());
 		}
 	}
 }

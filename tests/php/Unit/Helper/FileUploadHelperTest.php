@@ -119,7 +119,7 @@ class FileUploadHelperTest extends TestCase {
 
 		$content = $this->helper->readUploadedFile($uploadedFile);
 
-		$this->assertEquals($expectedContent, $content);
+		$this->assertSame($expectedContent, $content);
 	}
 
 	public function testReadUploadedFileNotReadable(): void {

@@ -82,11 +82,11 @@ final class CertificatePolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestC
 		$this->assertEquals('1.2.3', $result);
 		$current = $this->appConfig->getValueString('libresign', 'certificate_policies_oid');
 		$this->assertEquals('1.2.3', $current);
-		$this->assertEquals('1.2.3', $service->getOid());
+		$this->assertSame('1.2.3', $service->getOid());
 
 		$result = $service->updateOid('');
 		$this->assertEquals('', $result);
-		$this->assertEquals('', $service->getOid());
+		$this->assertSame('', $service->getOid());
 
 		$condition = $this->appConfig->hasKey('libresign', 'certificate_policies_oid');
 		$this->assertFalse($condition);

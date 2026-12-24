@@ -270,7 +270,7 @@ class CrlServiceTest extends TestCase {
 			'system'
 		);
 
-		$this->assertEquals($expectedRevoked, $revokedCount);
+		$this->assertSame($expectedRevoked, $revokedCount);
 	}
 
 	public function testRevokeCertificateWithValidReasonCode(): void {
@@ -656,7 +656,7 @@ class CrlServiceTest extends TestCase {
 
 		$this->assertIsString($result);
 		$this->assertNotEmpty($result);
-		$this->assertEquals(0x30, ord($result[0]));
+		$this->assertSame(0x30, ord($result[0]));
 	}
 
 	public function testGenerateCrlDerDoesNotWriteGeneratedBinaryToDistributedCache(): void {

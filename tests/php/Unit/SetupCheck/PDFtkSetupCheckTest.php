@@ -89,12 +89,12 @@ class PDFtkSetupCheckTest extends TestCase {
 
 	public function testGetName(): void {
 		$check = $this->getInstance();
-		$this->assertEquals('PDFtk', $check->getName());
+		$this->assertSame('PDFtk', $check->getName());
 	}
 
 	public function testGetCategory(): void {
 		$check = $this->getInstance();
-		$this->assertEquals('system', $check->getCategory());
+		$this->assertSame('system', $check->getCategory());
 	}
 
 	public function testRunNoPdftkPath(): void {

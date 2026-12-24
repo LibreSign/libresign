@@ -145,7 +145,7 @@ class FileServiceTest extends TestCase {
 			);
 
 		$result = $this->service->getRootCertificateByGeneration('instance-1', 1, $engineType);
-		$this->assertEquals('', $result);
+		$this->assertSame('', $result);
 	}
 
 	#[DataProvider('engineTypeScenarios')]

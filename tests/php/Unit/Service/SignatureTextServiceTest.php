@@ -425,7 +425,7 @@ final class SignatureTextServiceTest extends \OCA\Libresign\Tests\Unit\TestCase 
 
 		$class = $this->getClass();
 
-		$this->assertEquals(SignatureTextPolicyValue::DEFAULT_SIGNATURE_WIDTH, $class->getFullSignatureWidth());
-		$this->assertEquals(SignatureTextPolicyValue::DEFAULT_SIGNATURE_HEIGHT, $class->getFullSignatureHeight());
+		$this->assertSame(SignatureTextPolicyValue::DEFAULT_SIGNATURE_WIDTH, $class->getFullSignatureWidth());
+		$this->assertSame(SignatureTextPolicyValue::DEFAULT_SIGNATURE_HEIGHT, $class->getFullSignatureHeight());
 	}
 }
