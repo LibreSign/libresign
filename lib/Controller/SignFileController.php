@@ -47,6 +47,8 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type LibresignSignActionResponse from ResponseDefinitions
  * @psalm-import-type LibresignSignatureRejectionResponse from ResponseDefinitions
  * @psalm-import-type LibresignSignerDeviceGeolocation from ResponseDefinitions
+ * @psalm-import-type LibresignSignerLoginRequiredResponse from ResponseDefinitions
+ * @psalm-import-type LibresignSignerRenewPromptResponse from ResponseDefinitions
  * @psalm-import-type LibresignSigningElement from ResponseDefinitions
  */
 
@@ -305,7 +307,7 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 	 * @param string $uuid UUID of the signer
 	 * @param string $comment Justification sent by the signer, when the document policy accepts comments
 	 * @param bool $privateComment Keep the comment visible only to who requested the signature
-	 * @return DataResponse<Http::STATUS_OK, LibresignSignatureRejectionResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignSignActionErrorResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignSignatureRejectionResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignSignActionErrorResponse|LibresignSignerRenewPromptResponse|LibresignSignerLoginRequiredResponse, array{}>
 	 *
 	 * 200: OK
 	 * 422: Error
@@ -412,7 +414,7 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 	 * @param string|null $identifyMethod Configured signer identification method (for example account, email or sms); omitted methods remain subject to service validation
 	 * @param string|null $signMethod Method used to sign the document, i.e. emailToken, account, clickToSign, smsToken, signalToken, telegramToken, whatsappToken, xmppToken
 	 * @param string|null $idDocApproval Only the literal "true" selects the identification-document approval context. Query or JSON body is accepted.
-	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignSignActionErrorResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignSignActionErrorResponse|LibresignSignerRenewPromptResponse|LibresignSignerLoginRequiredResponse, array{}>
 	 *
 	 * 200: OK
 	 * 422: Error
@@ -454,7 +456,7 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 	 * @param int $fileId Id of LibreSign file
 	 * @param string|null $identifyMethod Configured signer identification method (for example account, email or sms); omitted methods remain subject to service validation
 	 * @param string|null $signMethod Method used to sign the document, i.e. emailToken, account, clickToSign, smsToken, signalToken, telegramToken, whatsappToken, xmppToken
-	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignSignActionErrorResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignSignActionErrorResponse|LibresignSignerRenewPromptResponse|LibresignSignerLoginRequiredResponse, array{}>
 	 *
 	 * 200: OK
 	 * 422: Error

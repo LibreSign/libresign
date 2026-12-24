@@ -6545,7 +6545,7 @@ export interface operations {
                     } | {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["SignActionErrorResponse"];
+                            data: components["schemas"]["SignActionErrorResponse"] | components["schemas"]["SignerRenewPromptResponse"] | components["schemas"]["SignerLoginRequiredResponse"];
                         };
                     };
                 };
@@ -6677,7 +6677,7 @@ export interface operations {
                     } | {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["SignActionErrorResponse"];
+                            data: components["schemas"]["SignActionErrorResponse"] | components["schemas"]["SignerRenewPromptResponse"] | components["schemas"]["SignerLoginRequiredResponse"];
                         };
                     };
                 };
@@ -6745,7 +6745,7 @@ export interface operations {
                     } | {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["SignActionErrorResponse"];
+                            data: components["schemas"]["SignActionErrorResponse"] | components["schemas"]["SignerRenewPromptResponse"] | components["schemas"]["SignerLoginRequiredResponse"];
                         };
                     };
                 };

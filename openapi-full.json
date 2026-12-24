@@ -15135,7 +15135,17 @@
                                                             "$ref": "#/components/schemas/OCSMeta"
                                                         },
                                                         "data": {
-                                                            "$ref": "#/components/schemas/SignActionErrorResponse"
+                                                            "anyOf": [
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignActionErrorResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerRenewPromptResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerLoginRequiredResponse"
+                                                                }
+                                                            ]
                                                         }
                                                     }
                                                 }
@@ -15464,7 +15474,17 @@
                                                             "$ref": "#/components/schemas/OCSMeta"
                                                         },
                                                         "data": {
-                                                            "$ref": "#/components/schemas/SignActionErrorResponse"
+                                                            "anyOf": [
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignActionErrorResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerRenewPromptResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerLoginRequiredResponse"
+                                                                }
+                                                            ]
                                                         }
                                                     }
                                                 }
@@ -15637,7 +15657,17 @@
                                                             "$ref": "#/components/schemas/OCSMeta"
                                                         },
                                                         "data": {
-                                                            "$ref": "#/components/schemas/SignActionErrorResponse"
+                                                            "anyOf": [
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignActionErrorResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerRenewPromptResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerLoginRequiredResponse"
+                                                                }
+                                                            ]
                                                         }
                                                     }
                                                 }

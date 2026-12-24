@@ -288,10 +288,24 @@ final class OpenApiRequiredResponsePropertiesTest extends TestCase {
 			'errors' => [['message' => 'Invalid UUID']],
 		];
 		$controllerBody = ['message' => 'Unable to send verification code.'];
+		$renewPromptBody = [
+			'action' => JSActions::ACTION_RENEW_EMAIL,
+			'title' => 'Link expired',
+			'body' => 'The link to sign the document has expired.',
+			'uuid' => '11111111-1111-4111-8111-111111111111',
+			'renewButton' => 'Renew',
+		];
+		$loginRequiredBody = [
+			'action' => JSActions::ACTION_REDIRECT,
+			'errors' => ['You are not logged in. Please log in.'],
+			'redirect' => '/login?redirect_url=/apps/libresign/p/sign/11111111-1111-4111-8111-111111111111',
+		];
 
 		$schema = self::responseData($operationId, 422);
 		self::assertConforms($schema, $middlewareBody);
 		self::assertConforms($schema, $controllerBody);
+		self::assertConforms($schema, $renewPromptBody);
+		self::assertConforms($schema, $loginRequiredBody);
 	}
 
 	public static function runtimeMetadataProvider(): array {
