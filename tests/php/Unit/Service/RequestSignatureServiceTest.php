@@ -719,15 +719,14 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 		$service->expects($this->once())
 			->method('saveEnvelope')
-			->with($this->callback(function (array $payload): bool {
+			->willReturnCallback(function (array $payload) use ($envelope, $fileA, $fileB): array {
 				$this->assertSame(['signature_flow' => 'parallel'], $payload['policyOverrides']);
 				$this->assertSame(['type' => 'group', 'id' => 'finance'], $payload['policyActiveContext']);
-				return true;
-			}))
-			->willReturn([
-				'envelope' => $envelope,
-				'files' => [$fileA, $fileB],
-			]);
+				return [
+					'envelope' => $envelope,
+					'files' => [$fileA, $fileB],
+				];
+			});
 
 		$result = $service->saveFiles([
 			'files' => [

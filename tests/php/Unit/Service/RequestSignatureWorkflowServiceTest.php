@@ -241,12 +241,11 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 			});
 		$this->requestSignatureService->expects($this->once())
 			->method('saveFiles')
-			->with($this->callback(static function (array $payload): bool {
+			->willReturnCallback(static function (array $payload) use ($envelope): array {
 				self::assertSame(9007199254740993, $payload['files'][0]['nodeId']);
 				self::assertSame(22, $payload['files'][1]['nodeId']);
-				return true;
-			}))
-			->willReturn(['file' => $envelope, 'children' => []]);
+				return ['file' => $envelope, 'children' => []];
+			});
 
 		$this->service->createRequest(
 			$this->user,
