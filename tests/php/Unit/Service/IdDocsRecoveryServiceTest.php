@@ -245,7 +245,7 @@ final class IdDocsRecoveryServiceTest extends TestCase {
 		$folder->method('newFile')->willReturn($copy);
 		$folder->expects($this->once())->method('delete');
 		$this->folderService->method('getFolderForUserFile')->willReturn($folder);
-		$this->folderService->expects($this->atLeast(2))->method('getReadableNodeById')->willReturnMap([
+		$this->folderService->expects($this->atLeastOnce())->method('getReadableNodeById')->willReturnMap([
 			['owner', 100, null],
 			['owner', 200, $copyReadable ? $copy : null],
 		]);

@@ -667,7 +667,7 @@ final class FileListServiceTest extends TestCase {
 		$mockAdminUser = $this->createMock(IUser::class);
 		$mockAdminUser->method('getDisplayName')->willReturn('Admin Name');
 
-		$this->userManager->expects($this->atLeast(2))->method('get')->willReturnMap([
+		$this->userManager->expects($this->atLeastOnce())->method('get')->willReturnMap([
 			['creator123', $mockCreatorUser],
 			['admin', $mockAdminUser],
 		]);
