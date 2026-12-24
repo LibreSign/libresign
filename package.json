@@ -82,7 +82,7 @@
     "sortablejs": "^1.15.7",
     "vue": "^3.5.48",
     "vue-advanced-cropper": "^2.8.9",
-    "vue-codemirror6": "^1.8.2",
+    "vue-codemirror6": "^1.9.0",
     "vue-router": "^5.7.6",
     "vuedraggable": "^4.1.0"
   },
