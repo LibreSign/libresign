@@ -18,6 +18,7 @@ use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
 use OCA\Libresign\Service\Signing\Provider\ExternalSigningDriverCatalog;
 use OCA\Libresign\Service\Signing\Provider\RemoteSigningProviders;
+use OCA\Libresign\Service\Signing\RequestedSigningMethod;
 
 final class IntegrationAccess {
 	private const PAGE_SIZE = 100;
@@ -86,9 +87,14 @@ final class IntegrationAccess {
 	}
 
 	private function policyAllows(File $file, SignRequest $signRequest): bool {
-		if ($this->nativeRequirements->requiredFor($file, $signRequest)) {
+		if (!RequestedSigningMethod::forRequest($signRequest)->allowsExternalCertificate()
+			|| $this->nativeRequirements->requiredFor($file, $signRequest)) {
 			return false;
 		}
+		return $this->ownerPolicyAllows($file);
+	}
+
+	public function ownerPolicyAllows(File $file): bool {
 		$ownerId = $file->getUserId();
 		if ($ownerId === null || $ownerId === '') {
 			return false;

@@ -543,6 +543,7 @@ import type {
 } from '../../types/index.ts'
 import type { components, operations } from '../../types/openapi/openapi.ts'
 import type { ParticipantRole } from '../../utils/participantRole.ts'
+import type { RequestedSigningMethod } from '../../utils/requestedSigningMethod.ts'
 import type { IdentifyMethodPolicyEntry } from '../../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
 import type { SignatureFlowMode } from '../../views/Settings/PolicyWorkbench/settings/signature-flow/model.ts'
 import type {
@@ -624,6 +625,7 @@ import {
 	isSigningParticipant,
 	PARTICIPANT_ROLE,
 } from '../../utils/participantRole.ts'
+import { requestedSigningMethod } from '../../utils/requestedSigningMethod.ts'
 import { getSigningRouteUuid, getValidationRouteUuid, mergeSignDocumentForRoute } from '../../utils/signRequestUuid.ts'
 import { openDocument } from '../../utils/viewer.js'
 import {
@@ -654,6 +656,7 @@ type IdentifySignerToEdit = {
 	deviceGeolocationRequired?: boolean
 	metadata?: {
 		deviceGeolocationRequirement?: string
+		signingMethodRequirement?: RequestedSigningMethod
 	}
 }
 type SigningOrderDiagramSigner = {
@@ -1029,8 +1032,11 @@ function toIdentifySignerToEdit(signer: EditableRequestSigner): IdentifySignerTo
 		...(typeof signer.deviceGeolocationRequired === 'boolean'
 			? { deviceGeolocationRequired: signer.deviceGeolocationRequired }
 			: {}),
-		...(signer.metadata?.deviceGeolocationRequirement
-			? { metadata: { deviceGeolocationRequirement: signer.metadata.deviceGeolocationRequirement } }
+		...(signer.metadata?.deviceGeolocationRequirement || signer.metadata?.signingMethodRequirement
+			? { metadata: {
+				...(signer.metadata.deviceGeolocationRequirement ? { deviceGeolocationRequirement: signer.metadata.deviceGeolocationRequirement } : {}),
+				...(signer.metadata.signingMethodRequirement ? { signingMethodRequirement: requestedSigningMethod(signer.metadata.signingMethodRequirement) } : {}),
+			} }
 			: {}),
 		...(identifyMethods?.length ? { identifyMethods } : {}),
 	}

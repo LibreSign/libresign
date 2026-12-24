@@ -26,6 +26,7 @@ use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
 use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscDriver;
 use OCA\Libresign\Service\Signing\Provider\ExternalSigningDriverCatalog;
+use OCA\Libresign\Service\Signing\RequestedSigningMethod;
 use OCA\Libresign\Tests\Integration\TestCase;
 use OCP\IGroupManager;
 use OCP\IUserSession;
@@ -329,6 +330,44 @@ final class IntegrationAccessTest extends TestCase {
 		self::assertFalse($this->access->isOfferedTo($request->file, $request->signRequest));
 	}
 
+	/** @return array<string, array{?RequestedSigningMethod}> */
+	public static function requirementsThatKeepTheSignerOnLibreSign(): array {
+		return [
+			'requester chose nothing' => [null],
+			'requester chose LibreSign' => [RequestedSigningMethod::LIBRESIGN],
+		];
+	}
+
+	#[DataProvider('requirementsThatKeepTheSignerOnLibreSign')]
+	public function testSignerTheRequesterKeptOnLibreSignCannotUseExternalSigning(?RequestedSigningMethod $requirement): void {
+		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
+		$integration = $this->enabledIntegration('Requester denied service');
+		$request = $this->requestOwnedBy(self::OWNER_ELSEWHERE, [], $requirement);
+
+		self::assertFalse($this->access->isOfferedTo($request->file, $request->signRequest));
+		self::assertSame([], $this->access->listUsable($request));
+		$this->expectException(ExternalSigningAccessDeniedException::class);
+		$this->access->requireUsable($request, $integration->id);
+	}
+
+	/** @return array<string, array{RequestedSigningMethod}> */
+	public static function requirementsThatAllowExternalSigning(): array {
+		return [
+			'external certificate required' => [RequestedSigningMethod::EXTERNAL_CERTIFICATE],
+			'signer chooses' => [RequestedSigningMethod::SIGNER_CHOICE],
+		];
+	}
+
+	#[DataProvider('requirementsThatAllowExternalSigning')]
+	public function testSignerTheRequesterAllowedCanUseExternalSigning(RequestedSigningMethod $requirement): void {
+		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
+		$integration = $this->enabledIntegration('Requester allowed service');
+		$request = $this->requestOwnedBy(self::OWNER_ELSEWHERE, [], $requirement);
+
+		self::assertTrue($this->access->isOfferedTo($request->file, $request->signRequest));
+		self::assertSame($integration->id, $this->access->requireUsable($request, $integration->id)->id);
+	}
+
 	private function visibleElementFor(int $fileId, int $signRequestId): void {
 		$element = new FileElement();
 		$element->setFileId($fileId);
@@ -349,8 +388,12 @@ final class IntegrationAccessTest extends TestCase {
 		return $this->store->setEnabled($created->id, $created->revision, true);
 	}
 
-	/** @param array<string, mixed>|null $metadata */
-	private function requestOwnedBy(?string $ownerId, ?array $metadata = null): AuthorizedRequest {
+	/** @param array<string, mixed> $metadata */
+	private function requestOwnedBy(
+		?string $ownerId,
+		array $metadata = [],
+		?RequestedSigningMethod $requestedSigningMethod = RequestedSigningMethod::SIGNER_CHOICE,
+	): AuthorizedRequest {
 		$file = new File();
 		$file->setId(4242);
 		if ($ownerId !== null) {
@@ -358,9 +401,10 @@ final class IntegrationAccessTest extends TestCase {
 		}
 		$signRequest = new SignRequest();
 		$signRequest->setId(4343);
-		if ($metadata !== null) {
-			$signRequest->setMetadata($metadata);
+		if ($requestedSigningMethod !== null) {
+			$metadata[RequestedSigningMethod::METADATA_KEY] = $requestedSigningMethod->value;
 		}
+		$signRequest->setMetadata($metadata);
 		return new AuthorizedRequest($file, $signRequest, 'sign-request:4343');
 	}
 

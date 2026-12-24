@@ -1919,6 +1919,14 @@
                     },
                     "deviceGeolocationRequired": {
                         "type": "boolean"
+                    },
+                    "signingMethodRequirement": {
+                        "type": "string",
+                        "enum": [
+                            "libresign",
+                            "external_certificate",
+                            "signer_choice"
+                        ]
                     }
                 }
             },
@@ -3185,6 +3193,14 @@
                     },
                     "deviceGeolocationRequirement": {
                         "$ref": "#/components/schemas/GeolocationRequirement"
+                    },
+                    "signingMethodRequirement": {
+                        "type": "string",
+                        "enum": [
+                            "libresign",
+                            "external_certificate",
+                            "signer_choice"
+                        ]
                     },
                     "geolocation": {
                         "$ref": "#/components/schemas/SignerGeolocation"

@@ -62,8 +62,10 @@ import { useSidebarStore } from './sidebar.js'
  * 	signed?: string | null | boolean | unknown[]
  * 	sign_request_uuid?: string | null
  * 	deviceGeolocationRequired?: boolean
+ * 	signingMethodRequirement?: import('../utils/requestedSigningMethod.ts').RequestedSigningMethod
  * 	metadata?: {
  * 		deviceGeolocationRequirement?: string
+ * 		signingMethodRequirement?: import('../utils/requestedSigningMethod.ts').RequestedSigningMethod
  * 		geolocation?: Record<string, unknown>
  * 	}
  * }} EditableSignerDraft
@@ -1005,6 +1007,7 @@ const _filesStore = defineStore('files', () => {
 					...(typeof signer.signingOrder === 'number' ? { signingOrder: signer.signingOrder } : {}),
 					...(typeof signer.status === 'number' ? { status: signer.status } : {}),
 					...(typeof signer.participantRole === 'string' ? { participantRole: signer.participantRole } : {}),
+					...(typeof signer.signingMethodRequirement === 'string' ? { signingMethodRequirement: signer.signingMethodRequirement } : {}),
 					...(typeof deviceGeolocationRequired === 'boolean'
 						? { deviceGeolocationRequired }
 						: {}),

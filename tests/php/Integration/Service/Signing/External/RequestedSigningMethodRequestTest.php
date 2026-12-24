@@ -1,0 +1,183 @@
+<?php
+
+declare(strict_types=1);
+/**
+ * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
+
+use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Enum\SignerGeolocationMode;
+use OCA\Libresign\Exception\LibresignException;
+use OCA\Libresign\Service\ExperimentalFeaturesService;
+use OCA\Libresign\Service\FolderService;
+use OCA\Libresign\Service\Policy\PolicyService;
+use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
+use OCA\Libresign\Service\Policy\Provider\SignerGeolocation\SignerGeolocationPolicy;
+use OCA\Libresign\Service\RequestSignatureService;
+use OCA\Libresign\Service\Signing\External\IntegrationAccess;
+use OCA\Libresign\Service\Signing\External\NativeSigningRequirements;
+use OCA\Libresign\Service\Signing\ExternalIntegrationAvailability;
+use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
+use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscDriver;
+use OCA\Libresign\Service\Signing\Provider\ExternalSigningDriverCatalog;
+use OCA\Libresign\Service\Signing\Provider\RemoteSigningProviders;
+use OCA\Libresign\Service\Signing\RequestedSigningMethod;
+use OCA\Libresign\Service\Signing\RequestedSigningMethodValidator;
+use OCA\Libresign\Tests\Integration\AppDataTestCase;
+use OCP\AppFramework\Http;
+use OCP\IUserSession;
+use OCP\L10N\IFactory;
+use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+/**
+ * @group DB
+ */
+final class RequestedSigningMethodRequestTest extends AppDataTestCase {
+	use SignRequestFixtures;
+
+	private const ADMIN = 'requested-method-request-admin';
+	private const SIGNER_EMAIL = 'requested-method-signer@example.org';
+
+	private PolicyService $policies;
+
+	#[\Override]
+	public function setUp(): void {
+		parent::setUp();
+		$this->enableExternalSigningIdentification();
+		Server::get(IUserSession::class)->setUser($this->createAccount(self::ADMIN, 'password', 'admin'));
+		$this->policies = Server::get(PolicyService::class);
+		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
+		$this->useRequestServicesOfThisTest();
+	}
+
+	#[\Override]
+	public function tearDown(): void {
+		try {
+			Server::get(IUserSession::class)->setUser(Server::get(\OCP\IUserManager::class)->get(self::ADMIN));
+			$this->policies->clearSystem(ExternalSigningPolicy::KEY);
+			$this->policies->clearSystem(SignerGeolocationPolicy::KEY);
+			$this->restoreReplacedConfiguration();
+		} finally {
+			parent::tearDown();
+		}
+	}
+
+	public function testTheRequesterSavesTheExternalCertificateRequirementOfASigner(): void {
+		$file = $this->saveRequest(RequestedSigningMethod::EXTERNAL_CERTIFICATE);
+
+		self::assertSame(RequestedSigningMethod::EXTERNAL_CERTIFICATE, RequestedSigningMethod::forRequest($this->onlySignerOf($file)));
+	}
+
+	public function testARequirementTheSignerCannotFulfilIsRefusedWithoutSavingTheRequest(): void {
+		$this->configureForEveryService('experimental_features', false);
+
+		try {
+			$this->saveRequest(RequestedSigningMethod::EXTERNAL_CERTIFICATE);
+			self::fail('The request was saved with a signing method the signer cannot use');
+		} catch (LibresignException $exception) {
+			self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $exception->getCode());
+		}
+	}
+
+	public function testTheSavedRequirementSurvivesAnEditAfterExternalSigningWasSwitchedOff(): void {
+		$file = $this->saveRequest(RequestedSigningMethod::SIGNER_CHOICE);
+		$this->configureForEveryService('experimental_features', false);
+
+		$this->saveRequest(RequestedSigningMethod::SIGNER_CHOICE, $file, 'Renamed signer');
+
+		$signer = $this->onlySignerOf($file);
+		self::assertSame('Renamed signer', $signer->getDisplayName());
+		self::assertSame(RequestedSigningMethod::SIGNER_CHOICE, RequestedSigningMethod::forRequest($signer));
+	}
+
+	/** @return array<string, array{?RequestedSigningMethod}> */
+	public static function editsOfASignerWhoMustSignExternally(): array {
+		return [
+			'requirement sent again' => [RequestedSigningMethod::EXTERNAL_CERTIFICATE],
+			'requirement left out' => [null],
+		];
+	}
+
+	#[DataProvider('editsOfASignerWhoMustSignExternally')]
+	public function testGeolocationCannotBeRequiredFromASignerWhoMustSignExternally(?RequestedSigningMethod $requirementSentInEdit): void {
+		$this->policies->saveSystem(SignerGeolocationPolicy::KEY, ['mode' => SignerGeolocationMode::OPTIONAL->value]);
+		$file = $this->saveRequest(RequestedSigningMethod::EXTERNAL_CERTIFICATE);
+		$signRequestId = $this->onlySignerOf($file)->getId();
+
+		try {
+			$this->saveRequest($requirementSentInEdit, $file, signerChanges: ['deviceGeolocationRequired' => true]);
+			self::fail('A signer who must sign externally was asked for a geolocation that only the usual signature can collect');
+		} catch (LibresignException $exception) {
+			self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $exception->getCode());
+		}
+		self::assertNotSame('required', Server::get(SignRequestMapper::class)->getById($signRequestId)->getMetadata()['deviceGeolocationRequirement'] ?? null);
+		self::assertNotSame('required', $this->onlySignerOf($file)->getMetadata()['deviceGeolocationRequirement'] ?? null);
+	}
+
+	private function useRequestServicesOfThisTest(): void {
+		$experimentalFeatures = new ExperimentalFeaturesService($this->getMockAppConfig());
+		$nativeRequirements = Server::get(NativeSigningRequirements::class);
+		$this->overwriteService(RequestedSigningMethodValidator::class, new RequestedSigningMethodValidator(
+			$experimentalFeatures,
+			new IntegrationAccess(
+				Server::get(ExternalIntegrationStore::class),
+				new ExternalIntegrationAvailability($experimentalFeatures),
+				new ExternalSigningDriverCatalog($experimentalFeatures, Server::get(CscDriver::class)),
+				$this->policies,
+				Server::get(RemoteSigningProviders::class),
+				$nativeRequirements,
+			),
+			$nativeRequirements,
+			Server::get(IFactory::class)->get('libresign', 'en'),
+		));
+		$appContainer = \OC::$server->getRegisteredAppContainer(Application::APP_ID);
+		$this->overwriteService(RequestSignatureService::class, $appContainer->resolve(RequestSignatureService::class));
+	}
+
+	/** @param array<string, mixed> $signerChanges */
+	private function saveRequest(?RequestedSigningMethod $requirement, ?File $existing = null, string $displayName = 'Signer', array $signerChanges = []): File {
+		$this->requestOwnerId ??= 'requested-method-owner-' . bin2hex(random_bytes(4));
+		$owner = $this->account($this->requestOwnerId);
+		$folders = Server::get(FolderService::class);
+		$previousFolderUser = $folders->getUserId();
+		$folders->setUserId($owner->getUID());
+		$signer = [
+			'displayName' => $displayName,
+			'identifyMethods' => [['method' => 'email', 'value' => self::SIGNER_EMAIL, 'mandatory' => 1]],
+			...$signerChanges,
+		];
+		if ($requirement !== null) {
+			$signer[RequestedSigningMethod::METADATA_KEY] = $requirement->value;
+		}
+		$request = [
+			'name' => 'requested signing method',
+			'status' => FileStatus::ABLE_TO_SIGN->value,
+			'signers' => [$signer],
+			'userManager' => $owner,
+		];
+		if ($existing === null) {
+			$request['file'] = ['base64' => base64_encode((string)file_get_contents(__DIR__ . '/../../../../fixtures/pdfs/small_valid.pdf'))];
+		} else {
+			$request['uuid'] = $existing->getUuid();
+		}
+		try {
+			return $this->requestSignFile($request);
+		} finally {
+			$folders->setUserId($previousFolderUser);
+		}
+	}
+
+	private function onlySignerOf(File $file): SignRequest {
+		$signRequests = Server::get(SignRequestMapper::class)->getByFileId($file->getId());
+		self::assertCount(1, $signRequests);
+		return $signRequests[0];
+	}
+}

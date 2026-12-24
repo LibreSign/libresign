@@ -7,6 +7,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import type { useFilesStore } from '../../../store/files.js'
 import type { IdentifyAccountRecord } from '../../../types/index.ts'
 
+import { loadState } from '@nextcloud/initial-state'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,6 +18,10 @@ const signerSelectStub = {
 	props: ['placeholder', 'method', 'participantRole'],
 	template: '<div class="signer-select-stub" />',
 }
+
+vi.mock('@nextcloud/initial-state', () => ({
+	loadState: vi.fn((_app, _key, defaultValue) => defaultValue),
+}))
 
 vi.mock('@nextcloud/dialogs', () => ({
 	showError: vi.fn(),
@@ -47,6 +52,7 @@ type SignerToEdit = {
 	deviceGeolocationRequired?: boolean
 	metadata?: {
 		deviceGeolocationRequirement?: string
+		signingMethodRequirement?: 'libresign' | 'external_certificate' | 'signer_choice'
 	}
 }
 
@@ -64,6 +70,8 @@ type IdentifySignerVm = {
 	description: string
 	enableCustomMessage: boolean
 	deviceGeolocationRequired: boolean
+	signingMethodRequirement: string
+	externalSigningAvailable: boolean
 	showGeolocationRequirementToggle: boolean
 	identify: string
 	identifyMethod?: IdentifyAccountRecord['method']
@@ -142,6 +150,7 @@ describe('IdentifySigner rules', () => {
 	}) as IdentifySignerWrapper
 
 	beforeEach(async () => {
+		vi.mocked(loadState).mockImplementation((_app, _key, defaultValue) => defaultValue)
 		setActivePinia(createPinia())
 		const { useFilesStore: useFilesStoreModule } = await import('../../../store/files.js')
 		filesStore = {
@@ -155,6 +164,72 @@ describe('IdentifySigner rules', () => {
 		}
 
 		wrapper = createWrapper()
+	})
+
+	describe('requester digital certificate requirement', () => {
+		it('does not offer external signing when administration disabled the capability', async () => {
+			wrapper.vm.applySelectedSigner({ method: 'email', identify: 'guest@example.org', displayName: 'Guest' } as IdentifyAccountRecord)
+			await wrapper.vm.$nextTick()
+			expect(wrapper.vm.externalSigningAvailable).toBe(false)
+			expect(wrapper.find('.identifySigner__signing-method').exists()).toBe(false)
+		})
+
+		it.each(['external_certificate', 'signer_choice'] as const)('permits unrelated edits to a saved %s requirement while the feature is disabled', async (requirement) => {
+			wrapper.unmount()
+			wrapper = createWrapper({ signerToEdit: {
+				displayName: 'Original name',
+				identifyMethods: [{ method: 'email', value: 'guest@example.org' }],
+				metadata: { signingMethodRequirement: requirement },
+			} })
+			expect(wrapper.vm.externalSigningAvailable).toBe(false)
+			const save = wrapper.findAllComponents({ name: 'NcButton' }).find((button) => button.props('variant') === 'primary')
+			expect(save?.props('disabled')).toBe(false)
+			wrapper.vm.displayName = 'Corrected name'
+			await wrapper.vm.saveSigner()
+			const saved = filesStore.saveOrUpdateSignatureRequest.mock.calls[0][0] as { signers: Array<Record<string, unknown>> }
+			expect(saved.signers.at(-1)).toMatchObject({ displayName: 'Corrected name', signingMethodRequirement: requirement })
+		})
+
+		const enableExternalSigning = (experimentalFeatures = true) => {
+			vi.mocked(loadState).mockImplementation((_app, key, defaultValue) => key === 'experimental_features' ? experimentalFeatures : defaultValue)
+			policiesStore.getEffectiveValue.mockImplementation((key: string) => key === 'external_signing_enabled' ? true : { mode: 'disabled' })
+		}
+
+		it('does not offer external signing while experimental features are off', async () => {
+			wrapper.unmount()
+			enableExternalSigning(false)
+			wrapper = createWrapper()
+			wrapper.vm.applySelectedSigner({ method: 'email', identify: 'guest@example.org', displayName: 'Guest' } as IdentifyAccountRecord)
+			await wrapper.vm.$nextTick()
+			expect(wrapper.vm.externalSigningAvailable).toBe(false)
+			expect(wrapper.find('.identifySigner__signing-method').exists()).toBe(false)
+		})
+
+		it('does not offer external signing for an envelope', async () => {
+			wrapper.unmount()
+			enableExternalSigning()
+			filesStore.getFile.mockReturnValue({ signers: [], nodeType: 'envelope' })
+			wrapper = createWrapper()
+			wrapper.vm.applySelectedSigner({ method: 'email', identify: 'guest@example.org', displayName: 'Guest' } as IdentifyAccountRecord)
+			await wrapper.vm.$nextTick()
+			expect(wrapper.vm.externalSigningAvailable).toBe(false)
+			expect(wrapper.find('.identifySigner__signing-method').exists()).toBe(false)
+		})
+
+		it('saves exactly one selected signing path per recipient', async () => {
+			wrapper.unmount()
+			enableExternalSigning()
+			wrapper = createWrapper()
+			wrapper.vm.applySelectedSigner({ method: 'email', identify: 'guest@example.org', displayName: 'Guest' } as IdentifyAccountRecord)
+			await wrapper.vm.$nextTick()
+			expect(wrapper.vm.signingMethodRequirement).toBe('libresign')
+			expect(wrapper.find('.identifySigner__signing-method').exists()).toBe(true)
+			wrapper.vm.signingMethodRequirement = 'external_certificate'
+			await wrapper.vm.saveSigner()
+			const saved = filesStore.saveOrUpdateSignatureRequest.mock.calls[0][0] as { signers: Array<Record<string, unknown>> }
+			expect(saved.signers.at(-1)?.signingMethodRequirement).toBe('external_certificate')
+			expect(saved.signers.at(-1)?.identifyMethods).toHaveLength(1)
+		})
 	})
 
 	describe('signer detection', () => {
@@ -441,6 +516,7 @@ describe('IdentifySigner rules', () => {
 						displayName: 'John Doe',
 						description: '',
 						participantRole: 'signer',
+						signingMethodRequirement: 'libresign',
 						email: 'john@example.com',
 						status: 0,
 						statusText: 'Draft',

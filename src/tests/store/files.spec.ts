@@ -1434,6 +1434,31 @@ status: 1,
 				}])
 			})
 
+			it('sends the signing method the requester chose for a signer', async () => {
+				const store = useFilesStore()
+				store.selectedFileId = 1
+				store.files[1] = {
+					id: 1,
+					name: 'contract.pdf',
+					signatureFlow: 'parallel',
+					signers: [{
+						identifyMethods: [{ method: 'email', value: 'signer@example.com', requirement: 'optional' }],
+						signingMethodRequirement: 'external_certificate',
+					}],
+				}
+				axiosMock.mockResolvedValue({
+					data: { ocs: { data: { id: 1, nodeId: 99, signatureFlow: 'parallel', signers: [] } } },
+				})
+
+				await store.saveOrUpdateSignatureRequest({ status: 1 })
+
+				const config = axiosMock.mock.calls[0][0]
+				expect(config.data.signers).toEqual([{
+					identifyMethods: [{ method: 'email', value: 'signer@example.com', requirement: 'optional' }],
+					signingMethodRequirement: 'external_certificate',
+				}])
+			})
+
 			it('rehydrates deviceGeolocationRequired from frozen signer metadata', async () => {
 				const store = useFilesStore()
 				store.selectedFileId = 1
