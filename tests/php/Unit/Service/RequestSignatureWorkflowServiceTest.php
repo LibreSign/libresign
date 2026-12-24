@@ -133,9 +133,15 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 
 		$this->requestSignatureService->expects($this->once())
 			->method('validateNewRequestToFile')
-			->with($this->callback(static fn (array $payload): bool => isset($payload['files'], $payload['visibleElements'])
-				&& $payload['settings'] === ['path' => '/bundle']
-				&& $payload['visibleElements'] === [['fileId' => 31]]));
+			->with($this->callback(function (array $payload): bool {
+				$this->assertArrayHasKey('files', $payload);
+				$this->assertNotNull($payload['files']);
+				$this->assertArrayHasKey('visibleElements', $payload);
+				$this->assertNotNull($payload['visibleElements']);
+				$this->assertSame(['path' => '/bundle'], $payload['settings']);
+				$this->assertSame([['fileId' => 31]], $payload['visibleElements']);
+				return true;
+			}));
 
 		$this->requestSignatureService->expects($this->once())
 			->method('saveFiles')
@@ -177,11 +183,10 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 			}));
 		$this->requestSignatureService->expects($this->once())
 			->method('save')
-			->with($this->callback(static function (array $payload): bool {
+			->willReturnCallback(static function (array $payload) use ($fileEntity): \OCA\Libresign\Db\File {
 				self::assertSame(9007199254740993, $payload['file']['nodeId']);
-				return true;
-			}))
-			->willReturn($fileEntity);
+				return $fileEntity;
+			});
 
 		$result = $this->service->createRequest(
 			$this->user,
@@ -208,11 +213,10 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 			}));
 		$this->requestSignatureService->expects($this->once())
 			->method('save')
-			->with($this->callback(static function (array $payload): bool {
+			->willReturnCallback(static function (array $payload) use ($fileEntity): \OCA\Libresign\Db\File {
 				self::assertSame(11, $payload['file']['nodeId']);
-				return true;
-			}))
-			->willReturn($fileEntity);
+				return $fileEntity;
+			});
 
 		$this->service->createRequest(
 			$this->user,
@@ -240,12 +244,11 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 			}));
 		$this->requestSignatureService->expects($this->once())
 			->method('saveFiles')
-			->with($this->callback(static function (array $payload): bool {
+			->willReturnCallback(static function (array $payload) use ($envelope): array {
 				self::assertSame(9007199254740993, $payload['files'][0]['nodeId']);
 				self::assertSame(22, $payload['files'][1]['nodeId']);
-				return true;
-			}))
-			->willReturn(['file' => $envelope, 'children' => []]);
+				return ['file' => $envelope, 'children' => []];
+			});
 
 		$this->service->createRequest(
 			$this->user,
@@ -293,11 +296,10 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 			}));
 		$this->requestSignatureService->expects($this->once())
 			->method('save')
-			->with($this->callback(static function (array $payload): bool {
+			->willReturnCallback(static function (array $payload) use ($fileEntity): \OCA\Libresign\Db\File {
 				self::assertSame(9007199254740993, $payload['file']['nodeId']);
-				return true;
-			}))
-			->willReturn($fileEntity);
+				return $fileEntity;
+			});
 
 		$result = $this->service->updateExistingRequest(
 			$this->user,
@@ -329,13 +331,12 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 
 		$this->requestSignatureService->expects($this->once())
 			->method('save')
-			->with($this->callback(static function (array $payload): bool {
+			->willReturnCallback(static function (array $payload) use ($fileEntity): \OCA\Libresign\Db\File {
 				self::assertSame('uuid-1', $payload['uuid']);
 				self::assertSame(2, $payload['status']);
 				self::assertSame(2, ($payload['policyOverrides']['docmdp'] ?? null));
-				return true;
-			}))
-			->willReturn($fileEntity);
+				return $fileEntity;
+			});
 
 		$this->fileMapper->expects($this->once())
 			->method('getChildrenFiles')

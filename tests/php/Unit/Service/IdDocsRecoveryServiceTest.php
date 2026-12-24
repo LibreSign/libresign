@@ -72,7 +72,7 @@ final class IdDocsRecoveryServiceTest extends TestCase {
 	private function owner(): IUser&MockObject {
 		$owner = $this->createMock(IUser::class);
 		$owner->method('getUID')->willReturn('owner');
-		$this->userManager->method('get')->willReturnCallback(fn (string $uid) => $uid === 'owner' ? $owner : null);
+		$this->userManager->method('get')->willReturnCallback(fn (string $uid): ?\OCP\IUser => $uid === 'owner' ? $owner : null);
 		$userFolder = $this->createMock(IUserFolder::class);
 		$userFolder->method('getPath')->willReturn('/owner/files');
 		$this->folderService->method('getUserFolder')->with('owner')->willReturn($userFolder);

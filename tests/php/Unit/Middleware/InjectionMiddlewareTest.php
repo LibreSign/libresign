@@ -378,16 +378,11 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$built = new JSONResponse();
 		$controller
 			->expects($this->once())
-			->method('buildResponse')
-			->with(
-				$this->callback(function (DataResponse $response) use ($expectedStatus): bool {
-					$this->assertSame($expectedStatus, $response->getStatus());
-					$this->assertSame(['message' => 'a text here'], $response->getData());
-					return true;
-				}),
-				'json',
-			)
-			->willReturn($built);
+			->method('buildResponse')->willReturnCallback(function (DataResponse $response) use ($expectedStatus, $built): \OCP\AppFramework\Http\JSONResponse {
+				$this->assertSame($expectedStatus, $response->getStatus());
+				$this->assertSame(['message' => 'a text here'], $response->getData());
+				return $built;
+			});
 
 		$response = $this->getInjectionMiddleware()->afterException($controller, 'fake', $exception);
 

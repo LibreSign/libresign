@@ -2167,7 +2167,7 @@ final class PolicyControllerTest extends TestCase {
 		$this->subAdmin
 			->method('getSubAdminsGroups')
 			->with($this->currentUser)
-			->willReturn(array_map(fn (string $groupId): IGroup => $this->createGroup($groupId), $managedGroupIds));
+			->willReturn(array_map($this->createGroup(...), $managedGroupIds));
 
 		$this->policyService
 			->method('resolveForUser')

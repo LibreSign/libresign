@@ -31,7 +31,7 @@ class PopplerSetupCheckTest extends TestCase {
 
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')
-			->willReturnCallback(fn ($text, $params = []): string => vsprintf($text, $params));
+			->willReturnCallback(fn (string $text, $params = []): string => vsprintf($text, $params));
 
 		$this->check = new PopplerSetupCheck($l10n);
 	}
@@ -48,8 +48,8 @@ class PopplerSetupCheckTest extends TestCase {
 
 		$result = $this->check->run();
 
-		$this->assertEquals('success', $result->getSeverity());
-		$this->assertEquals(
+		$this->assertSame('success', $result->getSeverity());
+		$this->assertSame(
 			'pdfsig version: 25.03.0, pdfinfo version: 25.03.0',
 			$result->getDescription()
 		);
@@ -67,7 +67,7 @@ class PopplerSetupCheckTest extends TestCase {
 
 		$result = $this->check->run();
 
-		$this->assertEquals('info', $result->getSeverity());
+		$this->assertSame('info', $result->getSeverity());
 		$this->assertStringContainsString('pdfinfo not installed or not working', $result->getDescription());
 		$this->assertStringContainsString('Install the package poppler-utils', $result->getLinkToDoc());
 	}
@@ -84,7 +84,7 @@ class PopplerSetupCheckTest extends TestCase {
 
 		$result = $this->check->run();
 
-		$this->assertEquals('info', $result->getSeverity());
+		$this->assertSame('info', $result->getSeverity());
 		$this->assertStringContainsString(
 			'pdfsig not installed or not working; pdfinfo not installed or not working',
 			$result->getDescription()
@@ -103,7 +103,7 @@ class PopplerSetupCheckTest extends TestCase {
 
 		$result = $this->check->run();
 
-		$this->assertEquals('info', $result->getSeverity());
+		$this->assertSame('info', $result->getSeverity());
 		$this->assertStringContainsString('pdfinfo not installed or not working', $result->getDescription());
 		$this->assertStringNotContainsString('pdfsig', $result->getDescription());
 	}
@@ -120,7 +120,7 @@ class PopplerSetupCheckTest extends TestCase {
 
 		$result = $this->check->run();
 
-		$this->assertEquals('info', $result->getSeverity());
+		$this->assertSame('info', $result->getSeverity());
 		$this->assertStringContainsString('pdfsig not installed or not working', $result->getDescription());
 		$this->assertStringContainsString('pdfinfo not installed or not working', $result->getDescription());
 	}
@@ -137,7 +137,7 @@ class PopplerSetupCheckTest extends TestCase {
 
 		$result = $this->check->run();
 
-		$this->assertEquals('info', $result->getSeverity());
+		$this->assertSame('info', $result->getSeverity());
 		$this->assertStringContainsString('pdfsig not installed or not working', $result->getDescription());
 		$this->assertStringContainsString('pdfinfo not installed or not working', $result->getDescription());
 	}

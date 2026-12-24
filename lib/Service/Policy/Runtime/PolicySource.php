@@ -652,7 +652,7 @@ class PolicySource implements IPolicySource {
 
 		$policyKeyByConfigKey = array_flip($configKeyByPolicy);
 		$allowOverrideConfigKeys = array_map(
-			fn (string $configKey): string => $this->getSystemAllowOverrideConfigKey($configKey),
+			$this->getSystemAllowOverrideConfigKey(...),
 			array_values($configKeyByPolicy),
 		);
 

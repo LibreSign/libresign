@@ -128,9 +128,13 @@ class AsyncSigningServiceTest extends TestCase {
 			->with(
 				$userId ?? '',
 				$expectedCredentialsId,
-				$this->callback(fn ($credentials): bool => $credentials['signWithoutPassword'] === $signWithoutPassword
-						&& $credentials['password'] === $password
-						&& isset($credentials['timestamp']))
+				$this->callback(function ($credentials) use ($signWithoutPassword, $password): bool {
+					$this->assertSame($signWithoutPassword, $credentials['signWithoutPassword']);
+					$this->assertSame($password, $credentials['password']);
+					$this->assertArrayHasKey('timestamp', $credentials);
+					$this->assertNotNull($credentials['timestamp']);
+					return true;
+				})
 			);
 
 		$this->fileStatusService->expects($this->once())

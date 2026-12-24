@@ -84,7 +84,7 @@ class JSignPdfSetupCheckTest extends TestCase {
 
 	private function mockTranslation(): void {
 		$this->l10n->method('t')
-			->willReturnCallback(fn ($text, $params = []): string => vsprintf($text, $params));
+			->willReturnCallback(fn (string $text, $params = []): string => vsprintf($text, $params));
 	}
 
 	public function testGetName(): void {

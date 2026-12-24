@@ -322,7 +322,7 @@ final class ExternalIntegrationStoreTest extends \OCA\Libresign\Tests\Integratio
 		$second = $this->create('Active CSC');
 		$this->store->softDelete($first->id, $first->revision);
 		$page = $this->store->listPage($lastId, 20);
-		$this->assertSame([$second->id], array_map(static fn ($item): string => $item->id, $page['items']));
+		$this->assertSame([$second->id], array_map(static fn (\OCA\Libresign\Service\Signing\ExternalIntegrationRecord $item): string => $item->id, $page['items']));
 		$this->assertNotNull($this->store->findRetainedReference($first->id));
 	}
 
