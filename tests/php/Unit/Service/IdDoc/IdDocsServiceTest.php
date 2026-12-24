@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\IdDoc;
 
 use OC\AppFramework\Utility\TimeFactory;
+use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\FileTypeMapper;
 use OCA\Libresign\Db\IdDocs;
@@ -647,7 +648,7 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$old = new \OCA\Libresign\Db\File();
 		$old->setId(78);
 		$this->requestSignatureService->expects($this->exactly(3))->method('saveFile')
-			->willReturnCallback(static fn (array $data) => match ($data['type']) {
+			->willReturnCallback(static fn (array $data): File => match ($data['type']) {
 				'FIRST' => $saved,
 				'SECOND' => $old,
 				'THIRD' => throw new \RuntimeException('Third document persistence failed'),

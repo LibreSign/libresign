@@ -100,8 +100,11 @@ final class RefreshGeneratedCrlCacheTest extends TestCase {
 			->method('error')
 			->with(
 				'Failed to refresh daily generated CRL cache: {message}',
-				$this->callback(static fn (array $context): bool => $context['message'] === 'boom'
-					&& $context['exception'] instanceof \RuntimeException)
+				$this->callback(static function (array $context): bool {
+					self::assertSame('boom', $context['message']);
+					self::assertInstanceOf(\RuntimeException::class, $context['exception']);
+					return true;
+				})
 			);
 
 		$this->job->run([]);

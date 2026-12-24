@@ -185,7 +185,11 @@ final class PolicyServiceTest extends TestCase {
 
 		$this->source
 			->method('loadGroupPolicies')
-			->with(DocMdpPolicy::KEY, $this->callback(static fn ($context): bool => $context->getUserId() === 'john' && $context->getGroups() === ['finance']))
+			->with(DocMdpPolicy::KEY, $this->callback(static function ($context): bool {
+				self::assertSame('john', $context->getUserId());
+				self::assertSame(['finance'], $context->getGroups());
+				return true;
+			}))
 			->willReturn([(new PolicyLayer())
 				->setScope('group')
 				->setValue(2)
@@ -387,7 +391,10 @@ final class PolicyServiceTest extends TestCase {
 			->method('saveUserPolicy')
 			->with(
 				SignatureFlowPolicy::KEY,
-				$this->callback(static fn ($context): bool => $context->getUserId() === 'user1'),
+				$this->callback(static function ($context): bool {
+					self::assertSame('user1', $context->getUserId());
+					return true;
+				}),
 				'ordered_numeric',
 				true,
 			);
@@ -462,7 +469,10 @@ final class PolicyServiceTest extends TestCase {
 			->method('saveUserPolicy')
 			->with(
 				SignatureFlowPolicy::KEY,
-				$this->callback(static fn ($context): bool => $context->getUserId() === 'user1'),
+				$this->callback(static function ($context): bool {
+					self::assertSame('user1', $context->getUserId());
+					return true;
+				}),
 				'ordered_numeric',
 				false,
 			);
@@ -529,7 +539,10 @@ final class PolicyServiceTest extends TestCase {
 			->method('saveUserPolicy')
 			->with(
 				SignatureFlowPolicy::KEY,
-				$this->callback(static fn ($context): bool => $context->getUserId() === 'user1'),
+				$this->callback(static function ($context): bool {
+					self::assertSame('user1', $context->getUserId());
+					return true;
+				}),
 				'ordered_numeric',
 				false,
 			);
@@ -1085,12 +1098,12 @@ final class PolicyServiceTest extends TestCase {
 			->method('loadGroupPolicies')
 			->with(RequestSignGroupsPolicy::KEY, $this->callback(static function ($context): bool {
 				$role = $context->getActorRole();
-
-				return $context->getUserId() === 'group-admin'
-					&& $context->getGroups() === ['board', 'company']
-					&& $role->canManageSystemPolicies === false
-					&& $role->canManageGroupPolicies === true
-					&& $role->manageableGroupCount === 2;
+				self::assertSame('group-admin', $context->getUserId());
+				self::assertSame(['board', 'company'], $context->getGroups());
+				self::assertSame(false, $role->canManageSystemPolicies);
+				self::assertSame(true, $role->canManageGroupPolicies);
+				self::assertSame(2, $role->manageableGroupCount);
+				return true;
 			}))
 			->willReturn([
 				(new PolicyLayer())
@@ -1175,12 +1188,12 @@ final class PolicyServiceTest extends TestCase {
 			->method('loadGroupPolicies')
 			->with(RequestSignGroupsPolicy::KEY, $this->callback(static function ($context): bool {
 				$role = $context->getActorRole();
-
-				return $context->getUserId() === 'group-admin'
-					&& $context->getGroups() === ['company']
-					&& $role->canManageSystemPolicies === false
-					&& $role->canManageGroupPolicies === true
-					&& $role->manageableGroupCount === 1;
+				self::assertSame('group-admin', $context->getUserId());
+				self::assertSame(['company'], $context->getGroups());
+				self::assertSame(false, $role->canManageSystemPolicies);
+				self::assertSame(true, $role->canManageGroupPolicies);
+				self::assertSame(1, $role->manageableGroupCount);
+				return true;
 			}))
 			->willReturn([]);
 

@@ -47,7 +47,7 @@ class JavaHelperTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	private function getInstance(array $methods = []): MockObject|JavaHelper {
-		if (empty($methods)) {
+		if ($methods === []) {
 			return new JavaHelper(
 				$this->appConfig,
 				$this->l10n,

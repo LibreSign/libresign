@@ -341,7 +341,7 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 			if ($type) {
 				$element['type'] = $type;
 			}
-			if ($file) {
+			if ($file !== []) {
 				$element['file'] = $file;
 			}
 			$this->visibleElementValidator->validateVisibleElement($element, FileInputValidator::TYPE_VISIBLE_ELEMENT_USER);

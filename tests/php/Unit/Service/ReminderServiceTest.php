@@ -46,7 +46,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	private function getService(array $methods = []): ReminderService|MockObject {
-		if ($methods) {
+		if ($methods !== []) {
 			return $this->getMockBuilder(ReminderService::class)
 				->setConstructorArgs([
 					$this->jobList,

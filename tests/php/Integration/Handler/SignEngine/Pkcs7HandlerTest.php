@@ -33,7 +33,7 @@ final class Pkcs7HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	}
 
 	protected function getInstance(array $methods = []): Pkcs7Handler|MockObject {
-		if (empty($methods)) {
+		if ($methods === []) {
 			return new Pkcs7Handler(
 				$this->l10n,
 				$this->folderService,

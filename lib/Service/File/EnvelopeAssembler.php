@@ -70,7 +70,7 @@ class EnvelopeAssembler {
 		$fileData->visibleElements = [];
 
 		$signRequests = $this->signRequestMapper->getByFileId($childFile->getId());
-		if (empty($signRequests)) {
+		if ($signRequests === []) {
 			return $fileData;
 		}
 		$signRequestIds = array_column(array_map(fn (SignRequest $sr): array => ['id' => $sr->getId()], $signRequests), 'id');
@@ -178,7 +178,7 @@ class EnvelopeAssembler {
 						$certData = $this->pkcs12Handler->getCertificateChain($resource);
 						fclose($resource);
 					}
-					if (!empty($certData)) {
+					if ($certData !== []) {
 						$this->signersLoader->loadSignersFromCertData($fileData, $certData, $options->getHost());
 					}
 				}

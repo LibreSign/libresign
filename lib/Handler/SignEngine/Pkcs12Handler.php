@@ -156,7 +156,7 @@ class Pkcs12Handler extends SignEngineHandler {
 		}
 
 		$chain = $this->extractCertificateChain($pemCertificates);
-		if (!empty($chain)) {
+		if ($chain !== []) {
 			$result['chain'] = $this->orderCertificates($chain);
 			$result = $this->enrichLeafWithNativeData(
 				$result,

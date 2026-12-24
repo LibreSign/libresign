@@ -34,7 +34,7 @@ final class SignedEventFactoryTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	private function getInstance(array $methods = []): SignedEventFactory|MockObject {
-		if ($methods) {
+		if ($methods !== []) {
 			return $this->getMockBuilder(SignedEventFactory::class)
 				->setConstructorArgs([
 					$this->userManager,

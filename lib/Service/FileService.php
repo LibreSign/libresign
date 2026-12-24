@@ -412,7 +412,7 @@ class FileService {
 		if ($this->file->getSignedNodeId()) {
 			$fileNode = $this->getFile();
 			$certData = $this->certificateChainService->getCertificateChain($fileNode, $this->file, $this->options);
-			if ($certData) {
+			if ($certData !== []) {
 				$this->signersLoader->loadSignersFromCertData($this->fileData, $certData, $this->options->getHost());
 			}
 		}
@@ -473,7 +473,7 @@ class FileService {
 
 			$childrenFiles = $this->fileMapper->getChildrenFiles($fileId);
 
-			if (!empty($childrenFiles)) {
+			if ($childrenFiles !== []) {
 				$this->file->setNodeType('envelope');
 				$this->fileMapper->update($this->file);
 
@@ -558,7 +558,7 @@ class FileService {
 		$latestDate = null;
 
 		$childFileIds = array_map(fn (File $childFile) => $childFile->getId(), $childrenFiles);
-		if (empty($childFileIds)) {
+		if ($childFileIds === []) {
 			return null;
 		}
 
@@ -833,7 +833,7 @@ class FileService {
 		}
 
 		$childrenFiles = $this->fileMapper->getChildrenFiles($this->file->getId());
-		if (empty($childrenFiles)) {
+		if ($childrenFiles === []) {
 			return;
 		}
 

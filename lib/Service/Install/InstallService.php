@@ -137,7 +137,7 @@ class InstallService {
 	public function isDownloadWip(): bool {
 		foreach ($this->availableResources as $resource) {
 			$progressData = $this->getProgressData($resource);
-			if (empty($progressData)) {
+			if ($progressData === []) {
 				continue;
 			}
 

@@ -108,7 +108,7 @@ class ListeningPidResolver {
 		}
 
 		$inodesByPort = $this->getListeningSocketInodesByPort($port);
-		if (empty($inodesByPort)) {
+		if ($inodesByPort === []) {
 			return [];
 		}
 

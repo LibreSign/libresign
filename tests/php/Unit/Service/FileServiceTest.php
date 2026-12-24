@@ -346,7 +346,10 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->fileMapper->method('getByIdForUpdate')->with(1)->willReturn($envelope);
 		$this->fileMapper->expects($this->never())->method('update');
 		$this->fileMapper->expects($this->once())->method('updateWithoutCache')
-			->with($this->callback(static fn ($file): bool => $file->getMetadata()['filesCount'] === 1));
+			->with($this->callback(static function ($file): bool {
+				self::assertSame(1, $file->getMetadata()['filesCount']);
+				return true;
+			}));
 		$this->fileMapper->expects($this->once())->method('invalidateCachedEntity')->with($envelope);
 		$this->folderService->expects($this->never())->method('getFileByNodeId');
 		if ($fail) {
