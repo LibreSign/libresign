@@ -293,6 +293,42 @@ final class IntegrationAccessTest extends TestCase {
 		$this->access->requireUsable($request, $integration->id);
 	}
 
+	public function testSignerIsOfferedExternalSigningBeforeIdentificationWhenAnIntegrationIsUsable(): void {
+		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
+		$this->enabledIntegration('Offered service');
+		$request = $this->requestOwnedBy(self::OWNER_ELSEWHERE);
+
+		self::assertTrue($this->access->isOfferedTo($request->file, $request->signRequest));
+	}
+
+	public function testSignerIsNotOfferedExternalSigningWithoutAUsableIntegration(): void {
+		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
+		$this->enabledIntegration('Unsupported offer service');
+		$this->providers->refusesEveryIntegration = true;
+		$request = $this->requestOwnedBy(self::OWNER_ELSEWHERE);
+
+		self::assertFalse($this->access->isOfferedTo($request->file, $request->signRequest));
+	}
+
+	public function testSignerIsNotOfferedExternalSigningWhenThePolicyDeniesIt(): void {
+		$this->policies->saveSystem(ExternalSigningPolicy::KEY, false);
+		$this->enabledIntegration('Denied offer service');
+		$request = $this->requestOwnedBy(self::OWNER_ELSEWHERE);
+
+		self::assertFalse($this->access->isOfferedTo($request->file, $request->signRequest));
+	}
+
+	/** @param \Closure(File): void $placeInEnvelope */
+	#[DataProvider('documentsThatExternalSigningCannotPublish')]
+	public function testEnvelopeDocumentsAreNotOfferedBeforeIdentification(\Closure $placeInEnvelope): void {
+		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
+		$this->enabledIntegration('Envelope offer service');
+		$request = $this->requestOwnedBy(self::OWNER_ELSEWHERE);
+		$placeInEnvelope($request->file);
+
+		self::assertFalse($this->access->isOfferedTo($request->file, $request->signRequest));
+	}
+
 	private function visibleElementFor(int $fileId, int $signRequestId): void {
 		$element = new FileElement();
 		$element->setFileId($fileId);

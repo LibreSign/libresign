@@ -8,5 +8,5 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Exception;
 
-final class ExternalSigningAccessDeniedException extends \DomainException {
+class ExternalSigningAccessDeniedException extends \DomainException {
 }
