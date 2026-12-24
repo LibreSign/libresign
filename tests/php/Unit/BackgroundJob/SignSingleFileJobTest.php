@@ -15,14 +15,15 @@ use OCA\Libresign\Tests\Unit\TestCase;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 class SignSingleFileJobTest extends TestCase {
-	private ITimeFactory&MockObject $timeFactory;
+	private ITimeFactory&Stub $timeFactory;
 	private SignJobCoordinator&MockObject $coordinator;
 
 	public function setUp(): void {
 		parent::setUp();
-		$this->timeFactory = $this->createMock(ITimeFactory::class);
+		$this->timeFactory = $this->createStub(ITimeFactory::class);
 		$this->coordinator = $this->createMock(SignJobCoordinator::class);
 	}
 

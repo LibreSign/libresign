@@ -146,7 +146,7 @@ final class NativeWebhookEventsTest extends TestCase {
 		$event = SignerRejectedWebhookEvent::afterRejection($root, $root, $signer, true);
 		self::assertInstanceOf(IWebhookCompatibleEvent::class, $event);
 		$p = $event->getWebhookSerializable();
-		self::assertSame(true, $p['workflowCanceled']);
+		self::assertTrue($p['workflowCanceled']);
 		self::assertSame('rejected', $p['status']);
 		self::assertSame(9, $p['signerId']);
 		self::assertSame($p, SignerRejectedWebhookEvent::afterRejection($root, $root, $signer, true)->getWebhookSerializable());

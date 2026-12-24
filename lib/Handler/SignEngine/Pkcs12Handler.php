@@ -32,7 +32,7 @@ class Pkcs12Handler extends SignEngineHandler {
 	use OrderCertificatesTrait;
 	protected string $certificate = '';
 	/** @var array<string, class-string<SignEngineHandler>> */
-	private const ENGINE_HANDLERS = [
+	private const array ENGINE_HANDLERS = [
 		'jSignPdfHandler' => JSignPdfHandler::class,
 		'phpNativeHandler' => PhpNativeHandler::class,
 	];
@@ -156,7 +156,7 @@ class Pkcs12Handler extends SignEngineHandler {
 		}
 
 		$chain = $this->extractCertificateChain($pemCertificates);
-		if (!empty($chain)) {
+		if ($chain !== []) {
 			$result['chain'] = $this->orderCertificates($chain);
 			$result = $this->enrichLeafWithNativeData(
 				$result,
@@ -245,7 +245,7 @@ class Pkcs12Handler extends SignEngineHandler {
 			}
 
 			$parsed = $certificateEngine->parseCertificate($pemCertificate);
-			if (!$parsed) {
+			if ($parsed === []) {
 				continue;
 			}
 

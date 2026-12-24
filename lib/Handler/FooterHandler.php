@@ -59,7 +59,7 @@ class FooterHandler {
 			return '';
 		}
 
-		$htmlFooter = $this->getRenderedHtmlFooter($forceEnabled);
+		$htmlFooter = $this->getRenderedHtmlFooter();
 		foreach ($dimensions as $dimension) {
 			if (!isset($pdf)) {
 				$pdf = new Mpdf([
@@ -102,11 +102,11 @@ class FooterHandler {
 		return $metadata;
 	}
 
-	private function getRenderedHtmlFooter(bool $forceEnabled = false): string {
+	private function getRenderedHtmlFooter(): string {
 		try {
 			return SandboxedTemplateRenderer::render(
 				$this->getTemplate(),
-				$this->prepareTemplateVars($forceEnabled),
+				$this->prepareTemplateVars(),
 			);
 		} catch (SecurityError $e) {
 			// TRANSLATORS A previously saved PDF footer template contains Twig operations that are no longer allowed; an administrator must edit its policy before signing can continue.
@@ -149,7 +149,7 @@ class FooterHandler {
 		return FooterPolicyValue::normalize($this->getPolicyValue());
 	}
 
-	private function prepareTemplateVars(bool $forceEnabled = false): array {
+	private function prepareTemplateVars(): array {
 		$footerPolicy = $this->resolveFooterPolicy();
 
 		if (!$this->templateVars->getSignedBy()) {

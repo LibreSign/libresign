@@ -28,11 +28,10 @@ use Sabre\DAV\UUIDUtil;
  * @group DB
  */
 final class IdDocsRecoveryServiceTest extends AppDataTestCase {
-	private const CONTENT = "%PDF-1.4\nsynthetic identification document\n%%EOF\n";
+	private const string CONTENT = "%PDF-1.4\nsynthetic identification document\n%%EOF\n";
 
 	private FileMapper $fileMapper;
 	private IdDocsMapper $idDocsMapper;
-	private SignRequestMapper $signRequestMapper;
 	private FolderService $folderService;
 	private IRootFolder $rootFolder;
 	private IUser $owner;
@@ -44,7 +43,7 @@ final class IdDocsRecoveryServiceTest extends AppDataTestCase {
 		parent::setUp();
 		$this->fileMapper = Server::get(FileMapper::class);
 		$this->idDocsMapper = Server::get(IdDocsMapper::class);
-		$this->signRequestMapper = Server::get(SignRequestMapper::class);
+		$signRequestMapper = Server::get(SignRequestMapper::class);
 		$this->folderService = Server::get(FolderService::class);
 		$this->rootFolder = Server::get(IRootFolder::class);
 
@@ -60,7 +59,7 @@ final class IdDocsRecoveryServiceTest extends AppDataTestCase {
 		$signRequest->setDisplayName('External signer');
 		$signRequest->setUuid(UUIDUtil::getUUID());
 		$signRequest->setCreatedAt(new \DateTime('now', new \DateTimeZone('UTC')));
-		$this->signRequestId = $this->signRequestMapper->insert($signRequest)->getId();
+		$this->signRequestId = $signRequestMapper->insert($signRequest)->getId();
 	}
 
 	public function tearDown(): void {
@@ -99,7 +98,7 @@ final class IdDocsRecoveryServiceTest extends AppDataTestCase {
 		$service->setUserId($this->owner->getUID());
 		return array_values(array_filter(
 			$service->getFolder()->getDirectoryListing(),
-			static fn ($node): bool => str_contains($node->getName(), 'recovered-id-doc-'),
+			static fn (\OCP\Files\Node $node): bool => str_contains($node->getName(), 'recovered-id-doc-'),
 		));
 	}
 

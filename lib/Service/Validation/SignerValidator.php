@@ -54,7 +54,7 @@ class SignerValidator {
 		$this->docMdpValidator->validateSignersCount($data);
 		$this->validateDocMdpPdfRestrictions($data);
 		foreach ($data['signers'] as $signer) {
-			if (!is_array($signer) || empty($signer)) {
+			if (!is_array($signer) || $signer === []) {
 				throw new LibresignException($this->l10n->t('No signers'));
 			}
 			if (isset($signer['displayName']) && mb_strlen($signer['displayName']) > 64) {
@@ -305,10 +305,10 @@ class SignerValidator {
 		if ($identifyMethod) {
 			return $identifyMethod;
 		}
-		if (!empty($methodsList)) {
+		if ($methodsList !== []) {
 			return $this->getFirstAvailableMethod($methodsList);
 		}
-		if (!empty($signMethods)) {
+		if ($signMethods !== []) {
 			return $this->getFirstAvailableMethod($signMethods);
 		}
 		throw new LibresignException($this->l10n->t('Invalid identification method'));

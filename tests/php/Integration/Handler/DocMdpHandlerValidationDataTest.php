@@ -23,7 +23,6 @@ use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureInve
 use OCP\Files\File;
 use OCP\L10N\IFactory as IL10NFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Psr\Log\LoggerInterface;
 
 /**
  * A PDF certified with DocMDP P=1 by the native engine stays valid when a DSS
@@ -35,7 +34,6 @@ final class DocMdpHandlerValidationDataTest extends TestCase {
 	private array $cleanupPaths = [];
 	private string $caCertificate = '';
 
-	#[\Override]
 	public function tearDown(): void {
 		foreach ($this->cleanupPaths as $path) {
 			if (is_file($path)) {
@@ -101,7 +99,7 @@ final class DocMdpHandlerValidationDataTest extends TestCase {
 			$this->assertTrue($inventory->isConclusive);
 			$certifications = array_values(array_filter(
 				$inventory->activeSignatures,
-				static fn ($signature): bool => $signature->isCertifying,
+				static fn (\OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Model\ActiveSignature $signature): bool => $signature->isCertifying,
 			));
 			$this->assertCount(1, $certifications);
 			$certificationObjectNumber = $certifications[0]->objectNumber;
@@ -196,7 +194,6 @@ final class DocMdpHandlerValidationDataTest extends TestCase {
 		$validationService = new PdfSignatureValidationService(
 			$this->getMockAppConfigWithReset(),
 			\OCP\Server::get(IL10NFactory::class)->get(Application::APP_ID),
-			\OCP\Server::get(LoggerInterface::class),
 		);
 		$resource = $this->resource($pdf);
 		$entries = $validationService->validateFromResource($resource);

@@ -2755,6 +2755,56 @@
                     "public"
                 ]
             },
+            "SignerAuthenticationRequiredResponse": {
+                "type": "object",
+                "required": [
+                    "action",
+                    "page_state",
+                    "page_state_data",
+                    "errors"
+                ],
+                "properties": {
+                    "action": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "page_state": {
+                        "type": "string",
+                        "enum": [
+                            "authentication_required"
+                        ]
+                    },
+                    "page_state_data": {
+                        "type": "object",
+                        "required": [
+                            "title",
+                            "description",
+                            "noteType",
+                            "icon"
+                        ],
+                        "properties": {
+                            "title": {
+                                "type": "string"
+                            },
+                            "description": {
+                                "type": "string"
+                            },
+                            "noteType": {
+                                "type": "string"
+                            },
+                            "icon": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ErrorItem"
+                        }
+                    }
+                }
+            },
             "SignerCertificateInfo": {
                 "type": "object",
                 "properties": {
@@ -2769,6 +2819,34 @@
                     },
                     "subject": {
                         "$ref": "#/components/schemas/DynamicMetadataValue"
+                    }
+                }
+            },
+            "SignerCreateAccountResponse": {
+                "type": "object",
+                "required": [
+                    "action",
+                    "settings",
+                    "message"
+                ],
+                "properties": {
+                    "action": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "settings": {
+                        "type": "object",
+                        "required": [
+                            "accountHash"
+                        ],
+                        "properties": {
+                            "accountHash": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "message": {
+                        "type": "string"
                     }
                 }
             },
@@ -2994,6 +3072,29 @@
                     "lookup_failed"
                 ]
             },
+            "SignerLoginRequiredResponse": {
+                "type": "object",
+                "required": [
+                    "action",
+                    "errors",
+                    "redirect"
+                ],
+                "properties": {
+                    "action": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "redirect": {
+                        "type": "string"
+                    }
+                }
+            },
             "SignerMetadata": {
                 "type": "object",
                 "properties": {
@@ -3034,6 +3135,34 @@
                     },
                     "commentPrivate": {
                         "type": "boolean"
+                    }
+                }
+            },
+            "SignerRenewPromptResponse": {
+                "type": "object",
+                "required": [
+                    "action",
+                    "title",
+                    "body",
+                    "uuid",
+                    "renewButton"
+                ],
+                "properties": {
+                    "action": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "body": {
+                        "type": "string"
+                    },
+                    "uuid": {
+                        "type": "string"
+                    },
+                    "renewButton": {
+                        "type": "string"
                     }
                 }
             },
@@ -8217,6 +8346,36 @@
                                 }
                             }
                         }
+                    },
+                    "422": {
+                        "description": "The UUID is malformed or does not identify a sign request, rejected before the method runs",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/ActionErrorResponse"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -10062,6 +10221,43 @@
                                                 },
                                                 "data": {
                                                     "$ref": "#/components/schemas/NotificationStatusResponse"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Request cannot be processed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/MessageResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/ActionErrorResponse"
+                                                        }
+                                                    ]
                                                 }
                                             }
                                         }
@@ -14027,6 +14223,73 @@
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "description": "The sign request UUID is malformed or unknown, or the signed file is no longer available",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/ActionErrorResponse"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The sign request cannot be renewed, for example an invalid identification method, an expired or already signed request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/MessageResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/SignActionErrorResponse"
+                                                        }
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -14662,8 +14925,8 @@
                             }
                         }
                     },
-                    "422": {
-                        "description": "The saved elements cannot be used",
+                    "404": {
+                        "description": "The sign request UUID is malformed or unknown, or the signed file is no longer available",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -14683,7 +14946,56 @@
                                                     "$ref": "#/components/schemas/OCSMeta"
                                                 },
                                                 "data": {
-                                                    "$ref": "#/components/schemas/MessageResponse"
+                                                    "$ref": "#/components/schemas/ActionErrorResponse"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The saved elements cannot be used or the signer must renew the link, log in, switch accounts or create an account first",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/MessageResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/ActionErrorResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/SignerCreateAccountResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/SignerAuthenticationRequiredResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/SignerRenewPromptResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/SignerLoginRequiredResponse"
+                                                        }
+                                                    ]
                                                 }
                                             }
                                         }

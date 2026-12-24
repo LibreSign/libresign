@@ -91,9 +91,10 @@ class NotifyController extends AEnvironmentAwareOCSController {
 	 * @param integer $fileId The LibreSign file ID
 	 * @param integer $signRequestId The sign request ID
 	 * @param string $requestId The random idempotency key used in the POST request
-	 * @return DataResponse<Http::STATUS_OK, LibresignNotificationStatusResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignNotificationStatusResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: Current notification states
+	 * 422: Request cannot be processed
 	 */
 	#[NoAdminRequired]
 	#[OpenAPI(tags: ['notifications'])]

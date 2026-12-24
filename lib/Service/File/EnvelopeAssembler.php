@@ -70,10 +70,10 @@ class EnvelopeAssembler {
 		$fileData->visibleElements = [];
 
 		$signRequests = $this->signRequestMapper->getByFileId($childFile->getId());
-		if (empty($signRequests)) {
+		if ($signRequests === []) {
 			return $fileData;
 		}
-		$signRequestIds = array_column(array_map(fn ($sr): array => ['id' => $sr->getId()], $signRequests), 'id');
+		$signRequestIds = array_column(array_map(fn (SignRequest $sr): array => ['id' => $sr->getId()], $signRequests), 'id');
 		$identifyMethodsBatch = $this->identifyMethodService
 			->setIsRequest(false)
 			->getIdentifyMethodsFromSignRequestIds($signRequestIds);
@@ -178,7 +178,7 @@ class EnvelopeAssembler {
 						$certData = $this->pkcs12Handler->getCertificateChain($resource);
 						fclose($resource);
 					}
-					if (!empty($certData)) {
+					if ($certData !== []) {
 						$this->signersLoader->loadSignersFromCertData($fileData, $certData, $options->getHost());
 					}
 				}

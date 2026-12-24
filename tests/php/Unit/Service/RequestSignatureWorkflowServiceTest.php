@@ -27,7 +27,6 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 final class RequestSignatureWorkflowServiceTest extends TestCase {
-	private IL10N&MockObject $l10n;
 	private RequestSignatureService&MockObject $requestSignatureService;
 	private SigningRequestValidator&MockObject $signingRequestValidator;
 	private SignerValidator&MockObject $signerValidator;
@@ -39,28 +38,28 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 	protected function setUp(): void {
 		parent::setUp();
 
-		$this->l10n = $this->createMock(IL10N::class);
+		$l10n = $this->createMock(IL10N::class);
 		$this->requestSignatureService = $this->createMock(RequestSignatureService::class);
 		$this->signingRequestValidator = $this->createMock(SigningRequestValidator::class);
 		$this->signerValidator = $this->createMock(SignerValidator::class);
 		$this->visibleElementValidator = $this->createMock(VisibleElementValidator::class);
 		$this->fileMapper = $this->createMock(FileMapper::class);
 		$this->user = $this->createMock(IUser::class);
-		$this->l10n->method('t')->willReturnCallback(static fn (string $message): string => $message);
+		$l10n->method('t')->willReturnCallback(static fn (string $message): string => $message);
 
 		$this->service = new RequestSignatureWorkflowService(
-			$this->l10n,
+			$l10n,
 			$this->requestSignatureService,
 			$this->signingRequestValidator,
 			$this->signerValidator,
 			$this->visibleElementValidator,
 			$this->fileMapper,
 			new FileInputValidator(
-				$this->l10n,
-				$this->createMock(SignRequestMapper::class),
+				$l10n,
+				$this->createStub(SignRequestMapper::class),
 				$this->fileMapper,
-				$this->createMock(IMimeTypeDetector::class),
-				$this->createMock(FolderService::class),
+				$this->createStub(IMimeTypeDetector::class),
+				$this->createStub(FolderService::class),
 			),
 		);
 	}
@@ -95,9 +94,12 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 
 		$this->requestSignatureService->expects($this->once())
 			->method('validateNewRequestToFile')
-			->with($this->callback(static fn (array $payload): bool => $payload['settings'] === ['path' => '/contracts']
-				&& ($payload['policyOverrides']['signature_flow'] ?? null) === 'parallel'
-				&& ($payload['policyActiveContext'] ?? null) === ['type' => 'group', 'id' => 'board']));
+			->with($this->callback(static function (array $payload): bool {
+				self::assertSame(['path' => '/contracts'], $payload['settings']);
+				self::assertSame('parallel', ($payload['policyOverrides']['signature_flow'] ?? null));
+				self::assertSame(['type' => 'group', 'id' => 'board'], ($payload['policyActiveContext'] ?? null));
+				return true;
+			}));
 
 		$this->requestSignatureService->expects($this->once())
 			->method('save')
@@ -131,9 +133,15 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 
 		$this->requestSignatureService->expects($this->once())
 			->method('validateNewRequestToFile')
-			->with($this->callback(static fn (array $payload): bool => isset($payload['files'], $payload['visibleElements'])
-				&& $payload['settings'] === ['path' => '/bundle']
-				&& $payload['visibleElements'] === [['fileId' => 31]]));
+			->with($this->callback(function (array $payload): bool {
+				$this->assertArrayHasKey('files', $payload);
+				$this->assertNotNull($payload['files']);
+				$this->assertArrayHasKey('visibleElements', $payload);
+				$this->assertNotNull($payload['visibleElements']);
+				$this->assertSame(['path' => '/bundle'], $payload['settings']);
+				$this->assertSame([['fileId' => 31]], $payload['visibleElements']);
+				return true;
+			}));
 
 		$this->requestSignatureService->expects($this->once())
 			->method('saveFiles')
@@ -169,11 +177,16 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 
 		$this->requestSignatureService->expects($this->once())
 			->method('validateNewRequestToFile')
-			->with($this->callback(static fn (array $payload): bool => $payload['file']['nodeId'] === 9007199254740993));
+			->with($this->callback(static function (array $payload): bool {
+				self::assertSame(9007199254740993, $payload['file']['nodeId']);
+				return true;
+			}));
 		$this->requestSignatureService->expects($this->once())
 			->method('save')
-			->with($this->callback(static fn (array $payload): bool => $payload['file']['nodeId'] === 9007199254740993))
-			->willReturn($fileEntity);
+			->willReturnCallback(static function (array $payload) use ($fileEntity): \OCA\Libresign\Db\File {
+				self::assertSame(9007199254740993, $payload['file']['nodeId']);
+				return $fileEntity;
+			});
 
 		$result = $this->service->createRequest(
 			$this->user,
@@ -194,11 +207,16 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 
 		$this->requestSignatureService->expects($this->once())
 			->method('validateNewRequestToFile')
-			->with($this->callback(static fn (array $payload): bool => $payload['file']['nodeId'] === 11));
+			->with($this->callback(static function (array $payload): bool {
+				self::assertSame(11, $payload['file']['nodeId']);
+				return true;
+			}));
 		$this->requestSignatureService->expects($this->once())
 			->method('save')
-			->with($this->callback(static fn (array $payload): bool => $payload['file']['nodeId'] === 11))
-			->willReturn($fileEntity);
+			->willReturnCallback(static function (array $payload) use ($fileEntity): \OCA\Libresign\Db\File {
+				self::assertSame(11, $payload['file']['nodeId']);
+				return $fileEntity;
+			});
 
 		$this->service->createRequest(
 			$this->user,
@@ -218,14 +236,19 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 
 		$this->requestSignatureService->expects($this->once())
 			->method('validateNewRequestToFile')
-			->with($this->callback(static fn (array $payload): bool => $payload['files'][0]['nodeId'] === 9007199254740993
-				&& $payload['files'][1]['nodeId'] === 22
-				&& $payload['files'][2] === ['base64' => 'abc', 'name' => 'part-c.pdf']));
+			->with($this->callback(static function (array $payload): bool {
+				self::assertSame(9007199254740993, $payload['files'][0]['nodeId']);
+				self::assertSame(22, $payload['files'][1]['nodeId']);
+				self::assertSame(['base64' => 'abc', 'name' => 'part-c.pdf'], $payload['files'][2]);
+				return true;
+			}));
 		$this->requestSignatureService->expects($this->once())
 			->method('saveFiles')
-			->with($this->callback(static fn (array $payload): bool => $payload['files'][0]['nodeId'] === 9007199254740993
-				&& $payload['files'][1]['nodeId'] === 22))
-			->willReturn(['file' => $envelope, 'children' => []]);
+			->willReturnCallback(static function (array $payload) use ($envelope): array {
+				self::assertSame(9007199254740993, $payload['files'][0]['nodeId']);
+				self::assertSame(22, $payload['files'][1]['nodeId']);
+				return ['file' => $envelope, 'children' => []];
+			});
 
 		$this->service->createRequest(
 			$this->user,
@@ -267,11 +290,16 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 
 		$this->signingRequestValidator->expects($this->once())
 			->method('validateExistingFile')
-			->with($this->callback(static fn (array $payload): bool => $payload['file']['nodeId'] === 9007199254740993));
+			->with($this->callback(static function (array $payload): bool {
+				self::assertSame(9007199254740993, $payload['file']['nodeId']);
+				return true;
+			}));
 		$this->requestSignatureService->expects($this->once())
 			->method('save')
-			->with($this->callback(static fn (array $payload): bool => $payload['file']['nodeId'] === 9007199254740993))
-			->willReturn($fileEntity);
+			->willReturnCallback(static function (array $payload) use ($fileEntity): \OCA\Libresign\Db\File {
+				self::assertSame(9007199254740993, $payload['file']['nodeId']);
+				return $fileEntity;
+			});
 
 		$result = $this->service->updateExistingRequest(
 			$this->user,
@@ -303,10 +331,12 @@ final class RequestSignatureWorkflowServiceTest extends TestCase {
 
 		$this->requestSignatureService->expects($this->once())
 			->method('save')
-			->with($this->callback(static fn (array $payload): bool => $payload['uuid'] === 'uuid-1'
-				&& $payload['status'] === 2
-				&& ($payload['policyOverrides']['docmdp'] ?? null) === 2))
-			->willReturn($fileEntity);
+			->willReturnCallback(static function (array $payload) use ($fileEntity): \OCA\Libresign\Db\File {
+				self::assertSame('uuid-1', $payload['uuid']);
+				self::assertSame(2, $payload['status']);
+				self::assertSame(2, ($payload['policyOverrides']['docmdp'] ?? null));
+				return $fileEntity;
+			});
 
 		$this->fileMapper->expects($this->once())
 			->method('getChildrenFiles')

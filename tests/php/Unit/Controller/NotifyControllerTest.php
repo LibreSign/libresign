@@ -32,12 +32,12 @@ final class NotifyControllerTest extends TestCase {
 	protected function setUp(): void {
 		$this->service = $this->createMock(NotifyService::class);
 		$this->statusService = $this->createMock(NotificationDeliveryStatusService::class);
-		$this->userSession = $this->createMock(IUserSession::class);
+		$this->userSession = $this->createStub(IUserSession::class);
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnCallback(static fn (string $message): string => $message);
 		$this->controller = new NotifyController(
-			$this->createMock(IRequest::class), $l10n, $this->service, $this->statusService,
-			$this->userSession, $this->createMock(LoggerInterface::class),
+			$this->createStub(IRequest::class), $l10n, $this->service, $this->statusService,
+			$this->userSession, $this->createStub(LoggerInterface::class),
 		);
 	}
 
@@ -49,7 +49,7 @@ final class NotifyControllerTest extends TestCase {
 	}
 
 	public function testDismissSerializesAnEmptyJsonObject(): void {
-		$this->userSession->method('getUser')->willReturn($this->createMock(IUser::class));
+		$this->userSession->method('getUser')->willReturn($this->createStub(IUser::class));
 		$this->service->expects($this->once())->method('notificationDismiss');
 		$response = $this->controller->notificationDismiss('signRequest', 12, 'subject', 1700000000);
 

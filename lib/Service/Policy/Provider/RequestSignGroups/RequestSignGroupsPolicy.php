@@ -17,8 +17,8 @@ use OCA\Libresign\Service\Policy\Provider\Helper\DelegationLayerHelper;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class RequestSignGroupsPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'groups_request_sign';
-	public const SYSTEM_APP_CONFIG_KEY = self::KEY;
+	public const string KEY = 'groups_request_sign';
+	public const string SYSTEM_APP_CONFIG_KEY = self::KEY;
 
 	#[\Override]
 	public function keys(): array {

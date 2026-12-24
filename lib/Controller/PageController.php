@@ -135,7 +135,7 @@ class PageController extends AEnvironmentPageAwareController {
 		$response = new TemplateResponse(Application::APP_ID, 'main');
 
 		$policy = new ContentSecurityPolicy();
-		$policy->addAllowedFrameDomain('\'self\'');
+		$policy->addAllowedFrameDomain("'self'");
 		$policy->addAllowedWorkerSrcDomain("'self'");
 		$response->setContentSecurityPolicy($policy);
 
@@ -518,7 +518,7 @@ class PageController extends AEnvironmentPageAwareController {
 	#[PublicPage]
 	#[AnonRateLimit(limit: 300, period: 60)]
 	#[FrontpageRoute(verb: 'GET', url: '/p/pdf/{uuid}')]
-	public function getPdf($uuid) {
+	public function getPdf($uuid): \OCP\AppFramework\Http\DataResponse|\OCP\AppFramework\Http\FileDisplayResponse {
 		try {
 			$file = $this->accountService->getPdfByUuid($uuid);
 		} catch (DoesNotExistException) {
@@ -547,7 +547,7 @@ class PageController extends AEnvironmentPageAwareController {
 	#[FrontpageRoute(verb: 'GET', url: '/pdf/{uuid}')]
 	public function getPdfFile($uuid): FileDisplayResponse {
 		$files = $this->getNextcloudFiles();
-		if (empty($files)) {
+		if ($files === []) {
 			throw new LibresignException(json_encode([
 				'action' => JSActions::ACTION_DO_NOTHING,
 				// TRANSLATORS Error shown on the LibreSign page when the requested document cannot be found.

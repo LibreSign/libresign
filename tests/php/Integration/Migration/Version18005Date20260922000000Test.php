@@ -27,7 +27,7 @@ use OCP\Server;
  * @group DB
  */
 final class Version18005Date20260922000000Test extends \OCA\Libresign\Tests\Integration\TestCase {
-	private const CONFIG_KEYS = [
+	private const array CONFIG_KEYS = [
 		'signer_geolocation',
 		'signer_geolocation.allow_child_override',
 		'signer_device_geolocation',
@@ -224,7 +224,7 @@ final class Version18005Date20260922000000Test extends \OCA\Libresign\Tests\Inte
 	private function runMigration(): void {
 		$migration = new Version18005Date20260922000000($this->appConfig, $this->connection);
 		$migration->postSchemaChange(
-			$this->createMock(IOutput::class),
+			$this->createStub(IOutput::class),
 			fn (): ISchemaWrapper => $this->createMock(ISchemaWrapper::class),
 			[],
 		);

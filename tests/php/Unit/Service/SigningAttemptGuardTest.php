@@ -38,7 +38,7 @@ class SigningAttemptGuardTest extends TestCase {
 		$this->request->setMetadata([]);
 		$this->mapper->method('getByIdUncached')->with(42)->willReturn($this->request);
 		$this->guard = new SigningAttemptGuard(
-			$this->mapper, $this->locking, $this->jobs, $this->reporter, $this->createMock(LoggerInterface::class),
+			$this->mapper, $this->locking, $this->jobs, $this->reporter, $this->createStub(LoggerInterface::class),
 		);
 	}
 
@@ -96,7 +96,10 @@ class SigningAttemptGuardTest extends TestCase {
 		]]);
 		$this->reporter->expects($this->once())->method('error')->with(
 			$this->anything(),
-			$this->callback(static fn (array $context): bool => $context['exception'] instanceof \RuntimeException),
+			$this->callback(static function (array $context): bool {
+				self::assertInstanceOf(\RuntimeException::class, $context['exception']);
+				return true;
+			}),
 		);
 		$this->assertFalse($this->guard->execute(['signRequestId' => 42, 'fileId' => 7], 'new-job', function (): void {
 			$this->fail('Ambiguous signing must not repeat');
@@ -151,7 +154,7 @@ class SigningAttemptGuardTest extends TestCase {
 	public function testUnhandledFailureRetainsRunningReceipt(): void {
 		$this->expectException(\RuntimeException::class);
 		try {
-			$this->guard->execute(['signRequestId' => 42], 'job-123', static function (): void {
+			$this->guard->execute(['signRequestId' => 42], 'job-123', static function (): never {
 				throw new \RuntimeException('Signing stopped unexpectedly');
 			});
 		} finally {

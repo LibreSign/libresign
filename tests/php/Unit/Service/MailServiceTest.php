@@ -42,7 +42,6 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private LoggerInterface&MockObject $logger;
 	private IMailer&MockObject $mailer;
 	private FileMapper&MockObject $fileMapper;
-	private IL10N&MockObject $l10n;
 	private IdDocRejectionEmailTemplateBuilder&MockObject $rejectionEmailTemplates;
 	private IURLGenerator&MockObject $urlGenerator;
 	private IAppConfig&MockObject $appConfig;
@@ -56,9 +55,9 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->mailer = $this->createMock(IMailer::class);
 		$this->fileMapper = $this->createMock(FileMapper::class);
-		$this->l10n = $this->createMock(IL10N::class);
+		$l10n = $this->createMock(IL10N::class);
 		$this->rejectionEmailTemplates = $this->createMock(IdDocRejectionEmailTemplateBuilder::class);
-		$this->l10n
+		$l10n
 			->method('t')
 			->willReturnArgument(0);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
@@ -70,7 +69,7 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->logger,
 			$this->mailer,
 			$this->fileMapper,
-			$this->l10n,
+			$l10n,
 			$this->urlGenerator,
 			$this->appConfig,
 			$this->policyService,
@@ -192,7 +191,7 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->mockStrategy(MailSenderStrategyPolicy::STRATEGY_SYSTEM);
 		$this->mailer
 			->method('send')
-			->willReturnCallback(function ():void {
+			->willReturnCallback(function (): never {
 				throw new \Exception('Error Processing Request', 1);
 			});
 

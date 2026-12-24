@@ -8,7 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Helper;
 
-function is_uploaded_file($filename) {
+function is_uploaded_file($filename): bool {
 	return file_exists($filename);
 }
 
@@ -23,18 +23,17 @@ use PHPUnit\Framework\TestCase;
 
 class FileUploadHelperTest extends TestCase {
 	private FileUploadHelper $helper;
-	private IL10N&MockObject $l10n;
 	private IFilenameValidator&MockObject $filenameValidator;
 	private string $tempFile;
 
 	protected function setUp(): void {
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')
-			->willReturnCallback(fn ($text) => $text);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')
+			->willReturnCallback(fn (string $text): string => $text);
 
 		$this->filenameValidator = $this->createMock(IFilenameValidator::class);
 
-		$this->helper = new FileUploadHelper($this->l10n, $this->filenameValidator);
+		$this->helper = new FileUploadHelper($l10n, $this->filenameValidator);
 
 		$this->tempFile = tempnam(sys_get_temp_dir(), 'upload_test_');
 		file_put_contents($this->tempFile, 'test content');
@@ -57,7 +56,7 @@ class FileUploadHelperTest extends TestCase {
 
 		$this->helper->validateUploadedFile($uploadedFile);
 
-		$this->assertTrue(file_exists($this->tempFile));
+		$this->assertFileExists($this->tempFile);
 	}
 
 	public function testValidateUploadedFileWithUploadError(): void {
@@ -73,7 +72,7 @@ class FileUploadHelperTest extends TestCase {
 		try {
 			$this->helper->validateUploadedFile($uploadedFile);
 		} finally {
-			$this->assertFalse(file_exists($this->tempFile), 'File should be deleted after error');
+			$this->assertFileDoesNotExist($this->tempFile, 'File should be deleted after error');
 		}
 	}
 
@@ -105,7 +104,7 @@ class FileUploadHelperTest extends TestCase {
 		try {
 			$this->helper->validateUploadedFile($uploadedFile);
 		} finally {
-			$this->assertFalse(file_exists($this->tempFile), 'File should be deleted when too big');
+			$this->assertFileDoesNotExist($this->tempFile, 'File should be deleted when too big');
 		}
 	}
 
@@ -119,7 +118,7 @@ class FileUploadHelperTest extends TestCase {
 
 		$content = $this->helper->readUploadedFile($uploadedFile);
 
-		$this->assertEquals($expectedContent, $content);
+		$this->assertSame($expectedContent, $content);
 	}
 
 	public function testReadUploadedFileNotReadable(): void {
@@ -148,7 +147,7 @@ class FileUploadHelperTest extends TestCase {
 		try {
 			$this->helper->validateUploadedFile($uploadedFile);
 		} finally {
-			$this->assertFalse(file_exists($this->tempFile), 'File should be deleted after validation fails');
+			$this->assertFileDoesNotExist($this->tempFile, 'File should be deleted after validation fails');
 		}
 	}
 }

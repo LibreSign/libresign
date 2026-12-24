@@ -85,9 +85,11 @@ final class NativeWebhookEventPublisherTest extends TestCase {
 	public function testReadyEventIsPublishedForReadyRoot(): void {
 		$root = self::file(13, 'request-uuid', FileStatus::ABLE_TO_SIGN);
 		$this->dispatcher->expects($this->once())->method('dispatchTyped')
-			->with($this->callback(static fn ($event): bool
-				=> $event instanceof SigningRequestReadyEvent
-				&& $event->getWebhookSerializable()['requestUuid'] === 'request-uuid'));
+			->with($this->callback(static function ($event): bool {
+				self::assertInstanceOf(SigningRequestReadyEvent::class, $event);
+				self::assertSame('request-uuid', $event->getWebhookSerializable()['requestUuid']);
+				return true;
+			}));
 		$this->publisher->requestReady($root);
 	}
 
@@ -218,7 +220,7 @@ final class NativeWebhookEventPublisherTest extends TestCase {
 		$child->setParentFileId(13);
 		$root = self::file(13, 'root-uuid', FileStatus::ABLE_TO_SIGN);
 		$root->setNodeType('envelope');
-		$this->files->method('getById')->willReturnMap([[25, $child], [13, $root]]);
+		$this->files->expects($this->atLeast(2))->method('getById')->willReturnMap([[25, $child], [13, $root]]);
 		$this->dispatcher->expects($this->once())->method('dispatchTyped')
 			->with($this->callback(static function ($event): bool {
 				if (!$event instanceof NotificationDeliveryStatusChangedEvent) {

@@ -346,10 +346,10 @@ abstract class AEngineHandler implements IEngineHandler {
 
 	#[\Override]
 	public function populateInstance(array $rootCert): IEngineHandler {
-		if (empty($rootCert)) {
+		if ($rootCert === []) {
 			$rootCert = $this->appConfig->getValueArray(Application::APP_ID, 'rootCert');
 		}
-		if (!$rootCert) {
+		if ($rootCert === []) {
 			return $this;
 		}
 		if (!empty($rootCert['names'])) {
@@ -489,8 +489,7 @@ abstract class AEngineHandler implements IEngineHandler {
 		if ($uid = $this->getUID()) {
 			$names['UID'] = $uid;
 		}
-		$names = array_filter($names, fn ($v): bool => !empty($v));
-		return $names;
+		return array_filter($names, fn (string|array $v): bool => !empty($v));
 	}
 
 	public function getUID(): string {
@@ -636,7 +635,7 @@ abstract class AEngineHandler implements IEngineHandler {
 				$missingExtensions[] = 'CRL Distribution Points';
 			}
 
-			if (!empty($missingExtensions)) {
+			if ($missingExtensions !== []) {
 				$extensionsList = implode(', ', $missingExtensions);
 				$minorIssues[] = "Missing modern extensions: {$extensionsList}";
 			}
@@ -646,7 +645,7 @@ abstract class AEngineHandler implements IEngineHandler {
 				$minorIssues[] = 'LibreSign CA UUID not found in Organizational Unit';
 			}
 
-			if (!empty($criticalIssues)) {
+			if ($criticalIssues !== []) {
 				$issuesList = implode(', ', $criticalIssues);
 				return (new ConfigureCheckHelper())
 					->setErrorMessage("Root certificate has critical issues: {$issuesList}")
@@ -654,7 +653,7 @@ abstract class AEngineHandler implements IEngineHandler {
 					->setTip($this->getCertificateRegenerationTip());
 			}
 
-			if (!empty($minorIssues)) {
+			if ($minorIssues !== []) {
 				$issuesList = implode(', ', $minorIssues);
 				return (new ConfigureCheckHelper())
 					->setInfoMessage("Root certificate could benefit from modern features: {$issuesList}")
@@ -810,7 +809,7 @@ abstract class AEngineHandler implements IEngineHandler {
 			if (!$generated) {
 				$value = $this->removeCaIdFromOrganizationalUnit($value);
 			}
-			return empty($value) ? null : implode(', ', $value);
+			return $value === [] ? null : implode(', ', $value);
 		}
 		return $value;
 	}

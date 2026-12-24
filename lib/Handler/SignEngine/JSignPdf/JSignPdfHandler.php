@@ -38,10 +38,8 @@ class JSignPdfHandler extends Pkcs12Handler {
 	private const int PAGE_FIRST = 1;
 	private const int SCALE_FACTOR_MIN = 5;
 
-	/** @var JSignPDF */
-	private $jSignPdf;
-	/** @var JSignParam */
-	private $jSignParam;
+	private ?JSignPDF $jSignPdf = null;
+	private ?\OCA\Libresign\Vendor\Jeidison\JSignPDF\Sign\JSignParam $jSignParam = null;
 	private array $parsedSignatureText = [];
 
 	public function __construct(
@@ -64,9 +62,9 @@ class JSignPdfHandler extends Pkcs12Handler {
 	}
 
 	public function getJSignPdf(): JSignPDF {
-		if (!$this->jSignPdf) {
+		if (!$this->jSignPdf instanceof JSignPDF) {
 			// @codeCoverageIgnoreStart
-			$this->setJSignPdf(new JSignPDF());
+			$this->jSignPdf = new JSignPDF();
 			// @codeCoverageIgnoreEnd
 		}
 		return $this->jSignPdf;
@@ -248,7 +246,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 
 	private function signUsingVisibleElements(string $normalizedPdf, string $hashAlgorithm): string {
 		$visibleElements = $this->getVisibleElements();
-		if ($visibleElements) {
+		if ($visibleElements !== []) {
 			$signed = '';
 			$jSignPdf = $this->getJSignPdf();
 
@@ -702,7 +700,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 		$rows = str_getcsv($errorMessage);
 		$hashAlgorithm = array_filter($rows, fn ($r): bool => str_contains((string)$r, 'The chosen hash algorithm'));
 
-		if (!empty($hashAlgorithm)) {
+		if ($hashAlgorithm !== []) {
 			$hashAlgorithm = current($hashAlgorithm);
 			$hashAlgorithm = trim((string)$hashAlgorithm, 'INFO ');
 			$hashAlgorithm = str_replace('\"', '"', $hashAlgorithm);

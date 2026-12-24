@@ -379,7 +379,7 @@ class CrlMapper extends QBMapper {
 			'reason_code',
 		];
 
-		if (!empty($sort)) {
+		if ($sort !== []) {
 			foreach ($sort as $field => $direction) {
 				if (!in_array($field, $allowedSortFields, true)) {
 					continue;

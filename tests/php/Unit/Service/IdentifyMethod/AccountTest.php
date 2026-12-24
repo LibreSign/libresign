@@ -27,41 +27,41 @@ use OCP\IUserSession;
 use OCP\Security\IHasher;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
 
 class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IdentifyService&MockObject $identifyService;
 	private IUserManager&MockObject $userManager;
-	private IEventDispatcher&MockObject $eventDispatcher;
-	private IdentifyMethodMapper&MockObject $identifyMethodMapper;
+	private IEventDispatcher&Stub $eventDispatcher;
+	private IdentifyMethodMapper&Stub $identifyMethodMapper;
 	private IUserSession&MockObject $userSession;
-	private IURLGenerator&MockObject $urlGenerator;
-	private IRootFolder&MockObject $root;
-	private IHasher&MockObject $hasher;
-	private ITimeFactory&MockObject $timeFactory;
-	private LoggerInterface&MockObject $logger;
-	private SessionService&MockObject $sessionService;
-	private MailService&MockObject $mailService;
-	private IL10N $l10n;
+	private IURLGenerator&Stub $urlGenerator;
+	private IRootFolder&Stub $root;
+	private IHasher&Stub $hasher;
+	private ITimeFactory&Stub $timeFactory;
+	private LoggerInterface&Stub $logger;
+	private SessionService&Stub $sessionService;
+	private MailService&Stub $mailService;
 
 	#[\Override]
 	public function setUp(): void {
 		$this->identifyService = $this->createMock(IdentifyService::class);
 		$this->userManager = $this->createMock(IUserManager::class);
-		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
-		$this->identifyMethodMapper = $this->createMock(IdentifyMethodMapper::class);
+		$this->eventDispatcher = $this->createStub(IEventDispatcher::class);
+		$this->identifyMethodMapper = $this->createStub(IdentifyMethodMapper::class);
 		$this->userSession = $this->createMock(IUserSession::class);
-		$this->urlGenerator = $this->createMock(IURLGenerator::class);
-		$this->root = $this->createMock(IRootFolder::class);
-		$this->hasher = $this->createMock(IHasher::class);
-		$this->timeFactory = $this->createMock(ITimeFactory::class);
-		$this->logger = $this->createMock(LoggerInterface::class);
-		$this->sessionService = $this->createMock(SessionService::class);
-		$this->mailService = $this->createMock(MailService::class);
+		$this->urlGenerator = $this->createStub(IURLGenerator::class);
+		$this->root = $this->createStub(IRootFolder::class);
+		$this->hasher = $this->createStub(IHasher::class);
+		$this->timeFactory = $this->createStub(ITimeFactory::class);
+		$this->logger = $this->createStub(LoggerInterface::class);
+		$this->sessionService = $this->createStub(SessionService::class);
+		$this->mailService = $this->createStub(MailService::class);
 
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
-		$this->identifyService->method('getL10n')->willReturn($this->l10n);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
+		$this->identifyService->method('getL10n')->willReturn($l10n);
 		$this->identifyService->method('getAppConfig')->willReturn($this->getMockAppConfig());
 	}
 

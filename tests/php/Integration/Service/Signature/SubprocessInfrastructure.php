@@ -134,11 +134,11 @@ final class SubprocessAppConfig implements IAppConfig {
 	public function clearCache(bool $reload = false): void {
 	}
 
-	public function getValues($app, $key) {
+	public function getValues($app, $key): array {
 		return [];
 	}
 
-	public function getFilteredValues($app) {
+	public function getFilteredValues($app): array {
 		return [];
 	}
 

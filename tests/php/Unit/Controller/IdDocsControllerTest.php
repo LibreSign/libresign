@@ -112,13 +112,13 @@ class IdDocsControllerTest extends TestCase {
 		$l10n->method('t')->willReturnArgument(0);
 
 		$controller = new IdDocsController(
-			$this->createMock(IRequest::class),
-			$this->createMock(SignFileService::class),
+			$this->createStub(IRequest::class),
+			$this->createStub(SignFileService::class),
 			$l10n,
 			$service,
 			$this->newRejectionService(),
 			$session,
-			$this->createMock(IdentityDocumentValidator::class),
+			$this->createStub(IdentityDocumentValidator::class),
 			$logger,
 		);
 
@@ -144,7 +144,7 @@ class IdDocsControllerTest extends TestCase {
 			$files ?? $this->createMock(FileMapper::class),
 			$clock,
 			$l10n,
-			$this->createMock(IDBConnection::class),
+			$this->createStub(IDBConnection::class),
 			$notifier ?? $this->createMock(IdDocRejectionNotifier::class),
 		);
 	}

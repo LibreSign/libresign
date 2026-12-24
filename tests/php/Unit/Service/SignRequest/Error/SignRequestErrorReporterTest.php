@@ -40,11 +40,14 @@ class SignRequestErrorReporterTest extends TestCase {
 			->method('setSignRequestError')
 			->with(
 				'uuid-123',
-				$this->callback(fn (array $payload): bool => $payload['message'] === 'boom'
-						&& $payload['code'] === 123
-						&& $payload['fileId'] === 10
-						&& $payload['signRequestId'] === 20
-						&& $payload['signRequestUuid'] === 'uuid-123'),
+				$this->callback(function (array $payload): bool {
+					$this->assertSame('boom', $payload['message']);
+					$this->assertSame(123, $payload['code']);
+					$this->assertSame(10, $payload['fileId']);
+					$this->assertSame(20, $payload['signRequestId']);
+					$this->assertSame('uuid-123', $payload['signRequestUuid']);
+					return true;
+				}),
 				300
 			);
 
@@ -53,11 +56,14 @@ class SignRequestErrorReporterTest extends TestCase {
 			->with(
 				'uuid-123',
 				10,
-				$this->callback(fn (array $payload): bool => $payload['message'] === 'boom'
-						&& $payload['code'] === 123
-						&& $payload['fileId'] === 10
-						&& $payload['signRequestId'] === 20
-						&& $payload['signRequestUuid'] === 'uuid-123'),
+				$this->callback(function (array $payload): bool {
+					$this->assertSame('boom', $payload['message']);
+					$this->assertSame(123, $payload['code']);
+					$this->assertSame(10, $payload['fileId']);
+					$this->assertSame(20, $payload['signRequestId']);
+					$this->assertSame('uuid-123', $payload['signRequestUuid']);
+					return true;
+				}),
 				300
 			);
 
@@ -133,7 +139,10 @@ class SignRequestErrorReporterTest extends TestCase {
 			->method('setSignRequestError')
 			->with(
 				'uuid-ttl',
-				$this->callback(fn (array $payload): bool => $payload['message'] === 'ttl'),
+				$this->callback(function (array $payload): bool {
+					$this->assertSame('ttl', $payload['message']);
+					return true;
+				}),
 				900
 			);
 
@@ -270,8 +279,11 @@ class SignRequestErrorReporterTest extends TestCase {
 				->method('setSignRequestError')
 				->with(
 					$context['signRequestUuid'],
-					$this->callback(fn (array $payload): bool => $payload['message'] === $context['exception']->getMessage()
-							&& $payload['code'] === $context['exception']->getCode()),
+					$this->callback(function (array $payload) use ($context): bool {
+						$this->assertSame($context['exception']->getMessage(), $payload['message']);
+						$this->assertSame($context['exception']->getCode(), $payload['code']);
+						return true;
+					}),
 					$expectedTtl
 				);
 		} else {
@@ -346,11 +358,16 @@ class SignRequestErrorReporterTest extends TestCase {
 			->method('setSignRequestError')
 			->with(
 				'uuid-exception-types',
-				$this->callback(fn (array $payload): bool => $payload['message'] === $expectedMessage
-						&& $payload['code'] === $expectedCode
-						&& isset($payload['timestamp'])
-						&& isset($payload['fileId'])
-						&& $payload['fileId'] === 100),
+				$this->callback(function (array $payload) use ($expectedMessage, $expectedCode): bool {
+					$this->assertSame($expectedMessage, $payload['message']);
+					$this->assertSame($expectedCode, $payload['code']);
+					$this->assertArrayHasKey('timestamp', $payload);
+					$this->assertNotNull($payload['timestamp']);
+					$this->assertArrayHasKey('fileId', $payload);
+					$this->assertNotNull($payload['fileId']);
+					$this->assertSame(100, $payload['fileId']);
+					return true;
+				}),
 				300
 			);
 
@@ -359,8 +376,11 @@ class SignRequestErrorReporterTest extends TestCase {
 			->with(
 				'uuid-exception-types',
 				100,
-				$this->callback(fn (array $payload): bool => $payload['message'] === $expectedMessage
-						&& $payload['code'] === $expectedCode),
+				$this->callback(function (array $payload) use ($expectedMessage, $expectedCode): bool {
+					$this->assertSame($expectedMessage, $payload['message']);
+					$this->assertSame($expectedCode, $payload['code']);
+					return true;
+				}),
 				300
 			);
 

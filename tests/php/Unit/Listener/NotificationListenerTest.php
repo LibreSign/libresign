@@ -37,7 +37,6 @@ class NotificationListenerTest extends TestCase {
 	private NotificationManager&MockObject $notificationManager;
 	private INotification&MockObject $notification;
 	private NotificationPreferenceResolver&MockObject $notificationPreferenceResolver;
-	private IURLGenerator&MockObject $urlGenerator;
 	private IUserSession&MockObject $userSession;
 	private SignRequestMapper&MockObject $signRequestMapper;
 	private NotificationListener $listener;
@@ -46,7 +45,7 @@ class NotificationListenerTest extends TestCase {
 		$this->notificationManager = $this->createMock(NotificationManager::class);
 		$this->notification = $this->createMock(INotification::class);
 		$this->notificationPreferenceResolver = $this->createMock(NotificationPreferenceResolver::class);
-		$this->urlGenerator = $this->createMock(IURLGenerator::class);
+		$urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
 		$this->signRequestMapper->method('getByIdUncached')->willReturn(new SignRequest());
@@ -59,7 +58,7 @@ class NotificationListenerTest extends TestCase {
 		$timeFactory = $this->createMock(ITimeFactory::class);
 		$timeFactory->method('now')->willReturn(new \DateTimeImmutable('2026-06-19T00:00:00Z'));
 
-		$this->urlGenerator->method('linkToRouteAbsolute')
+		$urlGenerator->method('linkToRouteAbsolute')
 			->willReturnCallback(static function (string $route, array $params = []): string {
 				if ($route === 'libresign.page.indexFPath') {
 					return 'https://example.test/apps/libresign/f/' . ($params['path'] ?? '');
@@ -84,7 +83,7 @@ class NotificationListenerTest extends TestCase {
 			$this->notificationManager,
 			$this->userSession,
 			$timeFactory,
-			$this->urlGenerator,
+			$urlGenerator,
 			$this->notificationPreferenceResolver,
 			$delivery,
 			new InAppChannel($this->notificationManager),
@@ -187,8 +186,8 @@ class NotificationListenerTest extends TestCase {
 			$signRequest,
 			$libreSignFile,
 			$identifyMethod,
-			$this->createMock(\OCP\IUser::class),
-			$this->createMock(File::class),
+			$this->createStub(\OCP\IUser::class),
+			$this->createStub(File::class),
 		);
 	}
 

@@ -85,7 +85,7 @@ class SignFileService {
 	private string $password = '';
 	private ?FileEntity $libreSignFile = null;
 	/** @var array<int, VisibleElementAssoc> indexed by fileElementId */
-	private $elements = [];
+	private array $elements = [];
 	private array $elementsInput = [];
 	private bool $signWithoutPassword = false;
 	private ?string $signatureMethodName = null;
@@ -160,12 +160,12 @@ class SignFileService {
 			// TRANSLATORS Error shown when a signing action is missing both the document identifier and the file object.
 			throw new \Exception($this->l10n->t('Please provide either UUID or File object'));
 		}
-		$signed = array_filter($signatures, fn ($s) => $s->getSigned());
-		if ($signed) {
+		$signed = array_filter($signatures, fn (SignRequestEntity $s) => $s->getSigned());
+		if ($signed !== []) {
 			// TRANSLATORS Error shown when trying to sign a document that is already fully signed.
 			throw new \Exception($this->l10n->t('Document already signed'));
 		}
-		array_walk($data['signers'], function ($signer) use ($signatures): void {
+		array_walk($data['signers'], function (array $signer) use ($signatures): void {
 			$exists = array_filter($signatures, function (SignRequestEntity $signRequest) use ($signer): bool {
 				$identifyMethod = $this->identifyMethodService->getIdentifiedMethod($signRequest->getId());
 				if ($identifyMethod->getName() === 'email') {
@@ -173,7 +173,7 @@ class SignFileService {
 				}
 				return false;
 			});
-			if (!$exists) {
+			if ($exists === []) {
 				// TRANSLATORS Error shown when notifying or signing for a person who was never asked to sign. %s is their email.
 				throw new \Exception($this->l10n->t('No signature was requested from %s', $signer['email']));
 			}
@@ -265,7 +265,7 @@ class SignFileService {
 		$fileId = $this->signRequest->getFileId();
 		$signRequestId = $this->signRequest->getId();
 
-		if (empty($list) && ($fileId === null || $signRequestId === null)) {
+		if ($list === [] && ($fileId === null || $signRequestId === null)) {
 			return $this;
 		}
 
@@ -428,7 +428,7 @@ class SignFileService {
 			$args['friendlyName'] = $this->friendlyName;
 		}
 
-		if (!empty($this->elements)) {
+		if ($this->elements !== []) {
 			$args['visibleElements'] = $this->elements;
 		}
 
@@ -450,7 +450,7 @@ class SignFileService {
 	public function sign(bool $queued = false): void {
 		$signRequests = $this->getSignRequestsToSign();
 
-		if (empty($signRequests)) {
+		if ($signRequests === []) {
 			throw new LibresignException('No sign requests found to process');
 		}
 
@@ -571,7 +571,7 @@ class SignFileService {
 
 	public function enqueueParallelSigningJobs(array $signRequests, array $jobArguments = []): int {
 
-		if (empty($signRequests)) {
+		if ($signRequests === []) {
 			throw new LibresignException('No sign requests found to process');
 		}
 
@@ -749,7 +749,7 @@ class SignFileService {
 			: $this->libreSignFile->getParentFileId();
 
 		$childFiles = $this->fileMapper->getChildrenFiles($envelopeId);
-		if (empty($childFiles)) {
+		if ($childFiles === []) {
 			throw new LibresignException('No files found in envelope');
 		}
 
@@ -758,7 +758,7 @@ class SignFileService {
 			$this->signRequest->getId()
 		);
 
-		if (empty($childSignRequests)) {
+		if ($childSignRequests === []) {
 			throw new LibresignException('No sign requests found for envelope files');
 		}
 
@@ -826,7 +826,7 @@ class SignFileService {
 		$status = $this->envelopeStatusDeterminer->determineStatus($childFiles, $signRequestsMap);
 		$envelope->setStatus($status);
 
-		$this->handleSignedEnvelopeSignRequest($envelope, $envelopeSignRequest, $signedDate, $status);
+		$this->handleSignedEnvelopeSignRequest($envelope, $envelopeSignRequest, $signedDate);
 
 		$this->updateEnvelopeMetadata($envelope);
 		$this->fileMapper->update($envelope);
@@ -845,7 +845,6 @@ class SignFileService {
 		FileEntity $envelope,
 		?SignRequestEntity $envelopeSignRequest,
 		?DateTimeInterface $signedDate,
-		int $status,
 	): void {
 		if (!($envelopeSignRequest instanceof SignRequestEntity)) {
 			return;
@@ -893,7 +892,7 @@ class SignFileService {
 	 */
 	protected function getLibreSignFileAsResource() {
 		$files = $this->getNextcloudFiles($this->libreSignFile);
-		if (empty($files)) {
+		if ($files === []) {
 			throw new LibresignException('File not found');
 		}
 		$fileToSign = current($files);
@@ -953,7 +952,7 @@ class SignFileService {
 			$certificateData['subject'] = $certificateInfo['subject'];
 		}
 
-		if (!empty($certificateData)) {
+		if ($certificateData !== []) {
 			$metadata['certificate_info'] = $certificateData;
 			$this->signRequest->setMetadata($metadata);
 		}
@@ -1631,7 +1630,7 @@ class SignFileService {
 			basename($originalFile->getPath())
 		);
 		$owner = $originalFile->getOwner();
-		$ownerUid = $owner->getUID();
+		$owner->getUID();
 
 		$fileId = $this->libreSignFile->getId();
 		$extension = $originalFile->getExtension();

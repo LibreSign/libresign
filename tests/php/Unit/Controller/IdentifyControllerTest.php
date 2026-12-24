@@ -51,55 +51,48 @@ class FakeCollaboratorSearch implements ISearch {
 }
 
 class IdentifyControllerTest extends TestCase {
-	private IRequest&MockObject $request;
 	private FakeCollaboratorSearch $collaboratorSearch;
 	private ShareTypeResolver&MockObject $shareTypeResolver;
-	private SearchNormalizer&MockObject $searchNormalizer;
-	private SignerSearchContext&MockObject $signerSearchContext;
-	private ResultFilter&MockObject $resultFilter;
-	private ResultFormatter&MockObject $resultFormatter;
-	private ResultEnricher&MockObject $resultEnricher;
-	private PolicyService&MockObject $policyService;
 	private IdentifyController $controller;
 
 	protected function setUp(): void {
-		$this->request = $this->createMock(IRequest::class);
+		$request = $this->createStub(IRequest::class);
 		$this->collaboratorSearch = new FakeCollaboratorSearch();
 		$this->shareTypeResolver = $this->createMock(ShareTypeResolver::class);
-		$this->searchNormalizer = $this->createMock(SearchNormalizer::class);
-		$this->signerSearchContext = $this->createMock(SignerSearchContext::class);
-		$this->resultFilter = $this->createMock(ResultFilter::class);
-		$this->resultFormatter = $this->createMock(ResultFormatter::class);
-		$this->resultEnricher = $this->createMock(ResultEnricher::class);
-		$this->policyService = $this->createMock(PolicyService::class);
+		$searchNormalizer = $this->createMock(SearchNormalizer::class);
+		$signerSearchContext = $this->createStub(SignerSearchContext::class);
+		$resultFilter = $this->createMock(ResultFilter::class);
+		$resultFormatter = $this->createMock(ResultFormatter::class);
+		$resultEnricher = $this->createMock(ResultEnricher::class);
+		$policyService = $this->createMock(PolicyService::class);
 
 		$this->controller = new IdentifyController(
-			$this->request,
+			$request,
 			$this->collaboratorSearch,
 			$this->shareTypeResolver,
-			$this->searchNormalizer,
-			$this->signerSearchContext,
-			$this->resultFilter,
-			$this->resultFormatter,
-			$this->resultEnricher,
-			$this->policyService,
+			$searchNormalizer,
+			$signerSearchContext,
+			$resultFilter,
+			$resultFormatter,
+			$resultEnricher,
+			$policyService,
 		);
 
-		$this->searchNormalizer
+		$searchNormalizer
 			->method('normalize')
 			->willReturnCallback(fn (string $search): string => $search);
 
-		$this->resultFilter
+		$resultFilter
 			->method('unify')
 			->willReturnCallback(fn (array $value): array => $value);
-		$this->resultFilter
+		$resultFilter
 			->method('excludeEmpty')
 			->willReturnCallback(fn (array $value): array => $value);
-		$this->resultFilter
+		$resultFilter
 			->method('excludeNotAllowed')
 			->willReturnCallback(fn (array $value, ...$_): array => $value);
 
-		$this->policyService
+		$policyService
 			->method('resolve')
 			->willReturn(
 				(new ResolvedPolicy())->setEffectiveValue([
@@ -109,20 +102,20 @@ class IdentifyControllerTest extends TestCase {
 				]),
 			);
 
-		$this->resultFormatter
+		$resultFormatter
 			->method('formatForNcSelect')
 			->willReturn([]);
-		$this->resultFormatter
+		$resultFormatter
 			->method('replaceShareTypeWithMethod')
 			->willReturnCallback(fn (array $value): array => $value);
 
-		$this->resultEnricher
+		$resultEnricher
 			->method('addHerselfAccount')
 			->willReturnCallback(fn (array $value): array => $value);
-		$this->resultEnricher
+		$resultEnricher
 			->method('addHerselfEmail')
 			->willReturnCallback(fn (array $value): array => $value);
-		$this->resultEnricher
+		$resultEnricher
 			->method('addEmailNotificationPreference')
 			->willReturnCallback(fn (array $value): array => $value);
 	}

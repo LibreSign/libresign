@@ -34,56 +34,50 @@ use PHPUnit\Framework\TestCase;
 
 final class RequestSignatureControllerTest extends TestCase {
 	private RequestSignatureController $controller;
-	private IRequest&MockObject $request;
-	private IL10N&MockObject $l10n;
-	private IUserSession&MockObject $userSession;
 	private FileListService&MockObject $fileListService;
 	private SigningRequestValidator&MockObject $signingRequestValidator;
 	private SignerValidator&MockObject $signerValidator;
-	private VisibleElementValidator&MockObject $visibleElementValidator;
 	private RequestSignatureService&MockObject $requestSignatureService;
-	private FileMapper&MockObject $fileMapper;
-	private RequestSignatureWorkflowService $requestSignatureWorkflowService;
 	private IUser&MockObject $user;
 
 	protected function setUp(): void {
-		$this->request = $this->createMock(IRequest::class);
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->userSession = $this->createMock(IUserSession::class);
+		$request = $this->createStub(IRequest::class);
+		$l10n = $this->createMock(IL10N::class);
+		$userSession = $this->createMock(IUserSession::class);
 		$this->fileListService = $this->createMock(FileListService::class);
 		$this->signingRequestValidator = $this->createMock(SigningRequestValidator::class);
 		$this->signerValidator = $this->createMock(SignerValidator::class);
-		$this->visibleElementValidator = $this->createMock(VisibleElementValidator::class);
+		$visibleElementValidator = $this->createStub(VisibleElementValidator::class);
 		$this->requestSignatureService = $this->createMock(RequestSignatureService::class);
-		$this->fileMapper = $this->createMock(FileMapper::class);
+		$fileMapper = $this->createStub(FileMapper::class);
 		$this->user = $this->createMock(IUser::class);
 
-		$this->userSession->method('getUser')->willReturn($this->user);
-		$this->l10n->method('t')->willReturnCallback(static fn (string $message): string => $message);
-		$this->requestSignatureWorkflowService = new RequestSignatureWorkflowService(
-			$this->l10n,
+		$userSession->method('getUser')->willReturn($this->user);
+		$l10n->method('t')->willReturnCallback(static fn (string $message): string => $message);
+		$requestSignatureWorkflowService = new RequestSignatureWorkflowService(
+			$l10n,
 			$this->requestSignatureService,
 			$this->signingRequestValidator,
 			$this->signerValidator,
-			$this->visibleElementValidator,
-			$this->fileMapper,
+			$visibleElementValidator,
+			$fileMapper,
 			new FileInputValidator(
-				$this->l10n,
-				$this->createMock(SignRequestMapper::class),
-				$this->fileMapper,
-				$this->createMock(IMimeTypeDetector::class),
-				$this->createMock(FolderService::class),
+				$l10n,
+				$this->createStub(SignRequestMapper::class),
+				$fileMapper,
+				$this->createStub(IMimeTypeDetector::class),
+				$this->createStub(FolderService::class),
 			),
 		);
 
 		$this->controller = new RequestSignatureController(
-			$this->request,
-			$this->l10n,
-			$this->userSession,
+			$request,
+			$l10n,
+			$userSession,
 			$this->fileListService,
 			$this->signingRequestValidator,
 			$this->requestSignatureService,
-			$this->requestSignatureWorkflowService,
+			$requestSignatureWorkflowService,
 		);
 	}
 
@@ -154,10 +148,11 @@ final class RequestSignatureControllerTest extends TestCase {
 				if (($payload['policyOverrides']['add_footer'] ?? null) !== ['enabled' => true]) {
 					return false;
 				}
-				return ($payload['policyActiveContext'] ?? null) === [
+				self::assertSame([
 					'type' => 'group',
 					'id' => 'group-a',
-				];
+				], $payload['policyActiveContext'] ?? null);
+				return true;
 			}));
 
 		$this->requestSignatureService

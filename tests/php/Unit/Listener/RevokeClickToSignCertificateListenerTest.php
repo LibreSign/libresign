@@ -57,7 +57,7 @@ class RevokeClickToSignCertificateListenerTest extends TestCase {
 	}
 
 	#[DataProvider('provideScenariosThatShouldNotRevokeCertificate')]
-	public function testDoNotRevokeCertificate($eventConfig, bool $expectWarning): void {
+	public function testDoNotRevokeCertificate(?array $eventConfig, bool $expectWarning): void {
 		if ($eventConfig === null) {
 			$event = $this->createMock(Event::class);
 		} else {
@@ -157,7 +157,12 @@ class RevokeClickToSignCertificateListenerTest extends TestCase {
 			->method('debug')
 			->with(
 				'Successfully revoked click-to-sign certificate',
-				$this->callback(fn ($ctx): bool => $ctx['serial'] === $serialNumber && isset($ctx['signRequestId']))
+				$this->callback(function ($ctx) use ($serialNumber): bool {
+					$this->assertSame($serialNumber, $ctx['serial']);
+					$this->assertArrayHasKey('signRequestId', $ctx);
+					$this->assertNotNull($ctx['signRequestId']);
+					return true;
+				})
 			);
 
 		$this->listener->handle($event);

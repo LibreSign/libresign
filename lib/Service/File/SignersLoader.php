@@ -49,10 +49,10 @@ class SignersLoader {
 			return;
 		}
 		$signers = $this->signRequestMapper->getByFileId($file->getId());
-		if (empty($signers)) {
+		if ($signers === []) {
 			return;
 		}
-		$signRequestIds = array_column(array_map(fn ($s): array => ['id' => $s->getId()], $signers), 'id');
+		$signRequestIds = array_column(array_map(fn (SignRequest $s): array => ['id' => $s->getId()], $signers), 'id');
 		$identifyMethodsBatch = $this->identifyMethodService
 			->setIsRequest(false)
 			->getIdentifyMethodsFromSignRequestIds($signRequestIds);
@@ -86,7 +86,7 @@ class SignersLoader {
 					}
 					return false;
 				});
-				if (!empty($found)) {
+				if ($found !== []) {
 					$index = key($found);
 				} else {
 					$index = count($fileData->signers);
@@ -145,16 +145,12 @@ class SignersLoader {
 						case 'email':
 							$fileData->signers[$index]->email = $entity->getIdentifierValue();
 							$fileData->signers[$index]->uid = $entity->getUniqueIdentifier();
-							if (!isset($fileData->signers[$index]->displayName)) {
-								$fileData->signers[$index]->displayName = $entity->getIdentifierValue();
-							}
+							$fileData->signers[$index]->displayName ??= $entity->getIdentifierValue();
 							break;
 						case 'signatureinit':
 						case 'password':
 							$fileData->signers[$index]->signatureMethod = 'password';
-							if (!isset($fileData->signers[$index]->email)) {
-								$fileData->signers[$index]->email = '';
-							}
+							$fileData->signers[$index]->email ??= '';
 							break;
 					}
 				}

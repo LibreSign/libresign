@@ -40,7 +40,7 @@ class LocalWorkerCoordinatorTest extends TestCase {
 		$processes ??= $this->createMock(LocalWorkerProcess::class);
 		$processes->method('isSupported')->willReturn(true);
 		$processes->method('startTime')->willReturn('process-birth-time');
-		return new LocalWorkerCoordinator($starter, $counter, $processes, new LocalWorkerStateStore($this->directory), $this->createMock(LoggerInterface::class));
+		return new LocalWorkerCoordinator($starter, $counter, $processes, new LocalWorkerStateStore($this->directory), $this->createStub(LoggerInterface::class));
 	}
 
 	/** @return array<string, array{int, int, int}> */
@@ -188,7 +188,7 @@ class LocalWorkerCoordinatorTest extends TestCase {
 		$processes->method('startTime')->willReturn(null);
 		$coordinator = new LocalWorkerCoordinator(
 			$starter, $counter, $processes,
-			new LocalWorkerStateStore($this->directory), $this->createMock(LoggerInterface::class),
+			new LocalWorkerStateStore($this->directory), $this->createStub(LoggerInterface::class),
 		);
 		$this->assertFalse($coordinator->ensureCapacity(4));
 	}

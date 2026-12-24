@@ -20,7 +20,6 @@ use Psr\Log\LoggerInterface;
 
 class LdapCrlDownloaderTest extends TestCase {
 	private LoggerInterface&MockObject $logger;
-	private ICacheFactory&MockObject $cacheFactory;
 	private ICache&MockObject $cache;
 	private ILdapConnection&MockObject $ldap;
 	private LdapCrlDownloader $downloader;
@@ -31,14 +30,14 @@ class LdapCrlDownloaderTest extends TestCase {
 	protected function setUp(): void {
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->cache = $this->createMock(ICache::class);
-		$this->cacheFactory = $this->createMock(ICacheFactory::class);
-		$this->cacheFactory->method('createDistributed')->willReturn($this->cache);
+		$cacheFactory = $this->createMock(ICacheFactory::class);
+		$cacheFactory->method('createDistributed')->willReturn($this->cache);
 		$this->ldap = $this->createMock(ILdapConnection::class);
 		$this->fakeConn = new \stdClass();
 
 		$this->downloader = new LdapCrlDownloader(
 			$this->logger,
-			$this->cacheFactory,
+			$cacheFactory,
 			$this->ldap,
 		);
 	}

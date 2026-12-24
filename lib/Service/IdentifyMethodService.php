@@ -218,7 +218,7 @@ class IdentifyMethodService {
 	/**
 	 * @return array<IIdentifyMethod>
 	 */
-	public function getByUserData(array $data) {
+	public function getByUserData(array $data): array {
 		$return = [];
 		foreach ($data as $method => $identifyValue) {
 			$this->setCurrentIdentifyMethod();
@@ -260,7 +260,7 @@ class IdentifyMethodService {
 	 * @return array<int, array<string,array<IIdentifyMethod>>>
 	 */
 	public function getIdentifyMethodsFromSignRequestIds(array $signRequestIds): array {
-		if (empty($signRequestIds)) {
+		if ($signRequestIds === []) {
 			return [];
 		}
 
@@ -524,7 +524,7 @@ class IdentifyMethodService {
 			}
 		}
 
-		if ($signatureMethodEnabled === '' && !empty($signatureMethods)) {
+		if ($signatureMethodEnabled === '' && $signatureMethods !== []) {
 			$signatureMethodEnabled = (string)array_key_first($signatureMethods);
 		}
 

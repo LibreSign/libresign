@@ -35,15 +35,15 @@ class ListeningPidResolverTest extends TestCase {
 
 	public function testFindListeningPidsMergesUniqueFromAvailableStrategies(): void {
 		$resolver = new class() extends ListeningPidResolver {
-			protected function findListeningPidsUsingSs(int $port): ?array {
+			protected function findListeningPidsUsingSs(int $port): array {
 				return [100, 101];
 			}
 
-			protected function findListeningPidsUsingLsof(int $port): ?array {
+			protected function findListeningPidsUsingLsof(int $port): array {
 				return [101, 102];
 			}
 
-			protected function findListeningPidsUsingProc(int $port): ?array {
+			protected function findListeningPidsUsingProc(int $port): array {
 				return [102, 103];
 			}
 		};
