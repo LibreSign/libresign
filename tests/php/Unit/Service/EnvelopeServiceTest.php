@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service;
 
 use OCA\Libresign\Db\File as FileEntity;
+use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\NodeType;
@@ -176,7 +177,7 @@ final class EnvelopeServiceTest extends TestCase {
 
 		$result = $this->service->getEnvelopeByFileId(10);
 
-		$this->assertNotNull($result);
+		$this->assertInstanceOf(File::class, $result);
 		$this->assertSame(5, $result->getId());
 	}
 
