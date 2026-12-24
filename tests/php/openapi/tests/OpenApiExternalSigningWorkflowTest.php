@@ -64,6 +64,12 @@ final class OpenApiExternalSigningWorkflowTest extends TestCase {
 		self::assertArrayHasKey('202', $operation['responses']);
 	}
 
+	public function testContinuingDocumentsThatTheProviderMayBeUnavailable(): void {
+		[, $operation] = self::operation(self::loadSpec('openapi.json'), 'external_signing_workflow-continue');
+
+		self::assertArrayHasKey('503', $operation['responses']);
+	}
+
 	public function testThePreparationRequestDoesNotTakeASignatureProfile(): void {
 		[, $operation] = self::operation(self::loadSpec('openapi.json'), 'external_signing_workflow-start');
 
