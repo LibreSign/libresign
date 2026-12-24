@@ -3,18 +3,18 @@
 
 no_auto_install: true
 min_version: 2.3.3
-assert_lefthook_installed: true
+glob_matcher: doublestar
 
 pre-commit:
   jobs:
     - name: eslint
-      glob: "*.{js,ts,vue}"
+      glob: "**/*.{js,ts,vue}"
       run: node_modules/.bin/eslint --fix {staged_files}
       stage_fixed: true
       skip:
         - run: "! test -x node_modules/.bin/eslint"
     - name: stylelint
-      glob: "*.{scss,css,vue}"
+      glob: "src/*/*.{scss,vue}"
       run: node_modules/.bin/stylelint --fix {staged_files}
       stage_fixed: true
       skip:
