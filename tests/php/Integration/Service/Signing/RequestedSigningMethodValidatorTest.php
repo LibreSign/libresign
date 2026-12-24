@@ -171,13 +171,24 @@ final class RequestedSigningMethodValidatorTest extends TestCase {
 		$this->assertRefused($this->file(), $signRequest, $requirement);
 	}
 
-	public function testAnExternalCertificateCannotBeRequiredFromASignerWithAVisibleSignature(): void {
+	#[DataProvider('externalRequirements')]
+	public function testExternalSigningCanBeRequestedForASignerWithOneVisibleSignature(RequestedSigningMethod $requirement): void {
+		$this->visibleElement();
+
+		$this->validator->assertCanRequire($this->file(), $this->signRequest(), $requirement);
+
+		$this->addToAssertionCount(1);
+	}
+
+	public function testAnExternalCertificateCannotBeRequiredFromASignerWithTwoVisibleSignatures(): void {
+		$this->visibleElement();
 		$this->visibleElement();
 
 		$this->assertRefused($this->file(), $this->signRequest(), RequestedSigningMethod::EXTERNAL_CERTIFICATE);
 	}
 
-	public function testTheSignerCanStillChooseWhenTheyHaveAVisibleSignature(): void {
+	public function testTheSignerCanStillChooseWhenTheyHaveTwoVisibleSignatures(): void {
+		$this->visibleElement();
 		$this->visibleElement();
 
 		$this->validator->assertCanRequire($this->file(), $this->signRequest(), RequestedSigningMethod::SIGNER_CHOICE);
@@ -239,17 +250,36 @@ final class RequestedSigningMethodValidatorTest extends TestCase {
 		$this->addToAssertionCount(1);
 	}
 
-	public function testASignerWhoMustSignExternallyCannotGetAVisibleSignature(): void {
-		$signRequest = $this->signRequest();
-		$signRequest->setMetadata([RequestedSigningMethod::METADATA_KEY => RequestedSigningMethod::EXTERNAL_CERTIFICATE->value]);
+	public function testASignerWhoMustSignExternallyCanGetOneVisibleSignature(): void {
+		$this->validator->assertCanHaveVisibleSignature($this->signRequestThatMustSignExternally(), $this->newElement());
+
+		$this->addToAssertionCount(1);
+	}
+
+	public function testTheOnlyVisibleSignatureOfASignerWhoMustSignExternallyCanBeMoved(): void {
+		$this->visibleElement();
+
+		$this->validator->assertCanHaveVisibleSignature($this->signRequestThatMustSignExternally(), $this->createdElements[0]);
+
+		$this->addToAssertionCount(1);
+	}
+
+	public function testASignerWhoMustSignExternallyCannotGetASecondVisibleSignature(): void {
+		$this->visibleElement();
 
 		try {
-			$this->validator->assertCanHaveVisibleSignature($signRequest);
-			self::fail('A visible signature was allowed for a signer who must sign externally');
+			$this->validator->assertCanHaveVisibleSignature($this->signRequestThatMustSignExternally(), $this->newElement());
+			self::fail('A second visible signature was allowed for a signer who must sign externally');
 		} catch (LibresignException $exception) {
 			self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $exception->getCode());
-			self::assertSame('A signer who must sign with a certificate from an external signing service cannot have a visible signature.', $exception->getMessage());
+			self::assertSame('A signer who must sign with a certificate from an external signing service can have only one visible signature.', $exception->getMessage());
 		}
+	}
+
+	private function signRequestThatMustSignExternally(): SignRequest {
+		$signRequest = $this->signRequest();
+		$signRequest->setMetadata([RequestedSigningMethod::METADATA_KEY => RequestedSigningMethod::EXTERNAL_CERTIFICATE->value]);
+		return $signRequest;
 	}
 
 	/** @return array<string, array{?RequestedSigningMethod}> */
@@ -268,7 +298,9 @@ final class RequestedSigningMethodValidatorTest extends TestCase {
 			$signRequest->setMetadata([RequestedSigningMethod::METADATA_KEY => $requirement->value]);
 		}
 
-		$this->validator->assertCanHaveVisibleSignature($signRequest);
+		$this->visibleElement();
+
+		$this->validator->assertCanHaveVisibleSignature($signRequest, $this->newElement());
 
 		$this->addToAssertionCount(1);
 	}
@@ -299,6 +331,10 @@ final class RequestedSigningMethodValidatorTest extends TestCase {
 	}
 
 	private function visibleElement(): void {
+		$this->createdElements[] = Server::get(FileElementMapper::class)->insert($this->newElement());
+	}
+
+	private function newElement(): FileElement {
 		$element = new FileElement();
 		$element->setFileId(self::FILE_ID);
 		$element->setSignRequestId(self::SIGN_REQUEST_ID);
@@ -309,6 +345,6 @@ final class RequestedSigningMethodValidatorTest extends TestCase {
 		$element->setLlx(100);
 		$element->setLly(50);
 		$element->setCreatedAt(new \DateTime());
-		$this->createdElements[] = Server::get(FileElementMapper::class)->insert($element);
+		return $element;
 	}
 }

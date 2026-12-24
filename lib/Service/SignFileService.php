@@ -50,9 +50,8 @@ use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\IToken;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\CollectMetadata\CollectMetadataPolicy;
-use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
-use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicyValue;
-use OCA\Libresign\Service\Signature\SignerIdentity;
+use OCA\Libresign\Service\Signature\SignatureImage;
+use OCA\Libresign\Service\Signature\SignatureStampContext;
 use OCA\Libresign\Service\Signing\External\NativeSigningHold;
 use OCA\Libresign\Service\SignRequest\SignRequestService;
 use OCA\Libresign\Service\SignRequest\StatusService;
@@ -68,7 +67,6 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\File;
 use OCP\Files\NotPermittedException;
 use OCP\IAppConfig;
-use OCP\IDateTimeZone;
 use OCP\IL10N;
 use OCP\ITempManager;
 use OCP\IURLGenerator;
@@ -97,9 +95,6 @@ class SignFileService {
 	private string $friendlyName = '';
 	private ?IUser $user = null;
 	private ?ISignEngineHandler $engine = null;
-	// The stamp and the validation URL read the footer of the same file.
-	private ?FileEntity $footerPolicyFile = null;
-	private string $footerPolicyValue = '';
 
 	public function __construct(
 		protected IL10N $l10n,
@@ -115,7 +110,6 @@ class SignFileService {
 		protected SignerValidator $signerValidator,
 		private SignerElementsService $signerElementsService,
 		private IUserSession $userSession,
-		private IDateTimeZone $dateTimeZone,
 		private FileElementMapper $fileElementMapper,
 		private UserElementMapper $userElementMapper,
 		private IEventDispatcher $eventDispatcher,
@@ -139,7 +133,9 @@ class SignFileService {
 		private EnvelopeStatusDeterminer $envelopeStatusDeterminer,
 		private TsaValidationService $tsaValidationService,
 		private PfxProvider $pfxProvider,
-		private SignerIdentity $signerIdentity,
+		private SignatureStampContext $signatureStampContext,
+		private FooterPolicyResolver $footerPolicies,
+		private SignatureImage $signatureImage,
 		private SignRequestService $signRequestService,
 		private PolicyService $policyService,
 		private TemporarySignatureImageService $temporarySignatureImageService,
@@ -303,7 +299,7 @@ class SignFileService {
 				continue;
 			}
 
-			$newElements[$fileElementId] = $this->bindFileElementWithTempFile($fileElement, $nodeId);
+			$newElements[$fileElementId] = new VisibleElementAssoc($fileElement, $this->signatureImage->temporaryPathOf($nodeId, $this->signatureSessionId));
 		}
 
 		$this->elements = $newElements;
@@ -352,38 +348,6 @@ class SignFileService {
 			throw new LibresignException($this->l10n->t('You need to define a visible signature or initials to sign this document.'));
 		}
 		return $userElement->getNodeId();
-	}
-
-	private function bindFileElementWithTempFile(FileElement $fileElement, int $nodeId): VisibleElementAssoc {
-		try {
-			$node = $this->getNode($nodeId);
-			if (!$node) {
-				throw new \Exception('Node content is empty or unavailable.');
-			}
-		} catch (\Throwable) {
-			// TRANSLATORS Error shown when signing requires a visible signature or initials image and the signer has not defined one yet.
-			throw new LibresignException($this->l10n->t('You need to define a visible signature or initials to sign this document.'));
-		}
-
-		$content = $node->getContent();
-		if (empty($content)) {
-			$this->logger->error('Failed to retrieve content for node.', ['nodeId' => $nodeId, 'fileElement' => $fileElement]);
-			// TRANSLATORS Error shown when signing requires a visible signature or initials image and the signer has not defined one yet.
-			throw new LibresignException($this->l10n->t('You need to define a visible signature or initials to sign this document.'));
-		}
-		$tempFile = $this->temporarySignatureImageService->create($nodeId, $content);
-		return new VisibleElementAssoc($fileElement, $tempFile);
-	}
-
-	private function getNode(int $nodeId): ?File {
-		try {
-			return $this->folderService->getFileByNodeId($nodeId);
-		} catch (\Throwable) {
-			$filesOfElementes = $this->signatureSessionId === null
-				? $this->signerElementsService->getElementsFromSession()
-				: $this->signerElementsService->getElementsFromSession($this->signatureSessionId);
-			return $this->array_find($filesOfElementes, fn ($file): bool => $file->getId() === $nodeId);
-		}
 	}
 
 	/**
@@ -1026,64 +990,7 @@ class SignFileService {
 	}
 
 	protected function getSignatureParams(): array {
-		$certificateData = $this->readCertificate();
-		$signatureParams = $this->buildBaseSignatureParams($certificateData);
-		$signatureParams = $this->addEmailToSignatureParams($signatureParams, $certificateData);
-		return $this->addMetadataToSignatureParams($signatureParams);
-	}
-
-	private function buildBaseSignatureParams(array $certificateData): array {
-		$issuerCommonName = SignerIdentity::displayValue($certificateData['issuer']['CN'] ?? '');
-		$signerCommonName = $this->signerIdentity->commonName($certificateData);
-		$documentUuid = $this->libreSignFile?->getUuid() ?? '';
-		$validationUrl = $documentUuid ? $this->buildValidationUrl($documentUuid) : '';
-
-		return [
-			'DocumentUUID' => $documentUuid,
-			'IssuerCommonName' => $issuerCommonName,
-			'SignerCommonName' => $signerCommonName,
-			'LocalSignerTimezone' => $this->dateTimeZone->getTimeZone()->getName(),
-			'ValidationURL' => $validationUrl,
-			'LocalSignerSignatureDateTime' => (new DateTime('now', new \DateTimeZone('UTC')))
-				->format(DateTimeInterface::ATOM)
-		];
-	}
-
-	private function buildValidationUrl(string $uuid): string {
-		$footerPolicy = FooterPolicyValue::normalize($this->getFooterPolicyValue());
-		$validationSite = trim($footerPolicy['validationSite']);
-		if ($validationSite !== '') {
-			return rtrim($validationSite, '/') . '/' . $uuid;
-		}
-
-		return $this->urlGenerator->linkToRouteAbsolute('libresign.page.validationFileWithShortUrl', [
-			'uuid' => $uuid,
-		]);
-	}
-
-	private function addEmailToSignatureParams(array $signatureParams, array $certificateData): array {
-		$email = $this->signerIdentity->email($certificateData, $this->user, $this->signRequest);
-		if ($email !== null || $this->user instanceof IUser) {
-			$signatureParams['SignerEmail'] = $email;
-		}
-		return $signatureParams;
-	}
-
-	private function addMetadataToSignatureParams(array $signatureParams): array {
-		$signRequestMetadata = $this->signRequest->getMetadata();
-		if (isset($signRequestMetadata['remote-address'])) {
-			$signatureParams['SignerIP'] = $signRequestMetadata['remote-address'];
-		}
-		if (isset($signRequestMetadata['user-agent'])) {
-			$signatureParams['SignerUserAgent'] = $signRequestMetadata['user-agent'];
-		}
-		if ($this->libreSignFile?->getMetadata()) {
-			$metadata = $this->libreSignFile->getMetadata();
-			if (isset($metadata['d']) && !empty($metadata['d'])) {
-				$signatureParams['PageDimensions'] = $metadata['d'];
-			}
-		}
-		return $signatureParams;
+		return $this->signatureStampContext->create($this->libreSignFile, $this->signRequest, $this->user, $this->readCertificate());
 	}
 
 	public function storeUserMetadata(array $metadata = []): self {
@@ -1455,7 +1362,7 @@ class SignFileService {
 			return $this->createSignedFile($originalFile, $originalContent);
 		}
 		$metadata = $this->footerHandler->getMetadata($originalFile, $this->libreSignFile);
-		$this->footerHandler->setPolicyValue($this->getFooterPolicyValue());
+		$this->footerHandler->setPolicyValue($this->footerPolicies->valueFor($this->libreSignFile));
 		$footer = $this->footerHandler
 			->setTemplateVar('uuid', $this->libreSignFile->getUuid())
 			->setTemplateVar('signers', array_map(fn (SignRequestEntity $signer): array => [
@@ -1486,22 +1393,6 @@ class SignFileService {
 			$pdfContent = $originalContent;
 		}
 		return $this->createSignedFile($originalFile, $pdfContent);
-	}
-
-	/**
-	 * Once frozen, the request signs with the footer it stores: it was resolved
-	 * and validated when stored, so later policy changes do not apply to it.
-	 */
-	private function getFooterPolicyValue(): string {
-		if ($this->footerPolicyFile !== $this->libreSignFile) {
-			$storedFooter = FooterPolicyValue::getSnapshotEffectiveValue($this->libreSignFile);
-			$this->footerPolicyValue = $storedFooter !== null && FileStatusService::isPolicySnapshotFrozen($this->libreSignFile, $this->fileMapper->findEnvelope($this->libreSignFile))
-				? $storedFooter
-				: (string)$this->policyService->resolve(FooterPolicy::KEY)->getEffectiveValue();
-			$this->footerPolicyFile = $this->libreSignFile;
-		}
-
-		return $this->footerPolicyValue;
 	}
 
 	/**

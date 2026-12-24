@@ -10,12 +10,15 @@ namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\FileElement;
+use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\SignerGeolocationMode;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
+use OCA\Libresign\Service\FileElementService;
 use OCA\Libresign\Service\FolderService;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
@@ -87,6 +90,50 @@ final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 		}
 	}
 
+	public function testTheRequesterPlacesOneVisibleSignatureForASignerWhoMustSignExternally(): void {
+		$file = $this->saveRequest(RequestedSigningMethod::EXTERNAL_CERTIFICATE);
+		$signRequestId = $this->onlySignerOf($file)->getId();
+		$place = static fn (): FileElement => Server::get(FileElementService::class)->saveVisibleElement([
+			'fileId' => $file->getId(),
+			'signRequestId' => $signRequestId,
+			'type' => 'signature',
+			'coordinates' => ['page' => 1, 'left' => 10, 'top' => 10, 'width' => 100, 'height' => 50],
+		]);
+
+		$place();
+		try {
+			$place();
+			self::fail('A second visible signature was saved for a signer who must sign externally');
+		} catch (LibresignException $exception) {
+			self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $exception->getCode());
+		}
+
+		self::assertCount(1, Server::get(FileElementMapper::class)->getByFileIdAndSignRequestId($file->getId(), $signRequestId));
+	}
+
+	public function testTheRequesterSwapsTheVisibleSignaturesOfTwoSignersWhoMustSignExternally(): void {
+		$secondSigner = ['displayName' => 'Second signer', 'identifyMethods' => [['method' => 'email', 'value' => 'requested-method-second@example.org', 'mandatory' => 1]],
+			RequestedSigningMethod::METADATA_KEY => RequestedSigningMethod::EXTERNAL_CERTIFICATE->value];
+		$file = $this->saveRequest(RequestedSigningMethod::EXTERNAL_CERTIFICATE, otherSigners: [$secondSigner]);
+		[$first, $second] = array_map(static fn (SignRequest $signRequest): int => $signRequest->getId(), Server::get(SignRequestMapper::class)->getByFileId($file->getId()));
+		$element = static fn (int $signRequestId, ?int $elementId = null): array => [
+			'elementId' => $elementId,
+			'fileId' => $file->getId(),
+			'signRequestId' => $signRequestId,
+			'type' => 'signature',
+			'coordinates' => ['page' => 1, 'left' => 10, 'top' => 10, 'width' => 100, 'height' => 50],
+		];
+		$elements = Server::get(FileElementService::class);
+		$ofFirst = $elements->saveVisibleElement($element($first))->getId();
+		$ofSecond = $elements->saveVisibleElement($element($second))->getId();
+
+		$elements->saveVisibleElements([$element($second, $ofFirst), $element($first, $ofSecond)]);
+
+		$saved = Server::get(FileElementMapper::class);
+		self::assertSame([$ofSecond], array_map(static fn (FileElement $field): int => $field->getId(), $saved->getByFileIdAndSignRequestId($file->getId(), $first)));
+		self::assertSame([$ofFirst], array_map(static fn (FileElement $field): int => $field->getId(), $saved->getByFileIdAndSignRequestId($file->getId(), $second)));
+	}
+
 	public function testTheSavedRequirementSurvivesAnEditAfterExternalSigningWasSwitchedOff(): void {
 		$file = $this->saveRequest(RequestedSigningMethod::SIGNER_CHOICE);
 		$this->configureForEveryService('experimental_features', false);
@@ -142,8 +189,11 @@ final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 		$this->overwriteService(RequestSignatureService::class, $appContainer->resolve(RequestSignatureService::class));
 	}
 
-	/** @param array<string, mixed> $signerChanges */
-	private function saveRequest(?RequestedSigningMethod $requirement, ?File $existing = null, string $displayName = 'Signer', array $signerChanges = []): File {
+	/**
+	 * @param array<string, mixed> $signerChanges
+	 * @param list<array<string, mixed>> $otherSigners
+	 */
+	private function saveRequest(?RequestedSigningMethod $requirement, ?File $existing = null, string $displayName = 'Signer', array $signerChanges = [], array $otherSigners = []): File {
 		$this->requestOwnerId ??= 'requested-method-owner-' . bin2hex(random_bytes(4));
 		$owner = $this->account($this->requestOwnerId);
 		$folders = Server::get(FolderService::class);
@@ -160,7 +210,7 @@ final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 		$request = [
 			'name' => 'requested signing method',
 			'status' => FileStatus::ABLE_TO_SIGN->value,
-			'signers' => [$signer],
+			'signers' => [$signer, ...$otherSigners],
 			'userManager' => $owner,
 		];
 		if ($existing === null) {

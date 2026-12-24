@@ -518,7 +518,7 @@ describe('ExternalSigning.vue', () => {
 		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
 		await flushPromises()
 
-		expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, '07'.repeat(16))
+		expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, '07'.repeat(16), [])
 	})
 
 	it('prepares once even when the signer clicks twice', async () => {
@@ -535,7 +535,7 @@ describe('ExternalSigning.vue', () => {
 		finishPreparation(session('preparing'))
 		await flushPromises()
 
-		expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, firstAttempt)
+		expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, firstAttempt, [])
 		expect(wrapper!.text()).toContain('Signature progress: Ready for you to sign')
 		expect(buttonNamed(wrapper!, 'Sign this document')).toBeDefined()
 	})
@@ -557,7 +557,120 @@ describe('ExternalSigning.vue', () => {
 
 		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
 		await flushPromises()
-		expect(start).toHaveBeenLastCalledWith(identity, laboratory.id, credential.id, firstAttempt)
+		expect(start).toHaveBeenLastCalledWith(identity, laboratory.id, credential.id, firstAttempt, [])
+	})
+
+	describe('with a visible signature', () => {
+		const elements = [{ documentElementId: 31, profileNodeId: 42 }]
+		const drawingLock = () => wrapper!.emitted('drawing-lock')?.at(-1)
+
+		async function renderWithDrawing(props: { needsDrawing?: boolean, elements?: typeof elements, token?: string, method?: string } = {}) {
+			const { token = '', method = identity.method, ...drawing } = props
+			wrapper = mount(ExternalSigning, {
+				props: { identity: { ...identity, method, token }, active: true, elements, ...drawing },
+				slots: { drawing: '<p>Define your signature here</p>' },
+			})
+			await flushPromises()
+			return wrapper
+		}
+
+		it('asks for the drawing before listing certificates', async () => {
+			offering([laboratory])
+			await renderWithDrawing({ needsDrawing: true, elements: [] })
+
+			expect(wrapper!.text()).toContain('Define your signature here')
+			expect(buttonNamed(wrapper!, 'Continue to sign')).toBeUndefined()
+			expect(discover).not.toHaveBeenCalledWith(expect.anything(), laboratory.id)
+
+			await wrapper!.setProps({ needsDrawing: false, elements })
+			await flushPromises()
+
+			expect(wrapper!.text()).not.toContain('Define your signature here')
+			expect(buttonNamed(wrapper!, 'Continue to sign')).toBeDefined()
+		})
+
+		it('asks for the drawing before the verification code', async () => {
+			await renderWithDrawing({ needsDrawing: true, elements: [], method: 'emailToken' })
+
+			expect(wrapper!.text()).toContain('Define your signature here')
+			expect(wrapper!.text()).not.toContain('First confirm your identity with the code we send you.')
+
+			await wrapper!.setProps({ needsDrawing: false, elements })
+
+			expect(wrapper!.text()).toContain('First confirm your identity with the code we send you.')
+		})
+
+		it('does not ask for a drawing when a prepared signature is restored', async () => {
+			offering([laboratory])
+			status.mockResolvedValue(session('preparing'))
+			await renderWithDrawing({ needsDrawing: true, elements: [] })
+
+			expect(wrapper!.text()).not.toContain('Define your signature here')
+			expect(buttonNamed(wrapper!, 'Sign this document')).toBeDefined()
+		})
+
+		it('prepares with the drawing of the signer and locks it afterwards', async () => {
+			offering([laboratory])
+			start.mockResolvedValue(session('preparing'))
+			await renderWithDrawing()
+			expect(drawingLock()).toEqual([false])
+
+			await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+			expect(drawingLock()).toEqual([true])
+			await flushPromises()
+
+			expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, firstAttempt, elements)
+			expect(drawingLock()).toEqual([true])
+		})
+
+		it.each(['expired', 'rejected'])('lets the signer change the drawing after a %s attempt', async (state) => {
+			offering([laboratory])
+			status.mockResolvedValue(session(state))
+			await renderWithDrawing()
+
+			expect(drawingLock()).toEqual([false])
+		})
+
+		it('keeps the drawing locked while the result of the preparation is unknown', async () => {
+			offering([laboratory])
+			start.mockRejectedValue(new Error('timeout'))
+			await renderWithDrawing()
+
+			await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+			await flushPromises()
+
+			expect(drawingLock()).toEqual([true])
+		})
+
+		it.each([
+			['external_signing_preparation_too_large', 'This document and your signature image are too large together. Use a simpler signature image or ask the sender for a smaller PDF. Nothing was signed.'],
+			['external_signing_visible_signature_missing', 'Your signature image could not be read. Edit your signature and try again. Nothing was signed.'],
+			['external_signing_stamp_text_unsupported', 'The visible signature cannot show some characters of your name. Contact the person who sent the document. Nothing was signed.'],
+			['external_signing_visible_signature_outdated', 'The place of your visible signature in this document has changed. Reload the page and try again. Nothing was signed.'],
+			['external_signing_stamp_unusable', 'The visible signature could not be created. Contact the person who sent the document. Nothing was signed.'],
+		])('explains %s and lets the signer try again', async (error, message) => {
+			offering([laboratory])
+			start.mockRejectedValue(httpError(400, error))
+			await renderWithDrawing()
+
+			await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+			await flushPromises()
+
+			expect(wrapper!.text()).toContain(message)
+			expect(drawingLock()).toEqual([false])
+			expect(buttonNamed(wrapper!, 'Continue to sign')!.attributes('disabled')).toBeUndefined()
+		})
+	})
+
+	it('asks to reload the page when a field was placed after it was opened', async () => {
+		offering([laboratory])
+		start.mockRejectedValue(httpError(400, 'external_signing_visible_signature_missing'))
+		await render()
+
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.text()).toContain('The place of your visible signature in this document has changed. Reload the page and try again. Nothing was signed.')
 	})
 
 	it('reports a document too large for external signing', async () => {
@@ -821,7 +934,7 @@ describe('ExternalSigning.vue', () => {
 		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
 		await flushPromises()
 
-		expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, firstAttempt)
+		expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, firstAttempt, [])
 		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
 	})
 

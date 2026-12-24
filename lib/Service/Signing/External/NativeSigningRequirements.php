@@ -9,12 +9,15 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Signing\External;
 
 use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\FileElement;
 use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Enum\SignerGeolocationMode;
 use OCA\Libresign\Service\SignerGeolocation\SignerGeolocationPolicyService;
 
 final class NativeSigningRequirements {
+	private const MAX_EXTERNAL_VISIBLE_SIGNATURES = 1;
+
 	public function __construct(
 		private FileElementMapper $elements,
 		private SignerGeolocationPolicyService $geolocation,
@@ -23,7 +26,7 @@ final class NativeSigningRequirements {
 
 	public function requiredFor(File $file, SignRequest $signRequest): bool {
 		return $this->requiredRegardlessOfVisibleSignature($file, $signRequest)
-			|| $this->hasVisibleSignature($file, $signRequest);
+			|| count($this->visibleSignatures($file->getId(), $signRequest)) > self::MAX_EXTERNAL_VISIBLE_SIGNATURES;
 	}
 
 	public function requiredRegardlessOfVisibleSignature(File $file, SignRequest $signRequest): bool {
@@ -32,7 +35,16 @@ final class NativeSigningRequirements {
 			|| $this->geolocation->getFrozenRequirement($signRequest) === SignerGeolocationMode::REQUIRED;
 	}
 
-	public function hasVisibleSignature(File $file, SignRequest $signRequest): bool {
-		return $this->elements->getByFileIdAndSignRequestId($file->getId(), $signRequest->getId()) !== [];
+	public function requiredOncePlaced(FileElement $placed, SignRequest $signRequest): bool {
+		$others = array_filter(
+			$this->visibleSignatures($placed->getFileId(), $signRequest),
+			static fn (FileElement $existing): bool => $existing->getId() !== $placed->getId(),
+		);
+		return count($others) + 1 > self::MAX_EXTERNAL_VISIBLE_SIGNATURES;
+	}
+
+	/** @return FileElement[] */
+	private function visibleSignatures(int $fileId, SignRequest $signRequest): array {
+		return $this->elements->getByFileIdAndSignRequestId($fileId, $signRequest->getId());
 	}
 }

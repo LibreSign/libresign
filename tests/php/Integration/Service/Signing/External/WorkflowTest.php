@@ -8,7 +8,6 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
-use OCA\Libresign\Db\FileElement;
 use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequestMapper;
@@ -19,12 +18,16 @@ use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
 use OCA\Libresign\Exception\ExternalSigningProviderUnavailableException;
 use OCA\Libresign\Exception\ExternalSigningRequestNotSentException;
 use OCA\Libresign\Exception\ExternalSigningTimestampUnavailableException;
+use OCA\Libresign\Exception\ExternalSigningVisibleSignatureMissingException;
+use OCA\Libresign\Service\Policy\Provider\CollectMetadata\CollectMetadataPolicy;
 use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
 use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
+use OCA\Libresign\Service\RequestMetadataService;
 use OCA\Libresign\Service\Signing\External\DocumentSource;
 use OCA\Libresign\Service\Signing\External\PreparedStateCodec;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
+use OCA\Libresign\Service\Signing\External\SignerConnection;
 use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscDriver;
 use OCA\Libresign\Tests\Integration\AppDataTestCase;
 use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureInventoryReader;
@@ -152,28 +155,119 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertSame(1, $this->providers->signer->calls);
 	}
 
-	public function testAForgedPreparationIsRefusedWhenTheSignerHasAVisibleSignatureElement(): void {
-		$element = new FileElement();
-		$element->setFileId($this->signRequest->getFileId());
-		$element->setSignRequestId($this->signRequest->getId());
-		$element->setType('signature');
-		$element->setPage(1);
-		$element->setUrx(200);
-		$element->setUry(100);
-		$element->setLlx(100);
-		$element->setLly(50);
-		$element->setCreatedAt(new \DateTime());
-		$element = Server::get(FileElementMapper::class)->insert($element);
+	public function testAForgedPreparationIsRefusedWhenTheSignerHasTwoVisibleSignatureElements(): void {
+		$this->visibleField();
+		$this->visibleField();
+
 		try {
 			$this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
 				$this->integration->id, 'signing-credential', 'forged-preparation');
-			self::fail('A signer with a visible signature element must sign natively');
+			self::fail('A signer with two visible signature elements must sign natively');
 		} catch (ExternalSigningAccessDeniedException) {
 			self::assertSame(0, $this->providers->signer->calls);
 			self::assertSame([], $this->providers->integrationsUsed);
-		} finally {
-			Server::get(FileElementMapper::class)->delete($element);
 		}
+	}
+
+	public function testThePublishedPdfShowsTheSignatureTheSignerDrew(): void {
+		$field = $this->visibleField();
+
+		$signedPdf = $this->signedByTheGuest('visible-signature', [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]]);
+
+		self::assertSame(1, (new PdfSignatureInventoryReader())->readFromString($signedPdf)->activeSignatureCount);
+		self::assertSame(1, preg_match('~/Rect\s*\[([^\]]+)\]~', $signedPdf, $field));
+		self::assertSame([100.0, 100.0, 200.0, 50.0], array_map(static fn (string $edge): float => round((float)$edge), explode(' ', $field[1])));
+		self::assertStringContainsString('/n2 ', $signedPdf);
+		self::assertGreaterThan(0, substr_count($signedPdf, '/Subtype/Image'));
+	}
+
+	public function testTheDrawnSignatureIsAskedBeforeAnyProviderCall(): void {
+		$this->visibleField();
+
+		try {
+			$this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+				$this->integration->id, 'signing-credential', 'missing-drawing');
+			self::fail('The signature must not be prepared without the drawing');
+		} catch (ExternalSigningVisibleSignatureMissingException) {
+		}
+		self::assertSame(0, $this->providers->discovery->calls);
+		self::assertSame(0, $this->sessionCount());
+	}
+
+	public function testASecondFieldPlacedAfterThePreparationStopsTheSubmission(): void {
+		$field = $this->visibleField();
+		$session = $this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'second-field', [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]]);
+		$this->visibleField();
+
+		try {
+			$this->workflow()->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+			self::fail('A document with two fields must not be sent to the signing service');
+		} catch (ExternalSigningAccessDeniedException) {
+			self::assertSame(0, $this->providers->signer->calls);
+		}
+	}
+
+	/** @return array<string, array{bool, string}> */
+	public static function changesAfterThePreparation(): array {
+		return [
+			'a field placed for a signer who had none' => [false, 'place'],
+			'the field moved' => [true, 'move'],
+			'the field removed' => [true, 'remove'],
+			'the drawing removed' => [true, 'remove drawing'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('changesAfterThePreparation')]
+	public function testAPreparationWithAnOutdatedVisibleSignatureIsDiscardedBeforeSigning(bool $startsWithField, string $change): void {
+		$fields = Server::get(FileElementMapper::class);
+		$field = $startsWithField ? $this->visibleField() : null;
+		$elements = $field === null ? [] : [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]];
+		$session = $this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'outdated-visible-signature', $elements);
+		if ($field === null) {
+			$this->visibleField();
+		} elseif ($change === 'move') {
+			$field->setLlx(110);
+			$fields->update($field);
+		} elseif ($change === 'remove') {
+			$fields->delete($field);
+		} else {
+			$this->deleteDrawnSignatures();
+		}
+
+		$continued = $this->workflow()->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::EXPIRED->value, $continued['session']['status']);
+		self::assertNull($continued['publication']);
+		self::assertSame(0, $this->providers->signer->calls);
+	}
+
+	/** @return array<string, array{bool, string, array<string, string>}> */
+	public static function collectedConnections(): array {
+		return [
+			'allowed by the policy' => [true, 'Synthetic browser', ['remote-address' => '192.0.2.10', 'user-agent' => 'Synthetic browser']],
+			'browser that does not identify itself' => [true, '', ['remote-address' => '192.0.2.10']],
+			'not allowed by the policy' => [false, 'Synthetic browser', []],
+		];
+	}
+
+	/** @param array<string, string> $expected */
+	#[\PHPUnit\Framework\Attributes\DataProvider('collectedConnections')]
+	public function testThePreparationRecordsTheAddressAndTheBrowserWhenThePolicyAllows(bool $allowed, string $browser, array $expected): void {
+		$this->asAdmin(fn () => $this->policies->saveSystem(CollectMetadataPolicy::KEY, $allowed));
+		$connection = $this->createMock(RequestMetadataService::class);
+		$connection->method('collectMetadata')->willReturn(['remote-address' => '192.0.2.10', 'user-agent' => $browser]);
+		$this->overwriteService(SignerConnection::class, new SignerConnection($this->policies, $connection, Server::get(SignRequestMapper::class)));
+		try {
+			$this->signedByTheGuest('collected-metadata');
+		} finally {
+			$this->asAdmin(fn () => $this->policies->clearSystem(CollectMetadataPolicy::KEY));
+		}
+
+		$metadata = Server::get(SignRequestMapper::class)->getById($this->signRequest->getId())->getMetadata() ?? [];
+		self::assertEquals($expected, array_intersect_key($metadata, ['remote-address' => true, 'user-agent' => true]));
+		self::assertArrayHasKey('external_signing', $metadata);
 	}
 
 	public function testContinuingAPublishedSessionAgainReportsItWithoutSigningAgain(): void {
@@ -770,10 +864,11 @@ final class WorkflowTest extends AppDataTestCase {
 		return $providers;
 	}
 
-	private function signedByTheGuest(string $attemptId): string {
+	/** @param list<array{documentElementId: int, profileNodeId?: int}> $elements */
+	private function signedByTheGuest(string $attemptId, array $elements = []): string {
 		$workflow = $this->workflow();
 		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
-			$this->integration->id, 'signing-credential', $attemptId);
+			$this->integration->id, 'signing-credential', $attemptId, $elements);
 		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
 		self::assertSame(SessionState::COMPLETED->value, $result['session']['status']);
 		return $this->publishedPdf();

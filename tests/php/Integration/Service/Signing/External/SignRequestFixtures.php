@@ -50,7 +50,7 @@ trait SignRequestFixtures {
 		}
 	}
 
-	private function configureForEveryService(string $key, array|bool $value): void {
+	private function configureForEveryService(string $key, array|bool|string $value): void {
 		if (!array_key_exists($key, $this->replacedConfiguration)) {
 			$this->replacedConfiguration[$key] = $this->storedConfiguration($key);
 		}
@@ -60,6 +60,8 @@ trait SignRequestFixtures {
 		foreach ([$installedConfiguration, $this->getMockAppConfig()] as $configuration) {
 			if (is_array($value)) {
 				$configuration->setValueArray(Application::APP_ID, $key, $value);
+			} elseif (is_string($value)) {
+				$configuration->setValueString(Application::APP_ID, $key, $value);
 			} else {
 				$configuration->setValueBool(Application::APP_ID, $key, $value);
 			}

@@ -11,16 +11,11 @@ namespace OCA\Libresign\Handler\SignEngine;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Service\DocMdp\CertificationLevelResolver;
 use OCA\Libresign\Service\Signature\TimestampOptionsFactory;
-use OCA\Libresign\Service\SignatureBackgroundService;
-use OCA\Libresign\Service\SignatureStampPreview\SignatureStampAppearanceBuilder;
-use OCA\Libresign\Service\SignatureTextService;
-use OCA\Libresign\Service\SignerElementsService;
+use OCA\Libresign\Service\Signature\VisibleSignatureAppearance;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\CertificateCredentialsDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\CertificationLevel;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\PdfContentDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureActorDto;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureAppearanceDto;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureAppearanceXObjectDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureMetadataDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningOptionsDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignPdfRequestDto;
@@ -32,9 +27,7 @@ use OCP\Files\File;
 class PhpNativeHandler extends Pkcs12Handler {
 	public function __construct(
 		private CertificationLevelResolver $certificationLevels,
-		private SignatureTextService $signatureTextService,
-		private SignatureStampAppearanceBuilder $signatureStampAppearanceBuilder,
-		private SignatureBackgroundService $signatureBackgroundService,
+		private VisibleSignatureAppearance $appearance,
 		private TimestampOptionsFactory $timestampOptions,
 		protected CertificateEngineFactory $certificateEngineFactory,
 	) {
@@ -79,32 +72,13 @@ class PhpNativeHandler extends Pkcs12Handler {
 		}
 
 		$applyOnce = $certificationLevel;
-		// signer-php expects screen/top-left coords (Y=0 at top, grows downward).
-		// LibreSign stores PDF bottom-left coords (Y=0 at bottom, lly < ury).
-		// Conversion: screen_y = pageHeight - pdf_y
-		// Page dimensions come from FileEntity::getMetadata()['d'] (0-based array of ['w','h']).
-		$pageDimensions = $this->getSignatureParams()['PageDimensions'] ?? [];
+		$fallbackCommonName = $this->readCertificate()['subject']['CN'] ?? null;
 		foreach ($visibleElements as $element) {
-			$fileElement = $element->getFileElement();
-			$llx = (float)($fileElement->getLlx() ?? 0);
-			$lly = (float)($fileElement->getLly() ?? 0);
-			$urx = (float)($fileElement->getUrx() ?? 0);
-			$ury = (float)($fileElement->getUry() ?? 0);
-			$width = (int)($urx - $llx);
-			$height = (int)($ury - $lly);
-			// signer-php uses 0-based page index; LibreSign stores 1-based
-			$pageIndex = max(0, $fileElement->getPage() - 1);
-			$pageHeight = $this->resolvePageHeight($pageDimensions, $pageIndex);
-			$appearance = $this->buildAppearanceForElement(
-				llx: $llx,
-				lly: $lly,
-				urx: $urx,
-				ury: $ury,
-				pageHeight: $pageHeight,
-				pageIndex: $pageIndex,
-				width: $width,
-				height: $height,
-				signatureImagePath: $element->getTempFile(),
+			$appearance = $this->appearance->create(
+				$element->getFileElement(),
+				$this->getSignatureParams(),
+				$element->getTempFile(),
+				is_string($fallbackCommonName) ? $fallbackCommonName : null,
 			);
 			$pdfContent = $service->sign(SignPdfRequestDto::fromRequired(
 				new PdfContentDto($pdfContent),
@@ -121,57 +95,6 @@ class PhpNativeHandler extends Pkcs12Handler {
 		}
 
 		return $pdfContent;
-	}
-
-	private function buildAppearanceForElement(
-		float $llx,
-		float $lly,
-		float $urx,
-		float $ury,
-		float $pageHeight,
-		int $pageIndex,
-		int $width,
-		int $height,
-		string $signatureImagePath = '',
-	): SignatureAppearanceDto {
-		$renderMode = $this->signatureTextService->getRenderMode();
-
-		// n0 layer: background stamp is always placed full-bbox when enabled.
-		$imagePath = $this->signatureBackgroundService->isEnabled()
-			? $this->signatureBackgroundService->getImagePath()
-			: null;
-
-		// GRAPHIC_AND_DESCRIPTION: user's drawn image goes into the n2 xObject layer
-		// on the left half of the bbox so it does not distort or cover the description text.
-		// Background (if enabled) still occupies the full n0 layer behind everything.
-		// GRAPHIC_ONLY: user's drawn image occupies the full bbox in n2; no description text.
-		$userImgPath = null;
-		$userImgRect = null;
-		if ($renderMode === SignerElementsService::RENDER_MODE_GRAPHIC_AND_DESCRIPTION) {
-			if ($signatureImagePath !== '' && is_file($signatureImagePath)) {
-				$userImgPath = $signatureImagePath;
-				$userImgRect = [0.0, 0.0, (float)$width / 2.0, (float)$height];
-			}
-		} elseif ($renderMode === SignerElementsService::RENDER_MODE_GRAPHIC_ONLY) {
-			if ($signatureImagePath !== '' && is_file($signatureImagePath)) {
-				$userImgPath = $signatureImagePath;
-				$userImgRect = null; // full bbox
-			}
-		}
-
-		return new SignatureAppearanceDto(
-			backgroundImagePath: $imagePath,
-			rect: [
-				$llx,
-				$pageHeight - $ury,  // screen top = pageH - PDF ury
-				$urx,
-				$pageHeight - $lly,  // screen bottom = pageH - PDF lly
-			],
-			page: $pageIndex,
-			xObject: $this->buildXObject($width, $height, $renderMode),
-			signatureImagePath: $userImgPath,
-			signatureImageFrame: $userImgRect,
-		);
 	}
 
 	#[\Override]
@@ -207,29 +130,7 @@ class PhpNativeHandler extends Pkcs12Handler {
 		);
 	}
 
-	private function resolvePageHeight(array $pageDimensions, int $pageIndex): float {
-		$pageHeight = $pageDimensions[$pageIndex]['h'] ?? null;
-		if (!is_numeric($pageHeight) || (float)$pageHeight <= 0.0) {
-			throw new \RuntimeException(sprintf('Missing or invalid PageDimensions for page index %d.', $pageIndex));
-		}
-		return (float)$pageHeight;
-	}
-
 	private function resolveCertificationLevel(string $pdfContent): ?CertificationLevel {
 		return $this->certificationLevels->resolve($this->getDocMdpLevel(), $pdfContent);
 	}
-
-	private function buildXObject(int $width, int $height, string $renderMode): SignatureAppearanceXObjectDto {
-		$params = $this->getSignatureParams();
-		$fallbackCommonName = $this->readCertificate()['subject']['CN'] ?? null;
-
-		return $this->signatureStampAppearanceBuilder->buildXObject(
-			width: $width,
-			height: $height,
-			renderMode: $renderMode,
-			context: $params,
-			fallbackCommonName: is_string($fallbackCommonName) ? $fallbackCommonName : null,
-		);
-	}
-
 }

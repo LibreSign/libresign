@@ -8,7 +8,7 @@
 			<h2>
 				<slot name="title" />
 			</h2>
-			<NcActions v-if="isSignatureLoaded" :inline="2">
+			<NcActions v-if="isSignatureLoaded && !locked" :inline="2">
 				<NcActionButton v-if="hasSignature" @click="removeSignature">
 					<template #icon>
 						<NcIconSvgWrapper :path="mdiDelete" :size="20" />
@@ -34,7 +34,7 @@
 				@loaded="signatureLoaded" />
 		</div>
 		<div
-			v-else
+			v-else-if="!locked"
 			class="no-signatures"
 			role="button"
 			tabindex="0"
@@ -45,7 +45,7 @@
 		</div>
 
 		<Draw
-			v-if="isEditing"
+			v-if="isEditing && !locked"
 			:draw-editor="true"
 			:text-editor="true"
 			:file-editor="true"
@@ -74,9 +74,12 @@ defineOptions({
 	name: 'Signature',
 })
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
 	type: SignatureType
-}>()
+	locked?: boolean
+}>(), {
+	locked: false,
+})
 
 type SignatureType = 'signature' | 'initial'
 

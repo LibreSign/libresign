@@ -11,15 +11,30 @@ namespace OCA\Libresign\Tests\Integration\Controller;
 use OCA\Libresign\Controller\ExternalSigningWorkflowController;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Exception\ExternalSigningRequestNotSentException;
+use OCA\Libresign\Exception\LibresignException;
+use OCA\Libresign\Service\DocMdp\CertificationLevelResolver;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
+use OCA\Libresign\Service\Signature\SignatureStampContext;
+use OCA\Libresign\Service\Signature\SignerIdentity;
+use OCA\Libresign\Service\Signature\VisibleSignatureAppearance;
+use OCA\Libresign\Service\SignatureBackgroundService;
+use OCA\Libresign\Service\SignatureStampPreview\SignatureStampAppearanceBuilder;
+use OCA\Libresign\Service\SignatureTextService;
+use OCA\Libresign\Service\SignerElementsService;
+use OCA\Libresign\Service\Signing\External\ContextFactory;
 use OCA\Libresign\Service\Signing\External\DatabasePacketLimit;
 use OCA\Libresign\Service\Signing\External\PreparedStateCodec;
 use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\External\SigningOperation;
 use OCA\Libresign\Tests\Integration\AppDataTestCase;
 use OCA\Libresign\Tests\Integration\Service\Signing\External\ExternalSigningScenario;
+use OCA\Libresign\Tests\Integration\Service\Signing\External\SyntheticCredentialDiscovery;
+use OCA\Libresign\Tests\Integration\Service\Signing\External\SyntheticRemoteSigner;
+use OCA\Libresign\Tests\Integration\Service\Signing\External\SyntheticRemoteSigningProviders;
 use OCA\Libresign\Tests\Integration\Service\Signing\External\SyntheticTimestampAuthority;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\RemoteSigningOutcomeUnknownException;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 use OCP\AppFramework\Http;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
@@ -297,6 +312,61 @@ final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
 
 		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
 		self::assertSame(['error' => 'external_signing_timestamp_unsupported'], $response->getData());
+	}
+
+	public function testAMissingDrawnSignatureIsABadRequestWithItsOwnError(): void {
+		$this->visibleField();
+
+		$response = $this->controller()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'api-missing-drawing');
+
+		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		self::assertSame(['error' => 'external_signing_visible_signature_missing'], $response->getData());
+	}
+
+	public function testAFieldThatIsNoLongerOfTheSignerIsABadRequestWithItsOwnError(): void {
+		$this->visibleField();
+
+		$response = $this->controller()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'api-foreign-element', [['documentElementId' => PHP_INT_MAX, 'profileNodeId' => 1]]);
+
+		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		self::assertSame(['error' => 'external_signing_visible_signature_outdated'], $response->getData());
+	}
+
+	public function testAStampTheFontCannotWriteIsABadRequestWithItsOwnError(): void {
+		[$certificatePem, $key] = $this->signer(commonName: '山田太郎');
+		$this->useProviders(new SyntheticRemoteSigningProviders(
+			new SyntheticCredentialDiscovery([new RemoteCertificate('signing-credential', new SigningCertificateDto($certificatePem))]),
+			new SyntheticRemoteSigner($key),
+		));
+		$field = $this->visibleField();
+
+		$response = $this->controller()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'api-stamp-text', [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]]);
+
+		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		self::assertSame(['error' => 'external_signing_stamp_text_unsupported'], $response->getData());
+	}
+
+	public function testAStampTemplateThatCannotBeUsedIsABadRequestWithItsOwnError(): void {
+		$field = $this->visibleField();
+		$signatureText = $this->createMock(SignatureTextService::class);
+		$signatureText->method('getRenderMode')->willReturn(SignerElementsService::RENDER_MODE_GRAPHIC_AND_DESCRIPTION);
+		$signatureText->method('parse')->willThrowException(new LibresignException('The template of the stamp is not supported'));
+		$this->overwriteService(ContextFactory::class, new ContextFactory(
+			Server::get(SignerIdentity::class),
+			Server::get(IUserSession::class),
+			Server::get(CertificationLevelResolver::class),
+			Server::get(SignatureStampContext::class),
+			new VisibleSignatureAppearance($signatureText, new SignatureStampAppearanceBuilder($signatureText), Server::get(SignatureBackgroundService::class)),
+		));
+
+		$response = $this->controller()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'api-stamp-template', [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]]);
+
+		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		self::assertSame(['error' => 'external_signing_stamp_unusable'], $response->getData());
 	}
 
 	public function testTheApiDoesNotExistWhileExperimentalFeaturesAreOff(): void {

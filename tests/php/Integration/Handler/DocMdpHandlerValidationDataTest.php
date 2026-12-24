@@ -291,9 +291,7 @@ final class DocMdpHandlerValidationDataTest extends TestCase {
 
 		$handler = new PhpNativeHandler(
 			new CertificationLevelResolver($docMdpConfig),
-			\OCP\Server::get(\OCA\Libresign\Service\SignatureTextService::class),
-			\OCP\Server::get(\OCA\Libresign\Service\SignatureStampPreview\SignatureStampAppearanceBuilder::class),
-			\OCP\Server::get(\OCA\Libresign\Service\SignatureBackgroundService::class),
+			\OCP\Server::get(\OCA\Libresign\Service\Signature\VisibleSignatureAppearance::class),
 			new TimestampOptionsFactory(\OCP\Server::get(\OCA\Libresign\Service\Policy\PolicyService::class), $this->getMockAppConfigWithReset()),
 			$certificateEngineFactory,
 		);

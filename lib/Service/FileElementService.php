@@ -32,9 +32,31 @@ class FileElementService {
 
 	public function saveVisibleElement(array $element): FileElement {
 		$fileElement = $this->getVisibleElementFromProperties($element);
+		$this->assertSignerCanHave($fileElement);
+		return $this->persist($fileElement);
+	}
+
+	/**
+	 * @param array<array-key, array<string, mixed>> $elements
+	 * @return list<FileElement>
+	 */
+	public function saveVisibleElements(array $elements): array {
+		$saved = [];
+		foreach ($elements as $element) {
+			$saved[] = $this->persist($this->getVisibleElementFromProperties($element));
+		}
+		array_walk($saved, $this->assertSignerCanHave(...));
+		return $saved;
+	}
+
+	private function assertSignerCanHave(FileElement $fileElement): void {
 		$this->requestedSigningMethodValidator->assertCanHaveVisibleSignature(
 			$this->signRequestMapper->getById($fileElement->getSignRequestId()),
+			$fileElement,
 		);
+	}
+
+	private function persist(FileElement $fileElement): FileElement {
 		if ($fileElement->getId()) {
 			$this->fileElementMapper->update($fileElement);
 		} else {

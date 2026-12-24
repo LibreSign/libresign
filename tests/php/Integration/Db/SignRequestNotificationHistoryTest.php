@@ -43,4 +43,32 @@ final class SignRequestNotificationHistoryTest extends \OCA\Libresign\Tests\Inte
 			$mapper->delete($request);
 		}
 	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	public function testMergingMetadataKeepsWhatAnotherRequestStoredMeanwhile(): void {
+		$mapper = Server::get(SignRequestMapper::class);
+		$request = new SignRequest();
+		$request->setUuid('merge-' . bin2hex(random_bytes(14)));
+		$request->setFileId(null);
+		$request->setDisplayName('Synthetic signer');
+		$request->setCreatedAt(new \DateTime('now', new \DateTimeZone('UTC')));
+		$request->setMetadata(['user-agent' => 'Previous browser']);
+		$request = $mapper->insert($request);
+
+		try {
+			$update = Server::get(\OCP\IDBConnection::class)->getQueryBuilder();
+			$update->update('libresign_sign_request')
+				->set('metadata', $update->createNamedParameter('{"user-agent":"Previous browser","notify":[{"method":"mail"}]}'))
+				->where($update->expr()->eq('id', $update->createNamedParameter($request->getId())))
+				->executeStatement();
+
+			$merged = $mapper->mergeMetadata($request->getId(), ['user-agent' => 'Current browser']);
+
+			$this->assertEquals(['user-agent' => 'Current browser', 'notify' => [['method' => 'mail']]], $merged);
+			$this->assertEquals($merged, $mapper->getByIdUncached($request->getId())->getMetadata());
+		} finally {
+			$mapper->delete($request);
+		}
+	}
 }

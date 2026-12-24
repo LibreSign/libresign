@@ -4,6 +4,7 @@
  */
 
 import type { operations } from '../types/openapi/openapi.ts'
+import type { SubmitSignaturePayload } from './signSubmit.ts'
 
 import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
@@ -29,6 +30,8 @@ export type ExternalSigningContinue = ContinueResponse
 export type ExternalSigningCredential = AvailabilityResponse['credentials'][number]
 export type ExternalSigningIntegration = AvailabilityResponse['integrations'][number]
 
+export type ExternalSigningElements = NonNullable<SubmitSignaturePayload['elements']>
+
 type Action = 'availability' | 'sessions' | 'continue' | 'status'
 
 function urlFor(uuid: string, action: Action): string {
@@ -38,7 +41,7 @@ function urlFor(uuid: string, action: Action): string {
 	return generateOcsUrl(`/apps/libresign/api/v1/signing/external/{uuid}/${action}`, { uuid })
 }
 
-async function post<T>(identity: ExternalSigningIdentity, action: Action, extra: Record<string, string> = {}): Promise<T> {
+async function post<T>(identity: ExternalSigningIdentity, action: Action, extra: Record<string, string | ExternalSigningElements> = {}): Promise<T> {
 	const { uuid, ...authorization } = identity
 	const response = await axios.post<OcsData<T>>(urlFor(uuid, action), {
 		...authorization,
@@ -56,8 +59,9 @@ export async function startExternalSigning(
 	integrationId: string,
 	credentialId: string,
 	attemptId: string,
+	elements: ExternalSigningElements = [],
 ): Promise<ExternalSigningSession> {
-	const result = await post<StartResponse>(identity, 'sessions', { integrationId, credentialId, attemptId })
+	const result = await post<StartResponse>(identity, 'sessions', { integrationId, credentialId, attemptId, ...(elements.length > 0 ? { elements } : {}) })
 	if (!result.session) {
 		throw new Error('Signing session was not created')
 	}

@@ -1369,8 +1369,10 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		if (!empty($elements)) {
 			$libreSignFile->setId(1);
 			$this->fileElementService
-				->expects($this->exactly(count($elements)))
-				->method('saveVisibleElement');
+				->expects($this->once())
+				->method('saveVisibleElements')
+				->with($elements)
+				->willReturn(array_fill(0, count($elements), new FileElement()));
 		}
 		$actual = self::invokePrivate($this->getService(), 'saveVisibleElements', [
 			['visibleElements' => $elements], $libreSignFile
@@ -1422,10 +1424,10 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 		$this->fileElementService
 			->expects($this->once())
-			->method('saveVisibleElement')
-			->with($this->callback(fn (array $element): bool => $element['fileId'] === 545
-					&& $element['signRequestId'] === $expectedPersistedSignRequestId))
-			->willReturn(new FileElement());
+			->method('saveVisibleElements')
+			->with($this->callback(fn (array $elements): bool => $elements[0]['fileId'] === 545
+					&& $elements[0]['signRequestId'] === $expectedPersistedSignRequestId))
+			->willReturn([new FileElement()]);
 
 		$actual = self::invokePrivate($this->getService(), 'saveVisibleElements', [[
 			'visibleElements' => [[

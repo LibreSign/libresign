@@ -223,18 +223,30 @@ final class IntegrationAccessTest extends TestCase {
 		self::assertSame([], $this->access->listUsable($this->requestOwnedBy(self::OWNER_ELSEWHERE)));
 	}
 
-	public function testSignerWithAVisibleSignatureElementCannotUseExternalSigning(): void {
+	public function testSignerWithOneVisibleSignatureElementCanUseExternalSigning(): void {
 		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
 		$integration = $this->enabledIntegration('Stamp service');
+		$this->visibleElementFor(4242, 4343);
+
+		$usable = $this->access->requireUsable($this->requestOwnedBy(self::OWNER_ELSEWHERE), $integration->id);
+
+		self::assertSame($integration->id, $usable->id);
+	}
+
+	public function testSignerWithTwoVisibleSignatureElementsCannotUseExternalSigning(): void {
+		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
+		$integration = $this->enabledIntegration('Two stamps service');
+		$this->visibleElementFor(4242, 4343);
 		$this->visibleElementFor(4242, 4343);
 
 		$this->expectException(ExternalSigningAccessDeniedException::class);
 		$this->access->requireUsable($this->requestOwnedBy(self::OWNER_ELSEWHERE), $integration->id);
 	}
 
-	public function testListIsEmptyWhenTheSignerHasAVisibleSignatureElement(): void {
+	public function testListIsEmptyWhenTheSignerHasTwoVisibleSignatureElements(): void {
 		$this->policies->saveSystem(ExternalSigningPolicy::KEY, true);
-		$this->enabledIntegration('Stamp listed service');
+		$this->enabledIntegration('Two stamps listed service');
+		$this->visibleElementFor(4242, 4343);
 		$this->visibleElementFor(4242, 4343);
 
 		self::assertSame([], $this->access->listUsable($this->requestOwnedBy(self::OWNER_ELSEWHERE)));
