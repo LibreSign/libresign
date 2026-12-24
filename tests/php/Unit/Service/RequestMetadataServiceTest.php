@@ -15,7 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class RequestMetadataServiceTest extends TestCase {
+final class RequestMetadataServiceTest extends TestCase {
 	private RequestMetadataService $service;
 	private IRequest&MockObject $request;
 

@@ -12,7 +12,7 @@ use OCA\Libresign\Service\Process\ListeningPidResolver;
 use OCA\Libresign\Tests\Unit\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-class ListeningPidResolverTest extends TestCase {
+final class ListeningPidResolverTest extends TestCase {
 	#[DataProvider('provideInvalidPorts')]
 	public function testFindListeningPidsRejectsInvalidPort(int $port): void {
 		$resolver = new ListeningPidResolver();

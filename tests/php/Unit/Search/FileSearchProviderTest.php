@@ -23,7 +23,7 @@ use OCP\Search\SearchResultEntry;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
-class FileSearchProviderTest extends TestCase {
+final class FileSearchProviderTest extends TestCase {
 	private const int LIMIT = 5;
 
 	private SignRequestMapper&MockObject $fileMapper;

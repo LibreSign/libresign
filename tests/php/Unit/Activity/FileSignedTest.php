@@ -17,7 +17,7 @@ use OCP\IUser;
 use OCP\IUserSession;
 use PHPUnit\Framework\TestCase;
 
-class FileSignedTest extends TestCase {
+final class FileSignedTest extends TestCase {
 	private \PHPUnit\Framework\MockObject\MockObject $l10nMock;
 	private \PHPUnit\Framework\MockObject\MockObject $signingRequestValidatorMock;
 	private \PHPUnit\Framework\MockObject\MockObject $userSessionMock;

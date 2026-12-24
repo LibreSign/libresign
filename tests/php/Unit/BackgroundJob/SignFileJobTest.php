@@ -15,7 +15,7 @@ use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use PHPUnit\Framework\TestCase;
 
-class SignFileJobTest extends TestCase {
+final class SignFileJobTest extends TestCase {
 	public function testJobStaysInQueueUntilCoordinatorReturns(): void {
 		$jobs = $this->createMock(IJobList::class);
 		$guard = $this->createMock(SigningAttemptGuard::class);

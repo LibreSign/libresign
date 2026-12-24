@@ -19,7 +19,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class SigningAttemptGuardTest extends TestCase {
+final class SigningAttemptGuardTest extends TestCase {
 	private SignRequestMapper&MockObject $mapper;
 	private ILockingProvider&MockObject $locking;
 	private IJobList&MockObject $jobs;

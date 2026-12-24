@@ -17,7 +17,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class CleanupStaleSigningStatusTest extends TestCase {
+final class CleanupStaleSigningStatusTest extends TestCase {
 	/** @return array<string, array{int}> */
 	public static function staleFileCases(): array {
 		return [

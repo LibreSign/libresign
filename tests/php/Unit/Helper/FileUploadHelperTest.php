@@ -21,7 +21,7 @@ use OCP\IL10N;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class FileUploadHelperTest extends TestCase {
+final class FileUploadHelperTest extends TestCase {
 	private FileUploadHelper $helper;
 	private IFilenameValidator&MockObject $filenameValidator;
 	private string $tempFile;

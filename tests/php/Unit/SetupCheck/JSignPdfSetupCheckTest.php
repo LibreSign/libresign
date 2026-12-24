@@ -39,7 +39,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class JSignPdfSetupCheckTest extends TestCase {
+final class JSignPdfSetupCheckTest extends TestCase {
 	private IL10N&MockObject $l10n;
 	private IAppConfig&MockObject $appConfig;
 	private JSignPdfHandler&MockObject $jSignPdfHandler;

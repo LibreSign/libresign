@@ -18,7 +18,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class NotificationPreferenceResolverTest extends TestCase {
+final class NotificationPreferenceResolverTest extends TestCase {
 	private IAppConfig&MockObject $appConfig;
 	private IUserConfig&MockObject $userConfig;
 	private ActivitySettingsStore&MockObject $activitySettingsStore;
