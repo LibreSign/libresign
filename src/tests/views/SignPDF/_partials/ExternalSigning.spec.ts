@@ -383,6 +383,46 @@ describe('ExternalSigning.vue', () => {
 		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
 	})
 
+	it('lets the signer try again when the signing service was unavailable and nothing was sent', async () => {
+		offering([laboratory])
+		start.mockResolvedValue(session('preparing'))
+		proceed.mockRejectedValueOnce(httpError(503, 'external_signing_provider_unavailable'))
+		proceed.mockResolvedValueOnce({ session: session('completed'), publication: null })
+		await render()
+
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		await buttonNamed(wrapper!, 'Sign this document')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.text()).toContain('The document was not signed because the signing service is not responding. Try again in a few minutes.')
+		expect(wrapper!.text()).not.toContain('We could not confirm whether the document was signed.')
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
+		expect(buttonNamed(wrapper!, 'Sign this document')!.attributes('disabled')).toBeUndefined()
+
+		await buttonNamed(wrapper!, 'Sign this document')!.trigger('click')
+		await flushPromises()
+
+		expect(proceed).toHaveBeenCalledTimes(2)
+		expect(proceed).toHaveBeenLastCalledWith(identity, 'session-1')
+		expect(wrapper!.text()).not.toContain('The document was not signed')
+	})
+
+	it('still requires a status check when a 503 does not tell that nothing was sent', async () => {
+		offering([laboratory])
+		start.mockResolvedValue(session('preparing'))
+		proceed.mockRejectedValue(httpError(503))
+		await render()
+
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		await buttonNamed(wrapper!, 'Sign this document')!.trigger('click')
+		await flushPromises()
+
+		expect(wrapper!.text()).toContain('We could not confirm whether the document was signed. Check its status before trying again.')
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+	})
+
 	it.each([
 		['interaction_required', 'Your signing service needs an action from you.'],
 		['authorization_pending', 'If your signing service asks for approval, complete it there.'],
