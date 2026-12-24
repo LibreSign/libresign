@@ -80,4 +80,42 @@ final class NotifyControllerTest extends ApiTestCase {
 
 		$this->assertRequest();
 	}
+
+	/**
+	 * @runInSeparateProcess
+	 */
+	public function testStatusRejectsUserWithoutPermission(): void {
+		$this->createAccount('username', 'password');
+
+		$data = $this->requestStatusError('username', 1);
+
+		$this->assertSame('You are not allowed to create signature requests', $data['errors'][0]['message']);
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 */
+	public function testStatusRejectsInvalidFile(): void {
+		$this->createAccount('allowrequestsign', 'password', 'testGroup');
+		$this->getMockAppConfig()->setValueString(Application::APP_ID, 'groups_request_sign', '{"allowGroups":["admin","testGroup"],"denyGroups":[]}');
+
+		$data = $this->requestStatusError('allowrequestsign', 999999);
+
+		$this->assertSame('Invalid fileID', $data['message']);
+	}
+
+	private function requestStatusError(string $user, int $fileId): array {
+		$this->request
+			->withMethod('GET')
+			->withRequestHeader([
+				'Authorization' => 'Basic ' . base64_encode($user . ':password'),
+				'OCS-APIRequest' => 'true',
+			])
+			->withQuery(['fileId' => $fileId, 'signRequestId' => 1, 'requestId' => str_repeat('a', 32)])
+			->withPath('/api/v1/notify/status')
+			->expectStatus(422);
+
+		$body = json_decode($this->assertRequest()->getBody()->getContents(), true);
+		return $body['ocs']['data'];
+	}
 }
