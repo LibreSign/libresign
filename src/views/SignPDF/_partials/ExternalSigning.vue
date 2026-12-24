@@ -363,6 +363,13 @@ function handleError(action: SigningAction, error: unknown) {
 		errorMessage.value = t('libresign', 'This document is too large for this signing service. Ask the sender for a smaller PDF.')
 		return
 	}
+	if (action === 'sign' && response?.status === 503
+		&& response.data?.ocs?.data?.error === 'external_signing_provider_unavailable') {
+		signingUnconfirmed.value = false
+		// TRANSLATORS The signing service did not answer before anything was sent to it, so the signer can safely try again.
+		errorMessage.value = t('libresign', 'The document was not signed because the signing service is not responding. Try again in a few minutes.')
+		return
+	}
 	switch (response?.status) {
 	case 403:
 		// TRANSLATORS The server no longer allows this signer to use a signing service for this document.
