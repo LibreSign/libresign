@@ -45,7 +45,6 @@ use OCP\Files\NotFoundException;
 use OCP\IL10N;
 use OCP\IPreview;
 use OCP\IRequest;
-use OCP\IURLGenerator;
 use OCP\IUserSession;
 use OCP\Preview\IMimeIconProvider;
 use Psr\Log\LoggerInterface;
@@ -87,7 +86,6 @@ class FileController extends AEnvironmentAwareOCSController {
 		private SigningRequestValidator $signingRequestValidator,
 		private FileInputValidator $fileInputValidator,
 		private SettingsLoader $settingsLoader,
-		private IURLGenerator $urlGenerator,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -834,12 +832,7 @@ class FileController extends AEnvironmentAwareOCSController {
 				['message' => $this->l10n->t('Envelope not found')],
 				Http::STATUS_NOT_FOUND,
 			);
-		} catch (LibresignException $e) {
-			return new DataResponse(
-				['message' => $e->getMessage()],
-				Http::STATUS_UNPROCESSABLE_ENTITY,
-			);
-		} catch (InvalidArgumentException $e) {
+		} catch (LibresignException|InvalidArgumentException $e) {
 			return new DataResponse(
 				['message' => $e->getMessage()],
 				Http::STATUS_UNPROCESSABLE_ENTITY,

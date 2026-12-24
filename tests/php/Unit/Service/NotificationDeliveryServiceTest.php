@@ -72,7 +72,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 		$this->service = new NotificationDeliveryService(
 			new NotificationDeliveryRegistrar(
 				$this->deliveries, new NotificationDeliveryKeyFactory($config),
-				$crypto, $this->db,
+				$crypto,
 			),
 			new NotificationSubmissionService(
 				$this->deliveries, $this->attempts, $this->db,

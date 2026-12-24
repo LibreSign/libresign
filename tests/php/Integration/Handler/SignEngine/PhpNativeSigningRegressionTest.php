@@ -351,7 +351,6 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 		$validationService = new PdfSignatureValidationService(
 			$this->appConfig,
 			$this->l10n,
-			$this->logger,
 		);
 		$temp = tmpfile();
 		$this->assertNotFalse($temp);
