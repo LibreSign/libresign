@@ -189,7 +189,7 @@ final class EnvelopeServiceTest extends TestCase {
 
 		$capturedFolderName = '';
 		$mockFolder->method('newFolder')->willReturnCallback(
-			function ($folderName) use ($mockEnvelopeFolder, &$capturedFolderName) {
+			function ($folderName) use ($mockEnvelopeFolder, &$capturedFolderName): \PHPUnit\Framework\MockObject\MockObject {
 				$capturedFolderName = $folderName;
 				return $mockEnvelopeFolder;
 			}
@@ -243,7 +243,7 @@ final class EnvelopeServiceTest extends TestCase {
 
 			$capturedFolderName = '';
 			$mockDefaultFolder->method('newFolder')
-				->willReturnCallback(function ($folderName) use ($mockEnvelopeFolder, &$capturedFolderName) {
+				->willReturnCallback(function ($folderName) use ($mockEnvelopeFolder, &$capturedFolderName): \PHPUnit\Framework\MockObject\MockObject {
 					$capturedFolderName = $folderName;
 					return $mockEnvelopeFolder;
 				});

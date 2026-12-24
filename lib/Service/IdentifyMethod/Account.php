@@ -209,7 +209,7 @@ class Account extends AbstractIdentifyMethod {
 
 	#[\Override]
 	public function getSettings(): array {
-		if (!empty($this->settings)) {
+		if ($this->settings !== []) {
 			return $this->settings;
 		}
 		$this->settings = $this->getSettingsFromDatabase(
@@ -226,7 +226,7 @@ class Account extends AbstractIdentifyMethod {
 		// Remove not enabled
 		$config = array_filter($config, fn (array $i): bool => isset($i['enabled']) && $i['enabled']);
 
-		$current = array_reduce($config, function ($carry, $config) {
+		$current = array_reduce($config, function ($carry, array|\ArrayAccess $config) {
 			if ($config['name'] === $this->name) {
 				return $config;
 			}

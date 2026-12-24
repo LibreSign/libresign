@@ -21,7 +21,7 @@ final class UsageReportBuilderTest extends \OCA\Libresign\Tests\Integration\Test
 		$builder = Server::get(UsageReportBuilder::class);
 		$report = $builder->build($builder->currentPeriod(), ReportMode::CURRENT);
 
-		$reported = array_map(static fn ($metric): string => $metric->category . '.' . $metric->key, $report->metrics);
+		$reported = array_map(static fn (\OCA\Libresign\Service\UsageStatistics\Model\CollectedMetric $metric): string => $metric->category . '.' . $metric->key, $report->metrics);
 		$this->assertContains('nextcloud.version', $reported);
 		$this->assertContains('database.type', $reported);
 		$this->assertContains('database.version', $reported);

@@ -110,12 +110,6 @@ return RectorConfig::configure()
 	->withSkip([
 		ReadOnlyPropertyRector::class,
 		__DIR__ . '/lib/Vendor',
-		// used by tests via reflection
-		\Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPrivateMethodRector::class => [
-			__DIR__ . '/lib/Handler/CertificateEngine/CfsslHandler.php',
-			__DIR__ . '/lib/Service/SignatureBackgroundService.php',
-			__DIR__ . '/lib/Service/SignRequest/ProgressService.php',
-		],
 		// Integration\TestCase reads @depends from the docblock, and PHPUnit ignores annotations of a method with attributes
 		\Rector\Php80\Rector\Class_\AnnotationToAttributeRector::class => [
 			__DIR__ . '/tests/php/Api/Controller/FileElementControllerTest.php',

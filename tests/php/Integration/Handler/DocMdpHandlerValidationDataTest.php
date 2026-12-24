@@ -99,7 +99,7 @@ final class DocMdpHandlerValidationDataTest extends TestCase {
 			$this->assertTrue($inventory->isConclusive);
 			$certifications = array_values(array_filter(
 				$inventory->activeSignatures,
-				static fn ($signature): bool => $signature->isCertifying,
+				static fn (\OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Model\ActiveSignature $signature): bool => $signature->isCertifying,
 			));
 			$this->assertCount(1, $certifications);
 			$certificationObjectNumber = $certifications[0]->objectNumber;

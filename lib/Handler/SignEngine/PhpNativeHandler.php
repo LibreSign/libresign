@@ -71,7 +71,7 @@ class PhpNativeHandler extends Pkcs12Handler {
 		$timestamp = $this->buildTimestampOptions();
 		$certificationLevel = $this->resolveCertificationLevel($pdfContent);
 
-		if (empty($visibleElements)) {
+		if ($visibleElements === []) {
 			return $service->sign(SignPdfRequestDto::fromRequired(
 				new PdfContentDto($pdfContent),
 				$certificate,

@@ -60,7 +60,7 @@ final class PageControllerTest extends TestCase {
 	private PolicyAuthorizationService $policyAuthorizationService;
 	private IURLGenerator&MockObject $urlGenerator;
 	private PageController $controller;
-	private ?IUser $signedInUser;
+	private ?IUser $signedInUser = null;
 	private EmailSignerElementsService&MockObject $emailSignerElementsService;
 
 	private array $fileSettings = [

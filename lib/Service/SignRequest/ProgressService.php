@@ -526,24 +526,6 @@ class ProgressService {
 		];
 	}
 
-	private function mapSignRequestFileProgress(FileEntity $file, SignRequestEntity $signRequest): array {
-		$statusCode = $this->getSignRequestStatusCode($file, $signRequest);
-		$error = $this->getFileError($signRequest->getUuid(), $file->getId());
-
-		$mapped = [
-			'id' => $file->getId(),
-			'name' => $file->getName(),
-			'status' => $statusCode,
-			'statusText' => $this->fileMapper->getTextOfStatus($statusCode),
-		];
-
-		if ($error !== null) {
-			$mapped['error'] = $error;
-		}
-
-		return $mapped;
-	}
-
 	private function mapSignRequestFileProgressWithContext(FileEntity $file, SignRequestEntity $defaultSignRequest, ?SignRequestEntity $childSignRequest): array {
 		$effectiveSignRequest = $childSignRequest ?? $defaultSignRequest;
 		$statusCode = $this->getSignRequestStatusCode($file, $effectiveSignRequest);

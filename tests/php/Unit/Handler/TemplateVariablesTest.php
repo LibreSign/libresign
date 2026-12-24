@@ -23,7 +23,7 @@ final class TemplateVariablesTest extends TestCase {
 	public function setUp(): void {
 		parent::setUp();
 		$l10n = $this->createMock(IL10N::class);
-		$l10n->method('t')->willReturnCallback(fn ($text) => $text);
+		$l10n->method('t')->willReturnCallback(fn (string $text): string => $text);
 
 		$this->variables = new TemplateVariables($l10n);
 	}

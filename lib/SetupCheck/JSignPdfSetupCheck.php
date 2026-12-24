@@ -83,7 +83,7 @@ class JSignPdfSetupCheck implements ISetupCheck {
 		}
 
 		$verifyResult = $this->verifyResourceIntegrity('jsignpdf', $debugEnabled);
-		if (!empty($verifyResult)) {
+		if ($verifyResult !== []) {
 			[$errorMsg, $tip] = $this->getErrorAndTipFromVerify($verifyResult, 'jsignpdf', $debugEnabled, $this->l10n);
 			return SetupResult::error($errorMsg, $tip);
 		}
