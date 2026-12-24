@@ -57,7 +57,7 @@ class DocMdpHandler {
 			$result['docmdp_validation'] = [
 				'valid' => false,
 				// TRANSLATORS Validation message shown for a PDF with more than one DocMDP (document modification policy) certifying signature. Only the first certifying signature defines the document permission level.
-				'message' => $this->l10n->t('Multiple DocMDP signatures detected. The first certifying signature determines the document\'s permission level.'),
+				'message' => $this->l10n->t("Multiple DocMDP signatures detected. The first certifying signature determines the document's permission level."),
 			];
 		}
 

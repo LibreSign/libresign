@@ -183,7 +183,7 @@ final class OpenSslHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 			->getMock();
 
 		$rootInstance->method('createCsr')
-			->willReturnCallback(function (array $distinguishedNames, mixed $privateKey, array $options) {
+			->willReturnCallback(function (array $distinguishedNames, mixed $privateKey, array $options): \OpenSSLCertificateSigningRequest|bool {
 				$this->assertArrayHasKey('config', $options);
 				$this->assertSame('req', $options['config_section_name']);
 				$this->assertArrayNotHasKey('req_extensions', $options);
@@ -583,7 +583,7 @@ final class OpenSslHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 			->onlyMethods(['createCsr'])
 			->getMock();
 		$signerInstance->expects($this->once())->method('createCsr')
-			->willReturnCallback(function (array $distinguishedNames, mixed $privateKey, array $options) {
+			->willReturnCallback(function (array $distinguishedNames, mixed $privateKey, array $options): \OpenSSLCertificateSigningRequest|bool {
 				$this->assertArrayHasKey('config', $options);
 				$this->assertSame('req', $options['config_section_name'] ?? null);
 				$this->assertFileExists($options['config']);

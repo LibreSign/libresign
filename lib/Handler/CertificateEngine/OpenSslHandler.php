@@ -256,11 +256,11 @@ class OpenSslHandler extends AEngineHandler implements IEngineHandler {
 	}
 
 	protected function createPrivateKey(array $options): mixed {
-		return $this->runOpenSslOperation(static fn () => openssl_pkey_new($options));
+		return $this->runOpenSslOperation(static fn (): \OpenSSLAsymmetricKey|false => openssl_pkey_new($options));
 	}
 
 	protected function createCsr(array $distinguishedNames, mixed $privateKey, array $options): mixed {
-		return $this->runOpenSslOperation(static fn () => openssl_csr_new($distinguishedNames, $privateKey, $options));
+		return $this->runOpenSslOperation(static fn (): \OpenSSLCertificateSigningRequest|bool => openssl_csr_new($distinguishedNames, $privateKey, $options));
 	}
 
 	protected function signCsr(
@@ -271,7 +271,7 @@ class OpenSslHandler extends AEngineHandler implements IEngineHandler {
 		array $options,
 		int $serialNumber,
 	): mixed {
-		return $this->runOpenSslOperation(static fn () => openssl_csr_sign($csr, $caCertificate, $privateKey, $days, $options, $serialNumber));
+		return $this->runOpenSslOperation(static fn (): \OpenSSLCertificate|false => openssl_csr_sign($csr, $caCertificate, $privateKey, $days, $options, $serialNumber));
 	}
 
 	private function runOpenSslOperation(callable $operation): mixed {

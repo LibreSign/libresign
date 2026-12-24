@@ -489,8 +489,7 @@ abstract class AEngineHandler implements IEngineHandler {
 		if ($uid = $this->getUID()) {
 			$names['UID'] = $uid;
 		}
-		$names = array_filter($names, fn ($v): bool => !empty($v));
-		return $names;
+		return array_filter($names, fn ($v): bool => !empty($v));
 	}
 
 	public function getUID(): string {

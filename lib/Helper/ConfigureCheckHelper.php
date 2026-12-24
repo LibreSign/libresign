@@ -37,7 +37,7 @@ class ConfigureCheckHelper implements JsonSerializable {
 			return $this->__getSet($name, $arguments);
 		}
 		$status = strtolower($matches['status']);
-		if (!in_array($status, ['error', 'success', 'info'])) {
+		if (!in_array($status, ['error', 'success', 'info'], true)) {
 			throw new \LogicException(sprintf('Cannot set non existing message status %s.', $status));
 		}
 		$message = $arguments[0] ?? null;

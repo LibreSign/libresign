@@ -347,7 +347,8 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->fileService->expects($this->once())->method('getNodeFromData')
 			->with($this->callback(function (array $data) use (&$inTransaction): bool {
 				$this->assertFalse($inTransaction, 'Storage creation must happen outside the database transaction');
-				return ($data['file']['url'] ?? null) === 'https://example.invalid/contract.pdf';
+				$this->assertSame('https://example.invalid/contract.pdf', ($data['file']['url'] ?? null));
+				return true;
 			}))
 			->willReturn($node);
 		$this->fileMapper->expects($this->once())->method('insert')->willReturnArgument(0);
@@ -683,11 +684,14 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 		$service->expects($this->once())
 			->method('save')
-			->with($this->callback(fn (array $payload): bool => $payload['name'] === 'My File'
-					&& $payload['status'] === \OCA\Libresign\Enum\FileStatus::DRAFT->value
-					&& $payload['settings'] === ['path' => '/docs']
-					&& $payload['policyOverrides'] === ['signature_flow' => 'parallel']
-					&& $payload['policyActiveContext'] === ['type' => 'group', 'id' => 'finance']
+			->with($this->callback(function (array $payload): bool {
+				$this->assertSame('My File', $payload['name']);
+				$this->assertSame(\OCA\Libresign\Enum\FileStatus::DRAFT->value, $payload['status']);
+				$this->assertSame(['path' => '/docs'], $payload['settings']);
+				$this->assertSame(['signature_flow' => 'parallel'], $payload['policyOverrides']);
+				$this->assertSame(['type' => 'group', 'id' => 'finance'], $payload['policyActiveContext']);
+				return true;
+			}
 			))
 			->willReturn($fileEntity);
 
@@ -717,8 +721,11 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 		$service->expects($this->once())
 			->method('saveEnvelope')
-			->with($this->callback(fn (array $payload): bool => $payload['policyOverrides'] === ['signature_flow' => 'parallel']
-				&& $payload['policyActiveContext'] === ['type' => 'group', 'id' => 'finance']))
+			->with($this->callback(function (array $payload): bool {
+				$this->assertSame(['signature_flow' => 'parallel'], $payload['policyOverrides']);
+				$this->assertSame(['type' => 'group', 'id' => 'finance'], $payload['policyActiveContext']);
+				return true;
+			}))
 			->willReturn([
 				'envelope' => $envelope,
 				'files' => [$fileA, $fileB],
@@ -1417,8 +1424,11 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->fileElementService
 			->expects($this->once())
 			->method('saveVisibleElement')
-			->with($this->callback(fn (array $element): bool => $element['fileId'] === 545
-					&& $element['signRequestId'] === $expectedPersistedSignRequestId))
+			->with($this->callback(function (array $element) use ($expectedPersistedSignRequestId): bool {
+				$this->assertSame(545, $element['fileId']);
+				$this->assertSame($expectedPersistedSignRequestId, $element['signRequestId']);
+				return true;
+			}))
 			->willReturn(new FileElement());
 
 		$actual = self::invokePrivate($this->getService(), 'saveVisibleElements', [[

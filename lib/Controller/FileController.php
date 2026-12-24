@@ -45,7 +45,6 @@ use OCP\Files\NotFoundException;
 use OCP\IL10N;
 use OCP\IPreview;
 use OCP\IRequest;
-use OCP\IURLGenerator;
 use OCP\IUserSession;
 use OCP\Preview\IMimeIconProvider;
 use Psr\Log\LoggerInterface;
@@ -87,7 +86,6 @@ class FileController extends AEnvironmentAwareOCSController {
 		private SigningRequestValidator $signingRequestValidator,
 		private FileInputValidator $fileInputValidator,
 		private SettingsLoader $settingsLoader,
-		private IURLGenerator $urlGenerator,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -742,7 +740,7 @@ class FileController extends AEnvironmentAwareOCSController {
 
 			$singleUploadedFile = $this->request->getUploadedFile('file');
 			$multipleUploadedFiles = $this->request->getUploadedFile('files');
-			$normalizedFiles = $this->prepareFilesForSaving($file, $files, $settings, $singleUploadedFile, $multipleUploadedFiles);
+			$normalizedFiles = $this->prepareFilesForSaving($file, $files, $singleUploadedFile, $multipleUploadedFiles);
 			if ($singleUploadedFile || $multipleUploadedFiles) {
 				$this->assertExpectedUploadedFileCount(count($normalizedFiles));
 			}
@@ -834,12 +832,7 @@ class FileController extends AEnvironmentAwareOCSController {
 				['message' => $this->l10n->t('Envelope not found')],
 				Http::STATUS_NOT_FOUND,
 			);
-		} catch (LibresignException $e) {
-			return new DataResponse(
-				['message' => $e->getMessage()],
-				Http::STATUS_UNPROCESSABLE_ENTITY,
-			);
-		} catch (InvalidArgumentException $e) {
+		} catch (LibresignException|InvalidArgumentException $e) {
 			return new DataResponse(
 				['message' => $e->getMessage()],
 				Http::STATUS_UNPROCESSABLE_ENTITY,
@@ -903,7 +896,7 @@ class FileController extends AEnvironmentAwareOCSController {
 	/**
 	 * @return list<array{fileNode?: Node, name?: string, uploadedFile?: array}> Normalized files array
 	 */
-	private function prepareFilesForSaving(array $file, array $files, array $settings, ?array $singleUploadedFile, ?array $multipleUploadedFiles): array {
+	private function prepareFilesForSaving(array $file, array $files, ?array $singleUploadedFile, ?array $multipleUploadedFiles): array {
 		if (($file && $files)
 			|| ($singleUploadedFile && $multipleUploadedFiles)
 			|| (($file || $files) && ($singleUploadedFile || $multipleUploadedFiles))) {

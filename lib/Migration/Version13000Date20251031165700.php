@@ -352,8 +352,8 @@ class Version13000Date20251031165700 extends SimpleMigrationStep {
 				return;
 			}
 
-			$idIndex = array_search('id', $headers);
-			$serialIndex = array_search('serial_number', $headers);
+			$idIndex = array_search('id', $headers, true);
+			$serialIndex = array_search('serial_number', $headers, true);
 
 			while (($row = fgetcsv($handle)) !== false) {
 				if (!isset($row[$idIndex]) || !isset($row[$serialIndex])) {

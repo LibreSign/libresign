@@ -19,6 +19,10 @@ return RectorConfig::configure()
 		__DIR__ . '/templates',
 		__DIR__ . '/tests/php',
 	])
+	// Load the real PHPUnit from its vendor-bin; Rector's own TestCase stub has no setUp() or tearDown()
+	->withBootstrapFiles([
+		__DIR__ . '/vendor-bin/phpunit/vendor/autoload.php',
+	])
 	->withRules([
 		\Rector\TypeDeclaration\Rector\ArrowFunction\AddArrowFunctionReturnTypeRector::class,
 		\Rector\TypeDeclaration\Rector\Closure\ClosureReturnTypeRector::class,
@@ -58,12 +62,22 @@ return RectorConfig::configure()
 		\Rector\DeadCode\Rector\Stmt\RemoveNextSameValueConditionRector::class,
 	])
 	->withRules([
+		\Rector\PHPUnit\CodeQuality\Rector\MethodCall\WithCallbackIdenticalToStandaloneAssertsRector::class,
+	])
+	->withRules([
 		\Rector\TypeDeclaration\Rector\FuncCall\AddArrayFunctionClosureParamTypeRector::class,
 		\Rector\TypeDeclaration\Rector\FunctionLike\AddClosureParamTypeForArrayMapRector::class,
 		\Rector\TypeDeclaration\Rector\FunctionLike\AddClosureParamTypeForArrayReduceRector::class,
 		\Rector\TypeDeclaration\Rector\FuncCall\AddArrayAnyAllClosureParamTypeRector::class,
 		\Rector\TypeDeclaration\Rector\Closure\AddClosureNeverReturnTypeRector::class,
 		\Rector\TypeDeclaration\Rector\FuncCall\AddArrowFunctionParamArrayWhereDimFetchRector::class,
+		\Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPrivateMethodParameterRector::class,
+		\Rector\DeadCode\Rector\ClassMethod\RemoveUselessParamTagRector::class,
+		\Rector\DeadCode\Rector\Ternary\RemoveUselessTernaryRector::class,
+		\Rector\CodingStyle\Rector\String_\SimplifyQuoteEscapeRector::class,
+		\Rector\CodingStyle\Rector\FuncCall\StrictArraySearchRector::class,
+		\Rector\CodingStyle\Rector\FuncCall\StrictInArrayRector::class,
+||||||| 2a4a7b48c
 		\Rector\CodeQuality\Rector\Empty_\SimplifyEmptyCheckOnEmptyArrayRector::class,
 		\Rector\CodeQuality\Rector\If_\ArrayExplicitBoolCompareRector::class,
 	])

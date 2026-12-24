@@ -95,7 +95,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 				$service = new PdfSignatureValidationService(
 					$this->appConfig,
 					$this->l10n,
-					$this->logger,
 				);
 
 				return $service->validateFromResource($resource);
@@ -539,7 +538,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		$service = new PdfSignatureValidationService(
 			$this->appConfig,
 			$this->l10n,
-			$this->logger,
 		);
 		$this->nativeValidation = $service->validateFromResource($fixtureResource);
 		fclose($fixtureResource);
@@ -599,7 +597,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		$service = new PdfSignatureValidationService(
 			$this->appConfig,
 			$this->l10n,
-			$this->logger,
 		);
 		$this->nativeValidation = $service->validateFromResource($fixtureResource);
 		fclose($fixtureResource);
@@ -657,7 +654,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		$service = new PdfSignatureValidationService(
 			$this->appConfig,
 			$this->l10n,
-			$this->logger,
 		);
 		$this->nativeValidation = $service->validateFromResource($fixtureResource);
 		fclose($fixtureResource);
@@ -695,7 +691,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		$service = new PdfSignatureValidationService(
 			$this->appConfig,
 			$this->l10n,
-			$this->logger,
 		);
 		$this->nativeValidation = $service->validateFromResource($fixtureResource);
 		fclose($fixtureResource);

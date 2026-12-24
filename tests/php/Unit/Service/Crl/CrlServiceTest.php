@@ -893,7 +893,10 @@ class CrlServiceTest extends TestCase {
 
 		$this->logger->expects($this->once())
 			->method('error')
-			->with('Failed to generate CRL', $this->callback(static fn (array $context): bool => $context['exception'] instanceof \Error));
+			->with('Failed to generate CRL', $this->callback(static function (array $context): bool {
+				self::assertInstanceOf(\Error::class, $context['exception']);
+				return true;
+			}));
 
 		$this->logger->expects($this->never())
 			->method('warning');

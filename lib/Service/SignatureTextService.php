@@ -213,7 +213,7 @@ class SignatureTextService {
 			// TRANSLATORS Description for the template variable {{SignerCommonName}} shown in the signature template helper list. "Common Name (CN)" is the X.509 certificate subject field and "CN" must remain unchanged.
 			'{{SignerCommonName}}' => $this->l10n->t('Common Name (CN) used to identify the document signer.'),
 			// TRANSLATORS Description for the template variable {{SignerEmail}} shown in the signature template helper list.
-			'{{SignerEmail}}' => $this->l10n->t('The signer\'s email is optional and can be left blank.'),
+			'{{SignerEmail}}' => $this->l10n->t("The signer's email is optional and can be left blank."),
 			// TRANSLATORS Description for the template variable {{SignerIdentifier}} shown in the signature template helper list.
 			'{{SignerIdentifier}}' => $this->l10n->t('Unique information used to identify the signer (such as email, phone number, or username).'),
 			// TRANSLATORS Description for the template variable {{ValidationURL}} shown in the signature template helper list.

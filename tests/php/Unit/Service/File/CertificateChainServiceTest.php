@@ -87,7 +87,7 @@ final class CertificateChainServiceTest extends TestCase {
 	#[DataProvider('dataGetCertificateChainSkipsValidation')]
 	public function testGetCertificateChainSkipsValidation(bool $validateFile, ?int $signedNodeId): void {
 		$fileNode = new class() {
-			public function fopen($mode) {
+			public function fopen($mode): never {
 				throw new \LogicException('The signed file must not be opened when validation is skipped.');
 			}
 		};

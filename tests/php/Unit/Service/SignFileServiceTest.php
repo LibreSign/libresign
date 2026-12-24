@@ -258,9 +258,12 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$engine->expects($this->once())
 			->method('generateCertificate')
 			->with(
-				$this->callback(fn (array $user): bool => $user['host'] === 'user@example.com'
-						&& $user['uid'] === 'user@example.com'
-						&& $user['name'] === 'User Example'),
+				$this->callback(function (array $user): bool {
+					$this->assertSame('user@example.com', $user['host']);
+					$this->assertSame('user@example.com', $user['uid']);
+					$this->assertSame('User Example', $user['name']);
+					return true;
+				}),
 				$this->isType('string'),
 				'User Example',
 			)
@@ -345,9 +348,12 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('add')
 			->with(
 				SignSingleFileJob::class,
-				$this->callback(fn (array $args): bool => $args['fileId'] === 2
-						&& $args['signRequestId'] === 200
-						&& $args['signRequestUuid'] === 'uuid-b')
+				$this->callback(function (array $args): bool {
+					$this->assertSame(2, $args['fileId']);
+					$this->assertSame(200, $args['signRequestId']);
+					$this->assertSame('uuid-b', $args['signRequestUuid']);
+					return true;
+				})
 			);
 
 		$enqueued = $service->enqueueParallelSigningJobs([
@@ -662,7 +668,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest = $this->createMock(\OCA\Libresign\Db\SignRequest::class);
 		$signRequest
 			->method('__call')
-			->willReturnCallback(fn (string $method)
+			->willReturnCallback(fn (string $method): string
 				=> match ($method) {
 					'getSigned' => '2021-01-01 01:01:01',
 				}
@@ -679,7 +685,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest = $this->createMock(\OCA\Libresign\Db\SignRequest::class);
 		$signRequest
 			->method('__call')
-			->willReturnCallback(fn (string $method)
+			->willReturnCallback(fn (string $method): ?int
 				=> match ($method) {
 					'getSigned' => null,
 					'getId' => 171,
@@ -804,7 +810,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service->method('getEngine')->willReturn($pkcs12Handler);
 
 		$signRequest = $this->createMock(SignRequest::class);
-		$signRequest->method('__call')->willReturnCallback(fn ($method, $args) => match ($method) {
+		$signRequest->method('__call')->willReturnCallback(fn ($method, $args): ?int => match ($method) {
 			'getId' => 44,
 			'getFileId' => 1,
 			'getSigningOrder' => 1,
@@ -854,7 +860,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service->method('getEngine')->willReturn($pkcs12Handler);
 
 		$signRequest = $this->createMock(SignRequest::class);
-		$signRequest->method('__call')->willReturnCallback(fn ($method, $args) => match ($method) {
+		$signRequest->method('__call')->willReturnCallback(fn ($method, $args): ?int => match ($method) {
 			'getFileId' => 1,
 			'getSigningOrder' => 1,
 			default => null,
@@ -1096,7 +1102,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$pkcs12Handler->method('getLastSignedDate')->willReturn(new \DateTime());
 		$service->method('getEngine')->willReturn($pkcs12Handler);
 
-		$signRequestCallback = (fn ($method, $args) => match ($method) {
+		$signRequestCallback = (fn ($method, $args): ?int => match ($method) {
 			'getFileId' => 1,
 			'getSigningOrder' => 1,
 			default => null,
@@ -1233,7 +1239,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		});
 
 		$signRequest = $this->createMock(SignRequest::class);
-		$signRequest->method('__call')->willReturnCallback(fn ($method) => match ($method) {
+		$signRequest->method('__call')->willReturnCallback(fn ($method): ?int => match ($method) {
 			'getFileId' => 1,
 			'getSigningOrder' => 1,
 			default => null,
@@ -1655,7 +1661,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest = $this->createMock(SignRequest::class);
 		$signRequest
 			->method('__call')
-			->willReturnCallback(fn (string $method)
+			->willReturnCallback(fn (string $method): int|array
 				=> match ($method) {
 					'getId' => 171,
 					'getMetadata' => [],
@@ -1805,7 +1811,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest = $this->createMock(SignRequest::class);
 		$signRequest
 			->method('__call')
-			->willReturnCallback(fn (string $method)
+			->willReturnCallback(fn (string $method): int|array
 				=> match ($method) {
 					'getId' => 171,
 					'getMetadata' => $metadata,
@@ -1867,7 +1873,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service->method('readCertificate')->willReturn([]);
 
 		$signRequest = $this->createMock(SignRequest::class);
-		$signRequest->method('__call')->willReturnCallback(fn (string $method) => match ($method) {
+		$signRequest->method('__call')->willReturnCallback(fn (string $method): int|array|null => match ($method) {
 			'getId' => 1,
 			'getMetadata' => [],
 			default => null,
@@ -1916,7 +1922,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest = $this->createMock(SignRequest::class);
 		$signRequest
 			->method('__call')
-			->willReturnCallback(fn (string $method)
+			->willReturnCallback(fn (string $method): int
 				=> match ($method) {
 					'getFileId' => 171,
 					'getId' => 171,
@@ -2296,7 +2302,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service->method('getEngine')->willReturn($engineMock);
 
 		$signRequest = $this->createMock(SignRequest::class);
-		$signRequest->method('__call')->willReturnCallback(fn ($method) => match ($method) {
+		$signRequest->method('__call')->willReturnCallback(fn ($method): ?int => match ($method) {
 			'getFileId' => 1,
 			'getSigningOrder' => 1,
 			default => null,
@@ -2390,7 +2396,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest = $this->createMock(SignRequest::class);
 		$signRequest
 			->method('__call')
-			->willReturnCallback(fn (string $method)
+			->willReturnCallback(fn (string $method): ?int
 				=> match ($method) {
 					'getFileId' => $fileId,
 					'getId' => $signRequestId,

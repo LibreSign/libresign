@@ -113,7 +113,7 @@ class LdapCrlDownloader {
 		// RFC 4522 section 5 forbids both forms in one request, so the bare name is
 		// only requested when the entry comes back without the value.
 		$requests = [
-			array_map(fn (string $name) => $name . ';binary', $attributeNames),
+			array_map(fn (string $name): string => $name . ';binary', $attributeNames),
 			$attributeNames,
 		];
 

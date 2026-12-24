@@ -81,7 +81,7 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 			$crlRevocationChecker,
 		);
 
-		$this->cfsslServerHandler->configCallback(fn () => $this->getCurrentConfigPath());
+		$this->cfsslServerHandler->configCallback(fn (): string => $this->getCurrentConfigPath());
 	}
 
 	#[\Override]

@@ -23,7 +23,7 @@ class CrlUrlParserServiceTest extends TestCase {
 		$this->urlGenerator->method('getAbsoluteURL')->willReturnCallback(
 			static fn (string $path): string => 'https://cloud.example.com' . $path,
 		);
-		$this->service = new CrlUrlParserService($this->urlGenerator);
+		$this->service = new CrlUrlParserService();
 	}
 
 	#[DataProvider('validUrlProvider')]
