@@ -398,7 +398,7 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 
 	private function loadSavedSettings(): void {
 		$config = $this->identifyService->getSavedSettings();
-		$this->settings = array_reduce($config, function ($carry, array $config) {
+		$this->settings = array_reduce($config, function (array $carry, array $config): array {
 			if ($config['name'] === $this->name) {
 				return $config;
 			}
