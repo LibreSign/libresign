@@ -29,7 +29,6 @@ final class FileInputValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private FolderService $folderService;
 	private FileInputValidator $validator;
 
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
 		$this->l10n = $this->createMock(IL10N::class);

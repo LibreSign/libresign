@@ -34,7 +34,6 @@ final class DocMdpHandlerValidationDataTest extends TestCase {
 	private array $cleanupPaths = [];
 	private string $caCertificate = '';
 
-	#[\Override]
 	public function tearDown(): void {
 		foreach ($this->cleanupPaths as $path) {
 			if (is_file($path)) {

@@ -31,7 +31,6 @@ final class LibresignTraitTest extends TestCase {
 	private IUserSession&MockObject $userSession;
 	private LibresignTraitControllerStub $controller;
 
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
 		$this->request = $this->createStub(IRequest::class);

@@ -31,7 +31,6 @@ final class CapabilitiesTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private EnvelopeService&Stub $envelopeService;
 	private PolicyService&MockObject $policyService;
 
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
 		$this->signerElementsService = $this->createMock(SignerElementsService::class);

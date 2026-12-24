@@ -28,7 +28,6 @@ final class Version18005Date20260923000000Test extends TestCase {
 	private IDBConnection $connection;
 	private CrlMapper $crlMapper;
 
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
 		$connection = Server::get(IDBConnection::class);
@@ -38,7 +37,6 @@ final class Version18005Date20260923000000Test extends TestCase {
 		$this->deleteFixtures();
 	}
 
-	#[\Override]
 	public function tearDown(): void {
 		$this->deleteFixtures();
 		parent::tearDown();

@@ -33,7 +33,6 @@ final class Version18003Date20260517000000Test extends TestCase {
 
 	private IAppConfig&MockObject $appConfig;
 
-	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
 		$this->appConfig = $this->createMock(IAppConfig::class);
