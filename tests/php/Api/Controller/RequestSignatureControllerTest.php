@@ -20,12 +20,11 @@ use OCA\Libresign\Service\RequestSignatureWorkflowService;
 use OCA\Libresign\Tests\Api\ApiTestCase;
 use OCP\IDBConnection;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class RequestSignatureControllerTest extends ApiTestCase {
 	/**
 	 * @runInSeparateProcess

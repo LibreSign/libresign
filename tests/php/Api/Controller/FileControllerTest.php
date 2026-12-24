@@ -15,11 +15,12 @@ use OCA\Libresign\Helper\JSActions;
 use OCA\Libresign\Service\Envelope\EnvelopeService;
 use OCA\Libresign\Service\FileStatusService;
 use OCA\Libresign\Tests\Api\ApiTestCase;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * @internal
- * @group DB
  */
+#[Group('DB')]
 final class FileControllerTest extends ApiTestCase {
 
 	/**

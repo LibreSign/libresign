@@ -15,13 +15,14 @@ use OCA\Libresign\Service\FileElementService;
 use OCA\Libresign\Tests\Api\ApiTestCase;
 use OCP\IDBConnection;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /**
- * @group DB
  * @internal
  */
+#[Group('DB')]
 final class VisibleElementAuthorizationApiTest extends ApiTestCase {
 	public static function unauthorizedRequests(): array {
 		return [

@@ -9,11 +9,12 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Integration\Service;
 
 use OCA\Libresign\Service\FolderService;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * @internal
- * @group DB
  */
+#[Group('DB')]
 final class FolderServiceTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	/** @runInSeparateProcess */
 	public function testGetFolderRestoresMissingUserFilesystemBeforeWriting(): void {

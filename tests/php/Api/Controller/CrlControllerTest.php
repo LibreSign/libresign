@@ -12,10 +12,9 @@ namespace OCA\Libresign\Tests\Api\Controller;
 use ByJG\ApiTools\OpenApi\OpenApiSchema;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Tests\Api\ApiTestCase;
+use PHPUnit\Framework\Attributes\Group;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 class CrlControllerTest extends ApiTestCase {
 	private const string VALID_CERT_SERIAL = '123456';
 

@@ -22,10 +22,9 @@ use OCP\IAppConfig;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class Version18005Date20260922000000Test extends \OCA\Libresign\Tests\Integration\TestCase {
 	private const array CONFIG_KEYS = [
 		'signer_geolocation',

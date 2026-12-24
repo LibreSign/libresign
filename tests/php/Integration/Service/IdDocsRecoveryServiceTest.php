@@ -22,11 +22,10 @@ use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\IUser;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use Sabre\DAV\UUIDUtil;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class IdDocsRecoveryServiceTest extends AppDataTestCase {
 	private const string CONTENT = "%PDF-1.4\nsynthetic identification document\n%%EOF\n";
 

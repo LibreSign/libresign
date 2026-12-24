@@ -18,13 +18,12 @@ use OCP\Files\IRootFolder;
 use OCP\IRequest;
 use OCP\IUserSession;
 use OCP\L10N\IFactory as IL10NFactory;
+use PHPUnit\Framework\Attributes\Group;
 
 class MockController extends AEnvironmentPageAwareController {
 }
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class AEnvironmentPageAwareControllerTest extends AppDataTestCase {
 	private IUserSession $userSession;
 	private MockController $controller;

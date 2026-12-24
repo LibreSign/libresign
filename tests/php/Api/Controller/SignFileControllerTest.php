@@ -15,10 +15,9 @@ use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Helper\JSActions;
 use OCA\Libresign\Tests\Api\ApiTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class SignFileControllerTest extends ApiTestCase {
 	/**
 	 * @runInSeparateProcess

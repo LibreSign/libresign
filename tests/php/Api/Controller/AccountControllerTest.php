@@ -20,11 +20,10 @@ use OCA\Libresign\Tests\Api\ApiTestCase;
 use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureExtractor;
 use OCP\IAppConfig;
 use OCP\L10N\IFactory as IL10NFactory;
+use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\LoggerInterface;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class AccountControllerTest extends ApiTestCase {
 	/**
 	 * @runInSeparateProcess

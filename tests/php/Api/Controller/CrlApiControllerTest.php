@@ -10,10 +10,9 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Api\Controller;
 
 use OCA\Libresign\Tests\Api\ApiTestCase;
+use PHPUnit\Framework\Attributes\Group;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 class CrlApiControllerTest extends ApiTestCase {
 	public function setUp(): void {
 		parent::setUp();
