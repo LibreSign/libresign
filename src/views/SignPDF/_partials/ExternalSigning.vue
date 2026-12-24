@@ -223,6 +223,7 @@ const signingUnconfirmed = ref(props.heldBySubmission)
 const loadThrottled = ref(false)
 let attemptId = ''
 let holdsRaised = 0
+let holdsRaisedBeforeAction = 0
 let signedAnnounced = false
 let unmounted = false
 let loaded = false
@@ -317,6 +318,7 @@ function formatDate(value: string): string {
 function execute<T>(action: SigningAction, work: () => Promise<T>, onSuccess: (result: T) => void): Promise<void> {
 	return run(action, () => {
 		errorMessage.value = ''
+		holdsRaisedBeforeAction = holdsRaised
 		return work()
 	}, onSuccess, (error) => handleError(action, error))
 }
@@ -376,7 +378,8 @@ function handleError(action: SigningAction, error: unknown) {
 	}
 	if (action === 'sign' && response?.status === 503
 		&& response.data?.ocs?.data?.error === 'external_signing_provider_unavailable') {
-		signingUnconfirmed.value = false
+		mustCheckStatus.value = holdsRaised !== holdsRaisedBeforeAction
+		signingUnconfirmed.value = holdsRaised !== holdsRaisedBeforeAction
 		// TRANSLATORS The signing service did not answer before anything was sent to it, so the signer can safely try again.
 		errorMessage.value = t('libresign', 'The document was not signed because the signing service is not responding. Try again in a few minutes.')
 		return

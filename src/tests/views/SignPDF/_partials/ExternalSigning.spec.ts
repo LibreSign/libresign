@@ -682,6 +682,24 @@ describe('ExternalSigning.vue', () => {
 		expect(wrapper!.text()).not.toContain('The document was not signed')
 	})
 
+	it('keeps a hold raised while the signing service was unavailable', async () => {
+		offering([laboratory])
+		status.mockResolvedValueOnce(session('preparing'))
+		let refuse: (error: unknown) => void = () => {}
+		proceed.mockReturnValueOnce(new Promise<never>((_resolve, reject) => {
+			refuse = reject
+		}))
+		await render()
+		await buttonNamed(wrapper!, 'Sign this document')!.trigger('click')
+
+		await wrapper!.setProps({ heldBySubmission: true })
+		refuse(httpError(503, 'external_signing_provider_unavailable'))
+		await flushPromises()
+
+		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([true])
+		expect(buttonNamed(wrapper!, 'Check status')).toBeDefined()
+	})
+
 	it('still requires a status check when a 503 does not tell that nothing was sent', async () => {
 		offering([laboratory])
 		start.mockResolvedValue(session('preparing'))
