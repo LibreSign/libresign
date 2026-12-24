@@ -2469,10 +2469,8 @@ export type components = {
             description: string | null;
             subject?: components["schemas"]["CertificateSubject"];
             request_sign_date: string;
-            /** Format: int64 */
-            valid_from?: number;
-            /** Format: int64 */
-            valid_to?: number;
+            valid_from?: string;
+            valid_to?: string;
             remote_address?: string;
             user_agent?: string;
             notify?: components["schemas"]["Notify"][];

@@ -2797,14 +2797,10 @@
                                 "type": "string"
                             },
                             "valid_from": {
-                                "type": "integer",
-                                "format": "int64",
-                                "minimum": 0
+                                "type": "string"
                             },
                             "valid_to": {
-                                "type": "integer",
-                                "format": "int64",
-                                "minimum": 0
+                                "type": "string"
                             },
                             "remote_address": {
                                 "type": "string"

@@ -9,8 +9,11 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\OpenApi;
 
+use OCA\Libresign\Service\File\CertificateSignersMergeService;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+
+require_once dirname(__DIR__, 4) . '/lib/Service/File/CertificateSignersMergeService.php';
 
 final class OpenApiResponseShapeTest extends TestCase {
 	private static function spec(): array {
@@ -55,6 +58,26 @@ final class OpenApiResponseShapeTest extends TestCase {
 			['string', 'array'],
 			array_column($schemas['CertificateSubject']['additionalProperties']['oneOf'], 'type'),
 		);
+	}
+
+	public function testSignerCertificateValidityIsDeclaredWithTheTypeSentByTheRuntime(): void {
+		$fileData = new \stdClass();
+		(new CertificateSignersMergeService())->merge(
+			$fileData,
+			[['chain' => [['validFrom_time_t' => 1769644731, 'validTo_time_t' => 1769731131]]]],
+			'localhost',
+			'Signed',
+			static fn (array $certificate, string $host): ?string => null,
+			static fn (string $method, string $value): string => $method . ':' . $value,
+			static fn (string $accountId): ?string => null,
+		);
+		$signer = $fileData->signers[0];
+		$signerProperties = self::spec()['components']['schemas']['SignerDetail']['allOf'][1]['properties'];
+
+		self::assertSame('2026-01-28T23:58:51+00:00', $signer->valid_from);
+		self::assertSame('2026-01-29T23:58:51+00:00', $signer->valid_to);
+		self::assertSame(['type' => get_debug_type($signer->valid_from)], $signerProperties['valid_from']);
+		self::assertSame(['type' => get_debug_type($signer->valid_to)], $signerProperties['valid_to']);
 	}
 
 	public function testFooterTemplateVariableExampleAcceptsStringAndInteger(): void {
