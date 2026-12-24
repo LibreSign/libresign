@@ -423,7 +423,7 @@ final class ExternalPdfSigningService {
 				|| $baselineContents === '' || $completedContents === ''
 				|| ! hash_equals($baselineContents, $completedContents)) {
 				throw new ExternalSigningException(
-					'An existing signature\'s contents changed during completion.',
+					"An existing signature's contents changed during completion.",
 				);
 			}
 			$wasValid = $baselineEntry['signatureValidation']['isValid'] ?? false;

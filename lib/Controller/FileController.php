@@ -740,7 +740,7 @@ class FileController extends AEnvironmentAwareOCSController {
 
 			$singleUploadedFile = $this->request->getUploadedFile('file');
 			$multipleUploadedFiles = $this->request->getUploadedFile('files');
-			$normalizedFiles = $this->prepareFilesForSaving($file, $files, $settings, $singleUploadedFile, $multipleUploadedFiles);
+			$normalizedFiles = $this->prepareFilesForSaving($file, $files, $singleUploadedFile, $multipleUploadedFiles);
 			if ($singleUploadedFile || $multipleUploadedFiles) {
 				$this->assertExpectedUploadedFileCount(count($normalizedFiles));
 			}
@@ -896,7 +896,7 @@ class FileController extends AEnvironmentAwareOCSController {
 	/**
 	 * @return list<array{fileNode?: Node, name?: string, uploadedFile?: array}> Normalized files array
 	 */
-	private function prepareFilesForSaving(array $file, array $files, array $settings, ?array $singleUploadedFile, ?array $multipleUploadedFiles): array {
+	private function prepareFilesForSaving(array $file, array $files, ?array $singleUploadedFile, ?array $multipleUploadedFiles): array {
 		if (($file && $files)
 			|| ($singleUploadedFile && $multipleUploadedFiles)
 			|| (($file || $files) && ($singleUploadedFile || $multipleUploadedFiles))) {

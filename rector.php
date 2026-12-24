@@ -68,6 +68,12 @@ return RectorConfig::configure()
 		\Rector\TypeDeclaration\Rector\FuncCall\AddArrayAnyAllClosureParamTypeRector::class,
 		\Rector\TypeDeclaration\Rector\Closure\AddClosureNeverReturnTypeRector::class,
 		\Rector\TypeDeclaration\Rector\FuncCall\AddArrowFunctionParamArrayWhereDimFetchRector::class,
+		\Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPrivateMethodParameterRector::class,
+		\Rector\DeadCode\Rector\ClassMethod\RemoveUselessParamTagRector::class,
+		\Rector\DeadCode\Rector\Ternary\RemoveUselessTernaryRector::class,
+		\Rector\CodingStyle\Rector\String_\SimplifyQuoteEscapeRector::class,
+		\Rector\CodingStyle\Rector\FuncCall\StrictArraySearchRector::class,
+		\Rector\CodingStyle\Rector\FuncCall\StrictInArrayRector::class,
 	])
 	->withSkip([
 		ReadOnlyPropertyRector::class,

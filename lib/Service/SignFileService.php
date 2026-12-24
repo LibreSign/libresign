@@ -826,7 +826,7 @@ class SignFileService {
 		$status = $this->envelopeStatusDeterminer->determineStatus($childFiles, $signRequestsMap);
 		$envelope->setStatus($status);
 
-		$this->handleSignedEnvelopeSignRequest($envelope, $envelopeSignRequest, $signedDate, $status);
+		$this->handleSignedEnvelopeSignRequest($envelope, $envelopeSignRequest, $signedDate);
 
 		$this->updateEnvelopeMetadata($envelope);
 		$this->fileMapper->update($envelope);
@@ -845,7 +845,6 @@ class SignFileService {
 		FileEntity $envelope,
 		?SignRequestEntity $envelopeSignRequest,
 		?DateTimeInterface $signedDate,
-		int $status,
 	): void {
 		if (!($envelopeSignRequest instanceof SignRequestEntity)) {
 			return;

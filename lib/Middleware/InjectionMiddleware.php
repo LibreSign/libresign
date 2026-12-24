@@ -460,7 +460,7 @@ class InjectionMiddleware extends Middleware {
 			);
 
 			$policy = new ContentSecurityPolicy();
-			$policy->addAllowedFrameDomain('\'self\'');
+			$policy->addAllowedFrameDomain("'self'");
 			$response->setContentSecurityPolicy($policy);
 			return $response;
 		}
