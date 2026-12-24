@@ -8,13 +8,14 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\BackgroundJob;
 
+use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Db\NotificationAttemptMapper;
 use OCA\Libresign\Db\NotificationDeliveryMapper;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJob;
 use OCP\BackgroundJob\TimedJob;
-use OCP\IConfig;
+use OCP\IAppConfig;
 use OCP\IDBConnection;
 
 /**
@@ -30,7 +31,7 @@ final class PruneNotificationHistory extends TimedJob {
 		private NotificationAttemptMapper $attempts,
 		private NotificationDeliveryMapper $deliveries,
 		private IDBConnection $db,
-		private IConfig $config,
+		private IAppConfig $appConfig,
 	) {
 		parent::__construct($time);
 		$this->setInterval(86400);
@@ -55,7 +56,7 @@ final class PruneNotificationHistory extends TimedJob {
 		// There is no implicit time-based deletion of notification evidence.
 		// A configured limit removes old attempt details and redacts personal
 		// fields, preserving permanent event-id tombstones for idempotency.
-		$retentionDays = (int)$this->config->getAppValue('libresign', 'notification_history_retention_days', '0');
+		$retentionDays = $this->appConfig->getValueInt(Application::APP_ID, 'notification_history_retention_days');
 		if ($retentionDays <= 0) {
 			return;
 		}
