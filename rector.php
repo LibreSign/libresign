@@ -27,7 +27,7 @@ return RectorConfig::configure()
 	->withSets([
 		NextcloudSets::NEXTCLOUD_30,
 	])
-	->withTypeCoverageLevel(0)
+	->withPreparedSets(typeDeclarations: true)
 	// CodeQuality
 	->withRules([
 		\Rector\CodeQuality\Rector\Empty_\SimplifyEmptyCheckOnEmptyArrayRector::class,
@@ -86,29 +86,16 @@ return RectorConfig::configure()
 		\Rector\PHPUnit\PHPUnit120\Rector\Class_\PropertyCreateMockToCreateStubRector::class,
 		\Rector\PHPUnit\PHPUnit60\Rector\MethodCall\GetMockBuilderGetMockToCreateMockRector::class,
 	])
-	// TypeDeclaration
-	->withRules([
-		\Rector\TypeDeclaration\Rector\ArrowFunction\AddArrowFunctionReturnTypeRector::class,
-		\Rector\TypeDeclaration\Rector\ClassLike\AddVoidReturnTypeWhereNoReturnRector::class,
-		\Rector\TypeDeclaration\Rector\ClassMethod\AddParamTypeBasedOnPHPUnitDataProviderRector::class,
-		\Rector\TypeDeclaration\Rector\ClassMethod\BoolReturnTypeFromBooleanConstReturnsRector::class,
-		\Rector\TypeDeclaration\Rector\ClassMethod\BoolReturnTypeFromBooleanStrictReturnsRector::class,
-		\Rector\TypeDeclaration\Rector\ClassMethod\ReturnTypeFromReturnDirectArrayRector::class,
-		\Rector\TypeDeclaration\Rector\ClassMethod\ReturnTypeFromReturnNewRector::class,
-		\Rector\TypeDeclaration\Rector\ClassMethod\ReturnTypeFromStrictNativeCallRector::class,
-		\Rector\TypeDeclaration\Rector\ClassMethod\ReturnTypeFromStrictNewArrayRector::class,
-		\Rector\TypeDeclaration\Rector\Closure\AddClosureNeverReturnTypeRector::class,
-		\Rector\TypeDeclaration\Rector\Closure\ClosureReturnTypeRector::class,
-		\Rector\TypeDeclaration\Rector\FuncCall\AddArrayAnyAllClosureParamTypeRector::class,
-		\Rector\TypeDeclaration\Rector\FuncCall\AddArrayFunctionClosureParamTypeRector::class,
-		\Rector\TypeDeclaration\Rector\FuncCall\AddArrowFunctionParamArrayWhereDimFetchRector::class,
-		\Rector\TypeDeclaration\Rector\FunctionLike\AddClosureParamTypeForArrayMapRector::class,
-		\Rector\TypeDeclaration\Rector\FunctionLike\AddClosureParamTypeForArrayReduceRector::class,
-		\Rector\TypeDeclaration\Rector\Property\TypedPropertyFromAssignsRector::class,
-	])
 	->withSkip([
 		ReadOnlyPropertyRector::class,
 		__DIR__ . '/lib/Vendor',
+		// mocks are typed with the mocked class, e.g. IL10N&MockObject
+		\Rector\TypeDeclaration\Rector\Class_\ReturnTypeFromMockObjectRector::class,
+		\Rector\TypeDeclaration\Rector\Class_\TypedPropertyFromCreateMockAssignRector::class,
+		// openssl_x509_parse() returns false on failure
+		\Rector\TypeDeclaration\Rector\ClassMethod\StrictArrayParamDimFetchRector::class => [
+			__DIR__ . '/lib/Handler/CertificateEngine/AEngineHandler.php',
+		],
 		// used by tests via reflection
 		\Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPrivateMethodRector::class => [
 			__DIR__ . '/lib/Handler/CertificateEngine/CfsslHandler.php',
