@@ -52,6 +52,7 @@ use OCP\IAppConfig;
 use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
@@ -1331,9 +1332,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		]);
 	}
 
-	/**
-	 * @dataProvider dataGetFileMetadata
-	 */
+	#[DataProvider('dataGetFileMetadata')]
 	public function testGetFileMetadata(string $extension, array $expected): void {
 		$inputFile = $this->createMock(\OC\Files\Node\File::class);
 		$inputFile
@@ -1357,9 +1356,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		];
 	}
 
-	/**
-	 * @dataProvider dataSaveVisibleElements
-	 */
+	#[DataProvider('dataSaveVisibleElements')]
 	public function testSaveVisibleElements($elements):void {
 		$libreSignFile = new \OCA\Libresign\Db\File();
 		if (!empty($elements)) {

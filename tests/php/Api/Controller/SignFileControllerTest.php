@@ -14,6 +14,7 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Helper\JSActions;
 use OCA\Libresign\Tests\Api\ApiTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * @group DB
@@ -389,9 +390,9 @@ final class SignFileControllerTest extends ApiTestCase {
 	}
 
 	/**
-	 * @dataProvider invalidUuidProvider
 	 * @runInSeparateProcess
 	 */
+	#[DataProvider('invalidUuidProvider')]
 	public function testSignRenewRejectsInvalidUuid(string $uuid): void {
 		$data = $this->requestRenewError($uuid, 'email', 404);
 

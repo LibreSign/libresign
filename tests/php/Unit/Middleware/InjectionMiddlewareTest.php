@@ -193,9 +193,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		);
 	}
 
-	/**
-	 * @dataProvider providerAfterException
-	 */
+	#[DataProvider('providerAfterException')]
 	public function testAfterException(string $message, int $code, string $exception, callable $expected): void {
 		$controller = $this->createMock(Controller::class);
 		$methodName = 'fake';

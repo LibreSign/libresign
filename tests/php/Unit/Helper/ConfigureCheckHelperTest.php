@@ -10,6 +10,7 @@ namespace OCA\Libresign\Tests\Unit\Helper;
 
 use OCA\Libresign\Helper\ConfigureCheckHelper;
 use OCA\Libresign\Tests\Unit\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class ConfigureCheckHelperTest extends TestCase {
 	private ConfigureCheckHelper $helper;
@@ -19,9 +20,7 @@ class ConfigureCheckHelperTest extends TestCase {
 		$this->helper = new ConfigureCheckHelper();
 	}
 
-	/**
-	 * @dataProvider providerJsonSerialize()
-	 */
+	#[DataProvider('providerJsonSerialize')]
 	public function testJsonSerialize(string $type, string $message, string $resource, string $tip, array $expected): void {
 		if ($type === 'success') {
 			$this->helper->setSuccessMessage($message);

@@ -268,9 +268,7 @@ final class OpenSslHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 		}
 	}
 
-	/**
-	 * @dataProvider dataReadCertificate
-	 */
+	#[DataProvider('dataReadCertificate')]
 	public function testReadCertificate(
 		string $commonName,
 		string $signerName,
@@ -776,9 +774,7 @@ final class OpenSslHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 		];
 	}
 
-	/**
-	 * @dataProvider revokedCertificatesProvider
-	 */
+	#[DataProvider('revokedCertificatesProvider')]
 	public function testGenerateCrlDerWithRevokedCertificates(array $certificates): void {
 		$this->caIdentifierService->generateCaId('openssl');
 
