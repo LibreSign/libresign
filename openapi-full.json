@@ -3419,6 +3419,56 @@
                     "public"
                 ]
             },
+            "SignerAuthenticationRequiredResponse": {
+                "type": "object",
+                "required": [
+                    "action",
+                    "page_state",
+                    "page_state_data",
+                    "errors"
+                ],
+                "properties": {
+                    "action": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "page_state": {
+                        "type": "string",
+                        "enum": [
+                            "authentication_required"
+                        ]
+                    },
+                    "page_state_data": {
+                        "type": "object",
+                        "required": [
+                            "title",
+                            "description",
+                            "noteType",
+                            "icon"
+                        ],
+                        "properties": {
+                            "title": {
+                                "type": "string"
+                            },
+                            "description": {
+                                "type": "string"
+                            },
+                            "noteType": {
+                                "type": "string"
+                            },
+                            "icon": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ErrorItem"
+                        }
+                    }
+                }
+            },
             "SignerCertificateInfo": {
                 "type": "object",
                 "properties": {
@@ -3433,6 +3483,34 @@
                     },
                     "subject": {
                         "$ref": "#/components/schemas/DynamicMetadataValue"
+                    }
+                }
+            },
+            "SignerCreateAccountResponse": {
+                "type": "object",
+                "required": [
+                    "action",
+                    "settings",
+                    "message"
+                ],
+                "properties": {
+                    "action": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "settings": {
+                        "type": "object",
+                        "required": [
+                            "accountHash"
+                        ],
+                        "properties": {
+                            "accountHash": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "message": {
+                        "type": "string"
                     }
                 }
             },
@@ -15807,7 +15885,7 @@
                         }
                     },
                     "422": {
-                        "description": "The saved elements cannot be used or the signer must renew the link, log in or create an account first",
+                        "description": "The saved elements cannot be used or the signer must renew the link, log in, switch accounts or create an account first",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -15835,7 +15913,10 @@
                                                             "$ref": "#/components/schemas/ActionErrorResponse"
                                                         },
                                                         {
-                                                            "$ref": "#/components/schemas/ActionMessageResponse"
+                                                            "$ref": "#/components/schemas/SignerCreateAccountResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/SignerAuthenticationRequiredResponse"
                                                         },
                                                         {
                                                             "$ref": "#/components/schemas/SignerRenewPromptResponse"
