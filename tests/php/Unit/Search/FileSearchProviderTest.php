@@ -42,10 +42,10 @@ class FileSearchProviderTest extends TestCase {
 
 		$this->provider = new FileSearchProvider(
 			$l10n,
-			$this->createMock(IURLGenerator::class),
-			$this->createMock(IRootFolder::class),
+			$this->createStub(IURLGenerator::class),
+			$this->createStub(IRootFolder::class),
 			$appManager,
-			$this->createMock(IMimeTypeDetector::class),
+			$this->createStub(IMimeTypeDetector::class),
 			$this->fileMapper,
 		);
 	}

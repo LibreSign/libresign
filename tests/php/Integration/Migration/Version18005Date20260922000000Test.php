@@ -224,7 +224,7 @@ final class Version18005Date20260922000000Test extends \OCA\Libresign\Tests\Inte
 	private function runMigration(): void {
 		$migration = new Version18005Date20260922000000($this->appConfig, $this->connection);
 		$migration->postSchemaChange(
-			$this->createMock(IOutput::class),
+			$this->createStub(IOutput::class),
 			fn (): ISchemaWrapper => $this->createMock(ISchemaWrapper::class),
 			[],
 		);

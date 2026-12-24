@@ -152,8 +152,8 @@ final class PolicyManagementScopeServiceTest extends TestCase {
 			new PolicyContextFactory($this->userManager, $this->groupManager, $this->subAdmin, $this->userSession),
 			$source,
 			$registry,
-			$this->createMock(IL10N::class),
-			$this->createMock(IDBConnection::class),
+			$this->createStub(IL10N::class),
+			$this->createStub(IDBConnection::class),
 		);
 		$service = new PolicyManagementScopeService(
 			$this->userSession,

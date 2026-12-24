@@ -148,7 +148,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 				$policyService,
 				$certificateEngineFactory,
 				$this->javaHelper,
-				$this->createMock(DocMdpConfigService::class),
+				$this->createStub(DocMdpConfigService::class),
 				$hashAlgorithmResolver,
 				$temporarySignatureImageService,
 			);

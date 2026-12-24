@@ -70,9 +70,9 @@ final class IdentifyMethodPolicyCatalogIsolationTest extends TestCase {
 		};
 
 		$identifyMethodService = new IdentifyMethodService(
-			$this->createMock(IdentifyMethodMapper::class),
-			$this->createMock(IL10N::class),
-			$this->createMock(IUserManager::class),
+			$this->createStub(IdentifyMethodMapper::class),
+			$this->createStub(IL10N::class),
+			$this->createStub(IUserManager::class),
 			$account,
 			$email,
 			$disabledGateway(Signal::class),
@@ -81,7 +81,7 @@ final class IdentifyMethodPolicyCatalogIsolationTest extends TestCase {
 			$disabledGateway(Whatsapp::class),
 			$disabledGateway(Whatsappbusiness::class),
 			$disabledGateway(Xmpp::class),
-			$this->createMock(SubjectAlternativeNameService::class),
+			$this->createStub(SubjectAlternativeNameService::class),
 		);
 
 		self::assertCount(2, $identifyMethodService->getDefaultIdentifyMethodsPolicy());

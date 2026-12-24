@@ -88,7 +88,7 @@ final class PolicyRegistryTest extends TestCase {
 	public function testTemplatePoliciesRejectDisallowedOperationsBeforePersistence(string $key, string $value): void {
 		$definition = $key === FooterPolicy::KEY
 			? (new FooterPolicy())->get($key)
-			: (new SignatureTextPolicy($this->createMock(IL10N::class)))->get($key);
+			: (new SignatureTextPolicy($this->createStub(IL10N::class)))->get($key);
 		$this->expectException(\InvalidArgumentException::class);
 		$definition->validateValueForPersistence($definition->normalizeValue($value), new PolicyContext());
 	}

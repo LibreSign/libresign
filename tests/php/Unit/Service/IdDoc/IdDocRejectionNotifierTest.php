@@ -78,7 +78,7 @@ final class IdDocRejectionNotifierTest extends TestCase {
 		});
 		$notifier = new IdDocRejectionNotifier(
 			$resolver, $requests, $clock, $delivery,
-			new MailChannel($this->createMock(MailService::class)),
+			new MailChannel($this->createStub(MailService::class)),
 			new InAppChannel($manager), $manager,
 		);
 		$doc = new IdDocs();
@@ -181,8 +181,8 @@ final class IdDocRejectionNotifierTest extends TestCase {
 		$delivery->expects($this->never())->method('dispatch');
 		$manager = $this->createStub(IManager::class);
 		$notifier = new IdDocRejectionNotifier(
-			$resolver, $requests, $this->createMock(ITimeFactory::class), $delivery,
-			new MailChannel($this->createMock(MailService::class)),
+			$resolver, $requests, $this->createStub(ITimeFactory::class), $delivery,
+			new MailChannel($this->createStub(MailService::class)),
 			new InAppChannel($manager), $manager,
 		);
 		$doc = new IdDocs();
@@ -195,10 +195,10 @@ final class IdDocRejectionNotifierTest extends TestCase {
 		$delivery->expects($this->once())->method('flushCommitted');
 		$manager = $this->createStub(IManager::class);
 		$notifier = new IdDocRejectionNotifier(
-			$this->createMock(IdDocRejectionRecipientResolver::class),
-			$this->createMock(SignRequestMapper::class),
-			$this->createMock(ITimeFactory::class), $delivery,
-			new MailChannel($this->createMock(MailService::class)), new InAppChannel($manager), $manager,
+			$this->createStub(IdDocRejectionRecipientResolver::class),
+			$this->createStub(SignRequestMapper::class),
+			$this->createStub(ITimeFactory::class), $delivery,
+			new MailChannel($this->createStub(MailService::class)), new InAppChannel($manager), $manager,
 		);
 		$notifier->flushCommitted();
 	}

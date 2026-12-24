@@ -186,8 +186,8 @@ class NotificationListenerTest extends TestCase {
 			$signRequest,
 			$libreSignFile,
 			$identifyMethod,
-			$this->createMock(\OCP\IUser::class),
-			$this->createMock(File::class),
+			$this->createStub(\OCP\IUser::class),
+			$this->createStub(File::class),
 		);
 	}
 

@@ -178,9 +178,9 @@ final class SignatureFlowFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit
 		$this->getApplier()->sync($file, []);
 
 		$sequentialSigning = new SequentialSigningService(
-			$this->createMock(SignRequestMapper::class),
-			$this->createMock(IdentifyMethodService::class),
-			$this->createMock(LoggerInterface::class),
+			$this->createStub(SignRequestMapper::class),
+			$this->createStub(IdentifyMethodService::class),
+			$this->createStub(LoggerInterface::class),
 		);
 		$sequentialSigning->setFile($file);
 		$this->assertSame([1, 2], [

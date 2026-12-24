@@ -40,11 +40,11 @@ final class FolderServicePathTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->service = new FolderService(
 			$root,
 			$appDataFactory,
-			$this->createMock(IGroupManager::class),
-			$this->createMock(IAppConfig::class),
+			$this->createStub(IGroupManager::class),
+			$this->createStub(IAppConfig::class),
 			$l10n,
-			$this->createMock(ISetupManager::class),
-			$this->createMock(IUserManager::class),
+			$this->createStub(ISetupManager::class),
+			$this->createStub(IUserManager::class),
 			null,
 		);
 	}

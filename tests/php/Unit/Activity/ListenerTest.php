@@ -58,9 +58,9 @@ class ListenerTest extends TestCase {
 		$this->listener = new Listener(
 			$this->activityManager,
 			$this->userSession,
-			$this->createMock(LoggerInterface::class),
+			$this->createStub(LoggerInterface::class),
 			$timeFactory,
-			$this->createMock(AccountService::class),
+			$this->createStub(AccountService::class),
 			$urlGenerator,
 			$this->signRequestMapper,
 		);
