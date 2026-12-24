@@ -444,7 +444,6 @@ class PageController extends AEnvironmentPageAwareController {
 	}
 
 	private function provideSignerSignatues(): void {
-		$signatures = [];
 		if ($this->userSession->getUser()) {
 			$signatures = $this->signerElementsService->getUserElements($this->userSession->getUser()->getUID());
 		} else {

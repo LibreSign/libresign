@@ -821,7 +821,7 @@ final class PolicyServiceTest extends TestCase {
 					return null;
 				}
 
-				if (!is_object($context) || !method_exists($context, 'getUserId')) {
+				if (!method_exists($context, 'getUserId')) {
 					return null;
 				}
 
