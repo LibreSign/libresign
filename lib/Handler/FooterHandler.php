@@ -60,8 +60,9 @@ class FooterHandler {
 		}
 
 		$htmlFooter = $this->getRenderedHtmlFooter();
+		$pdf = null;
 		foreach ($dimensions as $dimension) {
-			if (!isset($pdf)) {
+			if (!$pdf instanceof Mpdf) {
 				$pdf = new Mpdf([
 					'tempDir' => $this->tempManager->getTempBaseDir(),
 					'orientation' => 'P',
@@ -87,6 +88,10 @@ class FooterHandler {
 			);
 
 			$pdf->SetHTMLFooter($htmlFooter);
+		}
+
+		if (!$pdf instanceof Mpdf) {
+			return '';
 		}
 
 		return $pdf->Output('', 'S');
