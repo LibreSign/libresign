@@ -125,6 +125,12 @@ final class FooterHandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		$this->assertEmpty($actual);
 	}
 
+	public function testGetFooterWithoutPagesReturnsEmptyString(): void {
+		$this->l10n = $this->l10nFactory->get(Application::APP_ID);
+
+		$this->assertSame('', $this->getClass()->setTemplateVar('uuid', 'test-uuid')->getFooter([], true));
+	}
+
 	public function testAGivenFooterPolicyIsRenderedAsIsWhateverTheCurrentPolicy(): void {
 		$givenFooter = FooterPolicyValue::encode(['customizeFooterTemplate' => true, 'footerTemplate' => '<p>Given</p>']);
 		$this->policyService = $this->createMock(PolicyService::class);
