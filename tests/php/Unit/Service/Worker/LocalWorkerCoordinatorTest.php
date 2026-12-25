@@ -18,7 +18,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class LocalWorkerCoordinatorTest extends TestCase {
+final class LocalWorkerCoordinatorTest extends TestCase {
 	private string $directory;
 
 	protected function setUp(): void {

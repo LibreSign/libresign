@@ -16,7 +16,7 @@ use OCP\IUser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class SignFileServicePrepareTest extends TestCase {
+final class SignFileServicePrepareTest extends TestCase {
 	private SignFileService $service;
 
 	protected function setUp(): void {

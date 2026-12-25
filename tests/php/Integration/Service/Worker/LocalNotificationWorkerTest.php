@@ -23,7 +23,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 /** End-to-end contract: the local notification pool drains only its own jobs. */
-class LocalNotificationWorkerTest extends TestCase {
+final class LocalNotificationWorkerTest extends TestCase {
 	public function testNotificationWorkerDrainsItsQueueAndExits(): void {
 		$process = new LocalWorkerProcess();
 		if (!$process->isSupported()) {

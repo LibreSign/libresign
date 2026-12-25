@@ -26,7 +26,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
-class SetupCheckResultServiceTest extends TestCase {
+final class SetupCheckResultServiceTest extends TestCase {
 	private CertificateEngineFactory&MockObject $certificateEngineFactory;
 	private IAppConfig&MockObject $appConfig;
 	private JavaSetupCheck&Stub $javaSetupCheck;
@@ -76,7 +76,7 @@ class SetupCheckResultServiceTest extends TestCase {
 	/**
 	 * @param ISetupCheck&MockObject $check
 	 */
-	private function configureCheck($check, string $category, string $severity, string $description, ?string $link): void {
+	private function configureCheck(Stub|MockObject $check, string $category, string $severity, string $description, ?string $link): void {
 		$result = $this->createMock(SetupResult::class);
 		$result->method('getSeverity')->willReturn($severity);
 		$result->method('getDescription')->willReturn($description);

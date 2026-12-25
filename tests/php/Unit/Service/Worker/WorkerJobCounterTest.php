@@ -13,7 +13,7 @@ use OCA\Libresign\Service\Worker\WorkerJobCounter;
 use OCP\IDBConnection;
 use PHPUnit\Framework\TestCase;
 
-class WorkerJobCounterTest extends TestCase {
+final class WorkerJobCounterTest extends TestCase {
 	public function testDoesNotReadQueueWithoutVacancies(): void {
 		$db = $this->createMock(IDBConnection::class);
 		$db->expects($this->never())->method('getQueryBuilder');

@@ -20,12 +20,11 @@ use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class Version19004Date20261027180000Test extends \Test\TestCase {
 	private const array VALUES = [
 		'add_footer' => '{ "enabled": true, "writeQrcodeOnFooter": false }',

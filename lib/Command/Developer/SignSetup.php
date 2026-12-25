@@ -108,7 +108,6 @@ class SignSetup extends Base {
 	 * Wrapper around file_get_contents($filename)
 	 *
 	 * @param string $filename
-	 * @return string|false
 	 */
 	private function fileGetContents(string $path): string|false {
 		$filename = $path;

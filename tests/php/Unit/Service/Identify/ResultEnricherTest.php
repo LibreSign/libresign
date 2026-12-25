@@ -19,7 +19,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class ResultEnricherTest extends TestCase {
+final class ResultEnricherTest extends TestCase {
 	private ResultEnricher $enricher;
 	private IUserSession&MockObject $userSession;
 	private IUserManager&MockObject $userManager;

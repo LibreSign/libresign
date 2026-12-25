@@ -30,7 +30,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
 
-class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
+final class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IdentifyService&MockObject $identifyService;
 	private IUserManager&MockObject $userManager;
 	private IEventDispatcher&Stub $eventDispatcher;

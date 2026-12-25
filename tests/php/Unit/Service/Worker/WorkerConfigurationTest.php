@@ -15,7 +15,7 @@ use OCP\IAppConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
-class WorkerConfigurationTest extends \PHPUnit\Framework\TestCase {
+final class WorkerConfigurationTest extends \PHPUnit\Framework\TestCase {
 	private IAppConfig&MockObject $appConfig;
 	private WorkerConfigPolicy $workerConfigPolicy;
 

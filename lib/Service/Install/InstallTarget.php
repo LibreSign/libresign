@@ -80,7 +80,7 @@ final readonly class InstallTarget {
 	private static function detectDistro(): string {
 		try {
 			$distribution = (new OperatingSystem())->getLinuxDistribution();
-			if (is_string($distribution) && strtolower($distribution) === 'alpine') {
+			if (strtolower($distribution) === 'alpine') {
 				return 'alpine-linux';
 			}
 		} catch (\Exception) {

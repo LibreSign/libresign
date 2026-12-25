@@ -324,7 +324,7 @@ final class FooterHandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		$pdf = $parser->parseContent($content);
 		$text = $pdf->getText();
 		$this->assertNotEmpty($text, 'PDF without text');
-		$content = explode("\n", (string)$text);
+		$content = explode("\n", $text);
 		$this->assertNotEmpty($content, 'PDF without any row');
 		$content = array_map(fn ($row): array => str_getcsv($row, ':', '"', '\\'), $content);
 

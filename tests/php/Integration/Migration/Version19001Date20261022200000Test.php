@@ -19,10 +19,9 @@ use OCP\IAppConfig;
 use OCP\IDBConnection;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class Version19001Date20261022200000Test extends \OCA\Libresign\Tests\Integration\TestCase {
 	private const string FOOTER = '{"enabled":true,"writeQrcodeOnFooter":false,"validationSite":"https://test.example/","customizeFooterTemplate":true}';
 	private const string IDENTIFICATION = '{"enabled":true,"approvers":["legal","hr"]}';

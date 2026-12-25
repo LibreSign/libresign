@@ -16,7 +16,7 @@ use OCA\Libresign\Tests\Unit\TestCase;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
-class SigningProgressServiceTest extends TestCase {
+final class SigningProgressServiceTest extends TestCase {
 	private FileStatusService&MockObject $fileStatusService;
 	private LoggerInterface&MockObject $logger;
 	private SigningProgressService $service;

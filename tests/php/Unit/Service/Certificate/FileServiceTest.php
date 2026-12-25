@@ -18,7 +18,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class FileServiceTest extends TestCase {
+final class FileServiceTest extends TestCase {
 	private FileService $service;
 	private CertificateEngineFactory&MockObject $engineFactory;
 	private LoggerInterface&MockObject $logger;

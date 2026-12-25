@@ -83,7 +83,7 @@ class FileListService {
 		bool $details = false,
 	): array {
 		$page ??= 1;
-		$length ??= (int)$this->appConfig->getValueInt(Application::APP_ID, 'length_of_page', 100);
+		$length ??= $this->appConfig->getValueInt(Application::APP_ID, 'length_of_page', 100);
 
 		$return = $this->signRequestMapper->getFilesAssociatedFilesWithMe(
 			$user,

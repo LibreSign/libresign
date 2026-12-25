@@ -19,7 +19,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class SigningErrorHandlerTest extends TestCase {
+final class SigningErrorHandlerTest extends TestCase {
 	private SigningErrorHandler $handler;
 	private IRequest&MockObject $request;
 	private LoggerInterface&MockObject $logger;
@@ -144,7 +144,7 @@ class SigningErrorHandlerTest extends TestCase {
 			->method('error')
 			->with(
 				'Database connection failed',
-				$this->callback(function ($context): bool {
+				$this->callback(function (array $context): bool {
 					$this->assertArrayHasKey('exception', $context);
 					$this->assertNotNull($context['exception']);
 					return true;

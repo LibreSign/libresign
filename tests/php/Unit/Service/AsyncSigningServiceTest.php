@@ -27,7 +27,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class AsyncSigningServiceTest extends TestCase {
+final class AsyncSigningServiceTest extends TestCase {
 	private AsyncSigningService $service;
 	private IJobList&MockObject $jobList;
 	private ICredentialsManager&MockObject $credentialsManager;
@@ -128,7 +128,7 @@ class AsyncSigningServiceTest extends TestCase {
 			->with(
 				$userId ?? '',
 				$expectedCredentialsId,
-				$this->callback(function ($credentials) use ($signWithoutPassword, $password): bool {
+				$this->callback(function (array $credentials) use ($signWithoutPassword, $password): bool {
 					$this->assertSame($signWithoutPassword, $credentials['signWithoutPassword']);
 					$this->assertSame($password, $credentials['password']);
 					$this->assertArrayHasKey('timestamp', $credentials);

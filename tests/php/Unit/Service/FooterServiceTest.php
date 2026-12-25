@@ -19,7 +19,7 @@ use OCA\Libresign\Tests\Unit\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
-class FooterServiceTest extends TestCase {
+final class FooterServiceTest extends TestCase {
 	private PolicyService|MockObject $policyService;
 	private FooterHandler|MockObject $footerHandler;
 	private FooterService $service;
