@@ -8,18 +8,13 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\IdentifyMethod;
 
-use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Helper\JSActions;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
-use OCP\AppFramework\Utility\ITimeFactory;
-use OCP\EventDispatcher\IEventDispatcher;
-use OCP\Files\IRootFolder;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
-use OCP\Security\IHasher;
 use Psr\Log\LoggerInterface;
 
 class Account extends AbstractIdentifyMethod {
@@ -32,13 +27,8 @@ class Account extends AbstractIdentifyMethod {
 	public function __construct(
 		protected IdentifyService $identifyService,
 		private IUserManager $userManager,
-		IEventDispatcher $eventDispatcher,
-		IdentifyMethodMapper $identifyMethodMapper,
 		private IUserSession $userSession,
 		private IURLGenerator $urlGenerator,
-		IRootFolder $root,
-		IHasher $hasher,
-		ITimeFactory $timeFactory,
 		private LoggerInterface $logger,
 	) {
 		// TRANSLATORS Name of possible authenticator method. This signalize that the signer could be identified by Nextcloud acccount

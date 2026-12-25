@@ -9,9 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\IdentifyMethod;
 
 use OCA\Libresign\Db\File;
-use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\FileMapper;
-use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Exception\LibresignException;
@@ -25,7 +23,6 @@ use OCA\Libresign\Service\Policy\Provider\ExpirationRules\ExpirationRulesPolicy;
 use OCA\Libresign\Service\SessionService;
 use OCA\Libresign\Vendor\Wobeto\EmailBlur\Blur;
 use OCP\AppFramework\Utility\ITimeFactory;
-use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
 use OCP\IL10N;
 use OCP\IUser;
@@ -38,11 +35,8 @@ use Psr\Log\LoggerInterface;
 
 final class EmailTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IdentifyService&MockObject $identifyService;
-	private IdentifyMethodMapper&Stub $identifyMethodMapper;
-	private IRootFolder&Stub $root;
 	private ITimeFactory&MockObject $timeFactory;
 	private SessionService&MockObject $sessionService;
-	private FileElementMapper&Stub $fileElementMapper;
 	private IUserSession&MockObject $userSession;
 	private LoggerInterface&Stub $logger;
 
@@ -53,11 +47,8 @@ final class EmailTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
 		$this->identifyService->method('getL10n')->willReturn($l10n);
 		$this->identifyService->method('getAppConfig')->willReturn($this->getMockAppConfig());
-		$this->identifyMethodMapper = $this->createStub(IdentifyMethodMapper::class);
-		$this->root = $this->createStub(IRootFolder::class);
 		$this->timeFactory = $this->createMock(ITimeFactory::class);
 		$this->sessionService = $this->createMock(SessionService::class);
-		$this->fileElementMapper = $this->createStub(FileElementMapper::class);
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->logger = $this->createStub(LoggerInterface::class);
 	}
@@ -65,11 +56,6 @@ final class EmailTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private function getClass(): Email {
 		return new Email(
 			$this->identifyService,
-			$this->identifyMethodMapper,
-			$this->root,
-			$this->timeFactory,
-			$this->sessionService,
-			$this->fileElementMapper,
 			$this->userSession,
 			$this->logger,
 		);

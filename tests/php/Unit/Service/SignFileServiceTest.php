@@ -60,7 +60,6 @@ use OCA\Libresign\Service\Policy\Provider\CollectMetadata\CollectMetadataPolicy;
 use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicyValue;
-use OCA\Libresign\Service\SessionService;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionPolicyService;
 use OCA\Libresign\Service\SignerElementsService;
@@ -79,7 +78,6 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\EventDispatcher\IEventDispatcher;
-use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\IAppConfig;
@@ -536,11 +534,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$identifyService->method('getL10n')->willReturn($this->l10n);
 		$identifyMethod = new EmailIdentifyMethod(
 			$identifyService,
-			$this->createStub(IdentifyMethodMapper::class),
-			$this->createStub(IRootFolder::class),
-			$this->createStub(ITimeFactory::class),
-			$this->createStub(SessionService::class),
-			$this->createStub(FileElementMapper::class),
 			$this->createStub(IUserSession::class),
 			$this->createStub(LoggerInterface::class),
 		);
@@ -571,7 +564,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					$this->footerHandler,
 					$this->folderService,
 					$this->logger,
-					$this->appConfig,
 					$this->identityDocumentValidator,
 					$this->signingRequestValidator,
 					$this->signerValidator,
@@ -621,7 +613,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->footerHandler,
 			$this->folderService,
 			$this->logger,
-			$this->appConfig,
 			$this->identityDocumentValidator,
 			$this->signingRequestValidator,
 			$this->signerValidator,
