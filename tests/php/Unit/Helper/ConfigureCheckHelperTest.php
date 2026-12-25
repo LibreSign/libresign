@@ -12,7 +12,7 @@ use OCA\Libresign\Helper\ConfigureCheckHelper;
 use OCA\Libresign\Tests\Unit\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-class ConfigureCheckHelperTest extends TestCase {
+final class ConfigureCheckHelperTest extends TestCase {
 	private ConfigureCheckHelper $helper;
 
 	public function setUp(): void {

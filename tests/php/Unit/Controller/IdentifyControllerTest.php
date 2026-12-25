@@ -50,7 +50,7 @@ class FakeCollaboratorSearch implements ISearch {
 	}
 }
 
-class IdentifyControllerTest extends TestCase {
+final class IdentifyControllerTest extends TestCase {
 	private FakeCollaboratorSearch $collaboratorSearch;
 	private ShareTypeResolver&MockObject $shareTypeResolver;
 	private IdentifyController $controller;

@@ -32,7 +32,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class AdminControllerTest extends TestCase {
+final class AdminControllerTest extends TestCase {
 	private AdminController $controller;
 	private ActiveSigningsService&MockObject $activeSigningsService;
 	private SignatureBackgroundService&MockObject $signatureBackgroundService;

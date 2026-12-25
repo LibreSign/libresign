@@ -19,7 +19,7 @@ use OCP\IAppConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
-class CertificateEngineFactoryTest extends \OCA\Libresign\Tests\Unit\TestCase {
+final class CertificateEngineFactoryTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IAppConfig $appConfig;
 	private OpenSslHandler&MockObject $openSslHandler;
 	private CfsslHandler&MockObject $cfsslHandler;

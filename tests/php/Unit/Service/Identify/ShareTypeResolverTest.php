@@ -20,7 +20,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class ShareTypeResolverTest extends TestCase {
+final class ShareTypeResolverTest extends TestCase {
 	private Email&MockObject $identifyEmailMethod;
 	private Account&MockObject $identifyAccountMethod;
 	private ShareTypeResolver $resolver;

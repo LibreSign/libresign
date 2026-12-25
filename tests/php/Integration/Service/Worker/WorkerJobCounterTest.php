@@ -18,7 +18,7 @@ use OCP\BackgroundJob\IJobList;
 use OCP\Server;
 use PHPUnit\Framework\TestCase;
 
-class WorkerJobCounterTest extends TestCase {
+final class WorkerJobCounterTest extends TestCase {
 	public function testFutureOnlyQueueDoesNotStartEmptyWorker(): void {
 		Server::get(IAppManager::class)->loadApp('libresign');
 		$queue = Server::get(IJobList::class);

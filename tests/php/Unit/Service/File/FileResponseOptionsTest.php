@@ -15,7 +15,7 @@ use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCP\IUser;
 use PHPUnit\Framework\TestCase;
 
-class FileResponseOptionsTest extends TestCase {
+final class FileResponseOptionsTest extends TestCase {
 	private FileResponseOptions $options;
 
 	protected function setUp(): void {

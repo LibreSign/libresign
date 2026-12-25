@@ -31,7 +31,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class IdDocsControllerTest extends TestCase {
+final class IdDocsControllerTest extends TestCase {
 	public static function uploadErrors(): array {
 		$genericError = ['file' => null, 'type' => 'danger', 'message' => 'Unable to upload identification document.'];
 		return [

@@ -208,7 +208,7 @@ class SignatureStampPreviewNativeService {
 			return null;
 		}
 
-		if (!is_string($blob) || $blob === '') {
+		if ($blob === '') {
 			return null;
 		}
 

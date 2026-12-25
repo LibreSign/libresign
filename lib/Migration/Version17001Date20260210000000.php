@@ -61,7 +61,7 @@ class Version17001Date20260210000000 extends SimpleMigrationStep {
 	public function postSchemaChange(IOutput $output, \Closure $schemaClosure, array $options): void {
 		$identifyMethods = $this->appConfig->getValueArray(Application::APP_ID, 'identify_methods', []);
 
-		if (!is_array($identifyMethods) || $identifyMethods === []) {
+		if ($identifyMethods === []) {
 			return;
 		}
 

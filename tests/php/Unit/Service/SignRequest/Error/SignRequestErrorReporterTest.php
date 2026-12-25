@@ -16,7 +16,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 
-class SignRequestErrorReporterTest extends TestCase {
+final class SignRequestErrorReporterTest extends TestCase {
 	private ProgressService&MockObject $progressService;
 	private LoggerInterface&MockObject $logger;
 	private SignRequestErrorReporter $reporter;

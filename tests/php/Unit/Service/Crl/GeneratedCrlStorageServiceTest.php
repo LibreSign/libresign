@@ -87,7 +87,6 @@ final class GeneratedCrlStorageServiceTest extends TestCase {
 	}
 
 	public function testDeleteRemovesPersistedScope(): void {
-		/** @var ISimpleFolder&MockObject $scopeFolder */
 		$scopeFolder = $this->mockScopeLookup('DER-CONTENT', '{"refreshDate":"2026-06-14"}');
 		$scopeFolder->expects($this->once())
 			->method('delete');

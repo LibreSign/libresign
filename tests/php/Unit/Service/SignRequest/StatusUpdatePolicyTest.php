@@ -13,7 +13,7 @@ use OCA\Libresign\Service\SignRequest\StatusUpdatePolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class StatusUpdatePolicyTest extends TestCase {
+final class StatusUpdatePolicyTest extends TestCase {
 	private StatusUpdatePolicy $policy;
 
 	protected function setUp(): void {

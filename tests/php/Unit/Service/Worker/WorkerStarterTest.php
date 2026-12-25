@@ -16,7 +16,7 @@ use OCP\IBinaryFinder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class WorkerStarterTest extends TestCase {
+final class WorkerStarterTest extends TestCase {
 	public function testCannotStartWithoutCliPhp(): void {
 		$finder = $this->createMock(IBinaryFinder::class);
 		$finder->method('findBinaryPath')->with('php')->willReturn(false);
