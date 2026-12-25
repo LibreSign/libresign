@@ -28,15 +28,12 @@ return RectorConfig::configure()
 	->withSets([
 		NextcloudSets::NEXTCLOUD_30,
 	])
-	->withPreparedSets(deadCode: true, privatization: true, typeDeclarations: true)
+	->withPreparedSets(deadCode: true, privatization: true, typeDeclarations: true, phpunitCodeQuality: true)
 	// CodeQuality
 	->withRules([
 		\Rector\CodeQuality\Rector\Empty_\SimplifyEmptyCheckOnEmptyArrayRector::class,
 		\Rector\CodeQuality\Rector\FunctionLike\SimplifyUselessVariableRector::class,
 		\Rector\CodeQuality\Rector\If_\ArrayExplicitBoolCompareRector::class,
-	])
-	->withRules([
-		\Rector\Privatization\Rector\Class_\FinalizeTestCaseClassRector::class,
 	])
 	// CodingStyle
 	->withRules([
@@ -46,25 +43,6 @@ return RectorConfig::configure()
 	])
 	// PHPUnit
 	->withRules([
-		\Rector\PHPUnit\CodeQuality\Rector\ClassMethod\ChangeMockObjectReturnUnionToIntersectionRector::class,
-		\Rector\PHPUnit\CodeQuality\Rector\ClassMethod\NoSetupWithParentCallOverrideRector::class,
-		\Rector\PHPUnit\CodeQuality\Rector\Class_\AddParamTypeFromDependsRector::class,
-		\Rector\PHPUnit\CodeQuality\Rector\Class_\NarrowUnusedSetUpDefinedPropertyRector::class,
-		\Rector\PHPUnit\CodeQuality\Rector\Class_\RemoveNeverUsedMockPropertyRector::class,
-		\Rector\PHPUnit\CodeQuality\Rector\Class_\TypeWillReturnCallableArrowFunctionRector::class,
-		\Rector\PHPUnit\CodeQuality\Rector\Expression\DecorateWillReturnMapWithExpectsMockRector::class,
-		\Rector\PHPUnit\CodeQuality\Rector\FuncCall\AssertFuncCallToPHPUnitAssertRector::class,
-		\Rector\PHPUnit\CodeQuality\Rector\MethodCall\AssertEqualsToSameRector::class,
-		\Rector\PHPUnit\CodeQuality\Rector\MethodCall\AssertFalseStrposToContainsRector::class,
-		\Rector\PHPUnit\CodeQuality\Rector\MethodCall\AssertSameTrueFalseToAssertTrueFalseRector::class,
-		\Rector\PHPUnit\CodeQuality\Rector\MethodCall\AssertTrueFalseToSpecificMethodRector::class,
-		\Rector\PHPUnit\CodeQuality\Rector\MethodCall\FlipAssertRector::class,
-		\Rector\PHPUnit\CodeQuality\Rector\MethodCall\MergeWithCallableAndWillReturnRector::class,
-		\Rector\PHPUnit\CodeQuality\Rector\MethodCall\NarrowIdenticalWithConsecutiveRector::class,
-		\Rector\PHPUnit\CodeQuality\Rector\MethodCall\RemoveExpectAnyFromMockRector::class,
-		\Rector\PHPUnit\CodeQuality\Rector\MethodCall\UseSpecificWillMethodRector::class,
-		\Rector\PHPUnit\CodeQuality\Rector\MethodCall\UseSpecificWithMethodRector::class,
-		\Rector\PHPUnit\CodeQuality\Rector\MethodCall\WithCallbackIdenticalToStandaloneAssertsRector::class,
 		\Rector\PHPUnit\PHPUnit120\Rector\CallLike\CreateStubOverCreateMockArgRector::class,
 		\Rector\PHPUnit\PHPUnit120\Rector\ClassMethod\ExpressionCreateMockToCreateStubRector::class,
 		\Rector\PHPUnit\PHPUnit120\Rector\Class_\PropertyCreateMockToCreateStubRector::class,
@@ -127,4 +105,14 @@ return RectorConfig::configure()
 			// the callback gets a string for the uuid and an array for the signers
 			__DIR__ . '/tests/php/Unit/Service/FooterServiceTest.php',
 		],
+		// coding style choices, kept as they are
+		\Rector\PHPUnit\CodeQuality\Rector\Class_\PreferPHPUnitThisCallRector::class,
+		\Rector\PHPUnit\CodeQuality\Rector\Class_\YieldDataProviderRector::class,
+		\Rector\PHPUnit\CodeQuality\Rector\ClassMethod\DataProviderArrayItemsNewLinedRector::class,
+		// mocks kept in named variables
+		\Rector\PHPUnit\CodeQuality\Rector\ClassMethod\BareCreateMockAssignToDirectUseRector::class,
+		\Rector\PHPUnit\CodeQuality\Rector\MethodCall\StringCastAssertStringContainsStringRector::class,
+		// mock types kept as they are
+		\Rector\TypeDeclaration\Rector\Class_\TypedPropertyFromCreateMockAssignRector::class,
+		\Rector\TypeDeclaration\Rector\Class_\ReturnTypeFromMockObjectRector::class,
 	]);

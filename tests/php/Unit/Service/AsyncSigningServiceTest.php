@@ -139,7 +139,7 @@ final class AsyncSigningServiceTest extends TestCase {
 
 		$this->fileStatusService->expects($this->once())
 			->method('updateForQueuedJob')
-			->with($this->callback(function ($updatedFile): bool {
+			->with($this->callback(function (LibreSignFile $updatedFile): bool {
 				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updatedFile->getStatus());
 				return true;
 			}))
@@ -189,7 +189,7 @@ final class AsyncSigningServiceTest extends TestCase {
 
 		$this->fileStatusService->expects($this->once())
 			->method('updateForQueuedJob')
-			->with($this->callback(function ($updatedFile): bool {
+			->with($this->callback(function (LibreSignFile $updatedFile): bool {
 				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updatedFile->getStatus());
 				return true;
 			}))
@@ -223,7 +223,7 @@ final class AsyncSigningServiceTest extends TestCase {
 
 		$this->fileStatusService->expects($this->once())
 			->method('updateForQueuedJob')
-			->with($this->callback(function ($updatedFile): bool {
+			->with($this->callback(function (LibreSignFile $updatedFile): bool {
 				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updatedFile->getStatus());
 				return true;
 			}))
@@ -298,7 +298,7 @@ final class AsyncSigningServiceTest extends TestCase {
 		$this->db->expects($this->once())->method('beginTransaction')->willReturnCallback(static function () use (&$events): void {
 			$events[] = 'begin';
 		});
-		$this->fileStatusService->method('updateForQueuedJob')->willReturnCallback(static function ($file) use (&$events) {
+		$this->fileStatusService->method('updateForQueuedJob')->willReturnCallback(static function (LibreSignFile $file) use (&$events): LibreSignFile {
 			$events[] = 'status';
 			return $file;
 		});

@@ -1101,8 +1101,8 @@ final class PolicyServiceTest extends TestCase {
 				$role = $context->getActorRole();
 				self::assertSame('group-admin', $context->getUserId());
 				self::assertSame(['board', 'company'], $context->getGroups());
-				self::assertSame(false, $role->canManageSystemPolicies);
-				self::assertSame(true, $role->canManageGroupPolicies);
+				self::assertFalse($role->canManageSystemPolicies);
+				self::assertTrue($role->canManageGroupPolicies);
 				self::assertSame(2, $role->manageableGroupCount);
 				return true;
 			}))
@@ -1191,8 +1191,8 @@ final class PolicyServiceTest extends TestCase {
 				$role = $context->getActorRole();
 				self::assertSame('group-admin', $context->getUserId());
 				self::assertSame(['company'], $context->getGroups());
-				self::assertSame(false, $role->canManageSystemPolicies);
-				self::assertSame(true, $role->canManageGroupPolicies);
+				self::assertFalse($role->canManageSystemPolicies);
+				self::assertTrue($role->canManageGroupPolicies);
 				self::assertSame(1, $role->manageableGroupCount);
 				return true;
 			}))

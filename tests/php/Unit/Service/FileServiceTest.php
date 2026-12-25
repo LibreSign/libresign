@@ -8,10 +8,12 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Unit\Service;
 
+use OCA\Libresign\Db\File;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\FileService;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Db\Entity;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
@@ -346,7 +348,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->fileMapper->method('getByIdForUpdate')->with(1)->willReturn($envelope);
 		$this->fileMapper->expects($this->never())->method('update');
 		$this->fileMapper->expects($this->once())->method('updateWithoutCache')
-			->with($this->callback(static function ($file): bool {
+			->with($this->callback(static function (Entity $file): bool {
 				self::assertSame(1, $file->getMetadata()['filesCount']);
 				return true;
 			}));
@@ -607,7 +609,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->userManager->method('get')->willReturn($user);
 		$this->fileMapper->method('getTextOfStatus')->willReturn('Pending');
 		$this->signersLoader->method('loadLibreSignSigners')->willReturnCallback(
-			static function (?\OCA\Libresign\Db\File $file, \stdClass $fileData): void {
+			static function (?File $file, \stdClass $fileData): void {
 				$fileData->signers = [
 					(object)['signRequestId' => 20, 'visibleElements' => []],
 					(object)['signRequestId' => 10, 'visibleElements' => []],
@@ -756,7 +758,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->urlGenerator->method('linkToRoute')->willReturnCallback(static fn (string $route, array $params): string => sprintf('%s:%s', $route, $params['uuid']));
 		$this->signersLoader->expects($this->once())
 			->method('loadLibreSignSigners')
-			->willReturnCallback(static function (?\OCA\Libresign\Db\File $fileEntity, \stdClass $fileData): void {
+			->willReturnCallback(static function (?File $fileEntity, \stdClass $fileData): void {
 				$fileData->signers = [
 					(object)[
 						'me' => true,

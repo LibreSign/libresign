@@ -68,14 +68,14 @@ final class NativeWebhookEventsTest extends TestCase {
 		$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
 		$file->setMetadata(['ready_event_id' => 'transition-one']);
 		$first = SigningRequestReadyEvent::fromTransition($file, FileStatus::DRAFT->value);
-		$this->assertNotNull($first);
+		$this->assertInstanceOf(SigningRequestReadyEvent::class, $first);
 		$this->assertSame($first->getWebhookSerializable(), SigningRequestReadyEvent::fromTransition($file, FileStatus::DRAFT->value)->getWebhookSerializable());
 
 		$file->setStatus(FileStatus::DRAFT->value);
 		$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
 		$file->setMetadata(['ready_event_id' => 'transition-two']);
 		$second = SigningRequestReadyEvent::fromTransition($file, FileStatus::DRAFT->value);
-		$this->assertNotNull($second);
+		$this->assertInstanceOf(SigningRequestReadyEvent::class, $second);
 		$this->assertNotSame($first->getWebhookSerializable()['eventId'], $second->getWebhookSerializable()['eventId']);
 	}
 

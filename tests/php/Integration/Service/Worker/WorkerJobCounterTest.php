@@ -14,6 +14,7 @@ use OCA\Libresign\BackgroundJob\SignSingleFileJob;
 use OCA\Libresign\Service\Worker\WorkerConfiguration;
 use OCA\Libresign\Service\Worker\WorkerJobCounter;
 use OCP\App\IAppManager;
+use OCP\BackgroundJob\IJob;
 use OCP\BackgroundJob\IJobList;
 use OCP\Server;
 use PHPUnit\Framework\TestCase;
@@ -75,7 +76,7 @@ final class WorkerJobCounterTest extends TestCase {
 			$this->assertSame(1, $counter->countEligibleJobs(1),
 				'The capacity-limited count must never exceed available worker slots');
 			$reserved = $queue->getNext(false, [SignFileJob::class]);
-			$this->assertNotNull($reserved);
+			$this->assertInstanceOf(IJob::class, $reserved);
 			$this->assertSame(1, $counter->countEligibleJobs(32),
 				'A claimed signing job must no longer consume available capacity.');
 		} finally {
