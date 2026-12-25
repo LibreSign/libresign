@@ -20,10 +20,9 @@ use OCP\IAppConfig;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class Version18005Date20260923000000Test extends TestCase {
 	private IDBConnection $connection;
 	private CrlMapper $crlMapper;

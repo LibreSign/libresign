@@ -28,12 +28,11 @@ use OCP\IDateTimeFormatter;
 use OCP\ITempManager;
 use OCP\IURLGenerator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class OpenSslHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataTestCase {
 	private IConfig $config;
 	private IAppConfig $appConfig;
@@ -268,9 +267,7 @@ final class OpenSslHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 		}
 	}
 
-	/**
-	 * @dataProvider dataReadCertificate
-	 */
+	#[DataProvider('dataReadCertificate')]
 	public function testReadCertificate(
 		string $commonName,
 		string $signerName,
@@ -776,9 +773,7 @@ final class OpenSslHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 		];
 	}
 
-	/**
-	 * @dataProvider revokedCertificatesProvider
-	 */
+	#[DataProvider('revokedCertificatesProvider')]
 	public function testGenerateCrlDerWithRevokedCertificates(array $certificates): void {
 		$this->caIdentifierService->generateCaId('openssl');
 

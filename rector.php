@@ -24,6 +24,7 @@ return RectorConfig::configure()
 		__DIR__ . '/vendor-bin/phpunit/vendor/autoload.php',
 	])
 	->withPhpSets(php83: true)
+	->withAttributesSets(phpunit: true)
 	->withSets([
 		NextcloudSets::NEXTCLOUD_30,
 	])
@@ -130,5 +131,15 @@ return RectorConfig::configure()
 		// numeric array keys are integers, the cast is needed
 		\Rector\DeadCode\Rector\Cast\RecastingRemovalRector::class => [
 			__DIR__ . '/lib/Service/IdentifyMethodService.php',
+		],
+		// Integration\TestCase reads @depends from the docblock, and PHPUnit ignores annotations of a method with attributes
+		\Rector\Php80\Rector\Class_\AnnotationToAttributeRector::class => [
+			__DIR__ . '/tests/php/Api/Controller/FileElementControllerTest.php',
+		],
+		\Rector\PHPUnit\AnnotationsToAttributes\Rector\ClassMethod\DependsAnnotationWithValueToAttributeRector::class => [
+			__DIR__ . '/tests/php/Api/Controller/FileElementControllerTest.php',
+		],
+		\Rector\PHPUnit\AnnotationsToAttributes\Rector\Class_\AnnotationWithValueToAttributeRector::class => [
+			__DIR__ . '/tests/php/Api/Controller/FileElementControllerTest.php',
 		],
 	]);

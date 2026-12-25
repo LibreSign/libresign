@@ -2185,9 +2185,9 @@ final class PolicyServiceTest extends TestCase {
 	}
 
 	/**
-	 * @dataProvider provideLegalInformationResolutionCases
 	 * @param list<PolicyLayer> $groupPolicies
 	 */
+	#[DataProvider('provideLegalInformationResolutionCases')]
 	public function testResolveKnownPolicyStatesForUserIdResolvesRequesterLegalInformation(
 		?PolicyLayer $systemPolicy,
 		array $groupPolicies,
