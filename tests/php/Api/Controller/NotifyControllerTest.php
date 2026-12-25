@@ -16,6 +16,28 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 #[Group('DB')]
 final class NotifyControllerTest extends ApiTestCase {
 	#[RunInSeparateProcess]
+	public function testDismissNotificationReturnsAnEmptyObject(): void {
+		$this->createAccount('username', 'password');
+		$this->request
+			->withMethod('DELETE')
+			->withRequestHeader([
+				'Authorization' => 'Basic ' . base64_encode('username:password'),
+				'OCS-APIRequest' => 'true',
+			])
+			->withQuery([
+				'objectType' => 'signRequest',
+				'objectId' => 1,
+				'subject' => 'new_sign_request',
+				'timestamp' => 1700000000,
+			])
+			->withPath('/api/v1/notify/notification');
+
+		$body = json_decode($this->assertRequest()->getBody()->getContents());
+
+		$this->assertEquals(new \stdClass(), $body->ocs->data);
+	}
+
+	#[RunInSeparateProcess]
 	public function testNotifySignersWithError():void {
 		$this->createAccount('username', 'password');
 		$this->request
