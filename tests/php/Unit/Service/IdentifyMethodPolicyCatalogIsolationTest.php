@@ -20,7 +20,6 @@ use OCA\Libresign\Service\IdentifyMethod\Xmpp;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\SubjectAlternativeNameService;
 use OCP\IL10N;
-use OCP\IUserManager;
 use PHPUnit\Framework\TestCase;
 
 class AccountWithMutatingDefaults extends Account {
@@ -72,7 +71,6 @@ final class IdentifyMethodPolicyCatalogIsolationTest extends TestCase {
 		$identifyMethodService = new IdentifyMethodService(
 			$this->createStub(IdentifyMethodMapper::class),
 			$this->createStub(IL10N::class),
-			$this->createStub(IUserManager::class),
 			$account,
 			$email,
 			$disabledGateway(Signal::class),

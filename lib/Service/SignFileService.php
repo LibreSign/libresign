@@ -66,7 +66,6 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\File;
 use OCP\Files\Node;
 use OCP\Files\NotPermittedException;
-use OCP\IAppConfig;
 use OCP\IDateTimeZone;
 use OCP\IL10N;
 use OCP\ITempManager;
@@ -108,7 +107,6 @@ class SignFileService {
 		private FooterHandler $footerHandler,
 		protected FolderService $folderService,
 		protected LoggerInterface $logger,
-		IAppConfig $appConfig,
 		protected IdentityDocumentValidator $identityDocumentValidator,
 		protected SigningRequestValidator $signingRequestValidator,
 		protected SignerValidator $signerValidator,

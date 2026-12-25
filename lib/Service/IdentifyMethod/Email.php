@@ -8,14 +8,9 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\IdentifyMethod;
 
-use OCA\Libresign\Db\FileElementMapper;
-use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Helper\JSActions;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
-use OCA\Libresign\Service\SessionService;
-use OCP\AppFramework\Utility\ITimeFactory;
-use OCP\Files\IRootFolder;
 use OCP\IUser;
 use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
@@ -28,11 +23,6 @@ class Email extends AbstractIdentifyMethod {
 	public string $defaultSignatureMethod = ISignatureMethod::SIGNATURE_METHOD_EMAIL_TOKEN;
 	public function __construct(
 		protected IdentifyService $identifyService,
-		IdentifyMethodMapper $identifyMethodMapper,
-		IRootFolder $root,
-		ITimeFactory $timeFactory,
-		SessionService $sessionService,
-		FileElementMapper $fileElementMapper,
 		private IUserSession $userSession,
 		private LoggerInterface $logger,
 	) {

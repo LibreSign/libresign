@@ -24,7 +24,6 @@ use OCA\Libresign\Service\IdentifyMethod\Whatsapp;
 use OCA\Libresign\Service\IdentifyMethod\Whatsappbusiness;
 use OCA\Libresign\Service\IdentifyMethod\Xmpp;
 use OCP\IL10N;
-use OCP\IUserManager;
 
 /**
  * @psalm-import-type LibresignIdentifyMethodAdminSetting from ResponseDefinitions
@@ -83,7 +82,6 @@ class IdentifyMethodService {
 	public function __construct(
 		private IdentifyMethodMapper $identifyMethodMapper,
 		private IL10N $l10n,
-		IUserManager $userManager,
 		private Account $account,
 		private Email $email,
 		private Signal $signal,

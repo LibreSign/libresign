@@ -30,7 +30,6 @@ use OCA\Libresign\Middleware\Attribute\RequireSignRequestUuid;
 use OCA\Libresign\Service\FileAccessService;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ValidationAccess\ValidationAccessPolicy;
-use OCA\Libresign\Service\SignFileService;
 use OCA\Libresign\Service\UuidResolverService;
 use OCA\Libresign\Service\Validation\SignerValidator;
 use OCA\Libresign\Service\Validation\SigningRequestValidator;
@@ -68,7 +67,6 @@ class InjectionMiddleware extends Middleware {
 		private FileMapper $fileMapper,
 		private IInitialState $initialState,
 		private FileAccessService $fileAccessService,
-		SignFileService $signFileService,
 		private UuidResolverService $uuidResolverService,
 		private PolicyService $policyService,
 		private IL10N $l10n,

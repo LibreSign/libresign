@@ -23,7 +23,6 @@ use OCA\Libresign\Service\IdentifyMethod\Xmpp;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\SubjectAlternativeNameService;
 use OCP\IL10N;
-use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
@@ -35,7 +34,6 @@ final class IdentifyMethodServiceTest extends \OCA\Libresign\Tests\Integration\T
 	private IdentifyMethodService $service;
 	private IdentifyMethodMapper&MockObject $identifyMethodMapper;
 	private IL10N&MockObject $l10n;
-	private IUserManager&Stub $userManager;
 	private Account&MockObject $account;
 	private Email&MockObject $email;
 	private Signal&MockObject $signal;
@@ -51,7 +49,6 @@ final class IdentifyMethodServiceTest extends \OCA\Libresign\Tests\Integration\T
 		$this->identifyMethodMapper = $this->createMock(IdentifyMethodMapper::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')->willReturnArgument(0);
-		$this->userManager = $this->createStub(IUserManager::class);
 		$this->account = $this->createMock(Account::class);
 		$this->email = $this->createMock(Email::class);
 		$this->signal = $this->createMock(Signal::class);
@@ -65,7 +62,6 @@ final class IdentifyMethodServiceTest extends \OCA\Libresign\Tests\Integration\T
 		$this->service = new IdentifyMethodService(
 			$this->identifyMethodMapper,
 			$this->l10n,
-			$this->userManager,
 			$this->account,
 			$this->email,
 			$this->signal,
@@ -347,7 +343,6 @@ final class IdentifyMethodServiceTest extends \OCA\Libresign\Tests\Integration\T
 			->setConstructorArgs([
 				$this->identifyMethodMapper,
 				$this->l10n,
-				$this->userManager,
 				$this->account,
 				$this->email,
 				$this->signal,
@@ -485,7 +480,6 @@ final class IdentifyMethodServiceTest extends \OCA\Libresign\Tests\Integration\T
 			->setConstructorArgs([
 				$this->identifyMethodMapper,
 				$this->l10n,
-				$this->userManager,
 				$this->account,
 				$this->email,
 				$this->signal,
@@ -530,7 +524,6 @@ final class IdentifyMethodServiceTest extends \OCA\Libresign\Tests\Integration\T
 			->setConstructorArgs([
 				$this->identifyMethodMapper,
 				$this->l10n,
-				$this->userManager,
 				$this->account,
 				$this->email,
 				$this->signal,
