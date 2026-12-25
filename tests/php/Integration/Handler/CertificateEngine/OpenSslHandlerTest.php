@@ -40,7 +40,7 @@ final class OpenSslHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 	private IAppDataFactory $appDataFactory;
 	private IDateTimeFormatter $dateTimeFormatter;
 	private ITempManager $tempManager;
-	protected CertificatePolicyService&MockObject $certificatePolicyService;
+	private CertificatePolicyService&MockObject $certificatePolicyService;
 	private SerialNumberService $serialNumberService;
 	private IURLGenerator $urlGenerator;
 	private CaIdentifierService $caIdentifierService;
@@ -719,7 +719,7 @@ final class OpenSslHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 		$revokedCert->setRevokedAt(new \DateTime('2025-01-01 12:00:00'));
 
 		$configPath = $rootInstance->getCurrentConfigPath();
-		$pkiDirName = basename((string)$configPath);
+		$pkiDirName = basename($configPath);
 		preg_match('/^([^_]+)_(\d+)_(.+)$/', $pkiDirName, $matches);
 
 		$crlDer = $rootInstance->generateCrlDer([$revokedCert], $matches[1], (int)$matches[2], 1);
@@ -803,7 +803,7 @@ final class OpenSslHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 		$this->assertFileExists($configPath . DIRECTORY_SEPARATOR . 'ca.pem');
 		$this->assertFileExists($configPath . DIRECTORY_SEPARATOR . 'ca-key.pem');
 
-		$pkiDirName = basename((string)$configPath);
+		$pkiDirName = basename($configPath);
 		$this->assertMatchesRegularExpression('/^[^_]+_\d+_.+$/', $pkiDirName);
 		preg_match('/^([^_]+)_(\d+)_(.+)$/', $pkiDirName, $matches);
 		$instanceId = $matches[1];
@@ -954,7 +954,7 @@ final class OpenSslHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 		$revokedCert->setRevokedAt(new \DateTime('2025-01-01 12:00:00'));
 
 		$configPath = $rootInstance->getCurrentConfigPath();
-		$pkiDirName = basename((string)$configPath);
+		$pkiDirName = basename($configPath);
 		preg_match('/^([^_]+)_(\d+)_(.+)$/', $pkiDirName, $matches);
 		$instanceId = $matches[1];
 		$generation = (int)$matches[2];
