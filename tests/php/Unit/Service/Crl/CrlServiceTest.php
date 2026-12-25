@@ -28,7 +28,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class CrlServiceTest extends TestCase {
+final class CrlServiceTest extends TestCase {
 	private CrlService $service;
 	private CrlMapper&MockObject $crlMapper;
 	private LoggerInterface&MockObject $logger;
@@ -255,7 +255,7 @@ class CrlServiceTest extends TestCase {
 				->method('warning')
 				->with(
 					'Failed to revoke certificate {serial}',
-					$this->callback(function ($context): bool {
+					$this->callback(function (array $context): bool {
 						$this->assertArrayHasKey('serial', $context);
 						$this->assertNotNull($context['serial']);
 						$this->assertArrayHasKey('error', $context);

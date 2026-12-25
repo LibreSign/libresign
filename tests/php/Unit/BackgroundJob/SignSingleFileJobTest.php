@@ -17,7 +17,7 @@ use OCP\BackgroundJob\IJobList;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 
-class SignSingleFileJobTest extends TestCase {
+final class SignSingleFileJobTest extends TestCase {
 	private ITimeFactory&Stub $timeFactory;
 	private SignJobCoordinator&MockObject $coordinator;
 

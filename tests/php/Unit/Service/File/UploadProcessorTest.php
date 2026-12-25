@@ -289,7 +289,7 @@ final class UploadProcessorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('error')
 			->with(
 				'Failed to rollback uploaded file',
-				$this->callback(function ($context): bool {
+				$this->callback(function (array $context): bool {
 					$this->assertArrayHasKey('nodeId', $context);
 					$this->assertNotNull($context['nodeId']);
 					$this->assertArrayHasKey('error', $context);

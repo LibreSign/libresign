@@ -10,6 +10,7 @@ namespace OCA\Libresign\Tests\Unit\Migration;
 
 use Composer\Autoload\ClassLoader;
 use OCA\Libresign\Migration\UpgradeSafeAutoloader;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 final class UpgradeSafeAutoloaderTest extends TestCase {
@@ -23,9 +24,7 @@ final class UpgradeSafeAutoloaderTest extends TestCase {
 	private const string VENDOR_CLASS = 'OCA\\Libresign\\Vendor\\Demo\\Widget';
 	private const string VENDOR_FILE = '/vendor-prefixed/Demo/Widget.php';
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testLoadsMigrationClassAfterComposerCachedPreviousMiss(): void {
 		$appRoot = sys_get_temp_dir() . '/libresign-upgrade-autoload-' . uniqid('', true);
 		$loader = new ClassLoader($appRoot . '/vendor');
@@ -64,9 +63,7 @@ PHP,
 		}
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testRequireOnceDoesNotReloadComposerAutoloadAfterMigrationFileAppears(): void {
 		$appRoot = sys_get_temp_dir() . '/libresign-upgrade-autoload-' . uniqid('', true);
 		$loader = null;
@@ -189,9 +186,7 @@ PHP,
 		}
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testFindsRegisteredLoaderForCurrentAppRoot(): void {
 		$appRoot = sys_get_temp_dir() . '/libresign-upgrade-autoload-' . uniqid('', true);
 		$loader = new ClassLoader($appRoot . '/vendor');
@@ -230,9 +225,7 @@ PHP,
 		}
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testLoadsVendorClassFromFreshComposerLoader(): void {
 		$appRoot = sys_get_temp_dir() . '/libresign-upgrade-autoload-' . uniqid('', true);
 		$loader = new ClassLoader($appRoot . '/vendor');
@@ -279,9 +272,7 @@ PHP,
 		}
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testLoadsComposerFilesFromFreshLoader(): void {
 		$appRoot = sys_get_temp_dir() . '/libresign-upgrade-autoload-' . uniqid('', true);
 		$loader = new ClassLoader($appRoot . '/vendor');

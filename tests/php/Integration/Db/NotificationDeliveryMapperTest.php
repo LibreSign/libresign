@@ -19,8 +19,9 @@ use OCP\DB\Schema\ITable;
 use OCP\DB\Types;
 use OCP\Migration\IOutput;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
-/** @group DB */
+#[Group('DB')]
 final class NotificationDeliveryMapperTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private NotificationDeliveryMapper $deliveries;
 	private NotificationAttemptMapper $attempts;

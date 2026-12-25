@@ -21,7 +21,7 @@ use OCA\Libresign\Tests\Mock\ExecMock;
 use OCP\IL10N;
 use PHPUnit\Framework\TestCase;
 
-class PopplerSetupCheckTest extends TestCase {
+final class PopplerSetupCheckTest extends TestCase {
 	private PopplerSetupCheck $check;
 
 	protected function setUp(): void {

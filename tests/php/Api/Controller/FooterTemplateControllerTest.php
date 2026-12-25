@@ -11,14 +11,12 @@ namespace OCA\Libresign\Tests\Api\Controller;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicyValue;
 use OCA\Libresign\Tests\Api\ApiTestCase;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class FooterTemplateControllerTest extends ApiTestCase {
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testGetFooterTemplateReturnsTextAndNumericExamples(): void {
 		$this->createAccount('username', 'password');
 		$appConfig = $this->getMockAppConfig();

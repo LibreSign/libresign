@@ -12,7 +12,7 @@ use OCA\Libresign\Handler\SignEngine\TSA;
 use OCA\Libresign\Vendor\phpseclib4\File\ASN1;
 use PHPUnit\Framework\TestCase;
 
-class TSATest extends TestCase {
+final class TSATest extends TestCase {
 	private TSA $tsa;
 
 	protected function setUp(): void {

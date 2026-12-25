@@ -21,7 +21,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
-class UserDeletedTest extends TestCase {
+final class UserDeletedTest extends TestCase {
 	private FileMapper&MockObject $fileMapper;
 	private IdentifyMethodMapper&MockObject $identifyMethodMapper;
 	private UserElementMapper&MockObject $userElementMapper;
@@ -111,7 +111,7 @@ class UserDeletedTest extends TestCase {
 				->method('error')
 				->with(
 					'Failed to revoke certificates for deleted user {user}: {error}',
-					$this->callback(function ($context): bool {
+					$this->callback(function (array $context): bool {
 						$this->assertArrayHasKey('user', $context);
 						$this->assertNotNull($context['user']);
 						$this->assertArrayHasKey('error', $context);

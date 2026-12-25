@@ -13,10 +13,9 @@ use OCA\Libresign\Service\UsageStatistics\Model\ReportPeriod;
 use OCA\Libresign\Service\UsageStatistics\UsageReportBuilder;
 use OCA\Libresign\Service\UsageStatistics\UsageStatisticsSchema;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class UsageReportBuilderTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	public function testTheCurrentReportHasEveryMetricOfTheSchemaThatTheServerCanTell(): void {
 		$builder = Server::get(UsageReportBuilder::class);

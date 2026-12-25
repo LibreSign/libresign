@@ -69,9 +69,7 @@ final class SignSetupServiceTest extends \OCA\Libresign\Tests\Integration\AppDat
 			->getMock();
 	}
 
-	/**
-	 * @dataProvider dataGetArchitectures
-	 */
+	#[DataProvider('dataGetArchitectures')]
 	public function testGetArchitectures(array $appInfo, bool $throwException, $expected):void {
 		$this->appManager->method('getAppInfo')
 			->willReturn($appInfo);
@@ -94,7 +92,7 @@ final class SignSetupServiceTest extends \OCA\Libresign\Tests\Integration\AppDat
 		];
 	}
 
-	private function writeAppSignature(string $architecture, $resource): SignSetupService {
+	private function writeAppSignature(string $architecture, string $resource): SignSetupService {
 		$this->environmentHelper->method('getServerRoot')->willReturn('vfs://home');
 		$this->appConfig->setValueString(Application::APP_ID, 'java_path', 'vfs://home/data/appdata_1/libresign/' . $architecture . '/linux/java/' . self::JAVA_RELEASE_DIR . '/bin/java');
 		$signSetupService = $this->getInstance([
@@ -152,9 +150,7 @@ final class SignSetupServiceTest extends \OCA\Libresign\Tests\Integration\AppDat
 		return $signSetupService;
 	}
 
-	/**
-	 * @dataProvider dataWriteAppSignature
-	 */
+	#[DataProvider('dataWriteAppSignature')]
 	public function testWriteAppSignature(string $architecture, $resource): void {
 		$signSetupService = $this->writeAppSignature($architecture, $resource);
 		$actual = $signSetupService->verify($architecture, $resource);

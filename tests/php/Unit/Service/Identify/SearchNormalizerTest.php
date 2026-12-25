@@ -15,7 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class SearchNormalizerTest extends TestCase {
+final class SearchNormalizerTest extends TestCase {
 	private SearchNormalizer $normalizer;
 	private IConfig&MockObject $config;
 

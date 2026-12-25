@@ -821,7 +821,7 @@ final class PolicyServiceTest extends TestCase {
 					return null;
 				}
 
-				if (!is_object($context) || !method_exists($context, 'getUserId')) {
+				if (!method_exists($context, 'getUserId')) {
 					return null;
 				}
 
@@ -1101,8 +1101,8 @@ final class PolicyServiceTest extends TestCase {
 				$role = $context->getActorRole();
 				self::assertSame('group-admin', $context->getUserId());
 				self::assertSame(['board', 'company'], $context->getGroups());
-				self::assertSame(false, $role->canManageSystemPolicies);
-				self::assertSame(true, $role->canManageGroupPolicies);
+				self::assertFalse($role->canManageSystemPolicies);
+				self::assertTrue($role->canManageGroupPolicies);
 				self::assertSame(2, $role->manageableGroupCount);
 				return true;
 			}))
@@ -1191,8 +1191,8 @@ final class PolicyServiceTest extends TestCase {
 				$role = $context->getActorRole();
 				self::assertSame('group-admin', $context->getUserId());
 				self::assertSame(['company'], $context->getGroups());
-				self::assertSame(false, $role->canManageSystemPolicies);
-				self::assertSame(true, $role->canManageGroupPolicies);
+				self::assertFalse($role->canManageSystemPolicies);
+				self::assertTrue($role->canManageGroupPolicies);
 				self::assertSame(1, $role->manageableGroupCount);
 				return true;
 			}))
@@ -2185,9 +2185,9 @@ final class PolicyServiceTest extends TestCase {
 	}
 
 	/**
-	 * @dataProvider provideLegalInformationResolutionCases
 	 * @param list<PolicyLayer> $groupPolicies
 	 */
+	#[DataProvider('provideLegalInformationResolutionCases')]
 	public function testResolveKnownPolicyStatesForUserIdResolvesRequesterLegalInformation(
 		?PolicyLayer $systemPolicy,
 		array $groupPolicies,

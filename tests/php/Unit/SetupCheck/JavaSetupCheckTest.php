@@ -39,7 +39,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class JavaSetupCheckTest extends TestCase {
+final class JavaSetupCheckTest extends TestCase {
 	private IL10N&MockObject $l10n;
 	private JavaHelper&MockObject $javaHelper;
 	private SignSetupService&MockObject $signSetupService;

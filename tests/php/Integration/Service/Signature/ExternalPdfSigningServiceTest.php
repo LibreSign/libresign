@@ -1110,7 +1110,7 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		return true;
 	}
 
-	private function fakeSignatureWithBinary(string $binary): object {
+	private function fakeSignatureWithBinary(string $binary): \stdClass {
 		$fake = new \stdClass();
 		$fake->binarySignature = $binary;
 

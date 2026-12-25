@@ -255,9 +255,6 @@ class ProgressService {
 		} catch (DoesNotExistException) {
 			return;
 		}
-		if (!$signRequest instanceof SignRequestEntity) {
-			return;
-		}
 
 		$metadata = $signRequest->getMetadata() ?? [];
 		$metadata['libresign_error'] = $error;
@@ -275,9 +272,6 @@ class ProgressService {
 		} catch (DoesNotExistException) {
 			return null;
 		}
-		if (!$signRequest instanceof SignRequestEntity) {
-			return null;
-		}
 
 		$metadata = $signRequest->getMetadata() ?? [];
 		$error = $metadata['libresign_error'] ?? null;
@@ -292,9 +286,6 @@ class ProgressService {
 		try {
 			$signRequest = $this->signRequestMapper->getByUuidUncached($uuid);
 		} catch (DoesNotExistException) {
-			return;
-		}
-		if (!$signRequest instanceof SignRequestEntity) {
 			return;
 		}
 
@@ -316,9 +307,6 @@ class ProgressService {
 		try {
 			$signRequest = $this->signRequestMapper->getByUuidUncached($uuid);
 		} catch (DoesNotExistException) {
-			return;
-		}
-		if (!$signRequest instanceof SignRequestEntity) {
 			return;
 		}
 
@@ -344,9 +332,6 @@ class ProgressService {
 		} catch (DoesNotExistException) {
 			return null;
 		}
-		if (!$signRequest instanceof SignRequestEntity) {
-			return null;
-		}
 
 		$metadata = $signRequest->getMetadata() ?? [];
 		$fileErrors = $metadata['libresign_file_errors'] ?? null;
@@ -366,9 +351,6 @@ class ProgressService {
 		try {
 			$signRequest = $this->signRequestMapper->getByUuidUncached($uuid);
 		} catch (DoesNotExistException) {
-			return;
-		}
-		if (!$signRequest instanceof SignRequestEntity) {
 			return;
 		}
 

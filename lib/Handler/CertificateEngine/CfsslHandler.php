@@ -346,7 +346,7 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 		$process->disableOutput();
 		$process->start();
 
-		$pid = (int)($process->getPid() ?? 0);
+		$pid = $process->getPid() ?? 0;
 		if ($pid > 0) {
 			$this->processManager->register(self::PROCESS_SOURCE, $pid, [
 				'uri' => $this->getCfsslUri(),

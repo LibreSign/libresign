@@ -18,13 +18,13 @@ use OCP\Files\IRootFolder;
 use OCP\IRequest;
 use OCP\IUserSession;
 use OCP\L10N\IFactory as IL10NFactory;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 class MockController extends AEnvironmentPageAwareController {
 }
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class AEnvironmentPageAwareControllerTest extends AppDataTestCase {
 	private IUserSession $userSession;
 	private MockController $controller;
@@ -60,9 +60,7 @@ final class AEnvironmentPageAwareControllerTest extends AppDataTestCase {
 		$this->controller->loadNextcloudFileFromUuid('');
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testLoadFileUuidWhenFileNotFound(): void {
 		$user = $this->createAccount('username', 'password');
 		$file = $this->requestSignFile([

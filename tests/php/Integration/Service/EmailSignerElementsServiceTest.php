@@ -38,10 +38,9 @@ use OCP\ISession;
 use OCP\IURLGenerator;
 use OCP\Security\IHasher;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class EmailSignerElementsServiceTest extends TestCase {
 	private Folder $root;
 

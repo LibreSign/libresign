@@ -176,7 +176,7 @@ final class EnvelopeServiceTest extends TestCase {
 
 		$result = $this->service->getEnvelopeByFileId(10);
 
-		$this->assertNotNull($result);
+		$this->assertInstanceOf(FileEntity::class, $result);
 		$this->assertSame(5, $result->getId());
 	}
 

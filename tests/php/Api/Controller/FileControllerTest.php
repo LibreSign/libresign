@@ -26,18 +26,17 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\Service\PdfSigningServi
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Legacy\OpenSslCertificateValidator;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\NativePdfSigningEngine;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /**
  * @internal
- * @group DB
  */
+#[Group('DB')]
 final class FileControllerTest extends ApiTestCase {
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testValidateUsignUuidWithInvalidData():void {
 		$this->getMockAppConfig();
 		$this->request
@@ -51,9 +50,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertEquals('Invalid data to validate file', $body['ocs']['data']['errors'][0]['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testValidateUsignFileIdWithInvalidDataWithoutAuthentication():void {
 		$this->request
 			->withPath('/api/v1/file/validate/file_id/171')
@@ -62,9 +59,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testValidateUsignFileIdWithInvalidDataAsAuthenticatedUser():void {
 		$this->createAccount('username', 'password');
 		$this->request
@@ -80,9 +75,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertSame([], $body['ocs']['data']['errors']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testValidateWithSuccessUsingUnloggedUser():void {
 		$user = $this->createAccount('username', 'password');
 
@@ -114,9 +107,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertArrayNotHasKey('policySnapshotFrozen', $body['ocs']['data']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testValidateTellsTheRequesterWhetherThePolicySnapshotIsFrozen():void {
 		$user = $this->createAccount('username', 'password');
 		$file = $this->requestSignFile([
@@ -145,9 +136,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertSame(FileStatusService::isPolicySnapshotFrozen($file), $body['ocs']['data']['policySnapshotFrozen']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testValidateWithSuccessUsingSigner():void {
 		$user = $this->createAccount('username', 'password');
 		$user->setEMailAddress('person@test.coop');
@@ -188,9 +177,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertTrue($body['ocs']['data']['settings']['canSign'], 'Can permission to sign');
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testControllerListWithEmptyData():void {
 		$this->createAccount('username', 'password');
 		$this->request
@@ -204,9 +191,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertCount(0, $body['ocs']['data']['data']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testSendNewFile():void {
 		$this->createAccount('allowrequestsign', 'password');
 		$this->getMockAppConfig()->setValueString(Application::APP_ID, 'groups_request_sign', '{"allowGroups":["admin","testGroup"],"denyGroups":[]}');
@@ -225,9 +210,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testAddFileToEnvelopeRejectsDifferentOwnerAndMatchesOpenApiContract(): void {
 		$owner = $this->createAccount('envelope-owner', 'password');
 		$this->createAccount('other-requester', 'password');
@@ -252,9 +235,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertSame('You do not have permission for this action.', $body['ocs']['data']['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testUploadRejectsUserNotAllowedToRequestSignatures(): void {
 		$this->createAccount('not-a-requester', 'password');
 		$this->getMockAppConfig()->setValueString(Application::APP_ID, 'groups_request_sign', '{"allowGroups":["admin"],"denyGroups":[]}');
@@ -274,9 +255,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertSame('You are not allowed to create signature requests', $body['ocs']['data']['errors'][0]['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testGetThumbnailByNonSigner(): void {
 		$owner = $this->createAccount('owner', 'password');
 		$this->createAccount('signer', 'password');
@@ -306,9 +285,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testGetThumbnailByFileIdAfterSignerAlreadySigned(): void {
 		$owner = $this->createAccount('owner', 'password');
 		$this->createAccount('signer', 'password');
@@ -346,9 +323,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testGetThumbnailByNodeIdForNonSigner(): void {
 		$owner = $this->createAccount('owner', 'password');
 		$this->createAccount('signer', 'password');

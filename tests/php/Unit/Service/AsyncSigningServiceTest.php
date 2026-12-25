@@ -27,7 +27,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class AsyncSigningServiceTest extends TestCase {
+final class AsyncSigningServiceTest extends TestCase {
 	private AsyncSigningService $service;
 	private IJobList&MockObject $jobList;
 	private ICredentialsManager&MockObject $credentialsManager;
@@ -128,7 +128,7 @@ class AsyncSigningServiceTest extends TestCase {
 			->with(
 				$userId ?? '',
 				$expectedCredentialsId,
-				$this->callback(function ($credentials) use ($signWithoutPassword, $password): bool {
+				$this->callback(function (array $credentials) use ($signWithoutPassword, $password): bool {
 					$this->assertSame($signWithoutPassword, $credentials['signWithoutPassword']);
 					$this->assertSame($password, $credentials['password']);
 					$this->assertArrayHasKey('timestamp', $credentials);
@@ -139,7 +139,7 @@ class AsyncSigningServiceTest extends TestCase {
 
 		$this->fileStatusService->expects($this->once())
 			->method('updateForQueuedJob')
-			->with($this->callback(function ($updatedFile): bool {
+			->with($this->callback(function (LibreSignFile $updatedFile): bool {
 				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updatedFile->getStatus());
 				return true;
 			}))
@@ -189,7 +189,7 @@ class AsyncSigningServiceTest extends TestCase {
 
 		$this->fileStatusService->expects($this->once())
 			->method('updateForQueuedJob')
-			->with($this->callback(function ($updatedFile): bool {
+			->with($this->callback(function (LibreSignFile $updatedFile): bool {
 				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updatedFile->getStatus());
 				return true;
 			}))
@@ -223,7 +223,7 @@ class AsyncSigningServiceTest extends TestCase {
 
 		$this->fileStatusService->expects($this->once())
 			->method('updateForQueuedJob')
-			->with($this->callback(function ($updatedFile): bool {
+			->with($this->callback(function (LibreSignFile $updatedFile): bool {
 				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updatedFile->getStatus());
 				return true;
 			}))
@@ -298,7 +298,7 @@ class AsyncSigningServiceTest extends TestCase {
 		$this->db->expects($this->once())->method('beginTransaction')->willReturnCallback(static function () use (&$events): void {
 			$events[] = 'begin';
 		});
-		$this->fileStatusService->method('updateForQueuedJob')->willReturnCallback(static function ($file) use (&$events) {
+		$this->fileStatusService->method('updateForQueuedJob')->willReturnCallback(static function (LibreSignFile $file) use (&$events): LibreSignFile {
 			$events[] = 'status';
 			return $file;
 		});

@@ -85,11 +85,10 @@ final class NativeWebhookEventPublisherTest extends TestCase {
 	public function testReadyEventIsPublishedForReadyRoot(): void {
 		$root = self::file(13, 'request-uuid', FileStatus::ABLE_TO_SIGN);
 		$this->dispatcher->expects($this->once())->method('dispatchTyped')
-			->with($this->callback(static function ($event): bool {
+			->willReturnCallback(static function ($event): void {
 				self::assertInstanceOf(SigningRequestReadyEvent::class, $event);
 				self::assertSame('request-uuid', $event->getWebhookSerializable()['requestUuid']);
-				return true;
-			}));
+			});
 		$this->publisher->requestReady($root);
 	}
 
