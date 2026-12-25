@@ -144,7 +144,7 @@ final class SigningErrorHandlerTest extends TestCase {
 			->method('error')
 			->with(
 				'Database connection failed',
-				$this->callback(function ($context): bool {
+				$this->callback(function (array $context): bool {
 					$this->assertArrayHasKey('exception', $context);
 					$this->assertNotNull($context['exception']);
 					return true;

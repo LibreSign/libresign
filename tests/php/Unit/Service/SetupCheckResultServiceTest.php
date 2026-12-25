@@ -76,7 +76,7 @@ final class SetupCheckResultServiceTest extends TestCase {
 	/**
 	 * @param ISetupCheck&MockObject $check
 	 */
-	private function configureCheck($check, string $category, string $severity, string $description, ?string $link): void {
+	private function configureCheck(Stub|MockObject $check, string $category, string $severity, string $description, ?string $link): void {
 		$result = $this->createMock(SetupResult::class);
 		$result->method('getSeverity')->willReturn($severity);
 		$result->method('getDescription')->willReturn($description);

@@ -92,7 +92,7 @@ final class SignSetupServiceTest extends \OCA\Libresign\Tests\Integration\AppDat
 		];
 	}
 
-	private function writeAppSignature(string $architecture, $resource): SignSetupService {
+	private function writeAppSignature(string $architecture, string $resource): SignSetupService {
 		$this->environmentHelper->method('getServerRoot')->willReturn('vfs://home');
 		$this->appConfig->setValueString(Application::APP_ID, 'java_path', 'vfs://home/data/appdata_1/libresign/' . $architecture . '/linux/java/' . self::JAVA_RELEASE_DIR . '/bin/java');
 		$signSetupService = $this->getInstance([

@@ -157,7 +157,7 @@ final class RevokeClickToSignCertificateListenerTest extends TestCase {
 			->method('debug')
 			->with(
 				'Successfully revoked click-to-sign certificate',
-				$this->callback(function ($ctx) use ($serialNumber): bool {
+				$this->callback(function (array $ctx) use ($serialNumber): bool {
 					$this->assertSame($serialNumber, $ctx['serial']);
 					$this->assertArrayHasKey('signRequestId', $ctx);
 					$this->assertNotNull($ctx['signRequestId']);
