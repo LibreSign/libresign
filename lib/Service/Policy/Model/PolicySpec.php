@@ -177,7 +177,7 @@ final class PolicySpec implements IPolicyDefinition {
 		}
 
 		if (!in_array($value, $this->allowedValues($context), true)) {
-			throw new \InvalidArgumentException(sprintf('Invalid value for %s', $this->key()));
+			throw new \InvalidArgumentException(sprintf('Invalid value for %s', $this->key));
 		}
 	}
 

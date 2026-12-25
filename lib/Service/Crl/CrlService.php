@@ -66,7 +66,7 @@ class CrlService {
 				continue;
 			}
 			$engineType = CertificateEngineType::tryFromValue($crlInfo['engineType']);
-			if ($engineType === null) {
+			if (!$engineType instanceof CertificateEngineType) {
 				continue;
 			}
 			return $this->certificateFileService->getRootCertificateByGeneration(
@@ -337,7 +337,7 @@ class CrlService {
 
 	private function normalizeEngineType(string $engineType): CertificateEngineType {
 		$normalizedEngineType = CertificateEngineType::tryFromValue($engineType);
-		if ($normalizedEngineType === null) {
+		if (!$normalizedEngineType instanceof CertificateEngineType) {
 			throw new \InvalidArgumentException("Invalid engine type: $engineType");
 		}
 

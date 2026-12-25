@@ -178,7 +178,7 @@ class RequestSignatureService {
 					]);
 				}
 			}
-			if ($file !== null) {
+			if ($file instanceof FileEntity) {
 				try {
 					$this->fileMapper->invalidateCachedEntity($file);
 					$this->fileStatusService->invalidateCachedStatus($file);
@@ -698,7 +698,7 @@ class RequestSignatureService {
 			if ($file->isEnvelope() && !empty($element['signRequestId'])) {
 				$envelopeSignRequest = $this->signRequestMapper->getById((int)$element['signRequestId']);
 				// Only translate if the provided SR belongs to the envelope itself
-				if ($envelopeSignRequest instanceof SignRequestEntity && $envelopeSignRequest->getFileId() === $file->getId()) {
+				if ($envelopeSignRequest->getFileId() === $file->getId()) {
 					$childrenSrs = $this->signRequestMapper->getByEnvelopeChildrenAndIdentifyMethod($file->getId(), (int)$element['signRequestId']);
 					foreach ($childrenSrs as $childSr) {
 						if ($childSr->getFileId() === (int)$element['fileId']) {

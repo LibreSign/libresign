@@ -236,7 +236,7 @@ class GeneratedCrlStorageService {
 
 	private function normalizeEngineType(string $engineType): CertificateEngineType {
 		$normalizedEngineType = CertificateEngineType::tryFromValue($engineType);
-		if ($normalizedEngineType === null) {
+		if (!$normalizedEngineType instanceof CertificateEngineType) {
 			throw new \InvalidArgumentException("Invalid engine type: $engineType");
 		}
 

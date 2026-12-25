@@ -35,8 +35,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
 
 final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase {
-	protected Pkcs12Handler $pkcs12Handler;
-	protected FolderService&MockObject $folderService;
+	private FolderService&MockObject $folderService;
 	private IAppConfig $appConfig;
 	private IL10N $l10n;
 	private FooterHandler&Stub $footerHandler;

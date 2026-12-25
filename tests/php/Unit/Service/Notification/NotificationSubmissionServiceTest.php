@@ -46,8 +46,8 @@ final class NotificationSubmissionServiceTest extends TestCase {
 			$attempts,
 			$db ?? $this->createMock(IDBConnection::class),
 			new NotificationFailureClassifier(),
-			new NotificationHistoryService($this->createMock(SignRequestMapper::class)),
-			$this->createMock(LoggerInterface::class),
+			new NotificationHistoryService($this->createStub(SignRequestMapper::class)),
+			$this->createStub(LoggerInterface::class),
 			$publisher,
 		);
 	}

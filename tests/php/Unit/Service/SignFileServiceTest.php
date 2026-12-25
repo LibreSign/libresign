@@ -536,13 +536,13 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$identifyService->method('getL10n')->willReturn($this->l10n);
 		$identifyMethod = new EmailIdentifyMethod(
 			$identifyService,
-			$this->createMock(IdentifyMethodMapper::class),
-			$this->createMock(IRootFolder::class),
-			$this->createMock(ITimeFactory::class),
-			$this->createMock(SessionService::class),
-			$this->createMock(FileElementMapper::class),
-			$this->createMock(IUserSession::class),
-			$this->createMock(LoggerInterface::class),
+			$this->createStub(IdentifyMethodMapper::class),
+			$this->createStub(IRootFolder::class),
+			$this->createStub(ITimeFactory::class),
+			$this->createStub(SessionService::class),
+			$this->createStub(FileElementMapper::class),
+			$this->createStub(IUserSession::class),
+			$this->createStub(LoggerInterface::class),
 		);
 		$this->assertContains(ISignatureMethod::SIGNATURE_METHOD_EMAIL_TOKEN, $identifyMethod->getAvailableSignatureMethods());
 
@@ -1542,14 +1542,14 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$engine = new Pkcs12Handler(
 			$folderService,
 			$this->appConfig,
-			$this->createMock(CertificateEngineFactory::class),
+			$this->createStub(CertificateEngineFactory::class),
 			$this->l10n,
 			$this->footerHandler,
-			$this->createMock(LoggerInterface::class),
-			$this->createMock(CaIdentifierService::class),
-			$this->createMock(DocMdpHandler::class),
-			$this->createMock(CrlService::class),
-			$this->createMock(PdfSignatureValidationService::class),
+			$this->createStub(LoggerInterface::class),
+			$this->createStub(CaIdentifierService::class),
+			$this->createStub(DocMdpHandler::class),
+			$this->createStub(CrlService::class),
+			$this->createStub(PdfSignatureValidationService::class),
 		);
 
 		$service = $this->getService(['getFileToSign', 'readCertificate']);

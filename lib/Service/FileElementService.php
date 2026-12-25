@@ -165,8 +165,8 @@ class FileElementService {
 			$elementMetadata = $fileElement->getMetadata();
 			$metadata = $fileMetadata ?: (is_array($elementMetadata) ? $elementMetadata : []);
 			$dimension = $metadata['d'][$fileElement->getPage() - 1] ?? ['h' => 0];
-			$height = (int)abs($fileElement->getUry() - $fileElement->getLly());
-			$width = (int)abs($fileElement->getUrx() - $fileElement->getLlx());
+			$height = abs($fileElement->getUry() - $fileElement->getLly());
+			$width = abs($fileElement->getUrx() - $fileElement->getLlx());
 			$top = (int)abs($dimension['h'] - $fileElement->getUry());
 			$left = (int)$fileElement->getLlx();
 			$result[] = [

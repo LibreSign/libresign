@@ -1399,7 +1399,7 @@ class SignFileService {
 		$this->signingRequestValidator->fileCanBeSigned($libresignFile);
 		try {
 			$idDoc = $this->idDocsMapper->getByFileId($libresignFile->getId());
-			if ($idDoc instanceof IdDocs && $idDoc->getRejectedAt() !== null) {
+			if ($idDoc->getRejectedAt() !== null) {
 				// TRANSLATORS Error when a rejected identification document is submitted for signing by any route.
 				throw new LibresignException($this->l10n->t('Rejected identification documents cannot be signed.'));
 			}
@@ -1631,7 +1631,6 @@ class SignFileService {
 			basename($originalFile->getPath())
 		);
 		$owner = $originalFile->getOwner();
-		$owner->getUID();
 
 		$fileId = $this->libreSignFile->getId();
 		$extension = $originalFile->getExtension();
@@ -1719,13 +1718,6 @@ class SignFileService {
 			// Restore the signer context, otherwise later lookups (e.g. visible elements of the next
 			// envelope child) run as the file owner
 			$this->folderService->setUserId($previousUserId);
-		}
-		if (!$fileToSign instanceof File) {
-			throw new LibresignException(json_encode([
-				'action' => JSActions::ACTION_DO_NOTHING,
-				// TRANSLATORS Error shown when the document to sign cannot be found.
-				'errors' => [['message' => $this->l10n->t('File not found')]],
-			]), AppFrameworkHttp::STATUS_NOT_FOUND);
 		}
 		return [$fileToSign];
 	}

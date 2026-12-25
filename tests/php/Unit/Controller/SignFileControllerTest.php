@@ -89,8 +89,8 @@ final class SignFileControllerTest extends TestCase {
 			$this->signingPreparationService,
 			$this->workerConfiguration,
 			$this->asyncSigningService,
-			$this->createMock(SigningErrorHandler::class),
-			$this->createMock(SignatureRejectionService::class),
+			$this->createStub(SigningErrorHandler::class),
+			$this->createStub(SignatureRejectionService::class),
 			$this->emailSignerElementsService,
 			$this->logger,
 		);

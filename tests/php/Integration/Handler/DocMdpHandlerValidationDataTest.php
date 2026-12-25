@@ -236,7 +236,7 @@ final class DocMdpHandlerValidationDataTest extends TestCase {
 		$this->assertStringContainsString('(D\\072', $infoDict);
 
 		$this->assertSame(1, preg_match('/-----BEGIN CERTIFICATE-----(.+)-----END CERTIFICATE-----/s', $this->caCertificate, $pem));
-		$der = (string)base64_decode($pem[1]);
+		$der = base64_decode($pem[1]);
 
 		return [
 			$catalogObject => $catalog,

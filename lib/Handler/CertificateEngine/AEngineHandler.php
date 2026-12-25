@@ -230,7 +230,7 @@ abstract class AEngineHandler implements IEngineHandler {
 		$certData['crl_urls'] = [];
 	}
 
-	private static function convertArrayToUtf8($array) {
+	private static function convertArrayToUtf8(array|bool $array): bool|array {
 		foreach ($array as $key => $value) {
 			if (is_array($value)) {
 				$array[$key] = self::convertArrayToUtf8($value);

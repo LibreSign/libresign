@@ -83,7 +83,7 @@ class FileListService {
 		bool $details = false,
 	): array {
 		$page ??= 1;
-		$length ??= (int)$this->appConfig->getValueInt(Application::APP_ID, 'length_of_page', 100);
+		$length ??= $this->appConfig->getValueInt(Application::APP_ID, 'length_of_page', 100);
 
 		$return = $this->signRequestMapper->getFilesAssociatedFilesWithMe(
 			$user,
@@ -541,7 +541,7 @@ class FileListService {
 					$loaded[$parentId] = null;
 				}
 			}
-			if ($loaded[$parentId] !== null) {
+			if ($loaded[$parentId] instanceof File) {
 				$envelopes[$file->getId()] = $loaded[$parentId];
 			}
 		}
@@ -761,7 +761,7 @@ class FileListService {
 			$identifierValue = $identifyMethod->getIdentifierValue();
 			if ($displayName === '' || $displayName === $identifierValue) {
 				$user = $this->userManager->get($identifierValue);
-				if ($user) {
+				if ($user instanceof IUser) {
 					return $user->getDisplayName();
 				}
 			}
@@ -779,7 +779,7 @@ class FileListService {
 			}
 			if ($identifyMethod->getIdentifierKey() === IdentifyMethodService::IDENTIFY_ACCOUNT) {
 				$user = $this->userManager->get($identifyMethod->getIdentifierValue());
-				if ($user) {
+				if ($user instanceof IUser) {
 					return $user->getDisplayName();
 				}
 			}

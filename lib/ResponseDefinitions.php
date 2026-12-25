@@ -264,6 +264,7 @@ namespace OCA\Libresign;
  *     displayName: ?string,
  * }
  * @psalm-type LibresignDynamicMetadataValue = mixed
+ * @psalm-type LibresignCertificateSubject = array<string, string|list<string>>
  * @psalm-type LibresignSignerCertificateInfo = array{
  *     serialNumber?: string,
  *     serialNumberHex?: string,
@@ -297,10 +298,10 @@ namespace OCA\Libresign;
  * }
  * @psalm-type LibresignSignerDetail = LibresignSignerSummary&array{
  *     description: ?string,
- *     subject?: string,
+ *     subject?: LibresignCertificateSubject,
  *     request_sign_date: string,
- *     valid_from?: non-negative-int,
- *     valid_to?: non-negative-int,
+ *     valid_from?: string,
+ *     valid_to?: string,
  *     remote_address?: string,
  *     user_agent?: string,
  *     notify?: list<LibresignNotify>,
@@ -503,7 +504,7 @@ namespace OCA\Libresign;
  *     template_variables: array<string, array{
  *         description?: string,
  *         type?: string,
- *         example?: string,
+ *         example?: string|int,
  *         default?: string,
  *     }>,
  *     preview_width: int,

@@ -26,7 +26,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class ListenerTest extends TestCase {
+final class ListenerTest extends TestCase {
 	private IManager&MockObject $activityManager;
 	private IUserSession&MockObject $userSession;
 	private SignRequestMapper&MockObject $signRequestMapper;
@@ -58,9 +58,9 @@ class ListenerTest extends TestCase {
 		$this->listener = new Listener(
 			$this->activityManager,
 			$this->userSession,
-			$this->createMock(LoggerInterface::class),
+			$this->createStub(LoggerInterface::class),
 			$timeFactory,
-			$this->createMock(AccountService::class),
+			$this->createStub(AccountService::class),
 			$urlGenerator,
 			$this->signRequestMapper,
 		);

@@ -113,7 +113,7 @@ final class EmailSignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\Tes
 		$signatureMethods = [];
 		foreach (['clickToSign', 'emailToken'] as $name) {
 			$signatureMethod = $name === 'emailToken'
-				? new EmailToken($identifyService, $this->createMock(TokenService::class))
+				? new EmailToken($identifyService, $this->createStub(TokenService::class))
 				: new ClickToSign($identifyService);
 			if (in_array($name, $enabledMethods, true)) {
 				$signatureMethod->enable();

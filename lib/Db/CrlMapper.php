@@ -260,7 +260,7 @@ class CrlMapper extends QBMapper {
 		$scopes = [];
 		while (($row = $result->fetchAssociative()) !== false) {
 			$engineType = CertificateEngineType::tryFromValue($row['engine']);
-			if ($engineType === null) {
+			if (!$engineType instanceof CertificateEngineType) {
 				continue;
 			}
 

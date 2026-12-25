@@ -118,7 +118,7 @@ class PdfMetadataExtractor {
 		if (!$pdfinfo) {
 			return [];
 		}
-		if (!preg_match_all('/Page +\d+ +size: +(\d+\.?\d*) x (\d+\.?\d*)/', (string)$pdfinfo, $pages)) {
+		if (!preg_match_all('/Page +\d+ +size: +(\d+\.?\d*) x (\d+\.?\d*)/', $pdfinfo, $pages)) {
 			return [];
 		}
 		$output = [

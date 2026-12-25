@@ -164,7 +164,7 @@ class IdDocApprovalGuard {
 			return true;
 		}, $this->db);
 		if ($restored) {
-			if ($updatedRequest !== null) {
+			if ($updatedRequest instanceof SignRequest) {
 				try {
 					$this->requests->invalidateCachedEntity($updatedRequest);
 				} catch (\Exception $e) {

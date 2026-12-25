@@ -40,7 +40,7 @@ class Validator {
 		$docMdpLevel = $this->getDocMdpLevel($data, $file);
 
 		if ($docMdpLevel === 1) {
-			if ($file && $file->getSignedHash()) {
+			if ($file instanceof File && $file->getSignedHash()) {
 				throw new LibresignException(
 					// TRANSLATORS Error shown when trying to add more signers to a document certified with DocMDP level that forbids further changes.
 					$this->l10n->t('This document has been certified with no changes allowed. You cannot add more signers to this document.')

@@ -25,7 +25,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class ProgressServiceTest extends TestCase {
+final class ProgressServiceTest extends TestCase {
 	private ProgressService $service;
 	private FileMapper&MockObject $fileMapper;
 	private ICache&MockObject $cache;
@@ -837,7 +837,7 @@ class InMemoryCache implements ICache {
 		return $this->data[$key] ?? null;
 	}
 
-	public function set($key, $value, $ttl = 0) {
+	public function set($key, $value, $ttl = 0): bool {
 		$this->data[$key] = $value;
 		return true;
 	}
@@ -846,12 +846,12 @@ class InMemoryCache implements ICache {
 		return array_key_exists($key, $this->data);
 	}
 
-	public function remove($key) {
+	public function remove($key): bool {
 		unset($this->data[$key]);
 		return true;
 	}
 
-	public function clear($prefix = '') {
+	public function clear($prefix = ''): bool {
 		if ($prefix === '') {
 			$this->data = [];
 			return true;

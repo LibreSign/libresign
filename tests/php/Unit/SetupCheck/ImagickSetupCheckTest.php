@@ -24,7 +24,7 @@ namespace OCA\Libresign\Tests\Unit\SetupCheck {
 	use PHPUnit\Framework\MockObject\MockObject;
 	use PHPUnit\Framework\TestCase;
 
-	class ImagickSetupCheckTest extends TestCase {
+	final class ImagickSetupCheckTest extends TestCase {
 		/** @var array<string, bool> */
 		public static array $mockExtensionLoaded = [];
 

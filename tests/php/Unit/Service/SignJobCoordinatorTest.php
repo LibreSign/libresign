@@ -26,7 +26,7 @@ use OCP\Security\ICredentialsManager;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
-class SignJobCoordinatorTest extends TestCase {
+final class SignJobCoordinatorTest extends TestCase {
 	private FileMapper&MockObject $fileMapper;
 	private SignRequestMapper&MockObject $signRequestMapper;
 	private SignFileService&MockObject $signFileService;
@@ -64,7 +64,7 @@ class SignJobCoordinatorTest extends TestCase {
 			$errorReporter,
 			$this->logger,
 			$this->fileService,
-			$this->createMock(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class),
+			$this->createStub(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class),
 		);
 	}
 

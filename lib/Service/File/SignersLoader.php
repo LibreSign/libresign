@@ -128,7 +128,7 @@ class SignersLoader {
 							$currentDisplayName = $fileData->signers[$index]->displayName ?? '';
 							if ($currentDisplayName === '' || $currentDisplayName === $entity->getIdentifierValue()) {
 								$user = $this->userManager->get($entity->getIdentifierValue());
-								if ($user) {
+								if ($user instanceof IUser) {
 									$fileData->signers[$index]->displayName = $user->getDisplayName();
 								} else {
 									$fileData->signers[$index]->displayName = $entity->getIdentifierValue();
@@ -136,7 +136,7 @@ class SignersLoader {
 							}
 							if (!isset($fileData->signers[$index]->email)) {
 								$user = $this->userManager->get($entity->getIdentifierValue());
-								if (!$user) {
+								if (!$user instanceof IUser) {
 									break;
 								}
 								$account = $this->accountManager->getAccount($user);
@@ -243,7 +243,7 @@ class SignersLoader {
 			fn (string $method, string $value): string => $this->subjectAlternativeNameService->build($method, $value),
 			function (string $accountId): ?string {
 				$user = $this->userManager->get($accountId);
-				return $user ? $user->getDisplayName() : null;
+				return $user instanceof IUser ? $user->getDisplayName() : null;
 			},
 		);
 	}

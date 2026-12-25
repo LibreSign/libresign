@@ -40,6 +40,7 @@ use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\Http\FileDisplayResponse;
 use OCP\AppFramework\Http\RedirectResponse;
+use OCP\AppFramework\Http\Response;
 use OCP\Files\File;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
@@ -402,7 +403,7 @@ class FileController extends AEnvironmentAwareOCSController {
 		bool $forceIcon = true,
 		string $mode = 'fill',
 		bool $mimeFallback = false,
-	) {
+	): DataResponse|RedirectResponse|Response {
 		if ($nodeId === -1 || $x === 0 || $y === 0) {
 			return new DataResponse([], Http::STATUS_BAD_REQUEST);
 		}
@@ -459,7 +460,7 @@ class FileController extends AEnvironmentAwareOCSController {
 		bool $forceIcon = true,
 		string $mode = 'fill',
 		bool $mimeFallback = false,
-	) {
+	): DataResponse|RedirectResponse|Response {
 		if ($fileId === -1 || $x === 0 || $y === 0) {
 			return new DataResponse([], Http::STATUS_BAD_REQUEST);
 		}

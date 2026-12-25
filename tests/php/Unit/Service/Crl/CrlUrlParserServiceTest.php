@@ -13,7 +13,7 @@ use OCA\Libresign\Service\Crl\CrlUrlParserService;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class CrlUrlParserServiceTest extends TestCase {
+final class CrlUrlParserServiceTest extends TestCase {
 	private CrlUrlParserService $service;
 
 	protected function setUp(): void {

@@ -158,7 +158,7 @@ class IdentifyMethodService {
 		}
 		/** @var IIdentifyMethod */
 		$identifyMethod = clone \OCP\Server::get($className);
-		if (empty($this->currentIdentifyMethod)) {
+		if (!$this->currentIdentifyMethod instanceof IdentifyMethod) {
 			$identifyMethod->cleanEntity();
 		} else {
 			$identifyMethod->setEntity($this->currentIdentifyMethod);

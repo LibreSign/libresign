@@ -11,6 +11,7 @@ namespace OCA\Libresign\Handler;
 
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Enum\DocMdpLevel;
+use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Model\DocMdpPermission;
 use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureInventoryReader;
 use OCP\IL10N;
 
@@ -95,7 +96,7 @@ class DocMdpHandler {
 
 		$inventory = (new PdfSignatureInventoryReader())->readFromString($content);
 		if ($inventory->isConclusive) {
-			return $inventory->docMdpPermission === null
+			return !$inventory->docMdpPermission instanceof DocMdpPermission
 				? DocMdpLevel::NOT_CERTIFIED
 				: DocMdpLevel::from($inventory->docMdpPermission->value);
 		}
@@ -438,7 +439,7 @@ class DocMdpHandler {
 		rewind($pdfResource);
 		$content = (string)stream_get_contents($pdfResource);
 		$inventory = (new PdfSignatureInventoryReader())->readFromString($content);
-		if (!$inventory->isConclusive || $inventory->docMdpPermission === null) {
+		if (!$inventory->isConclusive || !$inventory->docMdpPermission instanceof DocMdpPermission) {
 			return false;
 		}
 		foreach ($inventory->activeSignatures as $signature) {

@@ -225,7 +225,7 @@ final class SignersLoaderTest extends TestCase {
 			->onlyMethods(['getL10n'])
 			->getMock();
 		$identifyService->method('getL10n')->willReturn($this->createMock(IL10N::class));
-		$emailToken = new EmailToken($identifyService, $this->createMock(TokenService::class));
+		$emailToken = new EmailToken($identifyService, $this->createStub(TokenService::class));
 		$emailToken->enable();
 
 		$currentIdentifyMethod = $this->createMock(IIdentifyMethod::class);
@@ -1086,7 +1086,7 @@ final class SignersLoaderTest extends TestCase {
 				'should match by uid and not overwrite existing fields',
 				[
 					function (array $signers): void {
-						\PHPUnit\Framework\Assert::assertSame(1, count($signers), 'should match existing signer');
+						\PHPUnit\Framework\Assert::assertCount(1, $signers, 'should match existing signer');
 						$signer = $signers[0];
 						\PHPUnit\Framework\Assert::assertSame('existing_hash', $signer->hash, 'existing hash should NOT be overwritten');
 						\PHPUnit\Framework\Assert::assertSame('123', $signer->serialNumber, 'new serialNumber should be added');

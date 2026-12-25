@@ -96,7 +96,7 @@ class IdentityDocumentValidator {
 		if (empty($data['email'])) {
 			if (!empty($data['uid'])) {
 				$user = $this->userManager->get($data['uid']);
-				if (!$user) {
+				if (!$user instanceof IUser) {
 					throw new LibresignException($this->l10n->t('User not found.'));
 				}
 				if (!$user->getEMailAddress()) {

@@ -17,6 +17,7 @@ use OCA\Libresign\Service\UsageStatistics\Source\RuntimeEnvironment;
 use OCA\Libresign\Service\UsageStatistics\UsageStatisticsException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IAppConfig;
+use OCP\IUser;
 use OCP\IUserManager;
 
 /**
@@ -87,7 +88,7 @@ class EnvironmentCollector implements IMetricCollector {
 		while (($userIds = $this->userManager->getLastLoggedInUsers(self::LAST_LOGIN_BATCH_SIZE, $offset)) !== []) {
 			foreach ($userIds as $userId) {
 				$user = $this->userManager->get($userId);
-				if ($user === null) {
+				if (!$user instanceof IUser) {
 					continue;
 				}
 				if ($user->getLastLogin() < $since) {

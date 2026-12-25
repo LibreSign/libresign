@@ -40,7 +40,7 @@ final class InstallTest extends TestCase {
 
 		$this->tester = new CommandTester(new Install(
 			$this->installService,
-			$this->createMock(LoggerInterface::class),
+			$this->createStub(LoggerInterface::class),
 			$this->appConfig,
 			$config,
 		));
@@ -185,8 +185,8 @@ final class InstallTest extends TestCase {
 
 		$tester = new CommandTester(new Install(
 			$installService,
-			$this->createMock(LoggerInterface::class),
-			$this->createMock(IAppConfig::class),
+			$this->createStub(LoggerInterface::class),
+			$this->createStub(IAppConfig::class),
 			$config,
 		));
 

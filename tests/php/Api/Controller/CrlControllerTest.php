@@ -12,10 +12,10 @@ namespace OCA\Libresign\Tests\Api\Controller;
 use ByJG\ApiTools\OpenApi\OpenApiSchema;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Tests\Api\ApiTestCase;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 class CrlControllerTest extends ApiTestCase {
 	private const string VALID_CERT_SERIAL = '123456';
 
@@ -48,9 +48,7 @@ class CrlControllerTest extends ApiTestCase {
 		$engine->generateRootCert('Test Root CA', []);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testGetRevocationListReturnsValidResponse(): void {
 		$this->request
 			->withMethod('GET')
@@ -59,9 +57,7 @@ class CrlControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testCheckCertificateStatusWithValidSerial(): void {
 		$this->request
 			->withMethod('GET')
@@ -70,9 +66,7 @@ class CrlControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testCheckCertificateStatusWithInvalidSerial(): void {
 		$this->request
 			->withMethod('GET')
@@ -82,9 +76,7 @@ class CrlControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testCheckCertificateStatusWithNegativeSerial(): void {
 		$this->request
 			->withMethod('GET')
@@ -94,9 +86,7 @@ class CrlControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testCheckCertificateStatusWithNonHexOrNumeric(): void {
 		$this->request
 			->withMethod('GET')
@@ -106,9 +96,7 @@ class CrlControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testCrlEndpointsArePublic(): void {
 		// Test another endpoint that doesn't require CA
 		$this->request
