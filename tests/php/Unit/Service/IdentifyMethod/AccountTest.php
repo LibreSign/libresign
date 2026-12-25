@@ -9,22 +9,15 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\IdentifyMethod;
 
 use OCA\Libresign\Db\IdentifyMethod;
-use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\IdentifyMethod\Account;
 use OCA\Libresign\Service\IdentifyMethod\IdentifyService;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
-use OCA\Libresign\Service\MailService;
-use OCA\Libresign\Service\SessionService;
-use OCP\AppFramework\Utility\ITimeFactory;
-use OCP\EventDispatcher\IEventDispatcher;
-use OCP\Files\IRootFolder;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
-use OCP\Security\IHasher;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
@@ -33,31 +26,17 @@ use Psr\Log\LoggerInterface;
 final class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IdentifyService&MockObject $identifyService;
 	private IUserManager&MockObject $userManager;
-	private IEventDispatcher&Stub $eventDispatcher;
-	private IdentifyMethodMapper&Stub $identifyMethodMapper;
 	private IUserSession&MockObject $userSession;
 	private IURLGenerator&Stub $urlGenerator;
-	private IRootFolder&Stub $root;
-	private IHasher&Stub $hasher;
-	private ITimeFactory&Stub $timeFactory;
 	private LoggerInterface&Stub $logger;
-	private SessionService&Stub $sessionService;
-	private MailService&Stub $mailService;
 
 	#[\Override]
 	public function setUp(): void {
 		$this->identifyService = $this->createMock(IdentifyService::class);
 		$this->userManager = $this->createMock(IUserManager::class);
-		$this->eventDispatcher = $this->createStub(IEventDispatcher::class);
-		$this->identifyMethodMapper = $this->createStub(IdentifyMethodMapper::class);
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->urlGenerator = $this->createStub(IURLGenerator::class);
-		$this->root = $this->createStub(IRootFolder::class);
-		$this->hasher = $this->createStub(IHasher::class);
-		$this->timeFactory = $this->createStub(ITimeFactory::class);
 		$this->logger = $this->createStub(LoggerInterface::class);
-		$this->sessionService = $this->createStub(SessionService::class);
-		$this->mailService = $this->createStub(MailService::class);
 
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
@@ -69,16 +48,9 @@ final class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		return new Account(
 			$this->identifyService,
 			$this->userManager,
-			$this->eventDispatcher,
-			$this->identifyMethodMapper,
 			$this->userSession,
 			$this->urlGenerator,
-			$this->root,
-			$this->hasher,
-			$this->timeFactory,
 			$this->logger,
-			$this->sessionService,
-			$this->mailService,
 		);
 	}
 
@@ -327,35 +299,21 @@ final class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	private function createAccountWithMockSignatureMethods(array $signatureMethods): Account {
-		return new class($this->identifyService, $this->userManager, $this->eventDispatcher, $this->identifyMethodMapper, $this->userSession, $this->urlGenerator, $this->root, $this->hasher, $this->timeFactory, $this->logger, $this->sessionService, $this->mailService, $signatureMethods) extends Account {
+		return new class($this->identifyService, $this->userManager, $this->userSession, $this->urlGenerator, $this->logger, $signatureMethods) extends Account {
 			public function __construct(
 				IdentifyService $identifyService,
 				IUserManager $userManager,
-				IEventDispatcher $eventDispatcher,
-				IdentifyMethodMapper $identifyMethodMapper,
 				IUserSession $userSession,
 				IURLGenerator $urlGenerator,
-				IRootFolder $root,
-				IHasher $hasher,
-				ITimeFactory $timeFactory,
 				LoggerInterface $logger,
-				SessionService $sessionService,
-				MailService $mailService,
 				private array $mockSignatureMethods,
 			) {
 				parent::__construct(
 					$identifyService,
 					$userManager,
-					$eventDispatcher,
-					$identifyMethodMapper,
 					$userSession,
 					$urlGenerator,
-					$root,
-					$hasher,
-					$timeFactory,
 					$logger,
-					$sessionService,
-					$mailService,
 				);
 			}
 

@@ -15,25 +15,20 @@ use OCA\Libresign\Files\TemplateLoaderAssets;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
 use OCA\Libresign\Service\AccountService;
-use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Validation\SigningRequestValidator;
 use OCA\Libresign\Tests\Unit\TestCase;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Services\IInitialState;
-use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserSession;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\MockObject\Stub;
 
 final class TemplateLoaderTest extends TestCase {
-	private IRequest&Stub $request;
 	private IUserSession&MockObject $userSession;
 	private AccountService&MockObject $accountService;
 	private IInitialState&MockObject $initialState;
 	private SigningRequestValidator&MockObject $signingRequestValidator;
-	private IdentifyMethodService&MockObject $identifyMethodService;
 	private CertificateEngineFactory&MockObject $certificateEngineFactory;
 	private PolicyService&MockObject $policyService;
 	private IAppManager&MockObject $appManager;
@@ -41,12 +36,10 @@ final class TemplateLoaderTest extends TestCase {
 
 	#[\Override]
 	public function setUp(): void {
-		$this->request = $this->createStub(IRequest::class);
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->accountService = $this->createMock(AccountService::class);
 		$this->initialState = $this->createMock(IInitialState::class);
 		$this->signingRequestValidator = $this->createMock(SigningRequestValidator::class);
-		$this->identifyMethodService = $this->createMock(IdentifyMethodService::class);
 		$this->certificateEngineFactory = $this->createMock(CertificateEngineFactory::class);
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->appManager = $this->createMock(IAppManager::class);
@@ -63,10 +56,6 @@ final class TemplateLoaderTest extends TestCase {
 			->method('isEnabledForUser')
 			->with('libresign')
 			->willReturn(true);
-
-		$this->identifyMethodService
-			->method('getIdentifyMethodsSettings')
-			->willReturn([]);
 
 		$this->signingRequestValidator
 			->method('canRequestSign');
@@ -157,10 +146,6 @@ final class TemplateLoaderTest extends TestCase {
 			->with('libresign')
 			->willReturn(true);
 
-		$this->identifyMethodService
-			->method('getIdentifyMethodsSettings')
-			->willReturn([]);
-
 		$this->signingRequestValidator
 			->method('canRequestSign')
 			->willThrowException(new \OCA\Libresign\Exception\LibresignException('no'));
@@ -217,12 +202,10 @@ final class TemplateLoaderTest extends TestCase {
 
 	private function getLoader(): TemplateLoader {
 		return new TemplateLoader(
-			$this->request,
 			$this->userSession,
 			$this->accountService,
 			$this->initialState,
 			$this->signingRequestValidator,
-			$this->identifyMethodService,
 			$this->certificateEngineFactory,
 			$this->policyService,
 			$this->appManager,
@@ -251,9 +234,6 @@ final class TemplateLoaderTest extends TestCase {
 		$this->certificateEngineFactory
 			->method('getEngine')
 			->willReturn($engine);
-		$this->identifyMethodService
-			->method('getIdentifyMethodsSettings')
-			->willReturn([]);
 		$this->policyService
 			->method('resolveKnownPolicyStates')
 			->willReturn([]);
@@ -296,9 +276,6 @@ final class TemplateLoaderTest extends TestCase {
 		$this->certificateEngineFactory
 			->method('getEngine')
 			->willReturn($engine);
-		$this->identifyMethodService
-			->method('getIdentifyMethodsSettings')
-			->willReturn([]);
 		$this->policyService
 			->method('resolveKnownPolicyStates')
 			->willReturn([]);
