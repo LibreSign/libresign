@@ -148,4 +148,45 @@ final class ResetTest extends TestCase {
 
 		$this->assertSame(Command::SUCCESS, $status);
 	}
+
+	private function deleteOf(string $table): IQueryBuilder&MockObject {
+		$delete = $this->createMock(IQueryBuilder::class);
+		$delete->expects($this->once())->method('delete')->with($table)->willReturnSelf();
+		$delete->expects($this->once())->method('executeStatement');
+		return $delete;
+	}
+
+	/** @return list<IQueryBuilder&MockObject> */
+	private function externalSigningDeletes(): array {
+		return [
+			$this->deleteOf('libresign_ext_sign_private'),
+			$this->deleteOf('libresign_ext_sign_audit'),
+			$this->deleteOf('libresign_ext_sign_attempt'),
+			$this->deleteOf('libresign_ext_sign_session'),
+		];
+	}
+
+	public function testResetExternalSigningClearsEverySessionTable(): void {
+		$this->db->expects($this->exactly(4))
+			->method('getQueryBuilder')
+			->willReturnOnConsecutiveCalls(...$this->externalSigningDeletes());
+
+		$status = $this->command->run(new ArrayInput([
+			'--externalsigning' => true,
+		]), new BufferedOutput());
+
+		$this->assertSame(Command::SUCCESS, $status);
+	}
+
+	public function testResetSignRequestAlsoClearsTheExternalSigningSessionsThatReferenceThem(): void {
+		$this->db->expects($this->exactly(5))
+			->method('getQueryBuilder')
+			->willReturnOnConsecutiveCalls($this->deleteOf('libresign_sign_request'), ...$this->externalSigningDeletes());
+
+		$status = $this->command->run(new ArrayInput([
+			'--signrequest' => true,
+		]), new BufferedOutput());
+
+		$this->assertSame(Command::SUCCESS, $status);
+	}
 }

@@ -90,16 +90,31 @@ class Account extends AbstractIdentifyMethod {
 
 	#[\Override]
 	public function validateToSign(): void {
+		$this->validateToInspect();
+		$this->throwIfNoCodeWasChecked();
+		$this->throwIfAlreadySigned();
+		$this->renewSession();
+		$this->updateIdentifiedAt();
+	}
+
+	#[\Override]
+	public function validateToInspect(): void {
 		$signer = $this->getSigner();
 		$this->throwIfNotAuthenticated();
 		$this->authenticatedUserIsTheSigner($signer);
-		$this->throwIfInvalidToken();
+		$this->throwIfSentCodeIsInvalid();
 		$this->throwIfMaximumValidityExpired();
 		$this->throwIfRenewalIntervalExpired();
-		$this->throwIfAlreadySigned();
 		$this->throwIfFileNotFound();
-		$this->renewSession();
-		$this->updateIdentifiedAt();
+	}
+
+	public function belongsTo(IUser $user): bool {
+		$identifierValue = $this->entity->getIdentifierValue();
+		$userId = $user->getUID();
+		if ($this->resolveSignerUser($identifierValue)?->getUID() !== $userId) {
+			return false;
+		}
+		return $userId === $identifierValue || count($this->userManager->getByEmail($identifierValue)) === 1;
 	}
 
 	private function getSigner(): IUser {
