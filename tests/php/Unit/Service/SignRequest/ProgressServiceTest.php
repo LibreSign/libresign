@@ -25,7 +25,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class ProgressServiceTest extends TestCase {
+final class ProgressServiceTest extends TestCase {
 	private ProgressService $service;
 	private FileMapper&MockObject $fileMapper;
 	private ICache&MockObject $cache;

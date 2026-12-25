@@ -19,7 +19,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class SigningErrorHandlerTest extends TestCase {
+final class SigningErrorHandlerTest extends TestCase {
 	private SigningErrorHandler $handler;
 	private IRequest&MockObject $request;
 	private LoggerInterface&MockObject $logger;

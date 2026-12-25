@@ -78,9 +78,6 @@ final class PasswordTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		);
 	}
 
-	/**
-	 * @return Pkcs12Handler&MockObject
-	 */
 	private function getPkcs12Instance(array $methods = []): Pkcs12Handler&MockObject {
 		return $this->getMockBuilder(Pkcs12Handler::class)
 			->setConstructorArgs([

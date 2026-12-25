@@ -24,7 +24,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class RevokeClickToSignCertificateListenerTest extends TestCase {
+final class RevokeClickToSignCertificateListenerTest extends TestCase {
 	private CrlService&MockObject $crlService;
 	private LoggerInterface&MockObject $logger;
 	private RevokeClickToSignCertificateListener $listener;

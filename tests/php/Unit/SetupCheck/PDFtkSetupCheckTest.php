@@ -40,7 +40,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class PDFtkSetupCheckTest extends TestCase {
+final class PDFtkSetupCheckTest extends TestCase {
 	private IL10N&MockObject $l10n;
 	private IAppConfig&MockObject $appConfig;
 	private SignSetupService&MockObject $signSetupService;

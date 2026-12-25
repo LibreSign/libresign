@@ -821,7 +821,7 @@ final class PolicyServiceTest extends TestCase {
 					return null;
 				}
 
-				if (!is_object($context) || !method_exists($context, 'getUserId')) {
+				if (!method_exists($context, 'getUserId')) {
 					return null;
 				}
 
@@ -2185,9 +2185,9 @@ final class PolicyServiceTest extends TestCase {
 	}
 
 	/**
-	 * @dataProvider provideLegalInformationResolutionCases
 	 * @param list<PolicyLayer> $groupPolicies
 	 */
+	#[DataProvider('provideLegalInformationResolutionCases')]
 	public function testResolveKnownPolicyStatesForUserIdResolvesRequesterLegalInformation(
 		?PolicyLayer $systemPolicy,
 		array $groupPolicies,

@@ -28,7 +28,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class CrlServiceTest extends TestCase {
+final class CrlServiceTest extends TestCase {
 	private CrlService $service;
 	private CrlMapper&MockObject $crlMapper;
 	private LoggerInterface&MockObject $logger;

@@ -30,8 +30,9 @@ use OCP\BackgroundJob\IJobList;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
-/** @group DB */
+#[Group('DB')]
 final class NotificationDeliveryServiceTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private NotificationDeliveryMapper $deliveries;
 	private NotificationAttemptMapper $attempts;
