@@ -209,7 +209,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 
 	#[DataProvider('providerExtractPdfVersion')]
 	public function testExtractPdfVersion(string $content, ?float $expected): void {
-		if (self::$certificateEngineFactory === null || empty(self::$certificateContent)) {
+		if (!self::$certificateEngineFactory instanceof CertificateEngineFactory || empty(self::$certificateContent)) {
 			$this->markTestSkipped('Certificate initialization failed');
 		}
 
@@ -238,7 +238,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 
 	#[DataProvider('providerNormalizePdfVersion')]
 	public function testNormalizePdfVersion(string $hashAlgorithm, string $content, string $expectedStart): void {
-		if (self::$certificateEngineFactory === null || empty(self::$certificateContent)) {
+		if (!self::$certificateEngineFactory instanceof CertificateEngineFactory || empty(self::$certificateContent)) {
 			$this->markTestSkipped('Certificate initialization failed');
 		}
 
@@ -266,7 +266,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 
 	#[DataProvider('providerNormalizeScaleFactor')]
 	public function testNormalizeScaleFactor(float $input, float $expected): void {
-		if (self::$certificateEngineFactory === null || empty(self::$certificateContent)) {
+		if (!self::$certificateEngineFactory instanceof CertificateEngineFactory || empty(self::$certificateContent)) {
 			$this->markTestSkipped('Certificate initialization failed');
 		}
 
@@ -288,7 +288,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 	}
 
 	public function testMissingSignaturePngFailsBeforeJSignPdfRuns(): void {
-		if (self::$certificateEngineFactory === null || empty(self::$certificateContent)) {
+		if (!self::$certificateEngineFactory instanceof CertificateEngineFactory || empty(self::$certificateContent)) {
 			$this->markTestSkipped('Certificate initialization failed');
 		}
 
@@ -337,7 +337,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 		?string $hashAlgorithm,
 		array $params,
 	):void {
-		if (self::$certificateEngineFactory === null || empty(self::$certificateContent)) {
+		if (!self::$certificateEngineFactory instanceof CertificateEngineFactory || empty(self::$certificateContent)) {
 			$this->markTestSkipped('Certificate initialization failed');
 		}
 
@@ -691,7 +691,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 	}
 
 	public function testDocMdpAppliedOnlyOnFirstVisibleElement(): void {
-		if (self::$certificateEngineFactory === null || empty(self::$certificateContent)) {
+		if (!self::$certificateEngineFactory instanceof CertificateEngineFactory || empty(self::$certificateContent)) {
 			$this->markTestSkipped('Certificate initialization failed');
 		}
 
@@ -754,7 +754,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 	}
 
 	public function testDocMdpSkippedWhenSignatureExists(): void {
-		if (self::$certificateEngineFactory === null || empty(self::$certificateContent)) {
+		if (!self::$certificateEngineFactory instanceof CertificateEngineFactory || empty(self::$certificateContent)) {
 			$this->markTestSkipped('Certificate initialization failed');
 		}
 
@@ -810,7 +810,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 
 	#[DataProvider('providerAReusedHandlerDoesNotCertifyAnUncertifiedDocument')]
 	public function testAReusedHandlerDoesNotCertifyAnUncertifiedDocument(bool $firstVisible, bool $secondVisible): void {
-		if (self::$certificateEngineFactory === null || empty(self::$certificateContent)) {
+		if (!self::$certificateEngineFactory instanceof CertificateEngineFactory || empty(self::$certificateContent)) {
 			$this->markTestSkipped('Certificate initialization failed');
 		}
 		$this->appConfig->setValueString('libresign', 'java_path', __FILE__);
@@ -1151,7 +1151,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 
 	#[DataProvider('providerTsaParameters')]
 	public function testTsaParametersAndPassword(array $tsaSettings, string $storedPassword, array $expectedParameters, array $expectedPasswords): void {
-		if (self::$certificateEngineFactory === null || empty(self::$certificateContent)) {
+		if (!self::$certificateEngineFactory instanceof CertificateEngineFactory || empty(self::$certificateContent)) {
 			$this->markTestSkipped('Certificate initialization failed');
 		}
 		$this->resolvedPolicyValues[TsaPolicy::KEY] = TsaPolicyValue::encode($tsaSettings);
@@ -1290,7 +1290,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 
 	#[DataProvider('providerCertificationLevelWithoutVisibleElements')]
 	public function testCertificationLevelWithoutVisibleElements(bool $docMdpEnabled, array $visibleElements, string $pdfContent, array $tsaSettings, array $expectedParameters): void {
-		if (self::$certificateEngineFactory === null || empty(self::$certificateContent)) {
+		if (!self::$certificateEngineFactory instanceof CertificateEngineFactory || empty(self::$certificateContent)) {
 			$this->markTestSkipped('Certificate initialization failed');
 		}
 		$this->resolvedPolicyValues[TsaPolicy::KEY] = TsaPolicyValue::encode($tsaSettings);
@@ -1332,7 +1332,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 	}
 
 	public function testCertificationLevelIsNotReusedByTheNextSignature(): void {
-		if (self::$certificateEngineFactory === null || empty(self::$certificateContent)) {
+		if (!self::$certificateEngineFactory instanceof CertificateEngineFactory || empty(self::$certificateContent)) {
 			$this->markTestSkipped('Certificate initialization failed');
 		}
 		$this->resolvedPolicyValues[TsaPolicy::KEY] = TsaPolicyValue::encode(['url' => '']);

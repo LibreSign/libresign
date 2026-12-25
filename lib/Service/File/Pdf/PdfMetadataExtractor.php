@@ -55,7 +55,7 @@ class PdfMetadataExtractor {
 	}
 
 	private function getDocument(): Document {
-		if (!$this->document) {
+		if (!$this->document instanceof Document) {
 			$content = $this->getContent();
 			$this->document = $this->pdfParser->parse($content, $this->fileName);
 		}

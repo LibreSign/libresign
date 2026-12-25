@@ -19,6 +19,7 @@ use OCA\Libresign\Service\CaIdentifierService;
 use OCA\Libresign\Service\Crl\CrlService;
 use OCA\Libresign\Service\FolderService;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
+use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Model\DocumentModificationState;
 use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Model\ExtractedSignature;
 use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Model\TimestampToken;
 use OCA\Libresign\Vendor\phpseclib4\Exception\UnexpectedValueException;
@@ -352,7 +353,7 @@ class Pkcs12Handler extends SignEngineHandler {
 		$leaf['signing_hash_algorithm'] = $signature->hashAlgorithm;
 		$leaf['covers_entire_document'] = $metadata->coversEntireDocument;
 
-		if ($metadata->documentModificationState !== null) {
+		if ($metadata->documentModificationState instanceof DocumentModificationState) {
 			$leaf['document_modification_state']
 				= $metadata->documentModificationState->value;
 		}

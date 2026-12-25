@@ -13,6 +13,7 @@ use OCA\Files_Sharing\SharedStorage;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Controller\Attribute\RequestFile;
 use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Exception\LibresignException;
@@ -262,7 +263,7 @@ class FileController extends AEnvironmentAwareOCSController {
 				}
 			}
 
-			if ($signRequest) {
+			if ($signRequest instanceof SignRequest) {
 				$this->fileService->setSignRequest($signRequest);
 			}
 
@@ -507,7 +508,7 @@ class FileController extends AEnvironmentAwareOCSController {
 		// Avoid expensive external preview generators for PDFs when a mime fallback is explicitly requested.
 		if ($mimeFallback && $node->getMimeType() === 'application/pdf') {
 			$mimeFallbackResponse = $this->getMimeFallbackResponse($node->getMimeType());
-			if ($mimeFallbackResponse !== null) {
+			if ($mimeFallbackResponse instanceof RedirectResponse) {
 				/** @var Http\RedirectResponse<Http::STATUS_SEE_OTHER, array{}> $mimeFallbackResponse */
 				return $mimeFallbackResponse;
 			}
@@ -532,7 +533,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			return $response;
 		} catch (NotFoundException) {
 			$mimeFallbackResponse = $mimeFallback ? $this->getMimeFallbackResponse($node->getMimeType()) : null;
-			if ($mimeFallbackResponse !== null) {
+			if ($mimeFallbackResponse instanceof RedirectResponse) {
 				/** @var Http\RedirectResponse<Http::STATUS_SEE_OTHER, array{}> $mimeFallbackResponse */
 				return $mimeFallbackResponse;
 			}
@@ -548,7 +549,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			]);
 
 			$mimeFallbackResponse = $mimeFallback ? $this->getMimeFallbackResponse($node->getMimeType()) : null;
-			if ($mimeFallbackResponse !== null) {
+			if ($mimeFallbackResponse instanceof RedirectResponse) {
 				/** @var Http\RedirectResponse<Http::STATUS_SEE_OTHER, array{}> $mimeFallbackResponse */
 				return $mimeFallbackResponse;
 			}

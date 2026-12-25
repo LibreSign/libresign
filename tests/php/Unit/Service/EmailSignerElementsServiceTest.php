@@ -136,7 +136,7 @@ final class EmailSignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\Tes
 
 	private function setStoredFolder(?Folder $folder, string $email = 'signer@example.com'): void {
 		$getFolder = $this->rootFolder->method('get')->with('email_signer_elements/' . self::keyOf($email));
-		if ($folder) {
+		if ($folder instanceof Folder) {
 			$getFolder->willReturn($folder);
 			return;
 		}

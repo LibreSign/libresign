@@ -64,7 +64,7 @@ class EmailSignerElementsService {
 			return null;
 		}
 		$identifyMethod = $this->getEmailIdentifyMethod($signRequest);
-		if (!$identifyMethod) {
+		if (!$identifyMethod instanceof IIdentifyMethod) {
 			return null;
 		}
 		$confirmMethod = $this->getConfirmMethod($identifyMethod);
@@ -87,13 +87,13 @@ class EmailSignerElementsService {
 		$identifyMethod->validateToIdentify();
 		$key = $this->getKey($identifyMethod);
 		$folder = $this->getStoredFolder($key);
-		if (!$folder) {
+		if (!$folder instanceof Folder) {
 			// TRANSLATORS Error shown when a signer identified by email asks to reuse a saved signature but none was saved yet.
 			throw new LibresignException($this->l10n->t('No saved signature found'));
 		}
 		foreach (self::TYPES as $type) {
 			$element = $this->getStoredElement($folder, $type);
-			if ($element) {
+			if ($element instanceof File) {
 				$this->signerElementsService->replaceSessionElement($type, $element->getContent());
 			}
 		}
@@ -144,7 +144,7 @@ class EmailSignerElementsService {
 		$folder = $this->folderService->getUnauthenticatedFolder()->getOrCreateFolder(self::STORAGE_FOLDER)->getOrCreateFolder($key);
 		foreach ($signature['elements'] as $type => $content) {
 			$element = $this->getStoredElement($folder, $type);
-			if ($element) {
+			if ($element instanceof File) {
 				$element->putContent($content);
 				continue;
 			}
@@ -162,7 +162,7 @@ class EmailSignerElementsService {
 			return;
 		}
 		$folder = $this->getStoredFolder($key);
-		if (!$folder) {
+		if (!$folder instanceof Folder) {
 			return;
 		}
 		$element = current(array_filter(
@@ -173,7 +173,7 @@ class EmailSignerElementsService {
 			return;
 		}
 		$saved = $this->getStoredElement($folder, $this->signerElementsService->getSessionElementType($element));
-		if ($saved) {
+		if ($saved instanceof File) {
 			$saved->delete();
 		}
 		if (empty($folder->getDirectoryListing())) {
@@ -190,8 +190,8 @@ class EmailSignerElementsService {
 			throw new LibresignException($this->l10n->t('Saved signatures are disabled'));
 		}
 		$identifyMethod = $this->getEmailIdentifyMethod($signRequest);
-		$confirmMethod = $identifyMethod ? $this->getConfirmMethod($identifyMethod) : null;
-		if (!$identifyMethod || $confirmMethod === null) {
+		$confirmMethod = $identifyMethod instanceof IIdentifyMethod ? $this->getConfirmMethod($identifyMethod) : null;
+		if (!$identifyMethod instanceof IIdentifyMethod || $confirmMethod === null) {
 			// TRANSLATORS Error shown when a signer tries to reuse a saved signature on a request that was not sent by email.
 			throw new LibresignException($this->l10n->t('Saved signatures are only available to signers identified by email'));
 		}

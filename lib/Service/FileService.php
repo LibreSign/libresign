@@ -447,7 +447,7 @@ class FileService {
 	}
 
 	private function loadLibreSignData(): void {
-		if (!$this->file) {
+		if (!$this->file instanceof File) {
 			return;
 		}
 		$this->fileData->id = $this->file->getId();
@@ -461,7 +461,7 @@ class FileService {
 		$this->fileData->docmdpLevel = $this->file->getDocmdpLevel();
 		$this->fileData->nodeType = $this->file->getNodeType();
 		// Validation is public: only the requester learns about the freeze.
-		if ($this->options->getMe() !== null && $this->options->getMe()->getUID() === $this->file->getUserId()) {
+		if ($this->options->getMe() instanceof IUser && $this->options->getMe()->getUID() === $this->file->getUserId()) {
 			$this->fileData->policySnapshotFrozen = FileStatusService::isPolicySnapshotFrozen(
 				$this->file,
 				$this->file->hasParent() ? $this->envelopeService->getEnvelopeByFileId($this->file->getId()) : null,
@@ -490,7 +490,7 @@ class FileService {
 			$this->loadEnvelopeFiles();
 			if ($this->file->getStatus() === FileStatus::SIGNED->value) {
 				$latestSignedDate = $this->getLatestSignedDateFromEnvelope();
-				if ($latestSignedDate) {
+				if ($latestSignedDate instanceof \DateTime) {
 					$this->fileData->signedDate = $latestSignedDate->format(DateTimeInterface::ATOM);
 				}
 			}
@@ -550,7 +550,7 @@ class FileService {
 	}
 
 	private function getLatestSignedDateFromEnvelope(): ?\DateTime {
-		if (!$this->file || $this->file->getNodeType() !== 'envelope') {
+		if (!$this->file instanceof File || $this->file->getNodeType() !== 'envelope') {
 			return null;
 		}
 
@@ -574,7 +574,7 @@ class FileService {
 	}
 
 	private function loadEnvelopeFiles(): void {
-		if (!$this->file || $this->file->getNodeType() !== 'envelope') {
+		if (!$this->file instanceof File || $this->file->getNodeType() !== 'envelope') {
 			return;
 		}
 
@@ -594,7 +594,7 @@ class FileService {
 		}
 
 		$envelope = $this->envelopeService->getEnvelopeByFileId($this->file->getId());
-		if (!$envelope) {
+		if (!$envelope instanceof File) {
 			return;
 		}
 
@@ -828,7 +828,7 @@ class FileService {
 	}
 
 	private function computeEnvelopeSignersProgress(): void {
-		if (!$this->file || $this->file->getParentFileId() || empty($this->fileData->signers)) {
+		if (!$this->file instanceof File || $this->file->getParentFileId() || empty($this->fileData->signers)) {
 			return;
 		}
 
@@ -905,7 +905,7 @@ class FileService {
 				}
 			}
 		}
-		if ($failure !== null) {
+		if ($failure instanceof \Exception) {
 			throw $failure;
 		}
 	}

@@ -34,6 +34,7 @@ return RectorConfig::configure()
 		\Rector\CodeQuality\Rector\Empty_\SimplifyEmptyCheckOnEmptyArrayRector::class,
 		\Rector\CodeQuality\Rector\FunctionLike\SimplifyUselessVariableRector::class,
 		\Rector\CodeQuality\Rector\If_\ArrayExplicitBoolCompareRector::class,
+		\Rector\CodeQuality\Rector\If_\ExplicitNullableObjectInstanceRector::class,
 	])
 	// CodingStyle
 	->withRules([
@@ -115,4 +116,9 @@ return RectorConfig::configure()
 		// mock types kept as they are
 		\Rector\TypeDeclaration\Rector\Class_\TypedPropertyFromCreateMockAssignRector::class,
 		\Rector\TypeDeclaration\Rector\Class_\ReturnTypeFromMockObjectRector::class,
+		// nullable mocks, the check would name MockObject
+		\Rector\CodeQuality\Rector\If_\ExplicitNullableObjectInstanceRector::class => [
+			__DIR__ . '/tests/php/Unit/Controller/IdDocsRejectionControllerTest.php',
+			__DIR__ . '/tests/php/Unit/Service/File/AccountSettingsProviderTest.php',
+		],
 	]);

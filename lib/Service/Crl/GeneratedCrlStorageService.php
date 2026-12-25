@@ -42,7 +42,7 @@ class GeneratedCrlStorageService {
 			return null;
 		}
 
-		if ($scopeFolder === null) {
+		if (!$scopeFolder instanceof ISimpleFolder) {
 			return null;
 		}
 
@@ -63,7 +63,7 @@ class GeneratedCrlStorageService {
 			return null;
 		}
 
-		if ($scopeFolder === null) {
+		if (!$scopeFolder instanceof ISimpleFolder) {
 			return null;
 		}
 
@@ -87,7 +87,7 @@ class GeneratedCrlStorageService {
 			return null;
 		}
 
-		if ($scopeFolder === null) {
+		if (!$scopeFolder instanceof ISimpleFolder) {
 			return null;
 		}
 
@@ -104,7 +104,7 @@ class GeneratedCrlStorageService {
 	public function write(string $instanceId, int $generation, string $engineType, string $crlDer, array $metadata = []): void {
 		$relativePath = $this->getScopeRelativePath($instanceId, $generation, $engineType);
 		$scopeFolder = $this->ensureFolderExists($relativePath);
-		if ($scopeFolder === null) {
+		if (!$scopeFolder instanceof ISimpleFolder) {
 			return;
 		}
 
@@ -130,7 +130,7 @@ class GeneratedCrlStorageService {
 			return;
 		}
 
-		if ($scopeFolder === null) {
+		if (!$scopeFolder instanceof ISimpleFolder) {
 			return;
 		}
 
@@ -152,7 +152,7 @@ class GeneratedCrlStorageService {
 			return;
 		}
 
-		if ($scopeFolder === null) {
+		if (!$scopeFolder instanceof ISimpleFolder) {
 			return;
 		}
 
@@ -173,7 +173,7 @@ class GeneratedCrlStorageService {
 
 	private function ensureFolderExists(string $relativePath): ?ISimpleFolder {
 		$folder = $this->getAppDataRootFolder();
-		if ($folder === null) {
+		if (!$folder instanceof ISimpleFolder) {
 			return null;
 		}
 
@@ -194,7 +194,7 @@ class GeneratedCrlStorageService {
 
 	private function getScopeFolder(string $relativePath): ?ISimpleFolder {
 		$folder = $this->getAppDataRootFolder();
-		if ($folder === null) {
+		if (!$folder instanceof ISimpleFolder) {
 			return null;
 		}
 
@@ -236,7 +236,7 @@ class GeneratedCrlStorageService {
 
 	private function normalizeEngineType(string $engineType): CertificateEngineType {
 		$normalizedEngineType = CertificateEngineType::tryFromValue($engineType);
-		if ($normalizedEngineType === null) {
+		if (!$normalizedEngineType instanceof CertificateEngineType) {
 			throw new \InvalidArgumentException("Invalid engine type: $engineType");
 		}
 

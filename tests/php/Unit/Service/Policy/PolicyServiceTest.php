@@ -2231,7 +2231,7 @@ final class PolicyServiceTest extends TestCase {
 		$this->source
 			->method('loadAllUserPolicies')
 			->willReturnCallback(static function (array $policyKeys, PolicyContext $context) use ($userPolicy): array {
-				if ($context->getUserId() !== 'requester' || !in_array(LegalInformationPolicy::KEY, $policyKeys, true) || $userPolicy === null) {
+				if ($context->getUserId() !== 'requester' || !in_array(LegalInformationPolicy::KEY, $policyKeys, true) || !$userPolicy instanceof PolicyLayer) {
 					return [];
 				}
 

@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Controller;
 
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
@@ -257,7 +258,7 @@ class PageController extends AEnvironmentPageAwareController {
 				}
 			}
 
-			if ($signRequest) {
+			if ($signRequest instanceof SignRequest) {
 				$this->fileService->setSignRequest($signRequest);
 			}
 
@@ -573,7 +574,7 @@ class PageController extends AEnvironmentPageAwareController {
 	#[AnonRateLimit(limit: 30, period: 60)]
 	#[FrontpageRoute(verb: 'GET', url: '/p/validation')]
 	public function validation(): TemplateResponse {
-		if ($this->getFileEntity()) {
+		if ($this->getFileEntity() instanceof File) {
 			$this->initialState->provideInitialState('config',
 				$this->accountService->getConfig($this->userSession->getUser())
 			);
@@ -686,7 +687,7 @@ class PageController extends AEnvironmentPageAwareController {
 			);
 		}
 
-		if ($signRequest) {
+		if ($signRequest instanceof SignRequest) {
 			$this->fileService->setSignRequest($signRequest);
 		}
 

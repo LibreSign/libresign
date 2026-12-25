@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service;
 
+use OCP\IUser;
 use OCP\IUserManager;
 
 /**
@@ -90,7 +91,7 @@ class SubjectAlternativeNameService {
 			if (str_ends_with((string)$value, $host)) {
 				$uid = str_replace('@' . $host, '', $value);
 				$user = $this->userManager->get($uid);
-				if ($user) {
+				if ($user instanceof IUser) {
 					return IdentifyMethodService::IDENTIFY_ACCOUNT . ':' . $uid;
 				}
 
@@ -110,7 +111,7 @@ class SubjectAlternativeNameService {
 			}
 
 			$user = $this->userManager->get($value);
-			if ($user) {
+			if ($user instanceof IUser) {
 				return IdentifyMethodService::IDENTIFY_ACCOUNT . ':' . $user->getUID();
 			}
 		}

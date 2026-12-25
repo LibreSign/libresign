@@ -120,7 +120,7 @@ class ReminderService {
 			return null;
 		}
 		$runAfter = $this->getStartTime($startTime);
-		if (!$runAfter) {
+		if (!$runAfter instanceof \DateTime) {
 			return null;
 		}
 

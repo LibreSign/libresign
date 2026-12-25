@@ -82,7 +82,7 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 			->willReturnCallback(function ($resource): array {
 				$this->nativeValidationCalls++;
 
-				if ($this->nativeValidationException !== null) {
+				if ($this->nativeValidationException instanceof \Throwable) {
 					throw $this->nativeValidationException;
 				}
 

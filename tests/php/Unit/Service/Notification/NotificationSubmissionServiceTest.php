@@ -64,9 +64,9 @@ final class NotificationSubmissionServiceTest extends TestCase {
 		$deliveries->expects($this->once())->method('finish')->with(9, $expected, $this->callback(
 			static function (?\DateTime $due) use ($expectRetry, $attemptNumber): bool {
 				if (!$expectRetry) {
-					return $due === null;
+					return !$due instanceof \DateTime;
 				}
-				if ($due === null) {
+				if (!$due instanceof \DateTime) {
 					return false;
 				}
 				$seconds = $due->getTimestamp() - time();

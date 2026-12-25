@@ -12,6 +12,7 @@ use OC\Memcache\Factory as CacheFactory;
 use OCA\Libresign\Tests\lib\AppConfigOverwrite;
 use OCP\IAppConfig;
 use OCP\IConfig;
+use OCP\IDBConnection;
 
 class TestCase extends \Test\TestCase {
 	private array $users = [];
@@ -149,7 +150,7 @@ class TestCase extends \Test\TestCase {
 
 	private function cleanDatabase(): void {
 		$db = $this->getDbConnection();
-		if (!$db) {
+		if (!$db instanceof IDBConnection) {
 			return;
 		}
 		$this->deleteUsers();

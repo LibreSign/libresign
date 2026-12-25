@@ -82,7 +82,7 @@ class UsageReportBuilder {
 				throw new UsageStatisticsException('Invalid answer for ' . $definition->id());
 			}
 			$metric = $this->toCollectedMetric($definition, $value, $mode);
-			if ($metric !== null) {
+			if ($metric instanceof CollectedMetric) {
 				$metrics[] = $metric;
 			}
 		}
@@ -102,7 +102,7 @@ class UsageReportBuilder {
 	/** The month of the first LibreSign activity, where the historical series starts. */
 	public function firstActivityPeriod(): ?ReportPeriod {
 		$firstActivityAt = $this->activityReader->firstActivityAt();
-		return $firstActivityAt === null ? null : ReportPeriod::monthContaining($firstActivityAt);
+		return !$firstActivityAt instanceof \DateTimeImmutable ? null : ReportPeriod::monthContaining($firstActivityAt);
 	}
 
 	/**

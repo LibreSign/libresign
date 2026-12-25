@@ -560,12 +560,12 @@ abstract class AEngineHandler implements IEngineHandler {
 			->setResource($this->getConfigureCheckResourceName());
 
 		$modernFeaturesCheck = $this->checkRootCertificateModernFeatures();
-		if ($modernFeaturesCheck) {
+		if ($modernFeaturesCheck instanceof ConfigureCheckHelper) {
 			$checks[] = $modernFeaturesCheck;
 		}
 
 		$expiryCheck = $this->checkRootCertificateExpiry();
-		if ($expiryCheck) {
+		if ($expiryCheck instanceof ConfigureCheckHelper) {
 			$checks[] = $expiryCheck;
 		}
 

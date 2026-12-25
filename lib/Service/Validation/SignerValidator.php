@@ -283,26 +283,26 @@ class SignerValidator {
 		}
 		$methodsList = $this->identifyMethodService->getIdentifyMethodsFromSignRequestId($signRequest->getId());
 		$identifyMethod = $this->searchMethodByNameAndValue($methodsList, $methodName, $identifyValue);
-		if ($identifyMethod) {
+		if ($identifyMethod instanceof IIdentifyMethod) {
 			return $identifyMethod;
 		}
 		$signMethods = $this->identifyMethodService->getSignMethodsOfIdentifiedFactors($signRequest->getId());
 		$ownerName = $signMethods[$methodName]['identifyMethod'] ?? null;
 		if (is_string($ownerName)) {
 			$identifyMethod = $this->searchMethodByNameAndValue($methodsList, $ownerName, $identifyValue);
-			if ($identifyMethod) {
+			if ($identifyMethod instanceof IIdentifyMethod) {
 				return $identifyMethod;
 			}
 			if ($identifyValue !== null && $identifyValue !== '') {
 				// The catalog retains only the last owner of a shared signature method.
 				$identifyMethod = $this->findPersistedOwnerOfSignatureMethod($methodsList, $methodName, $identifyValue);
-				if ($identifyMethod) {
+				if ($identifyMethod instanceof IIdentifyMethod) {
 					return $identifyMethod;
 				}
 			}
 		}
 		$identifyMethod = $this->searchMethodByNameAndValue($signMethods, $methodName, $identifyValue);
-		if ($identifyMethod) {
+		if ($identifyMethod instanceof IIdentifyMethod) {
 			return $identifyMethod;
 		}
 		if ($methodsList !== []) {
