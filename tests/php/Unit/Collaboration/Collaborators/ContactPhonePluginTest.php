@@ -21,7 +21,7 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-class ContactPhonePluginTest extends TestCase {
+final class ContactPhonePluginTest extends TestCase {
 	#[DataProvider('providerSearchScenarios')]
 	public function testSearchRespectsEnumerationRules(
 		string $method,

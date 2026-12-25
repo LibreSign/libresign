@@ -13,7 +13,7 @@ use OCA\Libresign\Service\Worker\WorkerConfiguration;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class WorkerActivationServiceTest extends TestCase {
+final class WorkerActivationServiceTest extends TestCase {
 	public function testUnavailableQueueDoesNotStartWorkers(): void {
 		$config = $this->createMock(WorkerConfiguration::class);
 		$config->method('isAsyncLocalEnabled')->willReturn(true);

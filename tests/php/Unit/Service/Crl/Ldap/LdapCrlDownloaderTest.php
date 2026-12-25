@@ -18,7 +18,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class LdapCrlDownloaderTest extends TestCase {
+final class LdapCrlDownloaderTest extends TestCase {
 	private LoggerInterface&MockObject $logger;
 	private ICache&MockObject $cache;
 	private ILdapConnection&MockObject $ldap;

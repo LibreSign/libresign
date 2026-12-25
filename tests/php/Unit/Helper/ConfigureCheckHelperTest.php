@@ -11,7 +11,7 @@ namespace OCA\Libresign\Tests\Unit\Helper;
 use OCA\Libresign\Helper\ConfigureCheckHelper;
 use OCA\Libresign\Tests\Unit\TestCase;
 
-class ConfigureCheckHelperTest extends TestCase {
+final class ConfigureCheckHelperTest extends TestCase {
 	private ConfigureCheckHelper $helper;
 
 	public function setUp(): void {

@@ -32,7 +32,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class MailNotifyListenerTest extends TestCase {
+final class MailNotifyListenerTest extends TestCase {
 	private IUserManager&MockObject $userManager;
 	private NotificationPreferenceResolver&MockObject $preferences;
 	private SignRequest $persistedRequest;

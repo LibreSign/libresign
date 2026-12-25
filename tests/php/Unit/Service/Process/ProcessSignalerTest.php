@@ -13,7 +13,7 @@ use OCA\Libresign\Tests\Unit\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
 
-class ProcessSignalerTest extends TestCase {
+final class ProcessSignalerTest extends TestCase {
 	#[DataProvider('provideInvalidPids')]
 	public function testIsRunningReturnsFalseForInvalidPid(int $pid): void {
 		$signaler = new ProcessSignaler($this->createStub(LoggerInterface::class));

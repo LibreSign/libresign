@@ -33,7 +33,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class NotificationListenerTest extends TestCase {
+final class NotificationListenerTest extends TestCase {
 	private NotificationManager&MockObject $notificationManager;
 	private INotification&MockObject $notification;
 	private NotificationPreferenceResolver&MockObject $notificationPreferenceResolver;

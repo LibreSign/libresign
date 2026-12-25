@@ -15,7 +15,7 @@ use OCP\IL10N;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
-class JavaHelperTest extends \OCA\Libresign\Tests\Unit\TestCase {
+final class JavaHelperTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IAppConfig $appConfig;
 	private IL10N|MockObject $l10n;
 	private LoggerInterface|MockObject $logger;

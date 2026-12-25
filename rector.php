@@ -35,6 +35,9 @@ return RectorConfig::configure()
 		\Rector\CodeQuality\Rector\FunctionLike\SimplifyUselessVariableRector::class,
 		\Rector\CodeQuality\Rector\If_\ArrayExplicitBoolCompareRector::class,
 	])
+	->withRules([
+		\Rector\Privatization\Rector\Class_\FinalizeTestCaseClassRector::class,
+	])
 	// CodingStyle
 	->withRules([
 		\Rector\CodingStyle\Rector\FuncCall\StrictArraySearchRector::class,

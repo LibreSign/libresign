@@ -104,7 +104,7 @@ class CrlRevocationCheckerTestable extends CrlRevocationChecker {
 	}
 }
 
-class CrlRevocationCheckerTest extends TestCase {
+final class CrlRevocationCheckerTest extends TestCase {
 	private IConfig&MockObject $config;
 	private PolicyService&MockObject $policyService;
 	private IURLGenerator&MockObject $urlGenerator;
