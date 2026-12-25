@@ -182,7 +182,7 @@ class Version18003Date20260517000000 extends SimpleMigrationStep {
 	}
 
 	private function migrateCollectMetadataType(): void {
-		$this->migrateBoolType(CollectMetadataPolicy::SYSTEM_APP_CONFIG_KEY, false);
+		$this->migrateBoolType(CollectMetadataPolicy::SYSTEM_APP_CONFIG_KEY);
 	}
 
 	private function migrateIdentificationDocumentsType(): void {
@@ -286,18 +286,18 @@ class Version18003Date20260517000000 extends SimpleMigrationStep {
 	}
 
 	private function migrateEnvelopeType(): void {
-		$this->migrateBoolType(EnvelopePolicy::SYSTEM_APP_CONFIG_KEY, true);
+		$this->migrateBoolType(EnvelopePolicy::SYSTEM_APP_CONFIG_KEY);
 	}
 
 	private function migrateCrlValidationType(): void {
-		$this->migrateBoolType(CrlValidationPolicy::SYSTEM_APP_CONFIG_KEY, true);
+		$this->migrateBoolType(CrlValidationPolicy::SYSTEM_APP_CONFIG_KEY);
 	}
 
 	private function migrateConfettiType(): void {
-		$this->migrateBoolType(ConfettiPolicy::SYSTEM_APP_CONFIG_KEY, true);
+		$this->migrateBoolType(ConfettiPolicy::SYSTEM_APP_CONFIG_KEY);
 	}
 
-	private function migrateBoolType(string $key, bool $default): void {
+	private function migrateBoolType(string $key): void {
 		$legacyValue = $this->readLegacyString($key);
 		if ($legacyValue === null || trim($legacyValue) === '') {
 			return;
@@ -309,7 +309,7 @@ class Version18003Date20260517000000 extends SimpleMigrationStep {
 		}
 
 		$this->appConfig->deleteKey(Application::APP_ID, $key);
-		$this->appConfig->setValueBool(Application::APP_ID, $key, $normalized ?? $default);
+		$this->appConfig->setValueBool(Application::APP_ID, $key, $normalized);
 	}
 
 	private function migrateSignatureFlowSettings(): void {
