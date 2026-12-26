@@ -248,9 +248,10 @@ namespace OCA\Libresign;
  *     isNoUser: boolean,
  *     displayName: string,
  *     subname: string,
- *     shareType: 0|4,
+ *     shareType?: 0|4,
  *     method?: 'account'|'email'|'signal'|'sms'|'telegram'|'whatsapp'|'whatsappbusiness'|'xmpp',
  *     iconName?: 'account'|'email'|'signal'|'sms'|'telegram'|'whatsapp'|'xmpp',
+ *     emailAddress?: string,
  *     acceptsEmailNotifications?: boolean,
  * }
  * @psalm-type LibresignIdentifyAccountsResponse = list<LibresignIdentifyAccount>
@@ -451,17 +452,31 @@ namespace OCA\Libresign;
  *     tip: string,
  * }
  * @psalm-type LibresignConfigureChecksResponse = list<LibresignConfigureCheck>
- * @psalm-type LibresignCertificatePfxData = array{
+ * @psalm-type LibresignParsedCertificate = array{
  *     name: string,
- *     subject: string,
- *     issuer: string,
- *     extensions: string,
+ *     subject: LibresignCertificateSubject,
+ *     hash: string,
+ *     issuer: LibresignCertificateSubject,
+ *     version: int,
  *     serialNumber: string,
  *     serialNumberHex: string,
- *     validate: array{
- *         from: string,
- *         to: string,
- *     },
+ *     validFrom: string,
+ *     validTo: string,
+ *     validFrom_time_t: int,
+ *     validTo_time_t: int,
+ *     signatureTypeSN: string,
+ *     signatureTypeLN: string,
+ *     signatureTypeNID: int,
+ *     purposes: array<string, list<bool|string>>,
+ *     extensions: array<string, string>,
+ *     valid_from: string,
+ *     valid_to: string,
+ *     crl_urls: list<string>,
+ *     crl_validation: 'valid'|'revoked'|'disabled'|'legacy_distribution_point'|'urls_inaccessible'|'validation_error'|'validation_failed'|'no_urls'|'missing',
+ *     crl_revoked_at?: string,
+ * }
+ * @psalm-type LibresignCertificatePfxData = LibresignParsedCertificate&array{
+ *     extracerts?: list<LibresignParsedCertificate>,
  * }
  * @psalm-type LibresignRootCertificateName = array{
  *     id: string,
@@ -555,9 +570,10 @@ namespace OCA\Libresign;
  *     validationUrlIsPrivate?: bool,
  *     observerProfileEnabled?: bool,
  * }
- * @psalm-type LibresignEffectivePolicyState = array{
+ * @psalm-type LibresignEffectivePolicyWriteState = array{
  *     policyKey: string,
  *     effectiveValue: LibresignEffectivePolicyValue,
+ *     inheritedValue: LibresignEffectivePolicyValue,
  *     meta?: LibresignEffectivePolicyMeta,
  *     sourceScope: string,
  *     visible: bool,
@@ -567,12 +583,18 @@ namespace OCA\Libresign;
  *     canUseAsRequestOverride: bool,
  *     preferenceWasCleared: bool,
  *     blockedBy: ?string,
+ * }
+ * @psalm-type LibresignEffectivePolicyState = LibresignEffectivePolicyWriteState&array{
  *     groupCount: non-negative-int,
  *     userCount: non-negative-int,
  *     everyoneCount: non-negative-int,
  * }
- * @psalm-type LibresignEffectivePolicyResponse = array{
- *     policy: LibresignEffectivePolicyState,
+ * @psalm-type LibresignPublicValidationPolicyState = array{
+ *     policyKey: string,
+ *     effectiveValue: string,
+ * }
+ * @psalm-type LibresignPublicValidationEffectivePoliciesResponse = array{
+ *     policies: array<string, LibresignPublicValidationPolicyState>,
  * }
  * @psalm-type LibresignEffectivePoliciesResponse = array{
  *     policies: array<string, LibresignEffectivePolicyState>,
@@ -613,7 +635,7 @@ namespace OCA\Libresign;
  *     policy: LibresignUserPolicyState,
  * }
  * @psalm-type LibresignEffectiveCompoundPolicyWriteResponse = LibresignMessageResponse&array{
- *     policies: array<string, LibresignEffectivePolicyState>,
+ *     policies: array<string, LibresignEffectivePolicyWriteState>,
  * }
  * @psalm-type LibresignGroupCompoundPolicyWriteResponse = LibresignMessageResponse&array{
  *     policies: array<string, LibresignGroupPolicyState>,
@@ -622,7 +644,9 @@ namespace OCA\Libresign;
  *     policies: array<string, LibresignUserPolicyState>,
  * }
  * @psalm-type LibresignGroupPolicyWriteResponse = LibresignMessageResponse&LibresignGroupPolicyResponse
- * @psalm-type LibresignSystemPolicyWriteResponse = LibresignMessageResponse&LibresignEffectivePolicyResponse
+ * @psalm-type LibresignSystemPolicyWriteResponse = LibresignMessageResponse&array{
+ *     policy: LibresignEffectivePolicyWriteState,
+ * }
  * @psalm-type LibresignUserPolicyWriteResponse = LibresignMessageResponse&LibresignUserPolicyResponse
  * @psalm-type LibresignPolicySnapshotEntry = array{
  *     effectiveValue: string,
@@ -715,7 +739,7 @@ namespace OCA\Libresign;
  *     pdfVersion?: string,
  *     status_changed_at?: string,
  * }
- * @psalm-type LibresignFileRuntimeMetadata = LibresignValidateMetadata|array<string, LibresignDynamicMetadataValue>
+ * @psalm-type LibresignFileRuntimeMetadata = LibresignValidateMetadata|array<string, mixed>
  * @psalm-type LibresignValidationPageResolution = array{
  *     w: float,
  *     h: float,
@@ -752,7 +776,7 @@ namespace OCA\Libresign;
  *     nodeType: 'file'|'envelope',
  *     signatureFlow: 'none'|'parallel'|'ordered_numeric',
  *     policySnapshotFrozen?: bool,
- *     docmdpLevel: int,
+ *     docmdpLevel?: int,
  *     filesCount: int<0, max>,
  *     files: list<LibresignValidatedChildFile>,
  *     totalPages: non-negative-int,
@@ -772,7 +796,7 @@ namespace OCA\Libresign;
  *     visibleElements?: list<LibresignVisibleElement>,
  * }
  * @psalm-type LibresignValidatedFileResponse = LibresignValidatedFile&array{
- *     effective_policies?: LibresignEffectivePoliciesResponse,
+ *     effective_policies?: LibresignPublicValidationEffectivePoliciesResponse,
  * }
  * @psalm-type LibresignProgressError = array{
  *     message: string,

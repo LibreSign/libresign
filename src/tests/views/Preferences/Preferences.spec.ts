@@ -140,6 +140,7 @@ function createPolicyState(overrides: Partial<EffectivePolicyState> & Pick<Effec
 	return {
 		policyKey,
 		effectiveValue: 'parallel',
+		inheritedValue: null,
 		sourceScope: 'system',
 		visible: true,
 		editableByCurrentActor: true,
@@ -196,6 +197,7 @@ describe('Preferences view', () => {
 		getPolicyMock.mockReset().mockReturnValue({
 			policyKey: 'signature_flow',
 			effectiveValue: 'parallel',
+			inheritedValue: null,
 			sourceScope: 'system',
 			visible: true,
 			editableByCurrentActor: true,
@@ -298,6 +300,7 @@ describe('Preferences view', () => {
 		getPolicyMock.mockReturnValue({
 			policyKey: 'signature_flow',
 			effectiveValue: 'ordered_numeric',
+			inheritedValue: null,
 			sourceScope: 'user',
 			visible: true,
 			editableByCurrentActor: true,
@@ -322,6 +325,7 @@ describe('Preferences view', () => {
 		let currentPolicy: EffectivePolicyState = {
 			policyKey: 'signature_flow',
 			effectiveValue: 'ordered_numeric',
+			inheritedValue: null,
 			sourceScope: 'user',
 			visible: true,
 			editableByCurrentActor: true,
@@ -374,6 +378,7 @@ describe('Preferences view', () => {
 		getPolicyMock.mockReturnValue({
 			policyKey: 'signature_flow',
 			effectiveValue: 'parallel',
+			inheritedValue: null,
 			sourceScope: 'user',
 			visible: true,
 			editableByCurrentActor: false,
@@ -399,6 +404,7 @@ describe('Preferences view', () => {
 				return {
 					policyKey: 'add_footer',
 					effectiveValue: '{"enabled":true,"writeQrcodeOnFooter":true,"validationSite":"","customizeFooterTemplate":false}',
+					inheritedValue: null,
 					sourceScope: 'system',
 					visible: true,
 					editableByCurrentActor: true,
@@ -417,6 +423,7 @@ describe('Preferences view', () => {
 			return {
 				policyKey: 'signature_flow',
 				effectiveValue: 'parallel',
+				inheritedValue: null,
 				sourceScope: 'system',
 				visible: true,
 				editableByCurrentActor: true,
@@ -444,6 +451,7 @@ describe('Preferences view', () => {
 				return {
 					policyKey: 'add_footer',
 					effectiveValue: '{"enabled":true,"writeQrcodeOnFooter":true,"validationSite":"","customizeFooterTemplate":false}',
+					inheritedValue: null,
 					sourceScope: 'system',
 					visible: true,
 					editableByCurrentActor: true,
@@ -466,6 +474,7 @@ describe('Preferences view', () => {
 			return {
 				policyKey: 'signature_flow',
 				effectiveValue: 'parallel',
+				inheritedValue: null,
 				sourceScope: 'system',
 				visible: true,
 				editableByCurrentActor: true,
@@ -495,6 +504,7 @@ describe('Preferences view', () => {
 				return {
 					policyKey: 'add_footer',
 					effectiveValue: '{"enabled":true,"writeQrcodeOnFooter":true,"validationSite":"","customizeFooterTemplate":true,"footerTemplate":"Inherited footer template"}',
+					inheritedValue: null,
 					sourceScope: 'system',
 					visible: true,
 					editableByCurrentActor: true,
@@ -582,6 +592,7 @@ describe('Preferences view', () => {
 				return {
 					policyKey: 'add_footer',
 					effectiveValue: '{"enabled":true,"writeQrcodeOnFooter":true,"validationSite":"","customizeFooterTemplate":true,"footerTemplate":"Inherited footer template"}',
+					inheritedValue: null,
 					sourceScope: 'group',
 					visible: true,
 					editableByCurrentActor: true,
@@ -616,6 +627,7 @@ describe('Preferences view', () => {
 				return {
 					policyKey: 'add_footer',
 					effectiveValue: '{"enabled":true,"writeQrcodeOnFooter":true,"validationSite":"","customizeFooterTemplate":false}',
+					inheritedValue: null,
 					sourceScope: 'system',
 					visible: true,
 					editableByCurrentActor: true,
@@ -662,6 +674,7 @@ describe('Preferences view', () => {
 				return {
 					policyKey: 'add_footer',
 					effectiveValue: '{"enabled":true,"writeQrcodeOnFooter":false,"validationSite":"","customizeFooterTemplate":true,"footerTemplate":"Current user template"}',
+					inheritedValue: null,
 					sourceScope: 'user',
 					visible: true,
 					editableByCurrentActor: false,
@@ -684,6 +697,7 @@ describe('Preferences view', () => {
 			return {
 				policyKey: 'signature_flow',
 				effectiveValue: 'parallel',
+				inheritedValue: null,
 				sourceScope: 'system',
 				visible: true,
 				editableByCurrentActor: true,
@@ -721,6 +735,7 @@ describe('Preferences view', () => {
 				return createPolicyState({
 					policyKey: key,
 					effectiveValue: true,
+					inheritedValue: null,
 					sourceScope: 'group',
 					blockedBy: 'group',
 					canSaveAsUserDefault: false,
@@ -866,6 +881,7 @@ describe('Preferences view', () => {
 				return {
 					policyKey: 'signature_flow',
 					effectiveValue: 'ordered_numeric',
+					inheritedValue: null,
 					sourceScope: 'user',
 					visible: true,
 					editableByCurrentActor: true,
@@ -910,6 +926,7 @@ describe('Preferences view', () => {
 				return {
 					policyKey: 'add_footer',
 					effectiveValue: '{"enabled":true,"writeQrcodeOnFooter":true,"validationSite":"","customizeFooterTemplate":true,"footerTemplate":"My custom template"}',
+					inheritedValue: null,
 					sourceScope: 'user',
 					visible: true,
 					editableByCurrentActor: true,

@@ -68,6 +68,7 @@ describe('ObserverProfileRuleEditor.vue', () => {
 			{
 				policyKey: 'enable_observer_profile',
 				effectiveValue: true,
+				inheritedValue: null,
 				sourceScope: 'system',
 				visible: true,
 				editableByCurrentActor: true,
