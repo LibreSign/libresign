@@ -16,15 +16,15 @@ use OCA\Libresign\Service\UsageStatistics\Model\MetricDefinition;
  * mirror the usage statistics server, so a schema it would refuse fails here.
  */
 final class UsageStatisticsSchema {
-	public const VERSION = 1;
+	public const int VERSION = 1;
 
-	private const NAME_PATTERN = '/^[A-Za-z0-9_.:-]+$/D';
-	private const METRIC_FIELDS = ['category', 'key', 'type', 'kind', 'aggregation', 'description', 'required'];
-	private const TYPES = ['integer', 'number', 'boolean', 'string'];
-	private const KINDS = ['snapshot', 'period', 'counter', 'categorical'];
-	private const AGGREGATIONS = ['distribution', 'numerical', 'none'];
-	private const MAX_METRICS = 256;
-	private const MAX_DESCRIPTION_BYTES = 512;
+	private const string NAME_PATTERN = '/^[A-Za-z0-9_.:-]+$/D';
+	private const array METRIC_FIELDS = ['category', 'key', 'type', 'kind', 'aggregation', 'description', 'required'];
+	private const array TYPES = ['integer', 'number', 'boolean', 'string'];
+	private const array KINDS = ['snapshot', 'period', 'counter', 'categorical'];
+	private const array AGGREGATIONS = ['distribution', 'numerical', 'none'];
+	private const int MAX_METRICS = 256;
+	private const int MAX_DESCRIPTION_BYTES = 512;
 
 	private readonly string $application;
 	private readonly int $version;

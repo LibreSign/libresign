@@ -65,7 +65,7 @@ class FileStatusService {
 
 		$children = $this->fileMapper->getChildrenFiles($parentId);
 
-		if (empty($children)) {
+		if ($children === []) {
 			return;
 		}
 
@@ -201,7 +201,7 @@ class FileStatusService {
 	 */
 	public static function isPolicySnapshotFrozen(FileEntity $file, ?FileEntity $envelope = null): bool {
 		return self::hasFrozenPolicySnapshot($file)
-			|| ($envelope !== null && self::hasFrozenPolicySnapshot($envelope));
+			|| ($envelope instanceof FileEntity && self::hasFrozenPolicySnapshot($envelope));
 	}
 
 	/**

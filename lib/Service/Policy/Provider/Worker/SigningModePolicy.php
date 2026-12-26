@@ -14,9 +14,9 @@ use OCA\Libresign\Service\Policy\Model\PolicySpec;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class SigningModePolicy implements IPolicyDefinitionProvider {
-	public const KEY_SIGNING_MODE = 'signing_mode';
+	public const string KEY_SIGNING_MODE = 'signing_mode';
 
-	public const SYSTEM_APP_CONFIG_KEY_SIGNING_MODE = self::KEY_SIGNING_MODE;
+	public const string SYSTEM_APP_CONFIG_KEY_SIGNING_MODE = self::KEY_SIGNING_MODE;
 
 	#[\Override]
 	public function keys(): array {

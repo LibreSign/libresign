@@ -100,7 +100,7 @@ final class FileControllerInputSourceTest extends TestCase {
 	public function testAcceptsOneFileInputSource(array $file, array $files, ?array $singleUpload, ?array $batchUpload, array $expected): void {
 		$controller = $this->controller();
 		$result = (new ReflectionMethod(FileController::class, 'prepareFilesForSaving'))
-			->invoke($controller, $file, $files, [], $singleUpload, $batchUpload);
+			->invoke($controller, $file, $files, $singleUpload, $batchUpload);
 		// PHP file entries are associative maps: key insertion order is not contractual.
 		$sortUploadKeys = static function (array $entry): array {
 			if (isset($entry['uploadedFile'])) {
@@ -117,7 +117,7 @@ final class FileControllerInputSourceTest extends TestCase {
 		$this->expectException(LibresignException::class);
 		$this->expectExceptionMessage('Use only one file input format per request');
 		(new ReflectionMethod(FileController::class, 'prepareFilesForSaving'))
-			->invoke($controller, $file, $files, [], $singleUpload, $batchUpload);
+			->invoke($controller, $file, $files, $singleUpload, $batchUpload);
 	}
 
 	public function testConflictingMultipartInputReturns422WithoutSaving(): void {
@@ -125,7 +125,7 @@ final class FileControllerInputSourceTest extends TestCase {
 		$reflection = new ReflectionClass(FileController::class);
 
 		$request = $this->createMock(IRequest::class);
-		$request->method('getUploadedFile')->willReturnMap([
+		$request->expects($this->atLeast(2))->method('getUploadedFile')->willReturnMap([
 			['file', self::upload('one.pdf')],
 			['files', self::batch()],
 		]);

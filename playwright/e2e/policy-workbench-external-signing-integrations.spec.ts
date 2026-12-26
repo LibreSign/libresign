@@ -99,7 +99,7 @@ async function addService(page: Page, servicesDialog: Locator, name: string, tok
 		await servicesDialog.getByLabel('CSC service access token').fill(token)
 	}
 	const [response] = await Promise.all([
-		page.waitForResponse(response => response.request().method() === 'POST'
+		page.waitForResponse((response) => response.request().method() === 'POST'
 			&& response.url().includes('/apps/libresign/api/v1/admin/signing/integrations')),
 		servicesDialog.getByRole('button', { name: 'Save', exact: true }).click(),
 	])
@@ -163,9 +163,9 @@ test('administrator manages two instance-wide CSC services without the saved tok
 	await addService(page, servicesDialog, productionName, accessToken)
 	await addService(page, servicesDialog, homologationName)
 
-	const created = (await listIntegrations()).filter(integration => integration.name.endsWith(runId))
-	expect(created.map(integration => integration.name).sort()).toEqual([homologationName, productionName].sort())
-	const production = created.find(integration => integration.name === productionName)!
+	const created = (await listIntegrations()).filter((integration) => integration.name.endsWith(runId))
+	expect(created.map((integration) => integration.name).sort()).toEqual([homologationName, productionName].sort())
+	const production = created.find((integration) => integration.name === productionName)!
 	const detailResponse = await adminRequest.get(`${integrationsPath}/${production.id}`)
 	expect(await detailResponse.text()).not.toContain(accessToken)
 	expect((await detailResponse.json()).ocs.data.secretFields).toEqual([{ key: 'accessToken', isConfigured: true }])
@@ -178,7 +178,7 @@ test('administrator manages two instance-wide CSC services without the saved tok
 
 	await chooseAction(page, servicesDialog, homologationName, 'Remove')
 	const [deletion] = await Promise.all([
-		page.waitForResponse(response => response.request().method() === 'DELETE'
+		page.waitForResponse((response) => response.request().method() === 'DELETE'
 			&& response.url().includes('/apps/libresign/api/v1/admin/signing/integrations/')),
 		servicesDialog.getByRole('button', { name: 'Remove service' }).click(),
 	])
@@ -198,7 +198,7 @@ test('group administrator sees the delegated policy without querying the adminis
 	await setSystemPolicyEntry(adminRequest, 'external_signing_enabled', JSON.stringify(false), true)
 
 	const driverRequests: string[] = []
-	page.on('request', request => {
+	page.on('request', (request) => {
 		if (request.url().includes('/apps/libresign/api/v1/admin/signing/drivers')) {
 			driverRequests.push(request.url())
 		}

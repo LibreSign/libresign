@@ -26,13 +26,14 @@ use OCP\Migration\SimpleMigrationStep;
  * partially signed during the upgrade, the other signers kept the draft status,
  * so they cannot sign even though they were sent the request.
  *
- * A request is repaired only when nothing current can explain the draft status:
- * it was notified (only requests able to sign are), it is unsigned, it belongs
- * to a sent file without an ordered flow (the only flow that keeps signers
- * waiting) and its participant is a signer.
+ * Only repair unsigned signers on partially signed files without an ordered
+ * flow. Later versions could also remind deliberately drafted signers, so
+ * require a notification before signer statuses shipped on 2026-02-17 UTC.
+ * Leave ambiguous requests for the requester to release manually.
  */
 final class Version19007Date20261223120000 extends SimpleMigrationStep {
-	private const CHUNK = 500;
+	private const int CHUNK = 500;
+	private const int SIGNER_STATUS_RELEASE = 1771286400; // 2026-02-17 00:00 UTC
 
 	public function __construct(
 		private IDBConnection $connection,
@@ -67,10 +68,7 @@ final class Version19007Date20261223120000 extends SimpleMigrationStep {
 			->where($qb->expr()->eq('sr.status', $qb->createNamedParameter(SignRequestStatus::DRAFT->value, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->isNull('sr.signed'))
 			->andWhere($qb->expr()->eq('sr.participant_role', $qb->createNamedParameter(ParticipantRole::SIGNER->value)))
-			->andWhere($qb->expr()->in('f.status', $qb->createNamedParameter([
-				FileStatus::ABLE_TO_SIGN->value,
-				FileStatus::PARTIAL_SIGNED->value,
-			], IQueryBuilder::PARAM_INT_ARRAY)))
+			->andWhere($qb->expr()->eq('f.status', $qb->createNamedParameter(FileStatus::PARTIAL_SIGNED->value, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->neq('f.signature_flow', $qb->createNamedParameter(SignatureFlow::NUMERIC_ORDERED_NUMERIC, IQueryBuilder::PARAM_INT)))
 			->orderBy('sr.id');
 
@@ -78,7 +76,7 @@ final class Version19007Date20261223120000 extends SimpleMigrationStep {
 		$result = $qb->executeQuery();
 		try {
 			while (($row = $result->fetch()) !== false) {
-				if ($this->wasNotified($row['metadata'])) {
+				if ($this->wasNotifiedBeforeSignerStatuses($row['metadata'])) {
 					$ids[] = (int)$row['id'];
 				}
 			}
@@ -88,11 +86,20 @@ final class Version19007Date20261223120000 extends SimpleMigrationStep {
 		return $ids;
 	}
 
-	private function wasNotified(mixed $metadata): bool {
+	private function wasNotifiedBeforeSignerStatuses(mixed $metadata): bool {
 		if (!is_string($metadata) || $metadata === '') {
 			return false;
 		}
 		$decoded = json_decode($metadata, true);
-		return is_array($decoded) && is_array($decoded['notify'] ?? null) && $decoded['notify'] !== [];
+		if (!is_array($decoded['notify'] ?? null)) {
+			return false;
+		}
+		foreach ($decoded['notify'] as $notification) {
+			$date = $notification['date'] ?? null;
+			if (is_int($date) && $date > 0 && $date < self::SIGNER_STATUS_RELEASE) {
+				return true;
+			}
+		}
+		return false;
 	}
 }

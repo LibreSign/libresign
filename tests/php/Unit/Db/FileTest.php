@@ -31,10 +31,10 @@ final class FileTest extends TestCase {
 
 	public function testGetSignatureFlowEnumConvertsFromInt(): void {
 		$this->file->setSignatureFlow(1);
-		$this->assertEquals(SignatureFlow::PARALLEL, $this->file->getSignatureFlowEnum());
+		$this->assertSame(SignatureFlow::PARALLEL, $this->file->getSignatureFlowEnum());
 
 		$this->file->setSignatureFlow(2);
-		$this->assertEquals(SignatureFlow::ORDERED_NUMERIC, $this->file->getSignatureFlowEnum());
+		$this->assertSame(SignatureFlow::ORDERED_NUMERIC, $this->file->getSignatureFlowEnum());
 	}
 
 	public function testSetSignatureFlowEnumConvertsToInt(): void {

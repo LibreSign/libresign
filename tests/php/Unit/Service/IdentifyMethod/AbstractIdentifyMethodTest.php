@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
 
 final class AbstractIdentifyMethodTest extends TestCase {
 	public function testGetDefaultSettingsUsesFriendlyNameGetter(): void {
-		$identifyService = $this->createMock(IdentifyService::class);
+		$identifyService = $this->createStub(IdentifyService::class);
 
 		$method = new class($identifyService) extends AbstractIdentifyMethod {
 			#[\Override]

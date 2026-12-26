@@ -21,13 +21,12 @@ use OCA\Libresign\Migration\Version19007Date20261223120000;
 use OCP\IDBConnection;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use Sabre\DAV\UUIDUtil;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class Version19007Date20261223120000Test extends \Test\TestCase {
-	private const NOTIFIED = ['notify' => [['method' => 'email', 'date' => 1733000000]]];
+	private const array NOTIFIED = ['notify' => [['method' => 'email', 'date' => 1733000000]]];
 
 	private IDBConnection $db;
 
@@ -63,6 +62,10 @@ final class Version19007Date20261223120000Test extends \Test\TestCase {
 	public static function draftsThatAreKept(): array {
 		$parallel = SignatureFlow::NUMERIC_PARALLEL;
 		return [
+			'waiting for first signature' => [FileStatus::ABLE_TO_SIGN, $parallel, self::NOTIFIED, ParticipantRole::SIGNER, false],
+			'first notified at cutoff' => [FileStatus::PARTIAL_SIGNED, $parallel, ['notify' => [['date' => 1771286400]]], ParticipantRole::SIGNER, false],
+			'first notified after cutoff' => [FileStatus::PARTIAL_SIGNED, $parallel, ['notify' => [['date' => 1771286401]]], ParticipantRole::SIGNER, false],
+			'no reliable timestamp' => [FileStatus::PARTIAL_SIGNED, $parallel, ['notify' => [[], ['date' => 0], ['date' => 'invalid']]], ParticipantRole::SIGNER, false],
 			'never notified' => [FileStatus::PARTIAL_SIGNED, $parallel, [], ParticipantRole::SIGNER, false],
 			'notification history empty' => [FileStatus::PARTIAL_SIGNED, $parallel, ['notify' => []], ParticipantRole::SIGNER, false],
 			'waiting for its turn in an ordered flow' => [FileStatus::PARTIAL_SIGNED, SignatureFlow::NUMERIC_ORDERED_NUMERIC, self::NOTIFIED, ParticipantRole::SIGNER, false],
@@ -83,18 +86,22 @@ final class Version19007Date20261223120000Test extends \Test\TestCase {
 		$this->assertSame(SignRequestStatus::DRAFT->value, $this->statusOf($draft));
 	}
 
-	public function testAParallelFileWaitingForItsFirstSignatureIsRepairedToo(): void {
-		$file = $this->createFile(FileStatus::ABLE_TO_SIGN, SignatureFlow::NUMERIC_PARALLEL);
-		$stuck = $this->createSignRequest($file, SignRequestStatus::DRAFT, self::NOTIFIED);
+	public function testLegacyNotificationWithALaterReminderIsRepairedOnce(): void {
+		$file = $this->createFile(FileStatus::PARTIAL_SIGNED, SignatureFlow::NUMERIC_PARALLEL);
+		// History can be out of order. The earliest notification is one second before the cutoff.
+		$stuck = $this->createSignRequest($file, SignRequestStatus::DRAFT, ['notify' => [
+			['method' => 'email', 'date' => 1771286401],
+			['method' => 'email', 'date' => 1771286399],
+		]]);
 
 		$this->runMigration();
+		$this->assertSame(SignRequestStatus::ABLE_TO_SIGN->value, $this->statusOf($stuck));
 		$this->runMigration();
-
 		$this->assertSame(SignRequestStatus::ABLE_TO_SIGN->value, $this->statusOf($stuck));
 	}
 
 	private function runMigration(): void {
-		(new Version19007Date20261223120000($this->db))->postSchemaChange(new NullOutput(), static fn () => null, []);
+		(new Version19007Date20261223120000($this->db))->postSchemaChange(new NullOutput(), static fn (): null => null, []);
 	}
 
 	private function createFile(FileStatus $status, int $flow): File {

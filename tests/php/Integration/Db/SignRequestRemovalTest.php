@@ -28,11 +28,10 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use Sabre\DAV\UUIDUtil;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class SignRequestRemovalTest extends \Test\TestCase {
 	private SignRequestMapper $requests;
 	private FileMapper $files;
