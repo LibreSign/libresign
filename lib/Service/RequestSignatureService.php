@@ -454,8 +454,8 @@ class RequestSignatureService {
 		if (!$file->hasParent() || ($data['status'] ?? FileStatus::DRAFT->value) <= FileStatus::DRAFT->value) {
 			return;
 		}
-		$envelope = $this->fileMapper->getById((int)$file->getParentFileId());
-		if ($envelope->getStatus() !== FileStatus::DRAFT->value) {
+		$envelope = $this->fileMapper->findEnvelope($file);
+		if ($envelope?->getStatus() !== FileStatus::DRAFT->value) {
 			return;
 		}
 		throw new LibresignException(
@@ -488,6 +488,7 @@ class RequestSignatureService {
 		}
 		$file = $this->getFileOfNode($data);
 		if ($file instanceof FileEntity) {
+			$this->assertNotSendingOneDocumentOfADraftEnvelope($file, $data);
 			$this->filePolicyApplier->syncAllPolicies($file, $data);
 			return $this->upgradeExistingFileStatus($file, $data['status'] ?? 0);
 		}
