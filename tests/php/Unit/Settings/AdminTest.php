@@ -18,7 +18,6 @@ use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Settings\Admin;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
-use OCP\IAppConfig;
 use OCP\IUser;
 use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -34,7 +33,6 @@ final class AdminTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IUserSession&MockObject $userSession;
 	private CertificateEngineFactory&MockObject $certificateEngineFactory;
 	private CertificatePolicyService&MockObject $certificatePolicyService;
-	private IAppConfig $appConfig;
 	private PolicyService&MockObject $policyService;
 	private ExperimentalFeaturesService&MockObject $experimentalFeatures;
 	#[\Override]
@@ -44,7 +42,7 @@ final class AdminTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->certificateEngineFactory = $this->createMock(CertificateEngineFactory::class);
 		$this->certificatePolicyService = $this->createMock(CertificatePolicyService::class);
-		$this->appConfig = static::getMockAppConfigWithReset();
+		$appConfig = static::getMockAppConfigWithReset();
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->experimentalFeatures = $this->createMock(ExperimentalFeaturesService::class);
 		$this->admin = new Admin(
@@ -53,7 +51,7 @@ final class AdminTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->userSession,
 			$this->certificateEngineFactory,
 			$this->certificatePolicyService,
-			$this->appConfig,
+			$appConfig,
 			$this->policyService,
 			$this->experimentalFeatures,
 		);
@@ -79,11 +77,11 @@ final class AdminTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testGetSessionReturningAppId():void {
-		$this->assertSame($this->admin->getSection(), Application::APP_ID);
+		$this->assertSame(Application::APP_ID, $this->admin->getSection());
 	}
 
 	public function testGetPriority():void {
-		$this->assertSame($this->admin->getPriority(), 100);
+		$this->assertSame(100, $this->admin->getPriority());
 	}
 
 	public function testGetFormSetsWorkerSrcCspForPdfPreview(): void {

@@ -17,8 +17,8 @@ use OCA\Libresign\Service\Policy\Provider\Helper\DelegationLayerHelper;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class CrlValidationPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'crl_external_validation_enabled';
-	public const SYSTEM_APP_CONFIG_KEY = self::KEY;
+	public const string KEY = 'crl_external_validation_enabled';
+	public const string SYSTEM_APP_CONFIG_KEY = self::KEY;
 
 	#[\Override]
 	public function keys(): array {

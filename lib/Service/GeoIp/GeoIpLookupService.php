@@ -47,7 +47,7 @@ class GeoIpLookupService {
 
 		try {
 			$reader = $this->getReader();
-			if ($reader === null) {
+			if (!$reader instanceof Reader) {
 				return $this->normalizer->normalizeUnavailable(
 					SignerIpGeolocationUnavailableReason::DATABASE_NOT_READY,
 					$sourceIp,
@@ -76,7 +76,7 @@ class GeoIpLookupService {
 			return null;
 		}
 
-		if ($this->reader !== null && $this->openedPath === $path) {
+		if ($this->reader instanceof Reader && $this->openedPath === $path) {
 			return $this->reader;
 		}
 
@@ -106,7 +106,7 @@ class GeoIpLookupService {
 	}
 
 	private function closeReader(): void {
-		if ($this->reader !== null) {
+		if ($this->reader instanceof Reader) {
 			try {
 				$this->reader->close();
 			} catch (\Throwable) {

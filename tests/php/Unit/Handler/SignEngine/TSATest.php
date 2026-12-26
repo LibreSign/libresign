@@ -12,7 +12,7 @@ use OCA\Libresign\Handler\SignEngine\TSA;
 use OCA\Libresign\Vendor\phpseclib4\File\ASN1;
 use PHPUnit\Framework\TestCase;
 
-class TSATest extends TestCase {
+final class TSATest extends TestCase {
 	private TSA $tsa;
 
 	protected function setUp(): void {
@@ -22,8 +22,8 @@ class TSATest extends TestCase {
 	public function testConstructorLoadsOIDs(): void {
 		new TSA();
 
-		$this->assertEquals('2.16.840.1.101.3.4.2.1', ASN1::getOIDFromName('id-sha256'));
-		$this->assertEquals('1.3.14.3.2.26', ASN1::getOIDFromName('id-sha1'));
+		$this->assertSame('2.16.840.1.101.3.4.2.1', ASN1::getOIDFromName('id-sha256'));
+		$this->assertSame('1.3.14.3.2.26', ASN1::getOIDFromName('id-sha1'));
 	}
 
 	public function testExtractWithEmptyArray(): void {

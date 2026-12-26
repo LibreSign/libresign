@@ -8,7 +8,7 @@ import type { Locator } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { login } from '../support/nc-login.ts'
 import { configureOpenSsl, setSystemPolicy } from '../support/nc-provisioning.ts'
-import { clickAddSigner, selectAccountSigner } from '../support/request-signature.ts'
+import { clickAddSigner, selectAccountSigner, uploadSamplePdfFromUrl } from '../support/request-signature.ts'
 import { useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
 useRequestSignPolicyGuard()
@@ -68,9 +68,7 @@ test('visible signature element persists and can be deleted', async ({ page }) =
 	)
 
 	await page.goto('./apps/libresign')
-	await page.getByRole('button', { name: 'Upload from URL' }).click()
-	await page.getByRole('textbox', { name: 'URL of a PDF file' }).fill('https://raw.githubusercontent.com/LibreSign/libresign/main/tests/php/fixtures/pdfs/small_valid.pdf')
-	await page.getByRole('button', { name: 'Send' }).click()
+	await uploadSamplePdfFromUrl(page)
 	await clickAddSigner(page)
 	await selectAccountSigner(page, 'a')
 	await page.getByRole('textbox', { name: 'Signer name' }).click()

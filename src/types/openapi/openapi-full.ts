@@ -1638,6 +1638,9 @@ export type components = {
             status: "success";
             CPS: string;
         };
+        CertificateSubject: {
+            [key: string]: string | string[];
+        };
         ConfigValueResponse: {
             key: string;
             value: string | null;
@@ -1987,7 +1990,7 @@ export type components = {
                 [key: string]: {
                     description?: string;
                     type?: string;
-                    example?: string;
+                    example?: string | number;
                     default?: string;
                 };
             };
@@ -2497,12 +2500,10 @@ export type components = {
         };
         SignerDetail: components["schemas"]["SignerSummary"] & {
             description: string | null;
-            subject?: string;
+            subject?: components["schemas"]["CertificateSubject"];
             request_sign_date: string;
-            /** Format: int64 */
-            valid_from?: number;
-            /** Format: int64 */
-            valid_to?: number;
+            valid_from?: string;
+            valid_to?: string;
             remote_address?: string;
             user_agent?: string;
             notify?: components["schemas"]["Notify"][];
@@ -2994,7 +2995,9 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: Record<string, never>;
+                            data: {
+                                [key: string]: unknown;
+                            };
                         };
                     };
                 };
@@ -5659,7 +5662,9 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: Record<string, never>;
+                            data: {
+                                [key: string]: unknown;
+                            };
                         };
                     };
                 };

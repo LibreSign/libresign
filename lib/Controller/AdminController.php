@@ -321,7 +321,7 @@ class AdminController extends AEnvironmentAwareOCSController {
 	public function signatureBackgroundSave(): DataResponse {
 		$image = $this->request->getUploadedFile('image');
 		$uploadError = $this->validateUploadedFile($image, 'image');
-		if ($uploadError !== null) {
+		if ($uploadError instanceof DataResponse) {
 			return $uploadError;
 		}
 		try {
@@ -403,7 +403,7 @@ class AdminController extends AEnvironmentAwareOCSController {
 		// Handle POST method - upload PDF
 		$pdf = $this->request->getUploadedFile('pdf');
 		$uploadError = $this->validateUploadedFile($pdf, 'pdf');
-		if ($uploadError !== null) {
+		if ($uploadError instanceof DataResponse) {
 			return $uploadError;
 		}
 		try {

@@ -74,7 +74,7 @@ class Version16001Date20251227000000 extends SimpleMigrationStep {
 		$cursor->closeCursor();
 
 		// Update all files with normalized names
-		if (!empty($filesToUpdate)) {
+		if ($filesToUpdate !== []) {
 			foreach ($filesToUpdate as $file) {
 				$updateQb = $this->connection->getQueryBuilder();
 

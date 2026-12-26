@@ -19,13 +19,13 @@ use OCP\Mail\Provider\IManager as IMailProviderManager;
  * notifications: the system mailer or the account of the requester.
  */
 final class MailSenderStrategyPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'mail_sender_strategy';
-	public const SYSTEM_APP_CONFIG_KEY = self::KEY;
+	public const string KEY = 'mail_sender_strategy';
+	public const string SYSTEM_APP_CONFIG_KEY = self::KEY;
 
-	public const STRATEGY_SYSTEM = 'system';
-	public const STRATEGY_REQUESTER = 'requester';
+	public const string STRATEGY_SYSTEM = 'system';
+	public const string STRATEGY_REQUESTER = 'requester';
 
-	private const STRATEGIES = [
+	private const array STRATEGIES = [
 		self::STRATEGY_SYSTEM,
 		self::STRATEGY_REQUESTER,
 	];

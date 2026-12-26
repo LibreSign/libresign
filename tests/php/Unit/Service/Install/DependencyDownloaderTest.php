@@ -20,14 +20,13 @@ use Psr\Log\LoggerInterface;
 
 final class DependencyDownloaderTest extends TestCase {
 	private IClientService&MockObject $clientService;
-	private LoggerInterface&MockObject $logger;
 	private DependencyDownloader $downloader;
 
 	#[\Override]
 	protected function setUp(): void {
 		$this->clientService = $this->createMock(IClientService::class);
-		$this->logger = $this->createMock(LoggerInterface::class);
-		$this->downloader = new DependencyDownloader($this->clientService, $this->logger);
+		$logger = $this->createStub(LoggerInterface::class);
+		$this->downloader = new DependencyDownloader($this->clientService, $logger);
 		vfsStream::setup('download');
 	}
 

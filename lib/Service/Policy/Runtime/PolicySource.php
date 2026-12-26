@@ -15,9 +15,11 @@ use OCA\Libresign\Db\PermissionSetBindingMapper;
 use OCA\Libresign\Db\PermissionSetMapper;
 use OCA\Libresign\Service\Policy\Contract\IPolicyDefinition;
 use OCA\Libresign\Service\Policy\Contract\IPolicySource;
+use OCA\Libresign\Service\Policy\Model\ActiveGroupScope;
 use OCA\Libresign\Service\Policy\Model\PolicyContext;
 use OCA\Libresign\Service\Policy\Model\PolicyLayer;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Exceptions\AppConfigTypeConflictException;
@@ -25,6 +27,8 @@ use OCP\IDBConnection;
 use OCP\IL10N;
 
 class PolicySource implements IPolicySource {
+	use TTransactional;
+
 	public function __construct(
 		private IAppConfig $appConfig,
 		private PolicyAppConfigValueReader $appConfigReader,
@@ -652,7 +656,7 @@ class PolicySource implements IPolicySource {
 
 		$policyKeyByConfigKey = array_flip($configKeyByPolicy);
 		$allowOverrideConfigKeys = array_map(
-			fn (string $configKey): string => $this->getSystemAllowOverrideConfigKey($configKey),
+			$this->getSystemAllowOverrideConfigKey(...),
 			array_values($configKeyByPolicy),
 		);
 
@@ -922,7 +926,24 @@ class PolicySource implements IPolicySource {
 	public function saveGroupPolicy(string $policyKey, string $groupId, mixed $value, bool $allowChildOverride, bool $createdBySystemAdmin = false, ?PolicyContext $context = null): void {
 		$definition = $this->registry->get($policyKey);
 		$normalizedValue = $definition->normalizeValue($value);
-		$permissionSet = $this->findPermissionSetByGroupId($groupId);
+		$binding = $this->findBindingByGroupId($groupId);
+
+		$this->atomic(function () use ($definition, $groupId, $binding, $normalizedValue, $allowChildOverride, $createdBySystemAdmin, $context): void {
+			$permissionSet = $binding instanceof PermissionSetBinding ? $this->lockPermissionSet($binding) : null;
+			$this->storeGroupPolicy($definition, $groupId, $permissionSet, $normalizedValue, $allowChildOverride, $createdBySystemAdmin, $context);
+		}, $this->db);
+	}
+
+	private function storeGroupPolicy(
+		IPolicyDefinition $definition,
+		string $groupId,
+		?PermissionSet $permissionSet,
+		mixed $normalizedValue,
+		bool $allowChildOverride,
+		bool $createdBySystemAdmin,
+		?PolicyContext $context,
+	): void {
+		$policyKey = $definition->key();
 		$now = new \DateTime('now', new \DateTimeZone('UTC'));
 
 		if (!$permissionSet instanceof PermissionSet) {
@@ -971,27 +992,22 @@ class PolicySource implements IPolicySource {
 			return;
 		}
 
-		$permissionSet = $this->findPermissionSetByBinding($binding);
-		if (!$permissionSet instanceof PermissionSet) {
-			return;
-		}
-
-		$policyJson = $permissionSet->getDecodedPolicyJson();
-		$definition = $this->registry->get($policyKey);
-		if ($definition->supportsGroupAdminDelegation()) {
-			$overrideKey = $this->getDelegatedGroupAdminOverrideKey($policyKey);
-			$seedConfig = $policyJson[$policyKey] ?? null;
-			$delegatedOverrideConfig = $policyJson[$overrideKey] ?? null;
-			$shouldPreserveSystemSeed = $preserveSystemCreatedBase
-				&& $this->isGroupPolicyConfigCreatedBySystemAdmin($seedConfig)
-				&& $this->hasExplicitGroupPolicyConfig($delegatedOverrideConfig)
-				&& !$this->isGroupPolicyConfigCreatedBySystemAdmin($delegatedOverrideConfig);
-
-			unset($policyJson[$overrideKey]);
-			if (!$shouldPreserveSystemSeed) {
-				unset($policyJson[$policyKey]);
+		$this->atomic(function () use ($policyKey, $binding, $preserveSystemCreatedBase): void {
+			$permissionSet = $this->lockPermissionSet($binding);
+			if ($permissionSet instanceof PermissionSet) {
+				$this->removeGroupPolicy($policyKey, $binding, $permissionSet, $preserveSystemCreatedBase);
 			}
-		} else {
+		}, $this->db);
+	}
+
+	private function removeGroupPolicy(string $policyKey, PermissionSetBinding $binding, PermissionSet $permissionSet, bool $preserveSystemCreatedBase): void {
+		$policyJson = $permissionSet->getDecodedPolicyJson();
+		// The rule may have changed since the caller was authorized, so ownership is checked on the locked record.
+		$keepSystemRule = $preserveSystemCreatedBase
+			&& $this->isGroupPolicyConfigCreatedBySystemAdmin($policyJson[$policyKey] ?? null);
+
+		unset($policyJson[$this->getDelegatedGroupAdminOverrideKey($policyKey)]);
+		if (!$keepSystemRule) {
 			unset($policyJson[$policyKey]);
 		}
 
@@ -1061,7 +1077,7 @@ class PolicySource implements IPolicySource {
 	/** @return list<string> */
 	private function resolveGroupIds(PolicyContext $context): array {
 		$scope = $context->getActiveGroupScope();
-		if ($scope !== null) {
+		if ($scope instanceof ActiveGroupScope) {
 			return [$scope->groupId];
 		}
 
@@ -1123,6 +1139,14 @@ class PolicySource implements IPolicySource {
 	private function findPermissionSetByBinding(PermissionSetBinding $binding): ?PermissionSet {
 		try {
 			return $this->permissionSetMapper->getById($binding->getPermissionSetId());
+		} catch (DoesNotExistException) {
+			return null;
+		}
+	}
+
+	private function lockPermissionSet(PermissionSetBinding $binding): ?PermissionSet {
+		try {
+			return $this->permissionSetMapper->getByIdForUpdate($binding->getPermissionSetId());
 		} catch (DoesNotExistException) {
 			return null;
 		}

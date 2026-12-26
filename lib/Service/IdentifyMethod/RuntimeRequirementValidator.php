@@ -27,7 +27,7 @@ class RuntimeRequirementValidator {
 
 	public function validate(SignRequest $signRequest): void {
 		$methodsByName = $this->getMethodsByName($signRequest);
-		if (empty($methodsByName)) {
+		if ($methodsByName === []) {
 			return;
 		}
 
@@ -227,7 +227,7 @@ class RuntimeRequirementValidator {
 
 		$normalized = IdentifyMethodsPolicyValue::normalize($entry['effectiveValue']);
 		$factors = IdentifyMethodsPolicyValue::extractFactors($normalized);
-		if (empty($factors)) {
+		if ($factors === []) {
 			return null;
 		}
 

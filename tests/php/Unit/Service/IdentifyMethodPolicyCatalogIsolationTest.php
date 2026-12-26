@@ -20,7 +20,6 @@ use OCA\Libresign\Service\IdentifyMethod\Xmpp;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\SubjectAlternativeNameService;
 use OCP\IL10N;
-use OCP\IUserManager;
 use PHPUnit\Framework\TestCase;
 
 class AccountWithMutatingDefaults extends Account {
@@ -70,9 +69,8 @@ final class IdentifyMethodPolicyCatalogIsolationTest extends TestCase {
 		};
 
 		$identifyMethodService = new IdentifyMethodService(
-			$this->createMock(IdentifyMethodMapper::class),
-			$this->createMock(IL10N::class),
-			$this->createMock(IUserManager::class),
+			$this->createStub(IdentifyMethodMapper::class),
+			$this->createStub(IL10N::class),
 			$account,
 			$email,
 			$disabledGateway(Signal::class),
@@ -81,7 +79,7 @@ final class IdentifyMethodPolicyCatalogIsolationTest extends TestCase {
 			$disabledGateway(Whatsapp::class),
 			$disabledGateway(Whatsappbusiness::class),
 			$disabledGateway(Xmpp::class),
-			$this->createMock(SubjectAlternativeNameService::class),
+			$this->createStub(SubjectAlternativeNameService::class),
 		);
 
 		self::assertCount(2, $identifyMethodService->getDefaultIdentifyMethodsPolicy());

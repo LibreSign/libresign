@@ -30,6 +30,7 @@ use OCP\IL10N;
 use OCP\IURLGenerator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\NullLogger;
 
 final class EnvelopeAssemblerTest extends \OCA\Libresign\Tests\Unit\TestCase {
@@ -39,7 +40,7 @@ final class EnvelopeAssemblerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private FolderService&MockObject $folderService;
 	private IURLGenerator&MockObject $urlGenerator;
 	private SignersLoader&MockObject $signersLoader;
-	private Pkcs12Handler&MockObject $pkcs12Handler;
+	private Pkcs12Handler&Stub $pkcs12Handler;
 	private FileElementService&MockObject $fileElementService;
 
 	public function setUp(): void {
@@ -50,7 +51,7 @@ final class EnvelopeAssemblerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->folderService = $this->createMock(FolderService::class);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->signersLoader = $this->createMock(SignersLoader::class);
-		$this->pkcs12Handler = $this->createMock(Pkcs12Handler::class);
+		$this->pkcs12Handler = $this->createStub(Pkcs12Handler::class);
 		$this->fileElementService = $this->createMock(FileElementService::class);
 	}
 

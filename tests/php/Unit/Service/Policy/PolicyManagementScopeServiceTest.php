@@ -37,7 +37,6 @@ final class PolicyManagementScopeServiceTest extends TestCase {
 	private IUserManager&MockObject $userManager;
 	private ISubAdmin&MockObject $subAdmin;
 	private PolicyService&MockObject $policyService;
-	private PolicyAuthorizationService $policyAuthorizationService;
 	private PolicyManagementScopeService $service;
 	private IUser&MockObject $currentUser;
 
@@ -53,7 +52,7 @@ final class PolicyManagementScopeServiceTest extends TestCase {
 		$this->currentUser->method('getUID')->willReturn('current-user');
 		$this->userSession->method('getUser')->willReturn($this->currentUser);
 
-		$this->policyAuthorizationService = new PolicyAuthorizationService(
+		$policyAuthorizationService = new PolicyAuthorizationService(
 			$this->groupManager,
 			$this->subAdmin,
 			$this->policyService,
@@ -64,7 +63,7 @@ final class PolicyManagementScopeServiceTest extends TestCase {
 			$this->userManager,
 			$this->subAdmin,
 			$this->policyService,
-			$this->policyAuthorizationService,
+			$policyAuthorizationService,
 		);
 	}
 
@@ -153,8 +152,8 @@ final class PolicyManagementScopeServiceTest extends TestCase {
 			new PolicyContextFactory($this->userManager, $this->groupManager, $this->subAdmin, $this->userSession),
 			$source,
 			$registry,
-			$this->createMock(IL10N::class),
-			$this->createMock(IDBConnection::class),
+			$this->createStub(IL10N::class),
+			$this->createStub(IDBConnection::class),
 		);
 		$service = new PolicyManagementScopeService(
 			$this->userSession,

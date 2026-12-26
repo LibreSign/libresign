@@ -124,7 +124,7 @@ class PendingSignaturesWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget
 		return new WidgetItems(
 			$items,
 			// TRANSLATORS Empty dashboard state shown when there are no documents waiting for the current user's signature.
-			empty($items) ? $this->l10n->t('No pending signatures') : '',
+			$items === [] ? $this->l10n->t('No pending signatures') : '',
 		);
 	}
 

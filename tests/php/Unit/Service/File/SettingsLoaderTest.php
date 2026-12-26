@@ -394,7 +394,6 @@ final class SettingsLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testLoadSettingsEmptyUserIdReturnsNeedSend(): void {
-		$fileData = new \stdClass();
 		$options = $this->createMock(FileResponseOptions::class);
 		$options->method('isShowSettings')->willReturn(true);
 		$options->method('getMe')->willReturn(null);

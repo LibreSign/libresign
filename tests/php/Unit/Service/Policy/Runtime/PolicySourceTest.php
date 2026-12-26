@@ -195,7 +195,7 @@ final class PolicySourceTest extends TestCase {
 		$source = $this->getSource();
 		$layer = $source->loadSystemPolicy('signature_flow');
 
-		$this->assertNotNull($layer);
+		$this->assertInstanceOf(PolicyLayer::class, $layer);
 		$this->assertSame('global', $layer->getScope());
 		$this->assertSame('ordered_numeric', $layer->getValue());
 		$this->assertFalse($layer->isAllowChildOverride());
@@ -206,7 +206,7 @@ final class PolicySourceTest extends TestCase {
 		$source = $this->getSource();
 		$layer = $source->loadSystemPolicy('signature_flow');
 
-		$this->assertNotNull($layer);
+		$this->assertInstanceOf(PolicyLayer::class, $layer);
 		$this->assertSame('none', $layer->getValue());
 		$this->assertSame('system', $layer->getScope());
 		$this->assertTrue($layer->isAllowChildOverride());
@@ -363,7 +363,7 @@ final class PolicySourceTest extends TestCase {
 		$source = $this->getSource();
 		$layer = $source->loadUserPreference('signature_flow', PolicyContext::fromUserId('john'));
 
-		$this->assertNotNull($layer);
+		$this->assertInstanceOf(PolicyLayer::class, $layer);
 		$this->assertSame('user', $layer->getScope());
 		$this->assertSame('parallel', $layer->getValue());
 	}
@@ -388,7 +388,7 @@ final class PolicySourceTest extends TestCase {
 		$source = $this->getSource();
 		$layer = $source->loadUserPolicy('signature_flow', PolicyContext::fromUserId('john'));
 
-		$this->assertNotNull($layer);
+		$this->assertInstanceOf(PolicyLayer::class, $layer);
 		$this->assertSame('user_policy', $layer->getScope());
 		$this->assertSame('ordered_numeric', $layer->getValue());
 		$this->assertFalse($layer->isAllowChildOverride());
@@ -415,7 +415,7 @@ final class PolicySourceTest extends TestCase {
 			return;
 		}
 
-		$this->assertNotNull($layer);
+		$this->assertInstanceOf(PolicyLayer::class, $layer);
 		$this->assertSame('user_policy', $layer->getScope());
 		$this->assertSame($expectedValue, $layer->getValue());
 		$this->assertSame($expectedAllowChildOverride, $layer->isAllowChildOverride());
@@ -825,7 +825,7 @@ final class PolicySourceTest extends TestCase {
 
 		$layer = $source->loadSystemPolicy(LegalInformationPolicy::KEY);
 
-		$this->assertNotNull($layer);
+		$this->assertInstanceOf(PolicyLayer::class, $layer);
 		$this->assertSame('global', $layer->getScope());
 		$this->assertSame('', $layer->getValue());
 		$this->assertFalse($layer->isAllowChildOverride());
@@ -838,7 +838,7 @@ final class PolicySourceTest extends TestCase {
 
 		$layer = $source->loadSystemPolicy(SignatureFlowPolicy::KEY);
 
-		$this->assertNotNull($layer);
+		$this->assertInstanceOf(PolicyLayer::class, $layer);
 		$this->assertSame('global', $layer->getScope());
 		$this->assertSame('none', $layer->getValue());
 		$this->assertFalse($layer->isAllowChildOverride());
@@ -850,7 +850,7 @@ final class PolicySourceTest extends TestCase {
 
 		$layer = $this->getSource()->loadSystemPolicy(SignatureFlowPolicy::KEY);
 
-		$this->assertNotNull($layer);
+		$this->assertInstanceOf(PolicyLayer::class, $layer);
 		$this->assertSame('global', $layer->getScope());
 		$this->assertTrue($layer->isAllowChildOverride());
 		$this->assertSame([], $layer->getAllowedValues());
@@ -863,7 +863,7 @@ final class PolicySourceTest extends TestCase {
 		$source = $this->getSource();
 		$layer = $source->loadSystemPolicy('signature_flow');
 
-		$this->assertNotNull($layer);
+		$this->assertInstanceOf(PolicyLayer::class, $layer);
 		$this->assertSame('ordered_numeric', $layer->getValue());
 		$this->assertSame('global', $layer->getScope());
 		$this->assertTrue($layer->isAllowChildOverride());
@@ -877,7 +877,7 @@ final class PolicySourceTest extends TestCase {
 		$source = $this->getSource();
 		$layer = $source->loadSystemPolicy('signature_flow');
 
-		$this->assertNotNull($layer);
+		$this->assertInstanceOf(PolicyLayer::class, $layer);
 		$this->assertSame('none', $layer->getValue());
 		$this->assertSame('global', $layer->getScope());
 		$this->assertTrue($layer->isAllowChildOverride());
@@ -891,7 +891,7 @@ final class PolicySourceTest extends TestCase {
 		$source = $this->getSource();
 		$layer = $source->loadSystemPolicy(DocMdpPolicy::KEY);
 
-		$this->assertNotNull($layer);
+		$this->assertInstanceOf(PolicyLayer::class, $layer);
 		$this->assertSame('global', $layer->getScope());
 		$this->assertSame(2, $layer->getValue());
 		$this->assertFalse($layer->isAllowChildOverride());
@@ -913,7 +913,7 @@ final class PolicySourceTest extends TestCase {
 		$source = $this->getSource();
 		$layer = $source->loadSystemPolicy('groups_request_sign');
 
-		$this->assertNotNull($layer);
+		$this->assertInstanceOf(PolicyLayer::class, $layer);
 		$this->assertSame('global', $layer->getScope());
 		$this->assertSame('{"allowGroups":["admin","finance"],"denyGroups":[]}', $layer->getValue());
 		$this->assertFalse($layer->isAllowChildOverride());
@@ -933,7 +933,7 @@ final class PolicySourceTest extends TestCase {
 		$source = $this->getSource();
 		$layer = $source->loadSystemPolicy(IdentificationDocumentsPolicy::KEY);
 
-		$this->assertNotNull($layer);
+		$this->assertInstanceOf(PolicyLayer::class, $layer);
 		$this->assertSame('global', $layer->getScope());
 		$this->assertSame(['enabled' => $expectedEnabled, 'approvers' => ['admin']], $layer->getValue());
 	}
@@ -954,7 +954,7 @@ final class PolicySourceTest extends TestCase {
 		$source = $this->getSource();
 		$layer = $source->loadSystemPolicy('groups_request_sign');
 
-		$this->assertNotNull($layer);
+		$this->assertInstanceOf(PolicyLayer::class, $layer);
 		// Must be treated as if no explicit system value was set:
 		$this->assertSame('system', $layer->getScope());
 		$this->assertSame('{"allowGroups":["admin"],"denyGroups":[]}', $layer->getValue());
@@ -993,7 +993,7 @@ final class PolicySourceTest extends TestCase {
 		$source = $this->getSource();
 		$layer = $source->loadGroupPolicyConfig('signature_flow', 'finance');
 
-		$this->assertNotNull($layer);
+		$this->assertInstanceOf(PolicyLayer::class, $layer);
 		$this->assertSame('group', $layer->getScope());
 		$this->assertSame('parallel', $layer->getValue());
 		$this->assertTrue($layer->isAllowChildOverride());
@@ -1033,7 +1033,7 @@ final class PolicySourceTest extends TestCase {
 		$source = $this->getSource();
 		$layer = $source->loadGroupPolicyConfig('signature_flow', 'finance');
 
-		$this->assertNotNull($layer);
+		$this->assertInstanceOf(PolicyLayer::class, $layer);
 		$this->assertTrue($layer->isCreatedBySystemAdmin());
 	}
 
@@ -1087,7 +1087,7 @@ final class PolicySourceTest extends TestCase {
 
 		$layer = $this->getSource()->loadGroupPolicyConfig(RequestSignGroupsPolicy::KEY, 'board');
 
-		$this->assertNotNull($layer);
+		$this->assertInstanceOf(PolicyLayer::class, $layer);
 		$this->assertSame(
 			RequestSignGroupsPolicyValue::encode([
 				'allowGroups' => ['board'],
@@ -1186,7 +1186,7 @@ final class PolicySourceTest extends TestCase {
 
 		$this->permissionSetMapper
 			->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with(99)
 			->willReturn($permissionSet);
 
@@ -1272,7 +1272,7 @@ final class PolicySourceTest extends TestCase {
 
 		$this->permissionSetMapper
 			->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with(109)
 			->willReturn($permissionSet);
 
@@ -1368,7 +1368,7 @@ final class PolicySourceTest extends TestCase {
 
 		$this->permissionSetMapper
 			->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with(111)
 			->willReturn($permissionSet);
 
@@ -1490,7 +1490,7 @@ final class PolicySourceTest extends TestCase {
 
 		$this->permissionSetMapper
 			->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with(112)
 			->willReturn($permissionSet);
 
@@ -1542,7 +1542,7 @@ final class PolicySourceTest extends TestCase {
 
 		$this->permissionSetMapper
 			->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with(113)
 			->willReturn($permissionSet);
 
@@ -1608,7 +1608,7 @@ final class PolicySourceTest extends TestCase {
 
 		$this->permissionSetMapper
 			->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with(114)
 			->willReturn($permissionSet);
 
@@ -1660,7 +1660,7 @@ final class PolicySourceTest extends TestCase {
 
 		$this->permissionSetMapper
 			->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with(110)
 			->willReturn($permissionSet);
 
@@ -1781,7 +1781,7 @@ final class PolicySourceTest extends TestCase {
 			->expects($this->once())
 			->method('insert')
 			->with($this->callback(function (PermissionSet $permissionSet): bool {
-				$this->assertSame(true, $permissionSet->getDecodedPolicyJson()['signature_flow']['createdBySystemAdmin'] ?? null);
+				$this->assertTrue($permissionSet->getDecodedPolicyJson()['signature_flow']['createdBySystemAdmin'] ?? null);
 				$this->assertSame('system', $permissionSet->getDecodedPolicyJson()['signature_flow']['createdByActorScope'] ?? null);
 				return true;
 			}))
@@ -1829,7 +1829,7 @@ final class PolicySourceTest extends TestCase {
 
 		$this->permissionSetMapper
 			->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with(77)
 			->willReturn($permissionSet);
 
@@ -1854,7 +1854,7 @@ final class PolicySourceTest extends TestCase {
 
 		$layer = $source->loadRequestOverride('signature_flow', $context);
 
-		$this->assertNotNull($layer);
+		$this->assertInstanceOf(PolicyLayer::class, $layer);
 		$this->assertSame('request', $layer->getScope());
 		$this->assertSame('ordered_numeric', $layer->getValue());
 	}

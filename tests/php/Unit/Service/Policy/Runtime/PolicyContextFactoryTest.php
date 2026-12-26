@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\Policy\Runtime;
 
 use OCA\Libresign\Exception\LibresignException;
+use OCA\Libresign\Service\Policy\Model\ActiveGroupScope;
 use OCA\Libresign\Service\Policy\Runtime\PolicyContextFactory;
 use OCP\Group\ISubAdmin;
 use OCP\IGroupManager;
@@ -49,7 +50,7 @@ final class PolicyContextFactoryTest extends TestCase {
 		$this->assertSame(['finance'], $context->getGroups());
 		$this->assertSame(['signature_flow' => 'parallel'], $context->getRequestOverrides());
 		$scope = $context->getActiveGroupScope();
-		$this->assertNotNull($scope);
+		$this->assertInstanceOf(ActiveGroupScope::class, $scope);
 		$this->assertSame('finance', $scope->groupId);
 		$role = $context->getActorRole();
 		$this->assertFalse($role->canManageSystemPolicies);

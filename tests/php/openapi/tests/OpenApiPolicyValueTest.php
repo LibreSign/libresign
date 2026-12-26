@@ -12,7 +12,7 @@ namespace OCA\Libresign\Tests\OpenApi;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class OpenApiPolicyValueTest extends TestCase {
+final class OpenApiPolicyValueTest extends TestCase {
 	public static function specFiles(): array {
 		return [
 			'public' => ['openapi.json'],

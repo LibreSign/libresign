@@ -16,7 +16,7 @@ use OCA\Libresign\Tests\Unit\TestCase;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
-class SigningProgressServiceTest extends TestCase {
+final class SigningProgressServiceTest extends TestCase {
 	private FileStatusService&MockObject $fileStatusService;
 	private LoggerInterface&MockObject $logger;
 	private SigningProgressService $service;
@@ -40,7 +40,11 @@ class SigningProgressServiceTest extends TestCase {
 		$this->fileStatusService->expects($this->once())
 			->method('update')
 			->with(
-				$this->callback(fn (File $f): bool => $f === $file1 && $f->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value),
+				$this->callback(function (File $f) use ($file1): bool {
+					$this->assertSame($file1, $f);
+					$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $f->getStatus());
+					return true;
+				}),
 			)
 			->willReturnArgument(0);
 
@@ -66,7 +70,11 @@ class SigningProgressServiceTest extends TestCase {
 		$this->fileStatusService->expects($this->once())
 			->method('update')
 			->with(
-				$this->callback(fn (File $f): bool => $f === $file1 && $f->getStatus() === FileStatus::ABLE_TO_SIGN->value),
+				$this->callback(function (File $f) use ($file1): bool {
+					$this->assertSame($file1, $f);
+					$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $f->getStatus());
+					return true;
+				}),
 			)
 			->willReturnArgument(0);
 

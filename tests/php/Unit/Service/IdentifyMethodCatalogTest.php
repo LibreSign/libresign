@@ -12,7 +12,7 @@ use OCA\Libresign\Service\IdentifyMethodService;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class IdentifyMethodCatalogTest extends TestCase {
+final class IdentifyMethodCatalogTest extends TestCase {
 	public function testPhoneMethodsAreSubsetOfTwofactorGatewayMethods(): void {
 		$phoneMethods = IdentifyMethodService::IDENTIFY_PHONE_METHODS;
 		$twofactorMethods = IdentifyMethodService::IDENTIFY_TWOFACTOR_GATEWAY_METHODS;

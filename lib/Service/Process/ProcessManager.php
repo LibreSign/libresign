@@ -154,7 +154,7 @@ class ProcessManager {
 
 	private function hydrateFromFallback(string $source): void {
 		$hint = $this->getSourceHint($source);
-		if (!is_array($hint) || $hint === []) {
+		if ($hint === []) {
 			return;
 		}
 

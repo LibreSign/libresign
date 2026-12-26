@@ -11,6 +11,7 @@ namespace OCA\Libresign\Handler;
 
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Enum\DocMdpLevel;
+use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Model\DocMdpPermission;
 use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureInventoryReader;
 use OCP\IL10N;
 
@@ -57,7 +58,7 @@ class DocMdpHandler {
 			$result['docmdp_validation'] = [
 				'valid' => false,
 				// TRANSLATORS Validation message shown for a PDF with more than one DocMDP (document modification policy) certifying signature. Only the first certifying signature defines the document permission level.
-				'message' => $this->l10n->t('Multiple DocMDP signatures detected. The first certifying signature determines the document\'s permission level.'),
+				'message' => $this->l10n->t("Multiple DocMDP signatures detected. The first certifying signature determines the document's permission level."),
 			];
 		}
 
@@ -95,7 +96,7 @@ class DocMdpHandler {
 
 		$inventory = (new PdfSignatureInventoryReader())->readFromString($content);
 		if ($inventory->isConclusive) {
-			return $inventory->docMdpPermission === null
+			return !$inventory->docMdpPermission instanceof DocMdpPermission
 				? DocMdpLevel::NOT_CERTIFIED
 				: DocMdpLevel::from($inventory->docMdpPermission->value);
 		}
@@ -438,7 +439,7 @@ class DocMdpHandler {
 		rewind($pdfResource);
 		$content = (string)stream_get_contents($pdfResource);
 		$inventory = (new PdfSignatureInventoryReader())->readFromString($content);
-		if (!$inventory->isConclusive || $inventory->docMdpPermission === null) {
+		if (!$inventory->isConclusive || !$inventory->docMdpPermission instanceof DocMdpPermission) {
 			return false;
 		}
 		foreach ($inventory->activeSignatures as $signature) {
@@ -457,7 +458,7 @@ class DocMdpHandler {
 	 */
 	private function validateSingleDocMdpSignature(string $content): bool {
 		$objects = $this->parsePdfObjects($content);
-		if (empty($objects)) {
+		if ($objects === []) {
 			return false;
 		}
 
@@ -499,7 +500,7 @@ class DocMdpHandler {
 	private function validateDocMdpIsFirstSignature(string $content): bool {
 		$certifyingSignatures = $this->filterCertifyingSignatures($this->parsePdfObjects($content));
 
-		if (empty($certifyingSignatures)) {
+		if ($certifyingSignatures === []) {
 			return false;
 		}
 

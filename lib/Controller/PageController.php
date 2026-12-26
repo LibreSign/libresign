@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Controller;
 
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
@@ -135,7 +136,7 @@ class PageController extends AEnvironmentPageAwareController {
 		$response = new TemplateResponse(Application::APP_ID, 'main');
 
 		$policy = new ContentSecurityPolicy();
-		$policy->addAllowedFrameDomain('\'self\'');
+		$policy->addAllowedFrameDomain("'self'");
 		$policy->addAllowedWorkerSrcDomain("'self'");
 		$response->setContentSecurityPolicy($policy);
 
@@ -257,7 +258,7 @@ class PageController extends AEnvironmentPageAwareController {
 				}
 			}
 
-			if ($signRequest) {
+			if ($signRequest instanceof SignRequest) {
 				$this->fileService->setSignRequest($signRequest);
 			}
 
@@ -444,7 +445,6 @@ class PageController extends AEnvironmentPageAwareController {
 	}
 
 	private function provideSignerSignatues(): void {
-		$signatures = [];
 		if ($this->userSession->getUser()) {
 			$signatures = $this->signerElementsService->getUserElements($this->userSession->getUser()->getUID());
 		} else {
@@ -518,7 +518,7 @@ class PageController extends AEnvironmentPageAwareController {
 	#[PublicPage]
 	#[AnonRateLimit(limit: 300, period: 60)]
 	#[FrontpageRoute(verb: 'GET', url: '/p/pdf/{uuid}')]
-	public function getPdf($uuid) {
+	public function getPdf($uuid): \OCP\AppFramework\Http\DataResponse|\OCP\AppFramework\Http\FileDisplayResponse {
 		try {
 			$file = $this->accountService->getPdfByUuid($uuid);
 		} catch (DoesNotExistException) {
@@ -547,7 +547,7 @@ class PageController extends AEnvironmentPageAwareController {
 	#[FrontpageRoute(verb: 'GET', url: '/pdf/{uuid}')]
 	public function getPdfFile($uuid): FileDisplayResponse {
 		$files = $this->getNextcloudFiles();
-		if (empty($files)) {
+		if ($files === []) {
 			throw new LibresignException(json_encode([
 				'action' => JSActions::ACTION_DO_NOTHING,
 				// TRANSLATORS Error shown on the LibreSign page when the requested document cannot be found.
@@ -574,7 +574,7 @@ class PageController extends AEnvironmentPageAwareController {
 	#[AnonRateLimit(limit: 30, period: 60)]
 	#[FrontpageRoute(verb: 'GET', url: '/p/validation')]
 	public function validation(): TemplateResponse {
-		if ($this->getFileEntity()) {
+		if ($this->getFileEntity() instanceof File) {
 			$this->initialState->provideInitialState('config',
 				$this->accountService->getConfig($this->userSession->getUser())
 			);
@@ -687,7 +687,7 @@ class PageController extends AEnvironmentPageAwareController {
 			);
 		}
 
-		if ($signRequest) {
+		if ($signRequest instanceof SignRequest) {
 			$this->fileService->setSignRequest($signRequest);
 		}
 

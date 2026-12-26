@@ -16,7 +16,7 @@ use OCP\EventDispatcher\IWebhookCompatibleEvent;
 
 /** Result of one persisted channel-submission attempt, NOT recipient delivery. */
 final class NotificationDeliveryStatusChangedEvent extends Event implements IWebhookCompatibleEvent {
-	public const CONTRACT_VERSION = 1;
+	public const int CONTRACT_VERSION = 1;
 
 	private function __construct(
 		private readonly string $requestUuid,

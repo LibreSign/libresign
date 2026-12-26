@@ -56,7 +56,7 @@ class MessagesLoader {
 			}
 		}
 
-		if (!empty($messages)) {
+		if ($messages !== []) {
 			$fileData->messages = $messages;
 		}
 	}

@@ -31,7 +31,7 @@ final class PolicyAppConfigValueReader {
 		return match ($type & ~IAppConfig::VALUE_SENSITIVE) {
 			IAppConfig::VALUE_INT => $this->appConfig->getValueInt(Application::APP_ID, $key, is_int($defaultValue) ? $defaultValue : 0, false),
 			IAppConfig::VALUE_FLOAT => $this->appConfig->getValueFloat(Application::APP_ID, $key, is_float($defaultValue) ? $defaultValue : 0.0, false),
-			IAppConfig::VALUE_BOOL => $this->appConfig->getValueBool(Application::APP_ID, $key, is_bool($defaultValue) ? $defaultValue : false, false),
+			IAppConfig::VALUE_BOOL => $this->appConfig->getValueBool(Application::APP_ID, $key, is_bool($defaultValue) && $defaultValue, false),
 			IAppConfig::VALUE_ARRAY => $this->appConfig->getValueArray(Application::APP_ID, $key, is_array($defaultValue) ? $defaultValue : [], false),
 			default => $this->appConfig->getValueString(Application::APP_ID, $key, is_string($defaultValue) ? $defaultValue : '', false),
 		};

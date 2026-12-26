@@ -101,7 +101,7 @@ class ApiTestCase extends AppDataTestCase {
 	 * @throws MessageException
 	 */
 	public function assertRequest(?AbstractRequester $request = null):Response|ResponseInterface {
-		if (!$request) {
+		if (!$request instanceof AbstractRequester) {
 			$request = $this->request;
 		}
 		// Add own schema if nothing is passed.

@@ -220,12 +220,12 @@ class SignerElementsService {
 
 	private function saveFileOfVisibleElementUsingSession(array $data, string $sessionId): File {
 		if (!empty($data['nodeId'])) {
-			return $this->updateFileOfVisibleElementUsingSession($data, $sessionId);
+			return $this->updateFileOfVisibleElementUsingSession($data);
 		}
 		return $this->createFileOfVisibleElementUsingSession($data, $sessionId);
 	}
 
-	private function updateFileOfVisibleElementUsingSession(array $data, string $sessionId): File {
+	private function updateFileOfVisibleElementUsingSession(array $data): File {
 		$fileList = $this->getElementsFromSession();
 		$element = array_filter($fileList, fn (File $element): bool => $element->getId() === $data['nodeId']);
 		$element = current($element);
@@ -367,7 +367,8 @@ class SignerElementsService {
 			[
 				self::RENDER_MODE_DESCRIPTION_ONLY,
 				self::RENDER_MODE_SIGNAME_AND_DESCRIPTION,
-			]
+			],
+			true
 		);
 	}
 }

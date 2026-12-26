@@ -73,8 +73,8 @@ final class SignatureStampPreviewNativeServiceTest extends \OCA\Libresign\Tests\
 		);
 
 		$this->assertSame($expected, trim((new Parser())->parseContent($pdf)->getText()));
-		$this->assertTrue(str_contains($pdf, '/Im2 Do'));
-		$this->assertTrue(str_contains($pdf, '/SMask'));
+		$this->assertStringContainsString('/Im2 Do', $pdf);
+		$this->assertStringContainsString('/SMask', $pdf);
 	}
 
 	public static function providerUnicodePreviewText(): array {

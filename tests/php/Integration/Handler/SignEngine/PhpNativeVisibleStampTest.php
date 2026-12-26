@@ -24,7 +24,6 @@ use OCP\ITempManager;
 use OCP\L10N\IFactory;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Psr\Log\LoggerInterface;
 
 final class PhpNativeVisibleStampTest extends TestCase {
 	#[\Override]
@@ -88,7 +87,6 @@ final class PhpNativeVisibleStampTest extends TestCase {
 			$validator = new PdfSignatureValidationService(
 				$appConfig,
 				Server::get(IFactory::class)->get(Application::APP_ID),
-				Server::get(LoggerInterface::class),
 			);
 			$validator->addTrustedRoot($chain['rootCertificate']);
 			$signatures = $validator->validateFromString($signed);

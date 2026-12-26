@@ -45,11 +45,11 @@ final class NotifyServiceTest extends TestCase {
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnCallback(static fn (string $message): string => $message);
 		$this->service = new NotifyService(
-			$this->validator, $this->createMock(FileInputValidator::class),
-			$this->createMock(IdentityDocumentValidator::class), $session,
+			$this->validator, $this->createStub(FileInputValidator::class),
+			$this->createStub(IdentityDocumentValidator::class), $session,
 			$this->requests, $this->identifiers, $this->index,
-			$this->createMock(SignerNotificationPolicy::class),
-			$this->createMock(ITimeFactory::class), $this->createMock(IManager::class), $l10n,
+			$this->createStub(SignerNotificationPolicy::class),
+			$this->createStub(ITimeFactory::class), $this->createStub(IManager::class), $l10n,
 		);
 	}
 
@@ -91,12 +91,12 @@ final class NotifyServiceTest extends TestCase {
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnCallback(static fn (string $message): string => $message);
 		return new NotifyService(
-			$this->createMock(SigningRequestValidator::class),
-			$this->createMock(FileInputValidator::class),
-			$this->createMock(IdentityDocumentValidator::class),
-			$session, $mapper, $identifiers, $this->createMock(SignerIndexProvider::class),
-			$this->createMock(SignerNotificationPolicy::class),
-			$this->createMock(ITimeFactory::class), $this->createMock(IManager::class), $l10n,
+			$this->createStub(SigningRequestValidator::class),
+			$this->createStub(FileInputValidator::class),
+			$this->createStub(IdentityDocumentValidator::class),
+			$session, $mapper, $identifiers, $this->createStub(SignerIndexProvider::class),
+			$this->createStub(SignerNotificationPolicy::class),
+			$this->createStub(ITimeFactory::class), $this->createStub(IManager::class), $l10n,
 		);
 	}
 

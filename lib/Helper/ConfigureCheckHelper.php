@@ -32,12 +32,12 @@ class ConfigureCheckHelper implements JsonSerializable {
 	private string $resource = '';
 	private string $tip = '';
 
-	public function __call($name, $arguments) {
-		if (!preg_match('/^set(?<status>.+)Message/', (string)$name, $matches)) {
+	public function __call(string $name, array $arguments) {
+		if (!preg_match('/^set(?<status>.+)Message/', $name, $matches)) {
 			return $this->__getSet($name, $arguments);
 		}
 		$status = strtolower($matches['status']);
-		if (!in_array($status, ['error', 'success', 'info'])) {
+		if (!in_array($status, ['error', 'success', 'info'], true)) {
 			throw new \LogicException(sprintf('Cannot set non existing message status %s.', $status));
 		}
 		$message = $arguments[0] ?? null;

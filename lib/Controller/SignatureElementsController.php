@@ -252,7 +252,7 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 	#[RequireSignRequestUuid(skipIfAuthenticated: true)]
 	#[OpenAPI(tags: ['appearance'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/signature/elements/preview/{nodeId}', requirements: ['apiVersion' => '(v1)'])]
-	public function previewSignatureElement(int $nodeId) {
+	public function previewSignatureElement(int $nodeId): \OCP\AppFramework\Http\DataResponse|\OCP\AppFramework\Http\FileDisplayResponse {
 		try {
 			$node = $this->userSession->getUser() instanceof IUser
 				? $this->accountService->getFileByNodeId($nodeId)
@@ -341,7 +341,7 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 			if ($type) {
 				$element['type'] = $type;
 			}
-			if ($file) {
+			if ($file !== []) {
 				$element['file'] = $file;
 			}
 			$this->visibleElementValidator->validateVisibleElement($element, FileInputValidator::TYPE_VISIBLE_ELEMENT_USER);

@@ -87,7 +87,7 @@ class ErrorPayloadBuilder {
 			$payload['signRequestUuid'] = $this->signRequestUuid;
 		}
 
-		if (!empty($this->fileErrors)) {
+		if ($this->fileErrors !== []) {
 			$payload['fileErrors'] = $this->fileErrors;
 		}
 

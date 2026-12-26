@@ -18,11 +18,10 @@ use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCP\IUser;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use Sabre\DAV\UUIDUtil;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class SignRequestMapperTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private FileMapper $fileMapper;
 	private SignRequestMapper $signRequestMapper;

@@ -38,7 +38,7 @@ final class UsageStatisticsSchemaTest extends TestCase {
 
 	public function testTheShippedSchemaHasTheCategoriesOfTheIssue(): void {
 		$categories = array_values(array_unique(array_map(
-			static fn ($definition): string => $definition->category,
+			static fn (\OCA\Libresign\Service\UsageStatistics\Model\MetricDefinition $definition): string => $definition->category,
 			UsageStatisticsSchema::load()->definitions(),
 		)));
 

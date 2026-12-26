@@ -14,7 +14,7 @@ use OCA\Libresign\Service\Worker\LocalWorkerProcess;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class LocalWorkerProcessTest extends TestCase {
+final class LocalWorkerProcessTest extends TestCase {
 	/** @return array<string, array{int}> */
 	public static function missingPids(): array {
 		return [

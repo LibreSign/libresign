@@ -17,8 +17,8 @@ use OCA\Libresign\Service\Policy\Provider\Helper\DelegationLayerHelper;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class LegalInformationPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'legal_information';
-	public const SYSTEM_APP_CONFIG_KEY = 'legal_information';
+	public const string KEY = 'legal_information';
+	public const string SYSTEM_APP_CONFIG_KEY = 'legal_information';
 
 	#[\Override]
 	public function keys(): array {

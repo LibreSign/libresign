@@ -100,7 +100,7 @@ class JavaHelper {
 			return escapeshellcmd('§') === '';
 		}
 		if (function_exists('escapeshellarg')) {
-			return escapeshellarg('§') === '\'\'';
+			return escapeshellarg('§') === "''";
 		}
 		return preg_match('/utf-?8/i', setlocale(LC_CTYPE, '0')) === 0;
 	}

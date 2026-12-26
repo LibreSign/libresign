@@ -21,7 +21,7 @@ class SignerIndexProvider {
 	 * @return array<string, SignRequest[]>
 	 */
 	public function build(array $signRequests): array {
-		if (empty($signRequests)) {
+		if ($signRequests === []) {
 			return [];
 		}
 		$signRequestIds = array_column(array_map(fn (SignRequest $sr): array => ['id' => $sr->getId()], $signRequests), 'id');

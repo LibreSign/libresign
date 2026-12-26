@@ -30,7 +30,7 @@ final class PdfTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	private function getInstance(array $methods = []): Pdf|MockObject {
-		if ($methods) {
+		if ($methods !== []) {
 			return $this->getMockBuilder(Pdf::class)
 				->setConstructorArgs([
 					$this->javaHelper,

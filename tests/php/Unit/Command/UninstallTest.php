@@ -29,7 +29,7 @@ final class UninstallTest extends TestCase {
 
 		$this->tester = new CommandTester(new Uninstall(
 			$this->installService,
-			$this->createMock(LoggerInterface::class),
+			$this->createStub(LoggerInterface::class),
 		));
 	}
 

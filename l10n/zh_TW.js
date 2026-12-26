@@ -642,7 +642,7 @@ OC.L10N.register(
     "Warning: Certificate Authority" : "警告：憑證頒發機構",
     "You are about to revoke a {type} CERTIFICATE AUTHORITY. This is a critical operation that may invalidate certificates issued by this CA." : "您將要撤銷 {type} 憑證頒發機構。這是危險操作，可能導致此 CA 核發的憑證失效。",
     "Owner:" : "擁有者：",
-    "Type:" : "類型:",
+    "Type:" : "類型：",
     "Are you absolutely sure you want to proceed?" : "您真的想要繼續嗎？",
     "Yes, revoke CA" : "是的，撤銷 CA",
     "Revoke Certificate" : "撤銷憑證",

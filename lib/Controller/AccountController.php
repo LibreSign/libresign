@@ -143,7 +143,7 @@ class AccountController extends AEnvironmentAwareOCSController implements ISigna
 	 *
 	 * @param string $signPassword The password that will be used to encrypt the certificate file
 	 *
-	 * @return DataResponse<Http::STATUS_OK, array{}, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, \stdClass, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignMessageResponse, array{}>
 	 *
 	 * 200: Settings saved
 	 * 422: Invalid data to create the PFX file
@@ -180,7 +180,7 @@ class AccountController extends AEnvironmentAwareOCSController implements ISigna
 			);
 			$this->pkcs12Handler->savePfx($this->userSession->getUser()->getUID(), $certificate);
 
-			return new DataResponse([], Http::STATUS_OK);
+			return new DataResponse(new \stdClass(), Http::STATUS_OK);
 		} catch (\Exception $exception) {
 			$this->logger->error($exception->getMessage());
 			return new DataResponse(

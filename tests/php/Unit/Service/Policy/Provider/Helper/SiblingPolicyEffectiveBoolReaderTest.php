@@ -30,7 +30,6 @@ final class SiblingPolicyEffectiveBoolReaderTest extends TestCase {
 	/** @var array<string, IPolicyDefinition> */
 	private array $definitions = [];
 
-	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
 		$this->reader = null;

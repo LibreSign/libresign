@@ -17,8 +17,8 @@ use OCA\Libresign\Service\Policy\Provider\Helper\DelegationLayerHelper;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class CollectMetadataPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'collect_metadata';
-	public const SYSTEM_APP_CONFIG_KEY = 'collect_metadata';
+	public const string KEY = 'collect_metadata';
+	public const string SYSTEM_APP_CONFIG_KEY = 'collect_metadata';
 
 	#[\Override]
 	public function keys(): array {

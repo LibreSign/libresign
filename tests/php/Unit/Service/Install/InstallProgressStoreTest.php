@@ -32,8 +32,8 @@ final class InstallProgressStoreTest extends TestCase {
 
 		$this->store = new InstallProgressStore(
 			$cacheFactory,
-			$this->createMock(DependencyStorage::class),
-			$this->createMock(LoggerInterface::class),
+			$this->createStub(DependencyStorage::class),
+			$this->createStub(LoggerInterface::class),
 		);
 	}
 

@@ -13,16 +13,15 @@ use OCA\Libresign\Service\UsageStatistics\Model\ReportPeriod;
 use OCA\Libresign\Service\UsageStatistics\UsageReportBuilder;
 use OCA\Libresign\Service\UsageStatistics\UsageStatisticsSchema;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class UsageReportBuilderTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	public function testTheCurrentReportHasEveryMetricOfTheSchemaThatTheServerCanTell(): void {
 		$builder = Server::get(UsageReportBuilder::class);
 		$report = $builder->build($builder->currentPeriod(), ReportMode::CURRENT);
 
-		$reported = array_map(static fn ($metric): string => $metric->category . '.' . $metric->key, $report->metrics);
+		$reported = array_map(static fn (\OCA\Libresign\Service\UsageStatistics\Model\CollectedMetric $metric): string => $metric->category . '.' . $metric->key, $report->metrics);
 		$this->assertContains('nextcloud.version', $reported);
 		$this->assertContains('database.type', $reported);
 		$this->assertContains('database.version', $reported);

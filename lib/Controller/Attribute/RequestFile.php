@@ -22,7 +22,7 @@ use Attribute;
  * OCP one instead.
  */
 #[Attribute(Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
-final class RequestFile {
+final readonly class RequestFile {
 	/**
 	 * @param string $requestKey Key used to read the file with IRequest::getUploadedFile()
 	 * @param string|null $fieldName Multipart field name when it differs from the key. Defaults to `$requestKey[]` when `$multiple` is true.
@@ -31,11 +31,11 @@ final class RequestFile {
 	 * @param bool $indirect Whether the file is read outside of the controller method
 	 */
 	public function __construct(
-		public readonly string $requestKey,
-		public readonly ?string $fieldName = null,
-		public readonly bool $multiple = false,
-		public readonly bool $required = false,
-		public readonly bool $indirect = false,
+		public string $requestKey,
+		public ?string $fieldName = null,
+		public bool $multiple = false,
+		public bool $required = false,
+		public bool $indirect = false,
 	) {
 	}
 }

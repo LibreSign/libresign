@@ -196,7 +196,7 @@ final class InMemoryAppConfig implements IAppConfig {
 		return $this->values[(string)$app][(string)$key] ?? false;
 	}
 
-	public function getFilteredValues($app) {
+	public function getFilteredValues($app): array {
 		return $this->getAllValues((string)$app);
 	}
 

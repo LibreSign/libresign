@@ -130,6 +130,7 @@ OC.L10N.register(
     "Link" : "링크",
     "Undo" : "실행 취소",
     "Redo" : "다시 실행",
+    "{currentPage} of {totalPages}" : "{currentPage} / {totalPages}",
     "Duplicate" : "복제",
     "Loading …" : "불러오는 중 …",
     "Name" : "이름",

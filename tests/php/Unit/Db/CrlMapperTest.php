@@ -15,7 +15,7 @@ use OCA\Libresign\Enum\CRLReason;
 use OCA\Libresign\Enum\CRLStatus;
 use PHPUnit\Framework\TestCase;
 
-class CrlMapperTest extends TestCase {
+final class CrlMapperTest extends TestCase {
 	public function testEntityBasicFunctionality(): void {
 		$certificate = new Crl();
 		$certificate->setSerialNumber(123456);

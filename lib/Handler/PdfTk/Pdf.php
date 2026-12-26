@@ -55,7 +55,7 @@ class Pdf extends BasePdf {
 
 		if (!file_exists($this->javaPath) || !file_exists($this->pdftkPath)) {
 			// TRANSLATORS Error while LibreSign tries to stamp the signed PDF footer with PDFtk: Java or PDFtk is not installed yet on the server.
-			throw new FooterStampUnavailableException($this->l10n->t('The admin hasn\'t set up LibreSign yet, please wait.'));
+			throw new FooterStampUnavailableException($this->l10n->t("The admin hasn't set up LibreSign yet, please wait."));
 		}
 
 		$cmd = sprintf('%s -jar %s', escapeshellcmd($this->javaPath), escapeshellarg($this->pdftkPath));

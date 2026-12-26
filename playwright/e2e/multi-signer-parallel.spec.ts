@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test'
 import { createMailpitClient, waitForEmailTo } from '../support/mailpit.ts'
 import { login } from '../support/nc-login.ts'
 import { configureOpenSsl, setSystemPolicy } from '../support/nc-provisioning.ts'
-import { clickAddSigner, selectEmailSigner } from '../support/request-signature.ts'
+import { clickAddSigner, selectEmailSigner, uploadSamplePdfFromUrl } from '../support/request-signature.ts'
 import { useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
 useRequestSignPolicyGuard()
@@ -43,9 +43,7 @@ test('request signatures from two signers in parallel', async ({ page }) => {
 	await mailpit.deleteMessages()
 
 	await page.goto('./apps/libresign')
-	await page.getByRole('button', { name: 'Upload from URL' }).click()
-	await page.getByRole('textbox', { name: 'URL of a PDF file' }).fill('https://raw.githubusercontent.com/LibreSign/libresign/main/tests/php/fixtures/pdfs/small_valid.pdf')
-	await page.getByRole('button', { name: 'Send' }).click()
+	await uploadSamplePdfFromUrl(page)
 
 	// Add first signer — only email method is active, so the field appears directly (no tabs)
 	await clickAddSigner(page)

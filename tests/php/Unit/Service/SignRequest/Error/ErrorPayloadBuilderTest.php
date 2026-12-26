@@ -12,7 +12,7 @@ use OCA\Libresign\Service\SignRequest\Error\ErrorPayloadBuilder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class ErrorPayloadBuilderTest extends TestCase {
+final class ErrorPayloadBuilderTest extends TestCase {
 	public function testBuildMinimalPayload(): void {
 		$builder = new ErrorPayloadBuilder();
 		$payload = $builder

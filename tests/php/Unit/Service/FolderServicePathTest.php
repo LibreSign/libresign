@@ -23,16 +23,14 @@ use OCP\IL10N;
 use OCP\IUserManager;
 
 final class FolderServicePathTest extends \OCA\Libresign\Tests\Unit\TestCase {
-	private IRootFolder $root;
 	private IUserFolder $userFolder;
 	private FolderService $service;
 
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
-		$this->root = $this->createMock(IRootFolder::class);
+		$root = $this->createMock(IRootFolder::class);
 		$this->userFolder = $this->createMock(IUserFolder::class);
-		$this->root->method('getUserFolder')->with('alice')->willReturn($this->userFolder);
+		$root->method('getUserFolder')->with('alice')->willReturn($this->userFolder);
 
 		$appDataFactory = $this->createMock(IAppDataFactory::class);
 		$appDataFactory->method('get')->with('libresign')->willReturn($this->createMock(IAppData::class));
@@ -40,13 +38,13 @@ final class FolderServicePathTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$l10n->method('t')->willReturnArgument(0);
 
 		$this->service = new FolderService(
-			$this->root,
+			$root,
 			$appDataFactory,
-			$this->createMock(IGroupManager::class),
-			$this->createMock(IAppConfig::class),
+			$this->createStub(IGroupManager::class),
+			$this->createStub(IAppConfig::class),
 			$l10n,
-			$this->createMock(ISetupManager::class),
-			$this->createMock(IUserManager::class),
+			$this->createStub(ISetupManager::class),
+			$this->createStub(IUserManager::class),
 			null,
 		);
 	}

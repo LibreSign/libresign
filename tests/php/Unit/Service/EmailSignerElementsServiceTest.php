@@ -46,7 +46,6 @@ final class EmailSignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\Tes
 	private Folder&MockObject $storageFolder;
 	private SignRequest $signRequest;
 
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
 		$this->policyService = $this->createMock(PolicyService::class);
@@ -114,7 +113,7 @@ final class EmailSignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\Tes
 		$signatureMethods = [];
 		foreach (['clickToSign', 'emailToken'] as $name) {
 			$signatureMethod = $name === 'emailToken'
-				? new EmailToken($identifyService, $this->createMock(TokenService::class))
+				? new EmailToken($identifyService, $this->createStub(TokenService::class))
 				: new ClickToSign($identifyService);
 			if (in_array($name, $enabledMethods, true)) {
 				$signatureMethod->enable();
@@ -137,7 +136,7 @@ final class EmailSignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\Tes
 
 	private function setStoredFolder(?Folder $folder, string $email = 'signer@example.com'): void {
 		$getFolder = $this->rootFolder->method('get')->with('email_signer_elements/' . self::keyOf($email));
-		if ($folder) {
+		if ($folder instanceof Folder) {
 			$getFolder->willReturn($folder);
 			return;
 		}

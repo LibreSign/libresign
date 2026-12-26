@@ -17,7 +17,6 @@ use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Model\ValidationState;
 use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureValidator;
 use OCP\IAppConfig;
 use OCP\IL10N;
-use Psr\Log\LoggerInterface;
 
 /**
  * Validate PDF signatures using the pdf-signature-validator package.
@@ -32,7 +31,6 @@ class PdfSignatureValidationService {
 	public function __construct(
 		private IAppConfig $appConfig,
 		private IL10N $l10n,
-		private LoggerInterface $logger,
 	) {
 		$this->validator = new PdfSignatureValidator();
 		$this->loadLibreSignCaCertificate();
@@ -248,7 +246,7 @@ class PdfSignatureValidationService {
 	}
 
 	private function translateValidationReason(ValidationResult $result): ?string {
-		if ($result->reasonCode !== null) {
+		if ($result->reasonCode instanceof ValidationReason) {
 			return match ($result->reasonCode) {
 				ValidationReason::NO_BYTE_RANGE => (
 					// TRANSLATORS PDF digital signature validation. ByteRange is a PDF signature structure that defines exactly which byte ranges are protected by the cryptographic signature. This result means that structure is missing, so LibreSign cannot determine which document content was signed. Keep the user-facing text simple.

@@ -56,17 +56,17 @@ class Version11000Date20250103005204 extends SimpleMigrationStep {
 			->where($qb->expr()->eq('appid', $qb->createParameter('appid')))
 			->andWhere($qb->expr()->eq('configkey', $qb->createParameter('configkey')));
 		foreach ($items as $key => $value) {
-			if (in_array($key, ['approval_group', 'groups_request_sign', 'identify_methods', 'root_cert', 'rootCert']) && !is_array($value)) {
+			if (in_array($key, ['approval_group', 'groups_request_sign', 'identify_methods', 'root_cert', 'rootCert'], true) && !is_array($value)) {
 				$qb->setParameter('type', IAppConfig::VALUE_ARRAY);
 				$qb->setParameter('appid', Application::APP_ID);
 				$qb->setParameter('configkey', $key);
 				$qb->executeStatement();
-			} elseif (in_array($key, ['add_footer', 'collect_metadata', 'identification_documents', 'make_validation_url_private', 'notify_unsigned_user', 'write_qrcode_on_footer']) && !is_bool($value)) {
+			} elseif (in_array($key, ['add_footer', 'collect_metadata', 'identification_documents', 'make_validation_url_private', 'notify_unsigned_user', 'write_qrcode_on_footer'], true) && !is_bool($value)) {
 				$qb->setParameter('type', IAppConfig::VALUE_BOOL);
 				$qb->setParameter('appid', Application::APP_ID);
 				$qb->setParameter('configkey', $key);
 				$qb->executeStatement();
-			} elseif (in_array($key, ['expiry_in_days', 'length_of_page', 'maximum_validity']) && !is_int($value)) {
+			} elseif (in_array($key, ['expiry_in_days', 'length_of_page', 'maximum_validity'], true) && !is_int($value)) {
 				$qb->setParameter('type', IAppConfig::VALUE_INT);
 				$qb->setParameter('appid', Application::APP_ID);
 				$qb->setParameter('configkey', $key);

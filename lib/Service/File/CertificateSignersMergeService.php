@@ -161,7 +161,7 @@ class CertificateSignersMergeService {
 			return null;
 		}
 
-		if (empty($existingSigners)) {
+		if ($existingSigners === []) {
 			return $defaultIndex;
 		}
 
@@ -418,7 +418,7 @@ class CertificateSignersMergeService {
 	 * @param callable(array, string): (?string) $resolveUid
 	 */
 	private function tryMatchWithExistingSigners(array $certData, array $existingSigners, string $host, callable $resolveUid): ?string {
-		if (empty($existingSigners)) {
+		if ($existingSigners === []) {
 			return null;
 		}
 

@@ -58,7 +58,7 @@ class DocMdpFilePolicyApplier extends AbstractFilePolicyApplier {
 	 * which case the current level applies.
 	 */
 	public function resolveLevel(?FileEntity $file, array $data): ?DocMdpLevel {
-		if ($file === null) {
+		if (!$file instanceof FileEntity) {
 			return $this->toLevel($this->resolveForRequester($data));
 		}
 

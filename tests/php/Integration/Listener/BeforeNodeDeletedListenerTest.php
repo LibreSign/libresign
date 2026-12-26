@@ -18,12 +18,11 @@ use OCP\Files\Cache\CacheEntryRemovedEvent;
 use OCP\Files\Storage\IStorage;
 use OCP\IDBConnection;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class BeforeNodeDeletedListenerTest extends \OCA\Libresign\Tests\Integration\TestCase {
-	private const SIGNED_NODE_ID = 808080802;
+	private const int SIGNED_NODE_ID = 808080802;
 
 	private IDBConnection $db;
 	private ?int $fileId = null;

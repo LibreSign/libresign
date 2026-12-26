@@ -189,7 +189,7 @@ class IdDocsRecoveryService {
 	 */
 	private function fail(array $result, string $reason, ?Folder $folder): array {
 		$result = array_merge($result, ['status' => self::STATUS_FAILED, 'reason' => $reason]);
-		if ($folder === null) {
+		if (!$folder instanceof Folder) {
 			return $result;
 		}
 		try {

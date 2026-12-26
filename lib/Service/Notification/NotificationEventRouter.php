@@ -75,19 +75,19 @@ final class NotificationEventRouter implements IEventListener {
 		// A domain mutation may commit only when every intended channel has
 		// been durably recorded. An ordinary channel failure cannot be ignored
 		// while the database transaction is still open.
-		if ($firstFailure !== null && $this->db?->inTransaction()) {
+		if ($firstFailure instanceof \Exception && $this->db?->inTransaction()) {
 			throw new \LogicException('Unable to register notifications atomically', 0, $firstFailure);
 		}
 
 		// Do not mask invariant violations as an ordinary transport problem.
 		// Other channels were still attempted first.
-		if ($programmingFailure !== null) {
+		if ($programmingFailure instanceof \LogicException) {
 			throw $programmingFailure;
 		}
 
 		// A manual request must report an incomplete result, but only AFTER
 		// the remaining channels have had a chance to submit independently.
-		if ($firstFailure !== null
+		if ($firstFailure instanceof \Exception
 			&& $event instanceof SendSignNotificationEvent
 			&& str_starts_with($event->getDeliveryEventId(), 'manual:')) {
 			// Preserve domain validation and wrapped SMTP failure semantics:

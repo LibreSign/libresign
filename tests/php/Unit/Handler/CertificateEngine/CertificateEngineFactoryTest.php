@@ -12,13 +12,14 @@ namespace OCA\Libresign\Tests\Unit\Handler\CertificateEngine;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\CertificateEngine\CfsslHandler;
+use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
 use OCA\Libresign\Handler\CertificateEngine\NoneHandler;
 use OCA\Libresign\Handler\CertificateEngine\OpenSslHandler;
 use OCP\IAppConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
-class CertificateEngineFactoryTest extends \OCA\Libresign\Tests\Unit\TestCase {
+final class CertificateEngineFactoryTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IAppConfig $appConfig;
 	private OpenSslHandler&MockObject $openSslHandler;
 	private CfsslHandler&MockObject $cfsslHandler;
@@ -173,7 +174,7 @@ class CertificateEngineFactoryTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->willReturn('none');
 		$this->noneHandler->expects($this->exactly(2))
 			->method('populateInstance')
-			->willReturnCallback(function (array $rootCert) use (&$populateCalls) {
+			->willReturnCallback(function (array $rootCert) use (&$populateCalls): IEngineHandler {
 				++$populateCalls;
 				if ($populateCalls === 1) {
 					$this->assertSame([], $rootCert);

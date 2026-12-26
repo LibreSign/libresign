@@ -15,19 +15,20 @@ use OCA\Libresign\Service\GeoIp\GeoIpDatabaseStatusService;
 use OCA\Libresign\Service\GeoIp\GeoIpLookupResultNormalizer;
 use OCA\Libresign\Service\GeoIp\GeoIpLookupService;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 final class GeoIpLookupServiceTest extends TestCase {
 	private GeoIpConfigService&MockObject $configService;
 	private GeoIpDatabaseStatusService&MockObject $statusService;
-	private LoggerInterface&MockObject $logger;
+	private LoggerInterface&Stub $logger;
 
 	protected function setUp(): void {
 		parent::setUp();
 		$this->configService = $this->createMock(GeoIpConfigService::class);
 		$this->statusService = $this->createMock(GeoIpDatabaseStatusService::class);
-		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->logger = $this->createStub(LoggerInterface::class);
 	}
 
 	private function getService(): GeoIpLookupService {

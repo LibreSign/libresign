@@ -29,7 +29,6 @@ final class FileElementControllerTest extends TestCase {
 	private SigningRequestValidator $signingValidator;
 	private FileElementController $controller;
 
-	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
 		$user = $this->createMock(IUser::class);
@@ -41,7 +40,7 @@ final class FileElementControllerTest extends TestCase {
 		$this->signingValidator = $this->createMock(SigningRequestValidator::class);
 		$logger = $this->createMock(LoggerInterface::class);
 		$this->controller = new FileElementController(
-			$this->createMock(IRequest::class),
+			$this->createStub(IRequest::class),
 			$this->service,
 			$session,
 			$this->validator,
