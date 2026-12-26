@@ -14,14 +14,12 @@ use OCA\Libresign\Service\Policy\Provider\IdentifyMethods\IdentifyMethodsPolicy;
 use OCA\Libresign\Service\Policy\Provider\SignerGeolocation\SignerGeolocationPolicy;
 use OCA\Libresign\Service\SignerGeolocation\SignerGeolocationPolicyService;
 use OCA\Libresign\Tests\Api\ApiTestCase;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class SignerGeolocationSignFileControllerTest extends ApiTestCase {
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testSignRejectsMissingRequiredGeolocation(): void {
 		$user = $this->createAccount('geosigner', 'password');
 		$this->configurePoliciesForGeolocationSigning();

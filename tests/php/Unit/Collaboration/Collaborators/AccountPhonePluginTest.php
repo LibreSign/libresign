@@ -21,7 +21,7 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-class AccountPhonePluginTest extends TestCase {
+final class AccountPhonePluginTest extends TestCase {
 	#[DataProvider('providerSearchScenarios')]
 	public function testSearchRespectsEnumerationRules(
 		string $method,
@@ -72,13 +72,13 @@ class AccountPhonePluginTest extends TestCase {
 
 		$userManager = $this->createStub(IUserManager::class);
 		$userManager->method('get')
-			->willReturnCallback(fn (string $uid) => (
+			->willReturnCallback(fn (string $uid): ?\OCP\IUser => (
 				$uid === $currentUser['uid'] ? $currentUserStub : ($userStubs[$uid] ?? null)
 			));
 
 		$groupManager = $this->createStub(IGroupManager::class);
 		$groupManager->method('getUserGroupIds')
-			->willReturnCallback(fn (IUser $user) => $groupsByUid[$user->getUID()] ?? []);
+			->willReturnCallback(fn (IUser $user): array => $groupsByUid[$user->getUID()] ?? []);
 
 		$knownUserService = $this->createStub(KnownUserService::class);
 		$knownUserService->method('isKnownToUser')
@@ -89,7 +89,7 @@ class AccountPhonePluginTest extends TestCase {
 
 		$searchNormalizer = $this->createMock(SearchNormalizer::class);
 		$searchNormalizer->method('tryNormalizePhoneNumber')
-			->willReturnCallback(fn (string $number) => $numberMap[$number] ?? null);
+			->willReturnCallback(fn (string $number): ?string => $numberMap[$number] ?? null);
 
 		$plugin = new AccountPhonePlugin(
 			$appConfig,

@@ -276,7 +276,7 @@ class IdDocsService {
 
 	public function list(array $filter, ?int $page = null, ?int $length = null, array $sort = [], bool $includeReviewer = false): array {
 		$page ??= 1;
-		$length ??= (int)$this->appConfig->getValueInt(Application::APP_ID, 'length_of_page', 100);
+		$length ??= $this->appConfig->getValueInt(Application::APP_ID, 'length_of_page', 100);
 		$data = $this->idDocsMapper->list($filter, $page, $length, $sort);
 		if (!$includeReviewer) {
 			foreach ($data['data'] as &$entry) {

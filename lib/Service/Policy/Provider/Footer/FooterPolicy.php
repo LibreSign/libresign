@@ -19,8 +19,8 @@ use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 use OCA\Libresign\Service\SandboxedTemplateRenderer;
 
 final class FooterPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'add_footer';
-	public const SYSTEM_APP_CONFIG_KEY = 'add_footer';
+	public const string KEY = 'add_footer';
+	public const string SYSTEM_APP_CONFIG_KEY = 'add_footer';
 	private ?string $defaultTemplate = null;
 
 	#[\Override]

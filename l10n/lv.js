@@ -115,6 +115,8 @@ OC.L10N.register(
     "Clear filter" : "Notīrīt atlasi",
     "Remove filter" : "Noņemt filtru",
     "Modified" : "Mainīts",
+    "Switch to list view" : "Pārslēgties uz saraksta skatu",
+    "Switch to grid view" : "Pārslēgties uz režģa skatu",
     "1 file" : "1 datne",
     "{fileCount} files" : "{fileCount} datņu",
     "Created at" : "Izveidots plkst.",

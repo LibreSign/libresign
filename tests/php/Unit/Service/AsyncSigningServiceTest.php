@@ -29,14 +29,13 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class AsyncSigningServiceTest extends TestCase {
+final class AsyncSigningServiceTest extends TestCase {
 	private AsyncSigningService $service;
 	private IJobList&MockObject $jobList;
 	private ICredentialsManager&MockObject $credentialsManager;
 	private ISecureRandom&MockObject $secureRandom;
 	private FileStatusService&MockObject $fileStatusService;
 	private IDBConnection&MockObject $db;
-	private WorkerActivationService&MockObject $workerActivationService;
 
 	protected function setUp(): void {
 		$this->jobList = $this->createMock(IJobList::class);
@@ -44,7 +43,7 @@ class AsyncSigningServiceTest extends TestCase {
 		$this->secureRandom = $this->createMock(ISecureRandom::class);
 		$this->fileStatusService = $this->createMock(FileStatusService::class);
 		$this->db = $this->createMock(IDBConnection::class);
-		$this->workerActivationService = $this->createMock(WorkerActivationService::class);
+		$workerActivationService = $this->createStub(WorkerActivationService::class);
 
 		$this->service = new AsyncSigningService(
 			$this->jobList,
@@ -52,12 +51,12 @@ class AsyncSigningServiceTest extends TestCase {
 			$this->secureRandom,
 			$this->fileStatusService,
 			$this->db,
-			$this->workerActivationService,
-			$this->createMock(LoggerInterface::class),
+			$workerActivationService,
+			$this->createStub(LoggerInterface::class),
 			$this->createConfiguredMock(SessionService::class, ['getSessionId' => 'server-derived-session']),
-			$this->createMock(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class),
-			$this->createMock(SigningAttemptGuard::class),
-			$this->createMock(IL10N::class),
+			$this->createStub(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class),
+			$this->createStub(SigningAttemptGuard::class),
+			$this->createStub(IL10N::class),
 		);
 	}
 
@@ -133,14 +132,21 @@ class AsyncSigningServiceTest extends TestCase {
 			->with(
 				$userId ?? '',
 				$expectedCredentialsId,
-				$this->callback(fn ($credentials): bool => $credentials['signWithoutPassword'] === $signWithoutPassword
-						&& $credentials['password'] === $password
-						&& isset($credentials['timestamp']))
+				$this->callback(function (array $credentials) use ($signWithoutPassword, $password): bool {
+					$this->assertSame($signWithoutPassword, $credentials['signWithoutPassword']);
+					$this->assertSame($password, $credentials['password']);
+					$this->assertArrayHasKey('timestamp', $credentials);
+					$this->assertNotNull($credentials['timestamp']);
+					return true;
+				})
 			);
 
 		$this->fileStatusService->expects($this->once())
 			->method('updateForQueuedJob')
-			->with($this->callback(fn ($updatedFile): bool => $updatedFile->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
+			->with($this->callback(function (LibreSignFile $updatedFile): bool {
+				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updatedFile->getStatus());
+				return true;
+			}))
 			->willReturnArgument(0);
 
 		$signatureMethod = 'clickToSign';
@@ -187,7 +193,10 @@ class AsyncSigningServiceTest extends TestCase {
 
 		$this->fileStatusService->expects($this->once())
 			->method('updateForQueuedJob')
-			->with($this->callback(fn ($updatedFile): bool => $updatedFile->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
+			->with($this->callback(function (LibreSignFile $updatedFile): bool {
+				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updatedFile->getStatus());
+				return true;
+			}))
 			->willReturnArgument(0);
 
 		$signRequest = new SignRequest();
@@ -218,7 +227,10 @@ class AsyncSigningServiceTest extends TestCase {
 
 		$this->fileStatusService->expects($this->once())
 			->method('updateForQueuedJob')
-			->with($this->callback(fn ($updatedFile): bool => $updatedFile->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
+			->with($this->callback(function (LibreSignFile $updatedFile): bool {
+				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updatedFile->getStatus());
+				return true;
+			}))
 			->willReturnArgument(0);
 
 		$signRequest = new SignRequest();
@@ -290,7 +302,7 @@ class AsyncSigningServiceTest extends TestCase {
 		$this->db->expects($this->once())->method('beginTransaction')->willReturnCallback(static function () use (&$events): void {
 			$events[] = 'begin';
 		});
-		$this->fileStatusService->method('updateForQueuedJob')->willReturnCallback(static function ($file) use (&$events) {
+		$this->fileStatusService->method('updateForQueuedJob')->willReturnCallback(static function (LibreSignFile $file) use (&$events): LibreSignFile {
 			$events[] = 'status';
 			return $file;
 		});

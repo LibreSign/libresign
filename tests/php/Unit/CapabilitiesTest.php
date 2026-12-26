@@ -21,22 +21,22 @@ use OCA\Libresign\Service\SignerElementsService;
 use OCP\App\IAppManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 final class CapabilitiesTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private Capabilities $capabilities;
 	private SignerElementsService&MockObject $signerElementsService;
-	private SignatureTextService&MockObject $signatureTextService;
-	private IAppManager&MockObject $appManager;
-	private EnvelopeService&MockObject $envelopeService;
+	private SignatureTextService&Stub $signatureTextService;
+	private IAppManager&Stub $appManager;
+	private EnvelopeService&Stub $envelopeService;
 	private PolicyService&MockObject $policyService;
 
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
 		$this->signerElementsService = $this->createMock(SignerElementsService::class);
-		$this->signatureTextService = $this->createMock(SignatureTextService::class);
-		$this->appManager = $this->createMock(IAppManager::class);
-		$this->envelopeService = $this->createMock(EnvelopeService::class);
+		$this->signatureTextService = $this->createStub(SignatureTextService::class);
+		$this->appManager = $this->createStub(IAppManager::class);
+		$this->envelopeService = $this->createStub(EnvelopeService::class);
 		$this->policyService = $this->createMock(PolicyService::class);
 	}
 
@@ -63,7 +63,7 @@ final class CapabilitiesTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	#[DataProvider('providerSignElementsIsAvailable')]
-	public function testSignElementsIsAvailable($isEnabled, $expected): void {
+	public function testSignElementsIsAvailable(bool $isEnabled, bool $expected): void {
 		$this->mockResolvedPolicies();
 		$this->signerElementsService->method('isSignElementsAvailable')->willReturn($isEnabled);
 		$capabilities = $this->getClass()->getCapabilities();

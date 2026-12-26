@@ -12,7 +12,7 @@ use OCA\Libresign\Service\Process\ListeningPidResolver;
 use OCA\Libresign\Tests\Unit\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-class ListeningPidResolverTest extends TestCase {
+final class ListeningPidResolverTest extends TestCase {
 	#[DataProvider('provideInvalidPorts')]
 	public function testFindListeningPidsRejectsInvalidPort(int $port): void {
 		$resolver = new ListeningPidResolver();
@@ -35,15 +35,15 @@ class ListeningPidResolverTest extends TestCase {
 
 	public function testFindListeningPidsMergesUniqueFromAvailableStrategies(): void {
 		$resolver = new class() extends ListeningPidResolver {
-			protected function findListeningPidsUsingSs(int $port): ?array {
+			protected function findListeningPidsUsingSs(int $port): array {
 				return [100, 101];
 			}
 
-			protected function findListeningPidsUsingLsof(int $port): ?array {
+			protected function findListeningPidsUsingLsof(int $port): array {
 				return [101, 102];
 			}
 
-			protected function findListeningPidsUsingProc(int $port): ?array {
+			protected function findListeningPidsUsingProc(int $port): array {
 				return [102, 103];
 			}
 		};

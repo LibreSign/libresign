@@ -82,7 +82,7 @@ final class AccountFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->fileMapper->method('getById')->willReturnCallback(
 			static fn (int $id): \OCA\Libresign\Db\File => $files[$id],
 		);
-		$this->folderService->method('getReadableNodeById')->willReturnMap([
+		$this->folderService->expects($this->atLeast(2))->method('getReadableNodeById')->willReturnMap([
 			['owner-uuid-a', 11, $nodes[11]],
 			['owner-uuid-b', 21, $nodes[21]],
 		]);
@@ -152,7 +152,7 @@ final class AccountFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$file = new \OCA\Libresign\Db\File();
 		$file->setUserId('owner');
 		$file->setNodeId(11);
-		$node = $this->createMock(File::class);
+		$node = $this->createStub(File::class);
 		$error = new NotFoundException('Storage unavailable');
 		$this->signRequestMapper->method('getByUuid')->with('uuid-a')->willReturn($request);
 		$this->fileMapper->method('getById')->with(10)->willReturn($file);
@@ -219,10 +219,10 @@ final class AccountFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signed->setStatus(FileStatus::SIGNED->value);
 		$signed->setNodeId(21);
 		$signed->setSignedNodeId(22);
-		$this->fileMapper->method('getByUuid')->willReturnMap([
+		$this->fileMapper->expects($this->atLeast(2))->method('getByUuid')->willReturnMap([
 			['document-a', $original], ['document-b', $signed],
 		]);
-		$this->fileMapper->method('getStorageUserIdByUuid')->willReturnMap([
+		$this->fileMapper->expects($this->atLeast(2))->method('getStorageUserIdByUuid')->willReturnMap([
 			['document-a', 'owner-a'], ['document-b', 'owner-b'],
 		]);
 		$storageUser = null;
@@ -269,7 +269,7 @@ final class AccountFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	public function testGetPdfByUuidThrowsDoesNotExistWhenNodeNotFound(): void {
 		$libresignFile = $this->createMock(\OCA\Libresign\Db\File::class);
 		$libresignFile->method('__call')
-			->willReturnCallback(fn ($method)
+			->willReturnCallback(fn (string $method)
 				=> match ($method) {
 					'getSignedNodeId' => null,
 					'getNodeId' => 123,

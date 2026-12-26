@@ -17,7 +17,7 @@ use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
 class Version8000Date20240405142042 extends SimpleMigrationStep {
-	private const TABLES = ['libresign_file', 'libresign_file_element'];
+	private const array TABLES = ['libresign_file', 'libresign_file_element'];
 
 	public function __construct(
 		private IDBConnection $connection,
