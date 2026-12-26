@@ -6,6 +6,7 @@
 import type { VueWrapper } from '@vue/test-utils'
 import type { useFilesStore } from '../../../store/files.js'
 import type { IdentifyAccountRecord } from '../../../types/index.ts'
+import type { ParticipantRole } from '../../../utils/participantRole.ts'
 
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -41,6 +42,8 @@ type IdentifyMethodConfig = {
 }
 
 type SignerToEdit = {
+	localKey?: string
+	participantRole?: ParticipantRole
 	displayName?: string
 	description?: string
 	identifyMethods?: Array<{ method: string, value: string }>
@@ -112,6 +115,7 @@ describe('IdentifySigner rules', () => {
 		placeholder?: string
 		methods?: IdentifyMethodConfig[]
 		disabled?: boolean
+		participantRole?: ParticipantRole
 	} = {}) => mount(IdentifySigner, {
 		props: {
 			signerToEdit: {},
@@ -452,6 +456,88 @@ describe('IdentifySigner rules', () => {
 					},
 				],
 			})
+		})
+
+		it.each([
+			{ method: 'account', value: 'account-user', editedIndex: 0 },
+			{ method: 'email', value: 'john@example.com', editedIndex: 1 },
+		])('updates the $method signer in place and keeps the signing order', async ({ method, value, editedIndex }) => {
+			const editedSigner = {
+				localKey: 'signer:1',
+				signRequestId: 1,
+				displayName: 'John',
+				signingOrder: editedIndex + 1,
+				status: 1,
+				statusText: 'Available for signature',
+				identifyMethods: [{ method, value, requirement: 'optional' }],
+			}
+			const otherSigner = {
+				localKey: 'signer:2',
+				signRequestId: 2,
+				displayName: 'Jane',
+				signingOrder: 2 - editedIndex,
+				identifyMethods: [{ method: 'email', value: 'jane@example.com', requirement: 'optional' }],
+			}
+			const savedSigners = editedIndex === 0 ? [editedSigner, otherSigner] : [otherSigner, editedSigner]
+			filesStore.getFile.mockReturnValue({ signers: savedSigners })
+			wrapper = createWrapper({
+				signerToEdit: {
+					localKey: 'signer:1',
+					displayName: 'John',
+					identifyMethods: [{ method, value }],
+				},
+			})
+			wrapper.vm.displayName = 'John Updated'
+
+			await wrapper.vm.saveSigner()
+
+			const { signers } = filesStore.saveOrUpdateSignatureRequest.mock.calls[0][0]
+			expect(signers).toHaveLength(2)
+			expect(signers[editedIndex]).toMatchObject({
+				displayName: 'John Updated',
+				signingOrder: editedIndex + 1,
+				identifyMethods: [{ method, value }],
+			})
+			expect(signers[1 - editedIndex]).toEqual(otherSigner)
+		})
+
+		it.each([
+			{ savedRole: 'signer' as const, roleToAdd: 'observer' as const },
+			{ savedRole: 'observer' as const, roleToAdd: 'signer' as const },
+		])('keeps the saved $savedRole role when the add form was last used for the $roleToAdd role', async ({ savedRole, roleToAdd }) => {
+			const savedParticipant = {
+				localKey: 'signer:1',
+				displayName: 'John',
+				participantRole: savedRole,
+				identifyMethods: [{ method: 'email', value: 'john@example.com' }],
+			}
+			filesStore.getFile.mockReturnValue({ signers: [savedParticipant] })
+			wrapper = createWrapper({ signerToEdit: savedParticipant, participantRole: roleToAdd })
+
+			await wrapper.vm.saveSigner()
+
+			const { signers } = filesStore.saveOrUpdateSignatureRequest.mock.calls[0][0]
+			expect(signers).toHaveLength(1)
+			expect(signers[0].participantRole).toBe(savedRole)
+		})
+
+		it('keeps every identification method of the updated signer', async () => {
+			const identifyMethods = [
+				{ method: 'account', value: 'account-user', requirement: 'required' },
+				{ method: 'email', value: 'john@example.com', requirement: 'optional' },
+			]
+			filesStore.getFile.mockReturnValue({ signers: [{ localKey: 'signer:1', displayName: 'John', identifyMethods }] })
+			wrapper = createWrapper({
+				signerToEdit: { localKey: 'signer:1', displayName: 'John', identifyMethods },
+			})
+			wrapper.vm.displayName = 'John Updated'
+
+			await wrapper.vm.saveSigner()
+
+			const { signers } = filesStore.saveOrUpdateSignatureRequest.mock.calls[0][0]
+			expect(signers).toHaveLength(1)
+			expect(signers[0].displayName).toBe('John Updated')
+			expect(signers[0].identifyMethods).toEqual(identifyMethods)
 		})
 
 		it('trims description before saving', async () => {
