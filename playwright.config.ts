@@ -9,6 +9,7 @@ const isCI = !!process.env.CI
 const forceFastFail = process.env.PLAYWRIGHT_FAST_FAIL === '1'
 const isDevelopmentFastFail = forceFastFail || (!isCI && process.env.PLAYWRIGHT_FAST_FAIL !== '0')
 // Set PLAYWRIGHT_BASE_URL to run against an existing instance instead of a disposable container.
+// The instance needs debug mode, because the specs load the sample PDF from the LibreSign develop route.
 const externalServer = process.env.PLAYWRIGHT_BASE_URL
 // Test helpers build their own request contexts from this variable.
 process.env.PLAYWRIGHT_BASE_URL ??= `http://localhost:${process.env.NEXTCLOUD_PORT ?? '8089'}`
