@@ -54,6 +54,7 @@ use OCP\IUserManager;
  * @psalm-import-type LibresignSignerDeviceGeolocation from ResponseDefinitions
  * @psalm-import-type LibresignSignerIpGeolocation from ResponseDefinitions
  * @psalm-import-type LibresignSignerGeolocation from ResponseDefinitions
+ * @psalm-import-type LibresignSignerCertificateInfo from ResponseDefinitions
  * @psalm-import-type LibresignValidatedFile from ResponseDefinitions
  */
 class FileListService {
@@ -495,12 +496,25 @@ class FileListService {
 		$canViewSensitiveSignerMetadata = $data['me']
 			|| ($requesterUserId !== '' && $user?->getUID() === $requesterUserId);
 
+		$metadata = [];
+
 		$geolocationMetadata = $this->extractGeolocationMetadataFromSignRequest(
 			$signer,
 			$canViewSensitiveSignerMetadata,
 		);
 		if ($geolocationMetadata !== []) {
-			$data['metadata'] = $geolocationMetadata;
+			$metadata = $geolocationMetadata;
+		}
+
+		if ($canViewSensitiveSignerMetadata) {
+			$certificateInfo = $this->extractCertificateInfoFromSignRequest($signer);
+			if ($certificateInfo !== []) {
+				$metadata['certificate_info'] = $certificateInfo;
+			}
+		}
+
+		if ($metadata !== []) {
+			$data['metadata'] = $metadata;
 		}
 
 		/** @var LibresignSignerDetail $data */
@@ -686,6 +700,38 @@ class FileListService {
 		}
 
 		return $geolocationMetadata;
+	}
+
+	/**
+	 * @return LibresignSignerCertificateInfo
+	 */
+	private function extractCertificateInfoFromSignRequest(SignRequest $signer): array {
+		$signerMetadata = $signer->getMetadata();
+		if (!is_array($signerMetadata)) {
+			return [];
+		}
+
+		$storedCertificateInfo = $signerMetadata['certificate_info'] ?? null;
+		if (!is_array($storedCertificateInfo)) {
+			return [];
+		}
+
+		$certificateInfo = [];
+
+		if (isset($storedCertificateInfo['serialNumber']) && is_string($storedCertificateInfo['serialNumber'])) {
+			$certificateInfo['serialNumber'] = $storedCertificateInfo['serialNumber'];
+		}
+		if (isset($storedCertificateInfo['serialNumberHex']) && is_string($storedCertificateInfo['serialNumberHex'])) {
+			$certificateInfo['serialNumberHex'] = $storedCertificateInfo['serialNumberHex'];
+		}
+		if (isset($storedCertificateInfo['hash']) && is_string($storedCertificateInfo['hash'])) {
+			$certificateInfo['hash'] = $storedCertificateInfo['hash'];
+		}
+		if (isset($storedCertificateInfo['subject'])) {
+			$certificateInfo['subject'] = $storedCertificateInfo['subject'];
+		}
+
+		return $certificateInfo;
 	}
 
 	/**
@@ -1176,6 +1222,17 @@ class FileListService {
 				if (!is_array($signer)) {
 					continue;
 				}
+				$canViewSensitive = !empty($signer['me']) || $isRequester;
+				if (!$canViewSensitive) {
+					if (is_array($signer['metadata'] ?? null) && array_key_exists('certificate_info', $signer['metadata'])) {
+						unset($signer['metadata']['certificate_info']);
+						if ($signer['metadata'] === []) {
+							unset($signer['metadata']);
+						}
+					}
+					continue;
+				}
+
 				$signRequestId = $signer['signRequestId'] ?? null;
 				if (!is_int($signRequestId) && !(is_string($signRequestId) && ctype_digit($signRequestId))) {
 					continue;
@@ -1185,19 +1242,26 @@ class FileListService {
 				} catch (DoesNotExistException) {
 					continue;
 				}
-				$canViewSensitive = !empty($signer['me']) || $isRequester;
-				if (!$canViewSensitive) {
-					continue;
-				}
+
+				$existingMetadata = is_array($signer['metadata'] ?? null) ? $signer['metadata'] : [];
+				$metadataToUpdate = $existingMetadata;
+
 				$geolocationMetadata = $this->extractGeolocationMetadataFromSignRequest(
 					$signRequest,
 					!empty($signer['me']),
 				);
-				if ($geolocationMetadata === []) {
-					continue;
+				if ($geolocationMetadata !== []) {
+					$metadataToUpdate = array_merge($metadataToUpdate, $geolocationMetadata);
 				}
-				$existingMetadata = is_array($signer['metadata'] ?? null) ? $signer['metadata'] : [];
-				$signer['metadata'] = array_merge($existingMetadata, $geolocationMetadata);
+
+				$certificateInfo = $this->extractCertificateInfoFromSignRequest($signRequest);
+				if ($certificateInfo !== []) {
+					$metadataToUpdate['certificate_info'] = $certificateInfo;
+				}
+
+				if ($metadataToUpdate !== $existingMetadata) {
+					$signer['metadata'] = $metadataToUpdate;
+				}
 			}
 			unset($signer);
 		};
