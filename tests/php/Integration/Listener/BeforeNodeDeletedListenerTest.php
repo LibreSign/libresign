@@ -19,26 +19,22 @@ use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
-use OCA\Libresign\Listener\BeforeNodeDeletedListener;
 use OCP\DB\QueryBuilder\IQueryBuilder;
-use OCP\Files\Cache\CacheEntryRemovedEvent;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
-use OCP\Files\Storage\IStorage;
 use OCP\IDBConnection;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 #[Group('DB')]
 final class BeforeNodeDeletedListenerTest extends \OCA\Libresign\Tests\Integration\TestCase {
-	private const int SIGNED_NODE_ID = 808080802;
 	private const string OWNER = 'libresign-move-owner';
 	private const string TEAM_FOLDER = 'Team';
 	private const string SIGNED_HASH = 'b5bb9d8014a0f9b1d61e21e796d78dccdf1352f23cd32812f4850b878ae4944c';
 
 	private IDBConnection $db;
-	private ?int $fileId = null;
 	private ?Folder $userFolder = null;
 
 	public function setUp(): void {
@@ -51,84 +47,47 @@ final class BeforeNodeDeletedListenerTest extends \OCA\Libresign\Tests\Integrati
 			self::logout();
 			Filesystem::tearDown();
 		}
-		if ($this->fileId !== null) {
-			$qb = $this->db->getQueryBuilder();
-			$qb->delete('libresign_file')
-				->where($qb->expr()->eq('id', $qb->createNamedParameter($this->fileId, IQueryBuilder::PARAM_INT)))
-				->executeStatement();
-		}
 		parent::tearDown();
 	}
 
-	public function testDeletingTheSignedFileReturnsTheRequestToDraftWithItsPolicySnapshotFrozen(): void {
-		$file = new File();
-		$file->setNodeId(808080801);
-		$file->setSignedNodeId(self::SIGNED_NODE_ID);
-		$file->setUserId('owner-user');
-		$file->setUuid('c3333333-3333-4333-8333-333333333333');
-		$file->setCreatedAt(new \DateTime('now', new \DateTimeZone('UTC')));
-		$file->setName('signed-contract');
-		$file->setStatus(FileStatus::SIGNED->value);
-		$file->setMetadata(['extension' => 'pdf']);
-		$this->fileId = Server::get(FileMapper::class)->insert($file)->getId();
-
-		Server::get(BeforeNodeDeletedListener::class)->handle(
-			new CacheEntryRemovedEvent($this->createMock(IStorage::class), 'signed-contract.pdf', self::SIGNED_NODE_ID, 1),
-		);
-
-		$qb = $this->db->getQueryBuilder();
-		$row = $qb->select('status', 'signed_node_id', 'metadata')
-			->from('libresign_file')
-			->where($qb->expr()->eq('id', $qb->createNamedParameter($this->fileId, IQueryBuilder::PARAM_INT)))
-			->executeQuery()
-			->fetch();
-
-		$this->assertSame(FileStatus::DRAFT->value, (int)$row['status']);
-		$this->assertNull($row['signed_node_id']);
-		$metadata = json_decode((string)$row['metadata'], true);
-		$this->assertSame('pdf', $metadata['extension']);
-		$this->assertIsString($metadata['policy_snapshot_frozen_at'] ?? null);
-		$this->assertNotFalse(\DateTimeImmutable::createFromFormat(DateTimeInterface::ATOM, $metadata['policy_snapshot_frozen_at']));
-	}
-
-	public function testMovingTheSignedFileToAnotherStorageKeepsTheSigningEvidence(): void {
+	public function testRemovingTheSignedFileReturnsTheRequestToDraftWithItsPolicySnapshotFrozen(): void {
 		$this->mountTeamFolder();
 		$signed = $this->userFolder->newFile('contract.signed.pdf', 'signed pdf');
 		$request = $this->createSigningRequest(['signed_node_id' => $signed->getId()]);
-		$before = $this->readSigningData($request);
 
-		$moved = $this->moveToTeamFolder($signed);
+		$signed->getStorage()->getCache()->remove($signed->getInternalPath());
 
-		$this->assertSame($before, $this->readSigningData($request));
-		$this->assertInstanceOf(\OCP\Files\File::class, $moved);
-		$this->assertSame('signed pdf', $moved->getContent());
+		$after = $this->readSigningData($request);
+		$this->assertSame(FileStatus::DRAFT->value, $after['status']);
+		$this->assertNull($after['signed_node_id']);
+		$metadata = json_decode((string)$after['metadata'], true);
+		$this->assertSame('pdf', $metadata['extension']);
+		$this->assertNotFalse(\DateTimeImmutable::createFromFormat(DateTimeInterface::ATOM, $metadata['policy_snapshot_frozen_at'] ?? ''));
 	}
 
-	public function testMovingTheOriginalFileToAnotherStorageKeepsTheRequestLinkedToIt(): void {
-		$this->mountTeamFolder();
-		$original = $this->userFolder->newFile('contract.pdf', 'original pdf');
-		$request = $this->createSigningRequest(['node_id' => $original->getId()]);
-		$before = $this->readSigningData($request);
-
-		$this->moveToTeamFolder($original);
-
-		$this->assertSame($before, $this->readSigningData($request));
-	}
-
-	public function testMovingAFolderToAnotherStorageKeepsTheSigningDataOfItsFiles(): void {
+	#[DataProvider('providerMovesToAnotherStorage')]
+	public function testMovingToAnotherStorageKeepsTheSigningData(string $linkedBy, bool $moveParentFolder): void {
 		$this->mountTeamFolder();
 		$folder = $this->userFolder->newFolder('Contracts');
-		$original = $folder->newFile('contract.pdf', 'original pdf');
-		$signed = $folder->newFile('contract.signed.pdf', 'signed pdf');
-		$request = $this->createSigningRequest([
-			'node_id' => $original->getId(),
-			'signed_node_id' => $signed->getId(),
-		]);
+		$document = $folder->newFile('contract.pdf', 'pdf content');
+		$request = $this->createSigningRequest([$linkedBy => $document->getId()]);
 		$before = $this->readSigningData($request);
 
-		$this->moveToTeamFolder($folder);
+		$this->moveToTeamFolder($moveParentFolder ? $folder : $document);
 
 		$this->assertSame($before, $this->readSigningData($request));
+		$moved = $this->userFolder->get(self::TEAM_FOLDER . ($moveParentFolder ? '/Contracts' : '') . '/contract.pdf');
+		$this->assertInstanceOf(\OCP\Files\File::class, $moved);
+		$this->assertSame('pdf content', $moved->getContent());
+	}
+
+	public static function providerMovesToAnotherStorage(): array {
+		return [
+			'signed file' => ['signed_node_id', false],
+			'original file' => ['node_id', false],
+			'folder with the signed file' => ['signed_node_id', true],
+			'folder with the original file' => ['node_id', true],
+		];
 	}
 
 	public function testMovingTheEnvelopeFolderToAnotherStorageKeepsTheEnvelope(): void {
