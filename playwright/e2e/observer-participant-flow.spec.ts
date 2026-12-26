@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test'
 import { createMailpitClient, extractSignLink, extractValidationLink, waitForEmailTo } from '../support/mailpit.ts'
 import { login } from '../support/nc-login.ts'
 import { configureOpenSsl, ensureUserExists, setSystemPolicy, setUserEmail } from '../support/nc-provisioning.ts'
-import { clickAddObserver, clickAddSigner, selectAccountSigner, selectEmailSigner, selectIdentifyMethodTab } from '../support/request-signature.ts'
+import { clickAddObserver, clickAddSigner, selectAccountSigner, selectEmailSigner, selectIdentifyMethodTab, uploadSamplePdfFromUrl } from '../support/request-signature.ts'
 import { useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
 useRequestSignPolicyGuard()
@@ -48,9 +48,7 @@ test('observer receives validation link and cannot enter signing flow', async ({
 		await mailpit.deleteMessages()
 
 		await page.goto('./apps/libresign')
-		await page.getByRole('button', { name: 'Upload from URL' }).click()
-		await page.getByRole('textbox', { name: 'URL of a PDF file' }).fill('https://raw.githubusercontent.com/LibreSign/libresign/main/tests/php/fixtures/pdfs/small_valid.pdf')
-		await page.getByRole('button', { name: 'Send' }).click()
+		await uploadSamplePdfFromUrl(page)
 
 		await clickAddSigner(page)
 		await selectEmailSigner(page, 'signer01@libresign.coop')
@@ -177,9 +175,7 @@ test('email observer receives validation link when the signer uses account ident
 		await mailpit.deleteMessages()
 
 		await page.goto('./apps/libresign')
-		await page.getByRole('button', { name: 'Upload from URL' }).click()
-		await page.getByRole('textbox', { name: 'URL of a PDF file' }).fill('https://raw.githubusercontent.com/LibreSign/libresign/main/tests/php/fixtures/pdfs/small_valid.pdf')
-		await page.getByRole('button', { name: 'Send' }).click()
+		await uploadSamplePdfFromUrl(page)
 
 		await clickAddSigner(page)
 		await selectIdentifyMethodTab(page, 'Account')
@@ -262,9 +258,7 @@ test('authenticated observer opens the request in read-only mode', async ({ page
 
 	try {
 		await page.goto('./apps/libresign')
-		await page.getByRole('button', { name: 'Upload from URL' }).click()
-		await page.getByRole('textbox', { name: 'URL of a PDF file' }).fill('https://raw.githubusercontent.com/LibreSign/libresign/main/tests/php/fixtures/pdfs/small_valid.pdf')
-		await page.getByRole('button', { name: 'Send' }).click()
+		await uploadSamplePdfFromUrl(page)
 
 		await clickAddSigner(page)
 		await selectIdentifyMethodTab(page, 'Account')
@@ -293,7 +287,7 @@ test('authenticated observer opens the request in read-only mode', async ({ page
 		const observerPage = await observerContext.newPage()
 		await observerPage.goto('./apps/libresign')
 
-		const fileRow = observerPage.getByRole('row').filter({ hasText: /small_valid|Readonly|Observer/i }).first()
+		const fileRow = observerPage.getByRole('row').filter({ hasText: /pdf|Readonly|Observer/i }).first()
 		await expect(fileRow.or(observerPage.locator('.files-list__row').first())).toBeVisible({ timeout: 20_000 })
 		const clickTarget = await fileRow.isVisible().catch(() => false)
 			? fileRow

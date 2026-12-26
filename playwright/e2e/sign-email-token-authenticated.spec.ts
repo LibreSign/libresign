@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test'
 import { createMailpitClient, extractSignLink, extractTokenFromEmail, waitForEmailTo } from '../support/mailpit.ts'
 import { login } from '../support/nc-login.ts'
 import { configureOpenSsl, deleteAppConfig, resetUserSigningCertificate, setCertificateEngine, setSystemPolicy } from '../support/nc-provisioning.ts'
-import { clickAddSigner, selectEmailSigner } from '../support/request-signature.ts'
+import { clickAddSigner, selectEmailSigner, uploadSamplePdfFromUrl } from '../support/request-signature.ts'
 import { useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
 useFooterPolicyGuard()
@@ -55,9 +55,7 @@ test('sign document with email token as authenticated signer', async ({ page }) 
 	const mailpit = createMailpitClient()
 	await mailpit.deleteMessages()
 	await page.goto('./apps/libresign/f/request')
-	await page.getByRole('button', { name: 'Upload from URL' }).click()
-	await page.getByRole('textbox', { name: 'URL of a PDF file' }).fill('https://raw.githubusercontent.com/LibreSign/libresign/main/tests/php/fixtures/pdfs/small_valid.pdf')
-	await page.getByRole('button', { name: 'Send' }).click()
+	await uploadSamplePdfFromUrl(page)
 
 	// Add signer by email to exercise the email-token flow deterministically.
 	await clickAddSigner(page)
