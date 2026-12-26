@@ -169,6 +169,22 @@ export function createPdfObjectId(): string {
 	return `obj-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
 
+/**
+ * The editor's Duplicate action copies every field of a box, its saved
+ * visibleElement included, and gives the copy a new id. Only the box created
+ * for a saved element stands for it, wherever the copy is placed.
+ */
+export function ownsSavedVisibleElement(object: {
+	id?: string
+	visibleElement?: VisibleElementRecord | null
+	visibleElementObjectId?: string
+}): boolean {
+	if (!object.visibleElement) {
+		return false
+	}
+	return object.visibleElementObjectId === undefined || object.visibleElementObjectId === object.id
+}
+
 export function createPdfEditorObject({
 	signer,
 	visibleElement,
@@ -185,13 +201,14 @@ export function createPdfEditorObject({
 	id: string
 	signer: SignerSummaryRecord | SignerDetailRecord
 	visibleElement?: VisibleElementRecord
+	visibleElementObjectId?: string
 	documentIndex?: number
 } {
 	return {
 		id: objectId,
 		type: 'signature',
 		signer,
-		...(visibleElement ? { visibleElement } : {}),
+		...(visibleElement ? { visibleElement, visibleElementObjectId: objectId } : {}),
 		...(documentIndex !== undefined ? { documentIndex } : {}),
 		x: placement.x,
 		y: placement.y,

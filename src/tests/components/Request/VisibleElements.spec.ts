@@ -1030,6 +1030,162 @@ describe('VisibleElements Component - Business Rules', () => {
 			expect(result[1].coordinates.page).toBe(1)
 		})
 
+		const mockEditorObjects = (objects: unknown[]) => {
+			Object.defineProperty(wrapper.vm.$, 'refs', {
+				value: {
+					pdfEditor: {
+						$refs: {
+							pdfElements: {
+								getAllObjects: (docIndex: number) => (docIndex === 0 ? objects : []),
+							},
+						},
+					},
+				},
+				configurable: true,
+			})
+		}
+
+		const savedElement = {
+			elementId: 7,
+			fileId: 10,
+			signRequestId: 101,
+			type: 'signature',
+			coordinates: { page: 1, left: 10, top: 20, width: 30, height: 40 },
+		}
+
+		it.each([
+			{
+				action: 'moving and resizing',
+				box: { x: 50, y: 60, width: 70, height: 25 },
+				expected: { left: 50, top: 60, width: 70, height: 25 },
+			},
+			{
+				action: 'clicking without moving',
+				box: { x: 39.99999999999997, y: 39.99999999999997, width: 29.99999999999998, height: 39.99999999999997 },
+				expected: { left: 40, top: 40, width: 30, height: 40 },
+			},
+			{
+				action: 'moving to fractional coordinates',
+				box: { x: 144.3, y: 130.7, width: 30.8, height: 40.6 },
+				expected: { left: 144, top: 130, width: 30, height: 40 },
+			},
+		])('saves the box coordinates after $action', ({ box, expected }) => {
+			filesStore.files[1].files = [{
+				id: 10,
+				name: 'doc1',
+				file: '/path/to/doc1.pdf',
+				metadata: { p: 2, d: [{ w: 595, h: 842 }, { w: 595, h: 842 }] },
+				signers: [{ signRequestId: 101, identifyMethods: [{ method: 'email', value: 'a', requirement: 'optional' }] } as any],
+			}]
+			wrapper.vm.buildFilePagesMap()
+			mockEditorObjects([{
+				signer: { signRequestId: 101, identifyMethods: [{ method: 'email', value: 'a' }] },
+				visibleElement: { ...savedElement, coordinates: { ...savedElement.coordinates, page: 2, left: 40, top: 40 } },
+				pageNumber: 2,
+				...box,
+			}])
+
+			expect(wrapper.vm.buildVisibleElements()).toEqual([{
+				type: 'signature',
+				fileId: 10,
+				signRequestId: 101,
+				elementId: 7,
+				coordinates: { page: 2, ...expected },
+			}])
+		})
+
+		it('saves a saved element for the signer it was reassigned to', () => {
+			filesStore.files[1].files = [{
+				id: 10,
+				name: 'doc1',
+				file: '/path/to/doc1.pdf',
+				metadata: { p: 1, d: [{ w: 80, h: 100 }] },
+				signers: [
+					{ signRequestId: 101, identifyMethods: [{ method: 'email', value: 'a', requirement: 'optional' }] } as any,
+					{ signRequestId: 102, identifyMethods: [{ method: 'email', value: 'b', requirement: 'optional' }] } as any,
+				],
+			}]
+			wrapper.vm.buildFilePagesMap()
+			mockEditorObjects([{
+				signer: { signRequestId: 102, identifyMethods: [{ method: 'email', value: 'b' }] },
+				visibleElement: savedElement,
+				pageNumber: 1,
+				x: 10,
+				y: 20,
+				width: 30,
+				height: 40,
+			}])
+
+			const [element] = wrapper.vm.buildVisibleElements()
+			expect(element.signRequestId).toBe(102)
+			expect(element.elementId).toBe(7)
+		})
+
+		it('keeps a saved element as stored while its page is not measured', () => {
+			filesStore.files[1].files = [{
+				id: 10,
+				name: 'doc1',
+				file: '/path/to/doc1.pdf',
+				metadata: { p: 1 },
+				signers: [{ signRequestId: 101, identifyMethods: [{ method: 'email', value: 'a', requirement: 'optional' }] } as any],
+			}]
+			wrapper.vm.buildFilePagesMap()
+			mockEditorObjects([{
+				signer: { signRequestId: 101, identifyMethods: [{ method: 'email', value: 'a' }] },
+				visibleElement: savedElement,
+				pageNumber: 1,
+				x: 99,
+				y: 99,
+				width: 30,
+				height: 40,
+			}])
+
+			expect(wrapper.vm.buildVisibleElements()).toEqual([{
+				type: 'signature',
+				fileId: 10,
+				signRequestId: 101,
+				elementId: 7,
+				coordinates: { page: 1, left: 10, top: 20, width: 30, height: 40 },
+			}])
+		})
+
+		it.each([
+			{ order: 'after the original', copyFirst: false },
+			{ order: 'before the original', copyFirst: true },
+		])('saves a copy of a saved element listed $order as a new element and keeps the original in place', ({ copyFirst }) => {
+			filesStore.files[1].files = [{
+				id: 10,
+				name: 'doc1',
+				file: '/path/to/doc1.pdf',
+				metadata: { p: 2, d: [{ w: 80, h: 100 }, { w: 80, h: 100 }] },
+				signers: [{ signRequestId: 101, identifyMethods: [{ method: 'email', value: 'a', requirement: 'optional' }] } as any],
+			}]
+			wrapper.vm.buildFilePagesMap()
+			const signer = { signRequestId: 101, identifyMethods: [{ method: 'email', value: 'a' }] }
+			const original = { id: 'obj-original', visibleElementObjectId: 'obj-original', signer, visibleElement: savedElement, pageNumber: 2, x: 10, y: 20, width: 30, height: 40 }
+			// The editor's Duplicate action copies every field and gives the copy a new id.
+			// Moved to page 1, the copy is listed before the original.
+			const copy = { ...original, id: 'obj-copy', pageNumber: copyFirst ? 1 : 2, x: 22, y: 32 }
+			mockEditorObjects(copyFirst ? [copy, original] : [original, copy])
+
+			const saved = wrapper.vm.buildVisibleElements()
+
+			expect(saved).toHaveLength(2)
+			expect(saved).toContainEqual({
+				type: 'signature',
+				fileId: 10,
+				signRequestId: 101,
+				elementId: 7,
+				coordinates: { page: 2, left: 10, top: 20, width: 30, height: 40 },
+			})
+			expect(saved).toContainEqual({
+				type: 'signature',
+				fileId: 10,
+				signRequestId: 101,
+				coordinates: { page: copyFirst ? 1 : 2, left: 22, top: 32, width: 30, height: 40 },
+			})
+		})
+
 		it('falls back to the only file signer when placed object lacks signer identifiers', () => {
 			filesStore.files[1].id = 1
 			filesStore.files[1].name = 'contract'
