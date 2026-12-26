@@ -141,7 +141,7 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 	it('opens CSV import only for an existing clean owned draft without saving it', async () => {
 		await updateFile({ uuid: 'csv-draft', requested_by: { userId: 'admin' } })
 		const before = JSON.stringify(filesStore.getFile())
-		const entry = wrapper.findAll('button').find(button => button.text().includes('From CSV'))
+		const entry = wrapper.findAll('button').find((button) => button.text().includes('From CSV'))
 		expect(entry, 'The persisted draft needs a From CSV entry').toBeDefined()
 		await entry!.trigger('click')
 		expect(wrapper.findComponent({ name: 'CsvParticipantImportDialog' }).exists()).toBe(true)
@@ -154,7 +154,7 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 		await updateFile({ uuid: 'csv-draft', requested_by: { userId: 'admin' } })
 		filesStore.getEditableFile().name = 'Unsaved name'
 		await wrapper.vm.$nextTick()
-		expect(wrapper.findAll('button').some(button => button.text().includes('From CSV'))).toBe(false)
+		expect(wrapper.findAll('button').some((button) => button.text().includes('From CSV'))).toBe(false)
 	})
 
 	it('refreshes authoritative old and imported participants without an ordinary replacement save', async () => {
@@ -163,11 +163,11 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 		const refresh = vi.spyOn(filesStore, 'fetchFileDetail')
 		const latest = { ...filesStore.getFile(), signers: [{ signRequestId: 11, displayName: 'Existing' }, { signRequestId: 12, displayName: 'Imported' }], signersCount: 2 }
 		vi.mocked(axios.get).mockResolvedValue({ data: { ocs: { data: latest } } })
-		await wrapper.findAll('button').find(button => button.text().includes('From CSV'))!.trigger('click')
+		await wrapper.findAll('button').find((button) => button.text().includes('From CSV'))!.trigger('click')
 		wrapper.findComponent({ name: 'CsvParticipantImportDialog' }).vm.$emit('imported')
 		await flushPromises()
 		expect(refresh).toHaveBeenCalledWith({ fileId: 1, force: true, preserveLocalChanges: true })
-		expect(filesStore.getFile()?.signers?.map(signer => signer.signRequestId)).toEqual([11, 12])
+		expect(filesStore.getFile()?.signers?.map((signer) => signer.signRequestId)).toEqual([11, 12])
 		expect(save).not.toHaveBeenCalled()
 		expect(axios.patch).not.toHaveBeenCalled()
 	})
@@ -178,7 +178,7 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 		vi.mocked(axios.get).mockReturnValue(new Promise((_resolve, fail) => {
 			reject = fail
 		}))
-		const open = async () => wrapper.findAll('button').find(button => button.text().includes('From CSV'))!.trigger('click')
+		const open = async () => wrapper.findAll('button').find((button) => button.text().includes('From CSV'))!.trigger('click')
 		await open()
 		const old = wrapper.findComponent({ name: 'CsvParticipantImportDialog' })
 		old.vm.$emit('imported')
@@ -194,7 +194,7 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 	it('blocks replacement save and send after a confirmed import refresh fails', async () => {
 		await updateFile({ uuid: 'csv-draft', requested_by: { userId: 'admin' }, signers: [{ signRequestId: 11, displayName: 'A' }] })
 		vi.mocked(axios.get).mockRejectedValue(new Error('offline'))
-		await wrapper.findAll('button').find(button => button.text().includes('From CSV'))!.trigger('click')
+		await wrapper.findAll('button').find((button) => button.text().includes('From CSV'))!.trigger('click')
 		wrapper.findComponent({ name: 'CsvParticipantImportDialog' }).vm.$emit('imported')
 		await flushPromises()
 		for (const status of [0, 1]) {
@@ -209,11 +209,11 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 	it('preserves an in-place local edit made while the CSV refresh GET is pending', async () => {
 		await updateFile({ uuid: 'csv-draft', requested_by: { userId: 'admin' }, signers: [{ signRequestId: 11, displayName: 'Existing' }] })
 		let finish!: (value: Awaited<ReturnType<typeof axios.get>>) => void
-		const pending = new Promise<Awaited<ReturnType<typeof axios.get>>>(resolve => {
+		const pending = new Promise<Awaited<ReturnType<typeof axios.get>>>((resolve) => {
 			finish = resolve
 		})
 		vi.mocked(axios.get).mockImplementation(async (url: string) => url.includes('/file/validate/') ? pending : { data: { ocs: { data: null } } })
-		await wrapper.findAll('button').find(button => button.text().includes('From CSV'))!.trigger('click')
+		await wrapper.findAll('button').find((button) => button.text().includes('From CSV'))!.trigger('click')
 		const dialog = wrapper.findComponent({ name: 'CsvParticipantImportDialog' })
 		dialog.vm.$emit('imported')
 		await wrapper.vm.$nextTick()
@@ -432,7 +432,7 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 		wrapper.unmount()
 		wrapper = mountComponent(true)
 		await flushPromises()
-		await wrapper.findAll('button').find(button => button.text().includes('From CSV'))!.trigger('click')
+		await wrapper.findAll('button').find((button) => button.text().includes('From CSV'))!.trigger('click')
 		vi.mocked(axios.post).mockResolvedValueOnce({ data: { ocs: { data: { rows: [{ record: 1, signer: { identifyMethods: [{ method: 'email', value: 'new@example.test' }] }, errors: [] }] } } } })
 		const input = wrapper.find('input[type="file"]')
 		Object.defineProperty(input.element, 'files', { value: [{ size: 10, arrayBuffer: async () => new TextEncoder().encode('email\nnew@example.test').buffer }] })
@@ -440,10 +440,10 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 		await flushPromises()
 		await wrapper.find('input[type="checkbox"]').setValue(true)
 		let finish!: (value: unknown) => void
-		vi.mocked(axios.post).mockImplementationOnce(() => new Promise(resolve => {
+		vi.mocked(axios.post).mockImplementationOnce(() => new Promise((resolve) => {
 			finish = resolve
 		}))
-		await wrapper.findAll('button').find(button => button.text() === 'Import selected')!.trigger('click')
+		await wrapper.findAll('button').find((button) => button.text() === 'Import selected')!.trigger('click')
 		await filesStore.addFile({ id: 2, uuid: 'other', status: FILE_STATUS.DRAFT, detailsLoaded: true, signers: [] })
 		filesStore.selectFile(2)
 		await flushPromises()

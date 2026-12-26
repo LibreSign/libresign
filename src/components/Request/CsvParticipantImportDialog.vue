@@ -125,7 +125,7 @@ const props = defineProps<{ uuid: string, enabled: boolean }>()
 const emit = defineEmits<{ close: [], imported: [] }>()
 const filesStore = useFilesStore()
 const rows = ref<PreviewResponse['ocs']['data']['rows']>([])
-const validRecords = computed(() => rows.value.filter(row => !row.errors.length).map(row => row.record))
+const validRecords = computed(() => rows.value.filter((row) => !row.errors.length).map((row) => row.record))
 const selected = ref<number[]>([])
 const csv = ref('')
 const busy = ref(false)
@@ -193,7 +193,7 @@ async function confirmImport(): Promise<void> {
 	error.value = ''
 	try {
 		const valid = new Set(validRecords.value)
-		const payload: ImportBody = { csv: csv.value, records: selected.value.filter(record => valid.has(record)) }
+		const payload: ImportBody = { csv: csv.value, records: selected.value.filter((record) => valid.has(record)) }
 		if (payload.records.length === 0) {
 			return
 		}

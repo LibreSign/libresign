@@ -48,7 +48,7 @@ describe('CSV participant import dialog', () => {
 		const boxes = wrapper.findAll('tbody input[type="checkbox"]')
 		expect(boxes[1].attributes('disabled')).toBeDefined()
 		await boxes[0].setValue(true)
-		const confirm = wrapper.findAll('button').find(button => button.text() === 'Import selected')!
+		const confirm = wrapper.findAll('button').find((button) => button.text() === 'Import selected')!
 		await confirm.trigger('click')
 		await flushPromises()
 		expect(axios.post).toHaveBeenLastCalledWith(expect.stringContaining('/csv/import'), { csv: 'email,name\nnew@example.test,New\n', records: [7] })
@@ -67,10 +67,10 @@ describe('CSV participant import dialog', () => {
 		const boxes = wrapper.findAll<HTMLInputElement>('tbody input')
 		expect(all.element.checked).toBe(false)
 		await all.setValue(true)
-		expect(boxes.map(box => box.element.checked)).toEqual([true, false, true])
+		expect(boxes.map((box) => box.element.checked)).toEqual([true, false, true])
 		expect(wrapper.text()).toContain('2 selected')
 		await all.setValue(false)
-		expect(boxes.every(box => !box.element.checked)).toBe(true)
+		expect(boxes.every((box) => !box.element.checked)).toBe(true)
 		await boxes[2].setValue(true)
 		expect(all.element.indeterminate).toBe(true)
 		await all.setValue(true)
@@ -79,7 +79,7 @@ describe('CSV participant import dialog', () => {
 		expect(all.element.disabled).toBe(true)
 		await wrapper.setProps({ enabled: true })
 		expect(axios.post).toHaveBeenCalledTimes(1)
-		await wrapper.findAll('button').find(button => button.text() === 'Import selected')!.trigger('click')
+		await wrapper.findAll('button').find((button) => button.text() === 'Import selected')!.trigger('click')
 		await flushPromises()
 		expect(axios.post).toHaveBeenLastCalledWith(expect.stringContaining('/csv/import'), { csv, records: [7, 12] })
 		expect(all.element.disabled).toBe(true)
@@ -100,14 +100,14 @@ describe('CSV participant import dialog', () => {
 		await upload(wrapper)
 		await wrapper.findAll('tbody input[type="checkbox"]')[0].setValue(true)
 		vi.mocked(axios.post).mockRejectedValueOnce({ response: { data: { ocs: { data: { message: 'Draft is no longer editable' } } } } })
-		const confirm = () => wrapper.findAll('button').find(button => button.text() === 'Import selected')!
+		const confirm = () => wrapper.findAll('button').find((button) => button.text() === 'Import selected')!
 		await confirm().trigger('click')
 		await flushPromises()
 		expect(wrapper.text()).toContain('Draft is no longer editable')
 		expect((wrapper.findAll('tbody input[type="checkbox"]')[0].element as HTMLInputElement).checked).toBe(true)
 		expect(wrapper.emitted('imported')).toBeUndefined()
 		let finish!: (value: Awaited<ReturnType<typeof axios.post>>) => void
-		const pending = new Promise<Awaited<ReturnType<typeof axios.post>>>(resolve => {
+		const pending = new Promise<Awaited<ReturnType<typeof axios.post>>>((resolve) => {
 			finish = resolve
 		})
 		vi.mocked(axios.post).mockReturnValueOnce(pending)
@@ -124,7 +124,7 @@ describe('CSV participant import dialog', () => {
 		await upload(wrapper)
 		await wrapper.findAll('tbody input[type="checkbox"]')[0].setValue(true)
 		await wrapper.setProps({ enabled: false })
-		await wrapper.findAll('button').find(button => button.text() === 'Import selected')!.trigger('click')
+		await wrapper.findAll('button').find((button) => button.text() === 'Import selected')!.trigger('click')
 		expect(axios.post).toHaveBeenCalledTimes(1)
 		expect(wrapper.text()).toContain('editable draft document')
 	})
@@ -157,7 +157,7 @@ describe('CSV participant import dialog', () => {
 		Object.defineProperty(input.element, 'files', { value: [] })
 		await input.trigger('change')
 		expect(wrapper.find('table').exists()).toBe(false)
-		expect(wrapper.findAll('button').find(button => button.text() === 'Import selected')!.attributes('disabled')).toBeDefined()
+		expect(wrapper.findAll('button').find((button) => button.text() === 'Import selected')!.attributes('disabled')).toBeDefined()
 		expect(axios.post).toHaveBeenCalledTimes(1)
 	})
 
@@ -195,7 +195,7 @@ describe('CSV participant import dialog', () => {
 		vi.mocked(axios.post).mockResolvedValue({ data: { ocs: { data: { rows } } } })
 		const wrapper = open()
 		await upload(wrapper)
-		await wrapper.findAll('button').find(button => button.text() === 'Cancel')!.trigger('click')
+		await wrapper.findAll('button').find((button) => button.text() === 'Cancel')!.trigger('click')
 		expect(axios.post).toHaveBeenCalledTimes(1)
 		expect(wrapper.emitted('close')).toHaveLength(1)
 		expect(wrapper.emitted('imported')).toBeUndefined()
