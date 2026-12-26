@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
 
 final class TsaPolicyTest extends TestCase {
 	public function testProviderBuildsTsaDefinition(): void {
-		$appConfig = $this->createMock(IAppConfig::class);
+		$appConfig = $this->createStub(IAppConfig::class);
 		$provider = new TsaPolicy(new TsaPolicyManagedValue($appConfig));
 		$this->assertSame([TsaPolicy::KEY], $provider->keys());
 
@@ -36,7 +36,7 @@ final class TsaPolicyTest extends TestCase {
 	}
 
 	public function testProviderDisablesDelegatedGroupAdminOverlays(): void {
-		$appConfig = $this->createMock(IAppConfig::class);
+		$appConfig = $this->createStub(IAppConfig::class);
 		$provider = new TsaPolicy(new TsaPolicyManagedValue($appConfig));
 		$definition = $provider->get(TsaPolicy::KEY);
 

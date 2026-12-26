@@ -41,6 +41,7 @@ updates:
     exclude-paths:
       - ".github/workflows/appstore-build-publish.yml"
       - ".github/workflows/block-unconventional-commits.yml"
+      - ".github/workflows/cancel-closed-pr-runs.yml"
       - ".github/workflows/command-update-submodule.yml"
       - ".github/workflows/first-merged-pr-comment.yml"
       - ".github/workflows/lint-eslint.yml"
@@ -52,6 +53,9 @@ updates:
       - ".github/workflows/node-test.yml"
       - ".github/workflows/npm-audit-fix.yml"
       - ".github/workflows/openapi.yml"
+      - ".github/workflows/playwright.yml"
+      - ".github/workflows/rector-apply.yml"
+      - ".github/workflows/rector.yml"
       - ".github/workflows/reuse.yml"
       - ".github/workflows/sync-workflow-templates.yml"
     # END workflow catalog managed exclude-paths

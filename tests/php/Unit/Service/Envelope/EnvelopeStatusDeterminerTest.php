@@ -57,7 +57,7 @@ final class EnvelopeStatusDeterminerTest extends TestCase {
 
 		$result = $this->determiner->determineStatus($childFiles, $signRequestsMap);
 
-		$this->assertEquals($expectedStatus, $result);
+		$this->assertSame($expectedStatus, $result);
 	}
 
 	public static function statusProvider(): array {

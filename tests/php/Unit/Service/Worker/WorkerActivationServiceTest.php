@@ -13,13 +13,13 @@ use OCA\Libresign\Service\Worker\WorkerConfiguration;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class WorkerActivationServiceTest extends TestCase {
+final class WorkerActivationServiceTest extends TestCase {
 	public function testUnavailableQueueDoesNotStartWorkers(): void {
 		$config = $this->createMock(WorkerConfiguration::class);
 		$config->method('isAsyncLocalEnabled')->willReturn(true);
 		$coordinator = $this->createMock(LocalWorkerCoordinator::class);
 		$coordinator->method('ensureCapacity')->willThrowException(new \RuntimeException('Query failed'));
-		$service = new WorkerActivationService($config, $coordinator, $this->createMock(LoggerInterface::class));
+		$service = new WorkerActivationService($config, $coordinator, $this->createStub(LoggerInterface::class));
 		$this->assertFalse($service->ensureWorkerRunning());
 	}
 	public function testProgrammingErrorsAreNotHiddenByTheHealthCheck(): void {
@@ -27,7 +27,7 @@ class WorkerActivationServiceTest extends TestCase {
 		$config->method('isAsyncLocalEnabled')->willReturn(true);
 		$coordinator = $this->createMock(LocalWorkerCoordinator::class);
 		$coordinator->method('ensureCapacity')->willThrowException(new \TypeError('Unexpected worker contract'));
-		$service = new WorkerActivationService($config, $coordinator, $this->createMock(LoggerInterface::class));
+		$service = new WorkerActivationService($config, $coordinator, $this->createStub(LoggerInterface::class));
 		$this->expectException(\TypeError::class);
 		$service->ensureWorkerRunning();
 	}
@@ -38,7 +38,7 @@ class WorkerActivationServiceTest extends TestCase {
 		$config->method('getDesiredWorkerCount')->willReturn(4);
 		$coordinator = $this->createMock(LocalWorkerCoordinator::class);
 		$coordinator->expects($this->once())->method('ensureCapacity')->with(4)->willReturn(true);
-		$service = new WorkerActivationService($config, $coordinator, $this->createMock(LoggerInterface::class));
+		$service = new WorkerActivationService($config, $coordinator, $this->createStub(LoggerInterface::class));
 		$this->assertTrue($service->ensureWorkerRunning());
 	}
 	public function testNotificationExternalModeNeverStartsLocalWorkers(): void {
@@ -46,7 +46,7 @@ class WorkerActivationServiceTest extends TestCase {
 		$config->method('isNotificationLocalEnabled')->willReturn(false);
 		$coordinator = $this->createMock(LocalWorkerCoordinator::class);
 		$coordinator->expects($this->never())->method('ensureCapacity');
-		$service = new WorkerActivationService($config, $coordinator, $this->createMock(LoggerInterface::class));
+		$service = new WorkerActivationService($config, $coordinator, $this->createStub(LoggerInterface::class));
 		$this->assertFalse($service->ensureNotificationWorkerRunning());
 	}
 
@@ -57,7 +57,7 @@ class WorkerActivationServiceTest extends TestCase {
 		$coordinator = $this->createMock(LocalWorkerCoordinator::class);
 		$coordinator->expects($this->once())->method('ensureCapacity')
 			->with(2, WorkerConfiguration::NOTIFICATION)->willReturn(true);
-		$service = new WorkerActivationService($config, $coordinator, $this->createMock(LoggerInterface::class));
+		$service = new WorkerActivationService($config, $coordinator, $this->createStub(LoggerInterface::class));
 		$this->assertTrue($service->ensureNotificationWorkerRunning());
 	}
 
@@ -77,7 +77,7 @@ class WorkerActivationServiceTest extends TestCase {
 		$config->method('isAsyncLocalEnabled')->willReturn(false);
 		$coordinator = $this->createMock(LocalWorkerCoordinator::class);
 		$coordinator->expects($this->never())->method('ensureCapacity');
-		$service = new WorkerActivationService($config, $coordinator, $this->createMock(LoggerInterface::class));
+		$service = new WorkerActivationService($config, $coordinator, $this->createStub(LoggerInterface::class));
 		$this->assertFalse($service->ensureWorkerRunning());
 	}
 }

@@ -28,7 +28,7 @@ class ConfigOverwrite extends Config {
 		return parent::getValue($key, $default);
 	}
 
-	public function setValue($key, $value) {
+	public function setValue($key, $value): void {
 		$this->overWrite[$key] = $value;
 	}
 }

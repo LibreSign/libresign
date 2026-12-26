@@ -9,7 +9,6 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\File;
 
 use OCA\Libresign\Db\File as FileEntity;
-use OCA\Libresign\Db\IdDocs;
 use OCA\Libresign\Db\IdDocsMapper;
 use OCA\Libresign\Db\SignRequest as SignRequestEntity;
 use OCA\Libresign\Enum\FileStatus;
@@ -109,10 +108,6 @@ class SigningWorkflowStatusResolver {
 		try {
 			$idDocs = $this->idDocsMapper->getByFileId($file->getId());
 		} catch (DoesNotExistException) {
-			return null;
-		}
-
-		if (!$idDocs instanceof IdDocs) {
 			return null;
 		}
 

@@ -122,7 +122,7 @@ class IdentifyService {
 
 		$identifyMethods = $this->identifyMethodMapper->getIdentifyMethodsFromSignRequestId($identifyMethod->getSignRequestId());
 		$exists = array_filter($identifyMethods, fn (IdentifyMethod $current): bool => $current->getIdentifierKey() === $identifyMethod->getIdentifierKey());
-		if (!$exists) {
+		if ($exists === []) {
 			return;
 		}
 		$exists = current($exists);

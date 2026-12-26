@@ -20,7 +20,7 @@ final class NotificationFailureClassifier {
 		if ($error instanceof NotificationPreparationException) {
 			return [NotificationDeliveryState::TEMPORARY_FAILURE, $error->reasonCode];
 		}
-		for ($current = $error; $current !== null; $current = $current->getPrevious()) {
+		for ($current = $error; $current instanceof \Throwable; $current = $current->getPrevious()) {
 			if ($current instanceof NotificationTransportException) {
 				// A transport exception alone never proves non-submission.
 				if ($current->outcome === NotificationDeliveryState::TEMPORARY_FAILURE) {

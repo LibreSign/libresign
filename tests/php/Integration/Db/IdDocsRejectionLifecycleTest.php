@@ -22,14 +22,14 @@ use OCA\Libresign\Service\Validation\IdentityDocumentValidator;
 use OCP\IDBConnection;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Rejecting an identification document must retain its audit record without
  * blocking a new upload of the same type or exposing the reviewer to signers.
- *
- * @group DB
  */
+#[Group('DB')]
 final class IdDocsRejectionLifecycleTest extends TestCase {
 	private FileMapper $files;
 	private IdDocsMapper $documents;
