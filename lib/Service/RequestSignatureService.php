@@ -446,10 +446,30 @@ class RequestSignatureService {
 			&& !isset($data['file']['fileId']);
 	}
 
+	/**
+	 * Sending one document would mark the whole envelope as sent while its other
+	 * documents stay drafts, frozen with the settings they were added with.
+	 */
+	private function assertNotSendingOneDocumentOfADraftEnvelope(FileEntity $file, array $data): void {
+		$status = $data['status'] ?? FileStatus::DRAFT->value;
+		if (!$file->hasParent() || $status <= FileStatus::DRAFT->value || $status === FileStatus::DELETED->value) {
+			return;
+		}
+		$envelope = $this->fileMapper->findEnvelope($file);
+		if ($envelope?->getStatus() !== FileStatus::DRAFT->value) {
+			return;
+		}
+		throw new LibresignException(
+			// TRANSLATORS Error when someone tries to send a single document that belongs to an envelope which has not been sent yet.
+			$this->l10n->t('Send the envelope to request signatures on its documents.'),
+		);
+	}
+
 	/** @return array{file: FileEntity, becameReady: bool} */
 	private function persistFile(array $data, ?Node $createdNode = null): array {
 		if (!empty($data['uuid'])) {
 			$file = $this->fileMapper->getByUuid($data['uuid']);
+			$this->assertNotSendingOneDocumentOfADraftEnvelope($file, $data);
 			$this->filePolicyApplier->syncCoreFlowPolicies($file, $data);
 			if ($file->isEnvelope()
 				&& $file->getStatus() === FileStatus::DRAFT->value
@@ -469,6 +489,7 @@ class RequestSignatureService {
 		}
 		$file = $this->getFileOfNode($data);
 		if ($file instanceof FileEntity) {
+			$this->assertNotSendingOneDocumentOfADraftEnvelope($file, $data);
 			$this->filePolicyApplier->syncAllPolicies($file, $data);
 			return $this->upgradeExistingFileStatus($file, $data['status'] ?? 0);
 		}
