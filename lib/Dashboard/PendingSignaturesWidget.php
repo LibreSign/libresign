@@ -15,6 +15,10 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
+use OCA\Libresign\Service\File\FileResponseOptions;
+use OCA\Libresign\Service\File\SignersLoader;
+use OCA\Libresign\Service\IdentifyMethodService;
+use OCA\Libresign\Vendor\Pagerfanta\Exception\OutOfRangeCurrentPageException;
 use OCP\Dashboard\IAPIWidget;
 use OCP\Dashboard\IAPIWidgetV2;
 use OCP\Dashboard\IButtonWidget;
@@ -29,12 +33,16 @@ use OCP\IUserSession;
 use Override;
 
 class PendingSignaturesWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget, IConditionalWidget, IIconWidget {
+	private const FILES_PER_PAGE = 100;
+
 	public function __construct(
 		private IL10N $l10n,
 		private IURLGenerator $urlGenerator,
 		private SignRequestMapper $signRequestMapper,
 		private IUserSession $userSession,
 		private CertificateEngineFactory $certificateEngineFactory,
+		private IdentifyMethodService $identifyMethodService,
+		private SignersLoader $signersLoader,
 	) {
 	}
 
@@ -89,36 +97,62 @@ class PendingSignaturesWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget
 			return new WidgetItems([], $this->l10n->t('User not found'));
 		}
 
-		$result = $this->signRequestMapper->getFilesAssociatedFilesWithMe(
-			$user,
-			['status' => [FileStatus::ABLE_TO_SIGN->value, FileStatus::PARTIAL_SIGNED->value]],
-			1,
-			$limit,
-			['sortBy' => 'created_at', 'sortDirection' => 'desc']
-		);
-
 		$items = [];
+		$options = (new FileResponseOptions())->setMe($user);
+		$page = 1;
+		$lastPage = null;
 
-		foreach ($result['data'] as $fileEntity) {
-			$signRequests = $this->signRequestMapper->getByFileId($fileEntity->getId());
-
-			foreach ($signRequests as $signRequest) {
-				if ($signRequest->getSigned()) {
-					continue;
-				}
-
-				$item = new WidgetItem(
-					$fileEntity->getName(),
-					$this->getSubtitle($signRequest, $fileEntity),
-					$this->urlGenerator->linkToRouteAbsolute('libresign.page.signFPath', ['uuid' => $signRequest->getUuid(), 'path' => 'pdf']),
-					$this->urlGenerator->getAbsoluteURL(
-						$this->urlGenerator->imagePath('core', 'filetypes/application-pdf.svg')
-					),
-					$this->getTimestamp($fileEntity)
+		while ($limit > 0) {
+			try {
+				$result = $this->signRequestMapper->getFilesAssociatedFilesWithMe(
+					$user,
+					['status' => [FileStatus::ABLE_TO_SIGN->value, FileStatus::PARTIAL_SIGNED->value]],
+					$page,
+					self::FILES_PER_PAGE,
+					['sortBy' => 'created_at', 'sortDirection' => 'desc']
 				);
-
-				$items[] = $item;
+			} catch (OutOfRangeCurrentPageException) {
+				break;
 			}
+			$lastPage ??= $result['pagination']->getNbPages();
+
+			$signRequestsByFile = $this->getSignRequestsByFile($result['data']);
+			$identifyMethods = $this->identifyMethodService->setIsRequest(false)->getIdentifyMethodsFromSignRequestIds(
+				array_map(static fn (SignRequest $signRequest): int => $signRequest->getId(), array_merge(...$signRequestsByFile)),
+			);
+			// The service scans every instance it has kept, so keep only one page of them.
+			$this->identifyMethodService->clearCache();
+
+			foreach ($result['data'] as $fileEntity) {
+				$signRequests = $signRequestsByFile[$fileEntity->getId()] ?? [];
+
+				foreach ($signRequests as $signRequest) {
+					if (!$options->isViewerOfSigner($identifyMethods[$signRequest->getId()] ?? [])
+						|| !$this->signersLoader->isSignersTurn($fileEntity, $signRequest, $signRequests)
+					) {
+						continue;
+					}
+
+					$item = new WidgetItem(
+						$fileEntity->getName(),
+						$this->getSubtitle($signRequest, $fileEntity),
+						$this->urlGenerator->linkToRouteAbsolute('libresign.page.signFPath', ['uuid' => $signRequest->getUuid(), 'path' => 'pdf']),
+						$this->urlGenerator->getAbsoluteURL(
+							$this->urlGenerator->imagePath('core', 'filetypes/application-pdf.svg')
+						),
+						$this->getTimestamp($fileEntity)
+					);
+
+					$items[] = $item;
+					if (count($items) >= $limit) {
+						break 3;
+					}
+				}
+			}
+			if ($page >= $lastPage || empty($result['data'])) {
+				break;
+			}
+			$page++;
 		}
 
 		return new WidgetItems(
@@ -126,6 +160,26 @@ class PendingSignaturesWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget
 			// TRANSLATORS Empty dashboard state shown when there are no documents waiting for the current user's signature.
 			$items === [] ? $this->l10n->t('No pending signatures') : '',
 		);
+	}
+
+	/**
+	 * @param list<File> $files
+	 * @return array<int, list<SignRequest>>
+	 */
+	private function getSignRequestsByFile(array $files): array {
+		if ($files === []) {
+			return [];
+		}
+		$fileIds = array_map(static fn (File $file): int => $file->getId(), $files);
+		$signRequestsByFile = [];
+		foreach ($this->signRequestMapper->getByMultipleFileId($fileIds) as $signRequest) {
+			// The mapper also returns the signers of envelope children.
+			$fileId = $signRequest->getFileId();
+			if ($fileId !== null && in_array($fileId, $fileIds, true)) {
+				$signRequestsByFile[$fileId][] = $signRequest;
+			}
+		}
+		return $signRequestsByFile;
 	}
 
 	private function getSubtitle(SignRequest $signRequest, File $fileEntity): string {
