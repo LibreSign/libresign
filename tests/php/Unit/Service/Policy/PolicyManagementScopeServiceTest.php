@@ -14,6 +14,7 @@ use OCA\Libresign\Service\Policy\PolicyAuthorizationService;
 use OCA\Libresign\Service\Policy\PolicyManagementScopeService;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExpirationRules\ExpirationRulesPolicy;
+use OCA\Libresign\Service\Policy\Provider\ExternalSignerIntegration\ExternalSignerIntegrationPolicy;
 use OCA\Libresign\Service\Policy\Provider\RequestSignGroups\RequestSignGroupsPolicy;
 use OCA\Libresign\Service\Policy\Runtime\PolicyContextFactory;
 use OCA\Libresign\Service\Policy\Runtime\PolicyRegistry;
@@ -276,6 +277,123 @@ final class PolicyManagementScopeServiceTest extends TestCase {
 		$this->assertSame(
 			['board'],
 			$this->service->resolveCurrentActorManageableGroupIdsForPolicy(RequestSignGroupsPolicy::KEY),
+		);
+	}
+
+	public function testCanCurrentActorManageGroupPolicyUsesAdministeredGroupsForExternalSignerIntegrationPolicy(): void {
+		$this->groupManager->method('isAdmin')->with('current-user')->willReturn(false);
+		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
+		$this->groupManager->method('getUserGroupIds')->with($this->currentUser)->willReturn(['group-b']);
+
+		$groupA = $this->createMock(IGroup::class);
+		$groupA->method('getGID')->willReturn('group-a');
+		$this->subAdmin->method('getSubAdminsGroups')->with($this->currentUser)->willReturn([$groupA]);
+
+		$this->assertTrue(
+			$this->service->canCurrentActorManageGroupPolicy('group-a', ExternalSignerIntegrationPolicy::KEY),
+		);
+		$this->assertFalse(
+			$this->service->canCurrentActorManageGroupPolicy('group-b', ExternalSignerIntegrationPolicy::KEY),
+		);
+	}
+
+	public function testResolveCurrentActorManageableGroupIdsForExternalSignerIntegrationPolicyPreservesExactNonBlankAdministeredGroupIds(): void {
+		$this->groupManager->method('isAdmin')->with('current-user')->willReturn(false);
+		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
+		$this->groupManager->method('getUserGroupIds')->with($this->currentUser)->willReturn(['group-b', 'group-c']);
+
+		$groupAWithLeadingSpace = $this->createMock(IGroup::class);
+		$groupAWithLeadingSpace->method('getGID')->willReturn(' group-a');
+		$emptyGroup = $this->createMock(IGroup::class);
+		$emptyGroup->method('getGID')->willReturn('   ');
+		$groupA = $this->createMock(IGroup::class);
+		$groupA->method('getGID')->willReturn('group-a');
+		$groupADuplicate = $this->createMock(IGroup::class);
+		$groupADuplicate->method('getGID')->willReturn('group-a');
+		$this->subAdmin->method('getSubAdminsGroups')
+			->with($this->currentUser)
+			->willReturn([$groupAWithLeadingSpace, $emptyGroup, $groupA, $groupADuplicate]);
+
+		$this->assertSame(
+			[' group-a', 'group-a'],
+			$this->service->resolveCurrentActorManageableGroupIdsForPolicy(ExternalSignerIntegrationPolicy::KEY),
+		);
+	}
+
+	public function testResolveCurrentActorManageableGroupIdsForExternalSignerIntegrationPolicyDeniesMemberOnlySubAdmin(): void {
+		$this->groupManager->method('isAdmin')->with('current-user')->willReturn(false);
+		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
+		$this->groupManager->method('getUserGroupIds')->with($this->currentUser)->willReturn(['group-b']);
+		$this->subAdmin->method('getSubAdminsGroups')->with($this->currentUser)->willReturn([]);
+
+		$this->assertSame(
+			[],
+			$this->service->resolveCurrentActorManageableGroupIdsForPolicy(ExternalSignerIntegrationPolicy::KEY),
+		);
+		$this->assertFalse(
+			$this->service->canCurrentActorManageGroupPolicy('group-b', ExternalSignerIntegrationPolicy::KEY),
+		);
+	}
+
+	public function testCanCurrentActorManageScopedUserPolicyForExternalSignerIntegrationDeniesGrantToOtherUserOutsideManagedGroups(): void {
+		$this->groupManager->method('isAdmin')->with('current-user')->willReturn(false);
+		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
+
+		$groupA = $this->createMock(IGroup::class);
+		$groupA->method('getGID')->willReturn('group-a');
+		$this->subAdmin->method('getSubAdminsGroups')->with($this->currentUser)->willReturn([$groupA]);
+
+		$targetUser = $this->createMock(IUser::class);
+		$this->userManager->method('get')->with('target-user')->willReturn($targetUser);
+		$this->groupManager->method('getUserGroupIds')->with($targetUser)->willReturn(['group-a', 'group-b']);
+
+		$this->policyService->expects($this->once())
+			->method('canManageUserPolicyForUserId')
+			->with(ExternalSignerIntegrationPolicy::KEY, 'target-user', ['group-a'])
+			->willReturn(false);
+
+		$this->assertFalse(
+			$this->service->canCurrentActorManageScopedUserPolicy('target-user', ExternalSignerIntegrationPolicy::KEY),
+		);
+	}
+
+	public function testCanCurrentActorManageScopedUserPolicyForExternalSignerIntegrationDeniesGrantToSelfOutsideManagedGroups(): void {
+		$this->groupManager->method('isAdmin')->with('current-user')->willReturn(false);
+		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
+
+		$groupA = $this->createMock(IGroup::class);
+		$groupA->method('getGID')->willReturn('group-a');
+		$this->subAdmin->method('getSubAdminsGroups')->with($this->currentUser)->willReturn([$groupA]);
+
+		$this->userManager->method('get')->with('current-user')->willReturn($this->currentUser);
+		$this->groupManager->method('getUserGroupIds')->with($this->currentUser)->willReturn(['group-b']);
+
+		$this->policyService->expects($this->never())->method('canManageUserPolicyForUserId');
+
+		$this->assertFalse(
+			$this->service->canCurrentActorManageScopedUserPolicy('current-user', ExternalSignerIntegrationPolicy::KEY),
+		);
+	}
+
+	public function testCanCurrentActorManageScopedUserPolicyForExternalSignerIntegrationAllowsSharedManagedGroupDelegation(): void {
+		$this->groupManager->method('isAdmin')->with('current-user')->willReturn(false);
+		$this->subAdmin->method('isSubAdmin')->with($this->currentUser)->willReturn(true);
+
+		$groupA = $this->createMock(IGroup::class);
+		$groupA->method('getGID')->willReturn('group-a');
+		$this->subAdmin->method('getSubAdminsGroups')->with($this->currentUser)->willReturn([$groupA]);
+
+		$targetUser = $this->createMock(IUser::class);
+		$this->userManager->method('get')->with('target-user')->willReturn($targetUser);
+		$this->groupManager->method('getUserGroupIds')->with($targetUser)->willReturn(['group-a', 'group-b']);
+
+		$this->policyService->expects($this->once())
+			->method('canManageUserPolicyForUserId')
+			->with(ExternalSignerIntegrationPolicy::KEY, 'target-user', ['group-a'])
+			->willReturn(true);
+
+		$this->assertTrue(
+			$this->service->canCurrentActorManageScopedUserPolicy('target-user', ExternalSignerIntegrationPolicy::KEY),
 		);
 	}
 

@@ -13,6 +13,8 @@ use OCA\Libresign\Service\Policy\Model\PolicyContext;
 use OCA\Libresign\Service\Policy\Model\PolicyLayer;
 use OCA\Libresign\Service\Policy\Model\PolicySpec;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
+use OCA\Libresign\Service\Policy\Provider\ExternalSignerIntegration\ExternalSignerIntegrationPolicy;
+use OCA\Libresign\Service\Policy\Provider\Helper\DelegationLayerHelper;
 use OCA\Libresign\Service\Policy\Runtime\DefaultPolicyResolver;
 use OCA\Libresign\Service\Policy\Runtime\PolicyContextFactory;
 use OCA\Libresign\Service\Policy\Runtime\PolicyRegistry;
@@ -276,7 +278,7 @@ class PolicyService {
 		$definition = $this->registry->get($policyKey);
 		$this->assertScopeSupported($definition, PolicySpec::SCOPE_GROUP);
 		$context = $this->contextFactory->forCurrentUser();
-		$this->assertCurrentActorCanManageGroupPolicy($definition->key(), $context);
+		$this->assertCurrentActorCanManageGroupPolicy($definition->key(), $context, $groupId);
 		$this->assertCurrentActorCanEditGroupPolicy($definition->key(), $groupId, $context);
 		$normalizedValue = $definition->normalizeValue($value);
 		$definition->validateValueForPersistence($normalizedValue, $context);
@@ -355,7 +357,8 @@ class PolicyService {
 		);
 	}
 
-	public function canManageUserPolicyForUserId(string|\BackedEnum $policyKey, string $userId): bool {
+	/** @param list<string>|null $delegationGroupIds */
+	public function canManageUserPolicyForUserId(string|\BackedEnum $policyKey, string $userId, ?array $delegationGroupIds = null): bool {
 		$definition = $this->registry->get($policyKey);
 		if (!$definition->supportsScope(PolicySpec::SCOPE_USER)) {
 			return false;
@@ -363,6 +366,23 @@ class PolicyService {
 
 		if ($this->contextFactory->isCurrentActorSystemAdmin()) {
 			return true;
+		}
+
+		if ($definition->key() === ExternalSignerIntegrationPolicy::KEY && $delegationGroupIds !== null) {
+			$systemPolicy = $this->source->loadSystemPolicy($definition->key());
+			if (DelegationLayerHelper::hasExplicitGlobalDelegation($systemPolicy)) {
+				return true;
+			}
+
+			$groupLayers = [];
+			foreach ($delegationGroupIds as $groupId) {
+				$groupLayer = $this->source->loadGroupPolicyConfig($definition->key(), $groupId);
+				if ($groupLayer instanceof PolicyLayer) {
+					$groupLayers[] = $groupLayer;
+				}
+			}
+
+			return DelegationLayerHelper::hasSystemCreatedGroupDelegation($groupLayers);
 		}
 
 		$resolved = $this->resolver->resolve(
@@ -423,24 +443,35 @@ class PolicyService {
 		return $this->shouldFilterVisibleGroupCountsForCurrentActor($policyKey);
 	}
 
-	private function assertCurrentActorCanManageGroupPolicy(string $policyKey, ?PolicyContext $context = null): void {
+	private function assertCurrentActorCanManageGroupPolicy(string $policyKey, ?PolicyContext $context = null, ?string $targetGroupId = null): void {
 		$context ??= $this->contextFactory->forCurrentUser();
 		if ($context->getActorRole()->canManageSystemPolicies) {
 			return;
 		}
 
 		$definition = $this->registry->get($policyKey);
-		if (!$this->canCurrentActorManageGroupPolicy($definition, $context)) {
+		if (!$this->canCurrentActorManageGroupPolicy($definition, $context, $targetGroupId)) {
 			// TRANSLATORS Permission error shown when managing group policies without an explicit delegation from a system administrator.
 			throw new \DomainException($this->l10n->t('Group policy management requires explicit delegation from the system administrator'));
 		}
 	}
 
-	private function canCurrentActorManageGroupPolicy(IPolicyDefinition $definition, PolicyContext $context): bool {
+	private function canCurrentActorManageGroupPolicy(IPolicyDefinition $definition, PolicyContext $context, ?string $targetGroupId = null): bool {
+		if (
+			$definition->key() === ExternalSignerIntegrationPolicy::KEY
+			&& $targetGroupId !== null
+			&& $targetGroupId !== ''
+		) {
+			$targetGroupLayer = $this->source->loadGroupPolicyConfig($definition->key(), $targetGroupId);
+			$groupLayers = $targetGroupLayer instanceof PolicyLayer ? [$targetGroupLayer] : [];
+		} else {
+			$groupLayers = $this->source->loadGroupPolicies($definition->key(), $context);
+		}
+
 		return $definition->canCurrentActorManageGroupPolicy(
 			$context,
 			$this->source->loadSystemPolicy($definition->key()),
-			$this->source->loadGroupPolicies($definition->key(), $context),
+			$groupLayers,
 		);
 	}
 
