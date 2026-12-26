@@ -54,7 +54,7 @@ interface ILdapConnection {
 	 */
 	public function search(mixed $ldap, string $dn, string $filter, array $attributes): mixed;
 
-	/** @return array<string, mixed> */
+	/** @return array<array-key, mixed> */
 	public function getEntries(mixed $ldap, mixed $result): array;
 
 	public function unbind(mixed $ldap): void;
