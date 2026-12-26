@@ -285,7 +285,7 @@ PHP);
 	}
 
 	#[DataProvider('completionSteps')]
-	public function testConcurrentPhpProcessesCompleteEachStepOnlyOnce(SessionState $before, string $operation, SessionState $after): void {
+	public function testConcurrentPhpProcessesCompleteEachStepOnlyOnce(SessionState $before, string $operation, SessionState $after, int $maximumSuccesses): void {
 		$row = $this->submittedSession($before);
 		$script = tempnam(sys_get_temp_dir(), 'ls-completion-');
 		$certificateFile = tempnam(sys_get_temp_dir(), 'ls-cert-');
@@ -333,7 +333,9 @@ try {
 }
 PHP));
 			$outcomes = $this->raceWorkers($script, (string)$row['id'], $certificateFile, overlapOnTheSession: true);
-			$this->assertNotEmpty(array_intersect($outcomes, ['DONE']));
+			$successes = count(array_keys($outcomes, 'DONE', true));
+			$this->assertGreaterThanOrEqual(1, $successes);
+			$this->assertLessThanOrEqual($maximumSuccesses, $successes);
 			$this->assertEmpty(array_diff($outcomes, ['DONE', 'CONFLICT', 'CONTENTION']));
 			$stored = $this->sessions->get((string)$row['id'], 'synthetic-user');
 			$this->assertSame($after->value, $stored['status']);
@@ -350,11 +352,11 @@ PHP));
 		}
 	}
 
-	/** @return array<string, array{SessionState, string, SessionState}> */
+	/** @return array<string, array{SessionState, string, SessionState, int}> */
 	public static function completionSteps(): array {
 		return [
-			'reserving the publication' => [SessionState::SIGNATURE_RECEIVED, 'reservePublication', SessionState::COMPLETING],
-			'completing the publication' => [SessionState::COMPLETING, 'markCompleted', SessionState::COMPLETED],
+			'reserving the publication succeeds for one process' => [SessionState::SIGNATURE_RECEIVED, 'reservePublication', SessionState::COMPLETING, 1],
+			'completing the publication may be acknowledged to both' => [SessionState::COMPLETING, 'markCompleted', SessionState::COMPLETED, 2],
 		];
 	}
 
