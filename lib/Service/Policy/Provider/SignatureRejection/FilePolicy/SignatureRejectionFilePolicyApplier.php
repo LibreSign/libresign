@@ -51,7 +51,7 @@ class SignatureRejectionFilePolicyApplier extends AbstractFilePolicyApplier {
 		?FileMapper $fileMapper = null,
 	) {
 		parent::__construct($policyService, $fileService, $l10n, $fileMapper);
-		$this->storedValueReader = $fileMapper === null
+		$this->storedValueReader = !$fileMapper instanceof FileMapper
 			? null
 			: new SignatureRejectionPolicyService($fileMapper);
 		$this->rejectionPolicyValidator = new SignatureRejectionPolicyValidator($l10n);
@@ -331,7 +331,7 @@ class SignatureRejectionFilePolicyApplier extends AbstractFilePolicyApplier {
 	 * stored on the documents it contains.
 	 */
 	private function frozenConfiguration(FileEntity $file): SignatureRejectionPolicyConfig {
-		if ($this->storedValueReader !== null) {
+		if ($this->storedValueReader instanceof SignatureRejectionPolicyService) {
 			return $this->storedValueReader->getConfig($file);
 		}
 

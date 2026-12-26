@@ -14,7 +14,7 @@ use PHPStan\PhpDocParser\Ast\Type\GenericTypeNode;
 use PHPStan\PhpDocParser\Ast\Type\IdentifierTypeNode;
 use PHPUnit\Framework\TestCase;
 
-class OpenApiExtractorSchemaTest extends TestCase {
+final class OpenApiExtractorSchemaTest extends TestCase {
 	// TODO(#9453): Remove .patches/openapi-extractor-mixed-object.diff
 	// when an unpatched upstream nextcloud/openapi-extractor release passes
 	// the mixed-property, $ref metadata and object-default regression tests.

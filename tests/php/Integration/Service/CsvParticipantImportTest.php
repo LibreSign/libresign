@@ -99,6 +99,8 @@ final class CsvParticipantImportTest extends TestCase {
 		$this->assertCount(0, Server::get(SignRequestMapper::class)->getByFileIdForUpdate($file->getId()));
 	}
 
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	#[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
 	public function testSuccessfulObserverImportPreservesExistingObserverAndFactors(): void {
 		$user = $this->createAccount('csv_observer_owner', 'synthetic-password', 'admin');
 		$file = new File();

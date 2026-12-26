@@ -98,7 +98,6 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 		);
 	}
 
-	#[\Override]
 	public function tearDown(): void {
 		// A test may throw during signing. Fixtures must always be removed.
 		foreach ($this->testSignRequests as $request) {
@@ -124,6 +123,40 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 	 * A synthetic RSA PKCS#12 credential signs through LibreSign's native
 	 * path and the produced PDF carries a cryptographically valid signature.
 	 */
+	public function testLegacyPkcs12SignsAfterCredentialNormalization(): void {
+		$provider = new \OCA\Libresign\Vendor\Symfony\Component\Process\Process(['openssl', 'list', '-providers', '-provider', 'legacy']);
+		if ($provider->run() !== 0) {
+			$this->markTestSkipped('The OpenSSL CLI legacy provider is required to generate this fixture.');
+		}
+		$identity = $this->generatePkcs12('rsa');
+		$this->assertTrue(openssl_pkcs12_read($identity['pfx'], $contents, $identity['password']));
+		$export = new \OCA\Libresign\Vendor\Symfony\Component\Process\Process([
+			'openssl', 'pkcs12', '-export', '-legacy', '-certpbe', 'PBE-SHA1-RC2-40',
+			'-passout', 'pass:' . $identity['password'],
+		]);
+		$export->setInput($contents['pkey'] . $contents['cert']);
+		$export->mustRun();
+		$legacy = $export->getOutput();
+		if (openssl_pkcs12_read($legacy, $unused, $identity['password'])) {
+			$this->markTestSkipped('The current PHP OpenSSL configuration already reads this legacy fixture.');
+		}
+		while (openssl_error_string() !== false) {
+		}
+		$this->assertFalse(openssl_pkcs12_read($identity['pfx'], $unused, 'incorrect'));
+
+		$factory = $this->createMock(CertificateEngineFactory::class);
+		$factory->method('getEngine')->willReturn(\OCP\Server::get(\OCA\Libresign\Handler\CertificateEngine\OpenSslHandler::class));
+		$this->certificateEngineFactory = $factory;
+		$handler = $this->createHandler(\OCP\Server::get(DocMdpConfigService::class));
+		$handler->setInputFile($this->fileNode($this->simplePdf()))
+			->setCertificate($legacy)
+			->setPassword($identity['password']);
+		$this->assertSame('Native Signing Regression Signer', $handler->readCertificate()['subject']['CN']);
+		$this->assertNotSame($legacy, $handler->getCertificate());
+		$this->assertSame($identity['password'], $handler->getPassword());
+		$this->assertCryptographicallyValid($handler->getSignedContent(), 1);
+	}
+
 	public function testNativeRsaPkcs12SignsCryptographicallyValidPdf(): void {
 		$identity = $this->generatePkcs12('rsa');
 
@@ -265,7 +298,7 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 		$pdfPath = $this->tempPath('');
 
 		try {
-			$guard->execute($args, '12345', function () use ($pdfPath): void {
+			$guard->execute($args, '12345', function () use ($pdfPath): never {
 				file_put_contents($pdfPath, $this->handler->getSignedContent());
 				throw new \RuntimeException('Simulated interruption after writing PDF');
 			});
@@ -308,7 +341,7 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 			\OCP\Server::get(SignRequestMapper::class),
 			\OCP\Server::get(ILockingProvider::class),
 			\OCP\Server::get(IJobList::class),
-			$this->createMock(SignRequestErrorReporter::class),
+			$this->createStub(SignRequestErrorReporter::class),
 			$this->logger,
 		);
 	}
@@ -317,7 +350,6 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 		$validationService = new PdfSignatureValidationService(
 			$this->appConfig,
 			$this->l10n,
-			$this->logger,
 		);
 		$temp = tmpfile();
 		$this->assertNotFalse($temp);
@@ -328,8 +360,7 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 		$entries = $validationService->validateFromResource($temp);
 		$this->assertCount($expectedSignatureCount, $entries, 'the validator must see every signature');
 		foreach ($entries as $index => $entry) {
-			$this->assertSame(
-				true,
+			$this->assertTrue(
 				$entry['signatureValidation']['isValid'] ?? null,
 				"signature #$index must be cryptographically valid per LibreSign's validation service"
 				. ' (failure reason: ' . ($entry['signatureValidation']['reason'] ?? 'n/a') . ')',

@@ -239,6 +239,7 @@ import {
 	mdiFilterVariant,
 	mdiPlus,
 } from '@mdi/js'
+import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useId, watch, watchPostEffect } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
@@ -255,6 +256,7 @@ import CatalogSettingDialogFrame from './components/CatalogSettingDialogFrame.vu
 import CatalogToolbar from './components/CatalogToolbar.vue'
 import { usePoliciesStore } from '../../../../store/policies.ts'
 import { useUserConfigStore } from '../../../../store/userconfig.js'
+import { isPolicyVisibleWithExperimentalFeatures } from '../../../Preferences/personalPreferenceVisibility.ts'
 import { createRealPolicyWorkbenchState } from '../useRealPolicyWorkbench.ts'
 import { useCatalogCrudTable } from './composables/useCatalogCrudTable.ts'
 import { useCatalogInteractions } from './composables/useCatalogInteractions.ts'
@@ -280,8 +282,10 @@ defineOptions({
 })
 
 const policiesStore = usePoliciesStore()
+const experimentalFeaturesEnabled = loadState<boolean>('libresign', 'experimental_features', false)
 const userConfigStore = useUserConfigStore()
 const state = reactive(createRealPolicyWorkbenchState())
+const visibleSettingsForCatalog = computed(() => state.visibleSettingSummaries.filter((summary) => isPolicyVisibleWithExperimentalFeatures(summary.key, experimentalFeaturesEnabled)))
 const isSmallViewport = ref(false)
 const saveStatus = ref<PolicyWorkbenchSaveStatus>('idle')
 const saveFeedbackTimeout = ref<number | null>(null)
@@ -358,7 +362,7 @@ const {
 	catalogViewButtonLabel,
 	catalogCollapseButtonLabel,
 } = useCatalogPresentation({
-	visibleSettingSummaries: computed(() => state.visibleSettingSummaries),
+	visibleSettingSummaries: visibleSettingsForCatalog,
 	settingsFilter: catalogState.settingsFilter,
 	catalogLayout: catalogState.catalogLayout,
 	isCatalogCollapsed: catalogState.isCatalogCollapsed,

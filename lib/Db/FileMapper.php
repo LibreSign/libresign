@@ -289,7 +289,7 @@ class FileMapper extends CachedQBMapper {
 			);
 
 		$files = $this->findEntities($qb);
-		if (!empty($files)) {
+		if ($files !== []) {
 			foreach ($files as $file) {
 				$this->cacheEntity($file);
 			}

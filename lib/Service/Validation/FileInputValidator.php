@@ -15,6 +15,7 @@ use OCA\Libresign\Exception\FileProcessingValidationException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\FolderService;
 use OCP\Files\IMimeTypeDetector;
+use OCP\Files\Node;
 use OCP\Files\NotPermittedException;
 use OCP\IL10N;
 use OCP\IUser;
@@ -197,7 +198,7 @@ class FileInputValidator {
 		} catch (NotPermittedException) {
 			throw new LibresignException($this->l10n->t('You do not have permission for this action.'));
 		}
-		if ($node === null) {
+		if (!$node instanceof Node) {
 			throw new LibresignException($this->l10n->t('File type: %s. Invalid fileID.', [$this->getTypeOfFile($type)]));
 		}
 	}
@@ -205,7 +206,7 @@ class FileInputValidator {
 	public function validateMimeTypeAcceptedByNodeId(int $nodeId, string $userId = '', int $type = self::TYPE_TO_SIGN): void {
 		$userId = $this->resolveStoredFileUserId($nodeId, $userId);
 		$file = $this->folderService->getReadableNodeById($userId, $nodeId);
-		if ($file === null) {
+		if (!$file instanceof Node) {
 			throw new LibresignException($this->l10n->t('File type: %s. Invalid fileID.', [$this->getTypeOfFile($type)]));
 		}
 		$this->validateMimeTypeAcceptedByMime($file->getMimeType(), $type);

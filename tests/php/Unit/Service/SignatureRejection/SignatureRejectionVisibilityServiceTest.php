@@ -21,7 +21,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 final class SignatureRejectionVisibilityServiceTest extends TestCase {
-	private const REJECTED_AT = '2026-09-06T10:00:00+00:00';
+	private const string REJECTED_AT = '2026-09-06T10:00:00+00:00';
 
 	private SignatureRejectionPolicyService&MockObject $rejectionPolicyService;
 

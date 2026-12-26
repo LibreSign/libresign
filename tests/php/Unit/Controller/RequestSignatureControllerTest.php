@@ -34,61 +34,56 @@ use PHPUnit\Framework\TestCase;
 
 final class RequestSignatureControllerTest extends TestCase {
 	private RequestSignatureController $controller;
-	private IRequest&MockObject $request;
-	private IL10N&MockObject $l10n;
-	private IUserSession&MockObject $userSession;
+	private FileMapper $fileMapper;
 	private FileListService&MockObject $fileListService;
 	private SigningRequestValidator&MockObject $signingRequestValidator;
 	private SignerValidator&MockObject $signerValidator;
-	private VisibleElementValidator&MockObject $visibleElementValidator;
 	private RequestSignatureService&MockObject $requestSignatureService;
-	private FileMapper&MockObject $fileMapper;
-	private RequestSignatureWorkflowService $requestSignatureWorkflowService;
 	private IUser&MockObject $user;
 
 	protected function setUp(): void {
-		$this->request = $this->createMock(IRequest::class);
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->userSession = $this->createMock(IUserSession::class);
+		$request = $this->createStub(IRequest::class);
+		$l10n = $this->createMock(IL10N::class);
+		$userSession = $this->createMock(IUserSession::class);
 		$this->fileListService = $this->createMock(FileListService::class);
 		$this->signingRequestValidator = $this->createMock(SigningRequestValidator::class);
 		$this->signerValidator = $this->createMock(SignerValidator::class);
-		$this->visibleElementValidator = $this->createMock(VisibleElementValidator::class);
+		$visibleElementValidator = $this->createStub(VisibleElementValidator::class);
 		$this->requestSignatureService = $this->createMock(RequestSignatureService::class);
-		$this->fileMapper = $this->createMock(FileMapper::class);
+		$this->fileMapper = $this->createStub(FileMapper::class);
 		$this->user = $this->createMock(IUser::class);
 
-		$this->userSession->method('getUser')->willReturn($this->user);
-		$this->l10n->method('t')->willReturnCallback(static fn (string $message): string => $message);
-		$this->requestSignatureWorkflowService = new RequestSignatureWorkflowService(
-			$this->l10n,
+		$userSession->method('getUser')->willReturn($this->user);
+		$l10n->method('t')->willReturnCallback(static fn (string $message): string => $message);
+		$requestSignatureWorkflowService = new RequestSignatureWorkflowService(
+			$l10n,
 			$this->requestSignatureService,
 			$this->signingRequestValidator,
 			$this->signerValidator,
-			$this->visibleElementValidator,
+			$visibleElementValidator,
 			$this->fileMapper,
 			new FileInputValidator(
-				$this->l10n,
-				$this->createMock(SignRequestMapper::class),
+				$l10n,
+				$this->createStub(SignRequestMapper::class),
 				$this->fileMapper,
-				$this->createMock(IMimeTypeDetector::class),
-				$this->createMock(FolderService::class),
+				$this->createStub(IMimeTypeDetector::class),
+				$this->createStub(FolderService::class),
 			),
 		);
 
 		$this->controller = new RequestSignatureController(
-			$this->request,
-			$this->l10n,
-			$this->userSession,
+			$request,
+			$l10n,
+			$userSession,
 			$this->fileListService,
 			$this->signingRequestValidator,
 			$this->requestSignatureService,
-			$this->requestSignatureWorkflowService,
+			$requestSignatureWorkflowService,
 		);
 	}
 
 	public function testCsvPreviewReturnsValidatedRowsWithoutSaving(): void {
-		$this->assertTrue(is_callable([$this->controller, 'previewCsvParticipants']), 'CSV preview endpoint is missing');
+		$this->assertIsCallable($this->controller->previewCsvParticipants(...), 'CSV preview endpoint is missing');
 		$file = new FileEntity();
 		$file->setId(71);
 		$file->setStatus(0);
@@ -100,7 +95,7 @@ final class RequestSignatureControllerTest extends TestCase {
 	}
 
 	public function testCsvImportReturnsCurrentFormattedDocument(): void {
-		$this->assertTrue(is_callable([$this->controller, 'importCsvParticipants']), 'CSV import endpoint is missing');
+		$this->assertIsCallable($this->controller->importCsvParticipants(...), 'CSV import endpoint is missing');
 		$file = new FileEntity();
 		$this->requestSignatureService->method('appendDraftParticipants')->willReturn($file);
 		$this->fileListService->method('formatFileWithChildren')->with($file, [], $this->user)->willReturn(['ok' => true]);
@@ -166,21 +161,15 @@ final class RequestSignatureControllerTest extends TestCase {
 		$this->requestSignatureService
 			->expects($this->once())
 			->method('validateNewRequestToFile')
-			->with($this->callback(static function (array $payload): bool {
-				if (($payload['policyOverrides']['signature_flow'] ?? null) !== 'parallel') {
-					return false;
-				}
-				if (($payload['policyOverrides']['docmdp'] ?? null) !== 2) {
-					return false;
-				}
-				if (($payload['policyOverrides']['add_footer'] ?? null) !== ['enabled' => true]) {
-					return false;
-				}
-				return ($payload['policyActiveContext'] ?? null) === [
+			->willReturnCallback(static function (array $payload): void {
+				self::assertSame('parallel', $payload['policyOverrides']['signature_flow'] ?? null);
+				self::assertSame(2, $payload['policyOverrides']['docmdp'] ?? null);
+				self::assertSame(['enabled' => true], $payload['policyOverrides']['add_footer'] ?? null);
+				self::assertSame([
 					'type' => 'group',
 					'id' => 'group-a',
-				];
-			}));
+				], $payload['policyActiveContext'] ?? null);
+			});
 
 		$this->requestSignatureService
 			->expects($this->once())

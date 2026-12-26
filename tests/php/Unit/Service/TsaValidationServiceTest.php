@@ -15,20 +15,18 @@ use OCA\Libresign\Service\Policy\Provider\Tsa\TsaPolicy;
 use OCA\Libresign\Service\Policy\Provider\Tsa\TsaPolicyValue;
 use OCA\Libresign\Service\TsaValidationService;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
 
 /**
  * @internal
  */
 final class TsaValidationServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private TsaValidationService $service;
-	private PolicyService&MockObject $policyService;
 	private string $tsaPolicyValue = '';
 
 	public function setUp(): void {
 		parent::setUp();
-		$this->policyService = $this->createMock(PolicyService::class);
-		$this->policyService
+		$policyService = $this->createMock(PolicyService::class);
+		$policyService
 			->method('resolve')
 			->willReturnCallback(function (string|\BackedEnum $policyKey): ResolvedPolicy {
 				$key = $policyKey instanceof \BackedEnum ? (string)$policyKey->value : $policyKey;
@@ -38,7 +36,7 @@ final class TsaValidationServiceTest extends \OCA\Libresign\Tests\Unit\TestCase 
 					->setPolicyKey($key)
 					->setEffectiveValue($value);
 			});
-		$this->service = new TsaValidationService($this->policyService);
+		$this->service = new TsaValidationService($policyService);
 	}
 
 	public static function provideValidTsaUrls(): array {

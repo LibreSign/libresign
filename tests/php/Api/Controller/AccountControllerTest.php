@@ -20,15 +20,13 @@ use OCA\Libresign\Tests\Api\ApiTestCase;
 use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureExtractor;
 use OCP\IAppConfig;
 use OCP\L10N\IFactory as IL10NFactory;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Psr\Log\LoggerInterface;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class AccountControllerTest extends ApiTestCase {
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testAccountCreateWithInvalidUuid():void {
 		$this->createAccount('username', 'password');
 
@@ -51,9 +49,7 @@ final class AccountControllerTest extends ApiTestCase {
 		$this->assertEquals('Invalid UUID', $body['ocs']['data']['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testMeWithoutAuthenticatedUser():void {
 		$this->request
 			->withPath('/api/v1/account/me')
@@ -62,9 +58,7 @@ final class AccountControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testMeWithAuthenticatedUser():void {
 		$this->createAccount('username', 'password');
 		$this->request
@@ -76,9 +70,7 @@ final class AccountControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testSignatureGenerateRecreatesMissingUserFilesDirectory(): void {
 		$user = $this->createAccount('folderserviceapiuser', 'password');
 		$userFilesDirectory = $user->getHome() . '/files';
@@ -97,7 +89,8 @@ final class AccountControllerTest extends ApiTestCase {
 			->withPath('/api/v1/account/signature')
 			->expectStatus(200);
 
-		$this->assertRequest();
+		$body = json_decode($this->assertRequest()->getBody()->getContents());
+		self::assertEquals(new \stdClass(), $body->ocs->data);
 		self::assertFileExists($userFilesDirectory . '/LibreSign/signature.pfx');
 	}
 

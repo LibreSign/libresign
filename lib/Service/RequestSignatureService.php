@@ -16,6 +16,7 @@ use OCA\Libresign\Db\SignRequest as SignRequestEntity;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\ParticipantRole;
+use OCA\Libresign\Enum\SignerGeolocationMode;
 use OCA\Libresign\Exception\FileProcessingValidationException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\DocMdpHandler;
@@ -236,7 +237,7 @@ class RequestSignatureService {
 				return $result;
 			}, $this->db);
 		} catch (\Throwable $e) {
-			if ($createdNode !== null) {
+			if ($createdNode instanceof Node) {
 				try {
 					$createdNode->delete();
 				} catch (\Throwable $deleteError) {
@@ -248,7 +249,7 @@ class RequestSignatureService {
 					]);
 				}
 			}
-			if ($file !== null) {
+			if ($file instanceof FileEntity) {
 				try {
 					$this->fileMapper->invalidateCachedEntity($file);
 					$this->fileStatusService->invalidateCachedStatus($file);
@@ -434,7 +435,7 @@ class RequestSignatureService {
 	}
 
 	private function rollbackEnvelope(?FileEntity $envelope): void {
-		if ($envelope === null) {
+		if (!$envelope instanceof FileEntity) {
 			return;
 		}
 
@@ -550,7 +551,7 @@ class RequestSignatureService {
 			return $this->upgradeExistingFileStatus($file, $data['status'] ?? 0);
 		}
 		$file = $this->getFileOfNode($data);
-		if ($file !== null) {
+		if ($file instanceof FileEntity) {
 			if ($this->db->inTransaction()) {
 				$file = $this->fileMapper->lockForUpdate($file->getId());
 				$this->identifyMethod->clearCache();
@@ -672,7 +673,7 @@ class RequestSignatureService {
 		$signRequests = $this->signRequestMapper->getByFileId($file->getId());
 		foreach ($signRequests as $signRequest) {
 			$identifyMethods = $this->identifyMethod->getIdentifyMethodsFromSignRequestId($signRequest->getId());
-			if (empty($identifyMethods)) {
+			if ($identifyMethods === []) {
 				$this->unassociateToUser($file->getId(), $signRequest->getId());
 				continue;
 			}
@@ -758,7 +759,7 @@ class RequestSignatureService {
 						afterPersist: function (SignRequestEntity $signRequest) use ($file, $requesterRequiresGeolocation): void {
 							$requiresGeolocation = $requesterRequiresGeolocation;
 							if ($requiresGeolocation === null) {
-								if ($this->signerGeolocationPolicyService->getFrozenRequirement($signRequest) !== null) {
+								if ($this->signerGeolocationPolicyService->getFrozenRequirement($signRequest) instanceof SignerGeolocationMode) {
 									return;
 								}
 								$requiresGeolocation = false;
@@ -787,7 +788,7 @@ class RequestSignatureService {
 			if ($file->isEnvelope() && !empty($element['signRequestId'])) {
 				$envelopeSignRequest = $this->signRequestMapper->getById((int)$element['signRequestId']);
 				// Only translate if the provided SR belongs to the envelope itself
-				if ($envelopeSignRequest && $envelopeSignRequest->getFileId() === $file->getId()) {
+				if ($envelopeSignRequest->getFileId() === $file->getId()) {
 					$childrenSrs = $this->signRequestMapper->getByEnvelopeChildrenAndIdentifyMethod($file->getId(), (int)$element['signRequestId']);
 					foreach ($childrenSrs as $childSr) {
 						if ($childSr->getFileId() === (int)$element['fileId']) {

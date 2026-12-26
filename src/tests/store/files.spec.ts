@@ -1521,7 +1521,7 @@ status: 1,
 			})
 
 		const allowRequestOverrides = (...policyKeys: string[]) => {
-			usePoliciesStore().setPolicies(Object.fromEntries(policyKeys.map(policyKey => [policyKey, {
+			usePoliciesStore().setPolicies(Object.fromEntries(policyKeys.map((policyKey) => [policyKey, {
 				policyKey,
 				effectiveValue: null,
 				sourceScope: 'system',

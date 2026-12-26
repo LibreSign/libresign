@@ -1668,6 +1668,9 @@ export type components = {
             status: "success";
             CPS: string;
         };
+        CertificateSubject: {
+            [key: string]: string | string[];
+        };
         ConfigValueResponse: {
             key: string;
             value: string | null;
@@ -2018,7 +2021,7 @@ export type components = {
                 [key: string]: {
                     description?: string;
                     type?: string;
-                    example?: string;
+                    example?: string | number;
                     default?: string;
                 };
             };
@@ -2490,20 +2493,39 @@ export type components = {
         };
         /** @enum {string} */
         SignatureRejectionVisibility: "requester" | "participants" | "public";
+        SignerAuthenticationRequiredResponse: {
+            /** Format: int64 */
+            action: number;
+            /** @enum {string} */
+            page_state: "authentication_required";
+            page_state_data: {
+                title: string;
+                description: string;
+                noteType: string;
+                icon: string;
+            };
+            errors: components["schemas"]["ErrorItem"][];
+        };
         SignerCertificateInfo: {
             serialNumber?: string;
             serialNumberHex?: string;
             hash?: string;
             subject?: components["schemas"]["DynamicMetadataValue"];
         };
+        SignerCreateAccountResponse: {
+            /** Format: int64 */
+            action: number;
+            settings: {
+                accountHash: string;
+            };
+            message: string;
+        };
         SignerDetail: components["schemas"]["SignerSummary"] & {
             description: string | null;
-            subject?: string;
+            subject?: components["schemas"]["CertificateSubject"];
             request_sign_date: string;
-            /** Format: int64 */
-            valid_from?: number;
-            /** Format: int64 */
-            valid_to?: number;
+            valid_from?: string;
+            valid_to?: string;
             remote_address?: string;
             user_agent?: string;
             notify?: components["schemas"]["Notify"][];
@@ -2564,6 +2586,12 @@ export type components = {
         SignerIpGeolocationStatus: "resolved" | "not_found" | "unavailable";
         /** @enum {string} */
         SignerIpGeolocationUnavailableReason: "database_not_ready" | "address_unavailable" | "lookup_failed";
+        SignerLoginRequiredResponse: {
+            /** Format: int64 */
+            action: number;
+            errors: string[];
+            redirect: string;
+        };
         SignerMetadata: {
             "remote-address"?: string;
             "user-agent"?: string;
@@ -2576,6 +2604,14 @@ export type components = {
             rejectedAt: string;
             comment?: string;
             commentPrivate?: boolean;
+        };
+        SignerRenewPromptResponse: {
+            /** Format: int64 */
+            action: number;
+            title: string;
+            body: string;
+            uuid: string;
+            renewButton: string;
         };
         SignerSummary: {
             /** Format: int64 */
@@ -2979,7 +3015,9 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: Record<string, never>;
+                            data: {
+                                [key: string]: unknown;
+                            };
                         };
                     };
                 };
@@ -4699,6 +4737,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description The UUID is malformed or does not identify a sign request, rejected before the method runs */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
         };
     };
     "footer_template-get-footer-template": {
@@ -5582,6 +5634,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Request cannot be processed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
         };
     };
     "notify-notification-dismiss": {
@@ -5616,7 +5682,9 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: Record<string, never>;
+                            data: {
+                                [key: string]: unknown;
+                            };
                         };
                     };
                 };
@@ -7416,6 +7484,34 @@ export interface operations {
                     };
                 };
             };
+            /** @description The sign request UUID is malformed or unknown, or the signed file is no longer available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description The sign request cannot be renewed, for example an invalid identification method, an expired or already signed request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["SignActionErrorResponse"];
+                        };
+                    };
+                };
+            };
         };
     };
     "sign_file-request-code-by-signer-uuid": {
@@ -7686,7 +7782,21 @@ export interface operations {
                     };
                 };
             };
-            /** @description The saved elements cannot be used */
+            /** @description The sign request UUID is malformed or unknown, or the signed file is no longer available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description The saved elements cannot be used or the signer must renew the link, log in, switch accounts or create an account first */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7695,7 +7805,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["MessageResponse"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"] | components["schemas"]["SignerCreateAccountResponse"] | components["schemas"]["SignerAuthenticationRequiredResponse"] | components["schemas"]["SignerRenewPromptResponse"] | components["schemas"]["SignerLoginRequiredResponse"];
                         };
                     };
                 };
