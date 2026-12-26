@@ -31,6 +31,7 @@ import { reactive, toRefs } from 'vue'
  * 	id_docs_sort?: { sortBy?: string | null, sortOrder?: string | null }
  * 	warn_without_visible_signature_fields?: boolean
  * 	skip_direct_sign_confirmation?: boolean
+ * 	signers_hide_signed?: boolean
  * }} UserConfigState
  */
 

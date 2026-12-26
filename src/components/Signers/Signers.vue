@@ -24,26 +24,44 @@
 			</Signer>
 		</template>
 	</draggable>
-	<ul v-else>
-		<Signer
-			v-for="signer in signers"
-			:key="signer.localKey"
-			:signer="signer"
-			:event="event">
-			<template #actions="{closeActions}">
-				<slot name="actions" :signer="signer" :closeActions="closeActions" />
-			</template>
-		</Signer>
-	</ul>
+	<template v-else>
+		<div v-if="showProgress" class="signer-progress">
+			<span role="status">
+				<!-- TRANSLATORS Completed signatures out of all signers on this document, excluding observers. -->
+				{{ t('libresign', '{signed} of {total} signed', { signed: signedCount, total: signers?.length ?? 0 }) }}
+			</span>
+			<NcCheckboxRadioSwitch v-model="hideSigned">
+				<!-- TRANSLATORS Filter the sidebar list without changing the signature request. -->
+				{{ t('libresign', 'Hide people who have signed') }}
+			</NcCheckboxRadioSwitch>
+		</div>
+		<ul>
+			<Signer
+				v-for="signer in visibleSigners"
+				:key="signer.localKey"
+				:signer="signer"
+				:event="event">
+				<template #actions="{closeActions}">
+					<slot name="actions" :signer="signer" :closeActions="closeActions" />
+				</template>
+			</Signer>
+		</ul>
+	</template>
 </template>
 
 <script setup lang="ts">
 import type { ParticipantRole } from '../../utils/participantRole.ts'
 
+import { showError } from '@nextcloud/dialogs'
+import { t } from '@nextcloud/l10n'
 import { computed } from 'vue'
 import draggable from 'vuedraggable'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import Signer from './Signer.vue'
+import { FILE_STATUS } from '../../constants.js'
+import logger from '../../logger.js'
 import { useFilesStore } from '../../store/files.js'
+import { useUserConfigStore } from '../../store/userconfig.js'
 import {
 	filterParticipantsByRole,
 	isObserverParticipant,
@@ -70,6 +88,7 @@ type SelectedFile = ReturnType<FilesStoreContract['getFile']>
 type SignerListItem = NonNullable<NonNullable<SelectedFile['signers']>[number]>
 
 const filesStore = useFilesStore()
+const userConfigStore = useUserConfigStore()
 
 const signers = computed<SignerListItem[] | undefined>(() => {
 	const file = filesStore.getFile()
@@ -80,6 +99,40 @@ const signers = computed<SignerListItem[] | undefined>(() => {
 
 	return filterParticipantsByRole(allSigners, props.roleFilter)
 })
+
+const hideSigned = computed({
+	get: () => Boolean(userConfigStore.signers_hide_signed),
+	set: (value: boolean) => {
+		void saveHideSigned(value)
+	},
+})
+const unsignedSigners = computed(() => signers.value?.filter(({ signed }) => {
+	return Array.isArray(signed) ? signed.length === 0 : !signed
+}) ?? [])
+const signedCount = computed(() => (signers.value?.length ?? 0) - unsignedSigners.value.length)
+const showProgress = computed(() => {
+	const file = filesStore.getFile()
+	return props.roleFilter === PARTICIPANT_ROLE.SIGNER
+		&& file?.nodeType === 'file'
+		&& file.detailsLoaded
+		&& file.status === FILE_STATUS.PARTIAL_SIGNED
+		&& signedCount.value > 0
+		&& unsignedSigners.value.length > 0
+})
+
+async function saveHideSigned(value: boolean): Promise<void> {
+	const previous = Boolean(userConfigStore.signers_hide_signed)
+	try {
+		await userConfigStore.update('signers_hide_signed', value)
+	} catch (error: unknown) {
+		userConfigStore.onUpdate('signers_hide_signed', previous)
+		logger.error('Failed to update signers_hide_signed preference', { error })
+		// TRANSLATORS Error when saving a personal preference fails; asks the user to retry.
+		showError(t('libresign', 'Could not save your preference. Try again.'))
+	}
+}
+
+const visibleSigners = computed(() => showProgress.value && hideSigned.value ? unsignedSigners.value : signers.value)
 
 function mergeReorderedParticipants(reordered: SignerListItem[]) {
 	const file = filesStore.getFile()
@@ -158,6 +211,13 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
+.signer-progress {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+}
+
 .signers-list {
 	list-style: none;
 	padding: 0;

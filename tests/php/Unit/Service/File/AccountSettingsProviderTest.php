@@ -410,6 +410,7 @@ final class AccountSettingsProviderTest extends \OCA\Libresign\Tests\Unit\TestCa
 			'policy_workbench_catalog_compact_view' => '1', 'policy_workbench_catalog_collapsed' => '1',
 			'warn_without_visible_signature_fields' => '0',
 			'skip_direct_sign_confirmation' => '1',
+			'signers_hide_signed' => '1',
 		];
 		if ($user === null) {
 			$this->userConfig->expects($this->never())->method('getValueString');
@@ -436,6 +437,7 @@ final class AccountSettingsProviderTest extends \OCA\Libresign\Tests\Unit\TestCa
 			'crl_filters' => $isAdmin ? ($decoded ?? []) : [],
 			'crl_sort' => $isAdmin ? ($decoded ?? ['sortBy' => 'revoked_at', 'sortOrder' => 'DESC']) : ['sortBy' => 'revoked_at', 'sortOrder' => 'DESC'],
 			'files_list_grid_view' => $user !== null,
+			'signers_hide_signed' => $user !== null,
 			'files_list_sorting_mode' => $user !== null ? 'size' : 'name',
 			'files_list_sorting_direction' => $user !== null ? 'desc' : 'asc',
 			'policy_workbench_catalog_compact_view' => $user !== null,
