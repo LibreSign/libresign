@@ -133,8 +133,8 @@ class NotifyService {
 				'not_requested' => $this->l10n->t('No signature was requested from %s', $error['params']),
 				// TRANSLATORS Error shown when notifying a signer who already completed their signature. %s is the signer name.
 				'already_signed' => $this->l10n->t('%s already signed this file', $error['params']),
-				// TRANSLATORS Error shown when notifying a participant who cannot sign now. %s is the participant name.
-				'not_waiting' => $this->l10n->t('%s is not waiting for a notification', $error['params']),
+				// TRANSLATORS Error shown when notifying a participant who cannot sign now.
+				'not_waiting' => $this->l10n->t('This participant is not waiting for a notification'),
 				// TRANSLATORS Error shown when the signer data used for a notification is invalid.
 				default => $this->l10n->t('Invalid signer data'),
 			};

@@ -50,7 +50,7 @@ class SignerNotificationPolicy {
 			if (!in_array($signRequest->getStatusEnum(), [SignRequestStatus::ABLE_TO_SIGN, SignRequestStatus::OBSERVING], true)) {
 				return [
 					'code' => 'not_waiting',
-					'params' => [$signRequest->getDisplayName()],
+					'params' => [],
 				];
 			}
 		}

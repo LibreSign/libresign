@@ -148,8 +148,36 @@ final class NotifyServiceTest extends TestCase {
 		$this->identifiers->expects($this->never())->method('getIdentifyMethodsFromSignRequestId');
 
 		$this->expectException(LibresignException::class);
-		$this->expectExceptionMessage('Alex is not waiting for a notification');
+		$this->expectExceptionMessage('This participant is not waiting for a notification');
 		$this->service->signers(12, [$entry]);
+	}
+
+	public function testBlockedSecondRecipientPreventsBothNotifications(): void {
+		$ready = $this->request(SignRequestStatus::ABLE_TO_SIGN->value);
+		$blocked = $this->request(SignRequestStatus::DRAFT->value);
+		$blocked->setId(24);
+		$this->requests->method('getByFileId')->willReturn([$ready, $blocked]);
+		$this->index->method('build')->willReturn([
+			'email:able@example.invalid' => [$ready],
+			'email:alex@example.invalid' => [$blocked],
+		]);
+		$methods = [];
+		foreach ([23 => 'able@example.invalid', 24 => 'alex@example.invalid'] as $id => $email) {
+			$entity = new IdentifyMethod();
+			$entity->setIdentifierKey('email');
+			$entity->setIdentifierValue($email);
+			$method = $this->createMock(IIdentifyMethod::class);
+			$method->method('getEntity')->willReturn($entity);
+			$method->expects($this->never())->method('notify');
+			$methods[$id] = ['email' => [$method]];
+		}
+		$this->identifiers->method('getIdentifyMethodsFromSignRequestId')->willReturnCallback(
+			static fn (int $id): array => $methods[$id],
+		);
+
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionMessage('This participant is not waiting for a notification');
+		$this->service->signers(12, [['email' => 'able@example.invalid'], ['email' => 'alex@example.invalid']]);
 	}
 
 	public function testInvalidManualRequestIdDoesNotNotify(): void {
