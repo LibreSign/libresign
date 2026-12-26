@@ -1,0 +1,64 @@
+# SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+no_auto_install: true
+min_version: 2.3.3
+glob_matcher: doublestar
+
+pre-commit:
+  jobs:
+    - name: eslint
+      glob: "**/*.{js,ts,vue}"
+      run: node_modules/.bin/eslint --fix {staged_files}
+      stage_fixed: true
+      skip:
+        - run: "! test -x node_modules/.bin/eslint"
+    - name: stylelint
+      glob: "src/*/*.{scss,vue}"
+      run: node_modules/.bin/stylelint --fix {staged_files}
+      stage_fixed: true
+      skip:
+        - run: "! test -x node_modules/.bin/stylelint"
+
+commit-msg:
+  jobs:
+    - name: commit message
+      run: |
+        if ! git interpret-trailers --parse < "{1}" | grep -Eqi '^signed-off-by:[[:space:]]+[^[:space:]]'; then
+          echo "commit message is missing a DCO Signed-off-by trailer. Use 'git commit -s'." >&2
+          exit 1
+        fi
+
+        cleanup_mode=$(git config --get commit.cleanup 2>/dev/null || true)
+        if [ -z "$cleanup_mode" ] || [ "$cleanup_mode" = default ]; then
+          if [ "${GIT_EDITOR:-}" = ":" ]; then
+            cleanup_mode=whitespace
+          else
+            cleanup_mode=strip
+          fi
+        fi
+
+        case "$cleanup_mode" in
+          strip)
+            header=$(git stripspace --strip-comments < "{1}" | head -n 1)
+            ;;
+          whitespace|scissors)
+            header=$(git stripspace < "{1}" | head -n 1)
+            ;;
+          verbatim)
+            header=$(head -n 1 "{1}")
+            ;;
+          *)
+            echo "commit message cleanup mode '$cleanup_mode' is not supported." >&2
+            exit 1
+            ;;
+        esac
+
+        case "$header" in
+          Merge\ *|Revert\ \"*|fixup!\ *|squash!\ *|amend!\ *) exit 0 ;;
+        esac
+
+        if ! printf '%s\n' "$header" | grep -Eq '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([^)]+\))?!?: .+$'; then
+          echo "commit message header must follow Conventional Commits (e.g. 'feat(scope): summary')." >&2
+          exit 1
+        fi
