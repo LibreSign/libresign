@@ -31,7 +31,7 @@ final class PolicyAuthorizationService implements IPolicyAuthorizationService {
 	 */
 	#[\Override]
 	public function canUserManageGroupPolicies(?IUser $user): bool {
-		if ($user === null) {
+		if (!$user instanceof IUser) {
 			return false;
 		}
 
@@ -52,7 +52,7 @@ final class PolicyAuthorizationService implements IPolicyAuthorizationService {
 	 */
 	#[\Override]
 	public function getManageablePolicyGroupIds(?IUser $user): array {
-		if ($user === null) {
+		if (!$user instanceof IUser) {
 			return [];
 		}
 

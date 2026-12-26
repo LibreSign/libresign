@@ -117,11 +117,11 @@ Feature: page/validate
     And I open the latest email to "private-validation@domain.test" with subject "LibreSign: A document is ready for your signature"
     And I fetch the signer UUID from opened email
     And as user ""
-    When sending "get" to "/apps/libresign/p/pdf/<FILE_UUID>?signRequestUuid=<SIGN_REQUEST_UUID>"
+    When sending "get" to "/apps/libresign/p/pdf/<FILE_UUID>/sign/<SIGN_REQUEST_UUID>"
     Then the response should have a status code 200
     When sending "get" to "/apps/libresign/p/pdf/<FILE_UUID>"
     Then the response should have a status code 401
-    When sending "get" to "/apps/libresign/p/pdf/<FILE_UUID>?signRequestUuid=<FILE_UUID>"
+    When sending "get" to "/apps/libresign/p/pdf/<FILE_UUID>/sign/<FILE_UUID>"
     Then the response should have a status code 401
     And as user "admin"
     And sending "post" to ocs "/apps/libresign/api/v1/policies/system/make_validation_url_private"

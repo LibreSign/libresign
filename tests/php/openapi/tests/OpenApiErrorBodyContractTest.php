@@ -22,9 +22,9 @@ use PHPUnit\Framework\TestCase;
  * would type a body that is not the only one sent.
  */
 final class OpenApiErrorBodyContractTest extends TestCase {
-	private const BASE = '/ocs/v2.php/apps/libresign/api/{apiVersion}/';
-	private const MESSAGE = '#/components/schemas/MessageResponse';
-	private const ACTION_ERROR = '#/components/schemas/ActionErrorResponse';
+	private const string BASE = '/ocs/v2.php/apps/libresign/api/{apiVersion}/';
+	private const string MESSAGE = '#/components/schemas/MessageResponse';
+	private const string ACTION_ERROR = '#/components/schemas/ActionErrorResponse';
 
 	public static function specificationProvider(): array {
 		return [

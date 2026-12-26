@@ -15,15 +15,16 @@ use OCA\Libresign\Service\Policy\Provider\SignerIpGeolocation\SignerIpGeolocatio
 use OCA\Libresign\Service\SignerIpGeolocation\SignerIpGeolocationPolicyService;
 use OCP\IRequest;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class SignerIpGeolocationPolicyServiceTest extends TestCase {
-	private FileMapper&MockObject $fileMapper;
+	private FileMapper&Stub $fileMapper;
 	private GeoIpLookupService&MockObject $lookupService;
 
 	protected function setUp(): void {
 		parent::setUp();
-		$this->fileMapper = $this->createMock(FileMapper::class);
+		$this->fileMapper = $this->createStub(FileMapper::class);
 		$this->lookupService = $this->createMock(GeoIpLookupService::class);
 	}
 

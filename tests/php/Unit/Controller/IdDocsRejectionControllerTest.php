@@ -49,7 +49,7 @@ final class IdDocsRejectionControllerTest extends TestCase {
 			$files ?? $this->createMock(FileMapper::class),
 			$clock,
 			$l10n,
-			$this->createMock(IDBConnection::class),
+			$this->createStub(IDBConnection::class),
 			$notifier ?? $this->createMock(IdDocRejectionNotifier::class),
 		);
 	}
@@ -101,14 +101,14 @@ final class IdDocsRejectionControllerTest extends TestCase {
 		$notifier->expects($canReject ? $this->once() : $this->never())->method('flushCommitted');
 
 		$controller = new IdDocsController(
-			$this->createMock(IRequest::class),
-			$this->createMock(SignFileService::class),
-			$this->createMock(IL10N::class),
-			$this->createMock(IdDocsService::class),
+			$this->createStub(IRequest::class),
+			$this->createStub(SignFileService::class),
+			$this->createStub(IL10N::class),
+			$this->createStub(IdDocsService::class),
 			$this->newRejectionService($policy, $documents, $files, $notifier),
 			$session,
-			$this->createMock(IdentityDocumentValidator::class),
-			$this->createMock(LoggerInterface::class),
+			$this->createStub(IdentityDocumentValidator::class),
+			$this->createStub(LoggerInterface::class),
 		);
 		$response = $controller->reject(71, $reason);
 		$this->assertSame($expectedStatus, $response->getStatus());
@@ -150,13 +150,13 @@ final class IdDocsRejectionControllerTest extends TestCase {
 		$logger->expects($this->once())->method('error')
 			->with('Failed to reject identification document', $this->arrayHasKey('exception'));
 		$controller = new IdDocsController(
-			$this->createMock(IRequest::class),
-			$this->createMock(SignFileService::class),
+			$this->createStub(IRequest::class),
+			$this->createStub(SignFileService::class),
 			$l10n,
-			$this->createMock(IdDocsService::class),
+			$this->createStub(IdDocsService::class),
 			$this->newRejectionService($policy, $documents),
 			$session,
-			$this->createMock(IdentityDocumentValidator::class),
+			$this->createStub(IdentityDocumentValidator::class),
 			$logger,
 		);
 
@@ -175,14 +175,14 @@ final class IdDocsRejectionControllerTest extends TestCase {
 			->with(['userId' => 'actual-signer'], 2, 20)
 			->willReturn(['data' => [], 'pagination' => []]);
 		$controller = new IdDocsController(
-			$this->createMock(IRequest::class),
-			$this->createMock(SignFileService::class),
-			$this->createMock(IL10N::class),
+			$this->createStub(IRequest::class),
+			$this->createStub(SignFileService::class),
+			$this->createStub(IL10N::class),
 			$service,
 			$this->newRejectionService(),
 			$session,
-			$this->createMock(IdentityDocumentValidator::class),
-			$this->createMock(LoggerInterface::class),
+			$this->createStub(IdentityDocumentValidator::class),
+			$this->createStub(LoggerInterface::class),
 		);
 		$response = $controller->listUnauthenticatedSignerDocuments('another-account', null, 2, 20);
 		$this->assertSame(Http::STATUS_OK, $response->getStatus());
@@ -197,14 +197,14 @@ final class IdDocsRejectionControllerTest extends TestCase {
 		$service->expects($this->once())->method('deleteIdDoc')->with(71, $user)
 			->willThrowException(new LibresignException('Rejected documents are retained for audit purposes.'));
 		$controller = new IdDocsController(
-			$this->createMock(IRequest::class),
-			$this->createMock(SignFileService::class),
-			$this->createMock(IL10N::class),
+			$this->createStub(IRequest::class),
+			$this->createStub(SignFileService::class),
+			$this->createStub(IL10N::class),
 			$service,
 			$this->newRejectionService(),
 			$session,
-			$this->createMock(IdentityDocumentValidator::class),
-			$this->createMock(LoggerInterface::class),
+			$this->createStub(IdentityDocumentValidator::class),
+			$this->createStub(LoggerInterface::class),
 		);
 		$response = $controller->delete(71);
 		$this->assertSame(Http::STATUS_UNAUTHORIZED, $response->getStatus());
@@ -226,14 +226,14 @@ final class IdDocsRejectionControllerTest extends TestCase {
 		$notifier = $this->createMock(IdDocRejectionNotifier::class);
 		$notifier->expects($this->never())->method('queue');
 		$controller = new IdDocsController(
-			$this->createMock(IRequest::class),
-			$this->createMock(SignFileService::class),
-			$this->createMock(IL10N::class),
-			$this->createMock(IdDocsService::class),
+			$this->createStub(IRequest::class),
+			$this->createStub(SignFileService::class),
+			$this->createStub(IL10N::class),
+			$this->createStub(IdDocsService::class),
 			$this->newRejectionService($policy, $documents, null, $notifier),
 			$session,
-			$this->createMock(IdentityDocumentValidator::class),
-			$this->createMock(LoggerInterface::class),
+			$this->createStub(IdentityDocumentValidator::class),
+			$this->createStub(LoggerInterface::class),
 		);
 		$response = $controller->reject(71, 'Expired identification document.');
 		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
@@ -262,14 +262,14 @@ final class IdDocsRejectionControllerTest extends TestCase {
 			)
 			->willReturn($expected);
 		$controller = new IdDocsController(
-			$this->createMock(IRequest::class),
-			$this->createMock(SignFileService::class),
-			$this->createMock(IL10N::class),
+			$this->createStub(IRequest::class),
+			$this->createStub(SignFileService::class),
+			$this->createStub(IL10N::class),
 			$service,
 			$this->newRejectionService(),
 			$session,
 			$validator,
-			$this->createMock(LoggerInterface::class),
+			$this->createStub(LoggerInterface::class),
 		);
 		$response = $controller->listToApproval('signer-1', 77, 2, 20, 'status', 'ASC');
 		$this->assertSame(Http::STATUS_OK, $response->getStatus());
@@ -287,14 +287,14 @@ final class IdDocsRejectionControllerTest extends TestCase {
 		$service = $this->createMock(IdDocsService::class);
 		$service->expects($this->never())->method('list');
 		$controller = new IdDocsController(
-			$this->createMock(IRequest::class),
-			$this->createMock(SignFileService::class),
-			$this->createMock(IL10N::class),
+			$this->createStub(IRequest::class),
+			$this->createStub(SignFileService::class),
+			$this->createStub(IL10N::class),
 			$service,
 			$this->newRejectionService(),
 			$session,
 			$validator,
-			$this->createMock(LoggerInterface::class),
+			$this->createStub(LoggerInterface::class),
 		);
 		$response = $controller->listToApproval();
 		$this->assertSame(Http::STATUS_NOT_FOUND, $response->getStatus());

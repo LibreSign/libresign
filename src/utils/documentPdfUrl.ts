@@ -18,11 +18,11 @@ import { generateUrl } from '@nextcloud/router'
  */
 export function getDocumentPdfUrl(uuid: string): string {
 	const url = generateUrl('/apps/libresign/p/pdf/{uuid}', { uuid })
-	if (getCurrentUser()) {
+	if (getCurrentUser() || !loadState<boolean>('libresign', 'validation_private', false)) {
 		return url
 	}
 	const signRequestUuid = loadState<string | null>('libresign', 'sign_request_uuid', null)
 	return signRequestUuid
-		? `${url}?signRequestUuid=${encodeURIComponent(signRequestUuid)}`
+		? `${url}/sign/${encodeURIComponent(signRequestUuid)}`
 		: url
 }

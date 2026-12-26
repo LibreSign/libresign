@@ -30,7 +30,7 @@ class FileAccessService {
 
 	public function userCanAccessFileById(int $fileId, ?IUser $user = null): bool {
 		$user = $this->resolveUser($user);
-		if (!$user) {
+		if (!$user instanceof IUser) {
 			return false;
 		}
 
@@ -39,7 +39,7 @@ class FileAccessService {
 
 	public function userCanAccessFileByNodeId(int $nodeId, ?IUser $user = null): bool {
 		$user = $this->resolveUser($user);
-		if (!$user) {
+		if (!$user instanceof IUser) {
 			return false;
 		}
 

@@ -85,7 +85,7 @@ export function validateExternalSigningDraft(driver: ExternalSigningDriver, draf
 					|| /^[0-9.]+$/.test(host)
 					|| /\.(local|localhost|internal)$/.test(host)
 					|| /(?:^|\.)0x[0-9a-f]+(?:\.|$)/.test(host)
-					|| host.split('.').some(label => !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label))
+					|| host.split('.').some((label) => !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label))
 				if ((field.validation.schemes?.length && !field.validation.schemes.includes(url.protocol.slice(0, -1)))
 					|| (!field.validation.allowUserInfo && (url.username || url.password))
 					|| value.length > 2048 || /[^\x21-\x7e]/.test(value)

@@ -71,7 +71,7 @@ final class FileElementControllerTest extends ApiTestCase {
 	 * @runInSeparateProcess
 	 * @depends testPostSuccess
 	 */
-	public function testPatchSuccess($params):array {
+	public function testPatchSuccess(array $params):array {
 		$this->createAccount('username', 'password');
 		extract($params);
 		$signers = $this->getSignersFromFileId($file->getId());

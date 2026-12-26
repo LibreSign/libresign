@@ -20,19 +20,26 @@ describe('getDocumentPdfUrl', () => {
 		vi.mocked(loadState).mockReturnValue(null)
 	})
 
-	it('adds the opened sign request for someone without an account', () => {
-		vi.mocked(loadState).mockReturnValue('sign-request-uuid')
+	it('keeps a public link shareable even when the signer UUID is available', () => {
+		vi.mocked(loadState).mockImplementation((_app, key) => key === 'sign_request_uuid' ? 'sign-request-uuid' : false)
 
-		expect(getDocumentPdfUrl('file-uuid')).toBe('/apps/libresign/p/pdf/file-uuid?signRequestUuid=sign-request-uuid')
+		expect(getDocumentPdfUrl('file-uuid')).toBe('/apps/libresign/p/pdf/file-uuid')
+	})
+
+	it('uses path segments for a private anonymous PDF in the native viewer', () => {
+		vi.mocked(loadState).mockImplementation((_app, key) => key === 'sign_request_uuid' ? 'sign-request-uuid' : true)
+
+		expect(getDocumentPdfUrl('file-uuid')).toBe('/apps/libresign/p/pdf/file-uuid/sign/sign-request-uuid')
 	})
 
 	it('uses only the document when no sign request was opened', () => {
+		vi.mocked(loadState).mockImplementation((_app, key) => key === 'validation_private' ? true : null)
 		expect(getDocumentPdfUrl('file-uuid')).toBe('/apps/libresign/p/pdf/file-uuid')
 	})
 
 	it('keeps the sign request out of the URL of a logged in user', () => {
 		vi.mocked(getCurrentUser).mockReturnValue({ uid: 'admin', displayName: 'Admin', isAdmin: true })
-		vi.mocked(loadState).mockReturnValue('sign-request-uuid')
+		vi.mocked(loadState).mockImplementation((_app, key) => key === 'sign_request_uuid' ? 'sign-request-uuid' : true)
 
 		expect(getDocumentPdfUrl('file-uuid')).toBe('/apps/libresign/p/pdf/file-uuid')
 	})

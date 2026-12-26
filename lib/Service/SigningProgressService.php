@@ -60,7 +60,7 @@ class SigningProgressService {
 			}
 		}
 
-		if ($exception !== null) {
+		if ($exception instanceof \Exception) {
 			$this->logger->error('Failed to complete signing: {error}', [
 				'error' => $exception->getMessage(),
 				'exception' => $exception,
