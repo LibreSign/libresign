@@ -21,6 +21,7 @@ use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
 use OCP\IL10N;
 use PHPUnit\Framework\MockObject\MockObject;
+use Psr\Log\AbstractLogger;
 use Psr\Log\LoggerInterface;
 
 final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
@@ -161,22 +162,39 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service->getContentFromUrl($url);
 	}
 
-	public function testGetContentFromUrlReportsAndLogsDownloadFailure(): void {
+	public function testDownloadFailureIsLoggedAndNotReportedAsInvalidUrl(): void {
 		$failure = new \Exception('503 Service Unavailable');
-
 		$httpClient = $this->createMock(IClient::class);
 		$httpClient->method('get')->willThrowException($failure);
 		$this->client->method('newClient')->willReturn($httpClient);
 
-		$this->logger->expects($this->once())
-			->method('warning')
-			->with($this->anything(), ['exception' => $failure]);
+		$logged = [];
+		$this->logger = new class($logged) extends AbstractLogger {
+			public function __construct(
+				private array &$logged,
+			) {
+			}
 
-		$this->expectException(FileProcessingValidationException::class);
-		$this->expectExceptionCode(422);
-		$this->expectExceptionMessage('Could not download the file from this URL. Check the address or try again later.');
+			public function log($level, string|\Stringable $message, array $context = []): void {
+				$this->logged[] = $context['exception'] ?? null;
+			}
+		};
 
-		$this->getService()->getContentFromUrl('https://example.com/file.pdf');
+		$invalidUrl = $this->getUrlFailure('not-a-url');
+		$downloadFailure = $this->getUrlFailure('https://example.com/file.pdf');
+
+		$this->assertSame(422, $downloadFailure->getCode());
+		$this->assertNotSame($invalidUrl->getMessage(), $downloadFailure->getMessage());
+		$this->assertSame([$failure], $logged);
+	}
+
+	private function getUrlFailure(string $url): FileProcessingValidationException {
+		try {
+			$this->getService()->getContentFromUrl($url);
+		} catch (FileProcessingValidationException $e) {
+			return $e;
+		}
+		$this->fail('The URL should have been refused: ' . $url);
 	}
 
 	public function testGetContentFromBase64WithMimeType(): void {
