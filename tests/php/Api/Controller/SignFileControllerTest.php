@@ -368,7 +368,7 @@ final class SignFileControllerTest extends ApiTestCase {
 	#[DataProvider('invalidUuidProvider')]
 	#[RunInSeparateProcess]
 	public function testSignRenewRejectsInvalidUuid(string $uuid): void {
-		$data = $this->requestRenewError($uuid, 'email', 404);
+		$data = $this->requestRenew($uuid, 'email', 404);
 
 		$this->assertSame('Invalid UUID', $data['errors'][0]['message']);
 	}
@@ -377,20 +377,33 @@ final class SignFileControllerTest extends ApiTestCase {
 	public function testSignRenewRejectsUnknownMethod(): void {
 		$signRequest = $this->createEmailSignRequest();
 
-		$data = $this->requestRenewError($signRequest->getUuid(), 'invalid', 422);
+		$data = $this->requestRenew($signRequest->getUuid(), 'invalid', 422);
 
 		$this->assertSame('Invalid identification method', $data['message']);
 	}
 
 	#[RunInSeparateProcess]
 	public function testSignRenewRejectsExpiredRequest(): void {
+		$this->getMockAppConfig()->setValueInt(Application::APP_ID, 'maximum_validity', 60);
+		$signRequest = $this->createEmailSignRequest();
+		$this->ageSignRequest($signRequest);
+		$this->getMockAppConfig()->setValueInt(Application::APP_ID, 'maximum_validity', 0);
+
+		$data = $this->requestRenew($signRequest->getUuid(), 'email', 422);
+
+		$this->assertStringContainsString('expired', $data['errors'][0]['message']);
+	}
+
+	#[RunInSeparateProcess]
+	public function testSignRenewKeepsUnlimitedValidityWhenALimitIsAddedLater(): void {
+		$this->getMockAppConfig()->setValueInt(Application::APP_ID, 'maximum_validity', 0);
 		$signRequest = $this->createEmailSignRequest();
 		$this->ageSignRequest($signRequest);
 		$this->getMockAppConfig()->setValueInt(Application::APP_ID, 'maximum_validity', 60);
 
-		$data = $this->requestRenewError($signRequest->getUuid(), 'email', 422);
+		$data = $this->requestRenew($signRequest->getUuid(), 'email', 200);
 
-		$this->assertStringContainsString('expired', $data['errors'][0]['message']);
+		$this->assertSame('Renewed with success. Access the link again.', $data['message']);
 	}
 
 	#[RunInSeparateProcess]
@@ -399,13 +412,13 @@ final class SignFileControllerTest extends ApiTestCase {
 		$signRequest->setSigned(new DateTime('now', new \DateTimeZone('UTC')));
 		\OCP\Server::get(SignRequestMapper::class)->update($signRequest);
 
-		$data = $this->requestRenewError($signRequest->getUuid(), 'email', 422);
+		$data = $this->requestRenew($signRequest->getUuid(), 'email', 422);
 
 		$this->assertSame(JSActions::ACTION_REDIRECT, $data['action']);
 		$this->assertStringContainsString($signRequest->getUuid(), $data['redirect']);
 	}
 
-	private function requestRenewError(string $uuid, string $method, int $status): array {
+	private function requestRenew(string $uuid, string $method, int $status): array {
 		$this->request
 			->withMethod('POST')
 			->withPath("/api/v1/sign/uuid/$uuid/renew/$method")

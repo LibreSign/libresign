@@ -260,6 +260,8 @@ class RequestSignatureService {
 				$files[] = $fileEntity;
 			}
 
+			// Children receive their policies before attachment. Sync the envelope itself before it can freeze.
+			$this->filePolicyApplier->syncCoreFlowPolicies($envelope, $data);
 			$makeReady = ($data['status'] ?? FileStatus::DRAFT->value) === FileStatus::ABLE_TO_SIGN->value;
 			if (!empty($data['signers']) || $makeReady) {
 				$this->atomic(function () use ($envelope, $data, $makeReady): void {

@@ -370,7 +370,11 @@ final class FileProgressControllerTest extends TestCase {
 			$this->fileService->method('showSettings')->willReturnSelf();
 			$this->fileService->method('showMessages')->willReturnSelf();
 			$this->fileService->method('showValidateFile')->willReturnSelf();
-			$this->fileService->method('toArray')->willReturn(['id' => 1]);
+			$this->fileService->method('toArray')->willReturn([
+				'id' => 1,
+				'metadata' => ['filesCount' => 1, 'policy_snapshot' => ['maximum_validity' => ['effectiveValue' => 3600]]],
+				'files' => [['metadata' => ['policy_snapshot' => ['maximum_validity' => ['effectiveValue' => 3600]]]]],
+			]);
 		}
 
 		$response = $this->controller->checkProgressByUuid($uuid);
@@ -380,6 +384,8 @@ final class FileProgressControllerTest extends TestCase {
 		$this->assertEquals($expectedStatus, $data['status']);
 		if ($expectFile) {
 			$this->assertArrayHasKey('file', $data);
+			$this->assertSame(['filesCount' => 1], $data['file']['metadata']);
+			$this->assertArrayNotHasKey('policy_snapshot', $data['file']['files'][0]['metadata']);
 		} else {
 			$this->assertArrayNotHasKey('file', $data);
 		}

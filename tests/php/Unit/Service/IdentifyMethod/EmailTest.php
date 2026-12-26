@@ -12,6 +12,7 @@ use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Helper\JSActions;
 use OCA\Libresign\Service\FolderService;
@@ -28,6 +29,7 @@ use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
+use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
@@ -306,7 +308,7 @@ final class EmailTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		);
 
 		if (!$expired) {
-			$this->expectNotToPerformAssertions();
+			// Legacy sent requests use the runtime policy.
 			self::invokePrivate($identifyMethod, 'throwIfMaximumValidityExpired');
 			return;
 		}
@@ -334,6 +336,55 @@ final class EmailTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			'within maximum validity' => [3600, '2026-01-01 00:30:00 UTC', false],
 			'maximum validity expired' => [3600, '2026-01-01 02:00:00 UTC', true],
 		];
+	}
+
+	#[DataProvider('providerStoredMaximumValidity')]
+	public function testASentRequestKeepsTheMaximumValidityItWasSentWith(int $stored, int $current, bool $expired): void {
+		$identifyMethod = $this->setupExpirationContext(
+			policies: [ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY => $current],
+			createdAt: '2026-01-01 00:00:00 UTC',
+			now: '2026-01-01 02:00:00 UTC',
+			fileMetadata: self::storedMaximumValidity($stored),
+		);
+
+		if (!$expired) {
+			$this->expectNotToPerformAssertions();
+		} else {
+			$this->expectException(LibresignException::class);
+			$this->expectExceptionMessage('This signing request has expired and can no longer be used.');
+		}
+		self::invokePrivate($identifyMethod, 'throwIfMaximumValidityExpired');
+	}
+
+	public static function providerStoredMaximumValidity(): array {
+		return [
+			'policy extended after sending' => [3600, 86400, true],
+			'policy shortened after sending' => [86400, 3600, false],
+			'policy removed after sending' => [3600, 0, true],
+			'sent without maximum validity, policy added later' => [0, 3600, false],
+		];
+	}
+
+	public function testARequestNotSentYetUsesTheRequestersCurrentMaximumValidity(): void {
+		$identifyMethod = $this->setupExpirationContext(
+			policies: [ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY => 3600],
+			createdAt: '2026-01-01 00:00:00 UTC',
+			now: '2026-01-01 02:00:00 UTC',
+			fileMetadata: self::storedMaximumValidity(86400),
+			fileStatus: FileStatus::DRAFT,
+		);
+
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionMessage('This signing request has expired and can no longer be used.');
+		self::invokePrivate($identifyMethod, 'throwIfMaximumValidityExpired');
+	}
+
+	/** @return array<string, mixed> */
+	private static function storedMaximumValidity(int $seconds): array {
+		return ['policy_snapshot' => [ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY => [
+			'effectiveValue' => $seconds,
+			'sourceScope' => 'group',
+		]]];
 	}
 
 	public function testThrowIfRenewalIntervalExpiredOffersRenewalWhileSigningRequestIsValid(): void {
@@ -382,23 +433,54 @@ final class EmailTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	/**
-	 * @param array<string, int> $policies
+	 * @param array<string, int> $policies the requester's current policies
+	 * @param array<string, mixed> $fileMetadata
 	 */
-	private function setupExpirationContext(array $policies, string $createdAt, string $now): Email {
+	private function setupExpirationContext(
+		array $policies,
+		string $createdAt,
+		string $now,
+		array $fileMetadata = [],
+		FileStatus $fileStatus = FileStatus::ABLE_TO_SIGN,
+	): Email {
 		$identifyMethod = $this->getClass();
 		$identifyMethod->getEntity()->setSignRequestId(500);
 		$identifyMethod->getEntity()->setIdentifierValue('signer@example.com');
 
 		$signRequest = new SignRequest();
 		$signRequest->setUuid('sign-request-uuid');
+		$signRequest->setFileId(700);
 		$signRequest->setCreatedAt(new \DateTime($createdAt));
 
 		$signRequestMapper = $this->createMock(SignRequestMapper::class);
 		$signRequestMapper->method('getById')->with(500)->willReturn($signRequest);
 
+		$file = new File();
+		$file->setId(700);
+		$file->setUserId('requester');
+		$file->setNodeType('file');
+		$file->setStatusEnum($fileStatus);
+		$file->setMetadata($fileMetadata);
+		$fileMapper = $this->createMock(FileMapper::class);
+		$fileMapper->method('getById')->with(700)->willReturn($file);
+		$fileMapper->method('findEnvelope')->willReturn(null);
+		$this->identifyService->method('getFileMapper')->willReturn($fileMapper);
+
 		$policyService = $this->createMock(PolicyService::class);
 		$policyService->method('resolve')->willReturnCallback(
-			static fn (string $key): ResolvedPolicy => (new ResolvedPolicy())->setEffectiveValue($policies[$key] ?? null)
+			static function (string $key) use ($policies, $fileMetadata, $fileStatus): ResolvedPolicy {
+				if ($key === ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY) {
+					Assert::assertSame(FileStatus::ABLE_TO_SIGN, $fileStatus);
+					Assert::assertSame([], $fileMetadata);
+				}
+				return (new ResolvedPolicy())->setEffectiveValue($policies[$key] ?? null);
+			}
+		);
+		$policyService->method('resolveForUserId')->willReturnCallback(
+			static function (string $key, ?string $userId) use ($policies): ResolvedPolicy {
+				Assert::assertSame('requester', $userId);
+				return (new ResolvedPolicy())->setEffectiveValue($policies[$key] ?? null);
+			}
 		);
 
 		$this->timeFactory->method('getDateTime')->willReturn(new \DateTime($now));

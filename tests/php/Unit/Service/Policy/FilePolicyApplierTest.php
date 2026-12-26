@@ -18,6 +18,7 @@ use OCA\Libresign\Service\Policy\Model\PolicySpec;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
+use OCA\Libresign\Service\Policy\Provider\ExpirationRules\ExpirationRulesPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
 use OCA\Libresign\Service\Policy\Provider\IdentificationDocuments\IdentificationDocumentsPolicy;
 use OCA\Libresign\Service\Policy\Provider\IdentifyMethods\IdentifyMethodsPolicy;
@@ -86,7 +87,7 @@ final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 
 		$this->policyService
-			->expects($this->exactly(14))
+			->expects($this->exactly(15))
 			->method('resolveForUser')
 			->willReturnCallback(fn (string $policyKey): ResolvedPolicy => match ($policyKey) {
 				SignatureFlowPolicy::KEY => $this->createResolvedPolicy(
@@ -138,6 +139,11 @@ final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					],
 					'system',
 				),
+				ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY => $this->createResolvedPolicy(
+					ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY,
+					3600,
+					'group',
+				),
 				SignatureRejectionPolicy::KEY_ENABLED,
 				SignatureRejectionPolicy::KEY_BEHAVIOR,
 				SignatureRejectionPolicy::KEY_COMMENT_MODE,
@@ -184,6 +190,10 @@ final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			'effectiveValue' => true,
 			'sourceScope' => 'system',
 		], $metadata['policy_snapshot'][ObserverProfilePolicy::KEY] ?? null);
+		$this->assertSame([
+			'effectiveValue' => 3600,
+			'sourceScope' => 'group',
+		], $metadata['policy_snapshot'][ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY] ?? null);
 		// Every rejection setting is frozen on its own, one snapshot entry per key.
 		foreach (SignatureRejectionPolicyConfig::defaults()->toKeyedValues() as $policyKey => $effectiveValue) {
 			$this->assertSame([
@@ -200,7 +210,7 @@ final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$file->setDocmdpLevelEnum(DocMdpLevel::NOT_CERTIFIED);
 
 		$this->policyService
-			->expects($this->exactly(11))
+			->expects($this->exactly(12))
 			->method('resolveForUserId')
 			->willReturnCallback(fn (string $policyKey): ResolvedPolicy => match ($policyKey) {
 				SignatureFlowPolicy::KEY => $this->createResolvedPolicy(
@@ -237,6 +247,11 @@ final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					],
 					'system',
 				),
+				ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY => $this->createResolvedPolicy(
+					ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY,
+					3600,
+					'group',
+				),
 				SignatureRejectionPolicy::KEY_ENABLED,
 				SignatureRejectionPolicy::KEY_BEHAVIOR,
 				SignatureRejectionPolicy::KEY_COMMENT_MODE,
@@ -250,7 +265,7 @@ final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			});
 
 		$this->fileService
-			->expects($this->exactly(7))
+			->expects($this->exactly(8))
 			->method('update')
 			->with($this->identicalTo($file));
 
@@ -304,7 +319,7 @@ final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		]);
 
 		$this->policyService
-			->expects($this->exactly(13))
+			->expects($this->exactly(14))
 			->method('resolveForUserId')
 			->willReturnCallback(fn (string $policyKey): ResolvedPolicy => match ($policyKey) {
 				SignatureFlowPolicy::KEY => $this->createResolvedPolicy(
@@ -361,6 +376,11 @@ final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					],
 					'system',
 				),
+				ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY => $this->createResolvedPolicy(
+					ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY,
+					3600,
+					'group',
+				),
 				SignatureRejectionPolicy::KEY_ENABLED,
 				SignatureRejectionPolicy::KEY_BEHAVIOR,
 				SignatureRejectionPolicy::KEY_COMMENT_MODE,
@@ -374,7 +394,7 @@ final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			});
 
 		$this->fileService
-			->expects($this->exactly(4))
+			->expects($this->exactly(5))
 			->method('update');
 
 		$this->getApplier()->syncAllPolicies($file, []);

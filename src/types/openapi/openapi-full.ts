@@ -2684,6 +2684,7 @@ export type components = {
         };
         ValidatePolicySnapshot: {
             docmdp?: components["schemas"]["PolicySnapshotNumericEntry"];
+            maximum_validity?: components["schemas"]["PolicySnapshotNumericEntry"];
             signature_flow?: components["schemas"]["PolicySnapshotEntry"];
             add_footer?: components["schemas"]["PolicySnapshotEntry"];
             legal_information?: components["schemas"]["PolicySnapshotLegalInformationEntry"];
