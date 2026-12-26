@@ -24,6 +24,7 @@ use OCA\Libresign\Service\Policy\FilePolicyApplier;
 use OCA\Libresign\Service\Policy\Model\PolicyLayer;
 use OCA\Libresign\Service\Policy\Provider\ExpirationRules\ExpirationRulesPolicy;
 use OCA\Libresign\Service\Policy\Runtime\PolicySource;
+use OCA\Libresign\Service\RequestSignatureService;
 use OCA\Libresign\Tests\Integration\TestCase;
 use OCP\IAppConfig;
 use OCP\IUser;
@@ -135,6 +136,23 @@ final class RequestMaximumValidityTest extends TestCase {
 		$signRequest = $this->sendRequestTwoHoursAgo(storeItsPolicies: true);
 		$this->policies->saveSystemPolicy(self::KEY, 0, true);
 		$this->assertSame('This signing request has expired and can no longer be used.', $this->openAsTheSigner($signRequest));
+	}
+
+	public function testEnvelopeSentAtCreationStoresTheRequesterLimit(): void {
+		Server::get(IUserSession::class)->setUser($this->requester);
+		$pdf = base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'));
+		$result = Server::get(RequestSignatureService::class)->saveEnvelope([
+			'name' => 'Contracts',
+			'userManager' => $this->requester,
+			'files' => [
+				['name' => 'first.pdf', 'file' => ['base64' => $pdf]],
+				['name' => 'second.pdf', 'file' => ['base64' => $pdf]],
+			],
+			'status' => FileStatus::ABLE_TO_SIGN->value,
+		]);
+
+		$stored = Server::get(FileMapper::class)->getByIdForUpdate($result['envelope']->getId());
+		$this->assertSame(3600, $stored->getMetadata()['policy_snapshot'][self::KEY]['effectiveValue'] ?? null);
 	}
 
 	public function testAnEnvelopeKeepsTheValueItWasSentWithWhicheverDocumentIsSentFirst(): void {

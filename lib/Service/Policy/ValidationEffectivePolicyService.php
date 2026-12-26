@@ -22,7 +22,7 @@ final class ValidationEffectivePolicyService {
 	 */
 	public function appendEffectivePolicies(array $payload): array {
 		$effectivePolicies = $this->getPublicValidationEffectivePolicies($payload);
-		$payload = $this->removePolicySnapshots($payload);
+		$payload = self::removePolicySnapshots($payload);
 		$payload['effective_policies'] = $effectivePolicies;
 
 		return $payload;
@@ -72,12 +72,12 @@ final class ValidationEffectivePolicyService {
 	 * @param array<array-key, mixed> $payload
 	 * @return array<array-key, mixed>
 	 */
-	private function removePolicySnapshots(array $payload): array {
+	public static function removePolicySnapshots(array $payload): array {
 		unset($payload['policy_snapshot']);
 
 		foreach ($payload as $key => $value) {
 			if (is_array($value)) {
-				$payload[$key] = $this->removePolicySnapshots($value);
+				$payload[$key] = self::removePolicySnapshots($value);
 			}
 		}
 
