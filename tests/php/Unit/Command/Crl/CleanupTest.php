@@ -57,10 +57,10 @@ final class CleanupTest extends TestCase {
 
 		$this->crlService->expects($this->exactly(2))
 			->method('getStatistics')
-			->willReturnOnConsecutiveCalls($stats, $stats);
+			->willReturn($stats);
 		$this->crlService->expects($this->once())
 			->method('cleanupExpiredCertificates')
-			->with($this->callback(function (DateTime $date) {
+			->with($this->callback(function (DateTime $date): bool {
 				$expectedDate = new DateTime();
 				$expectedDate->modify('-1 year');
 				// Allow 1 second difference for test execution time
@@ -79,10 +79,10 @@ final class CleanupTest extends TestCase {
 
 		$this->crlService->expects($this->exactly(2))
 			->method('getStatistics')
-			->willReturnOnConsecutiveCalls($stats, $stats);
+			->willReturn($stats);
 		$this->crlService->expects($this->once())
 			->method('cleanupExpiredCertificates')
-			->with($this->callback(function (DateTime $date) {
+			->with($this->callback(function (DateTime $date): bool {
 				$expectedDate = new DateTime();
 				$expectedDate->modify('-6 months');
 				return abs($date->getTimestamp() - $expectedDate->getTimestamp()) <= 1;
@@ -176,7 +176,7 @@ final class CleanupTest extends TestCase {
 
 		$this->crlService->expects($this->exactly(2))
 			->method('getStatistics')
-			->willReturnOnConsecutiveCalls($stats, $stats);
+			->willReturn($stats);
 		$this->crlService->expects($this->once())
 			->method('cleanupExpiredCertificates')
 			->willReturn(0);
@@ -196,7 +196,7 @@ final class CleanupTest extends TestCase {
 
 		$this->crlService->expects($this->exactly(2))
 			->method('getStatistics')
-			->willReturnOnConsecutiveCalls($stats, $stats);
+			->willReturn($stats);
 		$this->crlService->expects($this->once())
 			->method('cleanupExpiredCertificates')
 			->willReturn(0);
@@ -268,7 +268,7 @@ final class CleanupTest extends TestCase {
 
 		$this->crlService->expects($this->exactly(2))
 			->method('getStatistics')
-			->willReturnOnConsecutiveCalls($stats, $stats);
+			->willReturn($stats);
 		$this->crlService->expects($this->once())
 			->method('cleanupExpiredCertificates')
 			->willReturn(0);
@@ -294,7 +294,7 @@ final class CleanupTest extends TestCase {
 
 		$this->crlService->expects($this->exactly(2))
 			->method('getStatistics')
-			->willReturnOnConsecutiveCalls($stats, $stats);
+			->willReturn($stats);
 		$this->crlService->expects($this->once())
 			->method('cleanupExpiredCertificates')
 			->willReturn(0);

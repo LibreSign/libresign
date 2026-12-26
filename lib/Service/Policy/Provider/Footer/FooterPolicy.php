@@ -19,8 +19,8 @@ use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 use OCA\Libresign\Service\SandboxedTemplateRenderer;
 
 final class FooterPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'add_footer';
-	public const SYSTEM_APP_CONFIG_KEY = 'add_footer';
+	public const string KEY = 'add_footer';
+	public const string SYSTEM_APP_CONFIG_KEY = 'add_footer';
 	private ?string $defaultTemplate = null;
 
 	#[\Override]
@@ -41,9 +41,7 @@ final class FooterPolicy implements IPolicyDefinitionProvider {
 				key: self::KEY,
 				defaultSystemValue: $defaultSystemValue,
 				allowedValues: static fn (): array => [],
-				normalizer: static function (mixed $rawValue): mixed {
-					return FooterPolicyValue::encode(FooterPolicyValue::normalize($rawValue));
-				},
+				normalizer: static fn (mixed $rawValue): mixed => FooterPolicyValue::encode(FooterPolicyValue::normalize($rawValue)),
 				validator: static function (mixed $value, PolicyContext $context): void {
 					if (!is_string($value) || trim($value) === '') {
 						throw new \InvalidArgumentException('Invalid value for ' . self::KEY);

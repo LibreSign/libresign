@@ -1,12 +1,11 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import FilesList from '../../../views/FilesList/FilesList.vue'
 import { useFilesStore } from '../../../store/files.js'
 import { useSidebarStore } from '../../../store/sidebar.js'
@@ -221,8 +220,8 @@ describe('FilesList.vue rendering rules', () => {
 
 		// FileListFilters must appear before the grid button in the DOM
 		const children = Array.from(header.element.children)
-		const filterIndex = children.findIndex(el => el.classList.contains('file-list-filters-stub'))
-		const gridIndex = children.findIndex(el => el.classList.contains('files-list__header-grid-button'))
+		const filterIndex = children.findIndex((el) => el.classList.contains('file-list-filters-stub'))
+		const gridIndex = children.findIndex((el) => el.classList.contains('files-list__header-grid-button'))
 		expect(filterIndex).toBeLessThan(gridIndex)
 	})
 

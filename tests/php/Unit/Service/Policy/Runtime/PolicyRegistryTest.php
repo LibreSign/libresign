@@ -88,7 +88,7 @@ final class PolicyRegistryTest extends TestCase {
 	public function testTemplatePoliciesRejectDisallowedOperationsBeforePersistence(string $key, string $value): void {
 		$definition = $key === FooterPolicy::KEY
 			? (new FooterPolicy())->get($key)
-			: (new SignatureTextPolicy($this->createMock(IL10N::class)))->get($key);
+			: (new SignatureTextPolicy($this->createStub(IL10N::class)))->get($key);
 		$this->expectException(\InvalidArgumentException::class);
 		$definition->validateValueForPersistence($definition->normalizeValue($value), new PolicyContext());
 	}
@@ -158,12 +158,10 @@ final class PolicyRegistryTest extends TestCase {
 
 	public function testRegistryResolvesWorkerPoliciesAndKeepsHelperRelationship(): void {
 		$container = $this->createMock(ContainerInterface::class);
-		$container->method('get')->willReturnCallback(static function (string $class): object {
-			return match ($class) {
-				SigningModePolicy::class => new SigningModePolicy(),
-				WorkerConfigPolicy::class => new WorkerConfigPolicy(),
-				default => throw new \RuntimeException('Unexpected provider class: ' . $class),
-			};
+		$container->method('get')->willReturnCallback(static fn (string $class): object => match ($class) {
+			SigningModePolicy::class => new SigningModePolicy(),
+			WorkerConfigPolicy::class => new WorkerConfigPolicy(),
+			default => throw new \RuntimeException('Unexpected provider class: ' . $class),
 		});
 		$registry = new PolicyRegistry($container, [SigningModePolicy::class, WorkerConfigPolicy::class]);
 
@@ -177,7 +175,7 @@ final class PolicyRegistryTest extends TestCase {
 	}
 
 	public function testRegistryDoesNotResolveRemovedSignatureBackgroundHelper(): void {
-		$container = $this->createMock(ContainerInterface::class);
+		$container = $this->createStub(ContainerInterface::class);
 		$registry = new PolicyRegistry($container);
 
 		$this->expectException(\InvalidArgumentException::class);

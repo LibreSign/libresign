@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f4c2197f5cb7c96bef5edb8d31b2b0ab",
+    "content-hash": "8a6fb42c4110dcfd6e12ba8e90e6e85d",
     "packages": [],
     "packages-dev": [
         {
@@ -208,16 +208,16 @@
         },
         {
             "name": "nextcloud/openapi-extractor",
-            "version": "v1.9.1",
+            "version": "dev-feat/request-file-attribute",
             "source": {
                 "type": "git",
-                "url": "https://github.com/nextcloud-releases/openapi-extractor.git",
-                "reference": "5a97989bd4f9b46fb6a5d0dc2d8e84c94c6ccc5a"
+                "url": "https://github.com/lfals/openapi-extractor.git",
+                "reference": "09ef491004673976d99eedc6a932549899501bb8"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nextcloud-releases/openapi-extractor/zipball/5a97989bd4f9b46fb6a5d0dc2d8e84c94c6ccc5a",
-                "reference": "5a97989bd4f9b46fb6a5d0dc2d8e84c94c6ccc5a",
+                "url": "https://api.github.com/repos/lfals/openapi-extractor/zipball/09ef491004673976d99eedc6a932549899501bb8",
+                "reference": "09ef491004673976d99eedc6a932549899501bb8",
                 "shasum": ""
             },
             "require": {
@@ -242,17 +242,31 @@
                     "OpenAPIExtractor\\": "src"
                 }
             },
-            "notification-url": "https://packagist.org/downloads/",
+            "scripts": {
+                "lint": [
+                    "find . -name \\*.php -not -path './tests/*' -not -path './vendor/*' -not -path './build/*' -print0 | xargs -0 -n1 php -l"
+                ],
+                "cs:check": [
+                    "php-cs-fixer fix --dry-run --diff"
+                ],
+                "cs:fix": [
+                    "php-cs-fixer fix"
+                ],
+                "test:unit": [
+                    "cd tests && ../bin/generate-spec"
+                ],
+                "rector": [
+                    "rector && composer cs:fix"
+                ]
+            },
             "license": [
                 "AGPL-3.0-or-later"
             ],
             "description": "A tool for extracting OpenAPI specifications from Nextcloud source code",
             "support": {
-                "issues": "https://github.com/nextcloud-releases/openapi-extractor/issues",
-                "source": "https://github.com/nextcloud-releases/openapi-extractor/tree/v1.9.1"
+                "source": "https://github.com/lfals/openapi-extractor/tree/feat/request-file-attribute"
             },
-            "time": "2026-09-02T10:33:47+00:00",
-            "published-time": "2026-09-02T10:35:06+00:00"
+            "time": "2026-12-01T13:32:20+00:00"
         },
         {
             "name": "nikic/php-parser",
@@ -363,7 +377,9 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "nextcloud/openapi-extractor": 20
+    },
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {},

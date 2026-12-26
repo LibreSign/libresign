@@ -1,13 +1,12 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { interpolateL10n } from '../../testHelpers/l10n.js'
 import { mount } from '@vue/test-utils'
-
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import FilesListTableFooter from '../../../views/FilesList/FilesListTableFooter.vue'
+import { interpolateL10n } from '../../testHelpers/l10n.js'
 
 const filesStoreMock = {
 	files: {} as Record<string, unknown>,

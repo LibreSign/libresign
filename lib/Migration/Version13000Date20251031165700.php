@@ -36,7 +36,7 @@ class Version13000Date20251031165700 extends SimpleMigrationStep {
 		private CertificateEngineFactory $certificateEngineFactory,
 		private CaIdentifierService $caIdentifierService,
 		private IDBConnection $connection,
-		private IAppDataFactory $appDataFactory,
+		IAppDataFactory $appDataFactory,
 		private LoggerInterface $logger,
 	) {
 		$this->appData = $appDataFactory->get('libresign');
@@ -232,7 +232,7 @@ class Version13000Date20251031165700 extends SimpleMigrationStep {
 			$engineName = $engineType === 'o' ? 'openssl' : 'cfssl';
 
 			$rootCertCreationDate = $this->getRootCertificateCreationDate();
-			if ($rootCertCreationDate === null) {
+			if (!$rootCertCreationDate instanceof \DateTime) {
 				return;
 			}
 
@@ -352,8 +352,8 @@ class Version13000Date20251031165700 extends SimpleMigrationStep {
 				return;
 			}
 
-			$idIndex = array_search('id', $headers);
-			$serialIndex = array_search('serial_number', $headers);
+			$idIndex = array_search('id', $headers, true);
+			$serialIndex = array_search('serial_number', $headers, true);
 
 			while (($row = fgetcsv($handle)) !== false) {
 				if (!isset($row[$idIndex]) || !isset($row[$serialIndex])) {

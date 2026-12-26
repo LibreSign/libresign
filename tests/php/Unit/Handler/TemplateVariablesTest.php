@@ -13,21 +13,19 @@ use OCA\Libresign\Handler\TemplateVariables;
 use OCA\Libresign\Tests\Unit\TestCase;
 use OCP\IL10N;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
 
 /**
  * @internal
  */
 final class TemplateVariablesTest extends TestCase {
 	private TemplateVariables $variables;
-	private IL10N&MockObject $l10n;
 
 	public function setUp(): void {
 		parent::setUp();
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnCallback(fn ($text) => $text);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnCallback(fn (string $text): string => $text);
 
-		$this->variables = new TemplateVariables($this->l10n);
+		$this->variables = new TemplateVariables($l10n);
 	}
 
 	public static function provideValidValues(): array {

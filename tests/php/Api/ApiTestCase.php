@@ -86,9 +86,7 @@ class ApiTestCase extends AppDataTestCase {
 	 * @return AbstractRequester
 	 */
 	protected function getRequester():?AbstractRequester {
-		if (is_null($this->requester)) {
-			$this->requester = new ApiRequester();
-		}
+		$this->requester ??= new ApiRequester();
 		return $this->requester;
 	}
 
@@ -103,7 +101,7 @@ class ApiTestCase extends AppDataTestCase {
 	 * @throws MessageException
 	 */
 	public function assertRequest(?AbstractRequester $request = null):Response|ResponseInterface {
-		if (!$request) {
+		if (!$request instanceof AbstractRequester) {
 			$request = $this->request;
 		}
 		// Add own schema if nothing is passed.

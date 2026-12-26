@@ -1,9 +1,10 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import type { APIRequestContext } from '@playwright/test'
+
 import { ensureLibresignAppEnabled } from './nc-provisioning.ts'
 
 /**
@@ -36,7 +37,7 @@ export async function login(
 		})
 
 		if (loginResponse.status() >= 500 && attempt < 2) {
-			await new Promise(resolve => setTimeout(resolve, (attempt + 1) * 500))
+			await new Promise((resolve) => setTimeout(resolve, (attempt + 1) * 500))
 			continue
 		}
 

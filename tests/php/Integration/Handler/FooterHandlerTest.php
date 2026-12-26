@@ -25,23 +25,23 @@ use OCP\IURLGenerator;
 use OCP\L10N\IFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 final class FooterHandlerTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private IAppConfig $appConfig;
-	private PdfMetadataExtractor&MockObject $pdfMetadataExtractor;
-	private IURLGenerator&MockObject $urlGenerator;
+	private PdfMetadataExtractor&Stub $pdfMetadataExtractor;
+	private IURLGenerator&Stub $urlGenerator;
 	private PolicyService&MockObject $policyService;
 	private IL10N $l10n;
 	private IFactory $l10nFactory;
 	private ITempManager $tempManager;
 	private FooterHandler $footerHandler;
 	private string $footerPolicyValue;
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
 		$this->appConfig = $this->getMockAppConfigWithReset();
-		$this->pdfMetadataExtractor = $this->createMock(PdfMetadataExtractor::class);
-		$this->urlGenerator = $this->createMock(IURLGenerator::class);
+		$this->pdfMetadataExtractor = $this->createStub(PdfMetadataExtractor::class);
+		$this->urlGenerator = $this->createStub(IURLGenerator::class);
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->policyService
 			->method('resolve')
@@ -123,6 +123,12 @@ final class FooterHandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 			->setTemplateVar('uuid', 'test-uuid')
 			->getFooter($dimensions);
 		$this->assertEmpty($actual);
+	}
+
+	public function testGetFooterWithoutPagesReturnsEmptyString(): void {
+		$this->l10n = $this->l10nFactory->get(Application::APP_ID);
+
+		$this->assertSame('', $this->getClass()->setTemplateVar('uuid', 'test-uuid')->getFooter([], true));
 	}
 
 	public function testAGivenFooterPolicyIsRenderedAsIsWhateverTheCurrentPolicy(): void {
@@ -314,7 +320,7 @@ final class FooterHandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		];
 
 		// LTR langages was ignored at CI because the returned text is flipped by MPDF
-		return array_filter($data, fn ($key) => !in_array($key, ['he']), ARRAY_FILTER_USE_KEY);
+		return array_filter($data, fn ($key): bool => !in_array($key, ['he'], true), ARRAY_FILTER_USE_KEY);
 	}
 
 	private function extractPdfContent(string $content, array $keys, string $direction): array {
@@ -324,15 +330,15 @@ final class FooterHandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		$pdf = $parser->parseContent($content);
 		$text = $pdf->getText();
 		$this->assertNotEmpty($text, 'PDF without text');
-		$content = explode("\n", (string)$text);
+		$content = explode("\n", $text);
 		$this->assertNotEmpty($content, 'PDF without any row');
-		$content = array_map(fn ($row) => str_getcsv($row, ':', '"', '\\'), $content);
+		$content = array_map(fn ($row): array => str_getcsv($row, ':', '"', '\\'), $content);
 
 		// Necessary flip key/value when the language is LTR
 		$columnKey = $direction === 'rtl' ? 1 : 0;
 		$columnValue = $direction === 'rtl' ? 0 : 1;
 
-		$content = array_filter($content, fn ($row) => in_array($row[$columnKey], $keys));
+		$content = array_filter($content, fn (array $row): bool => in_array($row[$columnKey], $keys));
 		$this->assertNotEmpty($content, 'Fields not found at PDF file');
 		return array_column($content, $columnValue, $columnKey);
 	}

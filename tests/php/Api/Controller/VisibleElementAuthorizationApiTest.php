@@ -9,18 +9,20 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Api\Controller;
 
+use OCA\Libresign\Db\File;
 use OCA\Libresign\Service\Envelope\EnvelopeService;
 use OCA\Libresign\Service\FileElementService;
 use OCA\Libresign\Tests\Api\ApiTestCase;
 use OCP\IDBConnection;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /**
- * @group DB
  * @internal
  */
+#[Group('DB')]
 final class VisibleElementAuthorizationApiTest extends ApiTestCase {
 	public static function unauthorizedRequests(): array {
 		return [
@@ -41,20 +43,18 @@ final class VisibleElementAuthorizationApiTest extends ApiTestCase {
 		$otherOwner = $this->createAccount('element_owner_b', 'password');
 		$otherOwner->setEMailAddress('element-b@test.coop');
 
-		$createFile = function ($user, string $email, string $name) {
-			return $this->requestSignFile([
-				'file' => ['base64' => base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'))],
-				'name' => $name,
-				'signers' => [[
-					'identifyMethods' => [[
-						'method' => 'email',
-						'mandatory' => 0,
-						'value' => $email,
-					]],
+		$createFile = fn ($user, string $email, string $name): File => $this->requestSignFile([
+			'file' => ['base64' => base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'))],
+			'name' => $name,
+			'signers' => [[
+				'identifyMethods' => [[
+					'method' => 'email',
+					'mandatory' => 0,
+					'value' => $email,
 				]],
-				'userManager' => $user,
-			]);
-		};
+			]],
+			'userManager' => $user,
+		]);
 
 		$firstFile = $createFile($owner, 'element-a@test.coop', 'document A');
 		$secondFile = $createFile($otherOwner, 'element-b@test.coop', 'document B');
@@ -155,9 +155,6 @@ final class VisibleElementAuthorizationApiTest extends ApiTestCase {
 		];
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState(false)]
 	#[DataProvider('envelopeFieldDeletionCases')]

@@ -46,8 +46,8 @@ final class NotificationSubmissionServiceTest extends TestCase {
 			$attempts,
 			$db ?? $this->createMock(IDBConnection::class),
 			new NotificationFailureClassifier(),
-			new NotificationHistoryService($this->createMock(SignRequestMapper::class)),
-			$this->createMock(LoggerInterface::class),
+			new NotificationHistoryService($this->createStub(SignRequestMapper::class)),
+			$this->createStub(LoggerInterface::class),
 			$publisher,
 		);
 	}
@@ -64,9 +64,9 @@ final class NotificationSubmissionServiceTest extends TestCase {
 		$deliveries->expects($this->once())->method('finish')->with(9, $expected, $this->callback(
 			static function (?\DateTime $due) use ($expectRetry, $attemptNumber): bool {
 				if (!$expectRetry) {
-					return $due === null;
+					return !$due instanceof \DateTime;
 				}
-				if ($due === null) {
+				if (!$due instanceof \DateTime) {
 					return false;
 				}
 				$seconds = $due->getTimestamp() - time();
@@ -86,7 +86,7 @@ final class NotificationSubmissionServiceTest extends TestCase {
 		$publisher = $this->createMock(NativeWebhookEventPublisher::class);
 		$publisher->expects($this->once())->method('notificationOutcome')->with(9);
 		$service = $this->service($deliveries, $attempts, $publisher, $db);
-		$this->expectException(get_class($failure));
+		$this->expectException($failure::class);
 		$service->submit($delivery, $this->message(), $channel);
 	}
 

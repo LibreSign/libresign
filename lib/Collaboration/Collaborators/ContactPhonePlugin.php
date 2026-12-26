@@ -18,6 +18,7 @@ use OCP\Collaboration\Collaborators\SearchResultType;
 use OCP\Contacts\IManager;
 use OCP\IAppConfig;
 use OCP\IGroupManager;
+use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
 
@@ -96,7 +97,7 @@ class ContactPhonePlugin implements ISearchPlugin {
 				}
 
 				$contactUser = $this->userManager->get($contactUserId);
-				if ($contactUser === null) {
+				if (!$contactUser instanceof IUser) {
 					continue;
 				}
 				$contactGroups = $this->groupManager->getUserGroupIds($contactUser);
@@ -183,6 +184,6 @@ class ContactPhonePlugin implements ISearchPlugin {
 				$values[] = $phone;
 			}
 		}
-		return array_filter($values, fn (string $value) => $value !== '');
+		return array_filter($values, fn (string $value): bool => $value !== '');
 	}
 }

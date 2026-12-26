@@ -77,16 +77,16 @@ class ValidateService {
 			);
 		}
 
-		$nonEmptyValues = array_filter($values, fn ($value) => is_string($value) && trim($value) !== '');
+		$nonEmptyValues = array_filter($values, fn ($value): bool => is_string($value) && trim($value) !== '');
 
-		if (empty($nonEmptyValues) && isset($rule['required']) && $rule['required']) {
+		if ($nonEmptyValues === [] && isset($rule['required']) && $rule['required']) {
 			throw new InvalidArgumentException(
 				// TRANSLATORS Error shown when generating a signing certificate and a required subject field list is empty. %s is the field name.
 				$this->l10n->t("Parameter '%s' is required!", [$fieldName])
 			);
 		}
 
-		foreach ($values as $index => $value) {
+		foreach ($values as $value) {
 			if (!is_string($value)) {
 				throw new InvalidArgumentException(
 					// TRANSLATORS Error shown when generating a signing certificate and a required subject field value is invalid. %s is the field name.

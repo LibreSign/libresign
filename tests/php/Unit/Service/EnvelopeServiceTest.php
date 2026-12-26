@@ -21,48 +21,40 @@ use OCA\Libresign\Service\Policy\Provider\Envelope\EnvelopePolicy;
 use OCA\Libresign\Service\Policy\Provider\ObserverProfile\ObserverProfilePolicy;
 use OCA\Libresign\Tests\Unit\TestCase;
 use OCP\Files\Folder;
-use OCP\IAppConfig;
 use OCP\IL10N;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
 final class EnvelopeServiceTest extends TestCase {
 	private FileMapper&MockObject $fileMapper;
-	private IL10N $l10n;
-	private PolicyService&MockObject $policyService;
-	private IAppConfig $appConfig;
 	private FolderService&MockObject $folderService;
 	private EnvelopeService $service;
 	private mixed $observerPolicyEffectiveValue = false;
 
 	public function setUp(): void {
 		$this->fileMapper = $this->createMock(FileMapper::class);
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnCallback(static function (string $text, array $parameters = []): string {
-			return $parameters === [] ? $text : vsprintf($text, $parameters);
-		});
-		$this->policyService = $this->createMock(PolicyService::class);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
+		$policyService = $this->createMock(PolicyService::class);
 		$resolved = (new ResolvedPolicy())
 			->setPolicyKey(EnvelopePolicy::KEY)
 			->setEffectiveValue(true);
-		$this->policyService->method('resolve')
+		$policyService->method('resolve')
 			->with(EnvelopePolicy::KEY)
 			->willReturn($resolved);
-		$this->policyService->method('resolveForUser')
-			->willReturnCallback(function (): ResolvedPolicy {
-				return (new ResolvedPolicy())
-					->setPolicyKey(ObserverProfilePolicy::KEY)
-					->setEffectiveValue($this->observerPolicyEffectiveValue)
-					->setSourceScope('system');
-			});
-		$this->appConfig = $this->getMockAppConfigWithReset();
+		$policyService->method('resolveForUser')
+			->willReturnCallback(fn (): ResolvedPolicy => (new ResolvedPolicy())
+				->setPolicyKey(ObserverProfilePolicy::KEY)
+				->setEffectiveValue($this->observerPolicyEffectiveValue)
+				->setSourceScope('system'));
+		$appConfig = $this->getMockAppConfigWithReset();
 		$this->folderService = $this->createMock(FolderService::class);
 
 		$this->service = new EnvelopeService(
 			$this->fileMapper,
-			$this->l10n,
-			$this->policyService,
-			$this->appConfig,
+			$l10n,
+			$policyService,
+			$appConfig,
 			$this->folderService,
 		);
 	}
@@ -184,7 +176,7 @@ final class EnvelopeServiceTest extends TestCase {
 
 		$result = $this->service->getEnvelopeByFileId(10);
 
-		$this->assertNotNull($result);
+		$this->assertInstanceOf(FileEntity::class, $result);
 		$this->assertSame(5, $result->getId());
 	}
 
@@ -197,7 +189,7 @@ final class EnvelopeServiceTest extends TestCase {
 
 		$capturedFolderName = '';
 		$mockFolder->method('newFolder')->willReturnCallback(
-			function ($folderName) use ($mockEnvelopeFolder, &$capturedFolderName) {
+			function ($folderName) use ($mockEnvelopeFolder, &$capturedFolderName): \PHPUnit\Framework\MockObject\MockObject {
 				$capturedFolderName = $folderName;
 				return $mockEnvelopeFolder;
 			}
@@ -251,7 +243,7 @@ final class EnvelopeServiceTest extends TestCase {
 
 			$capturedFolderName = '';
 			$mockDefaultFolder->method('newFolder')
-				->willReturnCallback(function ($folderName) use ($mockEnvelopeFolder, &$capturedFolderName) {
+				->willReturnCallback(function ($folderName) use ($mockEnvelopeFolder, &$capturedFolderName): \PHPUnit\Framework\MockObject\MockObject {
 					$capturedFolderName = $folderName;
 					return $mockEnvelopeFolder;
 				});

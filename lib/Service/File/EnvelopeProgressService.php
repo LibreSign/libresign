@@ -28,7 +28,7 @@ class EnvelopeProgressService {
 			return;
 		}
 
-		if (empty($childrenFiles)) {
+		if ($childrenFiles === []) {
 			$this->resetSignerCounts($fileData);
 			return;
 		}
@@ -63,9 +63,7 @@ class EnvelopeProgressService {
 				$identifyMethods = $identifyMethodsBySignRequest[$signRequestId] ?? [];
 
 				$signerKey = $this->buildSignerKey($identifyMethods);
-				if (!isset($signerProgress[$signerKey])) {
-					$signerProgress[$signerKey] = ['total' => 0, 'signed' => 0];
-				}
+				$signerProgress[$signerKey] ??= ['total' => 0, 'signed' => 0];
 
 				$signerProgress[$signerKey]['total']++;
 				if ($signRequest->getSigned()) {

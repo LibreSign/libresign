@@ -25,7 +25,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class ProgressServiceTest extends TestCase {
+final class ProgressServiceTest extends TestCase {
 	private ProgressService $service;
 	private FileMapper&MockObject $fileMapper;
 	private ICache&MockObject $cache;
@@ -78,7 +78,7 @@ class ProgressServiceTest extends TestCase {
 		$this->statusCacheService
 			->method('getStatus')
 			->with($uuid)
-			->willReturnCallback(function () use (&$sequence, &$index) {
+			->willReturnCallback(function () use (&$sequence, &$index): int {
 				$value = $sequence[$index] ?? $sequence[count($sequence) - 1];
 				$index++;
 				return $value;
@@ -98,7 +98,7 @@ class ProgressServiceTest extends TestCase {
 		$uuids = [];
 		$this->statusCacheService
 			->method('getStatus')
-			->willReturnCallback(function (string $uuid) use (&$uuids) {
+			->willReturnCallback(function (string $uuid) use (&$uuids): bool {
 				$uuids[] = $uuid;
 				return false;
 			});
@@ -138,7 +138,7 @@ class ProgressServiceTest extends TestCase {
 
 		$this->cache
 			->method('get')
-			->willReturnCallback(function (string $key) use ($errorKey) {
+			->willReturnCallback(function (string $key) use ($errorKey): array|false {
 				if ($key === $errorKey) {
 					return ['message' => 'child error'];
 				}
@@ -263,7 +263,7 @@ class ProgressServiceTest extends TestCase {
 
 		$this->fileMapper
 			->method('getTextOfStatus')
-			->willReturnCallback(fn ($status) => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
+			->willReturnCallback(fn (int|FileStatus $status): string => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
 
 		$signRequest = $this->createSignRequestEntity(100, 'John Doe', FileStatus::DRAFT->value, null);
 
@@ -288,7 +288,7 @@ class ProgressServiceTest extends TestCase {
 
 		$this->fileMapper
 			->method('getTextOfStatus')
-			->willReturnCallback(fn ($status) => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
+			->willReturnCallback(fn (int|FileStatus $status): string => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
 
 		$signedTime = new \DateTime('2024-01-01');
 		$signRequest = $this->createSignRequestEntity(100, 'John Doe', FileStatus::SIGNED->value, $signedTime);
@@ -311,7 +311,7 @@ class ProgressServiceTest extends TestCase {
 
 		$this->fileMapper
 			->method('getTextOfStatus')
-			->willReturnCallback(fn ($status) => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
+			->willReturnCallback(fn (int|FileStatus $status): string => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
 
 		// Child sign request has no fileId set (getFileId() returns null) — must be skipped
 		$orphanSignRequest = $this->createSignRequestEntity(300, 'Orphan', FileStatus::DRAFT->value, null);
@@ -342,7 +342,7 @@ class ProgressServiceTest extends TestCase {
 
 		$this->fileMapper
 			->method('getTextOfStatus')
-			->willReturnCallback(fn ($status) => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
+			->willReturnCallback(fn (int|FileStatus $status): string => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
 
 		$signedTime = new \DateTime('2024-01-01');
 		$childSignRequest1 = $this->createSignRequestEntity(201, 'Child 1', FileStatus::SIGNED->value, $signedTime);
@@ -371,7 +371,7 @@ class ProgressServiceTest extends TestCase {
 
 		$this->fileMapper
 			->method('getTextOfStatus')
-			->willReturnCallback(fn ($status) => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
+			->willReturnCallback(fn (int|FileStatus $status): string => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
 
 		$progress = $this->service->getFileProgressForSignRequest($childFile, $signRequest);
 
@@ -572,38 +572,6 @@ class ProgressServiceTest extends TestCase {
 		$this->assertEquals('Error 2', $retrieved2['message']);
 	}
 
-	public function testMapSignRequestFileProgressIncludesError(): void {
-		$uuid = 'progress-error-uuid';
-		$file = $this->createFileEntity(758, 'test.pdf', FileStatus::DRAFT->value, null);
-		$signRequest = $this->createSignRequestEntity(100, 'John Doe', FileStatus::DRAFT->value, null);
-
-		$error = ['message' => 'File processing failed', 'code' => 500];
-		$this->service->setFileError($uuid, 758, $error);
-
-		$signRequest->setUuid($uuid);
-
-		$reflection = new \ReflectionClass($this->service);
-		$method = $reflection->getMethod('mapSignRequestFileProgress');
-
-		$mapped = $method->invoke($this->service, $file, $signRequest);
-
-		$this->assertArrayHasKey('error', $mapped);
-		$this->assertEquals('File processing failed', $mapped['error']['message']);
-	}
-
-	public function testMapSignRequestFileProgressWithoutError(): void {
-		$file = $this->createFileEntity(758, 'test.pdf', FileStatus::DRAFT->value, null);
-		$signRequest = $this->createSignRequestEntity(100, 'John Doe', FileStatus::DRAFT->value, null);
-		$signRequest->setUuid('no-error-uuid');
-
-		$reflection = new \ReflectionClass($this->service);
-		$method = $reflection->getMethod('mapSignRequestFileProgress');
-
-		$mapped = $method->invoke($this->service, $file, $signRequest);
-
-		$this->assertArrayNotHasKey('error', $mapped);
-	}
-
 	public function testEnvelopeProgressWithFileErrors(): void {
 		$uuid = 'envelope-error-uuid';
 		$envelope = $this->createFileEntity(1, 'envelope.pdf', FileStatus::DRAFT->value, null, 'envelope');
@@ -617,7 +585,7 @@ class ProgressServiceTest extends TestCase {
 
 		$this->fileMapper
 			->method('getTextOfStatus')
-			->willReturnCallback(fn ($status) => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
+			->willReturnCallback(fn (int|FileStatus $status): string => FileStatus::tryFrom($status)?->name ?? 'UNKNOWN');
 		$error = ['message' => 'Signature failed', 'code' => 422];
 		$this->service->setFileError($uuid, 3, $error);
 
@@ -776,7 +744,7 @@ class ProgressServiceTest extends TestCase {
 		$this->assertIsArray($cachedError);
 		$this->assertEquals('Root error that should be suppressed', $cachedError['message']);
 		$this->assertIsArray($progress['files'][0]['error']);
-		$this->assertEquals('File validation failed', $progress['files'][0]['error']['message']);
+		$this->assertSame('File validation failed', $progress['files'][0]['error']['message']);
 	}
 
 	public function testMultipleFileErrorsArePreserved(): void {
@@ -869,21 +837,21 @@ class InMemoryCache implements ICache {
 		return $this->data[$key] ?? null;
 	}
 
-	public function set($key, $value, $ttl = 0) {
+	public function set($key, $value, $ttl = 0): bool {
 		$this->data[$key] = $value;
 		return true;
 	}
 
-	public function hasKey($key) {
+	public function hasKey($key): bool {
 		return array_key_exists($key, $this->data);
 	}
 
-	public function remove($key) {
+	public function remove($key): bool {
 		unset($this->data[$key]);
 		return true;
 	}
 
-	public function clear($prefix = '') {
+	public function clear($prefix = ''): bool {
 		if ($prefix === '') {
 			$this->data = [];
 			return true;

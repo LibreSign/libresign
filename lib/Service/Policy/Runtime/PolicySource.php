@@ -15,6 +15,7 @@ use OCA\Libresign\Db\PermissionSetBindingMapper;
 use OCA\Libresign\Db\PermissionSetMapper;
 use OCA\Libresign\Service\Policy\Contract\IPolicyDefinition;
 use OCA\Libresign\Service\Policy\Contract\IPolicySource;
+use OCA\Libresign\Service\Policy\Model\ActiveGroupScope;
 use OCA\Libresign\Service\Policy\Model\PolicyContext;
 use OCA\Libresign\Service\Policy\Model\PolicyLayer;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -652,7 +653,7 @@ class PolicySource implements IPolicySource {
 
 		$policyKeyByConfigKey = array_flip($configKeyByPolicy);
 		$allowOverrideConfigKeys = array_map(
-			fn (string $configKey): string => $this->getSystemAllowOverrideConfigKey($configKey),
+			$this->getSystemAllowOverrideConfigKey(...),
 			array_values($configKeyByPolicy),
 		);
 
@@ -755,35 +756,6 @@ class PolicySource implements IPolicySource {
 		}
 
 		$this->appConfig->setAppValueString($key, (string)$value);
-	}
-
-	/**
-	 * Deserialize a raw appconfig value string based on the expected type.
-	 * Does not perform any database queries - pure local deserialization.
-	 */
-	private function deserializeStoredValueWithType(string $storedValueRaw, mixed $defaultValue): mixed {
-		if (is_int($defaultValue)) {
-			return (int)$storedValueRaw;
-		}
-
-		if (is_bool($defaultValue)) {
-			return in_array(strtolower(trim($storedValueRaw)), ['1', 'true', 'yes', 'on'], true);
-		}
-
-		if (is_float($defaultValue)) {
-			return (float)$storedValueRaw;
-		}
-
-		if (is_array($defaultValue)) {
-			try {
-				$decoded = json_decode($storedValueRaw, true, flags: JSON_THROW_ON_ERROR);
-				return is_array($decoded) ? $decoded : [];
-			} catch (\JsonException) {
-				return [];
-			}
-		}
-
-		return $storedValueRaw;
 	}
 
 	private function getSystemAllowOverrideConfigKey(string $policyConfigKey): string {
@@ -1090,7 +1062,7 @@ class PolicySource implements IPolicySource {
 	/** @return list<string> */
 	private function resolveGroupIds(PolicyContext $context): array {
 		$scope = $context->getActiveGroupScope();
-		if ($scope !== null) {
+		if ($scope instanceof ActiveGroupScope) {
 			return [$scope->groupId];
 		}
 
@@ -1103,7 +1075,7 @@ class PolicySource implements IPolicySource {
 		$delegatedFromSystemCreatedSeed = isset($policyConfig['delegatedFromSystemCreatedSeed'])
 			&& (bool)$policyConfig['delegatedFromSystemCreatedSeed'];
 
-		$layer = (new PolicyLayer())
+		return (new PolicyLayer())
 			->setScope('group')
 			->setValue($policyConfig['defaultValue'] ?? null)
 			->setAllowChildOverride((bool)($policyConfig['allowChildOverride'] ?? false))
@@ -1111,8 +1083,6 @@ class PolicySource implements IPolicySource {
 			->setAllowedValues(is_array($policyConfig['allowedValues'] ?? null) ? $policyConfig['allowedValues'] : [])
 			->setCreatedBySystemAdmin($createdBySystemAdmin)
 			->setDelegatedFromSystemCreatedSeed($delegatedFromSystemCreatedSeed);
-
-		return $layer;
 	}
 
 	private function resolveCreatedBySystemAdmin(array $policyConfig): bool {

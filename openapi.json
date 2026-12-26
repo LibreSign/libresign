@@ -315,6 +315,22 @@
                     }
                 }
             },
+            "CertificateSubject": {
+                "type": "object",
+                "additionalProperties": {
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    ]
+                }
+            },
             "ConfigValueResponse": {
                 "type": "object",
                 "required": [
@@ -1102,16 +1118,19 @@
                         "type": "string"
                     },
                     "folderPatterns": {
-                        "type": "object",
-                        "required": [
-                            "name"
-                        ],
-                        "properties": {
-                            "name": {
-                                "type": "string"
-                            },
-                            "setting": {
-                                "type": "string"
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "name"
+                            ],
+                            "properties": {
+                                "name": {
+                                    "type": "string"
+                                },
+                                "setting": {
+                                    "type": "string"
+                                }
                             }
                         }
                     },
@@ -1150,7 +1169,15 @@
                                     "type": "string"
                                 },
                                 "example": {
-                                    "type": "string"
+                                    "oneOf": [
+                                        {
+                                            "type": "string"
+                                        },
+                                        {
+                                            "type": "integer",
+                                            "format": "int64"
+                                        }
+                                    ]
                                 },
                                 "default": {
                                     "type": "string"
@@ -2728,6 +2755,56 @@
                     "public"
                 ]
             },
+            "SignerAuthenticationRequiredResponse": {
+                "type": "object",
+                "required": [
+                    "action",
+                    "page_state",
+                    "page_state_data",
+                    "errors"
+                ],
+                "properties": {
+                    "action": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "page_state": {
+                        "type": "string",
+                        "enum": [
+                            "authentication_required"
+                        ]
+                    },
+                    "page_state_data": {
+                        "type": "object",
+                        "required": [
+                            "title",
+                            "description",
+                            "noteType",
+                            "icon"
+                        ],
+                        "properties": {
+                            "title": {
+                                "type": "string"
+                            },
+                            "description": {
+                                "type": "string"
+                            },
+                            "noteType": {
+                                "type": "string"
+                            },
+                            "icon": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ErrorItem"
+                        }
+                    }
+                }
+            },
             "SignerCertificateInfo": {
                 "type": "object",
                 "properties": {
@@ -2742,6 +2819,34 @@
                     },
                     "subject": {
                         "$ref": "#/components/schemas/DynamicMetadataValue"
+                    }
+                }
+            },
+            "SignerCreateAccountResponse": {
+                "type": "object",
+                "required": [
+                    "action",
+                    "settings",
+                    "message"
+                ],
+                "properties": {
+                    "action": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "settings": {
+                        "type": "object",
+                        "required": [
+                            "accountHash"
+                        ],
+                        "properties": {
+                            "accountHash": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "message": {
+                        "type": "string"
                     }
                 }
             },
@@ -2764,20 +2869,16 @@
                                 "nullable": true
                             },
                             "subject": {
-                                "type": "string"
+                                "$ref": "#/components/schemas/CertificateSubject"
                             },
                             "request_sign_date": {
                                 "type": "string"
                             },
                             "valid_from": {
-                                "type": "integer",
-                                "format": "int64",
-                                "minimum": 0
+                                "type": "string"
                             },
                             "valid_to": {
-                                "type": "integer",
-                                "format": "int64",
-                                "minimum": 0
+                                "type": "string"
                             },
                             "remote_address": {
                                 "type": "string"
@@ -2971,6 +3072,29 @@
                     "lookup_failed"
                 ]
             },
+            "SignerLoginRequiredResponse": {
+                "type": "object",
+                "required": [
+                    "action",
+                    "errors",
+                    "redirect"
+                ],
+                "properties": {
+                    "action": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "redirect": {
+                        "type": "string"
+                    }
+                }
+            },
             "SignerMetadata": {
                 "type": "object",
                 "properties": {
@@ -3011,6 +3135,34 @@
                     },
                     "commentPrivate": {
                         "type": "boolean"
+                    }
+                }
+            },
+            "SignerRenewPromptResponse": {
+                "type": "object",
+                "required": [
+                    "action",
+                    "title",
+                    "body",
+                    "uuid",
+                    "renewButton"
+                ],
+                "properties": {
+                    "action": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "body": {
+                        "type": "string"
+                    },
+                    "uuid": {
+                        "type": "string"
+                    },
+                    "renewButton": {
+                        "type": "string"
                     }
                 }
             },
@@ -4119,7 +4271,8 @@
                                                     "$ref": "#/components/schemas/OCSMeta"
                                                 },
                                                 "data": {
-                                                    "type": "object"
+                                                    "type": "object",
+                                                    "additionalProperties": true
                                                 }
                                             }
                                         }
@@ -4584,6 +4737,25 @@
                         "basic_auth": []
                     }
                 ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "file"
+                                ],
+                                "properties": {
+                                    "file": {
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
                 "parameters": [
                     {
                         "name": "apiVersion",
@@ -5251,16 +5423,19 @@
                                                 "type": "string"
                                             },
                                             "folderPatterns": {
-                                                "type": "object",
-                                                "required": [
-                                                    "name"
-                                                ],
-                                                "properties": {
-                                                    "name": {
-                                                        "type": "string"
-                                                    },
-                                                    "setting": {
-                                                        "type": "string"
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "name"
+                                                    ],
+                                                    "properties": {
+                                                        "name": {
+                                                            "type": "string"
+                                                        },
+                                                        "setting": {
+                                                            "type": "string"
+                                                        }
                                                     }
                                                 }
                                             },
@@ -5867,6 +6042,25 @@
                         "basic_auth": []
                     }
                 ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "file"
+                                ],
+                                "properties": {
+                                    "file": {
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
                 "parameters": [
                     {
                         "name": "apiVersion",
@@ -6712,7 +6906,7 @@
             "post": {
                 "operationId": "file-save",
                 "summary": "Send a file",
-                "description": "Send a new file to Nextcloud and return the fileId used to create a signature request. File references can be sent as JSON using 'file' (single) or 'files' (list). Binary files use multipart/form-data: 'file' for one file, 'files[]' for several; the legacy 'file[]' field is also accepted. Do not combine these input forms. Multipart clients can send optional expectedFilesCount to reject incomplete batches.\n**Note on multiple file uploads:** PHP has a limit on the number of files that can be uploaded in a single request (max_file_uploads directive, default 20). When uploading many files (more than 20), consider uploading them sequentially in multiple requests or use individual file uploads like the Files app does.",
+                "description": "Send a new file to Nextcloud and return the fileId used to create a signature request. File references are sent as JSON using 'file' (single) or 'files' (list). To send binary files use the multipart/form-data endpoint \"Upload files\". This route still accepts multipart requests for existing clients, but they are not part of its contract.",
                 "tags": [
                     "documents"
                 ],
@@ -6888,6 +7082,187 @@
                 }
             }
         },
+        "/ocs/v2.php/apps/libresign/api/{apiVersion}/file/upload": {
+            "post": {
+                "operationId": "file-upload",
+                "summary": "Upload files",
+                "description": "Send binary files to Nextcloud and return the fileId used to create a signature request. Use multipart/form-data: 'file' for one file, 'files[]' for several; the legacy 'file[]' field is also accepted. Do not combine these input forms. Send expectedFilesCount to reject incomplete batches.\n**Note on multiple file uploads:** PHP has a limit on the number of files that can be uploaded in a single request (max_file_uploads directive, default 20). When uploading many files (more than 20), consider uploading them sequentially in multiple requests or use individual file uploads like the Files app does. When the documents alone reach that limit, send settings, as a form field when possible, or the request is rejected.",
+                "tags": [
+                    "documents"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "default": "",
+                                        "description": "The name of file to sign"
+                                    },
+                                    "settings": {
+                                        "description": "Settings to define how and where the file should be stored",
+                                        "allOf": [
+                                            {
+                                                "$ref": "#/components/schemas/FolderSettings"
+                                            }
+                                        ]
+                                    },
+                                    "expectedFilesCount": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Number of files the client sent"
+                                    },
+                                    "file": {
+                                        "type": "string",
+                                        "format": "binary"
+                                    },
+                                    "files[]": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "format": "binary"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "apiVersion",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "v1"
+                            ],
+                            "default": "v1"
+                        }
+                    },
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/DetailedFileResponse"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Failed to save data",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/MessageResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/ActionErrorResponse"
+                                                        }
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/ocs/v2.php/apps/libresign/api/{apiVersion}/file/{uuid}/add-file": {
             "post": {
                 "operationId": "file-add-file-to-envelope",
@@ -6904,6 +7279,35 @@
                         "basic_auth": []
                     }
                 ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "files[]"
+                                ],
+                                "properties": {
+                                    "expectedFilesCount": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Number of files the client sent"
+                                    },
+                                    "files[]": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "format": "binary"
+                                        },
+                                        "minItems": 1
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
                 "parameters": [
                     {
                         "name": "apiVersion",
@@ -7935,6 +8339,36 @@
                                                 },
                                                 "data": {
                                                     "$ref": "#/components/schemas/StatusMessageResponse"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The UUID is malformed or does not identify a sign request, rejected before the method runs",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/ActionErrorResponse"
                                                 }
                                             }
                                         }
@@ -9795,6 +10229,43 @@
                             }
                         }
                     },
+                    "422": {
+                        "description": "Request cannot be processed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/MessageResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/ActionErrorResponse"
+                                                        }
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "401": {
                         "description": "Current user is not logged in",
                         "content": {
@@ -9925,7 +10396,8 @@
                                                     "$ref": "#/components/schemas/OCSMeta"
                                                 },
                                                 "data": {
-                                                    "type": "object"
+                                                    "type": "object",
+                                                    "additionalProperties": true
                                                 }
                                             }
                                         }
@@ -13751,6 +14223,73 @@
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "description": "The sign request UUID is malformed or unknown, or the signed file is no longer available",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/ActionErrorResponse"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The sign request cannot be renewed, for example an invalid identification method, an expired or already signed request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/MessageResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/SignActionErrorResponse"
+                                                        }
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -14386,8 +14925,8 @@
                             }
                         }
                     },
-                    "422": {
-                        "description": "The saved elements cannot be used",
+                    "404": {
+                        "description": "The sign request UUID is malformed or unknown, or the signed file is no longer available",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -14407,7 +14946,56 @@
                                                     "$ref": "#/components/schemas/OCSMeta"
                                                 },
                                                 "data": {
-                                                    "$ref": "#/components/schemas/MessageResponse"
+                                                    "$ref": "#/components/schemas/ActionErrorResponse"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The saved elements cannot be used or the signer must renew the link, log in, switch accounts or create an account first",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/MessageResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/ActionErrorResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/SignerCreateAccountResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/SignerAuthenticationRequiredResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/SignerRenewPromptResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/SignerLoginRequiredResponse"
+                                                        }
+                                                    ]
                                                 }
                                             }
                                         }

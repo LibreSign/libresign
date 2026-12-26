@@ -330,10 +330,30 @@ export type paths = {
         put?: never;
         /**
          * Send a file
-         * @description Send a new file to Nextcloud and return the fileId used to create a signature request. File references can be sent as JSON using 'file' (single) or 'files' (list). Binary files use multipart/form-data: 'file' for one file, 'files[]' for several; the legacy 'file[]' field is also accepted. Do not combine these input forms. Multipart clients can send optional expectedFilesCount to reject incomplete batches.
-         *     **Note on multiple file uploads:** PHP has a limit on the number of files that can be uploaded in a single request (max_file_uploads directive, default 20). When uploading many files (more than 20), consider uploading them sequentially in multiple requests or use individual file uploads like the Files app does.
+         * @description Send a new file to Nextcloud and return the fileId used to create a signature request. File references are sent as JSON using 'file' (single) or 'files' (list). To send binary files use the multipart/form-data endpoint "Upload files". This route still accepts multipart requests for existing clients, but they are not part of its contract.
          */
         post: operations["file-save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ocs/v2.php/apps/libresign/api/{apiVersion}/file/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload files
+         * @description Send binary files to Nextcloud and return the fileId used to create a signature request. Use multipart/form-data: 'file' for one file, 'files[]' for several; the legacy 'file[]' field is also accepted. Do not combine these input forms. Send expectedFilesCount to reject incomplete batches.
+         *     **Note on multiple file uploads:** PHP has a limit on the number of files that can be uploaded in a single request (max_file_uploads directive, default 20). When uploading many files (more than 20), consider uploading them sequentially in multiple requests or use individual file uploads like the Files app does. When the documents alone reach that limit, send settings, as a form field when possible, or the request is rejected.
+         */
+        post: operations["file-upload"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1143,6 +1163,9 @@ export type components = {
                 to: string;
             };
         };
+        CertificateSubject: {
+            [key: string]: string | string[];
+        };
         ConfigValueResponse: {
             key: string;
             value: string | null;
@@ -1370,7 +1393,7 @@ export type components = {
             folderPatterns?: {
                 name: string;
                 setting?: string;
-            };
+            }[];
             /** Format: int64 */
             envelopeFolderId?: number;
         };
@@ -1381,7 +1404,7 @@ export type components = {
                 [key: string]: {
                     description?: string;
                     type?: string;
-                    example?: string;
+                    example?: string | number;
                     default?: string;
                 };
             };
@@ -1815,20 +1838,39 @@ export type components = {
         };
         /** @enum {string} */
         SignatureRejectionVisibility: "requester" | "participants" | "public";
+        SignerAuthenticationRequiredResponse: {
+            /** Format: int64 */
+            action: number;
+            /** @enum {string} */
+            page_state: "authentication_required";
+            page_state_data: {
+                title: string;
+                description: string;
+                noteType: string;
+                icon: string;
+            };
+            errors: components["schemas"]["ErrorItem"][];
+        };
         SignerCertificateInfo: {
             serialNumber?: string;
             serialNumberHex?: string;
             hash?: string;
             subject?: components["schemas"]["DynamicMetadataValue"];
         };
+        SignerCreateAccountResponse: {
+            /** Format: int64 */
+            action: number;
+            settings: {
+                accountHash: string;
+            };
+            message: string;
+        };
         SignerDetail: components["schemas"]["SignerSummary"] & {
             description: string | null;
-            subject?: string;
+            subject?: components["schemas"]["CertificateSubject"];
             request_sign_date: string;
-            /** Format: int64 */
-            valid_from?: number;
-            /** Format: int64 */
-            valid_to?: number;
+            valid_from?: string;
+            valid_to?: string;
             remote_address?: string;
             user_agent?: string;
             notify?: components["schemas"]["Notify"][];
@@ -1889,6 +1931,12 @@ export type components = {
         SignerIpGeolocationStatus: "resolved" | "not_found" | "unavailable";
         /** @enum {string} */
         SignerIpGeolocationUnavailableReason: "database_not_ready" | "address_unavailable" | "lookup_failed";
+        SignerLoginRequiredResponse: {
+            /** Format: int64 */
+            action: number;
+            errors: string[];
+            redirect: string;
+        };
         SignerMetadata: {
             "remote-address"?: string;
             "user-agent"?: string;
@@ -1901,6 +1949,14 @@ export type components = {
             rejectedAt: string;
             comment?: string;
             commentPrivate?: boolean;
+        };
+        SignerRenewPromptResponse: {
+            /** Format: int64 */
+            action: number;
+            title: string;
+            body: string;
+            uuid: string;
+            renewButton: string;
         };
         SignerSummary: {
             /** Format: int64 */
@@ -2288,7 +2344,9 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: Record<string, never>;
+                            data: {
+                                [key: string]: unknown;
+                            };
                         };
                     };
                 };
@@ -2461,7 +2519,14 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
         responses: {
             /** @description Certificate saved with success */
             202: {
@@ -2795,7 +2860,7 @@ export interface operations {
                         folderPatterns?: {
                             name: string;
                             setting?: string;
-                        };
+                        }[];
                         /** Format: int64 */
                         envelopeFolderId?: number;
                     };
@@ -3047,7 +3112,14 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -3447,6 +3519,84 @@ export interface operations {
             };
         };
     };
+    "file-upload": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required to be true for the API request to pass */
+                "OCS-APIRequest": boolean;
+            };
+            path: {
+                apiVersion: "v1";
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * @description The name of file to sign
+                     * @default
+                     */
+                    name?: string;
+                    /** @description Settings to define how and where the file should be stored */
+                    settings?: components["schemas"]["FolderSettings"];
+                    /**
+                     * @description Number of files the client sent
+                     * @default null
+                     */
+                    expectedFilesCount?: string | null;
+                    /** Format: binary */
+                    file?: string;
+                    "files[]"?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["DetailedFileResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Failed to save data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
+        };
+    };
     "file-add-file-to-envelope": {
         parameters: {
             query?: never;
@@ -3461,7 +3611,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * @description Number of files the client sent
+                     * @default null
+                     */
+                    expectedFilesCount?: string | null;
+                    "files[]": string[];
+                };
+            };
+        };
         responses: {
             /** @description Files added successfully */
             200: {
@@ -3901,6 +4062,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["StatusMessageResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description The UUID is malformed or does not identify a sign request, rejected before the method runs */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ActionErrorResponse"];
                         };
                     };
                 };
@@ -4694,6 +4869,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Request cannot be processed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
         };
     };
     "notify-notification-dismiss": {
@@ -4728,7 +4917,9 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: Record<string, never>;
+                            data: {
+                                [key: string]: unknown;
+                            };
                         };
                     };
                 };
@@ -6378,6 +6569,34 @@ export interface operations {
                     };
                 };
             };
+            /** @description The sign request UUID is malformed or unknown, or the signed file is no longer available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description The sign request cannot be renewed, for example an invalid identification method, an expired or already signed request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["SignActionErrorResponse"];
+                        };
+                    };
+                };
+            };
         };
     };
     "sign_file-request-code-by-signer-uuid": {
@@ -6648,7 +6867,21 @@ export interface operations {
                     };
                 };
             };
-            /** @description The saved elements cannot be used */
+            /** @description The sign request UUID is malformed or unknown, or the signed file is no longer available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description The saved elements cannot be used or the signer must renew the link, log in, switch accounts or create an account first */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6657,7 +6890,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["MessageResponse"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"] | components["schemas"]["SignerCreateAccountResponse"] | components["schemas"]["SignerAuthenticationRequiredResponse"] | components["schemas"]["SignerRenewPromptResponse"] | components["schemas"]["SignerLoginRequiredResponse"];
                         };
                     };
                 };

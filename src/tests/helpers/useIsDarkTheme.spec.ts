@@ -1,10 +1,10 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref } from '@vue/reactivity'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useIsDarkTheme, useIsDarkThemeElement } from '../../helpers/useIsDarkTheme.ts'
 
 vi.mock('@vueuse/core', () => ({

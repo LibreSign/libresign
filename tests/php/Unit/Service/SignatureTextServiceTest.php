@@ -28,16 +28,17 @@ use OCP\IURLGenerator;
 use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
 
 final class SignatureTextServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private SignatureTextService $service;
 	private IL10N $l10n;
 	private IDateTimeZone $dateTimeZone;
-	private IRequest&MockObject $request;
-	private IUserSession&MockObject $userSession;
+	private IRequest&Stub $request;
+	private IUserSession&Stub $userSession;
 	private IURLGenerator&MockObject $urlGenerator;
-	private LoggerInterface&MockObject $logger;
+	private LoggerInterface&Stub $logger;
 	private PolicyService&MockObject $policyService;
 	/** @var array<string, mixed> */
 	private array $policyValues = [];
@@ -45,18 +46,16 @@ final class SignatureTextServiceTest extends \OCA\Libresign\Tests\Unit\TestCase 
 	#[\Override]
 	public function setUp(): void {
 		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnCallback(static function (string $text, array $parameters = []): string {
-			return $parameters === [] ? $text : vsprintf($text, $parameters);
-		});
+		$this->l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
 		$this->dateTimeZone = $this->createMock(IDateTimeZone::class);
 		$this->dateTimeZone->method('getTimeZone')->willReturn(new \DateTimeZone('UTC'));
-		$this->request = $this->createMock(IRequest::class);
-		$this->userSession = $this->createMock(IUserSession::class);
+		$this->request = $this->createStub(IRequest::class);
+		$this->userSession = $this->createStub(IUserSession::class);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->urlGenerator
 			->method('linkToRouteAbsolute')
 			->willReturnCallback(fn (string $route, array $params): string => 'https://example.test/' . $route . '/' . ($params['uuid'] ?? ''));
-		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->logger = $this->createStub(LoggerInterface::class);
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->policyValues = [
 			CollectMetadataPolicy::KEY => false,
@@ -196,7 +195,7 @@ final class SignatureTextServiceTest extends \OCA\Libresign\Tests\Unit\TestCase 
 	}
 
 	#[DataProvider('providerSave')]
-	public function testSave($template, $context, $parsed): void {
+	public function testSave(string $template, array $context, string $parsed): void {
 		$fromSave = $this->getClass()->save($template);
 		$fromParse = $this->getClass()->parse($fromSave['template'], $context);
 		$this->assertEquals($parsed, $fromParse['parsed']);
@@ -427,7 +426,7 @@ final class SignatureTextServiceTest extends \OCA\Libresign\Tests\Unit\TestCase 
 
 		$class = $this->getClass();
 
-		$this->assertEquals(SignatureTextPolicyValue::DEFAULT_SIGNATURE_WIDTH, $class->getFullSignatureWidth());
-		$this->assertEquals(SignatureTextPolicyValue::DEFAULT_SIGNATURE_HEIGHT, $class->getFullSignatureHeight());
+		$this->assertSame(SignatureTextPolicyValue::DEFAULT_SIGNATURE_WIDTH, $class->getFullSignatureWidth());
+		$this->assertSame(SignatureTextPolicyValue::DEFAULT_SIGNATURE_HEIGHT, $class->getFullSignatureHeight());
 	}
 }

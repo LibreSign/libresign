@@ -53,7 +53,7 @@ class Check extends Base {
 
 		$allChecks = $this->setupCheckResultService->getFormattedChecks();
 
-		$filteredRows = array_filter($allChecks, function (ConfigureCheckResult $check) use ($all, $sign, $certificate) {
+		$filteredRows = array_filter($allChecks, function (ConfigureCheckResult $check) use ($all, $sign, $certificate): bool {
 			if ($all) {
 				return true;
 			}
@@ -66,7 +66,7 @@ class Check extends Base {
 			return false;
 		});
 
-		if (!empty($filteredRows)) {
+		if ($filteredRows !== []) {
 			$table = new Table($output);
 			$table->setColumnMaxWidth(3, 40);
 			foreach ($filteredRows as $row) {

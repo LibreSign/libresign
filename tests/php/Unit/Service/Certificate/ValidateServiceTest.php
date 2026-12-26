@@ -21,9 +21,7 @@ final class ValidateServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	#[\Override]
 	public function setUp(): void {
 		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnCallback(static function (string $text, array $parameters = []): string {
-			return $parameters === [] ? $text : vsprintf($text, $parameters);
-		});
+		$this->l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
 		$this->rulesService = new RulesService($this->l10n);
 	}
 

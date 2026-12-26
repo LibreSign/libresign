@@ -36,10 +36,10 @@ namespace OCA\Libresign;
  *     folderName?: string,
  *     path?: string,
  *     separator?: string,
- *     folderPatterns?: array{
+ *     folderPatterns?: list<array{
  *         name: string,
  *         setting?: string,
- *     },
+ *     }>,
  *     envelopeFolderId?: int,
  * }
  * @psalm-type LibresignParticipantRole = 'signer'|'observer'
@@ -264,6 +264,7 @@ namespace OCA\Libresign;
  *     displayName: ?string,
  * }
  * @psalm-type LibresignDynamicMetadataValue = mixed
+ * @psalm-type LibresignCertificateSubject = array<string, string|list<string>>
  * @psalm-type LibresignSignerCertificateInfo = array{
  *     serialNumber?: string,
  *     serialNumberHex?: string,
@@ -297,10 +298,10 @@ namespace OCA\Libresign;
  * }
  * @psalm-type LibresignSignerDetail = LibresignSignerSummary&array{
  *     description: ?string,
- *     subject?: string,
+ *     subject?: LibresignCertificateSubject,
  *     request_sign_date: string,
- *     valid_from?: non-negative-int,
- *     valid_to?: non-negative-int,
+ *     valid_from?: string,
+ *     valid_to?: string,
  *     remote_address?: string,
  *     user_agent?: string,
  *     notify?: list<LibresignNotify>,
@@ -382,6 +383,36 @@ namespace OCA\Libresign;
  * @psalm-type LibresignActionMessageResponse = array{
  *     action: int,
  *     message: string,
+ * }
+ * @psalm-type LibresignSignerCreateAccountResponse = array{
+ *     action: int,
+ *     settings: array{
+ *         accountHash: string,
+ *     },
+ *     message: string,
+ * }
+ * @psalm-type LibresignSignerAuthenticationRequiredResponse = array{
+ *     action: int,
+ *     page_state: 'authentication_required',
+ *     page_state_data: array{
+ *         title: string,
+ *         description: string,
+ *         noteType: string,
+ *         icon: string,
+ *     },
+ *     errors: list<LibresignErrorItem>,
+ * }
+ * @psalm-type LibresignSignerRenewPromptResponse = array{
+ *     action: int,
+ *     title: string,
+ *     body: string,
+ *     uuid: string,
+ *     renewButton: string,
+ * }
+ * @psalm-type LibresignSignerLoginRequiredResponse = array{
+ *     action: int,
+ *     errors: list<string>,
+ *     redirect: string,
  * }
  * @psalm-type LibresignFileUuidReference = array{
  *     uuid: string,
@@ -473,7 +504,7 @@ namespace OCA\Libresign;
  *     template_variables: array<string, array{
  *         description?: string,
  *         type?: string,
- *         example?: string,
+ *         example?: string|int,
  *         default?: string,
  *     }>,
  *     preview_width: int,

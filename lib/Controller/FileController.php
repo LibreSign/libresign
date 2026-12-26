@@ -11,7 +11,9 @@ namespace OCA\Libresign\Controller;
 use InvalidArgumentException;
 use OCA\Files_Sharing\SharedStorage;
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Controller\Attribute\RequestFile;
 use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Exception\LibresignException;
@@ -38,13 +40,13 @@ use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\Http\FileDisplayResponse;
 use OCP\AppFramework\Http\RedirectResponse;
+use OCP\AppFramework\Http\Response;
 use OCP\Files\File;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\IL10N;
 use OCP\IPreview;
 use OCP\IRequest;
-use OCP\IURLGenerator;
 use OCP\IUserSession;
 use OCP\Preview\IMimeIconProvider;
 use Psr\Log\LoggerInterface;
@@ -86,7 +88,6 @@ class FileController extends AEnvironmentAwareOCSController {
 		private SigningRequestValidator $signingRequestValidator,
 		private FileInputValidator $fileInputValidator,
 		private SettingsLoader $settingsLoader,
-		private IURLGenerator $urlGenerator,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -177,6 +178,7 @@ class FileController extends AEnvironmentAwareOCSController {
 	#[NoCSRFRequired]
 	#[PublicPage]
 	#[OpenAPI(tags: ['verification'])]
+	#[RequestFile('file', required: true)]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/file/validate/', requirements: ['apiVersion' => '(v1)'])]
 	public function validateBinary(): DataResponse {
 		try {
@@ -261,7 +263,7 @@ class FileController extends AEnvironmentAwareOCSController {
 				}
 			}
 
-			if ($signRequest) {
+			if ($signRequest instanceof SignRequest) {
 				$this->fileService->setSignRequest($signRequest);
 			}
 
@@ -354,7 +356,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			'start' => $start,
 			'end' => $end,
 			'parentFileId' => $parentFileId,
-		], static fn ($var) => $var !== null);
+		], static fn (string|array|int|null $var): bool => $var !== null);
 		$sort = [
 			'sortBy' => $sortBy,
 			'sortDirection' => $sortDirection,
@@ -401,7 +403,7 @@ class FileController extends AEnvironmentAwareOCSController {
 		bool $forceIcon = true,
 		string $mode = 'fill',
 		bool $mimeFallback = false,
-	) {
+	): DataResponse|RedirectResponse|Response {
 		if ($nodeId === -1 || $x === 0 || $y === 0) {
 			return new DataResponse([], Http::STATUS_BAD_REQUEST);
 		}
@@ -458,7 +460,7 @@ class FileController extends AEnvironmentAwareOCSController {
 		bool $forceIcon = true,
 		string $mode = 'fill',
 		bool $mimeFallback = false,
-	) {
+	): DataResponse|RedirectResponse|Response {
 		if ($fileId === -1 || $x === 0 || $y === 0) {
 			return new DataResponse([], Http::STATUS_BAD_REQUEST);
 		}
@@ -506,7 +508,7 @@ class FileController extends AEnvironmentAwareOCSController {
 		// Avoid expensive external preview generators for PDFs when a mime fallback is explicitly requested.
 		if ($mimeFallback && $node->getMimeType() === 'application/pdf') {
 			$mimeFallbackResponse = $this->getMimeFallbackResponse($node->getMimeType());
-			if ($mimeFallbackResponse !== null) {
+			if ($mimeFallbackResponse instanceof RedirectResponse) {
 				/** @var Http\RedirectResponse<Http::STATUS_SEE_OTHER, array{}> $mimeFallbackResponse */
 				return $mimeFallbackResponse;
 			}
@@ -531,7 +533,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			return $response;
 		} catch (NotFoundException) {
 			$mimeFallbackResponse = $mimeFallback ? $this->getMimeFallbackResponse($node->getMimeType()) : null;
-			if ($mimeFallbackResponse !== null) {
+			if ($mimeFallbackResponse instanceof RedirectResponse) {
 				/** @var Http\RedirectResponse<Http::STATUS_SEE_OTHER, array{}> $mimeFallbackResponse */
 				return $mimeFallbackResponse;
 			}
@@ -547,7 +549,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			]);
 
 			$mimeFallbackResponse = $mimeFallback ? $this->getMimeFallbackResponse($node->getMimeType()) : null;
-			if ($mimeFallbackResponse !== null) {
+			if ($mimeFallbackResponse instanceof RedirectResponse) {
 				/** @var Http\RedirectResponse<Http::STATUS_SEE_OTHER, array{}> $mimeFallbackResponse */
 				return $mimeFallbackResponse;
 			}
@@ -571,15 +573,9 @@ class FileController extends AEnvironmentAwareOCSController {
 	 * Send a file
 	 *
 	 * Send a new file to Nextcloud and return the fileId used to create a signature request.
-	 * File references can be sent as JSON using 'file' (single) or 'files' (list).
-	 * Binary files use multipart/form-data: 'file' for one file, 'files[]' for several;
-	 * the legacy 'file[]' field is also accepted. Do not combine these input forms.
-	 * Multipart clients can send optional expectedFilesCount to reject incomplete batches.
-	 *
-	 * **Note on multiple file uploads:**
-	 * PHP has a limit on the number of files that can be uploaded in a single request (max_file_uploads directive, default 20).
-	 * When uploading many files (more than 20), consider uploading them sequentially in multiple requests
-	 * or use individual file uploads like the Files app does.
+	 * File references are sent as JSON using 'file' (single) or 'files' (list).
+	 * To send binary files use the multipart/form-data endpoint "Upload files". This route
+	 * still accepts multipart requests for existing clients, but they are not part of its contract.
 	 *
 	 * @param LibresignNewFile $file File to save
 	 * @param string $name The name of file to sign
@@ -601,18 +597,158 @@ class FileController extends AEnvironmentAwareOCSController {
 		array $settings = [],
 		array $files = [],
 	): DataResponse {
+		return $this->saveFromRequest($file, $name, static fn (): array => $settings, $files);
+	}
+
+	/**
+	 * Upload files
+	 *
+	 * Send binary files to Nextcloud and return the fileId used to create a signature request.
+	 * Use multipart/form-data: 'file' for one file, 'files[]' for several; the legacy 'file[]'
+	 * field is also accepted. Do not combine these input forms.
+	 * Send expectedFilesCount to reject incomplete batches.
+	 *
+	 * **Note on multiple file uploads:**
+	 * PHP has a limit on the number of files that can be uploaded in a single request (max_file_uploads directive, default 20).
+	 * When uploading many files (more than 20), consider uploading them sequentially in multiple requests
+	 * or use individual file uploads like the Files app does.
+	 * When the documents alone reach that limit, send settings, as a form field when possible,
+	 * or the request is rejected.
+	 *
+	 * @param string $name The name of file to sign
+	 * @param LibresignFolderSettings $settings Settings to define how and where the file should be stored
+	 * @param string|null $expectedFilesCount Number of files the client sent
+	 * @return DataResponse<Http::STATUS_OK, LibresignDetailedFileResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>
+	 *
+	 * 200: OK
+	 * 422: Failed to save data
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[RequireManager]
+	#[OpenAPI(tags: ['documents'])]
+	#[RequestFile('file', indirect: true)]
+	#[RequestFile('files', fieldName: 'files[]', multiple: true, indirect: true)]
+	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/file/upload', requirements: ['apiVersion' => '(v1)'])]
+	public function upload(
+		string $name = '',
+		array|string $settings = [],
+		?string $expectedFilesCount = null,
+	): DataResponse {
+		return $this->saveFromRequest([], $name, fn (): array => $this->resolveUploadSettings($settings), []);
+	}
+
+	/**
+	 * Besides form fields, `settings` can be a JSON object in one multipart part.
+	 * PHP exposes that part as an uploaded file when it has a filename, as
+	 * generated clients send it, and as a string when it has none.
+	 *
+	 * @param array<string, mixed>|string $settings Settings sent as form fields or as a JSON string
+	 * @return array<string, mixed>
+	 * @throws LibresignException
+	 */
+	private function resolveUploadSettings(array|string $settings): array {
+		$part = $this->request->getUploadedFile('settings');
+		if (!$part && is_array($settings)) {
+			$this->assertSettingsWereNotDropped($settings);
+			return $settings;
+		}
+
+		// TRANSLATORS Error shown when the storage settings sent with an uploaded document cannot be read.
+		$invalid = $this->l10n->t('Invalid settings');
+
+		try {
+			if ($part) {
+				// Several parts under the same name give a list of paths, not one part.
+				if (!is_string($part['tmp_name'] ?? null)) {
+					throw new LibresignException($invalid);
+				}
+				$this->assertDocumentsWereNotDropped();
+				$this->fileService->validateUploadedFile($part);
+				$settings = (string)file_get_contents($part['tmp_name']);
+			}
+			$decoded = json_decode($settings, false, 512, JSON_THROW_ON_ERROR);
+		} catch (InvalidArgumentException|\JsonException) {
+			throw new LibresignException($invalid);
+		}
+
+		if (!$decoded instanceof \stdClass) {
+			throw new LibresignException($invalid);
+		}
+
+		return json_decode($settings, true, 512, JSON_THROW_ON_ERROR);
+	}
+
+	/**
+	 * PHP drops, without any signal, the parts that exceed max_file_uploads. A
+	 * settings part with a filename counts as an upload, so when the documents
+	 * alone fill the limit, empty settings may be the result of that drop.
+	 * Settings sent as a form field are not counted and avoid the limit.
+	 *
+	 * @param array<string, mixed> $settings
+	 * @throws LibresignException
+	 */
+	private function assertSettingsWereNotDropped(array $settings): void {
+		if ($settings !== []) {
+			return;
+		}
+		$limit = (int)ini_get('max_file_uploads');
+		if ($limit > 0 && $this->countUploadedDocuments() >= $limit) {
+			// TRANSLATORS Error shown when the upload reached the server limit of files per request and the storage settings may have been discarded. "settings" is a field name and must not be translated.
+			throw new LibresignException($this->l10n->t('The upload reached the file limit of the server. Send "settings" as a form field.'));
+		}
+	}
+
+	/**
+	 * A settings part with a filename takes one of the max_file_uploads slots.
+	 * When it fills the last one, PHP may have discarded a document, and only
+	 * the count declared by the client can tell.
+	 *
+	 * @throws LibresignException
+	 */
+	private function assertDocumentsWereNotDropped(): void {
+		if ($this->request->getParam('expectedFilesCount') !== null) {
+			return;
+		}
+		$limit = (int)ini_get('max_file_uploads');
+		if ($limit > 0 && $this->countUploadedDocuments() + 1 >= $limit) {
+			// TRANSLATORS Error shown when the upload reached the server limit of files per request and some documents may have been discarded. "expectedFilesCount" is a field name and must not be translated.
+			throw new LibresignException($this->l10n->t('The upload reached the file limit of the server. Send "expectedFilesCount" or send "settings" as a form field.'));
+		}
+	}
+
+	private function countUploadedDocuments(): int {
+		$count = 0;
+		foreach (['file', 'files'] as $key) {
+			$uploaded = $this->request->getUploadedFile($key);
+			if (!$uploaded) {
+				continue;
+			}
+			$count += is_array($uploaded['tmp_name'] ?? null) ? count($uploaded['tmp_name']) : 1;
+		}
+		return $count;
+	}
+
+	/**
+	 * @param array<string, mixed> $file
+	 * @param \Closure(): array<string, mixed> $readSettings
+	 * @param array<int, mixed> $files
+	 * @return DataResponse<Http::STATUS_OK, LibresignDetailedFileResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>
+	 */
+	private function saveFromRequest(array $file, string $name, \Closure $readSettings, array $files): DataResponse {
 		try {
 			$this->signingRequestValidator->canRequestSign($this->userSession->getUser());
+			$settings = $readSettings();
 
 			$singleUploadedFile = $this->request->getUploadedFile('file');
 			$multipleUploadedFiles = $this->request->getUploadedFile('files');
-			$normalizedFiles = $this->prepareFilesForSaving($file, $files, $settings, $singleUploadedFile, $multipleUploadedFiles);
+			$normalizedFiles = $this->prepareFilesForSaving($file, $files, $singleUploadedFile, $multipleUploadedFiles);
 			if ($singleUploadedFile || $multipleUploadedFiles) {
 				$this->assertExpectedUploadedFileCount(count($normalizedFiles));
 			}
 
 			return $this->saveFiles($normalizedFiles, $name, $settings);
-		} catch (LibresignException $e) {
+		} catch (LibresignException|InvalidArgumentException $e) {
 			return new DataResponse(
 				[
 					'message' => $e->getMessage(),
@@ -630,6 +766,7 @@ class FileController extends AEnvironmentAwareOCSController {
 	 * Multipart clients can send optional expectedFilesCount to reject incomplete batches.
 	 *
 	 * @param string $uuid The UUID of the envelope
+	 * @param string|null $expectedFilesCount Number of files the client sent
 	 * @return DataResponse<Http::STATUS_OK, LibresignDetailedFileResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_NOT_FOUND, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: Files added successfully
@@ -641,8 +778,9 @@ class FileController extends AEnvironmentAwareOCSController {
 	#[NoCSRFRequired]
 	#[RequireManager]
 	#[OpenAPI(tags: ['documents'])]
+	#[RequestFile('files', fieldName: 'files[]', multiple: true, required: true)]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/file/{uuid}/add-file', requirements: ['apiVersion' => '(v1)'])]
-	public function addFileToEnvelope(string $uuid): DataResponse {
+	public function addFileToEnvelope(string $uuid, ?string $expectedFilesCount = null): DataResponse {
 		try {
 			$this->signingRequestValidator->canRequestSign($this->userSession->getUser());
 
@@ -696,7 +834,7 @@ class FileController extends AEnvironmentAwareOCSController {
 				['message' => $this->l10n->t('Envelope not found')],
 				Http::STATUS_NOT_FOUND,
 			);
-		} catch (LibresignException $e) {
+		} catch (LibresignException|InvalidArgumentException $e) {
 			return new DataResponse(
 				['message' => $e->getMessage()],
 				Http::STATUS_UNPROCESSABLE_ENTITY,
@@ -760,7 +898,7 @@ class FileController extends AEnvironmentAwareOCSController {
 	/**
 	 * @return list<array{fileNode?: Node, name?: string, uploadedFile?: array}> Normalized files array
 	 */
-	private function prepareFilesForSaving(array $file, array $files, array $settings, ?array $singleUploadedFile, ?array $multipleUploadedFiles): array {
+	private function prepareFilesForSaving(array $file, array $files, ?array $singleUploadedFile, ?array $multipleUploadedFiles): array {
 		if (($file && $files)
 			|| ($singleUploadedFile && $multipleUploadedFiles)
 			|| (($file || $files) && ($singleUploadedFile || $multipleUploadedFiles))) {
@@ -773,7 +911,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			return $this->processUploadedFiles($uploadedFiles);
 		}
 
-		if (!empty($files)) {
+		if ($files !== []) {
 			/** @var list<array{fileNode?: Node, name?: string}> $normalizedFiles */
 			$normalizedFiles = array_map(
 				fn (mixed $each): mixed => is_array($each) ? $this->fileInputValidator->normalizeNodeId($each) : $each,
@@ -782,7 +920,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			return $normalizedFiles;
 		}
 
-		if (!empty($file)) {
+		if ($file !== []) {
 			/** @var array{fileNode?: Node, name?: string} $normalizedFile */
 			$normalizedFile = $this->fileInputValidator->normalizeNodeId($file);
 			return [$normalizedFile];
@@ -842,7 +980,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			}
 		}
 
-		if (empty($filesArray)) {
+		if ($filesArray === []) {
 			// TRANSLATORS Error shown when uploading files for a signature request and no usable files were received.
 			throw new LibresignException($this->l10n->t('No files uploaded'));
 		}
@@ -854,7 +992,7 @@ class FileController extends AEnvironmentAwareOCSController {
 	 * @return DataResponse<Http::STATUS_OK, LibresignDetailedFileResponse, array{}>
 	 */
 	private function saveFiles(array $files, string $name, array $settings): DataResponse {
-		if (empty($files)) {
+		if ($files === []) {
 			// TRANSLATORS Error shown when saving documents for a signature request and no files were provided.
 			throw new LibresignException($this->l10n->t('File or files parameter is required'));
 		}

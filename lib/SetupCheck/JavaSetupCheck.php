@@ -11,6 +11,7 @@ namespace OCA\Libresign\SetupCheck;
 use OCA\Libresign\Helper\JavaHelper;
 use OCA\Libresign\Service\Install\InstallService;
 use OCA\Libresign\Service\Install\SignSetupService;
+use OCA\Libresign\Vendor\LibreSign\WhatOSAmI\OperatingSystem;
 use OCP\App\IAppManager;
 use OCP\IConfig;
 use OCP\IL10N;
@@ -25,6 +26,7 @@ class JavaSetupCheck implements ISetupCheck {
 	private IL10N $l10n;
 	private JavaHelper $javaHelper;
 	private IConfig $systemConfig;
+	private OperatingSystem $operatingSystem;
 
 	private SignSetupService $signSetupService;
 	private IURLGenerator $urlGenerator;
@@ -38,6 +40,7 @@ class JavaSetupCheck implements ISetupCheck {
 		IURLGenerator $urlGenerator,
 		IAppManager $appManager,
 		LoggerInterface $logger,
+		OperatingSystem $operatingSystem,
 		IConfig $systemConfig,
 	) {
 		$this->l10n = $l10n;
@@ -46,6 +49,7 @@ class JavaSetupCheck implements ISetupCheck {
 		$this->urlGenerator = $urlGenerator;
 		$this->appManager = $appManager;
 		$this->logger = $logger;
+		$this->operatingSystem = $operatingSystem;
 		$this->systemConfig = $systemConfig;
 	}
 
@@ -74,7 +78,7 @@ class JavaSetupCheck implements ISetupCheck {
 		}
 
 		$verifyResult = $this->verifyResourceIntegrity('java', $debugEnabled);
-		if (!empty($verifyResult)) {
+		if ($verifyResult !== []) {
 			[$errorMsg, $tip] = $this->getErrorAndTipFromVerify($verifyResult, 'java', $debugEnabled, $this->l10n);
 			return SetupResult::error($errorMsg, $tip);
 		}
@@ -90,6 +94,13 @@ class JavaSetupCheck implements ISetupCheck {
 
 		/** @var list<string> $output */
 		exec($javaPath . ' -version 2>&1', $output, $returnCode);
+		if ((empty($output) || $returnCode !== 0)
+			&& $this->operatingSystem->getSELinuxStatus() === OperatingSystem::SELINUX_ENFORCING) {
+			return SetupResult::error(
+				// TRANSLATORS Warning shown when SELinux may be blocking Java execution.
+				$this->l10n->t('SELinux is enforcing and may be blocking Java execution by the web server. Check the SELinux audit logs for relevant denied operations.')
+			);
+		}
 		if (empty($output)) {
 			return SetupResult::error(
 				// TRANSLATORS Warning shown in Nextcloud administration overview when Java cannot be executed, often because the operating system blocks it.

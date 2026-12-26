@@ -22,7 +22,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
 final class EnvironmentCollectorTest extends TestCase {
-	private const NOW = 1_790_000_000;
+	private const int NOW = 1_790_000_000;
 
 	private IUserManager&MockObject $userManager;
 	private ITimeFactory&MockObject $timeFactory;
@@ -225,6 +225,6 @@ final class EnvironmentCollectorTest extends TestCase {
 	 * @return array<string, int|bool|string|null>
 	 */
 	private function values(array $values): array {
-		return array_map(static fn (MetricValue $value) => $value->value(), $values);
+		return array_map(static fn (MetricValue $value): int|bool|string|null => $value->value(), $values);
 	}
 }

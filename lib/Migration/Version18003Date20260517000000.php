@@ -37,15 +37,15 @@ use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
 class Version18003Date20260517000000 extends SimpleMigrationStep {
-	private const LEGACY_SIGNATURE_TEXT_SYSTEM_APP_CONFIG_KEY = 'signature_text';
-	private const LEGACY_SIGNATURE_TEXT_TEMPLATE_KEY = 'signature_text_template';
-	private const LEGACY_SIGNATURE_TEXT_TEMPLATE_FONT_SIZE_KEY = 'template_font_size';
-	private const LEGACY_SIGNATURE_TEXT_SIGNATURE_WIDTH_KEY = 'signature_width';
-	private const LEGACY_SIGNATURE_TEXT_SIGNATURE_HEIGHT_KEY = 'signature_height';
-	private const LEGACY_SIGNATURE_TEXT_SIGNATURE_FONT_SIZE_KEY = 'signature_font_size';
-	private const LEGACY_SIGNATURE_TEXT_BACKGROUND_TYPE_KEY = 'signature_background_type';
-	private const LEGACY_SIGNATURE_TEXT_RENDER_MODE_KEY = 'signature_render_mode';
-	private const IDENTIFICATION_DOCUMENTS_MIGRATION_BACKUP_KEY = 'migration_18003_identification_documents_backup';
+	private const string LEGACY_SIGNATURE_TEXT_SYSTEM_APP_CONFIG_KEY = 'signature_text';
+	private const string LEGACY_SIGNATURE_TEXT_TEMPLATE_KEY = 'signature_text_template';
+	private const string LEGACY_SIGNATURE_TEXT_TEMPLATE_FONT_SIZE_KEY = 'template_font_size';
+	private const string LEGACY_SIGNATURE_TEXT_SIGNATURE_WIDTH_KEY = 'signature_width';
+	private const string LEGACY_SIGNATURE_TEXT_SIGNATURE_HEIGHT_KEY = 'signature_height';
+	private const string LEGACY_SIGNATURE_TEXT_SIGNATURE_FONT_SIZE_KEY = 'signature_font_size';
+	private const string LEGACY_SIGNATURE_TEXT_BACKGROUND_TYPE_KEY = 'signature_background_type';
+	private const string LEGACY_SIGNATURE_TEXT_RENDER_MODE_KEY = 'signature_render_mode';
+	private const string IDENTIFICATION_DOCUMENTS_MIGRATION_BACKUP_KEY = 'migration_18003_identification_documents_backup';
 
 	public function __construct(
 		private IAppConfig $appConfig,
@@ -182,7 +182,7 @@ class Version18003Date20260517000000 extends SimpleMigrationStep {
 	}
 
 	private function migrateCollectMetadataType(): void {
-		$this->migrateBoolType(CollectMetadataPolicy::SYSTEM_APP_CONFIG_KEY, false);
+		$this->migrateBoolType(CollectMetadataPolicy::SYSTEM_APP_CONFIG_KEY);
 	}
 
 	private function migrateIdentificationDocumentsType(): void {
@@ -280,24 +280,24 @@ class Version18003Date20260517000000 extends SimpleMigrationStep {
 		}
 
 		return array_values(array_filter(
-			array_map('strval', $value),
+			array_map(strval(...), $value),
 			static fn (string $group): bool => $group !== '',
 		));
 	}
 
 	private function migrateEnvelopeType(): void {
-		$this->migrateBoolType(EnvelopePolicy::SYSTEM_APP_CONFIG_KEY, true);
+		$this->migrateBoolType(EnvelopePolicy::SYSTEM_APP_CONFIG_KEY);
 	}
 
 	private function migrateCrlValidationType(): void {
-		$this->migrateBoolType(CrlValidationPolicy::SYSTEM_APP_CONFIG_KEY, true);
+		$this->migrateBoolType(CrlValidationPolicy::SYSTEM_APP_CONFIG_KEY);
 	}
 
 	private function migrateConfettiType(): void {
-		$this->migrateBoolType(ConfettiPolicy::SYSTEM_APP_CONFIG_KEY, true);
+		$this->migrateBoolType(ConfettiPolicy::SYSTEM_APP_CONFIG_KEY);
 	}
 
-	private function migrateBoolType(string $key, bool $default): void {
+	private function migrateBoolType(string $key): void {
 		$legacyValue = $this->readLegacyString($key);
 		if ($legacyValue === null || trim($legacyValue) === '') {
 			return;
@@ -309,7 +309,7 @@ class Version18003Date20260517000000 extends SimpleMigrationStep {
 		}
 
 		$this->appConfig->deleteKey(Application::APP_ID, $key);
-		$this->appConfig->setValueBool(Application::APP_ID, $key, $normalized ?? $default);
+		$this->appConfig->setValueBool(Application::APP_ID, $key, $normalized);
 	}
 
 	private function migrateSignatureFlowSettings(): void {

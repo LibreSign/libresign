@@ -17,8 +17,8 @@ use OCA\Libresign\Service\Policy\Provider\Helper\DelegationLayerHelper;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class RequestSignGroupsPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'groups_request_sign';
-	public const SYSTEM_APP_CONFIG_KEY = self::KEY;
+	public const string KEY = 'groups_request_sign';
+	public const string SYSTEM_APP_CONFIG_KEY = self::KEY;
 
 	#[\Override]
 	public function keys(): array {
@@ -55,9 +55,7 @@ final class RequestSignGroupsPolicy implements IPolicyDefinitionProvider {
 				supportsRequestOverride: false,
 				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 				supportedScopes: [PolicySpec::SCOPE_SYSTEM, PolicySpec::SCOPE_GROUP],
-				visibleGroupCountFilter: static function (PolicyContext $context, ?PolicyLayer $systemPolicy): bool {
-					return !$context->getActorRole()->canManageSystemPolicies;
-				},
+				visibleGroupCountFilter: static fn (PolicyContext $context, ?PolicyLayer $systemPolicy): bool => !$context->getActorRole()->canManageSystemPolicies,
 				groupPolicyManager: static function (PolicyContext $context, ?PolicyLayer $systemPolicy, array $groupLayers): bool {
 					$actorRole = $context->getActorRole();
 					if ($actorRole->canManageSystemPolicies) {

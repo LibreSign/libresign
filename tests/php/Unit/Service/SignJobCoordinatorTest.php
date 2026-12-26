@@ -26,7 +26,7 @@ use OCP\Security\ICredentialsManager;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
-class SignJobCoordinatorTest extends TestCase {
+final class SignJobCoordinatorTest extends TestCase {
 	private FileMapper&MockObject $fileMapper;
 	private SignRequestMapper&MockObject $signRequestMapper;
 	private SignFileService&MockObject $signFileService;
@@ -35,7 +35,6 @@ class SignJobCoordinatorTest extends TestCase {
 	private ICredentialsManager&MockObject $credentialsManager;
 	private ProgressService&MockObject $progressService;
 	private FileService&MockObject $fileService;
-	private SignRequestErrorReporter $errorReporter;
 	private LoggerInterface&MockObject $logger;
 	private SignJobCoordinator $coordinator;
 
@@ -50,7 +49,7 @@ class SignJobCoordinatorTest extends TestCase {
 		$this->progressService = $this->createMock(ProgressService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->fileService = $this->createMock(FileService::class);
-		$this->errorReporter = new SignRequestErrorReporter(
+		$errorReporter = new SignRequestErrorReporter(
 			$this->progressService,
 			$this->logger,
 		);
@@ -62,10 +61,10 @@ class SignJobCoordinatorTest extends TestCase {
 			$this->userManager,
 			$this->credentialsManager,
 			$this->progressService,
-			$this->errorReporter,
+			$errorReporter,
 			$this->logger,
 			$this->fileService,
-			$this->createMock(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class),
+			$this->createStub(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class),
 		);
 	}
 
@@ -152,7 +151,10 @@ class SignJobCoordinatorTest extends TestCase {
 
 		$this->fileService->expects($this->once())
 			->method('update')
-			->with($this->callback(fn (File $updated) => $updated->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
+			->with($this->callback(function (File $updated): bool {
+				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updated->getStatus());
+				return true;
+			}))
 			->willReturnArgument(0);
 
 		$this->credentialsManager->expects($this->once())
@@ -208,7 +210,10 @@ class SignJobCoordinatorTest extends TestCase {
 
 		$this->fileService->expects($this->once())
 			->method('update')
-			->with($this->callback(fn (File $updated) => $updated->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
+			->with($this->callback(function (File $updated): bool {
+				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updated->getStatus());
+				return true;
+			}))
 			->willReturnArgument(0);
 
 		$this->credentialsManager->expects($this->once())
@@ -313,7 +318,10 @@ class SignJobCoordinatorTest extends TestCase {
 
 		$this->fileService->expects($this->once())
 			->method('update')
-			->with($this->callback(fn (File $updated) => $updated->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
+			->with($this->callback(function (File $updated): bool {
+				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updated->getStatus());
+				return true;
+			}))
 			->willReturnArgument(0);
 
 		$this->coordinator->runSignSingleFile([
