@@ -24,10 +24,10 @@ final class StatusServiceObserverTest extends TestCase {
 	#[\Override]
 	protected function setUp(): void {
 		$this->service = new StatusService(
-			$this->createMock(SequentialSigningService::class),
-			$this->createMock(FileStatusService::class),
-			$this->createMock(StatusCacheService::class),
-			$this->createMock(StatusUpdatePolicy::class),
+			$this->createStub(SequentialSigningService::class),
+			$this->createStub(FileStatusService::class),
+			$this->createStub(StatusCacheService::class),
+			$this->createStub(StatusUpdatePolicy::class),
 		);
 	}
 

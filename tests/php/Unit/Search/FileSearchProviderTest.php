@@ -23,31 +23,29 @@ use OCP\Search\SearchResultEntry;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
-class FileSearchProviderTest extends TestCase {
-	private const LIMIT = 5;
+final class FileSearchProviderTest extends TestCase {
+	private const int LIMIT = 5;
 
-	private IL10N&MockObject $l10n;
-	private IAppManager&MockObject $appManager;
 	private SignRequestMapper&MockObject $fileMapper;
 	private FileSearchProvider $provider;
 
 	protected function setUp(): void {
 		parent::setUp();
 
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnArgument(0);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnArgument(0);
 
-		$this->appManager = $this->createMock(IAppManager::class);
-		$this->appManager->method('isEnabledForUser')->willReturn(true);
+		$appManager = $this->createMock(IAppManager::class);
+		$appManager->method('isEnabledForUser')->willReturn(true);
 
 		$this->fileMapper = $this->createMock(SignRequestMapper::class);
 
 		$this->provider = new FileSearchProvider(
-			$this->l10n,
-			$this->createMock(IURLGenerator::class),
-			$this->createMock(IRootFolder::class),
-			$this->appManager,
-			$this->createMock(IMimeTypeDetector::class),
+			$l10n,
+			$this->createStub(IURLGenerator::class),
+			$this->createStub(IRootFolder::class),
+			$appManager,
+			$this->createStub(IMimeTypeDetector::class),
 			$this->fileMapper,
 		);
 	}

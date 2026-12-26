@@ -100,6 +100,7 @@ OC.L10N.register(
     "Issued by:" : "発行元:",
     "Name:" : "名前: ",
     "Status:" : "ステータス:",
+    "Private" : "非公開",
     "Hide details" : "詳細を隠す",
     "Show details" : "詳細を見る",
     "Unknown" : "不明",

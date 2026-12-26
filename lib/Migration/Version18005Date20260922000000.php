@@ -27,10 +27,10 @@ use OCP\Migration\SimpleMigrationStep;
  * under `geolocation`.
  */
 class Version18005Date20260922000000 extends SimpleMigrationStep {
-	private const LEGACY_POLICY_KEY = 'signer_geolocation';
-	private const LEGACY_METADATA_REQUIREMENT_KEY = 'geolocationRequirement';
-	private const DELEGATED_OVERRIDE_SUFFIX = '__delegated_override';
-	private const METADATA_BATCH_SIZE = 1000;
+	private const string LEGACY_POLICY_KEY = 'signer_geolocation';
+	private const string LEGACY_METADATA_REQUIREMENT_KEY = 'geolocationRequirement';
+	private const string DELEGATED_OVERRIDE_SUFFIX = '__delegated_override';
+	private const int METADATA_BATCH_SIZE = 1000;
 
 	public function __construct(
 		private readonly IAppConfig $appConfig,
