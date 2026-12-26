@@ -1002,21 +1002,12 @@ class PolicySource implements IPolicySource {
 
 	private function removeGroupPolicy(string $policyKey, PermissionSetBinding $binding, PermissionSet $permissionSet, bool $preserveSystemCreatedBase): void {
 		$policyJson = $permissionSet->getDecodedPolicyJson();
-		$definition = $this->registry->get($policyKey);
-		if ($definition->supportsGroupAdminDelegation()) {
-			$overrideKey = $this->getDelegatedGroupAdminOverrideKey($policyKey);
-			$seedConfig = $policyJson[$policyKey] ?? null;
-			$delegatedOverrideConfig = $policyJson[$overrideKey] ?? null;
-			$shouldPreserveSystemSeed = $preserveSystemCreatedBase
-				&& $this->isGroupPolicyConfigCreatedBySystemAdmin($seedConfig)
-				&& $this->hasExplicitGroupPolicyConfig($delegatedOverrideConfig)
-				&& !$this->isGroupPolicyConfigCreatedBySystemAdmin($delegatedOverrideConfig);
+		// The rule may have changed since the caller was authorized, so ownership is checked on the locked record.
+		$keepSystemRule = $preserveSystemCreatedBase
+			&& $this->isGroupPolicyConfigCreatedBySystemAdmin($policyJson[$policyKey] ?? null);
 
-			unset($policyJson[$overrideKey]);
-			if (!$shouldPreserveSystemSeed) {
-				unset($policyJson[$policyKey]);
-			}
-		} else {
+		unset($policyJson[$this->getDelegatedGroupAdminOverrideKey($policyKey)]);
+		if (!$keepSystemRule) {
 			unset($policyJson[$policyKey]);
 		}
 
