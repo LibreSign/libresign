@@ -54,9 +54,7 @@ final readonly class NextcloudHttpTransport implements HttpClientInterface {
 		$this->assertSafeRequest($method, $url, $timeoutSeconds, $followRedirects);
 		$httpHeaders = self::parseHeaders($headers);
 		$client = $this->clientService->newClient();
-		// CSC parameters are JSON objects, but pdf-signer's CscClient encodes an
-		// empty payload as []. Drop this once CscClient sends {} itself.
-		$requestBody = new NonRewindableRequestBody($body === '[]' ? '{}' : $body);
+		$requestBody = new NonRewindableRequestBody($body);
 		$sink = new BoundedResponseSink($this->maxResponseBytes);
 		try {
 			try {
