@@ -1638,7 +1638,7 @@ PHP);
 				if ($query === $contestedQuery + 1) {
 					$contestedQueryFinishedAt = microtime(true);
 				}
-			}, static fn () => touch($contestedTransactionReached)));
+			}, static fn (): bool => touch($contestedTransactionReached)));
 
 			self::assertSame(0, $worker->wait(), $worker->getErrorOutput());
 			self::assertNotNull($contestedQueryFinishedAt);
@@ -1663,7 +1663,7 @@ PHP);
 			return $this->db->getQueryBuilder();
 		});
 		$connection->method('beginTransaction')->willReturnCallback(function () use ($beforeTransaction): void {
-			if ($beforeTransaction !== null) {
+			if ($beforeTransaction instanceof \Closure) {
 				$beforeTransaction();
 			}
 			$this->db->beginTransaction();
@@ -1731,7 +1731,7 @@ PHP);
 	}
 
 	private function completeConcurrently(array $completing): \Closure {
-		return fn () => $this->sessions->markCompleted((string)$completing['id'], 'synthetic-user', (int)$completing['revision'],
+		return fn (): array => $this->sessions->markCompleted((string)$completing['id'], 'synthetic-user', (int)$completing['revision'],
 			'file-123-etag-456', 'synthetic-source-pdf', $this->certificate);
 	}
 
@@ -1774,7 +1774,7 @@ PHP);
 	public function testContinuationIsReadFromTheSameSnapshotAsItsStatus(): void {
 		$created = $this->create();
 		$row = $this->sessions->saveContinuation((string)$created['id'], 'synthetic-user', (int)$created['revision'], ['sad' => 'synthetic-authorization']);
-		$store = $this->storeWithConcurrentChangeBeforeQuery(2, fn () => $this->advance($row, SessionState::REJECTED));
+		$store = $this->storeWithConcurrentChangeBeforeQuery(2, fn (): array => $this->advance($row, SessionState::REJECTED));
 
 		self::assertSame(['sad' => 'synthetic-authorization'], $store->readContinuation((string)$row['id'], 'synthetic-user'));
 	}

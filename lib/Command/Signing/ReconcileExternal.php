@@ -55,7 +55,7 @@ final class ReconcileExternal extends Command {
 				}
 				$integration = $input->getOption('integration');
 				$page = $this->sessions->listForOperator($integration === null ? null : (string)$integration, $after);
-				$io->table(['Session', 'SignRequest', 'Integration', 'Revision', 'Status'], array_map('array_values', $page['items']));
+				$io->table(['Session', 'SignRequest', 'Integration', 'Revision', 'Status'], array_map(array_values(...), $page['items']));
 				if ($page['nextCursor'] !== null) {
 					$io->note('Next page: --after=' . $page['nextCursor']);
 				}

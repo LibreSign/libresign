@@ -21,11 +21,11 @@ use OCP\Security\ICrypto;
 
 final class SessionStore {
 	use TTransactional;
-	private const TABLE = 'libresign_ext_sign_session';
-	private const PRIVATE_TABLE = 'libresign_ext_sign_private';
-	private const AUDIT_TABLE = 'libresign_ext_sign_audit';
-	private const ATTEMPT_TABLE = 'libresign_ext_sign_attempt';
-	private const METADATA_COLUMNS = [
+	private const string TABLE = 'libresign_ext_sign_session';
+	private const string PRIVATE_TABLE = 'libresign_ext_sign_private';
+	private const string AUDIT_TABLE = 'libresign_ext_sign_audit';
+	private const string ATTEMPT_TABLE = 'libresign_ext_sign_attempt';
+	private const array METADATA_COLUMNS = [
 		'id', 'public_id', 'attempt_key', 'signer_slot', 'actor_id', 'sign_request_id', 'active_request_id',
 		'signing_profile', 'integration_id', 'integration_revision', 'credential_id', 'certificate_sha256',
 		'document_revision', 'document_sha256', 'payload_version', 'status', 'revision', 'expires_at',
@@ -147,7 +147,7 @@ final class SessionStore {
 		if (!in_array($row['status'], ['expired', 'rejected', 'failed'], true)
 			&& $this->expiryTimestamp($row) > time()) {
 			$integration = $this->integrations->find((string)$row['integration_id']);
-			if ($integration !== null && $integration->enabled
+			if ($integration instanceof ExternalIntegrationRecord && $integration->enabled
 				&& $integration->revision === (int)$row['integration_revision']) {
 				return false;
 			}
@@ -822,7 +822,7 @@ final class SessionStore {
 		$qb->update(self::TABLE)
 			->set('revision', $qb->createFunction('revision + 1'))
 			->set('updated_at', $qb->createNamedParameter($this->now(), IQueryBuilder::PARAM_DATETIME_MUTABLE));
-		if ($next !== null) {
+		if ($next instanceof SessionState) {
 			$qb->set('status', $qb->createNamedParameter($next->value));
 		}
 		if ($encryptedSignature !== null) {
@@ -920,13 +920,13 @@ final class SessionStore {
 
 	private function assertIntegration(string $id, int $revision, bool $submitted = false): void {
 		if ($submitted) {
-			if ($this->integrations->findRetainedReference($id) === null) {
+			if (!$this->integrations->findRetainedReference($id) instanceof ExternalIntegrationRecord) {
 				throw new \DomainException('External signing integration reference is unavailable');
 			}
 			return;
 		}
 		$stored = $this->integrations->find($id);
-		if ($stored === null || !$stored->enabled || $stored->revision !== $revision) {
+		if (!$stored instanceof ExternalIntegrationRecord || !$stored->enabled || $stored->revision !== $revision) {
 			throw new \DomainException('External signing integration has changed or was disabled');
 		}
 	}

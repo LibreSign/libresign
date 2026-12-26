@@ -207,7 +207,7 @@ final class ExternalIntegrationStore {
 			->andWhere($qb->expr()->eq('revision', $qb->createNamedParameter($expectedRevision, IQueryBuilder::PARAM_INT)))
 			->executeStatement();
 		$current = $this->find($publicId);
-		if ($current === null || $current->revision !== $expectedRevision) {
+		if (!$current instanceof ExternalIntegrationRecord || $current->revision !== $expectedRevision) {
 			throw new ExternalIntegrationConflictException();
 		}
 	}
