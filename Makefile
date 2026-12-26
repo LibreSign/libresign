@@ -109,6 +109,7 @@ typecheck:
 
 static-analysis:
 	composer psalm
+	composer phpstan
 
 # Cleaning
 .PHONY: clean clean-dev
