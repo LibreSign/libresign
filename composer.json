@@ -24,6 +24,10 @@
 		],
 		"cs:check": "php-cs-fixer fix --dry-run --diff",
 		"cs:fix": "php-cs-fixer fix",
+		"rector": [
+			"@rector:fix",
+			"@cs:fix"
+		],
 		"rector:check": "rector --dry-run",
 		"rector:fix": "rector",
 		"openapi": "generate-spec --verbose && npm run typescript:generate",

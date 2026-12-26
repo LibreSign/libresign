@@ -12,7 +12,7 @@ use InvalidArgumentException;
 
 trait OrderCertificatesTrait {
 	public function orderCertificates(array $certificates): array {
-		if (empty($certificates)) {
+		if ($certificates === []) {
 			throw new InvalidArgumentException('Certificate list cannot be empty');
 		}
 
@@ -228,7 +228,7 @@ trait OrderCertificatesTrait {
 	}
 
 	private function isValidChain(array $certificates): bool {
-		if (empty($certificates)) {
+		if ($certificates === []) {
 			return false;
 		}
 

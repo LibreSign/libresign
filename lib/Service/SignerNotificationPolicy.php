@@ -18,15 +18,19 @@ class SignerNotificationPolicy {
 	 * @return array{code:string, params:array}|null
 	 */
 	public function getValidationError(array $signer, array $signRequestIndex): ?array {
-		$signerKey = key($signer);
-		$signerValue = current($signer);
-		$indexKey = $signerKey . ':' . $signerValue;
-
-		$matchingSignRequests = $signRequestIndex[$indexKey] ?? [];
-		if (empty($matchingSignRequests)) {
+		// Dispatch matches any identifier in the entry, including a UID alongside an email.
+		$matchingSignRequests = [];
+		foreach ($signer as $key => $value) {
+			if (is_string($value)) {
+				foreach ($signRequestIndex[$key . ':' . $value] ?? [] as $request) {
+					$matchingSignRequests[] = $request;
+				}
+			}
+		}
+		if ($matchingSignRequests === []) {
 			return [
 				'code' => 'not_requested',
-				'params' => [$signer['email'] ?? $signerValue],
+				'params' => [$signer['email'] ?? $signer['uid'] ?? ''],
 			];
 		}
 

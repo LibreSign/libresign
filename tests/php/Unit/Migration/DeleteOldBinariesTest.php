@@ -20,8 +20,8 @@ use OCP\Files\NotFoundException;
 use PHPUnit\Framework\TestCase;
 
 final class DeleteOldBinariesTest extends TestCase {
-	private const CURRENT_JAVA = 'jdk-' . InstallService::JAVA_URL_PATH_NAME . '-jre';
-	private const CURRENT_JSIGNPDF = 'jsignpdf-' . JSignPdfRelease::VERSION;
+	private const string CURRENT_JAVA = 'jdk-' . InstallService::JAVA_URL_PATH_NAME . '-jre';
+	private const string CURRENT_JSIGNPDF = 'jsignpdf-' . JSignPdfRelease::VERSION;
 
 	public function testDeletesBinaryFoldersOfThePreArchitectureLayout(): void {
 		$root = $this->root([

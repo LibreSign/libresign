@@ -68,7 +68,7 @@ final class SignerNotificationPolicyTest extends \OCA\Libresign\Tests\Unit\TestC
 		$signRequest = new SignRequest();
 		$signRequest->setDisplayName($displayName);
 		$signRequest->setStatusEnum($status);
-		if ($signed !== null) {
+		if ($signed instanceof \DateTime) {
 			$signRequest->setSigned($signed);
 		}
 		return $signRequest;

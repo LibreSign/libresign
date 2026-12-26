@@ -45,16 +45,12 @@ class StatusService {
 		SignRequestStatus $desiredStatus,
 		bool $isNewSignRequest,
 	): void {
-		$isStatusUpgrade = !$isNewSignRequest
-			? $this->sequentialSigningService->isStatusUpgrade($currentStatus, $desiredStatus)
-			: false;
+		$isStatusUpgrade = !$isNewSignRequest && $this->sequentialSigningService->isStatusUpgrade($currentStatus, $desiredStatus);
 		$isOrderedNumericFlow = $this->sequentialSigningService->isOrderedNumericFlow();
-		$hasPendingLowerOrderSigners = $isOrderedNumericFlow
-			? $this->sequentialSigningService->hasPendingLowerOrderSigners(
-				$signRequest->getFileId(),
-				$signRequest->getSigningOrder()
-			)
-			: false;
+		$hasPendingLowerOrderSigners = $isOrderedNumericFlow && $this->sequentialSigningService->hasPendingLowerOrderSigners(
+			$signRequest->getFileId(),
+			$signRequest->getSigningOrder()
+		);
 
 		if ($this->statusUpdatePolicy->shouldUpdateStatus(
 			$currentStatus,
@@ -114,7 +110,7 @@ class StatusService {
 	): SignRequestStatus {
 		$desiredStatus = SignRequestStatus::from($signerStatus);
 
-		if ($currentStatus !== null && !$this->sequentialSigningService->isStatusUpgrade($currentStatus, $desiredStatus)) {
+		if ($currentStatus instanceof SignRequestStatus && !$this->sequentialSigningService->isStatusUpgrade($currentStatus, $desiredStatus)) {
 			return $currentStatus;
 		}
 

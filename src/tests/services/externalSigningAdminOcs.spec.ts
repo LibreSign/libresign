@@ -64,7 +64,7 @@ describe('external signing administrative OCS adapter', () => {
 			.mockResolvedValueOnce(ocs({ items: [summary()], nextCursor: 8 }))
 			.mockResolvedValueOnce(ocs({ items: [summary({ id: secondId, name: 'Second CSC' })], nextCursor: null }))
 		const instances = await createExternalSigningAdminOcsAdapter().list()
-		expect(instances.map(item => item.id)).toEqual([firstId, secondId])
+		expect(instances.map((item) => item.id)).toEqual([firstId, secondId])
 		expect(instances[0].configuration.baseUrl).toBe('https://csc.example.org')
 		expect(vi.mocked(axios.get).mock.calls[0]).toEqual([endpoint, { params: { afterId: 0, pageSize: 50 } }])
 		expect(vi.mocked(axios.get).mock.calls[1]).toEqual([endpoint, { params: { afterId: 8, pageSize: 50 } }])

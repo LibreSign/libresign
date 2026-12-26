@@ -10,10 +10,10 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Api\Controller;
 
 use OCA\Libresign\Tests\Api\ApiTestCase;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 class CrlApiControllerTest extends ApiTestCase {
 	public function setUp(): void {
 		parent::setUp();
@@ -30,9 +30,7 @@ class CrlApiControllerTest extends ApiTestCase {
 		$engine->generateRootCert('Test Root CA', []);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testListCrlEntriesWithoutFilters(): void {
 		$this->createAccount('username', 'password', 'admin');
 
@@ -54,9 +52,7 @@ class CrlApiControllerTest extends ApiTestCase {
 		$this->assertArrayHasKey('length', $body['ocs']['data']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testListCrlEntriesWithPagination(): void {
 		$this->createAccount('username', 'password', 'admin');
 
@@ -79,9 +75,7 @@ class CrlApiControllerTest extends ApiTestCase {
 		$this->assertEquals(10, $body['ocs']['data']['length']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testListCrlEntriesWithFilters(): void {
 		$this->createAccount('username', 'password', 'admin');
 
@@ -103,9 +97,7 @@ class CrlApiControllerTest extends ApiTestCase {
 		$this->assertArrayHasKey('data', $body['ocs']['data']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testListCrlEntriesWithSorting(): void {
 		$this->createAccount('username', 'password', 'admin');
 
@@ -127,9 +119,7 @@ class CrlApiControllerTest extends ApiTestCase {
 		$this->assertArrayHasKey('data', $body['ocs']['data']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testRevokeCertificateWithEmptySerialNumber(): void {
 		$this->createAccount('username', 'password', 'admin');
 
@@ -152,9 +142,7 @@ class CrlApiControllerTest extends ApiTestCase {
 		$this->assertEquals('Serial number is required', $body['ocs']['data']['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testRevokeCertificateWithInvalidReasonCode(): void {
 		$this->createAccount('username', 'password', 'admin');
 
@@ -178,9 +166,7 @@ class CrlApiControllerTest extends ApiTestCase {
 		$this->assertStringContainsString('Invalid reason code', $body['ocs']['data']['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testRevokeCertificateWithValidData(): void {
 		$this->createAccount('username', 'password', 'admin');
 
@@ -207,9 +193,7 @@ class CrlApiControllerTest extends ApiTestCase {
 		$this->assertArrayHasKey('message', $body['ocs']['data']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testRevokeCertificateWithValidReasonCodes(): void {
 		$this->createAccount('username', 'password', 'admin');
 
@@ -241,9 +225,7 @@ class CrlApiControllerTest extends ApiTestCase {
 		}
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testRevokeCertificateWithoutReasonCode(): void {
 		$this->createAccount('username', 'password', 'admin');
 
@@ -268,9 +250,7 @@ class CrlApiControllerTest extends ApiTestCase {
 		$this->assertArrayHasKey('message', $body['ocs']['data']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testListCrlEntriesReturnsCorrectStructure(): void {
 		$this->createAccount('username', 'password', 'admin');
 

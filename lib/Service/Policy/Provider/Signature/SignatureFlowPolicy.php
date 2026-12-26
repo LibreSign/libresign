@@ -18,8 +18,8 @@ use OCA\Libresign\Service\Policy\Provider\Helper\DelegationLayerHelper;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class SignatureFlowPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'signature_flow';
-	public const SYSTEM_APP_CONFIG_KEY = 'policy.signature_flow.system';
+	public const string KEY = 'signature_flow';
+	public const string SYSTEM_APP_CONFIG_KEY = 'policy.signature_flow.system';
 
 	#[\Override]
 	public function keys(): array {

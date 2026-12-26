@@ -41,7 +41,7 @@ describe('external signing policy rule editor', () => {
 		expect(createExternalSigningAdminOcsAdapter).toHaveBeenCalledWith()
 	})
 
-	it.each(['group', 'user'])('only allows or denies external signing in a %s rule', editorScope => {
+	it.each(['group', 'user'])('only allows or denies external signing in a %s rule', (editorScope) => {
 		const editor = mountEditor({ editorScope })
 		expect(editor.find('.integrations-admin').exists()).toBe(false)
 		expect(editor.text()).toContain('Signing services are shared by the whole instance')

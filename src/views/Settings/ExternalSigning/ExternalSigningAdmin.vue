@@ -217,7 +217,7 @@ function getDriverOptionLabel(driver: ExternalSigningDriver): string {
 	return t('libresign', '{name} (unavailable)', { name: driver.name })
 }
 function driverById(id: string) {
-	return drivers.value.find(driver => driver.id === id)
+	return drivers.value.find((driver) => driver.id === id)
 }
 function isDriverInstalled(instance: ExternalSigningInstance): boolean {
 	return Boolean(driverById(instance.driverId))
@@ -489,7 +489,7 @@ function confirmRemoval() {
 	}
 	void mutate(() => props.adapter!.remove(target))
 }
-watch(dialogOpen, isOpen => {
+watch(dialogOpen, (isOpen) => {
 	if (isOpen) {
 		void load()
 	}

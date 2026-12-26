@@ -11,6 +11,7 @@ namespace OCA\Libresign\Service\IdDoc;
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\SignRequest;
 use OCP\IURLGenerator;
+use OCP\IUser;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
 use OCP\Mail\IEMailTemplate;
@@ -35,7 +36,7 @@ class IdDocRejectionEmailTemplateBuilder {
 	): IEMailTemplate {
 		// Resolve language at delivery time: a queued message has no signer request context.
 		$recipient = $recipientUserId !== null ? $this->users->get($recipientUserId) : null;
-		$language = $recipient !== null ? $this->l10nFactory->getUserLanguage($recipient) : null;
+		$language = $recipient instanceof IUser ? $this->l10nFactory->getUserLanguage($recipient) : null;
 		$l10n = $this->l10nFactory->get('libresign', $language);
 
 		$template = $this->mailer->createEMailTemplate('libresign.IdentificationDocumentRejected');

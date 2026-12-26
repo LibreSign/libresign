@@ -39,7 +39,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class JavaSetupCheckTest extends TestCase {
+final class JavaSetupCheckTest extends TestCase {
 	private IL10N&MockObject $l10n;
 	private JavaHelper&MockObject $javaHelper;
 	private SignSetupService&MockObject $signSetupService;
@@ -87,15 +87,15 @@ class JavaSetupCheckTest extends TestCase {
 		$this->javaHelper->method('getJavaPath')->willReturn('');
 		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
 
-		$this->l10n->expects($this->any())
+		$this->l10n
 			->method('t')
-			->willReturnCallback(fn ($string) => $string);
+			->willReturnCallback(fn (string $string): string => $string);
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
 
-		$this->assertEquals('error', $result->getSeverity());
-		$this->assertEquals('Java not installed', $result->getDescription());
+		$this->assertSame('error', $result->getSeverity());
+		$this->assertSame('Java not installed', $result->getDescription());
 	}
 
 	public function testJavaBinaryNotFound(): void {
@@ -104,14 +104,14 @@ class JavaSetupCheckTest extends TestCase {
 		$this->systemConfig->method('getSystemValueBool')->with('debug', false)->willReturn(false);
 		FileSystemMock::$files[$javaPath] = false;
 
-		$this->l10n->expects($this->any())
+		$this->l10n
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
+			->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
 
-		$this->assertEquals('error', $result->getSeverity());
+		$this->assertSame('error', $result->getSeverity());
 		$this->assertStringContainsString('Java binary not found', $result->getDescription());
 	}
 
@@ -137,7 +137,7 @@ class JavaSetupCheckTest extends TestCase {
 			'result_code' => 0,
 		];
 		$this->signSetupService->method('verify')->willReturn([]);
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 		$result = $this->getInstance()->run();
 		$this->assertSame('error', $result->getSeverity());
 		$this->assertStringContainsString($wrongBuild, $result->getDescription());
@@ -160,14 +160,14 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->signSetupService->method('verify')->willReturn([]);
 
-		$this->l10n->expects($this->any())
+		$this->l10n
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
+			->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
 
-		$this->assertEquals('error', $result->getSeverity());
+		$this->assertSame('error', $result->getSeverity());
 		$this->assertStringContainsString('Invalid java version', $result->getDescription());
 	}
 
@@ -189,14 +189,14 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->signSetupService->method('verify')->willReturn([]);
 
-		$this->l10n->expects($this->any())
+		$this->l10n
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
+			->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
 
-		$this->assertEquals('success', $result->getSeverity());
+		$this->assertSame('success', $result->getSeverity());
 		$this->assertStringContainsString('Java version: ' . self::javaVersionBanner(), $result->getDescription());
 		$this->assertStringContainsString('Java binary: ' . $javaPath, $result->getDescription());
 	}
@@ -218,14 +218,14 @@ class JavaSetupCheckTest extends TestCase {
 
 		$this->appManager->method('isEnabledForUser')->with('logreader')->willReturn(false);
 
-		$this->l10n->expects($this->any())
+		$this->l10n
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
+			->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
 
-		$this->assertEquals('error', $result->getSeverity());
+		$this->assertSame('error', $result->getSeverity());
 		$this->assertStringContainsString('Unable to verify binary integrity', $result->getDescription());
 	}
 
@@ -242,15 +242,15 @@ class JavaSetupCheckTest extends TestCase {
 			'result_code' => 1
 		];
 
-		$this->l10n->expects($this->any())
+		$this->l10n
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
+			->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
 
-		$this->assertEquals('error', $result->getSeverity());
-		$this->assertEquals('Failure to check Java version.', $result->getDescription());
+		$this->assertSame('error', $result->getSeverity());
+		$this->assertSame('Failure to check Java version.', $result->getDescription());
 	}
 
 	public function testJavaEmptyOutput(): void {
@@ -266,14 +266,14 @@ class JavaSetupCheckTest extends TestCase {
 			'result_code' => 0
 		];
 
-		$this->l10n->expects($this->any())
+		$this->l10n
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
+			->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
 
-		$this->assertEquals('error', $result->getSeverity());
+		$this->assertSame('error', $result->getSeverity());
 		$this->assertStringContainsString('Failed to execute Java', $result->getDescription());
 	}
 
@@ -306,7 +306,7 @@ class JavaSetupCheckTest extends TestCase {
 			->willReturn($status);
 
 		$this->l10n->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 
 		$result = $this->getInstance()->run();
 
@@ -341,7 +341,7 @@ class JavaSetupCheckTest extends TestCase {
 			->willReturn($status);
 
 		$this->l10n->method('t')
-			->willReturnCallback(fn ($string, $params = []) => vsprintf($string, $params));
+			->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 
 		$result = $this->getInstance()->run();
 
@@ -373,14 +373,14 @@ class JavaSetupCheckTest extends TestCase {
 			'result_code' => 0
 		];
 
-		$this->l10n->expects($this->any())
+		$this->l10n
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
+			->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
 
-		$this->assertEquals('error', $result->getSeverity());
+		$this->assertSame('error', $result->getSeverity());
 		$this->assertStringContainsString('Java encoding not found', $result->getDescription());
 	}
 
@@ -402,26 +402,26 @@ class JavaSetupCheckTest extends TestCase {
 			'result_code' => 0
 		];
 
-		$this->l10n->expects($this->any())
+		$this->l10n
 			->method('t')
-			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
+			->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
 
-		$this->assertEquals('info', $result->getSeverity());
+		$this->assertSame('info', $result->getSeverity());
 		$this->assertStringContainsString('Non-UTF-8 encoding detected', $result->getDescription());
 		$this->assertStringContainsString('ISO-8859-1', $result->getDescription());
 	}
 
 	public function testGetName(): void {
 		$instance = $this->getInstance();
-		$this->assertEquals('Java', $instance->getName());
+		$this->assertSame('Java', $instance->getName());
 	}
 
 	public function testGetCategory(): void {
 		$instance = $this->getInstance();
-		$this->assertEquals('system', $instance->getCategory());
+		$this->assertSame('system', $instance->getCategory());
 	}
 
 	public function testVerifyResourceIntegritySignatureDataNotFoundWithoutDebug(): void {
@@ -435,12 +435,12 @@ class JavaSetupCheckTest extends TestCase {
 			->with(php_uname('m'), 'java', SetupTrustMode::Production)
 			->willReturn($verifyResult);
 
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
 
-		$this->assertEquals('error', $result->getSeverity());
+		$this->assertSame('error', $result->getSeverity());
 		$this->assertStringContainsString('Binary integrity signature data not found', $result->getDescription());
 		$this->assertStringContainsString('running from source code', $result->getLinkToDoc());
 	}
@@ -456,12 +456,12 @@ class JavaSetupCheckTest extends TestCase {
 			->with(php_uname('m'), 'java', SetupTrustMode::Production)
 			->willReturn($verifyResult);
 
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
 
-		$this->assertEquals('error', $result->getSeverity());
+		$this->assertSame('error', $result->getSeverity());
 		$this->assertStringContainsString('Binary integrity signature data is empty', $result->getDescription());
 	}
 
@@ -485,12 +485,12 @@ class JavaSetupCheckTest extends TestCase {
 			'result_code' => 0
 		];
 
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
 
-		$this->assertEquals('success', $result->getSeverity());
+		$this->assertSame('success', $result->getSeverity());
 	}
 
 	public function testDebugModeUsesProductionSignatureWhenValid(): void {
@@ -516,11 +516,11 @@ class JavaSetupCheckTest extends TestCase {
 			->willReturn([]);
 
 		$this->l10n->method('t')
-			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
+			->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 
 		$result = $this->getInstance()->run();
 
-		$this->assertEquals('success', $result->getSeverity());
+		$this->assertSame('success', $result->getSeverity());
 	}
 
 	public function testDebugModeFallsBackToLocalCertificate(): void {
@@ -553,11 +553,11 @@ class JavaSetupCheckTest extends TestCase {
 			);
 
 		$this->l10n->method('t')
-			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
+			->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 
 		$result = $this->getInstance()->run();
 
-		$this->assertEquals('success', $result->getSeverity());
+		$this->assertSame('success', $result->getSeverity());
 	}
 
 	public function testDebugModeDoesNotFallbackForInvalidHash(): void {
@@ -584,11 +584,11 @@ class JavaSetupCheckTest extends TestCase {
 			->willReturn($verifyResult);
 
 		$this->l10n->method('t')
-			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
+			->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 
 		$result = $this->getInstance()->run();
 
-		$this->assertEquals('error', $result->getSeverity());
+		$this->assertSame('error', $result->getSeverity());
 	}
 
 	public function testDebugModeReturnsLocalIntegrityFailureAfterFallback(): void {
@@ -621,11 +621,11 @@ class JavaSetupCheckTest extends TestCase {
 			);
 
 		$this->l10n->method('t')
-			->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
+			->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 
 		$result = $this->getInstance()->run();
 
-		$this->assertEquals('error', $result->getSeverity());
+		$this->assertSame('error', $result->getSeverity());
 	}
 
 	public function testVerifyResourceIntegrityHashFileErrorWithDebug(): void {
@@ -647,13 +647,13 @@ class JavaSetupCheckTest extends TestCase {
 				}
 			);
 
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
 
 		$this->assertSame([SetupTrustMode::Production, SetupTrustMode::Development], $modes);
-		$this->assertEquals('error', $result->getSeverity());
+		$this->assertSame('error', $result->getSeverity());
 		$this->assertStringContainsString('Unable to verify binary integrity', $result->getDescription());
 		$this->assertStringContainsString('Check your nextcloud.log file', $result->getLinkToDoc());
 	}
@@ -679,12 +679,12 @@ class JavaSetupCheckTest extends TestCase {
 			->method('error')
 			->with('Unable to verify binary integrity', $this->anything());
 
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
 
-		$this->assertEquals('error', $result->getSeverity());
+		$this->assertSame('error', $result->getSeverity());
 		$this->assertStringContainsString('Unable to verify binary integrity', $result->getDescription());
 		$this->assertStringContainsString('Check your nextcloud.log file on', $result->getLinkToDoc());
 	}
@@ -706,12 +706,12 @@ class JavaSetupCheckTest extends TestCase {
 			->method('error')
 			->with('Unable to verify binary integrity', $this->anything());
 
-		$this->l10n->method('t')->willReturnCallback(fn ($string, $params = []): string => vsprintf($string, $params));
+		$this->l10n->method('t')->willReturnCallback(fn (string $string, $params = []): string => vsprintf($string, $params));
 
 		$instance = $this->getInstance();
 		$result = $instance->run();
 
-		$this->assertEquals('error', $result->getSeverity());
+		$this->assertSame('error', $result->getSeverity());
 		$this->assertStringContainsString('Unable to verify binary integrity', $result->getDescription());
 		$this->assertStringContainsString('Check your nextcloud.log file', $result->getLinkToDoc());
 	}
