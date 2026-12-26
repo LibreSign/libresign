@@ -19,15 +19,15 @@ use OCA\Libresign\Vendor\Symfony\Component\Process\Process;
 use OCP\IAppConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use SignerPHP\Application\DTO\CertificateCredentialsDto;
-use SignerPHP\Application\DTO\PdfContentDto;
-use SignerPHP\Application\DTO\SignatureAppearanceDto;
-use SignerPHP\Application\DTO\SignatureAppearanceXObjectDto;
-use SignerPHP\Application\DTO\SigningOptionsDto;
-use SignerPHP\Application\DTO\SignPdfRequestDto;
-use SignerPHP\Application\Service\PdfSigningService;
-use SignerPHP\Infrastructure\Legacy\OpenSslCertificateValidator;
-use SignerPHP\Infrastructure\Native\NativePdfSigningEngine;
+use SignerPHP\PdfSigner\Application\DTO\CertificateCredentialsDto;
+use SignerPHP\PdfSigner\Application\DTO\PdfContentDto;
+use SignerPHP\PdfSigner\Application\DTO\SignatureAppearanceDto;
+use SignerPHP\PdfSigner\Application\DTO\SignatureAppearanceXObjectDto;
+use SignerPHP\PdfSigner\Application\DTO\SigningOptionsDto;
+use SignerPHP\PdfSigner\Application\DTO\SignPdfRequestDto;
+use SignerPHP\PdfSigner\Application\Service\PdfSigningService;
+use SignerPHP\PdfSigner\Infrastructure\Legacy\OpenSslCertificateValidator;
+use SignerPHP\PdfSigner\Infrastructure\Native\NativePdfSigningEngine;
 
 final class PhpNativeVisibleStampTest extends TestCase {
 	#[DataProvider('providerVisibleStamp')]
