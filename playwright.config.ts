@@ -12,6 +12,8 @@ const isDevelopmentFastFail = forceFastFail || (!isCI && process.env.PLAYWRIGHT_
 const externalServer = process.env.PLAYWRIGHT_BASE_URL
 // Test helpers build their own request contexts from this variable.
 process.env.PLAYWRIGHT_BASE_URL ??= `http://localhost:${process.env.NEXTCLOUD_PORT ?? '8089'}`
+// Address at which Nextcloud reaches itself. Inside the container it listens on port 80, not on the published port.
+process.env.PLAYWRIGHT_NEXTCLOUD_SELF_URL ??= externalServer?.replace(/\/$/, '') ?? 'http://localhost'
 
 /**
  * See https://playwright.dev/docs/test-configuration.
