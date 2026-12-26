@@ -205,7 +205,6 @@ final class PdfSignatureValidationServiceTest extends TestCase {
 			$service = new PdfSignatureValidationService(
 				$appConfig,
 				$this->l10n,
-				$this->logger,
 			);
 
 			$property = new \ReflectionProperty(

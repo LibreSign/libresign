@@ -37,7 +37,6 @@ final class VisibleElementValidatorTest extends \OCA\Libresign\Tests\Unit\TestCa
 	private SignerElementsService $signerElementsService;
 	private FileInputValidator $fileInputValidator;
 
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
 		$l10n = $this->createMock(IL10N::class);

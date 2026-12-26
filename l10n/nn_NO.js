@@ -78,6 +78,8 @@ OC.L10N.register(
     "File name" : "Filnamn",
     "Remove filter" : "Fjern filter",
     "Modified" : "Endra",
+    "Switch to list view" : "Byt til listevising",
+    "Switch to grid view" : "Byt til rutevising",
     "Created at" : "Skapt den",
     "Version" : "Utgåve",
     "Password reset" : "Passord omstilling",

@@ -20,6 +20,7 @@ use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\SignatureRejection\RejectionViewer;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionVisibilityService;
 use OCP\IURLGenerator;
+use OCP\IUser;
 use Psr\Log\LoggerInterface;
 
 class EnvelopeAssembler {
@@ -70,10 +71,10 @@ class EnvelopeAssembler {
 		$fileData->visibleElements = [];
 
 		$signRequests = $this->signRequestMapper->getByFileId($childFile->getId());
-		if (empty($signRequests)) {
+		if ($signRequests === []) {
 			return $fileData;
 		}
-		$signRequestIds = array_column(array_map(fn ($sr): array => ['id' => $sr->getId()], $signRequests), 'id');
+		$signRequestIds = array_column(array_map(fn (SignRequest $sr): array => ['id' => $sr->getId()], $signRequests), 'id');
 		$identifyMethodsBatch = $this->identifyMethodService
 			->setIsRequest(false)
 			->getIdentifyMethodsFromSignRequestIds($signRequestIds);
@@ -81,7 +82,7 @@ class EnvelopeAssembler {
 		// A child document follows the same rejection visibility rules as a
 		// single file: the viewer must be known for every signer first.
 		$viewer = new RejectionViewer(
-			$options->getMe() !== null && $options->getMe()->getUID() === $childFile->getUserId(),
+			$options->getMe() instanceof IUser && $options->getMe()->getUID() === $childFile->getUserId(),
 			array_filter(
 				$signRequests,
 				fn (SignRequest $candidate): bool => $options->isViewerOfSigner($identifyMethodsBatch[$candidate->getId()] ?? []),
@@ -164,7 +165,7 @@ class EnvelopeAssembler {
 			try {
 				$fileNode = $this->folderService->getReadableNodeById($childFile->getUserId(), $childFile->getSignedNodeId());
 				if ($fileNode instanceof \OCP\Files\File) {
-					if ($this->certificateChainService !== null) {
+					if ($this->certificateChainService instanceof CertificateChainService) {
 						$certData = $this->certificateChainService->getCertificateChain($fileNode, $childFile, $options);
 					} else {
 						$resource = $fileNode->fopen('rb');
@@ -178,7 +179,7 @@ class EnvelopeAssembler {
 						$certData = $this->pkcs12Handler->getCertificateChain($resource);
 						fclose($resource);
 					}
-					if (!empty($certData)) {
+					if ($certData !== []) {
 						$this->signersLoader->loadSignersFromCertData($fileData, $certData, $options->getHost());
 					}
 				}

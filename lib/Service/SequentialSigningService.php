@@ -129,7 +129,7 @@ class SequentialSigningService {
 			array_filter(
 				$allSignRequests,
 				fn (SignRequestEntity $sr): bool => $this->isSigningParticipant($sr)
-					&& $sr->getSigningOrder() > 0
+					&& $sr->getSigningOrder() >= 0
 					&& $sr->getStatusEnum() !== SignRequestStatus::SIGNED
 					&& $sr->getStatusEnum() !== SignRequestStatus::REJECTED,
 			),
@@ -138,7 +138,18 @@ class SequentialSigningService {
 			return [];
 		}
 
-		return $this->activateSignersForOrder($allSignRequests, min($pendingOrders));
+		$currentOrder = min($pendingOrders);
+		// An earlier order may have been added after a later signer was released.
+		foreach ($allSignRequests as $request) {
+			if ($this->isSigningParticipant($request)
+				&& $request->getSigningOrder() > $currentOrder
+				&& $request->getStatusEnum() === SignRequestStatus::ABLE_TO_SIGN
+				&& $request->getSigned() === null) {
+				$request->setStatusEnum(SignRequestStatus::DRAFT);
+				$this->signRequestMapper->update($request);
+			}
+		}
+		return $this->activateSignersForOrder($allSignRequests, $currentOrder);
 	}
 
 	/**
@@ -189,7 +200,7 @@ class SequentialSigningService {
 	 * @param int $deletedOrder The order that was deleted
 	 */
 	public function reorderAfterDeletion(int $fileId, int $deletedOrder): void {
-		if ($this->file === null || $this->file->getId() !== $fileId) {
+		if (!$this->file instanceof FileEntity || $this->file->getId() !== $fileId) {
 			throw new \LogicException('File must be set before reordering signers');
 		}
 		$this->notifyActivatedSigners($this->activateAfterDeletion($this->file, $deletedOrder));
@@ -238,7 +249,7 @@ class SequentialSigningService {
 				&& $sr->getStatusEnum() !== SignRequestStatus::REJECTED
 		);
 
-		return empty($pendingSigners);
+		return $pendingSigners === [];
 	}
 
 	private function findNextOrder(array $signRequests, int $completedOrder): ?int {
@@ -266,7 +277,7 @@ class SequentialSigningService {
 		$activated = [];
 		$signersToActivate = array_filter(
 			$signRequests,
-			fn ($sr): bool => $this->isSigningParticipant($sr)
+			fn (SignRequestEntity $sr): bool => $this->isSigningParticipant($sr)
 				&& $sr->getSigningOrder() === $order
 		);
 
@@ -282,7 +293,7 @@ class SequentialSigningService {
 	}
 
 	private function getSignatureFlow(): SignatureFlow {
-		if ($this->file === null) {
+		if (!$this->file instanceof FileEntity) {
 			throw new \LogicException('File must be set before calling getSignatureFlow(). Call setFile() first.');
 		}
 		return $this->file->getSignatureFlowEnum();

@@ -16,6 +16,7 @@ use OCA\Libresign\Db\SignRequest as SignRequestEntity;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\ParticipantRole;
+use OCA\Libresign\Enum\SignerGeolocationMode;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\FileProcessingValidationException;
 use OCA\Libresign\Exception\LibresignException;
@@ -51,7 +52,7 @@ class RequestSignatureService {
 	use TTransactional;
 
 	/**
-	 * Sign requests the current write may make able to sign. The mapper caches
+	 * Sign requests whose eligibility the current write may change. The mapper caches
 	 * them as they are updated, so they are evicted if the write rolls back.
 	 *
 	 * @var list<SignRequestEntity>
@@ -175,7 +176,7 @@ class RequestSignatureService {
 				return $result;
 			}, $this->db);
 		} catch (\Throwable $e) {
-			if ($createdNode !== null) {
+			if ($createdNode instanceof Node) {
 				try {
 					$createdNode->delete();
 				} catch (\Throwable $deleteError) {
@@ -187,7 +188,7 @@ class RequestSignatureService {
 					]);
 				}
 			}
-			if ($file !== null) {
+			if ($file instanceof FileEntity) {
 				try {
 					$this->fileMapper->invalidateCachedEntity($file);
 					$this->fileStatusService->invalidateCachedStatus($file);
@@ -376,7 +377,7 @@ class RequestSignatureService {
 	}
 
 	private function rollbackEnvelope(?FileEntity $envelope): void {
-		if ($envelope === null) {
+		if (!$envelope instanceof FileEntity) {
 			return;
 		}
 
@@ -480,7 +481,7 @@ class RequestSignatureService {
 			return $this->upgradeExistingFileStatus($file, $data['status'] ?? 0);
 		}
 		$file = $this->getFileOfNode($data);
-		if ($file !== null) {
+		if ($file instanceof FileEntity) {
 			$this->filePolicyApplier->syncAllPolicies($file, $data);
 			return $this->upgradeExistingFileStatus($file, $data['status'] ?? 0);
 		}
@@ -597,7 +598,7 @@ class RequestSignatureService {
 		$signRequests = $this->signRequestMapper->getByFileId($file->getId());
 		foreach ($signRequests as $signRequest) {
 			$identifyMethods = $this->identifyMethod->getIdentifyMethodsFromSignRequestId($signRequest->getId());
-			if (empty($identifyMethods)) {
+			if ($identifyMethods === []) {
 				$this->unassociateToUser($file->getId(), $signRequest->getId());
 				continue;
 			}
@@ -640,7 +641,13 @@ class RequestSignatureService {
 
 			$this->sequentialSigningService->resetOrderCounter();
 			$fileStatus = $data['status'] ?? null;
+			if (in_array($file->getStatusEnum(), [FileStatus::SIGNED, FileStatus::DELETED, FileStatus::CANCELED], true)) {
+				// A send payload cannot reopen a finished file.
+				$fileStatus = FileStatus::DRAFT->value;
+			}
 			$notifyBySignRequestId = [];
+			$deferNotifications = $fileStatus === FileStatus::ABLE_TO_SIGN->value
+				&& $this->sequentialSigningService->isOrderedNumericFlow();
 
 			foreach ($normalizedSigners as $signer) {
 				$participantRole = ParticipantRole::fromNullable($signer['participantRole'] ?? null);
@@ -673,7 +680,7 @@ class RequestSignatureService {
 						],
 						displayName: $signer['displayName'] ?? '',
 						description: $signer['description'] ?? null,
-						notify: $shouldNotify,
+						notify: $shouldNotify && !($deferNotifications && $participantRole->canSign()),
 						fileId: $file->getId(),
 						signingOrder: $signingOrder,
 						fileStatus: $fileStatus,
@@ -682,7 +689,7 @@ class RequestSignatureService {
 						afterPersist: function (SignRequestEntity $signRequest) use ($file, $requesterRequiresGeolocation): void {
 							$requiresGeolocation = $requesterRequiresGeolocation;
 							if ($requiresGeolocation === null) {
-								if ($this->signerGeolocationPolicyService->getFrozenRequirement($signRequest) !== null) {
+								if ($this->signerGeolocationPolicyService->getFrozenRequirement($signRequest) instanceof SignerGeolocationMode) {
 									return;
 								}
 								$requiresGeolocation = false;
@@ -699,7 +706,7 @@ class RequestSignatureService {
 					$notifyBySignRequestId[$lastSignRequest->getId()] = $shouldNotify;
 				}
 			}
-			$this->activateCurrentOrder($file, $fileStatus, $notifyBySignRequestId);
+			$this->activateCurrentOrder($file, $fileStatus, $notifyBySignRequestId, $deferNotifications);
 		}
 		return $return;
 	}
@@ -711,10 +718,11 @@ class RequestSignatureService {
 	 *
 	 * @param array<int, bool> $notifyBySignRequestId
 	 */
-	private function activateCurrentOrder(FileEntity $file, ?int $fileStatus, array $notifyBySignRequestId): void {
-		// A request already sent stays sent when the payload asks for DRAFT: the
-		// status is never lowered. A new envelope is upgraded after its signers
-		// are saved, so its payload status counts too.
+	private function activateCurrentOrder(FileEntity $file, ?int $fileStatus, array $notifyBySignRequestId, bool $deferNotifications): void {
+		// The sidebar saves a reordered list as a draft before the requester sends it.
+		if ($fileStatus === FileStatus::DRAFT->value) {
+			return;
+		}
 		$sent = [FileStatus::ABLE_TO_SIGN->value, FileStatus::PARTIAL_SIGNED->value];
 		if (!in_array($file->getStatus(), $sent, true) && !in_array($fileStatus, $sent, true)) {
 			return;
@@ -722,11 +730,19 @@ class RequestSignatureService {
 		// Registered before activating: an update can fail after others were
 		// already cached.
 		foreach ($this->signRequestMapper->getByFileId($file->getId()) as $signRequest) {
-			if ($signRequest->getStatusEnum() === SignRequestStatus::DRAFT) {
+			if (in_array($signRequest->getStatusEnum(), [SignRequestStatus::DRAFT, SignRequestStatus::ABLE_TO_SIGN], true)) {
 				$this->activatedSignRequests[] = $signRequest;
 			}
 		}
-		foreach ($this->sequentialSigningService->activateCurrentOrder($file->getId()) as $activated) {
+		$recipients = $this->sequentialSigningService->activateCurrentOrder($file->getId());
+		if ($deferNotifications) {
+			// A later entry may introduce a lower order. Notify only the final ready set.
+			$recipients = array_filter(
+				$this->signRequestMapper->getByFileId($file->getId()),
+				static fn (SignRequestEntity $request): bool => $request->getStatusEnum() === SignRequestStatus::ABLE_TO_SIGN,
+			);
+		}
+		foreach ($recipients as $activated) {
 			if (!($notifyBySignRequestId[$activated->getId()] ?? false)) {
 				continue;
 			}
@@ -765,7 +781,7 @@ class RequestSignatureService {
 			if ($file->isEnvelope() && !empty($element['signRequestId'])) {
 				$envelopeSignRequest = $this->signRequestMapper->getById((int)$element['signRequestId']);
 				// Only translate if the provided SR belongs to the envelope itself
-				if ($envelopeSignRequest && $envelopeSignRequest->getFileId() === $file->getId()) {
+				if ($envelopeSignRequest->getFileId() === $file->getId()) {
 					$childrenSrs = $this->signRequestMapper->getByEnvelopeChildrenAndIdentifyMethod($file->getId(), (int)$element['signRequestId']);
 					foreach ($childrenSrs as $childSr) {
 						if ($childSr->getFileId() === (int)$element['fileId']) {

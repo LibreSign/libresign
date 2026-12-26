@@ -11,7 +11,7 @@ namespace OCA\Libresign\Tests\OpenApi;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class OpenApiGenerationTest extends TestCase {
+final class OpenApiGenerationTest extends TestCase {
 	private string $binDir;
 
 	protected function setUp(): void {

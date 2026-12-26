@@ -21,11 +21,15 @@ use OCA\Libresign\Service\RequestSignatureService;
 use OCA\Libresign\Service\SequentialSigningService;
 use OCP\IDBConnection;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Sabre\DAV\UUIDUtil;
 
-/**
- * @group DB
- */
+#[Group('DB')]
+#[RunTestsInSeparateProcesses]
+#[PreserveGlobalState(false)]
 final class SequentialOrderActivationTest extends \Test\TestCase {
 	private IDBConnection $db;
 	private SignRequestMapper $requests;
@@ -92,6 +96,55 @@ final class SequentialOrderActivationTest extends \Test\TestCase {
 		], $this->statuses($file));
 	}
 
+	public static function payloadOrders(): array {
+		return ['earlier signer first' => [true], 'earlier signer last' => [false]];
+	}
+
+	#[DataProvider('payloadOrders')]
+	public function testEarlierSignerAddedAfterSending(bool $first): void {
+		$file = $this->createOrderedFile(FileStatus::ABLE_TO_SIGN);
+		$alex = $this->signer('Alex', 'alex@example.test', 1);
+		$riley = $this->signer('Riley', 'riley@example.test', 2);
+		$cara = $this->signer('Cara', 'cara@example.test', 3);
+		$this->saveSigners($file, [$riley, $cara]);
+		$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $this->statuses($file)['Riley']);
+		$this->saveSigners($file, $first ? [$alex, $riley, $cara] : [$riley, $cara, $alex]);
+		$this->assertEquals([
+			'Alex' => SignRequestStatus::ABLE_TO_SIGN,
+			'Riley' => SignRequestStatus::DRAFT,
+			'Cara' => SignRequestStatus::DRAFT,
+		], $this->statuses($file));
+	}
+
+	public function testSavingAReorderAsDraftWaitsForConfirmation(): void {
+		$file = $this->createOrderedFile(FileStatus::ABLE_TO_SIGN);
+		$this->saveSigners($file, [
+			$this->signer('Alex', 'alex@example.test', 1),
+			$this->signer('Riley', 'riley@example.test', 2),
+		]);
+		$reordered = [
+			$this->signer('Alex', 'alex@example.test', 2),
+			$this->signer('Riley', 'riley@example.test', 1),
+		];
+		$this->saveSigners($file, $reordered, FileStatus::DRAFT);
+		$this->assertSame(SignRequestStatus::DRAFT, $this->statuses($file)['Riley']);
+		$this->saveSigners($file, $reordered, FileStatus::ABLE_TO_SIGN);
+		$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $this->statuses($file)['Riley']);
+		$this->assertSame(SignRequestStatus::DRAFT, $this->statuses($file)['Alex']);
+	}
+
+	public function testOrderZeroGoesFirst(): void {
+		$file = $this->createOrderedFile(FileStatus::ABLE_TO_SIGN);
+		$this->saveSigners($file, [
+			$this->signer('Zero', 'zero@example.test', 0),
+			$this->signer('Two', 'two@example.test', 2),
+		]);
+		$this->assertEquals([
+			'Zero' => SignRequestStatus::ABLE_TO_SIGN,
+			'Two' => SignRequestStatus::DRAFT,
+		], $this->statuses($file));
+	}
+
 	private function createOrderedFile(FileStatus $status): File {
 		$file = new File();
 		$file->setUuid(UUIDUtil::getUUID());
@@ -132,10 +185,10 @@ final class SequentialOrderActivationTest extends \Test\TestCase {
 		];
 	}
 
-	private function saveSigners(File $file, array $signers): void {
+	private function saveSigners(File $file, array $signers, ?FileStatus $status = null): void {
 		Server::get(SequentialSigningService::class)->setFile($file);
 		self::invokePrivate(Server::get(RequestSignatureService::class), 'associateToSigners', [
-			['status' => $file->getStatus(), 'signers' => $signers],
+			['status' => $status?->value ?? $file->getStatus(), 'signers' => $signers],
 			$file,
 		]);
 	}

@@ -16,7 +16,7 @@ use OCP\EventDispatcher\IWebhookCompatibleEvent;
 
 /** Public event for a workflow transitioning from draft to ready to sign. */
 final class SigningRequestReadyEvent extends Event implements IWebhookCompatibleEvent {
-	public const CONTRACT_VERSION = 1;
+	public const int CONTRACT_VERSION = 1;
 
 	private function __construct(
 		private readonly string $requestUuid,

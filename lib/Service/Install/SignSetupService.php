@@ -121,7 +121,7 @@ class SignSetupService {
 	 * @param RSA $privateKey
 	 * @throws \Exception
 	 */
-	public function writeAppSignature() {
+	public function writeAppSignature(): void {
 		try {
 			$iterator = $this->getFolderIterator($this->getInstallPath());
 			$hashes = $this->generateHashes($iterator);
@@ -180,7 +180,7 @@ class SignSetupService {
 	}
 
 	private function getSignatureData(SetupTrustMode $trustMode): array {
-		if (!empty($this->signatureData)) {
+		if ($this->signatureData !== []) {
 			return $this->signatureData;
 		}
 		$filename = $this->getFileName();
