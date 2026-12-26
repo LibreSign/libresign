@@ -17,6 +17,7 @@ use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\ParticipantRole;
 use OCA\Libresign\Enum\SignerGeolocationMode;
+use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\FileProcessingValidationException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\DocMdpHandler;
@@ -49,6 +50,14 @@ use Sabre\DAV\UUIDUtil;
 
 class RequestSignatureService {
 	use TTransactional;
+
+	/**
+	 * Sign requests whose eligibility the current write may change. The mapper caches
+	 * them as they are updated, so they are evicted if the write rolls back.
+	 *
+	 * @var list<SignRequestEntity>
+	 */
+	private array $activatedSignRequests = [];
 
 	public function __construct(
 		protected FileService $fileService,
@@ -154,6 +163,7 @@ class RequestSignatureService {
 			unset($data['uploadedFile']);
 		}
 
+		$this->activatedSignRequests = [];
 		try {
 			$result = $this->atomic(function () use ($data, &$file, $createdNode): array {
 				$result = $this->persistFile($data, $createdNode);
@@ -182,6 +192,7 @@ class RequestSignatureService {
 				try {
 					$this->fileMapper->invalidateCachedEntity($file);
 					$this->fileStatusService->invalidateCachedStatus($file);
+					$this->forgetActivatedSignRequests();
 				} catch (\Throwable $cacheError) {
 					$this->logger->warning('Unable to invalidate request caches after rollback', [
 						'errorType' => get_debug_type($cacheError),
@@ -262,6 +273,7 @@ class RequestSignatureService {
 
 			$makeReady = ($data['status'] ?? FileStatus::DRAFT->value) === FileStatus::ABLE_TO_SIGN->value;
 			if (!empty($data['signers']) || $makeReady) {
+				$this->activatedSignRequests = [];
 				$this->atomic(function () use ($envelope, $data, $makeReady): void {
 					if (!empty($data['signers'])) {
 						$this->sequentialSigningService->setFile($envelope);
@@ -279,6 +291,7 @@ class RequestSignatureService {
 				$this->notifications->flushCommitted();
 			}
 		} catch (\Throwable $e) {
+			$this->forgetActivatedSignRequests();
 			$this->rollbackEnvelopeCreation($envelope, $files, $createdNodes);
 			throw $e;
 		}
@@ -628,6 +641,13 @@ class RequestSignatureService {
 
 			$this->sequentialSigningService->resetOrderCounter();
 			$fileStatus = $data['status'] ?? null;
+			if (in_array($file->getStatusEnum(), [FileStatus::SIGNED, FileStatus::DELETED, FileStatus::CANCELED], true)) {
+				// A send payload cannot reopen a finished file.
+				$fileStatus = FileStatus::DRAFT->value;
+			}
+			$notifyBySignRequestId = [];
+			$deferNotifications = $fileStatus === FileStatus::ABLE_TO_SIGN->value
+				&& $this->sequentialSigningService->isOrderedNumericFlow();
 
 			foreach ($normalizedSigners as $signer) {
 				$participantRole = ParticipantRole::fromNullable($signer['participantRole'] ?? null);
@@ -660,7 +680,7 @@ class RequestSignatureService {
 						],
 						displayName: $signer['displayName'] ?? '',
 						description: $signer['description'] ?? null,
-						notify: $shouldNotify,
+						notify: $shouldNotify && !($deferNotifications && $participantRole->canSign()),
 						fileId: $file->getId(),
 						signingOrder: $signingOrder,
 						fileStatus: $fileStatus,
@@ -683,10 +703,73 @@ class RequestSignatureService {
 						deliveryEventId: $deliveryEventId,
 					);
 					$return[] = $lastSignRequest;
+					$notifyBySignRequestId[$lastSignRequest->getId()] = $shouldNotify;
+				}
+			}
+			$this->activateCurrentOrder($file, $fileStatus, $notifyBySignRequestId, $deferNotifications);
+		}
+		return $return;
+	}
+
+	/**
+	 * Saving signers one at a time can leave the order the workflow has reached
+	 * with nobody able to sign: when it does not start at 1, or when a signer
+	 * joins an order whose earlier orders are already signed.
+	 *
+	 * @param array<int, bool> $notifyBySignRequestId
+	 */
+	private function activateCurrentOrder(FileEntity $file, ?int $fileStatus, array $notifyBySignRequestId, bool $deferNotifications): void {
+		// The sidebar saves a reordered list as a draft before the requester sends it.
+		if ($fileStatus === FileStatus::DRAFT->value) {
+			return;
+		}
+		$sent = [FileStatus::ABLE_TO_SIGN->value, FileStatus::PARTIAL_SIGNED->value];
+		if (!in_array($file->getStatus(), $sent, true) && !in_array($fileStatus, $sent, true)) {
+			return;
+		}
+		// Registered before activating: an update can fail after others were
+		// already cached.
+		foreach ($this->signRequestMapper->getByFileId($file->getId()) as $signRequest) {
+			if (in_array($signRequest->getStatusEnum(), [SignRequestStatus::DRAFT, SignRequestStatus::ABLE_TO_SIGN], true)) {
+				$this->activatedSignRequests[] = $signRequest;
+			}
+		}
+		$recipients = $this->sequentialSigningService->activateCurrentOrder($file->getId());
+		if ($deferNotifications) {
+			// A later entry may introduce a lower order. Notify only the final ready set.
+			$recipients = array_filter(
+				$this->signRequestMapper->getByFileId($file->getId()),
+				static fn (SignRequestEntity $request): bool => $request->getStatusEnum() === SignRequestStatus::ABLE_TO_SIGN,
+			);
+		}
+		foreach ($recipients as $activated) {
+			if (!($notifyBySignRequestId[$activated->getId()] ?? false)) {
+				continue;
+			}
+			// As when the request is saved, the delivery is queued with the
+			// transaction and sent once it commits.
+			$deliveryEventId = 'sign-request-write:' . bin2hex(random_bytes(16));
+			foreach ($this->identifyMethod->getIdentifyMethodsFromSignRequestId($activated->getId()) as $methods) {
+				foreach ($methods as $identifyMethod) {
+					$identifyMethod->willNotifyUser(true);
+					$identifyMethod->notify($deliveryEventId);
 				}
 			}
 		}
-		return $return;
+	}
+
+	private function forgetActivatedSignRequests(): void {
+		$activated = $this->activatedSignRequests;
+		$this->activatedSignRequests = [];
+		try {
+			foreach ($activated as $signRequest) {
+				$this->signRequestMapper->invalidateEntityCache($signRequest);
+			}
+		} catch (\Throwable $cacheError) {
+			$this->logger->warning('Unable to invalidate activated sign requests after rollback', [
+				'errorType' => get_debug_type($cacheError),
+			]);
+		}
 	}
 
 	private function saveVisibleElements(array $data, FileEntity $file): array {

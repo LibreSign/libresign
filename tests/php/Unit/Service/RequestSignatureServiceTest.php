@@ -17,7 +17,9 @@ use OCA\Libresign\Db\IdentifyMethod;
 use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\ParticipantRole;
+use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Helper\FileUploadHelper;
@@ -923,6 +925,166 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 		$this->assertCount(2, $actual);
 		$this->assertSame([], $expectedCalls);
+	}
+
+	public static function activationAfterSavingSignersProvider(): array {
+		return [
+			'request sent' => [FileStatus::ABLE_TO_SIGN->value, FileStatus::ABLE_TO_SIGN->value, true],
+			'request partially signed' => [FileStatus::PARTIAL_SIGNED->value, FileStatus::PARTIAL_SIGNED->value, true],
+			'request not sent yet' => [FileStatus::DRAFT->value, FileStatus::DRAFT->value, false],
+			'sent request saved with a DRAFT payload' => [FileStatus::ABLE_TO_SIGN->value, FileStatus::DRAFT->value, false],
+			'no status supplied' => [FileStatus::ABLE_TO_SIGN->value, null, true],
+			'signed' => [FileStatus::SIGNED->value, FileStatus::ABLE_TO_SIGN->value, false],
+			'deleted' => [FileStatus::DELETED->value, FileStatus::ABLE_TO_SIGN->value, false],
+			'canceled' => [FileStatus::CANCELED->value, FileStatus::ABLE_TO_SIGN->value, false],
+			'signing in progress' => [FileStatus::SIGNING_IN_PROGRESS->value, FileStatus::ABLE_TO_SIGN->value, true],
+			'partially signed and sent again' => [FileStatus::PARTIAL_SIGNED->value, FileStatus::ABLE_TO_SIGN->value, true],
+			'new envelope sent with its signers' => [FileStatus::DRAFT->value, FileStatus::ABLE_TO_SIGN->value, true],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('activationAfterSavingSignersProvider')]
+	public function testSavingSignersActivatesTheOrderTheWorkflowHasReached(int $storedStatus, ?int $fileStatus, bool $activates): void {
+		$file = new \OCA\Libresign\Db\File();
+		$file->setId(77);
+		$file->setStatus($storedStatus);
+		$data = [
+			'status' => $fileStatus,
+			'signers' => [
+				['displayName' => 'Notified', 'signingOrder' => 2, 'identifyMethods' => [['method' => 'account', 'value' => 'notified']]],
+				['displayName' => 'Silent', 'signingOrder' => 2, 'notify' => 0, 'identifyMethods' => [['method' => 'account', 'value' => 'silent']]],
+			],
+		];
+
+		$this->signerValidator->method('normalizeRequestSigners')
+			->willReturnCallback(static fn (array $signers): array => $signers);
+		$this->signRequestMapper->method('getByFileId')->with(77)->willReturn([]);
+		$this->sequentialSigningService->method('determineSigningOrder')->willReturn(2);
+
+		$saved = [];
+		foreach ([11, 12] as $id) {
+			$signRequest = new SignRequest();
+			$signRequest->setId($id);
+			$saved[] = $signRequest;
+		}
+		$this->signRequestService->method('createOrUpdateSignRequest')
+			->willReturnOnConsecutiveCalls(...$saved);
+
+		$this->sequentialSigningService->expects($activates ? $this->once() : $this->never())
+			->method('activateCurrentOrder')
+			->with(77)
+			->willReturn($saved);
+
+		$identifyMethod = $this->createMock(\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod::class);
+		$this->identifyMethodService->expects($activates ? $this->once() : $this->never())
+			->method('getIdentifyMethodsFromSignRequestId')
+			->with(11)
+			->willReturn(['account' => [$identifyMethod]]);
+		$identifyMethod->expects($activates ? $this->once() : $this->never())
+			->method('willNotifyUser')
+			->with(true);
+		$identifyMethod->expects($activates ? $this->once() : $this->never())
+			->method('notify')
+			->with($this->stringStartsWith('sign-request-write:'));
+
+		self::invokePrivate($this->getService(), 'associateToSigners', [$data, $file]);
+	}
+
+	public function testOrderedSendNotifiesOnlyTheSignerReadyAfterAllWrites(): void {
+		$file = new File();
+		$file->setId(77);
+		$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
+		$later = new SignRequest();
+		$later->setId(11);
+		$later->setStatusEnum(SignRequestStatus::DRAFT);
+		$first = new SignRequest();
+		$first->setId(12);
+		$first->setStatusEnum(SignRequestStatus::ABLE_TO_SIGN);
+
+		$this->signerValidator->method('normalizeRequestSigners')->willReturnArgument(0);
+		$this->sequentialSigningService->method('isOrderedNumericFlow')->willReturn(true);
+		$this->sequentialSigningService->method('determineSigningOrder')->willReturnArgument(0);
+		$this->signRequestMapper->method('getByFileId')->willReturnOnConsecutiveCalls([], [$later, $first], [$later, $first]);
+		$this->signRequestService->expects($this->exactly(2))->method('createOrUpdateSignRequest')
+			->with($this->anything(), $this->anything(), $this->anything(), false)
+			->willReturnOnConsecutiveCalls($later, $first);
+		$this->sequentialSigningService->expects($this->once())->method('activateCurrentOrder')->willReturn([]);
+		$method = $this->createMock(\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod::class);
+		$this->identifyMethodService->expects($this->once())->method('getIdentifyMethodsFromSignRequestId')
+			->with(12)->willReturn(['account' => [$method]]);
+		$method->expects($this->once())->method('notify');
+		self::invokePrivate($this->getService(), 'associateToSigners', [[
+			'status' => FileStatus::ABLE_TO_SIGN->value,
+			'signers' => [
+				['signingOrder' => 2, 'identifyMethods' => [['method' => 'account', 'value' => 'riley']]],
+				['signingOrder' => 1, 'identifyMethods' => [['method' => 'account', 'value' => 'alex']]],
+			],
+		], $file]);
+	}
+
+	public static function failuresAfterActivationStarted(): array {
+		return [
+			'an activation update fails' => ['activation'],
+			'notifying an activated signer fails' => ['notification'],
+			'a later write of the save fails' => ['visible elements'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('failuresAfterActivationStarted')]
+	public function testRollingBackASaveEvictsTheSignersItMayHaveActivatedFromTheCache(string $failingStep): void {
+		$this->fileMapper->method('getByUuid')->willReturnCallback(static function (): File {
+			$file = new \OCA\Libresign\Db\File();
+			$file->setId(77);
+			$file->setUuid('activation-rollback');
+			$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
+			return $file;
+		});
+		$this->fileStatusService->method('updateFileStatusIfUpgrade')->willReturnArgument(0);
+		$this->signerValidator->method('normalizeRequestSigners')
+			->willReturnCallback(static fn (array $signers): array => $signers);
+		$this->sequentialSigningService->method('determineSigningOrder')->willReturn(2);
+		$next = new SignRequest();
+		$next->setId(11);
+		$next->setStatusEnum(SignRequestStatus::DRAFT);
+		$signed = new SignRequest();
+		$signed->setId(10);
+		$signed->setStatusEnum(SignRequestStatus::SIGNED);
+		$this->signRequestMapper->method('getByFileId')->willReturn([$signed, $next]);
+		$this->signRequestService->method('createOrUpdateSignRequest')->willReturn($next);
+		$failure = new \RuntimeException('synthetic ' . $failingStep . ' failure');
+		$activation = $this->sequentialSigningService->expects($this->once())
+			->method('activateCurrentOrder')
+			->with(77);
+		if ($failingStep === 'activation') {
+			$activation->willThrowException($failure);
+		} else {
+			$activation->willReturn([$next]);
+		}
+		$identifyMethod = $this->createMock(\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod::class);
+		$this->identifyMethodService->method('getIdentifyMethodsFromSignRequestId')->willReturn(['account' => [$identifyMethod]]);
+		if ($failingStep === 'notification') {
+			$identifyMethod->method('notify')->willThrowException($failure);
+		}
+		$this->fileElementService->method('saveVisibleElement')->willThrowException($failure);
+		$this->db->expects($this->once())->method('rollBack');
+		$this->db->expects($this->never())->method('commit');
+
+		// Only the signer that activation could change is evicted.
+		$this->signRequestMapper->expects($this->once())
+			->method('invalidateEntityCache')
+			->with($this->identicalTo($next));
+
+		try {
+			$this->getService()->save([
+				'uuid' => 'activation-rollback',
+				'status' => FileStatus::ABLE_TO_SIGN->value,
+				'signers' => [['displayName' => 'Next', 'signingOrder' => 2, 'identifyMethods' => [['method' => 'account', 'value' => 'next']]]],
+				'visibleElements' => [['type' => 'signature', 'fileId' => 77, 'signRequestId' => 11]],
+			]);
+			$this->fail('The failure must roll the save back.');
+		} catch (\RuntimeException $e) {
+			$this->assertSame($failure, $e);
+		}
 	}
 
 	public function testAssociateToSignersSharesOneEventPerExplicitWriteAcrossIdentifyMethods(): void {

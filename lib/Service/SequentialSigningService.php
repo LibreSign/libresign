@@ -105,6 +105,54 @@ class SequentialSigningService {
 	}
 
 	/**
+	 * Make the signers of the lowest order that still has someone to sign able
+	 * to sign, once every lower order is complete.
+	 *
+	 * Statuses are decided one signer at a time while they are saved, and an
+	 * order is otherwise only released when the order before it is completed.
+	 * A request whose orders do not start at 1, or a signer added to an order
+	 * the workflow has already reached, would then wait for a signature that
+	 * never comes. Call this after the signers of a request are saved.
+	 *
+	 * Like activateNextOrder(), it only persists the activation.
+	 *
+	 * @return list<SignRequestEntity> The signers moved to ABLE_TO_SIGN.
+	 */
+	public function activateCurrentOrder(int $fileId): array {
+		if (!$this->isOrderedNumericFlow()) {
+			return [];
+		}
+
+		$allSignRequests = $this->signRequestMapper->getByFileId($fileId);
+		$pendingOrders = array_map(
+			static fn (SignRequestEntity $sr): int => $sr->getSigningOrder(),
+			array_filter(
+				$allSignRequests,
+				fn (SignRequestEntity $sr): bool => $this->isSigningParticipant($sr)
+					&& $sr->getSigningOrder() >= 0
+					&& $sr->getStatusEnum() !== SignRequestStatus::SIGNED
+					&& $sr->getStatusEnum() !== SignRequestStatus::REJECTED,
+			),
+		);
+		if ($pendingOrders === []) {
+			return [];
+		}
+
+		$currentOrder = min($pendingOrders);
+		// An earlier order may have been added after a later signer was released.
+		foreach ($allSignRequests as $request) {
+			if ($this->isSigningParticipant($request)
+				&& $request->getSigningOrder() > $currentOrder
+				&& $request->getStatusEnum() === SignRequestStatus::ABLE_TO_SIGN
+				&& $request->getSigned() === null) {
+				$request->setStatusEnum(SignRequestStatus::DRAFT);
+				$this->signRequestMapper->update($request);
+			}
+		}
+		return $this->activateSignersForOrder($allSignRequests, $currentOrder);
+	}
+
+	/**
 	 * @param list<SignRequestEntity> $signers
 	 */
 	public function notifyActivatedSigners(array $signers): void {
