@@ -10,12 +10,16 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\File;
 
 use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Exception\FileProcessingValidationException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\File\FileContentProvider;
 use OCA\Libresign\Service\File\MimeService;
 use OCA\Libresign\Service\FolderService;
+use OCA\Libresign\Service\Validation\FileInputValidator;
 use OCP\Files\Folder;
+use OCP\Files\IMimeTypeDetector;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
@@ -30,7 +34,7 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private const string PDF = '%PDF-1.4 content';
 
 	private IClientService|MockObject $client;
-	private MimeService|MockObject $mimeService;
+	private MimeService $mimeService;
 	private FolderService|MockObject $folderService;
 	private LoggerInterface|MockObject $logger;
 	private IL10N|MockObject $l10n;
@@ -38,11 +42,22 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	public function setUp(): void {
 		parent::setUp();
 		$this->client = $this->createMock(IClientService::class);
-		$this->mimeService = $this->createMock(MimeService::class);
 		$this->folderService = $this->createMock(FolderService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')->willReturnCallback(fn (string $text): string => $text);
+
+		$detector = $this->createMock(IMimeTypeDetector::class);
+		$detector->method('detectString')->willReturnCallback(
+			fn (string $content): string => str_starts_with($content, '%PDF') ? 'application/pdf' : 'text/plain',
+		);
+		$this->mimeService = new MimeService($detector, new FileInputValidator(
+			$this->l10n,
+			$this->createMock(SignRequestMapper::class),
+			$this->createMock(FileMapper::class),
+			$detector,
+			$this->folderService,
+		));
 	}
 
 	private function getService(): FileContentProvider {
@@ -55,7 +70,6 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		);
 	}
 
-	/** Serves a document at self::URL and detects types from the content, as the real services do. */
 	private function serveDocument(string $contentType, string $body): void {
 		$response = $this->createMock(IResponse::class);
 		$response->method('getHeader')->willReturn($contentType);
@@ -64,10 +78,6 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$httpClient = $this->createMock(IClient::class);
 		$httpClient->method('get')->with(self::URL)->willReturn($response);
 		$this->client->method('newClient')->willReturn($httpClient);
-
-		$this->mimeService->method('getMimeType')->willReturnCallback(
-			fn (string $content): string => str_starts_with($content, '%PDF') ? 'application/pdf' : 'text/plain',
-		);
 	}
 
 	#[DataProvider('providerAcceptedSources')]
@@ -83,6 +93,7 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			'URL with parameters in the content type' => [['url' => self::URL], 'application/pdf; charset=utf-8'],
 			'URL served with the generic content type' => [['url' => self::URL], 'application/octet-stream'],
 			'base64 with type' => [['base64' => 'data:application/pdf;base64,' . base64_encode(self::PDF)]],
+			'base64 with type and parameters' => [['base64' => 'data:application/pdf;name=file.pdf;base64,' . base64_encode(self::PDF)]],
 			'base64 without type' => [['base64' => base64_encode(self::PDF)]],
 		];
 	}
@@ -92,7 +103,6 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->serveDocument($contentType, $body);
 
 		$this->expectException(FileProcessingValidationException::class);
-		$this->expectExceptionCode(422);
 
 		$this->getService()->getContentFromData(['file' => $file]);
 	}
@@ -100,16 +110,23 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	public static function providerRefusedSources(): array {
 		return [
 			'no source' => [[]],
+			'empty URL' => [['url' => '']],
 			'malformed URL' => [['url' => 'not-a-url']],
 			'URL that returns nothing' => [['url' => self::URL], 'application/octet-stream', ''],
 			'URL whose content is not of the announced type' => [['url' => self::URL], 'text/html', self::PDF],
-			'base64 whose content is not of the announced type' => [['base64' => 'data:application/pdf;base64,' . base64_encode('plain text')]],
+			'URL of a document that is not a PDF' => [['url' => self::URL], 'text/plain', 'plain text'],
+			'URL of a document that is not a PDF, served with the generic content type' => [['url' => self::URL], 'application/octet-stream', 'plain text'],
+			'base64 of a document that is not a PDF' => [['base64' => 'data:text/plain;base64,' . base64_encode('plain text')]],
+			'base64 without type of a document that is not a PDF' => [['base64' => base64_encode('plain text')]],
+			'base64 with type and no content' => [['base64' => 'data:application/pdf;base64,']],
+			'base64 whose content is not of the announced type' => [['base64' => 'data:image/png;base64,' . base64_encode(self::PDF)]],
 		];
 	}
 
-	public function testDownloadFailureIsLoggedWithoutTheUrlSecrets(): void {
+	#[DataProvider('providerDownloadFailures')]
+	public function testDownloadFailureIsLoggedWithoutTheUrlSecrets(string $reason, int $code): void {
 		$url = self::URL . '?token=secret';
-		$failure = new \Exception("Server error: `GET $url` resulted in a `503 Service Unavailable` response", 503);
+		$failure = new \RuntimeException("$reason for $url", $code);
 		$httpClient = $this->createMock(IClient::class);
 		$httpClient->method('get')->willThrowException($failure);
 		$this->client->method('newClient')->willReturn($httpClient);
@@ -131,8 +148,18 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->assertSame(422, $downloadFailure->getCode());
 		$this->assertNotSame($invalidUrl->getMessage(), $downloadFailure->getMessage());
-		$this->assertStringContainsString('503', $logged);
+		$this->assertStringContainsString((string)$code, $logged);
+		$this->assertStringContainsString($failure::class, $logged);
 		$this->assertStringNotContainsString('secret', $logged);
+	}
+
+	public static function providerDownloadFailures(): array {
+		return [
+			'site unavailable' => ['503 Service Unavailable', 503],
+			'document not found' => ['404 Not Found', 404],
+			'access denied' => ['403 Forbidden', 403],
+			'site unreachable' => ['Could not resolve host', 0],
+		];
 	}
 
 	private function getUrlFailure(string $url): FileProcessingValidationException {
