@@ -8,5 +8,4 @@ declare(strict_types=1);
  * Isolated on purpose: tests/php/bootstrap.php boots Nextcloud.
  */
 
-require_once dirname(__DIR__, 3) . '/vendor/autoload.php';
 require_once __DIR__ . '/OpenApiFunctionalTags.php';

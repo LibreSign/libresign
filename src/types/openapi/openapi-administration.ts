@@ -599,6 +599,7 @@ export type components = {
         EffectivePolicyWriteState: {
             policyKey: string;
             effectiveValue: components["schemas"]["EffectivePolicyValue"];
+            inheritedValue: components["schemas"]["EffectivePolicyValue"];
             meta?: components["schemas"]["EffectivePolicyMeta"];
             sourceScope: string;
             visible: boolean;

@@ -405,15 +405,26 @@ class AccountController extends AEnvironmentAwareOCSController implements ISigna
 				Http::STATUS_BAD_REQUEST
 			);
 		}
-		foreach (['subject', 'issuer', 'extensions'] as $certificateMap) {
-			if (($data[$certificateMap] ?? null) === []) {
-				$data[$certificateMap] = new \stdClass();
-			}
+		$data = $this->sendEmptyCertificateMapsAsObjects($data);
+		if (isset($data['extracerts'])) {
+			$data['extracerts'] = array_map($this->sendEmptyCertificateMapsAsObjects(...), $data['extracerts']);
 		}
 		return new DataResponse(
 			$data,
 			Http::STATUS_ACCEPTED
 		);
+	}
+
+	/**
+	 * An empty PHP array is written as a JSON list, but these fields are objects.
+	 */
+	private function sendEmptyCertificateMapsAsObjects(array $certificate): array {
+		foreach (['subject', 'issuer', 'extensions'] as $field) {
+			if ($certificate[$field] === []) {
+				$certificate[$field] = new \stdClass();
+			}
+		}
+		return $certificate;
 	}
 
 	/**

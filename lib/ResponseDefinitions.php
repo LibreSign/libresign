@@ -251,6 +251,7 @@ namespace OCA\Libresign;
  *     shareType?: 0|4,
  *     method?: 'account'|'email'|'signal'|'sms'|'telegram'|'whatsapp'|'whatsappbusiness'|'xmpp',
  *     iconName?: 'account'|'email'|'signal'|'sms'|'telegram'|'whatsapp'|'xmpp',
+ *     emailAddress?: string,
  *     acceptsEmailNotifications?: boolean,
  * }
  * @psalm-type LibresignIdentifyAccountsResponse = list<LibresignIdentifyAccount>
@@ -451,15 +452,31 @@ namespace OCA\Libresign;
  *     tip: string,
  * }
  * @psalm-type LibresignConfigureChecksResponse = list<LibresignConfigureCheck>
- * @psalm-type LibresignCertificatePfxData = array{
+ * @psalm-type LibresignParsedCertificate = array{
  *     name: string,
- *     subject: array<string, string|list<string>>,
- *     issuer: array<string, string|list<string>>,
- *     extensions: array<string, string>,
+ *     subject: LibresignCertificateSubject,
+ *     hash: string,
+ *     issuer: LibresignCertificateSubject,
+ *     version: int,
  *     serialNumber: string,
  *     serialNumberHex: string,
+ *     validFrom: string,
+ *     validTo: string,
+ *     validFrom_time_t: int,
+ *     validTo_time_t: int,
+ *     signatureTypeSN: string,
+ *     signatureTypeLN: string,
+ *     signatureTypeNID: int,
+ *     purposes: array<string, list<bool|string>>,
+ *     extensions: array<string, string>,
  *     valid_from: string,
  *     valid_to: string,
+ *     crl_urls: list<string>,
+ *     crl_validation: 'valid'|'revoked'|'disabled'|'legacy_distribution_point'|'urls_inaccessible'|'validation_error'|'validation_failed'|'no_urls'|'missing',
+ *     crl_revoked_at?: string,
+ * }
+ * @psalm-type LibresignCertificatePfxData = LibresignParsedCertificate&array{
+ *     extracerts?: list<LibresignParsedCertificate>,
  * }
  * @psalm-type LibresignRootCertificateName = array{
  *     id: string,
@@ -556,6 +573,7 @@ namespace OCA\Libresign;
  * @psalm-type LibresignEffectivePolicyWriteState = array{
  *     policyKey: string,
  *     effectiveValue: LibresignEffectivePolicyValue,
+ *     inheritedValue: LibresignEffectivePolicyValue,
  *     meta?: LibresignEffectivePolicyMeta,
  *     sourceScope: string,
  *     visible: bool,

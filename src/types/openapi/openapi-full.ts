@@ -1617,21 +1617,8 @@ export type components = {
             engine: "cfssl" | "none" | "openssl";
             identify_methods: components["schemas"]["IdentifyMethodAdminSetting"][];
         };
-        CertificatePfxData: {
-            name: string;
-            subject: {
-                [key: string]: string | string[];
-            };
-            issuer: {
-                [key: string]: string | string[];
-            };
-            extensions: {
-                [key: string]: string;
-            };
-            serialNumber: string;
-            serialNumberHex: string;
-            valid_from: string;
-            valid_to: string;
+        CertificatePfxData: components["schemas"]["ParsedCertificate"] & {
+            extracerts?: components["schemas"]["ParsedCertificate"][];
         };
         CertificatePolicyResponse: {
             /** @enum {string} */
@@ -1820,6 +1807,7 @@ export type components = {
         EffectivePolicyWriteState: {
             policyKey: string;
             effectiveValue: components["schemas"]["EffectivePolicyValue"];
+            inheritedValue: components["schemas"]["EffectivePolicyValue"];
             meta?: components["schemas"]["EffectivePolicyMeta"];
             sourceScope: string;
             visible: boolean;
@@ -2110,6 +2098,7 @@ export type components = {
             method?: "account" | "email" | "signal" | "sms" | "telegram" | "whatsapp" | "whatsappbusiness" | "xmpp";
             /** @enum {string} */
             iconName?: "account" | "email" | "signal" | "sms" | "telegram" | "whatsapp" | "xmpp";
+            emailAddress?: string;
             acceptsEmailNotifications?: boolean;
         };
         IdentifyAccountsResponse: components["schemas"]["IdentifyAccount"][];
@@ -2200,6 +2189,38 @@ export type components = {
             prev: string | null;
             last: string | null;
             first: string | null;
+        };
+        ParsedCertificate: {
+            name: string;
+            subject: components["schemas"]["CertificateSubject"];
+            hash: string;
+            issuer: components["schemas"]["CertificateSubject"];
+            /** Format: int64 */
+            version: number;
+            serialNumber: string;
+            serialNumberHex: string;
+            validFrom: string;
+            validTo: string;
+            /** Format: int64 */
+            validFrom_time_t: number;
+            /** Format: int64 */
+            validTo_time_t: number;
+            signatureTypeSN: string;
+            signatureTypeLN: string;
+            /** Format: int64 */
+            signatureTypeNID: number;
+            purposes: {
+                [key: string]: (boolean | string)[];
+            };
+            extensions: {
+                [key: string]: string;
+            };
+            valid_from: string;
+            valid_to: string;
+            crl_urls: string[];
+            /** @enum {string} */
+            crl_validation: "valid" | "revoked" | "disabled" | "legacy_distribution_point" | "urls_inaccessible" | "validation_error" | "validation_failed" | "no_urls" | "missing";
+            crl_revoked_at?: string;
         };
         /** @enum {string} */
         ParticipantRole: "signer" | "observer";
@@ -7281,7 +7302,7 @@ export interface operations {
                     } | {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["SignActionErrorResponse"] | components["schemas"]["SignerRenewPromptResponse"] | components["schemas"]["SignerLoginRequiredResponse"];
+                            data: components["schemas"]["SignActionErrorResponse"] | components["schemas"]["SignerAuthenticationRequiredResponse"] | components["schemas"]["SignerRenewPromptResponse"] | components["schemas"]["SignerLoginRequiredResponse"];
                         };
                     };
                 };
@@ -7413,7 +7434,7 @@ export interface operations {
                     } | {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["SignActionErrorResponse"] | components["schemas"]["SignerRenewPromptResponse"] | components["schemas"]["SignerLoginRequiredResponse"];
+                            data: components["schemas"]["SignActionErrorResponse"] | components["schemas"]["SignerAuthenticationRequiredResponse"] | components["schemas"]["SignerRenewPromptResponse"] | components["schemas"]["SignerLoginRequiredResponse"];
                         };
                     };
                 };
@@ -7481,7 +7502,7 @@ export interface operations {
                     } | {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["SignActionErrorResponse"] | components["schemas"]["SignerRenewPromptResponse"] | components["schemas"]["SignerLoginRequiredResponse"];
+                            data: components["schemas"]["SignActionErrorResponse"] | components["schemas"]["SignerAuthenticationRequiredResponse"] | components["schemas"]["SignerRenewPromptResponse"] | components["schemas"]["SignerLoginRequiredResponse"];
                         };
                     };
                 };

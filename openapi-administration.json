@@ -507,6 +507,7 @@
                 "required": [
                     "policyKey",
                     "effectiveValue",
+                    "inheritedValue",
                     "sourceScope",
                     "visible",
                     "editableByCurrentActor",
@@ -521,6 +522,9 @@
                         "type": "string"
                     },
                     "effectiveValue": {
+                        "$ref": "#/components/schemas/EffectivePolicyValue"
+                    },
+                    "inheritedValue": {
                         "$ref": "#/components/schemas/EffectivePolicyValue"
                     },
                     "meta": {

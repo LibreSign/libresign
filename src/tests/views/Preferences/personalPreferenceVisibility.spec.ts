@@ -12,6 +12,7 @@ function createAdminAssignedUserPolicy(policyKey: string, effectiveValue: Effect
 	return {
 		policyKey,
 		effectiveValue,
+		inheritedValue: null,
 		sourceScope: 'user',
 		visible: true,
 		editableByCurrentActor: false,
