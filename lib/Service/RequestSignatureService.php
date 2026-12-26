@@ -761,20 +761,15 @@ class RequestSignatureService {
 
 	public function deleteRequestSignature(array $data): void {
 		if (!empty($data['uuid'])) {
-			$signatures = $this->signRequestMapper->getByFileUuid($data['uuid']);
 			$fileData = $this->fileMapper->getByUuid($data['uuid']);
 		} elseif (!empty($data['file']['fileId'])) {
 			$fileData = $this->fileMapper->getById($data['file']['fileId']);
-			$signatures = $this->signRequestMapper->getByFileId($fileData->getId());
 		} else {
 			// TRANSLATORS Error shown when a signature-request action is missing both the document identifier and the file object.
 			throw new \Exception($this->l10n->t('Please provide either UUID or File object'));
 		}
-		foreach ($signatures as $signRequest) {
-			$this->identifyMethod->deleteBySignRequestId($signRequest->getId());
-			$this->signRequestMapper->delete($signRequest);
-		}
-		$this->fileMapper->delete($fileData);
-		$this->fileElementService->deleteVisibleElements($fileData->getId());
+		// Same records as deleting the file, so an envelope takes its documents
+		// with it, but the files themselves are kept.
+		$this->fileService->delete($fileData->getId(), deleteFile: false);
 	}
 }

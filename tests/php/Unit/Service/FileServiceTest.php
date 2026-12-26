@@ -352,7 +352,10 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				self::assertSame(1, $file->getMetadata()['filesCount']);
 				return true;
 			}));
-		$this->fileMapper->expects($this->once())->method('invalidateCachedEntity')->with($envelope);
+		$invalidated = [];
+		$this->fileMapper->method('invalidateCachedEntity')->willReturnCallback(static function ($file) use (&$invalidated): void {
+			$invalidated[] = $file->getId();
+		});
 		$this->folderService->expects($this->never())->method('getFileByNodeId');
 		if ($fail) {
 			$this->fileElementService->method('deleteVisibleElements')->willThrowException(new \RuntimeException('Synthetic deletion failure'));
@@ -362,7 +365,11 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		} else {
 			$this->fileMapper->expects($this->once())->method('delete')->with($child);
 		}
-		$this->createFileService()->delete(2);
+		try {
+			$this->createFileService()->delete(2);
+		} finally {
+			$this->assertSame($fail ? [1] : [1, 2], $invalidated);
+		}
 	}
 
 	public static function childDeletionOutcomes(): array {
