@@ -47,7 +47,7 @@ final class BeforeNodeDeletedListenerTest extends \OCA\Libresign\Tests\Integrati
 	}
 
 	public function tearDown(): void {
-		if ($this->userFolder !== null) {
+		if ($this->userFolder instanceof Folder) {
 			self::logout();
 			Filesystem::tearDown();
 		}
