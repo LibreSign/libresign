@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a6125d7bd5bc952d5422216b7d49ae30",
+    "content-hash": "44f9a67e8b7149d4594421be76760e9f",
     "packages": [
         {
             "name": "cweagans/composer-configurable-plugin",
@@ -130,17 +130,78 @@
             "time": "2025-10-30T23:44:22+00:00"
         },
         {
-            "name": "jeidison/signer-php",
-            "version": "dev-main",
+            "name": "signerphp/pdf-core",
+            "version": "v0.2.0",
             "source": {
                 "type": "git",
-                "url": "https://github.com/jeidison/signer-php.git",
-                "reference": "252ec9278e87031814127caca4ed475543b48a5b"
+                "url": "https://github.com/SignerPHP/pdf-core.git",
+                "reference": "b8753cb172e410a15593fb90e3eb30c6aed48991"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/jeidison/signer-php/zipball/252ec9278e87031814127caca4ed475543b48a5b",
-                "reference": "252ec9278e87031814127caca4ed475543b48a5b",
+                "url": "https://api.github.com/repos/SignerPHP/pdf-core/zipball/b8753cb172e410a15593fb90e3eb30c6aed48991",
+                "reference": "b8753cb172e410a15593fb90e3eb30c6aed48991",
+                "shasum": ""
+            },
+            "require": {
+                "ext-ctype": "*",
+                "ext-fileinfo": "*",
+                "ext-zlib": "*",
+                "php": "^8.2"
+            },
+            "require-dev": {
+                "laravel/pint": "^1.20",
+                "pestphp/pest": "^3.0"
+            },
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-main": "0.1.x-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "SignerPHP\\PdfCore\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Jeidison Farias"
+                }
+            ],
+            "description": "Standalone PDF parsing, manipulation and incremental serialization library",
+            "homepage": "https://github.com/SignerPHP/pdf-core",
+            "keywords": [
+                "AcroForm",
+                "incremental-update",
+                "object-stream",
+                "parser",
+                "pdf",
+                "xref"
+            ],
+            "support": {
+                "issues": "https://github.com/SignerPHP/pdf-core/issues",
+                "source": "https://github.com/SignerPHP/pdf-core"
+            },
+            "time": "2026-11-24T02:41:24+00:00",
+            "published-time": "2026-11-24T02:42:19+00:00"
+        },
+        {
+            "name": "signerphp/pdf-signer",
+            "version": "v0.5.3",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/SignerPHP/pdf-signer.git",
+                "reference": "b6de848cc4fcf87c9d0ca06c693e4cbb30e4dad5"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/SignerPHP/pdf-signer/zipball/b6de848cc4fcf87c9d0ca06c693e4cbb30e4dad5",
+                "reference": "b6de848cc4fcf87c9d0ca06c693e4cbb30e4dad5",
                 "shasum": ""
             },
             "require": {
@@ -148,7 +209,8 @@
                 "ext-fileinfo": "*",
                 "ext-openssl": "*",
                 "ext-zlib": "*",
-                "php": "^8.2"
+                "php": "^8.2",
+                "signerphp/pdf-core": "^0.2.0"
             },
             "require-dev": {
                 "deptrac/deptrac": "^4.6",
@@ -159,7 +221,6 @@
                 "symfony/var-dumper": "^6.4.2",
                 "vimeo/psalm": "^6.15"
             },
-            "default-branch": true,
             "bin": [
                 "bin/signer-sign",
                 "bin/signer-inspect",
@@ -168,7 +229,7 @@
             "type": "library",
             "autoload": {
                 "psr-4": {
-                    "SignerPHP\\": "src/"
+                    "SignerPHP\\PdfSigner\\": "src/"
                 }
             },
             "notification-url": "https://packagist.org/downloads/",
@@ -181,6 +242,7 @@
                 }
             ],
             "description": "Open-source PHP library for PDF digital signing with multiple signatures, RFC3161 timestamping, PAdES profiles, and PDF protection",
+            "homepage": "https://github.com/SignerPHP/pdf-signer",
             "keywords": [
                 "digital-signature",
                 "docmdp",
@@ -194,10 +256,11 @@
                 "timestamp"
             ],
             "support": {
-                "issues": "https://github.com/jeidison/signer-php/issues",
-                "source": "https://github.com/jeidison/signer-php/tree/main"
+                "issues": "https://github.com/SignerPHP/pdf-signer/issues",
+                "source": "https://github.com/SignerPHP/pdf-signer/tree/v0.5.3"
             },
-            "time": "2026-08-03T12:24:23+00:00"
+            "time": "2026-11-24T02:50:49+00:00",
+            "published-time": "2026-11-24T02:51:18+00:00"
         }
     ],
     "packages-dev": [
@@ -2077,7 +2140,6 @@
     "aliases": [],
     "minimum-stability": "stable",
     "stability-flags": {
-        "jeidison/signer-php": 20,
         "nextcloud/ocp": 20,
         "roave/security-advisories": 20
     },
