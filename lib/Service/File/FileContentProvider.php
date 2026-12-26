@@ -40,7 +40,12 @@ class FileContentProvider {
 		try {
 			$response = $this->client->newClient()->get($url);
 		} catch (\Throwable $e) {
-			$this->logger->warning('Failed to download the document from the provided URL', ['exception' => $e]);
+			// The URL can carry access tokens, also in the message and the trace of the exception.
+			$this->logger->warning('Failed to download a document from {host}: {error} (code {code})', [
+				'host' => parse_url($url, PHP_URL_HOST),
+				'error' => $e::class,
+				'code' => $e->getCode(),
+			]);
 			// TRANSLATORS Error shown when the server could not download the document from a well-formed URL, for example because the remote site is unavailable or the file does not exist.
 			throw new FileProcessingValidationException($this->l10n->t('Could not download the file from this URL. Check the address or try again later.'), 422);
 		}

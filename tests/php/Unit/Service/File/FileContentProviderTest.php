@@ -26,8 +26,8 @@ use Psr\Log\AbstractLogger;
 use Psr\Log\LoggerInterface;
 
 final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
-	private const URL = 'https://example.com/file.pdf';
-	private const PDF = '%PDF-1.4 content';
+	private const string URL = 'https://example.com/file.pdf';
+	private const string PDF = '%PDF-1.4 content';
 
 	private IClientService|MockObject $client;
 	private MimeService|MockObject $mimeService;
@@ -107,30 +107,32 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 
-	public function testDownloadFailureIsLoggedAndNotReportedAsInvalidUrl(): void {
-		$failure = new \Exception('503 Service Unavailable');
+	public function testDownloadFailureIsLoggedWithoutTheUrlSecrets(): void {
+		$url = self::URL . '?token=secret';
+		$failure = new \Exception("Server error: `GET $url` resulted in a `503 Service Unavailable` response", 503);
 		$httpClient = $this->createMock(IClient::class);
 		$httpClient->method('get')->willThrowException($failure);
 		$this->client->method('newClient')->willReturn($httpClient);
 
-		$logged = [];
+		$logged = '';
 		$this->logger = new class($logged) extends AbstractLogger {
 			public function __construct(
-				private array &$logged,
+				private string &$logged,
 			) {
 			}
 
 			public function log($level, string|\Stringable $message, array $context = []): void {
-				$this->logged[] = $context['exception'] ?? null;
+				$this->logged .= $message . ' ' . implode(' ', array_map(strval(...), $context));
 			}
 		};
 
 		$invalidUrl = $this->getUrlFailure('not-a-url');
-		$downloadFailure = $this->getUrlFailure(self::URL);
+		$downloadFailure = $this->getUrlFailure($url);
 
 		$this->assertSame(422, $downloadFailure->getCode());
 		$this->assertNotSame($invalidUrl->getMessage(), $downloadFailure->getMessage());
-		$this->assertSame([$failure], $logged);
+		$this->assertStringContainsString('503', $logged);
+		$this->assertStringNotContainsString('secret', $logged);
 	}
 
 	private function getUrlFailure(string $url): FileProcessingValidationException {
