@@ -20,11 +20,15 @@ use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
 use OCP\IL10N;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\AbstractLogger;
 use Psr\Log\LoggerInterface;
 
 final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
+	private const URL = 'https://example.com/file.pdf';
+	private const PDF = '%PDF-1.4 content';
+
 	private IClientService|MockObject $client;
 	private MimeService|MockObject $mimeService;
 	private FolderService|MockObject $folderService;
@@ -51,115 +55,56 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		);
 	}
 
-	public function testGetContentFromUrlSuccess(): void {
-		$url = 'https://example.com/file.pdf';
-		$content = 'PDF content';
-		$mimeType = 'application/pdf';
-
+	/** Serves a document at self::URL and detects types from the content, as the real services do. */
+	private function serveDocument(string $contentType, string $body): void {
 		$response = $this->createMock(IResponse::class);
-		$response->method('getHeader')->willReturn($mimeType);
-		$response->method('getBody')->willReturn($content);
+		$response->method('getHeader')->willReturn($contentType);
+		$response->method('getBody')->willReturn($body);
 
 		$httpClient = $this->createMock(IClient::class);
-		$httpClient->method('get')->with($url)->willReturn($response);
-
-		$this->client->method('newClient')->willReturn($httpClient);
-		$this->mimeService->method('getMimeType')->with($content)->willReturn($mimeType);
-
-		$service = $this->getService();
-		$result = $service->getContentFromUrl($url);
-
-		$this->assertSame($content, $result);
-	}
-
-	public function testGetContentFromUrlInvalidUrl(): void {
-		$this->expectException(LibresignException::class);
-		$this->expectExceptionMessage('Invalid URL file');
-
-		$service = $this->getService();
-		$service->getContentFromUrl('not-a-url');
-	}
-
-	public function testGetContentFromUrlMimeTypeMismatch(): void {
-		$url = 'https://example.com/file.pdf';
-		$content = 'PDF content';
-
-		$response = $this->createMock(IResponse::class);
-		$response->method('getHeader')->willReturn('text/html');
-		$response->method('getBody')->willReturn($content);
-
-		$httpClient = $this->createMock(IClient::class);
-		$httpClient->method('get')->willReturn($response);
-
-		$this->client->method('newClient')->willReturn($httpClient);
-		$this->mimeService->method('getMimeType')->willReturn('application/pdf');
-
-		$this->expectException(LibresignException::class);
-		$this->expectExceptionMessage('Invalid URL file');
-
-		$service = $this->getService();
-		$service->getContentFromUrl($url);
-	}
-
-	public function testGetContentFromUrlOctetStreamIsTrusted(): void {
-		$url = 'https://raw.githubusercontent.com/LibreSign/libresign/main/tests/php/fixtures/pdfs/small_valid.pdf';
-		$content = '%PDF-1.4 binary content';
-
-		$response = $this->createMock(IResponse::class);
-		// GitHub returns application/octet-stream for raw files
-		$response->method('getHeader')->willReturn('application/octet-stream');
-		$response->method('getBody')->willReturn($content);
-
-		$httpClient = $this->createMock(IClient::class);
-		$httpClient->method('get')->with($url)->willReturn($response);
-
-		$this->client->method('newClient')->willReturn($httpClient);
-		$this->mimeService->method('getMimeType')->with($content)->willReturn('application/pdf');
-
-		$service = $this->getService();
-		$result = $service->getContentFromUrl($url);
-
-		$this->assertSame($content, $result);
-	}
-
-	public function testGetContentFromUrlMimeTypeWithParameters(): void {
-		$url = 'https://example.com/file.pdf';
-		$content = 'PDF content';
-
-		$response = $this->createMock(IResponse::class);
-		// Content-Type with charset parameter
-		$response->method('getHeader')->willReturn('application/pdf; charset=utf-8');
-		$response->method('getBody')->willReturn($content);
-
-		$httpClient = $this->createMock(IClient::class);
-		$httpClient->method('get')->with($url)->willReturn($response);
-
-		$this->client->method('newClient')->willReturn($httpClient);
-		$this->mimeService->method('getMimeType')->with($content)->willReturn('application/pdf');
-
-		$service = $this->getService();
-		$result = $service->getContentFromUrl($url);
-
-		$this->assertSame($content, $result);
-	}
-
-	public function testGetContentFromUrlEmptyContent(): void {
-		$url = 'https://example.com/file.pdf';
-
-		$response = $this->createMock(IResponse::class);
-		$response->method('getHeader')->willReturn('application/pdf');
-		$response->method('getBody')->willReturn('');
-
-		$httpClient = $this->createMock(IClient::class);
-		$httpClient->method('get')->willReturn($response);
-
+		$httpClient->method('get')->with(self::URL)->willReturn($response);
 		$this->client->method('newClient')->willReturn($httpClient);
 
-		$this->expectException(LibresignException::class);
-		$this->expectExceptionMessage('Empty file');
+		$this->mimeService->method('getMimeType')->willReturnCallback(
+			fn (string $content): string => str_starts_with($content, '%PDF') ? 'application/pdf' : 'text/plain',
+		);
+	}
 
-		$service = $this->getService();
-		$service->getContentFromUrl($url);
+	#[DataProvider('providerAcceptedSources')]
+	public function testAcceptedSourceReturnsTheDocument(array $file, string $contentType = ''): void {
+		$this->serveDocument($contentType, self::PDF);
+
+		$this->assertSame(self::PDF, $this->getService()->getContentFromData(['file' => $file]));
+	}
+
+	public static function providerAcceptedSources(): array {
+		return [
+			'URL' => [['url' => self::URL], 'application/pdf'],
+			'URL with parameters in the content type' => [['url' => self::URL], 'application/pdf; charset=utf-8'],
+			'URL served with the generic content type' => [['url' => self::URL], 'application/octet-stream'],
+			'base64 with type' => [['base64' => 'data:application/pdf;base64,' . base64_encode(self::PDF)]],
+			'base64 without type' => [['base64' => base64_encode(self::PDF)]],
+		];
+	}
+
+	#[DataProvider('providerRefusedSources')]
+	public function testRefusedSourceIsAnErrorTheUserCanSee(array $file, string $contentType = '', string $body = ''): void {
+		$this->serveDocument($contentType, $body);
+
+		$this->expectException(FileProcessingValidationException::class);
+		$this->expectExceptionCode(422);
+
+		$this->getService()->getContentFromData(['file' => $file]);
+	}
+
+	public static function providerRefusedSources(): array {
+		return [
+			'no source' => [[]],
+			'malformed URL' => [['url' => 'not-a-url']],
+			'URL that returns nothing' => [['url' => self::URL], 'application/octet-stream', ''],
+			'URL whose content is not of the announced type' => [['url' => self::URL], 'text/html', self::PDF],
+			'base64 whose content is not of the announced type' => [['base64' => 'data:application/pdf;base64,' . base64_encode('plain text')]],
+		];
 	}
 
 	public function testDownloadFailureIsLoggedAndNotReportedAsInvalidUrl(): void {
@@ -181,7 +126,7 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		};
 
 		$invalidUrl = $this->getUrlFailure('not-a-url');
-		$downloadFailure = $this->getUrlFailure('https://example.com/file.pdf');
+		$downloadFailure = $this->getUrlFailure(self::URL);
 
 		$this->assertSame(422, $downloadFailure->getCode());
 		$this->assertNotSame($invalidUrl->getMessage(), $downloadFailure->getMessage());
@@ -195,99 +140,6 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			return $e;
 		}
 		$this->fail('The URL should have been refused: ' . $url);
-	}
-
-	public function testGetContentFromBase64WithMimeType(): void {
-		$base64 = 'data:application/pdf;base64,SGVsbG8gV29ybGQ=';
-		$expectedContent = 'Hello World';
-
-		$this->mimeService
-			->expects($this->once())
-			->method('getMimeType')
-			->willReturn('application/pdf');
-
-		$this->mimeService
-			->expects($this->once())
-			->method('setMimeType')
-			->with('application/pdf');
-
-		$service = $this->getService();
-		$result = $service->getContentFromBase64($base64);
-
-		$this->assertSame($expectedContent, $result);
-	}
-
-	public function testGetContentFromBase64WithoutMimeType(): void {
-		$base64 = 'SGVsbG8gV29ybGQ=';
-		$expectedContent = 'Hello World';
-
-		$this->mimeService
-			->expects($this->once())
-			->method('getMimeType')
-			->willReturn('text/plain');
-
-		$service = $this->getService();
-		$result = $service->getContentFromBase64($base64);
-
-		$this->assertSame($expectedContent, $result);
-	}
-
-	public function testGetContentFromBase64MimeTypeMismatch(): void {
-		$base64 = 'data:application/pdf;base64,SGVsbG8gV29ybGQ=';
-
-		$this->mimeService
-			->method('getMimeType')
-			->willReturn('text/plain');
-
-		$this->expectException(LibresignException::class);
-		$this->expectExceptionMessage('Invalid URL file');
-
-		$service = $this->getService();
-		$service->getContentFromBase64($base64);
-	}
-
-	public function testGetContentFromDataWithUrl(): void {
-		$url = 'https://example.com/file.pdf';
-		$content = 'PDF content';
-		$data = ['file' => ['url' => $url]];
-
-		$response = $this->createMock(IResponse::class);
-		$response->method('getHeader')->willReturn('application/pdf');
-		$response->method('getBody')->willReturn($content);
-
-		$httpClient = $this->createMock(IClient::class);
-		$httpClient->method('get')->willReturn($response);
-
-		$this->client->method('newClient')->willReturn($httpClient);
-		$this->mimeService->method('getMimeType')->willReturn('application/pdf');
-
-		$service = $this->getService();
-		$result = $service->getContentFromData($data);
-
-		$this->assertSame($content, $result);
-	}
-
-	public function testGetContentFromDataWithBase64(): void {
-		$base64 = 'data:application/pdf;base64,SGVsbG8gV29ybGQ=';
-		$data = ['file' => ['base64' => $base64]];
-
-		$this->mimeService->method('getMimeType')->willReturn('application/pdf');
-		$this->mimeService->method('setMimeType');
-
-		$service = $this->getService();
-		$result = $service->getContentFromData($data);
-
-		$this->assertSame('Hello World', $result);
-	}
-
-	public function testGetContentFromDataNoSource(): void {
-		$data = ['file' => []];
-
-		$this->expectException(LibresignException::class);
-		$this->expectExceptionMessage('No file source provided');
-
-		$service = $this->getService();
-		$service->getContentFromData($data);
 	}
 
 	public function testGetContentFromLibresignFileSuccess(): void {
