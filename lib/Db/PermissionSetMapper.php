@@ -38,6 +38,33 @@ class PermissionSetMapper extends QBMapper {
 	}
 
 	/**
+	 * Lock and reload a permission set before changing its rules.
+	 *
+	 * Must run inside a transaction. All the rules of a group share one column,
+	 * so concurrent changes have to wait for each other.
+	 *
+	 * @throws DoesNotExistException
+	 */
+	public function getByIdForUpdate(int $id): PermissionSet {
+		$qb = $this->db->getQueryBuilder();
+		if ($this->db->getDatabaseProvider() === IDBConnection::PLATFORM_SQLITE) {
+			$qb->update($this->getTableName())
+				->set('id', 'id')
+				->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+				->executeStatement();
+			return $this->getById($id);
+		}
+
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+			->forUpdate();
+
+		/** @var PermissionSet */
+		return $this->findEntity($qb);
+	}
+
+	/**
 	 * @param list<int> $ids
 	 * @return list<PermissionSet>
 	 */
