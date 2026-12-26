@@ -19,7 +19,7 @@ use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
 /**
- * Let signers left in draft by the 15.0 status backfill sign again.
+ * Let signers left in draft by the status backfill in v12.2.0 and v13.0.0 sign again.
  *
  * Version15000Date20251209000000 made unsigned requests able to sign only on
  * files that were waiting for their first signature. On a file that was already
@@ -55,7 +55,7 @@ final class Version19007Date20261223120000 extends SimpleMigrationStep {
 				->executeStatement();
 		}
 		if ($ids !== []) {
-			$output->info(sprintf('Signers able to sign again after the 15.0 status backfill: %d', count($ids)));
+			$output->info(sprintf('Signers able to sign again after the status backfill in v12.2.0 and v13.0.0: %d', count($ids)));
 		}
 	}
 
