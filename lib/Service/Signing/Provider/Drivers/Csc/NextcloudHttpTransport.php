@@ -10,9 +10,6 @@ namespace OCA\Libresign\Service\Signing\Provider\Drivers\Csc;
 
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
-use GuzzleHttp\Psr7\FnStream;
-use GuzzleHttp\Psr7\NoSeekStream;
-use GuzzleHttp\Psr7\Utils;
 use OCA\Libresign\Exception\ExternalSigningRequestNotSentException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Contract\HttpClientInterface;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\ValueObject\HttpResponse;
@@ -21,7 +18,6 @@ use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
 use OCP\Http\Client\LocalServerException;
 use OCP\IConfig;
-use Psr\Http\Message\StreamInterface;
 use Psr\Log\LoggerInterface;
 
 final class NextcloudHttpTransport implements HttpClientInterface {
@@ -55,30 +51,18 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 		int $timeoutSeconds = 10,
 		bool $followRedirects = false,
 	): HttpResponse {
-		$this->assertSafeRequest($method, $timeoutSeconds, $followRedirects);
+		$this->assertSafeRequest($method, $url, $timeoutSeconds, $followRedirects);
 		$httpHeaders = self::parseHeaders($headers);
 		$client = $this->clientService->newClient();
-		$requestBody = new NoSeekStream(Utils::streamFor($body === '[]' ? '{}' : $body));
-		$stream = Utils::streamFor();
-		$limit = $this->maxResponseBytes;
-		$written = 0;
-		$overflow = false;
-		$sink = FnStream::decorate($stream, [
-			'write' => static function (string $chunk) use ($stream, $limit, &$written, &$overflow): int {
-				if (strlen($chunk) > $limit - $written) {
-					$overflow = true;
-					return 0;
-				}
-				$count = $stream->write($chunk);
-				$written += $count;
-				return $count;
-			},
-		]);
+		// CSC parameters are JSON objects, but pdf-signer's CscClient encodes an
+		// empty payload as []. Drop this once CscClient sends {} itself.
+		$requestBody = new NonRewindableRequestBody($body === '[]' ? '{}' : $body);
+		$sink = new BoundedResponseSink($this->maxResponseBytes);
 		try {
 			try {
 				$response = $this->send($client, $url, $requestBody, $timeoutSeconds, $httpHeaders, $sink);
 			} catch (\Exception $exception) {
-				if ($overflow) {
+				if ($sink->hasOverflowed()) {
 					return $this->sizeLimitExceeded();
 				}
 				$this->logFailure($exception);
@@ -87,7 +71,7 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 				}
 				return new HttpResponse(0, '', 'CSC transport failed.');
 			}
-			if ($overflow) {
+			if ($sink->hasOverflowed()) {
 				return $this->sizeLimitExceeded();
 			}
 			return $this->toResponse($response);
@@ -96,9 +80,14 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 		}
 	}
 
-	private function assertSafeRequest(string $method, int $timeoutSeconds, bool $followRedirects): void {
+	private function assertSafeRequest(string $method, string $url, int $timeoutSeconds, bool $followRedirects): void {
 		if (strtoupper($method) !== 'POST' || $followRedirects || $timeoutSeconds < 1) {
 			throw new \InvalidArgumentException('CSC transport only supports non-redirecting POST requests.');
+		}
+		// The request always carries the provider credentials, so never send it in clear text,
+		// even if a caller builds the URL from somewhere other than the validated integration.
+		if (strtolower((string)parse_url($url, PHP_URL_SCHEME)) !== 'https') {
+			throw new \InvalidArgumentException('CSC transport only supports HTTPS URLs.');
 		}
 		if ($this->systemConfig->getSystemValueBool('allow_local_remote_servers', false)
 			|| !$this->systemConfig->getSystemValueBool('dns_pinning', true)) {
@@ -125,7 +114,7 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 	}
 
 	/** @param array<string, string> $headers */
-	private function send(IClient $client, string $url, NoSeekStream $body, int $timeoutSeconds, array $headers, StreamInterface $sink): IResponse {
+	private function send(IClient $client, string $url, NonRewindableRequestBody $body, int $timeoutSeconds, array $headers, BoundedResponseSink $sink): IResponse {
 		return $client->post($url, [
 			'headers' => $headers,
 			'body' => $body,
@@ -157,7 +146,14 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 		return is_int($curlErrorNumber) ? $curlErrorNumber : null;
 	}
 
-	/** @return array<string, mixed> */
+	/**
+	 * IClient throws the exceptions of the Guzzle bundled with Nextcloud, which is not
+	 * part of OCP. If a future Guzzle changes them, this returns no context and the
+	 * failure is reported as a transport failure, never as a request that was not sent,
+	 * so a request is never assumed safe to resend.
+	 *
+	 * @return array<string, mixed>
+	 */
 	private static function handlerContext(\Exception $exception): array {
 		if (!$exception instanceof RequestException && !$exception instanceof ConnectException) {
 			return [];
