@@ -1076,12 +1076,14 @@ function buildPlacedVisibleElement(
 		return null
 	}
 
+	// A click can return a whole PDF point just below its original value after scaling.
+	const tolerance = 0.001
 	const coordinates = {
 		page: globalPageNumber,
-		width: Math.floor(object.width),
-		height: Math.floor(object.height),
-		left: Math.floor(object.x),
-		top: Math.floor(object.y),
+		width: Math.floor(object.width + tolerance),
+		height: Math.floor(object.height + tolerance),
+		left: Math.floor(object.x + tolerance),
+		top: Math.floor(object.y + tolerance),
 	}
 
 	const targetFileId = pageInfo.id
