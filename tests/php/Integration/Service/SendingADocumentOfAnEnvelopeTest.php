@@ -72,6 +72,15 @@ final class SendingADocumentOfAnEnvelopeTest extends TestCase {
 		$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $this->storedStatus($document));
 	}
 
+	public function testDeletingADraftDocumentByUuidIsNotSendingIt(): void {
+		$envelope = $this->createFile('envelope', null, FileStatus::DRAFT);
+		$document = $this->createFile('file', $envelope->getId(), FileStatus::DRAFT);
+
+		Server::get(RequestSignatureService::class)->save([...$this->sendPayload($document), 'status' => FileStatus::DELETED->value]);
+
+		$this->assertSame(FileStatus::DELETED->value, $this->storedStatus($document));
+	}
+
 	public function testADocumentOfASentEnvelopeIsStillUpdated(): void {
 		$envelope = $this->createFile('envelope', null, FileStatus::ABLE_TO_SIGN);
 		$document = $this->createFile('file', $envelope->getId(), FileStatus::ABLE_TO_SIGN);

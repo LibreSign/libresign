@@ -451,7 +451,8 @@ class RequestSignatureService {
 	 * documents stay drafts, frozen with the settings they were added with.
 	 */
 	private function assertNotSendingOneDocumentOfADraftEnvelope(FileEntity $file, array $data): void {
-		if (!$file->hasParent() || ($data['status'] ?? FileStatus::DRAFT->value) <= FileStatus::DRAFT->value) {
+		$status = $data['status'] ?? FileStatus::DRAFT->value;
+		if (!$file->hasParent() || $status <= FileStatus::DRAFT->value || $status === FileStatus::DELETED->value) {
 			return;
 		}
 		$envelope = $this->fileMapper->findEnvelope($file);
