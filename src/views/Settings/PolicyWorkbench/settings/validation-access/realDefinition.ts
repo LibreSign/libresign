@@ -84,10 +84,9 @@ export const validationAccessRealDefinition: RealPolicySettingDefinition = {
 		// TRANSLATORS Fallback policy summary shown when no explicit value is set.
 		return t('libresign', 'Not configured')
 	},
-	formatAllowOverride: (allowChildOverride: boolean) =>
-		allowChildOverride
-			// TRANSLATORS Policy inheritance message indicating group and user scopes may define their own access rule.
-			? t('libresign', 'Groups and accounts can set their own rule')
-			// TRANSLATORS Policy inheritance message indicating child scopes cannot override this access rule.
-			: t('libresign', 'Groups and accounts must follow this value'),
+	formatAllowOverride: (allowChildOverride: boolean) => allowChildOverride
+		// TRANSLATORS Policy inheritance message indicating group and user scopes may define their own access rule.
+		? t('libresign', 'Groups and accounts can set their own rule')
+		// TRANSLATORS Policy inheritance message indicating child scopes cannot override this access rule.
+		: t('libresign', 'Groups and accounts must follow this value'),
 }

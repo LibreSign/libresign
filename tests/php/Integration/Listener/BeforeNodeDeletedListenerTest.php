@@ -28,15 +28,14 @@ use OCP\Files\Node;
 use OCP\Files\Storage\IStorage;
 use OCP\IDBConnection;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class BeforeNodeDeletedListenerTest extends \OCA\Libresign\Tests\Integration\TestCase {
-	private const SIGNED_NODE_ID = 808080802;
-	private const OWNER = 'libresign-move-owner';
-	private const TEAM_FOLDER = 'Team';
-	private const SIGNED_HASH = 'b5bb9d8014a0f9b1d61e21e796d78dccdf1352f23cd32812f4850b878ae4944c';
+	private const int SIGNED_NODE_ID = 808080802;
+	private const string OWNER = 'libresign-move-owner';
+	private const string TEAM_FOLDER = 'Team';
+	private const string SIGNED_HASH = 'b5bb9d8014a0f9b1d61e21e796d78dccdf1352f23cd32812f4850b878ae4944c';
 
 	private IDBConnection $db;
 	private ?int $fileId = null;

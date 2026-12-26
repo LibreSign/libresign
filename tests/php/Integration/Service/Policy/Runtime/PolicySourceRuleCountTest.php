@@ -15,6 +15,7 @@ use OCA\Libresign\Service\Policy\Runtime\PolicySource;
 use OCP\Exceptions\AppConfigUnknownKeyException;
 use OCP\IAppConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
@@ -23,16 +24,15 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
  * write real rows instead of going through the in-memory app config used by
  * the other integration tests. The keys they touch are restored afterwards, so
  * running them on a development instance keeps its configuration.
- *
- * @group DB
  */
+#[Group('DB')]
 final class PolicySourceRuleCountTest extends \Test\TestCase {
-	private const LEGAL_INFORMATION = LegalInformationPolicy::SYSTEM_APP_CONFIG_KEY;
-	private const LEGAL_INFORMATION_OVERRIDE = LegalInformationPolicy::SYSTEM_APP_CONFIG_KEY . '.allow_child_override';
-	private const SIGNING_MODE = SigningModePolicy::SYSTEM_APP_CONFIG_KEY_SIGNING_MODE;
-	private const SIGNING_MODE_OVERRIDE = SigningModePolicy::SYSTEM_APP_CONFIG_KEY_SIGNING_MODE . '.allow_child_override';
+	private const string LEGAL_INFORMATION = LegalInformationPolicy::SYSTEM_APP_CONFIG_KEY;
+	private const string LEGAL_INFORMATION_OVERRIDE = LegalInformationPolicy::SYSTEM_APP_CONFIG_KEY . '.allow_child_override';
+	private const string SIGNING_MODE = SigningModePolicy::SYSTEM_APP_CONFIG_KEY_SIGNING_MODE;
+	private const string SIGNING_MODE_OVERRIDE = SigningModePolicy::SYSTEM_APP_CONFIG_KEY_SIGNING_MODE . '.allow_child_override';
 
-	private const TOUCHED_KEYS = [
+	private const array TOUCHED_KEYS = [
 		self::LEGAL_INFORMATION,
 		self::LEGAL_INFORMATION_OVERRIDE,
 		self::SIGNING_MODE,

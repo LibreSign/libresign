@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Handler\SignEngine;
 
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Service\DocMdp\ConfigService as DocMdpConfigService;
 use OCA\Libresign\Service\Policy\PolicyService;
@@ -71,7 +72,7 @@ class PhpNativeHandler extends Pkcs12Handler {
 		$timestamp = $this->buildTimestampOptions();
 		$certificationLevel = $this->resolveCertificationLevel($pdfContent);
 
-		if (empty($visibleElements)) {
+		if ($visibleElements === []) {
 			return $service->sign(SignPdfRequestDto::fromRequired(
 				new PdfContentDto($pdfContent),
 				$certificate,
@@ -182,17 +183,22 @@ class PhpNativeHandler extends Pkcs12Handler {
 
 	#[\Override]
 	public function readCertificate(): array {
+		$normalizedCertificate = null;
 		$result = $this->certificateEngineFactory
 			->getEngine()
 			->readCertificate(
 				$this->getCertificate(),
-				$this->getPassword()
+				$this->getPassword(),
+				$normalizedCertificate,
 			);
 
 		if (!is_array($result)) {
 			throw new \RuntimeException('Failed to read certificate data');
 		}
 
+		if ($normalizedCertificate !== null) {
+			$this->setCertificate($normalizedCertificate);
+		}
 		return $result;
 	}
 
@@ -249,10 +255,10 @@ class PhpNativeHandler extends Pkcs12Handler {
 
 	private function resolveCertificationLevel(string $pdfContent): ?CertificationLevel {
 		$level = $this->getDocMdpLevel();
-		if ($level === null && $this->docMdpConfigService->isEnabled()) {
+		if (!$level instanceof DocMdpLevel && $this->docMdpConfigService->isEnabled()) {
 			$level = $this->docMdpConfigService->getLevel();
 		}
-		if ($level === null || !$level->isCertifying()) {
+		if (!$level instanceof DocMdpLevel || !$level->isCertifying()) {
 			return null;
 		}
 

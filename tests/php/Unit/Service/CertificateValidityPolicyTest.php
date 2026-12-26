@@ -13,7 +13,7 @@ use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class CertificateValidityPolicyTest extends TestCase {
+final class CertificateValidityPolicyTest extends TestCase {
 	public static function leafExpiryProvider(): array {
 		return [
 			'click-to-sign without password' => [

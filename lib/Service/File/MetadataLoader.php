@@ -27,7 +27,7 @@ class MetadataLoader {
 	}
 
 	public function loadMetadata(?File $file, stdClass $fileData): void {
-		if (!$file) {
+		if (!$file instanceof File) {
 			return;
 		}
 

@@ -37,7 +37,7 @@ function mountSettings(canConfigure = true) {
 }
 
 function findButton(wrapper: ReturnType<typeof mountSettings>, label: string) {
-	const button = wrapper.findAll('button').find(button => button.text() === label)
+	const button = wrapper.findAll('button').find((button) => button.text() === label)
 	if (!button) {
 		throw new Error('Missing button: ' + label)
 	}

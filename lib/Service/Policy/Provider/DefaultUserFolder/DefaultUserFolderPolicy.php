@@ -17,9 +17,9 @@ use OCA\Libresign\Service\Policy\Provider\Helper\DelegationLayerHelper;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class DefaultUserFolderPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'default_user_folder';
-	public const SYSTEM_APP_CONFIG_KEY = 'default_user_folder';
-	public const DEFAULT_FOLDER = 'LibreSign';
+	public const string KEY = 'default_user_folder';
+	public const string SYSTEM_APP_CONFIG_KEY = 'default_user_folder';
+	public const string DEFAULT_FOLDER = 'LibreSign';
 
 	#[\Override]
 	public function keys(): array {

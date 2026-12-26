@@ -59,7 +59,7 @@ class Stats extends Command {
 
 		try {
 			$revocationStats = $this->crlService->getRevocationStatistics();
-			if (!empty($revocationStats)) {
+			if ($revocationStats !== []) {
 				$io->section('Revocation Statistics');
 				$revocationTable = [];
 				foreach ($revocationStats as $stat) {
@@ -76,7 +76,7 @@ class Stats extends Command {
 
 		try {
 			$recentRevoked = $this->crlService->getRevokedCertificates();
-			if (!empty($recentRevoked)) {
+			if ($recentRevoked !== []) {
 				$io->section('Recent Revocations (Last 10)');
 				$recentTable = [];
 				$count = 0;

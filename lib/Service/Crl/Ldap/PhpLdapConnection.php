@@ -44,7 +44,7 @@ class PhpLdapConnection implements ILdapConnection {
 
 	#[\Override]
 	public function bind(mixed $ldap): bool {
-		return (bool)@ldap_bind($ldap);
+		return @ldap_bind($ldap);
 	}
 
 	#[\Override]
