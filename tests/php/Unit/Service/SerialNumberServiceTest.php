@@ -15,7 +15,7 @@ use OCA\Libresign\Service\SerialNumberService;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class SerialNumberServiceTest extends TestCase {
+final class SerialNumberServiceTest extends TestCase {
 	private CrlMapper&MockObject $crlMapper;
 	private SerialNumberService $service;
 

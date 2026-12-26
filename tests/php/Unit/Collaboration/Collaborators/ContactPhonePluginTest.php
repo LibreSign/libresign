@@ -21,7 +21,7 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-class ContactPhonePluginTest extends TestCase {
+final class ContactPhonePluginTest extends TestCase {
 	#[DataProvider('providerSearchScenarios')]
 	public function testSearchRespectsEnumerationRules(
 		string $method,
@@ -71,9 +71,12 @@ class ContactPhonePluginTest extends TestCase {
 			->with(
 				'+12025551234',
 				['TEL', 'FN'],
-				$this->callback(fn (array $options): bool => $options['limit'] === 11 // offset(0) + limit(10) + 1
-					&& $options['offset'] === 0
-					&& $options['types'] === true)
+				$this->callback(function (array $options): bool {
+					$this->assertSame(11, $options['limit']);
+					$this->assertSame(0, $options['offset']);
+					$this->assertTrue($options['types']);
+					return true;
+				})
 			)
 			->willReturn([
 				array_filter([
@@ -202,7 +205,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$userManager = $this->createMock(IUserManager::class);
 		$userManager->method('get')
-			->willReturnCallback(function (string $uid) use ($currentUser, $contactUser1, $contactUser2) {
+			->willReturnCallback(function (string $uid) use ($currentUser, $contactUser1, $contactUser2): ?\OCP\IUser {
 				if ($uid === 'current') {
 					return $currentUser;
 				}
@@ -366,7 +369,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$userManager = $this->createMock(IUserManager::class);
 		$userManager->method('get')
-			->willReturnCallback(function (string $uid) use ($currentUser, $contactUser1, $contactUser2) {
+			->willReturnCallback(function (string $uid) use ($currentUser, $contactUser1, $contactUser2): ?\OCP\IUser {
 				if ($uid === 'current') {
 					return $currentUser;
 				}
@@ -755,7 +758,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$userManager = $this->createMock(IUserManager::class);
 		$userManager->method('get')
-			->willReturnCallback(function (string $uid) use ($currentUser, $contactUser1, $contactUser2, $contactUser3) {
+			->willReturnCallback(function (string $uid) use ($currentUser, $contactUser1, $contactUser2, $contactUser3): ?\OCP\IUser {
 				if ($uid === 'current') {
 					return $currentUser;
 				}

@@ -18,10 +18,10 @@ use OCP\IAppConfig;
 
 /** Restore due jobs lost after a crash, without transmitting or replaying uncertain results. */
 final class RecoverPendingNotifications extends TimedJob {
-	private const BATCH_SIZE = 50;
-	private const MAX_INSPECTED = 500;
-	private const MAX_QUEUED = 50;
-	private const CURSOR_KEY = 'notification_recovery_last_scanned_id';
+	private const int BATCH_SIZE = 50;
+	private const int MAX_INSPECTED = 500;
+	private const int MAX_QUEUED = 50;
+	private const string CURSOR_KEY = 'notification_recovery_last_scanned_id';
 
 	public function __construct(
 		ITimeFactory $time,

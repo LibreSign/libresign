@@ -74,7 +74,7 @@ describe('ExternalSigningIntegrationForm', () => {
 		await wrapper.find('form').trigger('submit')
 		await flushPromises()
 		expect(save).not.toHaveBeenCalled()
-		expect(wrapper.findAll('button').every(button => button.attributes('disabled') !== undefined)).toBe(true)
+		expect(wrapper.findAll('button').every((button) => button.attributes('disabled') !== undefined)).toBe(true)
 	})
 
 	it('sends only explicitly replaced secrets', async () => {
