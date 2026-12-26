@@ -12,10 +12,12 @@ use OCA\Libresign\BackgroundJob\SignFileJob;
 use OCA\Libresign\Db\File as LibreSignFile;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\IdDoc\IdDocApprovalGuard;
 use OCA\Libresign\Service\Worker\WorkerActivationService;
 use OCP\BackgroundJob\IJobList;
 use OCP\IDBConnection;
+use OCP\IL10N;
 use OCP\IUser;
 use OCP\Security\ICredentialsManager;
 use OCP\Security\ISecureRandom;
@@ -32,6 +34,8 @@ class AsyncSigningService {
 		private LoggerInterface $logger,
 		private SessionService $sessionService,
 		private IdDocApprovalGuard $idDocApprovalGuard,
+		private SigningAttemptGuard $attemptGuard,
+		private IL10N $l10n,
 	) {
 	}
 
@@ -49,6 +53,10 @@ class AsyncSigningService {
 		array $visibleElements,
 		array $metadata,
 	): array {
+		if ($libreSignFile->isEnvelope() && !$this->attemptGuard->canQueue($signRequest->getId())) {
+			// TRANSLATORS Shown when a previous background signing attempt prevents a new envelope job.
+			throw new LibresignException($this->l10n->t('The previous signing attempt needs review before you can sign this envelope again.'));
+		}
 		$credentialsId = $this->storeCredentials($signRequest, $user, $signWithoutPassword, $password);
 		$jobArguments = [
 			'fileId' => $libreSignFile->getId(),

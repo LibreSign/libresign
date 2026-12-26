@@ -16,9 +16,11 @@ use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Service\AsyncSigningService;
 use OCA\Libresign\Service\FileStatusService;
 use OCA\Libresign\Service\SessionService;
+use OCA\Libresign\Service\SigningAttemptGuard;
 use OCA\Libresign\Service\Worker\WorkerActivationService;
 use OCP\BackgroundJob\IJobList;
 use OCP\IDBConnection;
+use OCP\IL10N;
 use OCP\IUser;
 use OCP\Security\ICredentialsManager;
 use OCP\Security\ISecureRandom;
@@ -53,6 +55,8 @@ final class AsyncSigningServiceTest extends TestCase {
 			$this->createStub(LoggerInterface::class),
 			$this->createConfiguredMock(SessionService::class, ['getSessionId' => 'server-derived-session']),
 			$this->createStub(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class),
+			$this->createStub(SigningAttemptGuard::class),
+			$this->createStub(IL10N::class),
 		);
 	}
 
