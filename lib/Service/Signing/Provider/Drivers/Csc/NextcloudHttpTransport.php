@@ -20,9 +20,9 @@ use OCP\Http\Client\LocalServerException;
 use OCP\IConfig;
 use Psr\Log\LoggerInterface;
 
-final class NextcloudHttpTransport implements HttpClientInterface {
+final readonly class NextcloudHttpTransport implements HttpClientInterface {
 	private const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
-	private const CURL_ERRORS_BEFORE_SENDING = [
+	private const array CURL_ERRORS_BEFORE_SENDING = [
 		CURLE_UNSUPPORTED_PROTOCOL,
 		CURLE_URL_MALFORMAT,
 		CURLE_COULDNT_RESOLVE_PROXY,
@@ -34,10 +34,10 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 	];
 
 	public function __construct(
-		private readonly IClientService $clientService,
-		private readonly IConfig $systemConfig,
-		private readonly LoggerInterface $logger,
-		private readonly int $maxResponseBytes = self::MAX_RESPONSE_BYTES,
+		private IClientService $clientService,
+		private IConfig $systemConfig,
+		private LoggerInterface $logger,
+		private int $maxResponseBytes = self::MAX_RESPONSE_BYTES,
 	) {
 	}
 
@@ -154,7 +154,7 @@ final class NextcloudHttpTransport implements HttpClientInterface {
 	 *
 	 * @return array<string, mixed>
 	 */
-	private static function handlerContext(\Exception $exception): array {
+	private static function handlerContext(\Throwable $exception): array {
 		if (!$exception instanceof RequestException && !$exception instanceof ConnectException) {
 			return [];
 		}

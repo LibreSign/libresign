@@ -67,7 +67,10 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$client = $this->createMock(IClient::class);
 		$client->expects($this->once())->method('post')->with(
 			'https://csc.example.org/csc/v1/info',
-			$this->callback(static fn (array $options): bool => (string)$options['body'] === $expected),
+			$this->callback(function (array $options) use ($expected): bool {
+				$this->assertSame($expected, (string)$options['body']);
+				return true;
+			}),
 		)->willReturn($response);
 		$service = $this->createMock(IClientService::class);
 		$service->method('newClient')->willReturn($client);

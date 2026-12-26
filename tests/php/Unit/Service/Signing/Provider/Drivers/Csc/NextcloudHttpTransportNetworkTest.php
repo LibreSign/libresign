@@ -31,8 +31,8 @@ use Psr\Http\Message\RequestInterface;
 use Psr\Log\NullLogger;
 
 final class NextcloudHttpTransportNetworkTest extends TestCase {
-	private const PUBLIC_ADDRESS = '203.0.113.10';
-	private const SERVICE_URL = 'https://csc.example.org/csc/v1/info';
+	private const string PUBLIC_ADDRESS = '203.0.113.10';
+	private const string SERVICE_URL = 'https://csc.example.org/csc/v1/info';
 
 	/** @var list<array{url: string, options: array<string, mixed>}> */
 	private array $sentRequests = [];
