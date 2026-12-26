@@ -190,8 +190,22 @@ describe('FilesListTableHeaderActions.vue', () => {
 		expect(selectionStoreMock.reset).not.toHaveBeenCalled()
 	})
 
+	it('reports a refused document after batch deletion', async () => {
+		const message = 'This document is being signed.'
+		filesStoreMock.deleteMultiple.mockResolvedValue([{ response: { data: { ocs: { data: { message } } } } }])
+		const wrapper = createWrapper()
+		wrapper.vm.toDelete = [1, 2, 3]
+		wrapper.vm.confirmDelete = true
+
+		await wrapper.vm.doDelete()
+
+		expect(showErrorMock).toHaveBeenCalledWith(message)
+		expect(wrapper.vm.confirmDelete).toBe(false)
+		expect(wrapper.vm.deleting).toBe(false)
+	})
+
 	it('deletes the queued files and clears selection after confirmation', async () => {
-		filesStoreMock.deleteMultiple.mockResolvedValue(undefined)
+		filesStoreMock.deleteMultiple.mockResolvedValue([])
 		const wrapper = createWrapper()
 
 		wrapper.vm.toDelete = [1, 2]

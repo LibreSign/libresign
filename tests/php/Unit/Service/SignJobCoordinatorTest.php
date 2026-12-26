@@ -13,13 +13,15 @@ use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
-use OCA\Libresign\Service\FileService;
+use OCA\Libresign\Service\FileStatusService;
 use OCA\Libresign\Service\FolderService;
 use OCA\Libresign\Service\SignFileService;
 use OCA\Libresign\Service\SignJobCoordinator;
 use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCA\Libresign\Service\SignRequest\ProgressService;
+use OCA\Libresign\Service\SignRequest\StatusCacheService;
 use OCA\Libresign\Tests\Unit\TestCase;
+use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Security\ICredentialsManager;
@@ -34,7 +36,7 @@ final class SignJobCoordinatorTest extends TestCase {
 	private IUserManager&MockObject $userManager;
 	private ICredentialsManager&MockObject $credentialsManager;
 	private ProgressService&MockObject $progressService;
-	private FileService&MockObject $fileService;
+	private IDBConnection&MockObject $db;
 	private LoggerInterface&MockObject $logger;
 	private SignJobCoordinator $coordinator;
 
@@ -48,7 +50,7 @@ final class SignJobCoordinatorTest extends TestCase {
 		$this->credentialsManager = $this->createMock(ICredentialsManager::class);
 		$this->progressService = $this->createMock(ProgressService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
-		$this->fileService = $this->createMock(FileService::class);
+		$this->db = $this->createMock(IDBConnection::class);
 		$errorReporter = new SignRequestErrorReporter(
 			$this->progressService,
 			$this->logger,
@@ -63,7 +65,8 @@ final class SignJobCoordinatorTest extends TestCase {
 			$this->progressService,
 			$errorReporter,
 			$this->logger,
-			$this->fileService,
+			new FileStatusService($this->fileMapper, $this->createStub(StatusCacheService::class)),
+			$this->db,
 			$this->createStub(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class),
 		);
 	}
@@ -88,6 +91,84 @@ final class SignJobCoordinatorTest extends TestCase {
 		$this->coordinator->discardJobCredentials(['userId' => 'user-1', 'credentialsId' => 'cred']);
 	}
 
+	public static function jobsStartingLate(): array {
+		return [
+			'a document queued 30 minutes ago' => ['runSignFile', FileStatus::SIGNING_IN_PROGRESS, 'sign'],
+			'a document of an envelope' => ['runSignSingleFile', FileStatus::ABLE_TO_SIGN, 'signSingleFile'],
+			'a document of an envelope already marked' => ['runSignSingleFile', FileStatus::SIGNING_IN_PROGRESS, 'signSingleFile'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('jobsStartingLate')]
+	public function testTheSigningTimeStartsWhenTheWorkerStarts(string $job, FileStatus $status, string $signMethod): void {
+		$file = new File();
+		$file->setId(10);
+		$file->setStatusEnum($status);
+		$file->setMetadata(['status_changed_at' => (new \DateTime('-30 minutes'))->format(\DateTimeInterface::ATOM), 'filesCount' => 3]);
+		$signRequest = new SignRequest();
+		$signRequest->setId(20);
+		$signRequest->setFileId(10);
+		$signRequest->setUuid('sign-request-uuid');
+		$this->fileMapper->method('getById')->willReturn($file);
+		$this->signRequestMapper->method('getById')->willReturn($signRequest);
+		$this->signFileService->method($this->logicalNot($this->equalTo($signMethod)))->willReturnSelf();
+
+		$file->setNodeType('envelope');
+		$current = clone $file;
+		$current->setUuid('file-uuid');
+		$current->setMetadata(['filesCount' => 2]);
+		$events = [];
+		$this->db->expects($this->once())->method('beginTransaction')->willReturnCallback(function () use (&$events): void {
+			$events[] = 'begin';
+		});
+		$this->fileMapper->expects($this->once())->method('getByIdForUpdate')->with(10)->willReturnCallback(function () use (&$events, $current): File {
+			$events[] = 'lock';
+			return $current;
+		});
+		$this->db->expects($this->once())->method('commit')->willReturnCallback(function () use (&$events): void {
+			$events[] = 'commit';
+		});
+		$this->fileMapper->expects($this->once())->method('invalidateEntityCache')->with($current)->willReturnCallback(function () use (&$events): void {
+			$events[] = 'invalidate';
+		});
+		$this->fileMapper->expects($this->once())->method('updateWithoutCache')->willReturnCallback(function (File $updated) use (&$events): File {
+			$events[] = 'write';
+			$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updated->getStatus());
+			$this->assertGreaterThan(new \DateTime('-1 minute'), new \DateTime($updated->getMetadata()['status_changed_at']));
+			$this->assertSame(2, $updated->getMetadata()['filesCount']);
+			return $updated;
+		});
+		$this->signFileService->expects($this->once())->method($signMethod)->willReturnCallback(function () use (&$events, $file): null {
+			$this->assertSame(['begin', 'lock', 'write', 'commit', 'invalidate'], $events);
+			$this->assertSame(2, $file->getMetadata()['filesCount']);
+			return null;
+		});
+
+		$this->assertTrue($this->coordinator->$job(['fileId' => 10, 'signRequestId' => 20, 'userId' => '', 'isExternalSigner' => true]));
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('jobsStartingLate')]
+	public function testAFileDeletedWhileTheJobWaitedIsNotSignedNorCachedAgain(string $job, FileStatus $status, string $signMethod): void {
+		$file = new File();
+		$file->setId(10);
+		$file->setStatusEnum($status);
+		$signRequest = new SignRequest();
+		$signRequest->setId(20);
+		$signRequest->setFileId(10);
+		$signRequest->setUuid('sign-request-uuid');
+		$this->fileMapper->method('getById')->willReturn($file);
+		$this->fileMapper->method('getByIdForUpdate')->with(10)->willThrowException(new \OCP\AppFramework\Db\DoesNotExistException('deleted'));
+		$this->fileMapper->expects($this->once())->method('invalidateCachedEntity')->with($file);
+		$this->signRequestMapper->method('getById')->willReturn($signRequest);
+		$this->signFileService->method($this->logicalNot($this->equalTo($signMethod)))->willReturnSelf();
+		$this->db->expects($this->once())->method('rollBack');
+		$this->fileMapper->expects($this->never())->method('update');
+		$this->fileMapper->expects($this->never())->method('updateWithoutCache');
+		$this->signFileService->expects($this->never())->method($signMethod);
+
+		$this->assertFalse($this->coordinator->$job(['fileId' => 10, 'signRequestId' => 20, 'userId' => '', 'isExternalSigner' => true]));
+	}
+
 	public function testRunSignSingleFileMarksInProgressAndDeletesCredentialsOnSuccess(): void {
 		$file = new File();
 		$file->setId(10);
@@ -110,6 +191,8 @@ final class SignJobCoordinatorTest extends TestCase {
 			->method('setUserId')
 			->with('user1');
 
+		$file->setUuid('file-uuid');
+		$this->fileMapper->method('getByIdForUpdate')->willReturn(clone $file);
 		$this->fileMapper->method('getById')->willReturn($file);
 		$this->signRequestMapper->method('getById')->willReturn($signRequest);
 
@@ -149,8 +232,8 @@ final class SignJobCoordinatorTest extends TestCase {
 		$this->signFileService->expects($this->once())
 			->method('signSingleFile');
 
-		$this->fileService->expects($this->once())
-			->method('update')
+		$this->fileMapper->expects($this->once())
+			->method('updateWithoutCache')
 			->with($this->callback(function (File $updated): bool {
 				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updated->getStatus());
 				return true;
@@ -191,6 +274,8 @@ final class SignJobCoordinatorTest extends TestCase {
 		$this->userManager->method('get')->willReturn($user);
 		$this->folderService->method('setUserId');
 
+		$file->setUuid('file-uuid');
+		$this->fileMapper->method('getByIdForUpdate')->willReturn(clone $file);
 		$this->fileMapper->method('getById')->willReturn($file);
 		$this->signRequestMapper->method('getById')->willReturn($signRequest);
 
@@ -208,8 +293,8 @@ final class SignJobCoordinatorTest extends TestCase {
 			->method('signSingleFile')
 			->willThrowException(new \RuntimeException('failure'));
 
-		$this->fileService->expects($this->once())
-			->method('update')
+		$this->fileMapper->expects($this->once())
+			->method('updateWithoutCache')
 			->with($this->callback(function (File $updated): bool {
 				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updated->getStatus());
 				return true;
@@ -244,6 +329,8 @@ final class SignJobCoordinatorTest extends TestCase {
 		$signRequest->setFileId($file->getId());
 		$signRequest->setUuid('sign-request-uuid');
 
+		$file->setUuid('file-uuid');
+		$this->fileMapper->method('getByIdForUpdate')->willReturn(clone $file);
 		$this->fileMapper->method('getById')->willReturn($file);
 		$this->signRequestMapper->method('getById')->willReturn($signRequest);
 
@@ -292,6 +379,8 @@ final class SignJobCoordinatorTest extends TestCase {
 		$this->userManager->method('get')->willReturn($user);
 		$this->folderService->method('setUserId');
 
+		$file->setUuid('file-uuid');
+		$this->fileMapper->method('getByIdForUpdate')->willReturn(clone $file);
 		$this->fileMapper->method('getById')->willReturn($file);
 		$this->signRequestMapper->method('getById')->willReturn($signRequest);
 
@@ -316,8 +405,8 @@ final class SignJobCoordinatorTest extends TestCase {
 		$exception = new \InvalidArgumentException('Invalid parameters', 400);
 		$this->signFileService->method('signSingleFile')->willThrowException($exception);
 
-		$this->fileService->expects($this->once())
-			->method('update')
+		$this->fileMapper->expects($this->once())
+			->method('updateWithoutCache')
 			->with($this->callback(function (File $updated): bool {
 				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updated->getStatus());
 				return true;
@@ -377,6 +466,8 @@ final class SignJobCoordinatorTest extends TestCase {
 		$signRequest = new SignRequest();
 		$signRequest->setId(20);
 		$signRequest->setUuid('request-uuid');
+		$file->setUuid('file-uuid');
+		$this->fileMapper->method('getByIdForUpdate')->willReturn(clone $file);
 		$this->fileMapper->method('getById')->willReturn($file);
 		$this->signRequestMapper->method('getById')->willReturn($signRequest);
 		$this->signFileService->method('setLibreSignFile')->willReturnSelf();

@@ -409,6 +409,9 @@ class FileMapper extends CachedQBMapper {
 		return $this->findEntities($qb);
 	}
 
+	/** After this long without a status change, a signing job is treated as interrupted. */
+	public const SIGNING_STALE_AFTER_MINUTES = 10;
+
 	/**
 	 * Find files stuck in SIGNING_IN_PROGRESS status older than threshold
 	 *
@@ -423,33 +426,32 @@ class FileMapper extends CachedQBMapper {
 				$qb->expr()->eq('status', $qb->createNamedParameter(FileStatus::SIGNING_IN_PROGRESS->value, IQueryBuilder::PARAM_INT))
 			);
 
-		$files = $this->findEntities($qb);
+		return array_values(array_filter(
+			$this->findEntities($qb),
+			static fn (File $file): bool => self::isStaleSigning($file, $staleThreshold),
+		));
+	}
 
-		$stale = [];
-		foreach ($files as $file) {
-			$meta = $file->getMetadata();
-			$changedAt = is_array($meta) ? ($meta['status_changed_at'] ?? null) : null;
-			if ($changedAt !== null) {
-				// Creation time must not override a recent processing timestamp.
-				// Invalid timestamps require review, not an automatic retry.
-				if (!is_string($changedAt) || $changedAt === '') {
-					continue;
-				}
-				try {
-					$isStale = new \DateTime($changedAt) < $staleThreshold;
-				} catch (\Exception) {
-					continue;
-				}
-			} else {
-				$created = $file->getCreatedAt();
-				$isStale = $created instanceof \DateTime && $created < $staleThreshold;
+	/**
+	 * Whether a file in SIGNING_IN_PROGRESS last changed status before the
+	 * threshold, so no worker is likely still writing it.
+	 */
+	public static function isStaleSigning(File $file, \DateTimeInterface $staleThreshold): bool {
+		$meta = $file->getMetadata();
+		$changedAt = is_array($meta) ? ($meta['status_changed_at'] ?? null) : null;
+		if ($changedAt !== null) {
+			// Creation time must not override a recent processing timestamp.
+			// Invalid timestamps require review, not an automatic retry.
+			if (!is_string($changedAt) || $changedAt === '') {
+				return false;
 			}
-
-			if ($isStale) {
-				$stale[] = $file;
+			try {
+				return new \DateTime($changedAt) < $staleThreshold;
+			} catch (\Exception) {
+				return false;
 			}
 		}
-
-		return $stale;
+		$created = $file->getCreatedAt();
+		return $created instanceof \DateTimeInterface && $created < $staleThreshold;
 	}
 }
