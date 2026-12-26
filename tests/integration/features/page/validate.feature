@@ -99,3 +99,30 @@ Feature: page/validate
       | key    | value                          |
       | action | 2000                           |
       | errors | [{"message":"File not found"}] |
+
+  Scenario: Unauthenticated email signer can view the document when validation is private
+    Given as user "admin"
+    And run the command "config:app:set activity notify_email_libresign_file_to_sign --value=1" with result code 0
+    And sending "post" to ocs "/apps/libresign/api/v1/policies/system/identify_methods"
+      | value | (string){"can_create_account":false,"factors":[{"name":"email","enabled":true,"requirement":"required","signatureMethods":{"clickToSign":{"enabled":true}}}]} |
+    And sending "post" to ocs "/apps/libresign/api/v1/policies/system/make_validation_url_private"
+      | value | true |
+    And my inbox is empty
+    And sending "post" to ocs "/apps/libresign/api/v1/request-signature"
+      | file    | {"base64":"<SMALL_VALID_PDF_BASE64>"} |
+      | signers | [{"displayName":"External Signer","identifyMethods":[{"method":"email","value":"private-validation@domain.test"}]}] |
+      | name    | private-validation |
+    And the response should have a status code 200
+    And fetch field "(FILE_UUID)ocs.data.uuid" from previous JSON response
+    And I open the latest email to "private-validation@domain.test" with subject "LibreSign: A document is ready for your signature"
+    And I fetch the signer UUID from opened email
+    And as user ""
+    When sending "get" to "/apps/libresign/p/pdf/<FILE_UUID>/sign/<SIGN_REQUEST_UUID>"
+    Then the response should have a status code 200
+    When sending "get" to "/apps/libresign/p/pdf/<FILE_UUID>"
+    Then the response should have a status code 401
+    When sending "get" to "/apps/libresign/p/pdf/<FILE_UUID>/sign/<FILE_UUID>"
+    Then the response should have a status code 401
+    And as user "admin"
+    And sending "post" to ocs "/apps/libresign/api/v1/policies/system/make_validation_url_private"
+      | value | false |

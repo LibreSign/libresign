@@ -29,6 +29,7 @@ use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\TokenService;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Policy\PolicyAuthorizationService;
 use OCA\Libresign\Service\Policy\PolicyService;
+use OCA\Libresign\Service\Policy\Provider\ValidationAccess\ValidationAccessPolicy;
 use OCA\Libresign\Service\Policy\ValidationEffectivePolicyService;
 use OCA\Libresign\Service\RequestSignatureService;
 use OCA\Libresign\Service\SessionService;
@@ -417,6 +418,7 @@ class PageController extends AEnvironmentPageAwareController {
 		$this->initialState->provideInitialState('canSign', $file['settings']['canSign'] ?? false);
 		$this->initialState->provideInitialState('visibleElements', $file['visibleElements'] ?? []);
 		$this->initialState->provideInitialState('sign_request_uuid', $uuid);
+		$this->initialState->provideInitialState('validation_private', $this->policyService->resolve(ValidationAccessPolicy::KEY)->getEffectiveValueAsBool());
 		$this->provideSignerSignatues();
 		$this->initialState->provideInitialState('token_length', TokenService::TOKEN_LENGTH);
 		$this->initialState->provideInitialState('description', $this->getSignRequestEntity()->getDescription() ?? '');
@@ -504,6 +506,9 @@ class PageController extends AEnvironmentPageAwareController {
 	/**
 	 * Use UUID of file to get PDF
 	 *
+	 * When validation is private, an unauthenticated participant must also send
+	 * the UUID of their sign request in the path so the native PDF viewer preserves it.
+	 *
 	 * @param string $uuid File uuid
 	 * @return FileDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|DataResponse<Http::STATUS_NOT_FOUND, list<empty>, array{}>
 	 *
@@ -511,13 +516,14 @@ class PageController extends AEnvironmentPageAwareController {
 	 * 401: Validation page not accessible if unauthenticated
 	 * 404: File not found
 	 */
-	#[PrivateValidation(allowValidSignRequestUuid: false)]
+	#[PrivateValidation(allowValidSignRequestUuid: false, allowParticipantOfFile: true)]
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[RequireSetupOk]
 	#[PublicPage]
 	#[AnonRateLimit(limit: 300, period: 60)]
 	#[FrontpageRoute(verb: 'GET', url: '/p/pdf/{uuid}')]
+	#[FrontpageRoute(verb: 'GET', url: '/p/pdf/{uuid}/sign/{signRequestUuid}', postfix: 'ForSigner')]
 	public function getPdf($uuid): \OCP\AppFramework\Http\DataResponse|\OCP\AppFramework\Http\FileDisplayResponse {
 		try {
 			$file = $this->accountService->getPdfByUuid($uuid);

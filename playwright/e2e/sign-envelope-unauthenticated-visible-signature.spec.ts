@@ -77,7 +77,7 @@ async function requestLibreSignApiAsAdmin(
 	return response.json() as Promise<{ ocs: { data: OcsEnvelopeResponse } }>
 }
 
-async function enableEnvelopeScenario(request: APIRequestContext) {
+async function enableEnvelopeScenario(request: APIRequestContext, privateValidation: boolean) {
 	await configureOpenSsl(request, 'LibreSign Test', {
 		C: 'BR',
 		OU: ['Organization Unit'],
@@ -90,7 +90,7 @@ async function enableEnvelopeScenario(request: APIRequestContext) {
 
 	// This flow opens signed PDFs as an anonymous signer; do not inherit a
 	// private validation policy left by another Playwright scenario.
-	await setSystemPolicy(request, 'make_validation_url_private', '0')
+	await setSystemPolicy(request, 'make_validation_url_private', privateValidation ? '1' : '0')
 	await setSystemPolicy(request, 'envelope_enabled', '1')
 	await setSystemPolicy(request, 'identification_documents', JSON.stringify({ enabled: false, approvers: ['admin'] }))
 	await setSystemPolicy(
@@ -270,11 +270,11 @@ async function expectEnvelopeSigned(page: Page, envelopeName: string) {
 	}
 }
 
-test('unauthenticated signer can define a visible signature for an envelope with multiple PDFs', async ({ page }) => {
+async function signEnvelope(page: Page, privateValidation: boolean) {
 	const scenario = buildSigningScenario()
 
 	await test.step('Given the system is configured to allow envelope signing via e-mail', async () => {
-		await enableEnvelopeScenario(page.request)
+		await enableEnvelopeScenario(page.request, privateValidation)
 	})
 
 	await test.step('And an envelope with two PDFs is created requiring a visible signature on both documents', async () => {
@@ -297,6 +297,32 @@ test('unauthenticated signer can define a visible signature for an envelope with
 	await test.step('Then the success confirmation screen is shown with the envelope name', async () => {
 		await expectEnvelopeSigned(page, scenario.envelopeName)
 	})
+}
+
+test('email signer can view a privately validated document in files_pdfviewer', async ({ page }) => {
+	try {
+		await signEnvelope(page, true)
+		const pdfResponse = page.context().waitForEvent('response', (response) => response.request().method() === 'GET'
+			&& response.url().includes('/apps/libresign/p/pdf/'))
+		await page.getByRole('button', { name: 'Show details' }).first().click()
+		await page.getByRole('button', { name: 'View document' }).first().click()
+		const response = await pdfResponse
+		expect(response.status()).toBe(200)
+		expect(new URL(response.url()).pathname).toMatch(/\/p\/pdf\/[^/]+\/sign\/[^/]+$/)
+		await expect(page.locator('[role="dialog"][data-handler="pdf"]')).toBeVisible()
+		await expect.poll(async () => {
+			const viewer = page.frames().find((frame) => frame.url().includes('/apps/files_pdfviewer/'))
+			return viewer?.evaluate(() => (window as typeof window & {
+				PDFViewerApplication?: { pdfDocument?: { numPages?: number } }
+			}).PDFViewerApplication?.pdfDocument?.numPages ?? 0) ?? 0
+		}, { timeout: 15_000 }).toBeGreaterThan(0)
+	} finally {
+		await setSystemPolicy(page.request, 'make_validation_url_private', '0')
+	}
+})
+
+test('unauthenticated signer can define a visible signature for an envelope with multiple PDFs', async ({ page }) => {
+	await signEnvelope(page, false)
 
 	await test.step('Both PDFs contain exactly one signature and open without using an Office handler', async () => {
 		const context = page.context()
@@ -323,6 +349,7 @@ test('unauthenticated signer can define a visible signature for an envelope with
 		expect(response.headers()['content-type']).toContain('application/pdf')
 		expect(new URL(response.url()).pathname).toMatch(/\/apps\/libresign\/p\/pdf\/[^/]+$/)
 
+		expect(new URL(response.url()).searchParams.has('signRequestUuid')).toBe(false)
 		const nativeViewer = page.locator('[role="dialog"][data-handler="pdf"]')
 		await expect(nativeViewer).toBeVisible({ timeout: 15_000 })
 		expect(openedPopups).toHaveLength(0)

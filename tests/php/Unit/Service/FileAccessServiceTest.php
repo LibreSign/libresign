@@ -18,6 +18,7 @@ use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Service\FileAccessService;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\SignFileService;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\IUser;
 use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -181,6 +182,81 @@ final class FileAccessServiceTest extends TestCase {
 			->willThrowException(new \RuntimeException('not a signer'));
 
 		$this->assertFalse($this->service->userCanAccessFileById(30, $user));
+	}
+
+	#[DataProvider('provideSignRequestAccessScenarios')]
+	public function testSignRequestCanAccessItsOwnFile(bool $expected, int $signRequestFileId, int $fileStatus, int $signRequestStatus): void {
+		$file = $this->createFileEntity(fileId: 40, ownerId: 'owner', status: $fileStatus);
+		$this->fileMapper->method('getByUuid')->with('file-uuid')->willReturn($file);
+		$this->signRequestMapper->method('getByUuid')
+			->with('sign-request-uuid')
+			->willReturn($this->createSignRequest(signRequestId: 600, fileId: $signRequestFileId, status: $signRequestStatus));
+
+		$this->assertSame($expected, $this->service->signRequestCanAccessFile('sign-request-uuid', 'file-uuid'));
+	}
+
+	public static function provideSignRequestAccessScenarios(): array {
+		return [
+			'signer after everyone signed' => [true, 40, FileStatus::SIGNED->value, SignRequestStatus::SIGNED->value],
+			'signer while others are pending' => [true, 40, FileStatus::PARTIAL_SIGNED->value, SignRequestStatus::SIGNED->value],
+			'observer' => [true, 40, FileStatus::SIGNED->value, SignRequestStatus::OBSERVING->value],
+			'draft file' => [false, 40, FileStatus::DRAFT->value, SignRequestStatus::ABLE_TO_SIGN->value],
+			'signer not requested yet' => [false, 40, FileStatus::PARTIAL_SIGNED->value, SignRequestStatus::DRAFT->value],
+			'signer of another file' => [false, 41, FileStatus::SIGNED->value, SignRequestStatus::SIGNED->value],
+		];
+	}
+
+	#[DataProvider('provideEnvelopeAccessScenarios')]
+	public function testSignRequestCanAccessOnlyAssignedEnvelopeDocuments(
+		bool $expected,
+		int $signRequestFileId,
+		?int $assignedFileId,
+		int $assignedStatus,
+	): void {
+		$file = $this->createFileEntity(fileId: 40, ownerId: 'owner', status: FileStatus::SIGNED->value);
+		$file->setParentFileId(50);
+		$this->fileMapper->method('getByUuid')->with('file-uuid')->willReturn($file);
+		$this->signRequestMapper->method('getByUuid')
+			->with('sign-request-uuid')
+			->willReturn($this->createSignRequest(signRequestId: 600, fileId: $signRequestFileId, status: SignRequestStatus::SIGNED->value));
+		$this->signRequestMapper->method('getByEnvelopeChildrenAndIdentifyMethod')
+			->with(50, 600)
+			->willReturn($assignedFileId === null ? [] : [
+				$this->createSignRequest(signRequestId: 601, fileId: $assignedFileId, status: $assignedStatus),
+			]);
+
+		$this->assertSame($expected, $this->service->signRequestCanAccessFile('sign-request-uuid', 'file-uuid'));
+	}
+
+	public static function provideEnvelopeAccessScenarios(): array {
+		return [
+			'assigned document' => [true, 50, 40, SignRequestStatus::SIGNED->value],
+			'document of someone else' => [false, 50, 42, SignRequestStatus::SIGNED->value],
+			'no assigned documents' => [false, 50, null, SignRequestStatus::SIGNED->value],
+			'assigned document not requested yet' => [false, 50, 40, SignRequestStatus::DRAFT->value],
+			'signer of another envelope' => [false, 51, 40, SignRequestStatus::SIGNED->value],
+			'signer of a sibling document' => [false, 42, 40, SignRequestStatus::SIGNED->value],
+		];
+	}
+
+	public function testUnknownSignRequestCannotAccessFile(): void {
+		$this->signRequestMapper->method('getByUuid')->willThrowException(new DoesNotExistException(''));
+
+		$this->assertFalse($this->service->signRequestCanAccessFile('file-uuid', 'file-uuid'));
+	}
+
+	public function testUnknownFileCannotBeAccessed(): void {
+		$this->signRequestMapper->method('getByUuid')
+			->willReturn($this->createSignRequest(signRequestId: 600, fileId: 40, status: SignRequestStatus::SIGNED->value));
+		$this->fileMapper->method('getByUuid')->willThrowException(new DoesNotExistException(''));
+
+		$this->assertFalse($this->service->signRequestCanAccessFile('sign-request-uuid', 'unknown'));
+	}
+
+	public function testEmptySignRequestUuidIsNotLookedUp(): void {
+		$this->signRequestMapper->expects($this->never())->method('getByUuid');
+
+		$this->assertFalse($this->service->signRequestCanAccessFile('', 'file-uuid'));
 	}
 
 	#[DataProvider('provideMissingUserScenarios')]
