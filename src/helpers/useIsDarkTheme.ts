@@ -1,12 +1,12 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2024 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { createSharedComposable, useMutationObserver, usePreferredDark } from '@vueuse/core'
-import { ref, watch } from '@vue/reactivity'
 import type { Ref } from '@vue/reactivity'
 
+import { ref, watch } from '@vue/reactivity'
+import { createSharedComposable, useMutationObserver, usePreferredDark } from '@vueuse/core'
 import { checkIfDarkTheme } from '../utils/isDarkTheme.js'
 
 /**

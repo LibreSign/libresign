@@ -54,7 +54,7 @@ class SignatureRejected extends LibresignActivitySettings {
 	 * {@inheritdoc}
 	 */
 	#[\Override]
-	public function canChangeMail() {
+	public function canChangeMail(): bool {
 		return true;
 	}
 }

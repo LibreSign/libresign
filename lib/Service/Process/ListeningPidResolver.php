@@ -108,7 +108,7 @@ class ListeningPidResolver {
 		}
 
 		$inodesByPort = $this->getListeningSocketInodesByPort($port);
-		if (empty($inodesByPort)) {
+		if ($inodesByPort === []) {
 			return [];
 		}
 
@@ -125,7 +125,7 @@ class ListeningPidResolver {
 			}
 
 			$inode = $matches[1] ?? '';
-			if ($inode === '' || !isset($inodesByPort[$inode])) {
+			if (!isset($inodesByPort[$inode])) {
 				continue;
 			}
 
@@ -150,9 +150,7 @@ class ListeningPidResolver {
 	}
 
 	protected function readProcFdTarget(string $fdPath): ?string {
-		set_error_handler(static function (): bool {
-			return true;
-		});
+		set_error_handler(static fn (): bool => true);
 
 		try {
 			$target = readlink($fdPath);

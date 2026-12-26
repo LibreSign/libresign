@@ -35,19 +35,16 @@
 </template>
 
 <script setup lang="ts">
-import { loadState } from '@nextcloud/initial-state'
-import { computed } from 'vue'
-
 import {
 	mdiAlertCircleOutline,
 	mdiInformationOutline,
 } from '@mdi/js'
+import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
-
+import { computed } from 'vue'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-
 import logoLibreSignAsset from '../../img/logo-gray.svg'
 
 defineOptions({

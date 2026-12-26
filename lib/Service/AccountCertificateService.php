@@ -126,7 +126,7 @@ class AccountCertificateService {
 	}
 
 	public function hasSignatureFile(?IUser $user = null): bool {
-		if (!$user) {
+		if (!$user instanceof IUser) {
 			return false;
 		}
 		try {

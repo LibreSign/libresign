@@ -22,7 +22,7 @@ final class SendSignNotificationEventTest extends TestCase {
 		$request->setId(100);
 		$request->setUuid('request-uuid');
 		$request->setDescription('Initial');
-		$identity = $this->createMock(IIdentifyMethod::class);
+		$identity = $this->createStub(IIdentifyMethod::class);
 
 		$first = new SendSignNotificationEvent($request, $file, $identity);
 		$request->setMetadata(['notify' => [['method' => 'mail', 'date' => 10]]]);
@@ -42,7 +42,7 @@ final class SendSignNotificationEventTest extends TestCase {
 	public function testReminderAndRegularRequestHaveDifferentIdentities(): void {
 		$file = new File();
 		$request = new SignRequest();
-		$identity = $this->createMock(IIdentifyMethod::class);
+		$identity = $this->createStub(IIdentifyMethod::class);
 		$regular = new SendSignNotificationEvent($request, $file, $identity);
 		$reminder = new SendSignNotificationEvent($request, $file, $identity, 'reminder:one:2026-10-25');
 		$next = new SendSignNotificationEvent($request, $file, $identity, 'reminder:one:2026-10-26');

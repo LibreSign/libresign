@@ -90,7 +90,7 @@ final class WhatsAppBusinessDeliveryContractTest extends TestCase {
 		$container->method('get')->willReturn(new GatewayDirectIntegrationService($availability));
 		$enabled = $this->createMock(IAppManager::class);
 		$enabled->method('isEnabledForAnyone')->willReturn(true);
-		$gateway = new TwofactorGatewayService($container, $enabled, $this->createMock(LoggerInterface::class));
+		$gateway = new TwofactorGatewayService($container, $enabled, $this->createStub(LoggerInterface::class));
 		return new GatewayChannel($gateway);
 	}
 

@@ -355,9 +355,6 @@ class IdDocsMapper extends QBMapper {
 			}
 
 			$qb->addGroupBy('owner_display_name');
-		}
-
-		if (!$count) {
 			if (!empty($filter['sort'])) {
 				foreach ($filter['sort'] as $field => $direction) {
 					$direction = strtoupper((string)$direction) === 'ASC' ? 'ASC' : 'DESC';
@@ -400,9 +397,7 @@ class IdDocsMapper extends QBMapper {
 			filter: $filter,
 			count: true,
 		);
-
-		$pagination = new Pagination($qb, $this->urlGenerator, $countQb);
-		return $pagination;
+		return new Pagination($qb, $this->urlGenerator, $countQb);
 	}
 
 	private function formatListRow(array $row, string $url): array {

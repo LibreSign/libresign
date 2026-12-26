@@ -8,12 +8,12 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\UsageStatistics\Model;
 
-final class CollectedMetric {
+final readonly class CollectedMetric {
 	public function __construct(
-		public readonly string $category,
-		public readonly string $key,
-		public readonly string $type,
-		public readonly int|bool|string $value,
+		public string $category,
+		public string $key,
+		public string $type,
+		public int|bool|string $value,
 	) {
 	}
 

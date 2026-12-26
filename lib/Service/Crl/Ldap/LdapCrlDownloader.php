@@ -28,7 +28,7 @@ use Psr\Log\LoggerInterface;
  * ldap extension.
  */
 class LdapCrlDownloader {
-	private const BINARY_CACHE_PREFIX = 'base64:';
+	private const string BINARY_CACHE_PREFIX = 'base64:';
 
 	private ICache $cache;
 
@@ -95,17 +95,27 @@ class LdapCrlDownloader {
 
 		// LDAP URL query components: attributes?scope?filter (RFC 4516)
 		$queryParts = isset($parsed['query']) ? explode('?', $parsed['query']) : [];
-		$attributeStr = $queryParts[0] ?? 'certificateRevocationList';
+		$attributeStr = $queryParts[0] ?? '';
 		$scope = strtolower($queryParts[1] ?? 'base');
 		$filter = $queryParts[2] ?? '(objectClass=*)';
 
-		// Strip option suffixes like ;binary from attribute names for the LDAP query
-		$attributes = array_values(array_filter(
-			array_map(fn (string $attr) => explode(';', trim($attr))[0], explode(',', $attributeStr))
-		));
-		if (empty($attributes)) {
-			$attributes = ['certificateRevocationList'];
+		$attributeNames = array_filter(
+			array_map(fn (string $attr): string => explode(';', trim($attr))[0], explode(',', $attributeStr))
+		);
+		if ($attributeNames === []) {
+			$attributeNames = ['certificateRevocationList'];
 		}
+
+		$attributeNames = array_values(array_unique($attributeNames));
+
+		// RFC 4523 servers (e.g. OpenLDAP) only return CRL values when asked with
+		// ;binary, while servers that do not recognize the option ignore the name.
+		// RFC 4522 section 5 forbids both forms in one request, so the bare name is
+		// only requested when the entry comes back without the value.
+		$requests = [
+			array_map(fn (string $name): string => $name . ';binary', $attributeNames),
+			$attributeNames,
+		];
 
 		// Ensure filter is wrapped in parentheses as required by LDAP
 		if (empty($filter) || $filter === '*') {
@@ -116,39 +126,42 @@ class LdapCrlDownloader {
 
 		$ldapConn = null;
 		try {
-			$ldapConn = $this->ldap->connect($host, $port);
+			$ldapConn = $this->ldap->connect(sprintf('%s://%s:%d', $scheme, $host, $port));
 
 			$this->ldap->configure($ldapConn);
 
 			// Anonymous bind (CRL endpoints are publicly readable)
 			$this->ldap->bind($ldapConn);
 
-			$result = match ($scope) {
-				'one', 'onelevel' => $this->ldap->listEntries($ldapConn, $dn, $filter, $attributes),
-				'sub', 'subtree' => $this->ldap->search($ldapConn, $dn, $filter, $attributes),
-				default => $this->ldap->read($ldapConn, $dn, $filter, $attributes),
-			};
+			foreach ($requests as $attributes) {
+				$result = match ($scope) {
+					'one', 'onelevel' => $this->ldap->listEntries($ldapConn, $dn, $filter, $attributes),
+					'sub', 'subtree' => $this->ldap->search($ldapConn, $dn, $filter, $attributes),
+					default => $this->ldap->read($ldapConn, $dn, $filter, $attributes),
+				};
 
-			if (!$result) {
-				$this->logger->warning('LDAP search returned no result for CRL retrieval', [
-					'dn' => $dn,
-					'filter' => $filter,
-					'scope' => $scope,
-				]);
-				return null;
-			}
+				if (!$result) {
+					$this->logger->warning('LDAP search returned no result for CRL retrieval', [
+						'dn' => $dn,
+						'filter' => $filter,
+						'scope' => $scope,
+					]);
+					return null;
+				}
 
-			$entries = $this->ldap->getEntries($ldapConn, $result);
+				$entries = $this->ldap->getEntries($ldapConn, $result);
 
-			if (empty($entries) || ($entries['count'] ?? 0) === 0) {
-				return null;
-			}
+				if ($entries === [] || ($entries['count'] ?? 0) === 0) {
+					return null;
+				}
 
-			foreach ($attributes as $attr) {
-				$attrLower = strtolower($attr);
-				/** @psalm-suppress InvalidArrayOffset */
-				if (!empty($entries[0][$attrLower][0])) {
-					return $entries[0][$attrLower][0];
+				foreach ($attributeNames as $name) {
+					// Some servers echo the option in the entry key, others return the bare name.
+					foreach ([strtolower($name) . ';binary', strtolower($name)] as $key) {
+						if (!empty($entries[0][$key][0])) {
+							return $entries[0][$key][0];
+						}
+					}
 				}
 			}
 

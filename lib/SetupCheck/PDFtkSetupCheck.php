@@ -79,7 +79,7 @@ class PDFtkSetupCheck implements ISetupCheck {
 		}
 
 		$verifyResult = $this->verifyResourceIntegrity('pdftk', $debugEnabled);
-		if (!empty($verifyResult)) {
+		if ($verifyResult !== []) {
 			[$errorMsg, $tip] = $this->getErrorAndTipFromVerify($verifyResult, 'pdftk', $debugEnabled, $this->l10n);
 			return SetupResult::error($errorMsg, $tip);
 		}

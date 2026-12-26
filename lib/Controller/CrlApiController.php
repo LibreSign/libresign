@@ -75,7 +75,7 @@ class CrlApiController extends AEnvironmentAwareOCSController {
 			'owner' => $owner,
 			'serial_number' => $serialNumber,
 			'revoked_by' => $revokedBy,
-		], fn ($value) => $value !== null);
+		], fn (string|int|null $value): bool => $value !== null);
 
 		$sort = [];
 		if ($sortBy !== null) {

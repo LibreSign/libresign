@@ -1,17 +1,18 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { interpolateL10n } from '../testHelpers/l10n.js'
 import type { Mock } from 'vitest'
-import { createPinia, setActivePinia } from 'pinia'
+import type * as filesModule from '../../store/files.js'
+
 import axios from '@nextcloud/axios'
 import { emit } from '@nextcloud/event-bus'
-import { generateOCSResponse } from '../test-helpers.ts'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePoliciesStore } from '../../store/policies.ts'
-import type * as filesModule from '../../store/files.js'
+import { generateOCSResponse } from '../test-helpers.ts'
+import { interpolateL10n } from '../testHelpers/l10n.js'
 
 type AxiosMock = Mock & {
 	get: Mock
@@ -315,13 +316,17 @@ describe('files store - critical business rules', () => {
 			store.selectedFileId = 123
 			axiosMock.mockResolvedValue({
 				data: { ocs: { data: {
-					id: 123, uuid: 'file-uuid', status: 1,
+					id: 123,
+uuid: 'file-uuid',
+status: 1,
 					signers: [{ status: 1, identifyMethods: [{ method: 'account', value: 'testuser', requirement: 'required' }] }],
 				} } },
 			})
 			axiosMock.get.mockResolvedValue(generateOCSResponse({
 				payload: {
-					id: 123, uuid: 'file-uuid', status: 1,
+					id: 123,
+uuid: 'file-uuid',
+status: 1,
 					settings: { canSign: granted },
 					signers: [{ me: granted, status: 1, sign_request_uuid: 'signer-uuid' }],
 				},
@@ -350,7 +355,9 @@ describe('files store - critical business rules', () => {
 			store.selectedFileId = 123
 			axiosMock.mockResolvedValue({
 				data: { ocs: { data: {
-					id: 123, uuid: 'file-uuid', status: 1,
+					id: 123,
+uuid: 'file-uuid',
+status: 1,
 					signers: [{ status: 1, identifyMethods: [{ method: 'account', value: 'testuser', requirement: 'required' }] }],
 				} } },
 			})
@@ -1329,7 +1336,11 @@ describe('files store - critical business rules', () => {
 
 			const result = await store.upload(formData)
 
-			expect(axiosMock.post).toHaveBeenCalled()
+			expect(axiosMock.post).toHaveBeenCalledWith(
+				'/ocs/v2.php/apps/libresign/api/v1/file/upload',
+				formData,
+				{ headers: { 'Content-Type': 'multipart/form-data' } },
+			)
 			expect(addFileSpy).toHaveBeenCalledWith(
 				expect.objectContaining({ id: 5, nodeId: 9 }),
 				{ position: 'start' },
@@ -1349,7 +1360,11 @@ describe('files store - critical business rules', () => {
 
 			const result = await store.upload({ file: { path: '/file.pdf' } })
 
-			expect(axiosMock.post).toHaveBeenCalled()
+			expect(axiosMock.post).toHaveBeenCalledWith(
+				'/ocs/v2.php/apps/libresign/api/v1/file',
+				{ file: { path: '/file.pdf' } },
+				{},
+			)
 			expect(result).toBe(6)
 		})
 	})
@@ -1447,7 +1462,7 @@ describe('files store - critical business rules', () => {
 			})
 
 		const allowRequestOverrides = (...policyKeys: string[]) => {
-			usePoliciesStore().setPolicies(Object.fromEntries(policyKeys.map(policyKey => [policyKey, {
+			usePoliciesStore().setPolicies(Object.fromEntries(policyKeys.map((policyKey) => [policyKey, {
 				policyKey,
 				effectiveValue: null,
 				sourceScope: 'system',

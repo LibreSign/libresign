@@ -34,9 +34,7 @@ final class EmailTokenTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->onlyMethods(['getL10n', 'getSignRequestMapper', 'getHasher', 'getUserManager', 'save'])
 			->getMock();
 		$l10n = $this->createMock(IL10N::class);
-		$l10n->method('t')->willReturnCallback(static function (string $text, array $parameters = []): string {
-			return $parameters === [] ? $text : vsprintf($text, $parameters);
-		});
+		$l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
 		$identifyService->method('getL10n')->willReturn($l10n);
 		$this->identifyService = $identifyService;
 		$this->tokenService = $this->createMock(TokenService::class);
@@ -61,11 +59,11 @@ final class EmailTokenTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->assertArrayHasKey('blurredEmail', $actual);
 		$this->assertIsString($actual['blurredEmail']);
-		$this->assertEquals($blurred, $actual['blurredEmail']);
+		$this->assertSame($blurred, $actual['blurredEmail']);
 
 		$this->assertArrayHasKey('hashOfEmail', $actual);
 		$this->assertIsString($actual['hashOfEmail']);
-		$this->assertEquals($hash, $actual['hashOfEmail']);
+		$this->assertSame($hash, $actual['hashOfEmail']);
 	}
 
 	public static function providerValidateEmail(): array {

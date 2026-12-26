@@ -1,20 +1,20 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 
+import { expect, test } from '@playwright/test'
 import { bootstrapLibreSignAdmin, ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench.ts'
 import {
 	createAuthenticatedRequestContext,
 	getEffectivePolicy,
-	policyRequest,
 	getSystemPolicySnapshot,
+	policyRequest,
 	restoreSystemPolicySnapshot,
 } from '../support/policy-api.ts'
-import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 import {
 	openEveryoneRuleFromRowAction,
 	openPolicyWorkbenchSystemRuleEditor,
@@ -83,6 +83,9 @@ async function saveSystemRule(page: Page, ruleDialog: Locator): Promise<Record<s
 		saveButton.click(),
 	])
 	expect(response.status()).toBe(200)
+	// The compound POST is followed by preference cleanup and an effective-policy
+	// refresh. The editor closes only after that entire save flow succeeds.
+	await expect(ruleDialog).toBeHidden({ timeout: 20000 })
 
 	return (response.request().postDataJSON() as { values?: Record<string, unknown> }).values
 }

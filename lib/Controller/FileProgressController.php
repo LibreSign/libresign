@@ -31,6 +31,7 @@ use OCP\IUserSession;
 
 /**
  * @psalm-import-type LibresignValidatedFile from \OCA\Libresign\ResponseDefinitions
+ * @psalm-import-type LibresignActionErrorResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignMessageResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignProgressPayload from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignProgressError from \OCA\Libresign\ResponseDefinitions
@@ -60,10 +61,11 @@ class FileProgressController extends AEnvironmentAwareOCSController {
 	 *
 	 * @param string $uuid Sign request UUID
 	 * @param int $timeout Maximum seconds to wait (default 30)
-	 * @return DataResponse<Http::STATUS_OK, LibresignProgressResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignStatusMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignProgressResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignStatusMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: Status and progress returned
 	 * 404: Sign request not found
+	 * 422: The UUID is malformed or does not identify a sign request, rejected before the method runs
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]

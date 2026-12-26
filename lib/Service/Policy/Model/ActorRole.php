@@ -9,11 +9,11 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Policy\Model;
 
-final class ActorRole {
+final readonly class ActorRole {
 	public function __construct(
-		public readonly bool $canManageSystemPolicies,
-		public readonly bool $canManageGroupPolicies,
-		public readonly int $manageableGroupCount,
+		public bool $canManageSystemPolicies,
+		public bool $canManageGroupPolicies,
+		public int $manageableGroupCount,
 	) {
 	}
 

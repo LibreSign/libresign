@@ -43,15 +43,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, getCurrentInstance, onMounted } from 'vue'
-
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
-
+import { computed, getCurrentInstance, onMounted } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
-
 import Sign from '../../views/SignPDF/_partials/Sign.vue'
-
 import { FILE_STATUS } from '../../constants.js'
 import { useSidebarStore } from '../../store/sidebar.js'
 import { useSignStore } from '../../store/sign.js'

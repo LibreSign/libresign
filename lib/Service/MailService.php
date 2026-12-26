@@ -18,7 +18,6 @@ use OCA\Libresign\Exception\NotificationPreparationException;
 use OCA\Libresign\Service\IdDoc\IdDocRejectionEmailTemplateBuilder;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\MailSenderStrategy\MailSenderStrategyPolicy;
-use OCP\IAppConfig;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUser;
@@ -33,8 +32,7 @@ use OCP\Mail\Provider\IService;
 use Psr\Log\LoggerInterface;
 
 class MailService {
-	/** @var array */
-	private $files = [];
+	private array $files = [];
 
 	public function __construct(
 		private LoggerInterface $logger,
@@ -42,7 +40,6 @@ class MailService {
 		private FileMapper $fileMapper,
 		private IL10N $l10n,
 		private IURLGenerator $urlGenerator,
-		private IAppConfig $appConfig,
 		private PolicyService $policyService,
 		private IMailProviderManager $mailProviderManager,
 		private IUserManager $userManager,
@@ -54,9 +51,7 @@ class MailService {
 	 * @psalm-suppress MixedReturnStatement
 	 */
 	private function getFileById(int $fileId): File {
-		if (!isset($this->files[$fileId])) {
-			$this->files[$fileId] = $this->fileMapper->getById($fileId);
-		}
+		$this->files[$fileId] ??= $this->fileMapper->getById($fileId);
 		return $this->files[$fileId];
 	}
 

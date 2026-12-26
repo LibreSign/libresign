@@ -13,8 +13,9 @@ use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
 use OCP\IDBConnection;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 
-/** @group DB */
+#[Group('DB')]
 final class ExternalIntegrationStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private IDBConnection $db;
 	private ExternalIntegrationStore $store;
@@ -150,7 +151,7 @@ final class ExternalIntegrationStoreTest extends \OCA\Libresign\Tests\Integratio
 		$record = $this->createTracked('csc', 'No credentials yet', ['serviceUrl' => 'https://example.invalid'], []);
 		$this->assertFalse($record->hasSecrets);
 		$this->assertSame('', $this->encryptedValue($record->id));
-		$this->assertSame(false, $this->store->find($record->id)?->hasSecrets);
+		$this->assertFalse($this->store->find($record->id)?->hasSecrets);
 	}
 
 	public function testSecretReplacementAndExplicitClearingAreDurable(): void {
@@ -322,7 +323,7 @@ final class ExternalIntegrationStoreTest extends \OCA\Libresign\Tests\Integratio
 		$second = $this->create('Active CSC');
 		$this->store->softDelete($first->id, $first->revision);
 		$page = $this->store->listPage($lastId, 20);
-		$this->assertSame([$second->id], array_map(static fn ($item): string => $item->id, $page['items']));
+		$this->assertSame([$second->id], array_map(static fn (\OCA\Libresign\Service\Signing\ExternalIntegrationRecord $item): string => $item->id, $page['items']));
 		$this->assertNotNull($this->store->findRetainedReference($first->id));
 	}
 

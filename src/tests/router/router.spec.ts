@@ -1,20 +1,21 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, beforeAll, beforeEach, vi, afterEach } from 'vitest'
+import type * as authModule from '@nextcloud/auth'
+import type * as initialStateModule from '@nextcloud/initial-state'
+import type * as routerModuleTypes from '@nextcloud/router'
 import type { MockedFunction } from 'vitest'
 import type {
 	RouteLocationNormalized,
-	RouteRecordNormalized,
 	Router,
+	RouteRecordNormalized,
 } from 'vue-router'
-import type * as initialStateModule from '@nextcloud/initial-state'
-import type * as routerModuleTypes from '@nextcloud/router'
-import type * as authModule from '@nextcloud/auth'
 import type * as isExternalModuleTypes from '../../helpers/isExternal.js'
 import type * as selectActionModuleTypes from '../../helpers/SelectAction.js'
+
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Mock @nextcloud packages that router components may import
 vi.mock('@nextcloud/axios', () => ({
@@ -121,7 +122,7 @@ describe('router business rules', () => {
 			displayName: 'Test User',
 		} as ReturnType<typeof getCurrentUser>)
 		loadState.mockReturnValue('')
-		generateUrl.mockImplementation(path => path)
+		generateUrl.mockImplementation((path) => path)
 		getRootUrl.mockReturnValue('')
 		isExternal.mockReturnValue(false)
 		selectAction.mockReturnValue(null)
@@ -217,8 +218,7 @@ describe('router business rules', () => {
 
 	describe('internal vs external route separation', () => {
 		it('internal routes do not start with /p/', () => {
-			const internalRoutes = getRoutes().filter((r: RouteRecordNormalized) =>
-				!r.path.startsWith('/p/'))
+			const internalRoutes = getRoutes().filter((r: RouteRecordNormalized) => !r.path.startsWith('/p/'))
 
 			expect(internalRoutes.length).toBeGreaterThan(0)
 			internalRoutes.forEach((route: RouteRecordNormalized) => {
@@ -227,8 +227,7 @@ describe('router business rules', () => {
 		})
 
 		it('all public routes start with /p/', () => {
-			const publicRoutes = getRoutes().filter((r: RouteRecordNormalized) =>
-				r.path.startsWith('/p/'))
+			const publicRoutes = getRoutes().filter((r: RouteRecordNormalized) => r.path.startsWith('/p/'))
 
 			expect(publicRoutes.length).toBeGreaterThan(0)
 			publicRoutes.forEach((route: RouteRecordNormalized) => {

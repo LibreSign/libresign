@@ -1,11 +1,11 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import { describe, expect, it } from 'vitest'
-import { SigningRequirementValidator } from '../../services/SigningRequirementValidator.ts'
 import { ACTION_CODES } from '../../helpers/ActionMapping.ts'
+import { SigningRequirementValidator } from '../../services/SigningRequirementValidator.ts'
 
 describe('SigningRequirementValidator', () => {
 	type SigningMethodsStoreOverrides = Partial<{

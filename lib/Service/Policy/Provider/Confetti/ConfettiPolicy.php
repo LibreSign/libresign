@@ -17,8 +17,8 @@ use OCA\Libresign\Service\Policy\Provider\Helper\DelegationLayerHelper;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class ConfettiPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'show_confetti_after_signing';
-	public const SYSTEM_APP_CONFIG_KEY = self::KEY;
+	public const string KEY = 'show_confetti_after_signing';
+	public const string SYSTEM_APP_CONFIG_KEY = self::KEY;
 
 	#[\Override]
 	public function keys(): array {

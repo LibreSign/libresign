@@ -18,8 +18,8 @@ use OCA\Libresign\Service\Policy\Provider\Helper\DelegationLayerHelper;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class IdentifyMethodsPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'identify_methods';
-	public const SYSTEM_APP_CONFIG_KEY = self::KEY;
+	public const string KEY = 'identify_methods';
+	public const string SYSTEM_APP_CONFIG_KEY = self::KEY;
 
 	public function __construct(
 		private IdentifyMethodService $identifyMethodService,

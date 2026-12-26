@@ -108,7 +108,7 @@ class ProgressService {
 		}
 
 		for ($elapsed = 0; $elapsed < $timeout; $elapsed += $interval) {
-			if (!empty($errorUuids) && $this->hasAnySignRequestError($errorUuids)) {
+			if ($errorUuids !== [] && $this->hasAnySignRequestError($errorUuids)) {
 				return $initialStatus;
 			}
 
@@ -153,7 +153,7 @@ class ProgressService {
 		}
 
 		for ($elapsed = 0; $elapsed < $timeout; $elapsed += $interval) {
-			if (!empty($errorUuids) && $this->hasAnySignRequestError($errorUuids)) {
+			if ($errorUuids !== [] && $this->hasAnySignRequestError($errorUuids)) {
 				return $initialStatus;
 			}
 
@@ -255,9 +255,6 @@ class ProgressService {
 		} catch (DoesNotExistException) {
 			return;
 		}
-		if (!$signRequest instanceof SignRequestEntity) {
-			return;
-		}
 
 		$metadata = $signRequest->getMetadata() ?? [];
 		$metadata['libresign_error'] = $error;
@@ -275,9 +272,6 @@ class ProgressService {
 		} catch (DoesNotExistException) {
 			return null;
 		}
-		if (!$signRequest instanceof SignRequestEntity) {
-			return null;
-		}
 
 		$metadata = $signRequest->getMetadata() ?? [];
 		$error = $metadata['libresign_error'] ?? null;
@@ -292,9 +286,6 @@ class ProgressService {
 		try {
 			$signRequest = $this->signRequestMapper->getByUuidUncached($uuid);
 		} catch (DoesNotExistException) {
-			return;
-		}
-		if (!$signRequest instanceof SignRequestEntity) {
 			return;
 		}
 
@@ -316,9 +307,6 @@ class ProgressService {
 		try {
 			$signRequest = $this->signRequestMapper->getByUuidUncached($uuid);
 		} catch (DoesNotExistException) {
-			return;
-		}
-		if (!$signRequest instanceof SignRequestEntity) {
 			return;
 		}
 
@@ -344,9 +332,6 @@ class ProgressService {
 		} catch (DoesNotExistException) {
 			return null;
 		}
-		if (!$signRequest instanceof SignRequestEntity) {
-			return null;
-		}
 
 		$metadata = $signRequest->getMetadata() ?? [];
 		$fileErrors = $metadata['libresign_file_errors'] ?? null;
@@ -368,9 +353,6 @@ class ProgressService {
 		} catch (DoesNotExistException) {
 			return;
 		}
-		if (!$signRequest instanceof SignRequestEntity) {
-			return;
-		}
 
 		$metadata = $signRequest->getMetadata() ?? [];
 		$fileErrors = $metadata['libresign_file_errors'] ?? null;
@@ -379,7 +361,7 @@ class ProgressService {
 		}
 
 		unset($fileErrors[$fileId]);
-		if (empty($fileErrors)) {
+		if ($fileErrors === []) {
 			unset($metadata['libresign_file_errors']);
 		} else {
 			$metadata['libresign_file_errors'] = $fileErrors;
@@ -463,7 +445,7 @@ class ProgressService {
 	 */
 	public function getEnvelopeProgressForSignRequest(FileEntity $envelope, SignRequestEntity $signRequest): array {
 		$children = $this->fileMapper->getChildrenFiles($envelope->getId());
-		if (empty($children)) {
+		if ($children === []) {
 			$children = [$envelope];
 		}
 
@@ -482,9 +464,9 @@ class ProgressService {
 			return $this->mapSignRequestFileProgressWithContext($child, $signRequest, $childSignRequest);
 		}, $children);
 		$total = count($files);
-		$signed = count(array_filter($files, fn (array $file) => $file['status'] === FileStatus::SIGNED->value));
-		$inProgress = count(array_filter($files, fn (array $file) => $file['status'] === FileStatus::SIGNING_IN_PROGRESS->value));
-		$errors = count(array_filter($files, fn (array $file) => !empty($file['error'])));
+		$signed = count(array_filter($files, fn (array $file): bool => $file['status'] === FileStatus::SIGNED->value));
+		$inProgress = count(array_filter($files, fn (array $file): bool => $file['status'] === FileStatus::SIGNING_IN_PROGRESS->value));
+		$errors = count(array_filter($files, fn (array $file): bool => !empty($file['error'])));
 		$pending = max(0, $total - $signed - $inProgress - $errors);
 
 		return [
@@ -526,46 +508,12 @@ class ProgressService {
 		];
 	}
 
-	/**
-	 * Map file progress data
-	 *
-	 * @return array<string, mixed>
-	 */
-	private function mapFileProgress(FileEntity $file): array {
-		return [
-			'id' => $file->getId(),
-			'name' => $file->getName(),
-			'status' => $file->getStatus(),
-			'statusText' => $this->fileMapper->getTextOfStatus($file->getStatus()),
-		];
-	}
-
-	private function mapSignRequestFileProgress(FileEntity $file, SignRequestEntity $signRequest): array {
-		$statusCode = $this->getSignRequestStatusCode($file, $signRequest);
-		$error = $this->getFileError($signRequest->getUuid(), $file->getId());
-
-		$mapped = [
-			'id' => $file->getId(),
-			'name' => $file->getName(),
-			'status' => $statusCode,
-			'statusText' => $this->fileMapper->getTextOfStatus($statusCode),
-		];
-
-		if ($error !== null) {
-			$mapped['error'] = $error;
-		}
-
-		return $mapped;
-	}
-
 	private function mapSignRequestFileProgressWithContext(FileEntity $file, SignRequestEntity $defaultSignRequest, ?SignRequestEntity $childSignRequest): array {
 		$effectiveSignRequest = $childSignRequest ?? $defaultSignRequest;
 		$statusCode = $this->getSignRequestStatusCode($file, $effectiveSignRequest);
 		$errorUuid = $childSignRequest?->getUuid() ?? $defaultSignRequest->getUuid();
 		$error = $this->getFileError($errorUuid, $file->getId());
-		if ($error === null) {
-			$error = $this->findFileErrorAcrossSignRequests($file->getId());
-		}
+		$error ??= $this->findFileErrorAcrossSignRequests($file->getId());
 
 		$mapped = [
 			'id' => $file->getId(),

@@ -31,12 +31,13 @@ use OCA\Libresign\Service\Policy\Provider\SignerGeolocation\SignerGeolocationPol
 use OCA\Libresign\Service\Policy\Provider\SignerIpGeolocation\SignerIpGeolocationPolicy;
 use OCP\IL10N;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private PolicyService&MockObject $policyService;
 	private FileService&MockObject $fileService;
 	private IL10N&MockObject $l10n;
-	private FileMapper&MockObject $fileMapper;
+	private FileMapper&Stub $fileMapper;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -45,7 +46,7 @@ final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->fileService = $this->createMock(FileService::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')->willReturnArgument(0);
-		$this->fileMapper = $this->createMock(FileMapper::class);
+		$this->fileMapper = $this->createStub(FileMapper::class);
 	}
 
 	private function getApplier(): FilePolicyApplier {
@@ -87,68 +88,66 @@ final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->policyService
 			->expects($this->exactly(14))
 			->method('resolveForUser')
-			->willReturnCallback(function (string $policyKey) use ($identificationDocumentsValue, $identifyMethodsPolicyValue): ResolvedPolicy {
-				return match ($policyKey) {
-					SignatureFlowPolicy::KEY => $this->createResolvedPolicy(
-						SignatureFlowPolicy::KEY,
-						SignatureFlow::PARALLEL->value,
-						'system',
-					),
-					DocMdpPolicy::KEY => $this->createResolvedPolicy(
-						DocMdpPolicy::KEY,
-						DocMdpLevel::CERTIFIED_FORM_FILLING->value,
-						'group',
-					),
-					FooterPolicy::KEY => $this->createResolvedPolicy(
-						FooterPolicy::KEY,
-						'{"enabled":true}',
-						'system',
-					),
-					IdentificationDocumentsPolicy::KEY => $this->createResolvedPolicy(
-						IdentificationDocumentsPolicy::KEY,
-						$identificationDocumentsValue,
-						'request',
-					),
-					LegalInformationPolicy::KEY => $this->createResolvedPolicy(
-						LegalInformationPolicy::KEY,
-						'Legal snapshot copy',
-						'group',
-					),
-					IdentifyMethodsPolicy::KEY => $this->createResolvedPolicy(
-						IdentifyMethodsPolicy::KEY,
-						$identifyMethodsPolicyValue,
-						'group',
-					),
-					ObserverProfilePolicy::KEY => $this->createResolvedPolicy(
-						ObserverProfilePolicy::KEY,
-						true,
-						'system',
-					),
-					SignerGeolocationPolicy::KEY => $this->createResolvedPolicy(
-						SignerGeolocationPolicy::KEY,
-						[
-							'mode' => 'disabled',
-						],
-						'system',
-					),
-					SignerIpGeolocationPolicy::KEY => $this->createResolvedPolicy(
-						SignerIpGeolocationPolicy::KEY,
-						[
-							'mode' => 'disabled',
-						],
-						'system',
-					),
-					SignatureRejectionPolicy::KEY_ENABLED,
-					SignatureRejectionPolicy::KEY_BEHAVIOR,
-					SignatureRejectionPolicy::KEY_COMMENT_MODE,
-					SignatureRejectionPolicy::KEY_VISIBILITY,
-					SignatureRejectionPolicy::KEY_COMMENT_VISIBILITY => $this->createResolvedPolicy(
-						$policyKey,
-						SignatureRejectionPolicyConfig::defaults()->toKeyedValues()[$policyKey],
-						'system',
-					),
-					default => throw new \RuntimeException('Unexpected policy key: ' . $policyKey),
-				};
+			->willReturnCallback(fn (string $policyKey): ResolvedPolicy => match ($policyKey) {
+				SignatureFlowPolicy::KEY => $this->createResolvedPolicy(
+					SignatureFlowPolicy::KEY,
+					SignatureFlow::PARALLEL->value,
+					'system',
+				),
+				DocMdpPolicy::KEY => $this->createResolvedPolicy(
+					DocMdpPolicy::KEY,
+					DocMdpLevel::CERTIFIED_FORM_FILLING->value,
+					'group',
+				),
+				FooterPolicy::KEY => $this->createResolvedPolicy(
+					FooterPolicy::KEY,
+					'{"enabled":true}',
+					'system',
+				),
+				IdentificationDocumentsPolicy::KEY => $this->createResolvedPolicy(
+					IdentificationDocumentsPolicy::KEY,
+					$identificationDocumentsValue,
+					'request',
+				),
+				LegalInformationPolicy::KEY => $this->createResolvedPolicy(
+					LegalInformationPolicy::KEY,
+					'Legal snapshot copy',
+					'group',
+				),
+				IdentifyMethodsPolicy::KEY => $this->createResolvedPolicy(
+					IdentifyMethodsPolicy::KEY,
+					$identifyMethodsPolicyValue,
+					'group',
+				),
+				ObserverProfilePolicy::KEY => $this->createResolvedPolicy(
+					ObserverProfilePolicy::KEY,
+					true,
+					'system',
+				),
+				SignerGeolocationPolicy::KEY => $this->createResolvedPolicy(
+					SignerGeolocationPolicy::KEY,
+					[
+						'mode' => 'disabled',
+					],
+					'system',
+				),
+				SignerIpGeolocationPolicy::KEY => $this->createResolvedPolicy(
+					SignerIpGeolocationPolicy::KEY,
+					[
+						'mode' => 'disabled',
+					],
+					'system',
+				),
+				SignatureRejectionPolicy::KEY_ENABLED,
+				SignatureRejectionPolicy::KEY_BEHAVIOR,
+				SignatureRejectionPolicy::KEY_COMMENT_MODE,
+				SignatureRejectionPolicy::KEY_VISIBILITY,
+				SignatureRejectionPolicy::KEY_COMMENT_VISIBILITY => $this->createResolvedPolicy(
+					$policyKey,
+					SignatureRejectionPolicyConfig::defaults()->toKeyedValues()[$policyKey],
+					'system',
+				),
+				default => throw new \RuntimeException('Unexpected policy key: ' . $policyKey),
 			});
 
 		$this->getApplier()->applyAll($file, []);
@@ -203,53 +202,51 @@ final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->policyService
 			->expects($this->exactly(11))
 			->method('resolveForUserId')
-			->willReturnCallback(function (string $policyKey): ResolvedPolicy {
-				return match ($policyKey) {
-					SignatureFlowPolicy::KEY => $this->createResolvedPolicy(
-						SignatureFlowPolicy::KEY,
-						SignatureFlow::ORDERED_NUMERIC->value,
-						'group',
-					),
-					DocMdpPolicy::KEY => $this->createResolvedPolicy(
-						DocMdpPolicy::KEY,
-						DocMdpLevel::CERTIFIED_FORM_FILLING_AND_ANNOTATIONS->value,
-						'system',
-					),
-					FooterPolicy::KEY => $this->createResolvedPolicy(
-						FooterPolicy::KEY,
-						'{"enabled":false}',
-						'system',
-					),
-					IdentificationDocumentsPolicy::KEY => $this->createResolvedPolicy(
-						IdentificationDocumentsPolicy::KEY,
-						['enabled' => true, 'approvers' => ['legal']],
-						'request',
-					),
-					SignerGeolocationPolicy::KEY => $this->createResolvedPolicy(
-						SignerGeolocationPolicy::KEY,
-						[
-							'mode' => 'disabled',
-						],
-						'system',
-					),
-					SignerIpGeolocationPolicy::KEY => $this->createResolvedPolicy(
-						SignerIpGeolocationPolicy::KEY,
-						[
-							'mode' => 'disabled',
-						],
-						'system',
-					),
-					SignatureRejectionPolicy::KEY_ENABLED,
-					SignatureRejectionPolicy::KEY_BEHAVIOR,
-					SignatureRejectionPolicy::KEY_COMMENT_MODE,
-					SignatureRejectionPolicy::KEY_VISIBILITY,
-					SignatureRejectionPolicy::KEY_COMMENT_VISIBILITY => $this->createResolvedPolicy(
-						$policyKey,
-						SignatureRejectionPolicyConfig::defaults()->toKeyedValues()[$policyKey],
-						'system',
-					),
-					default => throw new \RuntimeException('Unexpected policy key: ' . $policyKey),
-				};
+			->willReturnCallback(fn (string $policyKey): ResolvedPolicy => match ($policyKey) {
+				SignatureFlowPolicy::KEY => $this->createResolvedPolicy(
+					SignatureFlowPolicy::KEY,
+					SignatureFlow::ORDERED_NUMERIC->value,
+					'group',
+				),
+				DocMdpPolicy::KEY => $this->createResolvedPolicy(
+					DocMdpPolicy::KEY,
+					DocMdpLevel::CERTIFIED_FORM_FILLING_AND_ANNOTATIONS->value,
+					'system',
+				),
+				FooterPolicy::KEY => $this->createResolvedPolicy(
+					FooterPolicy::KEY,
+					'{"enabled":false}',
+					'system',
+				),
+				IdentificationDocumentsPolicy::KEY => $this->createResolvedPolicy(
+					IdentificationDocumentsPolicy::KEY,
+					['enabled' => true, 'approvers' => ['legal']],
+					'request',
+				),
+				SignerGeolocationPolicy::KEY => $this->createResolvedPolicy(
+					SignerGeolocationPolicy::KEY,
+					[
+						'mode' => 'disabled',
+					],
+					'system',
+				),
+				SignerIpGeolocationPolicy::KEY => $this->createResolvedPolicy(
+					SignerIpGeolocationPolicy::KEY,
+					[
+						'mode' => 'disabled',
+					],
+					'system',
+				),
+				SignatureRejectionPolicy::KEY_ENABLED,
+				SignatureRejectionPolicy::KEY_BEHAVIOR,
+				SignatureRejectionPolicy::KEY_COMMENT_MODE,
+				SignatureRejectionPolicy::KEY_VISIBILITY,
+				SignatureRejectionPolicy::KEY_COMMENT_VISIBILITY => $this->createResolvedPolicy(
+					$policyKey,
+					SignatureRejectionPolicyConfig::defaults()->toKeyedValues()[$policyKey],
+					'system',
+				),
+				default => throw new \RuntimeException('Unexpected policy key: ' . $policyKey),
 			});
 
 		$this->fileService
@@ -309,73 +306,71 @@ final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->policyService
 			->expects($this->exactly(13))
 			->method('resolveForUserId')
-			->willReturnCallback(function (string $policyKey): ResolvedPolicy {
-				return match ($policyKey) {
-					SignatureFlowPolicy::KEY => $this->createResolvedPolicy(
-						SignatureFlowPolicy::KEY,
-						SignatureFlow::PARALLEL->value,
-						'system',
-					),
-					DocMdpPolicy::KEY => $this->createResolvedPolicy(
-						DocMdpPolicy::KEY,
-						DocMdpLevel::CERTIFIED_FORM_FILLING->value,
-						'group',
-					),
-					FooterPolicy::KEY => $this->createResolvedPolicy(
-						FooterPolicy::KEY,
-						'{"enabled":false}',
-						'system',
-					),
-					IdentificationDocumentsPolicy::KEY => $this->createResolvedPolicy(
-						IdentificationDocumentsPolicy::KEY,
+			->willReturnCallback(fn (string $policyKey): ResolvedPolicy => match ($policyKey) {
+				SignatureFlowPolicy::KEY => $this->createResolvedPolicy(
+					SignatureFlowPolicy::KEY,
+					SignatureFlow::PARALLEL->value,
+					'system',
+				),
+				DocMdpPolicy::KEY => $this->createResolvedPolicy(
+					DocMdpPolicy::KEY,
+					DocMdpLevel::CERTIFIED_FORM_FILLING->value,
+					'group',
+				),
+				FooterPolicy::KEY => $this->createResolvedPolicy(
+					FooterPolicy::KEY,
+					'{"enabled":false}',
+					'system',
+				),
+				IdentificationDocumentsPolicy::KEY => $this->createResolvedPolicy(
+					IdentificationDocumentsPolicy::KEY,
+					[
+						'enabled' => true,
+						'approvers' => ['legal'],
+					],
+					'request',
+				),
+				LegalInformationPolicy::KEY => $this->createResolvedPolicy(
+					LegalInformationPolicy::KEY,
+					'Legal snapshot copy',
+					'group',
+				),
+				IdentifyMethodsPolicy::KEY => $this->createResolvedPolicy(
+					IdentifyMethodsPolicy::KEY,
+					[
 						[
+							'name' => 'email',
 							'enabled' => true,
-							'approvers' => ['legal'],
+							'signatureMethods' => [],
+							'requirement' => 'required',
 						],
-						'request',
-					),
-					LegalInformationPolicy::KEY => $this->createResolvedPolicy(
-						LegalInformationPolicy::KEY,
-						'Legal snapshot copy',
-						'group',
-					),
-					IdentifyMethodsPolicy::KEY => $this->createResolvedPolicy(
-						IdentifyMethodsPolicy::KEY,
-						[
-							[
-								'name' => 'email',
-								'enabled' => true,
-								'signatureMethods' => [],
-								'requirement' => 'required',
-							],
-						],
-						'system',
-					),
-					SignerGeolocationPolicy::KEY => $this->createResolvedPolicy(
-						SignerGeolocationPolicy::KEY,
-						[
-							'mode' => 'disabled',
-						],
-						'system',
-					),
-					SignerIpGeolocationPolicy::KEY => $this->createResolvedPolicy(
-						SignerIpGeolocationPolicy::KEY,
-						[
-							'mode' => 'disabled',
-						],
-						'system',
-					),
-					SignatureRejectionPolicy::KEY_ENABLED,
-					SignatureRejectionPolicy::KEY_BEHAVIOR,
-					SignatureRejectionPolicy::KEY_COMMENT_MODE,
-					SignatureRejectionPolicy::KEY_VISIBILITY,
-					SignatureRejectionPolicy::KEY_COMMENT_VISIBILITY => $this->createResolvedPolicy(
-						$policyKey,
-						SignatureRejectionPolicyConfig::defaults()->toKeyedValues()[$policyKey],
-						'system',
-					),
-					default => throw new \RuntimeException('Unexpected policy key: ' . $policyKey),
-				};
+					],
+					'system',
+				),
+				SignerGeolocationPolicy::KEY => $this->createResolvedPolicy(
+					SignerGeolocationPolicy::KEY,
+					[
+						'mode' => 'disabled',
+					],
+					'system',
+				),
+				SignerIpGeolocationPolicy::KEY => $this->createResolvedPolicy(
+					SignerIpGeolocationPolicy::KEY,
+					[
+						'mode' => 'disabled',
+					],
+					'system',
+				),
+				SignatureRejectionPolicy::KEY_ENABLED,
+				SignatureRejectionPolicy::KEY_BEHAVIOR,
+				SignatureRejectionPolicy::KEY_COMMENT_MODE,
+				SignatureRejectionPolicy::KEY_VISIBILITY,
+				SignatureRejectionPolicy::KEY_COMMENT_VISIBILITY => $this->createResolvedPolicy(
+					$policyKey,
+					SignatureRejectionPolicyConfig::defaults()->toKeyedValues()[$policyKey],
+					'system',
+				),
+				default => throw new \RuntimeException('Unexpected policy key: ' . $policyKey),
 			});
 
 		$this->fileService

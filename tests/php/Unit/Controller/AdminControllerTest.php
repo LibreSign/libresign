@@ -32,16 +32,15 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class AdminControllerTest extends TestCase {
+final class AdminControllerTest extends TestCase {
 	private AdminController $controller;
 	private ActiveSigningsService&MockObject $activeSigningsService;
 	private SignatureBackgroundService&MockObject $signatureBackgroundService;
 	private InstallService&MockObject $installService;
 	private ValidateService&MockObject $validateService;
-	private IRequest&MockObject $request;
 
 	protected function setUp(): void {
-		$this->request = $this->createMock(IRequest::class);
+		$request = $this->createStub(IRequest::class);
 		$appConfig = $this->createMock(IAppConfig::class);
 		$this->installService = $this->createMock(InstallService::class);
 		$certificateEngineFactory = $this->createMock(CertificateEngineFactory::class);
@@ -63,7 +62,7 @@ class AdminControllerTest extends TestCase {
 			->willReturn($eventSource);
 
 		$this->controller = new AdminController(
-			$this->request,
+			$request,
 			$appConfig,
 			$this->installService,
 			$certificateEngineFactory,

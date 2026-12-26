@@ -8,15 +8,15 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\UsageStatistics\Model;
 
-final class UsageReport {
+final readonly class UsageReport {
 	/**
 	 * @param list<CollectedMetric> $metrics
 	 */
 	public function __construct(
-		public readonly string $application,
-		public readonly int $schemaVersion,
-		public readonly ReportPeriod $period,
-		public readonly array $metrics,
+		public string $application,
+		public int $schemaVersion,
+		public ReportPeriod $period,
+		public array $metrics,
 	) {
 	}
 }

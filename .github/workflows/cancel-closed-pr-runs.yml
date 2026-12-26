@@ -1,0 +1,67 @@
+# SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+name: Cancel runs of closed pull requests
+
+# A merge is a push, so this also covers forks without pull_request_target,
+# which GitHub blocks by default in public repositories.
+on:
+  push:
+    branches:
+      - main
+      - master
+      - stable*
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: cancel-closed-pr-runs
+  cancel-in-progress: true
+
+jobs:
+  cancel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    permissions:
+      actions: write
+      pull-requests: read
+
+    steps:
+      - name: Cancel active runs without an open pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          # List the runs before the pull requests: a pull request opened in
+          # between is then always seen as open. Runs of deleted forks have no
+          # head repository to look up, so they are left alone.
+          : > runs.tsv
+          for status in queued in_progress pending requested waiting; do
+            gh api --paginate "repos/$GH_REPO/actions/runs?event=pull_request&status=$status&per_page=100" \
+              --jq '.workflow_runs[] | select(.head_repository) | [.id, "\(.head_repository.full_name)#\(.head_branch)", .name] | @tsv' >> runs.tsv
+          done
+          gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" \
+            --jq '.[] | "\(.head.repo.full_name)#\(.head.ref)"' > open.txt
+
+          comm -23 <(cut -f2 runs.tsv | sort -u) <(sort -u open.txt) | while IFS= read -r head; do
+            # The list can miss an open pull request when another one closes
+            # between two pages, so look this one up before cancelling.
+            if ! open=$(gh api -X GET "repos/$GH_REPO/pulls" -f state=open -f "head=${head%%/*}:${head#*#}" --jq length); then
+              echo "::warning::Could not check the pull requests of $head"
+              continue
+            fi
+            if [ "$open" != 0 ]; then
+              continue
+            fi
+
+            awk -F'\t' -v head="$head" '$2 == head' runs.tsv | sort -u | while IFS=$'\t' read -r id _ name; do
+              echo "Cancelling $name ($id) of $head"
+              # A normal cancel still waits for a runner to execute always() jobs.
+              gh api -X POST "repos/$GH_REPO/actions/runs/$id/force-cancel" --silent \
+                || echo "::warning::Could not cancel run $id"
+            done
+          done

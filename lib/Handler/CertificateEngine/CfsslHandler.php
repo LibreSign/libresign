@@ -43,8 +43,8 @@ use Psr\Log\LoggerInterface;
 class CfsslHandler extends AEngineHandler implements IEngineHandler {
 	public const CFSSL_URI = 'http://127.0.0.1:8888/api/v1/cfssl/';
 	private const string PROCESS_SOURCE = 'cfssl';
-	private const STARTUP_POLL_INTERVAL_MICROSECONDS = 250000;
-	private const STARTUP_MAX_POLLS = 40;
+	private const int STARTUP_POLL_INTERVAL_MICROSECONDS = 250000;
+	private const int STARTUP_MAX_POLLS = 40;
 
 	/** @var Client */
 	protected $client;
@@ -81,7 +81,7 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 			$crlRevocationChecker,
 		);
 
-		$this->cfsslServerHandler->configCallback(fn () => $this->getCurrentConfigPath());
+		$this->cfsslServerHandler->configCallback(fn (): string => $this->getCurrentConfigPath());
 	}
 
 	#[\Override]
@@ -223,7 +223,7 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 				$names[$key] = implode(', ', $value);
 			}
 		}
-		if (!empty($names)) {
+		if ($names !== []) {
 			$json['json']['request']['names'][] = $names;
 		}
 
@@ -299,7 +299,6 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 		} catch (ConnectException) {
 			// Port not yet accepting connections — server still starting
 			return false;
-			return false;
 		} catch (RequestException $th) {
 			switch ($th->getCode()) {
 				case 404:
@@ -313,7 +312,6 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 					}
 					return false;
 			}
-			return false;
 		}
 
 		$responseDecoded = json_decode((string)$response->getBody(), true);
@@ -348,7 +346,7 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 		$process->disableOutput();
 		$process->start();
 
-		$pid = (int)($process->getPid() ?? 0);
+		$pid = $process->getPid() ?? 0;
 		if ($pid > 0) {
 			$this->processManager->register(self::PROCESS_SOURCE, $pid, [
 				'uri' => $this->getCfsslUri(),

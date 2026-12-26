@@ -1,14 +1,15 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, beforeEach, vi, afterEach } from 'vitest'
-import { mount } from '@vue/test-utils'
-import { getCapabilities } from '@nextcloud/capabilities'
-import SignaturePad from 'signature_pad'
-import Editor from '../../../components/Draw/Editor.vue'
 import type { TranslationFunction } from '../../test-types.ts'
+
+import { getCapabilities } from '@nextcloud/capabilities'
+import { mount } from '@vue/test-utils'
+import SignaturePad from 'signature_pad'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import Editor from '../../../components/Draw/Editor.vue'
 
 type SignaturePadInstance = {
 	penColor: string

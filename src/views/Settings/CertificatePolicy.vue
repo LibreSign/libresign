@@ -67,24 +67,22 @@
 </template>
 
 <script setup lang="ts">
-import debounce from 'debounce'
 import {
 	mdiDelete,
 	mdiUpload,
 } from '@mdi/js'
-
 import axios from '@nextcloud/axios'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
+import debounce from 'debounce'
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
-
-import { openDocument } from '../../utils/viewer.js'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import { openDocument } from '../../utils/viewer.js'
 
 import '@nextcloud/password-confirmation/style.css'
 

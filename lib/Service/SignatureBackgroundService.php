@@ -125,26 +125,6 @@ class SignatureBackgroundService {
 		return ['width' => $returnWidth, 'height' => $returnHeight];
 	}
 
-	/**
-	 * @return array{width: int, height: int, x: int, y: int}
-	 */
-	private function fitWithinBounds(int $width, int $height, int $maxWidth, int $maxHeight): array {
-		if ($width <= 0 || $height <= 0 || $maxWidth <= 0 || $maxHeight <= 0) {
-			return ['width' => 0, 'height' => 0, 'x' => 0, 'y' => 0];
-		}
-
-		$scale = min($maxWidth / $width, $maxHeight / $height);
-		$fitWidth = max(1, (int)floor($width * $scale));
-		$fitHeight = max(1, (int)floor($height * $scale));
-
-		return [
-			'width' => $fitWidth,
-			'height' => $fitHeight,
-			'x' => (int)floor(max(0, $maxWidth - $fitWidth) / 2),
-			'y' => (int)floor(max(0, $maxHeight - $fitHeight) / 2),
-		];
-	}
-
 	public function delete(): void {
 		try {
 			$this->saveSystemBackgroundType('deleted');

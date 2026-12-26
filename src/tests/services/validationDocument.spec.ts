@@ -1,17 +1,16 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import { describe, expect, it } from 'vitest'
-
 import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../constants.js'
 import {
+	isLoadedValidationEnvelopeDocument,
+	isLoadedValidationFileDocument,
 	MODIFICATION_ALLOWED,
 	MODIFICATION_UNMODIFIED,
 	MODIFICATION_VIOLATION,
-	isLoadedValidationEnvelopeDocument,
-	isLoadedValidationFileDocument,
 	toValidationDocument,
 } from '../../services/validationDocument.ts'
 

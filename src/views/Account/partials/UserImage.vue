@@ -4,7 +4,6 @@
 -->
 <script setup lang="ts">
 import { t } from '@nextcloud/l10n'
-
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 
 defineOptions({

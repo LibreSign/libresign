@@ -37,23 +37,19 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-
 import {
 	mdiCloudUpload,
 	mdiPencil,
 	mdiText,
 } from '@mdi/js'
-
+import { t } from '@nextcloud/l10n'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-
 import Editor from './Editor.vue'
 import FileUpload from './FileUpload.vue'
 import TextInput from './TextInput.vue'
-
 import { useSignatureElementsStore } from '../../store/signatureElements.js'
 
 defineOptions({

@@ -18,15 +18,13 @@
 </template>
 
 <script setup lang="ts">
-import { generateOcsUrl } from '@nextcloud/router'
-import { computed } from 'vue'
-
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import {
 	mdiFile,
 	mdiFolder,
 } from '@mdi/js'
-
+import { generateOcsUrl } from '@nextcloud/router'
+import { computed } from 'vue'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import { useUserConfigStore } from '../../../store/userconfig.js'
 
 defineOptions({

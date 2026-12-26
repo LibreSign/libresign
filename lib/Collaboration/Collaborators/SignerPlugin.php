@@ -70,7 +70,7 @@ class SignerPlugin implements ISearchPlugin {
 	}
 
 	private function rowToSearchResultItem(array $row): array {
-		$item = [
+		return [
 			'label' => $row['display_name'],
 			'shareWithDisplayNameUnique' => $row['identifier_value'],
 			'method' => $row['identifier_key'],
@@ -79,7 +79,5 @@ class SignerPlugin implements ISearchPlugin {
 				'shareType' => self::TYPE_SIGNER,
 			]
 		];
-
-		return $item;
 	}
 }

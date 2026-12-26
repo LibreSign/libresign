@@ -17,7 +17,7 @@ final class UnitSuiteIsolationTest extends TestCase {
 	 * The server base class cleans the configured data directory after every
 	 * test class, so it must never be the parent of a unit test.
 	 */
-	private const SERVER_TEST_CASE = 'Test\\TestCase';
+	private const string SERVER_TEST_CASE = 'Test\\TestCase';
 
 	public function testUnitTestsDoNotDependOnGlobalNextcloudState(): void {
 		$forbidden = [

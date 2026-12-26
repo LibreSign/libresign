@@ -34,7 +34,7 @@ class SignRequest implements IProvider {
 			throw new UnknownActivityException('app');
 		}
 
-		if (!in_array($event->getSubject(), ['new_sign_request', 'update_sign_request'])) {
+		if (!in_array($event->getSubject(), ['new_sign_request', 'update_sign_request'], true)) {
 			throw new UnknownActivityException('subject');
 		}
 

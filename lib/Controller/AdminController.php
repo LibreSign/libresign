@@ -10,6 +10,7 @@ namespace OCA\Libresign\Controller;
 
 use InvalidArgumentException;
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Controller\Attribute\RequestFile;
 use OCA\Libresign\Controller\Traits\UploadValidator;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
@@ -202,7 +203,7 @@ class AdminController extends AEnvironmentAwareOCSController {
 			foreach ($rootCert['names'] as $item) {
 				if (is_array($item['value'])) {
 					$trimmedValues = array_map(trim(...), $item['value']);
-					$names[$item['id']]['value'] = array_filter($trimmedValues, fn ($val) => $val !== '');
+					$names[$item['id']]['value'] = array_filter($trimmedValues, fn (string $val): bool => $val !== '');
 				} else {
 					$names[$item['id']]['value'] = trim((string)$item['value']);
 				}
@@ -315,11 +316,12 @@ class AdminController extends AEnvironmentAwareOCSController {
 	 */
 	#[NoCSRFRequired]
 	#[OpenAPI(tags: ['appearance'])]
+	#[RequestFile('image', required: true)]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/admin/signature-background', requirements: ['apiVersion' => '(v1)'])]
 	public function signatureBackgroundSave(): DataResponse {
 		$image = $this->request->getUploadedFile('image');
 		$uploadError = $this->validateUploadedFile($image, 'image');
-		if ($uploadError !== null) {
+		if ($uploadError instanceof DataResponse) {
 			return $uploadError;
 		}
 		try {
@@ -395,12 +397,13 @@ class AdminController extends AEnvironmentAwareOCSController {
 	 * 422: Upload or validation error
 	 */
 	#[OpenAPI(tags: ['certificates'])]
+	#[RequestFile('pdf', required: true)]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/admin/certificate-policy', requirements: ['apiVersion' => '(v1)'])]
 	public function saveCertificatePolicy(): DataResponse {
 		// Handle POST method - upload PDF
 		$pdf = $this->request->getUploadedFile('pdf');
 		$uploadError = $this->validateUploadedFile($pdf, 'pdf');
-		if ($uploadError !== null) {
+		if ($uploadError instanceof DataResponse) {
 			return $uploadError;
 		}
 		try {

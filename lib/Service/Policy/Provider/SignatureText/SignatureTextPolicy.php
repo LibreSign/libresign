@@ -27,8 +27,8 @@ final class SignatureTextPolicy implements IPolicyDefinitionProvider {
 	}
 
 	// Canonical consolidated key (signature stamp)
-	public const KEY = 'signature_stamp';
-	public const SYSTEM_APP_CONFIG_KEY = 'signature_text';
+	public const string KEY = 'signature_stamp';
+	public const string SYSTEM_APP_CONFIG_KEY = 'signature_text';
 
 	#[\Override]
 	public function keys(): array {

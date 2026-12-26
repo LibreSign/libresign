@@ -1,16 +1,17 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { setActivePinia, createPinia } from 'pinia'
-import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import ModalVerificationCode from '@/views/SignPDF/_partials/ModalVerificationCode.vue'
+
 import axios from '@nextcloud/axios'
-import { useSignMethodsStore } from '@/store/signMethods.js'
+import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import ModalVerificationCode from '@/views/SignPDF/_partials/ModalVerificationCode.vue'
 import { useSignStore } from '@/store/sign.js'
+import { useSignMethodsStore } from '@/store/signMethods.js'
 
 type ModalVerificationCodeVm = {
 	dialogTitle: string
@@ -225,7 +226,7 @@ describe('ModalVerificationCode (email mode)', () => {
 		await wrapper.vm.$nextTick()
 
 		expect(wrapper.find('.signature-ready').text()).toBe(completion)
-		const actionLabels = wrapper.findAll('button').map(button => button.text().trim())
+		const actionLabels = wrapper.findAll('button').map((button) => button.text().trim())
 		expect(actionLabels).toContain(action)
 		expect(actionLabels).not.toContain(approvalContext ? 'Sign document' : 'Sign and approve document')
 	})

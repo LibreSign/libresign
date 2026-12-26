@@ -1,10 +1,12 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
+
+import { expect, test } from '@playwright/test'
 import { login } from '../support/nc-login.ts'
 import {
 	configureOpenSsl,
@@ -18,8 +20,7 @@ import {
 	getSystemPolicySnapshot,
 	restoreSystemPolicySnapshot,
 } from '../support/policy-api.ts'
-import type { SystemPolicySnapshot } from '../support/policy-api.ts'
-import { clickAddObserver, clickAddSigner, selectEmailSigner } from '../support/request-signature.ts'
+import { clickAddObserver, clickAddSigner, selectEmailSigner, uploadSamplePdfFromUrl } from '../support/request-signature.ts'
 import { useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
 useRequestSignPolicyGuard()
@@ -39,9 +40,7 @@ function getVisiblePdfOverlay(dialog: Locator) {
 
 async function uploadSamplePdf(page: Page) {
 	await page.goto('./apps/libresign')
-	await page.getByRole('button', { name: 'Upload from URL' }).click()
-	await page.getByRole('textbox', { name: 'URL of a PDF file' }).fill('https://raw.githubusercontent.com/LibreSign/libresign/main/tests/php/fixtures/pdfs/small_valid.pdf')
-	await page.getByRole('button', { name: 'Send' }).click()
+	await uploadSamplePdfFromUrl(page)
 	await expect(page.locator('#request-signature-tab')).toBeVisible({ timeout: 15_000 })
 }
 

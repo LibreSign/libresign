@@ -1,16 +1,17 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { Page } from '@playwright/test'
+
 import { expect, test } from '@playwright/test'
-import { login } from '../support/nc-login.ts'
 import { ensureFilesHomeInitialized, uploadFileToFilesApp, waitForFilesAction } from '../support/nc-files.ts'
+import { login } from '../support/nc-login.ts'
 import { configureOpenSsl, setSystemPolicy } from '../support/nc-provisioning.ts'
 import { getSmallValidPdfBuffer } from '../support/pdf-fixtures.ts'
-import { clickAddSigner } from '../support/request-signature.ts'
+import { clickAddSigner, SAMPLE_PDF_NAME, uploadSamplePdfFromUrl } from '../support/request-signature.ts'
 import { useRequestSignPolicyGuard } from '../support/system-policies.ts'
-import type { Page } from '@playwright/test'
 
 useRequestSignPolicyGuard()
 
@@ -36,10 +37,7 @@ async function configureSelfSigning(page: Page): Promise<void> {
 test('select the current account without a prominent extra button', async ({ page }) => {
 	await configureSelfSigning(page)
 	await page.goto('./apps/libresign')
-	await page.getByRole('button', { name: 'Upload from URL' }).click()
-	await page.getByRole('textbox', { name: 'URL of a PDF file' })
-		.fill('https://raw.githubusercontent.com/LibreSign/libresign/main/tests/php/fixtures/pdfs/small_valid.pdf')
-	await page.getByRole('button', { name: 'Send' }).click()
+	await uploadSamplePdfFromUrl(page)
 	await clickAddSigner(page)
 
 	const dialog = page.getByRole('dialog', { name: /Add new signer/i }).last()
@@ -91,13 +89,10 @@ test('prepare a ready-to-sign request from the Nextcloud Files PDF context menu'
 test('Sign myself in LibreSign Files opens a ready-to-sign sidebar', async ({ page }) => {
 	await configureSelfSigning(page)
 	await page.goto('./apps/libresign')
-	await page.getByRole('button', { name: 'Upload from URL' }).click()
-	await page.getByRole('textbox', { name: 'URL of a PDF file' })
-		.fill('https://raw.githubusercontent.com/LibreSign/libresign/main/tests/php/fixtures/pdfs/small_valid.pdf')
-	await page.getByRole('button', { name: 'Send' }).click()
+	await uploadSamplePdfFromUrl(page)
 	await page.goto('./apps/libresign/f/filelist/sign')
 	const row = page.locator('[data-cy-files-list-tbody] tr.files-list__row')
-		.filter({ hasText: 'small_valid' }).first()
+		.filter({ has: page.getByText(SAMPLE_PDF_NAME, { exact: true }) }).first()
 	await expect(row).toBeVisible({ timeout: 25000 })
 	await row.click({ button: 'right' })
 	await page.getByText('Sign myself', { exact: true }).last().click()

@@ -49,31 +49,31 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { getCurrentUser } from '@nextcloud/auth'
-import { loadState } from '@nextcloud/initial-state'
-import { generateUrl } from '@nextcloud/router'
-import { computed, onMounted } from 'vue'
-
-import { usePoliciesStore } from '../../store/policies.ts'
 import type { EffectivePolicyState } from '../../types/index.ts'
-import {
-	canRenderPersonalPreferencePolicy,
-	canRenderWorkbenchPolicyForGroupAdmin,
-	isWorkbenchPolicyKey,
-} from '../../views/Preferences/personalPreferenceVisibility.ts'
-import { realDefinitions } from '../../views/Settings/PolicyWorkbench/settings/realDefinitions.ts'
 import type { RealPolicyPersonalPreferenceContext } from '../../views/Settings/PolicyWorkbench/settings/realTypes.ts'
 
-import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import {
 	mdiAccount,
 	mdiCogOutline,
-	mdiStar,
 	mdiShieldCheckOutline,
+	mdiStar,
 	mdiTuneVariant,
 } from '@mdi/js'
+import { getCurrentUser } from '@nextcloud/auth'
+import { loadState } from '@nextcloud/initial-state'
+import { t } from '@nextcloud/l10n'
+import { generateUrl } from '@nextcloud/router'
+import { computed, onMounted } from 'vue'
+import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import { usePoliciesStore } from '../../store/policies.ts'
+import {
+	canRenderPersonalPreferencePolicy,
+	canRenderWorkbenchPolicyForGroupAdmin,
+	isPolicyVisibleWithExperimentalFeatures,
+	isWorkbenchPolicyKey,
+} from '../../views/Preferences/personalPreferenceVisibility.ts'
+import { realDefinitions } from '../../views/Settings/PolicyWorkbench/settings/realDefinitions.ts'
 
 defineOptions({
 	name: 'Settings',
@@ -81,6 +81,7 @@ defineOptions({
 
 const isAdmin = getCurrentUser()?.isAdmin ?? false
 const config = loadState<{ can_manage_group_policies?: boolean }>('libresign', 'config', {})
+const experimentalFeaturesEnabled = loadState<boolean>('libresign', 'experimental_features', false)
 const canManageGroupPolicies = config.can_manage_group_policies === true
 const initialEffectivePolicies = loadState('libresign', 'effective_policies', { policies: {} }) as {
 	policies?: Record<string, {
@@ -109,6 +110,7 @@ function hasManageableWorkbenchPolicy(policies: Record<string, {
 
 	return Object.entries(policies).some(([policyKey, policy]) => {
 		return isWorkbenchPolicyKey(policyKey)
+			&& isPolicyVisibleWithExperimentalFeatures(policyKey, experimentalFeaturesEnabled)
 			&& canRenderWorkbenchPolicyForGroupAdmin(
 				policyKey,
 				policy as Pick<EffectivePolicyState, 'editableByCurrentActor' | 'canSaveAsUserDefault'>,

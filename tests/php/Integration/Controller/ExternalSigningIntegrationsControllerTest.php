@@ -33,8 +33,9 @@ use OCP\IUserSession;
 use OCP\Security\ICrypto;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 
-/** @group DB */
+#[Group('DB')]
 final class ExternalSigningIntegrationsControllerTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private ExternalSigningIntegrationsController $controller;
 	private IDBConnection $db;
@@ -59,11 +60,11 @@ final class ExternalSigningIntegrationsControllerTest extends \OCA\Libresign\Tes
 		$this->features = $features;
 
 		$this->controller = new ExternalSigningIntegrationsController(
-			$this->createMock(IRequest::class),
+			$this->createStub(IRequest::class),
 			$session,
 			$groups,
 			$features,
-			new ExternalSigningDriverCatalog($features, new CscDriver($this->createMock(IL10N::class))),
+			new ExternalSigningDriverCatalog($features, new CscDriver($this->createStub(IL10N::class))),
 			Server::get(ExternalIntegrationAdministration::class),
 			Server::get(\Psr\Log\LoggerInterface::class),
 		);

@@ -58,7 +58,7 @@ trait UploadValidator {
 			);
 		}
 
-		if (!empty($uploadedFile) && array_key_exists('error', $uploadedFile) && $uploadedFile['error'] !== UPLOAD_ERR_OK) {
+		if ($uploadedFile !== [] && array_key_exists('error', $uploadedFile) && $uploadedFile['error'] !== UPLOAD_ERR_OK) {
 			return new DataResponse(
 				[
 					'message' => $phpFileUploadErrors[$uploadedFile['error']],

@@ -1,12 +1,11 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-
-import { initialActionCode, ACTION_CODES } from '../helpers/ActionMapping.ts'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ACTION_CODES, initialActionCode } from '../helpers/ActionMapping.ts'
 
 type RouteState = {
 	path: string
@@ -42,8 +41,9 @@ vi.mock('@nextcloud/vue/components/NcEmptyContent', () => ({
 	default: { name: 'NcEmptyContent', template: '<div class="nc-empty-content"><slot /></div>', props: ['description'] },
 }))
 
-import App from '../App.vue'
 import type * as vueRouterModule from 'vue-router'
+
+import App from '../App.vue'
 
 describe('App', () => {
 	beforeEach(() => {

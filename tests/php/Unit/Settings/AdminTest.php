@@ -13,13 +13,14 @@ use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\CertificateEngine\OpenSslHandler;
 use OCA\Libresign\Service\AccountService;
 use OCA\Libresign\Service\CertificatePolicyService;
+use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Settings\Admin;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
-use OCP\IAppConfig;
 use OCP\IUser;
 use OCP\IUserSession;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
 /**
@@ -32,8 +33,8 @@ final class AdminTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IUserSession&MockObject $userSession;
 	private CertificateEngineFactory&MockObject $certificateEngineFactory;
 	private CertificatePolicyService&MockObject $certificatePolicyService;
-	private IAppConfig $appConfig;
 	private PolicyService&MockObject $policyService;
+	private ExperimentalFeaturesService&MockObject $experimentalFeatures;
 	#[\Override]
 	public function setUp(): void {
 		$this->initialState = $this->createMock(IInitialState::class);
@@ -41,16 +42,18 @@ final class AdminTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->certificateEngineFactory = $this->createMock(CertificateEngineFactory::class);
 		$this->certificatePolicyService = $this->createMock(CertificatePolicyService::class);
-		$this->appConfig = static::getMockAppConfigWithReset();
+		$appConfig = static::getMockAppConfigWithReset();
 		$this->policyService = $this->createMock(PolicyService::class);
+		$this->experimentalFeatures = $this->createMock(ExperimentalFeaturesService::class);
 		$this->admin = new Admin(
 			$this->initialState,
 			$this->accountService,
 			$this->userSession,
 			$this->certificateEngineFactory,
 			$this->certificatePolicyService,
-			$this->appConfig,
+			$appConfig,
 			$this->policyService,
+			$this->experimentalFeatures,
 		);
 		$this->stubGetFormDependencies();
 	}
@@ -74,11 +77,11 @@ final class AdminTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testGetSessionReturningAppId():void {
-		$this->assertEquals($this->admin->getSection(), Application::APP_ID);
+		$this->assertSame(Application::APP_ID, $this->admin->getSection());
 	}
 
 	public function testGetPriority():void {
-		$this->assertEquals($this->admin->getPriority(), 100);
+		$this->assertSame(100, $this->admin->getPriority());
 	}
 
 	public function testGetFormSetsWorkerSrcCspForPdfPreview(): void {
@@ -87,6 +90,25 @@ final class AdminTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->assertInstanceOf(TemplateResponse::class, $response);
 		$policy = $response->getContentSecurityPolicy()->buildPolicy();
 		$this->assertStringContainsString("worker-src 'self' blob:", $policy);
+	}
+
+	#[DataProvider('provideExperimentalFeaturesStates')]
+	public function testGetFormProvidesTheExperimentalFeaturesGate(bool $enabled): void {
+		$this->experimentalFeatures->method('isEnabled')->willReturn($enabled);
+		$providedState = [];
+		$this->initialState
+			->method('provideInitialState')
+			->willReturnCallback(function (string $key, mixed $value) use (&$providedState): void {
+				$providedState[$key] = $value;
+			});
+
+		$this->admin->getForm();
+
+		$this->assertSame($enabled, $providedState['experimental_features'] ?? null);
+	}
+
+	public static function provideExperimentalFeaturesStates(): array {
+		return ['enabled' => [true], 'disabled' => [false]];
 	}
 
 	public function testGetFormDoesNotProvideLegacyFooterDefaultInitialState(): void {

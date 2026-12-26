@@ -1,10 +1,11 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
+
+import { expect } from '@playwright/test'
 
 /**
  * Clicks the primary "Sign document" CTA in the sign sidebar.

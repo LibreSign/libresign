@@ -1,9 +1,9 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2020-2024 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-import { Option } from '@marionebl/option'
 
+import { Option } from '@marionebl/option'
 import { t } from '@nextcloud/l10n'
 
 interface CertificationOption {
@@ -79,5 +79,5 @@ export const options: CertificationOption[] = [
  * @param id identification of custom option
  */
 export function selectCustonOption(id: string): Option<CertificationOption> {
-	return Option.from(options.find(item => item.id === id))
+	return Option.from(options.find((item) => item.id === id))
 }

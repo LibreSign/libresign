@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  *
@@ -7,7 +7,6 @@
  */
 
 import { expect, test } from '@playwright/test'
-
 import { bootstrapLibreSignAdmin, ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench.ts'
 import { login } from '../support/nc-login.ts'
 import { createAuthenticatedRequestContext, getEffectivePolicy } from '../support/policy-api.ts'
@@ -101,10 +100,8 @@ test.describe('P06: signature_stamp persists a system rule from the workbench UI
 		// Both compound members keep the values that were sent in the compound write
 		const adminRequest = await createAuthenticatedRequestContext(adminUser, adminPassword)
 		try {
-			const [signatureStamp, collectMetadata] = await Promise.all([
-				getEffectivePolicy(adminRequest, 'signature_stamp'),
-				getEffectivePolicy(adminRequest, 'collect_metadata'),
-			])
+			const signatureStamp = await getEffectivePolicy(adminRequest, 'signature_stamp')
+			const collectMetadata = await getEffectivePolicy(adminRequest, 'collect_metadata')
 
 			expect(JSON.parse(String(signatureStamp?.effectiveValue)).render_mode).toBe(savedRenderMode)
 			expect(collectMetadata?.effectiveValue).toBe(savedValues.collect_metadata)

@@ -12,6 +12,7 @@ use InvalidArgumentException;
 use OC\Authentication\Login\Chain;
 use OC\Authentication\Login\LoginData;
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Controller\Attribute\RequestFile;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Helper\JSActions;
@@ -142,7 +143,7 @@ class AccountController extends AEnvironmentAwareOCSController implements ISigna
 	 *
 	 * @param string $signPassword The password that will be used to encrypt the certificate file
 	 *
-	 * @return DataResponse<Http::STATUS_OK, array{}, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, \stdClass, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignMessageResponse, array{}>
 	 *
 	 * 200: Settings saved
 	 * 422: Invalid data to create the PFX file
@@ -179,7 +180,7 @@ class AccountController extends AEnvironmentAwareOCSController implements ISigna
 			);
 			$this->pkcs12Handler->savePfx($this->userSession->getUser()->getUID(), $certificate);
 
-			return new DataResponse([], Http::STATUS_OK);
+			return new DataResponse(new \stdClass(), Http::STATUS_OK);
 		} catch (\Exception $exception) {
 			$this->logger->error($exception->getMessage());
 			return new DataResponse(
@@ -315,6 +316,7 @@ class AccountController extends AEnvironmentAwareOCSController implements ISigna
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[OpenAPI(tags: ['identity'])]
+	#[RequestFile('file', required: true)]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/account/pfx', requirements: ['apiVersion' => '(v1)'])]
 	public function uploadPfx(): DataResponse {
 		$file = $this->request->getUploadedFile('file');

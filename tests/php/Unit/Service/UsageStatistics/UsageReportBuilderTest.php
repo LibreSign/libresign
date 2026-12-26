@@ -45,7 +45,7 @@ final class UsageReportBuilderTest extends TestCase {
 		}
 
 		$schemaIds = array_map(
-			static fn ($definition): string => $definition->id(),
+			static fn (\OCA\Libresign\Service\UsageStatistics\Model\MetricDefinition $definition): string => $definition->id(),
 			UsageStatisticsSchema::load()->definitions(),
 		);
 		sort($schemaIds);
@@ -66,7 +66,7 @@ final class UsageReportBuilderTest extends TestCase {
 		$this->assertSame([
 			['category' => 'php', 'key' => 'version', 'type' => 'string', 'value' => '8.3'],
 			['category' => 'documents', 'key' => 'files_created', 'type' => 'integer', 'value' => 3],
-		], array_map(static fn ($metric): array => $metric->toArray(), $report->metrics));
+		], array_map(static fn (\OCA\Libresign\Service\UsageStatistics\Model\CollectedMetric $metric): array => $metric->toArray(), $report->metrics));
 	}
 
 	public function testAZeroCounterIsReportedAsAKnownZero(): void {
@@ -87,7 +87,7 @@ final class UsageReportBuilderTest extends TestCase {
 
 		$report = $builder->build($this->period(), ReportMode::CURRENT);
 
-		$this->assertSame(['files_created'], array_map(static fn ($metric): string => $metric->key, $report->metrics));
+		$this->assertSame(['files_created'], array_map(static fn (\OCA\Libresign\Service\UsageStatistics\Model\CollectedMetric $metric): string => $metric->key, $report->metrics));
 	}
 
 	public function testAHistoricalReportNeverCarriesASnapshot(): void {

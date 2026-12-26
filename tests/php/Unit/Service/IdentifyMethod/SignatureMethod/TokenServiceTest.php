@@ -18,6 +18,7 @@ use OCP\IL10N;
 use OCP\Security\IHasher;
 use OCP\Security\ISecureRandom;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
@@ -29,9 +30,8 @@ final class TokenServiceTest extends TestCase {
 	private IL10N&MockObject $l10n;
 	private ContainerInterface&MockObject $container;
 	private IAppManager&MockObject $appManager;
-	private LoggerInterface&MockObject $logger;
+	private LoggerInterface&Stub $logger;
 
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
 
@@ -41,7 +41,7 @@ final class TokenServiceTest extends TestCase {
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->container = $this->createMock(ContainerInterface::class);
 		$this->appManager = $this->createMock(IAppManager::class);
-		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->logger = $this->createStub(LoggerInterface::class);
 	}
 
 	public function testSendCodeByGatewayThrowsWhenGatewayAppIsNotEnabled(): void {

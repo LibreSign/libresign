@@ -58,8 +58,7 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 
 	#[\Override]
 	public static function getId(): string {
-		$id = lcfirst(substr(strrchr(static::class, '\\'), 1));
-		return $id;
+		return lcfirst(substr(strrchr(static::class, '\\'), 1));
 	}
 
 	#[\Override]
@@ -100,7 +99,7 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 
 	#[\Override]
 	public function signatureMethodsToArray(): array {
-		return array_map(fn (AbstractSignatureMethod $method) => $method->toArray(), $this->signatureMethods);
+		return array_map(fn (AbstractSignatureMethod $method): array => $method->toArray(), $this->signatureMethods);
 	}
 
 	public function getAvailableSignatureMethods(): array {
@@ -389,9 +388,7 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 		$this->removeKeysThatDontExists($default);
 		$this->overrideImmutable($immutable);
 		$this->settings = $this->applyDefault($this->settings, $default);
-		if (!isset($this->settings['requirement'])) {
-			$this->settings['requirement'] = IdentifyMethodRequirement::REQUIRED->value;
-		}
+		$this->settings['requirement'] ??= IdentifyMethodRequirement::REQUIRED->value;
 		return $this->settings;
 	}
 
@@ -401,7 +398,7 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 
 	private function loadSavedSettings(): void {
 		$config = $this->identifyService->getSavedSettings();
-		$this->settings = array_reduce($config, function ($carry, $config) {
+		$this->settings = array_reduce($config, function (array $carry, array $config): array {
 			if ($config['name'] === $this->name) {
 				return $config;
 			}

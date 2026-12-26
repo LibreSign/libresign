@@ -20,7 +20,7 @@ use OCP\IDBConnection;
  */
 class FileElementMapper extends QBMapper {
 	/** @var FileElement[][] */
-	private $cache = [];
+	private array $cache = [];
 
 	public function __construct(IDBConnection $db) {
 		parent::__construct($db, 'libresign_file_element');
@@ -47,7 +47,7 @@ class FileElementMapper extends QBMapper {
 	 * @return FileElement[]
 	 */
 	public function getByFileIds(array $fileIds): array {
-		if (empty($fileIds)) {
+		if ($fileIds === []) {
 			return [];
 		}
 
@@ -94,7 +94,6 @@ class FileElementMapper extends QBMapper {
 					$qb->expr()->eq('fe.id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT))
 				);
 
-			/** @var FileElement */
 			$this->cache['documentElementId'][$id] = $this->findEntity($qb);
 		}
 		return $this->cache['documentElementId'][$id];

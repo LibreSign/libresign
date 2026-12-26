@@ -39,13 +39,11 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class JSignPdfSetupCheckTest extends TestCase {
+final class JSignPdfSetupCheckTest extends TestCase {
 	private IL10N&MockObject $l10n;
 	private IAppConfig&MockObject $appConfig;
 	private JSignPdfHandler&MockObject $jSignPdfHandler;
 	private SignSetupService&MockObject $signSetupService;
-	private IURLGenerator&MockObject $urlGenerator;
-	private IAppManager&MockObject $appManager;
 	private LoggerInterface&MockObject $logger;
 	private IConfig&MockObject $systemConfig;
 	private JavaHelper&MockObject $javaHelper;
@@ -60,8 +58,8 @@ class JSignPdfSetupCheckTest extends TestCase {
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->jSignPdfHandler = $this->createMock(JSignPdfHandler::class);
 		$this->signSetupService = $this->createMock(SignSetupService::class);
-		$this->urlGenerator = $this->createMock(IURLGenerator::class);
-		$this->appManager = $this->createMock(IAppManager::class);
+		$urlGenerator = $this->createStub(IURLGenerator::class);
+		$appManager = $this->createStub(IAppManager::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->systemConfig = $this->createMock(IConfig::class);
 		$this->javaHelper = $this->createMock(JavaHelper::class);
@@ -71,8 +69,8 @@ class JSignPdfSetupCheckTest extends TestCase {
 			$this->appConfig,
 			$this->jSignPdfHandler,
 			$this->signSetupService,
-			$this->urlGenerator,
-			$this->appManager,
+			$urlGenerator,
+			$appManager,
 			$this->logger,
 			$this->systemConfig,
 			$this->javaHelper
@@ -86,9 +84,7 @@ class JSignPdfSetupCheckTest extends TestCase {
 
 	private function mockTranslation(): void {
 		$this->l10n->method('t')
-			->willReturnCallback(function ($text, $params = []) {
-				return vsprintf($text, $params);
-			});
+			->willReturnCallback(fn (string $text, $params = []): string => vsprintf($text, $params));
 	}
 
 	public function testGetName(): void {
@@ -201,10 +197,8 @@ class JSignPdfSetupCheckTest extends TestCase {
 		$this->assertStringContainsString('Necessary Java to run JSignPdf', $result->getDescription());
 	}
 
-	private function createJSignParamMock() {
-		return $this->getMockBuilder(\OCA\Libresign\Vendor\Jeidison\JSignPDF\Sign\JSignParam::class)
-			->disableOriginalConstructor()
-			->getMock();
+	private function createJSignParamMock(): \OCA\Libresign\Vendor\Jeidison\JSignPDF\Sign\JSignParam&MockObject {
+		return $this->createMock(\OCA\Libresign\Vendor\Jeidison\JSignPDF\Sign\JSignParam::class);
 	}
 
 	public function testRunVersionEmpty(): void {

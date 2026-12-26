@@ -26,8 +26,16 @@ composer test:unit -- --filter ClassName
 composer test:unit -- --filter testMethodName
 composer test:integration -- --filter ClassName
 npx vitest run src/tests/path/to/spec.ts
-npx playwright test playwright/e2e/path/to/spec.ts
+npm run playwright -- playwright/e2e/path/to/spec.ts
 ```
+
+`npm run playwright` starts a disposable Nextcloud container through
+`@nextcloud/e2e-test-server` (Docker required), mounts this checkout as the
+LibreSign app and stops the container at the end. Install dependencies and build
+first (`git submodule update --init`, `composer install --no-dev --no-scripts`,
+`npm ci`, `npm run build`, `npm run playwright:install-ci`). Email tests expect
+Mailpit on `MAILPIT_URL` (default `http://localhost:8025`). To test against an
+instance you already run, set `PLAYWRIGHT_BASE_URL`.
 
 For Behat, install its dedicated dependencies and run the relevant feature or scenario:
 

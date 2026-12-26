@@ -47,16 +47,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { ReminderPolicyConfig } from './model.ts'
 
 import { t } from '@nextcloud/l10n'
-
+import { computed } from 'vue'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-
-import type { EffectivePolicyValue } from '../../../../../types/index.ts'
-import type { ReminderPolicyConfig } from './model.ts'
 import {
 	normalizeReminderPolicyConfig,
 	REMINDER_POLICY_ENABLED_PRESET,

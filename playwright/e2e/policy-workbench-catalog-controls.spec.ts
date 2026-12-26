@@ -1,11 +1,11 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
+import { expect, test } from '@playwright/test'
 import { login } from '../support/nc-login.ts'
 import { setUserLanguage } from '../support/nc-provisioning.ts'
 
@@ -255,6 +255,11 @@ test('chip navigation expands target category when catalog is collapsed', async 
 	const errorCollector = collectJavascriptErrors(page)
 
 	await page.goto('./settings/admin/libresign')
+
+	// The configured root certificate and setup report are rendered above the
+	// catalog after asynchronous requests. Measure navigation only after that
+	// layout is present, otherwise its insertion moves the target independently.
+	await expect(page.getByRole('button', { name: 'Regenerate root certificate', exact: true })).toBeVisible({ timeout: 20000 })
 
 	const searchField = page.getByRole('textbox', { name: /Search settings/i }).first()
 	await expect(searchField).toBeVisible({ timeout: 20000 })

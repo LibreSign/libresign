@@ -23,7 +23,7 @@ final class FooterTemplateControllerTest extends TestCase {
 			->willThrowException(new \RuntimeException('Template rejected'));
 		$service->expects($this->never())->method('saveTemplate');
 
-		$controller = new FooterTemplateController($this->createMock(IRequest::class), $service);
+		$controller = new FooterTemplateController($this->createStub(IRequest::class), $service);
 		$response = $controller->saveFooterTemplate('invalid');
 
 		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
@@ -39,7 +39,7 @@ final class FooterTemplateControllerTest extends TestCase {
 		$service->expects($this->once())->method('saveTemplate')
 			->with('', 595, 50);
 
-		$controller = new FooterTemplateController($this->createMock(IRequest::class), $service);
+		$controller = new FooterTemplateController($this->createStub(IRequest::class), $service);
 		$response = $controller->saveFooterTemplate('');
 
 		$this->assertInstanceOf(DataDownloadResponse::class, $response);

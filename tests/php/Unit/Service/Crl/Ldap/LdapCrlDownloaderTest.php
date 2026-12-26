@@ -18,9 +18,8 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class LdapCrlDownloaderTest extends TestCase {
+final class LdapCrlDownloaderTest extends TestCase {
 	private LoggerInterface&MockObject $logger;
-	private ICacheFactory&MockObject $cacheFactory;
 	private ICache&MockObject $cache;
 	private ILdapConnection&MockObject $ldap;
 	private LdapCrlDownloader $downloader;
@@ -31,14 +30,14 @@ class LdapCrlDownloaderTest extends TestCase {
 	protected function setUp(): void {
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->cache = $this->createMock(ICache::class);
-		$this->cacheFactory = $this->createMock(ICacheFactory::class);
-		$this->cacheFactory->method('createDistributed')->willReturn($this->cache);
+		$cacheFactory = $this->createMock(ICacheFactory::class);
+		$cacheFactory->method('createDistributed')->willReturn($this->cache);
 		$this->ldap = $this->createMock(ILdapConnection::class);
 		$this->fakeConn = new \stdClass();
 
 		$this->downloader = new LdapCrlDownloader(
 			$this->logger,
-			$this->cacheFactory,
+			$cacheFactory,
 			$this->ldap,
 		);
 	}
@@ -150,6 +149,32 @@ class LdapCrlDownloaderTest extends TestCase {
 		$this->ldap->expects($this->never())->method('connect');
 
 		$this->assertNull($this->downloader->download($url));
+	}
+
+	// --------------------------------------------------------------------- //
+	// download — connection URI                                               //
+	// --------------------------------------------------------------------- //
+
+	#[DataProvider('dataProviderConnectionUri')]
+	public function testDownloadConnectsWithSchemeHostAndPortUri(string $url, string $expectedUri): void {
+		$this->cache->method('get')->willReturn(null);
+		$this->ldap->expects($this->once())
+			->method('connect')
+			->with($expectedUri)
+			->willReturn($this->fakeConn);
+		$this->ldap->method('read')->willReturn(false);
+
+		$this->downloader->download($url);
+	}
+
+	public static function dataProviderConnectionUri(): array {
+		return [
+			'ldap default port' => ['ldap://ldap.example.com/cn=CRL,o=Org', 'ldap://ldap.example.com:389'],
+			'ldaps default port' => ['ldaps://ldap.example.com/cn=CRL,o=Org', 'ldaps://ldap.example.com:636'],
+			'explicit port' => ['ldap://ldap.example.com:3389/cn=CRL,o=Org', 'ldap://ldap.example.com:3389'],
+			'uppercase scheme' => ['LDAP://ldap.example.com/cn=CRL,o=Org', 'ldap://ldap.example.com:389'],
+			'IPv6 host' => ['ldap://[2001:db8::1]/cn=CRL,o=Org', 'ldap://[2001:db8::1]:389'],
+		];
 	}
 
 	// --------------------------------------------------------------------- //
@@ -285,33 +310,92 @@ class LdapCrlDownloaderTest extends TestCase {
 	}
 
 	// --------------------------------------------------------------------- //
-	// download — attribute with ;binary suffix is stripped                   //
+	// download — attribute is requested with ;binary, then without it        //
 	// --------------------------------------------------------------------- //
 
-	public function testDownloadStripsAttributeOptionSuffix(): void {
-		// The attribute in the URL is "certificateRevocationList;binary"
-		// but the LDAP entries array uses the bare name.
+	#[DataProvider('dataProviderBinaryAttributeEntryKey')]
+	public function testDownloadRequestsAttributeWithBinaryOption(string $entryKey): void {
 		$url = 'ldap://ldap.example.com/cn=CRL,o=Org?certificateRevocationList;binary?base';
 		$crlData = 'binary-crl-data';
 
 		$this->cache->method('get')->willReturn(null);
 		$this->ldap->method('connect')->willReturn($this->fakeConn);
 
-		// Verify that read() is called with the stripped attribute name
 		$this->ldap->expects($this->once())->method('read')
 			->with(
 				$this->fakeConn,
 				$this->anything(),
 				$this->anything(),
-				['certificateRevocationList'],
+				['certificateRevocationList;binary'],
 			)
 			->willReturn(new \stdClass());
 
 		$this->ldap->method('getEntries')->willReturn([
 			'count' => 1,
-			0 => ['certificaterevocationlist' => [0 => $crlData, 'count' => 1]],
+			0 => [$entryKey => [0 => $crlData, 'count' => 1]],
 		]);
 
 		$this->assertSame($crlData, $this->downloader->download($url));
+	}
+
+	#[DataProvider('dataProviderRequestedAttributes')]
+	public function testDownloadRequestsAttributesWithBinaryOptionFirst(string $url, array $expectedAttributes): void {
+		$this->cache->method('get')->willReturn(null);
+		$this->ldap->method('connect')->willReturn($this->fakeConn);
+		$this->ldap->expects($this->once())->method('read')
+			->with($this->fakeConn, $this->anything(), $this->anything(), $expectedAttributes)
+			->willReturn(false);
+
+		$this->assertNull($this->downloader->download($url));
+	}
+
+	#[DataProvider('dataProviderBareAttributeFallback')]
+	public function testDownloadRetriesWithBareAttributeWhenEntryLacksTheValue(array $secondEntry, ?string $expected): void {
+		$this->cache->method('get')->willReturn(null);
+		$this->ldap->method('connect')->willReturn($this->fakeConn);
+
+		$requested = [];
+		$this->ldap->expects($this->exactly(2))->method('read')
+			->willReturnCallback(function (mixed $ldap, string $dn, string $filter, array $attributes) use (&$requested): object {
+				$requested[] = $attributes;
+				return new \stdClass();
+			});
+		$this->ldap->method('getEntries')->willReturnOnConsecutiveCalls(
+			['count' => 1, 0 => ['count' => 0]],
+			['count' => 1, 0 => $secondEntry],
+		);
+
+		$this->assertSame($expected, $this->downloader->download('ldap://ldap.example.com/cn=CRL,o=Org'));
+		$this->assertSame([['certificateRevocationList;binary'], ['certificateRevocationList']], $requested);
+	}
+
+	public static function dataProviderBareAttributeFallback(): array {
+		return [
+			'server does not recognize the option' => [['certificaterevocationlist' => [0 => 'crl-data', 'count' => 1]], 'crl-data'],
+			'entry has no CRL at all' => [['count' => 0], null],
+		];
+	}
+
+	public static function dataProviderRequestedAttributes(): array {
+		$crlAttributes = ['certificateRevocationList;binary'];
+
+		return [
+			'binary option in the URL' => ['ldap://ldap.example.com/cn=CRL,o=Org?certificateRevocationList;binary?base', $crlAttributes],
+			'bare attribute in the URL' => ['ldap://ldap.example.com/cn=CRL,o=Org?certificateRevocationList?base', $crlAttributes],
+			'both forms in the URL' => ['ldap://ldap.example.com/cn=CRL,o=Org?certificateRevocationList;binary,certificateRevocationList?base', $crlAttributes],
+			'no query in the URL' => ['ldap://ldap.example.com/cn=CRL,o=Org', $crlAttributes],
+			'empty attribute list' => ['ldap://ldap.example.com/cn=CRL,o=Org??base', $crlAttributes],
+			'several attributes in the URL' => [
+				'ldap://ldap.example.com/cn=CRL,o=Org?authorityRevocationList;binary,certificateRevocationList?base',
+				['authorityRevocationList;binary', 'certificateRevocationList;binary'],
+			],
+		];
+	}
+
+	public static function dataProviderBinaryAttributeEntryKey(): array {
+		return [
+			'server echoes the option' => ['certificaterevocationlist;binary'],
+			'server returns the bare name' => ['certificaterevocationlist'],
+		];
 	}
 }

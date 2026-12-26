@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -64,7 +64,7 @@ export async function waitForEmailTo(
 		} catch {
 			// email not arrived yet
 		}
-		await new Promise(resolve => setTimeout(resolve, interval))
+		await new Promise((resolve) => setTimeout(resolve, interval))
 	}
 	throw new Error(`Timeout (${timeout} ms) waiting for email to "${toAddress}"${
 		subject ? ` with subject "${subject}"` : ''

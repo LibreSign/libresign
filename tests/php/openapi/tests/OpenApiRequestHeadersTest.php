@@ -12,9 +12,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class OpenApiRequestHeadersTest extends TestCase {
-	private const SIGN_REQUEST_HEADER = 'libresign-sign-request-uuid';
-	private const DESCRIPTION = 'The UUID of the sign request, used to identify the request';
-	private const OCS_PREFIX = '/ocs/v2.php/apps/libresign';
+	private const string SIGN_REQUEST_HEADER = 'libresign-sign-request-uuid';
+	private const string DESCRIPTION = 'The UUID of the sign request, used to identify the request';
+	private const string OCS_PREFIX = '/ocs/v2.php/apps/libresign';
 
 	public static function specificationProvider(): array {
 		return [

@@ -1,10 +1,12 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 
+import { expect, test } from '@playwright/test'
 import { login } from '../support/nc-login.ts'
 import {
 	createAuthenticatedRequestContext,
@@ -14,8 +16,6 @@ import {
 	restoreSystemPolicySnapshot,
 	setSystemPolicyEntry,
 } from '../support/policy-api.ts'
-import type { SystemPolicySnapshot } from '../support/policy-api.ts'
-import type { Page } from '@playwright/test'
 
 const adminUser = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
 const adminPassword = process.env.NEXTCLOUD_ADMIN_PASSWORD ?? 'admin'

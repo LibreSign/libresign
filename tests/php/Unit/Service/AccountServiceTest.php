@@ -121,7 +121,7 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest = $this->createMock(\OCA\Libresign\Db\SignRequest::class);
 		$signRequest
 			->method('__call')
-			->willReturnCallback(fn (string $method)
+			->willReturnCallback(fn (string $method): string|int
 				=> match ($method) {
 					'getDisplayName' => 'John Doe',
 					'getId' => 1,
@@ -135,7 +135,7 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->appConfig->method('getValueString')->willReturn('yes');
 		$template = $this->createMock(\OCP\Mail\IEMailTemplate::class);
 		$this->newUserMail->method('generateTemplate')->willReturn($template);
-		$this->newUserMail->method('sendMail')->willReturnCallback(function ():void {
+		$this->newUserMail->method('sendMail')->willReturnCallback(function (): never {
 			throw new \Exception('Error Processing Request', 1);
 		});
 		$this->expectException(LibresignException::class);
@@ -284,7 +284,7 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	#[DataProvider('provideCertificateDelegation')]
 	public function testCertificateMethodsDelegate(string $method, mixed $expected): void {
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 		$arguments = match ($method) {
 			'validateCertificateData' => [['user' => ['email' => 'signer@example.com']]],
 			'uploadPfx' => [['name' => 'certificate.pfx'], $user],

@@ -26,12 +26,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
 import { t } from '@nextcloud/l10n'
-
+import { computed } from 'vue'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcChip from '@nextcloud/vue/components/NcChip'
-
 import { useFiltersStore } from '../../../store/filters.js'
 
 defineOptions({

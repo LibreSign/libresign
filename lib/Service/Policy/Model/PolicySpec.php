@@ -14,13 +14,13 @@ use function in_array;
 use function sprintf;
 
 final class PolicySpec implements IPolicyDefinition {
-	public const RESOLUTION_MODE_RESOLVED = 'resolved';
-	public const RESOLUTION_MODE_VALUE_CHOICE = 'value_choice';
-	public const SCOPE_SYSTEM = 'system';
-	public const SCOPE_GROUP = 'group';
-	public const SCOPE_USER = 'user';
-	public const LIFECYCLE_RUNTIME = 'runtime';
-	public const LIFECYCLE_REQUEST_SNAPSHOT = 'request_snapshot';
+	public const string RESOLUTION_MODE_RESOLVED = 'resolved';
+	public const string RESOLUTION_MODE_VALUE_CHOICE = 'value_choice';
+	public const string SCOPE_SYSTEM = 'system';
+	public const string SCOPE_GROUP = 'group';
+	public const string SCOPE_USER = 'user';
+	public const string LIFECYCLE_RUNTIME = 'runtime';
+	public const string LIFECYCLE_REQUEST_SNAPSHOT = 'request_snapshot';
 
 	/** @var list<mixed>|Closure(PolicyContext): list<mixed> */
 	private array|Closure $allowedValuesResolver;
@@ -157,7 +157,7 @@ final class PolicySpec implements IPolicyDefinition {
 
 	#[\Override]
 	public function normalizeValue(mixed $rawValue): mixed {
-		if ($this->normalizer !== null) {
+		if ($this->normalizer instanceof Closure) {
 			return ($this->normalizer)($rawValue);
 		}
 
@@ -166,7 +166,7 @@ final class PolicySpec implements IPolicyDefinition {
 
 	#[\Override]
 	public function validateValue(mixed $value, PolicyContext $context): void {
-		if ($this->validator !== null) {
+		if ($this->validator instanceof Closure) {
 			($this->validator)($value, $context);
 			return;
 		}
@@ -177,21 +177,21 @@ final class PolicySpec implements IPolicyDefinition {
 		}
 
 		if (!in_array($value, $this->allowedValues($context), true)) {
-			throw new \InvalidArgumentException(sprintf('Invalid value for %s', $this->key()));
+			throw new \InvalidArgumentException(sprintf('Invalid value for %s', $this->key));
 		}
 	}
 
 	#[\Override]
 	public function validateValueForPersistence(mixed $value, PolicyContext $context): void {
 		$this->validateValue($value, $context);
-		if ($this->persistenceValidator !== null) {
+		if ($this->persistenceValidator instanceof Closure) {
 			($this->persistenceValidator)($value, $context);
 		}
 	}
 
 	#[\Override]
 	public function validateCompositeValuesForPersistence(array $normalizedValues, array $submittedKeys, PolicyContext $context): void {
-		if ($this->compositeValidator !== null) {
+		if ($this->compositeValidator instanceof Closure) {
 			($this->compositeValidator)($normalizedValues, $submittedKeys, $context);
 		}
 	}
@@ -237,7 +237,7 @@ final class PolicySpec implements IPolicyDefinition {
 
 	#[\Override]
 	public function shouldFilterVisibleGroupCountsForActor(PolicyContext $context, ?PolicyLayer $systemPolicy): bool {
-		if ($this->visibleGroupCountFilterResolver !== null) {
+		if ($this->visibleGroupCountFilterResolver instanceof Closure) {
 			return ($this->visibleGroupCountFilterResolver)($context, $systemPolicy);
 		}
 
@@ -251,7 +251,7 @@ final class PolicySpec implements IPolicyDefinition {
 	/** @param list<PolicyLayer> $groupLayers */
 	#[\Override]
 	public function canCurrentActorManageGroupPolicy(PolicyContext $context, ?PolicyLayer $systemPolicy, array $groupLayers): bool {
-		if ($this->groupPolicyManagerResolver !== null) {
+		if ($this->groupPolicyManagerResolver instanceof Closure) {
 			return ($this->groupPolicyManagerResolver)($context, $systemPolicy, $groupLayers);
 		}
 
@@ -269,7 +269,7 @@ final class PolicySpec implements IPolicyDefinition {
 
 	#[\Override]
 	public function canCurrentActorEditSystemCreatedGroupPolicy(PolicyContext $context, ?PolicyLayer $systemPolicy, PolicyLayer $existingPolicy): bool {
-		if ($this->systemCreatedGroupRuleEditorResolver !== null) {
+		if ($this->systemCreatedGroupRuleEditorResolver instanceof Closure) {
 			return ($this->systemCreatedGroupRuleEditorResolver)($context, $systemPolicy, $existingPolicy);
 		}
 
@@ -293,7 +293,7 @@ final class PolicySpec implements IPolicyDefinition {
 		mixed $parentSeedNormalizedValue,
 		PolicyContext $context,
 	): void {
-		if ($this->delegatedValidator !== null) {
+		if ($this->delegatedValidator instanceof Closure) {
 			($this->delegatedValidator)($proposedNormalizedValue, $parentSeedNormalizedValue, $context);
 		}
 	}

@@ -50,8 +50,7 @@ class CaIdentifierService {
 	}
 
 	public function getCaId(): string {
-		$caId = $this->appConfig->getValueString(Application::APP_ID, 'ca_id');
-		return $caId;
+		return $this->appConfig->getValueString(Application::APP_ID, 'ca_id');
 	}
 
 	public function isValidCaId(string $caId, string $instanceId): bool {

@@ -49,7 +49,7 @@ final class MimeServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getService();
 		$result = $service->getMimeType($content);
 
-		$this->assertEquals($expectedMime, $result);
+		$this->assertSame($expectedMime, $result);
 	}
 
 	public function testGetMimeTypeCachesResult(): void {
@@ -72,8 +72,8 @@ final class MimeServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		// Second call should use cached value
 		$result2 = $service->getMimeType($content);
 
-		$this->assertEquals($expectedMime, $result1);
-		$this->assertEquals($expectedMime, $result2);
+		$this->assertSame($expectedMime, $result1);
+		$this->assertSame($expectedMime, $result2);
 	}
 
 	public function testGetExtensionReturnsPdfForPdfMime(): void {
@@ -97,7 +97,7 @@ final class MimeServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getService();
 		$extension = $service->getExtension($content);
 
-		$this->assertEquals('pdf', $extension);
+		$this->assertSame('pdf', $extension);
 	}
 
 	public function testGetExtensionSkipsInternalMappings(): void {
@@ -121,7 +121,7 @@ final class MimeServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getService();
 		$extension = $service->getExtension($content);
 
-		$this->assertEquals('pdf', $extension);
+		$this->assertSame('pdf', $extension);
 	}
 
 	public function testGetExtensionReturnsEmptyForUnknownMime(): void {
@@ -145,7 +145,7 @@ final class MimeServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getService();
 		$extension = $service->getExtension($content);
 
-		$this->assertEquals('', $extension);
+		$this->assertSame('', $extension);
 	}
 
 	public function testSetMimeTypeValidatesAndSets(): void {
@@ -159,7 +159,7 @@ final class MimeServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getService();
 		$service->setMimeType($mime);
 
-		$this->assertEquals($mime, $service->getCurrentMimeType());
+		$this->assertSame($mime, $service->getCurrentMimeType());
 	}
 
 	public function testResetClearsCachedMimeType(): void {
@@ -176,7 +176,7 @@ final class MimeServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getService();
 		$service->getMimeType($content);
 
-		$this->assertEquals($mime, $service->getCurrentMimeType());
+		$this->assertSame($mime, $service->getCurrentMimeType());
 
 		$service->reset();
 

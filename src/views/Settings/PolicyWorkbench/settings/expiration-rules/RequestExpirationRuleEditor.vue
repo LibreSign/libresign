@@ -65,20 +65,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import type { EffectivePolicyValue } from '../../../../../types/index.ts'
+import type { RequestExpirationDraftValue, TimeUnit } from './model.ts'
 
 import { t } from '@nextcloud/l10n'
+import { computed, ref, watch } from 'vue'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-
-import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 import {
 	durationToSeconds,
 	normalizeRequestExpirationDraftValue,
 	secondsToDuration,
 } from './model.ts'
-import type { RequestExpirationDraftValue, TimeUnit } from './model.ts'
 
 defineOptions({
 	name: 'RequestExpirationRuleEditor',

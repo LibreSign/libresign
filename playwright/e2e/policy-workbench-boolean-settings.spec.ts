@@ -1,11 +1,12 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 
+import { expect, test } from '@playwright/test'
 import { login } from '../support/nc-login.ts'
 import {
 	createAuthenticatedRequestContext,
@@ -15,7 +16,6 @@ import {
 	restoreSystemPolicySnapshot,
 	setSystemPolicyEntry,
 } from '../support/policy-api.ts'
-import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 
 type BooleanWorkbenchSetting = {
 	policyKey: 'envelope_enabled' | 'crl_external_validation_enabled' | 'show_confetti_after_signing'
@@ -56,9 +56,9 @@ test.afterEach(async () => {
 test('boolean settings stay consistent between effective policy and admin initial state', async ({ page }) => {
 	adminContext = await createAuthenticatedRequestContext(adminUser, adminPassword)
 	const ctx = adminContext
-	originalSnapshots = Object.fromEntries(await Promise.all(booleanSettings.map(async (setting) => {
-		return [setting.policyKey, await getSystemPolicySnapshot(ctx, setting.policyKey)]
-	}))) as Partial<Record<BooleanWorkbenchSetting['policyKey'], SystemPolicySnapshot>>
+	for (const setting of booleanSettings) {
+		originalSnapshots[setting.policyKey] = await getSystemPolicySnapshot(ctx, setting.policyKey)
+	}
 
 	await login(page.request, adminUser, adminPassword)
 	await page.goto('./settings/admin/libresign')

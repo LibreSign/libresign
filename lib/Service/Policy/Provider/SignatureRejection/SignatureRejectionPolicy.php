@@ -38,21 +38,21 @@ use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
  * each other.
  */
 final class SignatureRejectionPolicy implements IPolicyDefinitionProvider {
-	public const KEY_ENABLED = 'rejection_enabled';
-	public const KEY_BEHAVIOR = 'rejection_behavior';
-	public const KEY_COMMENT_MODE = 'rejection_comment_mode';
-	public const KEY_VISIBILITY = 'rejection_visibility';
-	public const KEY_COMMENT_VISIBILITY = 'rejection_comment_visibility';
+	public const string KEY_ENABLED = 'rejection_enabled';
+	public const string KEY_BEHAVIOR = 'rejection_behavior';
+	public const string KEY_COMMENT_MODE = 'rejection_comment_mode';
+	public const string KEY_VISIBILITY = 'rejection_visibility';
+	public const string KEY_COMMENT_VISIBILITY = 'rejection_comment_visibility';
 
 	/** The settings that only apply while rejection is enabled. */
-	public const DEPENDENT_KEYS = [
+	public const array DEPENDENT_KEYS = [
 		self::KEY_BEHAVIOR,
 		self::KEY_COMMENT_MODE,
 		self::KEY_VISIBILITY,
 		self::KEY_COMMENT_VISIBILITY,
 	];
 
-	public const ALL_KEYS = [
+	public const array ALL_KEYS = [
 		self::KEY_ENABLED,
 		self::KEY_BEHAVIOR,
 		self::KEY_COMMENT_MODE,

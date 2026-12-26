@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Unit\Service\SignatureRejection;
 
+use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
@@ -106,7 +107,7 @@ final class SignatureRejectionPersistenceTest extends TestCase {
 		$signer = $this->signer();
 		$this->workflow->method('collectSignRequestsToReject')->willReturn([$signer]);
 		$this->workflow->expects($this->once())->method('cancelWorkflow')
-			->willReturnCallback(static function ($file): void {
+			->willReturnCallback(static function (File $file): void {
 				$file->setStatusEnum(FileStatus::CANCELED);
 			});
 		$this->workflow->expects($this->never())->method('continueWorkflow');
@@ -150,7 +151,7 @@ final class SignatureRejectionPersistenceTest extends TestCase {
 		$signer = $this->signer();
 		$this->workflow->method('collectSignRequestsToReject')->willReturn([$signer]);
 		$this->workflow->method('continueWorkflow')->willReturnCallback(
-			static function ($file): array {
+			static function (File $file): array {
 				$file->setStatusEnum(FileStatus::SIGNED);
 				throw new \RuntimeException('signing status update failed');
 			},
@@ -213,7 +214,7 @@ final class SignatureRejectionPersistenceTest extends TestCase {
 		$signer = $this->signer();
 		$this->workflow->method('collectSignRequestsToReject')->willReturn([$signer]);
 		$this->workflow->method('cancelWorkflow')->willReturnCallback(
-			static function ($file): void {
+			static function (File $file): never {
 				$file->setStatusEnum(FileStatus::CANCELED);
 				throw new \RuntimeException('failed to update envelope');
 			},

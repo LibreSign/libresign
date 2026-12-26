@@ -24,7 +24,7 @@ class CertificateEngineFactory {
 	}
 
 	public function getEngine(string $engineName = '', array $rootCert = []): IEngineHandler {
-		if (self::$engine && !empty($engineName) && self::$engine->getName() === $engineName) {
+		if (self::$engine instanceof IEngineHandler && !empty($engineName) && self::$engine->getName() === $engineName) {
 			self::$engine->populateInstance($rootCert);
 			return self::$engine;
 		}
@@ -32,7 +32,7 @@ class CertificateEngineFactory {
 		if (!$engineName) {
 			$configuredEngineName = $this->getConfiguredEngineName();
 
-			if (self::$engine && self::$engine->getName() === $configuredEngineName) {
+			if (self::$engine instanceof IEngineHandler && self::$engine->getName() === $configuredEngineName) {
 				self::$engine->populateInstance($rootCert);
 				return self::$engine;
 			}

@@ -11,7 +11,7 @@ namespace OCA\Libresign\Service;
 use OCP\Activity\IManager;
 
 class ActivitySettingsStore {
-	private const USER_SETTINGS_CLASS = 'OCA\\Activity\\UserSettings';
+	private const string USER_SETTINGS_CLASS = 'OCA\\Activity\\UserSettings';
 
 	private bool $resolved = false;
 	private ?object $activityUserSettings = null;

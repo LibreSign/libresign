@@ -38,10 +38,9 @@ use OCP\ISession;
 use OCP\IURLGenerator;
 use OCP\Security\IHasher;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class EmailSignerElementsServiceTest extends TestCase {
 	private Folder $root;
 
@@ -80,10 +79,10 @@ final class EmailSignerElementsServiceTest extends TestCase {
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
 		$signatures = new SignerElementsService(
-			$folders, $sessionService, $this->createMock(IURLGenerator::class),
-			$this->createMock(UserElementMapper::class), $this->createMock(SignatureBackgroundService::class),
-			$this->createMock(SignatureTextService::class), $this->createMock(FileInputValidator::class),
-			$this->createMock(IClientService::class), Server::get(ITimeFactory::class), $l10n,
+			$folders, $sessionService, $this->createStub(IURLGenerator::class),
+			$this->createStub(UserElementMapper::class), $this->createStub(SignatureBackgroundService::class),
+			$this->createStub(SignatureTextService::class), $this->createStub(FileInputValidator::class),
+			$this->createStub(IClientService::class), Server::get(ITimeFactory::class), $l10n,
 		);
 		$policy = $this->createMock(PolicyService::class);
 		$policy->method('resolve')->willReturn((new ResolvedPolicy())->setEffectiveValue(true));
@@ -93,7 +92,7 @@ final class EmailSignerElementsServiceTest extends TestCase {
 		$entity = new IdentifyMethod();
 		$entity->setIdentifierValue($email);
 		$entity->setCode(Server::get(IHasher::class)->hash('123456'));
-		$token = new EmailToken($identifyService, $this->createMock(TokenService::class));
+		$token = new EmailToken($identifyService, $this->createStub(TokenService::class));
 		$token->enable();
 		$emailMethod = $this->createMock(IIdentifyMethod::class);
 		$emailMethod->method('getEntity')->willReturn($entity);

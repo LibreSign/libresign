@@ -137,31 +137,30 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed, ref, watch } from 'vue'
-
-import CodeMirror from 'vue-codemirror6'
-import { EditorView, lineNumbers, keymap } from '@codemirror/view'
-import type { ViewUpdate } from '@codemirror/view'
-import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
-import { indentUnit, bracketMatching } from '@codemirror/language'
-import { defaultKeymap, indentWithTab, history, undo, redo, undoDepth, redoDepth } from '@codemirror/commands'
 import type { EditorState } from '@codemirror/state'
-import { material } from '@uiw/codemirror-theme-material'
+import type { ViewUpdate } from '@codemirror/view'
+
+import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
+import { defaultKeymap, history, indentWithTab, redo, redoDepth, undo, undoDepth } from '@codemirror/commands'
+import { bracketMatching, indentUnit } from '@codemirror/language'
+import { EditorView, keymap, lineNumbers } from '@codemirror/view'
 import {
+	mdiCodeBraces,
+	mdiCodeTags,
 	mdiFormatBold,
 	mdiFormatItalic,
 	mdiFormatListBulleted,
 	mdiFormatListNumbered,
 	mdiFormatQuoteClose,
-	mdiCodeTags,
-	mdiCodeBraces,
 	mdiLink,
 	mdiMinus,
-	mdiUndo,
 	mdiRedo,
+	mdiUndo,
 } from '@mdi/js'
-
+import { t } from '@nextcloud/l10n'
+import { material } from '@uiw/codemirror-theme-material'
+import { computed, ref, watch } from 'vue'
+import CodeMirror from 'vue-codemirror6'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import HeadingMenu from './markdown-editor/HeadingMenu.vue'

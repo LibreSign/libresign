@@ -35,9 +35,7 @@ final class TokenClassesTest extends TestCase {
 			->onlyMethods(['getL10n', 'getSignRequestMapper', 'save'])
 			->getMock();
 		$l10n = $this->createMock(IL10N::class);
-		$l10n->method('t')->willReturnCallback(static function (string $text, array $parameters = []): string {
-			return $parameters === [] ? $text : vsprintf($text, $parameters);
-		});
+		$l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
 		$identifyService->method('getL10n')->willReturn($l10n);
 		$this->identifyService = $identifyService;
 		$this->tokenService = $this->createMock(TokenService::class);
@@ -49,11 +47,11 @@ final class TokenClassesTest extends TestCase {
 			$this->tokenService,
 		);
 
-		$this->assertEquals('SMS token', $smsToken->getFriendlyName());
+		$this->assertSame('SMS token', $smsToken->getFriendlyName());
 	}
 
 	public function testSmsTokenConstant(): void {
-		$this->assertEquals('smsToken', ISignatureMethod::SIGNATURE_METHOD_SMS);
+		$this->assertSame('smsToken', ISignatureMethod::SIGNATURE_METHOD_SMS);
 	}
 
 	public function testSignalTokenGetFriendlyName(): void {
@@ -62,11 +60,11 @@ final class TokenClassesTest extends TestCase {
 			$this->tokenService,
 		);
 
-		$this->assertEquals('Signal token', $signalToken->getFriendlyName());
+		$this->assertSame('Signal token', $signalToken->getFriendlyName());
 	}
 
 	public function testSignalTokenConstant(): void {
-		$this->assertEquals('signalToken', ISignatureMethod::SIGNATURE_METHOD_SIGNAL);
+		$this->assertSame('signalToken', ISignatureMethod::SIGNATURE_METHOD_SIGNAL);
 	}
 
 	public function testTelegramTokenGetFriendlyName(): void {
@@ -75,11 +73,11 @@ final class TokenClassesTest extends TestCase {
 			$this->tokenService,
 		);
 
-		$this->assertEquals('Telegram token', $telegramToken->getFriendlyName());
+		$this->assertSame('Telegram token', $telegramToken->getFriendlyName());
 	}
 
 	public function testTelegramTokenConstant(): void {
-		$this->assertEquals('telegramToken', ISignatureMethod::SIGNATURE_METHOD_TELEGRAM);
+		$this->assertSame('telegramToken', ISignatureMethod::SIGNATURE_METHOD_TELEGRAM);
 	}
 
 	public function testWhatsappTokenGetFriendlyName(): void {
@@ -88,11 +86,11 @@ final class TokenClassesTest extends TestCase {
 			$this->tokenService,
 		);
 
-		$this->assertEquals('WhatsApp token', $whatsappToken->getFriendlyName());
+		$this->assertSame('WhatsApp token', $whatsappToken->getFriendlyName());
 	}
 
 	public function testWhatsappTokenConstant(): void {
-		$this->assertEquals('whatsappToken', ISignatureMethod::SIGNATURE_METHOD_WHATSAPP);
+		$this->assertSame('whatsappToken', ISignatureMethod::SIGNATURE_METHOD_WHATSAPP);
 	}
 
 	public function testXmppTokenGetFriendlyName(): void {
@@ -101,11 +99,11 @@ final class TokenClassesTest extends TestCase {
 			$this->tokenService,
 		);
 
-		$this->assertEquals('XMPP token', $xmppToken->getFriendlyName());
+		$this->assertSame('XMPP token', $xmppToken->getFriendlyName());
 	}
 
 	public function testXmppTokenConstant(): void {
-		$this->assertEquals('xmppToken', ISignatureMethod::SIGNATURE_METHOD_XMPP);
+		$this->assertSame('xmppToken', ISignatureMethod::SIGNATURE_METHOD_XMPP);
 	}
 
 	#[DataProvider('providerGatewayRequestCode')]
@@ -231,7 +229,7 @@ final class TokenClassesTest extends TestCase {
 		$parent = $reflection->getParentClass();
 
 		$this->assertNotFalse($parent);
-		$this->assertEquals(\OCA\Libresign\Service\IdentifyMethod\SignatureMethod\TwofactorGatewayToken::class, $parent->getName());
+		$this->assertSame(\OCA\Libresign\Service\IdentifyMethod\SignatureMethod\TwofactorGatewayToken::class, $parent->getName());
 	}
 
 	public static function providerTokenClasses(): array {
@@ -269,7 +267,7 @@ final class TokenClassesTest extends TestCase {
 
 	#[DataProvider('providerConstantValues')]
 	public function testConstantValuesMatchClassName(string $constant, string $expectedValue): void {
-		$this->assertEquals($expectedValue, $constant);
+		$this->assertSame($expectedValue, $constant);
 		$this->assertStringEndsWith('Token', $expectedValue);
 	}
 

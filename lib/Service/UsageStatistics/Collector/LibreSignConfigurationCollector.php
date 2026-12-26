@@ -22,7 +22,7 @@ use OCP\IAppConfig;
  * contact the CFSSL server, and a report must not change anything.
  */
 class LibreSignConfigurationCollector implements IMetricCollector {
-	private const CERTIFICATE_ENGINES = ['openssl', 'cfssl', 'none'];
+	private const array CERTIFICATE_ENGINES = ['openssl', 'cfssl', 'none'];
 
 	public function __construct(
 		private IAppManager $appManager,

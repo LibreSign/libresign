@@ -1,13 +1,13 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, nextTick } from 'vue'
-
 import type { EffectivePolicyState, SignatureFlowMode } from '../../../types/index.ts'
+
+import { flushPromises, mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, nextTick } from 'vue'
 import { createL10nMock } from '../../testHelpers/l10n.js'
 
 const fetchEffectivePoliciesMock = vi.fn()

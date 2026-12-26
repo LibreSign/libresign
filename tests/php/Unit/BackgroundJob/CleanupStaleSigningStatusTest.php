@@ -17,7 +17,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class CleanupStaleSigningStatusTest extends TestCase {
+final class CleanupStaleSigningStatusTest extends TestCase {
 	/** @return array<string, array{int}> */
 	public static function staleFileCases(): array {
 		return [
@@ -46,7 +46,7 @@ class CleanupStaleSigningStatusTest extends TestCase {
 				=> $context['count'] === $numberOfFiles
 				&& count($context['fileIds']) === min($numberOfFiles, 10)));
 
-		$job = new CleanupStaleSigningStatus($this->createMock(ITimeFactory::class), $mapper, $logger);
+		$job = new CleanupStaleSigningStatus($this->createStub(ITimeFactory::class), $mapper, $logger);
 		$job->run(null);
 		foreach ($files as $file) {
 			$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $file->getStatus());
@@ -57,7 +57,7 @@ class CleanupStaleSigningStatusTest extends TestCase {
 		$mapper = $this->createMock(FileMapper::class);
 		$mapper->method('findStaleSigningInProgress')->willThrowException(new \RuntimeException('Database unavailable'));
 		$job = new CleanupStaleSigningStatus(
-			$this->createMock(ITimeFactory::class), $mapper, $this->createMock(LoggerInterface::class),
+			$this->createStub(ITimeFactory::class), $mapper, $this->createStub(LoggerInterface::class),
 		);
 		$this->expectException(\RuntimeException::class);
 		$job->run(null);

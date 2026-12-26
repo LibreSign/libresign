@@ -77,7 +77,7 @@ class ConfigService {
 	/** @return list<LibresignDocMdpLevelOption> */
 	private function getAvailableLevels(): array {
 		return array_map(
-			fn (DocMdpLevel $level) => [
+			fn (DocMdpLevel $level): array => [
 				'value' => $level->value,
 				'label' => $level->getLabel($this->l10n),
 				'description' => $level->getDescription($this->l10n),

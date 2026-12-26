@@ -42,7 +42,7 @@ class SignJobCoordinator {
 		$signRequest = null;
 		$signingStarted = false;
 		try {
-			if (empty($argument)) {
+			if ($argument === []) {
 				throw new \InvalidArgumentException('SignFileJob: Cannot proceed with empty arguments');
 			}
 
@@ -78,7 +78,7 @@ class SignJobCoordinator {
 		$signingStarted = false;
 
 		try {
-			if (empty($argument)) {
+			if ($argument === []) {
 				throw new \InvalidArgumentException('SignSingleFileJob: Cannot proceed with empty arguments');
 			}
 
@@ -160,7 +160,7 @@ class SignJobCoordinator {
 		);
 
 		$credentials = null;
-		if ($user && !$argument['isExternalSigner']) {
+		if ($user instanceof IUser && !$argument['isExternalSigner']) {
 			$this->folderService->setUserId($user->getUID());
 			$credentials = $this->retrieveCredentials($user, $argument['credentialsId'] ?? null);
 		}

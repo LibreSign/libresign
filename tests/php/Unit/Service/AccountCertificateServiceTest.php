@@ -51,7 +51,7 @@ final class AccountCertificateServiceTest extends \OCA\Libresign\Tests\Unit\Test
 	}
 
 	#[DataProvider('provideValidateCertificateDataCases')]
-	public function testValidateCertificateDataUsingDataProvider($arguments, $expectedErrorMessage):void {
+	public function testValidateCertificateDataUsingDataProvider(array $arguments, string $expectedErrorMessage):void {
 		if (is_callable($arguments)) {
 			$arguments = $arguments($this);
 		}

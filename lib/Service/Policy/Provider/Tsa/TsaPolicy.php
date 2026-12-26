@@ -14,9 +14,9 @@ use OCA\Libresign\Service\Policy\Model\PolicySpec;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class TsaPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'tsa_settings';
-	public const SYSTEM_APP_CONFIG_KEY = self::KEY;
-	public const PASSWORD_APP_CONFIG_KEY = self::SYSTEM_APP_CONFIG_KEY . '.password';
+	public const string KEY = 'tsa_settings';
+	public const string SYSTEM_APP_CONFIG_KEY = self::KEY;
+	public const string PASSWORD_APP_CONFIG_KEY = self::SYSTEM_APP_CONFIG_KEY . '.password';
 
 	public function __construct(
 		private TsaPolicyManagedValue $managedValue,

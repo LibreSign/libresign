@@ -20,7 +20,7 @@ use OCP\Security\ICrypto;
  * The encrypted snapshot also supports cancellation after a signer is removed.
  */
 final class NotificationEnvelopeCodec {
-	private const MAX_BODY_BYTES = 16384;
+	private const int MAX_BODY_BYTES = 16384;
 
 	public function __construct(
 		private ICrypto $crypto,

@@ -41,20 +41,26 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
+import type { SignerDetailRecord, SignerSummaryRecord, VisibleElementRecord } from '../../types/index.ts'
+import type { operations } from '../../types/openapi/openapi.ts'
 
 import axios from '@nextcloud/axios'
 import { loadState } from '@nextcloud/initial-state'
+import { t } from '@nextcloud/l10n'
 import { generateOcsUrl, generateUrl } from '@nextcloud/router'
+import { computed, getCurrentInstance, nextTick, onBeforeMount, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import { computed, getCurrentInstance, nextTick, onBeforeMount, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-
 import PdfEditor from '../../components/PdfEditor/PdfEditor.vue'
 import TopBar from '../../components/TopBar/TopBar.vue'
 import { FILE_STATUS } from '../../constants.js'
+import {
+	normalizeDocumentForVisibleElements,
+	normalizeFileForVisibleElements,
+	normalizeVisibleElementRecord,
+} from '../../services/signingDocumentAdapter.ts'
 import {
 	aggregateVisibleElementsByFiles,
 	findFileById,
@@ -64,17 +70,10 @@ import {
 	idsMatch,
 	isCurrentUserSigner,
 } from '../../services/visibleElementsService.ts'
-import {
-	normalizeDocumentForVisibleElements,
-	normalizeFileForVisibleElements,
-	normalizeVisibleElementRecord,
-} from '../../services/signingDocumentAdapter.ts'
 import { useFilesStore } from '../../store/files.js'
 import { useSidebarStore } from '../../store/sidebar.js'
 import { useSignStore } from '../../store/sign.js'
 import { mergeSignDocumentForRoute } from '../../utils/signRequestUuid.ts'
-import type { operations } from '../../types/openapi/openapi.ts'
-import type { SignerDetailRecord, SignerSummaryRecord, VisibleElementRecord } from '../../types/index.ts'
 
 type ServiceVisibleElement = VisibleElementRecord
 
@@ -446,13 +445,13 @@ function updateSigners() {
 		const normalizedEnvelopeFiles = envelopeFiles.value.map(normalizeFileForVisibleElements)
 		const fileIndexById = new Map(envelopeFiles.value.map((file: SignDocumentFile, index: number) => [String(file.id), index]))
 		const elements = aggregateVisibleElementsByFiles(normalizedEnvelopeFiles)
-			elements.forEach(element => {
+			elements.forEach((element) => {
 				const fileInfo = findFileById(normalizedEnvelopeFiles, element.fileId)
 				if (!fileInfo) {
 					return
 				}
 			const signers = getFileSigners(fileInfo)
-			const signer = signers.find(row => idsMatch(row.signRequestId, element.signRequestId))
+			const signer = signers.find((row) => idsMatch(row.signRequestId, element.signRequestId))
 				|| signers.find(isCurrentUserSigner)
 			if (!signer) {
 				return
@@ -473,10 +472,10 @@ function updateSigners() {
 	const currentSigner = signStore.document.signers?.find((signer: SignerDetailRecord) => signer.me)
 	const visibleElements = getVisibleElementsFromDocument(normalizeDocumentForVisibleElements(signStore.document))
 	const elementsForSigner = currentSigner
-		? visibleElements.filter(element => idsMatch(element.signRequestId, currentSigner.signRequestId))
+		? visibleElements.filter((element) => idsMatch(element.signRequestId, currentSigner.signRequestId))
 		: []
 	if (currentSigner && elementsForSigner.length > 0) {
-		elementsForSigner.forEach(element => {
+		elementsForSigner.forEach((element) => {
 			const signerRecord = createReadonlySignerObject(currentSigner)
 			const visibleElement = normalizeVisibleElementRecord(element)
 			if (!visibleElement) {

@@ -23,16 +23,16 @@ use OCA\Libresign\Enum\SignatureRejectionVisibility;
  * reader are the public, since they could only reach the file through the
  * validation page.
  */
-final class RejectionViewer {
+final readonly class RejectionViewer {
 	/** @var list<int> */
-	private readonly array $ownSignRequestIds;
-	private readonly bool $participant;
+	private array $ownSignRequestIds;
+	private bool $participant;
 
 	/**
 	 * @param SignRequest[] $ownSignRequests the sign requests of the file that belong to the viewer
 	 */
 	public function __construct(
-		private readonly bool $requester,
+		private bool $requester,
 		array $ownSignRequests,
 	) {
 		$this->ownSignRequestIds = array_values(array_map(

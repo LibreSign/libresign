@@ -1,14 +1,13 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
-import IdentificationDocumentsRuleEditor from './IdentificationDocumentsRuleEditor.vue'
-
 import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 import type { RealPolicySettingDefinition } from '../realTypes.ts'
+
+import { t } from '@nextcloud/l10n'
+import IdentificationDocumentsRuleEditor from './IdentificationDocumentsRuleEditor.vue'
 
 export interface IdentificationDocumentsPayload {
 	enabled: boolean

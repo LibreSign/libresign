@@ -1,12 +1,13 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, beforeEach, vi, afterEach } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
-import TextInput from '../../../components/Draw/TextInput.vue'
 import type { TranslationFunction } from '../../test-types.ts'
+
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import TextInput from '../../../components/Draw/TextInput.vue'
 
 const t: TranslationFunction = (_app, text) => text
 
@@ -476,10 +477,10 @@ describe('TextInput.vue - Text Signature Component', () => {
 	it('waits for the intended font and never exports a stale signature', async () => {
 		let finishFirstLoad!: (faces: FontFace[]) => void
 		let finishSecondLoad!: (faces: FontFace[]) => void
-		const firstLoad = new Promise<FontFace[]>(resolve => {
+		const firstLoad = new Promise<FontFace[]>((resolve) => {
 			finishFirstLoad = resolve
 		})
-		const secondLoad = new Promise<FontFace[]>(resolve => {
+		const secondLoad = new Promise<FontFace[]>((resolve) => {
 			finishSecondLoad = resolve
 		})
 		const load = vi.fn().mockReturnValueOnce(firstLoad).mockReturnValueOnce(secondLoad)

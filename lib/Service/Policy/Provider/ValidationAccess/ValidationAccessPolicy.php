@@ -19,8 +19,8 @@ use OCA\Libresign\Service\Policy\Provider\Helper\SiblingPolicyEffectiveBoolReade
 use OCA\Libresign\Service\Policy\Provider\ObserverProfile\ObserverProfilePolicy;
 
 final class ValidationAccessPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'make_validation_url_private';
-	public const SYSTEM_APP_CONFIG_KEY = 'make_validation_url_private';
+	public const string KEY = 'make_validation_url_private';
+	public const string SYSTEM_APP_CONFIG_KEY = 'make_validation_url_private';
 
 	public function __construct(
 		private SiblingPolicyEffectiveBoolReader $siblingPolicyEffectiveBoolReader,

@@ -144,13 +144,6 @@
 
 <script setup lang="ts">
 
-import { t } from '@nextcloud/l10n'
-import { computed } from 'vue'
-
-import { selectCustonOption } from '../../helpers/certification.ts'
-import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
-import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import NcChip from '@nextcloud/vue/components/NcChip'
 import {
 	mdiAlertCircleOutline,
 	mdiCancel,
@@ -160,6 +153,12 @@ import {
 	mdiShieldCheck,
 	mdiShieldOff,
 } from '@mdi/js'
+import { t } from '@nextcloud/l10n'
+import { computed } from 'vue'
+import NcChip from '@nextcloud/vue/components/NcChip'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
+import { selectCustonOption } from '../../helpers/certification.ts'
 
 defineOptions({
 	name: 'CertificateContent',
@@ -245,7 +244,7 @@ const crlValidationStatus = computed<StatusChip>(() => crlStatusMap.value[props.
 
 function orderList(data: CertificateMap = {}) {
 	const sorted: CertificateMap = {}
-	;['CN', 'OU', 'O'].forEach(element => {
+	;['CN', 'OU', 'O'].forEach((element) => {
 		if (data[element]) {
 			sorted[element] = data[element]
 		}
@@ -268,13 +267,13 @@ function getLabelFromId(id: string) {
 
 function camelCaseToTitleCase(text: string) {
 	if (text.includes(' ')) {
-		return text.replace(/^./, str => str.toUpperCase())
+		return text.replace(/^./, (str) => str.toUpperCase())
 	}
 
 	return text
 		.replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
 		.replace(/([a-z])([A-Z])/g, '$1 $2')
-		.replace(/^./, str => str.toUpperCase())
+		.replace(/^./, (str) => str.toUpperCase())
 		.trim()
 }
 

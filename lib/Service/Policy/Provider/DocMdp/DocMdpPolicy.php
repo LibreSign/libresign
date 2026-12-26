@@ -15,8 +15,8 @@ use OCA\Libresign\Service\Policy\Model\PolicySpec;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class DocMdpPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'docmdp';
-	public const SYSTEM_APP_CONFIG_KEY = 'docmdp_level';
+	public const string KEY = 'docmdp';
+	public const string SYSTEM_APP_CONFIG_KEY = 'docmdp_level';
 
 	#[\Override]
 	public function keys(): array {

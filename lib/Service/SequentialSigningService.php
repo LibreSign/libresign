@@ -152,7 +152,7 @@ class SequentialSigningService {
 	 * @param int $deletedOrder The order that was deleted
 	 */
 	public function reorderAfterDeletion(int $fileId, int $deletedOrder): void {
-		if ($this->file === null || $this->file->getId() !== $fileId) {
+		if (!$this->file instanceof FileEntity || $this->file->getId() !== $fileId) {
 			throw new \LogicException('File must be set before reordering signers');
 		}
 		$this->notifyActivatedSigners($this->activateAfterDeletion($this->file, $deletedOrder));
@@ -195,13 +195,13 @@ class SequentialSigningService {
 	private function isOrderFullyCompleted(array $signRequests, int $order): bool {
 		$pendingSigners = array_filter(
 			$signRequests,
-			fn ($sr) => $this->isSigningParticipant($sr)
+			fn ($sr): bool => $this->isSigningParticipant($sr)
 				&& $sr->getSigningOrder() === $order
 				&& $sr->getStatusEnum() !== SignRequestStatus::SIGNED
 				&& $sr->getStatusEnum() !== SignRequestStatus::REJECTED
 		);
 
-		return empty($pendingSigners);
+		return $pendingSigners === [];
 	}
 
 	private function findNextOrder(array $signRequests, int $completedOrder): ?int {
@@ -209,7 +209,7 @@ class SequentialSigningService {
 			fn ($sr) => $this->isSigningParticipant($sr) ? $sr->getSigningOrder() : null,
 			$signRequests,
 		));
-		$allOrders = array_values(array_filter($allOrders, static fn (?int $order) => $order !== null && $order > 0));
+		$allOrders = array_values(array_filter($allOrders, static fn (?int $order): bool => $order !== null && $order > 0));
 		sort($allOrders);
 
 		foreach ($allOrders as $order) {
@@ -229,7 +229,7 @@ class SequentialSigningService {
 		$activated = [];
 		$signersToActivate = array_filter(
 			$signRequests,
-			fn ($sr) => $this->isSigningParticipant($sr)
+			fn (SignRequestEntity $sr): bool => $this->isSigningParticipant($sr)
 				&& $sr->getSigningOrder() === $order
 		);
 
@@ -245,7 +245,7 @@ class SequentialSigningService {
 	}
 
 	private function getSignatureFlow(): SignatureFlow {
-		if ($this->file === null) {
+		if (!$this->file instanceof FileEntity) {
 			throw new \LogicException('File must be set before calling getSignatureFlow(). Call setFile() first.');
 		}
 		return $this->file->getSignatureFlowEnum();

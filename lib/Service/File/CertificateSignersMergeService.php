@@ -161,7 +161,7 @@ class CertificateSignersMergeService {
 			return null;
 		}
 
-		if (empty($existingSigners)) {
+		if ($existingSigners === []) {
 			return $defaultIndex;
 		}
 
@@ -169,9 +169,7 @@ class CertificateSignersMergeService {
 	}
 
 	private function ensureSignerSlotExists(\stdClass $fileData, int $targetIndex): void {
-		if (!isset($fileData->signers[$targetIndex])) {
-			$fileData->signers[$targetIndex] = new \stdClass();
-		}
+		$fileData->signers[$targetIndex] ??= new \stdClass();
 	}
 
 	/**
@@ -420,7 +418,7 @@ class CertificateSignersMergeService {
 	 * @param callable(array, string): (?string) $resolveUid
 	 */
 	private function tryMatchWithExistingSigners(array $certData, array $existingSigners, string $host, callable $resolveUid): ?string {
-		if (empty($existingSigners)) {
+		if ($existingSigners === []) {
 			return null;
 		}
 

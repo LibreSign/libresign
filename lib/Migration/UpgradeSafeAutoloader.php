@@ -11,10 +11,10 @@ namespace OCA\Libresign\Migration;
 use Composer\Autoload\ClassLoader;
 
 final class UpgradeSafeAutoloader {
-	private const AUTOLOAD_FILES_FILE = '/vendor/composer/autoload_files.php';
-	private const AUTOLOAD_NAMESPACES_FILE = '/vendor/composer/autoload_namespaces.php';
-	private const AUTOLOAD_PSR4_FILE = '/vendor/composer/autoload_psr4.php';
-	private const CLASSMAP_FILE = '/vendor/composer/autoload_classmap.php';
+	private const string AUTOLOAD_FILES_FILE = '/vendor/composer/autoload_files.php';
+	private const string AUTOLOAD_NAMESPACES_FILE = '/vendor/composer/autoload_namespaces.php';
+	private const string AUTOLOAD_PSR4_FILE = '/vendor/composer/autoload_psr4.php';
+	private const string CLASSMAP_FILE = '/vendor/composer/autoload_classmap.php';
 
 	/**
 	 * @var array<string, true>

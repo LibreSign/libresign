@@ -113,12 +113,12 @@ final class SequentialSigningServiceTest extends TestCase {
 
 		$this->service->setFile($file);
 
-		$this->assertEquals(1, $this->service->determineSigningOrder(null));
-		$this->assertEquals(2, $this->service->determineSigningOrder(null));
+		$this->assertSame(1, $this->service->determineSigningOrder(null));
+		$this->assertSame(2, $this->service->determineSigningOrder(null));
 
 		$this->service->resetOrderCounter();
 
-		$this->assertEquals(1, $this->service->determineSigningOrder(null));
+		$this->assertSame(1, $this->service->determineSigningOrder(null));
 	}
 
 	public function testReleaseNextOrderSkipsWhenNotOrdered(): void {
@@ -195,7 +195,10 @@ final class SequentialSigningServiceTest extends TestCase {
 		if ($expectedActivations > 0) {
 			$this->signRequestMapper->expects($this->exactly($expectedActivations))
 				->method('update')
-				->with($this->callback(fn (SignRequest $request): bool => $request->getStatusEnum() === SignRequestStatus::ABLE_TO_SIGN));
+				->with($this->callback(function (SignRequest $request): bool {
+					$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $request->getStatusEnum());
+					return true;
+				}));
 
 			$identifyMethod = $this->createMock(\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod::class);
 			$identifyMethod->expects($this->exactly($expectedActivations))
@@ -235,7 +238,10 @@ final class SequentialSigningServiceTest extends TestCase {
 
 		$this->signRequestMapper->expects($this->exactly(2))
 			->method('update')
-			->with($this->callback(fn (SignRequest $request): bool => $request->getStatusEnum() === SignRequestStatus::ABLE_TO_SIGN));
+			->with($this->callback(function (SignRequest $request): bool {
+				$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $request->getStatusEnum());
+				return true;
+			}));
 
 		$this->identifyMethodService->expects($this->never())->method('getIdentifyMethodsFromSignRequestId');
 
@@ -331,8 +337,11 @@ final class SequentialSigningServiceTest extends TestCase {
 
 		$this->logger->expects($this->once())->method('error')->with(
 			$this->stringContains('the mail server is unreachable'),
-			$this->callback(fn (array $context): bool => $context['signRequestId'] === 2
-				&& $context['identifyMethod'] === 'email'),
+			$this->callback(function (array $context): bool {
+				$this->assertSame(2, $context['signRequestId']);
+				$this->assertSame('email', $context['identifyMethod']);
+				return true;
+			}),
 		);
 
 		$this->service->notifyActivatedSigners($this->buildSignRequests([
@@ -357,8 +366,11 @@ final class SequentialSigningServiceTest extends TestCase {
 			});
 		$this->logger->expects($this->once())->method('error')->with(
 			$this->stringContains('identification lookup failed'),
-			$this->callback(fn (array $context): bool => $context['signRequestId'] === 2
-				&& $context['exception'] instanceof \RuntimeException),
+			$this->callback(function (array $context): bool {
+				$this->assertSame(2, $context['signRequestId']);
+				$this->assertInstanceOf(\RuntimeException::class, $context['exception']);
+				return true;
+			}),
 		);
 
 		$this->service->notifyActivatedSigners($this->buildSignRequests([
@@ -484,7 +496,10 @@ final class SequentialSigningServiceTest extends TestCase {
 		if ($expectedActivations > 0) {
 			$this->signRequestMapper->expects($this->exactly($expectedActivations))
 				->method('update')
-				->with($this->callback(fn (SignRequest $request): bool => $request->getStatusEnum() === SignRequestStatus::ABLE_TO_SIGN));
+				->with($this->callback(function (SignRequest $request): bool {
+					$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $request->getStatusEnum());
+					return true;
+				}));
 
 			$identifyMethod = $this->createMock(\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod::class);
 			$identifyMethod->expects($this->exactly($expectedActivations))

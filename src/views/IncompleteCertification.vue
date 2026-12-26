@@ -28,16 +28,13 @@
 
 <script setup lang="ts">
 
-import { t } from '@nextcloud/l10n'
 import { mdiCogs } from '@mdi/js'
-
 import { getCurrentUser } from '@nextcloud/auth'
+import { t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
-
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-
 import BackgroundImage from '../../img/logo-gray.svg'
 
 defineOptions({

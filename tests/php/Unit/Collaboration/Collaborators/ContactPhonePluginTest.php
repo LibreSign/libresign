@@ -21,7 +21,7 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-class ContactPhonePluginTest extends TestCase {
+final class ContactPhonePluginTest extends TestCase {
 	#[DataProvider('providerSearchScenarios')]
 	public function testSearchRespectsEnumerationRules(
 		string $method,
@@ -71,10 +71,11 @@ class ContactPhonePluginTest extends TestCase {
 			->with(
 				'+12025551234',
 				['TEL', 'FN'],
-				$this->callback(function (array $options) {
-					return $options['limit'] === 11 // offset(0) + limit(10) + 1
-						&& $options['offset'] === 0
-						&& $options['types'] === true;
+				$this->callback(function (array $options): bool {
+					$this->assertSame(11, $options['limit']);
+					$this->assertSame(0, $options['offset']);
+					$this->assertTrue($options['types']);
+					return true;
 				})
 			)
 			->willReturn([
@@ -93,7 +94,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$searchNormalizer = $this->createMock(SearchNormalizer::class);
 		$searchNormalizer->method('tryNormalizePhoneNumber')
-			->willReturnCallback(fn (string $input) => $input);
+			->willReturnCallback(fn (string $input): string => $input);
 
 		$plugin = new ContactPhonePlugin(
 			$appConfig,
@@ -162,7 +163,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$searchNormalizer = $this->createMock(SearchNormalizer::class);
 		$searchNormalizer->method('tryNormalizePhoneNumber')
-			->willReturnCallback(fn (string $input) => $input);
+			->willReturnCallback(fn (string $input): string => $input);
 
 		$plugin = new ContactPhonePlugin(
 			$appConfig,
@@ -204,7 +205,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$userManager = $this->createMock(IUserManager::class);
 		$userManager->method('get')
-			->willReturnCallback(function (string $uid) use ($currentUser, $contactUser1, $contactUser2) {
+			->willReturnCallback(function (string $uid) use ($currentUser, $contactUser1, $contactUser2): ?\OCP\IUser {
 				if ($uid === 'current') {
 					return $currentUser;
 				}
@@ -250,7 +251,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$searchNormalizer = $this->createMock(SearchNormalizer::class);
 		$searchNormalizer->method('tryNormalizePhoneNumber')
-			->willReturnCallback(fn (string $input) => $input);
+			->willReturnCallback(fn (string $input): string => $input);
 
 		$plugin = new ContactPhonePlugin(
 			$appConfig,
@@ -323,7 +324,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$searchNormalizer = $this->createMock(SearchNormalizer::class);
 		$searchNormalizer->method('tryNormalizePhoneNumber')
-			->willReturnCallback(fn (string $input) => $input);
+			->willReturnCallback(fn (string $input): string => $input);
 
 		$plugin = new ContactPhonePlugin(
 			$appConfig,
@@ -368,7 +369,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$userManager = $this->createMock(IUserManager::class);
 		$userManager->method('get')
-			->willReturnCallback(function (string $uid) use ($currentUser, $contactUser1, $contactUser2) {
+			->willReturnCallback(function (string $uid) use ($currentUser, $contactUser1, $contactUser2): ?\OCP\IUser {
 				if ($uid === 'current') {
 					return $currentUser;
 				}
@@ -410,7 +411,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$searchNormalizer = $this->createMock(SearchNormalizer::class);
 		$searchNormalizer->method('tryNormalizePhoneNumber')
-			->willReturnCallback(fn (string $input) => $input);
+			->willReturnCallback(fn (string $input): string => $input);
 
 		$plugin = new ContactPhonePlugin(
 			$appConfig,
@@ -484,7 +485,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$searchNormalizer = $this->createMock(SearchNormalizer::class);
 		$searchNormalizer->method('tryNormalizePhoneNumber')
-			->willReturnCallback(fn (string $input) => $input);
+			->willReturnCallback(fn (string $input): string => $input);
 
 		$plugin = new ContactPhonePlugin(
 			$appConfig,
@@ -566,7 +567,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$searchNormalizer = $this->createMock(SearchNormalizer::class);
 		$searchNormalizer->method('tryNormalizePhoneNumber')
-			->willReturnCallback(function (string $input) {
+			->willReturnCallback(function (string $input): ?string {
 				if ($input === '+12025551234' || $input === '+12025551235' || $input === '+12025559999' || $input === '') {
 					return $input;
 				}
@@ -757,7 +758,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$userManager = $this->createMock(IUserManager::class);
 		$userManager->method('get')
-			->willReturnCallback(function (string $uid) use ($currentUser, $contactUser1, $contactUser2, $contactUser3) {
+			->willReturnCallback(function (string $uid) use ($currentUser, $contactUser1, $contactUser2, $contactUser3): ?\OCP\IUser {
 				if ($uid === 'current') {
 					return $currentUser;
 				}
@@ -775,7 +776,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$groupManager = $this->createMock(IGroupManager::class);
 		$groupManager->method('getUserGroupIds')
-			->willReturnCallback(function ($user) use ($currentUser, $contactUser1, $contactUser2, $contactUser3): array {
+			->willReturnCallback(function ($user): array {
 				$uid = $user instanceof IUser ? $user->getUID() : (string)$user;
 				if ($uid === 'current') {
 					return ['sales'];
@@ -794,9 +795,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$knownUserService = $this->createMock(KnownUserService::class);
 		$knownUserService->method('isKnownToUser')
-			->willReturnCallback(function (string $currentUid, string $targetUid): bool {
-				return $targetUid !== 'contactUser2';
-			});
+			->willReturnCallback(fn (string $currentUid, string $targetUid): bool => $targetUid !== 'contactUser2');
 
 		$contactsManager = $this->createMock(IManager::class);
 		$contactsManager->method('isEnabled')->willReturn(true);
@@ -827,7 +826,7 @@ class ContactPhonePluginTest extends TestCase {
 
 		$searchNormalizer = $this->createMock(SearchNormalizer::class);
 		$searchNormalizer->method('tryNormalizePhoneNumber')
-			->willReturnCallback(fn (string $number) => $number);
+			->willReturnCallback(fn (string $number): string => $number);
 
 		$plugin1 = new ContactPhonePlugin(
 			$appConfig1,

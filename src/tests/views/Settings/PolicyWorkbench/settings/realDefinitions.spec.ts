@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -20,6 +20,7 @@ const expectedTopLevelKeys = [
 	'enable_observer_profile',
 	'signature_flow',
 	'envelope_enabled',
+	'external_signing_enabled',
 	'rejection_enabled',
 	'add_footer',
 	'signature_stamp',

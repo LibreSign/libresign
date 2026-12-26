@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -7,6 +7,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createL10nMock } from '../../../../../testHelpers/l10n.js'
+// eslint-disable-next-line perfectionist/sort-imports -- testHelpers/l10n.js must initialize before modules that invoke hoisted vi.mock('@nextcloud/l10n').
 import DrawInkColorSettings from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-text/DrawInkColorSettings.vue'
 
 vi.mock('@nextcloud/l10n', () => createL10nMock())
@@ -36,7 +37,7 @@ function mountSettings(canConfigure = true) {
 }
 
 function findButton(wrapper: ReturnType<typeof mountSettings>, label: string) {
-	const button = wrapper.findAll('button').find(button => button.text() === label)
+	const button = wrapper.findAll('button').find((button) => button.text() === label)
 	if (!button) {
 		throw new Error('Missing button: ' + label)
 	}

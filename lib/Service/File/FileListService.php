@@ -83,7 +83,7 @@ class FileListService {
 		bool $details = false,
 	): array {
 		$page ??= 1;
-		$length ??= (int)$this->appConfig->getValueInt(Application::APP_ID, 'length_of_page', 100);
+		$length ??= $this->appConfig->getValueInt(Application::APP_ID, 'length_of_page', 100);
 
 		$return = $this->signRequestMapper->getFilesAssociatedFilesWithMe(
 			$user,
@@ -126,7 +126,7 @@ class FileListService {
 	): array {
 		$formattedFiles = [];
 		foreach ($files as $file) {
-			$fileSigners = array_filter($signers, fn ($signer) => $signer->getFileId() === $file->getId());
+			$fileSigners = array_filter($signers, fn (SignRequest $signer): bool => $signer->getFileId() === $file->getId());
 			$formattedFiles[] = $this->formatSingleFileSummary($file, $fileSigners, $identifyMethods, $user, $envelopes[$file->getId()] ?? null);
 		}
 		return $formattedFiles;
@@ -176,7 +176,7 @@ class FileListService {
 			$signRequestsByFileId[$signRequest->getFileId()][] = $signRequest;
 		}
 		$currentIdentifyKey = null;
-		if ($currentSignRequest) {
+		if ($currentSignRequest instanceof SignRequest) {
 			if (!isset($identifyMethods[$currentSignRequest->getId()])) {
 				$currentIdentifyMethods = $this->signRequestMapper->getIdentifyMethodsFromSigners([$currentSignRequest]);
 				$identifyMethods += $currentIdentifyMethods;
@@ -230,7 +230,7 @@ class FileListService {
 	): array {
 		$formattedFiles = [];
 		foreach ($files as $file) {
-			$fileSigners = array_filter($signers, fn ($signer) => $signer->getFileId() === $file->getId());
+			$fileSigners = array_filter($signers, fn (SignRequest $signer): bool => $signer->getFileId() === $file->getId());
 			$formattedFiles[] = $this->formatSingleFileData($file, $fileSigners, $identifyMethods, $visibleElements, $user, null, $envelopes[$file->getId()] ?? null);
 		}
 		return $formattedFiles;
@@ -268,7 +268,7 @@ class FileListService {
 			'nodeType' => $fileEntity->getNodeType(),
 		];
 		// The sign page formats files without a user and may be public.
-		if ($user !== null) {
+		if ($user instanceof IUser) {
 			$file['policySnapshotFrozen'] = FileStatusService::isPolicySnapshotFrozen($fileEntity, $envelope);
 		}
 		$file['signatureFlow'] = SignatureFlow::fromNumeric($file['signatureFlow'])->value;
@@ -318,7 +318,7 @@ class FileListService {
 		$file['signersCount'] = count($file['signers']);
 
 		if (count($file['signers']) > 0) {
-			usort($file['signers'], function ($a, $b) {
+			usort($file['signers'], function (array $a, array $b): int {
 				$orderA = $a['signingOrder'] ?? PHP_INT_MAX;
 				$orderB = $b['signingOrder'] ?? PHP_INT_MAX;
 				return $orderA <=> $orderB ?: (($a['signRequestId'] ?? 0) <=> ($b['signRequestId'] ?? 0));
@@ -335,7 +335,7 @@ class FileListService {
 		}
 
 		ksort($file);
-		/** @var LibresignDetailedFile */
+		/** @var LibresignDetailedFile $file */
 		return $file;
 	}
 
@@ -357,32 +357,31 @@ class FileListService {
 			? max(0, (int)($metadata['filesCount'] ?? 0))
 			: 1;
 
-		$mySigners = array_values(array_filter($signers, fn (SignRequest $signer)
+		$mySigners = array_values(array_filter($signers, fn (SignRequest $signer): bool
 			=> $this->isCurrentUserSigner($identifyMethods[$signer->getId()] ?? [], $user),
 		));
 		$mySigningParticipants = array_values(array_filter(
 			$mySigners,
-			fn (SignRequest $signer) => $signer->getParticipantRoleEnum()->canSign(),
+			fn (SignRequest $signer): bool => $signer->getParticipantRoleEnum()->canSign(),
 		));
 		$pendingSigners = array_values(array_filter(
 			$signers,
-			fn (SignRequest $signer) => $signer->getSigned() === null
+			fn (SignRequest $signer): bool => $signer->getSigned() === null
 				&& $signer->getStatusEnum() !== SignRequestStatus::REJECTED
 				&& $signer->getParticipantRoleEnum()->canSign(),
 		));
 		$isOrderedNumeric = SignatureFlow::fromNumeric($fileEntity->getSignatureFlow())->value === SignatureFlow::ORDERED_NUMERIC->value;
-		$minOrder = empty($pendingSigners)
+		$minOrder = $pendingSigners === []
 			? null
 			: min(array_map(fn (SignRequest $signer) => $signer->getSigningOrder() ?: 1, $pendingSigners));
 
 		$canSign = $fileEntity->getStatus() > 0
-			&& !empty($mySigningParticipants)
-			&& !empty($pendingSigners)
-			&& !array_filter($mySigningParticipants, fn (SignRequest $signer) => $signer->getSigned() !== null)
-			&& !array_filter($mySigningParticipants, fn (SignRequest $signer) => $signer->getStatusEnum() === SignRequestStatus::REJECTED)
-			&& (!$isOrderedNumeric || array_filter($mySigningParticipants, fn (SignRequest $signer) => ($signer->getSigningOrder() ?: 1) === $minOrder));
+			&& $mySigningParticipants !== []
+			&& $pendingSigners !== []
+			&& !array_filter($mySigningParticipants, fn (SignRequest $signer): bool => $signer->getSigned() !== null)
+			&& !array_filter($mySigningParticipants, fn (SignRequest $signer): bool => $signer->getStatusEnum() === SignRequestStatus::REJECTED)
+			&& (!$isOrderedNumeric || array_filter($mySigningParticipants, fn (SignRequest $signer): bool => ($signer->getSigningOrder() ?: 1) === $minOrder));
 
-		/** @var LibresignFileSummary */
 		return [
 			'id' => $fileEntity->getId(),
 			'nodeId' => $fileEntity->getNodeId(),
@@ -462,7 +461,7 @@ class FileListService {
 		];
 
 		if ($data['me'] && !empty($identifyMethodsOfSigner)) {
-			$temp = array_map(function (IdentifyMethod $identifyMethodEntity) use ($signer): array {
+			$temp = array_map(function (IdentifyMethod $identifyMethodEntity): array {
 				$this->identifyMethodService->setCurrentIdentifyMethod($identifyMethodEntity);
 				$identifyMethod = $this->identifyMethodService
 					->setIsRequest(false)
@@ -542,7 +541,7 @@ class FileListService {
 					$loaded[$parentId] = null;
 				}
 			}
-			if ($loaded[$parentId] !== null) {
+			if ($loaded[$parentId] instanceof File) {
 				$envelopes[$file->getId()] = $loaded[$parentId];
 			}
 		}
@@ -562,7 +561,7 @@ class FileListService {
 		if ($meSignRequestId !== null) {
 			return $signer->getId() === $meSignRequestId;
 		}
-		if (!$user) {
+		if (!$user instanceof IUser) {
 			return false;
 		}
 		return array_reduce($identifyMethodsOfSigner, function (bool $carry, IdentifyMethod $identifyMethod) use ($user): bool {
@@ -762,7 +761,7 @@ class FileListService {
 			$identifierValue = $identifyMethod->getIdentifierValue();
 			if ($displayName === '' || $displayName === $identifierValue) {
 				$user = $this->userManager->get($identifierValue);
-				if ($user) {
+				if ($user instanceof IUser) {
 					return $user->getDisplayName();
 				}
 			}
@@ -780,7 +779,7 @@ class FileListService {
 			}
 			if ($identifyMethod->getIdentifierKey() === IdentifyMethodService::IDENTIFY_ACCOUNT) {
 				$user = $this->userManager->get($identifyMethod->getIdentifierValue());
-				if ($user) {
+				if ($user instanceof IUser) {
 					return $user->getDisplayName();
 				}
 			}
@@ -827,7 +826,7 @@ class FileListService {
 
 		$signRequestEntities = $this->signRequestMapper->getByFileId($mainEntity->getId());
 		$identifyMethods = $this->signRequestMapper->getIdentifyMethodsFromSigners($signRequestEntities);
-		$childContext = $mainEntity->getNodeType() === 'envelope' && !empty($childFiles)
+		$childContext = $mainEntity->getNodeType() === 'envelope' && $childFiles !== []
 			? $this->getEnvelopeChildContext($childFiles)
 			: null;
 		$visibleElementsData = $mainEntity->getNodeType() === 'envelope'
@@ -839,7 +838,7 @@ class FileListService {
 		$rejectionViewer = $this->rejectionViewer($mainEntity, $signRequestEntities, $identifyMethods, $user, null);
 		$hiddenRejection = $this->signatureRejectionVisibilityService->hasHiddenRejection($mainEntity, $signRequestEntities, $rejectionViewer);
 		foreach ($signRequestEntities as $signer) {
-			if ($user) {
+			if ($user instanceof IUser) {
 				$signerData = $this->formatSignerData($signer, $identifyMethods, $visibleElementsData, $metadata, $user, null, $mainEntity, $rejectionViewer, $hiddenRejection);
 				$signers[] = $signerData;
 
@@ -882,7 +881,7 @@ class FileListService {
 			],
 		];
 
-		if ($mainEntity->getNodeType() === 'envelope' && $user && !empty($childFiles) && count($signers) > 0) {
+		if ($mainEntity->getNodeType() === 'envelope' && $user instanceof IUser && $childFiles !== [] && count($signers) > 0) {
 			$signers = $this->applyEnvelopeVisibleElementsByKey(
 				$signers,
 				$identifyMethods,
@@ -925,7 +924,7 @@ class FileListService {
 	 * @param array<int|string, IdentifyMethod> $identifyMethods
 	 */
 	private function buildIdentifyKey(array $identifyMethods): string {
-		if (empty($identifyMethods)) {
+		if ($identifyMethods === []) {
 			return '';
 		}
 		$pairs = array_map(
@@ -947,7 +946,7 @@ class FileListService {
 	 */
 	private function getEnvelopeChildContext(array $childFiles): array {
 		$childFileIds = array_map(fn (File $file) => $file->getId(), $childFiles);
-		$childSigners = $childFileIds ? $this->signRequestMapper->getByMultipleFileId($childFileIds) : [];
+		$childSigners = $childFileIds !== [] ? $this->signRequestMapper->getByMultipleFileId($childFileIds) : [];
 		$childIdentifyMethods = $this->signRequestMapper->getIdentifyMethodsFromSigners($childSigners);
 		$childVisibleElements = [];
 		$fileElements = $this->fileElementService->getByFileIds($childFileIds);
@@ -979,7 +978,7 @@ class FileListService {
 		array $childVisibleElements,
 		array $metadataByFileId,
 	): array {
-		if (empty($childVisibleElements)) {
+		if ($childVisibleElements === []) {
 			return $signers;
 		}
 
@@ -1017,7 +1016,7 @@ class FileListService {
 				continue;
 			}
 			$elements = $visibleElementsByKey[$signerKey] ?? [];
-			if (empty($elements)) {
+			if ($elements === []) {
 				continue;
 			}
 			$existingElements = $signerData['visibleElements'] ?? [];
@@ -1076,7 +1075,7 @@ class FileListService {
 		?int $meSignRequestId = null,
 	): array {
 		$fileIds = array_map(fn (File $file) => $file->getId(), $files);
-		$allSigners ??= $fileIds ? $this->signRequestMapper->getByMultipleFileId($fileIds) : [];
+		$allSigners ??= $fileIds !== [] ? $this->signRequestMapper->getByMultipleFileId($fileIds) : [];
 		$identifyMethods ??= $this->signRequestMapper->getIdentifyMethodsFromSigners($allSigners);
 
 		$signersByFileId = [];
@@ -1084,13 +1083,13 @@ class FileListService {
 			$signersByFileId[$signer->getFileId()][] = $signer;
 		}
 
-		return array_values(array_map(function (File $file) use ($signersByFileId, $identifyMethods, $user, $meSignRequestId) {
+		return array_values(array_map(function (File $file) use ($signersByFileId, $identifyMethods, $user, $meSignRequestId): array {
 			$signers = $signersByFileId[$file->getId()] ?? [];
 			$metadata = self::publicMetadata($file);
 			$size = $this->getFileSize($file);
 			$rejectionViewer = $this->rejectionViewer($file, $signers, $identifyMethods, $user, $meSignRequestId);
 			$hiddenRejection = $this->signatureRejectionVisibilityService->hasHiddenRejection($file, $signers, $rejectionViewer);
-			$signersFormatted = array_map(function (SignRequest $signer) use ($identifyMethods, $file, $rejectionViewer, $hiddenRejection) {
+			$signersFormatted = array_map(function (SignRequest $signer) use ($identifyMethods, $file, $rejectionViewer, $hiddenRejection): array {
 				$identifyMethodsOfSigner = $identifyMethods[$signer->getId()] ?? [];
 				$email = array_reduce($identifyMethodsOfSigner, function (string $carry, IdentifyMethod $identifyMethod): string {
 					if ($identifyMethod->getIdentifierKey() === IdentifyMethodService::IDENTIFY_EMAIL) {
@@ -1170,7 +1169,7 @@ class FileListService {
 	 */
 	public function enrichValidatedFileSignersGeolocationMetadata(array $file, ?IUser $user): array {
 		$requesterUserId = is_string($file['requested_by']['userId'] ?? null) ? $file['requested_by']['userId'] : '';
-		$isRequester = $user !== null && $requesterUserId !== '' && $user->getUID() === $requesterUserId;
+		$isRequester = $user instanceof IUser && $requesterUserId !== '' && $user->getUID() === $requesterUserId;
 
 		$enrichSigners = function (array &$signers) use ($isRequester): void {
 			foreach ($signers as &$signer) {

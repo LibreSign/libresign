@@ -69,11 +69,16 @@ abstract class SignEngineHandler implements IPkcs12SignEngineHandler {
 
 	#[\Override]
 	public function readCertificate(): array {
-		return $this->getCertificateEngine()
-			->readCertificate(
-				$this->getCertificate(),
-				$this->getPassword()
-			);
+		$normalizedCertificate = null;
+		$metadata = $this->getCertificateEngine()->readCertificate(
+			$this->getCertificate(),
+			$this->getPassword(),
+			$normalizedCertificate,
+		);
+		if ($normalizedCertificate !== null) {
+			$this->setCertificate($normalizedCertificate);
+		}
+		return $metadata;
 	}
 
 	#[\Override]
@@ -265,7 +270,7 @@ abstract class SignEngineHandler implements IPkcs12SignEngineHandler {
 		$stream = $this->getFileStream();
 
 		$chain = $this->getCertificateChain($stream);
-		if (empty($chain)) {
+		if ($chain === []) {
 			throw new \UnexpectedValueException('Certificate chain is empty.');
 		}
 

@@ -1,15 +1,14 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
-import SigningModeRuleEditor from './SigningModeRuleEditor.vue'
-import WorkerConfigRuleEditor from './WorkerConfigRuleEditor.vue'
-
 import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 import type { RealPolicySettingDefinition } from '../realTypes.ts'
+
+import { t } from '@nextcloud/l10n'
+import SigningModeRuleEditor from './SigningModeRuleEditor.vue'
+import WorkerConfigRuleEditor from './WorkerConfigRuleEditor.vue'
 import {
 	getDefaultWorkerConfig,
 	normalizeSigningExecutionSettings,
@@ -88,8 +87,7 @@ export const signingModeRealDefinition: RealPolicySettingDefinition = {
 		return t('libresign', 'Process in background · {type}', { type: workerTypeLabel })
 	},
 	// TRANSLATORS Message indicating this setting can only be configured at higher scope.
-	formatAllowOverride: () =>
-		t('libresign', 'Lower-level customization is disabled for this setting'),
+	formatAllowOverride: () => t('libresign', 'Lower-level customization is disabled for this setting'),
 }
 
 export const workerConfigRealDefinition: RealPolicySettingDefinition = {

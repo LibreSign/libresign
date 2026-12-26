@@ -1,16 +1,18 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
+import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios'
+
+import { AxiosError } from 'axios'
+import { JSDOM } from 'jsdom'
 // Injects the real, locked @nextcloud/axios instance into a generated client.
 // The package needs browser globals, so a jsdom window is installed first.
 // Only the network adapter is replaced; the package's own defaults and its CSRF
 // interceptor run unmodified. No real Nextcloud server is contacted.
 import * as assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { AxiosError } from 'axios'
-import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios'
-import { JSDOM } from 'jsdom'
 import { IdentityApi } from '../../build/sdk-generation/typescript/api.js'
 import { Configuration } from '../../build/sdk-generation/typescript/configuration.js'
 
@@ -23,7 +25,7 @@ test('generated client works with the real @nextcloud/axios instance and its CSR
   const { default: nextcloudAxios } = await import('@nextcloud/axios')
   const seen: InternalAxiosRequestConfig[] = []
   let calls = 0
-  const adapter: AxiosAdapter = async config => {
+  const adapter: AxiosAdapter = async (config) => {
     seen.push(config)
     calls++
     const reply = (status: number, data: unknown) => {

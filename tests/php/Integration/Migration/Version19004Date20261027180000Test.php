@@ -20,26 +20,25 @@ use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class Version19004Date20261027180000Test extends \Test\TestCase {
-	private const VALUES = [
+	private const array VALUES = [
 		'add_footer' => '{ "enabled": true, "writeQrcodeOnFooter": false }',
 		'identification_documents' => '{"enabled":true,"approvers":["legal"]}',
 		'groups_request_sign' => '{"allowGroups":["legal"],"denyGroups":[]}',
 	];
 
-	private const OVERRIDE_KEYS = [
+	private const array OVERRIDE_KEYS = [
 		'add_footer.allow_child_override',
 		'identification_documents.allow_child_override',
 		'groups_request_sign.allow_child_override',
 	];
 
-	private const EXPECTED_TYPES = [
+	private const array EXPECTED_TYPES = [
 		'add_footer' => IAppConfig::VALUE_STRING,
 		'identification_documents' => IAppConfig::VALUE_ARRAY,
 		'groups_request_sign' => IAppConfig::VALUE_STRING,
@@ -251,7 +250,7 @@ final class Version19004Date20261027180000Test extends \Test\TestCase {
 
 	private function runMigration(): void {
 		(new Version19004Date20261027180000($this->connection, $this->appConfig))
-			->postSchemaChange(new NullOutput(), static fn () => null, []);
+			->postSchemaChange(new NullOutput(), static fn (): null => null, []);
 	}
 
 	/** @return array<string, array<string, mixed>|null> */

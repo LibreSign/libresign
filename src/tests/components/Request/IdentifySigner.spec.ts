@@ -1,15 +1,16 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, beforeEach, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
-import IdentifySigner from '../../../components/Request/IdentifySigner.vue'
 import type { useFilesStore } from '../../../store/files.js'
 import type { IdentifyAccountRecord } from '../../../types/index.ts'
+
+import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import IdentifySigner from '../../../components/Request/IdentifySigner.vue'
 
 const signerSelectStub = {
 	name: 'SignerSelect',

@@ -41,7 +41,7 @@ interface IEngineHandler {
 
 	public function generateCertificate(): string;
 
-	public function readCertificate(string $certificate, string $privateKey): array;
+	public function readCertificate(string $certificate, string $privateKey, ?string &$normalizedCertificate = null): array;
 
 	public function updatePassword(string $certificate, string $currentPrivateKey, string $newPrivateKey): string;
 

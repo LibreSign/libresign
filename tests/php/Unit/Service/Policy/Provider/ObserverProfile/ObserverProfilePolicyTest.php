@@ -17,7 +17,6 @@ use PHPUnit\Framework\TestCase;
 final class ObserverProfilePolicyTest extends TestCase {
 	private SiblingPolicyEffectiveBoolReader&MockObject $siblingReader;
 
-	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
 		$this->siblingReader = $this->createMock(SiblingPolicyEffectiveBoolReader::class);

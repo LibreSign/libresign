@@ -72,7 +72,7 @@ final class PdfMetadataExtractorTest extends \OCA\Libresign\Tests\Unit\TestCase 
 
 		$version = $service->getPdfVersion();
 
-		$this->assertEquals($expectedVersion, $version);
+		$this->assertSame($expectedVersion, $version);
 	}
 
 	public static function pdfVersionProvider(): array {

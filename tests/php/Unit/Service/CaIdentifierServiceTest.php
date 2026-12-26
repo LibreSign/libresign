@@ -21,15 +21,14 @@ use PHPUnit\Framework\TestCase;
 final class CaIdentifierServiceTest extends TestCase {
 	private CaIdentifierService $service;
 	private IAppConfig&MockObject $appConfig;
-	private ISecureRandom&MockObject $secureRandom;
 
 	protected function setUp(): void {
 		$this->appConfig = $this->createMock(IAppConfig::class);
-		$this->secureRandom = $this->createMock(ISecureRandom::class);
-		$this->secureRandom
+		$secureRandom = $this->createMock(ISecureRandom::class);
+		$secureRandom
 			->method('generate')
 			->willReturn('abc1234567');
-		$this->service = new CaIdentifierService($this->appConfig, $this->secureRandom);
+		$this->service = new CaIdentifierService($this->appConfig, $secureRandom);
 	}
 
 	public function testGenerateCaIdWithOpenSSL(): void {
@@ -68,7 +67,7 @@ final class CaIdentifierServiceTest extends TestCase {
 
 	#[DataProvider('providerIsValidCaId')]
 	public function testIsValidCaId(string $caId, string $instanceId, bool $expected): void {
-		$this->assertEquals($expected, $this->service->isValidCaId($caId, $instanceId));
+		$this->assertSame($expected, $this->service->isValidCaId($caId, $instanceId));
 	}
 
 	public static function providerIsValidCaId(): array {
@@ -86,7 +85,7 @@ final class CaIdentifierServiceTest extends TestCase {
 		$caId = 'libresign-ca-id:abc1234567_g:1_e:o';
 		$result = $this->service->generatePkiDirectoryName($caId);
 
-		$this->assertEquals('pki/abc1234567_1_openssl', $result);
+		$this->assertSame('pki/abc1234567_1_openssl', $result);
 	}
 
 	#[DataProvider('providerGetCaIdParsedWithValidLegacyId')]

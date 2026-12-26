@@ -14,7 +14,6 @@ use OCA\Libresign\Db\IdentifyMethod;
 use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
-use OCA\Libresign\Service\FolderService;
 use OCA\Libresign\Service\IdentifyMethod\IdentifyService;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
@@ -34,56 +33,45 @@ use Psr\Log\LoggerInterface;
 
 final class IdentifyServiceTest extends TestCase {
 	private IdentifyMethodMapper&MockObject $identifyMethodMapper;
-	private SessionService&MockObject $sessionService;
-	private ITimeFactory&MockObject $timeFactory;
-	private IEventDispatcher&MockObject $eventDispatcher;
-	private IRootFolder&MockObject $rootFolder;
-	private IAppConfig&MockObject $appConfig;
 	private PolicyService&MockObject $policyService;
 	private SignRequestMapper&MockObject $signRequestMapper;
-	private IL10N&MockObject $l10n;
 	private FileMapper&MockObject $fileMapper;
-	private IHasher&MockObject $hasher;
-	private IUserManager&MockObject $userManager;
-	private IURLGenerator&MockObject $urlGenerator;
-	private LoggerInterface&MockObject $logger;
-	private FolderService&MockObject $folderService;
 	private IdentifyService $service;
 
 	public function setUp(): void {
 		parent::setUp();
 
 		$this->identifyMethodMapper = $this->createMock(IdentifyMethodMapper::class);
-		$this->sessionService = $this->createMock(SessionService::class);
-		$this->timeFactory = $this->createMock(ITimeFactory::class);
-		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
-		$this->rootFolder = $this->createMock(IRootFolder::class);
-		$this->appConfig = $this->createMock(IAppConfig::class);
+		$sessionService = $this->createStub(SessionService::class);
+		$timeFactory = $this->createStub(ITimeFactory::class);
+		$eventDispatcher = $this->createStub(IEventDispatcher::class);
+		$rootFolder = $this->createStub(IRootFolder::class);
+		$appConfig = $this->createStub(IAppConfig::class);
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
-		$this->l10n = $this->createMock(IL10N::class);
+		$l10n = $this->createStub(IL10N::class);
 		$this->fileMapper = $this->createMock(FileMapper::class);
-		$this->hasher = $this->createMock(IHasher::class);
-		$this->userManager = $this->createMock(IUserManager::class);
-		$this->urlGenerator = $this->createMock(IURLGenerator::class);
-		$this->logger = $this->createMock(LoggerInterface::class);
-		$this->folderService = $this->createMock(\OCA\Libresign\Service\FolderService::class);
+		$hasher = $this->createStub(IHasher::class);
+		$userManager = $this->createStub(IUserManager::class);
+		$urlGenerator = $this->createStub(IURLGenerator::class);
+		$logger = $this->createStub(LoggerInterface::class);
+		$folderService = $this->createStub(\OCA\Libresign\Service\FolderService::class);
 
 		$this->service = new IdentifyService(
 			$this->identifyMethodMapper,
-			$this->sessionService,
-			$this->timeFactory,
-			$this->eventDispatcher,
-			$this->rootFolder,
-			$this->appConfig,
+			$sessionService,
+			$timeFactory,
+			$eventDispatcher,
+			$rootFolder,
+			$appConfig,
 			$this->signRequestMapper,
-			$this->l10n,
+			$l10n,
 			$this->fileMapper,
-			$this->hasher,
-			$this->userManager,
-			$this->urlGenerator,
-			$this->logger,
-			$this->folderService,
+			$hasher,
+			$userManager,
+			$urlGenerator,
+			$logger,
+			$folderService,
 			$this->policyService,
 		);
 	}
@@ -152,8 +140,11 @@ final class IdentifyServiceTest extends TestCase {
 		$this->identifyMethodMapper
 			->expects($this->once())
 			->method('update')
-			->with($this->callback(fn (IdentifyMethod $updated) => $updated->getSignRequestId() === $siblingIdentifyMethod->getSignRequestId()
-					&& $updated->getIdentifiedAtDate() == $identifyMethod->getIdentifiedAtDate()));
+			->with($this->callback(function (IdentifyMethod $updated) use ($siblingIdentifyMethod, $identifyMethod): bool {
+				$this->assertSame($siblingIdentifyMethod->getSignRequestId(), $updated->getSignRequestId());
+				$this->assertEquals($identifyMethod->getIdentifiedAtDate(), $updated->getIdentifiedAtDate());
+				return true;
+			}));
 
 		$this->service->save($identifyMethod);
 	}

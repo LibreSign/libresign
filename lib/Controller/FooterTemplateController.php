@@ -79,7 +79,7 @@ final class FooterTemplateController extends AEnvironmentAwareOCSController {
 	 */
 	#[OpenAPI(tags: ['appearance'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/footer-template', requirements: ['apiVersion' => '(v1)'])]
-	public function saveFooterTemplate(string $template = '', int $width = 595, int $height = 50) {
+	public function saveFooterTemplate(string $template = '', int $width = 595, int $height = 50): \OCP\AppFramework\Http\DataResponse|\OCP\AppFramework\Http\DataDownloadResponse {
 		if (!$this->footerService->isPreviewAllowed()) {
 			return new DataResponse([
 				'error' => 'Footer template is disabled by policy for the current user.',
@@ -121,7 +121,7 @@ final class FooterTemplateController extends AEnvironmentAwareOCSController {
 	#[NoCSRFRequired]
 	#[OpenAPI(tags: ['appearance'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/footer-template/preview-pdf', requirements: ['apiVersion' => '(v1)'])]
-	public function previewPdf(string $template = '', int $width = 595, int $height = 50, ?bool $writeQrcodeOnFooter = null) {
+	public function previewPdf(string $template = '', int $width = 595, int $height = 50, ?bool $writeQrcodeOnFooter = null): \OCP\AppFramework\Http\DataResponse|\OCP\AppFramework\Http\DataDownloadResponse {
 		if (!$this->footerService->isPreviewAllowed()) {
 			return new DataResponse([
 				'error' => 'Footer preview is disabled by policy for the current user.',

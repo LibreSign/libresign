@@ -47,7 +47,7 @@ class FileDataAssembler {
 		if ($fileData->nodeType !== 'envelope' && !$file->getParentFileId()) {
 			$fileId = $file->getId();
 			$childrenFiles = $this->fileMapper->getChildrenFiles($fileId);
-			if (!empty($childrenFiles)) {
+			if ($childrenFiles !== []) {
 				$file->setNodeType('envelope');
 				$this->fileService->update($file);
 

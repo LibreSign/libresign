@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -6,7 +6,7 @@
 import { expect, test } from '@playwright/test'
 import { login } from '../support/nc-login.ts'
 import { configureOpenSsl, setSystemPolicy } from '../support/nc-provisioning.ts'
-import { clickAddSigner, selectAccountSigner } from '../support/request-signature.ts'
+import { clickAddSigner, SAMPLE_PDF_NAME, selectAccountSigner, uploadSamplePdfFromUrl } from '../support/request-signature.ts'
 import { useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
 useRequestSignPolicyGuard()
@@ -38,10 +38,7 @@ test('delete pending signature request', async ({ page }) => {
 	)
 
 	await page.goto('./apps/libresign')
-	await expect(page.getByRole('button', { name: 'Upload from URL' })).toBeVisible({ timeout: 20000 })
-	await page.getByRole('button', { name: 'Upload from URL' }).click()
-	await page.getByRole('textbox', { name: 'URL of a PDF file' }).fill('https://raw.githubusercontent.com/LibreSign/libresign/main/tests/php/fixtures/pdfs/small_valid.pdf')
-	await page.getByRole('button', { name: 'Send' }).click()
+	await uploadSamplePdfFromUrl(page)
 	await clickAddSigner(page)
 	await selectAccountSigner(page, 'a')
 	await page.getByRole('button', { name: 'Save' }).click()
@@ -65,7 +62,7 @@ test('delete pending signature request', async ({ page }) => {
 	// NcActionButton inside NcActions renders as role="menuitem", not role="button".
 	const uniqueName = `delete-pending-test-${Date.now()}.pdf`
 	const firstRow = page.locator('[data-cy-files-list-tbody] tr.files-list__row')
-		.filter({ hasText: 'small_valid' })
+		.filter({ has: page.getByText(SAMPLE_PDF_NAME, { exact: true }) })
 		.first()
 	await firstRow.getByRole('button', { name: 'Actions' }).click()
 	await page.getByRole('menuitem', { name: 'Rename' }).click()

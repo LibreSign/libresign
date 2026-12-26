@@ -15,7 +15,7 @@ use OCP\EventDispatcher\IWebhookCompatibleEvent;
 
 /** Aggregate workflow cancellation; unrelated to signer-removal notices. */
 final class SigningRequestCanceledEvent extends Event implements IWebhookCompatibleEvent {
-	public const CONTRACT_VERSION = 1;
+	public const int CONTRACT_VERSION = 1;
 
 	private function __construct(
 		private readonly string $requestUuid,

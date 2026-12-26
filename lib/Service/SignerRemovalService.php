@@ -85,7 +85,7 @@ class SignerRemovalService {
 
 		// Persist cancellation intents in the same transaction as signer removal.
 		// The sender uses an encrypted snapshot after the signer's rows are gone.
-		if ($notify && $changes->file !== null && $changes->signRequest !== null
+		if ($notify && $changes->file instanceof FileEntity && $changes->signRequest instanceof SignRequestEntity
 			&& $changes->signRequest->getStatus() === SignRequestStatus::ABLE_TO_SIGN->value) {
 			$this->notifyCancellation($changes->file, $changes->signRequest, $changes->identifyMethods);
 		}

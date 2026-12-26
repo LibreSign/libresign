@@ -1,17 +1,18 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MockedFunction } from 'vitest'
-import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
+import type { MockedFunction } from 'vitest'
+import type { PluralTranslationFunction, TranslationFunction } from '../../test-types.ts'
+
+import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import EnvelopeFilesList from '../../../components/RightSidebar/EnvelopeFilesList.vue'
+import { ENVELOPE_NAME_MIN_LENGTH, FILE_STATUS } from '../../../constants.js'
 import { useFilesStore } from '../../../store/files.js'
-import { FILE_STATUS, ENVELOPE_NAME_MIN_LENGTH } from '../../../constants.js'
-import type { TranslationFunction, PluralTranslationFunction } from '../../test-types.ts'
 
 vi.mock('@nextcloud/axios')
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
@@ -374,7 +375,7 @@ describe('EnvelopeFilesList', () => {
 			const createElementSpy = vi.spyOn(document, 'createElement')
 			wrapper.vm.addFileToEnvelope()
 			const input = createElementSpy.mock.results
-				.find(result => result.value?.type === 'file')?.value as HTMLInputElement
+				.find((result) => result.value?.type === 'file')?.value as HTMLInputElement
 			expect(input).toBeDefined()
 			Object.defineProperty(input, 'files', {
 				value: [

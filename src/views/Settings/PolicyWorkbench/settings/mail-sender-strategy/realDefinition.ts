@@ -1,14 +1,13 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
-import MailSenderStrategyRuleEditor from './MailSenderStrategyRuleEditor.vue'
-
 import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 import type { EffectivePolicyState, RealPolicySettingDefinition } from '../realTypes.ts'
+
+import { t } from '@nextcloud/l10n'
+import MailSenderStrategyRuleEditor from './MailSenderStrategyRuleEditor.vue'
 import { DEFAULT_MAIL_SENDER_STRATEGY, normalizeMailSenderStrategy } from './model.ts'
 
 export const mailSenderStrategyRealDefinition: RealPolicySettingDefinition = {
@@ -46,7 +45,8 @@ export const mailSenderStrategyRealDefinition: RealPolicySettingDefinition = {
 		// TRANSLATORS Policy summary meaning notification emails are sent by the Nextcloud system mailer.
 		return t('libresign', 'System mailer')
 	},
-	formatAllowOverride: () =>
+	formatAllowOverride: () => {
 		// TRANSLATORS Policy inheritance message indicating group and user scopes cannot override this setting.
-		t('libresign', 'Lower-level customization is disabled for this setting'),
+		return t('libresign', 'Lower-level customization is disabled for this setting')
+	},
 }

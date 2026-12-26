@@ -89,7 +89,7 @@ class FileSearchProvider implements IProvider {
 
 		$hasNextPage = count($files) > $limit;
 		$files = array_slice($files, 0, $limit);
-		$results = array_map(fn (File $file) => $this->formatResult($file, $user), $files);
+		$results = array_map(fn (File $file): SearchResultEntry => $this->formatResult($file, $user), $files);
 
 		// TRANSLATORS Nextcloud unified search provider name for finding LibreSign documents.
 		$name = $this->l10n->t('LibreSign documents');

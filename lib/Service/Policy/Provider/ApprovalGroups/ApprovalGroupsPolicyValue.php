@@ -10,7 +10,7 @@ namespace OCA\Libresign\Service\Policy\Provider\ApprovalGroups;
 
 final class ApprovalGroupsPolicyValue {
 	/** @var list<string> */
-	public const DEFAULT_GROUPS = ['admin'];
+	public const array DEFAULT_GROUPS = ['admin'];
 
 	/** @return list<string> */
 	public static function decode(mixed $rawValue): array {
@@ -32,7 +32,7 @@ final class ApprovalGroupsPolicyValue {
 			return self::normalizeGroupIds($decoded);
 		}
 
-		return self::normalizeGroupIds(array_map('trim', explode(',', $trimmed)));
+		return self::normalizeGroupIds(array_map(trim(...), explode(',', $trimmed)));
 	}
 
 	public static function encode(mixed $rawValue): string {

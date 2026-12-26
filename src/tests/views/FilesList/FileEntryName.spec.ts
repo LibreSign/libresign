@@ -1,11 +1,10 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-
+import { describe, expect, it, vi } from 'vitest'
 import FileEntryName from '../../../views/FilesList/FileEntry/FileEntryName.vue'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())

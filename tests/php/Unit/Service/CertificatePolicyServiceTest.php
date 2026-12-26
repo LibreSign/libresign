@@ -34,9 +34,7 @@ final class CertificatePolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestC
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->appConfig = $this->getMockAppConfigWithReset();
 		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnCallback(static function (string $text, array $parameters = []): string {
-			return $parameters === [] ? $text : vsprintf($text, $parameters);
-		});
+		$this->l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
 	}
 
 	private function getService(): CertificatePolicyService {
@@ -51,7 +49,7 @@ final class CertificatePolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestC
 	#[DataProvider('providerUpdateOidWithValidValue')]
 	public function testUpdateOidWithValidValue(string $oid): void {
 		$result = $this->getService()->updateOid($oid);
-		$this->assertEquals($oid, $result);
+		$this->assertSame($oid, $result);
 	}
 
 	public static function providerUpdateOidWithValidValue(): array {
@@ -81,14 +79,14 @@ final class CertificatePolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestC
 		$service = $this->getService();
 
 		$result = $service->updateOid('1.2.3');
-		$this->assertEquals('1.2.3', $result);
+		$this->assertSame('1.2.3', $result);
 		$current = $this->appConfig->getValueString('libresign', 'certificate_policies_oid');
-		$this->assertEquals('1.2.3', $current);
-		$this->assertEquals('1.2.3', $service->getOid());
+		$this->assertSame('1.2.3', $current);
+		$this->assertSame('1.2.3', $service->getOid());
 
 		$result = $service->updateOid('');
-		$this->assertEquals('', $result);
-		$this->assertEquals('', $service->getOid());
+		$this->assertSame('', $result);
+		$this->assertSame('', $service->getOid());
 
 		$condition = $this->appConfig->hasKey('libresign', 'certificate_policies_oid');
 		$this->assertFalse($condition);

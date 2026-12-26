@@ -57,17 +57,16 @@
 </template>
 
 <script setup lang="ts">
-import NcDateTime from '@nextcloud/vue/components/NcDateTime'
+import type { FileEntrySource } from '../../../composables/useFileEntry.js'
 
+import NcDateTime from '@nextcloud/vue/components/NcDateTime'
 import FileEntryActions from './FileEntryActions.vue'
 import FileEntryCheckbox from './FileEntryCheckbox.vue'
 import FileEntryName from './FileEntryName.vue'
 import FileEntryPreview from './FileEntryPreview.vue'
 import FileEntrySigners from './FileEntrySigners.vue'
 import FileEntryStatus from './FileEntryStatus.vue'
-
 import { useFileEntry } from '../../../composables/useFileEntry.js'
-import type { FileEntrySource } from '../../../composables/useFileEntry.js'
 import { useActionsMenuStore } from '../../../store/actionsmenu.js'
 import { useFilesStore } from '../../../store/files.js'
 

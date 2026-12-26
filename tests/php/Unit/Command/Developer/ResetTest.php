@@ -23,25 +23,23 @@ use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
 final class ResetTest extends TestCase {
-	private IConfig&MockObject $config;
 	private IAppConfig&MockObject $appConfig;
 	private IDBConnection&MockObject $db;
-	private LoggerInterface&MockObject $logger;
 	private Reset $command;
 
 	public function setUp(): void {
 		parent::setUp();
 
-		$this->config = $this->createMock(IConfig::class);
+		$config = $this->createStub(IConfig::class);
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->db = $this->createMock(IDBConnection::class);
-		$this->logger = $this->createMock(LoggerInterface::class);
+		$logger = $this->createStub(LoggerInterface::class);
 
 		$this->command = new Reset(
-			$this->config,
+			$config,
 			$this->appConfig,
 			$this->db,
-			$this->logger,
+			$logger,
 		);
 	}
 
@@ -130,12 +128,10 @@ final class ResetTest extends TestCase {
 			->willReturn($expr);
 		$preferencesDelete
 			->method('createNamedParameter')
-			->willReturnCallback(static function (mixed $value): string {
-				return match ($value) {
-					Application::APP_ID => ':appId',
-					'policy.%' => ':policyPrefix',
-					default => ':unexpected',
-				};
+			->willReturnCallback(static fn (mixed $value): string => match ($value) {
+				Application::APP_ID => ':appId',
+				'policy.%' => ':policyPrefix',
+				default => ':unexpected',
 			});
 		$preferencesDelete
 			->expects($this->once())

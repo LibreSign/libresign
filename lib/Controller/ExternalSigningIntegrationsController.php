@@ -68,7 +68,7 @@ final class ExternalSigningIntegrationsController extends AEnvironmentAwareOCSCo
 	#[OpenAPI(tags: ['system'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/admin/signing/integrations', requirements: ['apiVersion' => '(v1)'])]
 	public function index(int $afterId = 0, int $pageSize = 50): DataResponse {
-		if (($denied = $this->authorize()) !== null) {
+		if (($denied = $this->authorize()) instanceof DataResponse) {
 			return $denied;
 		}
 
@@ -107,7 +107,7 @@ final class ExternalSigningIntegrationsController extends AEnvironmentAwareOCSCo
 	#[OpenAPI(tags: ['system'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/admin/signing/integrations', requirements: ['apiVersion' => '(v1)'])]
 	public function create(string $driverId, string $name, array $configuration, #[\SensitiveParameter] array $secrets = []): DataResponse {
-		if (($denied = $this->authorize()) !== null) {
+		if (($denied = $this->authorize()) instanceof DataResponse) {
 			return $denied;
 		}
 
@@ -135,7 +135,7 @@ final class ExternalSigningIntegrationsController extends AEnvironmentAwareOCSCo
 	#[OpenAPI(tags: ['system'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/admin/signing/integrations/{id}', requirements: ['apiVersion' => '(v1)'])]
 	public function show(string $id): DataResponse {
-		if (($denied = $this->authorize()) !== null) {
+		if (($denied = $this->authorize()) instanceof DataResponse) {
 			return $denied;
 		}
 
@@ -166,7 +166,7 @@ final class ExternalSigningIntegrationsController extends AEnvironmentAwareOCSCo
 	#[OpenAPI(tags: ['system'])]
 	#[ApiRoute(verb: 'PATCH', url: '/api/{apiVersion}/admin/signing/integrations/{id}', requirements: ['apiVersion' => '(v1)'])]
 	public function update(string $id, int $revision, ?string $name = null, ?array $configuration = null, #[\SensitiveParameter] array $secrets = []): DataResponse {
-		if (($denied = $this->authorize()) !== null) {
+		if (($denied = $this->authorize()) instanceof DataResponse) {
 			return $denied;
 		}
 
@@ -239,7 +239,7 @@ final class ExternalSigningIntegrationsController extends AEnvironmentAwareOCSCo
 	#[OpenAPI(tags: ['system'])]
 	#[ApiRoute(verb: 'DELETE', url: '/api/{apiVersion}/admin/signing/integrations/{id}', requirements: ['apiVersion' => '(v1)'])]
 	public function destroy(string $id, int $revision): DataResponse {
-		if (($denied = $this->authorize()) !== null) {
+		if (($denied = $this->authorize()) instanceof DataResponse) {
 			return $denied;
 		}
 
@@ -256,7 +256,7 @@ final class ExternalSigningIntegrationsController extends AEnvironmentAwareOCSCo
 	 * @return DataResponse<Http::STATUS_OK, LibresignExternalIntegrationResponse, array{}>|DataResponse<Http::STATUS_UNAUTHORIZED|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_BAD_REQUEST|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignErrorResponse, array{}>
 	 */
 	private function setEnabled(string $id, int $revision, bool $enabled): DataResponse {
-		if (($denied = $this->authorize()) !== null) {
+		if (($denied = $this->authorize()) instanceof DataResponse) {
 			return $denied;
 		}
 
@@ -352,9 +352,7 @@ final class ExternalSigningIntegrationsController extends AEnvironmentAwareOCSCo
 			return new DataResponse(['error' => 'Not found'], Http::STATUS_NOT_FOUND);
 		} catch (\InvalidArgumentException) {
 			return new DataResponse(['error' => 'Invalid integration request'], Http::STATUS_BAD_REQUEST);
-		} catch (\DomainException) {
-			return new DataResponse(['error' => 'Integration conflict'], Http::STATUS_CONFLICT);
-		} catch (ExternalIntegrationConflictException) {
+		} catch (\DomainException|ExternalIntegrationConflictException) {
 			return new DataResponse(['error' => 'Integration conflict'], Http::STATUS_CONFLICT);
 		} catch (\Throwable $exception) {
 			$this->logger->error('External signing integration request failed', ['exception' => $exception]);

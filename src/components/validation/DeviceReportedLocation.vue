@@ -85,12 +85,7 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { showSuccess } from '@nextcloud/dialogs'
-import NcButton from '@nextcloud/vue/components/NcButton'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-import NcListItem from '@nextcloud/vue/components/NcListItem'
-import { computed, ref } from 'vue'
+import type { DeviceReportedLocation as DeviceReportedLocationData } from '../../helpers/signerGeolocation.ts'
 
 import {
 	mdiCheck,
@@ -98,12 +93,16 @@ import {
 	mdiUnfoldLessHorizontal,
 	mdiUnfoldMoreHorizontal,
 } from '@mdi/js'
-
+import { showSuccess } from '@nextcloud/dialogs'
+import { t } from '@nextcloud/l10n'
+import { computed, ref } from 'vue'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcListItem from '@nextcloud/vue/components/NcListItem'
 import {
 	formatDeviceReportedCoordinates,
 	formatDeviceReportedLocationAccuracy,
 } from '../../helpers/signerGeolocation.ts'
-import type { DeviceReportedLocation as DeviceReportedLocationData } from '../../helpers/signerGeolocation.ts'
 
 defineOptions({
 	name: 'DeviceReportedLocation',
@@ -158,12 +157,11 @@ const coordinatesText = computed(() => formatDeviceReportedCoordinates(props.geo
 
 const hasContent = computed(() => latitude.value !== null && longitude.value !== null)
 
-const toggleAriaLabel = computed(() =>
-	open.value
-		// TRANSLATORS ARIA label for button action that hides device-reported location details.
-		? t('libresign', 'Collapse device-reported location details')
-		// TRANSLATORS ARIA label for button action that reveals device-reported location details.
-		: t('libresign', 'Expand device-reported location details'))
+const toggleAriaLabel = computed(() => open.value
+	// TRANSLATORS ARIA label for button action that hides device-reported location details.
+	? t('libresign', 'Collapse device-reported location details')
+	// TRANSLATORS ARIA label for button action that reveals device-reported location details.
+	: t('libresign', 'Expand device-reported location details'))
 
 async function copyCoordinates() {
 	const text = coordinatesText.value

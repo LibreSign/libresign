@@ -97,7 +97,7 @@ class SignRequest extends Entity {
 
 	public function hasCompletedSigning(): bool {
 		return $this->getStatusEnum() === SignRequestStatus::SIGNED
-			|| $this->signed !== null
+			|| $this->signed instanceof \DateTime
 			|| $this->signedHash !== null;
 	}
 

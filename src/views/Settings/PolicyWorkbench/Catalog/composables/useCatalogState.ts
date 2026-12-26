@@ -1,12 +1,13 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { computed, ref } from 'vue'
-import { t } from '@nextcloud/l10n'
-import { useUserConfigStore } from '../../../../../store/userconfig.js'
 import type { RealPolicySettingCategory } from '../../settings/realTypes.ts'
+
+import { t } from '@nextcloud/l10n'
+import { computed, ref } from 'vue'
+import { useUserConfigStore } from '../../../../../store/userconfig.js'
 import { CATEGORY_ORDER } from './categoryOrder.ts'
 
 const CATALOG_LAYOUT_CONFIG_KEY = 'policy_workbench_catalog_compact_view'
@@ -65,7 +66,7 @@ export function useCatalogState() {
 	}
 
 	function syncCatalogCollapsedFromSections() {
-		const allCollapsed = CATEGORY_ORDER.every(cat => categoryCollapsedState.value[cat])
+		const allCollapsed = CATEGORY_ORDER.every((cat) => categoryCollapsedState.value[cat])
 		if (allCollapsed !== isCatalogCollapsed.value) {
 			isCatalogCollapsed.value = allCollapsed
 			void userConfigStore.update(CATALOG_COLLAPSED_CONFIG_KEY, allCollapsed)

@@ -54,7 +54,7 @@ class AppConfigOverwrite extends AppConfig {
 			$app,
 			$key,
 			$default,
-			fn () => parent::getValue($app, $key, (string)$default) // AppConfig::getValue retorna string
+			fn () => parent::getValue($app, $key, $default) // AppConfig::getValue retorna string
 		);
 	}
 

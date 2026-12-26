@@ -1,15 +1,15 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
-import { shallowMount } from '@vue/test-utils'
-import SignerDetails from '../../../components/validation/SignerDetails.vue'
 import {
 	mdiCheckCircle,
 	mdiCloseCircle,
 } from '@mdi/js'
+import { shallowMount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import SignerDetails from '../../../components/validation/SignerDetails.vue'
 
 describe('SignerDetails.vue - Business Logic', () => {
 	type SignerDetailsProps = {
@@ -75,7 +75,7 @@ describe('SignerDetails.vue - Business Logic', () => {
 				},
 			})
 			const field = wrapper.findAllComponents({ name: 'NcListItem' })
-				.find(item => item.props('name') === 'Visible signature:')
+				.find((item) => item.props('name') === 'Visible signature:')
 			expect(field?.text()).toBe(`Visible signature: ${expected}`)
 			expect(wrapper.text()).toContain('Signed on:')
 			expect(wrapper.text()).toContain('Hash algorithm: SHA256')
@@ -779,6 +779,71 @@ describe('SignerDetails.vue - Business Logic', () => {
 			wrapper.vm.toggleOpen()
 
 			expect(wrapper.vm.isOpen).toBe(true)
+		})
+	})
+
+	describe('rendered signature validation status', () => {
+		it('shows the backend inconclusive label for an unverified signature on an unchanged document', async () => {
+			const signatureValidation = { id: 5, label: 'Signature has not yet been verified.', isValid: false }
+			wrapper = createWrapper({
+				initiallyOpen: true,
+				signer: {
+					signed: '2024-06-01T12:00:00Z',
+					signature_validation: signatureValidation,
+					document_modification_state: 'unchanged',
+				},
+			})
+
+			expect(wrapper.find('[role="region"]').exists()).toBe(false)
+			await wrapper.get('[role="button"][aria-expanded="false"]').trigger('click')
+
+			const region = wrapper.get('[role="region"]')
+			expect(region.text()).toBe(signatureValidation.label)
+			expect(region.text()).not.toContain('Document integrity check failed')
+			expect(region.text()).not.toContain('Document integrity verified')
+			expect(region.find('.validation-icon--error').exists()).toBe(true)
+			expect(region.find('.validation-icon--success').exists()).toBe(false)
+			expect(wrapper.props('signer')).toMatchObject({ signature_validation: { id: 5, isValid: false } })
+		})
+
+		it.each([
+			{ description: 'missing label', validation: { id: 5, isValid: false } },
+			{ description: 'empty label', validation: { id: 5, label: '', isValid: false } },
+		])('shows an inconclusive fallback for an unverified signature with $description', async ({ validation }) => {
+			wrapper = createWrapper({
+				initiallyOpen: true,
+				signer: { signed: '2024-06-01T12:00:00Z', signature_validation: validation },
+			})
+			await wrapper.get('[role="button"][aria-expanded="false"]').trigger('click')
+
+			const region = wrapper.get('[role="region"]')
+			expect(region.text()).toBe('Signature could not be verified')
+			expect(region.find('.validation-icon--error').exists()).toBe(true)
+			expect(region.find('.validation-icon--success').exists()).toBe(false)
+			expect(wrapper.props('signer')).toMatchObject({ signature_validation: { id: 5, isValid: false } })
+		})
+
+		it.each([
+			{ id: 1, message: 'Ignored detail', expected: 'Document integrity verified', success: true },
+			{ id: 2, message: 'Signature invalid', expected: 'Signature invalid', success: false },
+			{ id: 2, message: undefined, expected: 'Document integrity check failed', success: false },
+			{ id: 3, message: 'Digest mismatch', expected: 'Digest mismatch', success: false },
+			{ id: 3, message: undefined, expected: 'Document integrity check failed', success: false },
+		])('preserves id $id with message $message', async ({ id, message, expected, success }) => {
+			wrapper = createWrapper({
+				initiallyOpen: true,
+				signer: {
+					signed: '2024-06-01T12:00:00Z',
+					signature_validation: { id, message, label: 'Must not replace integrity result', isValid: success },
+					document_modification_state: 'unchanged',
+				},
+			})
+			await wrapper.get('[role="button"][aria-expanded="false"]').trigger('click')
+
+			const region = wrapper.get('[role="region"]')
+			expect(region.text()).toBe(expected)
+			expect(region.find('.validation-icon--success').exists()).toBe(success)
+			expect(region.find('.validation-icon--error').exists()).toBe(!success)
 		})
 	})
 

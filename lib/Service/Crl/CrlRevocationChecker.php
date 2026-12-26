@@ -42,9 +42,9 @@ class CrlRevocationChecker {
 	/** Distributed cache for externally downloaded CRL content (TTL: 24 h). */
 	private ICache $cache;
 
-	private const BINARY_CACHE_PREFIX = 'base64:';
-	private const PARSED_TEXT_CACHE_PREFIX = 'parsed_text:';
-	private const PARSED_TEXT_CACHE_TTL = 86400;
+	private const string BINARY_CACHE_PREFIX = 'base64:';
+	private const string PARSED_TEXT_CACHE_PREFIX = 'parsed_text:';
+	private const int PARSED_TEXT_CACHE_TTL = 86400;
 
 	public function __construct(
 		private IConfig $config,
@@ -82,7 +82,7 @@ class CrlRevocationChecker {
 			? $this->policyService->resolveForUserId(CrlValidationPolicy::KEY, $normalizedPolicyUserId)->getEffectiveValueAsBool(true)
 			: $this->policyService->resolve(CrlValidationPolicy::KEY)->getEffectiveValueAsBool(true);
 
-		if (empty($crlUrls)) {
+		if ($crlUrls === []) {
 			// When external validation is disabled, treat an empty distribution-point
 			// list the same as if all points were intentionally skipped.
 			if (!$externalValidationEnabled) {
@@ -283,7 +283,7 @@ class CrlRevocationChecker {
 	}
 
 	protected function downloadCrlContent(string $url): ?string {
-		if (!filter_var($url, FILTER_VALIDATE_URL) || !in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'])) {
+		if (!filter_var($url, FILTER_VALIDATE_URL) || !in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true)) {
 			return null;
 		}
 

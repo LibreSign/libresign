@@ -10,10 +10,10 @@ namespace OCA\Libresign\Service\Policy\Provider\RequestSignGroups;
 
 final class RequestSignGroupsPolicyValue {
 	/** @var list<string> */
-	public const DEFAULT_ALLOW_GROUPS = ['admin'];
+	public const array DEFAULT_ALLOW_GROUPS = ['admin'];
 
 	/** @var list<string> */
-	public const DEFAULT_DENY_GROUPS = [];
+	public const array DEFAULT_DENY_GROUPS = [];
 
 	/**
 	 * @return array{allowGroups: list<string>, denyGroups: list<string>}
