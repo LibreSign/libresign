@@ -9,36 +9,32 @@ declare(strict_types=1);
 namespace OCA\Libresign\Db;
 
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Db\QBMapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
-use OCP\ICacheFactory;
 use OCP\IDBConnection;
 
 /**
- * @template-extends CachedQBMapper<PermissionSet>
+ * Policy rules are changed by reading a permission set and writing it back,
+ * so it always comes from the database and never from a shared cache.
+ *
+ * @template-extends QBMapper<PermissionSet>
  */
-class PermissionSetMapper extends CachedQBMapper {
-	public function __construct(IDBConnection $db, ICacheFactory $cacheFactory) {
-		parent::__construct($db, $cacheFactory, 'libresign_permission_set');
+class PermissionSetMapper extends QBMapper {
+	public function __construct(IDBConnection $db) {
+		parent::__construct($db, 'libresign_permission_set');
 	}
 
 	/**
 	 * @throws DoesNotExistException
 	 */
 	public function getById(int $id): PermissionSet {
-		$cached = $this->cacheGet('id:' . $id);
-		if ($cached instanceof PermissionSet) {
-			return $cached;
-		}
-
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')
 			->from($this->getTableName())
 			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
 
 		/** @var PermissionSet */
-		$entity = $this->findEntity($qb);
-		$this->cacheEntity($entity);
-		return $entity;
+		return $this->findEntity($qb);
 	}
 
 	/**
@@ -56,11 +52,6 @@ class PermissionSetMapper extends CachedQBMapper {
 			->where($qb->expr()->in('id', $qb->createNamedParameter($ids, IQueryBuilder::PARAM_INT_ARRAY)));
 
 		/** @var list<PermissionSet> */
-		$entities = $this->findEntities($qb);
-		foreach ($entities as $entity) {
-			$this->cacheEntity($entity);
-		}
-
-		return $entities;
+		return $this->findEntities($qb);
 	}
 }
