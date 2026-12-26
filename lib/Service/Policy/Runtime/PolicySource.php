@@ -19,6 +19,7 @@ use OCA\Libresign\Service\Policy\Model\ActiveGroupScope;
 use OCA\Libresign\Service\Policy\Model\PolicyContext;
 use OCA\Libresign\Service\Policy\Model\PolicyLayer;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Exceptions\AppConfigTypeConflictException;
@@ -26,6 +27,8 @@ use OCP\IDBConnection;
 use OCP\IL10N;
 
 class PolicySource implements IPolicySource {
+	use TTransactional;
+
 	public function __construct(
 		private IAppConfig $appConfig,
 		private PolicyAppConfigValueReader $appConfigReader,
@@ -923,7 +926,24 @@ class PolicySource implements IPolicySource {
 	public function saveGroupPolicy(string $policyKey, string $groupId, mixed $value, bool $allowChildOverride, bool $createdBySystemAdmin = false, ?PolicyContext $context = null): void {
 		$definition = $this->registry->get($policyKey);
 		$normalizedValue = $definition->normalizeValue($value);
-		$permissionSet = $this->findPermissionSetByGroupId($groupId);
+		$binding = $this->findBindingByGroupId($groupId);
+
+		$this->atomic(function () use ($definition, $groupId, $binding, $normalizedValue, $allowChildOverride, $createdBySystemAdmin, $context): void {
+			$permissionSet = $binding instanceof PermissionSetBinding ? $this->lockPermissionSet($binding) : null;
+			$this->storeGroupPolicy($definition, $groupId, $permissionSet, $normalizedValue, $allowChildOverride, $createdBySystemAdmin, $context);
+		}, $this->db);
+	}
+
+	private function storeGroupPolicy(
+		IPolicyDefinition $definition,
+		string $groupId,
+		?PermissionSet $permissionSet,
+		mixed $normalizedValue,
+		bool $allowChildOverride,
+		bool $createdBySystemAdmin,
+		?PolicyContext $context,
+	): void {
+		$policyKey = $definition->key();
 		$now = new \DateTime('now', new \DateTimeZone('UTC'));
 
 		if (!$permissionSet instanceof PermissionSet) {
@@ -972,11 +992,15 @@ class PolicySource implements IPolicySource {
 			return;
 		}
 
-		$permissionSet = $this->findPermissionSetByBinding($binding);
-		if (!$permissionSet instanceof PermissionSet) {
-			return;
-		}
+		$this->atomic(function () use ($policyKey, $binding, $preserveSystemCreatedBase): void {
+			$permissionSet = $this->lockPermissionSet($binding);
+			if ($permissionSet instanceof PermissionSet) {
+				$this->removeGroupPolicy($policyKey, $binding, $permissionSet, $preserveSystemCreatedBase);
+			}
+		}, $this->db);
+	}
 
+	private function removeGroupPolicy(string $policyKey, PermissionSetBinding $binding, PermissionSet $permissionSet, bool $preserveSystemCreatedBase): void {
 		$policyJson = $permissionSet->getDecodedPolicyJson();
 		$definition = $this->registry->get($policyKey);
 		if ($definition->supportsGroupAdminDelegation()) {
@@ -1124,6 +1148,14 @@ class PolicySource implements IPolicySource {
 	private function findPermissionSetByBinding(PermissionSetBinding $binding): ?PermissionSet {
 		try {
 			return $this->permissionSetMapper->getById($binding->getPermissionSetId());
+		} catch (DoesNotExistException) {
+			return null;
+		}
+	}
+
+	private function lockPermissionSet(PermissionSetBinding $binding): ?PermissionSet {
+		try {
+			return $this->permissionSetMapper->getByIdForUpdate($binding->getPermissionSetId());
 		} catch (DoesNotExistException) {
 			return null;
 		}
