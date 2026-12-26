@@ -28,6 +28,7 @@ use OCA\Libresign\Service\Policy\Provider\NotificationDelivery\NotificationDeliv
 use OCA\Libresign\Service\Policy\Provider\ObserverProfile\ObserverProfilePolicy;
 use OCA\Libresign\Service\Policy\Provider\Reminder\ReminderPolicy;
 use OCA\Libresign\Service\Policy\Provider\RequestSignGroups\RequestSignGroupsPolicy;
+use OCA\Libresign\Service\Policy\Provider\SearchProvider\SearchProviderPolicy;
 use OCA\Libresign\Service\Policy\Provider\Signature\SignatureFlowPolicy;
 use OCA\Libresign\Service\Policy\Provider\SignatureHashAlgorithm\SignatureHashAlgorithmPolicy;
 use OCA\Libresign\Service\Policy\Provider\SignatureRejection\SignatureRejectionPolicy;
@@ -61,6 +62,7 @@ final class PolicyProviders {
 		LegalInformationPolicy::KEY => LegalInformationPolicy::class,
 		MailSenderStrategyPolicy::KEY => MailSenderStrategyPolicy::class,
 		NotificationDeliveryModePolicy::KEY => NotificationDeliveryModePolicy::class,
+		SearchProviderPolicy::KEY => SearchProviderPolicy::class,
 		SignatureHashAlgorithmPolicy::KEY => SignatureHashAlgorithmPolicy::class,
 		SignatureRejectionPolicy::KEY_ENABLED => SignatureRejectionPolicy::class,
 		SignatureRejectionPolicy::KEY_BEHAVIOR => SignatureRejectionPolicy::class,

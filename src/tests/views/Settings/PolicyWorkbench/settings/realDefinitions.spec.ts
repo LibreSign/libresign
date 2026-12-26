@@ -42,6 +42,7 @@ const expectedTopLevelKeys = [
 	'signing_mode',
 	'mail_sender_strategy',
 	'notification_delivery_mode',
+	'search_provider_enabled',
 ] as const
 
 describe('realDefinitions', () => {
@@ -77,5 +78,6 @@ describe('realDefinitions', () => {
 		expect(realDefinitions.signing_mode.category).toBe('system-behavior')
 		expect(realDefinitions.mail_sender_strategy.category).toBe('system-behavior')
 		expect(realDefinitions.notification_delivery_mode.category).toBe('system-behavior')
+		expect(realDefinitions.search_provider_enabled.category).toBe('system-behavior')
 	})
 })
