@@ -351,8 +351,8 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 
 	/**
 	 * The maximum validity stored on the request when it was sent, resolved for
-	 * the requester. A request sent before the value was stored, or not sent
-	 * yet, uses the requester's current policy.
+	 * the requester. Legacy sent requests retain the runtime policy of the person
+	 * opening the link. Drafts use the requester's current policy.
 	 */
 	private function getRequestMaximumValidity(SignRequest $signRequest): int {
 		$fileId = $signRequest->getFileId();
@@ -363,9 +363,8 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 		$file = $fileMapper->getById($fileId);
 		if (FileStatusService::isPolicySnapshotFrozen($file, $fileMapper->findEnvelope($file))) {
 			$stored = MaximumValidityPolicyValue::snapshotResolver($fileMapper)->findSnapshot($file);
-			if ($stored !== null) {
-				return $stored['seconds'];
-			}
+			return $stored['seconds']
+				?? $this->getRuntimeConfigInt(ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY, SessionService::NO_MAXIMUM_VALIDITY);
 		}
 		return MaximumValidityPolicyValue::normalize($this->identifyService->getPolicyService()
 			->resolveForUserId(ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY, $file->getUserId())
@@ -424,7 +423,7 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 
 	private function loadSavedSettings(): void {
 		$config = $this->identifyService->getSavedSettings();
-		$this->settings = array_reduce($config, function ($carry, $config) {
+		$this->settings = array_reduce($config, function (array $carry, array $config): array {
 			if ($config['name'] === $this->name) {
 				return $config;
 			}

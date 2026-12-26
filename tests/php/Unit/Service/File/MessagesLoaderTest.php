@@ -25,7 +25,7 @@ final class MessagesLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		parent::setUp();
 		$this->signersLoader = $this->createMock(SignersLoader::class);
 		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnCallback(fn ($text) => $text);
+		$this->l10n->method('t')->willReturnCallback(fn (string $text): string => $text);
 	}
 
 	private function getService(): MessagesLoader {

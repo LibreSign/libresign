@@ -42,7 +42,7 @@ class ResultEnricher {
 			return $return;
 		}
 
-		$filtered = array_filter($return, fn ($i): bool => $i['identify'] === $user->getUID());
+		$filtered = array_filter($return, fn (array $i): bool => $i['identify'] === $user->getUID());
 		if (count($filtered)) {
 			return $return;
 		}
@@ -80,7 +80,7 @@ class ResultEnricher {
 			return $return;
 		}
 
-		$filtered = array_filter($return, fn ($i): bool => $i['identify'] === $user->getUID());
+		$filtered = array_filter($return, fn (array $i): bool => $i['identify'] === $user->getUID());
 		if (count($filtered)) {
 			return $return;
 		}
@@ -104,7 +104,7 @@ class ResultEnricher {
 			}
 
 			$user = $this->userManager->get($item['identify']);
-			if ($user === null) {
+			if (!$user instanceof IUser) {
 				continue;
 			}
 

@@ -29,7 +29,7 @@ use OCP\IUser;
  * signer certificates; neither belongs to the request.
  */
 final class ExpirationRulesFilePolicyApplier extends AbstractFilePolicyApplier {
-	private const KEY = ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY;
+	private const string KEY = ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY;
 
 	#[\Override]
 	public function apply(FileEntity $file, array $data): void {
@@ -94,8 +94,8 @@ final class ExpirationRulesFilePolicyApplier extends AbstractFilePolicyApplier {
 		$stored = $this->fileMapper instanceof FileMapper
 			? MaximumValidityPolicyValue::snapshotResolver($this->fileMapper)->findSnapshot($file)['seconds'] ?? null
 			: MaximumValidityPolicyValue::getStoredValue($file);
-		// A request sent before values were stored expires with its requester's
-		// current value, so that is the value it keeps.
+		// For a legacy request, compare a resubmitted override with the requester's
+		// current setting without storing it. Opening the link still uses runtime policy.
 		$stored ??= MaximumValidityPolicyValue::normalize(
 			$this->policyService->resolveForUserId(self::KEY, $file->getUserId())->getEffectiveValue(),
 		);

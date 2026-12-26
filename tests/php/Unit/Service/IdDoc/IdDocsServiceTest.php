@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\IdDoc;
 
 use OC\AppFramework\Utility\TimeFactory;
+use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\FileTypeMapper;
 use OCA\Libresign\Db\IdDocs;
@@ -30,6 +31,7 @@ use OCP\IUser;
 use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 /**
  * @internal
@@ -40,12 +42,12 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IdDocsMapper&MockObject $idDocsMapper;
 	private FileMapper&MockObject $fileMapper;
 	private SignRequestMapper&MockObject $signRequestMapper;
-	private IdentifyMethodMapper&MockObject $identifyMethodMapper;
+	private IdentifyMethodMapper&Stub $identifyMethodMapper;
 	private FileInputValidator&MockObject $fileInputValidator;
 	private IdentityDocumentValidator&MockObject $identityDocumentValidator;
 	private RequestSignatureService&MockObject $requestSignatureService;
-	private TimeFactory&MockObject $timeFactory;
-	private IAppConfig&MockObject $appConfig;
+	private TimeFactory&Stub $timeFactory;
+	private IAppConfig&Stub $appConfig;
 	private IUserManager&MockObject $userManager;
 
 	public function setUp(): void {
@@ -53,17 +55,17 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n
 			->method('t')
-			->will($this->returnArgument(0));
+			->willReturnArgument(0);
 		$this->fileTypeMapper = $this->createMock(FileTypeMapper::class);
 		$this->idDocsMapper = $this->createMock(IdDocsMapper::class);
 		$this->fileMapper = $this->createMock(FileMapper::class);
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
-		$this->identifyMethodMapper = $this->createMock(IdentifyMethodMapper::class);
+		$this->identifyMethodMapper = $this->createStub(IdentifyMethodMapper::class);
 		$this->fileInputValidator = $this->createMock(FileInputValidator::class);
 		$this->identityDocumentValidator = $this->createMock(IdentityDocumentValidator::class);
 		$this->requestSignatureService = $this->createMock(RequestSignatureService::class);
-		$this->timeFactory = $this->createMock(TimeFactory::class);
-		$this->appConfig = $this->createMock(IAppConfig::class);
+		$this->timeFactory = $this->createStub(TimeFactory::class);
+		$this->appConfig = $this->createStub(IAppConfig::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 	}
 
@@ -84,8 +86,8 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->timeFactory,
 			$this->appConfig,
 			$this->userManager,
-			$this->createMock(IDBConnection::class),
-			$this->createMock(\Psr\Log\LoggerInterface::class),
+			$this->createStub(IDBConnection::class),
+			$this->createStub(\Psr\Log\LoggerInterface::class),
 		);
 	}
 
@@ -313,13 +315,12 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$savedFile->setId(77);
 		$this->requestSignatureService->expects($this->once())
 			->method('saveFile')
-			->with($this->callback(function (array $data) use ($owner, $signRequest): bool {
+			->willReturnCallback(function (array $data) use ($owner, $signRequest, $savedFile): \OCA\Libresign\Db\File {
 				$this->assertSame($owner, $data['userManager']);
 				$this->assertSame($signRequest, $data['signRequest']);
 				$this->assertSame('id-front.pdf', $data['name']);
-				return true;
-			}))
-			->willReturn($savedFile);
+				return $savedFile;
+			});
 
 		$this->idDocsMapper->expects($this->once())
 			->method('save')
@@ -353,11 +354,10 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$savedFile->setId(77);
 		$this->requestSignatureService->expects($this->once())
 			->method('saveFile')
-			->with($this->callback(function (array $data): bool {
+			->willReturnCallback(function (array $data) use ($savedFile): \OCA\Libresign\Db\File {
 				$this->assertSame(9007199254740993, $data['file']['nodeId']);
-				return true;
-			}))
-			->willReturn($savedFile);
+				return $savedFile;
+			});
 
 		$service = $this->getIdDocsService();
 		$service->addFilesToDocumentFolder(
@@ -419,11 +419,10 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$savedFile->setId(77);
 		$this->requestSignatureService->expects($this->once())
 			->method('saveFile')
-			->with($this->callback(function (array $data): bool {
+			->willReturnCallback(function (array $data) use ($savedFile): \OCA\Libresign\Db\File {
 				$this->assertArrayNotHasKey('userManager', $data);
-				return true;
-			}))
-			->willReturn($savedFile);
+				return $savedFile;
+			});
 
 		$this->idDocsMapper->expects($this->once())
 			->method('save')
@@ -455,11 +454,10 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$savedFile->setId(77);
 		$this->requestSignatureService->expects($this->once())
 			->method('saveFile')
-			->with($this->callback(function (array $data): bool {
+			->willReturnCallback(function (array $data) use ($savedFile): \OCA\Libresign\Db\File {
 				$this->assertArrayNotHasKey('userManager', $data);
-				return true;
-			}))
-			->willReturn($savedFile);
+				return $savedFile;
+			});
 
 		$service = $this->getIdDocsService();
 		$service->addFilesToDocumentFolder(
@@ -583,7 +581,7 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				$locked = true;
 			});
 		$this->identityDocumentValidator->expects($this->once())->method('validateSignRequestHasNoActiveFileWithType')
-			->with(55, 'IDENTIFICATION')->willReturnCallback(function () use (&$locked): void {
+			->with(55, 'IDENTIFICATION')->willReturnCallback(function () use (&$locked): never {
 				$this->assertTrue($locked);
 				throw new LibresignException('A file of this type has been associated.');
 			});
@@ -646,7 +644,7 @@ final class IdDocsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$old = new \OCA\Libresign\Db\File();
 		$old->setId(78);
 		$this->requestSignatureService->expects($this->exactly(3))->method('saveFile')
-			->willReturnCallback(static fn (array $data) => match ($data['type']) {
+			->willReturnCallback(static fn (array $data): File => match ($data['type']) {
 				'FIRST' => $saved,
 				'SECOND' => $old,
 				'THIRD' => throw new \RuntimeException('Third document persistence failed'),

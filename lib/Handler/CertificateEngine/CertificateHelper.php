@@ -18,7 +18,7 @@ class CertificateHelper {
 		}
 	}
 
-	public static function arrayToIni(array $config) {
+	public static function arrayToIni(array $config): string {
 		$fileContent = '';
 		foreach ($config as $i => $v) {
 			if (is_array($v)) {

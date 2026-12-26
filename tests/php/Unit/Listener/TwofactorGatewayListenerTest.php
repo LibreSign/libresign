@@ -36,7 +36,7 @@ final class TwofactorGatewayListenerTest extends TestCase {
 		$apps = $this->createMock(IAppManager::class);
 		$apps->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(true);
 		$service = new TwofactorGatewayService(
-			$this->createMock(ContainerInterface::class), $apps, $this->createMock(LoggerInterface::class),
+			$this->createStub(ContainerInterface::class), $apps, $this->createStub(LoggerInterface::class),
 		);
 		$mapper = $this->createMock(SignRequestMapper::class);
 		$mapper->method('getByIdUncached')->willReturn(new SignRequest());

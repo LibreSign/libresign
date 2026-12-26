@@ -49,10 +49,10 @@ final class ExternalSigningIntegrationsControllerTest extends TestCase {
 		$this->db = $this->createMock(IDBConnection::class);
 		$store = new ExternalIntegrationStore(
 			$this->db,
-			new ExternalIntegrationSecrets($this->createMock(ICrypto::class)),
+			new ExternalIntegrationSecrets($this->createStub(ICrypto::class)),
 		);
 		$this->controller = new ExternalSigningIntegrationsController(
-			$this->createMock(IRequest::class),
+			$this->createStub(IRequest::class),
 			$this->session,
 			$this->groups,
 			$this->features,

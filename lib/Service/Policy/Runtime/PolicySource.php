@@ -15,6 +15,7 @@ use OCA\Libresign\Db\PermissionSetBindingMapper;
 use OCA\Libresign\Db\PermissionSetMapper;
 use OCA\Libresign\Service\Policy\Contract\IPolicyDefinition;
 use OCA\Libresign\Service\Policy\Contract\IPolicySource;
+use OCA\Libresign\Service\Policy\Model\ActiveGroupScope;
 use OCA\Libresign\Service\Policy\Model\PolicyContext;
 use OCA\Libresign\Service\Policy\Model\PolicyLayer;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -652,7 +653,7 @@ class PolicySource implements IPolicySource {
 
 		$policyKeyByConfigKey = array_flip($configKeyByPolicy);
 		$allowOverrideConfigKeys = array_map(
-			fn (string $configKey): string => $this->getSystemAllowOverrideConfigKey($configKey),
+			$this->getSystemAllowOverrideConfigKey(...),
 			array_values($configKeyByPolicy),
 		);
 
@@ -1061,7 +1062,7 @@ class PolicySource implements IPolicySource {
 	/** @return list<string> */
 	private function resolveGroupIds(PolicyContext $context): array {
 		$scope = $context->getActiveGroupScope();
-		if ($scope !== null) {
+		if ($scope instanceof ActiveGroupScope) {
 			return [$scope->groupId];
 		}
 

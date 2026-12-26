@@ -25,13 +25,13 @@ use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
 final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
-	protected IJobList|MockObject $jobList;
-	protected PolicyService|MockObject $policyService;
-	protected IDateTimeZone&MockObject $dateTimeZone;
-	protected ITimeFactory|MockObject $time;
-	protected SignRequestMapper|MockObject $signRequestMapper;
-	protected IdentifyMethodService|MockObject $identifyMethodService;
-	protected LoggerInterface|MockObject $logger;
+	private IJobList|MockObject $jobList;
+	private PolicyService|MockObject $policyService;
+	private IDateTimeZone&MockObject $dateTimeZone;
+	private ITimeFactory|MockObject $time;
+	private SignRequestMapper|MockObject $signRequestMapper;
+	private IdentifyMethodService|MockObject $identifyMethodService;
+	private LoggerInterface|MockObject $logger;
 
 	#[\Override]
 	public function setUp(): void {
@@ -46,7 +46,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	private function getService(array $methods = []): ReminderService|MockObject {
-		if ($methods) {
+		if ($methods !== []) {
 			return $this->getMockBuilder(ReminderService::class)
 				->setConstructorArgs([
 					$this->jobList,

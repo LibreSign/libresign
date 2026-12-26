@@ -25,7 +25,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
 final class ExpirationRulesFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
-	private const KEY = ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY;
+	private const string KEY = ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY;
 
 	private PolicyService&MockObject $policyService;
 	private FileService&MockObject $fileService;
@@ -140,7 +140,7 @@ final class ExpirationRulesFilePolicyApplierTest extends \OCA\Libresign\Tests\Un
 	}
 
 	#[DataProvider('valuesSentAgainForALegacyRequest')]
-	public function testARequestSentBeforeValuesWereStoredKeepsTheValueItExpiresWith(int $sentAgain, bool $refused): void {
+	public function testLegacyRequestAcceptsOnlyTheRequestersCurrentSettingWithoutStoringIt(int $sentAgain, bool $refused): void {
 		$file = $this->file(FileStatus::ABLE_TO_SIGN, stored: 0);
 		$file->setMetadata([]);
 		$this->policyService->method('resolveForUserId')
@@ -158,7 +158,7 @@ final class ExpirationRulesFilePolicyApplierTest extends \OCA\Libresign\Tests\Un
 
 	public static function valuesSentAgainForALegacyRequest(): array {
 		return [
-			'the value it expires with' => [3600, false],
+			'the current requester setting' => [3600, false],
 			'another value' => [86400, true],
 		];
 	}

@@ -19,7 +19,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class PfxProviderTest extends TestCase {
+final class PfxProviderTest extends TestCase {
 	private IEventDispatcher&MockObject $eventDispatcher;
 	private ISecureRandom&MockObject $secureRandom;
 

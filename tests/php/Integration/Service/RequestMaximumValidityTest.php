@@ -29,16 +29,16 @@ use OCP\IAppConfig;
 use OCP\IUser;
 use OCP\IUserSession;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use Sabre\DAV\UUIDUtil;
 
 /**
  * An external signer opens a request its requester's group limits to one hour.
- *
- * @group DB
  */
+#[Group('DB')]
 final class RequestMaximumValidityTest extends TestCase {
-	private const KEY = ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY;
-	private const GROUP = 'maximum-validity-finance';
+	private const string KEY = ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY;
+	private const string GROUP = 'maximum-validity-finance';
 
 	private PolicySource $policies;
 	private IUser $requester;
@@ -81,7 +81,7 @@ final class RequestMaximumValidityTest extends TestCase {
 	}
 
 	private function restorePolicies(): void {
-		if ($this->groupPolicy === null) {
+		if (!$this->groupPolicy instanceof PolicyLayer) {
 			$this->policies->clearGroupPolicy(self::KEY, self::GROUP);
 		} else {
 			$this->policies->saveGroupPolicy(self::KEY, self::GROUP, $this->groupPolicy->getValue(), $this->groupPolicy->isAllowChildOverride(), $this->groupPolicy->isCreatedBySystemAdmin());
@@ -116,9 +116,24 @@ final class RequestMaximumValidityTest extends TestCase {
 		$this->assertNull($this->openAsTheSigner($signRequest));
 	}
 
-	public function testARequestSentBeforeTheValueWasStoredUsesTheRequestersCurrentPolicy(): void {
+	public function testLegacyRequestKeepsTheExternalSignersUnlimitedRuntimePolicy(): void {
+		$signRequest = $this->sendRequestTwoHoursAgo(storeItsPolicies: false);
+		$this->assertNull($this->openAsTheSigner($signRequest));
+	}
+
+	public function testLegacyRequestUsesTheSystemLimitEvenWhenTheRequesterHasNoLimit(): void {
+		$this->policies->saveSystemPolicy(self::KEY, 3600, true);
+		$this->policies->saveGroupPolicy(self::KEY, self::GROUP, 0, false, true);
 		$signRequest = $this->sendRequestTwoHoursAgo(storeItsPolicies: false);
 
+		$this->assertSame('This signing request has expired and can no longer be used.', $this->openAsTheSigner($signRequest));
+	}
+
+	public function testStoredSystemLimitSurvivesItsRemoval(): void {
+		$this->policies->clearGroupPolicy(self::KEY, self::GROUP);
+		$this->policies->saveSystemPolicy(self::KEY, 3600, true);
+		$signRequest = $this->sendRequestTwoHoursAgo(storeItsPolicies: true);
+		$this->policies->saveSystemPolicy(self::KEY, 0, true);
 		$this->assertSame('This signing request has expired and can no longer be used.', $this->openAsTheSigner($signRequest));
 	}
 

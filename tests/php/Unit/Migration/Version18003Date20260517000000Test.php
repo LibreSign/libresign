@@ -22,18 +22,17 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 final class Version18003Date20260517000000Test extends TestCase {
-	private const LEGACY_SIGNATURE_TEXT_SYSTEM_APP_CONFIG_KEY = 'signature_text';
-	private const LEGACY_SIGNATURE_TEXT_TEMPLATE_KEY = 'signature_text_template';
-	private const LEGACY_SIGNATURE_TEXT_TEMPLATE_FONT_SIZE_KEY = 'template_font_size';
-	private const LEGACY_SIGNATURE_TEXT_SIGNATURE_WIDTH_KEY = 'signature_width';
-	private const LEGACY_SIGNATURE_TEXT_SIGNATURE_HEIGHT_KEY = 'signature_height';
-	private const LEGACY_SIGNATURE_TEXT_SIGNATURE_FONT_SIZE_KEY = 'signature_font_size';
-	private const LEGACY_SIGNATURE_TEXT_BACKGROUND_TYPE_KEY = 'signature_background_type';
-	private const LEGACY_SIGNATURE_TEXT_RENDER_MODE_KEY = 'signature_render_mode';
+	private const string LEGACY_SIGNATURE_TEXT_SYSTEM_APP_CONFIG_KEY = 'signature_text';
+	private const string LEGACY_SIGNATURE_TEXT_TEMPLATE_KEY = 'signature_text_template';
+	private const string LEGACY_SIGNATURE_TEXT_TEMPLATE_FONT_SIZE_KEY = 'template_font_size';
+	private const string LEGACY_SIGNATURE_TEXT_SIGNATURE_WIDTH_KEY = 'signature_width';
+	private const string LEGACY_SIGNATURE_TEXT_SIGNATURE_HEIGHT_KEY = 'signature_height';
+	private const string LEGACY_SIGNATURE_TEXT_SIGNATURE_FONT_SIZE_KEY = 'signature_font_size';
+	private const string LEGACY_SIGNATURE_TEXT_BACKGROUND_TYPE_KEY = 'signature_background_type';
+	private const string LEGACY_SIGNATURE_TEXT_RENDER_MODE_KEY = 'signature_render_mode';
 
 	private IAppConfig&MockObject $appConfig;
 
-	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
 		$this->appConfig = $this->createMock(IAppConfig::class);
@@ -98,7 +97,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 			});
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		self::assertContains([Application::APP_ID, 'add_footer'], $deletedKeys);
 	}
@@ -155,7 +154,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 			});
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		$expectedTsaPayload = TsaPolicyValue::encode([
 			'url' => 'https://freetsa.org/tsr',
@@ -254,7 +253,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 			});
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		self::assertContains([Application::APP_ID, 'add_footer'], $deletedKeys);
 	}
@@ -300,7 +299,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 			});
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		self::assertContains([Application::APP_ID, 'groups_request_sign'], $deletedKeys);
 	}
@@ -349,7 +348,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 			});
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		self::assertArrayHasKey(self::LEGACY_SIGNATURE_TEXT_SYSTEM_APP_CONFIG_KEY, $savedStrings);
 		$decoded = json_decode($savedStrings[self::LEGACY_SIGNATURE_TEXT_SYSTEM_APP_CONFIG_KEY], true);
@@ -416,7 +415,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 			});
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		self::assertTrue($renderModeWasNormalized);
 		self::assertContains([Application::APP_ID, self::LEGACY_SIGNATURE_TEXT_RENDER_MODE_KEY], $deleted);
@@ -474,9 +473,9 @@ final class Version18003Date20260517000000Test extends TestCase {
 			});
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
-		self::assertSame(true, $savedBools['collect_metadata']);
+		self::assertTrue($savedBools['collect_metadata']);
 		self::assertSame([
 			'enabled' => false,
 			'approvers' => ['admin'],
@@ -529,7 +528,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 			});
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		self::assertSame('ordered_numeric', $savedStrings['policy.signature_flow.system']);
 		self::assertContains([Application::APP_ID, 'signature_flow'], $deleted);
@@ -584,7 +583,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 			});
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		self::assertSame(600, $savedInts[ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY]);
 		self::assertSame(300, $savedInts[ExpirationRulesPolicy::KEY_RENEWAL_INTERVAL]);
@@ -640,7 +639,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 			});
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		self::assertSame([
 			'factors' => [
@@ -703,7 +702,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 			});
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		self::assertArrayNotHasKey('identify_methods', $savedArrays);
 		self::assertNotContains([Application::APP_ID, 'identify_methods'], $deleted);
@@ -755,7 +754,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 			});
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		self::assertSame([
 			'factors' => [
@@ -820,7 +819,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 			});
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		self::assertSame([
 			'factors' => [
@@ -884,7 +883,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 			});
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		self::assertSame([
 			'factors' => [
@@ -931,7 +930,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 			});
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		self::assertArrayNotHasKey('identify_methods', $savedArrays);
 		self::assertNotContains([Application::APP_ID, 'identify_methods'], $deleted);
@@ -999,7 +998,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 		$this->appConfig->method('deleteKey')->willReturnCallback(static fn (): null => null);
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		self::assertArrayHasKey(self::LEGACY_SIGNATURE_TEXT_SYSTEM_APP_CONFIG_KEY, $savedStrings);
 		$decoded = json_decode($savedStrings[self::LEGACY_SIGNATURE_TEXT_SYSTEM_APP_CONFIG_KEY], true);
@@ -1049,7 +1048,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 			});
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		self::assertArrayHasKey(WorkerConfigPolicy::SYSTEM_APP_CONFIG_KEY, $savedStrings);
 		self::assertSame(
@@ -1095,7 +1094,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 			});
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		self::assertSame(
 			'{"worker_type":"local","parallel_workers":7}',
@@ -1113,7 +1112,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 		$this->configureTypedAppConfigState($config);
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		self::assertSame([
 			'enabled' => true,
@@ -1132,7 +1131,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 		$this->configureTypedAppConfigState($config);
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		self::assertSame([
 			'enabled' => true,
@@ -1154,7 +1153,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 		$this->configureTypedAppConfigState($config);
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		self::assertSame([
 			'enabled' => true,
@@ -1175,7 +1174,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 		$migration = new Version18003Date20260517000000($this->appConfig);
 
 		try {
-			$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+			$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 			self::fail('Expected migration to reject an unknown identification_documents format');
 		} catch (\UnexpectedValueException) {
 			self::assertSame(['legacy' => 'unexpected'], $config['identification_documents']);
@@ -1200,7 +1199,7 @@ final class Version18003Date20260517000000Test extends TestCase {
 		$this->configureTypedAppConfigState($config);
 
 		$migration = new Version18003Date20260517000000($this->appConfig);
-		$migration->preSchemaChange($this->createMock(IOutput::class), static fn (): null => null, []);
+		$migration->preSchemaChange($this->createStub(IOutput::class), static fn (): null => null, []);
 
 		self::assertSame([
 			'enabled' => false,
