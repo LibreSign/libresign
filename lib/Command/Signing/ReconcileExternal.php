@@ -34,7 +34,8 @@ final class ReconcileExternal extends Command {
 			->setHelp(
 				"Read-only unless --abandon=REVISION is supplied. First try normal signer recovery.\n"
 				. "Abandonment is irreversible: it does not establish whether the remote provider signed.\n"
-				. 'The submission ledger, exclusive request slot and encrypted signing evidence are retained.'
+				. "The encrypted prepared state, any received provider signature and the continuation data are deleted.\n"
+				. 'The submission ledger and the exclusive request slot are retained.'
 			);
 	}
 
