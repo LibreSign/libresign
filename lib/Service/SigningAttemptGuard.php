@@ -31,6 +31,14 @@ class SigningAttemptGuard {
 	) {
 	}
 
+	/** Read the latest receipt without triggering recovery or changing its phase. */
+	public function canQueue(int $signRequestId): bool {
+		$request = $this->signRequestMapper->getByIdUncached($signRequestId);
+		$phase = $request->getMetadata()[self::METADATA_KEY]['phase'] ?? null;
+		return !$request->getSignedHash() && $request->getSigned() === null
+			&& !in_array($phase, ['running', 'uncertain', 'finished'], true);
+	}
+
 	/** Return false for an already completed or unsafe-to-repeat operation. */
 	public function execute(array $argument, string $jobId, callable $run): bool {
 		$id = $argument['signRequestId'] ?? null;

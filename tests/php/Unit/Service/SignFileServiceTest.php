@@ -40,6 +40,7 @@ use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Handler\SignEngine\Pkcs7Handler;
 use OCA\Libresign\Handler\SignEngine\SignEngineFactory;
 use OCA\Libresign\Handler\SignEngine\SignEngineHandler;
+use OCA\Libresign\Service\AsyncSigningService;
 use OCA\Libresign\Service\CaIdentifierService;
 use OCA\Libresign\Service\CertificateValidityPolicy;
 use OCA\Libresign\Service\Crl\CrlService;
@@ -66,7 +67,9 @@ use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionPolicyService;
 use OCA\Libresign\Service\SignerElementsService;
 use OCA\Libresign\Service\SignFileService;
+use OCA\Libresign\Service\SigningAttemptGuard;
 use OCA\Libresign\Service\SigningCoordinatorService;
+use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCA\Libresign\Service\SignRequest\SignRequestService;
 use OCA\Libresign\Service\SignRequest\StatusService;
 use OCA\Libresign\Service\SubjectAlternativeNameService;
@@ -76,6 +79,7 @@ use OCA\Libresign\Service\Validation\IdentityDocumentValidator;
 use OCA\Libresign\Service\Validation\SignerValidator;
 use OCA\Libresign\Service\Validation\SigningRequestValidator;
 use OCA\Libresign\Service\Webhook\NativeWebhookEventPublisher;
+use OCA\Libresign\Service\Worker\WorkerActivationService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
@@ -85,10 +89,12 @@ use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\IAppConfig;
 use OCP\IDateTimeZone;
+use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\ITempManager;
 use OCP\IURLGenerator;
 use OCP\IUserSession;
+use OCP\Lock\ILockingProvider;
 use OCP\Security\ICredentialsManager;
 use OCP\Security\ISecureRandom;
 use OCP\User\Exceptions\UserNotFoundException;
@@ -3399,8 +3405,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 
-	#[DataProvider('envelopeDocumentFailureCases')]
-	public function testEnvelopeDocumentFailureIsReportedAndKeepsTheEnvelopePending(int $failingIndex): void {
+	private function prepareTwoDocumentEnvelope(): array {
 		$service = $this->getService([
 			'getEngine',
 			'validateDocMdpAllowsSignatures',
@@ -3414,6 +3419,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$envelope->setStatusEnum(FileStatus::ABLE_TO_SIGN);
 		$envelopeRequest = new SignRequest();
 		$envelopeRequest->setId(10);
+		$envelopeRequest->setUuid('envelope-request');
 		$envelopeRequest->setFileId(1);
 		$envelopeRequest->setSigningOrder(1);
 
@@ -3438,12 +3444,13 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$firstFile, $secondFile]);
 		$this->signRequestMapper->method('getByEnvelopeChildrenAndIdentifyMethod')
 			->with(1, 10)->willReturn([$firstRequest, $secondRequest]);
+		// Each document also has a pending request for the next signer.
 		$this->signRequestMapper->method('getByFileId')->willReturnMap([
-			[2, [$firstRequest]],
-			[3, [$secondRequest]],
+			[2, [$firstRequest, new SignRequest()]],
+			[3, [$secondRequest, new SignRequest()]],
 		]);
 		$this->signingCoordinatorService->method('shouldUseParallelProcessing')->willReturn(false);
-		$this->envelopeStatusDeterminer->method('determineStatus')->willReturn(FileStatus::PARTIAL_SIGNED->value);
+		$this->envelopeStatusDeterminer->method('determineStatus')->willReturnCallback([new EnvelopeStatusDeterminer(), 'determineStatus']);
 		$this->fileMapper->method('update')->willReturnArgument(0);
 		$this->fileStatusService->method('update')->willReturnArgument(0);
 
@@ -3452,19 +3459,85 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signedFile->method('getId')->willReturn(103);
 		$failure = new LibresignException('Could not fetch RFC3161 timestamp response from TSA endpoint.');
 		$engine = $this->createMock(Pkcs12Handler::class);
-		$engine->method('sign')->willReturnOnConsecutiveCalls(...($failingIndex === 0
-			? [$this->throwException($failure), $signedFile]
-			: [$signedFile, $this->throwException($failure)]));
 		$engine->method('getLastSignedDate')->willReturn(new DateTime('2026-01-01T11:00:00Z'));
 		$service->method('getEngine')->willReturn($engine);
 
+		$this->sequentialSigningService->method('setFile')->willReturnSelf();
+		$service->setLibreSignFile($envelope)->setSignRequest($envelopeRequest)->setCurrentUser(null);
+		return [$service, $envelope, $envelopeRequest, $firstRequest, $secondRequest, $engine, $signedFile, $failure];
+	}
+
+	public static function backgroundEnvelopeCases(): array {
+		return [
+			'both documents signed' => [false],
+			'second document failed' => [true],
+		];
+	}
+
+	#[DataProvider('backgroundEnvelopeCases')]
+	public function testBackgroundEnvelopeSigning(bool $fails): void {
+		[$service, $envelope, $request, $first, $second, $engine, $signedFile, $failure] = $this->prepareTwoDocumentEnvelope();
+		$engine->expects($this->exactly(2))->method('sign')->willReturnOnConsecutiveCalls(
+			$signedFile, $fails ? $this->throwException($failure) : $signedFile,
+		);
+		$this->signRequestMapper->method('getByIdUncached')->with(10)->willReturn($request);
+		$this->signRequestMapper->method('update')->willReturnArgument(0);
+		$guard = new SigningAttemptGuard(
+			$this->signRequestMapper, $this->createMock(ILockingProvider::class), $this->jobList,
+			$this->createMock(SignRequestErrorReporter::class), $this->logger,
+		);
+		$queue = new AsyncSigningService(
+			$this->jobList, $this->credentialsManager, $this->secureRandom, $this->fileStatusService,
+			$this->createMock(IDBConnection::class), $this->createMock(WorkerActivationService::class),
+			$this->logger, $this->createMock(SessionService::class), $this->approvalGuard, $guard, $this->l10n,
+		);
+		$this->jobList->expects($this->once())->method('add');
+		$this->credentialsManager->expects($this->once())->method('store');
+		$this->fileStatusService->expects($this->once())->method('updateForQueuedJob');
+		// The request passed to the retry may predate the worker's receipt.
+		$retryRequest = clone $request;
+		$queue->enqueueSigningJob($envelope, $request, null, 'account:test', true, null, null, [], []);
+		$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $envelope->getStatus());
+		$completed = $guard->execute(['signRequestId' => 10], '42', function () use ($service, $failure): bool {
+			try {
+				$service->sign(true);
+				return true;
+			} catch (LibresignException $e) {
+				$this->assertSame($failure, $e);
+				return false;
+			}
+		});
+		$this->assertSame(!$fails, $completed);
+		$this->assertNotNull($first->getSigned());
+		$this->assertSame(!$fails, $second->getSigned() !== null);
+		$this->assertSame(FileStatus::PARTIAL_SIGNED->value, $envelope->getStatus());
+		if (!$fails) {
+			$this->assertNotNull($request->getSigned());
+			$this->assertSame(SignRequestStatus::SIGNED, $request->getStatusEnum());
+			return;
+		}
+		$this->assertNull($request->getSigned());
+		try {
+			$queue->enqueueSigningJob($envelope, $retryRequest, null, 'account:test', true, null, null, [], []);
+			$this->fail('A failed background attempt must be reviewed before retrying.');
+		} catch (LibresignException $e) {
+			$this->assertStringContainsString('review', $e->getMessage());
+		}
+		$this->assertSame(FileStatus::PARTIAL_SIGNED->value, $envelope->getStatus());
+	}
+
+	#[DataProvider('envelopeDocumentFailureCases')]
+	public function testEnvelopeDocumentFailureIsReportedAndKeepsTheEnvelopePending(int $failingIndex): void {
+		[$service, $envelope, $envelopeRequest, $firstRequest, $secondRequest, $engine, $signedFile, $failure] = $this->prepareTwoDocumentEnvelope();
+		$engine->expects($this->exactly(3))->method('sign')->willReturnOnConsecutiveCalls(...($failingIndex === 0
+			? [$this->throwException($failure), $signedFile, $signedFile]
+			: [$signedFile, $this->throwException($failure), $signedFile]));
 		$updatedRequestIds = [];
 		$this->signRequestMapper->method('update')
 			->willReturnCallback(function (SignRequest $request) use (&$updatedRequestIds): SignRequest {
 				$updatedRequestIds[] = $request->getId();
 				return $request;
 			});
-		$this->sequentialSigningService->method('setFile')->willReturnSelf();
 		$released = [];
 		$this->sequentialSigningService->method('releaseNextOrder')
 			->willReturnCallback(function (int $fileId, int $completedOrder) use (&$released): void {
@@ -3472,7 +3545,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			});
 
 		try {
-			$service->setLibreSignFile($envelope)->setSignRequest($envelopeRequest)->setCurrentUser(null)->sign();
+			$service->sign();
 			$this->fail('The failed document must be reported to the signer.');
 		} catch (LibresignException $e) {
 			$this->assertSame($failure, $e);
@@ -3487,6 +3560,10 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->assertNull($failed->getSigned());
 		$this->assertNull($envelopeRequest->getSigned());
 		$this->assertNotSame(SignRequestStatus::SIGNED, $envelopeRequest->getStatusEnum());
+
+		$service->setLibreSignFile($envelope)->setSignRequest($envelopeRequest)->sign();
+		$this->assertSame([$signed->getId(), $failed->getId(), 10], $updatedRequestIds);
+		$this->assertNotNull($envelopeRequest->getSigned());
 	}
 
 	public function testEnvelopeRetrySignsOnlyPendingChildForCurrentSigner(): void {
