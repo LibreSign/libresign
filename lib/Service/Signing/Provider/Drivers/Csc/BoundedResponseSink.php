@@ -63,9 +63,9 @@ final class BoundedResponseSink implements StreamInterface {
 
 	#[\Override]
 	public function close(): void {
-		if ($this->resource !== null) {
-			fclose($this->resource);
-			$this->resource = null;
+		$resource = $this->detach();
+		if ($resource !== null) {
+			fclose($resource);
 		}
 	}
 
