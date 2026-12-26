@@ -39,9 +39,10 @@ class FileContentProvider {
 
 		try {
 			$response = $this->client->newClient()->get($url);
-		} catch (\Throwable) {
-			// TRANSLATORS Error shown when a document URL provided for signing is invalid.
-			throw new FileProcessingValidationException($this->l10n->t('Invalid URL file'), 422);
+		} catch (\Throwable $e) {
+			$this->logger->warning('Failed to download the document from the provided URL', ['exception' => $e]);
+			// TRANSLATORS Error shown when the server could not download the document from a well-formed URL, for example because the remote site is unavailable or the file does not exist.
+			throw new FileProcessingValidationException($this->l10n->t('Could not download the file from this URL. Check the address or try again later.'), 422);
 		}
 
 		$content = (string)$response->getBody();

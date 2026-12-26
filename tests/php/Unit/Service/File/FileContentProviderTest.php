@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\File;
 
 use OCA\Libresign\Db\File;
+use OCA\Libresign\Exception\FileProcessingValidationException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\File\FileContentProvider;
 use OCA\Libresign\Service\File\MimeService;
@@ -160,19 +161,22 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service->getContentFromUrl($url);
 	}
 
-	public function testGetContentFromUrlNetworkError(): void {
-		$url = 'https://example.com/file.pdf';
+	public function testGetContentFromUrlReportsAndLogsDownloadFailure(): void {
+		$failure = new \Exception('503 Service Unavailable');
 
 		$httpClient = $this->createMock(IClient::class);
-		$httpClient->method('get')->willThrowException(new \Exception('Network error'));
-
+		$httpClient->method('get')->willThrowException($failure);
 		$this->client->method('newClient')->willReturn($httpClient);
 
-		$this->expectException(LibresignException::class);
-		$this->expectExceptionMessage('Invalid URL file');
+		$this->logger->expects($this->once())
+			->method('warning')
+			->with($this->anything(), ['exception' => $failure]);
 
-		$service = $this->getService();
-		$service->getContentFromUrl($url);
+		$this->expectException(FileProcessingValidationException::class);
+		$this->expectExceptionCode(422);
+		$this->expectExceptionMessage('Could not download the file from this URL. Check the address or try again later.');
+
+		$this->getService()->getContentFromUrl('https://example.com/file.pdf');
 	}
 
 	public function testGetContentFromBase64WithMimeType(): void {
