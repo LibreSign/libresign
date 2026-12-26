@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service;
 
 use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Enum\SignRequestStatus;
 
 class SignerNotificationPolicy {
 	/**
@@ -17,15 +18,19 @@ class SignerNotificationPolicy {
 	 * @return array{code:string, params:array}|null
 	 */
 	public function getValidationError(array $signer, array $signRequestIndex): ?array {
-		$signerKey = key($signer);
-		$signerValue = current($signer);
-		$indexKey = $signerKey . ':' . $signerValue;
-
-		$matchingSignRequests = $signRequestIndex[$indexKey] ?? [];
-		if (empty($matchingSignRequests)) {
+		// Dispatch matches any identifier in the entry, including a UID alongside an email.
+		$matchingSignRequests = [];
+		foreach ($signer as $key => $value) {
+			if (is_string($value)) {
+				foreach ($signRequestIndex[$key . ':' . $value] ?? [] as $request) {
+					$matchingSignRequests[] = $request;
+				}
+			}
+		}
+		if ($matchingSignRequests === []) {
 			return [
 				'code' => 'not_requested',
-				'params' => [$signer['email'] ?? $signerValue],
+				'params' => [$signer['email'] ?? $signer['uid'] ?? ''],
 			];
 		}
 
@@ -34,6 +39,18 @@ class SignerNotificationPolicy {
 				return [
 					'code' => 'already_signed',
 					'params' => [$signRequest->getDisplayName()],
+				];
+			}
+		}
+
+		// Same rule as notifying one participant: only people who can sign now,
+		// or observers. Not those whose signing order is not reached yet, nor
+		// those who rejected.
+		foreach ($matchingSignRequests as $signRequest) {
+			if (!in_array($signRequest->getStatusEnum(), [SignRequestStatus::ABLE_TO_SIGN, SignRequestStatus::OBSERVING], true)) {
+				return [
+					'code' => 'not_waiting',
+					'params' => [],
 				];
 			}
 		}
