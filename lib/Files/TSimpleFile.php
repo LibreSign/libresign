@@ -20,13 +20,14 @@ trait TSimpleFile {
 		if ($reflection->hasProperty('parentFolder')) {
 			$reflectionProperty = $reflection->getProperty('parentFolder');
 			$folder = $reflectionProperty->getValue($node);
-			$path = $folder->getInternalPath() . '/' . $node->getName();
-		} elseif ($reflection->hasProperty('file')) {
+			return $folder->getInternalPath() . '/' . $node->getName();
+		}
+		if ($reflection->hasProperty('file')) {
 			$reflectionProperty = $reflection->getProperty('file');
 			$file = $reflectionProperty->getValue($node);
-			$path = $file->getPath();
+			return $file->getPath();
 		}
-		return $path;
+		throw new \LogicException(sprintf('Could not get the internal path of file "%s".', $node->getName()));
 	}
 
 	/**

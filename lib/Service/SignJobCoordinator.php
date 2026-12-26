@@ -17,12 +17,16 @@ use OCA\Libresign\Service\IdDoc\IdDocApprovalGuard;
 use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCA\Libresign\Service\SignRequest\ProgressService;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Db\TTransactional;
+use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Security\ICredentialsManager;
 use Psr\Log\LoggerInterface;
 
 class SignJobCoordinator {
+	use TTransactional;
+
 	public function __construct(
 		private FileMapper $fileMapper,
 		private SignRequestMapper $signRequestMapper,
@@ -33,7 +37,8 @@ class SignJobCoordinator {
 		private ProgressService $progressService,
 		private SignRequestErrorReporter $signRequestErrorReporter,
 		private LoggerInterface $logger,
-		private FileService $fileService,
+		private FileStatusService $statuses,
+		private IDBConnection $db,
 		private IdDocApprovalGuard $idDocApprovalGuard,
 	) {
 	}
@@ -43,7 +48,7 @@ class SignJobCoordinator {
 		$signRequest = null;
 		$signingStarted = false;
 		try {
-			if (empty($argument)) {
+			if ($argument === []) {
 				throw new \InvalidArgumentException('SignFileJob: Cannot proceed with empty arguments');
 			}
 
@@ -82,7 +87,7 @@ class SignJobCoordinator {
 		$signingStarted = false;
 
 		try {
-			if (empty($argument)) {
+			if ($argument === []) {
 				throw new \InvalidArgumentException('SignSingleFileJob: Cannot proceed with empty arguments');
 			}
 
@@ -164,7 +169,7 @@ class SignJobCoordinator {
 		);
 
 		$credentials = null;
-		if ($user && !$argument['isExternalSigner']) {
+		if ($user instanceof IUser && !$argument['isExternalSigner']) {
 			$this->folderService->setUserId($user->getUID());
 			$credentials = $this->retrieveCredentials($user, $argument['credentialsId'] ?? null);
 		}
@@ -204,18 +209,18 @@ class SignJobCoordinator {
 	 */
 	private function markInProgress(FileEntity $file): void {
 		try {
-			// The cache can still hold a file deleted while the job was queued;
-			// writing it would put the deleted file back in the cache.
-			$this->fileMapper->getByIdForUpdate($file->getId());
+			$current = $this->atomic(function () use ($file): FileEntity {
+				$locked = $this->fileMapper->getByIdForUpdate($file->getId());
+				$locked->setStatusEnum(FileStatus::SIGNING_IN_PROGRESS);
+				return $this->statuses->updateForQueuedJob($locked);
+			}, $this->db);
 		} catch (DoesNotExistException $e) {
 			$this->fileMapper->invalidateCachedEntity($file);
 			throw new \RuntimeException('The file was deleted before signing started', 0, $e);
 		}
-		$file->setStatusEnum(FileStatus::SIGNING_IN_PROGRESS);
-		$metadata = $file->getMetadata() ?? [];
-		$metadata['status_changed_at'] = (new \DateTime())->format(\DateTimeInterface::ATOM);
-		$file->setMetadata($metadata);
-		$this->fileService->update($file);
+		$file->setStatus($current->getStatus());
+		$file->setMetadata($current->getMetadata() ?? []);
+		$this->statuses->onQueuedJobCommitted($current);
 	}
 
 	private function releaseBeforeSigning(FileEntity $file, SignRequestEntity $request): void {

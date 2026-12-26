@@ -1137,11 +1137,20 @@ const _filesStore = defineStore('files', () => {
 
 	async function deleteMultiple(fileIds, deleteFileFlag) {
 		const store = getStore()
+		const errors = []
 		loading.value = true
-		for (const fileId of fileIds) {
-			await store.delete(files.value[fileId], deleteFileFlag)
+		try {
+			for (const fileId of [...fileIds]) {
+				try {
+					await store.delete(files.value[fileId], deleteFileFlag)
+				} catch (error) {
+					errors.push(error)
+				}
+			}
+			return errors
+		} finally {
+			loading.value = false
 		}
-		loading.value = false
 	}
 
 	async function rename(uuid, newName) {

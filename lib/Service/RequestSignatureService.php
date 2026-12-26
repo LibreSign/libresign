@@ -16,6 +16,7 @@ use OCA\Libresign\Db\SignRequest as SignRequestEntity;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\ParticipantRole;
+use OCA\Libresign\Enum\SignerGeolocationMode;
 use OCA\Libresign\Exception\FileProcessingValidationException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\DocMdpHandler;
@@ -165,7 +166,7 @@ class RequestSignatureService {
 				return $result;
 			}, $this->db);
 		} catch (\Throwable $e) {
-			if ($createdNode !== null) {
+			if ($createdNode instanceof Node) {
 				try {
 					$createdNode->delete();
 				} catch (\Throwable $deleteError) {
@@ -177,7 +178,7 @@ class RequestSignatureService {
 					]);
 				}
 			}
-			if ($file !== null) {
+			if ($file instanceof FileEntity) {
 				try {
 					$this->fileMapper->invalidateCachedEntity($file);
 					$this->fileStatusService->invalidateCachedStatus($file);
@@ -363,7 +364,7 @@ class RequestSignatureService {
 	}
 
 	private function rollbackEnvelope(?FileEntity $envelope): void {
-		if ($envelope === null) {
+		if (!$envelope instanceof FileEntity) {
 			return;
 		}
 
@@ -467,7 +468,7 @@ class RequestSignatureService {
 			return $this->upgradeExistingFileStatus($file, $data['status'] ?? 0);
 		}
 		$file = $this->getFileOfNode($data);
-		if ($file !== null) {
+		if ($file instanceof FileEntity) {
 			$this->filePolicyApplier->syncAllPolicies($file, $data);
 			return $this->upgradeExistingFileStatus($file, $data['status'] ?? 0);
 		}
@@ -584,7 +585,7 @@ class RequestSignatureService {
 		$signRequests = $this->signRequestMapper->getByFileId($file->getId());
 		foreach ($signRequests as $signRequest) {
 			$identifyMethods = $this->identifyMethod->getIdentifyMethodsFromSignRequestId($signRequest->getId());
-			if (empty($identifyMethods)) {
+			if ($identifyMethods === []) {
 				$this->unassociateToUser($file->getId(), $signRequest->getId());
 				continue;
 			}
@@ -668,7 +669,7 @@ class RequestSignatureService {
 						afterPersist: function (SignRequestEntity $signRequest) use ($file, $requesterRequiresGeolocation): void {
 							$requiresGeolocation = $requesterRequiresGeolocation;
 							if ($requiresGeolocation === null) {
-								if ($this->signerGeolocationPolicyService->getFrozenRequirement($signRequest) !== null) {
+								if ($this->signerGeolocationPolicyService->getFrozenRequirement($signRequest) instanceof SignerGeolocationMode) {
 									return;
 								}
 								$requiresGeolocation = false;
@@ -697,7 +698,7 @@ class RequestSignatureService {
 			if ($file->isEnvelope() && !empty($element['signRequestId'])) {
 				$envelopeSignRequest = $this->signRequestMapper->getById((int)$element['signRequestId']);
 				// Only translate if the provided SR belongs to the envelope itself
-				if ($envelopeSignRequest && $envelopeSignRequest->getFileId() === $file->getId()) {
+				if ($envelopeSignRequest->getFileId() === $file->getId()) {
 					$childrenSrs = $this->signRequestMapper->getByEnvelopeChildrenAndIdentifyMethod($file->getId(), (int)$element['signRequestId']);
 					foreach ($childrenSrs as $childSr) {
 						if ($childSr->getFileId() === (int)$element['fileId']) {
@@ -760,20 +761,15 @@ class RequestSignatureService {
 
 	public function deleteRequestSignature(array $data): void {
 		if (!empty($data['uuid'])) {
-			$signatures = $this->signRequestMapper->getByFileUuid($data['uuid']);
 			$fileData = $this->fileMapper->getByUuid($data['uuid']);
 		} elseif (!empty($data['file']['fileId'])) {
 			$fileData = $this->fileMapper->getById($data['file']['fileId']);
-			$signatures = $this->signRequestMapper->getByFileId($fileData->getId());
 		} else {
 			// TRANSLATORS Error shown when a signature-request action is missing both the document identifier and the file object.
 			throw new \Exception($this->l10n->t('Please provide either UUID or File object'));
 		}
-		foreach ($signatures as $signRequest) {
-			$this->identifyMethod->deleteBySignRequestId($signRequest->getId());
-			$this->signRequestMapper->delete($signRequest);
-		}
-		$this->fileMapper->delete($fileData);
-		$this->fileElementService->deleteVisibleElements($fileData->getId());
+		// Same records as deleting the file, so an envelope takes its documents
+		// with it, but the files themselves are kept.
+		$this->fileService->delete($fileData->getId(), deleteFile: false);
 	}
 }

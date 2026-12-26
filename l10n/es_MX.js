@@ -51,6 +51,7 @@ OC.L10N.register(
     "Link" : "Liga",
     "Undo" : "Deshacer",
     "Redo" : "Rehacer",
+    "{currentPage} of {totalPages}" : "{currentPage} de {totalPages}",
     "Duplicate" : "Duplicado",
     "Loading …" : "Cargando …",
     "Name" : "Nombre",

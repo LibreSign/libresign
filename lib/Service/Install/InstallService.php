@@ -137,7 +137,7 @@ class InstallService {
 	public function isDownloadWip(): bool {
 		foreach ($this->availableResources as $resource) {
 			$progressData = $this->getProgressData($resource);
-			if (empty($progressData)) {
+			if ($progressData === []) {
 				continue;
 			}
 
@@ -232,13 +232,9 @@ class InstallService {
 		}
 		$linuxDistribution = $this->getLinuxDistributionToDownloadJava();
 		$slugfyVersionNumber = str_replace('+', '_', self::JAVA_URL_PATH_NAME);
-		if ($this->target->architecture() === 'x86_64') {
-			$compressedFileName = 'OpenJDK21U-jre_x64_' . $linuxDistribution . '_hotspot_' . $slugfyVersionNumber . '.tar.gz';
-			$url = 'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-' . self::JAVA_URL_PATH_NAME . '/' . $compressedFileName;
-		} elseif ($this->target->architecture() === 'aarch64') {
-			$compressedFileName = 'OpenJDK21U-jre_aarch64_' . $linuxDistribution . '_hotspot_' . $slugfyVersionNumber . '.tar.gz';
-			$url = 'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-' . self::JAVA_URL_PATH_NAME . '/' . $compressedFileName;
-		}
+		$javaArchitecture = $this->target->architecture() === 'x86_64' ? 'x64' : 'aarch64';
+		$compressedFileName = 'OpenJDK21U-jre_' . $javaArchitecture . '_' . $linuxDistribution . '_hotspot_' . $slugfyVersionNumber . '.tar.gz';
+		$url = 'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-' . self::JAVA_URL_PATH_NAME . '/' . $compressedFileName;
 		$hash = DependencyReleaseChecksums::sha256($compressedFileName);
 		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource, empty: true);
 		try {
@@ -511,7 +507,7 @@ class InstallService {
 				$hash,
 				$hash_algo,
 				static function (int $downloadSize, int $downloaded) use ($progress, $progressBar): void {
-					if ($progressBar !== null) {
+					if ($progressBar instanceof ProgressBar) {
 						$progressBar->setMaxSteps($downloadSize);
 						$progressBar->setProgress($downloaded);
 					}
@@ -523,7 +519,7 @@ class InstallService {
 			try {
 				$progress->flush();
 			} finally {
-				if ($progressBar !== null) {
+				if ($progressBar instanceof ProgressBar) {
 					$progressBar->finish();
 					$this->output->writeln('');
 				}

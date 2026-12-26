@@ -16,6 +16,7 @@ use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\FileService;
+use OCA\Libresign\Service\RequestSignatureService;
 use OCP\IDBConnection;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -61,7 +62,7 @@ final class DeletingADocumentBeingSignedTest extends \Test\TestCase {
 		[$envelope, $signing, $other] = $this->createEnvelopeWithADocumentBeingSigned('-1 minute');
 
 		try {
-			Server::get(FileService::class)->delete($envelope->getId(), $deleteFile);
+			$this->delete($envelope, $deleteFile);
 			$this->fail('The envelope was deleted while one of its documents was being signed.');
 		} catch (LibresignException $e) {
 			$this->assertSame('This document is being signed.', $e->getMessage());
@@ -77,7 +78,7 @@ final class DeletingADocumentBeingSignedTest extends \Test\TestCase {
 	public function testAnEnvelopeWhoseSigningJobWasInterruptedCanBeDeleted(bool $deleteFile): void {
 		$files = $this->createEnvelopeWithADocumentBeingSigned('-' . (FileMapper::SIGNING_STALE_AFTER_MINUTES + 5) . ' minutes');
 
-		Server::get(FileService::class)->delete($files[0]->getId(), $deleteFile);
+		$this->delete($files[0], $deleteFile);
 
 		foreach ($files as $file) {
 			$this->assertFalse($this->hasFileRecord($file->getId()), 'record of file ' . $file->getId());
@@ -85,25 +86,60 @@ final class DeletingADocumentBeingSignedTest extends \Test\TestCase {
 		}
 	}
 
+	private function delete(File $file, bool $deleteFile): void {
+		if ($deleteFile) {
+			Server::get(FileService::class)->delete($file->getId(), true);
+		} else {
+			Server::get(RequestSignatureService::class)->deleteRequestSignature(['file' => ['fileId' => $file->getId()]]);
+		}
+	}
+
+	public function testKeepingTheFileOnlyRemovesAStandaloneRequestAfterSigningIsStale(): void {
+		$file = $this->createSigningFile(null, '-1 minute');
+		$this->addSigner($file);
+		try {
+			$this->delete($file, false);
+			$this->fail('The request was deleted while signing.');
+		} catch (LibresignException $e) {
+			$this->assertSame('This document is being signed.', $e->getMessage());
+		}
+		$this->assertTrue($this->hasFileRecord($file->getId()));
+		$this->assertCount(1, $this->requests->getByFileId($file->getId()));
+		$file->setMetadata(['status_changed_at' => (new \DateTime('-15 minutes'))->format(\DateTimeInterface::ATOM)]);
+		$this->files->update($file);
+		$this->delete($file, false);
+		$this->assertFalse($this->hasFileRecord($file->getId()));
+		$this->assertSame([], $this->requests->getByFileId($file->getId()));
+	}
+
 	/** @return array{File, File, File} the envelope, the document being signed and another document */
 	private function createEnvelopeWithADocumentBeingSigned(string $signingStarted): array {
 		$envelope = $this->createFile('envelope', null, FileStatus::PARTIAL_SIGNED);
 		$envelope->setMetadata(['filesCount' => 2]);
 		$this->files->update($envelope);
-		$signing = $this->createFile('file', $envelope->getId(), FileStatus::SIGNING_IN_PROGRESS);
-		$signing->setMetadata(['status_changed_at' => (new \DateTime($signingStarted))->format(\DateTimeInterface::ATOM)]);
-		$this->files->update($signing);
+		$signing = $this->createSigningFile($envelope->getId(), $signingStarted);
 		$other = $this->createFile('file', $envelope->getId(), FileStatus::ABLE_TO_SIGN);
 		foreach ([$envelope, $signing, $other] as $file) {
-			$signer = new SignRequest();
-			$signer->setUuid(UUIDUtil::getUUID());
-			$signer->setFileId($file->getId());
-			$signer->setDisplayName('Signer');
-			$signer->setStatusEnum(SignRequestStatus::ABLE_TO_SIGN);
-			$signer->setCreatedAt(new \DateTime('-1 day'));
-			$this->requests->insert($signer);
+			$this->addSigner($file);
 		}
 		return [$envelope, $signing, $other];
+	}
+
+	private function createSigningFile(?int $parentId, string $signingStarted): File {
+		$signing = $this->createFile('file', $parentId, FileStatus::SIGNING_IN_PROGRESS);
+		$signing->setMetadata(['status_changed_at' => (new \DateTime($signingStarted))->format(\DateTimeInterface::ATOM)]);
+		$this->files->update($signing);
+		return $signing;
+	}
+
+	private function addSigner(File $file): void {
+		$signer = new SignRequest();
+		$signer->setUuid(UUIDUtil::getUUID());
+		$signer->setFileId($file->getId());
+		$signer->setDisplayName('Signer');
+		$signer->setStatusEnum(SignRequestStatus::ABLE_TO_SIGN);
+		$signer->setCreatedAt(new \DateTime('-1 day'));
+		$this->requests->insert($signer);
 	}
 
 	private function createFile(string $nodeType, ?int $parentId, FileStatus $status): File {

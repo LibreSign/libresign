@@ -12,7 +12,7 @@ use OCA\Libresign\Service\Identify\ResultFilter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class ResultFilterTest extends TestCase {
+final class ResultFilterTest extends TestCase {
 	public function testUnifyPrefersCustomLabelWhenDuplicateShareWith(): void {
 		$filter = new ResultFilter();
 		$items = [

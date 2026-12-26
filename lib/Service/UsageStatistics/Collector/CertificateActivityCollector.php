@@ -49,10 +49,10 @@ class CertificateActivityCollector implements IMetricCollector {
 	private function isHistoryComplete(ReportPeriod $period): bool {
 		$firstActivityAt = $this->reader->firstActivityAt();
 		$firstCertificateAt = $this->reader->firstCertificateRecordedAt();
-		if ($firstCertificateAt === null) {
-			return $firstActivityAt === null;
+		if (!$firstCertificateAt instanceof \DateTimeImmutable) {
+			return !$firstActivityAt instanceof \DateTimeImmutable;
 		}
-		if ($firstActivityAt === null || $firstCertificateAt <= $firstActivityAt) {
+		if (!$firstActivityAt instanceof \DateTimeImmutable || $firstCertificateAt <= $firstActivityAt) {
 			return true;
 		}
 		return $period->start() >= $firstCertificateAt;

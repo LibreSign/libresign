@@ -17,7 +17,7 @@ use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class SignerPluginTest extends TestCase {
+final class SignerPluginTest extends TestCase {
 	#[DataProvider('providerSearchScenarios')]
 	public function testSearchFiltersResultsCorrectly(
 		string $method,

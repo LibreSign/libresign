@@ -68,6 +68,7 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import logger from '../../logger.js'
 import { useFilesStore } from '../../store/files.js'
 import { useSelectionStore } from '../../store/selection.js'
+import { deletionErrorMessage } from '../../utils/deletionError.ts'
 
 defineOptions({
 	name: 'FilesListTableHeaderActions',
@@ -102,14 +103,21 @@ function registerAction(action: BatchAction) {
 	enabledMenuActions.value = [...enabledMenuActions.value, action]
 }
 
-function doDelete() {
+async function doDelete() {
 	deleting.value = true
-	filesStore.deleteMultiple(toDelete.value, deleteFile.value)
-		.then(() => {
-			toDelete.value = []
-			selectionStore.reset()
-			deleting.value = false
-		})
+	try {
+		const errors = await filesStore.deleteMultiple(toDelete.value, deleteFile.value)
+		for (const message of new Set(errors.map(deletionErrorMessage))) {
+			showError(message)
+		}
+		toDelete.value = []
+		selectionStore.reset()
+		confirmDelete.value = false
+	} catch (error) {
+		showError(deletionErrorMessage(error))
+	} finally {
+		deleting.value = false
+	}
 }
 
 async function onActionClick(action: BatchAction) {

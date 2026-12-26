@@ -15,12 +15,12 @@ use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use PHPUnit\Framework\TestCase;
 
-class SignFileJobTest extends TestCase {
+final class SignFileJobTest extends TestCase {
 	public function testJobStaysInQueueUntilCoordinatorReturns(): void {
 		$jobs = $this->createMock(IJobList::class);
 		$guard = $this->createMock(SigningAttemptGuard::class);
 		$coordinator = $this->createMock(SignJobCoordinator::class);
-		$job = new SignFileJob($this->createMock(ITimeFactory::class), $coordinator, $jobs, $guard);
+		$job = new SignFileJob($this->createStub(ITimeFactory::class), $coordinator, $jobs, $guard);
 		$job->setId('job-42');
 		$executed = false;
 		$guard->method('execute')->willReturnCallback(static function (array $args, string $id, callable $run) use (&$executed): bool {
@@ -46,7 +46,7 @@ class SignFileJobTest extends TestCase {
 		$jobs = $this->createMock(IJobList::class);
 		$guard = $this->createMock(SigningAttemptGuard::class);
 		$coordinator = $this->createMock(SignJobCoordinator::class);
-		$job = new SignFileJob($this->createMock(ITimeFactory::class), $coordinator, $jobs, $guard);
+		$job = new SignFileJob($this->createStub(ITimeFactory::class), $coordinator, $jobs, $guard);
 		$job->setId('job-43');
 		$guard->method('execute')->willReturnCallback(static function (array $args, string $jobId, callable $run) use ($job): bool {
 			$job->setId('other-job');
@@ -64,8 +64,8 @@ class SignFileJobTest extends TestCase {
 		$guard = $this->createMock(SigningAttemptGuard::class);
 		$guard->method('execute')->willThrowException(new \RuntimeException('Worker failed'));
 		$job = new SignFileJob(
-			$this->createMock(ITimeFactory::class),
-			$this->createMock(SignJobCoordinator::class),
+			$this->createStub(ITimeFactory::class),
+			$this->createStub(SignJobCoordinator::class),
 			$jobs, $guard,
 		);
 		$jobs->expects($this->never())->method('removeById');
