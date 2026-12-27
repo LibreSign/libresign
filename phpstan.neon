@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 parameters:
-	level: 2
+	level: 3
 	phpVersion:
 		min: 80300
 		max: 80600
@@ -30,3 +30,18 @@ parameters:
 				- parameter.unresolvableType
 				- return.unresolvableType
 				- varTag.unresolvableType
+		# Same reason, a response of such a shape is read as a response of nothing.
+		-
+			identifier: return.type
+			message: '#\*NEVER\*#'
+		-
+			identifier: return.type
+			path: lib/Service/File/FileListService.php
+		# phpseclib declares a wider key type than the RSA one it returns here
+		-
+			identifier: assign.propertyType
+			path: lib/Service/Install/SignSetupService.php
+		# Counts are prefilled for every requested policy key
+		-
+			identifier: parameterByRef.type
+			path: lib/Service/Policy/Runtime/PolicySource.php
