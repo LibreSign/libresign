@@ -61,15 +61,18 @@ class IdentifyMethodMapper extends QBMapper {
 			$qb = $this->db->getQueryBuilder();
 			$qb->select('im.*')
 				->from('libresign_identify_method', 'im')
-				->where($qb->expr()->in('im.sign_request_id', $qb->createNamedParameter($missing, IQueryBuilder::PARAM_INT_ARRAY)));
+				->where($qb->expr()->in('im.sign_request_id', $qb->createParameter('signRequestIds')));
 
-			$cursor = $qb->executeQuery();
-			while ($row = $cursor->fetch()) {
-				$entity = $this->mapRowToEntity($row);
-				$signRequestId = $entity->getSignRequestId();
-				$this->methodsBySignRequest[$signRequestId][] = $entity;
+			foreach (array_chunk($missing, 1000) as $missingChunk) {
+				$qb->setParameter('signRequestIds', $missingChunk, IQueryBuilder::PARAM_INT_ARRAY);
+				$cursor = $qb->executeQuery();
+				while ($row = $cursor->fetch()) {
+					$entity = $this->mapRowToEntity($row);
+					$signRequestId = $entity->getSignRequestId();
+					$this->methodsBySignRequest[$signRequestId][] = $entity;
+				}
+				$cursor->closeCursor();
 			}
-			$cursor->closeCursor();
 		}
 
 		return array_map(fn (int $id) => $this->methodsBySignRequest[$id] ?? [], $signRequestIds);
