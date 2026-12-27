@@ -19,8 +19,6 @@ use OCP\IDBConnection;
 use OCP\IL10N;
 
 /**
- * Class FileMapper
- *
  * @package OCA\Libresign\DB
  * @template-extends CachedQBMapper<File>
  */
