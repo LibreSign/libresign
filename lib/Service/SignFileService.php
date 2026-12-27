@@ -343,9 +343,9 @@ class SignFileService {
 				'user_id' => $this->user->getUID(),
 				'type' => $fileElement->getType(),
 			]);
-		} catch (MultipleObjectsReturnedException|DoesNotExistException|Exception) {
+		} catch (MultipleObjectsReturnedException|DoesNotExistException|Exception $e) {
 			// TRANSLATORS Error shown when signing requires a visible signature or initials image and the signer has not defined one yet.
-			throw new LibresignException($this->l10n->t('You need to define a visible signature or initials to sign this document.'));
+			throw new LibresignException($this->l10n->t('You need to define a visible signature or initials to sign this document.'), previous: $e);
 		}
 		return $userElement->getNodeId();
 	}
@@ -356,9 +356,9 @@ class SignFileService {
 			if (!$node instanceof File) {
 				throw new \Exception('Node content is empty or unavailable.');
 			}
-		} catch (\Throwable) {
+		} catch (\Throwable $e) {
 			// TRANSLATORS Error shown when signing requires a visible signature or initials image and the signer has not defined one yet.
-			throw new LibresignException($this->l10n->t('You need to define a visible signature or initials to sign this document.'));
+			throw new LibresignException($this->l10n->t('You need to define a visible signature or initials to sign this document.'), previous: $e);
 		}
 
 		$content = $node->getContent();
@@ -1286,9 +1286,9 @@ class SignFileService {
 			}
 
 			throw new \Exception('Invalid arguments');
-		} catch (DoesNotExistException) {
+		} catch (DoesNotExistException $e) {
 			// TRANSLATORS Error shown when the document to sign cannot be found.
-			throw new LibresignException($this->l10n->t('File not found'), 1);
+			throw new LibresignException($this->l10n->t('File not found'), 1, $e);
 		}
 	}
 
@@ -1452,9 +1452,9 @@ class SignFileService {
 				throw new LibresignException($this->l10n->t('You rejected this document, so you cannot sign it.'), 1);
 			}
 			return $signRequest;
-		} catch (DoesNotExistException) {
+		} catch (DoesNotExistException $e) {
 			// TRANSLATORS Error shown when the data required to apply a digital signature is missing or invalid.
-			throw new LibresignException($this->l10n->t('Invalid data to sign file'), 1);
+			throw new LibresignException($this->l10n->t('Invalid data to sign file'), 1, $e);
 		}
 	}
 
@@ -1551,14 +1551,14 @@ class SignFileService {
 	protected function getNodeByIdUsingUid(string $uid, int $nodeId): File {
 		try {
 			$fileToSign = $this->folderService->getReadableNodeById($uid, $nodeId);
-		} catch (UserNotFoundException) {
+		} catch (UserNotFoundException $e) {
 			$this->logger->error('[file-access] UserNotFoundException for uid={uid}', ['uid' => $uid]);
 			// TRANSLATORS Error shown when the Nextcloud user linked to the signer cannot be found.
-			throw new LibresignException($this->l10n->t('User not found.'));
-		} catch (NotPermittedException) {
+			throw new LibresignException($this->l10n->t('User not found.'), previous: $e);
+		} catch (NotPermittedException $e) {
 			$this->logger->error('[file-access] NotPermittedException for uid={uid}', ['uid' => $uid]);
 			// TRANSLATORS Permission error shown when the current user cannot perform the requested signing action.
-			throw new LibresignException($this->l10n->t('You do not have permission for this action.'));
+			throw new LibresignException($this->l10n->t('You do not have permission for this action.'), previous: $e);
 		} catch (\Throwable $e) {
 			$this->logger->error('[file-access] Failed to resolve node - nodeId={nodeId} error={error}', [
 				'nodeId' => $nodeId,
@@ -1638,9 +1638,9 @@ class SignFileService {
 			);
 
 			return $this->createdSignedFile;
-		} catch (NotPermittedException) {
+		} catch (NotPermittedException $e) {
 			// TRANSLATORS Permission error shown when the current user cannot perform the requested signing action.
-			throw new LibresignException($this->l10n->t('You do not have permission for this action.'));
+			throw new LibresignException($this->l10n->t('You do not have permission for this action.'), previous: $e);
 		}
 	}
 

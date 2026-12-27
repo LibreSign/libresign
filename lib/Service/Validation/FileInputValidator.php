@@ -193,10 +193,10 @@ class FileInputValidator {
 		$userId = $this->resolveStoredFileUserId($nodeId, $userId);
 		try {
 			$node = $this->folderService->getReadableNodeById($userId, $nodeId);
-		} catch (UserNotFoundException) {
-			throw new LibresignException($this->l10n->t('User not found.'));
-		} catch (NotPermittedException) {
-			throw new LibresignException($this->l10n->t('You do not have permission for this action.'));
+		} catch (UserNotFoundException $e) {
+			throw new LibresignException($this->l10n->t('User not found.'), previous: $e);
+		} catch (NotPermittedException $e) {
+			throw new LibresignException($this->l10n->t('You do not have permission for this action.'), previous: $e);
 		}
 		if (!$node instanceof Node) {
 			throw new LibresignException($this->l10n->t('File type: %s. Invalid fileID.', [$this->getTypeOfFile($type)]));
@@ -224,8 +224,8 @@ class FileInputValidator {
 	public function validateLibreSignFileId(int $fileId): void {
 		try {
 			$this->fileMapper->getById($fileId);
-		} catch (\Throwable) {
-			throw new LibresignException($this->l10n->t('Invalid fileID'));
+		} catch (\Throwable $e) {
+			throw new LibresignException($this->l10n->t('Invalid fileID'), previous: $e);
 		}
 	}
 

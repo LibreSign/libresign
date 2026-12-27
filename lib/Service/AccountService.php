@@ -101,8 +101,8 @@ class AccountService {
 			try {
 				$emailTemplate = $this->newUserMail->generateTemplate($newUser, false);
 				$this->newUserMail->sendMail($newUser, $emailTemplate);
-			} catch (\Exception) {
-				throw new LibresignException('Unable to send the invitation', 1);
+			} catch (\Exception $e) {
+				throw new LibresignException('Unable to send the invitation', 1, $e);
 			}
 		}
 

@@ -294,9 +294,9 @@ class FileService {
 	private function setFileOrFail(callable $resolver): self {
 		try {
 			$file = $resolver();
-		} catch (\Throwable) {
+		} catch (\Throwable $e) {
 			// TRANSLATORS Error shown when LibreSign cannot validate the uploaded or referenced document for signing.
-			throw new LibresignException($this->l10n->t('Invalid data to validate file'), 404);
+			throw new LibresignException($this->l10n->t('Invalid data to validate file'), 404, $e);
 		}
 
 		if (!$file instanceof File) {

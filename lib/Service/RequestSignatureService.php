@@ -547,9 +547,9 @@ class RequestSignatureService {
 			return $this->fileMapper->getByNodeId($nodeId);
 		} catch (DoesNotExistException) {
 			return null;
-		} catch (MultipleObjectsReturnedException) {
+		} catch (MultipleObjectsReturnedException $e) {
 			// TRANSLATORS Error shown when a document cannot be updated because LibreSign has more than one record for it.
-			throw new FileProcessingValidationException($this->l10n->t('This document is registered more than once, so it cannot be updated. Please contact your administrator.'), 422);
+			throw new FileProcessingValidationException($this->l10n->t('This document is registered more than once, so it cannot be updated. Please contact your administrator.'), 422, $e);
 		}
 	}
 
