@@ -102,6 +102,9 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 		return array_map(fn (AbstractSignatureMethod $method): array => $method->toArray(), $this->signatureMethods);
 	}
 
+	/**
+	 * @return string[]
+	 */
 	public function getAvailableSignatureMethods(): array {
 		return $this->availableSignatureMethods;
 	}

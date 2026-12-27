@@ -72,6 +72,9 @@ class FileInputValidator {
 		throw new LibresignException($this->l10n->t('File type: %s. Invalid fileID.', [$this->getTypeOfFile($type)]));
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateNewFile(array $data, int $type = self::TYPE_TO_SIGN, ?IUser $user = null): void {
 		$this->validateFile($data, $type, $user);
 		if (!empty($data['file']['nodeId'])) {
@@ -83,6 +86,9 @@ class FileInputValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateFile(array $data, int $type = self::TYPE_TO_SIGN, ?IUser $user = null): void {
 		if (empty($data['file'])) {
 			if (!empty($data['files'])) {
@@ -229,6 +235,9 @@ class FileInputValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function resolveUserId(array $data, ?IUser $user): string {
 		if ($user instanceof IUser) {
 			return $user->getUID();
@@ -246,6 +255,9 @@ class FileInputValidator {
 		return $this->fileMapper->getByNodeId($nodeId)->getUserId();
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function elementNeedFile(array $data): bool {
 		return in_array($data['type'], ['signature', 'initial'], true);
 	}

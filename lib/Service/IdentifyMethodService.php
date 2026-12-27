@@ -185,6 +185,9 @@ class IdentifyMethodService {
 		$identifyMethod->validateToRequest();
 	}
 
+	/**
+	 * @param array<string, mixed> $user
+	 */
 	public function setAllEntityData(array $user): void {
 		foreach (($user['identifyMethods'] ?? []) as $identifyMethod) {
 			if (!is_array($identifyMethod) || !isset($identifyMethod['method'], $identifyMethod['value'])) {
@@ -547,7 +550,7 @@ class IdentifyMethodService {
 	 * Supports fallbacks for older LibreSign versions and converts to standard
 	 * identifier format (account:uid or email:value).
 	 *
-	 * @param array $chainArr Certificate chain array with subject and extensions
+	 * @param array<string, mixed> $chainArr Certificate chain array with subject and extensions
 	 * @param string $host Host domain for email matching
 	 * @return string|null Resolved identifier in format "type:value" or null
 	 */

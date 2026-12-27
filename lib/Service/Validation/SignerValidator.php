@@ -43,6 +43,9 @@ class SignerValidator {
 	) {
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateIdentifySigners(array $data): void {
 		if (empty($data['signers'])) {
 			return;
@@ -67,7 +70,10 @@ class SignerValidator {
 		}
 	}
 
-	/** @return list<array{name: string, value: string}> */
+	/**
+	 * @param array<string, mixed> $signer
+	 * @return list<array{name: string, value: string}>
+	 */
 	public function normalizeSignerIdentifyMethods(array $signer): array {
 		if (empty($signer['identifyMethods']) || !is_array($signer['identifyMethods'])) {
 			throw new LibresignException('No identify methods for signer');
@@ -209,6 +215,9 @@ class SignerValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function validateSigningParticipantsRequired(array $data): void {
 		if (($data['status'] ?? FileStatus::DRAFT->value) === FileStatus::DRAFT->value) {
 			return;
@@ -233,6 +242,10 @@ class SignerValidator {
 		throw new LibresignException($this->l10n->t('At least one signer is required'));
 	}
 
+	/**
+	 * @param array<string, mixed> $signer
+	 * @param array<string, mixed> $data
+	 */
 	private function validateParticipantRole(array $signer, array $data): void {
 		$roleValue = $signer['participantRole'] ?? ParticipantRole::SIGNER->value;
 		if (!is_string($roleValue)) {
@@ -253,6 +266,9 @@ class SignerValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function getExistingRequestFile(array $data): ?File {
 		$uuid = $data['uuid'] ?? null;
 		if (!is_string($uuid) || $uuid === '') {
@@ -266,6 +282,9 @@ class SignerValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function validateDocMdpPdfRestrictions(array $data): void {
 		if (empty($data['uuid']) || empty($data['signers'])) {
 			return;
@@ -332,6 +351,9 @@ class SignerValidator {
 		return null;
 	}
 
+	/**
+	 * @param array<string, mixed> $methods
+	 */
 	private function searchMethodByNameAndValue(array $methods, string $methodName, ?string $identifyValue): ?IIdentifyMethod {
 		if (!isset($methods[$methodName])) {
 			return null;

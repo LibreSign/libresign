@@ -133,6 +133,9 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->webhooks = $this->createMock(NativeWebhookEventPublisher::class);
 	}
 
+	/**
+	 * @param string[] $methods
+	 */
 	private function getService(array $methods = []): RequestSignatureService|MockObject {
 		if ($methods !== []) {
 			return $this->getMockBuilder(RequestSignatureService::class)

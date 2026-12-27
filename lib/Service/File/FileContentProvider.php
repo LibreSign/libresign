@@ -109,7 +109,7 @@ class FileContentProvider {
 	/**
 	 * Get raw file content from URL or base64 data array
 	 *
-	 * @param array $data Data array containing 'file' with 'url' or 'base64'
+	 * @param array<string, mixed> $data Data array containing 'file' with 'url' or 'base64'
 	 * @return string File content
 	 * @throws \Exception if data is invalid
 	 */

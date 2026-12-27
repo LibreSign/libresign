@@ -29,6 +29,9 @@ final class PdfTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->l10n->method('t')->willReturnArgument(0);
 	}
 
+	/**
+	 * @param string[] $methods
+	 */
 	private function getInstance(array $methods = []): Pdf|MockObject {
 		if ($methods !== []) {
 			return $this->getMockBuilder(Pdf::class)

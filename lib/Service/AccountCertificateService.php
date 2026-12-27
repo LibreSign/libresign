@@ -31,6 +31,9 @@ class AccountCertificateService {
 	) {
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateCertificateData(array $data): void {
 		if (array_key_exists('email', $data['user']) && empty($data['user']['email'])) {
 			// TRANSLATORS Account setup error when the user must have an email address in their Nextcloud profile before continuing.
@@ -55,6 +58,7 @@ class AccountCertificateService {
 	}
 
 	/**
+	 * @param array<string, mixed> $file
 	 * @throws LibresignException at savePfx
 	 * @throws InvalidArgumentException
 	 */

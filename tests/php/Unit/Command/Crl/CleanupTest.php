@@ -415,6 +415,9 @@ final class CleanupTest extends TestCase {
 		return [$status, $output->fetch()];
 	}
 
+	/**
+	 * @return array<string, int>
+	 */
 	private function getDefaultStatistics(): array {
 		return [
 			'issued' => 10,

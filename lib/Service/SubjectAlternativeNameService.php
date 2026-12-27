@@ -20,6 +20,9 @@ class SubjectAlternativeNameService {
 	) {
 	}
 
+	/**
+	 * @param array<string, mixed> $certificateData
+	 */
 	public function parseFromCertificate(array $certificateData): ?array {
 		if (empty($certificateData['extensions']['subjectAltName'])) {
 			return null;
@@ -67,6 +70,9 @@ class SubjectAlternativeNameService {
 		return implode(', ', $altNames);
 	}
 
+	/**
+	 * @param array<string, mixed> $certificateData
+	 */
 	public function resolveUid(array $certificateData, string $host): ?string {
 		if (!empty($certificateData['subject']['CN'])) {
 			$cn = $certificateData['subject']['CN'];
@@ -133,6 +139,9 @@ class SubjectAlternativeNameService {
 		return null;
 	}
 
+	/**
+	 * @param array<string, mixed> $certificateData
+	 */
 	public function extractEmailFromCertificate(array $certificateData): ?string {
 		if (empty($certificateData['extensions']['subjectAltName'])) {
 			return null;

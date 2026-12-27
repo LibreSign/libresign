@@ -33,6 +33,9 @@ class InstallService {
 
 	private ?OutputInterface $output = null;
 	private string $resource = '';
+	/**
+	 * @var string[]
+	 */
 	private array $availableResources = [
 		'java',
 		'jsignpdf',
@@ -528,6 +531,9 @@ class InstallService {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $names
+	 */
 	private function populateNamesWithInstanceId(array $names, string $engineName): array {
 		$caId = $this->caIdentifierService->generateCaId($engineName);
 
@@ -556,6 +562,7 @@ class InstallService {
 	}
 
 	/**
+	 * @param array<string, mixed> $properties
 	 * @todo Use an custom array for engine options
 	 */
 	public function generate(

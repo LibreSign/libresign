@@ -131,6 +131,9 @@ class FileService {
 		return $this->fileStatusService->update($file);
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function getNodeFromData(array $data): Node {
 		$data['userManager'] ??= '';
 		if (!$this->folderService->getUserId() && $data['userManager'] instanceof \OCP\IUser) {
@@ -172,10 +175,16 @@ class FileService {
 		return $this->mimeService->getExtension($content);
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function getFileRaw(array $data): string {
 		return $this->contentProvider->getContentFromData($data);
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function resolveFileName(array $data, string $extension): string {
 		$name = '';
 		if (isset($data['name'])) {
@@ -811,6 +820,9 @@ class FileService {
 		return null;
 	}
 
+	/**
+	 * @param array<string, mixed> $signerData
+	 */
 	private function extractValidSignRequestId(array $signerData): ?int {
 		$signRequestId = $signerData['signRequestId'] ?? null;
 

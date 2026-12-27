@@ -80,6 +80,9 @@ class SigningRequestValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateFileStatus(array $data): void {
 		if (!array_key_exists('status', $data)) {
 			return;
@@ -107,6 +110,9 @@ class SigningRequestValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateExistingFile(array $data): void {
 		if (isset($data['uuid'])) {
 			$this->validateFileUuid($data);
@@ -125,6 +131,9 @@ class SigningRequestValidator {
 		throw new LibresignException($this->l10n->t('Please provide either UUID or File object'));
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateFileUuid(array $data): void {
 		try {
 			$this->fileMapper->getByUuid($data['uuid']);
