@@ -21,6 +21,7 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -111,17 +112,19 @@ final class SignRequestServiceTest extends TestCase {
 		$this->assertSame(10, $signRequest->getId());
 	}
 
-	public function testCreateOrUpdateSignRequestUsesAccountDisplayNameWhenMissing(): void {
-		$identifyMethod = $this->createIdentifyMethod('account', 'john.doe');
+	#[DataProvider('provideAccountIdentifiers')]
+	public function testCreateOrUpdateSignRequestUsesAccountDisplayNameWhenMissing(string $identifier, bool $isUserId, int $accountsWithEmail, string $expected): void {
+		$identifyMethod = $this->createIdentifyMethod('account', $identifier);
 		$this->identifyMethodService->method('getByUserData')
 			->willReturn([$identifyMethod]);
 
 		$this->signRequestMapper->method('getByIdentifyMethodAndFileId')
 			->willThrowException(new DoesNotExistException('not found'));
 
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 		$user->method('getDisplayName')->willReturn('John Doe');
-		$this->userManager->method('get')->with('john.doe')->willReturn($user);
+		$this->userManager->method('get')->willReturn($isUserId ? $user : null);
+		$this->userManager->method('getByEmail')->willReturn(array_fill(0, $accountsWithEmail, $user));
 
 		$this->statusService->method('determineInitialStatus')
 			->willReturn(SignRequestStatus::ABLE_TO_SIGN);
@@ -135,14 +138,23 @@ final class SignRequestServiceTest extends TestCase {
 			});
 
 		$signRequest = $this->service->createOrUpdateSignRequest(
-			[['account' => 'john.doe']],
+			[['account' => $identifier]],
 			'',
 			'',
 			false,
 			7,
 		);
 
-		$this->assertSame('John Doe', $signRequest->getDisplayName());
+		$this->assertSame($expected, $signRequest->getDisplayName());
+	}
+
+	public static function provideAccountIdentifiers(): array {
+		return [
+			'user ID' => ['john.doe', true, 0, 'John Doe'],
+			'email of one account' => ['john@example.com', false, 1, 'John Doe'],
+			'email shared by two accounts' => ['shared@example.com', false, 2, 'shared@example.com'],
+			'unknown account' => ['unknown', false, 0, 'unknown'],
+		];
 	}
 
 	public function testCreateOrUpdateSignRequestNotifiesEmailObserver(): void {
