@@ -109,7 +109,7 @@ final class IdentifyMethodsPolicyValue {
 	private static function prepareInputFromArrayPayload(array $payload): array {
 		if (array_is_list($payload)) {
 			return [
-				'factors' => array_values($payload),
+				'factors' => $payload,
 				'sharedMinimumTotalVerifiedFactors' => null,
 				'globalCanCreateAccount' => null,
 			];
