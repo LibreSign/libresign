@@ -51,9 +51,9 @@ class SignatureRejectionFilePolicyApplier extends AbstractFilePolicyApplier {
 		?FileMapper $fileMapper = null,
 	) {
 		parent::__construct($policyService, $fileService, $l10n, $fileMapper);
-		$this->storedValueReader = !$fileMapper instanceof FileMapper
-			? null
-			: new SignatureRejectionPolicyService($fileMapper);
+		$this->storedValueReader = $fileMapper instanceof FileMapper
+			? new SignatureRejectionPolicyService($fileMapper)
+			: null;
 		$this->rejectionPolicyValidator = new SignatureRejectionPolicyValidator($l10n);
 	}
 

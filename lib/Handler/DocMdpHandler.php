@@ -96,9 +96,9 @@ class DocMdpHandler {
 
 		$inventory = (new PdfSignatureInventoryReader())->readFromString($content);
 		if ($inventory->isConclusive) {
-			return !$inventory->docMdpPermission instanceof DocMdpPermission
-				? DocMdpLevel::NOT_CERTIFIED
-				: DocMdpLevel::from($inventory->docMdpPermission->value);
+			return $inventory->docMdpPermission instanceof DocMdpPermission
+				? DocMdpLevel::from($inventory->docMdpPermission->value)
+				: DocMdpLevel::NOT_CERTIFIED;
 		}
 
 		$isoStatus = $this->getIsoComplianceStatus($content);
