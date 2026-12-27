@@ -13,6 +13,7 @@ use OCA\Libresign\Db\IdentifyMethod;
 use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\IdentifyMethod\Account;
+use OCA\Libresign\Service\IdentifyMethod\AccountResolver;
 use OCA\Libresign\Service\IdentifyMethod\IdentifyService;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
 use OCA\Libresign\Service\MailService;
@@ -68,7 +69,7 @@ class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private function getClass(): Account {
 		return new Account(
 			$this->identifyService,
-			$this->userManager,
+			new AccountResolver($this->userManager),
 			$this->eventDispatcher,
 			$this->identifyMethodMapper,
 			$this->userSession,
@@ -221,7 +222,7 @@ class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	private function createAccountWithMockSignatureMethods(array $signatureMethods): Account {
-		$accountMock = new class($this->identifyService, $this->userManager, $this->eventDispatcher, $this->identifyMethodMapper, $this->userSession, $this->urlGenerator, $this->root, $this->hasher, $this->timeFactory, $this->logger, $this->sessionService, $this->mailService, ) extends Account {
+		$accountMock = new class($this->identifyService, new AccountResolver($this->userManager), $this->eventDispatcher, $this->identifyMethodMapper, $this->userSession, $this->urlGenerator, $this->root, $this->hasher, $this->timeFactory, $this->logger, $this->sessionService, $this->mailService, ) extends Account {
 			private array $mockSignatureMethods = [];
 
 			public function setMockSignatureMethods(array $methods): void {
