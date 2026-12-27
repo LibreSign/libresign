@@ -514,7 +514,11 @@ export type components = {
             };
             version: string;
         };
-        CertificateDataGenerated: components["schemas"]["EngineHandler"] & {
+        CertificateDataGenerated: {
+            configPath: string;
+            cfsslUri?: string;
+            policySection: components["schemas"]["PolicySection"][];
+            rootCert: components["schemas"]["RootCertificate"];
             generated: boolean;
         };
         CertificateEngineConfigResponse: {
@@ -571,7 +575,8 @@ export type components = {
             success: boolean;
             message: string;
         };
-        EffectiveCompoundPolicyWriteResponse: components["schemas"]["MessageResponse"] & {
+        EffectiveCompoundPolicyWriteResponse: {
+            message: string;
             policies: {
                 [key: string]: components["schemas"]["EffectivePolicyWriteState"];
             };
@@ -630,7 +635,20 @@ export type components = {
             /** Format: int64 */
             nextCursor: number | null;
         };
-        ExternalIntegrationResponse: components["schemas"]["ExternalIntegrationSummary"] & {
+        ExternalIntegrationResponse: {
+            id: string;
+            driverId: string;
+            name: string;
+            configuration: {
+                [key: string]: unknown;
+            };
+            enabled: boolean;
+            hasSecrets: boolean;
+            /** Format: int64 */
+            revision: number;
+            createdAt: string;
+            updatedAt: string;
+            driverAvailable: boolean;
             secretFields: components["schemas"]["ExternalIntegrationSecretField"][];
         };
         ExternalIntegrationSecretField: {
@@ -755,7 +773,8 @@ export type components = {
             visibleToChild: boolean;
             allowedValues: components["schemas"]["EffectivePolicyValue"][];
         };
-        SystemPolicyWriteResponse: components["schemas"]["MessageResponse"] & {
+        SystemPolicyWriteResponse: {
+            message: string;
             policy: components["schemas"]["EffectivePolicyWriteState"];
         };
     };
