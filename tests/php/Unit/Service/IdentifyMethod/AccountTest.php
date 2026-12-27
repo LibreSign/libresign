@@ -11,6 +11,7 @@ namespace OCA\Libresign\Tests\Unit\Service\IdentifyMethod;
 use OCA\Libresign\Db\IdentifyMethod;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\IdentifyMethod\Account;
+use OCA\Libresign\Service\IdentifyMethod\AccountResolver;
 use OCA\Libresign\Service\IdentifyMethod\IdentifyService;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
 use OCP\IL10N;
@@ -47,7 +48,7 @@ final class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private function getClass(): Account {
 		return new Account(
 			$this->identifyService,
-			$this->userManager,
+			new AccountResolver($this->userManager),
 			$this->userSession,
 			$this->urlGenerator,
 			$this->logger,
@@ -299,10 +300,10 @@ final class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	private function createAccountWithMockSignatureMethods(array $signatureMethods): Account {
-		return new class($this->identifyService, $this->userManager, $this->userSession, $this->urlGenerator, $this->logger, $signatureMethods) extends Account {
+		return new class($this->identifyService, new AccountResolver($this->userManager), $this->userSession, $this->urlGenerator, $this->logger, $signatureMethods) extends Account {
 			public function __construct(
 				IdentifyService $identifyService,
-				IUserManager $userManager,
+				AccountResolver $accountResolver,
 				IUserSession $userSession,
 				IURLGenerator $urlGenerator,
 				LoggerInterface $logger,
@@ -310,7 +311,7 @@ final class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			) {
 				parent::__construct(
 					$identifyService,
-					$userManager,
+					$accountResolver,
 					$userSession,
 					$urlGenerator,
 					$logger,

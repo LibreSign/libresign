@@ -20,6 +20,7 @@ use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\ParticipantRole;
 use OCA\Libresign\Enum\SignatureFlow;
 use OCA\Libresign\Enum\SignRequestStatus;
+use OCA\Libresign\Service\IdentifyMethod\AccountResolver;
 use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -47,8 +48,9 @@ final class PendingSignatureFinderTest extends \OCA\Libresign\Tests\Integration\
 		$this->alice = $this->createStub(IUser::class);
 		$this->alice->method('getUID')->willReturn('alice');
 		$this->alice->method('getEMailAddress')->willReturn('alice@example.test');
+		$this->alice->method('getSystemEMailAddress')->willReturn('alice@system.test');
 		$this->userManager = $this->createStub(IUserManager::class);
-		$this->finder = new PendingSignatureFinder(Server::get(IDBConnection::class), $this->userManager);
+		$this->finder = new PendingSignatureFinder(Server::get(IDBConnection::class), new AccountResolver($this->userManager));
 	}
 
 	public function tearDown(): void {
@@ -68,7 +70,6 @@ final class PendingSignatureFinderTest extends \OCA\Libresign\Tests\Integration\
 	 */
 	#[DataProvider('provideDocuments')]
 	public function testFindsOnlyWhatTheAccountCanSignNow(array $signers, array $expected, SignatureFlow $flow = SignatureFlow::PARALLEL, FileStatus $status = FileStatus::ABLE_TO_SIGN, string $owner = 'bob'): void {
-		$this->userManager->method('getByEmail')->willReturn([$this->alice]);
 		$uuids = $this->insertDocument($signers, $flow, $status, $owner);
 
 		$this->assertSame(
@@ -102,11 +103,13 @@ final class PendingSignatureFinderTest extends \OCA\Libresign\Tests\Integration\
 		];
 	}
 
+	/** @param int $accountsWithEmail how many accounts the directory finds by the email */
 	#[DataProvider('provideAccountsGivenByEmail')]
-	public function testFindsAnAccountGivenByItsEmail(string $email, bool $isFound, bool $isShared = false, bool $isUserIdOfAnother = false): void {
+	public function testFindsAnAccountGivenByItsEmail(string $email, bool $isFound, int $accountsWithEmail = 1, ?string $userIdOfAnother = null): void {
 		$another = $this->createStub(IUser::class);
-		$this->userManager->method('get')->willReturn($isUserIdOfAnother ? $another : null);
-		$this->userManager->method('getByEmail')->willReturn($isShared ? [$this->alice, $another] : [$this->alice]);
+		$this->userManager->method('get')->willReturnCallback(static fn (string $uid): ?IUser => $uid === $userIdOfAnother ? $another : null);
+		$this->userManager->method('getByEmail')->willReturn(array_slice([$this->alice, $another], 0, $accountsWithEmail));
+		$this->userManager->method('search')->willReturn([]);
 		$uuids = $this->insertDocument([self::ME + ['value' => $email]]);
 
 		$this->assertSame($isFound ? $uuids : [], $this->uuids($this->finder->findForUser($this->alice, 10)));
@@ -116,16 +119,18 @@ final class PendingSignatureFinderTest extends \OCA\Libresign\Tests\Integration\
 		return [
 			'my email' => ['alice@example.test', true],
 			'my email in another case' => ['Alice@Example.test', true],
+			'my system email' => ['alice@system.test', true],
+			'my email, not found in the directory' => ['alice@example.test', true, 0],
 			'email of another account' => ['bob@example.test', false],
-			'email shared by two accounts' => ['alice@example.test', false, true],
-			'email that is the user ID of another account' => ['alice@example.test', false, false, true],
+			'email shared by two accounts' => ['alice@example.test', false, 2],
+			'email that is the user ID of another account' => ['alice@example.test', false, 1, 'alice@example.test'],
+			'user ID of another account that differs from my email only by case' => ['Alice@Example.test', false, 1, 'Alice@Example.test'],
 		];
 	}
 
 	/** @param list<string> $expected */
 	#[DataProvider('provideLimits')]
 	public function testReturnsTheNewestDocumentsUpToTheLimit(int $limit, array $expected): void {
-		$this->userManager->method('getByEmail')->willReturn([$this->alice]);
 		foreach (['2026-01-01' => self::ME, '2026-01-02' => self::ME, '2026-01-03' => self::OTHER] as $date => $signer) {
 			$this->insertDocument([$signer], date: $date, owner: 'alice');
 		}

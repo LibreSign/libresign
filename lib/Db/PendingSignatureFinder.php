@@ -12,17 +12,17 @@ use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\ParticipantRole;
 use OCA\Libresign\Enum\SignatureFlow;
 use OCA\Libresign\Enum\SignRequestStatus;
+use OCA\Libresign\Service\IdentifyMethod\AccountResolver;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\IUser;
-use OCP\IUserManager;
 
 /** Finds the signatures that are waiting for an account, and for nobody before it. */
 class PendingSignatureFinder {
 	public function __construct(
 		private IDBConnection $db,
-		private IUserManager $userManager,
+		private AccountResolver $accountResolver,
 	) {
 	}
 
@@ -72,18 +72,18 @@ class PendingSignatureFinder {
 	}
 
 	private function isRequestedTo(IQueryBuilder $qb, IUser $user): string {
-		$identities = [$this->isIdentifiedBy($qb, IdentifyMethodService::IDENTIFY_ACCOUNT, $user->getUID())];
+		$method = $this->db->getQueryBuilder();
+		$identities = [$method->expr()->andX(
+			$method->expr()->eq('im.identifier_key', $qb->createNamedParameter(IdentifyMethodService::IDENTIFY_ACCOUNT)),
+			$method->expr()->in('im.identifier_value', $qb->createNamedParameter($this->getAccountIdentifiers($user), IQueryBuilder::PARAM_STR_ARRAY)),
+		)];
 		$email = $user->getEMailAddress();
 		if ($email !== null && $email !== '') {
-			$identities[] = $this->isIdentifiedBy($qb, IdentifyMethodService::IDENTIFY_EMAIL, $email);
-			if ($this->isAccountOfEmail($user, $email)) {
-				$identities[] = $qb->expr()->andX(
-					$qb->expr()->eq('im.identifier_key', $qb->createNamedParameter(IdentifyMethodService::IDENTIFY_ACCOUNT)),
-					$qb->expr()->eq($qb->func()->lower('im.identifier_value'), $qb->createNamedParameter(strtolower($email))),
-				);
-			}
+			$identities[] = $method->expr()->andX(
+				$method->expr()->eq('im.identifier_key', $qb->createNamedParameter(IdentifyMethodService::IDENTIFY_EMAIL)),
+				$method->expr()->eq('im.identifier_value', $qb->createNamedParameter($email)),
+			);
 		}
-		$method = $this->db->getQueryBuilder();
 		$method->select('im.id')
 			->from('libresign_identify_method', 'im')
 			->where($method->expr()->eq('im.sign_request_id', 'sr.id'))
@@ -91,18 +91,32 @@ class PendingSignatureFinder {
 		return 'EXISTS (' . $method->getSQL() . ')';
 	}
 
-	/** The account method also accepts an email, when it points to a single account. A user ID comes first. */
-	private function isAccountOfEmail(IUser $user, string $email): bool {
-		$accountById = $this->userManager->get($email);
-		$accounts = $accountById instanceof IUser ? [$accountById] : $this->userManager->getByEmail($email);
-		return count($accounts) === 1 && $accounts[0]->getUID() === $user->getUID();
-	}
-
-	private function isIdentifiedBy(IQueryBuilder $qb, string $key, string $value): mixed {
-		return $qb->expr()->andX(
-			$qb->expr()->eq('im.identifier_key', $qb->createNamedParameter($key)),
-			$qb->expr()->eq('im.identifier_value', $qb->createNamedParameter($value)),
-		);
+	/**
+	 * The account method also accepts an email, in any case. Who it belongs to is
+	 * decided as in the signing page, for each spelling in use.
+	 *
+	 * @return non-empty-list<string>
+	 */
+	private function getAccountIdentifiers(IUser $user): array {
+		$identifiers = [$user->getUID()];
+		$emails = array_filter([$user->getEMailAddress(), $user->getSystemEMailAddress()]);
+		if ($emails === []) {
+			return $identifiers;
+		}
+		$qb = $this->db->getQueryBuilder();
+		$result = $qb->selectDistinct('identifier_value')
+			->from('libresign_identify_method')
+			->where($qb->expr()->eq('identifier_key', $qb->createNamedParameter(IdentifyMethodService::IDENTIFY_ACCOUNT)))
+			->andWhere($qb->expr()->in($qb->func()->lower('identifier_value'), $qb->createNamedParameter(array_map(mb_strtolower(...), $emails), IQueryBuilder::PARAM_STR_ARRAY)))
+			->executeQuery();
+		while ($row = $result->fetch()) {
+			$spelling = (string)$row['identifier_value'];
+			if ($this->accountResolver->resolve($spelling, $user)?->getUID() === $user->getUID()) {
+				$identifiers[] = $spelling;
+			}
+		}
+		$result->closeCursor();
+		return $identifiers;
 	}
 
 	/** A rejected signer will never sign, so it does not block the next ones. */
