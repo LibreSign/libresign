@@ -58,7 +58,6 @@ return RectorConfig::configure()
 	// TypeDeclaration
 	->withRules([
 		\Rector\TypeDeclaration\Rector\StmtsAwareInterface\SafeDeclareStrictTypesRector::class,
-||||||| d50a104de
 	])
 	// PHPUnit
 	->withRules([
