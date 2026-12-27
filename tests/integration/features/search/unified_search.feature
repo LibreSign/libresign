@@ -3,11 +3,11 @@ Feature: unified search
   Scenario: Only the owner sees where the file is stored
     Given as user "admin"
     And user "signer1" exists
-    And sending "post" to ocs "/apps/libresign/api/v1/policies/system/identify_methods"
-      | value | (string){"factors":[{"name":"account","enabled":true,"requirement":"required"}]} |
+    And sending "post" to ocs "/apps/provisioning_api/api/v1/config/apps/libresign/identify_methods"
+      | value | (string)[{"name":"account","enabled":true}] |
     And the response should have a status code 200
     And user "admin" sends WebDAV "MKCOL" to "Clients"
-    And user "admin" uploads the valid PDF fixture to "Clients/contract.pdf"
+    And user "admin" uploads file "contract.pdf" to "Clients/contract.pdf"
     And sending "post" to ocs "/apps/libresign/api/v1/request-signature"
       | file    | {"path":"/Clients/contract.pdf"}                               |
       | signers | [{"identifyMethods":[{"method":"account","value":"signer1"}]}] |
