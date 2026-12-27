@@ -116,9 +116,6 @@ class SignSetupService {
 	/**
 	 * Write the signature of the app in the specified folder
 	 *
-	 * @param string $path
-	 * @param X509 $certificate
-	 * @param RSA $privateKey
 	 * @throws \Exception
 	 */
 	public function writeAppSignature(): void {
@@ -136,11 +133,11 @@ class SignSetupService {
 				$e->getMessage(),
 				$this->resource,
 				$this->target->architecture(),
-			));
+			), previous: $e);
 		} catch (\Exception $e) {
 			$appInfoDir = $this->getAppInfoDirectory();
 			if (!$this->fileAccessHelper->is_writable($appInfoDir)) {
-				throw new \Exception($appInfoDir . ' is not writable. Original error: ' . $e->getMessage());
+				throw new \Exception($appInfoDir . ' is not writable. Original error: ' . $e->getMessage(), previous: $e);
 			}
 			throw $e;
 		}
@@ -273,7 +270,6 @@ class SignSetupService {
 	/**
 	 * Enumerates all files belonging to the folder. Sensible defaults are excluded.
 	 *
-	 * @param string $root
 	 * @throws \Exception
 	 */
 	private function getFolderIterator(string $folderToIterate): \RecursiveIteratorIterator {
@@ -331,9 +327,6 @@ class SignSetupService {
 
 	/**
 	 * Creates the signature data
-	 *
-	 * @param X509 $certificate
-	 * @param RSA $privateKey
 	 */
 	private function createSignatureData(array $hashes): array {
 		ksort($hashes);

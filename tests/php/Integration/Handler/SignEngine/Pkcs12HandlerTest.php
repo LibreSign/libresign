@@ -14,7 +14,6 @@ use OCA\Libresign\Exception\PasswordToSignNotDefinedException;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
 use OCA\Libresign\Handler\DocMdpHandler;
-use OCA\Libresign\Handler\FooterHandler;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Service\CaIdentifierService;
 use OCA\Libresign\Service\Crl\CrlService;
@@ -38,7 +37,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 	private FolderService&MockObject $folderService;
 	private IAppConfig $appConfig;
 	private IL10N $l10n;
-	private FooterHandler&Stub $footerHandler;
 	private LoggerInterface&MockObject $logger;
 	private CertificateEngineFactory&MockObject $certificateEngineFactory;
 	private CaIdentifierService&Stub $caIdentifierService;
@@ -72,7 +70,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		});
 		$this->certificateEngineFactory->method('getEngine')->willReturn($certificateEngine);
 		$this->l10n = \OCP\Server::get(IL10NFactory::class)->get(Application::APP_ID);
-		$this->footerHandler = $this->createStub(FooterHandler::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->caIdentifierService = $this->createStub(CaIdentifierService::class);
 		$this->docMdpHandler = $this->createMock(DocMdpHandler::class);
@@ -107,7 +104,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 					$this->appConfig,
 					$this->certificateEngineFactory,
 					$this->l10n,
-					$this->footerHandler,
 					$this->logger,
 					$this->caIdentifierService,
 					$this->docMdpHandler,
@@ -122,7 +118,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 			$this->appConfig,
 			$this->certificateEngineFactory,
 			$this->l10n,
-			$this->footerHandler,
 			$this->logger,
 			$this->caIdentifierService,
 			$this->docMdpHandler,
@@ -732,7 +727,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 			$this->appConfig,
 			$certificateEngineFactory,
 			$this->l10n,
-			$this->footerHandler,
 			$this->logger,
 			$this->caIdentifierService,
 			$this->docMdpHandler,

@@ -28,7 +28,7 @@ final class SettingsLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IdDocsPolicyService|MockObject $idDocsPolicyService;
 	private IdentifyMethodService|MockObject $identifyMethodService;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->accountSettingsProvider = $this->createMock(AccountSettingsProvider::class);
 		$this->idDocsMapper = $this->createMock(IdDocsMapper::class);

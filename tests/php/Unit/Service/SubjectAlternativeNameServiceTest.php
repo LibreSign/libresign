@@ -20,7 +20,7 @@ final class SubjectAlternativeNameServiceTest extends TestCase {
 	private SubjectAlternativeNameService $service;
 	private IUserManager&MockObject $userManager;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 
 		$this->userManager = $this->createMock(IUserManager::class);

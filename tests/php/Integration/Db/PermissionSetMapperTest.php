@@ -22,7 +22,6 @@ final class PermissionSetMapperTest extends \Test\TestCase {
 	private PermissionSetMapper $mapper;
 	private PermissionSet $permissionSet;
 
-	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
 
@@ -42,7 +41,6 @@ final class PermissionSetMapperTest extends \Test\TestCase {
 		$this->permissionSet = $this->mapper->insert($permissionSet);
 	}
 
-	#[\Override]
 	protected function tearDown(): void {
 		$this->mapper->delete($this->permissionSet);
 		$this->restoreService(ICacheFactory::class);

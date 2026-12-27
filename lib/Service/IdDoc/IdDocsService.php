@@ -102,7 +102,7 @@ class IdDocsService {
 				'type' => 'danger',
 				'file' => $fileIndex,
 				'message' => $e->getMessage()
-			]));
+			]), previous: $e);
 		}
 	}
 
@@ -122,7 +122,7 @@ class IdDocsService {
 					'type' => 'danger',
 					'file' => $fileIndex,
 					'message' => $e->getMessage(),
-				]));
+				]), previous: $e);
 			}
 		}
 		return $files;

@@ -29,7 +29,7 @@ final class TokenClassesTest extends TestCase {
 	private IdentifyService&MockObject $identifyService;
 	private TokenService&MockObject $tokenService;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$identifyService = $this->getMockBuilder(IdentifyService::class)
 			->disableOriginalConstructor()
 			->onlyMethods(['getL10n', 'getSignRequestMapper', 'save'])

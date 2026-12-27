@@ -115,11 +115,11 @@ final class SessionStore {
 			$existing = $this->findBySlot($slot, $actorId);
 			if ($existing !== null) {
 				if (!hash_equals((string)$existing['attempt_key'], $attemptKey)) {
-					throw new \DomainException('Another signing attempt already occupies this SignRequest');
+					throw new \DomainException('Another signing attempt already occupies this SignRequest', 0, $exception);
 				}
 				if ($existing['integration_id'] !== $integration->id || (int)$existing['integration_revision'] !== $integration->revision
 					|| $existing['credential_id'] !== $credentialId || $existing['signing_profile'] !== $profile) {
-					throw new \DomainException('Idempotent signing attempt context changed');
+					throw new \DomainException('Idempotent signing attempt context changed', 0, $exception);
 				}
 				$this->assertContext($existing, $documentRevision, $pdfBytes, $certificatePem);
 				return $this->metadata($existing);

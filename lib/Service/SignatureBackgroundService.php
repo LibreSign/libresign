@@ -21,7 +21,6 @@ use OCP\Files\NotPermittedException;
 use OCP\Files\SimpleFS\InMemoryFile;
 use OCP\Files\SimpleFS\ISimpleFile;
 use OCP\Files\SimpleFS\ISimpleFolder;
-use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\ITempManager;
 
@@ -31,7 +30,6 @@ class SignatureBackgroundService {
 
 	public function __construct(
 		private IAppData $appData,
-		private IAppConfig $appConfig,
 		private IConfig $config,
 		private ITempManager $tempManager,
 		private SignatureTextService $signatureTextService,
@@ -92,7 +90,11 @@ class SignatureBackgroundService {
 		$width = $image->getImageWidth();
 		$height = $image->getImageHeight();
 		$dimensions = $this->scaleDimensions($width, $height);
-		if ($dimensions['width'] === $width && $dimensions['height'] === $height && $image->readImageBlob($content) === 'PNG') {
+		if ($opacity === 1.0
+			&& $dimensions['width'] === $width
+			&& $dimensions['height'] === $height
+			&& $image->getImageFormat() === 'PNG'
+		) {
 			return $content;
 		}
 		$image->setImageResolution(300, 300);

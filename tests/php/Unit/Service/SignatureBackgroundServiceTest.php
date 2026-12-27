@@ -17,7 +17,6 @@ use OCA\Libresign\Service\SignatureBackgroundService;
 use OCA\Libresign\Service\SignatureTextService;
 use OCA\Libresign\Service\SignerElementsService;
 use OCP\Files\IAppData;
-use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\ITempManager;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -26,7 +25,6 @@ use PHPUnit\Framework\MockObject\Stub;
 
 final class SignatureBackgroundServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private SignatureBackgroundService $service;
-	private IAppConfig $appConfig;
 	private IAppData&Stub $appData;
 	private IConfig&Stub $config;
 	private ITempManager&MockObject $tempManager;
@@ -34,9 +32,8 @@ final class SignatureBackgroundServiceTest extends \OCA\Libresign\Tests\Unit\Tes
 	private PolicyService&MockObject $policyService;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->appData = $this->createStub(IAppData::class);
-		$this->appConfig = $this->getMockAppConfigWithReset();
 		$this->config = $this->createStub(IConfig::class);
 		$this->tempManager = $this->createMock(ITempManager::class);
 		$this->tempManager->method('getTempBaseDir')->willReturn(sys_get_temp_dir());
@@ -47,13 +44,44 @@ final class SignatureBackgroundServiceTest extends \OCA\Libresign\Tests\Unit\Tes
 	private function getClass(): SignatureBackgroundService {
 		$this->service = new SignatureBackgroundService(
 			$this->appData,
-			$this->appConfig,
 			$this->config,
 			$this->tempManager,
 			$this->signatureTextService,
 			$this->policyService,
 		);
 		return $this->service;
+	}
+
+	public function testOptimizeImageKeepsPngWithinLimits(): void {
+		$png = $this->createImage('png');
+
+		$this->assertSame($png, $this->optimizeImage($png));
+	}
+
+	public function testOptimizeImageAppliesOpacityToPngWithinLimits(): void {
+		$png = $this->createImage('png');
+
+		$this->assertNotSame($png, $this->optimizeImage($png, 0.5));
+	}
+
+	public function testOptimizeImageConvertsOtherFormatsToPng(): void {
+		$image = new \Imagick();
+		$image->readImageBlob($this->optimizeImage($this->createImage('jpeg')));
+
+		$this->assertSame('PNG', $image->getImageFormat());
+	}
+
+	private function createImage(string $format): string {
+		$image = new \Imagick();
+		$image->newImage(10, 10, 'red');
+		$image->setImageFormat($format);
+		return $image->getImageBlob();
+	}
+
+	private function optimizeImage(string $content, float $opacity = 1): string {
+		$this->signatureTextService->method('getFullSignatureWidth')->willReturn(350.0);
+		$this->signatureTextService->method('getFullSignatureHeight')->willReturn(100.0);
+		return self::invokePrivate($this->getClass(), 'optmizeImage', [$content, $opacity]);
 	}
 
 	#[DataProvider('providerScaleDimensions')]

@@ -24,7 +24,7 @@ final class SignSetupTest extends TestCase {
 	private InstallService&MockObject $installService;
 	private SignSetup $command;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 
 		$this->signSetupService = $this->createMock(SignSetupService::class);

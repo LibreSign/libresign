@@ -26,7 +26,6 @@ use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\File\FileListService;
 use OCA\Libresign\Service\FileService;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\TokenService;
-use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Policy\PolicyAuthorizationService;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\ValidationEffectivePolicyService;
@@ -51,7 +50,6 @@ use OCP\AppFramework\Http\RedirectResponse;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\EventDispatcher\IEventDispatcher;
-use OCP\IAppConfig;
 use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IURLGenerator;
@@ -75,8 +73,6 @@ class PageController extends AEnvironmentPageAwareController {
 		private PolicyAuthorizationService $policyAuthorizationService,
 		private SignerElementsService $signerElementsService,
 		protected IL10N $l10n,
-		private IdentifyMethodService $identifyMethodService,
-		private IAppConfig $appConfig,
 		private FileService $fileService,
 		private FileListService $fileListService,
 		private FileMapper $fileMapper,
@@ -602,7 +598,6 @@ class PageController extends AEnvironmentPageAwareController {
 	 *
 	 * The path is used only by frontend
 	 *
-	 * @param string $uuid Sign request uuid
 	 * @return TemplateResponse<Http::STATUS_OK, array{}>
 	 *
 	 * 200: OK
@@ -623,7 +618,6 @@ class PageController extends AEnvironmentPageAwareController {
 	/**
 	 * Show validation page
 	 *
-	 * @param string $uuid Sign request uuid
 	 * @return TemplateResponse<Http::STATUS_OK, array{}>
 	 *
 	 * 200: OK

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 parameters:
-	level: 1
+	level: 2
 	phpVersion:
 		min: 80300
 		max: 80600
@@ -25,5 +25,8 @@ parameters:
 		# PHPStan reads the intersection of two closed array shapes as impossible.
 		# Psalm and the OpenAPI extractor read it as the fields of both, which is what is meant here.
 		-
-			identifier: typeAlias.unresolvableType
-			path: lib/ResponseDefinitions.php
+			identifiers:
+				- typeAlias.unresolvableType
+				- parameter.unresolvableType
+				- return.unresolvableType
+				- varTag.unresolvableType

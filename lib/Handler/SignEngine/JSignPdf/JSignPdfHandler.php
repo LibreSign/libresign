@@ -651,7 +651,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 			$this->checkTsaError($errorMessage);
 			$this->checkHashAlgorithmError($errorMessage);
 
-			throw new \Exception($errorMessage);
+			throw new \Exception($errorMessage, previous: $th);
 		}
 	}
 
