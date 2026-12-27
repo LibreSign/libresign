@@ -232,12 +232,12 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 			$folderService->setUserId($storageUserId);
 			try {
 				$folderService->getFileByNodeId($fileInfo['nodeId']);
-			} catch (NotFoundException) {
+			} catch (NotFoundException $e) {
 				throw new LibresignException(json_encode([
 					'action' => JSActions::ACTION_DO_NOTHING,
 					// TRANSLATORS Error shown during signer identification when the related document cannot be found.
 					'errors' => [['message' => $this->identifyService->getL10n()->t('File not found')]],
-				]), AppFrameworkHttp::STATUS_NOT_FOUND);
+				]), AppFrameworkHttp::STATUS_NOT_FOUND, $e);
 			} finally {
 				$folderService->setUserId($previousUserId);
 			}

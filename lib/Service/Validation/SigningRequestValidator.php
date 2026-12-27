@@ -137,8 +137,8 @@ class SigningRequestValidator {
 	public function validateFileUuid(array $data): void {
 		try {
 			$this->fileMapper->getByUuid($data['uuid']);
-		} catch (\Throwable) {
-			throw new LibresignException($this->l10n->t('Invalid UUID file'));
+		} catch (\Throwable $e) {
+			throw new LibresignException($this->l10n->t('Invalid UUID file'), previous: $e);
 		}
 	}
 

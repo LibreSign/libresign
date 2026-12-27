@@ -440,9 +440,9 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 			} else {
 				$signRequest = $this->signRequestMapper->getBySignerUuidAndUserId($uuid);
 			}
-		} catch (\Throwable) {
+		} catch (\Throwable $e) {
 			// TRANSLATORS Error shown when the data required to apply a digital signature is missing or invalid.
-			throw new LibresignException($this->l10n->t('Invalid data to sign file'), 1);
+			throw new LibresignException($this->l10n->t('Invalid data to sign file'), 1, $e);
 		}
 		return $this->getCode(
 			$signRequest,
@@ -472,9 +472,9 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 	public function requestCodeByFileId(int $fileId, ?string $identifyMethod = null, ?string $signMethod = null): DataResponse {
 		try {
 			$signRequest = $this->signRequestMapper->getByFileIdAndUserId($fileId);
-		} catch (\Throwable) {
+		} catch (\Throwable $e) {
 			// TRANSLATORS Error shown when the data required to apply a digital signature is missing or invalid.
-			throw new LibresignException($this->l10n->t('Invalid data to sign file'), 1);
+			throw new LibresignException($this->l10n->t('Invalid data to sign file'), 1, $e);
 		}
 		return $this->getCode(
 			$signRequest,

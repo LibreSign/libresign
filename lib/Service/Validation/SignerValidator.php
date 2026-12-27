@@ -254,8 +254,8 @@ class SignerValidator {
 
 		try {
 			$role = ParticipantRole::from($roleValue);
-		} catch (\ValueError) {
-			throw new LibresignException('Invalid participant role');
+		} catch (\ValueError $e) {
+			throw new LibresignException('Invalid participant role', previous: $e);
 		}
 
 		if ($role === ParticipantRole::OBSERVER

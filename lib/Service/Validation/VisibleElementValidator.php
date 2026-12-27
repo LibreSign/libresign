@@ -63,8 +63,8 @@ class VisibleElementValidator {
 			: fn (): SignRequest => $this->signRequestMapper->getByUuid($element['uuid']);
 		try {
 			$signRequest = $getter();
-		} catch (\Throwable) {
-			throw new LibresignException($this->l10n->t('User not found for element.'));
+		} catch (\Throwable $e) {
+			throw new LibresignException($this->l10n->t('User not found for element.'), previous: $e);
 		}
 
 		if (!$signRequest->getParticipantRoleEnum()->canSign()) {
@@ -229,8 +229,8 @@ class VisibleElementValidator {
 						throw new \RuntimeException();
 					}
 					$this->userElementMapper->findMany(['user_id' => $user->getUID(), 'type' => $fileElement->getType()]);
-				} catch (\Throwable) {
-					throw new LibresignException($this->l10n->t('You need to define a visible signature or initials to sign this document.'));
+				} catch (\Throwable $e) {
+					throw new LibresignException($this->l10n->t('You need to define a visible signature or initials to sign this document.'), previous: $e);
 				}
 			}
 			return true;

@@ -141,8 +141,8 @@ class FolderService {
 		try {
 			/** @var Folder $folder */
 			$folder = $containerFolder->get($path);
-		} catch (NotFoundException) {
-			throw new NotFoundException('Invalid node');
+		} catch (NotFoundException $e) {
+			throw new NotFoundException('Invalid node', previous: $e);
 		}
 		$file = $folder->getFirstNodeById($nodeId);
 		if (!$file instanceof File) {
@@ -297,9 +297,9 @@ class FolderService {
 		$userFolder = $userId !== null ? $this->getUserFolder($userId) : $this->getUserRootFolder();
 		try {
 			return $userFolder->get($path);
-		} catch (NotFoundException) {
+		} catch (NotFoundException $e) {
 			// TRANSLATORS Error shown when LibreSign cannot validate the uploaded or referenced document for signing.
-			throw new LibresignException($this->l10n->t('Invalid data to validate file'), 404);
+			throw new LibresignException($this->l10n->t('Invalid data to validate file'), 404, $e);
 		}
 	}
 
