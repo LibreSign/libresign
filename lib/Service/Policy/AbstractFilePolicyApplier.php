@@ -109,7 +109,7 @@ abstract class AbstractFilePolicyApplier implements IFilePolicyApplier {
 		$this->assertStoredOnRequest($policyKey, ...$otherPolicyKeys);
 
 		$envelope = $this->fileMapper?->findEnvelope($file);
-		if ($envelope === null || !FileStatusService::isPolicySnapshotFrozen($envelope)) {
+		if (!$envelope instanceof FileEntity || !FileStatusService::isPolicySnapshotFrozen($envelope)) {
 			return false;
 		}
 
@@ -154,7 +154,7 @@ abstract class AbstractFilePolicyApplier implements IFilePolicyApplier {
 	 * @return T|null
 	 */
 	protected function findFrozenSnapshotValue(FileEntity $file, string $policyKey, \Closure $normalizeEffectiveValue): ?array {
-		if ($this->fileMapper !== null) {
+		if ($this->fileMapper instanceof FileMapper) {
 			return (new FrozenFilePolicySnapshotResolver($this->fileMapper, $policyKey, $normalizeEffectiveValue))->findSnapshot($file);
 		}
 
@@ -181,7 +181,7 @@ abstract class AbstractFilePolicyApplier implements IFilePolicyApplier {
 	/** @return list<FileEntity> */
 	private function getDocumentsOldestFirst(FileEntity $envelope): array {
 		$envelopeId = $envelope->getId();
-		if ($envelopeId === null || $this->fileMapper === null) {
+		if ($envelopeId === null || !$this->fileMapper instanceof FileMapper) {
 			return [];
 		}
 

@@ -29,7 +29,7 @@ use PHPUnit\Framework\TestCase;
 final class ObserverProfileFilePolicyApplierTest extends TestCase {
 	use FrozenEnvelopeFixture;
 
-	private const MESSAGE = 'The observer profile cannot be changed after the signing flow has started.';
+	private const string MESSAGE = 'The observer profile cannot be changed after the signing flow has started.';
 
 	private PolicyService&MockObject $policyService;
 	private FileService&MockObject $fileService;

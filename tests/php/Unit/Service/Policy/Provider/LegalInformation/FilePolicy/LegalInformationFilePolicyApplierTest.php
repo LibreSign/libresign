@@ -27,7 +27,7 @@ use PHPUnit\Framework\TestCase;
 final class LegalInformationFilePolicyApplierTest extends TestCase {
 	use FrozenEnvelopeFixture;
 
-	private const STORED = 'Stored legal copy';
+	private const string STORED = 'Stored legal copy';
 
 	private PolicyService&MockObject $policyService;
 	private FileService&MockObject $fileService;

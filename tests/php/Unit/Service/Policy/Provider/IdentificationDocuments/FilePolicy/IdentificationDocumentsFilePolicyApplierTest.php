@@ -26,7 +26,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 final class IdentificationDocumentsFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	use FrozenEnvelopeFixture;
 
-	private const STORED = ['enabled' => true, 'approvers' => ['legal']];
+	private const array STORED = ['enabled' => true, 'approvers' => ['legal']];
 
 	private PolicyService&MockObject $policyService;
 	private FileService&MockObject $fileService;

@@ -26,7 +26,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 final class SignerIpGeolocationFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	use FrozenEnvelopeFixture;
 
-	private const STORED = ['mode' => 'enabled'];
+	private const array STORED = ['mode' => 'enabled'];
 
 	private PolicyService&MockObject $policyService;
 	private FileService&MockObject $fileService;
