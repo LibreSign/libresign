@@ -1270,9 +1270,9 @@ class SignFileService {
 		$engine->setCertificate($this->getOrGeneratePfxContent($this->engine));
 		$engine->setPassword($this->password);
 
-		if ($this->engine::class === Pkcs12Handler::class) {
+		if ($engine::class === Pkcs12Handler::class) {
 			$this->restoreMissingVisibleElementImages();
-			$this->engine
+			$engine
 				->setVisibleElements($this->getVisibleElements())
 				->setSignatureParams($this->getSignatureParams())
 				->setDocMdpLevel($this->getDocMdpLevel());

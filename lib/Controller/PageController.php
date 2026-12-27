@@ -602,7 +602,6 @@ class PageController extends AEnvironmentPageAwareController {
 	 *
 	 * The path is used only by frontend
 	 *
-	 * @param string $uuid Sign request uuid
 	 * @return TemplateResponse<Http::STATUS_OK, array{}>
 	 *
 	 * 200: OK
@@ -623,7 +622,6 @@ class PageController extends AEnvironmentPageAwareController {
 	/**
 	 * Show validation page
 	 *
-	 * @param string $uuid Sign request uuid
 	 * @return TemplateResponse<Http::STATUS_OK, array{}>
 	 *
 	 * 200: OK

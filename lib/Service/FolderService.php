@@ -249,7 +249,7 @@ class FolderService {
 
 	/**
 	 * @param array{settings: array, name: string} $data
-	 * @param IUser $owner
+	 * @param IUser|string|null $identifier
 	 */
 	public function getFolderName(array $data, $identifier): string {
 		if (isset($data['settings']['folderName'])) {
