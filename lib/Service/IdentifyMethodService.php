@@ -110,7 +110,7 @@ class IdentifyMethodService {
 		if ($identifyValue && isset($this->identifyMethods[$name])) {
 			foreach ($this->identifyMethods[$name] as $identifyMethod) {
 				if ($identifyMethod->getEntity()->getIdentifierValue() === $identifyValue
-					&& ($this->currentIdentifyMethod === null
+					&& (!$this->currentIdentifyMethod instanceof IdentifyMethod
 						|| $identifyMethod->getEntity()->getSignRequestId() === $this->currentIdentifyMethod->getSignRequestId())
 				) {
 					return $this->mergeWithCurrentIdentifyMethod($identifyMethod);

@@ -34,7 +34,7 @@ use OCP\IUserSession;
 use Override;
 
 class PendingSignaturesWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget, IConditionalWidget, IIconWidget {
-	private const FILES_PER_PAGE = 100;
+	private const int FILES_PER_PAGE = 100;
 
 	public function __construct(
 		private IL10N $l10n,

@@ -21,6 +21,7 @@ use OCA\Libresign\Enum\SignatureFlow;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Tests\Integration\TestCase;
+use OCP\Dashboard\Model\WidgetItem;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserSession;
@@ -34,12 +35,12 @@ use Sabre\DAV\UUIDUtil;
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState(false)]
 final class PendingSignaturesWidgetTest extends TestCase {
-	private const FILES_PER_PAGE = 100;
+	private const int FILES_PER_PAGE = 100;
 
 	private IUser $alice;
 	private IUser $bob;
 	private IUserSession $session;
-	private ?IUser $previousUser;
+	private ?IUser $previousUser = null;
 	private PendingSignaturesWidget $widget;
 
 	public function setUp(): void {
@@ -128,7 +129,7 @@ final class PendingSignaturesWidgetTest extends TestCase {
 		$this->signer($future, $this->alice, order: 2);
 
 		$items = $this->widget->getItemsV2($this->alice->getUID())->getItems();
-		$links = array_map(static fn ($item): string => $item->getLink(), $items);
+		$links = array_map(static fn (WidgetItem $item): string => $item->getLink(), $items);
 		$this->assertSame([$this->link($currentRequest), $this->link($emailRequest), $this->link($mine)], $links);
 	}
 
@@ -180,7 +181,7 @@ final class PendingSignaturesWidgetTest extends TestCase {
 		$this->assertSame($second->getId(), $secondMethod->getEntity()->getSignRequestId());
 		$this->assertNotEmpty($service->getByUserData(['account' => $this->alice->getUID()]));
 		$items = $this->widget->getItemsV2($this->alice->getUID())->getItems();
-		$this->assertSame([$this->link($other), $this->link($first)], array_map(static fn ($item): string => $item->getLink(), $items));
+		$this->assertSame([$this->link($other), $this->link($first)], array_map(static fn (WidgetItem $item): string => $item->getLink(), $items));
 	}
 
 	public function testConcurrentShrinkUsesRealMapperOutOfRangeBehavior(): void {

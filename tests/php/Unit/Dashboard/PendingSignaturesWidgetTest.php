@@ -36,7 +36,6 @@ use PHPUnit\Framework\MockObject\MockObject;
 final class PendingSignaturesWidgetTest extends TestCase {
 	private SignRequestMapper&MockObject $mapper;
 	private IdentifyMethodService&MockObject $identifyMethods;
-	private IUserSession&MockObject $session;
 	private IUserManager&MockObject $userManager;
 	private PendingSignaturesWidget $widget;
 
@@ -45,11 +44,11 @@ final class PendingSignaturesWidgetTest extends TestCase {
 		$this->mapper = $this->createMock(SignRequestMapper::class);
 		$this->identifyMethods = $this->createMock(IdentifyMethodService::class);
 		$this->identifyMethods->method('setIsRequest')->willReturnSelf();
-		$this->session = $this->createMock(IUserSession::class);
+		$session = $this->createMock(IUserSession::class);
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('alice');
 		$user->method('getEMailAddress')->willReturn('alice@example.test');
-		$this->session->method('getUser')->willReturn($user);
+		$session->method('getUser')->willReturn($user);
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnCallback(static fn (string $text, array $params = []): string => vsprintf($text, $params));
 		$urls = $this->createMock(IURLGenerator::class);
@@ -63,7 +62,7 @@ final class PendingSignaturesWidgetTest extends TestCase {
 			$this->createMock(IUserManager::class),
 			$this->createMock(SignatureRejectionVisibilityService::class),
 		);
-		$this->widget = new PendingSignaturesWidget($l10n, $urls, $this->mapper, $this->session,
+		$this->widget = new PendingSignaturesWidget($l10n, $urls, $this->mapper, $session,
 			$this->createMock(CertificateEngineFactory::class), $this->identifyMethods, $loader, $this->userManager);
 	}
 
@@ -144,13 +143,11 @@ final class PendingSignaturesWidgetTest extends TestCase {
 				$mine->setParticipantRoleEnum(ParticipantRole::OBSERVER);
 				break;
 			case 'draft':
+			case 'ordered future draft':
 				$mine->setStatusEnum(SignRequestStatus::DRAFT);
 				break;
 			case 'rejected':
 				$mine->setStatusEnum(SignRequestStatus::REJECTED);
-				break;
-			case 'ordered future draft':
-				$mine->setStatusEnum(SignRequestStatus::DRAFT);
 				break;
 			case 'ordered previous signed':
 				$other->setStatusEnum(SignRequestStatus::SIGNED);
@@ -202,7 +199,7 @@ final class PendingSignaturesWidgetTest extends TestCase {
 			$requester = $this->createMock(IUser::class);
 			$requester->method('getDisplayName')->willReturn($displayName);
 		}
-		$this->userManager->method('get')->willReturnMap([['bob', $requester]]);
+		$this->userManager->expects($this->atLeast(1))->method('get')->willReturnMap([['bob', $requester]]);
 		$file = $this->file();
 		$file->setUserId('bob');
 		$signer = $this->signer(1);
