@@ -568,7 +568,7 @@ final class ContactPhonePluginTest extends TestCase {
 		$searchNormalizer = $this->createMock(SearchNormalizer::class);
 		$searchNormalizer->method('tryNormalizePhoneNumber')
 			->willReturnCallback(function (string $input): ?string {
-				if ($input === '+12025551234' || $input === '+12025551235' || $input === '+12025559999' || $input === '') {
+				if (in_array($input, ['+12025551234', '+12025551235', '+12025559999', ''], true)) {
 					return $input;
 				}
 

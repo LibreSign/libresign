@@ -224,9 +224,7 @@ class Pkcs12Handler extends SignEngineHandler {
 
 		return array_filter(
 			$result,
-			static fn (mixed $value): bool => $value !== null
-				&& $value !== ''
-				&& $value !== [],
+			static fn (mixed $value): bool => !in_array($value, [null, '', []], true),
 		);
 	}
 
