@@ -15,7 +15,7 @@ Feature: move between storages
 
   @api
   Scenario: Moving the original file keeps its signature request
-    Given user "admin" uploads the valid PDF fixture to "move-me.pdf"
+    Given user "admin" uploads file "tests/php/fixtures/pdfs/small_valid.pdf" to "move-me.pdf"
     And I retrieve the Nextcloud node ID for "move-me.pdf" as "NODE_ID"
     And sending "post" to ocs "/apps/libresign/api/v1/request-signature"
       | file    | {"path":"/move-me.pdf"} |
@@ -38,7 +38,7 @@ Feature: move between storages
     And run the command "libresign:configure:openssl --cn test" with result code 0
     And sending "post" to ocs "/apps/libresign/api/v1/policies/system/identify_methods"
       | value | (string){"factors":[{"name":"account","enabled":true,"requirement":"required","signatureMethods":{"clickToSign":{"enabled":true}}}]} |
-    And user "admin" uploads the valid PDF fixture to "contract.pdf"
+    And user "admin" uploads file "tests/php/fixtures/pdfs/small_valid.pdf" to "contract.pdf"
     And sending "post" to ocs "/apps/libresign/api/v1/sign/direct"
       | file   | {"path":"/contract.pdf"} |
       | name   | contract.pdf |
