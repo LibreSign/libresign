@@ -16,6 +16,7 @@ import {
 	expiryInDaysRealDefinition,
 	maximumValidityRealDefinition,
 } from './expiration-rules/realDefinitions.ts'
+import { externalSigningRealDefinition } from './external-signing/realDefinition.ts'
 import { identificationDocumentsRealDefinition } from './identification-documents/realDefinition.ts'
 import { identifyMethodsRealDefinition } from './identify-methods/realDefinition.ts'
 import { legalInformationRealDefinition } from './legal-information/realDefinition.ts'
@@ -47,6 +48,7 @@ export const realDefinitions = {
 	// 2. How signing works
 	signature_flow: { ...signatureFlowRealDefinition, category: 'how-signing-works' },
 	envelope_enabled: { ...envelopeRealDefinition, category: 'how-signing-works' },
+	external_signing_enabled: { ...externalSigningRealDefinition, category: 'how-signing-works' },
 	rejection_enabled: { ...signatureRejectionRealDefinition, category: 'how-signing-works' },
 
 	// 3. What the signer sees

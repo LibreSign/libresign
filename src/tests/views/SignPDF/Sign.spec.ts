@@ -278,8 +278,7 @@ describe('Sign.vue - signWithTokenCode', () => {
 					token: string,
 				) {
 					const tokenMethods: TokenMethodKey[] = ['smsToken', 'whatsappToken', 'signalToken', 'telegramToken', 'xmppToken']
-					const activeMethod = tokenMethods.find(method =>
-						Object.hasOwn(this.signMethodsStore.settings, method))
+					const activeMethod = tokenMethods.find((method) => Object.hasOwn(this.signMethodsStore.settings, method))
 
 					if (!activeMethod) {
 						throw new Error('No active token method found')
@@ -1039,8 +1038,7 @@ describe('Sign.vue - signWithTokenCode', () => {
 						token: string,
 					) {
 						const tokenMethods: TokenMethodKey[] = ['smsToken', 'whatsappToken', 'signalToken', 'telegramToken', 'xmppToken']
-						const activeMethod = tokenMethods.find(method =>
-							Object.hasOwn(this.signMethodsStore.settings, method))
+						const activeMethod = tokenMethods.find((method) => Object.hasOwn(this.signMethodsStore.settings, method))
 
 						if (!activeMethod) {
 							throw new Error('No active token method found')
@@ -1159,8 +1157,7 @@ describe('Sign.vue - signWithTokenCode', () => {
 						token: string,
 					) {
 						const tokenMethods: TokenMethodKey[] = ['smsToken', 'whatsappToken', 'signalToken', 'telegramToken', 'xmppToken']
-						const activeMethod = tokenMethods.find(method =>
-							Object.hasOwn(this.signMethodsStore.settings, method))
+						const activeMethod = tokenMethods.find((method) => Object.hasOwn(this.signMethodsStore.settings, method))
 
 						if (!activeMethod) {
 							throw new Error('No active token method found')

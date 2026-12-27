@@ -16,7 +16,7 @@ use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
-class SubjectAlternativeNameServiceTest extends TestCase {
+final class SubjectAlternativeNameServiceTest extends TestCase {
 	private SubjectAlternativeNameService $service;
 	private IUserManager&MockObject $userManager;
 

@@ -57,7 +57,7 @@ final class CleanupTest extends TestCase {
 
 		$this->crlService->expects($this->exactly(2))
 			->method('getStatistics')
-			->willReturnOnConsecutiveCalls($stats, $stats);
+			->willReturn($stats);
 		$this->crlService->expects($this->once())
 			->method('cleanupExpiredCertificates')
 			->with($this->callback(function (DateTime $date): bool {
@@ -79,7 +79,7 @@ final class CleanupTest extends TestCase {
 
 		$this->crlService->expects($this->exactly(2))
 			->method('getStatistics')
-			->willReturnOnConsecutiveCalls($stats, $stats);
+			->willReturn($stats);
 		$this->crlService->expects($this->once())
 			->method('cleanupExpiredCertificates')
 			->with($this->callback(function (DateTime $date): bool {
@@ -176,7 +176,7 @@ final class CleanupTest extends TestCase {
 
 		$this->crlService->expects($this->exactly(2))
 			->method('getStatistics')
-			->willReturnOnConsecutiveCalls($stats, $stats);
+			->willReturn($stats);
 		$this->crlService->expects($this->once())
 			->method('cleanupExpiredCertificates')
 			->willReturn(0);
@@ -196,7 +196,7 @@ final class CleanupTest extends TestCase {
 
 		$this->crlService->expects($this->exactly(2))
 			->method('getStatistics')
-			->willReturnOnConsecutiveCalls($stats, $stats);
+			->willReturn($stats);
 		$this->crlService->expects($this->once())
 			->method('cleanupExpiredCertificates')
 			->willReturn(0);
@@ -268,7 +268,7 @@ final class CleanupTest extends TestCase {
 
 		$this->crlService->expects($this->exactly(2))
 			->method('getStatistics')
-			->willReturnOnConsecutiveCalls($stats, $stats);
+			->willReturn($stats);
 		$this->crlService->expects($this->once())
 			->method('cleanupExpiredCertificates')
 			->willReturn(0);
@@ -294,7 +294,7 @@ final class CleanupTest extends TestCase {
 
 		$this->crlService->expects($this->exactly(2))
 			->method('getStatistics')
-			->willReturnOnConsecutiveCalls($stats, $stats);
+			->willReturn($stats);
 		$this->crlService->expects($this->once())
 			->method('cleanupExpiredCertificates')
 			->willReturn(0);

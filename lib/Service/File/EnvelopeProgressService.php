@@ -28,7 +28,7 @@ class EnvelopeProgressService {
 			return;
 		}
 
-		if (empty($childrenFiles)) {
+		if ($childrenFiles === []) {
 			$this->resetSignerCounts($fileData);
 			return;
 		}

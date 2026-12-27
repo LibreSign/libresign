@@ -164,21 +164,21 @@ final class ResolvedPolicy {
 	/** @return array<string, mixed> */
 	public function toArray(): array {
 		$payload = [
-			'policyKey' => $this->getPolicyKey(),
-			'effectiveValue' => $this->getEffectiveValue(),
-			'inheritedValue' => $this->getInheritedValue(),
-			'sourceScope' => $this->getSourceScope(),
-			'visible' => $this->isVisible(),
-			'editableByCurrentActor' => $this->isEditableByCurrentActor(),
-			'allowedValues' => $this->getAllowedValues(),
-			'canSaveAsUserDefault' => $this->canSaveAsUserDefault(),
-			'canUseAsRequestOverride' => $this->canUseAsRequestOverride(),
-			'preferenceWasCleared' => $this->wasPreferenceCleared(),
-			'blockedBy' => $this->getBlockedBy(),
+			'policyKey' => $this->policyKey,
+			'effectiveValue' => $this->effectiveValue,
+			'inheritedValue' => $this->inheritedValue,
+			'sourceScope' => $this->sourceScope,
+			'visible' => $this->visible,
+			'editableByCurrentActor' => $this->editableByCurrentActor,
+			'allowedValues' => $this->allowedValues,
+			'canSaveAsUserDefault' => $this->canSaveAsUserDefault,
+			'canUseAsRequestOverride' => $this->canUseAsRequestOverride,
+			'preferenceWasCleared' => $this->preferenceWasCleared,
+			'blockedBy' => $this->blockedBy,
 		];
 
-		if ($this->getMeta() !== []) {
-			$payload['meta'] = $this->getMeta();
+		if ($this->meta !== []) {
+			$payload['meta'] = $this->meta;
 		}
 
 		return $payload;

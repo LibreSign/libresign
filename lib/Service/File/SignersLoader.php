@@ -19,6 +19,7 @@ use OCA\Libresign\Service\SignatureRejection\RejectionViewer;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionVisibilityService;
 use OCA\Libresign\Service\SubjectAlternativeNameService;
 use OCP\Accounts\IAccountManager;
+use OCP\IUser;
 use OCP\IUserManager;
 
 /**
@@ -45,14 +46,14 @@ class SignersLoader {
 		FileResponseOptions $options,
 		array $certData = [],
 	): void {
-		if ($this->signersLibreSignLoaded || !$file) {
+		if ($this->signersLibreSignLoaded || !$file instanceof File) {
 			return;
 		}
 		$signers = $this->signRequestMapper->getByFileId($file->getId());
-		if (empty($signers)) {
+		if ($signers === []) {
 			return;
 		}
-		$signRequestIds = array_column(array_map(fn ($s): array => ['id' => $s->getId()], $signers), 'id');
+		$signRequestIds = array_column(array_map(fn (SignRequest $s): array => ['id' => $s->getId()], $signers), 'id');
 		$identifyMethodsBatch = $this->identifyMethodService
 			->setIsRequest(false)
 			->getIdentifyMethodsFromSignRequestIds($signRequestIds);
@@ -60,7 +61,7 @@ class SignersLoader {
 		// Who the viewer is has to be known for every signer before any of
 		// them is presented: a hidden rejection redacts all unsigned signers.
 		$viewer = new RejectionViewer(
-			$options->getMe() !== null && $options->getMe()->getUID() === $file->getUserId(),
+			$options->getMe() instanceof IUser && $options->getMe()->getUID() === $file->getUserId(),
 			array_filter(
 				$signers,
 				fn (SignRequest $candidate): bool => $options->isViewerOfSigner($identifyMethodsBatch[$candidate->getId()] ?? []),
@@ -86,7 +87,7 @@ class SignersLoader {
 					}
 					return false;
 				});
-				if (!empty($found)) {
+				if ($found !== []) {
 					$index = key($found);
 				} else {
 					$index = count($fileData->signers);
@@ -127,7 +128,7 @@ class SignersLoader {
 							$currentDisplayName = $fileData->signers[$index]->displayName ?? '';
 							if ($currentDisplayName === '' || $currentDisplayName === $entity->getIdentifierValue()) {
 								$user = $this->userManager->get($entity->getIdentifierValue());
-								if ($user) {
+								if ($user instanceof IUser) {
 									$fileData->signers[$index]->displayName = $user->getDisplayName();
 								} else {
 									$fileData->signers[$index]->displayName = $entity->getIdentifierValue();
@@ -135,7 +136,7 @@ class SignersLoader {
 							}
 							if (!isset($fileData->signers[$index]->email)) {
 								$user = $this->userManager->get($entity->getIdentifierValue());
-								if (!$user) {
+								if (!$user instanceof IUser) {
 									break;
 								}
 								$account = $this->accountManager->getAccount($user);
@@ -145,16 +146,12 @@ class SignersLoader {
 						case 'email':
 							$fileData->signers[$index]->email = $entity->getIdentifierValue();
 							$fileData->signers[$index]->uid = $entity->getUniqueIdentifier();
-							if (!isset($fileData->signers[$index]->displayName)) {
-								$fileData->signers[$index]->displayName = $entity->getIdentifierValue();
-							}
+							$fileData->signers[$index]->displayName ??= $entity->getIdentifierValue();
 							break;
 						case 'signatureinit':
 						case 'password':
 							$fileData->signers[$index]->signatureMethod = 'password';
-							if (!isset($fileData->signers[$index]->email)) {
-								$fileData->signers[$index]->email = '';
-							}
+							$fileData->signers[$index]->email ??= '';
 							break;
 					}
 				}
@@ -246,7 +243,7 @@ class SignersLoader {
 			fn (string $method, string $value): string => $this->subjectAlternativeNameService->build($method, $value),
 			function (string $accountId): ?string {
 				$user = $this->userManager->get($accountId);
-				return $user ? $user->getDisplayName() : null;
+				return $user instanceof IUser ? $user->getDisplayName() : null;
 			},
 		);
 	}

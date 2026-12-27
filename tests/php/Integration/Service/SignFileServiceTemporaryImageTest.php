@@ -31,13 +31,12 @@ use OCP\ITempManager;
 use OCP\IUser;
 use OCP\L10N\IFactory as IL10NFactory;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Psr\Log\LoggerInterface;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class SignFileServiceTemporaryImageTest extends AppDataTestCase {
 	private bool $cleanupTriggered = false;
 	private bool $imageReachedSigner = false;
@@ -75,7 +74,7 @@ final class SignFileServiceTemporaryImageTest extends AppDataTestCase {
 	/** @return array{file:LibresignFile,request:SignRequest,user:IUser,elementId:int,imageId:int,content:string} */
 	private function createVisibleSignatureRequest(): array {
 		$user = $this->createAccount('temporary-image-signer', 'test-password');
-		$png = (string)base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==');
+		$png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==');
 		$image = Server::get(IRootFolder::class)->getUserFolder($user->getUID())->newFile('signature.png', $png);
 		$file = $this->requestSignFile([
 			'file' => ['base64' => base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'))],

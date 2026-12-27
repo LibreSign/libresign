@@ -139,19 +139,19 @@ class NotificationDeliveryMapper extends QBMapper {
 		], true)) {
 			throw new \InvalidArgumentException('Invalid terminal notification state');
 		}
-		if (($state === NotificationDeliveryState::TEMPORARY_FAILURE) !== ($retryAt !== null)) {
+		if (($state === NotificationDeliveryState::TEMPORARY_FAILURE) !== ($retryAt instanceof \DateTime)) {
 			throw new \InvalidArgumentException('Only a scheduled temporary failure can retain a notification handoff');
 		}
 		$qb = $this->db->getQueryBuilder();
 		$now = new \DateTime('now', new \DateTimeZone('UTC'));
 		$update = $qb->update($this->getTableName());
-		if ($retryAt === null) {
+		if (!$retryAt instanceof \DateTime) {
 			$update->set('message_enc', $qb->createNamedParameter(null));
 		}
 		$updated = $update
 			->set('state', $qb->createNamedParameter($state->value))
 			->set('updated_at', $qb->createNamedParameter($now, IQueryBuilder::PARAM_DATETIME_MUTABLE))
-			->set('next_attempt_at', $qb->createNamedParameter($retryAt, $retryAt === null ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_DATETIME_MUTABLE))
+			->set('next_attempt_at', $qb->createNamedParameter($retryAt, !$retryAt instanceof \DateTime ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_DATETIME_MUTABLE))
 			->where($qb->expr()->eq('id', $qb->createNamedParameter($deliveryId, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->eq('state', $qb->createNamedParameter(NotificationDeliveryState::SENDING->value)))
 			->executeStatement();

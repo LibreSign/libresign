@@ -19,44 +19,106 @@ return RectorConfig::configure()
 		__DIR__ . '/templates',
 		__DIR__ . '/tests/php',
 	])
-	->withRules([
-		\Rector\TypeDeclaration\Rector\ArrowFunction\AddArrowFunctionReturnTypeRector::class,
-		\Rector\TypeDeclaration\Rector\Closure\ClosureReturnTypeRector::class,
-		\Rector\DeadCode\Rector\FunctionLike\NarrowWideUnionReturnTypeRector::class,
+	// Load the real PHPUnit from its vendor-bin; Rector's own TestCase stub has no setUp() or tearDown()
+	->withBootstrapFiles([
+		__DIR__ . '/vendor-bin/phpunit/vendor/autoload.php',
 	])
 	->withPhpSets(php83: true)
-	->withRules([
-		\Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPromotedPropertyRector::class,
-		\Rector\DeadCode\Rector\ClassMethod\RemoveUselessAssignFromPropertyPromotionRector::class,
-		\Rector\DeadCode\Rector\Node\RemoveNonExistingVarAnnotationRector::class,
-		\Rector\CodeQuality\Rector\FunctionLike\SimplifyUselessVariableRector::class,
-		\Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPrivateMethodRector::class,
-		\Rector\DeadCode\Rector\Property\RemoveUnusedPrivatePropertyRector::class,
-	])
+	->withAttributesSets(phpunit: true)
 	->withSets([
 		NextcloudSets::NEXTCLOUD_30,
 	])
+	->withPreparedSets(deadCode: true, privatization: true, typeDeclarations: true, phpunitCodeQuality: true)
+	// CodeQuality
 	->withRules([
-		\Rector\DeadCode\Rector\Assign\RemoveUnusedVariableAssignRector::class,
-		\Rector\DeadCode\Rector\Foreach_\RemoveUnusedForeachKeyRector::class,
-		\Rector\DeadCode\Rector\Closure\RemoveUnusedClosureVariableUseRector::class,
+		\Rector\CodeQuality\Rector\Empty_\SimplifyEmptyCheckOnEmptyArrayRector::class,
+		\Rector\CodeQuality\Rector\FunctionLike\SimplifyUselessVariableRector::class,
+		\Rector\CodeQuality\Rector\If_\ArrayExplicitBoolCompareRector::class,
+		\Rector\CodeQuality\Rector\If_\ExplicitNullableObjectInstanceRector::class,
 	])
-	->withTypeCoverageLevel(0)
+	// CodingStyle
 	->withRules([
-		\Rector\DeadCode\Rector\Stmt\RemoveUnreachableStatementRector::class,
-		\Rector\DeadCode\Rector\TryCatch\RemoveDeadCatchRector::class,
-		\Rector\DeadCode\Rector\Assign\RemoveDoubleAssignRector::class,
-		\Rector\DeadCode\Rector\Switch_\RemoveDuplicatedCaseInSwitchRector::class,
-		\Rector\DeadCode\Rector\Stmt\RemoveNextSameValueConditionRector::class,
+		\Rector\CodingStyle\Rector\FuncCall\StrictArraySearchRector::class,
+		\Rector\CodingStyle\Rector\FuncCall\StrictInArrayRector::class,
+		\Rector\CodingStyle\Rector\String_\SimplifyQuoteEscapeRector::class,
+	])
+	// PHPUnit
+	->withRules([
+		\Rector\PHPUnit\PHPUnit120\Rector\CallLike\CreateStubOverCreateMockArgRector::class,
+		\Rector\PHPUnit\PHPUnit120\Rector\ClassMethod\ExpressionCreateMockToCreateStubRector::class,
+		\Rector\PHPUnit\PHPUnit120\Rector\Class_\PropertyCreateMockToCreateStubRector::class,
+		\Rector\PHPUnit\PHPUnit60\Rector\MethodCall\GetMockBuilderGetMockToCreateMockRector::class,
 	])
 	->withSkip([
 		ReadOnlyPropertyRector::class,
 		__DIR__ . '/lib/Vendor',
-		// used by tests via reflection
-		\Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPrivateMethodRector::class => [
-			__DIR__ . '/lib/Handler/CertificateEngine/CfsslHandler.php',
-			__DIR__ . '/lib/Service/SignatureBackgroundService.php',
-			__DIR__ . '/lib/Service/SignRequest/ProgressService.php',
+		// the test covers a duplicated key on purpose
+		\Rector\DeadCode\Rector\Array_\RemoveDuplicatedArrayKeyRector::class => [
+			__DIR__ . '/tests/php/Unit/Handler/CertificateEngine/CertificateHelperTest.php',
+		],
+		// @return is read by the OpenAPI extractor
+		\Rector\DeadCode\Rector\ClassMethod\RemoveUselessReturnTagRector::class => [
+			__DIR__ . '/lib/Controller/PageController.php',
+		],
+		// keeps the match arms aligned
+		\Rector\DeadCode\Rector\Ternary\TernaryToBooleanOrFalseToBooleanAndRector::class => [
+			__DIR__ . '/tests/php/Unit/Controller/PolicyControllerTest.php',
+		],
+		// entity properties are read and written by the magic accessors of Entity
+		\Rector\DeadCode\Rector\Property\RemoveUnusedPrivatePropertyRector::class => [
+			__DIR__ . '/lib/Db',
+		],
+		\Rector\Privatization\Rector\Property\PrivatizeFinalClassPropertyRector::class => [
+			__DIR__ . '/lib/Db',
+		],
+		// test doubles, their methods are called by name or read by reflection
+		\Rector\DeadCode\Rector\ClassMethod\RemoveEmptyClassMethodRector::class => [
+			__DIR__ . '/tests/php/Unit/Middleware/InjectionMiddlewareTest.php',
+			__DIR__ . '/tests/php/Unit/Service/File/FileListServiceTest.php',
+			__DIR__ . '/tests/php/Unit/Service/IdentifyMethod/SignatureMethod/TokenServiceTest.php',
+			__DIR__ . '/tests/php/Unit/Service/TwofactorGatewayServiceTest.php',
+		],
+		\Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPublicMethodParameterRector::class => [
+			__DIR__ . '/tests/php/Unit/Service/IdentifyMethod/SignatureMethod/TokenServiceTest.php',
+			__DIR__ . '/tests/php/Unit/Service/TwofactorGatewayServiceTest.php',
+		],
+		// guards the next edit of the checksum constants
+		\Rector\DeadCode\Rector\If_\ReduceAlwaysFalseIfOrRector::class => [
+			__DIR__ . '/lib/Service/Install/DependencyReleaseChecksums.php',
+		],
+		// numeric array keys are integers, the cast is needed
+		\Rector\DeadCode\Rector\Cast\RecastingRemovalRector::class => [
+			__DIR__ . '/lib/Service/IdentifyMethodService.php',
+		],
+		// Integration\TestCase reads @depends from the docblock, and PHPUnit ignores annotations of a method with attributes
+		\Rector\Php80\Rector\Class_\AnnotationToAttributeRector::class => [
+			__DIR__ . '/tests/php/Api/Controller/FileElementControllerTest.php',
+		],
+		\Rector\PHPUnit\AnnotationsToAttributes\Rector\ClassMethod\DependsAnnotationWithValueToAttributeRector::class => [
+			__DIR__ . '/tests/php/Api/Controller/FileElementControllerTest.php',
+		],
+		\Rector\PHPUnit\AnnotationsToAttributes\Rector\Class_\AnnotationWithValueToAttributeRector::class => [
+			__DIR__ . '/tests/php/Api/Controller/FileElementControllerTest.php',
+		],
+		// openssl_x509_parse() returns false on failure
+		\Rector\TypeDeclaration\Rector\ClassMethod\StrictArrayParamDimFetchRector::class => [
+			__DIR__ . '/lib/Handler/CertificateEngine/AEngineHandler.php',
+			// the callback gets a string for the uuid and an array for the signers
+			__DIR__ . '/tests/php/Unit/Service/FooterServiceTest.php',
+		],
+		// coding style choices, kept as they are
+		\Rector\PHPUnit\CodeQuality\Rector\Class_\PreferPHPUnitThisCallRector::class,
+		\Rector\PHPUnit\CodeQuality\Rector\Class_\YieldDataProviderRector::class,
+		\Rector\PHPUnit\CodeQuality\Rector\ClassMethod\DataProviderArrayItemsNewLinedRector::class,
+		// mocks kept in named variables
+		\Rector\PHPUnit\CodeQuality\Rector\ClassMethod\BareCreateMockAssignToDirectUseRector::class,
+		\Rector\PHPUnit\CodeQuality\Rector\MethodCall\StringCastAssertStringContainsStringRector::class,
+		// mock types kept as they are
+		\Rector\TypeDeclaration\Rector\Class_\TypedPropertyFromCreateMockAssignRector::class,
+		\Rector\TypeDeclaration\Rector\Class_\ReturnTypeFromMockObjectRector::class,
+		// nullable mocks, the check would name MockObject
+		\Rector\CodeQuality\Rector\If_\ExplicitNullableObjectInstanceRector::class => [
+			__DIR__ . '/tests/php/Unit/Controller/IdDocsRejectionControllerTest.php',
+			__DIR__ . '/tests/php/Unit/Service/File/AccountSettingsProviderTest.php',
 		],
 	]);
-;

@@ -68,7 +68,7 @@ class FileSigned extends LibresignActivitySettings {
 	 * {@inheritdoc}
 	 */
 	#[\Override]
-	public function canChangeMail() {
+	public function canChangeMail(): bool {
 		if (!$this->userSession->getUser() instanceof IUser) {
 			return true;
 		}

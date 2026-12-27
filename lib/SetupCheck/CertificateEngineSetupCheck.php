@@ -76,7 +76,7 @@ class CertificateEngineSetupCheck implements ISetupCheck {
 		}
 
 		$tip = '';
-		if (!empty($tips)) {
+		if ($tips !== []) {
 			$tip = implode("\n", array_unique($tips));
 		}
 

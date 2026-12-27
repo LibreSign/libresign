@@ -157,7 +157,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testGetCreatableFolderByIdReturnsNullWithoutCreatableFolder(): void {
 		$userFolder = $this->createMock(IUserFolder::class);
-		$file = $this->createMock(\OCP\Files\File::class);
+		$file = $this->createStub(\OCP\Files\File::class);
 		$folder = $this->createMock(Folder::class);
 		$folder->method('isCreatable')->willReturn(false);
 		$this->root->method('getUserFolder')->with('alice')->willReturn($userFolder);
@@ -206,7 +206,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testGetContainerFolderAsUnauthenticatedWhenUserIdIsInvalid():void {
-		$folder = $this->createMock(\OCP\Files\Folder::class);
+		$folder = $this->createStub(\OCP\Files\Folder::class);
 		$fakeFolder = new FakeFolder();
 		$fakeFolder->folder = $folder;
 		$appData = $this->createMock(IAppData::class);
@@ -715,7 +715,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->root->method('getUserFolder')->willReturn($mockUserFolder);
 
 		$existingFolder = $this->createMock(Folder::class);
-		$existingFile = $this->createMock(\OCP\Files\File::class);
+		$existingFile = $this->createStub(\OCP\Files\File::class);
 		$existingFolder->method('getDirectoryListing')->willReturn([$existingFile]);
 
 		$mockUserFolder->method('get')

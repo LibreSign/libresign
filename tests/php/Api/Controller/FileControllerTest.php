@@ -8,23 +8,35 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Api\Controller;
 
+use ByJG\ApiTools\Base\Schema;
 use DateTime;
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Helper\JSActions;
 use OCA\Libresign\Service\Envelope\EnvelopeService;
 use OCA\Libresign\Service\FileStatusService;
 use OCA\Libresign\Tests\Api\ApiTestCase;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\CertificateCredentialsDto;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\PdfContentDto;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningOptionsDto;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignPdfRequestDto;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\Service\PdfSigningService;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Legacy\OpenSslCertificateValidator;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\NativePdfSigningEngine;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /**
  * @internal
- * @group DB
  */
+#[Group('DB')]
 final class FileControllerTest extends ApiTestCase {
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testValidateUsignUuidWithInvalidData():void {
 		$this->getMockAppConfig();
 		$this->request
@@ -38,9 +50,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertEquals('Invalid data to validate file', $body['ocs']['data']['errors'][0]['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testValidateUsignFileIdWithInvalidDataWithoutAuthentication():void {
 		$this->request
 			->withPath('/api/v1/file/validate/file_id/171')
@@ -49,9 +59,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testValidateUsignFileIdWithInvalidDataAsAuthenticatedUser():void {
 		$this->createAccount('username', 'password');
 		$this->request
@@ -67,9 +75,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertSame([], $body['ocs']['data']['errors']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testValidateWithSuccessUsingUnloggedUser():void {
 		$user = $this->createAccount('username', 'password');
 
@@ -101,9 +107,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertArrayNotHasKey('policySnapshotFrozen', $body['ocs']['data']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testValidateTellsTheRequesterWhetherThePolicySnapshotIsFrozen():void {
 		$user = $this->createAccount('username', 'password');
 		$file = $this->requestSignFile([
@@ -132,9 +136,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertSame(FileStatusService::isPolicySnapshotFrozen($file), $body['ocs']['data']['policySnapshotFrozen']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testValidateWithSuccessUsingSigner():void {
 		$user = $this->createAccount('username', 'password');
 		$user->setEMailAddress('person@test.coop');
@@ -175,9 +177,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertTrue($body['ocs']['data']['settings']['canSign'], 'Can permission to sign');
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testControllerListWithEmptyData():void {
 		$this->createAccount('username', 'password');
 		$this->request
@@ -191,9 +191,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertCount(0, $body['ocs']['data']['data']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testSendNewFile():void {
 		$this->createAccount('allowrequestsign', 'password');
 		$this->getMockAppConfig()->setValueString(Application::APP_ID, 'groups_request_sign', '{"allowGroups":["admin","testGroup"],"denyGroups":[]}');
@@ -212,9 +210,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testAddFileToEnvelopeRejectsDifferentOwnerAndMatchesOpenApiContract(): void {
 		$owner = $this->createAccount('envelope-owner', 'password');
 		$this->createAccount('other-requester', 'password');
@@ -239,9 +235,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertSame('You do not have permission for this action.', $body['ocs']['data']['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testUploadRejectsUserNotAllowedToRequestSignatures(): void {
 		$this->createAccount('not-a-requester', 'password');
 		$this->getMockAppConfig()->setValueString(Application::APP_ID, 'groups_request_sign', '{"allowGroups":["admin"],"denyGroups":[]}');
@@ -261,9 +255,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertSame('You are not allowed to create signature requests', $body['ocs']['data']['errors'][0]['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testGetThumbnailByNonSigner(): void {
 		$owner = $this->createAccount('owner', 'password');
 		$this->createAccount('signer', 'password');
@@ -293,9 +285,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testGetThumbnailByFileIdAfterSignerAlreadySigned(): void {
 		$owner = $this->createAccount('owner', 'password');
 		$this->createAccount('signer', 'password');
@@ -333,9 +323,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testGetThumbnailByNodeIdForNonSigner(): void {
 		$owner = $this->createAccount('owner', 'password');
 		$this->createAccount('signer', 'password');
@@ -363,5 +351,89 @@ final class FileControllerTest extends ApiTestCase {
 			->expectStatus(403);
 
 		$this->assertRequest();
+	}
+
+	public static function signerCertificateSubjects(): array {
+		return [
+			'single value' => ['Legal', 'Legal'],
+			'multiple values' => ['Legal, Contracts', ['Legal', 'Contracts']],
+		];
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	#[DataProvider('signerCertificateSubjects')]
+	public function testValidateSignedFileReturnsTheSignerCertificate(string $organizationalUnit, string|array $expectedOrganizationalUnit): void {
+		$subject = ['C' => 'BR', 'ST' => 'Rio de Janeiro', 'O' => 'LibreCode', 'OU' => $organizationalUnit, 'CN' => 'Signer'];
+		[$certificate, $privateKey] = $this->createCertificate($subject);
+		$certificateData = openssl_x509_parse($certificate);
+
+		$pdf = file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf');
+		$owner = $this->createAccount('owner', 'password');
+		$this->createAccount('signer', 'password');
+		$file = $this->requestSignFile([
+			'file' => ['base64' => base64_encode($this->signPdf($pdf, $certificate, $privateKey))],
+			'name' => 'test',
+			'signers' => [[
+				'identifyMethods' => [[
+					'method' => 'account',
+					'mandatory' => 0,
+					'value' => 'signer',
+				]],
+			]],
+			'userManager' => $owner,
+		]);
+
+		$file->setSignedNodeId($file->getNodeId());
+		$file->setStatus(FileStatus::SIGNED->value);
+		\OCP\Server::get(FileMapper::class)->update($file);
+		$signRequest = $this->getSignersFromFileId($file->getId())[0];
+		$signRequest->setSigned(new DateTime());
+		$signRequest->setMetadata(['certificate_info' => ['serialNumber' => $certificateData['serialNumber']]]);
+		\OCP\Server::get(SignRequestMapper::class)->update($signRequest);
+
+		$this->allowUndocumentedCertificateFields();
+		$this->request
+			->withRequestHeader([
+				'Authorization' => 'Basic ' . base64_encode('owner:password'),
+			])
+			->withPath('/api/v1/file/validate/file_id/' . $file->getId());
+
+		$body = json_decode($this->assertRequest()->getBody()->getContents(), true);
+		$signer = $body['ocs']['data']['signers'][0];
+		$this->assertEquals(['OU' => $expectedOrganizationalUnit] + $subject, $signer['subject']);
+		$this->assertSame(gmdate(DATE_ATOM, $certificateData['validFrom_time_t']), $signer['valid_from']);
+		$this->assertSame(gmdate(DATE_ATOM, $certificateData['validTo_time_t']), $signer['valid_to']);
+	}
+
+	/**
+	 * The signer of a signed file also carries certificate fields that the
+	 * contract does not list yet, such as chain and signature_validation.
+	 * The documented fields are still checked.
+	 */
+	private function allowUndocumentedCertificateFields(): void {
+		$data = $this->removeBasePath(json_decode(file_get_contents('openapi-full.json'), true));
+		$data['servers'][] = ['url' => '/ocs/v2.php/ocsapp/apps/libresign'];
+		$data['components']['schemas']['SignerDetail']['allOf'][1]['additionalProperties'] = true;
+		$this->setSchema(Schema::getInstance($data));
+	}
+
+	/**
+	 * @return array{\OpenSSLCertificate, \OpenSSLAsymmetricKey}
+	 */
+	private function createCertificate(array $subject): array {
+		$privateKey = openssl_pkey_new(['private_key_bits' => 2048]);
+		$csr = openssl_csr_new($subject, $privateKey);
+		return [openssl_csr_sign($csr, null, $privateKey, 1, ['digest_alg' => 'sha256'], 171), $privateKey];
+	}
+
+	private function signPdf(string $pdf, \OpenSSLCertificate $certificate, \OpenSSLAsymmetricKey $privateKey): string {
+		openssl_pkcs12_export($certificate, $pfx, $privateKey, 'password');
+		return (new PdfSigningService(new OpenSslCertificateValidator(), new NativePdfSigningEngine()))
+			->sign(SignPdfRequestDto::fromRequired(
+				new PdfContentDto($pdf),
+				CertificateCredentialsDto::fromContent($pfx, 'password'),
+				new SigningOptionsDto(useDefaultAppearance: false),
+			));
 	}
 }

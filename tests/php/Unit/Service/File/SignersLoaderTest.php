@@ -36,20 +36,21 @@ use OCP\IUser;
 use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 final class SignersLoaderTest extends TestCase {
 	private SignRequestMapper&MockObject $signRequestMapper;
 	private IdentifyMethodService&MockObject $identifyMethodService;
-	private SubjectAlternativeNameService&MockObject $subjectAlternativeNameService;
-	private IAccountManager&MockObject $accountManager;
+	private SubjectAlternativeNameService&Stub $subjectAlternativeNameService;
+	private IAccountManager&Stub $accountManager;
 	private IUserManager&MockObject $userManager;
 
 	public function setUp(): void {
 		parent::setUp();
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
 		$this->identifyMethodService = $this->createMock(IdentifyMethodService::class);
-		$this->subjectAlternativeNameService = $this->createMock(SubjectAlternativeNameService::class);
-		$this->accountManager = $this->createMock(IAccountManager::class);
+		$this->subjectAlternativeNameService = $this->createStub(SubjectAlternativeNameService::class);
+		$this->accountManager = $this->createStub(IAccountManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 	}
 
@@ -224,7 +225,7 @@ final class SignersLoaderTest extends TestCase {
 			->onlyMethods(['getL10n'])
 			->getMock();
 		$identifyService->method('getL10n')->willReturn($this->createMock(IL10N::class));
-		$emailToken = new EmailToken($identifyService, $this->createMock(TokenService::class));
+		$emailToken = new EmailToken($identifyService, $this->createStub(TokenService::class));
 		$emailToken->enable();
 
 		$currentIdentifyMethod = $this->createMock(IIdentifyMethod::class);
@@ -1003,7 +1004,7 @@ final class SignersLoaderTest extends TestCase {
 				[
 					function (array $signers): void {
 						assert(isset($signers[0]), 'signer should exist');
-						assert($signers[0]->uid === 'account:admin', "uid should be 'account:admin', got {$signers[0]->uid}");
+						\PHPUnit\Framework\Assert::assertSame('account:admin', $signers[0]->uid, "uid should be 'account:admin', got {$signers[0]->uid}");
 					},
 				],
 			],
@@ -1041,18 +1042,18 @@ final class SignersLoaderTest extends TestCase {
 				[
 					function (array $signers): void {
 						$signer = $signers[0];
-						assert($signer->hash === 'endentity123', 'root hash should be from chain[0]');
-						assert($signer->serialNumber === '111', 'root serialNumber should be from chain[0]');
-						assert($signer->crl_validation === CrlValidationStatus::VALID, 'root crl_validation should be from chain[0]');
-						assert($signer->chain[1]['hash'] === 'cacert456', 'chain[1] should retain its hash');
-						assert($signer->chain[1]['serialNumber'] === '222', 'chain[1] should retain its serialNumber');
+						\PHPUnit\Framework\Assert::assertSame('endentity123', $signer->hash, 'root hash should be from chain[0]');
+						\PHPUnit\Framework\Assert::assertSame('111', $signer->serialNumber, 'root serialNumber should be from chain[0]');
+						\PHPUnit\Framework\Assert::assertSame(CrlValidationStatus::VALID, $signer->crl_validation, 'root crl_validation should be from chain[0]');
+						\PHPUnit\Framework\Assert::assertSame('cacert456', $signer->chain[1]['hash'], 'chain[1] should retain its hash');
+						\PHPUnit\Framework\Assert::assertSame('222', $signer->chain[1]['serialNumber'], 'chain[1] should retain its serialNumber');
 					},
 					function (array $signers): void {
 						$signer = $signers[0];
-						assert($signer->chain[0]['valid_from'] === '2021-01-01T00:00:00+00:00', 'chain[0] valid_from should be ISO');
-						assert($signer->chain[0]['valid_to'] === '2022-01-01T00:00:00+00:00', 'chain[0] valid_to should be ISO');
-						assert($signer->chain[1]['valid_from'] === '2020-01-01T00:00:00+00:00', 'chain[1] valid_from should be ISO');
-						assert($signer->chain[1]['valid_to'] === '2023-01-01T00:00:00+00:00', 'chain[1] valid_to should be ISO');
+						\PHPUnit\Framework\Assert::assertSame('2021-01-01T00:00:00+00:00', $signer->chain[0]['valid_from'], 'chain[0] valid_from should be ISO');
+						\PHPUnit\Framework\Assert::assertSame('2022-01-01T00:00:00+00:00', $signer->chain[0]['valid_to'], 'chain[0] valid_to should be ISO');
+						\PHPUnit\Framework\Assert::assertSame('2020-01-01T00:00:00+00:00', $signer->chain[1]['valid_from'], 'chain[1] valid_from should be ISO');
+						\PHPUnit\Framework\Assert::assertSame('2023-01-01T00:00:00+00:00', $signer->chain[1]['valid_to'], 'chain[1] valid_to should be ISO');
 					},
 				],
 			],
@@ -1085,11 +1086,11 @@ final class SignersLoaderTest extends TestCase {
 				'should match by uid and not overwrite existing fields',
 				[
 					function (array $signers): void {
-						assert(count($signers) === 1, 'should match existing signer');
+						\PHPUnit\Framework\Assert::assertCount(1, $signers, 'should match existing signer');
 						$signer = $signers[0];
-						assert($signer->hash === 'existing_hash', 'existing hash should NOT be overwritten');
-						assert($signer->serialNumber === '123', 'new serialNumber should be added');
-						assert($signer->displayName === 'Existing User', 'displayName should be preserved');
+						\PHPUnit\Framework\Assert::assertSame('existing_hash', $signer->hash, 'existing hash should NOT be overwritten');
+						\PHPUnit\Framework\Assert::assertSame('123', $signer->serialNumber, 'new serialNumber should be added');
+						\PHPUnit\Framework\Assert::assertSame('Existing User', $signer->displayName, 'displayName should be preserved');
 					},
 				],
 			],

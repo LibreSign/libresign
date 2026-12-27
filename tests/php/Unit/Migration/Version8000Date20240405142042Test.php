@@ -24,7 +24,6 @@ final class Version8000Date20240405142042Test extends TestCase {
 	private IDBConnection&MockObject $connection;
 	private IOutput&MockObject $output;
 
-	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
 		$this->connection = $this->createMock(IDBConnection::class);
@@ -68,7 +67,7 @@ final class Version8000Date20240405142042Test extends TestCase {
 		]);
 
 		$migration = new Version8000Date20240405142042($this->connection);
-		$result = $migration->changeSchema($this->output, static fn () => $schema, []);
+		$result = $migration->changeSchema($this->output, static fn (): \OCP\DB\ISchemaWrapper&\PHPUnit\Framework\MockObject\MockObject => $schema, []);
 
 		self::assertSame($schema, $result);
 	}
@@ -86,7 +85,7 @@ final class Version8000Date20240405142042Test extends TestCase {
 		]);
 
 		$migration = new Version8000Date20240405142042($this->connection);
-		$result = $migration->changeSchema($this->output, static fn () => $schema, []);
+		$result = $migration->changeSchema($this->output, static fn (): \OCP\DB\ISchemaWrapper&\PHPUnit\Framework\MockObject\MockObject => $schema, []);
 
 		self::assertNull($result);
 	}
@@ -106,7 +105,7 @@ final class Version8000Date20240405142042Test extends TestCase {
 		]);
 
 		$migration = new Version8000Date20240405142042($this->connection);
-		$result = $migration->changeSchema($this->output, static fn () => $schema, []);
+		$result = $migration->changeSchema($this->output, static fn (): \OCP\DB\ISchemaWrapper&\PHPUnit\Framework\MockObject\MockObject => $schema, []);
 
 		self::assertSame($schema, $result);
 	}
@@ -121,7 +120,7 @@ final class Version8000Date20240405142042Test extends TestCase {
 		$schema->expects($this->never())->method('getTable');
 
 		$migration = new Version8000Date20240405142042($this->connection);
-		$result = $migration->changeSchema($this->output, static fn () => $schema, []);
+		$result = $migration->changeSchema($this->output, static fn (): \PHPUnit\Framework\MockObject\MockObject => $schema, []);
 
 		self::assertNull($result);
 	}
@@ -143,7 +142,7 @@ final class Version8000Date20240405142042Test extends TestCase {
 			});
 
 		$migration = new Version8000Date20240405142042($this->connection);
-		$migration->postSchemaChange($this->output, static fn () => $schema, []);
+		$migration->postSchemaChange($this->output, static fn (): \OCP\DB\ISchemaWrapper&\PHPUnit\Framework\MockObject\MockObject => $schema, []);
 
 		self::assertContains('ALTER TABLE *PREFIX*libresign_file ALTER COLUMN metadata TYPE json USING metadata::json', $executedStatements);
 		self::assertContains('ALTER TABLE *PREFIX*libresign_file_element ALTER COLUMN metadata TYPE json USING metadata::json', $executedStatements);
@@ -161,7 +160,7 @@ final class Version8000Date20240405142042Test extends TestCase {
 		$this->connection->expects($this->never())->method('executeStatement');
 
 		$migration = new Version8000Date20240405142042($this->connection);
-		$migration->postSchemaChange($this->output, static fn () => $schema, []);
+		$migration->postSchemaChange($this->output, static fn (): \OCP\DB\ISchemaWrapper&\PHPUnit\Framework\MockObject\MockObject => $schema, []);
 	}
 
 	public function testPostSchemaChangeSkipsNonPostgresPlatform(): void {
@@ -172,6 +171,6 @@ final class Version8000Date20240405142042Test extends TestCase {
 		$this->connection->expects($this->never())->method('executeStatement');
 
 		$migration = new Version8000Date20240405142042($this->connection);
-		$migration->postSchemaChange($this->output, static fn () => $schema, []);
+		$migration->postSchemaChange($this->output, static fn (): \PHPUnit\Framework\MockObject\MockObject => $schema, []);
 	}
 }

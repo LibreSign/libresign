@@ -120,7 +120,7 @@ class ReminderService {
 			return null;
 		}
 		$runAfter = $this->getStartTime($startTime);
-		if (!$runAfter) {
+		if (!$runAfter instanceof \DateTime) {
 			return null;
 		}
 
@@ -244,7 +244,7 @@ class ReminderService {
 	}
 
 	protected function getNotificationsSummarized(array $notifications): array {
-		if (empty($notifications)) {
+		if ($notifications === []) {
 			return [
 				'first' => null,
 				'last' => null,

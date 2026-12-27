@@ -90,8 +90,10 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->with(
 				'java',
 				$this->callback(
-					static fn (InstallTarget $target): bool
-						=> $target->architecture() === InstallTarget::normalizeArchitecture(php_uname('m')),
+					static function (InstallTarget $target): bool {
+						self::assertSame(InstallTarget::normalizeArchitecture(php_uname('m')), $target->architecture());
+						return true;
+					},
 				),
 			)
 			->willReturn(123);

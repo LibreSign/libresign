@@ -16,7 +16,7 @@ use OCP\Security\ICrypto;
  * Decrypted values remain internal to server-side services.
  */
 final class ExternalIntegrationSecrets {
-	private const MAX_SECRET_JSON_BYTES = 16384;
+	private const int MAX_SECRET_JSON_BYTES = 16384;
 	public function __construct(
 		private ICrypto $crypto,
 	) {

@@ -9,9 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\IdentifyMethod;
 
 use OCA\Libresign\Db\File;
-use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\FileMapper;
-use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Exception\LibresignException;
@@ -25,7 +23,6 @@ use OCA\Libresign\Service\Policy\Provider\ExpirationRules\ExpirationRulesPolicy;
 use OCA\Libresign\Service\SessionService;
 use OCA\Libresign\Vendor\Wobeto\EmailBlur\Blur;
 use OCP\AppFramework\Utility\ITimeFactory;
-use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
 use OCP\IL10N;
 use OCP\IUser;
@@ -33,43 +30,32 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
 
 final class EmailTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IdentifyService&MockObject $identifyService;
-	private IdentifyMethodMapper&MockObject $identifyMethodMapper;
-	private IRootFolder&MockObject $root;
 	private ITimeFactory&MockObject $timeFactory;
 	private SessionService&MockObject $sessionService;
-	private FileElementMapper&MockObject $fileElementMapper;
 	private IUserSession&MockObject $userSession;
-	private LoggerInterface&MockObject $logger;
-	private IL10N $l10n;
+	private LoggerInterface&Stub $logger;
 
 	#[\Override]
 	public function setUp(): void {
 		$this->identifyService = $this->createMock(IdentifyService::class);
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
-		$this->identifyService->method('getL10n')->willReturn($this->l10n);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
+		$this->identifyService->method('getL10n')->willReturn($l10n);
 		$this->identifyService->method('getAppConfig')->willReturn($this->getMockAppConfig());
-		$this->identifyMethodMapper = $this->createMock(IdentifyMethodMapper::class);
-		$this->root = $this->createMock(IRootFolder::class);
 		$this->timeFactory = $this->createMock(ITimeFactory::class);
 		$this->sessionService = $this->createMock(SessionService::class);
-		$this->fileElementMapper = $this->createMock(FileElementMapper::class);
 		$this->userSession = $this->createMock(IUserSession::class);
-		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->logger = $this->createStub(LoggerInterface::class);
 	}
 
 	private function getClass(): Email {
 		return new Email(
 			$this->identifyService,
-			$this->identifyMethodMapper,
-			$this->root,
-			$this->timeFactory,
-			$this->sessionService,
-			$this->fileElementMapper,
 			$this->userSession,
 			$this->logger,
 		);
@@ -83,8 +69,8 @@ final class EmailTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		self::assertArrayHasKey('requirement', $settings);
 		self::assertArrayHasKey('signatureMethods', $settings);
 		self::assertSame('email', $settings['name']);
-		self::assertSame(false, $settings['enabled']);
-		self::assertSame(false, $settings['can_create_account']);
+		self::assertFalse($settings['enabled']);
+		self::assertFalse($settings['can_create_account']);
 		self::assertSame(
 			$this->identifyService->getUrlGenerator()->linkToRoute('settings.MailSettings.sendTestMail'),
 			$settings['test_url'],

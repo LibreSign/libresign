@@ -150,7 +150,7 @@ class TSA {
 
 				$subtree = $this->processContentCandidate($candidate['content'], $cmsDer);
 
-				if (!empty($subtree)) {
+				if ($subtree !== []) {
 					$tstInfoOctets = $this->findContentAfterOID($subtree, self::TIMESTAMP_OIDS['TST_INFO'], ASN1::TYPE_OCTET_STRING);
 					$cnHints = $this->extractCertificateHints($subtree);
 					if ($tstInfoOctets) {
@@ -451,7 +451,7 @@ class TSA {
 
 		$parts = array_filter(
 			array_map(
-				fn ($field): ?string => empty($hints[$field])
+				fn (int|string $field): ?string => empty($hints[$field])
 					? null
 					: $mapping[$field] . '=' . addcslashes((string)$hints[$field], '/+<>"#;'),
 				array_keys($mapping)
@@ -542,7 +542,6 @@ class TSA {
 		if (isset($decodedResult['type'])) {
 			$decodedResult = [$decodedResult];
 		}
-		$decodedResult ??= [];
 
 		if (count(self::$asn1DecodingCache) >= self::CACHE_SIZE_LIMIT) {
 			array_shift(self::$asn1DecodingCache);
@@ -568,7 +567,7 @@ class TSA {
 	private function walkAsn1Tree(array $nodes): \Generator {
 		$processingStack = $nodes;
 
-		while (!empty($processingStack)) {
+		while ($processingStack !== []) {
 			$currentNode = array_shift($processingStack);
 			if (!is_array($currentNode)) {
 				continue;

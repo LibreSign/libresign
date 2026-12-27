@@ -595,6 +595,28 @@ export async function configureOpenSsl(
 }
 
 /**
+ * Generates the OpenSSL root certificate only when the instance has none.
+ *
+ * Unlike configureOpenSsl, an existing root certificate is reused as is, so
+ * the administrator's saved signature elements are left untouched.
+ */
+export async function ensureOpenSslRootCertificate(
+	request: APIRequestContext,
+	commonName: string,
+	names: OpenSslCertNames = {},
+): Promise<void> {
+	const rootCertCheck = await ocsRequest<HasRootCertResponse>(
+		request,
+		'GET',
+		'/apps/libresign/api/v1/setting/has-root-cert',
+	)
+	if (rootCertCheck.ocs.data?.hasRootCert) {
+		return
+	}
+	await configureOpenSsl(request, commonName, names)
+}
+
+/**
  * Sets the certificate engine via the LibreSign admin API.
  * Equivalent to: POST /apps/libresign/api/v1/admin/certificate/engine
  */

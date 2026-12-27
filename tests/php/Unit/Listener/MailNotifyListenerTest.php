@@ -32,7 +32,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class MailNotifyListenerTest extends TestCase {
+final class MailNotifyListenerTest extends TestCase {
 	private IUserManager&MockObject $userManager;
 	private NotificationPreferenceResolver&MockObject $preferences;
 	private SignRequest $persistedRequest;
@@ -57,8 +57,8 @@ class MailNotifyListenerTest extends TestCase {
 
 		$this->listener = new MailNotifyListener(
 			$this->userManager,
-			new MailChannel($this->createMock(MailService::class)),
-			$this->createMock(LoggerInterface::class),
+			new MailChannel($this->createStub(MailService::class)),
+			$this->createStub(LoggerInterface::class),
 			$this->preferences,
 			$delivery,
 			new NotificationHistoryService($signRequests),
@@ -83,7 +83,7 @@ class MailNotifyListenerTest extends TestCase {
 	}
 
 	public function testAdminDisabledEmailChannelSuppressesInvitation(): void {
-		$this->preferences
+		$this->preferences->expects($this->atLeast(1))
 			->method('isEmailNotificationGloballyDisabled')
 			->willReturnMap([
 				[SendSignNotificationEvent::FILE_TO_SIGN, true],
@@ -136,7 +136,7 @@ class MailNotifyListenerTest extends TestCase {
 		$this->userManager
 			->method('get')
 			->willReturn($account);
-		$this->preferences
+		$this->preferences->expects($this->atLeast(1))
 			->method('isEmailNotificationDisabled')
 			->willReturnMap([
 				['bob-uid', SendSignNotificationEvent::FILE_TO_SIGN, true, $disabled],
@@ -157,7 +157,7 @@ class MailNotifyListenerTest extends TestCase {
 			$account,
 			$this->account('other-uid', 'shared@example.org'),
 		]);
-		$this->preferences
+		$this->preferences->expects($this->atLeast(1))
 			->method('isEmailNotificationDisabled')
 			->willReturnMap([
 				['bob-uid', SendSignNotificationEvent::FILE_TO_SIGN, true, true],
@@ -177,7 +177,7 @@ class MailNotifyListenerTest extends TestCase {
 			$file,
 			$this->identifyMethod('account', 'signer1'),
 			$this->account('admin', 'admin@example.org'),
-			$this->createMock(File::class),
+			$this->createStub(File::class),
 		));
 
 		$this->assertSame([], $this->deliveries);
@@ -222,7 +222,7 @@ class MailNotifyListenerTest extends TestCase {
 		$this->userManager
 			->method('getByEmail')
 			->willReturn([$account]);
-		$this->preferences
+		$this->preferences->expects($this->atLeast(1))
 			->method('isEmailNotificationDisabled')
 			->willReturnMap([
 				['bob-uid', SignRequestCanceledEvent::SIGN_REQUEST_CANCELED, true, $disabled],
@@ -266,7 +266,7 @@ class MailNotifyListenerTest extends TestCase {
 		$this->userManager
 			->method('get')
 			->willReturn($account);
-		$this->preferences
+		$this->preferences->expects($this->atLeast(1))
 			->method('isEmailNotificationDisabled')
 			->willReturnMap([
 				['bob-uid', SignRequestCanceledEvent::SIGN_REQUEST_CANCELED, true, true],
@@ -286,7 +286,7 @@ class MailNotifyListenerTest extends TestCase {
 
 	#[DataProvider('signedMailPreferences')]
 	public function testSignedMailRespectsNotificationPreference(bool $disabled, bool $shouldDeliver): void {
-		$this->preferences
+		$this->preferences->expects($this->atLeast(1))
 			->method('isEmailNotificationDisabled')
 			->willReturnMap([
 				['admin', SignedEvent::FILE_SIGNED, true, $disabled],
@@ -301,7 +301,7 @@ class MailNotifyListenerTest extends TestCase {
 			$file,
 			$this->identifyMethod('account', 'signer1'),
 			$owner,
-			$this->createMock(File::class),
+			$this->createStub(File::class),
 		));
 
 		$this->assertCount($shouldDeliver ? 1 : 0, $this->deliveries);

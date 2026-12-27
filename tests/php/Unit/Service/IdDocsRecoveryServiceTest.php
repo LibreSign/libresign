@@ -26,8 +26,8 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 final class IdDocsRecoveryServiceTest extends TestCase {
-	private const VALID_HASH = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-	private const OTHER_HASH = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+	private const string VALID_HASH = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+	private const string OTHER_HASH = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 
 	private IdDocsMapper&MockObject $idDocsMapper;
 	private FileMapper&MockObject $fileMapper;
@@ -50,7 +50,7 @@ final class IdDocsRecoveryServiceTest extends TestCase {
 			$this->folderService,
 			$this->userManager,
 			$this->db,
-			$this->createMock(LoggerInterface::class),
+			$this->createStub(LoggerInterface::class),
 		);
 	}
 
@@ -72,7 +72,7 @@ final class IdDocsRecoveryServiceTest extends TestCase {
 	private function owner(): IUser&MockObject {
 		$owner = $this->createMock(IUser::class);
 		$owner->method('getUID')->willReturn('owner');
-		$this->userManager->method('get')->willReturnCallback(fn (string $uid) => $uid === 'owner' ? $owner : null);
+		$this->userManager->method('get')->willReturnCallback(fn (string $uid): ?\OCP\IUser => $uid === 'owner' ? $owner : null);
 		$userFolder = $this->createMock(IUserFolder::class);
 		$userFolder->method('getPath')->willReturn('/owner/files');
 		$this->folderService->method('getUserFolder')->with('owner')->willReturn($userFolder);
@@ -207,7 +207,7 @@ final class IdDocsRecoveryServiceTest extends TestCase {
 		$this->folderService->expects($this->once())->method('getFolderForUserFile')
 			->with($owner, ['name' => 'recovered-id-doc-10'])
 			->willReturn($folder);
-		$this->folderService->method('getReadableNodeById')->willReturnMap([
+		$this->folderService->expects($this->atLeast(2))->method('getReadableNodeById')->willReturnMap([
 			['owner', 100, null],
 			['owner', 200, $copy],
 		]);
@@ -245,7 +245,7 @@ final class IdDocsRecoveryServiceTest extends TestCase {
 		$folder->method('newFile')->willReturn($copy);
 		$folder->expects($this->once())->method('delete');
 		$this->folderService->method('getFolderForUserFile')->willReturn($folder);
-		$this->folderService->method('getReadableNodeById')->willReturnMap([
+		$this->folderService->expects($this->atLeastOnce())->method('getReadableNodeById')->willReturnMap([
 			['owner', 100, null],
 			['owner', 200, $copyReadable ? $copy : null],
 		]);
@@ -289,7 +289,7 @@ final class IdDocsRecoveryServiceTest extends TestCase {
 		$folder->method('newFile')->willReturn($copy);
 		$folder->method('delete')->willThrowException(new \RuntimeException('storage unavailable'));
 		$this->folderService->method('getFolderForUserFile')->willReturn($folder);
-		$this->folderService->method('getReadableNodeById')->willReturnMap([
+		$this->folderService->expects($this->atLeast(2))->method('getReadableNodeById')->willReturnMap([
 			['owner', 100, null],
 			['owner', 200, $copy],
 		]);

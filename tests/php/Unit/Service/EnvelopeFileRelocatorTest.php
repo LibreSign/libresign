@@ -16,7 +16,7 @@ use OCP\Files\Node;
 use OCP\IUser;
 use PHPUnit\Framework\MockObject\MockObject;
 
-class EnvelopeFileRelocatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
+final class EnvelopeFileRelocatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private FolderService&MockObject $folderService;
 	private EnvelopeFileRelocator $relocator;
 

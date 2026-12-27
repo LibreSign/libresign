@@ -148,8 +148,7 @@ export const signatureTextRealDefinition: RealPolicySettingDefinition = {
 
 		return `${modeLabel} • ${backgroundLabel}`
 	},
-	formatAllowOverride: (allowChildOverride: boolean) =>
-		allowChildOverride
-			? allowChildOverrideSummary
-			: denyChildOverrideSummary,
+	formatAllowOverride: (allowChildOverride: boolean) => allowChildOverride
+		? allowChildOverrideSummary
+		: denyChildOverrideSummary,
 }
