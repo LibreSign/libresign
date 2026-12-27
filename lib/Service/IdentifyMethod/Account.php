@@ -20,7 +20,6 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\IRootFolder;
 use OCP\IURLGenerator;
 use OCP\IUser;
-use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Security\IHasher;
 use Psr\Log\LoggerInterface;
@@ -34,7 +33,7 @@ class Account extends AbstractIdentifyMethod {
 	public string $defaultSignatureMethod = ISignatureMethod::SIGNATURE_METHOD_PASSWORD;
 	public function __construct(
 		protected IdentifyService $identifyService,
-		private IUserManager $userManager,
+		private AccountResolver $accountResolver,
 		private IEventDispatcher $eventDispatcher,
 		private IdentifyMethodMapper $identifyMethodMapper,
 		private IUserSession $userSession,
@@ -108,16 +107,12 @@ class Account extends AbstractIdentifyMethod {
 
 	private function getSigner(): IUser {
 		$identifierValue = $this->entity->getIdentifierValue();
-		$signer = $this->userManager->get($identifierValue);
-		if (!$signer) {
-			$signer = $this->userManager->getByEmail($identifierValue);
-			if (empty($signer) || count($signer) > 1) {
-				throw new LibresignException(json_encode([
-					'action' => JSActions::ACTION_DO_NOTHING,
-					'errors' => [['message' => $this->identifyService->getL10n()->t('Invalid user')]],
-				]));
-			}
-			$signer = current($signer);
+		$signer = $this->accountResolver->resolve($identifierValue);
+		if (!$signer instanceof IUser) {
+			throw new LibresignException(json_encode([
+				'action' => JSActions::ACTION_DO_NOTHING,
+				'errors' => [['message' => $this->identifyService->getL10n()->t('Invalid user')]],
+			]));
 		}
 		return $signer;
 	}
