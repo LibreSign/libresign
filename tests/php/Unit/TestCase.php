@@ -148,6 +148,9 @@ class TestCase extends \Test\TestCase {
 	}
 
 	public function setUp(): void {
+		// The server's TestCase puts this connection back after a failed or skipped
+		// test, but only its own setUp(), which is not called here, fills it.
+		self::$realDatabase ??= \OCP\Server::get(\OCP\IDBConnection::class);
 		static::getMockAppConfig();
 		$this->suppressMailDelivery();
 		$this->mockConfig([
