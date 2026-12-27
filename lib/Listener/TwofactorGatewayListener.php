@@ -54,6 +54,7 @@ class TwofactorGatewayListener implements NotificationModule {
 				$event->getSignRequest(), $event->getIdentifyMethod(), $event->getLibreSignFile(),
 				'file_signed', $event->getDeliveryEventId(),
 			),
+			default => null,
 		};
 	}
 

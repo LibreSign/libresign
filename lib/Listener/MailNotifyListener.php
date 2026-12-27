@@ -72,6 +72,7 @@ class MailNotifyListener implements NotificationModule {
 				$event->getLibreSignFile(),
 				$event->getDeliveryEventId(),
 			),
+			default => null,
 		};
 	}
 

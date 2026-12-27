@@ -67,6 +67,7 @@ class Listener implements IEventListener {
 				$event->getLibreSignFile(),
 				$event->getIdentifyMethod(),
 			),
+			default => null,
 		};
 	}
 
