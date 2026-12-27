@@ -702,7 +702,6 @@ class FileService {
 				$summary['visibleElements'] = $signerData['visibleElements'];
 			}
 
-			/** @var LibresignValidatedChildSigner $summary */
 			$summaries[] = $summary;
 		}
 
@@ -710,7 +709,7 @@ class FileService {
 	}
 
 	/**
-	 * @psalm-return 0|1|2|3|4|null
+	 * @return 0|1|2|3|4|null
 	 */
 	private function normalizeSignerSummaryStatus(mixed $status): ?int {
 		if ($status === null || $status === '') {
@@ -720,7 +719,7 @@ class FileService {
 	}
 
 	/**
-	 * @psalm-return 'draft'|'ready_to_sign'|'signed'|'rejected'|'observing'|'not_signed'
+	 * @return 'draft'|'ready_to_sign'|'signed'|'rejected'|'observing'|'not_signed'
 	 */
 	private function normalizeSignerDisplayStatus(mixed $displayStatus, mixed $status): string {
 		if (is_string($displayStatus) && ($known = SignerDisplayStatus::tryFrom($displayStatus)) !== null) {
@@ -734,8 +733,7 @@ class FileService {
 	}
 
 	/**
-	 * @return LibresignIdentifyMethod[]|null
-	 * @psalm-return list<LibresignIdentifyMethod>|null
+	 * @return list<LibresignIdentifyMethod>|null
 	 */
 	private function normalizeSignerIdentifyMethods(mixed $identifyMethods): ?array {
 		if (!is_array($identifyMethods)) {

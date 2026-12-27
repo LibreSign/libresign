@@ -103,8 +103,8 @@ class PDFtkSetupCheck implements ISetupCheck {
 			);
 		}
 
-		/** @var list<string> $versionOutput */
 		exec($javaPath . ' -jar ' . $pdftkPath . ' --version 2>&1', $versionOutput, $resultCode);
+		/** @var list<string> $versionOutput */
 		if (empty($versionOutput) || $resultCode !== 0) {
 			return SetupResult::error(
 				// TRANSLATORS Nextcloud administration overview warning. LibreSign could not read the PDFtk version string used to stamp signed PDF footers.

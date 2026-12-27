@@ -30,8 +30,6 @@ use Psr\Log\LoggerInterface;
  * Class FileMapper
  *
  * @package OCA\Libresign\Handler
- *
- * @method CfsslHandler setClient(Client $client)
  */
 class OpenSslHandler extends AEngineHandler implements IEngineHandler {
 	/** @var list<string> */
