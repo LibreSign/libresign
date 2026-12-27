@@ -1500,7 +1500,7 @@ class SignFileService {
 				]);
 				$pdfContent = $originalContent;
 			} catch (RuntimeException|LibresignException $e) {
-				throw new LibresignException($e->getMessage());
+				throw new LibresignException($e->getMessage(), previous: $e);
 			}
 		} else {
 			$pdfContent = $originalContent;

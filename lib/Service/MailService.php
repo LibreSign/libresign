@@ -428,7 +428,7 @@ class MailService {
 			$this->sendAndCheck($message);
 		} catch (\Exception $e) {
 			$this->logger->error('Mail with code to sign document could not be sent: ' . $e->getMessage());
-			throw new LibresignException('Mail with code to sign document could not be sent', 1);
+			throw new LibresignException('Mail with code to sign document could not be sent', 1, $e);
 		}
 	}
 }
