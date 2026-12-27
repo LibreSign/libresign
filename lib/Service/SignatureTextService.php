@@ -158,8 +158,8 @@ class SignatureTextService {
 				'LocalSignerTimezone' => $this->dateTimeZone->getTimeZone()->getName(),
 				'ServerSignatureDate' => ($date)->format(DateTimeInterface::ATOM),
 				'SignerIP' => $this->request->getRemoteAddress(),
-				'SignerCommonName' => $this->userSession?->getUser()?->getDisplayName() ?? 'John Doe',
-				'SignerEmail' => $this->userSession?->getUser()?->getEMailAddress() ?? 'john.doe@libresign.coop',
+				'SignerCommonName' => $this->userSession->getUser()?->getDisplayName() ?? 'John Doe',
+				'SignerEmail' => $this->userSession->getUser()?->getEMailAddress() ?? 'john.doe@libresign.coop',
 				'SignerUserAgent' => $this->request->getHeader('User-Agent'),
 				'ValidationURL' => $validationUrl,
 				'qrcode' => $this->getQrCodeImageBase64($validationUrl),
@@ -612,7 +612,7 @@ class SignatureTextService {
 	}
 
 	public function getPreviewSignerName(): string {
-		return $this->userSession?->getUser()?->getDisplayName() ?? 'John Doe';
+		return $this->userSession->getUser()?->getDisplayName() ?? 'John Doe';
 	}
 
 	private function normalizeRuntimeRenderMode(string $renderMode): string {
