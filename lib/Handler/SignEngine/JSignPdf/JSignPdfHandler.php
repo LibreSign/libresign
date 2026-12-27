@@ -426,8 +426,8 @@ class JSignPdfHandler extends Pkcs12Handler {
 		$background->setImageFormat('png');
 		$signature->setImageFormat('png');
 
-		$background->setImageAlphaChannel(Imagick::ALPHACHANNEL_ACTIVATE);
-		$signature->setImageAlphaChannel(Imagick::ALPHACHANNEL_ACTIVATE);
+		$background->setImageAlphaChannel(Imagick::ALPHACHANNEL_SET);
+		$signature->setImageAlphaChannel(Imagick::ALPHACHANNEL_SET);
 
 		$background->resizeImage(
 			(int)$canvasWidth,
@@ -448,7 +448,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 		$canvas = new Imagick();
 		$canvas->newImage((int)$canvasWidth, (int)$canvasHeight, new ImagickPixel('transparent'));
 		$canvas->setImageFormat('png32');
-		$canvas->setImageAlphaChannel(Imagick::ALPHACHANNEL_ACTIVATE);
+		$canvas->setImageAlphaChannel(Imagick::ALPHACHANNEL_SET);
 
 		$bgX = (int)(($canvasWidth - $background->getImageWidth()) / 2);
 		$bgY = (int)(($canvasHeight - $background->getImageHeight()) / 2);
@@ -483,7 +483,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 
 		$background = new Imagick($backgroundPath);
 		$background->setImageFormat('png');
-		$background->setImageAlphaChannel(Imagick::ALPHACHANNEL_ACTIVATE);
+		$background->setImageAlphaChannel(Imagick::ALPHACHANNEL_SET);
 		$background->resizeImage(
 			$canvasWidth,
 			$canvasHeight,
@@ -495,7 +495,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 		$canvas = new Imagick();
 		$canvas->newImage($canvasWidth, $canvasHeight, new ImagickPixel('transparent'));
 		$canvas->setImageFormat('png32');
-		$canvas->setImageAlphaChannel(Imagick::ALPHACHANNEL_ACTIVATE);
+		$canvas->setImageAlphaChannel(Imagick::ALPHACHANNEL_SET);
 
 		$bgX = (int)(($canvasWidth - $background->getImageWidth()) / 2);
 		$bgY = (int)(($canvasHeight - $background->getImageHeight()) / 2);
