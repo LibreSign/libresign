@@ -847,6 +847,52 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->assertTrue($result['observerProfileEnabled']);
 	}
 
+	public function testToArrayGivesTheDocumentTheObserverProfileOfItsEnvelope(): void {
+		$file = $this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value);
+		$file->setMetadata(self::observerProfileSnapshot(true));
+		$file->setParentFileId(10);
+		$envelope = new \OCA\Libresign\Db\File();
+		$envelope->setId(10);
+		$envelope->setNodeType('envelope');
+		$envelope->setMetadata(self::observerProfileSnapshot(false));
+		$this->fileMapper = $this->createMock(\OCA\Libresign\Db\FileMapper::class);
+		$this->fileMapper->method('getById')->with(10)->willReturn($envelope);
+
+		$result = $this->createFileService()->setFile($file)->setMe($this->createUser('creator-user'))->toArray();
+
+		$this->assertFalse($result['observerProfileEnabled']);
+	}
+
+	public function testToArrayGivesTheDocumentWithoutAProfileTheOneOfItsEnvelope(): void {
+		$file = $this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value);
+		$file->setParentFileId(10);
+		$envelope = new \OCA\Libresign\Db\File();
+		$envelope->setId(10);
+		$envelope->setNodeType('envelope');
+		$envelope->setMetadata(self::observerProfileSnapshot(true));
+		$this->fileMapper = $this->createMock(\OCA\Libresign\Db\FileMapper::class);
+		$this->fileMapper->method('getById')->with(10)->willReturn($envelope);
+
+		$result = $this->createFileService()->setFile($file)->setMe($this->createUser('creator-user'))->toArray();
+
+		$this->assertTrue($result['observerProfileEnabled']);
+	}
+
+	public function testToArrayOmitsTheObserverProfileWhenNeitherTheDocumentNorItsEnvelopeStoreOne(): void {
+		$file = $this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value);
+		$file->setParentFileId(10);
+		$envelope = new \OCA\Libresign\Db\File();
+		$envelope->setId(10);
+		$envelope->setNodeType('envelope');
+		$this->fileMapper = $this->createMock(\OCA\Libresign\Db\FileMapper::class);
+		$this->fileMapper->method('getById')->with(10)->willReturn($envelope);
+		$this->fileMapper->method('getChildrenFiles')->willReturn([]);
+
+		$result = $this->createFileService()->setFile($file)->setMe($this->createUser('creator-user'))->toArray();
+
+		$this->assertArrayNotHasKey('observerProfileEnabled', $result);
+	}
+
 	public function testToArrayOmitsTheObserverProfileWhenNothingIsStored(): void {
 		$result = $this->createFileService()
 			->setFile($this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value))

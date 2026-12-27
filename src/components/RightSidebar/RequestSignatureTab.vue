@@ -767,11 +767,12 @@ const observerProfileEnabled = computed(() => {
 	const file = filesStore.getFile()
 
 	if (isPolicySnapshotFrozen.value) {
-		// The detail strips the stored snapshot and gives its value, the list gives the snapshot.
+		// The detail strips the stored snapshot and gives its value instead.
 		// An envelope that stores no value of its own keeps the first one its documents store.
-		const storedValue = file?.observerProfileEnabled ?? [file, ...(file?.files ?? [])]
+		const storedValue = [file, ...(file?.files ?? [])]
 			.map((document) => document?.metadata?.policy_snapshot?.enable_observer_profile?.effectiveValue)
 			.find((value) => value !== undefined)
+			?? file?.observerProfileEnabled
 		if (storedValue !== undefined) {
 			return storedValue
 		}

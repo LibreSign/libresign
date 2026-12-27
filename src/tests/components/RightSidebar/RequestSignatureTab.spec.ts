@@ -1837,6 +1837,20 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 			expect(wrapper.text()).toContain('Add signer')
 		})
 
+		it('offers Observer when a later response stores the profile after the details said otherwise', async () => {
+			await updateObserverProfilePolicy(false)
+			await updateFile({
+				status: FILE_STATUS.ABLE_TO_SIGN,
+				policySnapshotFrozen: true,
+				observerProfileEnabled: false,
+				metadata: {},
+				detailsLoaded: true,
+			})
+			await updateFile({ metadata: storedObserverProfile(true) })
+
+			expect(wrapper.vm.observerProfileEnabled).toBe(true)
+		})
+
 		it('follows the current policy when the request stores no profile', async () => {
 			await updateObserverProfilePolicy(true)
 			await updateFile({
