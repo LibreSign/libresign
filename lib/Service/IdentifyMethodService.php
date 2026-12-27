@@ -109,10 +109,7 @@ class IdentifyMethodService {
 	public function getInstanceOfIdentifyMethod(string $name, ?string $identifyValue = null, ?string $requirement = null): IIdentifyMethod {
 		if ($identifyValue && isset($this->identifyMethods[$name])) {
 			foreach ($this->identifyMethods[$name] as $identifyMethod) {
-				if ($identifyMethod->getEntity()->getIdentifierValue() === $identifyValue
-					&& (!$this->currentIdentifyMethod instanceof IdentifyMethod
-						|| $identifyMethod->getEntity()->getSignRequestId() === $this->currentIdentifyMethod->getSignRequestId())
-				) {
+				if ($identifyMethod->getEntity()->getIdentifierValue() === $identifyValue) {
 					return $this->mergeWithCurrentIdentifyMethod($identifyMethod);
 				}
 			}

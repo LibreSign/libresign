@@ -212,7 +212,7 @@ class SignersLoader {
 	 *
 	 * @param SignRequest[] $signers
 	 */
-	public function isSignersTurn(File $file, SignRequest $signer, array $signers): bool {
+	private function isSignersTurn(File $file, SignRequest $signer, array $signers): bool {
 		if ($signer->getSigned()
 			|| !$signer->getParticipantRoleEnum()->canSign()
 			|| $signer->getStatusEnum() !== SignRequestStatus::ABLE_TO_SIGN
