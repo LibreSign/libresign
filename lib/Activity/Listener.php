@@ -67,7 +67,7 @@ class Listener implements IEventListener {
 				$event->getLibreSignFile(),
 				$event->getIdentifyMethod(),
 			),
-			default => null,
+			default => throw new \UnhandledMatchError('Unexpected event: ' . $event::class),
 		};
 	}
 

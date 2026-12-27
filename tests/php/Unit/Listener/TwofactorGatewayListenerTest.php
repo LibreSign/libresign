@@ -24,6 +24,7 @@ use OCA\Libresign\Service\Notification\WhatsAppBusinessTemplateOptions;
 use OCA\Libresign\Service\NotificationDeliveryService;
 use OCA\Libresign\Service\TwofactorGatewayService;
 use OCP\App\IAppManager;
+use OCP\EventDispatcher\Event;
 use OCP\IAppConfig;
 use OCP\IL10N;
 use OCP\IURLGenerator;
@@ -103,6 +104,11 @@ final class TwofactorGatewayListenerTest extends TestCase {
 			'whatsapp_business_template_language' => 'pt_BR',
 		];
 		$this->listener($delivery, $settings)->handle($this->invitation('whatsappbusiness', '5511999990000'));
+	}
+
+	public function testEventWithoutHandlerIsNotSilentlyIgnored(): void {
+		$this->expectException(\UnhandledMatchError::class);
+		$this->listener($this->createStub(NotificationDeliveryService::class))->handle(new Event());
 	}
 
 	public function testNotificationErrorsStillPropagate(): void {
