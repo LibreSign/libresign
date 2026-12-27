@@ -223,7 +223,7 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 				$response->throttle();
 			}
 			return $response;
-		} catch (\Exception $e) {
+		} catch (\Throwable $e) {
 			// Unexpected failures must not be reported as invalid credentials.
 			$this->logger->error('Unable to load saved email signature elements', ['exception' => $e]);
 			throw $e;
