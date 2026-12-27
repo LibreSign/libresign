@@ -33,6 +33,9 @@ class InstallService {
 
 	private ?OutputInterface $output = null;
 	private string $resource = '';
+	/**
+	 * @var string[]
+	 */
 	private array $availableResources = [
 		'java',
 		'jsignpdf',

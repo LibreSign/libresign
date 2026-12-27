@@ -22,6 +22,9 @@ use OCP\Files\NotFoundException;
 use OCP\ITempManager;
 
 class SignSetupService {
+	/**
+	 * @var string[]
+	 */
 	private array $exclude = [
 		'openssl_config',
 		'cfssl_config',
