@@ -257,7 +257,6 @@ class SignatureTextService {
 		string $text,
 		int $width,
 		int $height,
-		string $align = 'center',
 		float $fontSize = 0,
 		bool $isDarkTheme = false,
 		float $scale = 5,
@@ -291,12 +290,7 @@ class SignatureTextService {
 		$fontSize *= $scale;
 		$draw->setFontSize($fontSize);
 		$draw->setFillColor(new ImagickPixel($isDarkTheme ? 'white' : 'black'));
-		$align = match ($align) {
-			'left' => Imagick::ALIGN_LEFT,
-			'center' => Imagick::ALIGN_CENTER,
-			'right' => Imagick::ALIGN_RIGHT,
-		};
-		$draw->setTextAlignment($align);
+		$draw->setTextAlignment(Imagick::ALIGN_CENTER);
 
 		$maxCharsPerLine = $this->splitAndGetLongestHalfLength($text);
 		$wrappedText = $this->mbWordwrap($text, $maxCharsPerLine, "\n", true);
@@ -305,13 +299,7 @@ class SignatureTextService {
 		$lineCount = substr_count($wrappedText, "\n") + 1;
 		$y = $this->getCenteredBaselineY($height, $lineCount, $textMetrics['textHeight'], $textMetrics['ascender'], $textMetrics['descender']);
 
-		$x = match ($align) {
-			Imagick::ALIGN_LEFT => 0,
-			Imagick::ALIGN_CENTER => $width / 2,
-			Imagick::ALIGN_RIGHT => $width,
-		};
-
-		$image->annotateImage($draw, $x, $y, 0, $wrappedText);
+		$image->annotateImage($draw, $width / 2, $y, 0, $wrappedText);
 
 		$blob = $image->getImagesBlob();
 		$image->destroy();

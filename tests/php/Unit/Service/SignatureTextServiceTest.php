@@ -335,7 +335,6 @@ final class SignatureTextServiceTest extends \OCA\Libresign\Tests\Unit\TestCase 
 		string $text,
 		int $width,
 		int $height,
-		string $align,
 		float $scale,
 	): void {
 		$class = $this->getClass();
@@ -343,7 +342,6 @@ final class SignatureTextServiceTest extends \OCA\Libresign\Tests\Unit\TestCase 
 			text: $text,
 			width: $width,
 			height: $height,
-			align: $align,
 			scale: $scale
 		);
 
@@ -359,22 +357,21 @@ final class SignatureTextServiceTest extends \OCA\Libresign\Tests\Unit\TestCase 
 
 	public static function providerSignerNameImage(): array {
 		return [
-			'center 350x100 scale 5' => ['LibreSign', 350, 100, 'center', 5],
-			'left 350x100 scale 4' => ['Secure signature', 350, 100, 'left', 4],
-			'right 350x100 scale 3' => ['Verified by LibreCode', 350, 100, 'right', 3],
+			'350x100 scale 5' => ['LibreSign', 350, 100, 5],
+			'350x100 scale 4' => ['Secure signature', 350, 100, 4],
+			'350x100 scale 3' => ['Verified by LibreCode', 350, 100, 3],
 
-			'center 175x100 scale 2' => ['Fast & Easy Signing', 175, 100, 'center', 2],
-			'left 175x100 scale 1.5' => ['LibreSign Service', 175, 100, 'left', 1.5],
-			'right 175x100 scale 1' => ['Electronic Docs', 175, 100, 'right', 1],
+			'175x100 scale 2' => ['Fast & Easy Signing', 175, 100, 2],
+			'175x100 scale 1.5' => ['LibreSign Service', 175, 100, 1.5],
+			'175x100 scale 1' => ['Electronic Docs', 175, 100, 1],
 
-			'center 175x50 scale 2.5' => ['Secure ✔️', 175, 50, 'center', 2.5],
-			'left 175x50 scale 3' => ['Sign now', 175, 50, 'left',3],
-			'right 175x50 scale 4' => ['Signed 🔐', 175, 50, 'right', 4],
+			'175x50 scale 2.5' => ['Secure ✔️', 175, 50, 2.5],
+			'175x50 scale 3' => ['Sign now', 175, 50, 3],
+			'175x50 scale 4' => ['Signed 🔐', 175, 50, 4],
 
 			// Portuguese text with accents
-			'center 175x101 portuguese' => ['Imagem da assinatura aqui', 175, 101, 'center', 5],
-			'right 175x101 portuguese' => ['Imagem da assinatura aqui', 175, 101, 'right', 5],
-			'left 350x100 portuguese long' => ['Assinado com LibreSign administrador', 350, 100, 'left', 5],
+			'175x101 portuguese' => ['Imagem da assinatura aqui', 175, 101, 5],
+			'350x100 portuguese long' => ['Assinado com LibreSign administrador', 350, 100, 5],
 		];
 	}
 
