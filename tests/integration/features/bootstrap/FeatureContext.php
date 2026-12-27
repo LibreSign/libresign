@@ -255,15 +255,6 @@ class FeatureContext extends NextcloudApiContext implements OpenedEmailStorageAw
 		$this->fields['SIGN_REQUEST_UUID'] = $matches['uuid'];
 	}
 
-	#[Given('user :user uploads file :source to :path')]
-	public function userUploadsFileTo(string $user, string $source, string $path): void {
-		$sourcePath = __DIR__ . '/../../../../' . $source;
-		Assert::file($sourcePath, 'File to upload not found: ' . $source);
-		$content = file_get_contents($sourcePath);
-		$this->sendWebDavRequest($user, 'PUT', $path, $content);
-		Assert::inArray($this->response->getStatusCode(), [201, 204], 'Failed to upload file');
-	}
-
 	#[Given('user :user gets WebDAV properties for :path')]
 	public function userGetsWebDavPropertiesFor(string $user, string $path): void {
 		$body = <<<XML
