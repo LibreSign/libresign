@@ -330,11 +330,47 @@ final class SignatureTextServiceTest extends \OCA\Libresign\Tests\Unit\TestCase 
 		];
 	}
 
+	#[DataProvider('providerSignerNameAlignment')]
+	public function testSignerNameIsDrawnAtTheRequestedSide(?string $align, string $expectedSide): void {
+		$arguments = ['text' => 'Name', 'width' => 350, 'height' => 100, 'fontSize' => 20, 'scale' => 1];
+		if ($align !== null) {
+			$arguments['align'] = $align;
+		}
+		$image = new Imagick();
+		$image->readImageBlob($this->getClass()->signerNameImage(...$arguments));
+
+		$image->trimImage(0);
+		$left = $image->getImagePage()['x'];
+		$right = 350 - $left - $image->getImageWidth();
+
+		$side = match (true) {
+			abs($left - $right) <= 10 => 'center',
+			$left < $right => 'left',
+			default => 'right',
+		};
+		$this->assertSame($expectedSide, $side);
+	}
+
+	public static function providerSignerNameAlignment(): array {
+		return [
+			'default' => [null, 'center'],
+			'left' => ['left', 'left'],
+			'center' => ['center', 'center'],
+			'right' => ['right', 'right'],
+		];
+	}
+
+	public function testSignerNameRejectsUnknownAlignment(): void {
+		$this->expectException(\UnhandledMatchError::class);
+		$this->getClass()->signerNameImage(text: 'Name', width: 350, height: 100, align: 'justify');
+	}
+
 	#[DataProvider('providerSignerNameImage')]
 	public function testSignerNameImageVariants(
 		string $text,
 		int $width,
 		int $height,
+		string $align,
 		float $scale,
 	): void {
 		$class = $this->getClass();
@@ -342,6 +378,7 @@ final class SignatureTextServiceTest extends \OCA\Libresign\Tests\Unit\TestCase 
 			text: $text,
 			width: $width,
 			height: $height,
+			align: $align,
 			scale: $scale
 		);
 
@@ -357,21 +394,22 @@ final class SignatureTextServiceTest extends \OCA\Libresign\Tests\Unit\TestCase 
 
 	public static function providerSignerNameImage(): array {
 		return [
-			'350x100 scale 5' => ['LibreSign', 350, 100, 5],
-			'350x100 scale 4' => ['Secure signature', 350, 100, 4],
-			'350x100 scale 3' => ['Verified by LibreCode', 350, 100, 3],
+			'center 350x100 scale 5' => ['LibreSign', 350, 100, 'center', 5],
+			'left 350x100 scale 4' => ['Secure signature', 350, 100, 'left', 4],
+			'right 350x100 scale 3' => ['Verified by LibreCode', 350, 100, 'right', 3],
 
-			'175x100 scale 2' => ['Fast & Easy Signing', 175, 100, 2],
-			'175x100 scale 1.5' => ['LibreSign Service', 175, 100, 1.5],
-			'175x100 scale 1' => ['Electronic Docs', 175, 100, 1],
+			'center 175x100 scale 2' => ['Fast & Easy Signing', 175, 100, 'center', 2],
+			'left 175x100 scale 1.5' => ['LibreSign Service', 175, 100, 'left', 1.5],
+			'right 175x100 scale 1' => ['Electronic Docs', 175, 100, 'right', 1],
 
-			'175x50 scale 2.5' => ['Secure ✔️', 175, 50, 2.5],
-			'175x50 scale 3' => ['Sign now', 175, 50, 3],
-			'175x50 scale 4' => ['Signed 🔐', 175, 50, 4],
+			'center 175x50 scale 2.5' => ['Secure ✔️', 175, 50, 'center', 2.5],
+			'left 175x50 scale 3' => ['Sign now', 175, 50, 'left',3],
+			'right 175x50 scale 4' => ['Signed 🔐', 175, 50, 'right', 4],
 
 			// Portuguese text with accents
-			'175x101 portuguese' => ['Imagem da assinatura aqui', 175, 101, 5],
-			'350x100 portuguese long' => ['Assinado com LibreSign administrador', 350, 100, 5],
+			'center 175x101 portuguese' => ['Imagem da assinatura aqui', 175, 101, 'center', 5],
+			'right 175x101 portuguese' => ['Imagem da assinatura aqui', 175, 101, 'right', 5],
+			'left 350x100 portuguese long' => ['Assinado com LibreSign administrador', 350, 100, 'left', 5],
 		];
 	}
 
