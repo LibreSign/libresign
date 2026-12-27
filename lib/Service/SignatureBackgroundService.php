@@ -50,7 +50,7 @@ class SignatureBackgroundService {
 	public function updateImage(string $tmpFile): void {
 		$folder = $this->getRootFolder();
 		$detectedMimeType = mime_content_type($tmpFile);
-		if (!in_array($detectedMimeType, ['image/png'], true)) {
+		if ($detectedMimeType !== 'image/png') {
 			throw new \Exception('Unsupported image type: ' . $detectedMimeType);
 		}
 

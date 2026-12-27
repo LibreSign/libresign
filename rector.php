@@ -31,8 +31,11 @@ return RectorConfig::configure()
 	->withPreparedSets(deadCode: true, privatization: true, typeDeclarations: true, phpunitCodeQuality: true)
 	// CodeQuality
 	->withRules([
+		\Rector\CodeQuality\Rector\Class_\ConvertStaticToSelfRector::class,
 		\Rector\CodeQuality\Rector\Empty_\SimplifyEmptyCheckOnEmptyArrayRector::class,
+		\Rector\CodeQuality\Rector\FuncCall\SingleInArrayToCompareRector::class,
 		\Rector\CodeQuality\Rector\FunctionLike\SimplifyUselessVariableRector::class,
+		\Rector\CodeQuality\Rector\Identical\StrlenZeroToIdenticalEmptyStringRector::class,
 		\Rector\CodeQuality\Rector\If_\ArrayExplicitBoolCompareRector::class,
 		\Rector\CodeQuality\Rector\If_\ExplicitNullableObjectInstanceRector::class,
 	])
@@ -41,6 +44,14 @@ return RectorConfig::configure()
 		\Rector\CodingStyle\Rector\FuncCall\StrictArraySearchRector::class,
 		\Rector\CodingStyle\Rector\FuncCall\StrictInArrayRector::class,
 		\Rector\CodingStyle\Rector\String_\SimplifyQuoteEscapeRector::class,
+	])
+	// Instanceof
+	->withRules([
+		\Rector\Instanceof_\Rector\Ternary\FlipNegatedTernaryInstanceofRector::class,
+	])
+	// TypeDeclaration
+	->withRules([
+		\Rector\TypeDeclaration\Rector\StmtsAwareInterface\SafeDeclareStrictTypesRector::class,
 	])
 	// PHPUnit
 	->withRules([

@@ -42,7 +42,7 @@ final class AdminTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->certificateEngineFactory = $this->createMock(CertificateEngineFactory::class);
 		$this->certificatePolicyService = $this->createMock(CertificatePolicyService::class);
-		$appConfig = static::getMockAppConfigWithReset();
+		$appConfig = self::getMockAppConfigWithReset();
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->experimentalFeatures = $this->createMock(ExperimentalFeaturesService::class);
 		$this->admin = new Admin(
