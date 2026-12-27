@@ -99,7 +99,7 @@ class SignatureBackgroundService {
 		}
 		$image->setImageResolution(300, 300);
 		$image->resampleImage(300, 300, Imagick::FILTER_LANCZOS, 1);
-		$image->setImageAlphaChannel(Imagick::ALPHACHANNEL_ACTIVATE);
+		$image->setImageAlphaChannel(Imagick::ALPHACHANNEL_SET);
 		$image->evaluateImage(Imagick::EVALUATE_MULTIPLY, $opacity, Imagick::CHANNEL_ALPHA);
 		$image->setImageFormat('png');
 		$image->resizeImage($dimensions['width'], $dimensions['height'], Imagick::FILTER_LANCZOS, 1);
