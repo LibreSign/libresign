@@ -20,10 +20,13 @@ use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\ParticipantRole;
 use OCA\Libresign\Enum\SignatureFlow;
 use OCA\Libresign\Enum\SignRequestStatus;
+use OCP\IDBConnection;
 use OCP\IUser;
+use OCP\IUserManager;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\MockObject\Stub;
 use Sabre\DAV\UUIDUtil;
 
 #[Group('DB')]
@@ -32,6 +35,7 @@ final class PendingSignatureFinderTest extends \OCA\Libresign\Tests\Integration\
 	private const array OTHER = ['who' => 'bob'];
 
 	private IUser $alice;
+	private IUserManager&Stub $userManager;
 	private PendingSignatureFinder $finder;
 	/** @var list<File> */
 	private array $files = [];
@@ -43,7 +47,8 @@ final class PendingSignatureFinderTest extends \OCA\Libresign\Tests\Integration\
 		$this->alice = $this->createStub(IUser::class);
 		$this->alice->method('getUID')->willReturn('alice');
 		$this->alice->method('getEMailAddress')->willReturn('alice@example.test');
-		$this->finder = Server::get(PendingSignatureFinder::class);
+		$this->userManager = $this->createStub(IUserManager::class);
+		$this->finder = new PendingSignatureFinder(Server::get(IDBConnection::class), $this->userManager);
 	}
 
 	public function tearDown(): void {
@@ -58,11 +63,12 @@ final class PendingSignatureFinderTest extends \OCA\Libresign\Tests\Integration\
 	}
 
 	/**
-	 * @param list<array{who: string, methods?: list<string>, order?: int, role?: ParticipantRole, status?: SignRequestStatus}> $signers
+	 * @param list<array{who: string, value?: string, methods?: list<string>, order?: int, role?: ParticipantRole, status?: SignRequestStatus}> $signers
 	 * @param list<int> $expected positions in $signers
 	 */
 	#[DataProvider('provideDocuments')]
 	public function testFindsOnlyWhatTheAccountCanSignNow(array $signers, array $expected, SignatureFlow $flow = SignatureFlow::PARALLEL, FileStatus $status = FileStatus::ABLE_TO_SIGN, string $owner = 'bob'): void {
+		$this->userManager->method('getByEmail')->willReturn([$this->alice]);
 		$uuids = $this->insertDocument($signers, $flow, $status, $owner);
 
 		$this->assertSame(
@@ -96,9 +102,30 @@ final class PendingSignatureFinderTest extends \OCA\Libresign\Tests\Integration\
 		];
 	}
 
+	#[DataProvider('provideAccountsGivenByEmail')]
+	public function testFindsAnAccountGivenByItsEmail(string $email, bool $isFound, bool $isShared = false, bool $isUserIdOfAnother = false): void {
+		$another = $this->createStub(IUser::class);
+		$this->userManager->method('get')->willReturn($isUserIdOfAnother ? $another : null);
+		$this->userManager->method('getByEmail')->willReturn($isShared ? [$this->alice, $another] : [$this->alice]);
+		$uuids = $this->insertDocument([self::ME + ['value' => $email]]);
+
+		$this->assertSame($isFound ? $uuids : [], $this->uuids($this->finder->findForUser($this->alice, 10)));
+	}
+
+	public static function provideAccountsGivenByEmail(): array {
+		return [
+			'my email' => ['alice@example.test', true],
+			'my email in another case' => ['Alice@Example.test', true],
+			'email of another account' => ['bob@example.test', false],
+			'email shared by two accounts' => ['alice@example.test', false, true],
+			'email that is the user ID of another account' => ['alice@example.test', false, false, true],
+		];
+	}
+
 	/** @param list<string> $expected */
 	#[DataProvider('provideLimits')]
 	public function testReturnsTheNewestDocumentsUpToTheLimit(int $limit, array $expected): void {
+		$this->userManager->method('getByEmail')->willReturn([$this->alice]);
 		foreach (['2026-01-01' => self::ME, '2026-01-02' => self::ME, '2026-01-03' => self::OTHER] as $date => $signer) {
 			$this->insertDocument([$signer], date: $date, owner: 'alice');
 		}
@@ -120,7 +147,7 @@ final class PendingSignatureFinderTest extends \OCA\Libresign\Tests\Integration\
 	}
 
 	/**
-	 * @param list<array{who: string, methods?: list<string>, order?: int, role?: ParticipantRole, status?: SignRequestStatus}> $signers
+	 * @param list<array{who: string, value?: string, methods?: list<string>, order?: int, role?: ParticipantRole, status?: SignRequestStatus}> $signers
 	 * @return list<string>
 	 */
 	private function insertDocument(array $signers, SignatureFlow $flow = SignatureFlow::PARALLEL, FileStatus $status = FileStatus::ABLE_TO_SIGN, string $owner = 'bob', string $date = '2026-01-01'): array {
@@ -137,7 +164,7 @@ final class PendingSignatureFinderTest extends \OCA\Libresign\Tests\Integration\
 		return array_map(fn (array $signer): string => $this->insertSigner($file, $signer), $signers);
 	}
 
-	/** @param array{who: string, methods?: list<string>, order?: int, role?: ParticipantRole, status?: SignRequestStatus} $signer */
+	/** @param array{who: string, value?: string, methods?: list<string>, order?: int, role?: ParticipantRole, status?: SignRequestStatus} $signer */
 	private function insertSigner(File $file, array $signer): string {
 		$signRequest = new SignRequest();
 		$signRequest->setUuid(UUIDUtil::getUUID());
@@ -153,7 +180,7 @@ final class PendingSignatureFinderTest extends \OCA\Libresign\Tests\Integration\
 			$method = new IdentifyMethod();
 			$method->setSignRequestId($signRequest->getId());
 			$method->setIdentifierKey($key);
-			$method->setIdentifierValue($key === 'email' ? $signer['who'] . '@example.test' : $signer['who']);
+			$method->setIdentifierValue($signer['value'] ?? ($key === 'email' ? $signer['who'] . '@example.test' : $signer['who']));
 			$method->setMandatory(1);
 			Server::get(IdentifyMethodMapper::class)->insert($method);
 		}

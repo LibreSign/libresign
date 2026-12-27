@@ -16,11 +16,13 @@ use OCA\Libresign\Service\IdentifyMethodService;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\IUser;
+use OCP\IUserManager;
 
 /** Finds the signatures that are waiting for an account, and for nobody before it. */
 class PendingSignatureFinder {
 	public function __construct(
 		private IDBConnection $db,
+		private IUserManager $userManager,
 	) {
 	}
 
@@ -74,6 +76,12 @@ class PendingSignatureFinder {
 		$email = $user->getEMailAddress();
 		if ($email !== null && $email !== '') {
 			$identities[] = $this->isIdentifiedBy($qb, IdentifyMethodService::IDENTIFY_EMAIL, $email);
+			if ($this->isAccountOfEmail($user, $email)) {
+				$identities[] = $qb->expr()->andX(
+					$qb->expr()->eq('im.identifier_key', $qb->createNamedParameter(IdentifyMethodService::IDENTIFY_ACCOUNT)),
+					$qb->expr()->eq($qb->func()->lower('im.identifier_value'), $qb->createNamedParameter(strtolower($email))),
+				);
+			}
 		}
 		$method = $this->db->getQueryBuilder();
 		$method->select('im.id')
@@ -81,6 +89,13 @@ class PendingSignatureFinder {
 			->where($method->expr()->eq('im.sign_request_id', 'sr.id'))
 			->andWhere($method->expr()->orX(...$identities));
 		return 'EXISTS (' . $method->getSQL() . ')';
+	}
+
+	/** The account method also accepts an email, when it points to a single account. A user ID comes first. */
+	private function isAccountOfEmail(IUser $user, string $email): bool {
+		$accountById = $this->userManager->get($email);
+		$accounts = $accountById instanceof IUser ? [$accountById] : $this->userManager->getByEmail($email);
+		return count($accounts) === 1 && $accounts[0]->getUID() === $user->getUID();
 	}
 
 	private function isIdentifiedBy(IQueryBuilder $qb, string $key, string $value): mixed {
