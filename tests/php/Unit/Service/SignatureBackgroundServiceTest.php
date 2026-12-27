@@ -58,10 +58,24 @@ final class SignatureBackgroundServiceTest extends \OCA\Libresign\Tests\Unit\Tes
 		$this->assertSame($png, $this->optimizeImage($png));
 	}
 
-	public function testOptimizeImageAppliesOpacityToPngWithinLimits(): void {
-		$png = $this->createImage('png');
+	#[DataProvider('providerOptimizeImageOpacity')]
+	public function testOptimizeImageOpacity(string $format, string $color, int $size, float $opacity, float $expectedAlpha): void {
+		$image = new \Imagick();
+		$image->readImageBlob($this->optimizeImage($this->createImage($format, $color, $size), $opacity));
 
-		$this->assertNotSame($png, $this->optimizeImage($png, 0.5));
+		$alpha = $image->getImagePixelColor(5, 5)->getColorValue(\Imagick::COLOR_ALPHA);
+		$this->assertEqualsWithDelta($expectedAlpha, $alpha, 0.01);
+	}
+
+	public static function providerOptimizeImageOpacity(): array {
+		return [
+			'opaque png that fits' => ['png', 'red', 10, 0.5, 0.5],
+			'opaque png to resize' => ['png', 'red', 2000, 1, 1],
+			'opaque png to resize with opacity' => ['png', 'red', 2000, 0.5, 0.5],
+			'opaque jpeg' => ['jpeg', 'red', 10, 1, 1],
+			'translucent png that fits' => ['png', 'rgba(255, 0, 0, 0.8)', 10, 0.5, 0.4],
+			'translucent png to resize' => ['png', 'rgba(255, 0, 0, 0.8)', 2000, 1, 0.8],
+		];
 	}
 
 	public function testOptimizeImageConvertsOtherFormatsToPng(): void {
@@ -71,9 +85,9 @@ final class SignatureBackgroundServiceTest extends \OCA\Libresign\Tests\Unit\Tes
 		$this->assertSame('PNG', $image->getImageFormat());
 	}
 
-	private function createImage(string $format): string {
+	private function createImage(string $format, string $color = 'red', int $size = 10): string {
 		$image = new \Imagick();
-		$image->newImage(10, 10, 'red');
+		$image->newImage($size, $size, $color);
 		$image->setImageFormat($format);
 		return $image->getImageBlob();
 	}
