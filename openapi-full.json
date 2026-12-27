@@ -357,51 +357,22 @@
                 }
             },
             "CertificatePfxData": {
-                "type": "object",
-                "required": [
-                    "name",
-                    "subject",
-                    "issuer",
-                    "extensions",
-                    "serialNumber",
-                    "serialNumberHex",
-                    "validate"
-                ],
-                "properties": {
-                    "name": {
-                        "type": "string"
+                "allOf": [
+                    {
+                        "$ref": "#/components/schemas/ParsedCertificate"
                     },
-                    "subject": {
-                        "type": "string"
-                    },
-                    "issuer": {
-                        "type": "string"
-                    },
-                    "extensions": {
-                        "type": "string"
-                    },
-                    "serialNumber": {
-                        "type": "string"
-                    },
-                    "serialNumberHex": {
-                        "type": "string"
-                    },
-                    "validate": {
+                    {
                         "type": "object",
-                        "required": [
-                            "from",
-                            "to"
-                        ],
                         "properties": {
-                            "from": {
-                                "type": "string"
-                            },
-                            "to": {
-                                "type": "string"
+                            "extracerts": {
+                                "type": "array",
+                                "items": {
+                                    "$ref": "#/components/schemas/ParsedCertificate"
+                                }
                             }
                         }
                     }
-                }
+                ]
             },
             "CertificatePolicyResponse": {
                 "type": "object",
@@ -931,7 +902,7 @@
                             "policies": {
                                 "type": "object",
                                 "additionalProperties": {
-                                    "$ref": "#/components/schemas/EffectivePolicyState"
+                                    "$ref": "#/components/schemas/EffectivePolicyWriteState"
                                 }
                             }
                         }
@@ -1008,22 +979,62 @@
                     }
                 }
             },
-            "EffectivePolicyResponse": {
-                "type": "object",
-                "required": [
-                    "policy"
-                ],
-                "properties": {
-                    "policy": {
-                        "$ref": "#/components/schemas/EffectivePolicyState"
-                    }
-                }
-            },
             "EffectivePolicyState": {
+                "allOf": [
+                    {
+                        "$ref": "#/components/schemas/EffectivePolicyWriteState"
+                    },
+                    {
+                        "type": "object",
+                        "required": [
+                            "groupCount",
+                            "userCount",
+                            "everyoneCount"
+                        ],
+                        "properties": {
+                            "groupCount": {
+                                "type": "integer",
+                                "format": "int64",
+                                "minimum": 0
+                            },
+                            "userCount": {
+                                "type": "integer",
+                                "format": "int64",
+                                "minimum": 0
+                            },
+                            "everyoneCount": {
+                                "type": "integer",
+                                "format": "int64",
+                                "minimum": 0
+                            }
+                        }
+                    }
+                ]
+            },
+            "EffectivePolicyValue": {
+                "nullable": true,
+                "oneOf": [
+                    {
+                        "type": "boolean"
+                    },
+                    {
+                        "type": "number"
+                    },
+                    {
+                        "type": "string"
+                    },
+                    {
+                        "type": "object",
+                        "additionalProperties": true
+                    }
+                ]
+            },
+            "EffectivePolicyWriteState": {
                 "type": "object",
                 "required": [
                     "policyKey",
                     "effectiveValue",
+                    "inheritedValue",
                     "sourceScope",
                     "visible",
                     "editableByCurrentActor",
@@ -1031,16 +1042,16 @@
                     "canSaveAsUserDefault",
                     "canUseAsRequestOverride",
                     "preferenceWasCleared",
-                    "blockedBy",
-                    "groupCount",
-                    "userCount",
-                    "everyoneCount"
+                    "blockedBy"
                 ],
                 "properties": {
                     "policyKey": {
                         "type": "string"
                     },
                     "effectiveValue": {
+                        "$ref": "#/components/schemas/EffectivePolicyValue"
+                    },
+                    "inheritedValue": {
                         "$ref": "#/components/schemas/EffectivePolicyValue"
                     },
                     "meta": {
@@ -1073,41 +1084,8 @@
                     "blockedBy": {
                         "type": "string",
                         "nullable": true
-                    },
-                    "groupCount": {
-                        "type": "integer",
-                        "format": "int64",
-                        "minimum": 0
-                    },
-                    "userCount": {
-                        "type": "integer",
-                        "format": "int64",
-                        "minimum": 0
-                    },
-                    "everyoneCount": {
-                        "type": "integer",
-                        "format": "int64",
-                        "minimum": 0
                     }
                 }
-            },
-            "EffectivePolicyValue": {
-                "nullable": true,
-                "oneOf": [
-                    {
-                        "type": "boolean"
-                    },
-                    {
-                        "type": "number"
-                    },
-                    {
-                        "type": "string"
-                    },
-                    {
-                        "type": "object",
-                        "additionalProperties": true
-                    }
-                ]
             },
             "EngineHandler": {
                 "type": "object",
@@ -1534,9 +1512,7 @@
                     },
                     {
                         "type": "object",
-                        "additionalProperties": {
-                            "$ref": "#/components/schemas/DynamicMetadataValue"
-                        }
+                        "additionalProperties": true
                     }
                 ]
             },
@@ -2129,8 +2105,7 @@
                     "identify",
                     "isNoUser",
                     "displayName",
-                    "subname",
-                    "shareType"
+                    "subname"
                 ],
                 "properties": {
                     "identify": {
@@ -2177,6 +2152,9 @@
                             "whatsapp",
                             "xmpp"
                         ]
+                    },
+                    "emailAddress": {
+                        "type": "string"
                     },
                     "acceptsEmailNotifications": {
                         "type": "boolean"
@@ -2517,6 +2495,130 @@
                     "first": {
                         "type": "string",
                         "nullable": true
+                    }
+                }
+            },
+            "ParsedCertificate": {
+                "type": "object",
+                "required": [
+                    "name",
+                    "subject",
+                    "hash",
+                    "issuer",
+                    "version",
+                    "serialNumber",
+                    "serialNumberHex",
+                    "validFrom",
+                    "validTo",
+                    "validFrom_time_t",
+                    "validTo_time_t",
+                    "signatureTypeSN",
+                    "signatureTypeLN",
+                    "signatureTypeNID",
+                    "purposes",
+                    "extensions",
+                    "valid_from",
+                    "valid_to",
+                    "crl_urls",
+                    "crl_validation"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "subject": {
+                        "$ref": "#/components/schemas/CertificateSubject"
+                    },
+                    "hash": {
+                        "type": "string"
+                    },
+                    "issuer": {
+                        "$ref": "#/components/schemas/CertificateSubject"
+                    },
+                    "version": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "serialNumber": {
+                        "type": "string"
+                    },
+                    "serialNumberHex": {
+                        "type": "string"
+                    },
+                    "validFrom": {
+                        "type": "string"
+                    },
+                    "validTo": {
+                        "type": "string"
+                    },
+                    "validFrom_time_t": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "validTo_time_t": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "signatureTypeSN": {
+                        "type": "string"
+                    },
+                    "signatureTypeLN": {
+                        "type": "string"
+                    },
+                    "signatureTypeNID": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "purposes": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "oneOf": [
+                                    {
+                                        "type": "boolean"
+                                    },
+                                    {
+                                        "type": "string"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "extensions": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "valid_from": {
+                        "type": "string"
+                    },
+                    "valid_to": {
+                        "type": "string"
+                    },
+                    "crl_urls": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "crl_validation": {
+                        "type": "string",
+                        "enum": [
+                            "valid",
+                            "revoked",
+                            "disabled",
+                            "legacy_distribution_point",
+                            "urls_inaccessible",
+                            "validation_error",
+                            "validation_failed",
+                            "no_urls",
+                            "missing"
+                        ]
+                    },
+                    "crl_revoked_at": {
+                        "type": "string"
                     }
                 }
             },
@@ -3033,6 +3135,35 @@
                 "properties": {
                     "libresign": {
                         "$ref": "#/components/schemas/Capabilities"
+                    }
+                }
+            },
+            "PublicValidationEffectivePoliciesResponse": {
+                "type": "object",
+                "required": [
+                    "policies"
+                ],
+                "properties": {
+                    "policies": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/PublicValidationPolicyState"
+                        }
+                    }
+                }
+            },
+            "PublicValidationPolicyState": {
+                "type": "object",
+                "required": [
+                    "policyKey",
+                    "effectiveValue"
+                ],
+                "properties": {
+                    "policyKey": {
+                        "type": "string"
+                    },
+                    "effectiveValue": {
+                        "type": "string"
                     }
                 }
             },
@@ -4030,7 +4161,15 @@
                         "$ref": "#/components/schemas/MessageResponse"
                     },
                     {
-                        "$ref": "#/components/schemas/EffectivePolicyResponse"
+                        "type": "object",
+                        "required": [
+                            "policy"
+                        ],
+                        "properties": {
+                            "policy": {
+                                "$ref": "#/components/schemas/EffectivePolicyWriteState"
+                            }
+                        }
                     }
                 ]
             },
@@ -4412,7 +4551,6 @@
                     "nodeId",
                     "nodeType",
                     "signatureFlow",
-                    "docmdpLevel",
                     "filesCount",
                     "files",
                     "totalPages",
@@ -4560,7 +4698,7 @@
                         "type": "object",
                         "properties": {
                             "effective_policies": {
-                                "$ref": "#/components/schemas/EffectivePoliciesResponse"
+                                "$ref": "#/components/schemas/PublicValidationEffectivePoliciesResponse"
                             }
                         }
                     }
@@ -15059,27 +15197,67 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "required": [
-                                        "ocs"
-                                    ],
-                                    "properties": {
-                                        "ocs": {
+                                    "anyOf": [
+                                        {
                                             "type": "object",
                                             "required": [
-                                                "meta",
-                                                "data"
+                                                "ocs"
                                             ],
                                             "properties": {
-                                                "meta": {
-                                                    "$ref": "#/components/schemas/OCSMeta"
-                                                },
-                                                "data": {
-                                                    "$ref": "#/components/schemas/MessageResponse"
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {
+                                                            "$ref": "#/components/schemas/MessageResponse"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "ocs"
+                                            ],
+                                            "properties": {
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {
+                                                            "anyOf": [
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignActionErrorResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerAuthenticationRequiredResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerRenewPromptResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerLoginRequiredResponse"
+                                                                }
+                                                            ]
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
-                                    }
+                                    ]
                                 }
                             }
                         }
@@ -15361,27 +15539,67 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "required": [
-                                        "ocs"
-                                    ],
-                                    "properties": {
-                                        "ocs": {
+                                    "anyOf": [
+                                        {
                                             "type": "object",
                                             "required": [
-                                                "meta",
-                                                "data"
+                                                "ocs"
                                             ],
                                             "properties": {
-                                                "meta": {
-                                                    "$ref": "#/components/schemas/OCSMeta"
-                                                },
-                                                "data": {
-                                                    "$ref": "#/components/schemas/MessageResponse"
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {
+                                                            "$ref": "#/components/schemas/MessageResponse"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "ocs"
+                                            ],
+                                            "properties": {
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {
+                                                            "anyOf": [
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignActionErrorResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerAuthenticationRequiredResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerRenewPromptResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerLoginRequiredResponse"
+                                                                }
+                                                            ]
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
-                                    }
+                                    ]
                                 }
                             }
                         }
@@ -15507,27 +15725,67 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "required": [
-                                        "ocs"
-                                    ],
-                                    "properties": {
-                                        "ocs": {
+                                    "anyOf": [
+                                        {
                                             "type": "object",
                                             "required": [
-                                                "meta",
-                                                "data"
+                                                "ocs"
                                             ],
                                             "properties": {
-                                                "meta": {
-                                                    "$ref": "#/components/schemas/OCSMeta"
-                                                },
-                                                "data": {
-                                                    "$ref": "#/components/schemas/MessageResponse"
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {
+                                                            "$ref": "#/components/schemas/MessageResponse"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "ocs"
+                                            ],
+                                            "properties": {
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {
+                                                            "anyOf": [
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignActionErrorResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerAuthenticationRequiredResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerRenewPromptResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerLoginRequiredResponse"
+                                                                }
+                                                            ]
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
-                                    }
+                                    ]
                                 }
                             }
                         }
