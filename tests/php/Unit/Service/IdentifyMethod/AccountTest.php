@@ -13,6 +13,7 @@ use OCA\Libresign\Db\IdentifyMethod;
 use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\IdentifyMethod\Account;
+use OCA\Libresign\Service\IdentifyMethod\AccountResolver;
 use OCA\Libresign\Service\IdentifyMethod\IdentifyService;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
 use OCA\Libresign\Service\MailService;
@@ -69,7 +70,7 @@ class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private function getClass(): Account {
 		return new Account(
 			$this->identifyService,
-			$this->userManager,
+			new AccountResolver($this->userManager),
 			$this->eventDispatcher,
 			$this->identifyMethodMapper,
 			$this->userSession,
@@ -240,10 +241,10 @@ class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	private function createAccountWithMockSignatureMethods(array $signatureMethods): Account {
-		return new class($this->identifyService, $this->userManager, $this->eventDispatcher, $this->identifyMethodMapper, $this->userSession, $this->urlGenerator, $this->root, $this->hasher, $this->timeFactory, $this->logger, $this->sessionService, $this->mailService, $signatureMethods) extends Account {
+		return new class($this->identifyService, new AccountResolver($this->userManager), $this->eventDispatcher, $this->identifyMethodMapper, $this->userSession, $this->urlGenerator, $this->root, $this->hasher, $this->timeFactory, $this->logger, $this->sessionService, $this->mailService, $signatureMethods) extends Account {
 			public function __construct(
 				IdentifyService $identifyService,
-				IUserManager $userManager,
+				AccountResolver $accountResolver,
 				IEventDispatcher $eventDispatcher,
 				IdentifyMethodMapper $identifyMethodMapper,
 				IUserSession $userSession,
@@ -258,7 +259,7 @@ class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			) {
 				parent::__construct(
 					$identifyService,
-					$userManager,
+					$accountResolver,
 					$eventDispatcher,
 					$identifyMethodMapper,
 					$userSession,
