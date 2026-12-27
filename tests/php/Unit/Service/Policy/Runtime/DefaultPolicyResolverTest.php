@@ -1230,6 +1230,9 @@ final class InMemoryPolicySource implements IPolicySource {
 		return $this->systemLayer;
 	}
 
+	/**
+	 * @return list<PolicyLayer>
+	 */
 	public function loadGroupPolicies(string $policyKey, PolicyContext $context): array {
 		return $this->groupLayers;
 	}

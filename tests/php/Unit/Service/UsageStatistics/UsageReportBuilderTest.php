@@ -237,6 +237,9 @@ final class UsageReportBuilderTest extends TestCase {
 		]);
 	}
 
+	/**
+	 * @return array<string, bool|string>
+	 */
 	private function metric(string $category, string $key, string $type, string $kind, string $aggregation, bool $required): array {
 		return [
 			'category' => $category,

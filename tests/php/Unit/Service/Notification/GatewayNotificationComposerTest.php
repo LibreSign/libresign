@@ -56,6 +56,9 @@ final class GatewayNotificationComposerTest extends TestCase {
 		return [$request, $file];
 	}
 
+	/**
+	 * @return array<string, string>
+	 */
 	private function settings(): array {
 		return [
 			'whatsapp_business_template_name' => 'synthetic_utility',

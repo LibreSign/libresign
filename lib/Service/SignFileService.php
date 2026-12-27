@@ -400,6 +400,9 @@ class SignFileService {
 		return null;
 	}
 
+	/**
+	 * @return array<int, VisibleElementAssoc>
+	 */
 	public function getVisibleElements(): array {
 		return $this->elements;
 	}
