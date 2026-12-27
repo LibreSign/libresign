@@ -24,8 +24,6 @@ use OCP\IURLGenerator;
 use OCP\IUser;
 
 /**
- * Class SignRequestMapper
- *
  * @package OCA\Libresign\DB
  * @template-extends CachedQBMapper<SignRequest>
  */

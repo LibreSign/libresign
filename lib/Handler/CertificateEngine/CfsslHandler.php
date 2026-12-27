@@ -34,8 +34,6 @@ use OCP\IURLGenerator;
 use Psr\Log\LoggerInterface;
 
 /**
- * Class CfsslHandler
- *
  * @package OCA\Libresign\Handler
  *
  * @method CfsslHandler setClient(Client $client)

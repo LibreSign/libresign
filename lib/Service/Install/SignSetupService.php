@@ -332,9 +332,6 @@ class SignSetupService {
 		return false;
 	}
 
-	/**
-	 * Creates the signature data
-	 */
 	private function createSignatureData(array $hashes): array {
 		ksort($hashes);
 

@@ -1204,8 +1204,6 @@ class SignFileService {
 	}
 
 	/**
-	 * Get file to sign
-	 *
 	 * @throws LibresignException
 	 */
 	protected function getFileToSign(): File {
@@ -1756,7 +1754,6 @@ class SignFileService {
 	}
 
 	/**
-	 * Get PDF URLs for signing
 	 * For envelopes: returns URLs for all child files
 	 * For regular files: returns URL for the file itself
 	 *

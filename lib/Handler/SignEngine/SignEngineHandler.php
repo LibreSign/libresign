@@ -160,8 +160,6 @@ abstract class SignEngineHandler implements IPkcs12SignEngineHandler {
 	}
 
 	/**
-	 * Generate certificate
-	 *
 	 * @param array $user Example: ['host' => '', 'name' => '']
 	 * @param string $signPassword Password of signature
 	 * @param string $friendlyName Friendly name
