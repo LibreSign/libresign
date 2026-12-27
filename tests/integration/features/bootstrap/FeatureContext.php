@@ -11,6 +11,7 @@ use Behat\Hook\BeforeScenario;
 use Behat\Hook\BeforeSuite;
 use Behat\Step\DataTable;
 use Behat\Step\Given;
+use Behat\Step\When;
 use Behat\Testwork\Hook\Scope\BeforeSuiteScope;
 use LibreSign\Behat\MailpitExtension\Context\OpenedEmailStorageAwareContext;
 use LibreSign\Behat\MailpitExtension\Service\OpenedEmailStorage;
@@ -187,13 +188,53 @@ class FeatureContext extends NextcloudApiContext implements OpenedEmailStorageAw
 				->setValueString($argv[2], 'activity', $argv[3], $argv[4]);
 			PHP;
 
-		$command = sprintf(
-			'php -r %s -- <nextcloudRootDir> %s %s %s',
-			escapeshellarg($php),
-			escapeshellarg($user),
-			escapeshellarg($key),
-			escapeshellarg($value),
-		);
+		self::runNextcloudPhp($php, $user, $key, $value);
+	}
+
+	#[Given('the signature request notifications were sent :days days ago')]
+	public static function ageSignatureRequestNotifications(int $days): void {
+		$php = <<<'PHP'
+			require $argv[1] . '/lib/base.php';
+
+			$db = \OCP\Server::get(\OCP\IDBConnection::class);
+			$select = $db->getQueryBuilder();
+			$rows = $select->select('id', 'metadata')
+				->from('libresign_sign_request')
+				->executeQuery()
+				->fetchAll();
+			foreach ($rows as $row) {
+				$metadata = json_decode($row['metadata'] ?? '', true) ?: [];
+				foreach (array_keys($metadata['notify'] ?? []) as $key) {
+					$metadata['notify'][$key]['date'] -= (int)$argv[2] * 86400;
+				}
+				$update = $db->getQueryBuilder();
+				$update->update('libresign_sign_request')
+					->set('metadata', $update->createNamedParameter(json_encode($metadata)))
+					->where($update->expr()->eq('id', $update->createNamedParameter((int)$row['id'], \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)))
+					->executeStatement();
+			}
+			PHP;
+
+		self::runNextcloudPhp($php, (string)$days);
+	}
+
+	#[When('the automatic reminders are sent')]
+	public static function sendAutomaticReminders(): void {
+		$php = <<<'PHP'
+			require $argv[1] . '/lib/base.php';
+
+			\OC_App::loadApps();
+			\OCP\Server::get(\OCA\Libresign\BackgroundJob\Reminder::class)->run(null);
+			PHP;
+
+		self::runNextcloudPhp($php);
+	}
+
+	private static function runNextcloudPhp(string $php, string ...$arguments): void {
+		$command = 'php -r ' . escapeshellarg($php) . ' -- <nextcloudRootDir>';
+		foreach ($arguments as $argument) {
+			$command .= ' ' . escapeshellarg($argument);
+		}
 		self::runBashCommandWithResultCode($command, 0);
 	}
 

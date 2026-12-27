@@ -302,12 +302,6 @@ final class SignRequestMapperTest extends \OCA\Libresign\Tests\Integration\TestC
 	}
 
 	/**
-	 * Inserts 3 recent files and 4 older ones. Inside each group all files
-	 * share the exact same creation time.
-	 *
-	 * @return list<int> ids in the order the search must return them
-	 */
-	/**
 	 * Reminders say "you have a document to sign". Only people who can sign
 	 * the document now may receive them.
 	 */
@@ -351,6 +345,12 @@ final class SignRequestMapperTest extends \OCA\Libresign\Tests\Integration\TestC
 		return $inserted;
 	}
 
+	/**
+	 * Inserts 3 recent files and 4 older ones. Inside each group all files
+	 * share the exact same creation time.
+	 *
+	 * @return list<int> ids in the order the search must return them
+	 */
 	private function insertFilesWithTwoCreationTimes(): array {
 		$older = new \DateTime('2026-01-01 10:00:00', new \DateTimeZone('UTC'));
 		$newer = new \DateTime('2026-01-02 10:00:00', new \DateTimeZone('UTC'));
