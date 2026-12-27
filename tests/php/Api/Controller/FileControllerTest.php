@@ -414,7 +414,7 @@ final class FileControllerTest extends ApiTestCase {
 	private function allowUndocumentedCertificateFields(): void {
 		$data = $this->removeBasePath(json_decode(file_get_contents('openapi-full.json'), true));
 		$data['servers'][] = ['url' => '/ocs/v2.php/ocsapp/apps/libresign'];
-		$data['components']['schemas']['SignerDetail']['allOf'][1]['additionalProperties'] = true;
+		$data['components']['schemas']['SignerDetail']['additionalProperties'] = true;
 		$this->setSchema(Schema::getInstance($data));
 	}
 

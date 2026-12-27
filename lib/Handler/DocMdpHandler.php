@@ -16,13 +16,6 @@ use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureInve
 use OCP\IL10N;
 
 class DocMdpHandler {
-	/** @var array<string, string[]> Allowed modification types per DocMDP level */
-	private const array ALLOWED_MODIFICATIONS = [
-		'CERTIFIED_NO_CHANGES_ALLOWED' => [],
-		'CERTIFIED_FORM_FILLING' => ['form_field', 'template', 'signature'],
-		'CERTIFIED_FORM_FILLING_AND_ANNOTATIONS' => ['form_field', 'template', 'annotation', 'signature'],
-	];
-
 	public function __construct(
 		private IL10N $l10n,
 	) {
@@ -314,18 +307,7 @@ class DocMdpHandler {
 		}
 
 		$modificationType = $this->analyzeModificationType($pdfResource, $modificationInfo);
-		$allowedTypes = self::ALLOWED_MODIFICATIONS[$docmdpLevel->name] ?? null;
-
-		if ($allowedTypes === null) {
-			// TRANSLATORS Validation error for a signed PDF modified in a way that violates its DocMDP (document modification policy) certification rules.
-			return $this->buildValidationResult(
-				false,
-				File::MODIFICATION_VIOLATION,
-				$this->l10n->t('Invalid: Document was modified after signing (DocMDP violation)')
-			);
-		}
-
-		$isAllowed = in_array($modificationType, $allowedTypes, true);
+		$isAllowed = in_array($modificationType, $this->getAllowedModifications($docmdpLevel), true);
 
 		return $isAllowed
 			? $this->buildValidationResult(
@@ -338,6 +320,19 @@ class DocMdpHandler {
 				File::MODIFICATION_VIOLATION,
 				$this->getViolationMessage($docmdpLevel)
 			);
+	}
+
+	/**
+	 * A level that is not listed here allows no modification.
+	 *
+	 * @return list<string>
+	 */
+	private function getAllowedModifications(DocMdpLevel $level): array {
+		return match ($level) {
+			DocMdpLevel::CERTIFIED_FORM_FILLING => ['form_field', 'template', 'signature'],
+			DocMdpLevel::CERTIFIED_FORM_FILLING_AND_ANNOTATIONS => ['form_field', 'template', 'annotation', 'signature'],
+			default => [],
+		};
 	}
 
 	/**

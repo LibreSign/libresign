@@ -390,10 +390,8 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 			'port' => $port,
 		]);
 
-		$this->processManager->findRunningPid(
-			self::PROCESS_SOURCE,
-			fn (array $entry): bool => ($entry['context']['uri'] ?? '') === $uri,
-		);
+		// Registers a server that is running but not in the registry yet
+		$this->getServerPid();
 
 		foreach ($this->processManager->listRunning(self::PROCESS_SOURCE) as $entry) {
 			if (($entry['context']['uri'] ?? '') !== $uri) {

@@ -272,6 +272,7 @@ class InstallService {
 		$this->setResource('java');
 		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource);
 		try {
+			/** @throws NotFoundException not declared by ISimpleFolder */
 			$folder->delete();
 		} catch (NotFoundException) {
 		}
@@ -360,6 +361,7 @@ class InstallService {
 		$this->setResource('jsignpdf');
 		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource);
 		try {
+			/** @throws NotFoundException not declared by ISimpleFolder */
 			$folder->delete();
 		} catch (NotFoundException) {
 		}
@@ -408,6 +410,7 @@ class InstallService {
 		$this->setResource('pdftk');
 		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource);
 		try {
+			/** @throws NotFoundException not declared by ISimpleFolder */
 			$folder->delete();
 		} catch (NotFoundException) {
 		}
@@ -469,6 +472,7 @@ class InstallService {
 		$this->setResource('cfssl');
 		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource);
 		try {
+			/** @throws NotFoundException not declared by ISimpleFolder */
 			$folder->delete();
 		} catch (NotFoundException) {
 		}

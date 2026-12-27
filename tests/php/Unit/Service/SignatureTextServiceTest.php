@@ -330,6 +330,41 @@ final class SignatureTextServiceTest extends \OCA\Libresign\Tests\Unit\TestCase 
 		];
 	}
 
+	#[DataProvider('providerSignerNameAlignment')]
+	public function testSignerNameIsDrawnAtTheRequestedSide(?string $align, string $expectedSide): void {
+		$arguments = ['text' => 'Name', 'width' => 350, 'height' => 100, 'fontSize' => 20, 'scale' => 1];
+		if ($align !== null) {
+			$arguments['align'] = $align;
+		}
+		$image = new Imagick();
+		$image->readImageBlob($this->getClass()->signerNameImage(...$arguments));
+
+		$image->trimImage(0);
+		$left = $image->getImagePage()['x'];
+		$right = 350 - $left - $image->getImageWidth();
+
+		$side = match (true) {
+			abs($left - $right) <= 10 => 'center',
+			$left < $right => 'left',
+			default => 'right',
+		};
+		$this->assertSame($expectedSide, $side);
+	}
+
+	public static function providerSignerNameAlignment(): array {
+		return [
+			'default' => [null, 'center'],
+			'left' => ['left', 'left'],
+			'center' => ['center', 'center'],
+			'right' => ['right', 'right'],
+		];
+	}
+
+	public function testSignerNameRejectsUnknownAlignment(): void {
+		$this->expectException(\UnhandledMatchError::class);
+		$this->getClass()->signerNameImage(text: 'Name', width: 350, height: 100, align: 'justify');
+	}
+
 	#[DataProvider('providerSignerNameImage')]
 	public function testSignerNameImageVariants(
 		string $text,

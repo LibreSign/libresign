@@ -24,6 +24,7 @@ use OCA\Libresign\Service\Notification\NotificationHistoryService;
 use OCA\Libresign\Service\Notification\NotificationMessage;
 use OCA\Libresign\Service\NotificationDeliveryService;
 use OCA\Libresign\Service\NotificationPreferenceResolver;
+use OCP\EventDispatcher\Event;
 use OCP\Files\File;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -309,6 +310,11 @@ final class MailNotifyListenerTest extends TestCase {
 			$this->assertSame('admin@example.org', $this->singleDelivery()->recipient);
 			$this->assertSame('file_signed', $this->singleDelivery()->eventType);
 		}
+	}
+
+	public function testEventWithoutHandlerIsNotSilentlyIgnored(): void {
+		$this->expectException(\UnhandledMatchError::class);
+		$this->listener->handle(new Event());
 	}
 
 	private function request(): SignRequest {

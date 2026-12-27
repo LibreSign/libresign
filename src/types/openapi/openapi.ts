@@ -1110,7 +1110,9 @@ export type components = {
             messages?: components["schemas"]["InfoMessage"][];
             message?: string;
         };
-        ActionErrorWithCode: components["schemas"]["ErrorItem"] & {
+        ActionErrorWithCode: {
+            message: string;
+            title?: string;
             /** Format: int64 */
             code?: number;
         };
@@ -1118,11 +1120,6 @@ export type components = {
             /** Format: int64 */
             action: number;
             message: string;
-        };
-        AdminSignatureMethodSetting: {
-            enabled: boolean;
-            label: string;
-            name: string;
         };
         Capabilities: {
             features: string[];
@@ -1151,7 +1148,37 @@ export type components = {
             };
             version: string;
         };
-        CertificatePfxData: components["schemas"]["ParsedCertificate"] & {
+        CertificatePfxData: {
+            name: string;
+            subject: components["schemas"]["CertificateSubject"];
+            hash: string;
+            issuer: components["schemas"]["CertificateSubject"];
+            /** Format: int64 */
+            version: number;
+            serialNumber: string;
+            serialNumberHex: string;
+            validFrom: string;
+            validTo: string;
+            /** Format: int64 */
+            validFrom_time_t: number;
+            /** Format: int64 */
+            validTo_time_t: number;
+            signatureTypeSN: string;
+            signatureTypeLN: string;
+            /** Format: int64 */
+            signatureTypeNID: number;
+            purposes: {
+                [key: string]: (boolean | string)[];
+            };
+            extensions: {
+                [key: string]: string;
+            };
+            valid_from: string;
+            valid_to: string;
+            crl_urls: string[];
+            /** @enum {string} */
+            crl_validation: "valid" | "revoked" | "disabled" | "legacy_distribution_point" | "urls_inaccessible" | "validation_error" | "validation_failed" | "no_urls" | "missing";
+            crl_revoked_at?: string;
             extracerts?: components["schemas"]["ParsedCertificate"][];
         };
         CertificateSubject: {
@@ -1247,11 +1274,40 @@ export type components = {
             signersCount: number;
             requested_by: components["schemas"]["RequestedBy"];
         };
-        DetailedFileResponse: components["schemas"]["DetailedFile"] & {
+        DetailedFileResponse: {
+            created_at: string;
+            files: components["schemas"]["FileListItem"][];
+            /** Format: int64 */
+            filesCount: number;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            nodeId: number | null;
+            uuid: string;
+            name: string;
+            /** Format: int64 */
+            status: number;
+            statusText: string;
+            /** @enum {string} */
+            nodeType: "file" | "envelope";
+            metadata: components["schemas"]["FileRuntimeMetadata"];
+            /** Format: int64 */
+            size: number;
+            /** Format: int64 */
+            docmdpLevel: number;
+            /** @enum {string} */
+            signatureFlow: "none" | "parallel" | "ordered_numeric";
+            policySnapshotFrozen: boolean;
+            visibleElements: components["schemas"]["VisibleElement"][];
+            signers: components["schemas"]["SignerDetail"][];
+            /** Format: int64 */
+            signersCount: number;
+            requested_by: components["schemas"]["RequestedBy"];
             message: string;
         };
         DynamicMetadataValue: Record<string, never>;
-        EffectiveCompoundPolicyWriteResponse: components["schemas"]["MessageResponse"] & {
+        EffectiveCompoundPolicyWriteResponse: {
+            message: string;
             policies: {
                 [key: string]: components["schemas"]["EffectivePolicyWriteState"];
             };
@@ -1278,7 +1334,19 @@ export type components = {
             validationUrlIsPrivate?: boolean;
             observerProfileEnabled?: boolean;
         };
-        EffectivePolicyState: components["schemas"]["EffectivePolicyWriteState"] & {
+        EffectivePolicyState: {
+            policyKey: string;
+            effectiveValue: components["schemas"]["EffectivePolicyValue"];
+            inheritedValue: components["schemas"]["EffectivePolicyValue"];
+            meta?: components["schemas"]["EffectivePolicyMeta"];
+            sourceScope: string;
+            visible: boolean;
+            editableByCurrentActor: boolean;
+            allowedValues: components["schemas"]["EffectivePolicyValue"][];
+            canSaveAsUserDefault: boolean;
+            canUseAsRequestOverride: boolean;
+            preferenceWasCleared: boolean;
+            blockedBy: string | null;
             /** Format: int64 */
             groupCount: number;
             /** Format: int64 */
@@ -1410,7 +1478,8 @@ export type components = {
         GeolocationCollectionStatus: "collected" | "denied" | "unavailable" | "skipped";
         /** @enum {string} */
         GeolocationRequirement: "disabled" | "required";
-        GroupCompoundPolicyWriteResponse: components["schemas"]["MessageResponse"] & {
+        GroupCompoundPolicyWriteResponse: {
+            message: string;
             policies: {
                 [key: string]: components["schemas"]["GroupPolicyState"];
             };
@@ -1430,7 +1499,10 @@ export type components = {
             allowedValues: components["schemas"]["EffectivePolicyValue"][];
             deletableByCurrentActor: boolean;
         };
-        GroupPolicyWriteResponse: components["schemas"]["MessageResponse"] & components["schemas"]["GroupPolicyResponse"];
+        GroupPolicyWriteResponse: {
+            message: string;
+            policy: components["schemas"]["GroupPolicyState"];
+        };
         IdDocFile: {
             account: {
                 userId: string;
@@ -1663,7 +1735,10 @@ export type components = {
             effectiveValue: number;
             sourceScope: string;
         };
-        PolicySnapshotSignatureMethodSetting: components["schemas"]["AdminSignatureMethodSetting"] & {
+        PolicySnapshotSignatureMethodSetting: {
+            enabled: boolean;
+            label: string;
+            name: string;
             identifyMethod?: string | null;
             needCode?: boolean;
             hasConfirmCode?: boolean;
@@ -1898,7 +1973,21 @@ export type components = {
             };
             message: string;
         };
-        SignerDetail: components["schemas"]["SignerSummary"] & {
+        SignerDetail: {
+            /** Format: int64 */
+            signRequestId: number;
+            displayName: string;
+            email?: string | null;
+            identifyMethods?: components["schemas"]["IdentifyMethod"][];
+            signed: string | null;
+            displayStatus: components["schemas"]["SignerDisplayStatus"];
+            /**
+             * Format: int64
+             * @enum {integer}
+             */
+            status?: 0 | 1 | 2 | 3 | 4;
+            statusText: string;
+            participantRole?: components["schemas"]["ParticipantRole"];
             description: string | null;
             subject?: components["schemas"]["CertificateSubject"];
             request_sign_date: string;
@@ -2022,10 +2111,12 @@ export type components = {
             message: string;
             status: string;
         };
-        SystemPolicyWriteResponse: components["schemas"]["MessageResponse"] & {
+        SystemPolicyWriteResponse: {
+            message: string;
             policy: components["schemas"]["EffectivePolicyWriteState"];
         };
-        UserCompoundPolicyWriteResponse: components["schemas"]["MessageResponse"] & {
+        UserCompoundPolicyWriteResponse: {
+            message: string;
             policies: {
                 [key: string]: components["schemas"]["UserPolicyState"];
             };
@@ -2064,7 +2155,10 @@ export type components = {
             value: components["schemas"]["EffectivePolicyValue"] | null;
             allowChildOverride: boolean;
         };
-        UserPolicyWriteResponse: components["schemas"]["MessageResponse"] & components["schemas"]["UserPolicyResponse"];
+        UserPolicyWriteResponse: {
+            message: string;
+            policy: components["schemas"]["UserPolicyState"];
+        };
         ValidateMetadata: {
             extension: string;
             /** Format: int64 */
@@ -2115,7 +2209,21 @@ export type components = {
             file?: string;
             metadata: components["schemas"]["ValidateMetadata"];
         };
-        ValidatedChildSigner: components["schemas"]["SignerSummary"] & {
+        ValidatedChildSigner: {
+            /** Format: int64 */
+            signRequestId: number;
+            displayName: string;
+            email?: string | null;
+            identifyMethods?: components["schemas"]["IdentifyMethod"][];
+            signed: string | null;
+            displayStatus: components["schemas"]["SignerDisplayStatus"];
+            /**
+             * Format: int64
+             * @enum {integer}
+             */
+            status?: 0 | 1 | 2 | 3 | 4;
+            statusText: string;
+            participantRole?: components["schemas"]["ParticipantRole"];
             visibleElements?: components["schemas"]["VisibleElement"][];
         };
         ValidatedFile: {
@@ -2160,7 +2268,47 @@ export type components = {
             messages?: components["schemas"]["InfoMessage"][];
             visibleElements?: components["schemas"]["VisibleElement"][];
         };
-        ValidatedFileResponse: components["schemas"]["ValidatedFile"] & {
+        ValidatedFileResponse: {
+            /** Format: int64 */
+            id: number;
+            uuid: string;
+            name: string;
+            /**
+             * Format: int64
+             * @enum {integer}
+             */
+            status: 0 | 1 | 2 | 3 | 4 | 6;
+            statusText: string;
+            /** Format: int64 */
+            nodeId: number | null;
+            /** @enum {string} */
+            nodeType: "file" | "envelope";
+            /** @enum {string} */
+            signatureFlow: "none" | "parallel" | "ordered_numeric";
+            policySnapshotFrozen?: boolean;
+            /** Format: int64 */
+            docmdpLevel?: number;
+            /** Format: int64 */
+            filesCount: number;
+            files: components["schemas"]["ValidatedChildFile"][];
+            /** Format: int64 */
+            totalPages: number;
+            /** Format: int64 */
+            size: number;
+            pdfVersion: string;
+            created_at: string;
+            requested_by: components["schemas"]["RequestedBy"];
+            file?: string;
+            url?: string;
+            mime?: string;
+            pages?: components["schemas"]["ValidationPage"][];
+            metadata?: components["schemas"]["ValidateMetadata"];
+            signers?: components["schemas"]["SignerDetail"][];
+            /** Format: int64 */
+            signersCount?: number;
+            settings?: components["schemas"]["Settings"];
+            messages?: components["schemas"]["InfoMessage"][];
+            visibleElements?: components["schemas"]["VisibleElement"][];
             effective_policies?: components["schemas"]["PublicValidationEffectivePoliciesResponse"];
         };
         ValidationPage: {

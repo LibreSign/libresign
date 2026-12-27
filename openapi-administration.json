@@ -182,22 +182,33 @@
                 }
             },
             "CertificateDataGenerated": {
-                "allOf": [
-                    {
-                        "$ref": "#/components/schemas/EngineHandler"
+                "type": "object",
+                "required": [
+                    "configPath",
+                    "policySection",
+                    "rootCert",
+                    "generated"
+                ],
+                "properties": {
+                    "configPath": {
+                        "type": "string"
                     },
-                    {
-                        "type": "object",
-                        "required": [
-                            "generated"
-                        ],
-                        "properties": {
-                            "generated": {
-                                "type": "boolean"
-                            }
+                    "cfsslUri": {
+                        "type": "string"
+                    },
+                    "policySection": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PolicySection"
                         }
+                    },
+                    "rootCert": {
+                        "$ref": "#/components/schemas/RootCertificate"
+                    },
+                    "generated": {
+                        "type": "boolean"
                     }
-                ]
+                }
             },
             "CertificateEngineConfigResponse": {
                 "type": "object",
@@ -408,25 +419,22 @@
                 }
             },
             "EffectiveCompoundPolicyWriteResponse": {
-                "allOf": [
-                    {
-                        "$ref": "#/components/schemas/MessageResponse"
+                "type": "object",
+                "required": [
+                    "message",
+                    "policies"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
                     },
-                    {
+                    "policies": {
                         "type": "object",
-                        "required": [
-                            "policies"
-                        ],
-                        "properties": {
-                            "policies": {
-                                "type": "object",
-                                "additionalProperties": {
-                                    "$ref": "#/components/schemas/EffectivePolicyWriteState"
-                                }
-                            }
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/EffectivePolicyWriteState"
                         }
                     }
-                ]
+                }
             },
             "EffectivePolicyMeta": {
                 "type": "object",
@@ -639,25 +647,60 @@
                 }
             },
             "ExternalIntegrationResponse": {
-                "allOf": [
-                    {
-                        "$ref": "#/components/schemas/ExternalIntegrationSummary"
+                "type": "object",
+                "required": [
+                    "id",
+                    "driverId",
+                    "name",
+                    "configuration",
+                    "enabled",
+                    "hasSecrets",
+                    "revision",
+                    "createdAt",
+                    "updatedAt",
+                    "driverAvailable",
+                    "secretFields"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
                     },
-                    {
+                    "driverId": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "configuration": {
                         "type": "object",
-                        "required": [
-                            "secretFields"
-                        ],
-                        "properties": {
-                            "secretFields": {
-                                "type": "array",
-                                "items": {
-                                    "$ref": "#/components/schemas/ExternalIntegrationSecretField"
-                                }
-                            }
+                        "additionalProperties": true
+                    },
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "hasSecrets": {
+                        "type": "boolean"
+                    },
+                    "revision": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "createdAt": {
+                        "type": "string"
+                    },
+                    "updatedAt": {
+                        "type": "string"
+                    },
+                    "driverAvailable": {
+                        "type": "boolean"
+                    },
+                    "secretFields": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ExternalIntegrationSecretField"
                         }
                     }
-                ]
+                }
             },
             "ExternalIntegrationSecretField": {
                 "type": "object",
@@ -1119,22 +1162,19 @@
                 }
             },
             "SystemPolicyWriteResponse": {
-                "allOf": [
-                    {
-                        "$ref": "#/components/schemas/MessageResponse"
+                "type": "object",
+                "required": [
+                    "message",
+                    "policy"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
                     },
-                    {
-                        "type": "object",
-                        "required": [
-                            "policy"
-                        ],
-                        "properties": {
-                            "policy": {
-                                "$ref": "#/components/schemas/EffectivePolicyWriteState"
-                            }
-                        }
+                    "policy": {
+                        "$ref": "#/components/schemas/EffectivePolicyWriteState"
                     }
-                ]
+                }
             }
         }
     },

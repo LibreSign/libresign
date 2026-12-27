@@ -618,6 +618,9 @@ class PolicySource implements IPolicySource {
 		}
 
 		foreach ($userIdsByPolicy as $policyKey => $policyUserIds) {
+			if (!isset($counts[$policyKey])) {
+				continue;
+			}
 			$counts[$policyKey]['userCount'] = count($policyUserIds);
 		}
 	}
@@ -894,6 +897,9 @@ class PolicySource implements IPolicySource {
 		}
 
 		foreach (array_keys($ruleKeys) as $policyKey) {
+			if (!isset($counts[$policyKey])) {
+				continue;
+			}
 			$counts[$policyKey]['groupCount']++;
 		}
 	}
