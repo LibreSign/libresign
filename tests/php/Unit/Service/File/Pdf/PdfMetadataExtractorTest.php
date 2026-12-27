@@ -49,6 +49,22 @@ final class PdfMetadataExtractorTest extends \OCA\Libresign\Tests\Unit\TestCase 
 		$service->setFile($file);
 	}
 
+	public function testSetFileKeepsThePreviousException(): void {
+		$previous = new \Exception('Permission denied', 13);
+		$file = $this->createMock(File::class);
+		$file->method('getName')->willReturn('unreadable.pdf');
+		$file->method('getContent')->willThrowException($previous);
+
+		try {
+			$this->getService()->setFile($file);
+			$this->fail('LibresignException was not thrown');
+		} catch (LibresignException $exception) {
+			$this->assertSame($previous, $exception->getPrevious());
+			// the code of the previous exception must not become the HTTP status
+			$this->assertSame(422, $exception->getHttpStatus());
+		}
+	}
+
 	public function testSetFileThrowsOnReadError(): void {
 		$file = $this->createMock(File::class);
 		$file->method('getName')->willReturn('unreadable.pdf');
