@@ -64,7 +64,7 @@ final class ProgressServiceTest extends TestCase {
 
 		$result = $this->service->pollForStatusChange($uuid, $initialStatus, $timeout, 0);
 
-		$this->assertEquals($initialStatus, $result);
+		$this->assertSame($initialStatus, $result);
 	}
 
 	public function testPollReturnsNewStatusWhenCacheChanges(): void {
@@ -86,7 +86,7 @@ final class ProgressServiceTest extends TestCase {
 
 		$result = $this->service->pollForStatusChange($uuid, $initialStatus, 5, 0);
 
-		$this->assertEquals($newStatus, $result);
+		$this->assertSame($newStatus, $result);
 	}
 
 	public function testPollForStatusOrErrorChangeUsesFileUuidCacheKeyForSingleFile(): void {
@@ -109,7 +109,7 @@ final class ProgressServiceTest extends TestCase {
 
 		$result = $this->service->pollForStatusOrErrorChange($file, $signRequest, FileStatus::DRAFT->value, 1, 0);
 
-		$this->assertEquals(FileStatus::DRAFT->value, $result);
+		$this->assertSame(FileStatus::DRAFT->value, $result);
 		$this->assertContains('file-uuid', $uuids);
 		$this->assertNotContains('sign-request-uuid', $uuids);
 	}
@@ -158,7 +158,7 @@ final class ProgressServiceTest extends TestCase {
 			0,
 		);
 
-		$this->assertEquals(FileStatus::SIGNING_IN_PROGRESS->value, $result);
+		$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $result);
 	}
 
 	#[DataProvider('envelopeProgressChangeProvider')]
@@ -202,7 +202,7 @@ final class ProgressServiceTest extends TestCase {
 			0,
 		);
 
-		$this->assertEquals(FileStatus::ABLE_TO_SIGN->value, $result);
+		$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $result);
 	}
 
 	public static function envelopeProgressChangeProvider(): array {

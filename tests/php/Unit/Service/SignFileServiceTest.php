@@ -980,7 +980,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			[$envelope, $signRequest, new DateTime()]
 		);
 
-		$this->assertEquals(FileStatusEnum::SIGNED->value, $envelope->getStatus());
+		$this->assertSame(FileStatusEnum::SIGNED->value, $envelope->getStatus());
 	}
 
 	public function testEnqueueParallelSigningJobsStoresPerFileCredentials(): void {
