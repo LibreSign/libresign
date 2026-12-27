@@ -77,6 +77,7 @@ use OCA\Libresign\Service\Webhook\NativeWebhookEventPublisher;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
+use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
@@ -921,7 +922,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->webhooks->expects($this->once())->method('signerSigned')->with($file, $signer);
 		$this->eventDispatcher->method('dispatchTyped')->willReturnCallback(
-			static function ($event): void {
+			static function (Event $event): void {
 				if ($event instanceof SignedEvent) {
 					throw new \RuntimeException('private callback details');
 				}
@@ -1953,7 +1954,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		\bovigo\vfs\vfsStream::setup('home');
 		$this->tempManager->method('getTemporaryFile')
-			->willReturnCallback(function ($postFix): string {
+			->willReturnCallback(function (string $postFix): string {
 				preg_match('/.*(\d+).*/', $postFix, $matches);
 				return 'vfs://home/_' . $matches[1] . '.png';
 			});

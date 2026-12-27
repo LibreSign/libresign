@@ -269,7 +269,7 @@ final class AccountFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	public function testGetPdfByUuidThrowsDoesNotExistWhenNodeNotFound(): void {
 		$libresignFile = $this->createMock(\OCA\Libresign\Db\File::class);
 		$libresignFile->method('__call')
-			->willReturnCallback(fn (string $method)
+			->willReturnCallback(fn (string $method): ?int
 				=> match ($method) {
 					'getSignedNodeId' => null,
 					'getNodeId' => 123,
