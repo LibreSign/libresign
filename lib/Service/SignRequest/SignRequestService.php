@@ -15,6 +15,7 @@ use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\IL10N;
+use OCP\IUser;
 use OCP\IUserManager;
 use Sabre\DAV\UUIDUtil;
 
@@ -147,7 +148,7 @@ class SignRequestService {
 		}
 		foreach ($identifyMethodsInstances as $identifyMethod) {
 			if ($identifyMethod->getName() === 'account') {
-				return $this->userManager->get($identifyMethod->getEntity()->getIdentifierValue())->getDisplayName();
+				return $this->getAccountDisplayName($identifyMethod->getEntity()->getIdentifierValue());
 			}
 		}
 		foreach ($identifyMethodsInstances as $identifyMethod) {
@@ -156,6 +157,16 @@ class SignRequestService {
 			}
 		}
 		return '';
+	}
+
+	/** The account method accepts a user ID or an email that belongs to a single account. */
+	private function getAccountDisplayName(string $identifier): string {
+		$user = $this->userManager->get($identifier);
+		if ($user instanceof IUser) {
+			return $user->getDisplayName();
+		}
+		$users = $this->userManager->getByEmail($identifier);
+		return count($users) === 1 ? $users[0]->getDisplayName() : $identifier;
 	}
 
 	public function insertOrUpdateSignRequest(SignRequestEntity $signRequest): void {
