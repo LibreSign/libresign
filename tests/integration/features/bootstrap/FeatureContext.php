@@ -236,7 +236,7 @@ class FeatureContext extends NextcloudApiContext implements OpenedEmailStorageAw
 		$this->setCurrentUser($user);
 		$normalizedMethod = strtoupper(trim($method));
 		Assert::assertContains($normalizedMethod, ['DELETE', 'PUT', 'PROPFIND', 'GET', 'HEAD', 'MOVE', 'COPY', 'MKCOL'], 'Unsupported WebDAV method');
-		$this->davRequest($user, $normalizedMethod, $path);
+		$this->davRequest($user, $normalizedMethod, $this->parseText($path), null, $this->customHeaders);
 	}
 
 	#[Given('the WebDAV response should contain property :property with value :value')]
