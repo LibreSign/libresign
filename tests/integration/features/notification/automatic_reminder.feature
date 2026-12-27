@@ -37,8 +37,9 @@ Feature: Automatic reminders
     And as user "signer1"
     And sending "post" to ocs "/apps/libresign/api/v1/sign/file_id/<FILE_ID>/reject"
     And the response should have a status code 200
-    And the signature request notifications were sent 2 days ago
+    # Reminders only start one day after the first notification: move the notifications two days back
+    And run the bash command "php -r 'require \"<nextcloudRootDir>/lib/base.php\"; $mapper = \OCP\Server::get(\OCA\Libresign\Db\SignRequestMapper::class); foreach (\OCP\Server::get(\OCP\IDBConnection::class)->executeQuery(\"SELECT id FROM *PREFIX*libresign_sign_request\")->fetchAll() as $row) { $signRequest = $mapper->getById((int)$row[\"id\"]); $metadata = $signRequest->getMetadata(); foreach ($metadata[\"notify\"] as &$notification) { $notification[\"date\"] -= 172800; } $signRequest->setMetadata($metadata); $mapper->update($signRequest); }'" with result code 0
     And my inbox is empty
-    When the automatic reminders are sent
+    When run the bash command "php <nextcloudRootDir>/console.php background-job:execute --force-execute $(php <nextcloudRootDir>/console.php background-job:list --class='OCA\Libresign\BackgroundJob\Reminder' --output=json | jq -r '.[0].id')" with result code 0
     Then there should be 1 emails in my inbox
     And I open the latest email to "can-sign@domain.test"
