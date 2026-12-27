@@ -49,6 +49,7 @@ final class SignSetupServiceTest extends \OCA\Libresign\Tests\Integration\AppDat
 	}
 
 	/**
+	 * @param string[] $methods
 	 * @return SignSetupService&MockObject
 	 */
 	private function getInstance(array $methods = []) {

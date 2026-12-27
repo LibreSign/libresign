@@ -33,6 +33,9 @@ final class SignedEventFactoryTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
 	}
 
+	/**
+	 * @param string[] $methods
+	 */
 	private function getInstance(array $methods = []): SignedEventFactory|MockObject {
 		if ($methods !== []) {
 			return $this->getMockBuilder(SignedEventFactory::class)

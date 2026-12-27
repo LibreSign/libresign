@@ -212,7 +212,7 @@ class FolderService {
 	/**
 	 * Get or create the folder where a file should be stored
 	 *
-	 * @param array $data Must contain 'settings' and optionally 'name', 'userManager'
+	 * @param array<string, mixed> $data Must contain 'settings' and optionally 'name', 'userManager'
 	 * @param mixed $identifier User or string identifier
 	 * @return Folder The folder where files should be created
 	 * @throws LibresignException

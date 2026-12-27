@@ -116,6 +116,9 @@ class DocMdpHandler {
 		];
 	}
 
+	/**
+	 * @param array<string, mixed> $status
+	 */
 	private function isIsoCompliant(array $status): bool {
 		return $status['single_docmdp']
 			&& $status['docmdp_first']
@@ -123,6 +126,9 @@ class DocMdpHandler {
 			&& $status['sig_ref'];
 	}
 
+	/**
+	 * @param array<string, mixed> $status
+	 */
 	private function isOnlySingleDocMdpViolation(array $status): bool {
 		return !$status['single_docmdp']
 			&& $status['docmdp_first']
@@ -276,6 +282,7 @@ class DocMdpHandler {
 	 * Validate if modifications are allowed by DocMDP level
 	 * ISO 32000-1 Table 254: P=1 (no changes), P=2 (form fill), P=3 (form fill + annotations)
 	 *
+	 * @param array<string, mixed> $modificationInfo
 	 * @return array Validation result with keys: valid, status, message
 	 */
 	private function validateModifications(DocMdpLevel $docmdpLevel, array $modificationInfo, $pdfResource): array {
@@ -396,7 +403,7 @@ class DocMdpHandler {
 	 * accurate classification when multiple patterns could match.
 	 *
 	 * @param resource $pdfResource PDF file resource
-	 * @param array $modificationInfo Modification detection info
+	 * @param array<string, mixed> $modificationInfo Modification detection info
 	 * @return string Modification type: signature, form_field, template, annotation, structural, unknown
 	 */
 	private function analyzeModificationType($pdfResource, array $modificationInfo): string {

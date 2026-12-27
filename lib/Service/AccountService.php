@@ -40,6 +40,9 @@ class AccountService {
 	) {
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateCreateToSign(array $data): void {
 		if (!UUIDUtil::validateUUID($data['uuid'])) {
 			// TRANSLATORS Account setup error when the signature-request UUID used to create a guest account is invalid.

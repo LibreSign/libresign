@@ -36,6 +36,9 @@ class ResultFilter {
 		return $return;
 	}
 
+	/**
+	 * @param array<string, mixed> $item
+	 */
 	private function scoreItem(array $item): int {
 		$label = (string)($item['label'] ?? '');
 		$unique = (string)($item['shareWithDisplayNameUnique'] ?? '');

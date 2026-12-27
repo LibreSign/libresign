@@ -14,6 +14,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class WhatsAppBusinessTemplateOptionsTest extends TestCase {
+	/**
+	 * @param array<string, string> $settings
+	 */
 	private function options(array $settings): WhatsAppBusinessTemplateOptions {
 		$config = $this->createMock(IAppConfig::class);
 		$config->method('getValueString')->willReturnCallback(

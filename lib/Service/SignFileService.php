@@ -149,6 +149,8 @@ class SignFileService {
 
 	/**
 	 * Can delete sing request
+	 *
+	 * @param array<string, mixed> $data
 	 */
 	public function canDeleteRequestSignature(array $data): void {
 		if (!empty($data['uuid'])) {
@@ -565,6 +567,9 @@ class SignFileService {
 		$this->engine = null;
 	}
 
+	/**
+	 * @param array<string, mixed> $state
+	 */
 	private function restoreCachedState(array $state): void {
 		$this->fileToSign = $state['fileToSign'];
 		$this->createdSignedFile = $state['createdSignedFile'];
@@ -614,6 +619,9 @@ class SignFileService {
 		$this->jobList->add(SignSingleFileJob::class, $args);
 	}
 
+	/**
+	 * @param array<string, mixed> $args
+	 */
 	private function addCredentialsToJobArgs(array $args, SignRequestEntity $signRequest, FileEntity $file): array {
 		if (!($this->signWithoutPassword || !empty($this->password))) {
 			return $args;
@@ -933,6 +941,9 @@ class SignFileService {
 			);
 	}
 
+	/**
+	 * @param array<string, mixed> $certificateInfo
+	 */
 	private function storeCertificateInfoInMetadata(array $certificateInfo): void {
 		$metadata = $this->signRequest->getMetadata() ?? [];
 
@@ -1023,6 +1034,9 @@ class SignFileService {
 		return $this->addMetadataToSignatureParams($signatureParams);
 	}
 
+	/**
+	 * @param array<string, mixed> $certificateData
+	 */
 	private function buildBaseSignatureParams(array $certificateData): array {
 		$issuerCommonName = $this->normalizeCertificateFieldToString($certificateData['issuer']['CN'] ?? '');
 		$signerCommonName = $this->normalizeCertificateFieldToString($certificateData['subject']['CN'] ?? '');
@@ -1070,6 +1084,9 @@ class SignFileService {
 		return $value === null ? '' : (string)$value;
 	}
 
+	/**
+	 * @param array<string, mixed> $signatureParams
+	 */
 	private function addEmailToSignatureParams(array $signatureParams, array $certificateData): array {
 		$email = $this->subjectAlternativeNameService->extractEmailFromCertificate($certificateData);
 		if ($email) {
@@ -1089,6 +1106,9 @@ class SignFileService {
 		return $signatureParams;
 	}
 
+	/**
+	 * @param array<string, mixed> $signatureParams
+	 */
 	private function addMetadataToSignatureParams(array $signatureParams): array {
 		$signRequestMetadata = $this->signRequest->getMetadata();
 		if (isset($signRequestMetadata['remote-address'])) {
@@ -1106,6 +1126,9 @@ class SignFileService {
 		return $signatureParams;
 	}
 
+	/**
+	 * @param array<string, mixed> $metadata
+	 */
 	public function storeUserMetadata(array $metadata = []): self {
 		$patch = [];
 

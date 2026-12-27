@@ -176,6 +176,8 @@ final class AccountControllerTest extends ApiTestCase {
 
 	/**
 	 * The OpenSSL configuration has no defaults, so the certificate only has the given subject.
+	 *
+	 * @param array<string, string> $subject
 	 */
 	private function createPfx(array $subject): string {
 		$config = tempnam(sys_get_temp_dir(), 'openssl');

@@ -170,6 +170,9 @@ class ProgressService {
 		return $initialStatus;
 	}
 
+	/**
+	 * @param array<string, mixed> $progress
+	 */
 	private function buildProgressHash(array $progress): string {
 		if (!empty($progress['files']) && is_array($progress['files'])) {
 			usort($progress['files'], fn (array $left, array $right): int => ($left['id'] ?? 0) <=> ($right['id'] ?? 0));
@@ -390,6 +393,9 @@ class ProgressService {
 		return $this->getSignRequestStatusCode($file, $signRequest);
 	}
 
+	/**
+	 * @param array<string, mixed> $progress
+	 */
 	public function isProgressComplete(array $progress): bool {
 		$total = (int)($progress['total'] ?? 0);
 		if ($total <= 0) {

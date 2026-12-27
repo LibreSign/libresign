@@ -73,6 +73,9 @@ class VisibleElementValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $element
+	 */
 	public function validateElementCoordinates(array $element): void {
 		if (!array_key_exists('coordinates', $element)) {
 			return;
@@ -91,6 +94,9 @@ class VisibleElementValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $element
+	 */
 	public function validateElementPage(array $element): void {
 		if (!array_key_exists('page', $element['coordinates'])) {
 			return;
@@ -103,6 +109,9 @@ class VisibleElementValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $element
+	 */
 	public function validateElementType(array $element): void {
 		if (!array_key_exists('type', $element)) {
 			if (!array_key_exists('elementId', $element)) {

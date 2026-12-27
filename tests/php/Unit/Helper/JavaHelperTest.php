@@ -46,6 +46,9 @@ final class JavaHelperTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		parent::tearDown();
 	}
 
+	/**
+	 * @param string[] $methods
+	 */
 	private function getInstance(array $methods = []): MockObject|JavaHelper {
 		if ($methods === []) {
 			return new JavaHelper(

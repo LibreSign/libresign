@@ -219,6 +219,9 @@ class ReminderService {
 		};
 	}
 
+	/**
+	 * @param array<string, mixed> $summarized
+	 */
 	protected function willNotify(array $summarized, \DateTime $now, int $daysBefore, int $daysBetween, int $max): bool {
 		if ($this->isMaxReached($summarized['total'], $max)) {
 			return false;

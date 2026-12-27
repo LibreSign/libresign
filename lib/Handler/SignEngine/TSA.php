@@ -554,6 +554,9 @@ class TSA {
 		return $decodedResult;
 	}
 
+	/**
+	 * @param array<string, mixed> $node
+	 */
 	private function getNodeContent(array $node): mixed {
 		$content = $node['content'] ?? null;
 		if (!$content instanceof BaseType) {

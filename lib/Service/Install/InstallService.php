@@ -531,6 +531,9 @@ class InstallService {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $names
+	 */
 	private function populateNamesWithInstanceId(array $names, string $engineName): array {
 		$caId = $this->caIdentifierService->generateCaId($engineName);
 
@@ -559,6 +562,7 @@ class InstallService {
 	}
 
 	/**
+	 * @param array<string, mixed> $properties
 	 * @todo Use an custom array for engine options
 	 */
 	public function generate(

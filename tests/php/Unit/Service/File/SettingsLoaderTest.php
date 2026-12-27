@@ -295,6 +295,9 @@ final class SettingsLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 
+	/**
+	 * @param int[] $fileStatuses
+	 */
 	#[DataProvider('providerGetIdentificationDocumentsStatus')]
 	public function testGetIdentificationDocumentsStatus(
 		bool $idDocsEnabled,
@@ -482,6 +485,9 @@ final class SettingsLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 
+	/**
+	 * @param int[] $fileStatuses
+	 */
 	#[DataProvider('providerGetUserIdentificationSettings')]
 	public function testGetUserIdentificationSettings(
 		bool $idDocsEnabled,
