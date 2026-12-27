@@ -1535,7 +1535,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->appConfig,
 			$this->createStub(CertificateEngineFactory::class),
 			$this->l10n,
-			$this->footerHandler,
 			$this->createStub(LoggerInterface::class),
 			$this->createStub(CaIdentifierService::class),
 			$this->createStub(DocMdpHandler::class),

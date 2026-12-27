@@ -10,7 +10,6 @@ namespace OCA\Libresign\Tests\Api\Controller;
 
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\DocMdpHandler;
-use OCA\Libresign\Handler\FooterHandler;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Service\CaIdentifierService;
 use OCA\Libresign\Service\Crl\CrlService;
@@ -102,7 +101,6 @@ final class AccountControllerTest extends ApiTestCase {
 				\OCP\Server::get(IAppConfig::class),
 				\OCP\Server::get(CertificateEngineFactory::class),
 				\OCP\Server::get(IL10NFactory::class)->get('libresign'),
-				\OCP\Server::get(FooterHandler::class),
 				\OCP\Server::get(LoggerInterface::class),
 				\OCP\Server::get(CaIdentifierService::class),
 				\OCP\Server::get(DocMdpHandler::class),
