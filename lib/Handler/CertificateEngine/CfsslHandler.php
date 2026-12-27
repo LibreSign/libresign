@@ -605,7 +605,7 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 
 		$serialNumber = $parsed['serialNumberHex'];
 
-		$owner = $this->getCommonName() ?? 'Unknown';
+		$owner = $this->getCommonName();
 
 		$expiresAt = null;
 		if (isset($parsed['validTo_time_t'])) {
@@ -645,7 +645,7 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 			throw new \RuntimeException('Root certificate has no serial number');
 		}
 
-		$owner = $this->getCommonName() ?? 'Root CA';
+		$owner = $this->getCommonName();
 
 		$expiresAt = null;
 		if (isset($parsed['validTo_time_t'])) {

@@ -262,11 +262,8 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 	protected function throwIfInvalidToken(): void {
 		$code = $this->getEntity()->getCode();
 		if ($code === null || $code === '') {
-			if ($this->codeSentByUser !== null) {
-				// TRANSLATORS Error shown when the verification code entered by the signer is incorrect.
-				throw new LibresignException($this->identifyService->getL10n()->t('Invalid code.'), self::CODE_INVALID_TOKEN);
-			}
-			return;
+			// TRANSLATORS Error shown when the verification code entered by the signer is incorrect.
+			throw new LibresignException($this->identifyService->getL10n()->t('Invalid code.'), self::CODE_INVALID_TOKEN);
 		}
 		if (empty($this->codeSentByUser) || !$this->identifyService->getHasher()->verify($this->codeSentByUser, $code)) {
 			// TRANSLATORS Error shown when the verification code entered by the signer is incorrect.

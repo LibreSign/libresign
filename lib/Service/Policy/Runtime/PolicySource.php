@@ -518,7 +518,7 @@ class PolicySource implements IPolicySource {
 
 			$parentPolicyKeys = $this->getParentPolicyKeys($policyKeys);
 			foreach ($groupBindings as $binding) {
-				$policyJson = $permissionSetsById[$binding->getPermissionSetId()]?->getDecodedPolicyJson() ?? [];
+				$policyJson = ($permissionSetsById[$binding->getPermissionSetId()] ?? null)?->getDecodedPolicyJson() ?? [];
 				$this->incrementGroupRuleCounts($counts, $policyJson, $parentPolicyKeys);
 			}
 		}
@@ -560,7 +560,7 @@ class PolicySource implements IPolicySource {
 
 			$parentPolicyKeys = $this->getParentPolicyKeys($policyKeys);
 			foreach ($groupBindings as $binding) {
-				$policyJson = $permissionSetsById[$binding->getPermissionSetId()]?->getDecodedPolicyJson() ?? [];
+				$policyJson = ($permissionSetsById[$binding->getPermissionSetId()] ?? null)?->getDecodedPolicyJson() ?? [];
 				$this->incrementGroupRuleCounts($counts, $policyJson, $parentPolicyKeys);
 			}
 		}

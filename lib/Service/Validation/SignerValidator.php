@@ -165,9 +165,8 @@ class SignerValidator {
 
 		if ($status === SignRequestStatus::DRAFT) {
 			try {
-				if ($this->idDocsMapper->getByFileId($signRequest->getFileId())) {
-					return;
-				}
+				$this->idDocsMapper->getByFileId($signRequest->getFileId());
+				return;
 			} catch (\Throwable) {
 			}
 			$this->throwSignerActionError($this->l10n->t('You are not allowed to sign this document yet'));

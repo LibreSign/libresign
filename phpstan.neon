@@ -1,7 +1,9 @@
 # SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 parameters:
-	level: 3
+	level: 4
+	# Entity properties are null until they are set, while their @method docblocks are not nullable
+	treatPhpDocTypesAsCertain: false
 	phpVersion:
 		min: 80300
 		max: 80600
@@ -32,7 +34,9 @@ parameters:
 				- varTag.unresolvableType
 		# Same reason, a response of such a shape is read as a response of nothing.
 		-
-			identifier: return.type
+			identifiers:
+				- return.type
+				- return.unusedType
 			message: '#\*NEVER\*#'
 		-
 			identifier: return.type
@@ -45,3 +49,22 @@ parameters:
 		-
 			identifier: parameterByRef.type
 			path: lib/Service/Policy/Runtime/PolicySource.php
+		# Nextcloud throws more exceptions than its docblocks declare
+		-
+			identifier: catch.neverThrown
+		# An unexpected event or value should fail
+		-
+			identifier: match.unhandled
+		# Runtime guards, kept on purpose
+		-
+			identifiers:
+				- identical.alwaysFalse
+				- nullCoalesce.offset
+			path: lib/Handler/DocMdpHandler.php
+		-
+			identifier: function.alreadyNarrowedType
+			path: lib/Service/Signing/Provider/Drivers/Csc/CscDriver.php
+		# Used by a test
+		-
+			identifier: method.unused
+			path: lib/Handler/CertificateEngine/CfsslHandler.php

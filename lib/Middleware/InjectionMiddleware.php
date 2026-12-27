@@ -381,7 +381,7 @@ class InjectionMiddleware extends Middleware {
 			return;
 		}
 
-		$path = $this->request->getRawPathInfo() ?? '';
+		$path = $this->request->getRawPathInfo();
 		$redirectUrl = str_contains($path, '/p/')
 			? $this->urlGenerator->linkToRouteAbsolute('libresign.page.validationFilePublic', [
 				'uuid' => $fileUuid,

@@ -207,7 +207,7 @@ class IdentifyMethodService {
 		foreach ($settings as $setting) {
 			if ($setting['name'] === $methodName) {
 				$requirement = IdentifyMethodRequirement::tryFrom((string)($setting['requirement'] ?? ''));
-				return $requirement?->value ?? IdentifyMethodRequirement::OPTIONAL->value;
+				return $requirement->value ?? IdentifyMethodRequirement::OPTIONAL->value;
 			}
 		}
 		return IdentifyMethodRequirement::OPTIONAL->value;
@@ -532,7 +532,7 @@ class IdentifyMethodService {
 		$defaultPolicyFactor = [
 			'name' => $settings['name'],
 			'enabled' => (bool)($settings['enabled'] ?? true),
-			'requirement' => $requirement?->value ?? IdentifyMethodRequirement::REQUIRED->value,
+			'requirement' => $requirement->value ?? IdentifyMethodRequirement::REQUIRED->value,
 			'signatureMethods' => $signatureMethods,
 			'signatureMethodEnabled' => $signatureMethodEnabled,
 		];

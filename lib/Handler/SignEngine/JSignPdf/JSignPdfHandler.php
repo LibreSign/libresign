@@ -396,10 +396,6 @@ class JSignPdfHandler extends Pkcs12Handler {
 				$normalizedCertificate,
 			);
 
-		if (!is_array($result)) {
-			throw new \RuntimeException('Failed to read certificate data');
-		}
-
 		if ($normalizedCertificate !== null) {
 			$this->setCertificate($normalizedCertificate);
 		}
@@ -691,7 +687,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 			return null;
 		}
 
-		$endpoint = isset($matches['url']) && $matches['url'] !== '' ? ': ' . $matches['url'] : '.';
+		$endpoint = isset($matches['url']) ? ': ' . $matches['url'] : '.';
 		return 'Timestamp Authority (TSA) rejected the request with HTTP status ' . $matches['status'] . $endpoint . "\n"
 			. 'The server was reached, so this is not a DNS/network/firewall problem.' . "\n"
 			. 'Check what the authority expects: hash algorithm, policy OID and authentication.';
