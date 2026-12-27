@@ -37,6 +37,7 @@ final class PendingSignaturesWidgetTest extends TestCase {
 	private SignRequestMapper&MockObject $mapper;
 	private IdentifyMethodService&MockObject $identifyMethods;
 	private IUserSession&MockObject $session;
+	private IUserManager&MockObject $userManager;
 	private PendingSignaturesWidget $widget;
 
 	public function setUp(): void {
@@ -53,6 +54,7 @@ final class PendingSignaturesWidgetTest extends TestCase {
 		$l10n->method('t')->willReturnCallback(static fn (string $text, array $params = []): string => vsprintf($text, $params));
 		$urls = $this->createMock(IURLGenerator::class);
 		$urls->method('linkToRouteAbsolute')->willReturnCallback(static fn (string $route, array $params = []): string => $route . '/' . ($params['uuid'] ?? ''));
+		$this->userManager = $this->createMock(IUserManager::class);
 		$loader = new SignersLoader(
 			$this->mapper,
 			$this->identifyMethods,
@@ -62,7 +64,7 @@ final class PendingSignaturesWidgetTest extends TestCase {
 			$this->createMock(SignatureRejectionVisibilityService::class),
 		);
 		$this->widget = new PendingSignaturesWidget($l10n, $urls, $this->mapper, $this->session,
-			$this->createMock(CertificateEngineFactory::class), $this->identifyMethods, $loader);
+			$this->createMock(CertificateEngineFactory::class), $this->identifyMethods, $loader, $this->userManager);
 	}
 
 	private function file(int $id = 1, bool $ordered = false): File {
@@ -190,6 +192,37 @@ final class PendingSignaturesWidgetTest extends TestCase {
 			'rejected previous turn' => ['ordered previous rejected', true],
 			'observer does not block' => ['ordered previous observer', true],
 			'parallel at same order' => ['ordered same turn', true],
+		];
+	}
+
+	#[DataProvider('provideRequester')]
+	public function testSubtitleNamesTheRequesterAndNotTheSigner(?string $displayName, string $expected): void {
+		$requester = null;
+		if ($displayName !== null) {
+			$requester = $this->createMock(IUser::class);
+			$requester->method('getDisplayName')->willReturn($displayName);
+		}
+		$this->userManager->method('get')->willReturnMap([['bob', $requester]]);
+		$file = $this->file();
+		$file->setUserId('bob');
+		$signer = $this->signer(1);
+		$this->mapper->method('getFilesAssociatedFilesWithMe')->willReturn($this->page([$file]));
+		$this->mapper->method('getByMultipleFileId')->willReturn([$signer]);
+		$this->identifyMethods->method('getIdentifyMethodsFromSignRequestIds')->willReturn([
+			1 => ['account' => [$this->identity('account', 'alice')]],
+		]);
+
+		$items = $this->widget->getItemsV2('alice')->getItems();
+
+		$this->assertCount(1, $items);
+		$this->assertStringContainsString($expected, $items[0]->getSubtitle());
+		$this->assertStringNotContainsString($signer->getDisplayName(), $items[0]->getSubtitle());
+	}
+
+	public static function provideRequester(): array {
+		return [
+			'existing account' => ['Bob Requester', 'Bob Requester'],
+			'account that no longer exists' => [null, 'bob'],
 		];
 	}
 

@@ -29,6 +29,7 @@ use OCP\Dashboard\Model\WidgetItem;
 use OCP\Dashboard\Model\WidgetItems;
 use OCP\IL10N;
 use OCP\IURLGenerator;
+use OCP\IUserManager;
 use OCP\IUserSession;
 use Override;
 
@@ -43,6 +44,7 @@ class PendingSignaturesWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget
 		private CertificateEngineFactory $certificateEngineFactory,
 		private IdentifyMethodService $identifyMethodService,
 		private SignersLoader $signersLoader,
+		private IUserManager $userManager,
 	) {
 	}
 
@@ -135,7 +137,7 @@ class PendingSignaturesWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget
 
 					$item = new WidgetItem(
 						$fileEntity->getName(),
-						$this->getSubtitle($signRequest, $fileEntity),
+						$this->getSubtitle($fileEntity),
 						$this->urlGenerator->linkToRouteAbsolute('libresign.page.signFPath', ['uuid' => $signRequest->getUuid(), 'path' => 'pdf']),
 						$this->urlGenerator->getAbsoluteURL(
 							$this->urlGenerator->imagePath('core', 'filetypes/application-pdf.svg')
@@ -182,8 +184,8 @@ class PendingSignaturesWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget
 		return $signRequestsByFile;
 	}
 
-	private function getSubtitle(SignRequest $signRequest, File $fileEntity): string {
-		$displayName = $signRequest->getDisplayName();
+	private function getSubtitle(File $fileEntity): string {
+		$displayName = $this->userManager->get($fileEntity->getUserId())?->getDisplayName() ?? $fileEntity->getUserId();
 		$createdAt = $fileEntity->getCreatedAt();
 		if ($createdAt instanceof \DateTime) {
 			$date = $createdAt->format('d/m/Y');
