@@ -92,7 +92,11 @@ class SignatureBackgroundService {
 		$width = $image->getImageWidth();
 		$height = $image->getImageHeight();
 		$dimensions = $this->scaleDimensions($width, $height);
-		if ($dimensions['width'] === $width && $dimensions['height'] === $height && $image->readImageBlob($content) === 'PNG') {
+		if ($opacity === 1.0
+			&& $dimensions['width'] === $width
+			&& $dimensions['height'] === $height
+			&& $image->getImageFormat() === 'PNG'
+		) {
 			return $content;
 		}
 		$image->setImageResolution(300, 300);
