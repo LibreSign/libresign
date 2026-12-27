@@ -1738,7 +1738,7 @@ class SignFileService {
 	public function getAvailableIdentifyMethodsFromSettings(): array {
 		$identifyMethods = $this->identifyMethodService->getIdentifyMethodsSettings();
 		return array_map(fn (array $identifyMethod): array => [
-			'requirement' => IdentifyMethodRequirement::tryFrom((string)($identifyMethod['requirement'] ?? ''))?->value
+			'requirement' => IdentifyMethodRequirement::tryFrom((string)($identifyMethod['requirement'] ?? ''))->value
 				?? IdentifyMethodRequirement::OPTIONAL->value,
 			'identifiedAtDate' => null,
 			'validateCode' => false,

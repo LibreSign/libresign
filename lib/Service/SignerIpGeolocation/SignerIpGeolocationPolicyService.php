@@ -60,8 +60,7 @@ class SignerIpGeolocationPolicyService {
 			return null;
 		}
 
-		$remoteAddress = $request->getRemoteAddress();
-		$sourceIp = is_string($remoteAddress) ? trim($remoteAddress) : '';
+		$sourceIp = trim($request->getRemoteAddress());
 		return $this->geoIpLookupService->lookup($sourceIp === '' ? null : $sourceIp);
 	}
 

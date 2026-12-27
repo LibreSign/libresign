@@ -239,7 +239,7 @@ class ReminderService {
 	}
 
 	private function shouldNotifyAfterSomeDays(?\DateTime $date, \DateTime $now, int $maxDays): bool {
-		$daysAfter = $date?->diff($now)?->days ?? 0;
+		$daysAfter = $date?->diff($now)->days ?? 0;
 		return $maxDays > 0 && $daysAfter >= $maxDays;
 	}
 

@@ -575,10 +575,10 @@ class PageController extends AEnvironmentPageAwareController {
 				$this->accountService->getConfig($this->userSession->getUser())
 			);
 			$this->initialState->provideInitialState('file', [
-				'uuid' => $this->getFileEntity()?->getUuid(),
+				'uuid' => $this->getFileEntity()->getUuid(),
 				'description' => $this->getSignRequestEntity()?->getDescription(),
 			]);
-			$this->initialState->provideInitialState('filename', $this->getFileEntity()?->getName());
+			$this->initialState->provideInitialState('filename', $this->getFileEntity()->getName());
 			$this->initialState->provideInitialState('pdfs', $this->getPdfUrls());
 			$this->initialState->provideInitialState('signer',
 				$this->signFileService->getSignerData(
