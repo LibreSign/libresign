@@ -23,6 +23,7 @@ use OCP\IL10N;
 use OCP\IUser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class ObserverProfileFilePolicyApplierTest extends TestCase {
@@ -32,7 +33,7 @@ final class ObserverProfileFilePolicyApplierTest extends TestCase {
 
 	private PolicyService&MockObject $policyService;
 	private FileService&MockObject $fileService;
-	private IL10N&MockObject $l10n;
+	private IL10N&Stub $l10n;
 	private FileMapper&MockObject $fileMapper;
 
 	protected function setUp(): void {
@@ -40,7 +41,7 @@ final class ObserverProfileFilePolicyApplierTest extends TestCase {
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->policyService->method('getRequestLifecycle')->willReturn(PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT);
 		$this->fileService = $this->createMock(FileService::class);
-		$this->l10n = $this->createMock(IL10N::class);
+		$this->l10n = $this->createStub(IL10N::class);
 		$this->l10n->method('t')->willReturnArgument(0);
 		$this->fileMapper = $this->createMock(FileMapper::class);
 	}

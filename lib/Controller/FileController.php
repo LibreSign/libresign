@@ -13,6 +13,7 @@ use OCA\Files_Sharing\SharedStorage;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Controller\Attribute\RequestFile;
 use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Exception\LibresignException;
@@ -39,13 +40,13 @@ use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\Http\FileDisplayResponse;
 use OCP\AppFramework\Http\RedirectResponse;
+use OCP\AppFramework\Http\Response;
 use OCP\Files\File;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\IL10N;
 use OCP\IPreview;
 use OCP\IRequest;
-use OCP\IURLGenerator;
 use OCP\IUserSession;
 use OCP\Preview\IMimeIconProvider;
 use Psr\Log\LoggerInterface;
@@ -87,7 +88,6 @@ class FileController extends AEnvironmentAwareOCSController {
 		private SigningRequestValidator $signingRequestValidator,
 		private FileInputValidator $fileInputValidator,
 		private SettingsLoader $settingsLoader,
-		private IURLGenerator $urlGenerator,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -263,7 +263,7 @@ class FileController extends AEnvironmentAwareOCSController {
 				}
 			}
 
-			if ($signRequest) {
+			if ($signRequest instanceof SignRequest) {
 				$this->fileService->setSignRequest($signRequest);
 			}
 
@@ -356,7 +356,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			'start' => $start,
 			'end' => $end,
 			'parentFileId' => $parentFileId,
-		], static fn ($var): bool => $var !== null);
+		], static fn (string|array|int|null $var): bool => $var !== null);
 		$sort = [
 			'sortBy' => $sortBy,
 			'sortDirection' => $sortDirection,
@@ -403,7 +403,7 @@ class FileController extends AEnvironmentAwareOCSController {
 		bool $forceIcon = true,
 		string $mode = 'fill',
 		bool $mimeFallback = false,
-	) {
+	): DataResponse|RedirectResponse|Response {
 		if ($nodeId === -1 || $x === 0 || $y === 0) {
 			return new DataResponse([], Http::STATUS_BAD_REQUEST);
 		}
@@ -460,7 +460,7 @@ class FileController extends AEnvironmentAwareOCSController {
 		bool $forceIcon = true,
 		string $mode = 'fill',
 		bool $mimeFallback = false,
-	) {
+	): DataResponse|RedirectResponse|Response {
 		if ($fileId === -1 || $x === 0 || $y === 0) {
 			return new DataResponse([], Http::STATUS_BAD_REQUEST);
 		}
@@ -508,7 +508,7 @@ class FileController extends AEnvironmentAwareOCSController {
 		// Avoid expensive external preview generators for PDFs when a mime fallback is explicitly requested.
 		if ($mimeFallback && $node->getMimeType() === 'application/pdf') {
 			$mimeFallbackResponse = $this->getMimeFallbackResponse($node->getMimeType());
-			if ($mimeFallbackResponse !== null) {
+			if ($mimeFallbackResponse instanceof RedirectResponse) {
 				/** @var Http\RedirectResponse<Http::STATUS_SEE_OTHER, array{}> $mimeFallbackResponse */
 				return $mimeFallbackResponse;
 			}
@@ -533,7 +533,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			return $response;
 		} catch (NotFoundException) {
 			$mimeFallbackResponse = $mimeFallback ? $this->getMimeFallbackResponse($node->getMimeType()) : null;
-			if ($mimeFallbackResponse !== null) {
+			if ($mimeFallbackResponse instanceof RedirectResponse) {
 				/** @var Http\RedirectResponse<Http::STATUS_SEE_OTHER, array{}> $mimeFallbackResponse */
 				return $mimeFallbackResponse;
 			}
@@ -549,7 +549,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			]);
 
 			$mimeFallbackResponse = $mimeFallback ? $this->getMimeFallbackResponse($node->getMimeType()) : null;
-			if ($mimeFallbackResponse !== null) {
+			if ($mimeFallbackResponse instanceof RedirectResponse) {
 				/** @var Http\RedirectResponse<Http::STATUS_SEE_OTHER, array{}> $mimeFallbackResponse */
 				return $mimeFallbackResponse;
 			}
@@ -742,7 +742,7 @@ class FileController extends AEnvironmentAwareOCSController {
 
 			$singleUploadedFile = $this->request->getUploadedFile('file');
 			$multipleUploadedFiles = $this->request->getUploadedFile('files');
-			$normalizedFiles = $this->prepareFilesForSaving($file, $files, $settings, $singleUploadedFile, $multipleUploadedFiles);
+			$normalizedFiles = $this->prepareFilesForSaving($file, $files, $singleUploadedFile, $multipleUploadedFiles);
 			if ($singleUploadedFile || $multipleUploadedFiles) {
 				$this->assertExpectedUploadedFileCount(count($normalizedFiles));
 			}
@@ -834,12 +834,7 @@ class FileController extends AEnvironmentAwareOCSController {
 				['message' => $this->l10n->t('Envelope not found')],
 				Http::STATUS_NOT_FOUND,
 			);
-		} catch (LibresignException $e) {
-			return new DataResponse(
-				['message' => $e->getMessage()],
-				Http::STATUS_UNPROCESSABLE_ENTITY,
-			);
-		} catch (InvalidArgumentException $e) {
+		} catch (LibresignException|InvalidArgumentException $e) {
 			return new DataResponse(
 				['message' => $e->getMessage()],
 				Http::STATUS_UNPROCESSABLE_ENTITY,
@@ -903,7 +898,7 @@ class FileController extends AEnvironmentAwareOCSController {
 	/**
 	 * @return list<array{fileNode?: Node, name?: string, uploadedFile?: array}> Normalized files array
 	 */
-	private function prepareFilesForSaving(array $file, array $files, array $settings, ?array $singleUploadedFile, ?array $multipleUploadedFiles): array {
+	private function prepareFilesForSaving(array $file, array $files, ?array $singleUploadedFile, ?array $multipleUploadedFiles): array {
 		if (($file && $files)
 			|| ($singleUploadedFile && $multipleUploadedFiles)
 			|| (($file || $files) && ($singleUploadedFile || $multipleUploadedFiles))) {
@@ -916,7 +911,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			return $this->processUploadedFiles($uploadedFiles);
 		}
 
-		if (!empty($files)) {
+		if ($files !== []) {
 			/** @var list<array{fileNode?: Node, name?: string}> $normalizedFiles */
 			$normalizedFiles = array_map(
 				fn (mixed $each): mixed => is_array($each) ? $this->fileInputValidator->normalizeNodeId($each) : $each,
@@ -925,7 +920,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			return $normalizedFiles;
 		}
 
-		if (!empty($file)) {
+		if ($file !== []) {
 			/** @var array{fileNode?: Node, name?: string} $normalizedFile */
 			$normalizedFile = $this->fileInputValidator->normalizeNodeId($file);
 			return [$normalizedFile];
@@ -985,7 +980,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			}
 		}
 
-		if (empty($filesArray)) {
+		if ($filesArray === []) {
 			// TRANSLATORS Error shown when uploading files for a signature request and no usable files were received.
 			throw new LibresignException($this->l10n->t('No files uploaded'));
 		}
@@ -997,7 +992,7 @@ class FileController extends AEnvironmentAwareOCSController {
 	 * @return DataResponse<Http::STATUS_OK, LibresignDetailedFileResponse, array{}>
 	 */
 	private function saveFiles(array $files, string $name, array $settings): DataResponse {
-		if (empty($files)) {
+		if ($files === []) {
 			// TRANSLATORS Error shown when saving documents for a signature request and no files were provided.
 			throw new LibresignException($this->l10n->t('File or files parameter is required'));
 		}

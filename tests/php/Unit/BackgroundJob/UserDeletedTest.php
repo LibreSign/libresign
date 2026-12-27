@@ -21,12 +21,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
-class UserDeletedTest extends TestCase {
+final class UserDeletedTest extends TestCase {
 	private FileMapper&MockObject $fileMapper;
 	private IdentifyMethodMapper&MockObject $identifyMethodMapper;
 	private UserElementMapper&MockObject $userElementMapper;
 	private CrlService&MockObject $crlService;
-	private ITimeFactory&MockObject $time;
 	private LoggerInterface&MockObject $logger;
 	private UserDeleted $job;
 
@@ -37,7 +36,7 @@ class UserDeletedTest extends TestCase {
 		$this->identifyMethodMapper = $this->createMock(IdentifyMethodMapper::class);
 		$this->userElementMapper = $this->createMock(UserElementMapper::class);
 		$this->crlService = $this->createMock(CrlService::class);
-		$this->time = $this->createMock(ITimeFactory::class);
+		$time = $this->createStub(ITimeFactory::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 
 		$this->job = new UserDeleted(
@@ -45,7 +44,7 @@ class UserDeletedTest extends TestCase {
 			$this->identifyMethodMapper,
 			$this->userElementMapper,
 			$this->crlService,
-			$this->time,
+			$time,
 			$this->logger
 		);
 	}
@@ -112,7 +111,13 @@ class UserDeletedTest extends TestCase {
 				->method('error')
 				->with(
 					'Failed to revoke certificates for deleted user {user}: {error}',
-					$this->callback(fn ($context): bool => isset($context['user']) && isset($context['error']))
+					$this->callback(function (array $context): bool {
+						$this->assertArrayHasKey('user', $context);
+						$this->assertNotNull($context['user']);
+						$this->assertArrayHasKey('error', $context);
+						$this->assertNotNull($context['error']);
+						return true;
+					})
 				);
 		} else {
 			$this->logger->expects($this->never())

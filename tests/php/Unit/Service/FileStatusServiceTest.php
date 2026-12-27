@@ -18,7 +18,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class FileStatusServiceTest extends TestCase {
+final class FileStatusServiceTest extends TestCase {
 	private FileMapper|MockObject $fileMapper;
 	private StatusCacheService|MockObject $statusCacheService;
 	private FileStatusService $service;
@@ -149,7 +149,7 @@ class FileStatusServiceTest extends TestCase {
 	#[DataProvider('dataCanNotifySigners')]
 	public function testCanNotifySigners(?int $fileStatus, bool $expected): void {
 		$result = $this->service->canNotifySigners($fileStatus);
-		$this->assertEquals($expected, $result);
+		$this->assertSame($expected, $result);
 	}
 
 	public function testUpdateFileStatusIfUpgradeSetsStatusChangedAt(): void {
@@ -220,7 +220,10 @@ class FileStatusServiceTest extends TestCase {
 		if ($currentEnvelopeStatus !== $expectedEnvelopeStatus) {
 			$this->fileMapper->expects($this->once())
 				->method('update')
-				->with($this->callback(fn (FileEntity $file): bool => $file->getStatus() === $expectedEnvelopeStatus));
+				->with($this->callback(function (FileEntity $file) use ($expectedEnvelopeStatus): bool {
+					$this->assertSame($expectedEnvelopeStatus, $file->getStatus());
+					return true;
+				}));
 		} else {
 			$this->fileMapper->expects($this->never())->method('update');
 		}
@@ -394,7 +397,10 @@ class FileStatusServiceTest extends TestCase {
 
 		$this->fileMapper->expects($this->exactly(2))
 			->method('update')
-			->with($this->callback(fn (FileEntity $file): bool => $file->getStatus() === $newStatus));
+			->with($this->callback(function (FileEntity $file) use ($newStatus): bool {
+				$this->assertSame($newStatus, $file->getStatus());
+				return true;
+			}));
 
 		$this->service->propagateStatusToChildren($envelopeId, $newStatus);
 	}
@@ -506,7 +512,11 @@ class FileStatusServiceTest extends TestCase {
 		// Should only update child2, not child1
 		$this->fileMapper->expects($this->once())
 			->method('update')
-			->with($this->callback(fn (FileEntity $file): bool => $file->getId() === 11 && $file->getStatus() === $newStatus));
+			->with($this->callback(function (FileEntity $file) use ($newStatus): bool {
+				$this->assertSame(11, $file->getId());
+				$this->assertSame($newStatus, $file->getStatus());
+				return true;
+			}));
 
 		$this->service->propagateStatusToChildren($envelopeId, $newStatus);
 	}
@@ -562,7 +572,7 @@ class FileStatusServiceTest extends TestCase {
 		$this->service->propagateStatusToChildren($envelopeId, FileStatus::ABLE_TO_SIGN->value);
 
 		// Assert: Both children were updated
-		$this->assertEquals(2, $updateCount, 'Both children should have been updated');
+		$this->assertSame(2, $updateCount, 'Both children should have been updated');
 	}
 
 	public function testEnvelopeStatusTransitionFromDraftToAbleToSign(): void {

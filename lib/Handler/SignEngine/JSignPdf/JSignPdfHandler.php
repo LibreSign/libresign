@@ -11,6 +11,7 @@ namespace OCA\Libresign\Handler\SignEngine\JSignPdf;
 use Imagick;
 use ImagickPixel;
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
@@ -38,10 +39,8 @@ class JSignPdfHandler extends Pkcs12Handler {
 	private const int PAGE_FIRST = 1;
 	private const int SCALE_FACTOR_MIN = 5;
 
-	/** @var JSignPDF */
-	private $jSignPdf;
-	/** @var JSignParam */
-	private $jSignParam;
+	private ?JSignPDF $jSignPdf = null;
+	private ?\OCA\Libresign\Vendor\Jeidison\JSignPDF\Sign\JSignParam $jSignParam = null;
 	private array $parsedSignatureText = [];
 
 	public function __construct(
@@ -64,9 +63,9 @@ class JSignPdfHandler extends Pkcs12Handler {
 	}
 
 	public function getJSignPdf(): JSignPDF {
-		if (!$this->jSignPdf) {
+		if (!$this->jSignPdf instanceof JSignPDF) {
 			// @codeCoverageIgnoreStart
-			$this->setJSignPdf(new JSignPDF());
+			$this->jSignPdf = new JSignPDF();
 			// @codeCoverageIgnoreEnd
 		}
 		return $this->jSignPdf;
@@ -76,7 +75,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 	 * @psalm-suppress MixedReturnStatement
 	 */
 	public function getJSignParam(): JSignParam {
-		if (!$this->jSignParam) {
+		if (!$this->jSignParam instanceof JSignParam) {
 			$javaPath = $this->javaHelper->getJavaPath();
 			$tempPath = $this->appConfig->getValueString(Application::APP_ID, 'jsignpdf_temp_path', sys_get_temp_dir() . DIRECTORY_SEPARATOR);
 			if (!is_writable($tempPath)) {
@@ -195,11 +194,11 @@ class JSignPdfHandler extends Pkcs12Handler {
 
 	private function getCertificationLevel(): ?string {
 		$level = $this->getDocMdpLevel();
-		if ($level === null && $this->docMdpConfigService->isEnabled()) {
+		if (!$level instanceof DocMdpLevel && $this->docMdpConfigService->isEnabled()) {
 			$level = $this->docMdpConfigService->getLevel();
 		}
 
-		return $level !== null && $level->isCertifying() ? $level->name : null;
+		return $level instanceof DocMdpLevel && $level->isCertifying() ? $level->name : null;
 	}
 
 	#[\Override]
@@ -248,7 +247,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 
 	private function signUsingVisibleElements(string $normalizedPdf, string $hashAlgorithm): string {
 		$visibleElements = $this->getVisibleElements();
-		if ($visibleElements) {
+		if ($visibleElements !== []) {
 			$signed = '';
 			$jSignPdf = $this->getJSignPdf();
 
@@ -702,7 +701,7 @@ class JSignPdfHandler extends Pkcs12Handler {
 		$rows = str_getcsv($errorMessage);
 		$hashAlgorithm = array_filter($rows, fn ($r): bool => str_contains((string)$r, 'The chosen hash algorithm'));
 
-		if (!empty($hashAlgorithm)) {
+		if ($hashAlgorithm !== []) {
 			$hashAlgorithm = current($hashAlgorithm);
 			$hashAlgorithm = trim((string)$hashAlgorithm, 'INFO ');
 			$hashAlgorithm = str_replace('\"', '"', $hashAlgorithm);

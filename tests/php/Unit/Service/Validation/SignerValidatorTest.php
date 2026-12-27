@@ -47,7 +47,6 @@ final class SignerValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private ObserverProfilePolicyService $observerProfilePolicyService;
 	private SignerValidator $validator;
 
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
 		$l10n = $this->createMock(IL10N::class);
@@ -71,7 +70,7 @@ final class SignerValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->identifyMethodService,
 			$this->sequentialSigningService,
 			$this->docMdpValidator,
-			$this->createMock(RuntimeRequirementValidator::class),
+			$this->createStub(RuntimeRequirementValidator::class),
 			$this->observerProfilePolicyService,
 		);
 	}
@@ -383,7 +382,7 @@ final class SignerValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testValidateIdentifySignersRejectsObserverWhenPolicyDisabled(): void {
-		$signatureMethod = $this->createMock(ISignatureMethod::class);
+		$signatureMethod = $this->createStub(ISignatureMethod::class);
 		$identifyMethod = $this->createMock(IIdentifyMethod::class);
 		$identifyMethod->method('getSignatureMethods')->willReturn([$signatureMethod]);
 		$identifyMethod->method('validateToRequest');
@@ -412,7 +411,7 @@ final class SignerValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testValidateIdentifySignersUsesObserverPolicySnapshotForExistingRequest(): void {
-		$signatureMethod = $this->createMock(ISignatureMethod::class);
+		$signatureMethod = $this->createStub(ISignatureMethod::class);
 		$identifyMethod = $this->createMock(IIdentifyMethod::class);
 		$identifyMethod->method('getSignatureMethods')->willReturn([$signatureMethod]);
 		$identifyMethod->method('validateToRequest');
@@ -450,7 +449,7 @@ final class SignerValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testValidateIdentifySignersAllowsObserverWhenDisabledSnapshotAndLivePolicyEnabled(): void {
-		$signatureMethod = $this->createMock(ISignatureMethod::class);
+		$signatureMethod = $this->createStub(ISignatureMethod::class);
 		$identifyMethod = $this->createMock(IIdentifyMethod::class);
 		$identifyMethod->method('getSignatureMethods')->willReturn([$signatureMethod]);
 		$identifyMethod->method('validateToRequest');
@@ -494,7 +493,7 @@ final class SignerValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testValidateIdentifySignersRequiresSigningParticipantWhenRequesting(): void {
-		$signatureMethod = $this->createMock(ISignatureMethod::class);
+		$signatureMethod = $this->createStub(ISignatureMethod::class);
 		$identifyMethod = $this->createMock(IIdentifyMethod::class);
 		$identifyMethod->method('getSignatureMethods')->willReturn([$signatureMethod]);
 		$identifyMethod->method('validateToRequest');
@@ -517,7 +516,7 @@ final class SignerValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testValidateIdentifySignersAllowsObserverOnlyDraft(): void {
-		$signatureMethod = $this->createMock(ISignatureMethod::class);
+		$signatureMethod = $this->createStub(ISignatureMethod::class);
 		$identifyMethod = $this->createMock(IIdentifyMethod::class);
 		$identifyMethod->method('getSignatureMethods')->willReturn([$signatureMethod]);
 		$identifyMethod->method('validateToRequest');
@@ -549,7 +548,7 @@ final class SignerValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->identifyMethodService,
 			$this->sequentialSigningService,
 			$this->docMdpValidator,
-			$this->createMock(RuntimeRequirementValidator::class),
+			$this->createStub(RuntimeRequirementValidator::class),
 			$this->observerProfilePolicyService,
 		);
 	}

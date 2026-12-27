@@ -31,20 +31,19 @@ use OCP\IL10N;
 use OCP\L10N\IFactory as IL10NFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
 
 final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase {
-	protected Pkcs12Handler $pkcs12Handler;
-	protected FolderService&MockObject $folderService;
+	private FolderService&MockObject $folderService;
 	private IAppConfig $appConfig;
 	private IL10N $l10n;
-	private FooterHandler&MockObject $footerHandler;
+	private FooterHandler&Stub $footerHandler;
 	private LoggerInterface&MockObject $logger;
 	private CertificateEngineFactory&MockObject $certificateEngineFactory;
-	private IEngineHandler&MockObject $certificateEngine;
-	private CaIdentifierService&MockObject $caIdentifierService;
+	private CaIdentifierService&Stub $caIdentifierService;
 	private DocMdpHandler&MockObject $docMdpHandler;
-	private CrlService&MockObject $crlService;
+	private CrlService&Stub $crlService;
 	private PdfSignatureValidationService&MockObject $pdfSignatureValidationService;
 	private array $nativeValidation = [];
 	private ?\Throwable $nativeValidationException = null;
@@ -55,9 +54,9 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		$this->folderService = $this->createMock(FolderService::class);
 		$this->appConfig = $this->getMockAppConfigWithReset();
 		$this->certificateEngineFactory = $this->createMock(CertificateEngineFactory::class);
-		$this->certificateEngine = $this->createMock(IEngineHandler::class);
-		$this->certificateEngine->method('setPolicyUserIdForValidation')->willReturnSelf();
-		$this->certificateEngine
+		$certificateEngine = $this->createMock(IEngineHandler::class);
+		$certificateEngine->method('setPolicyUserIdForValidation')->willReturnSelf();
+		$certificateEngine
 			->method('parseCertificate')
 			->willReturnCallback(static function (string $certificate): array {
 				$resource = openssl_x509_read($certificate);
@@ -68,22 +67,22 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 				$parsed = openssl_x509_parse($resource);
 				return is_array($parsed) ? $parsed : [];
 			});
-		$this->certificateEngine->method('isSetupOk')->willReturn(true);
-		$this->certificateEngine->method('validateRootCertificate')->willReturnCallback(static function (): void {
+		$certificateEngine->method('isSetupOk')->willReturn(true);
+		$certificateEngine->method('validateRootCertificate')->willReturnCallback(static function (): void {
 		});
-		$this->certificateEngineFactory->method('getEngine')->willReturn($this->certificateEngine);
+		$this->certificateEngineFactory->method('getEngine')->willReturn($certificateEngine);
 		$this->l10n = \OCP\Server::get(IL10NFactory::class)->get(Application::APP_ID);
-		$this->footerHandler = $this->createMock(FooterHandler::class);
+		$this->footerHandler = $this->createStub(FooterHandler::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
-		$this->caIdentifierService = $this->createMock(CaIdentifierService::class);
+		$this->caIdentifierService = $this->createStub(CaIdentifierService::class);
 		$this->docMdpHandler = $this->createMock(DocMdpHandler::class);
-		$this->crlService = $this->createMock(CrlService::class);
+		$this->crlService = $this->createStub(CrlService::class);
 		$this->pdfSignatureValidationService = $this->createMock(PdfSignatureValidationService::class);
 		$this->pdfSignatureValidationService->method('validateFromResource')
 			->willReturnCallback(function ($resource): array {
 				$this->nativeValidationCalls++;
 
-				if ($this->nativeValidationException !== null) {
+				if ($this->nativeValidationException instanceof \Throwable) {
 					throw $this->nativeValidationException;
 				}
 
@@ -94,7 +93,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 				$service = new PdfSignatureValidationService(
 					$this->appConfig,
 					$this->l10n,
-					$this->logger,
 				);
 
 				return $service->validateFromResource($resource);
@@ -102,7 +100,7 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 	}
 
 	private function getHandler(array $methods = []): Pkcs12Handler|MockObject {
-		if ($methods) {
+		if ($methods !== []) {
 			return $this->getMockBuilder(Pkcs12Handler::class)
 				->setConstructorArgs([
 					$this->folderService,
@@ -538,7 +536,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		$service = new PdfSignatureValidationService(
 			$this->appConfig,
 			$this->l10n,
-			$this->logger,
 		);
 		$this->nativeValidation = $service->validateFromResource($fixtureResource);
 		fclose($fixtureResource);
@@ -598,7 +595,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		$service = new PdfSignatureValidationService(
 			$this->appConfig,
 			$this->l10n,
-			$this->logger,
 		);
 		$this->nativeValidation = $service->validateFromResource($fixtureResource);
 		fclose($fixtureResource);
@@ -656,7 +652,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		$service = new PdfSignatureValidationService(
 			$this->appConfig,
 			$this->l10n,
-			$this->logger,
 		);
 		$this->nativeValidation = $service->validateFromResource($fixtureResource);
 		fclose($fixtureResource);
@@ -694,7 +689,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		$service = new PdfSignatureValidationService(
 			$this->appConfig,
 			$this->l10n,
-			$this->logger,
 		);
 		$this->nativeValidation = $service->validateFromResource($fixtureResource);
 		fclose($fixtureResource);

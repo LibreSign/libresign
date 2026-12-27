@@ -38,7 +38,7 @@ class Version7000Date20221026003343 extends SimpleMigrationStep {
 			$rootCert['names']['OU'] = $organizationalUnit;
 			$this->appConfig->deleteKey(Application::APP_ID, 'organizationalUnit');
 		}
-		if ($rootCert) {
+		if ($rootCert !== []) {
 			$this->appConfig->setValueArray(Application::APP_ID, 'rootCert', $rootCert);
 		}
 	}

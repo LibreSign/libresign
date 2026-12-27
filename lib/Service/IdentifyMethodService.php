@@ -24,7 +24,6 @@ use OCA\Libresign\Service\IdentifyMethod\Whatsapp;
 use OCA\Libresign\Service\IdentifyMethod\Whatsappbusiness;
 use OCA\Libresign\Service\IdentifyMethod\Xmpp;
 use OCP\IL10N;
-use OCP\IUserManager;
 
 /**
  * @psalm-import-type LibresignIdentifyMethodAdminSetting from ResponseDefinitions
@@ -83,7 +82,6 @@ class IdentifyMethodService {
 	public function __construct(
 		private IdentifyMethodMapper $identifyMethodMapper,
 		private IL10N $l10n,
-		IUserManager $userManager,
 		private Account $account,
 		private Email $email,
 		private Signal $signal,
@@ -133,7 +131,7 @@ class IdentifyMethodService {
 	}
 
 	private function mergeWithCurrentIdentifyMethod(IIdentifyMethod $identifyMethod): IIdentifyMethod {
-		if ($this->currentIdentifyMethod === null) {
+		if (!$this->currentIdentifyMethod instanceof IdentifyMethod) {
 			return $identifyMethod;
 		}
 		if ($this->currentIdentifyMethod->getIdentifierKey() === $identifyMethod->getEntity()->getIdentifierKey()
@@ -158,7 +156,7 @@ class IdentifyMethodService {
 		}
 		/** @var IIdentifyMethod */
 		$identifyMethod = clone \OCP\Server::get($className);
-		if (empty($this->currentIdentifyMethod)) {
+		if (!$this->currentIdentifyMethod instanceof IdentifyMethod) {
 			$identifyMethod->cleanEntity();
 		} else {
 			$identifyMethod->setEntity($this->currentIdentifyMethod);
@@ -218,7 +216,7 @@ class IdentifyMethodService {
 	/**
 	 * @return array<IIdentifyMethod>
 	 */
-	public function getByUserData(array $data) {
+	public function getByUserData(array $data): array {
 		$return = [];
 		foreach ($data as $method => $identifyValue) {
 			$this->setCurrentIdentifyMethod();
@@ -260,7 +258,7 @@ class IdentifyMethodService {
 	 * @return array<int, array<string,array<IIdentifyMethod>>>
 	 */
 	public function getIdentifyMethodsFromSignRequestIds(array $signRequestIds): array {
-		if (empty($signRequestIds)) {
+		if ($signRequestIds === []) {
 			return [];
 		}
 
@@ -524,7 +522,7 @@ class IdentifyMethodService {
 			}
 		}
 
-		if ($signatureMethodEnabled === '' && !empty($signatureMethods)) {
+		if ($signatureMethodEnabled === '' && $signatureMethods !== []) {
 			$signatureMethodEnabled = (string)array_key_first($signatureMethods);
 		}
 

@@ -47,6 +47,7 @@ OC.L10N.register(
     "Link" : "Liên kết",
     "Undo" : "Hoàn tác",
     "Redo" : "Làm lại",
+    "{currentPage} of {totalPages}" : "{currentPage} / {totalPages}",
     "Loading …" : "Đang tải …",
     "Name" : "Tên",
     "Update" : "Cập nhật",

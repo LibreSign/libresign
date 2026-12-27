@@ -18,7 +18,7 @@ use OCA\Libresign\Tests\Unit\TestCase;
 use OCP\IL10N;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-class SignatureTextPolicyTest extends TestCase {
+final class SignatureTextPolicyTest extends TestCase {
 	private SignatureTextPolicy $policy;
 
 	public function setUp(): void {

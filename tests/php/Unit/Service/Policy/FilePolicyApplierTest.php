@@ -31,12 +31,13 @@ use OCA\Libresign\Service\Policy\Provider\SignerGeolocation\SignerGeolocationPol
 use OCA\Libresign\Service\Policy\Provider\SignerIpGeolocation\SignerIpGeolocationPolicy;
 use OCP\IL10N;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private PolicyService&MockObject $policyService;
 	private FileService&MockObject $fileService;
 	private IL10N&MockObject $l10n;
-	private FileMapper&MockObject $fileMapper;
+	private FileMapper&Stub $fileMapper;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -45,7 +46,7 @@ final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->fileService = $this->createMock(FileService::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')->willReturnArgument(0);
-		$this->fileMapper = $this->createMock(FileMapper::class);
+		$this->fileMapper = $this->createStub(FileMapper::class);
 	}
 
 	private function getApplier(): FilePolicyApplier {

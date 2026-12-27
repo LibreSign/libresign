@@ -28,9 +28,7 @@ final class OrderCertificatesTraitTest extends \OCA\Libresign\Tests\Unit\TestCas
 		$this->orderCertificates->orderCertificates([]);
 	}
 
-	/**
-	 * @dataProvider dataInvalidStructure
-	 */
+	#[DataProvider('dataInvalidStructure')]
 	public function testInvalidStructure(array $certList): void {
 		$this->expectExceptionMessage('Invalid certificate structure. Certificate must have "subject", "issuer", and "name".');
 		$this->orderCertificates->orderCertificates($certList);
@@ -46,10 +44,8 @@ final class OrderCertificatesTraitTest extends \OCA\Libresign\Tests\Unit\TestCas
 		];
 	}
 
-	/**
-	 * @dataProvider dataIncompleteCertificateChain
-	 */
-	public function testIncompleteCertificateChain($certList, $expectedOrder): void {
+	#[DataProvider('dataIncompleteCertificateChain')]
+	public function testIncompleteCertificateChain(array $certList, array $expectedOrder): void {
 		$result = $this->orderCertificates->orderCertificates($certList);
 		$this->assertEquals($expectedOrder, $result);
 	}
@@ -121,9 +117,7 @@ final class OrderCertificatesTraitTest extends \OCA\Libresign\Tests\Unit\TestCas
 		];
 	}
 
-	/**
-	 * @dataProvider dataOrderCertificates
-	 */
+	#[DataProvider('dataOrderCertificates')]
 	public function testOrderCertificates(array $unordered, array $expected): void {
 		$actual = $this->orderCertificates->orderCertificates($unordered);
 		$this->assertEquals($expected, $actual);
@@ -399,9 +393,7 @@ final class OrderCertificatesTraitTest extends \OCA\Libresign\Tests\Unit\TestCas
 		$this->assertEquals('TrustCorp Global Root CA v3', $result[3]['subject']['CN']);
 	}
 
-	/**
-	 * @dataProvider dataValidateCertificateChain
-	 */
+	#[DataProvider('dataValidateCertificateChain')]
 	public function testValidateCertificateChain(array $certificates, array $expected): void {
 		$result = $this->orderCertificates->validateCertificateChain($certificates);
 		$this->assertEquals($expected, $result);

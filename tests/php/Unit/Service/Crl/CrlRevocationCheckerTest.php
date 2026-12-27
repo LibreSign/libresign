@@ -78,7 +78,7 @@ class CrlRevocationCheckerTestable extends CrlRevocationChecker {
 
 	#[\Override]
 	protected function getCrlService(): CrlService {
-		if ($this->crlService !== null) {
+		if ($this->crlService instanceof CrlService) {
 			return $this->crlService;
 		}
 
@@ -104,15 +104,13 @@ class CrlRevocationCheckerTestable extends CrlRevocationChecker {
 	}
 }
 
-class CrlRevocationCheckerTest extends TestCase {
+final class CrlRevocationCheckerTest extends TestCase {
 	private IConfig&MockObject $config;
 	private PolicyService&MockObject $policyService;
 	private IURLGenerator&MockObject $urlGenerator;
 	private ITempManager&MockObject $tempManager;
 	private LoggerInterface&MockObject $logger;
-	private ICacheFactory&MockObject $cacheFactory;
 	private ICache&MockObject $crlCache;
-	private LdapCrlDownloader&MockObject $ldapDownloader;
 	private CrlRevocationCheckerTestable $checker;
 	private bool $externalValidationEnabled = true;
 	private int $resolveCallCount = 0;
@@ -134,9 +132,9 @@ class CrlRevocationCheckerTest extends TestCase {
 		$this->tempManager = $this->createMock(ITempManager::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->crlCache = $this->createMock(ICache::class);
-		$this->cacheFactory = $this->createMock(ICacheFactory::class);
-		$this->cacheFactory->method('createDistributed')->willReturn($this->crlCache);
-		$this->ldapDownloader = $this->createMock(LdapCrlDownloader::class);
+		$cacheFactory = $this->createMock(ICacheFactory::class);
+		$cacheFactory->method('createDistributed')->willReturn($this->crlCache);
+		$ldapDownloader = $this->createStub(LdapCrlDownloader::class);
 
 		$this->checker = new CrlRevocationCheckerTestable(
 			$this->config,
@@ -144,8 +142,8 @@ class CrlRevocationCheckerTest extends TestCase {
 			$this->urlGenerator,
 			$this->tempManager,
 			$this->logger,
-			$this->cacheFactory,
-			$this->ldapDownloader,
+			$cacheFactory,
+			$ldapDownloader,
 		);
 	}
 

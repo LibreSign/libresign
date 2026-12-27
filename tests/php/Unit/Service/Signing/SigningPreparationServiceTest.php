@@ -67,16 +67,16 @@ final class SigningPreparationServiceTest extends TestCase {
 		$signing = $this->createMock(SignFileService::class);
 		$signing->expects(self::never())->method('prepareForSigning');
 		$service = new SigningPreparationService(
-			$this->createMock(IdentityDocumentValidator::class),
-			$this->createMock(SettingsLoader::class),
-			$this->createMock(VisibleElementValidator::class),
+			$this->createStub(IdentityDocumentValidator::class),
+			$this->createStub(SettingsLoader::class),
+			$this->createStub(VisibleElementValidator::class),
 			$credentials,
-			$this->createMock(IdentifyMethodService::class),
+			$this->createStub(IdentifyMethodService::class),
 			$metadata,
 			$signing,
 		);
 
 		$this->expectExceptionMessage('identity denied');
-		$service->prepare(new File(), new SignRequest(), $this->createMock(IUser::class), 'clickToSign');
+		$service->prepare(new File(), new SignRequest(), $this->createStub(IUser::class), 'clickToSign');
 	}
 }

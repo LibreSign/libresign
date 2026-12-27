@@ -68,14 +68,14 @@ final class CertificateEngineSetupCheckTest extends TestCase {
 		$calls = 0;
 		$this->l10n->expects($this->exactly(2))
 			->method('t')
-			->willReturnCallback(function ($arg1, $arg2 = []) use (&$calls) {
+			->willReturnCallback(function (string $arg1, $arg2 = []) use (&$calls): string {
 				$calls++;
 				if ($calls === 1) {
-					$this->assertEquals('Define the certificate engine to use', $arg1);
+					$this->assertSame('Define the certificate engine to use', $arg1);
 					$this->assertEquals([], $arg2);
 					return 'Define the certificate engine to use';
 				} elseif ($calls === 2) {
-					$this->assertEquals('Run occ libresign:configure:%s --help', $arg1);
+					$this->assertSame('Run occ libresign:configure:%s --help', $arg1);
 					$this->assertEquals(['cfssl'], $arg2);
 					return 'Run occ libresign:configure:cfssl --help';
 				}
@@ -85,9 +85,9 @@ final class CertificateEngineSetupCheckTest extends TestCase {
 		$result = $check->run();
 
 		$this->assertInstanceOf(SetupResult::class, $result);
-		$this->assertEquals('error', $result->getSeverity());
-		$this->assertEquals('Define the certificate engine to use', $result->getDescription());
-		$this->assertEquals('Run occ libresign:configure:cfssl --help', $result->getLinkToDoc());
+		$this->assertSame('error', $result->getSeverity());
+		$this->assertSame('Define the certificate engine to use', $result->getDescription());
+		$this->assertSame('Run occ libresign:configure:cfssl --help', $result->getLinkToDoc());
 	}
 
 	public function testRunWithSuccess(): void {
@@ -103,8 +103,8 @@ final class CertificateEngineSetupCheckTest extends TestCase {
 		$result = $check->run();
 
 		$this->assertInstanceOf(SetupResult::class, $result);
-		$this->assertEquals('success', $result->getSeverity());
-		$this->assertEquals('Engine OK', $result->getDescription());
+		$this->assertSame('success', $result->getSeverity());
+		$this->assertSame('Engine OK', $result->getDescription());
 	}
 
 	public function testRunWithError(): void {
@@ -120,8 +120,8 @@ final class CertificateEngineSetupCheckTest extends TestCase {
 		$result = $check->run();
 
 		$this->assertInstanceOf(SetupResult::class, $result);
-		$this->assertEquals('error', $result->getSeverity());
-		$this->assertEquals('[ERROR] Engine error', $result->getDescription());
+		$this->assertSame('error', $result->getSeverity());
+		$this->assertSame('[ERROR] Engine error', $result->getDescription());
 	}
 
 	public function testRunWithMixedResults(): void {
@@ -139,9 +139,9 @@ final class CertificateEngineSetupCheckTest extends TestCase {
 		$result = $check->run();
 
 		$this->assertInstanceOf(SetupResult::class, $result);
-		$this->assertEquals('error', $result->getSeverity());
+		$this->assertSame('error', $result->getSeverity());
 		$expected = "Success\nInfo message\n[ERROR] Error";
-		$this->assertEquals($expected, $result->getDescription());
+		$this->assertSame($expected, $result->getDescription());
 	}
 
 	public function testRunWithEmptyResults(): void {
@@ -158,8 +158,8 @@ final class CertificateEngineSetupCheckTest extends TestCase {
 		$result = $check->run();
 
 		$this->assertInstanceOf(SetupResult::class, $result);
-		$this->assertEquals('success', $result->getSeverity());
-		$this->assertEquals('Certificate engine is configured correctly', $result->getDescription());
+		$this->assertSame('success', $result->getSeverity());
+		$this->assertSame('Certificate engine is configured correctly', $result->getDescription());
 	}
 
 	public function testRunWithOnlyWarnings(): void {
@@ -182,9 +182,9 @@ final class CertificateEngineSetupCheckTest extends TestCase {
 		$result = $check->run();
 
 		$this->assertInstanceOf(SetupResult::class, $result);
-		$this->assertEquals('warning', $result->getSeverity());
+		$this->assertSame('warning', $result->getSeverity());
 		$expected = "[WARNING] Disk space low\n[WARNING] Certificate expires soon";
-		$this->assertEquals($expected, $result->getDescription());
+		$this->assertSame($expected, $result->getDescription());
 	}
 
 	public function testRunCollectsTipsAndRemovesDuplicates(): void {
@@ -212,10 +212,10 @@ final class CertificateEngineSetupCheckTest extends TestCase {
 		$result = $check->run();
 
 		$this->assertInstanceOf(SetupResult::class, $result);
-		$this->assertEquals('error', $result->getSeverity());
+		$this->assertSame('error', $result->getSeverity());
 
 		$expectedDesc = "[ERROR] First error\nIrrelevant info\n[ERROR] Second error\n[ERROR] First error again";
-		$this->assertEquals($expectedDesc, $result->getDescription());
-		$this->assertEquals("Tip A\nTip B", $result->getLinkToDoc());
+		$this->assertSame($expectedDesc, $result->getDescription());
+		$this->assertSame("Tip A\nTip B", $result->getLinkToDoc());
 	}
 }

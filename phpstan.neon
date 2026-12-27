@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+parameters:
+	level: 1
+	phpVersion:
+		min: 80300
+		max: 80600
+	paths:
+		- lib
+	# Classes that LibreSign uses from the Nextcloud server but that are not in nextcloud/ocp
+	scanDirectories:
+		- ../../lib/private
+		- ../../core/Command
+		- ../../apps/dav/lib
+		- ../../apps/files/lib
+		- ../../apps/files_sharing/lib
+		- ../../apps/settings/lib
+		- ../../3rdparty/doctrine/dbal/src
+		- ../../3rdparty/guzzlehttp
+		- ../../3rdparty/sabre
+		- ../../3rdparty/symfony/console
+	scanFiles:
+		- ../../lib/OC.php
+	ignoreErrors:
+		# PHPStan reads the intersection of two closed array shapes as impossible.
+		# Psalm and the OpenAPI extractor read it as the fields of both, which is what is meant here.
+		-
+			identifier: typeAlias.unresolvableType
+			path: lib/ResponseDefinitions.php

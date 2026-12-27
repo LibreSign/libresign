@@ -18,7 +18,7 @@ use OCP\EventDispatcher\IWebhookCompatibleEvent;
  * The secret signing invitation UUID is never exposed.
  */
 final class SignerSignedWebhookEvent extends Event implements IWebhookCompatibleEvent {
-	public const CONTRACT_VERSION = 1;
+	public const int CONTRACT_VERSION = 1;
 
 	private function __construct(
 		private readonly string $requestUuid,

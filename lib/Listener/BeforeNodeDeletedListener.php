@@ -36,7 +36,7 @@ class BeforeNodeDeletedListener implements IEventListener {
 			if (!$node instanceof File && !$node instanceof Folder) {
 				return;
 			}
-			if ($node instanceof File && !in_array($node->getMimeType(), FileInputValidator::VALID_MIMETIPE)) {
+			if ($node instanceof File && !in_array($node->getMimeType(), FileInputValidator::VALID_MIMETIPE, true)) {
 				return;
 			}
 

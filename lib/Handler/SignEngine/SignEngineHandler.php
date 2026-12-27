@@ -270,7 +270,7 @@ abstract class SignEngineHandler implements IPkcs12SignEngineHandler {
 		$stream = $this->getFileStream();
 
 		$chain = $this->getCertificateChain($stream);
-		if (empty($chain)) {
+		if ($chain === []) {
 			throw new \UnexpectedValueException('Certificate chain is empty.');
 		}
 

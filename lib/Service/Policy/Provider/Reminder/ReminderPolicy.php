@@ -17,8 +17,8 @@ use OCA\Libresign\Service\Policy\Provider\Helper\DelegationLayerHelper;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class ReminderPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'reminder_settings';
-	public const SYSTEM_APP_CONFIG_KEY = 'reminder_settings';
+	public const string KEY = 'reminder_settings';
+	public const string SYSTEM_APP_CONFIG_KEY = 'reminder_settings';
 
 	#[\Override]
 	public function keys(): array {

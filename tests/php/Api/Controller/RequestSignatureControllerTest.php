@@ -32,16 +32,13 @@ use OCA\Libresign\Tests\Api\ApiTestCase;
 use OCP\IDBConnection;
 use OCP\IUser;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class RequestSignatureControllerTest extends ApiTestCase {
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testPostRegisterWithValidationFailure():void {
 		$this->createAccount('username', 'password');
 		$this->request
@@ -65,9 +62,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$this->assertEquals('You are not allowed to create signature requests', $body['ocs']['data']['errors'][0]['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testPostRegisterWithSuccess():void {
 		$this->createAccount('allowrequestsign', 'password', 'testGroup');
 
@@ -103,9 +98,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$body['ocs']['data']['data']['signers'][] = ['email' => 'user@test.coop'];
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testPatchRegisterWithValidationFailure():void {
 		$this->createAccount('username', 'password');
 		$this->request
@@ -128,9 +121,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$this->assertEquals('You are not allowed to create signature requests', $body['ocs']['data']['errors'][0]['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testPatchRegisterWithSuccess():void {
 		$user = $this->createAccount('allowrequestsign', 'password', 'testGroup');
 
@@ -179,9 +170,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$body['ocs']['data']['data']['signers'][] = ['email' => 'user@test.coop'];
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testPatchRefusesAnotherSignatureFlowOnceTheRequestWasSent():void {
 		$user = $this->createAccount('allowrequestsign', 'password', 'testGroup');
 
@@ -225,9 +214,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$this->assertSame('The signing order cannot be changed after the signing flow has started.', $body['ocs']['data']['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testPatchRefusesAnotherFooterOnceTheRequestWasSent():void {
 		$user = $this->createAccount('allowrequestsign', 'password', 'testGroup');
 
@@ -276,9 +263,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$this->assertSame('The footer cannot be changed after the signing flow has started.', $body['ocs']['data']['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testUuidPatchRefreshesDraftFooterBeforeFreezing(): void {
 		$user = $this->createAccount('allowrequestsign', 'password', 'testGroup');
 		$user->setEMailAddress('person@test.coop');
@@ -328,9 +313,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$this->assertArrayHasKey('policy_snapshot_frozen_at', $sent);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testUuidPatchRejectsChangedFrozenFooterWithoutMutatingSnapshot(): void {
 		$user = $this->createAccount('allowrequestsign', 'password', 'testGroup');
 		$user->setEMailAddress('person@test.coop');
@@ -377,9 +360,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$this->assertSame($before['policy_snapshot'], $fileMapper->getById($file->getId())->getMetadata()['policy_snapshot']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testUuidPatchKeepsTheFrozenDocMdpAfterTheAdminChangesIt(): void {
 		$user = $this->createAccount('allowrequestsign', 'password', 'testGroup');
 		$appConfig = $this->getMockAppConfig();
@@ -424,9 +405,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$this->assertSame($before->getMetadata()['policy_snapshot']['docmdp'], $after->getMetadata()['policy_snapshot']['docmdp']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testUuidPatchRejectsAnotherDocMdpOnceTheRequestWasSent(): void {
 		$user = $this->createAccount('allowrequestsign', 'password', 'testGroup');
 		$appConfig = $this->getMockAppConfig();
@@ -470,9 +449,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$this->assertSame($before['policy_snapshot'], $fileMapper->getById($file->getId())->getMetadata()['policy_snapshot']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testUuidPatchRefreshesDraftDocMdpBeforeFreezing(): void {
 		$user = $this->createAccount('allowrequestsign', 'password', 'testGroup');
 		$appConfig = $this->getMockAppConfig();
@@ -518,9 +495,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$this->assertArrayHasKey('policy_snapshot_frozen_at', $sent->getMetadata());
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testPostRejectsTwoSignersWhenTheRequestOverridesDocMdpToNoChanges(): void {
 		$this->createAccount('allowrequestsign', 'password', 'testGroup');
 		$appConfig = $this->getMockAppConfig();
@@ -538,9 +513,8 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 	/**
 	 * The override the previous test relies on is authorized: with a single
 	 * signer it is stored as the request's level.
-	 *
-	 * @runInSeparateProcess
 	 */
+	#[RunInSeparateProcess]
 	public function testPostStoresTheDocMdpOverrideWithASingleSigner(): void {
 		$this->createAccount('allowrequestsign', 'password', 'testGroup');
 		$appConfig = $this->getMockAppConfig();
@@ -558,9 +532,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testPostAcceptsTwoSignersWhenDocMdpAllowsFormFilling(): void {
 		$this->createAccount('allowrequestsign', 'password', 'testGroup');
 		$appConfig = $this->getMockAppConfig();
@@ -575,9 +547,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$this->assertCount(2, $this->getSignersFromFileId($file->getId()));
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testUuidPatchAddsSignersToAFrozenUncertifiedRequestAfterTheAdminCertifies(): void {
 		$user = $this->createAccount('allowrequestsign', 'password', 'testGroup');
 		$appConfig = $this->getMockAppConfig();

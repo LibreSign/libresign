@@ -15,8 +15,8 @@ use Psr\Container\NotFoundExceptionInterface;
 use Psr\Log\LoggerInterface;
 
 final class TwofactorGatewayService {
-	private const APP_ID = 'twofactor_gateway';
-	private const INTEGRATION_SERVICE_ID = 'OCA\\TwoFactorGateway\\Service\\GatewayDirectIntegrationService';
+	private const string APP_ID = 'twofactor_gateway';
+	private const string INTEGRATION_SERVICE_ID = 'OCA\\TwoFactorGateway\\Service\\GatewayDirectIntegrationService';
 	/**
 	 * Semantic error code of the "gateway app not enabled" error: the closest
 	 * HTTP status with one extra digit (503 -> 5030), so it is not mistaken

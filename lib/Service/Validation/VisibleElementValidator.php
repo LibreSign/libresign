@@ -207,13 +207,13 @@ class VisibleElementValidator {
 	/** @param SignRequest[] $childSignRequests */
 	private function validateUserHasNecessaryElements(SignRequest $signRequest, ?IUser $user, array $list = [], array $childSignRequests = []): void {
 		$fileElements = $this->fileElementMapper->getByFileIdAndSignRequestId($signRequest->getFileId(), $signRequest->getId());
-		if (empty($fileElements) && !empty($childSignRequests)) {
+		if ($fileElements === [] && $childSignRequests !== []) {
 			foreach ($childSignRequests as $childSr) {
 				$fileElements = array_merge($fileElements, $this->fileElementMapper->getByFileIdAndSignRequestId($childSr->getFileId(), $childSr->getId()));
 			}
 		}
 		$total = array_filter($fileElements, function (FileElement $fileElement) use ($list, $user): bool {
-			$found = array_filter($list, fn ($item): bool => $item['documentElementId'] === $fileElement->getId());
+			$found = array_filter($list, fn (array $item): bool => $item['documentElementId'] === $fileElement->getId());
 			if (!$found && $this->signerElementsService->canCreateSignature()) {
 				try {
 					if (!$user instanceof IUser) {
@@ -237,7 +237,7 @@ class VisibleElementValidator {
 		if ($documentElement->getSignRequestId() === $signRequest->getId()) {
 			return;
 		}
-		if (!empty($childSignRequestIds) && in_array($documentElement->getSignRequestId(), $childSignRequestIds, true)) {
+		if ($childSignRequestIds !== [] && in_array($documentElement->getSignRequestId(), $childSignRequestIds, true)) {
 			return;
 		}
 		throw new LibresignException($this->l10n->t('Invalid data to sign file'), 1);

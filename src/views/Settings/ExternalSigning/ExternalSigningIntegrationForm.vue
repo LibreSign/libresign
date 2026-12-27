@@ -98,7 +98,7 @@ function getFieldErrorMessage(key: string): string {
 		// TRANSLATORS Validation message when an external signing secret was typed with spaces only.
 		return t('libresign', 'This value cannot contain only spaces.')
 	}
-	if (props.driver.fields.find(field => field.key === key)?.secret) {
+	if (props.driver.fields.find((field) => field.key === key)?.secret) {
 		// TRANSLATORS Validation message for an external signing secret longer than the permitted limit.
 		return t('libresign', 'The secret exceeds the allowed length.')
 	}
