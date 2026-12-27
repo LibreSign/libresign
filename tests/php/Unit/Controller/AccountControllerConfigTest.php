@@ -14,7 +14,6 @@ use OCA\Libresign\Controller\AccountController;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Service\AccountService;
 use OCA\Libresign\Service\SessionService;
-use OCA\Libresign\Service\SignerElementsService;
 use OCA\Libresign\Service\SignFileService;
 use OCP\Accounts\IAccountManager;
 use OCP\AppFramework\Http;
@@ -72,7 +71,6 @@ final class AccountControllerConfigTest extends TestCase {
 			$this->createStub(IAccountManager::class),
 			$this->createStub(AccountService::class),
 			$this->createStub(SignFileService::class),
-			$this->createStub(SignerElementsService::class),
 			$this->createStub(Pkcs12Handler::class),
 			$this->createStub(Chain::class),
 			$this->createStub(IURLGenerator::class),

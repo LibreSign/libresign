@@ -26,7 +26,7 @@ final class SignedEventFactoryTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IdentifyMethodService&Stub $identifyMethodService;
 	private IL10N $l10n;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->userManager = $this->createStub(IUserManager::class);
 		$this->identifyMethodService = $this->createStub(IdentifyMethodService::class);
 		$this->l10n = $this->createMock(IL10N::class);

@@ -92,7 +92,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 	private \OCA\Libresign\Service\NotificationDeliveryService&Stub $notifications;
 	private NativeWebhookEventPublisher&MockObject $webhooks;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->fileService = $this->createMock(FileService::class);
 		$this->l10n = $this->createMock(IL10N::class);

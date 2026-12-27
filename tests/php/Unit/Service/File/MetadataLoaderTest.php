@@ -27,7 +27,7 @@ final class MetadataLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private FileContentProvider|MockObject $contentProvider;
 	private LoggerInterface|MockObject $logger;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->folderService = $this->createMock(FolderService::class);
 		$this->mimeTypeDetector = $this->createMock(IMimeTypeDetector::class);

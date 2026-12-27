@@ -28,7 +28,7 @@ final class EnvironmentCollectorTest extends TestCase {
 	private ITimeFactory&MockObject $timeFactory;
 	private RuntimeEnvironment&MockObject $runtime;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->userManager->method('countUsersTotal')->willReturn(42);
 		$this->userManager->method('getLastLoggedInUsers')->willReturn([]);

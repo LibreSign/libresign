@@ -20,7 +20,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class EnvelopeStatusDeterminerTest extends TestCase {
 	private EnvelopeStatusDeterminer $determiner;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->determiner = new EnvelopeStatusDeterminer();
 	}

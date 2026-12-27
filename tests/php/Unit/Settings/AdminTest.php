@@ -36,7 +36,7 @@ final class AdminTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private PolicyService&MockObject $policyService;
 	private ExperimentalFeaturesService&MockObject $experimentalFeatures;
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->initialState = $this->createMock(IInitialState::class);
 		$this->accountService = $this->createMock(AccountService::class);
 		$this->userSession = $this->createMock(IUserSession::class);

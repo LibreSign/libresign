@@ -22,7 +22,7 @@ final class PdfMetadataExtractorTest extends \OCA\Libresign\Tests\Unit\TestCase 
 	private ITempManager|MockObject $tempManager;
 	private LoggerInterface|MockObject $logger;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->pdfParser = $this->createMock(PdfParser::class);
 		$this->tempManager = $this->createMock(ITempManager::class);

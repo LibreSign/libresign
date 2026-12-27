@@ -35,12 +35,18 @@ return RectorConfig::configure()
 		\Rector\CodeQuality\Rector\FunctionLike\SimplifyUselessVariableRector::class,
 		\Rector\CodeQuality\Rector\If_\ArrayExplicitBoolCompareRector::class,
 		\Rector\CodeQuality\Rector\If_\ExplicitNullableObjectInstanceRector::class,
+		\Rector\CodeQuality\Rector\If_\SimplifyIfReturnBoolRector::class,
 	])
 	// CodingStyle
 	->withRules([
+		\Rector\CodingStyle\Rector\ClassMethod\MakeInheritedMethodVisibilitySameAsParentRector::class,
 		\Rector\CodingStyle\Rector\FuncCall\StrictArraySearchRector::class,
 		\Rector\CodingStyle\Rector\FuncCall\StrictInArrayRector::class,
 		\Rector\CodingStyle\Rector\String_\SimplifyQuoteEscapeRector::class,
+	])
+	// EarlyReturn
+	->withRules([
+		\Rector\EarlyReturn\Rector\If_\RemoveAlwaysElseRector::class,
 	])
 	// PHPUnit
 	->withRules([
@@ -105,6 +111,10 @@ return RectorConfig::configure()
 			__DIR__ . '/lib/Handler/CertificateEngine/AEngineHandler.php',
 			// the callback gets a string for the uuid and an array for the signers
 			__DIR__ . '/tests/php/Unit/Service/FooterServiceTest.php',
+		],
+		// the unit tests call run() directly
+		\Rector\CodingStyle\Rector\ClassMethod\MakeInheritedMethodVisibilitySameAsParentRector::class => [
+			__DIR__ . '/lib/BackgroundJob',
 		],
 		// coding style choices, kept as they are
 		\Rector\PHPUnit\CodeQuality\Rector\Class_\PreferPHPUnitThisCallRector::class,

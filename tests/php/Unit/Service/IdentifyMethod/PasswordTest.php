@@ -13,7 +13,6 @@ use OCA\Libresign\Exception\InvalidPasswordException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\DocMdpHandler;
-use OCA\Libresign\Handler\FooterHandler;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Service\CaIdentifierService;
 use OCA\Libresign\Service\Crl\CrlService;
@@ -38,7 +37,6 @@ final class PasswordTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private FolderService&MockObject $folderService;
 	private CertificateEngineFactory&Stub $certificateEngineFactory;
 	private IL10N $l10n;
-	private FooterHandler&Stub $footerHandler;
 	private LoggerInterface&MockObject $logger;
 	private CaIdentifierService&Stub $caIdentifierService;
 	private DocMdpHandler&Stub $docMdpHandler;
@@ -47,14 +45,13 @@ final class PasswordTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private PdfSignatureExtractor $pdfSignatureExtractor;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->identifyService = $this->createMock(IdentifyService::class);
 		$this->appConfig = $this->getMockAppConfigWithReset();
 		$this->folderService = $this->createMock(FolderService::class);
 		$this->certificateEngineFactory = $this->createStub(CertificateEngineFactory::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
-		$this->footerHandler = $this->createStub(FooterHandler::class);
 		$this->userSession = $this->createMock(IUserSession::class);
 		$user = $this->createMock(\OCP\IUser::class);
 		$user->method('getUID')->willReturn('signer');
@@ -85,7 +82,6 @@ final class PasswordTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				$this->appConfig,
 				$this->certificateEngineFactory,
 				$this->l10n,
-				$this->footerHandler,
 				$this->logger,
 				$this->caIdentifierService,
 				$this->docMdpHandler,

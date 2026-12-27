@@ -30,7 +30,7 @@ final class UploadProcessorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private FileInputValidator|MockObject $fileInputValidator;
 	private LoggerInterface|MockObject $logger;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->uploadHelper = $this->createMock(FileUploadHelper::class);
 		$this->folderService = $this->createMock(FolderService::class);

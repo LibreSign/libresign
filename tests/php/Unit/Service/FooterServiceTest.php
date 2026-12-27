@@ -24,7 +24,7 @@ final class FooterServiceTest extends TestCase {
 	private FooterHandler|MockObject $footerHandler;
 	private FooterService $service;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->footerHandler = $this->createMock(FooterHandler::class);

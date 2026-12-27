@@ -27,7 +27,7 @@ final class ResetTest extends TestCase {
 	private IDBConnection&MockObject $db;
 	private Reset $command;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 
 		$config = $this->createStub(IConfig::class);

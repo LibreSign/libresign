@@ -47,7 +47,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private Stub $messagesLoader;
 	private Stub $fileStatusService;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 
 		$this->fileMapper = $this->createMock(\OCA\Libresign\Db\FileMapper::class);

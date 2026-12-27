@@ -44,7 +44,7 @@ final class SignatureTextServiceTest extends \OCA\Libresign\Tests\Unit\TestCase 
 	private array $policyValues = [];
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
 		$this->dateTimeZone = $this->createMock(IDateTimeZone::class);
