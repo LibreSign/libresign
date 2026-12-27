@@ -14,7 +14,6 @@ use OCA\Libresign\Exception\EmptySignatureDataException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Exception\SignatureDataNotFoundException;
 use OCA\Libresign\Handler\CertificateEngine\CertificateHelper;
-use OCA\Libresign\Vendor\phpseclib4\Crypt\PublicKeyLoader;
 use OCA\Libresign\Vendor\phpseclib4\Crypt\RSA;
 use OCA\Libresign\Vendor\phpseclib4\Crypt\RSA\PrivateKey;
 use OCA\Libresign\Vendor\phpseclib4\File\X509;
@@ -87,7 +86,7 @@ class SignSetupService {
 		if (!$this->privateKey instanceof PrivateKey) {
 			if (file_exists(__DIR__ . '/../../../build/tools/certificates/local/libresign.key')) {
 				$privateKey = file_get_contents(__DIR__ . '/../../../build/tools/certificates/local/libresign.key');
-				$this->privateKey = PublicKeyLoader::loadPrivateKey($privateKey);
+				$this->privateKey = $this->loadRsaPrivateKey($privateKey);
 			} else {
 				$this->getDevelopCert();
 			}
@@ -96,6 +95,14 @@ class SignSetupService {
 			throw new LibresignException('Private key not found');
 		}
 		return $this->privateKey;
+	}
+
+	private function loadRsaPrivateKey(string $key): PrivateKey {
+		$privateKey = RSA::loadPrivateKey($key);
+		if (!$privateKey instanceof PrivateKey) {
+			throw new LibresignException('The private key is not an RSA key');
+		}
+		return $privateKey;
 	}
 
 	private function getCertificate(): X509 {
@@ -368,7 +375,7 @@ class SignSetupService {
 		openssl_x509_export($x509, $rootCertificate);
 		openssl_pkey_export($privateKey, $privateKeyCert);
 
-		$this->privateKey = RSA::loadPrivateKey($privateKeyCert);
+		$this->privateKey = $this->loadRsaPrivateKey($privateKeyCert);
 		$this->signingCertificate = X509::load($rootCertificate);
 
 		$rootCertPath = __DIR__ . '/../../../build/tools/certificates/local/';
