@@ -206,6 +206,7 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 			);
 		}
 		try {
+			/** @throws \Exception storage and database failures are not declared by unlock() */
 			$elements = $this->emailSignerElementsService->unlock($signRequest, $token);
 		} catch (LibresignException $e) {
 			$message = $e->getMessage();
@@ -223,7 +224,7 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 				$response->throttle();
 			}
 			return $response;
-		} catch (\Throwable $e) {
+		} catch (\Exception $e) {
 			// Unexpected failures must not be reported as invalid credentials.
 			$this->logger->error('Unable to load saved email signature elements', ['exception' => $e]);
 			throw $e;

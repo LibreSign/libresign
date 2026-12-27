@@ -271,7 +271,11 @@ class InstallService {
 		}
 		$this->setResource('java');
 		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource);
-		$folder->delete();
+		try {
+			/** @throws NotFoundException not declared by ISimpleFolder */
+			$folder->delete();
+		} catch (NotFoundException) {
+		}
 		$this->appConfig->deleteKey(Application::APP_ID, 'java_path');
 	}
 
@@ -356,7 +360,11 @@ class InstallService {
 		}
 		$this->setResource('jsignpdf');
 		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource);
-		$folder->delete();
+		try {
+			/** @throws NotFoundException not declared by ISimpleFolder */
+			$folder->delete();
+		} catch (NotFoundException) {
+		}
 		$this->appConfig->deleteKey(Application::APP_ID, 'jsignpdf_path');
 		$this->appConfig->deleteKey(Application::APP_ID, 'jsignpdf_jar_path');
 		$this->appConfig->deleteKey(Application::APP_ID, 'jsignpdf_home');
@@ -401,7 +409,11 @@ class InstallService {
 		}
 		$this->setResource('pdftk');
 		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource);
-		$folder->delete();
+		try {
+			/** @throws NotFoundException not declared by ISimpleFolder */
+			$folder->delete();
+		} catch (NotFoundException) {
+		}
 		$this->appConfig->deleteKey(Application::APP_ID, 'pdftk_path');
 	}
 
@@ -459,7 +471,11 @@ class InstallService {
 		}
 		$this->setResource('cfssl');
 		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource);
-		$folder->delete();
+		try {
+			/** @throws NotFoundException not declared by ISimpleFolder */
+			$folder->delete();
+		} catch (NotFoundException) {
+		}
 		$this->appConfig->deleteKey(Application::APP_ID, 'cfssl_bin');
 	}
 

@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Migration;
 
 use Closure;
+use OC\DB\Exceptions\DbalException;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Service\CaIdentifierService;
@@ -372,7 +373,12 @@ class Version13000Date20251031165700 extends SimpleMigrationStep {
 
 			fclose($handle);
 
-			$file->delete();
+			try {
+				/** @throws DbalException not declared by ISimpleFile */
+				$file->delete();
+			} catch (DbalException $e) {
+			}
+
 		} catch (\Exception $e) {
 			$this->logger->error('Error restoring CRL data from disk during migration: ' . $e->getMessage(), ['exception' => $e]);
 		}
