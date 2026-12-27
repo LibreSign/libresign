@@ -146,7 +146,7 @@ class ListeningPidResolver {
 			return [];
 		}
 
-		return array_values($fdPaths);
+		return $fdPaths;
 	}
 
 	protected function readProcFdTarget(string $fdPath): ?string {

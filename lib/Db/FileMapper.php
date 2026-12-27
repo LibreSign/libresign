@@ -342,7 +342,7 @@ class FileMapper extends CachedQBMapper {
 			$this->cacheEntity($child);
 		}
 
-		return array_values($children);
+		return $children;
 	}
 
 	public function getParentEnvelope(int $fileId): ?File {

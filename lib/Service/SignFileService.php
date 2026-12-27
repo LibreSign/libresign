@@ -799,10 +799,7 @@ class SignFileService {
 		}
 
 		try {
-			$envelopeId = $this->libreSignFile->isEnvelope()
-				? $this->libreSignFile->getId()
-				: $this->libreSignFile->getParentFileId();
-			$result['envelope'] = $this->fileMapper->getById($envelopeId);
+			$result['envelope'] = $this->fileMapper->getById($this->libreSignFile->getParentFileId());
 			$identifyMethod = $this->identifyMethodService->getIdentifiedMethod($this->signRequest->getId());
 			$result['envelopeSignRequest'] = $this->signRequestMapper->getByIdentifyMethodAndFileId(
 				$identifyMethod,
