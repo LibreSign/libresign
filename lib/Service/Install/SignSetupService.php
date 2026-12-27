@@ -61,7 +61,7 @@ class SignSetupService {
 			throw new \Exception('dependencies>architecture not found at info.xml');
 		}
 		$architectures = $appInfo['dependencies']['architecture'] ?? null;
-		if ($architectures === null || $architectures === '' || $architectures === []) {
+		if (in_array($architectures, [null, '', []], true)) {
 			throw new \Exception('dependencies>architecture not found at info.xml');
 		}
 

@@ -198,8 +198,7 @@ class SignatureStampPreviewNativeService {
 			if ($backgroundType === 'default') {
 				$blob = $this->signatureBackgroundService->getDefaultImageBlob();
 			} elseif ($backgroundType === 'custom') {
-				$blob = $this->signatureBackgroundService->getCustomImageBlob();
-				$blob ??= $this->signatureBackgroundService->getDefaultImageBlob();
+				$blob = $this->signatureBackgroundService->getCustomImageBlob() ?? $this->signatureBackgroundService->getDefaultImageBlob();
 			} else {
 				$blob = $this->signatureBackgroundService->getImage()->getContent();
 			}
