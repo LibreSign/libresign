@@ -2738,6 +2738,7 @@ export type components = {
             /** @enum {string} */
             signatureFlow: "none" | "parallel" | "ordered_numeric";
             policySnapshotFrozen?: boolean;
+            observerProfileEnabled?: boolean;
             /** Format: int64 */
             docmdpLevel: number;
             /** Format: int64 */

@@ -752,6 +752,7 @@ namespace OCA\Libresign;
  *     nodeType: 'file'|'envelope',
  *     signatureFlow: 'none'|'parallel'|'ordered_numeric',
  *     policySnapshotFrozen?: bool,
+ *     observerProfileEnabled?: bool,
  *     docmdpLevel: int,
  *     filesCount: int<0, max>,
  *     files: list<LibresignValidatedChildFile>,

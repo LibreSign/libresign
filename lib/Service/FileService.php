@@ -39,6 +39,7 @@ use OCA\Libresign\Service\File\Pdf\PdfValidator;
 use OCA\Libresign\Service\File\SettingsLoader;
 use OCA\Libresign\Service\File\SignersLoader;
 use OCA\Libresign\Service\File\UploadProcessor;
+use OCA\Libresign\Service\Policy\Provider\ObserverProfile\ObserverProfilePolicyValue;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\Files\IMimeTypeDetector;
@@ -466,6 +467,10 @@ class FileService {
 				$this->file,
 				$this->file->hasParent() ? $this->envelopeService->getEnvelopeByFileId($this->file->getId()) : null,
 			);
+			$observerProfileEnabled = $this->getStoredObserverProfile();
+			if ($observerProfileEnabled !== null) {
+				$this->fileData->observerProfileEnabled = $observerProfileEnabled;
+			}
 		}
 
 		if ($this->fileData->nodeType !== 'envelope' && !$this->file->getParentFileId()) {
@@ -507,6 +512,23 @@ class FileService {
 		if (!isset($this->fileData->files) || !is_array($this->fileData->files)) {
 			$this->fileData->files = [];
 		}
+	}
+
+	/**
+	 * An envelope that stores no value of its own keeps the first one its documents store.
+	 */
+	private function getStoredObserverProfile(): ?bool {
+		$stored = ObserverProfilePolicyValue::getSnapshotEffectiveValue($this->file);
+		if ($stored !== null || $this->file->getNodeType() !== 'envelope') {
+			return $stored;
+		}
+		foreach ($this->fileMapper->getChildrenFiles($this->file->getId()) as $child) {
+			$stored = ObserverProfilePolicyValue::getSnapshotEffectiveValue($child);
+			if ($stored !== null) {
+				return $stored;
+			}
+		}
+		return null;
 	}
 
 	private function loadVisibleElements(): void {

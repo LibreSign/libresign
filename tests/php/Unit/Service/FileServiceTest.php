@@ -822,6 +822,58 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		yield 'another account' => ['signer-user'];
 	}
 
+	public function testToArrayGivesTheRequesterTheStoredObserverProfile(): void {
+		$file = $this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value);
+		$file->setMetadata(self::observerProfileSnapshot(false));
+
+		$result = $this->createFileService()->setFile($file)->setMe($this->createUser('creator-user'))->toArray();
+
+		$this->assertFalse($result['observerProfileEnabled']);
+	}
+
+	public function testToArrayUsesTheFirstObserverProfileTheDocumentsStoreWhenTheEnvelopeStoresNone(): void {
+		$file = $this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value);
+		$file->setNodeType('envelope');
+		$withoutProfile = new \OCA\Libresign\Db\File();
+		$first = new \OCA\Libresign\Db\File();
+		$first->setMetadata(self::observerProfileSnapshot(true));
+		$second = new \OCA\Libresign\Db\File();
+		$second->setMetadata(self::observerProfileSnapshot(false));
+		$this->fileMapper = $this->createMock(\OCA\Libresign\Db\FileMapper::class);
+		$this->fileMapper->method('getChildrenFiles')->willReturn([$withoutProfile, $first, $second]);
+
+		$result = $this->createFileService()->setFile($file)->setMe($this->createUser('creator-user'))->toArray();
+
+		$this->assertTrue($result['observerProfileEnabled']);
+	}
+
+	public function testToArrayOmitsTheObserverProfileWhenNothingIsStored(): void {
+		$result = $this->createFileService()
+			->setFile($this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value))
+			->setMe($this->createUser('creator-user'))
+			->toArray();
+
+		$this->assertArrayNotHasKey('observerProfileEnabled', $result);
+	}
+
+	#[DataProvider('provideViewersWhoAreNotTheRequester')]
+	public function testToArrayGivesNobodyElseTheStoredObserverProfile(?string $viewerUid): void {
+		$file = $this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value);
+		$file->setMetadata(self::observerProfileSnapshot(false));
+
+		$result = $this->createFileService()
+			->setFile($file)
+			->setMe($viewerUid === null ? null : $this->createUser($viewerUid))
+			->toArray();
+
+		$this->assertArrayNotHasKey('observerProfileEnabled', $result);
+	}
+
+	/** @return array<string, mixed> */
+	private static function observerProfileSnapshot(bool $effectiveValue): array {
+		return ['policy_snapshot' => ['enable_observer_profile' => ['effectiveValue' => $effectiveValue, 'sourceScope' => 'system']]];
+	}
+
 	private function createRequestedFile(int $status): \OCA\Libresign\Db\File {
 		$file = new \OCA\Libresign\Db\File();
 		$file->setId(1);
