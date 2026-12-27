@@ -25,7 +25,7 @@ final class StatusServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private FileStatusService&MockObject $fileStatusService;
 	private StatusService $service;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->sequentialSigningService = $this->createMock(SequentialSigningService::class);
 		$this->fileStatusService = $this->createMock(FileStatusService::class);

@@ -28,7 +28,7 @@ final class SignatureBackgroundServiceConsolidatedTest extends \OCA\Libresign\Te
 	private SignatureTextService&Stub $signatureTextService;
 	private PolicyService&MockObject $policyService;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->appData = $this->createStub(IAppData::class);
 		$this->config = $this->createStub(IConfig::class);
 		$this->tempManager = $this->createStub(ITempManager::class);

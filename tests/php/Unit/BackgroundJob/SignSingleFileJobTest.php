@@ -21,7 +21,7 @@ final class SignSingleFileJobTest extends TestCase {
 	private ITimeFactory&Stub $timeFactory;
 	private SignJobCoordinator&MockObject $coordinator;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->timeFactory = $this->createStub(ITimeFactory::class);
 		$this->coordinator = $this->createMock(SignJobCoordinator::class);

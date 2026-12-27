@@ -228,10 +228,6 @@ class Account extends AbstractIdentifyMethod {
 		if ($total === 0) {
 			return true;
 		}
-
-		if ($total === 1 && !empty($current)) {
-			return true;
-		}
-		return false;
+		return $total === 1 && !empty($current);
 	}
 }

@@ -236,9 +236,9 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 			;
 		} catch (RequestException|ConnectException $th) {
 			if ($th->getHandlerContext() && $th->getHandlerContext()['error']) {
-				throw new \Exception($th->getHandlerContext()['error'], 1);
+				throw new \Exception($th->getHandlerContext()['error'], 1, $th);
 			}
-			throw new LibresignException($th->getMessage(), 500);
+			throw new LibresignException($th->getMessage(), 500, $th);
 		}
 
 		$responseDecoded = json_decode((string)$response->getBody(), true);
@@ -302,13 +302,13 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 		} catch (RequestException $th) {
 			switch ($th->getCode()) {
 				case 404:
-					throw new \Exception('Endpoint /health of CFSSL server not found. Maybe you are using incompatible version of CFSSL server. Use latests version.', 1);
+					throw new \Exception('Endpoint /health of CFSSL server not found. Maybe you are using incompatible version of CFSSL server. Use latests version.', 1, $th);
 				default:
 					if ($th->getHandlerContext() && $th->getHandlerContext()['error']) {
 						if (str_contains((string)$th->getHandlerContext()['error'], 'connect')) {
 							return false;
 						}
-						throw new \Exception($th->getHandlerContext()['error'], 1);
+						throw new \Exception($th->getHandlerContext()['error'], 1, $th);
 					}
 					return false;
 			}
@@ -592,9 +592,9 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 
 			return $responseData['success'];
 		} catch (RequestException|ConnectException $e) {
-			throw new \RuntimeException('Failed to communicate with CFSSL server: ' . $e->getMessage());
+			throw new \RuntimeException('Failed to communicate with CFSSL server: ' . $e->getMessage(), previous: $e);
 		} catch (\Throwable $e) {
-			throw new \RuntimeException('CFSSL certificate revocation error: ' . $e->getMessage());
+			throw new \RuntimeException('CFSSL certificate revocation error: ' . $e->getMessage(), previous: $e);
 		}
 	}
 

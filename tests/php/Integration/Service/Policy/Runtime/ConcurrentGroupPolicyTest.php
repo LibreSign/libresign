@@ -36,7 +36,6 @@ final class ConcurrentGroupPolicyTest extends \Test\TestCase {
 	private string $group;
 	private ?\Closure $beforeUpdate = null;
 
-	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
 		$this->overwriteService(PermissionSetMapper::class, new class(Server::get(IDBConnection::class), fn () => $this->runBeforeUpdate()) extends PermissionSetMapper {
@@ -59,7 +58,6 @@ final class ConcurrentGroupPolicyTest extends \Test\TestCase {
 		$this->source->saveGroupPolicy(FooterPolicy::KEY, $this->group, '{"enabled":true}', true, true);
 	}
 
-	#[\Override]
 	protected function tearDown(): void {
 		$this->beforeUpdate = null;
 		foreach (self::POLICIES as $policyKey) {

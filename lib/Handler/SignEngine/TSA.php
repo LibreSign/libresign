@@ -42,11 +42,14 @@ class TSA {
 		try {
 			if ($content instanceof Element && $content->value !== '') {
 				return $this->decodeWithCache($cmsDer = $content->value);
-			} elseif ($content instanceof Constructed) {
+			}
+			if ($content instanceof Constructed) {
 				return $this->decodeWithCache($cmsDer = $content->getEncoded());
-			} elseif (is_string($content)) {
+			}
+			if (is_string($content)) {
 				return $this->decodeWithCache($cmsDer = $content);
-			} elseif (is_array($content)) {
+			}
+			if (is_array($content)) {
 				return $content;
 			}
 		} catch (\Throwable $e) {

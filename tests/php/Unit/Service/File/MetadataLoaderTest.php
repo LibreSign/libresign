@@ -23,7 +23,7 @@ final class MetadataLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IURLGenerator|MockObject $urlGenerator;
 	private LoggerInterface|MockObject $logger;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->folderService = $this->createMock(FolderService::class);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);

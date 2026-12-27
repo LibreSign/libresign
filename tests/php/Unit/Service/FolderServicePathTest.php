@@ -26,7 +26,7 @@ final class FolderServicePathTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IUserFolder $userFolder;
 	private FolderService $service;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$root = $this->createMock(IRootFolder::class);
 		$this->userFolder = $this->createMock(IUserFolder::class);

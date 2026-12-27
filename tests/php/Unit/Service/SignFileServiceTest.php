@@ -145,7 +145,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	private \OCA\Libresign\Service\IdDoc\IdDocApprovalGuard&MockObject $approvalGuard;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->approvalGuard = $this->createMock(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n
@@ -812,7 +812,8 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$libreSignFile->method('__call')->willReturnCallback(function (string $method): \OCA\Libresign\Enum\DocMdpLevel|false|null {
 			if ($method === 'getDocmdpLevelEnum') {
 				return \OCA\Libresign\Enum\DocMdpLevel::NOT_CERTIFIED;
-			} elseif ($method === 'isEnvelope') {
+			}
+			if ($method === 'isEnvelope') {
 				return false;
 			}
 			return null;
@@ -861,7 +862,8 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$libreSignFile->method('__call')->willReturnCallback(function (string $method): \OCA\Libresign\Enum\DocMdpLevel|false|null {
 			if ($method === 'getDocmdpLevelEnum') {
 				return \OCA\Libresign\Enum\DocMdpLevel::NOT_CERTIFIED;
-			} elseif ($method === 'isEnvelope') {
+			}
+			if ($method === 'isEnvelope') {
 				return false;
 			}
 			return null;
@@ -980,7 +982,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			[$envelope, $signRequest, new DateTime()]
 		);
 
-		$this->assertEquals(FileStatusEnum::SIGNED->value, $envelope->getStatus());
+		$this->assertSame(FileStatusEnum::SIGNED->value, $envelope->getStatus());
 	}
 
 	public function testEnqueueParallelSigningJobsStoresPerFileCredentials(): void {

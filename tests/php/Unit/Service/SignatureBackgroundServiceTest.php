@@ -32,7 +32,7 @@ final class SignatureBackgroundServiceTest extends \OCA\Libresign\Tests\Unit\Tes
 	private PolicyService&MockObject $policyService;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->appData = $this->createStub(IAppData::class);
 		$this->config = $this->createStub(IConfig::class);
 		$this->tempManager = $this->createMock(ITempManager::class);
@@ -50,6 +50,38 @@ final class SignatureBackgroundServiceTest extends \OCA\Libresign\Tests\Unit\Tes
 			$this->policyService,
 		);
 		return $this->service;
+	}
+
+	public function testOptimizeImageKeepsPngWithinLimits(): void {
+		$png = $this->createImage('png');
+
+		$this->assertSame($png, $this->optimizeImage($png));
+	}
+
+	public function testOptimizeImageAppliesOpacityToPngWithinLimits(): void {
+		$png = $this->createImage('png');
+
+		$this->assertNotSame($png, $this->optimizeImage($png, 0.5));
+	}
+
+	public function testOptimizeImageConvertsOtherFormatsToPng(): void {
+		$image = new \Imagick();
+		$image->readImageBlob($this->optimizeImage($this->createImage('jpeg')));
+
+		$this->assertSame('PNG', $image->getImageFormat());
+	}
+
+	private function createImage(string $format): string {
+		$image = new \Imagick();
+		$image->newImage(10, 10, 'red');
+		$image->setImageFormat($format);
+		return $image->getImageBlob();
+	}
+
+	private function optimizeImage(string $content, float $opacity = 1): string {
+		$this->signatureTextService->method('getFullSignatureWidth')->willReturn(350.0);
+		$this->signatureTextService->method('getFullSignatureHeight')->willReturn(100.0);
+		return self::invokePrivate($this->getClass(), 'optmizeImage', [$content, $opacity]);
 	}
 
 	#[DataProvider('providerScaleDimensions')]

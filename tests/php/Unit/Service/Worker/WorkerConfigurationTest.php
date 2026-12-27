@@ -19,7 +19,7 @@ final class WorkerConfigurationTest extends \PHPUnit\Framework\TestCase {
 	private IAppConfig&MockObject $appConfig;
 	private WorkerConfigPolicy $workerConfigPolicy;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->workerConfigPolicy = new WorkerConfigPolicy();
 	}

@@ -318,7 +318,7 @@ class InjectionMiddleware extends Middleware {
 				$this->signerValidator->validateSigner($uuid, $user);
 			}
 		} catch (LibresignException $e) {
-			throw new LibresignException($e->getMessage());
+			throw new LibresignException($e->getMessage(), previous: $e);
 		}
 	}
 
@@ -328,7 +328,7 @@ class InjectionMiddleware extends Middleware {
 		try {
 			$this->signerValidator->validateSignerUuid($uuid);
 		} catch (LibresignException $e) {
-			throw new LibresignException($e->getMessage());
+			throw new LibresignException($e->getMessage(), previous: $e);
 		}
 	}
 

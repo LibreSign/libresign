@@ -476,10 +476,7 @@ class InstallService {
 	}
 
 	public function isCfsslBinInstalled(): bool {
-		if ($this->appConfig->getValueString(Application::APP_ID, 'cfssl_bin')) {
-			return true;
-		}
-		return false;
+		return (bool)$this->appConfig->getValueString(Application::APP_ID, 'cfssl_bin');
 	}
 
 	protected function download(

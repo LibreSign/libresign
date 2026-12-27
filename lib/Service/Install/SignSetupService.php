@@ -133,11 +133,11 @@ class SignSetupService {
 				$e->getMessage(),
 				$this->resource,
 				$this->target->architecture(),
-			));
+			), previous: $e);
 		} catch (\Exception $e) {
 			$appInfoDir = $this->getAppInfoDirectory();
 			if (!$this->fileAccessHelper->is_writable($appInfoDir)) {
-				throw new \Exception($appInfoDir . ' is not writable. Original error: ' . $e->getMessage());
+				throw new \Exception($appInfoDir . ' is not writable. Original error: ' . $e->getMessage(), previous: $e);
 			}
 			throw $e;
 		}
