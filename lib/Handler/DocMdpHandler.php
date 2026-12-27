@@ -314,18 +314,7 @@ class DocMdpHandler {
 		}
 
 		$modificationType = $this->analyzeModificationType($pdfResource, $modificationInfo);
-		$allowedTypes = self::ALLOWED_MODIFICATIONS[$docmdpLevel->name] ?? null;
-
-		if ($allowedTypes === null) {
-			// TRANSLATORS Validation error for a signed PDF modified in a way that violates its DocMDP (document modification policy) certification rules.
-			return $this->buildValidationResult(
-				false,
-				File::MODIFICATION_VIOLATION,
-				$this->l10n->t('Invalid: Document was modified after signing (DocMDP violation)')
-			);
-		}
-
-		$isAllowed = in_array($modificationType, $allowedTypes, true);
+		$isAllowed = in_array($modificationType, self::ALLOWED_MODIFICATIONS[$docmdpLevel->name], true);
 
 		return $isAllowed
 			? $this->buildValidationResult(

@@ -9,8 +9,6 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Signing\Provider\Drivers\Csc;
 
 use OCA\Libresign\ResponseDefinitions;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\Contract\RemoteCertificateDiscoveryInterface;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\Contract\RemoteSignatureProviderInterface;
 use OCP\IL10N;
 
 /**
@@ -72,7 +70,7 @@ final class CscDriver {
 	 */
 	private function isAdapterInstalled(): bool {
 		return class_exists(\OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Remote\Csc\CscClient::class)
-			&& is_subclass_of(\OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Remote\Csc\CscCertificateDiscovery::class, RemoteCertificateDiscoveryInterface::class)
-			&& is_subclass_of(\OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Remote\Csc\CscSignatureProvider::class, RemoteSignatureProviderInterface::class);
+			&& class_exists(\OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Remote\Csc\CscCertificateDiscovery::class)
+			&& class_exists(\OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Remote\Csc\CscSignatureProvider::class);
 	}
 }
