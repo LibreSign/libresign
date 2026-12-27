@@ -86,6 +86,7 @@ OC.L10N.register(
     "Edit" : "Golygu",
     "Configure" : "Ffurfweddu",
     "Group" : "Grŵp",
+    "Change" : "Newid",
     "seconds" : "eiliad",
     "minutes" : "munud",
     "hours" : "awr",

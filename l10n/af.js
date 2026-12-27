@@ -94,6 +94,7 @@ OC.L10N.register(
     "Saving…" : "Bewaar…",
     "Everyone" : "Almal",
     "Read only" : "Leesalleen",
+    "Change" : "Verander",
     "seconds" : "sekondes",
     "minutes" : "minute",
     "hours" : "uur",
