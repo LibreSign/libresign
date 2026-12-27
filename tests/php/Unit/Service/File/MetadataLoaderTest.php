@@ -10,10 +10,8 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\File;
 
 use OCA\Libresign\Db\File;
-use OCA\Libresign\Service\File\FileContentProvider;
 use OCA\Libresign\Service\File\MetadataLoader;
 use OCA\Libresign\Service\FolderService;
-use OCP\Files\IMimeTypeDetector;
 use OCP\IURLGenerator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -22,26 +20,20 @@ use stdClass;
 
 final class MetadataLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private FolderService|MockObject $folderService;
-	private IMimeTypeDetector|MockObject $mimeTypeDetector;
 	private IURLGenerator|MockObject $urlGenerator;
-	private FileContentProvider|MockObject $contentProvider;
 	private LoggerInterface|MockObject $logger;
 
 	protected function setUp(): void {
 		parent::setUp();
 		$this->folderService = $this->createMock(FolderService::class);
-		$this->mimeTypeDetector = $this->createMock(IMimeTypeDetector::class);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
-		$this->contentProvider = $this->createMock(FileContentProvider::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 	}
 
 	private function getService(): MetadataLoader {
 		return new MetadataLoader(
 			$this->folderService,
-			$this->mimeTypeDetector,
 			$this->urlGenerator,
-			$this->contentProvider,
 			$this->logger,
 		);
 	}
