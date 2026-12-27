@@ -27,7 +27,7 @@ final class UsageReportBuilderTest extends TestCase {
 	private UsageActivityReader&MockObject $activityReader;
 	private ITimeFactory&MockObject $timeFactory;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->activityReader = $this->createMock(UsageActivityReader::class);
 		$this->timeFactory = $this->createMock(ITimeFactory::class);
 		// period() is the most recent closed month at this instant.

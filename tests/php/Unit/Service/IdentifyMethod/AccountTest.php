@@ -31,7 +31,7 @@ final class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private LoggerInterface&Stub $logger;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->identifyService = $this->createMock(IdentifyService::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->userSession = $this->createMock(IUserSession::class);

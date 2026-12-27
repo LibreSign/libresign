@@ -34,7 +34,7 @@ final class SignatureBackgroundServiceTest extends \OCA\Libresign\Tests\Unit\Tes
 	private PolicyService&MockObject $policyService;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->appData = $this->createStub(IAppData::class);
 		$this->appConfig = $this->getMockAppConfigWithReset();
 		$this->config = $this->createStub(IConfig::class);

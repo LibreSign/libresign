@@ -32,7 +32,7 @@ use Psr\Log\LoggerInterface;
 final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private FolderService&MockObject $folderService;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->folderService = $this->createMock(FolderService::class);
 	}

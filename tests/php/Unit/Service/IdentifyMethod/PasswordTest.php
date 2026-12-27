@@ -47,7 +47,7 @@ final class PasswordTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private PdfSignatureExtractor $pdfSignatureExtractor;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->identifyService = $this->createMock(IdentifyService::class);
 		$this->appConfig = $this->getMockAppConfigWithReset();
 		$this->folderService = $this->createMock(FolderService::class);

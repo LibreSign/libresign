@@ -61,11 +61,7 @@ class IdDocsPolicyService {
 			return false;
 		}
 		$readyStatuses = [FileStatus::ABLE_TO_SIGN->value, FileStatus::PARTIAL_SIGNED->value];
-		if (!in_array($status, $readyStatuses, true)) {
-			return false;
-		}
-
-		return true;
+		return in_array($status, $readyStatuses, true);
 	}
 
 	public function isIdentificationDocumentsEnabled(?IUser $user = null, ?SignRequest $signRequest = null): bool {

@@ -22,7 +22,7 @@ final class PdfTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IAppConfig $appConfig;
 	private IL10N $l10n;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->javaHelper = $this->createMock(JavaHelper::class);
 		$this->appConfig = $this->getMockAppConfigWithReset();
 		$this->l10n = $this->createMock(IL10N::class);

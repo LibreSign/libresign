@@ -169,8 +169,7 @@ class FileSearchProvider implements IProvider {
 			$path = ltrim(dirname($path), '/');
 			// TRANSLATORS This string indicates the location of a file in a given path.
 			return $this->l10n->t('in %s', [$path]);
-		} else {
-			return '';
 		}
+		return '';
 	}
 }

@@ -15,7 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class ConfigureCheckHelperTest extends TestCase {
 	private ConfigureCheckHelper $helper;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->helper = new ConfigureCheckHelper();
 	}
