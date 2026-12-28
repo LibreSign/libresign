@@ -62,12 +62,15 @@ class NotifyService {
 		$this->signingRequestValidator->iRequestedSignThisFile($this->userSession->getUser(), $fileId);
 		$signRequests = $this->signRequestMapper->getByFileId($fileId);
 		$signRequestIndex = $this->signerIndexProvider->build($signRequests);
+		$recipients = [];
 		foreach ($signers as $signer) {
 			$this->identityDocumentValidator->haveValidMail($signer);
-			$this->validateSignerForNotification($signer, $signRequestIndex);
+			$recipient = $this->toStoredIdentifiers($signer);
+			$this->validateSignerForNotification($recipient, $signRequestIndex);
+			$recipients[] = $recipient;
 		}
 		foreach ($signRequests as $signRequest) {
-			$this->notify($signRequest, $signers);
+			$this->notify($signRequest, $recipients);
 		}
 	}
 
@@ -100,6 +103,19 @@ class NotifyService {
 				$instance->notify($eventId);
 			}
 		}
+	}
+
+	/**
+	 * The API identifies an account by `uid`, but it is stored as `account`.
+	 *
+	 * @param array<string, mixed> $signer
+	 * @return array<string, string>
+	 */
+	private function toStoredIdentifiers(array $signer): array {
+		return array_filter([
+			IdentifyMethodService::IDENTIFY_EMAIL => $signer['email'] ?? null,
+			IdentifyMethodService::IDENTIFY_ACCOUNT => $signer['uid'] ?? $signer['account'] ?? null,
+		], static fn (mixed $value): bool => is_string($value) && $value !== '');
 	}
 
 	/** @param list<array<string, string>> $signers */

@@ -142,7 +142,7 @@ final class NotifyServiceTest extends TestCase {
 		$this->requests->method('getByFileId')->willReturn([$ready, $blocked]);
 		$this->index->method('build')->willReturn([
 			'email:able@example.invalid' => [$ready],
-			'uid:draftuser' => [$blocked],
+			'account:draftuser' => [$blocked],
 			'email:alex@example.invalid' => [$blocked],
 		]);
 		$this->identifiers->expects($this->never())->method('getIdentifyMethodsFromSignRequestId');
