@@ -44,7 +44,8 @@ final class SignerIdentity {
 		$invitedIdentity = $identifyMethod->getEntity()->getIdentifierValue();
 		$isInvitedByEmail = $identifyMethod->getName() === IdentifyMethodService::IDENTIFY_EMAIL;
 		if ($identifyMethod->getName() === IdentifyMethodService::IDENTIFY_ACCOUNT) {
-			return $user !== null && !empty($accountEmail) && $this->accounts->isUniquelyIdentifiedBy($user, $invitedIdentity)
+			return $user instanceof IUser && !empty($accountEmail)
+				&& $this->accounts->resolve($invitedIdentity, $user)?->getUID() === $user->getUID()
 				? $accountEmail : null;
 		}
 		if (!$isInvitedByEmail) {

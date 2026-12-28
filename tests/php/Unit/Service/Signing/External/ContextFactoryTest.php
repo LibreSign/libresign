@@ -156,7 +156,7 @@ final class ContextFactoryTest extends TestCase {
 			$user->method('getUID')->willReturn('signer');
 			$user->method('getEMailAddress')->willReturn($accountEmail);
 			$userSession->method('getUser')->willReturn($user);
-			$accounts->method('isUniquelyIdentifiedBy')->with($user, 'signer')->willReturn(true);
+			$accounts->method('resolve')->with('signer', $user)->willReturn($user);
 		}
 		$signRequest = new SignRequest();
 		$signRequest->setId(171);

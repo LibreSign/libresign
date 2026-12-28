@@ -28,6 +28,7 @@ final class SignerIdentityTest extends TestCase {
 			'account invited by user id' => ['account', 'signer', 'signer@example.org', 'signer@example.org'],
 			'account invited by address' => ['account', 'signer@example.org', 'signer@example.org', 'signer@example.org'],
 			'mixed-case account address' => ['account', 'Signer@Example.org', 'signer@example.org', 'signer@example.org'],
+			'user id typed in another case' => ['account', 'Signer', 'signer@example.org', 'signer@example.org'],
 			'another account' => ['account', 'someone', 'signer@example.org', null],
 			'address of the account' => ['email', 'signer@example.org', 'signer@example.org', 'signer@example.org'],
 			'email invitation that holds the user id' => ['email', 'signer', 'signer@example.org', 'signer@example.org'],
@@ -52,6 +53,30 @@ final class SignerIdentityTest extends TestCase {
 		self::assertSame($expected, $this->identity($methods, $accountEmail)->email([], $this->account($accountEmail), $this->signRequest()));
 	}
 
+	/** Nextcloud finds accounts by system address only, while the account reports its primary one. */
+	public function testAnAccountInvitedByItsPrimaryEmailKeepsIt(): void {
+		$identity = $this->identity($this->accountInvitation('primary@example.org'), 'primary@example.org', 'system@example.org');
+
+		self::assertSame('primary@example.org', $identity->email([], $this->account('primary@example.org'), $this->signRequest()));
+	}
+
+	public function testASharedEmailDoesNotIdentifyTheAccount(): void {
+		$identity = $this->identity($this->accountInvitation('shared@example.org'), 'shared@example.org', owners: 2);
+
+		self::assertNull($identity->email([], $this->account('shared@example.org'), $this->signRequest()));
+	}
+
+	private function accountInvitation(string $identifier): IdentifyMethodService {
+		$entity = new IdentifyMethod();
+		$entity->setIdentifierValue($identifier);
+		$method = $this->createMock(IIdentifyMethod::class);
+		$method->method('getName')->willReturn('account');
+		$method->method('getEntity')->willReturn($entity);
+		$methods = $this->createMock(IdentifyMethodService::class);
+		$methods->method('getIdentifiedMethod')->with(171)->willReturn($method);
+		return $methods;
+	}
+
 	public function testARequestWithoutInvitationUsesTheAccount(): void {
 		$methods = $this->createMock(IdentifyMethodService::class);
 		$methods->method('getIdentifiedMethod')->willThrowException(new LibresignException('No invitation', 1));
@@ -60,11 +85,12 @@ final class SignerIdentityTest extends TestCase {
 		self::assertSame('signer@example.org', $this->identity($methods)->email([], $this->account('signer@example.org'), null));
 	}
 
-	private function identity(IdentifyMethodService $methods, ?string $email = null): SignerIdentity {
+	private function identity(IdentifyMethodService $methods, ?string $email = null, ?string $systemEmail = null, int $owners = 1): SignerIdentity {
+		$systemEmail ??= $email;
 		$users = $this->createMock(IUserManager::class);
 		$users->method('search')->willReturn([]);
-		$users->method('get')->willReturnCallback(fn (string $id) => $id === 'signer' ? $this->account($email) : null);
-		$users->method('getByEmail')->willReturnCallback(fn (string $address) => strtolower($address) === $email ? [$this->account($email)] : []);
+		$users->method('get')->willReturnCallback(fn (string $id): ?IUser => strtolower($id) === 'signer' ? $this->account($email) : null);
+		$users->method('getByEmail')->willReturnCallback(fn (string $address): array => strtolower($address) === $systemEmail ? array_fill(0, $owners, $this->account($email)) : []);
 		return new SignerIdentity($this->createMock(SubjectAlternativeNameService::class), $methods, new AccountResolver($users));
 	}
 

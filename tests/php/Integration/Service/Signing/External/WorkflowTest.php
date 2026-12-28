@@ -17,9 +17,9 @@ use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
 use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
 use OCA\Libresign\Exception\ExternalSigningProviderUnavailableException;
-use OCA\Libresign\Exception\ExternalSigningTimestampNotReadyException;
 use OCA\Libresign\Exception\ExternalSigningRequestNotSentException;
 use OCA\Libresign\Exception\ExternalSigningTimestampUnavailableException;
+use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
 use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
 use OCA\Libresign\Service\Signing\External\DocumentSource;
@@ -249,19 +249,54 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertIsArray($result['publication']);
 	}
 
-	public function testTimestampFailureReconcilesAConcurrentSignature(): void {
+	public function testATimestampPreflightFailureReconcilesAConcurrentSignature(): void {
+		$this->useTimestampAuthority(new SyntheticTimestampAuthority());
 		$workflow = $this->workflow();
 		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
-			$this->integration->id, 'signing-credential', 'down-after-concurrent-signature');
-		$this->providers->discovery->beforeListing = function () use ($session): never {
+			$this->integration->id, 'signing-credential', 'timestamp-down-after-concurrent-signature');
+		$this->beforeTimestampCheck = function () use ($session): never {
 			$this->receiveSignatureFor($session);
-			throw new ExternalSigningTimestampNotReadyException('unreachable');
+			throw new LibresignException('Synthetic timestamp host is unknown');
 		};
 
 		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
 
 		self::assertSame(SessionState::COMPLETED->value, $result['session']['status']);
 		self::assertIsArray($result['publication']);
+		self::assertSame(0, $this->providers->signer->calls);
+	}
+
+	public function testADocumentThatCannotBeTimestampedReconcilesAConcurrentSignature(): void {
+		$file = Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId());
+		$node = Server::get(IRootFolder::class)->getUserFolder((string)$file->getUserId())->getFirstNodeById((int)$file->getNodeId());
+		self::assertInstanceOf(File::class, $node);
+		$node->putContent($this->pdfWithAnnotationWrittenInsideThePage());
+		$this->useTimestampAuthority(new SyntheticTimestampAuthority());
+		$this->timestampUrl = '';
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'untimestampable-after-concurrent-signature');
+		$this->timestampUrl = 'https://tsa.example.org';
+		$this->beforeTimestampCheck = function () use ($session): void {
+			$this->receiveSignatureFor($session);
+		};
+
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::FAILED->value, $result['session']['status']);
+		self::assertNull($result['publication']);
+	}
+
+	private function pdfWithAnnotationWrittenInsideThePage(): string {
+		$bodies = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+			'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [<< /Type /Annot /Subtype /Link /Rect [0 0 1 1] >>] >>'];
+		$pdf = "%PDF-1.4\n";
+		$entries = '';
+		foreach ($bodies as $index => $body) {
+			$entries .= sprintf("%010d 00000 n \n", strlen($pdf));
+			$pdf .= ($index + 1) . " 0 obj\n$body\nendobj\n";
+		}
+		return $pdf . "xref\n0 4\n0000000000 65535 f \n{$entries}trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n" . strlen($pdf) . "\n%%EOF\n";
 	}
 
 	public function testAReceivedSignatureForADocumentThatChangedIsClosedAsFailed(): void {
@@ -771,7 +806,9 @@ final class WorkflowTest extends AppDataTestCase {
 		$source = Server::get(DocumentSource::class)->get(Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId()));
 		$actor = 'sign-request:' . $this->signRequest->getId();
 		$id = (string)$session['id'];
-		$ready = $sessions->advance($id, $actor, (int)$session['revision'], SessionState::READY_TO_SIGN, $source->revision, $source->pdf, $this->signerPem);
+		$current = $sessions->get($id, $actor);
+		$ready = $current['status'] === SessionState::READY_TO_SIGN->value ? $current
+			: $sessions->advance($id, $actor, (int)$current['revision'], SessionState::READY_TO_SIGN, $source->revision, $source->pdf, $this->signerPem);
 		$prepared = $sessions->resume($id, $actor, $source->revision, $source->pdf, $this->signerPem);
 		$reservation = $sessions->claimSigning($id, $actor, (int)$ready['revision'], $source->revision, $source->pdf, $this->signerPem);
 		$signature = (new SyntheticRemoteSigner($this->signerKey))->sign($prepared->upstream->payload,

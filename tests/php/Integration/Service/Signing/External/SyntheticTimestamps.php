@@ -22,6 +22,8 @@ use OCP\IAppConfig;
 trait SyntheticTimestamps {
 	private string $timestampUrl = '';
 	private bool $timestampHostUnknown = false;
+	/** Runs once inside the next preflight, to act as another request racing with it. */
+	private ?\Closure $beforeTimestampCheck = null;
 
 	private function timestamper(?SyntheticTimestampAuthority $authority = null, ?DocumentTimestampApplierInterface $applier = null): DocumentTimestamper {
 		$policyService = $this->createMock(PolicyService::class);
@@ -30,6 +32,9 @@ trait SyntheticTimestamps {
 		);
 		$configuration = $this->createMock(TsaValidationService::class);
 		$configuration->method('validateConfiguration')->willReturnCallback(function (): void {
+			$hook = $this->beforeTimestampCheck;
+			$this->beforeTimestampCheck = null;
+			$hook?->__invoke();
 			if ($this->timestampHostUnknown) {
 				throw new LibresignException('Synthetic timestamp host is unknown');
 			}
