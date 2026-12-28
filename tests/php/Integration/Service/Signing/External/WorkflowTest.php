@@ -127,7 +127,7 @@ final class WorkflowTest extends AppDataTestCase {
 		$workflow = $this->workflow();
 		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
 			$this->integration->id, 'signing-credential', 'provider-down');
-		$this->providers->discovery->beforeListing = static fn () => throw $failure;
+		$this->providers->discovery->beforeListing = static fn (): never => throw $failure;
 
 		try {
 			$workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
@@ -148,7 +148,7 @@ final class WorkflowTest extends AppDataTestCase {
 		$workflow = $this->workflow();
 		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
 			$this->integration->id, 'signing-credential', 'down-after-concurrent-signature');
-		$this->providers->discovery->beforeListing = function () use ($session): void {
+		$this->providers->discovery->beforeListing = function () use ($session): never {
 			$this->receiveSignatureFor($session);
 			throw new ExternalSigningRequestNotSentException('connection refused');
 		};
@@ -528,7 +528,7 @@ final class WorkflowTest extends AppDataTestCase {
 
 	public function testARevokedPolicyStillPublishesASignatureAlreadyReceived(): void {
 		$session = $this->receivedSignature('received-then-revoked');
-		$this->asAdmin(fn () => $this->policies->saveSystem(ExternalSigningPolicy::KEY, false));
+		$this->asAdmin(fn (): \OCA\Libresign\Service\Policy\Model\ResolvedPolicy => $this->policies->saveSystem(ExternalSigningPolicy::KEY, false));
 
 		$result = $this->workflow()->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
 
@@ -538,7 +538,7 @@ final class WorkflowTest extends AppDataTestCase {
 
 	public function testARevokedPolicyStillReportsTheStatusOfASubmittedSession(): void {
 		$session = $this->receivedSignature('reported-after-revocation');
-		$this->asAdmin(fn () => $this->policies->saveSystem(ExternalSigningPolicy::KEY, false));
+		$this->asAdmin(fn (): \OCA\Libresign\Service\Policy\Model\ResolvedPolicy => $this->policies->saveSystem(ExternalSigningPolicy::KEY, false));
 
 		$status = $this->workflow()->status($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
 
@@ -549,7 +549,7 @@ final class WorkflowTest extends AppDataTestCase {
 		$workflow = $this->workflow();
 		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
 			$this->integration->id, 'signing-credential', 'prepared-then-revoked');
-		$this->asAdmin(fn () => $this->policies->saveSystem(ExternalSigningPolicy::KEY, false));
+		$this->asAdmin(fn (): \OCA\Libresign\Service\Policy\Model\ResolvedPolicy => $this->policies->saveSystem(ExternalSigningPolicy::KEY, false));
 
 		try {
 			$workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);

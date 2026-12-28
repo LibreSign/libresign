@@ -20,8 +20,8 @@ use OCA\Libresign\Service\Signing\Provider\RemoteSigningProviders;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\SignerException;
 
 final class Workflow {
-	private const SESSION_LIFETIME = '+15 minutes';
-	private const NOTHING_TO_CONTINUE = [
+	private const string SESSION_LIFETIME = '+15 minutes';
+	private const array NOTHING_TO_CONTINUE = [
 		SessionState::SIGNING_PENDING,
 		SessionState::UNCERTAIN,
 		SessionState::REJECTED,
@@ -200,6 +200,6 @@ final class Workflow {
 
 	/** @return \Closure(ExternalIntegrationRecord): RemoteSigningProvider */
 	private function providerForIntegration(): \Closure {
-		return fn (ExternalIntegrationRecord $integration): RemoteSigningProvider => $this->providers->forIntegration($integration);
+		return $this->providers->forIntegration(...);
 	}
 }

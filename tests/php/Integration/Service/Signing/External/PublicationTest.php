@@ -618,7 +618,7 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	public function testASourceChangedWhileTheSignedPdfIsCreatedReleasesTheSigner(): void {
 		$session = $this->completingSession();
 		$armed = true;
-		Server::get(IEventDispatcher::class)->addListener('\\OCP\\Files::postCreate',
+		Server::get(IEventDispatcher::class)->addListener('\\' . \OCP\Files::class . '::postCreate',
 			function (GenericEvent $event) use (&$armed): void {
 				$node = $event->getSubject();
 				if (!$armed || !$node instanceof Node || !str_contains($node->getName(), '_signed_')) {
@@ -1111,7 +1111,7 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		$sessionId = (string)$session['id'];
 		$armed = true;
 		$keptWhileCreating = false;
-		Server::get(IEventDispatcher::class)->addListener('\\OCP\\Files::preCreate',
+		Server::get(IEventDispatcher::class)->addListener('\\' . \OCP\Files::class . '::preCreate',
 			function (GenericEvent $event) use (&$armed, &$keptWhileCreating, $sessionId): void {
 				$node = $event->getSubject();
 				if (!$armed || !$node instanceof Node || !str_contains($node->getName(), '_signed_')) {
@@ -1259,7 +1259,7 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		Server::get(SignRequestMapper::class)->delete($this->request);
 		$this->expire($sessionId);
 		$statusWhenTheFileWasRemoved = null;
-		Server::get(IEventDispatcher::class)->addListener('\\OCP\\Files::preDelete',
+		Server::get(IEventDispatcher::class)->addListener('\\' . \OCP\Files::class . '::preDelete',
 			function (GenericEvent $event) use (&$statusWhenTheFileWasRemoved, $sessionId, $orphan): void {
 				$node = $event->getSubject();
 				if ($statusWhenTheFileWasRemoved === null && $node instanceof Node && $node->getName() === $orphan->getName()) {

@@ -1875,7 +1875,7 @@ PHP);
 			}
 
 			#[\Override]
-			public function bytes(): ?int {
+			public function bytes(): int {
 				return $this->limitBytes;
 			}
 		};

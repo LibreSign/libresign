@@ -28,7 +28,7 @@ final class SyntheticCredentialDiscovery implements RemoteCertificateDiscoveryIn
 	public function certificates(?string $identifier = null): array {
 		$this->calls++;
 		$this->requestedIdentifiers[] = $identifier;
-		if ($this->beforeListing !== null) {
+		if ($this->beforeListing instanceof \Closure) {
 			$hook = $this->beforeListing;
 			$this->beforeListing = null;
 			$hook();

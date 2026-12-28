@@ -39,7 +39,7 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type LibresignExternalSigningContinueResponse from ResponseDefinitions
  */
 final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSController {
-	private const PENDING_STATES = [
+	private const array PENDING_STATES = [
 		SessionState::AUTHORIZATION_PENDING->value,
 		SessionState::SIGNING_PENDING->value,
 		SessionState::UNCERTAIN->value,

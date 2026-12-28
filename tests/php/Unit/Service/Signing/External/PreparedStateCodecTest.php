@@ -192,7 +192,7 @@ final class PreparedStateCodecTest extends TestCase {
 
 	public function testANewPreparationAcceptsAPdfAtTheBudget(): void {
 		PreparedStateCodec::assertSourceSize(PreparedStateCodec::MAX_SOURCE_BYTES);
-		self::assertSame(4 * 1024 * 1024, PreparedStateCodec::MAX_SOURCE_BYTES);
+		self::assertSame(PreparedStateCodec::MAX_SOURCE_BYTES, 4 * 1024 * 1024);
 	}
 
 	public function testANewPreparationRejectsAPdfOneByteOverTheBudget(): void {
