@@ -44,7 +44,7 @@ class Cleanup extends Command {
 			);
 	}
 
-	private const PERIOD_PART = '(\\d{1,4})\\s*(minute|hour|day|week|month|year)s?';
+	private const string PERIOD_PART = '(\\d{1,4})\\s*(minute|hour|day|week|month|year)s?';
 
 	/**
 	 * Only explicit amounts are accepted. DateTime::modify() parses other text
@@ -79,7 +79,7 @@ class Cleanup extends Command {
 		$io->title('LibreSign CRL Cleanup');
 
 		$cleanupDate = $this->getCleanupDate(is_string($period) ? $period : '');
-		if ($cleanupDate === null) {
+		if (!$cleanupDate instanceof \DateTime) {
 			$io->error("Invalid period format: {$period}. Use formats like '1 year', '6 months', '30 days'");
 			return Command::FAILURE;
 		}
