@@ -12,6 +12,7 @@ use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileElement;
 use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\ResponseDefinitions;
 use OCA\Libresign\Service\Signing\RequestedSigningMethodValidator;
@@ -31,9 +32,9 @@ class FileElementService {
 	}
 
 	public function saveVisibleElement(array $element): FileElement {
-		return $this->signRequestMapper->withPlacementLocks([(int)$element['signRequestId']], function () use ($element): FileElement {
+		return $this->signRequestMapper->withPlacementLocks([(int)$element['signRequestId']], function (array $signRequests) use ($element): FileElement {
 			$fileElement = $this->getVisibleElementFromProperties($element);
-			$this->assertSignerCanHave($fileElement);
+			$this->assertSignerCanHave($fileElement, $signRequests);
 			return $this->persist($fileElement);
 		});
 	}
@@ -43,20 +44,23 @@ class FileElementService {
 	 * @return list<FileElement>
 	 */
 	public function saveVisibleElements(array $elements): array {
-		$ids = array_map('intval', array_column($elements, 'signRequestId'));
-		return $this->signRequestMapper->withPlacementLocks($ids, function () use ($elements): array {
+		$ids = array_map(intval(...), array_column($elements, 'signRequestId'));
+		return $this->signRequestMapper->withPlacementLocks($ids, function (array $signRequests) use ($elements): array {
 			$saved = [];
 			foreach ($elements as $element) {
 				$saved[] = $this->persist($this->getVisibleElementFromProperties($element));
 			}
-			array_walk($saved, $this->assertSignerCanHave(...));
+			foreach ($saved as $fileElement) {
+				$this->assertSignerCanHave($fileElement, $signRequests);
+			}
 			return $saved;
 		});
 	}
 
-	private function assertSignerCanHave(FileElement $fileElement): void {
+	/** @param array<int, SignRequest> $signRequests */
+	private function assertSignerCanHave(FileElement $fileElement, array $signRequests): void {
 		$this->requestedSigningMethodValidator->assertCanHaveVisibleSignature(
-			$this->signRequestMapper->getById($fileElement->getSignRequestId()),
+			$signRequests[$fileElement->getSignRequestId()],
 			$fileElement,
 		);
 	}

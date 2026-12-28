@@ -37,7 +37,7 @@ final class NativeSigningRequirements {
 
 	public function requiredOncePlaced(FileElement $placed, SignRequest $signRequest): bool {
 		$others = array_filter(
-			$this->elements->getByFileIdAndSignRequestId($placed->getFileId(), $signRequest->getId(), forUpdate: true),
+			$this->visibleSignatures($placed->getFileId(), $signRequest),
 			static fn (FileElement $existing): bool => $existing->getId() !== $placed->getId(),
 		);
 		return count($others) + 1 > self::MAX_EXTERNAL_VISIBLE_SIGNATURES;

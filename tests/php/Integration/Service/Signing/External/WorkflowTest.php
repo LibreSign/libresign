@@ -17,6 +17,7 @@ use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
 use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
 use OCA\Libresign\Exception\ExternalSigningProviderUnavailableException;
 use OCA\Libresign\Exception\ExternalSigningRequestNotSentException;
+use OCA\Libresign\Exception\ExternalSigningTimestampNotReadyException;
 use OCA\Libresign\Exception\ExternalSigningTimestampUnavailableException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Exception\ExternalSigningVisibleSignatureMissingException;
@@ -225,7 +226,7 @@ final class WorkflowTest extends AppDataTestCase {
 		$field = $startsWithField ? $this->visibleField() : null;
 		$elements = $field instanceof \OCA\Libresign\Db\FileElement ? [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]] : [];
 		$session = $this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
-			$this->integration->id, 'signing-credential', 'outdated-visible-signature', $elements, $field ? $field->getId() . ':1:100:50:200:100' : '');
+			$this->integration->id, 'signing-credential', 'outdated-visible-signature', $elements, $field instanceof \OCA\Libresign\Db\FileElement ? $field->getId() . ':1:100:50:200:100' : '');
 		if (!$field instanceof \OCA\Libresign\Db\FileElement) {
 			$this->visibleField();
 		} elseif ($change === 'move') {
@@ -254,7 +255,7 @@ final class WorkflowTest extends AppDataTestCase {
 	}
 
 	public function testARejectedAttemptCannotReplaceTheConnectionOfThePublishedSession(): void {
-		$this->asAdmin(fn () => $this->policies->saveSystem(CollectMetadataPolicy::KEY, true));
+		$this->asAdmin(fn (): \OCA\Libresign\Service\Policy\Model\ResolvedPolicy => $this->policies->saveSystem(CollectMetadataPolicy::KEY, true));
 		try {
 			$connection = $this->createMock(RequestMetadataService::class);
 			$connection->method('collectMetadata')->willReturn(
@@ -279,7 +280,7 @@ final class WorkflowTest extends AppDataTestCase {
 			self::assertSame('192.0.2.10', $metadata['remote-address']);
 			self::assertSame('First browser', $metadata['user-agent']);
 		} finally {
-			$this->asAdmin(fn () => $this->policies->clearSystem(CollectMetadataPolicy::KEY));
+			$this->asAdmin(fn (): \OCA\Libresign\Service\Policy\Model\ResolvedPolicy => $this->policies->clearSystem(CollectMetadataPolicy::KEY));
 		}
 	}
 
@@ -326,6 +327,36 @@ final class WorkflowTest extends AppDataTestCase {
 
 		self::assertSame(SessionState::COMPLETED->value, $result['session']['status']);
 		self::assertIsArray($result['publication']);
+	}
+
+	/** @return array<string, array{string, SessionState, int}> */
+	public static function movesByAnotherRequest(): array {
+		return [
+			'the signature was already received' => ['receive', SessionState::COMPLETED, 1],
+			'the signature was already submitted' => ['submit', SessionState::SIGNING_PENDING, 0],
+			'the attempt expired' => ['expire', SessionState::EXPIRED, 0],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('movesByAnotherRequest')]
+	public function testAContinuationReportsTheStatusAnotherRequestLeftBehind(string $move, SessionState $expected, int $publications): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'moved-after-reading');
+		// Runs after the continuation has read the session as unsubmitted.
+		$this->providers->beforeSupportCheck = function () use ($session, $move): void {
+			match ($move) {
+				'receive' => $this->receiveSignatureFor($session),
+				'submit' => $this->claimSigningOf($session),
+				'expire' => $this->expireAsTheCleanupDoes((string)$session['id']),
+			};
+		};
+
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame($expected->value, $result['session']['status']);
+		self::assertSame($publications, $result['publication'] === null ? 0 : 1);
+		self::assertSame(0, $this->providers->signer->calls);
 	}
 
 	/** @return array<string, array{\Throwable}> */
@@ -939,6 +970,25 @@ final class WorkflowTest extends AppDataTestCase {
 			new RemoteCertificate('signing-credential', new SigningCertificateDto($this->signerPem)));
 		$sessions->recordReservedSignature($reservation, $signature->bytes);
 		return $sessions->get($id, $actor);
+	}
+
+	/** @param array<string, int|string> $session */
+	private function claimSigningOf(array $session): void {
+		$sessions = Server::get(SessionStore::class);
+		$source = Server::get(DocumentSource::class)->get(Server::get(FileMapper::class)->getById((int)$this->signRequest->getFileId()));
+		$actor = 'sign-request:' . $this->signRequest->getId();
+		$id = (string)$session['id'];
+		$ready = $sessions->advance($id, $actor, (int)$session['revision'], SessionState::READY_TO_SIGN, $source->revision, $source->pdf, $this->signerPem);
+		$sessions->claimSigning($id, $actor, (int)$ready['revision'], $source->revision, $source->pdf, $this->signerPem);
+	}
+
+	private function expireAsTheCleanupDoes(string $sessionId): void {
+		$update = Server::get(\OCP\IDBConnection::class)->getQueryBuilder();
+		$update->update('libresign_ext_sign_session')
+			->set('status', $update->createNamedParameter(SessionState::EXPIRED->value))
+			->set('prepared_enc', $update->createNamedParameter(''))
+			->where($update->expr()->eq('public_id', $update->createNamedParameter($sessionId)));
+		self::assertSame(1, $update->executeStatement());
 	}
 
 	private function providersRefusingEveryIntegration(): SelectiveRemoteSigningProviders {

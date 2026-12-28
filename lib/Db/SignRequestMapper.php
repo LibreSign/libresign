@@ -70,16 +70,17 @@ class SignRequestMapper extends CachedQBMapper {
 	/**
 	 * @template T
 	 * @param list<int> $ids
-	 * @param callable(): T $write
+	 * @param callable(array<int, SignRequest>): T $write receives the locked rows, read past the cache
 	 * @return T
 	 */
 	public function withPlacementLocks(array $ids, callable $write): mixed {
 		sort($ids, SORT_NUMERIC);
 		return $this->atomic(function () use ($ids, $write) {
+			$locked = [];
 			foreach (array_unique($ids) as $id) {
-				$this->lockFromDatabase($id);
+				$locked[$id] = $this->lockFromDatabase($id);
 			}
-			return $write();
+			return $write($locked);
 		}, $this->db);
 	}
 

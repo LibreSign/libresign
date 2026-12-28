@@ -130,15 +130,29 @@ final class Workflow {
 			return ['session' => $session, 'publication' => null];
 		}
 		$source = $this->documents->get($actor->file);
-		$visibleSignatureChanged = $unsubmitted && !$this->visibleSignature->isCurrent($actor,
-			$this->sessions->preparedVisibleSignature($sessionId, $signRequestId, $actor->actorId));
-		if ($unsubmitted && ($visibleSignatureChanged || $session['documentRevision'] !== $source->revision
-			|| !hash_equals((string)$session['documentSha256'], hash('sha256', $source->pdf)))) {
-			$this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
-			return [
-				'session' => $this->sessions->discardOutdatedPreparation($sessionId, $signRequestId, $actor->actorId, $source->revision, $source->pdf, $visibleSignatureChanged),
-				'publication' => null,
-			];
+		if ($unsubmitted) {
+			try {
+				$visibleSignatureChanged = !$this->visibleSignature->isCurrent($actor,
+					$this->sessions->preparedVisibleSignature($sessionId, $signRequestId, $actor->actorId));
+				if ($visibleSignatureChanged || $session['documentRevision'] !== $source->revision
+					|| !hash_equals((string)$session['documentSha256'], hash('sha256', $source->pdf))) {
+					$this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
+					return [
+						'session' => $this->sessions->discardOutdatedPreparation($sessionId, $signRequestId, $actor->actorId, $source->revision, $source->pdf, $visibleSignatureChanged),
+						'publication' => null,
+					];
+				}
+			} catch (\DomainException $exception) {
+				// Another continuation or the expiration may have moved the session after it was read.
+				$session = $this->sessions->getForSignRequest($sessionId, $signRequestId, $actor->actorId);
+				if (in_array($session['status'], [SessionState::PREPARING->value, SessionState::READY_TO_SIGN->value], true)) {
+					throw $exception;
+				}
+				if ($this->hasNothingToContinue($session)) {
+					return ['session' => $session, 'publication' => null];
+				}
+				$unsubmitted = false;
+			}
 		}
 		if ($unsubmitted) {
 			if ($integration->revision !== (int)$session['integrationRevision']) {

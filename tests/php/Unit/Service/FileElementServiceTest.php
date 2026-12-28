@@ -42,8 +42,9 @@ final class FileElementServiceTest extends TestCase {
 		$signRequest->setId(45);
 		$signRequestMapper = $this->createMock(SignRequestMapper::class);
 		$signRequestMapper->expects($this->once())->method('withPlacementLocks')->with([45], self::isType('callable'))
-			->willReturnCallback(static fn (array $ids, callable $write): mixed => $write());
-		$signRequestMapper->method('getById')->with(45)->willReturn($signRequest);
+			->willReturnCallback(static fn (array $ids, callable $write): mixed => $write([45 => $signRequest]));
+		// The validation must use the locked row: getById() may answer from the cache.
+		$signRequestMapper->expects($this->never())->method('getById');
 		$validator = $this->createMock(RequestedSigningMethodValidator::class);
 		$validator->expects($this->once())->method('assertCanHaveVisibleSignature')->with($signRequest, self::isInstanceOf(FileElement::class))
 			->willThrowException(new LibresignException('refused', 422));
@@ -61,8 +62,9 @@ final class FileElementServiceTest extends TestCase {
 		$signRequest->setId(45);
 		$signRequestMapper = $this->createMock(SignRequestMapper::class);
 		$signRequestMapper->expects($this->once())->method('withPlacementLocks')->with([45], self::isType('callable'))
-			->willReturnCallback(static fn (array $ids, callable $write): mixed => $write());
-		$signRequestMapper->method('getById')->with(45)->willReturn($signRequest);
+			->willReturnCallback(static fn (array $ids, callable $write): mixed => $write([45 => $signRequest]));
+		// The validation must use the locked row: getById() may answer from the cache.
+		$signRequestMapper->expects($this->never())->method('getById');
 		$validator = $this->createMock(RequestedSigningMethodValidator::class);
 		$validator->expects($this->once())->method('assertCanHaveVisibleSignature')->with($signRequest, self::isInstanceOf(FileElement::class));
 		$fileElementMapper = $this->createMock(FileElementMapper::class);
@@ -76,8 +78,7 @@ final class FileElementServiceTest extends TestCase {
 		$steps = [];
 		$signRequestMapper = $this->createMock(SignRequestMapper::class);
 		$signRequestMapper->expects($this->once())->method('withPlacementLocks')->with([45, 46], self::isType('callable'))
-			->willReturnCallback(static fn (array $ids, callable $write): mixed => $write());
-		$signRequestMapper->method('getById')->willReturn(new SignRequest());
+			->willReturnCallback(static fn (array $ids, callable $write): mixed => $write([45 => new SignRequest(), 46 => new SignRequest()]));
 		$validator = $this->createMock(RequestedSigningMethodValidator::class);
 		$validator->method('assertCanHaveVisibleSignature')->willReturnCallback(function () use (&$steps): void {
 			$steps[] = 'checked';

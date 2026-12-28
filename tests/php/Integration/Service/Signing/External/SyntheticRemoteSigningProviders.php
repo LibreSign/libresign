@@ -19,6 +19,7 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate
 final class SyntheticRemoteSigningProviders implements RemoteSigningProviders {
 	/** @var list<string> */
 	public array $integrationsUsed = [];
+	public ?\Closure $beforeSupportCheck = null;
 
 	public function __construct(
 		public SyntheticCredentialDiscovery $discovery,
@@ -28,6 +29,11 @@ final class SyntheticRemoteSigningProviders implements RemoteSigningProviders {
 
 	#[\Override]
 	public function supports(ExternalIntegrationRecord $integration): bool {
+		if ($this->beforeSupportCheck instanceof \Closure) {
+			$hook = $this->beforeSupportCheck;
+			$this->beforeSupportCheck = null;
+			$hook();
+		}
 		return $integration->driverId === CscDriver::ID;
 	}
 
