@@ -203,7 +203,7 @@ class AdminController extends AEnvironmentAwareOCSController {
 			foreach ($rootCert['names'] as $item) {
 				if (is_array($item['value'])) {
 					$trimmedValues = array_map(trim(...), $item['value']);
-					$names[$item['id']]['value'] = array_filter($trimmedValues, fn ($val): bool => $val !== '');
+					$names[$item['id']]['value'] = array_filter($trimmedValues, fn (string $val): bool => $val !== '');
 				} else {
 					$names[$item['id']]['value'] = trim((string)$item['value']);
 				}
@@ -321,7 +321,7 @@ class AdminController extends AEnvironmentAwareOCSController {
 	public function signatureBackgroundSave(): DataResponse {
 		$image = $this->request->getUploadedFile('image');
 		$uploadError = $this->validateUploadedFile($image, 'image');
-		if ($uploadError !== null) {
+		if ($uploadError instanceof DataResponse) {
 			return $uploadError;
 		}
 		try {
@@ -403,7 +403,7 @@ class AdminController extends AEnvironmentAwareOCSController {
 		// Handle POST method - upload PDF
 		$pdf = $this->request->getUploadedFile('pdf');
 		$uploadError = $this->validateUploadedFile($pdf, 'pdf');
-		if ($uploadError !== null) {
+		if ($uploadError instanceof DataResponse) {
 			return $uploadError;
 		}
 		try {

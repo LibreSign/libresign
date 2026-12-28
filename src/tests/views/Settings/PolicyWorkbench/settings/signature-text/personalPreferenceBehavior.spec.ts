@@ -23,6 +23,7 @@ function createPolicyState(overrides: Partial<EffectivePolicyState>): EffectiveP
 	return {
 		policyKey: overrides.policyKey ?? 'policy',
 		effectiveValue: overrides.effectiveValue ?? null,
+		inheritedValue: null,
 		sourceScope: overrides.sourceScope ?? 'system',
 		visible: overrides.visible ?? true,
 		editableByCurrentActor: overrides.editableByCurrentActor ?? true,

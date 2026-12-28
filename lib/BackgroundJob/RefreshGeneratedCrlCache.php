@@ -17,7 +17,7 @@ use OCP\IAppConfig;
 use Psr\Log\LoggerInterface;
 
 class RefreshGeneratedCrlCache extends TimedJob {
-	private const LAST_REFRESH_DATE_KEY = 'crl_generated_cache_last_refresh_date';
+	private const string LAST_REFRESH_DATE_KEY = 'crl_generated_cache_last_refresh_date';
 
 	public function __construct(
 		ITimeFactory $time,

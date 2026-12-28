@@ -123,20 +123,22 @@
                 }
             },
             "ActionErrorWithCode": {
-                "allOf": [
-                    {
-                        "$ref": "#/components/schemas/ErrorItem"
+                "type": "object",
+                "required": [
+                    "message"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
                     },
-                    {
-                        "type": "object",
-                        "properties": {
-                            "code": {
-                                "type": "integer",
-                                "format": "int64"
-                            }
-                        }
+                    "title": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "integer",
+                        "format": "int64"
                     }
-                ]
+                }
             },
             "ActionMessageResponse": {
                 "type": "object",
@@ -316,22 +318,33 @@
                 }
             },
             "CertificateDataGenerated": {
-                "allOf": [
-                    {
-                        "$ref": "#/components/schemas/EngineHandler"
+                "type": "object",
+                "required": [
+                    "configPath",
+                    "policySection",
+                    "rootCert",
+                    "generated"
+                ],
+                "properties": {
+                    "configPath": {
+                        "type": "string"
                     },
-                    {
-                        "type": "object",
-                        "required": [
-                            "generated"
-                        ],
-                        "properties": {
-                            "generated": {
-                                "type": "boolean"
-                            }
+                    "cfsslUri": {
+                        "type": "string"
+                    },
+                    "policySection": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PolicySection"
                         }
+                    },
+                    "rootCert": {
+                        "$ref": "#/components/schemas/RootCertificate"
+                    },
+                    "generated": {
+                        "type": "boolean"
                     }
-                ]
+                }
             },
             "CertificateEngineConfigResponse": {
                 "type": "object",
@@ -361,24 +374,41 @@
                 "required": [
                     "name",
                     "subject",
+                    "hash",
                     "issuer",
-                    "extensions",
+                    "version",
                     "serialNumber",
                     "serialNumberHex",
-                    "validate"
+                    "validFrom",
+                    "validTo",
+                    "validFrom_time_t",
+                    "validTo_time_t",
+                    "signatureTypeSN",
+                    "signatureTypeLN",
+                    "signatureTypeNID",
+                    "purposes",
+                    "extensions",
+                    "valid_from",
+                    "valid_to",
+                    "crl_urls",
+                    "crl_validation"
                 ],
                 "properties": {
                     "name": {
                         "type": "string"
                     },
                     "subject": {
+                        "$ref": "#/components/schemas/CertificateSubject"
+                    },
+                    "hash": {
                         "type": "string"
                     },
                     "issuer": {
-                        "type": "string"
+                        "$ref": "#/components/schemas/CertificateSubject"
                     },
-                    "extensions": {
-                        "type": "string"
+                    "version": {
+                        "type": "integer",
+                        "format": "int64"
                     },
                     "serialNumber": {
                         "type": "string"
@@ -386,19 +416,85 @@
                     "serialNumberHex": {
                         "type": "string"
                     },
-                    "validate": {
+                    "validFrom": {
+                        "type": "string"
+                    },
+                    "validTo": {
+                        "type": "string"
+                    },
+                    "validFrom_time_t": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "validTo_time_t": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "signatureTypeSN": {
+                        "type": "string"
+                    },
+                    "signatureTypeLN": {
+                        "type": "string"
+                    },
+                    "signatureTypeNID": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "purposes": {
                         "type": "object",
-                        "required": [
-                            "from",
-                            "to"
-                        ],
-                        "properties": {
-                            "from": {
-                                "type": "string"
-                            },
-                            "to": {
-                                "type": "string"
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "oneOf": [
+                                    {
+                                        "type": "boolean"
+                                    },
+                                    {
+                                        "type": "string"
+                                    }
+                                ]
                             }
+                        }
+                    },
+                    "extensions": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "valid_from": {
+                        "type": "string"
+                    },
+                    "valid_to": {
+                        "type": "string"
+                    },
+                    "crl_urls": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "crl_validation": {
+                        "type": "string",
+                        "enum": [
+                            "valid",
+                            "revoked",
+                            "disabled",
+                            "legacy_distribution_point",
+                            "urls_inaccessible",
+                            "validation_error",
+                            "validation_failed",
+                            "no_urls",
+                            "missing"
+                        ]
+                    },
+                    "crl_revoked_at": {
+                        "type": "string"
+                    },
+                    "extracerts": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ParsedCertificate"
                         }
                     }
                 }
@@ -419,6 +515,22 @@
                     "CPS": {
                         "type": "string"
                     }
+                }
+            },
+            "CertificateSubject": {
+                "type": "object",
+                "additionalProperties": {
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    ]
                 }
             },
             "ConfigValueResponse": {
@@ -881,46 +993,140 @@
                 }
             },
             "DetailedFileResponse": {
-                "allOf": [
-                    {
-                        "$ref": "#/components/schemas/DetailedFile"
+                "type": "object",
+                "required": [
+                    "created_at",
+                    "files",
+                    "filesCount",
+                    "id",
+                    "nodeId",
+                    "uuid",
+                    "name",
+                    "status",
+                    "statusText",
+                    "nodeType",
+                    "metadata",
+                    "size",
+                    "docmdpLevel",
+                    "signatureFlow",
+                    "policySnapshotFrozen",
+                    "visibleElements",
+                    "signers",
+                    "signersCount",
+                    "requested_by",
+                    "message"
+                ],
+                "properties": {
+                    "created_at": {
+                        "type": "string"
                     },
-                    {
-                        "type": "object",
-                        "required": [
-                            "message"
-                        ],
-                        "properties": {
-                            "message": {
-                                "type": "string"
-                            }
+                    "files": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FileListItem"
                         }
+                    },
+                    "filesCount": {
+                        "type": "integer",
+                        "format": "int64",
+                        "minimum": 0
+                    },
+                    "id": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "nodeId": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
+                    },
+                    "uuid": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "statusText": {
+                        "type": "string"
+                    },
+                    "nodeType": {
+                        "type": "string",
+                        "enum": [
+                            "file",
+                            "envelope"
+                        ]
+                    },
+                    "metadata": {
+                        "$ref": "#/components/schemas/FileRuntimeMetadata"
+                    },
+                    "size": {
+                        "type": "integer",
+                        "format": "int64",
+                        "minimum": 0
+                    },
+                    "docmdpLevel": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "signatureFlow": {
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "parallel",
+                            "ordered_numeric"
+                        ]
+                    },
+                    "policySnapshotFrozen": {
+                        "type": "boolean"
+                    },
+                    "visibleElements": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/VisibleElement"
+                        }
+                    },
+                    "signers": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SignerDetail"
+                        }
+                    },
+                    "signersCount": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "requested_by": {
+                        "$ref": "#/components/schemas/RequestedBy"
+                    },
+                    "message": {
+                        "type": "string"
                     }
-                ]
+                }
             },
             "DynamicMetadataValue": {
                 "type": "object"
             },
             "EffectiveCompoundPolicyWriteResponse": {
-                "allOf": [
-                    {
-                        "$ref": "#/components/schemas/MessageResponse"
+                "type": "object",
+                "required": [
+                    "message",
+                    "policies"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
                     },
-                    {
+                    "policies": {
                         "type": "object",
-                        "required": [
-                            "policies"
-                        ],
-                        "properties": {
-                            "policies": {
-                                "type": "object",
-                                "additionalProperties": {
-                                    "$ref": "#/components/schemas/EffectivePolicyState"
-                                }
-                            }
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/EffectivePolicyWriteState"
                         }
                     }
-                ]
+                }
             },
             "EffectivePoliciesResponse": {
                 "type": "object",
@@ -992,22 +1198,12 @@
                     }
                 }
             },
-            "EffectivePolicyResponse": {
-                "type": "object",
-                "required": [
-                    "policy"
-                ],
-                "properties": {
-                    "policy": {
-                        "$ref": "#/components/schemas/EffectivePolicyState"
-                    }
-                }
-            },
             "EffectivePolicyState": {
                 "type": "object",
                 "required": [
                     "policyKey",
                     "effectiveValue",
+                    "inheritedValue",
                     "sourceScope",
                     "visible",
                     "editableByCurrentActor",
@@ -1025,6 +1221,9 @@
                         "type": "string"
                     },
                     "effectiveValue": {
+                        "$ref": "#/components/schemas/EffectivePolicyValue"
+                    },
+                    "inheritedValue": {
                         "$ref": "#/components/schemas/EffectivePolicyValue"
                     },
                     "meta": {
@@ -1092,6 +1291,64 @@
                         "additionalProperties": true
                     }
                 ]
+            },
+            "EffectivePolicyWriteState": {
+                "type": "object",
+                "required": [
+                    "policyKey",
+                    "effectiveValue",
+                    "inheritedValue",
+                    "sourceScope",
+                    "visible",
+                    "editableByCurrentActor",
+                    "allowedValues",
+                    "canSaveAsUserDefault",
+                    "canUseAsRequestOverride",
+                    "preferenceWasCleared",
+                    "blockedBy"
+                ],
+                "properties": {
+                    "policyKey": {
+                        "type": "string"
+                    },
+                    "effectiveValue": {
+                        "$ref": "#/components/schemas/EffectivePolicyValue"
+                    },
+                    "inheritedValue": {
+                        "$ref": "#/components/schemas/EffectivePolicyValue"
+                    },
+                    "meta": {
+                        "$ref": "#/components/schemas/EffectivePolicyMeta"
+                    },
+                    "sourceScope": {
+                        "type": "string"
+                    },
+                    "visible": {
+                        "type": "boolean"
+                    },
+                    "editableByCurrentActor": {
+                        "type": "boolean"
+                    },
+                    "allowedValues": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EffectivePolicyValue"
+                        }
+                    },
+                    "canSaveAsUserDefault": {
+                        "type": "boolean"
+                    },
+                    "canUseAsRequestOverride": {
+                        "type": "boolean"
+                    },
+                    "preferenceWasCleared": {
+                        "type": "boolean"
+                    },
+                    "blockedBy": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                }
             },
             "EngineHandler": {
                 "type": "object",
@@ -1200,25 +1457,60 @@
                 }
             },
             "ExternalIntegrationResponse": {
-                "allOf": [
-                    {
-                        "$ref": "#/components/schemas/ExternalIntegrationSummary"
+                "type": "object",
+                "required": [
+                    "id",
+                    "driverId",
+                    "name",
+                    "configuration",
+                    "enabled",
+                    "hasSecrets",
+                    "revision",
+                    "createdAt",
+                    "updatedAt",
+                    "driverAvailable",
+                    "secretFields"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
                     },
-                    {
+                    "driverId": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "configuration": {
                         "type": "object",
-                        "required": [
-                            "secretFields"
-                        ],
-                        "properties": {
-                            "secretFields": {
-                                "type": "array",
-                                "items": {
-                                    "$ref": "#/components/schemas/ExternalIntegrationSecretField"
-                                }
-                            }
+                        "additionalProperties": true
+                    },
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "hasSecrets": {
+                        "type": "boolean"
+                    },
+                    "revision": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "createdAt": {
+                        "type": "string"
+                    },
+                    "updatedAt": {
+                        "type": "string"
+                    },
+                    "driverAvailable": {
+                        "type": "boolean"
+                    },
+                    "secretFields": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ExternalIntegrationSecretField"
                         }
                     }
-                ]
+                }
             },
             "ExternalIntegrationSecretField": {
                 "type": "object",
@@ -1518,9 +1810,7 @@
                     },
                     {
                         "type": "object",
-                        "additionalProperties": {
-                            "$ref": "#/components/schemas/DynamicMetadataValue"
-                        }
+                        "additionalProperties": true
                     }
                 ]
             },
@@ -1694,7 +1984,15 @@
                                     "type": "string"
                                 },
                                 "example": {
-                                    "type": "string"
+                                    "oneOf": [
+                                        {
+                                            "type": "string"
+                                        },
+                                        {
+                                            "type": "integer",
+                                            "format": "int64"
+                                        }
+                                    ]
                                 },
                                 "default": {
                                     "type": "string"
@@ -1770,25 +2068,22 @@
                 ]
             },
             "GroupCompoundPolicyWriteResponse": {
-                "allOf": [
-                    {
-                        "$ref": "#/components/schemas/MessageResponse"
+                "type": "object",
+                "required": [
+                    "message",
+                    "policies"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
                     },
-                    {
+                    "policies": {
                         "type": "object",
-                        "required": [
-                            "policies"
-                        ],
-                        "properties": {
-                            "policies": {
-                                "type": "object",
-                                "additionalProperties": {
-                                    "$ref": "#/components/schemas/GroupPolicyState"
-                                }
-                            }
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/GroupPolicyState"
                         }
                     }
-                ]
+                }
             },
             "GroupPolicyResponse": {
                 "type": "object",
@@ -1860,14 +2155,19 @@
                 }
             },
             "GroupPolicyWriteResponse": {
-                "allOf": [
-                    {
-                        "$ref": "#/components/schemas/MessageResponse"
+                "type": "object",
+                "required": [
+                    "message",
+                    "policy"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
                     },
-                    {
-                        "$ref": "#/components/schemas/GroupPolicyResponse"
+                    "policy": {
+                        "$ref": "#/components/schemas/GroupPolicyState"
                     }
-                ]
+                }
             },
             "HasRootCertResponse": {
                 "type": "object",
@@ -2105,8 +2405,7 @@
                     "identify",
                     "isNoUser",
                     "displayName",
-                    "subname",
-                    "shareType"
+                    "subname"
                 ],
                 "properties": {
                     "identify": {
@@ -2153,6 +2452,9 @@
                             "whatsapp",
                             "xmpp"
                         ]
+                    },
+                    "emailAddress": {
+                        "type": "string"
                     },
                     "acceptsEmailNotifications": {
                         "type": "boolean"
@@ -2496,6 +2798,130 @@
                     }
                 }
             },
+            "ParsedCertificate": {
+                "type": "object",
+                "required": [
+                    "name",
+                    "subject",
+                    "hash",
+                    "issuer",
+                    "version",
+                    "serialNumber",
+                    "serialNumberHex",
+                    "validFrom",
+                    "validTo",
+                    "validFrom_time_t",
+                    "validTo_time_t",
+                    "signatureTypeSN",
+                    "signatureTypeLN",
+                    "signatureTypeNID",
+                    "purposes",
+                    "extensions",
+                    "valid_from",
+                    "valid_to",
+                    "crl_urls",
+                    "crl_validation"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "subject": {
+                        "$ref": "#/components/schemas/CertificateSubject"
+                    },
+                    "hash": {
+                        "type": "string"
+                    },
+                    "issuer": {
+                        "$ref": "#/components/schemas/CertificateSubject"
+                    },
+                    "version": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "serialNumber": {
+                        "type": "string"
+                    },
+                    "serialNumberHex": {
+                        "type": "string"
+                    },
+                    "validFrom": {
+                        "type": "string"
+                    },
+                    "validTo": {
+                        "type": "string"
+                    },
+                    "validFrom_time_t": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "validTo_time_t": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "signatureTypeSN": {
+                        "type": "string"
+                    },
+                    "signatureTypeLN": {
+                        "type": "string"
+                    },
+                    "signatureTypeNID": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "purposes": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "oneOf": [
+                                    {
+                                        "type": "boolean"
+                                    },
+                                    {
+                                        "type": "string"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "extensions": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "valid_from": {
+                        "type": "string"
+                    },
+                    "valid_to": {
+                        "type": "string"
+                    },
+                    "crl_urls": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "crl_validation": {
+                        "type": "string",
+                        "enum": [
+                            "valid",
+                            "revoked",
+                            "disabled",
+                            "legacy_distribution_point",
+                            "urls_inaccessible",
+                            "validation_error",
+                            "validation_failed",
+                            "no_urls",
+                            "missing"
+                        ]
+                    },
+                    "crl_revoked_at": {
+                        "type": "string"
+                    }
+                }
+            },
             "ParticipantRole": {
                 "type": "string",
                 "enum": [
@@ -2693,41 +3119,48 @@
                 }
             },
             "PolicySnapshotSignatureMethodSetting": {
-                "allOf": [
-                    {
-                        "$ref": "#/components/schemas/AdminSignatureMethodSetting"
+                "type": "object",
+                "required": [
+                    "enabled",
+                    "label",
+                    "name"
+                ],
+                "properties": {
+                    "enabled": {
+                        "type": "boolean"
                     },
-                    {
-                        "type": "object",
-                        "properties": {
-                            "identifyMethod": {
-                                "type": "string",
-                                "nullable": true
-                            },
-                            "needCode": {
-                                "type": "boolean"
-                            },
-                            "hasConfirmCode": {
-                                "type": "boolean"
-                            },
-                            "blurredEmail": {
-                                "type": "string"
-                            },
-                            "hashOfEmail": {
-                                "type": "string"
-                            },
-                            "blurredIdentifier": {
-                                "type": "string"
-                            },
-                            "hashOfIdentifier": {
-                                "type": "string"
-                            },
-                            "hasSignatureFile": {
-                                "type": "boolean"
-                            }
-                        }
+                    "label": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "identifyMethod": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "needCode": {
+                        "type": "boolean"
+                    },
+                    "hasConfirmCode": {
+                        "type": "boolean"
+                    },
+                    "blurredEmail": {
+                        "type": "string"
+                    },
+                    "hashOfEmail": {
+                        "type": "string"
+                    },
+                    "blurredIdentifier": {
+                        "type": "string"
+                    },
+                    "hashOfIdentifier": {
+                        "type": "string"
+                    },
+                    "hasSignatureFile": {
+                        "type": "boolean"
                     }
-                ]
+                }
             },
             "PolicySnapshotSignatureRejectionBehaviorEntry": {
                 "type": "object",
@@ -3009,6 +3442,35 @@
                 "properties": {
                     "libresign": {
                         "$ref": "#/components/schemas/Capabilities"
+                    }
+                }
+            },
+            "PublicValidationEffectivePoliciesResponse": {
+                "type": "object",
+                "required": [
+                    "policies"
+                ],
+                "properties": {
+                    "policies": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/PublicValidationPolicyState"
+                        }
+                    }
+                }
+            },
+            "PublicValidationPolicyState": {
+                "type": "object",
+                "required": [
+                    "policyKey",
+                    "effectiveValue"
+                ],
+                "properties": {
+                    "policyKey": {
+                        "type": "string"
+                    },
+                    "effectiveValue": {
+                        "type": "string"
                     }
                 }
             },
@@ -3419,6 +3881,56 @@
                     "public"
                 ]
             },
+            "SignerAuthenticationRequiredResponse": {
+                "type": "object",
+                "required": [
+                    "action",
+                    "page_state",
+                    "page_state_data",
+                    "errors"
+                ],
+                "properties": {
+                    "action": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "page_state": {
+                        "type": "string",
+                        "enum": [
+                            "authentication_required"
+                        ]
+                    },
+                    "page_state_data": {
+                        "type": "object",
+                        "required": [
+                            "title",
+                            "description",
+                            "noteType",
+                            "icon"
+                        ],
+                        "properties": {
+                            "title": {
+                                "type": "string"
+                            },
+                            "description": {
+                                "type": "string"
+                            },
+                            "noteType": {
+                                "type": "string"
+                            },
+                            "icon": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ErrorItem"
+                        }
+                    }
+                }
+            },
             "SignerCertificateInfo": {
                 "type": "object",
                 "properties": {
@@ -3436,107 +3948,170 @@
                     }
                 }
             },
-            "SignerDetail": {
-                "allOf": [
-                    {
-                        "$ref": "#/components/schemas/SignerSummary"
+            "SignerCreateAccountResponse": {
+                "type": "object",
+                "required": [
+                    "action",
+                    "settings",
+                    "message"
+                ],
+                "properties": {
+                    "action": {
+                        "type": "integer",
+                        "format": "int64"
                     },
-                    {
+                    "settings": {
                         "type": "object",
                         "required": [
-                            "description",
-                            "request_sign_date",
-                            "me",
-                            "visibleElements"
+                            "accountHash"
                         ],
                         "properties": {
-                            "description": {
-                                "type": "string",
-                                "nullable": true
-                            },
-                            "subject": {
+                            "accountHash": {
                                 "type": "string"
-                            },
-                            "request_sign_date": {
-                                "type": "string"
-                            },
-                            "valid_from": {
-                                "type": "integer",
-                                "format": "int64",
-                                "minimum": 0
-                            },
-                            "valid_to": {
-                                "type": "integer",
-                                "format": "int64",
-                                "minimum": 0
-                            },
-                            "remote_address": {
-                                "type": "string"
-                            },
-                            "user_agent": {
-                                "type": "string"
-                            },
-                            "notify": {
-                                "type": "array",
-                                "items": {
-                                    "$ref": "#/components/schemas/Notify"
-                                }
-                            },
-                            "userId": {
-                                "type": "string"
-                            },
-                            "sign_date": {
-                                "type": "string",
-                                "nullable": true
-                            },
-                            "sign_request_uuid": {
-                                "type": "string"
-                            },
-                            "hash_algorithm": {
-                                "type": "string"
-                            },
-                            "covers_entire_document": {
-                                "type": "boolean"
-                            },
-                            "document_modification_state": {
-                                "type": "string",
-                                "enum": [
-                                    "unchanged",
-                                    "unsigned_content",
-                                    "trailing_data",
-                                    "invalid_byte_range",
-                                    "invalid_eof_boundary"
-                                ]
-                            },
-                            "me": {
-                                "type": "boolean"
-                            },
-                            "signingOrder": {
-                                "type": "integer",
-                                "format": "int64",
-                                "minimum": 0
-                            },
-                            "visibleElements": {
-                                "type": "array",
-                                "items": {
-                                    "$ref": "#/components/schemas/VisibleElement"
-                                }
-                            },
-                            "signatureMethods": {
-                                "$ref": "#/components/schemas/SignatureMethods"
-                            },
-                            "uid": {
-                                "type": "string"
-                            },
-                            "metadata": {
-                                "$ref": "#/components/schemas/SignerMetadata"
-                            },
-                            "rejection": {
-                                "$ref": "#/components/schemas/SignerRejection"
                             }
                         }
+                    },
+                    "message": {
+                        "type": "string"
                     }
-                ]
+                }
+            },
+            "SignerDetail": {
+                "type": "object",
+                "required": [
+                    "signRequestId",
+                    "displayName",
+                    "signed",
+                    "displayStatus",
+                    "statusText",
+                    "description",
+                    "request_sign_date",
+                    "me",
+                    "visibleElements"
+                ],
+                "properties": {
+                    "signRequestId": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "identifyMethods": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/IdentifyMethod"
+                        }
+                    },
+                    "signed": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "displayStatus": {
+                        "$ref": "#/components/schemas/SignerDisplayStatus"
+                    },
+                    "status": {
+                        "type": "integer",
+                        "format": "int64",
+                        "enum": [
+                            0,
+                            1,
+                            2,
+                            3,
+                            4
+                        ]
+                    },
+                    "statusText": {
+                        "type": "string"
+                    },
+                    "participantRole": {
+                        "$ref": "#/components/schemas/ParticipantRole"
+                    },
+                    "description": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "subject": {
+                        "$ref": "#/components/schemas/CertificateSubject"
+                    },
+                    "request_sign_date": {
+                        "type": "string"
+                    },
+                    "valid_from": {
+                        "type": "string"
+                    },
+                    "valid_to": {
+                        "type": "string"
+                    },
+                    "remote_address": {
+                        "type": "string"
+                    },
+                    "user_agent": {
+                        "type": "string"
+                    },
+                    "notify": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Notify"
+                        }
+                    },
+                    "userId": {
+                        "type": "string"
+                    },
+                    "sign_date": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "sign_request_uuid": {
+                        "type": "string"
+                    },
+                    "hash_algorithm": {
+                        "type": "string"
+                    },
+                    "covers_entire_document": {
+                        "type": "boolean"
+                    },
+                    "document_modification_state": {
+                        "type": "string",
+                        "enum": [
+                            "unchanged",
+                            "unsigned_content",
+                            "trailing_data",
+                            "invalid_byte_range",
+                            "invalid_eof_boundary"
+                        ]
+                    },
+                    "me": {
+                        "type": "boolean"
+                    },
+                    "signingOrder": {
+                        "type": "integer",
+                        "format": "int64",
+                        "minimum": 0
+                    },
+                    "visibleElements": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/VisibleElement"
+                        }
+                    },
+                    "signatureMethods": {
+                        "$ref": "#/components/schemas/SignatureMethods"
+                    },
+                    "uid": {
+                        "type": "string"
+                    },
+                    "metadata": {
+                        "$ref": "#/components/schemas/SignerMetadata"
+                    },
+                    "rejection": {
+                        "$ref": "#/components/schemas/SignerRejection"
+                    }
+                }
             },
             "SignerDeviceGeolocation": {
                 "type": "object",
@@ -3662,6 +4237,29 @@
                     "lookup_failed"
                 ]
             },
+            "SignerLoginRequiredResponse": {
+                "type": "object",
+                "required": [
+                    "action",
+                    "errors",
+                    "redirect"
+                ],
+                "properties": {
+                    "action": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "redirect": {
+                        "type": "string"
+                    }
+                }
+            },
             "SignerMetadata": {
                 "type": "object",
                 "properties": {
@@ -3702,6 +4300,34 @@
                     },
                     "commentPrivate": {
                         "type": "boolean"
+                    }
+                }
+            },
+            "SignerRenewPromptResponse": {
+                "type": "object",
+                "required": [
+                    "action",
+                    "title",
+                    "body",
+                    "uuid",
+                    "renewButton"
+                ],
+                "properties": {
+                    "action": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "body": {
+                        "type": "string"
+                    },
+                    "uuid": {
+                        "type": "string"
+                    },
+                    "renewButton": {
+                        "type": "string"
                     }
                 }
             },
@@ -3876,35 +4502,37 @@
                 }
             },
             "SystemPolicyWriteResponse": {
-                "allOf": [
-                    {
-                        "$ref": "#/components/schemas/MessageResponse"
+                "type": "object",
+                "required": [
+                    "message",
+                    "policy"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
                     },
-                    {
-                        "$ref": "#/components/schemas/EffectivePolicyResponse"
+                    "policy": {
+                        "$ref": "#/components/schemas/EffectivePolicyWriteState"
                     }
-                ]
+                }
             },
             "UserCompoundPolicyWriteResponse": {
-                "allOf": [
-                    {
-                        "$ref": "#/components/schemas/MessageResponse"
+                "type": "object",
+                "required": [
+                    "message",
+                    "policies"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
                     },
-                    {
+                    "policies": {
                         "type": "object",
-                        "required": [
-                            "policies"
-                        ],
-                        "properties": {
-                            "policies": {
-                                "type": "object",
-                                "additionalProperties": {
-                                    "$ref": "#/components/schemas/UserPolicyState"
-                                }
-                            }
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/UserPolicyState"
                         }
                     }
-                ]
+                }
             },
             "UserConfigValue": {
                 "oneOf": [
@@ -4067,14 +4695,19 @@
                 }
             },
             "UserPolicyWriteResponse": {
-                "allOf": [
-                    {
-                        "$ref": "#/components/schemas/MessageResponse"
+                "type": "object",
+                "required": [
+                    "message",
+                    "policy"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
                     },
-                    {
-                        "$ref": "#/components/schemas/UserPolicyResponse"
+                    "policy": {
+                        "$ref": "#/components/schemas/UserPolicyState"
                     }
-                ]
+                }
             },
             "ValidateMetadata": {
                 "type": "object",
@@ -4235,22 +4868,63 @@
                 }
             },
             "ValidatedChildSigner": {
-                "allOf": [
-                    {
-                        "$ref": "#/components/schemas/SignerSummary"
+                "type": "object",
+                "required": [
+                    "signRequestId",
+                    "displayName",
+                    "signed",
+                    "displayStatus",
+                    "statusText"
+                ],
+                "properties": {
+                    "signRequestId": {
+                        "type": "integer",
+                        "format": "int64"
                     },
-                    {
-                        "type": "object",
-                        "properties": {
-                            "visibleElements": {
-                                "type": "array",
-                                "items": {
-                                    "$ref": "#/components/schemas/VisibleElement"
-                                }
-                            }
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "identifyMethods": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/IdentifyMethod"
+                        }
+                    },
+                    "signed": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "displayStatus": {
+                        "$ref": "#/components/schemas/SignerDisplayStatus"
+                    },
+                    "status": {
+                        "type": "integer",
+                        "format": "int64",
+                        "enum": [
+                            0,
+                            1,
+                            2,
+                            3,
+                            4
+                        ]
+                    },
+                    "statusText": {
+                        "type": "string"
+                    },
+                    "participantRole": {
+                        "$ref": "#/components/schemas/ParticipantRole"
+                    },
+                    "visibleElements": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/VisibleElement"
                         }
                     }
-                ]
+                }
             },
             "ValidatedFile": {
                 "type": "object",
@@ -4263,7 +4937,6 @@
                     "nodeId",
                     "nodeType",
                     "signatureFlow",
-                    "docmdpLevel",
                     "filesCount",
                     "files",
                     "totalPages",
@@ -4403,19 +5076,156 @@
                 }
             },
             "ValidatedFileResponse": {
-                "allOf": [
-                    {
-                        "$ref": "#/components/schemas/ValidatedFile"
+                "type": "object",
+                "required": [
+                    "id",
+                    "uuid",
+                    "name",
+                    "status",
+                    "statusText",
+                    "nodeId",
+                    "nodeType",
+                    "signatureFlow",
+                    "filesCount",
+                    "files",
+                    "totalPages",
+                    "size",
+                    "pdfVersion",
+                    "created_at",
+                    "requested_by"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int64"
                     },
-                    {
-                        "type": "object",
-                        "properties": {
-                            "effective_policies": {
-                                "$ref": "#/components/schemas/EffectivePoliciesResponse"
-                            }
+                    "uuid": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "integer",
+                        "format": "int64",
+                        "enum": [
+                            0,
+                            1,
+                            2,
+                            3,
+                            4,
+                            6
+                        ]
+                    },
+                    "statusText": {
+                        "type": "string"
+                    },
+                    "nodeId": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true,
+                        "minimum": 0
+                    },
+                    "nodeType": {
+                        "type": "string",
+                        "enum": [
+                            "file",
+                            "envelope"
+                        ]
+                    },
+                    "signatureFlow": {
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "parallel",
+                            "ordered_numeric"
+                        ]
+                    },
+                    "policySnapshotFrozen": {
+                        "type": "boolean"
+                    },
+                    "docmdpLevel": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "filesCount": {
+                        "type": "integer",
+                        "format": "int64",
+                        "minimum": 0
+                    },
+                    "files": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ValidatedChildFile"
                         }
+                    },
+                    "totalPages": {
+                        "type": "integer",
+                        "format": "int64",
+                        "minimum": 0
+                    },
+                    "size": {
+                        "type": "integer",
+                        "format": "int64",
+                        "minimum": 0
+                    },
+                    "pdfVersion": {
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "type": "string"
+                    },
+                    "requested_by": {
+                        "$ref": "#/components/schemas/RequestedBy"
+                    },
+                    "file": {
+                        "type": "string"
+                    },
+                    "url": {
+                        "type": "string"
+                    },
+                    "mime": {
+                        "type": "string"
+                    },
+                    "pages": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ValidationPage"
+                        }
+                    },
+                    "metadata": {
+                        "$ref": "#/components/schemas/ValidateMetadata"
+                    },
+                    "signers": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SignerDetail"
+                        }
+                    },
+                    "signersCount": {
+                        "type": "integer",
+                        "format": "int64",
+                        "minimum": 0
+                    },
+                    "settings": {
+                        "$ref": "#/components/schemas/Settings"
+                    },
+                    "messages": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InfoMessage"
+                        }
+                    },
+                    "visibleElements": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/VisibleElement"
+                        }
+                    },
+                    "effective_policies": {
+                        "$ref": "#/components/schemas/PublicValidationEffectivePoliciesResponse"
                     }
-                ]
+                }
             },
             "ValidationPage": {
                 "type": "object",
@@ -4878,7 +5688,8 @@
                                                     "$ref": "#/components/schemas/OCSMeta"
                                                 },
                                                 "data": {
-                                                    "type": "object"
+                                                    "type": "object",
+                                                    "additionalProperties": true
                                                 }
                                             }
                                         }
@@ -8952,6 +9763,36 @@
                                 }
                             }
                         }
+                    },
+                    "422": {
+                        "description": "The UUID is malformed or does not identify a sign request, rejected before the method runs",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/ActionErrorResponse"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -11000,6 +11841,43 @@
                             }
                         }
                     },
+                    "422": {
+                        "description": "Request cannot be processed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/MessageResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/ActionErrorResponse"
+                                                        }
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "401": {
                         "description": "Current user is not logged in",
                         "content": {
@@ -11130,7 +12008,8 @@
                                                     "$ref": "#/components/schemas/OCSMeta"
                                                 },
                                                 "data": {
-                                                    "type": "object"
+                                                    "type": "object",
+                                                    "additionalProperties": true
                                                 }
                                             }
                                         }
@@ -14841,27 +15720,67 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "required": [
-                                        "ocs"
-                                    ],
-                                    "properties": {
-                                        "ocs": {
+                                    "anyOf": [
+                                        {
                                             "type": "object",
                                             "required": [
-                                                "meta",
-                                                "data"
+                                                "ocs"
                                             ],
                                             "properties": {
-                                                "meta": {
-                                                    "$ref": "#/components/schemas/OCSMeta"
-                                                },
-                                                "data": {
-                                                    "$ref": "#/components/schemas/MessageResponse"
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {
+                                                            "$ref": "#/components/schemas/MessageResponse"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "ocs"
+                                            ],
+                                            "properties": {
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {
+                                                            "anyOf": [
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignActionErrorResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerAuthenticationRequiredResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerRenewPromptResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerLoginRequiredResponse"
+                                                                }
+                                                            ]
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
-                                    }
+                                    ]
                                 }
                             }
                         }
@@ -14949,6 +15868,73 @@
                                                 },
                                                 "data": {
                                                     "$ref": "#/components/schemas/MessageResponse"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The sign request UUID is malformed or unknown, or the signed file is no longer available",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/ActionErrorResponse"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The sign request cannot be renewed, for example an invalid identification method, an expired or already signed request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/MessageResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/SignActionErrorResponse"
+                                                        }
+                                                    ]
                                                 }
                                             }
                                         }
@@ -15076,27 +16062,67 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "required": [
-                                        "ocs"
-                                    ],
-                                    "properties": {
-                                        "ocs": {
+                                    "anyOf": [
+                                        {
                                             "type": "object",
                                             "required": [
-                                                "meta",
-                                                "data"
+                                                "ocs"
                                             ],
                                             "properties": {
-                                                "meta": {
-                                                    "$ref": "#/components/schemas/OCSMeta"
-                                                },
-                                                "data": {
-                                                    "$ref": "#/components/schemas/MessageResponse"
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {
+                                                            "$ref": "#/components/schemas/MessageResponse"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "ocs"
+                                            ],
+                                            "properties": {
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {
+                                                            "anyOf": [
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignActionErrorResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerAuthenticationRequiredResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerRenewPromptResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerLoginRequiredResponse"
+                                                                }
+                                                            ]
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
-                                    }
+                                    ]
                                 }
                             }
                         }
@@ -15222,27 +16248,67 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "required": [
-                                        "ocs"
-                                    ],
-                                    "properties": {
-                                        "ocs": {
+                                    "anyOf": [
+                                        {
                                             "type": "object",
                                             "required": [
-                                                "meta",
-                                                "data"
+                                                "ocs"
                                             ],
                                             "properties": {
-                                                "meta": {
-                                                    "$ref": "#/components/schemas/OCSMeta"
-                                                },
-                                                "data": {
-                                                    "$ref": "#/components/schemas/MessageResponse"
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {
+                                                            "$ref": "#/components/schemas/MessageResponse"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "ocs"
+                                            ],
+                                            "properties": {
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {
+                                                            "anyOf": [
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignActionErrorResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerAuthenticationRequiredResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerRenewPromptResponse"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/SignerLoginRequiredResponse"
+                                                                }
+                                                            ]
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
-                                    }
+                                    ]
                                 }
                             }
                         }
@@ -15591,8 +16657,8 @@
                             }
                         }
                     },
-                    "422": {
-                        "description": "The saved elements cannot be used",
+                    "404": {
+                        "description": "The sign request UUID is malformed or unknown, or the signed file is no longer available",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -15612,7 +16678,56 @@
                                                     "$ref": "#/components/schemas/OCSMeta"
                                                 },
                                                 "data": {
-                                                    "$ref": "#/components/schemas/MessageResponse"
+                                                    "$ref": "#/components/schemas/ActionErrorResponse"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The saved elements cannot be used or the signer must renew the link, log in, switch accounts or create an account first",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/MessageResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/ActionErrorResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/SignerCreateAccountResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/SignerAuthenticationRequiredResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/SignerRenewPromptResponse"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/SignerLoginRequiredResponse"
+                                                        }
+                                                    ]
                                                 }
                                             }
                                         }

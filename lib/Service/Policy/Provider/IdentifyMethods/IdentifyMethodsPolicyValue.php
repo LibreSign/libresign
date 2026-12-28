@@ -22,7 +22,7 @@ final class IdentifyMethodsPolicyValue {
 		$isEmpty = $preparedInput['factors'] === null || (is_array($preparedInput['factors']) && count($preparedInput['factors']) === 0);
 		if ($isEmpty) {
 			$defaultFactors = [];
-			if ($identifyMethodService !== null) {
+			if ($identifyMethodService instanceof IdentifyMethodService) {
 				$defaultFactors = $identifyMethodService->getDefaultIdentifyMethodsPolicy();
 				if ($defaultFactors === []) {
 					$friendlyNames = $identifyMethodService->getFriendlyNamesMap();
@@ -42,7 +42,7 @@ final class IdentifyMethodsPolicyValue {
 				$normalized = self::mergeFactorsWithCatalog($normalized, $catalogFactors);
 			}
 
-			if ($identifyMethodService !== null) {
+			if ($identifyMethodService instanceof IdentifyMethodService) {
 				$normalized = self::enrichFriendlyNames($normalized, $identifyMethodService->getFriendlyNamesMap());
 			}
 			$normalized = self::canonicalizeFactorEntries($normalized);
@@ -61,7 +61,7 @@ final class IdentifyMethodsPolicyValue {
 			$normalized = self::mergeFactorsWithCatalog($normalized, $catalogFactors, false);
 		}
 
-		if ($identifyMethodService !== null) {
+		if ($identifyMethodService instanceof IdentifyMethodService) {
 			$normalized = self::enrichFriendlyNames($normalized, $identifyMethodService->getFriendlyNamesMap());
 		}
 		$normalized = self::canonicalizeFactorEntries($normalized);
@@ -109,7 +109,7 @@ final class IdentifyMethodsPolicyValue {
 	private static function prepareInputFromArrayPayload(array $payload): array {
 		if (array_is_list($payload)) {
 			return [
-				'factors' => array_values($payload),
+				'factors' => $payload,
 				'sharedMinimumTotalVerifiedFactors' => null,
 				'globalCanCreateAccount' => null,
 			];
@@ -165,7 +165,7 @@ final class IdentifyMethodsPolicyValue {
 	 * @return list<array<string, mixed>>
 	 */
 	private static function normalizeCatalogFactors(?IdentifyMethodService $identifyMethodService): array {
-		if ($identifyMethodService === null) {
+		if (!$identifyMethodService instanceof IdentifyMethodService) {
 			return [];
 		}
 
@@ -472,16 +472,20 @@ final class IdentifyMethodsPolicyValue {
 	}
 
 	/**
+	 * @param array<string, mixed> $normalizedPayload
 	 * @return list<array<string, mixed>>
 	 */
 	public static function extractFactors(array $normalizedPayload): array {
 		if (isset($normalizedPayload['factors']) && is_array($normalizedPayload['factors'])) {
-			return array_values(array_filter($normalizedPayload['factors'], static fn (mixed $entry): bool => is_array($entry)));
+			return array_values(array_filter($normalizedPayload['factors'], is_array(...)));
 		}
 
 		return [];
 	}
 
+	/**
+	 * @param array<string, mixed> $normalizedPayload
+	 */
 	public static function resolveGlobalCanCreateAccount(array $normalizedPayload): ?bool {
 		if (array_key_exists('can_create_account', $normalizedPayload)) {
 			return (bool)$normalizedPayload['can_create_account'];

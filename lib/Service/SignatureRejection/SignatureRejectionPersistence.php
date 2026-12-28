@@ -98,6 +98,10 @@ class SignatureRejectionPersistence {
 		$this->restoreState($file, $signRequests, $previousSignerStatuses, $previousFileStatus);
 	}
 
+	/**
+	 * @param list<SignRequestEntity> $signRequests
+	 * @param list<int> $previousSignerStatuses
+	 */
 	private function restoreState(
 		FileEntity $libreSignFile,
 		array $signRequests,

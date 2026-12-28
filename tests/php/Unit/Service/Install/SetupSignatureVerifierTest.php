@@ -24,7 +24,6 @@ use PHPUnit\Framework\TestCase;
 
 final class SetupSignatureVerifierTest extends TestCase {
 	private EnvironmentHelper&MockObject $environmentHelper;
-	private FileAccessHelper $fileAccessHelper;
 	private SetupSignatureVerifier $verifier;
 	private CertificateChainFixture $certificateChainFixture;
 	/** @var list<string> */
@@ -33,7 +32,7 @@ final class SetupSignatureVerifierTest extends TestCase {
 	#[\Override]
 	protected function setUp(): void {
 		$this->environmentHelper = $this->createMock(EnvironmentHelper::class);
-		$this->fileAccessHelper = new FileAccessHelper();
+		$fileAccessHelper = new FileAccessHelper();
 		$tempManager = $this->createMock(ITempManager::class);
 		$tempManager->method('getTemporaryFile')->willReturnCallback(function (string $postfix = ''): string {
 			$file = tempnam(sys_get_temp_dir(), 'libresign-cert-fixture-');
@@ -54,11 +53,10 @@ final class SetupSignatureVerifierTest extends TestCase {
 		$this->certificateChainFixture = new CertificateChainFixture($tempManager);
 		$this->verifier = new SetupSignatureVerifier(
 			$this->environmentHelper,
-			$this->fileAccessHelper,
+			$fileAccessHelper,
 		);
 	}
 
-	#[\Override]
 	protected function tearDown(): void {
 		foreach ($this->temporaryFiles as $file) {
 			if (is_file($file)) {

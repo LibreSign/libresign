@@ -1230,6 +1230,9 @@ final class InMemoryPolicySource implements IPolicySource {
 		return $this->systemLayer;
 	}
 
+	/**
+	 * @return list<PolicyLayer>
+	 */
 	public function loadGroupPolicies(string $policyKey, PolicyContext $context): array {
 		return $this->groupLayers;
 	}
@@ -1274,7 +1277,7 @@ final class InMemoryPolicySource implements IPolicySource {
 	/** @param list<string> $policyKeys */
 	public function loadAllUserPolicies(array $policyKeys, PolicyContext $context): array {
 		$this->bulkUserPoliciesLoaded = true;
-		if ($this->userPolicy === null) {
+		if (!$this->userPolicy instanceof PolicyLayer) {
 			return [];
 		}
 		return array_fill_keys($policyKeys, $this->userPolicy);
@@ -1283,7 +1286,7 @@ final class InMemoryPolicySource implements IPolicySource {
 	/** @param list<string> $policyKeys */
 	public function loadAllUserPreferences(array $policyKeys, PolicyContext $context): array {
 		$this->bulkUserPrefsLoaded = true;
-		if ($this->userPreference === null) {
+		if (!$this->userPreference instanceof PolicyLayer) {
 			return [];
 		}
 		return array_fill_keys($policyKeys, $this->userPreference);
