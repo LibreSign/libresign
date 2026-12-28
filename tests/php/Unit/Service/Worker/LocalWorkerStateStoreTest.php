@@ -14,7 +14,7 @@ use OCA\Libresign\Vendor\Symfony\Component\Process\Process;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class LocalWorkerStateStoreTest extends TestCase {
+final class LocalWorkerStateStoreTest extends TestCase {
 	private string $directory;
 
 	protected function setUp(): void {

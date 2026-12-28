@@ -44,10 +44,15 @@ use OCP\Preview\IMimeIconProvider;
 use Psr\Log\LoggerInterface;
 
 /**
+ * @psalm-import-type LibresignActionErrorResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignMessageResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignSavedSignatureElement from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignSavedSignatureFile from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignSessionElementsResponse from \OCA\Libresign\ResponseDefinitions
+ * @psalm-import-type LibresignSignerAuthenticationRequiredResponse from \OCA\Libresign\ResponseDefinitions
+ * @psalm-import-type LibresignSignerCreateAccountResponse from \OCA\Libresign\ResponseDefinitions
+ * @psalm-import-type LibresignSignerLoginRequiredResponse from \OCA\Libresign\ResponseDefinitions
+ * @psalm-import-type LibresignSignerRenewPromptResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignUserElement from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignUserElementsMessageResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignUserElementsResponse from \OCA\Libresign\ResponseDefinitions
@@ -77,9 +82,10 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 	 * Create signature element
 	 *
 	 * @param list<LibresignSavedSignatureElement> $elements Saved signature elements
-	 * @return DataResponse<Http::STATUS_OK, LibresignUserElementsMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignUserElementsMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: OK
+	 * 404: The sign request UUID is malformed or unknown
 	 * 422: Invalid data
 	 */
 	#[NoAdminRequired]
@@ -129,10 +135,10 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 	/**
 	 * Get signature elements
 	 *
-	 * @return DataResponse<Http::STATUS_OK, LibresignUserElementsResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignUserElementsResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignMessageResponse|LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: OK
-	 * 404: Invalid data
+	 * 404: Invalid data, or the sign request UUID is malformed or unknown
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
@@ -174,10 +180,11 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 	 * identification factor.
 	 *
 	 * @param string $token Verification code, required when the confirm method is the email token
-	 * @return DataResponse<Http::STATUS_OK, LibresignSessionElementsResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignSessionElementsResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignActionErrorResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse|LibresignSignerCreateAccountResponse|LibresignSignerAuthenticationRequiredResponse|LibresignSignerRenewPromptResponse|LibresignSignerLoginRequiredResponse, array{}>
 	 *
 	 * 200: OK
-	 * 422: The saved elements cannot be used
+	 * 404: The sign request UUID is malformed or unknown, or the signed file is no longer available
+	 * 422: The saved elements cannot be used or the signer must renew the link, log in, switch accounts or create an account first
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
@@ -200,6 +207,7 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 			);
 		}
 		try {
+			/** @throws \Exception storage and database failures are not declared by unlock() */
 			$elements = $this->emailSignerElementsService->unlock($signRequest, $token);
 		} catch (LibresignException $e) {
 			$message = $e->getMessage();
@@ -234,7 +242,7 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 	 * Get preview of signature elements of
 	 *
 	 * @param int $nodeId Node id of a Nextcloud file
-	 * @return FileDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|DataResponse<Http::STATUS_NOT_FOUND, array{}, array{}>
+	 * @return FileDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|DataResponse<Http::STATUS_NOT_FOUND, \stdClass, array{}>
 	 *
 	 * 200: OK
 	 * 404: Invalid data
@@ -246,7 +254,7 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 	#[RequireSignRequestUuid(skipIfAuthenticated: true)]
 	#[OpenAPI(tags: ['appearance'])]
 	#[ApiRoute(verb: 'GET', url: '/api/{apiVersion}/signature/elements/preview/{nodeId}', requirements: ['apiVersion' => '(v1)'])]
-	public function previewSignatureElement(int $nodeId) {
+	public function previewSignatureElement(int $nodeId): \OCP\AppFramework\Http\DataResponse|\OCP\AppFramework\Http\FileDisplayResponse {
 		try {
 			$node = $this->userSession->getUser() instanceof IUser
 				? $this->accountService->getFileByNodeId($nodeId)
@@ -273,7 +281,7 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 				$preview = new InMemoryFile(implode('.', ['signature', $extension]), file_get_contents($path));
 			}
 		} catch (DoesNotExistException) {
-			return new DataResponse([], Http::STATUS_NOT_FOUND);
+			return new DataResponse(new \stdClass(), Http::STATUS_NOT_FOUND);
 		}
 		return new FileDisplayResponse($preview, Http::STATUS_OK, [
 			'Content-Type' => $preview->getMimeType(),
@@ -317,9 +325,10 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 	 * @param int $nodeId Node id of a Nextcloud file
 	 * @param string $type The type of signature element
 	 * @param LibresignSavedSignatureFile $file Signature image supplied as base64 or URL
-	 * @return DataResponse<Http::STATUS_OK, LibresignUserElementsMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignUserElementsMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: OK
+	 * 404: The sign request UUID is malformed or unknown
 	 * 422: Error
 	 */
 	#[NoAdminRequired]
@@ -335,7 +344,7 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 			if ($type) {
 				$element['type'] = $type;
 			}
-			if ($file) {
+			if ($file !== []) {
 				$element['file'] = $file;
 			}
 			$this->visibleElementValidator->validateVisibleElement($element, FileInputValidator::TYPE_VISIBLE_ELEMENT_USER);
@@ -375,10 +384,10 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 	 * Delete signature element
 	 *
 	 * @param int $nodeId Node id of a Nextcloud file
-	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_NOT_FOUND, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_NOT_FOUND, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: OK
-	 * 404: Not found
+	 * 404: Not found, or the sign request UUID is malformed or unknown
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]

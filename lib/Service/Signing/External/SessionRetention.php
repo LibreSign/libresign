@@ -11,8 +11,8 @@ namespace OCA\Libresign\Service\Signing\External;
 use Psr\Log\LoggerInterface;
 
 final class SessionRetention {
-	private const BATCH_SIZE = 500;
-	private const UNRESOLVED_SUBMISSIONS = ['signing_pending', 'uncertain', 'signature_received', 'completing'];
+	private const int BATCH_SIZE = 500;
+	private const array UNRESOLVED_SUBMISSIONS = ['signing_pending', 'uncertain', 'signature_received', 'completing'];
 
 	public function __construct(
 		private SessionStore $sessions,

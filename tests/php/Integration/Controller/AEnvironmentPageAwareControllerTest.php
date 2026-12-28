@@ -15,41 +15,36 @@ use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\SignFileService;
 use OCA\Libresign\Tests\Integration\AppDataTestCase;
 use OCP\Files\IRootFolder;
-use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUserSession;
 use OCP\L10N\IFactory as IL10NFactory;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 class MockController extends AEnvironmentPageAwareController {
 }
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class AEnvironmentPageAwareControllerTest extends AppDataTestCase {
-	private IRequest&MockObject $request;
-	private SignFileService $signFileService;
-	private IL10N $l10n;
 	private IUserSession $userSession;
 	private MockController $controller;
 
 	public function setUp(): void {
-		$this->request = $this->createMock(IRequest::class);
+		$request = $this->createStub(IRequest::class);
 		$this->getMockAppConfig()->setValueArray(Application::APP_ID, 'identify_methods', [
 			[
 				'name' => 'email',
 				'enabled' => 1,
 			],
 		]);
-		$this->signFileService = \OCP\Server::get(SignFileService::class);
-		$this->l10n = \OCP\Server::get(IL10NFactory::class)->get(Application::APP_ID);
+		$signFileService = \OCP\Server::get(SignFileService::class);
+		$l10n = \OCP\Server::get(IL10NFactory::class)->get(Application::APP_ID);
 		$this->userSession = \OCP\Server::get(IUserSession::class);
 
 		$this->controller = new MockController(
-			$this->request,
-			$this->signFileService,
-			$this->l10n,
+			$request,
+			$signFileService,
+			$l10n,
 			$this->userSession,
 		);
 		parent::setUp();
@@ -65,9 +60,7 @@ final class AEnvironmentPageAwareControllerTest extends AppDataTestCase {
 		$this->controller->loadNextcloudFileFromUuid('');
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testLoadFileUuidWhenFileNotFound(): void {
 		$user = $this->createAccount('username', 'password');
 		$file = $this->requestSignFile([

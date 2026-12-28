@@ -16,8 +16,8 @@ use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class RemoteSigningProvidersTest extends \OCA\Libresign\Tests\Integration\TestCase {
-	private const PINNED_URL = 'https://synthetic-csc.example.org';
-	private const PINNED_CERTIFICATE_SHA256 = 'a3c9c0b4f6a5e1d2c3b4a5f6e7d8c9b0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6';
+	private const string PINNED_URL = 'https://synthetic-csc.example.org';
+	private const string PINNED_CERTIFICATE_SHA256 = 'a3c9c0b4f6a5e1d2c3b4a5f6e7d8c9b0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6';
 
 	public function testTheApplicationBuildsACscProviderForTheIntegrationPinnedByTheServerOperator(): void {
 		$this->pinSyntheticLaboratory(self::PINNED_URL, self::PINNED_CERTIFICATE_SHA256);

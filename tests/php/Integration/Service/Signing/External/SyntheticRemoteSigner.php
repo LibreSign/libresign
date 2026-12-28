@@ -14,7 +14,7 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\Contract\RemoteSignat
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 
 final class SyntheticRemoteSigner implements RemoteSignatureProviderInterface {
-	private const DIGEST_INFO_SHA256 = '3031300d060960864801650304020105000420';
+	private const string DIGEST_INFO_SHA256 = '3031300d060960864801650304020105000420';
 
 	public int $calls = 0;
 	public ?string $returnedSignature = null;
@@ -31,10 +31,10 @@ final class SyntheticRemoteSigner implements RemoteSignatureProviderInterface {
 		$this->calls++;
 		$whileSigning = $this->whileSigning;
 		$this->whileSigning = null;
-		if ($whileSigning !== null) {
+		if ($whileSigning instanceof \Closure) {
 			$whileSigning();
 		}
-		if ($this->failure !== null) {
+		if ($this->failure instanceof \Throwable) {
 			throw $this->failure;
 		}
 		if ($this->returnedSignature !== null) {

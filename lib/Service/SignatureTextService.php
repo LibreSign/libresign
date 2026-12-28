@@ -146,7 +146,7 @@ class SignatureTextService {
 				'renderMode' => $renderMode,
 			];
 		}
-		if (empty($context)) {
+		if ($context === []) {
 			$date = new \DateTime('now', new \DateTimeZone('UTC'));
 			$documentUuid = UUIDUtil::getUUID();
 			$validationUrl = $this->buildValidationUrl($documentUuid);
@@ -158,8 +158,8 @@ class SignatureTextService {
 				'LocalSignerTimezone' => $this->dateTimeZone->getTimeZone()->getName(),
 				'ServerSignatureDate' => ($date)->format(DateTimeInterface::ATOM),
 				'SignerIP' => $this->request->getRemoteAddress(),
-				'SignerCommonName' => $this->userSession?->getUser()?->getDisplayName() ?? 'John Doe',
-				'SignerEmail' => $this->userSession?->getUser()?->getEMailAddress() ?? 'john.doe@libresign.coop',
+				'SignerCommonName' => $this->userSession->getUser()?->getDisplayName() ?? 'John Doe',
+				'SignerEmail' => $this->userSession->getUser()?->getEMailAddress() ?? 'john.doe@libresign.coop',
 				'SignerUserAgent' => $this->request->getHeader('User-Agent'),
 				'ValidationURL' => $validationUrl,
 				'qrcode' => $this->getQrCodeImageBase64($validationUrl),
@@ -213,7 +213,7 @@ class SignatureTextService {
 			// TRANSLATORS Description for the template variable {{SignerCommonName}} shown in the signature template helper list. "Common Name (CN)" is the X.509 certificate subject field and "CN" must remain unchanged.
 			'{{SignerCommonName}}' => $this->l10n->t('Common Name (CN) used to identify the document signer.'),
 			// TRANSLATORS Description for the template variable {{SignerEmail}} shown in the signature template helper list.
-			'{{SignerEmail}}' => $this->l10n->t('The signer\'s email is optional and can be left blank.'),
+			'{{SignerEmail}}' => $this->l10n->t("The signer's email is optional and can be left blank."),
 			// TRANSLATORS Description for the template variable {{SignerIdentifier}} shown in the signature template helper list.
 			'{{SignerIdentifier}}' => $this->l10n->t('Unique information used to identify the signer (such as email, phone number, or username).'),
 			// TRANSLATORS Description for the template variable {{ValidationURL}} shown in the signature template helper list.
@@ -291,12 +291,13 @@ class SignatureTextService {
 		$fontSize *= $scale;
 		$draw->setFontSize($fontSize);
 		$draw->setFillColor(new ImagickPixel($isDarkTheme ? 'white' : 'black'));
-		$align = match ($align) {
-			'left' => Imagick::ALIGN_LEFT,
-			'center' => Imagick::ALIGN_CENTER,
-			'right' => Imagick::ALIGN_RIGHT,
+		[$textAlignment, $x] = match ($align) {
+			'left' => [Imagick::ALIGN_LEFT, 0],
+			'center' => [Imagick::ALIGN_CENTER, $width / 2],
+			'right' => [Imagick::ALIGN_RIGHT, $width],
+			default => throw new \UnhandledMatchError('Unsupported text alignment: ' . $align),
 		};
-		$draw->setTextAlignment($align);
+		$draw->setTextAlignment($textAlignment);
 
 		$maxCharsPerLine = $this->splitAndGetLongestHalfLength($text);
 		$wrappedText = $this->mbWordwrap($text, $maxCharsPerLine, "\n", true);
@@ -304,12 +305,6 @@ class SignatureTextService {
 		$textMetrics = $image->queryFontMetrics($draw, $wrappedText);
 		$lineCount = substr_count($wrappedText, "\n") + 1;
 		$y = $this->getCenteredBaselineY($height, $lineCount, $textMetrics['textHeight'], $textMetrics['ascender'], $textMetrics['descender']);
-
-		$x = match ($align) {
-			Imagick::ALIGN_LEFT => 0,
-			Imagick::ALIGN_CENTER => $width / 2,
-			Imagick::ALIGN_RIGHT => $width,
-		};
 
 		$image->annotateImage($draw, $x, $y, 0, $wrappedText);
 
@@ -366,7 +361,7 @@ class SignatureTextService {
 			}
 		}
 
-		return !empty($results) ? max($results) : $length;
+		return $results !== [] ? max($results) : $length;
 	}
 
 	/**
@@ -612,7 +607,7 @@ class SignatureTextService {
 	}
 
 	public function getPreviewSignerName(): string {
-		return $this->userSession?->getUser()?->getDisplayName() ?? 'John Doe';
+		return $this->userSession->getUser()?->getDisplayName() ?? 'John Doe';
 	}
 
 	private function normalizeRuntimeRenderMode(string $renderMode): string {

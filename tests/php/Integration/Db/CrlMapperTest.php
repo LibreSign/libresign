@@ -15,10 +15,9 @@ use OCA\Libresign\Enum\CRLStatus;
 use OCP\IDBConnection;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class CrlMapperTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private CrlMapper $crlMapper;
 

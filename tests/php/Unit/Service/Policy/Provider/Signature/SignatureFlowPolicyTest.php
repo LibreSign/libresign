@@ -91,7 +91,7 @@ final class SignatureFlowPolicyTest extends TestCase {
 
 		yield 'group admin with explicit global delegation can manage signature flow group policy' => [
 			ActorRole::groupAdmin(1),
-			static::buildPolicyLayer(
+			self::buildPolicyLayer(
 				scope: 'global',
 				allowChildOverride: true,
 				visibleToChild: true,
@@ -105,7 +105,7 @@ final class SignatureFlowPolicyTest extends TestCase {
 			ActorRole::groupAdmin(1),
 			null,
 			[
-				static::buildPolicyLayer(
+				self::buildPolicyLayer(
 					scope: 'group',
 					allowChildOverride: true,
 					visibleToChild: true,
@@ -120,7 +120,7 @@ final class SignatureFlowPolicyTest extends TestCase {
 			ActorRole::groupAdmin(1),
 			null,
 			[
-				static::buildPolicyLayer(
+				self::buildPolicyLayer(
 					scope: 'group',
 					allowChildOverride: false,
 					visibleToChild: true,
@@ -133,7 +133,7 @@ final class SignatureFlowPolicyTest extends TestCase {
 
 		yield 'group admin without manageable groups cannot manage signature flow group policy' => [
 			ActorRole::groupAdmin(0),
-			static::buildPolicyLayer(
+			self::buildPolicyLayer(
 				scope: 'global',
 				allowChildOverride: true,
 				visibleToChild: true,
@@ -147,7 +147,7 @@ final class SignatureFlowPolicyTest extends TestCase {
 			ActorRole::groupAdmin(1),
 			null,
 			[
-				static::buildPolicyLayer(
+				self::buildPolicyLayer(
 					scope: 'group',
 					allowChildOverride: false,
 					visibleToChild: true,
@@ -166,7 +166,7 @@ final class SignatureFlowPolicyTest extends TestCase {
 		yield 'system admin can edit any signature flow seed' => [
 			ActorRole::systemAdmin(),
 			null,
-			static::buildPolicyLayer(
+			self::buildPolicyLayer(
 				scope: 'group',
 				allowChildOverride: true,
 				visibleToChild: true,
@@ -178,7 +178,7 @@ final class SignatureFlowPolicyTest extends TestCase {
 		yield 'group admin can edit visible signature flow seed' => [
 			ActorRole::groupAdmin(1),
 			null,
-			static::buildPolicyLayer(
+			self::buildPolicyLayer(
 				scope: 'group',
 				allowChildOverride: true,
 				visibleToChild: true,
@@ -190,13 +190,13 @@ final class SignatureFlowPolicyTest extends TestCase {
 
 		yield 'group admin can edit signature flow seed when explicit global delegation exists' => [
 			ActorRole::groupAdmin(1),
-			static::buildPolicyLayer(
+			self::buildPolicyLayer(
 				scope: 'global',
 				allowChildOverride: true,
 				visibleToChild: true,
 				value: 'ordered_numeric',
 			),
-			static::buildPolicyLayer(
+			self::buildPolicyLayer(
 				scope: 'group',
 				allowChildOverride: true,
 				visibleToChild: true,
@@ -208,7 +208,7 @@ final class SignatureFlowPolicyTest extends TestCase {
 		yield 'group admin cannot edit non-system-created signature flow seed without explicit global delegation' => [
 			ActorRole::groupAdmin(1),
 			null,
-			static::buildPolicyLayer(
+			self::buildPolicyLayer(
 				scope: 'group',
 				allowChildOverride: true,
 				visibleToChild: true,
@@ -220,7 +220,7 @@ final class SignatureFlowPolicyTest extends TestCase {
 		yield 'group admin cannot edit invisible signature flow seed' => [
 			ActorRole::groupAdmin(1),
 			null,
-			static::buildPolicyLayer(
+			self::buildPolicyLayer(
 				scope: 'group',
 				allowChildOverride: true,
 				visibleToChild: false,
@@ -233,7 +233,7 @@ final class SignatureFlowPolicyTest extends TestCase {
 		yield 'group admin cannot edit signature flow seed that disallows child override' => [
 			ActorRole::groupAdmin(1),
 			null,
-			static::buildPolicyLayer(
+			self::buildPolicyLayer(
 				scope: 'group',
 				allowChildOverride: false,
 				visibleToChild: true,
@@ -246,7 +246,7 @@ final class SignatureFlowPolicyTest extends TestCase {
 		yield 'regular user cannot edit signature flow seed' => [
 			ActorRole::regularUser(),
 			null,
-			static::buildPolicyLayer(
+			self::buildPolicyLayer(
 				scope: 'group',
 				allowChildOverride: true,
 				visibleToChild: true,

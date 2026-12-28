@@ -19,8 +19,8 @@ use OCP\IDBConnection;
  * credentials, and retains its identity and lifecycle metadata for auditing.
  */
 final class ExternalIntegrationStore {
-	private const TABLE = 'libresign_signing_integration';
-	private const MAX_CONFIGURATION_BYTES = 32768;
+	private const string TABLE = 'libresign_signing_integration';
+	private const int MAX_CONFIGURATION_BYTES = 32768;
 
 	public function __construct(
 		private IDBConnection $db,
@@ -207,7 +207,7 @@ final class ExternalIntegrationStore {
 			->andWhere($qb->expr()->eq('revision', $qb->createNamedParameter($expectedRevision, IQueryBuilder::PARAM_INT)))
 			->executeStatement();
 		$current = $this->find($publicId);
-		if ($current === null || $current->revision !== $expectedRevision) {
+		if (!$current instanceof ExternalIntegrationRecord || $current->revision !== $expectedRevision) {
 			throw new ExternalIntegrationConflictException();
 		}
 	}

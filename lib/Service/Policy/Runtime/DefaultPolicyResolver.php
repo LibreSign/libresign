@@ -60,11 +60,11 @@ final class DefaultPolicyResolver implements IPolicyResolver {
 		$currentActorCanManageGroupPolicies = $actorRole->canManageGroupPolicies && $actorRole->manageableGroupCount > 0;
 		// Lower-level rule creation is closed by default for implicit system defaults,
 		// but remains available when the system explicitly delegates downward.
-		$isSystemExplicitlyGrantedForDescendantRules = $systemLayer !== null
+		$isSystemExplicitlyGrantedForDescendantRules = $systemLayer instanceof PolicyLayer
 			&& $systemLayer->getScope() === 'global'
 			&& $systemLayer->isAllowChildOverride();
 
-		if ($systemLayer !== null) {
+		if ($systemLayer instanceof PolicyLayer) {
 			[$currentValue, $currentSourceScope, $canOverrideBelow, $visible] = $this->applyLayer(
 				$definition,
 				$resolved,
@@ -103,7 +103,7 @@ final class DefaultPolicyResolver implements IPolicyResolver {
 			}
 		}
 
-		if ($userPolicy !== null) {
+		if ($userPolicy instanceof PolicyLayer) {
 			$canOverrideAtGroupScope = $canOverrideBelow;
 			$hasConfiguredGroupLayer = $groupLayers !== [];
 			[$currentValue, $currentSourceScope, $canOverrideBelow, $visible] = $this->applyLayer(
@@ -123,7 +123,7 @@ final class DefaultPolicyResolver implements IPolicyResolver {
 
 		$inheritedValue = $currentValue;
 
-		if ($userPreference !== null) {
+		if ($userPreference instanceof PolicyLayer) {
 			if (!$definition->supportsUserPreference()) {
 				$this->source->clearUserPreference($policyKey, $context);
 				$resolved->setPreferenceWasCleared(true);
@@ -149,7 +149,7 @@ final class DefaultPolicyResolver implements IPolicyResolver {
 		$canUseAsRequestOverride = $canActorOverrideBelowUserScope && $definition->supportsRequestOverride();
 
 		$requestOverride = $this->source->loadRequestOverride($policyKey, $context);
-		if ($requestOverride !== null) {
+		if ($requestOverride instanceof PolicyLayer) {
 			// Checked here, not only by the file policy appliers. A value the current
 			// actor submits needs the actor's permission; a value the document stored
 			// earlier was authorized when it was submitted, so replaying it does not
@@ -277,7 +277,7 @@ final class DefaultPolicyResolver implements IPolicyResolver {
 		}
 
 		if (!$hasVisibleLayer || $combinedChoices === []) {
-			return [$currentValue, $currentSourceScope, false, $visible && $hasVisibleLayer];
+			return [$currentValue, $currentSourceScope, false, $hasVisibleLayer];
 		}
 
 		$resolved->setAllowedValues($combinedChoices);
@@ -342,8 +342,7 @@ final class DefaultPolicyResolver implements IPolicyResolver {
 			} catch (\InvalidArgumentException) {
 				// Stored config value is invalid (e.g. leftover from an unconfigured
 				// or migrated state). Skip this layer and keep the current/default value.
-				$canOverrideBelow = $canOverrideBelow && $layer->isAllowChildOverride();
-				return [$currentValue, $currentSourceScope, $canOverrideBelow, $visible];
+				return [$currentValue, $currentSourceScope, $layer->isAllowChildOverride(), $visible];
 			}
 			$currentValue = $normalized;
 			$currentSourceScope = $layer->getScope();

@@ -35,7 +35,7 @@ class InstallProgressStore {
 		}
 
 		$file = $this->getFallbackFile($target, false);
-		if ($file === null) {
+		if (!$file instanceof ISimpleFile) {
 			return [];
 		}
 
@@ -61,7 +61,7 @@ class InstallProgressStore {
 		}
 
 		$file = $this->getFallbackFile($target, true);
-		if ($file === null) {
+		if (!$file instanceof ISimpleFile) {
 			return;
 		}
 		$content = $file->getContent();
@@ -79,7 +79,7 @@ class InstallProgressStore {
 		}
 
 		$file = $this->getFallbackFile($target, false);
-		if ($file === null) {
+		if (!$file instanceof ISimpleFile) {
 			return;
 		}
 
