@@ -46,8 +46,8 @@ use OCA\Libresign\Service\Envelope\EnvelopeStatusDeterminer;
 use OCA\Libresign\Service\File\SigningWorkflowStatusResolver;
 use OCA\Libresign\Service\FileStatusService;
 use OCA\Libresign\Service\FolderService;
-use OCA\Libresign\Service\IdentifyMethod\AccountResolver;
 use OCA\Libresign\Service\FooterPolicyResolver;
+use OCA\Libresign\Service\IdentifyMethod\AccountResolver;
 use OCA\Libresign\Service\IdentifyMethod\Email as EmailIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethod\IdentifyService;
 use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
@@ -577,7 +577,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->l10n,
 			$this->logger,
 		);
-		if ($methods) {
+		if ($methods !== []) {
 			return $this->getMockBuilder(SignFileService::class)
 				->setConstructorArgs([
 					$this->l10n,

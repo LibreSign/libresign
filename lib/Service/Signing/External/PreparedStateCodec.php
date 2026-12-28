@@ -106,7 +106,7 @@ final class PreparedStateCodec {
 	/** @return array<string, string> */
 	public static function connection(#[\SensitiveParameter] string $json): array {
 		$data = json_decode(self::parse($json)['connection'], true, 4, JSON_THROW_ON_ERROR);
-		if (!is_array($data) || array_filter($data, 'is_string') !== $data) {
+		if (!is_array($data) || array_filter($data, is_string(...)) !== $data) {
 			throw new \UnexpectedValueException('Invalid signer connection');
 		}
 		return $data;
