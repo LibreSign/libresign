@@ -22,11 +22,10 @@ use OCA\Libresign\Service\Policy\Provider\Reminder\ReminderPolicyValue;
 use OCA\Libresign\Service\ReminderService;
 use OCP\IUser;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use Sabre\DAV\UUIDUtil;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class SignRequestMapperTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private FileMapper $fileMapper;
 	private SignRequestMapper $signRequestMapper;

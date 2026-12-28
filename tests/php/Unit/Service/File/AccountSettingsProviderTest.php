@@ -40,7 +40,7 @@ final class AccountSettingsProviderTest extends \OCA\Libresign\Tests\Unit\TestCa
 	private ISubAdmin&MockObject $subAdmin;
 	private PolicyService&MockObject $policyService;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->userConfig = $this->createMock(IUserConfig::class);
 		$this->groupManager = $this->createMock(IGroupManager::class);

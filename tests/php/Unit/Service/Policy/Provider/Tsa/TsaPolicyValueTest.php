@@ -12,7 +12,7 @@ use OCA\Libresign\Service\Policy\Provider\Tsa\TsaPolicyValue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class TsaPolicyValueTest extends TestCase {
+final class TsaPolicyValueTest extends TestCase {
 	public function testDefaultsDescribeADisabledTsaUsingSha256(): void {
 		$this->assertSame([
 			'url' => '',

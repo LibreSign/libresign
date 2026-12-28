@@ -28,7 +28,7 @@ final class NotificationEnvelopeCodecTest extends TestCase {
 		$crypto = $this->createMock(ICrypto::class);
 		$crypto->method('encrypt')->willReturnCallback(static fn (string $plain): string => 'sealed:' . base64_encode($plain));
 		$crypto->method('decrypt')->willReturnCallback(static fn (string $sealed): string => base64_decode(substr($sealed, 7), true));
-		return new NotificationEnvelopeCodec($crypto, $this->createMock(IManager::class));
+		return new NotificationEnvelopeCodec($crypto, $this->createStub(IManager::class));
 	}
 
 	private function message(): NotificationMessage {

@@ -32,7 +32,7 @@ final class SigningActivityCollectorTest extends TestCase {
 			'signatures.completed' => 4,
 			'signatures.rejected' => 0,
 			'participants.observers_added' => 2,
-		], array_map(static fn ($value) => $value->value(), $values));
+		], array_map(static fn (\OCA\Libresign\Service\UsageStatistics\Model\MetricValue $value): int|bool|string|null => $value->value(), $values));
 	}
 
 	public static function modesProvider(): array {

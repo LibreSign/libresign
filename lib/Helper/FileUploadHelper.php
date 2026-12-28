@@ -25,7 +25,7 @@ class FileUploadHelper {
 	/**
 	 * Validate uploaded file from $_FILES
 	 *
-	 * @param array $uploadedFile Single file from $_FILES (e.g., $_FILES['file'])
+	 * @param array<string, mixed> $uploadedFile Single file from $_FILES (e.g., $_FILES['file'])
 	 * @throws InvalidArgumentException
 	 */
 	public function validateUploadedFile(array $uploadedFile): void {
@@ -57,7 +57,7 @@ class FileUploadHelper {
 	/**
 	 * Read content from uploaded file
 	 *
-	 * @param array $uploadedFile Single file from $_FILES
+	 * @param array<string, mixed> $uploadedFile Single file from $_FILES
 	 * @return string File content
 	 * @throws InvalidArgumentException
 	 */

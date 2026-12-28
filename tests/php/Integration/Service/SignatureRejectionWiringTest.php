@@ -10,8 +10,9 @@ namespace OCA\Libresign\Tests\Integration\Service;
 
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionService;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
-/** @group DB */
+#[Group('DB')]
 final class SignatureRejectionWiringTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	public function testServiceResolvesThroughTheNextcloudContainer(): void {
 		$this->assertInstanceOf(SignatureRejectionService::class, Server::get(SignatureRejectionService::class));

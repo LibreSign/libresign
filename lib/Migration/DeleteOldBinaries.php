@@ -40,7 +40,7 @@ class DeleteOldBinaries implements IRepairStep {
 	 * Binary folders of the layout used before the binaries were split by
 	 * architecture.
 	 */
-	private const OBSOLETE_ROOT_NODES = [
+	private const array OBSOLETE_ROOT_NODES = [
 		'libresign-cli',
 		'java',
 		'jsignpdf',
@@ -48,12 +48,12 @@ class DeleteOldBinaries implements IRepairStep {
 		'cfssl',
 	];
 
-	private const ARCHITECTURES = [
+	private const array ARCHITECTURES = [
 		'x86_64',
 		'aarch64',
 	];
 
-	private const LINUX_DISTRIBUTIONS = [
+	private const array LINUX_DISTRIBUTIONS = [
 		'linux',
 		'alpine-linux',
 	];

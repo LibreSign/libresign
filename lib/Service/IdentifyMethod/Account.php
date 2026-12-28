@@ -8,20 +8,12 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\IdentifyMethod;
 
-use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Helper\JSActions;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
-use OCA\Libresign\Service\MailService;
-use OCA\Libresign\Service\SessionService;
-use OCP\AppFramework\Utility\ITimeFactory;
-use OCP\EventDispatcher\IEventDispatcher;
-use OCP\Files\IRootFolder;
 use OCP\IURLGenerator;
 use OCP\IUser;
-use OCP\IUserManager;
 use OCP\IUserSession;
-use OCP\Security\IHasher;
 use Psr\Log\LoggerInterface;
 
 class Account extends AbstractIdentifyMethod {
@@ -33,17 +25,10 @@ class Account extends AbstractIdentifyMethod {
 	public string $defaultSignatureMethod = ISignatureMethod::SIGNATURE_METHOD_PASSWORD;
 	public function __construct(
 		protected IdentifyService $identifyService,
-		private IUserManager $userManager,
-		private IEventDispatcher $eventDispatcher,
-		private IdentifyMethodMapper $identifyMethodMapper,
+		private AccountResolver $accountResolver,
 		private IUserSession $userSession,
 		private IURLGenerator $urlGenerator,
-		private IRootFolder $root,
-		private IHasher $hasher,
-		private ITimeFactory $timeFactory,
 		private LoggerInterface $logger,
-		private SessionService $sessionService,
-		private MailService $mail,
 	) {
 		// TRANSLATORS Name of possible authenticator method. This signalize that the signer could be identified by Nextcloud acccount
 		$this->setFriendlyName($this->identifyService->getL10n()->t('Account'));
@@ -108,7 +93,7 @@ class Account extends AbstractIdentifyMethod {
 
 	private function getSigner(): IUser {
 		$identifierValue = $this->entity->getIdentifierValue();
-		$signer = $this->resolveSignerUser($identifierValue);
+		$signer = $this->accountResolver->resolve($identifierValue, $this->userSession->getUser());
 		if (!$signer instanceof IUser) {
 			$this->logger->warning('Account identify could not resolve signer user', [
 				'identifier' => $identifierValue,
@@ -121,54 +106,6 @@ class Account extends AbstractIdentifyMethod {
 			]));
 		}
 		return $signer;
-	}
-
-	private function resolveSignerUser(?string $identifierValue): ?IUser {
-		if ($identifierValue === null || $identifierValue === '') {
-			return null;
-		}
-
-		$signer = $this->userManager->get($identifierValue);
-		if ($signer instanceof IUser) {
-			return $signer;
-		}
-
-		$byEmail = $this->userManager->getByEmail($identifierValue);
-		if (is_array($byEmail)) {
-			if (count($byEmail) === 1 && $byEmail[0] instanceof IUser) {
-				return $byEmail[0];
-			}
-			if (count($byEmail) > 1) {
-				// Shared emails cannot identify a unique Nextcloud account signer.
-				return null;
-			}
-		}
-
-		// Some backends can miss a direct get() while still returning the exact
-		// UID through search. Never collapse case variants here: distinct
-		// case-sensitive backend accounts must remain distinct identities.
-		foreach ($this->userManager->search($identifierValue) as $candidate) {
-			if ($candidate instanceof IUser && $candidate->getUID() === $identifierValue) {
-				return $candidate;
-			}
-		}
-
-		// Last resort when UserManager cannot resolve the identifier but the
-		// active session already is that account (UID or unique email value).
-		$sessionUser = $this->userSession->getUser();
-		if ($sessionUser instanceof IUser && $this->userMatchesIdentifier($sessionUser, $identifierValue)) {
-			return $sessionUser;
-		}
-
-		return null;
-	}
-
-	private function userMatchesIdentifier(IUser $user, string $identifierValue): bool {
-		if ($user->getUID() === $identifierValue) {
-			return true;
-		}
-		$email = $user->getEMailAddress();
-		return is_string($email) && $email !== '' && strcasecmp($email, $identifierValue) === 0;
 	}
 
 	private function authenticatedUserIsTheSigner(IUser $signer): void {
@@ -213,7 +150,7 @@ class Account extends AbstractIdentifyMethod {
 
 	#[\Override]
 	public function getSettings(): array {
-		if (!empty($this->settings)) {
+		if ($this->settings !== []) {
 			return $this->settings;
 		}
 		$this->settings = $this->getSettingsFromDatabase(
@@ -228,9 +165,9 @@ class Account extends AbstractIdentifyMethod {
 		$config = $this->identifyService->getSavedSettings();
 
 		// Remove not enabled
-		$config = array_filter($config, fn ($i): bool => isset($i['enabled']) && $i['enabled'] ? true : false);
+		$config = array_filter($config, fn (array $i): bool => isset($i['enabled']) && $i['enabled']);
 
-		$current = array_reduce($config, function ($carry, $config) {
+		$current = array_reduce($config, function ($carry, array|\ArrayAccess $config) {
 			if ($config['name'] === $this->name) {
 				return $config;
 			}
@@ -242,10 +179,6 @@ class Account extends AbstractIdentifyMethod {
 		if ($total === 0) {
 			return true;
 		}
-
-		if ($total === 1 && !empty($current)) {
-			return true;
-		}
-		return false;
+		return $total === 1 && !empty($current);
 	}
 }

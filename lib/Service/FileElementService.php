@@ -36,6 +36,9 @@ class FileElementService {
 		return $fileElement;
 	}
 
+	/**
+	 * @param array<string, mixed> $properties
+	 */
 	private function getVisibleElementFromProperties(array $properties): FileElement {
 		if (!empty($properties['elementId'])) {
 			$fileElement = $this->fileElementMapper->getById($properties['elementId']);
@@ -51,7 +54,7 @@ class FileElementService {
 			$file = $this->fileMapper->getById($properties['fileId']);
 			$fileElement->setFileId($properties['fileId']);
 		}
-		if (!$file) {
+		if (!$file instanceof File) {
 			throw new \InvalidArgumentException('File not found for visible element');
 		}
 		$coordinates = $this->translateCoordinatesToInternalNotation($properties, $file);
@@ -66,6 +69,9 @@ class FileElementService {
 		return $fileElement;
 	}
 
+	/**
+	 * @param array<string, mixed> $properties
+	 */
 	private function translateCoordinatesToInternalNotation(array $properties, File $file): array {
 		$translated['page'] = $properties['coordinates']['page'] ?? 1;
 		$metadata = $file->getMetadata();
@@ -165,8 +171,8 @@ class FileElementService {
 			$elementMetadata = $fileElement->getMetadata();
 			$metadata = $fileMetadata ?: (is_array($elementMetadata) ? $elementMetadata : []);
 			$dimension = $metadata['d'][$fileElement->getPage() - 1] ?? ['h' => 0];
-			$height = (int)abs($fileElement->getUry() - $fileElement->getLly());
-			$width = (int)abs($fileElement->getUrx() - $fileElement->getLlx());
+			$height = abs($fileElement->getUry() - $fileElement->getLly());
+			$width = abs($fileElement->getUrx() - $fileElement->getLlx());
 			$top = (int)abs($dimension['h'] - $fileElement->getUry());
 			$left = (int)$fileElement->getLlx();
 			$result[] = [

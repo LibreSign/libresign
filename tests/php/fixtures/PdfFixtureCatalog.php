@@ -105,6 +105,9 @@ class PdfFixtureCatalog {
 		return $this->getBy(['tool' => $tool]);
 	}
 
+	/**
+	 * @param array<string, mixed> $metadata
+	 */
 	private function hasDocMdp(array $metadata): bool {
 		foreach ($metadata['signatures'] as $sig) {
 			if (!empty($sig['features']['docmdp'])) {
@@ -114,6 +117,9 @@ class PdfFixtureCatalog {
 		return false;
 	}
 
+	/**
+	 * @param array<string, mixed> $metadata
+	 */
 	private function hasTsa(array $metadata): bool {
 		foreach ($metadata['signatures'] as $sig) {
 			if ($sig['features']['tsa'] === true) {
@@ -123,6 +129,9 @@ class PdfFixtureCatalog {
 		return false;
 	}
 
+	/**
+	 * @param array<string, mixed> $metadata
+	 */
 	private function usesTool(array $metadata, string $tool): bool {
 		foreach ($metadata['signatures'] as $sig) {
 			if ($sig['tool'] === $tool) {
@@ -132,6 +141,9 @@ class PdfFixtureCatalog {
 		return false;
 	}
 
+	/**
+	 * @param array<string, mixed> $metadata
+	 */
 	private function hasLibresignCa(array $metadata): bool {
 		foreach ($metadata['signatures'] as $sig) {
 			if ($sig['certificate']['is_libresign_ca'] === true) {

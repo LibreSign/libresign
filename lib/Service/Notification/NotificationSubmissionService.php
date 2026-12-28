@@ -21,7 +21,7 @@ use Psr\Log\LoggerInterface;
 
 /** Manages one attempt. The claim commits before any external side effect. */
 class NotificationSubmissionService {
-	private const MAX_DELAY_SECONDS = 3600;
+	private const int MAX_DELAY_SECONDS = 3600;
 	use TTransactional;
 
 	public function __construct(

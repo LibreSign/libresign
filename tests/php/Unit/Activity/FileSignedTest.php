@@ -15,15 +15,16 @@ use OCA\Libresign\Service\Validation\SigningRequestValidator;
 use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserSession;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
-class FileSignedTest extends TestCase {
-	private $l10nMock;
-	private $signingRequestValidatorMock;
-	private $userSessionMock;
+final class FileSignedTest extends TestCase {
+	private Stub $l10nMock;
+	private \PHPUnit\Framework\MockObject\MockObject $signingRequestValidatorMock;
+	private \PHPUnit\Framework\MockObject\MockObject $userSessionMock;
 
 	protected function setUp(): void {
-		$this->l10nMock = $this->createMock(IL10N::class);
+		$this->l10nMock = $this->createStub(IL10N::class);
 		$this->signingRequestValidatorMock = $this->createMock(SigningRequestValidator::class);
 		$this->userSessionMock = $this->createMock(IUserSession::class);
 	}

@@ -41,11 +41,15 @@ use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
 /**
+ * @psalm-import-type LibresignActionErrorResponse from ResponseDefinitions
  * @psalm-import-type LibresignMessageResponse from ResponseDefinitions
  * @psalm-import-type LibresignSignActionErrorResponse from ResponseDefinitions
  * @psalm-import-type LibresignSignActionResponse from ResponseDefinitions
  * @psalm-import-type LibresignSignatureRejectionResponse from ResponseDefinitions
  * @psalm-import-type LibresignSignerDeviceGeolocation from ResponseDefinitions
+ * @psalm-import-type LibresignSignerAuthenticationRequiredResponse from ResponseDefinitions
+ * @psalm-import-type LibresignSignerLoginRequiredResponse from ResponseDefinitions
+ * @psalm-import-type LibresignSignerRenewPromptResponse from ResponseDefinitions
  * @psalm-import-type LibresignSigningElement from ResponseDefinitions
  */
 
@@ -254,7 +258,7 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 	 *
 	 * @return DataResponse<Http::STATUS_OK, LibresignSignActionResponse, array{}>
 	 */
-	private function signSync($libreSignFile, array $elements, array $metadata): DataResponse {
+	private function signSync(File $libreSignFile, array $elements, array $metadata): DataResponse {
 		$this->signFileService
 			->setVisibleElements($elements)
 			->storeUserMetadata($metadata)
@@ -304,7 +308,7 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 	 * @param string $uuid UUID of the signer
 	 * @param string $comment Justification sent by the signer, when the document policy accepts comments
 	 * @param bool $privateComment Keep the comment visible only to who requested the signature
-	 * @return DataResponse<Http::STATUS_OK, LibresignSignatureRejectionResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignSignatureRejectionResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignSignActionErrorResponse|LibresignSignerAuthenticationRequiredResponse|LibresignSignerRenewPromptResponse|LibresignSignerLoginRequiredResponse, array{}>
 	 *
 	 * 200: OK
 	 * 422: Error
@@ -375,9 +379,11 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 	 * Renew the signature method
 	 *
 	 * @param string $method Signature method
-	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignActionErrorResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignSignActionErrorResponse, array{}>
 	 *
 	 * 200: OK
+	 * 404: The sign request UUID is malformed or unknown, or the signed file is no longer available
+	 * 422: The sign request cannot be renewed, for example an invalid identification method, an expired or already signed request
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
@@ -409,7 +415,7 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 	 * @param string|null $identifyMethod Configured signer identification method (for example account, email or sms); omitted methods remain subject to service validation
 	 * @param string|null $signMethod Method used to sign the document, i.e. emailToken, account, clickToSign, smsToken, signalToken, telegramToken, whatsappToken, xmppToken
 	 * @param string|null $idDocApproval Only the literal "true" selects the identification-document approval context. Query or JSON body is accepted.
-	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignSignActionErrorResponse|LibresignSignerAuthenticationRequiredResponse|LibresignSignerRenewPromptResponse|LibresignSignerLoginRequiredResponse, array{}>
 	 *
 	 * 200: OK
 	 * 422: Error
@@ -434,9 +440,9 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 			} else {
 				$signRequest = $this->signRequestMapper->getBySignerUuidAndUserId($uuid);
 			}
-		} catch (\Throwable) {
+		} catch (\Throwable $e) {
 			// TRANSLATORS Error shown when the data required to apply a digital signature is missing or invalid.
-			throw new LibresignException($this->l10n->t('Invalid data to sign file'), 1);
+			throw new LibresignException($this->l10n->t('Invalid data to sign file'), 1, $e);
 		}
 		return $this->getCode(
 			$signRequest,
@@ -451,7 +457,7 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 	 * @param int $fileId Id of LibreSign file
 	 * @param string|null $identifyMethod Configured signer identification method (for example account, email or sms); omitted methods remain subject to service validation
 	 * @param string|null $signMethod Method used to sign the document, i.e. emailToken, account, clickToSign, smsToken, signalToken, telegramToken, whatsappToken, xmppToken
-	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignSignActionErrorResponse|LibresignSignerAuthenticationRequiredResponse|LibresignSignerRenewPromptResponse|LibresignSignerLoginRequiredResponse, array{}>
 	 *
 	 * 200: OK
 	 * 422: Error
@@ -466,9 +472,9 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 	public function requestCodeByFileId(int $fileId, ?string $identifyMethod = null, ?string $signMethod = null): DataResponse {
 		try {
 			$signRequest = $this->signRequestMapper->getByFileIdAndUserId($fileId);
-		} catch (\Throwable) {
+		} catch (\Throwable $e) {
 			// TRANSLATORS Error shown when the data required to apply a digital signature is missing or invalid.
-			throw new LibresignException($this->l10n->t('Invalid data to sign file'), 1);
+			throw new LibresignException($this->l10n->t('Invalid data to sign file'), 1, $e);
 		}
 		return $this->getCode(
 			$signRequest,

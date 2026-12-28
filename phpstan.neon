@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+parameters:
+	level: 4
+	# Entity properties are null until they are set, while their @method docblocks are not nullable
+	treatPhpDocTypesAsCertain: false
+	phpVersion:
+		min: 80300
+		max: 80600
+	paths:
+		- lib
+	# Classes that LibreSign uses from the Nextcloud server but that are not in nextcloud/ocp
+	scanDirectories:
+		- ../../lib/private
+		- ../../core/Command
+		- ../../apps/dav/lib
+		- ../../apps/files/lib
+		- ../../apps/files_sharing/lib
+		- ../../apps/settings/lib
+		- ../../3rdparty/doctrine/dbal/src
+		- ../../3rdparty/guzzlehttp
+		- ../../3rdparty/sabre
+		- ../../3rdparty/symfony/console
+	scanFiles:
+		- ../../lib/OC.php

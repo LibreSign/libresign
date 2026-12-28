@@ -38,7 +38,7 @@ class PdfSignatureDetectionService {
 		try {
 			$engine = $this->signEngineFactory->resolve('pdf');
 			$certificates = $engine->getCertificateChain($resource);
-			return !empty($certificates);
+			return $certificates !== [];
 		} catch (LibresignException) {
 			return false;
 		} catch (\Throwable $e) {

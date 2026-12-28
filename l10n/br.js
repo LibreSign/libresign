@@ -77,6 +77,8 @@ OC.L10N.register(
     "New password" : "Ger-tremen nevez",
     "Refresh" : "Freskaat",
     "Disabled" : "Disaotreañ",
+    "Disable" : "Diweredekaat",
+    "Enable" : "Aotreañ",
     "Retry" : "Klaskit en dro",
     "Edit" : "Embann",
     "Save changes" : "Enrollañ ar cheñchamantoù",
