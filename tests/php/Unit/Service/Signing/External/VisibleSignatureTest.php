@@ -34,8 +34,8 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
 final class VisibleSignatureTest extends TestCase {
-	private const FILE_ELEMENT_ID = 31;
-	private const IMAGE_NODE_ID = 42;
+	private const int FILE_ELEMENT_ID = 31;
+	private const int IMAGE_NODE_ID = 42;
 
 	private VisibleElementValidator&MockObject $validator;
 	private SignerElementsService&MockObject $signerElements;
@@ -74,7 +74,7 @@ final class VisibleSignatureTest extends TestCase {
 		$selected = $this->select([['documentElementId' => self::FILE_ELEMENT_ID, 'profileNodeId' => self::IMAGE_NODE_ID]]);
 
 		self::assertSame(self::FILE_ELEMENT_ID, $selected?->getFileElement()->getId());
-		self::assertStringEqualsFile((string)$selected?->getTempFile(), 'drawn-signature');
+		self::assertStringEqualsFile($selected?->getTempFile(), 'drawn-signature');
 	}
 
 	public function testTheDrawingIsReadFromTheRequestBeingSignedEvenIfTheBrowserOpenedAnotherOneLater(): void {

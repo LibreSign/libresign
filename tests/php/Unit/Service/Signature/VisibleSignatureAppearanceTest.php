@@ -20,7 +20,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 final class VisibleSignatureAppearanceTest extends TestCase {
-	private const SIGNATURE_IMAGE = __DIR__ . '/../../../../../img/app-dark.png';
+	private const string SIGNATURE_IMAGE = __DIR__ . '/../../../../../img/app-dark.png';
 
 	private SignatureTextService&MockObject $signatureText;
 	private SignatureBackgroundService&MockObject $background;

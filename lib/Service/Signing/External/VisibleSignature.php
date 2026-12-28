@@ -35,11 +35,11 @@ final class VisibleSignature {
 	/** @param array<array-key, mixed> $elements */
 	public function select(AuthorizedRequest $signer, array $elements): ?VisibleElementAssoc {
 		$field = $this->fieldOf($signer);
-		if ($field === null && $elements === []) {
+		if (!$field instanceof \OCA\Libresign\Db\FileElement && $elements === []) {
 			return null;
 		}
 		$drawsSignature = $this->signerElements->canCreateSignature();
-		if ($field !== null && $elements === []) {
+		if ($field instanceof \OCA\Libresign\Db\FileElement && $elements === []) {
 			if ($drawsSignature) {
 				throw new ExternalSigningVisibleSignatureMissingException('The signer has not sent the visible signature');
 			}
@@ -71,7 +71,7 @@ final class VisibleSignature {
 
 	/** @param array<array-key, mixed> $elements */
 	public function describe(?VisibleElementAssoc $selected, array $elements): string {
-		if ($selected === null) {
+		if (!$selected instanceof \OCA\Libresign\DataObjects\VisibleElementAssoc) {
 			return '';
 		}
 		$drawing = $selected->getTempFile();
@@ -84,8 +84,8 @@ final class VisibleSignature {
 
 	public function isCurrent(AuthorizedRequest $signer, string $description): bool {
 		$field = $this->fieldOf($signer);
-		if ($field === null || $description === '') {
-			return $field === null && $description === '';
+		if (!$field instanceof \OCA\Libresign\Db\FileElement || $description === '') {
+			return !$field instanceof \OCA\Libresign\Db\FileElement && $description === '';
 		}
 		/** @var array{field: list<int>, drawingNodeId: int, drawingSha256: string} $prepared */
 		$prepared = json_decode($description, true, 4, JSON_THROW_ON_ERROR);

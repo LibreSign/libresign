@@ -16,7 +16,7 @@ use OCA\Libresign\Enum\SignerGeolocationMode;
 use OCA\Libresign\Service\SignerGeolocation\SignerGeolocationPolicyService;
 
 final class NativeSigningRequirements {
-	private const MAX_EXTERNAL_VISIBLE_SIGNATURES = 1;
+	private const int MAX_EXTERNAL_VISIBLE_SIGNATURES = 1;
 
 	public function __construct(
 		private FileElementMapper $elements,

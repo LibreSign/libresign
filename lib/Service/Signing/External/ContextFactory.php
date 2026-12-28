@@ -46,7 +46,7 @@ final class ContextFactory {
 			new SigningOptionsDto(
 				metadata: new SignatureMetadataDto(actor: $this->actor($signer, $certificateData)),
 				signatureProfile: SignatureProfile::PdfBasic,
-				appearance: $visibleElement === null ? null : $this->appearance($signer, $certificateData, $visibleElement),
+				appearance: $visibleElement instanceof \OCA\Libresign\DataObjects\VisibleElementAssoc ? $this->appearance($signer, $certificateData, $visibleElement) : null,
 				useDefaultAppearance: false,
 				certificationLevel: $this->certificationLevels->resolve(CertificationLevelResolver::storedLevel($signer->file, null), $pdf),
 			),
