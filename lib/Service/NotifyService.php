@@ -11,8 +11,9 @@ namespace OCA\Libresign\Service;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\SignRequestStatus;
+use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Helper\ValidateHelper;
-use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IL10N;
 use OCP\IUser;
@@ -38,10 +39,14 @@ class NotifyService {
 		$this->validateHelper->validateLibreSignFileId($fileId);
 		$signRequest = $this->signRequestMapper->getByFileIdAndSignRequestId($fileId, $signRequestId);
 		$this->validateHelper->iRequestedSignThisFile($this->userSession->getUser(), $fileId);
+		$this->validatePendingNotification($signRequest);
 		$this->notify($signRequest);
 	}
 
 	public function signers(int $fileId, array $signers): void {
+		if ($signers === []) {
+			throw new LibresignException($this->l10n->t('At least one signer is required'));
+		}
 		$this->validateHelper->canRequestSign($this->userSession->getUser());
 		$this->validateHelper->validateLibreSignFileId($fileId);
 		$signRequests = $this->signRequestMapper->getByFileId($fileId);
@@ -53,7 +58,6 @@ class NotifyService {
 			$this->validateHelper->haveValidMail($signer);
 			$this->validateSignerForNotification($signer, $signRequestIndex);
 		}
-		// @todo refactor this code
 		foreach ($signRequests as $signRequest) {
 			$this->notify($signRequest, $signers);
 		}
@@ -77,29 +81,31 @@ class NotifyService {
 
 	private function notify(SignRequest $signRequest, array $signers = []): void {
 		$identifyMethods = $this->identifyMethodService->getIdentifyMethodsFromSignRequestId($signRequest->getId());
-		foreach ($identifyMethods as $methodName => $instances) {
-			$identifyMethod = array_reduce($instances, function (?IIdentifyMethod $carry, IIdentifyMethod $identifyMethod) use ($signers): ?IIdentifyMethod {
-				foreach ($signers as $signer) {
-					$key = key($signer);
-					$value = current($signer);
-					$entity = $identifyMethod->getEntity();
-					if ($entity->getIdentifierKey() === $key
-						&& $entity->getIdentifierValue() === $value
-					) {
-						return $identifyMethod;
-					}
+		foreach ($identifyMethods as $instances) {
+			foreach ($instances as $instance) {
+				$entity = $instance->getEntity();
+				if ($signers !== [] && !$this->isSelectedRecipient($signers, $entity->getIdentifierKey(), $entity->getIdentifierValue())) {
+					continue;
 				}
-				return $carry;
-			});
-			if ($identifyMethod instanceof IIdentifyMethod) {
-				$identifyMethod->willNotifyUser(true);
-				$identifyMethod->notify();
-			} else {
-				foreach ($instances as $instance) {
-					$instance->willNotifyUser(true);
-					$instance->notify();
-				}
+				$instance->willNotifyUser(true);
+				$instance->notify();
 			}
+		}
+	}
+
+	/** @param list<array<string, string>> $signers */
+	private function isSelectedRecipient(array $signers, string $key, string $value): bool {
+		foreach ($signers as $signer) {
+			if (($signer[$key] ?? null) === $value) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private function validatePendingNotification(SignRequest $request): void {
+		if ($request->getSigned() !== null || $request->getStatusEnum() !== SignRequestStatus::ABLE_TO_SIGN) {
+			throw new LibresignException($this->l10n->t('This participant is not waiting for a notification'));
 		}
 	}
 
@@ -113,6 +119,8 @@ class NotifyService {
 			$message = match ($error['code']) {
 				'not_requested' => $this->l10n->t('No signature was requested from %s', $error['params']),
 				'already_signed' => $this->l10n->t('%s already signed this file', $error['params']),
+				// TRANSLATORS Error shown when notifying a participant who cannot sign now.
+				'not_waiting' => $this->l10n->t('This participant is not waiting for a notification'),
 				default => $this->l10n->t('Invalid signer data'),
 			};
 			throw new \OCA\Libresign\Exception\LibresignException($message);
