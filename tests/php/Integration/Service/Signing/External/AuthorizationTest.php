@@ -26,7 +26,7 @@ use OCP\Server;
 final class AuthorizationTest extends AppDataTestCase {
 	use SignRequestFixtures;
 
-	private const SIGNING_CODE = '481516';
+	private const string SIGNING_CODE = '481516';
 
 	private Authorization $authorization;
 

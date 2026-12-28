@@ -17,7 +17,7 @@ use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
 use OCA\Libresign\Service\Signing\Provider\ExternalSigningDriverCatalog;
 
 final class IntegrationAccess {
-	private const PAGE_SIZE = 100;
+	private const int PAGE_SIZE = 100;
 
 	public function __construct(
 		private ExternalIntegrationStore $integrations,
@@ -29,7 +29,7 @@ final class IntegrationAccess {
 
 	public function requireUsable(AuthorizedRequest $request, string $integrationId): ExternalIntegrationRecord {
 		$integration = $this->policyAllows($request) ? $this->integrations->find($integrationId) : null;
-		if ($integration === null || !$this->canStartSigning($integration, $this->availableDriverIds())) {
+		if (!$integration instanceof ExternalIntegrationRecord || !$this->canStartSigning($integration, $this->availableDriverIds())) {
 			throw new ExternalSigningAccessDeniedException('External signing integration is not available');
 		}
 		return $integration;

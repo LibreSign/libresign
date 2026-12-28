@@ -14,8 +14,8 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\Contract\RemoteCertif
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 
 final class CredentialSelection {
-	private const MAX_CREDENTIALS = 32;
-	private const MAX_IDENTIFIER_LENGTH = 255;
+	private const int MAX_CREDENTIALS = 32;
+	private const int MAX_IDENTIFIER_LENGTH = 255;
 
 	public function __construct(
 		private Authorization $authorization,

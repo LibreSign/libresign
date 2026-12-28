@@ -26,8 +26,7 @@ final class CredentialEligibilityTest extends TestCase {
 	private int $clockOffset = 0;
 	private CredentialEligibility $eligibility;
 
-	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$clock = $this->createMock(ITimeFactory::class);
 		$clock->method('getTime')->willReturnCallback(fn (): int => time() + $this->clockOffset);
