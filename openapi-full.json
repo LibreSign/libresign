@@ -11313,19 +11313,45 @@
                                         "type": "array",
                                         "description": "The people to notify, each one by signRequestId, email or uid. signRequestId works for every identification method and takes precedence",
                                         "items": {
-                                            "type": "object",
-                                            "properties": {
-                                                "signRequestId": {
-                                                    "type": "integer",
-                                                    "format": "int64"
+                                            "anyOf": [
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "signRequestId"
+                                                    ],
+                                                    "properties": {
+                                                        "signRequestId": {
+                                                            "type": "integer",
+                                                            "format": "int64"
+                                                        }
+                                                    }
                                                 },
-                                                "email": {
-                                                    "type": "string"
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "email"
+                                                    ],
+                                                    "properties": {
+                                                        "email": {
+                                                            "type": "string"
+                                                        },
+                                                        "uid": {
+                                                            "type": "string"
+                                                        }
+                                                    }
                                                 },
-                                                "uid": {
-                                                    "type": "string"
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "uid"
+                                                    ],
+                                                    "properties": {
+                                                        "uid": {
+                                                            "type": "string"
+                                                        }
+                                                    }
                                                 }
-                                            }
+                                            ]
                                         }
                                     }
                                 }

@@ -5571,12 +5571,15 @@ export interface operations {
                      */
                     fileId: number;
                     /** @description The people to notify, each one by signRequestId, email or uid. signRequestId works for every identification method and takes precedence */
-                    signers: {
+                    signers: ({
                         /** Format: int64 */
-                        signRequestId?: number;
-                        email?: string;
+                        signRequestId: number;
+                    } | {
+                        email: string;
                         uid?: string;
-                    }[];
+                    } | {
+                        uid: string;
+                    })[];
                 };
             };
         };
