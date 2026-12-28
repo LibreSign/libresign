@@ -130,6 +130,14 @@ final class PreparedStateCodecTest extends TestCase {
 		self::assertSame(0, PreparedStateCodec::decode($json)->preparationInputLength);
 	}
 
+	public function testAPreparationStoredBeforeTheFooterKeepsTheSignerConnection(): void {
+		$stored = array_replace(self::validData(), ['connection' => '{"remote-address":"192.0.2.10"}']);
+		$json = json_encode(array_diff_key($stored, ['preparationInputLength' => true, 'footer' => true]), JSON_THROW_ON_ERROR);
+
+		self::assertSame(['remote-address' => '192.0.2.10'], PreparedStateCodec::connection($json));
+		self::assertSame('', PreparedStateCodec::footer($json));
+	}
+
 	public function testPinnedCertificateIsRejectedFromUntrustedState(): void {
 		$this->expectException(\UnexpectedValueException::class);
 		PreparedStateCodec::pinnedCertificate(json_encode(array_diff_key(self::validData(), ['certificatePem' => true]), JSON_THROW_ON_ERROR));

@@ -963,14 +963,7 @@ final class SessionStore {
 	}
 
 	public function preparedVisibleSignature(string $id, int $signRequestId, string $actorId): string {
-		$this->assertFeatureEnabled();
-		$this->validateSignerContext($signRequestId, $actorId);
-		$row = $this->loadWithProtected($id, $actorId, 'prepared_enc');
-		if ((int)$row['sign_request_id'] !== $signRequestId
-			|| !in_array($row['status'], [SessionState::PREPARING->value, SessionState::READY_TO_SIGN->value], true)) {
-			throw new \DomainException('Signing preparation is no longer available');
-		}
-		return PreparedStateCodec::visibleSignature($this->unprotect((string)$row['prepared_enc']));
+		return PreparedStateCodec::visibleSignature($this->openPreparation($id, $signRequestId, $actorId));
 	}
 
 	/** @return array<string, string> */
@@ -984,8 +977,19 @@ final class SessionStore {
 	}
 
 	public function preparedFooter(string $id, int $signRequestId, string $actorId): string {
-		$this->getForSignRequest($id, $signRequestId, $actorId);
-		return PreparedStateCodec::footer($this->unprotect((string)$this->loadWithProtected($id, $actorId, 'prepared_enc')['prepared_enc']));
+		return PreparedStateCodec::footer($this->openPreparation($id, $signRequestId, $actorId));
+	}
+
+	/** The stored preparation is decrypted only while it can still be submitted. */
+	private function openPreparation(string $id, int $signRequestId, string $actorId): string {
+		$this->assertFeatureEnabled();
+		$this->validateSignerContext($signRequestId, $actorId);
+		$row = $this->loadWithProtected($id, $actorId, 'prepared_enc');
+		if ((int)$row['sign_request_id'] !== $signRequestId
+			|| !in_array($row['status'], [SessionState::PREPARING->value, SessionState::READY_TO_SIGN->value], true)) {
+			throw new \DomainException('Signing preparation is no longer available');
+		}
+		return $this->unprotect((string)$row['prepared_enc']);
 	}
 
 	public function certificateForCompletion(string $id, int $signRequestId, string $actorId): string {

@@ -201,6 +201,30 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertSame(1, (new PdfSignatureInventoryReader())->readFromString($signedPdf)->activeSignatureCount);
 	}
 
+	public function testTheSessionBindsTheSourcePdfWhenTheSignedOneCarriesTheFooterAndTheConnection(): void {
+		$this->stampFootersWith(static fn (string $input): string => $input . "% footer\n");
+		$this->asAdmin(fn (): \OCA\Libresign\Service\Policy\Model\ResolvedPolicy => $this->policies->saveSystem(CollectMetadataPolicy::KEY, true));
+		try {
+			$connection = $this->createMock(RequestMetadataService::class);
+			$connection->method('collectMetadata')->willReturn(['remote-address' => '192.0.2.10', 'user-agent' => 'Synthetic browser']);
+			$this->overwriteService(SignerConnection::class, new SignerConnection($this->policies, $connection));
+			$source = $this->publishedPdf();
+			$workflow = $this->workflow();
+			$uuid = $this->signRequest->getUuid();
+
+			$session = $workflow->start($uuid, 'emailToken', self::GUEST, self::SIGNING_CODE,
+				$this->integration->id, 'signing-credential', 'footer-and-connection');
+			$workflow->continue($uuid, 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+		} finally {
+			$this->asAdmin(fn (): \OCA\Libresign\Service\Policy\Model\ResolvedPolicy => $this->policies->clearSystem(CollectMetadataPolicy::KEY));
+		}
+
+		self::assertSame(hash('sha256', $source), $session['documentSha256']);
+		self::assertStringStartsWith($source . "% footer\n", $this->publishedPdf());
+		$metadata = Server::get(SignRequestMapper::class)->getById($this->signRequest->getId())->getMetadata() ?? [];
+		self::assertSame('192.0.2.10', $metadata['remote-address']);
+	}
+
 	/** @return array<string, array{array<string, bool>, array<string, bool>}> */
 	public static function footerPolicyChanges(): array {
 		return [

@@ -195,7 +195,7 @@ final class SourceFooterTest extends TestCase {
 		$temporaryFiles = $this->createMock(ITempManager::class);
 		$temporaryFiles->method('getTemporaryFile')->willReturnCallback(
 			fn (): string => $this->temporaryFiles[] = (string)tempnam(sys_get_temp_dir(), 'source-footer-'));
-		if ($mapper === null) {
+		if (!$mapper instanceof SignRequestMapper) {
 			$mapper = $this->createMock(SignRequestMapper::class);
 			$mapper->method('getByFileId')->with(7)->willReturn($signers);
 		}

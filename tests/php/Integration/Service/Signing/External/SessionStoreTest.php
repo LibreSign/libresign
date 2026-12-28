@@ -1300,6 +1300,20 @@ PHP);
 		self::assertSame(SessionState::PREPARING->value, $this->createFor('synthetic-source-pdf with footer', 'synthetic-footer')['status']);
 	}
 
+	public function testTheFooterOfAnOpenPreparationIsReturned(): void {
+		$session = $this->createFor('synthetic-source-pdf with footer', 'synthetic-footer');
+
+		self::assertSame('synthetic-footer', $this->sessions->preparedFooter((string)$session['id'], 12345, 'synthetic-user'));
+	}
+
+	public function testTheFooterOfAClosedPreparationIsNotRead(): void {
+		$session = $this->createFor('synthetic-source-pdf with footer', 'synthetic-footer');
+		$this->sessions->discardOutdatedPreparation((string)$session['id'], 12345, 'synthetic-user', 'file-123-etag-789', 'synthetic-source-pdf');
+
+		$this->expectExceptionMessage('Signing preparation is no longer available');
+		$this->sessions->preparedFooter((string)$session['id'], 12345, 'synthetic-user');
+	}
+
 	/** @return array<string, int|string> */
 	private function createFor(string $preparedPdf, string $footer): array {
 		$session = $this->sessions->create('synthetic-user', 12345, 'synthetic-footer-attempt', $this->integration(), 'synthetic-credential',
