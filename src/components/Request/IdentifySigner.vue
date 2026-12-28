@@ -154,6 +154,7 @@ type SignerMethodValue = {
 }
 
 type SignerToEdit = {
+	localKey?: string
 	displayName?: string
 	description?: string
 	identifyMethods?: SignerMethodValue[]
@@ -276,7 +277,7 @@ async function saveSigner() {
 	}
 	const file = filesStore.getFile()
 	const signers: StoredSigner[] = Array.isArray(file?.signers) ? [...file.signers] : []
-	signers.push({
+	const signerData: StoredSigner = {
 		displayName: displayName.value,
 		// Always send the description: an empty string tells the backend to clear it.
 		description: description.value.trim(),
@@ -293,7 +294,20 @@ async function saveSigner() {
 					value: identify.value,
 			},
 		],
-	})
+	}
+	const editedSignerIndex = props.signerToEdit?.localKey
+		? signers.findIndex((signer) => signer.localKey === props.signerToEdit.localKey)
+		: -1
+	if (editedSignerIndex === -1) {
+		signers.push(signerData)
+	} else {
+		const savedSigner = signers[editedSignerIndex]
+		signers[editedSignerIndex] = {
+			...savedSigner,
+			...signerData,
+			identifyMethods: savedSigner.identifyMethods,
+		}
+	}
 
 	try {
 		const response = await filesStore.saveOrUpdateSignatureRequest({ signers })
