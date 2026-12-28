@@ -11,6 +11,8 @@ namespace OCA\Libresign\Service\Signing\External;
 use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
 use OCA\Libresign\Exception\ExternalSigningOutcomeUncertainException;
 use OCA\Libresign\Exception\ExternalSigningProviderUnavailableException;
+use OCA\Libresign\Exception\ExternalSigningTimestampNotReadyException;
+use OCA\Libresign\Exception\ExternalSigningTimestampUnsupportedException;
 use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
 use OCA\Libresign\Exception\ExternalSigningRequestNotSentException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
@@ -137,7 +139,7 @@ final class Workflow {
 				}
 				$this->operation->sign($this->providers->forIntegration($integration), $certificate, $integration, $sessionId,
 					$signRequestId, $actor->actorId, $source->revision, $source->pdf);
-			} catch (ExternalSigningRevisionConflictException|ExternalSigningOutcomeUncertainException|ExternalSigningNotSubmittedException|ExternalSigningProviderUnavailableException $exception) {
+			} catch (ExternalSigningRevisionConflictException|ExternalSigningOutcomeUncertainException|ExternalSigningNotSubmittedException|ExternalSigningProviderUnavailableException|ExternalSigningTimestampNotReadyException|ExternalSigningTimestampUnsupportedException $exception) {
 				$current = $this->sessions->getForSignRequest($sessionId, $signRequestId, $actor->actorId);
 				if ($this->hasNothingToContinue($current)) {
 					return ['session' => $current, 'publication' => null];

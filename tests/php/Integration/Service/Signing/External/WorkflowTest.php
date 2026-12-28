@@ -17,6 +17,7 @@ use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
 use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
 use OCA\Libresign\Exception\ExternalSigningProviderUnavailableException;
+use OCA\Libresign\Exception\ExternalSigningTimestampNotReadyException;
 use OCA\Libresign\Exception\ExternalSigningRequestNotSentException;
 use OCA\Libresign\Exception\ExternalSigningTimestampUnavailableException;
 use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
@@ -240,6 +241,21 @@ final class WorkflowTest extends AppDataTestCase {
 		$this->providers->discovery->beforeListing = function () use ($session): never {
 			$this->receiveSignatureFor($session);
 			throw new ExternalSigningRequestNotSentException('connection refused');
+		};
+
+		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::COMPLETED->value, $result['session']['status']);
+		self::assertIsArray($result['publication']);
+	}
+
+	public function testTimestampFailureReconcilesAConcurrentSignature(): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'down-after-concurrent-signature');
+		$this->providers->discovery->beforeListing = function () use ($session): never {
+			$this->receiveSignatureFor($session);
+			throw new ExternalSigningTimestampNotReadyException('unreachable');
 		};
 
 		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);

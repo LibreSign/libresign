@@ -112,7 +112,7 @@ final class SigningOperation {
 		try {
 			$documentTimestamp = $this->timestamper->request($validatedPdf);
 		} catch (ExternalSigningTimestampUnsupportedException $exception) {
-			$this->sessions->failReceivedSignatureAndReleaseSigner($sessionId, $actorId, (int)$metadata['revision']);
+			$this->sessions->failReceivedSignatureAndReleaseSigner($sessionId, $actorId, (int)$metadata['revision'], timestampUnsupported: true);
 			throw new ExternalSigningPublicationClosedException('The signed document cannot receive the required timestamp', 0, $exception);
 		}
 		$session = $this->sessions->reservePublication($sessionId, $actorId, (int)$metadata['revision'],

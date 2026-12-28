@@ -15,6 +15,7 @@ use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Service\DocMdp\CertificationLevelResolver;
 use OCA\Libresign\Service\DocMdp\ConfigService;
+use OCA\Libresign\Service\IdentifyMethod\AccountResolver;
 use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
@@ -148,12 +149,14 @@ final class ContextFactoryTest extends TestCase {
 		$identifyMethod->method('getEntity')->willReturn($identifier);
 		$identifyMethods = $this->createMock(IdentifyMethodService::class);
 		$identifyMethods->method('getIdentifiedMethod')->with(171)->willReturn($identifyMethod);
+		$accounts = $this->createMock(AccountResolver::class);
 		$userSession = $this->createMock(IUserSession::class);
 		if ($accountEmail !== null) {
 			$user = $this->createMock(IUser::class);
 			$user->method('getUID')->willReturn('signer');
 			$user->method('getEMailAddress')->willReturn($accountEmail);
 			$userSession->method('getUser')->willReturn($user);
+			$accounts->method('isUniquelyIdentifiedBy')->with($user, 'signer')->willReturn(true);
 		}
 		$signRequest = new SignRequest();
 		$signRequest->setId(171);
@@ -168,7 +171,7 @@ final class ContextFactoryTest extends TestCase {
 		$currentConfiguration->method('isEnabled')->willReturn($currentLevel->isCertifying());
 		$currentConfiguration->method('getLevel')->willReturn($currentLevel);
 		$factory = new ContextFactory(
-			new SignerIdentity(new SubjectAlternativeNameService($this->createMock(IUserManager::class)), $identifyMethods),
+			new SignerIdentity(new SubjectAlternativeNameService($this->createMock(IUserManager::class)), $identifyMethods, $accounts),
 			$userSession,
 			new CertificationLevelResolver($currentConfiguration),
 		);

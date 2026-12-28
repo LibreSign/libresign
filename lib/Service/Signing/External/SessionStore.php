@@ -331,13 +331,13 @@ final class SessionStore {
 	}
 
 	/** @return array<string, int|string> */
-	public function failReceivedSignatureAndReleaseSigner(string $id, string $actorId, int $expectedRevision): array {
+	public function failReceivedSignatureAndReleaseSigner(string $id, string $actorId, int $expectedRevision, bool $timestampUnsupported = false): array {
 		$row = $this->receivedSignature($id, $actorId);
-		$this->atomic(function () use ($row, $id, $actorId, $expectedRevision): void {
+		$this->atomic(function () use ($row, $id, $actorId, $expectedRevision, $timestampUnsupported): void {
 			$this->assertRevisionAndBump($row, $expectedRevision, $actorId, SessionState::FAILED);
 			$this->releaseUnusedPreparation($id);
 			$this->audit($id, $actorId, SessionState::FAILED->value);
-			$this->audit($id, $actorId, 'released_after_source_change');
+			$this->audit($id, $actorId, $timestampUnsupported ? 'released_timestamp_unsupported' : 'released_after_source_change');
 		}, $this->db);
 		return $this->get($id, $actorId);
 	}

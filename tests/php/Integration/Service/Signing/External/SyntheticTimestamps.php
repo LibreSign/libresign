@@ -16,16 +16,14 @@ use OCA\Libresign\Service\Signature\DocumentTimestamper;
 use OCA\Libresign\Service\Signature\TimestampOptionsFactory;
 use OCA\Libresign\Service\TsaValidationService;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Contract\DocumentTimestampApplierInterface;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Contract\ProcessRunnerInterface;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Service\DocumentTimestampApplier;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Service\ShellProcessRunner;
 use OCP\IAppConfig;
 
 trait SyntheticTimestamps {
 	private string $timestampUrl = '';
 	private bool $timestampHostUnknown = false;
 
-	private function timestamper(?SyntheticTimestampAuthority $authority = null, ?DocumentTimestampApplierInterface $applier = null, ProcessRunnerInterface $processRunner = new ShellProcessRunner()): DocumentTimestamper {
+	private function timestamper(?SyntheticTimestampAuthority $authority = null, ?DocumentTimestampApplierInterface $applier = null): DocumentTimestamper {
 		$policyService = $this->createMock(PolicyService::class);
 		$policyService->method('resolve')->willReturnCallback(
 			fn (): ResolvedPolicy => (new ResolvedPolicy())->setEffectiveValue(TsaPolicyValue::encode(['url' => $this->timestampUrl])),
@@ -37,6 +35,6 @@ trait SyntheticTimestamps {
 			}
 		});
 		$applier ??= $authority instanceof \OCA\Libresign\Tests\Integration\Service\Signing\External\SyntheticTimestampAuthority ? new DocumentTimestampApplier(timestampTokenProvider: $authority) : new DocumentTimestampApplier();
-		return new DocumentTimestamper(new TimestampOptionsFactory($policyService, $this->createMock(IAppConfig::class)), $configuration, $applier, $processRunner);
+		return new DocumentTimestamper(new TimestampOptionsFactory($policyService, $this->createMock(IAppConfig::class)), $configuration, $applier);
 	}
 }
