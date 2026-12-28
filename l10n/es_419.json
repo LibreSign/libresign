@@ -114,6 +114,7 @@
     "Message" : "Mensaje",
     "Resource" : "Recurso",
     "Dependencies" : "Dependencias",
+    "Disabled" : "Disabled",
     "Disable" : "Deshabilitar",
     "Retry" : "Reintentar",
     "Edit" : "Editar",
