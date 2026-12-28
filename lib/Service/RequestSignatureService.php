@@ -181,6 +181,9 @@ class RequestSignatureService {
 		try {
 			$envelopePath = $data['settings']['path'] ?? null;
 			$envelope = $this->envelopeService->createEnvelope($envelopeName, $userId, $filesCount, $envelopePath);
+			// The envelope carries the signing order of its signers, so it needs
+			// the requester's flow before they are added, like its documents.
+			$this->filePolicyApplier->syncSignatureFlow($envelope, $data);
 
 			$envelopeFolder = $this->envelopeService->getEnvelopeFolder($envelope);
 			$envelopeSettings = array_merge($data['settings'] ?? [], [
