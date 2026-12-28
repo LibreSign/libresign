@@ -40,6 +40,7 @@ type IdentifyMethodConfig = {
 }
 
 type SignerToEdit = {
+	localKey?: string
 	displayName?: string
 	description?: string
 	identifyMethods?: Array<{ method: string; value: string }>
@@ -428,6 +429,68 @@ describe('IdentifySigner rules', () => {
 					},
 				],
 			})
+		})
+
+		it.each([
+			{ method: 'account', value: 'account-user', editedIndex: 0 },
+			{ method: 'email', value: 'john@example.com', editedIndex: 1 },
+		])('updates the $method signer in place and keeps the signing order', async ({ method, value, editedIndex }) => {
+			const editedSigner = {
+				localKey: 'signer:1',
+				signRequestId: 1,
+				displayName: 'John',
+				signingOrder: editedIndex + 1,
+				status: 1,
+				statusText: 'Available for signature',
+				identifyMethods: [{ method, value, mandatory: 0 }],
+			}
+			const otherSigner = {
+				localKey: 'signer:2',
+				signRequestId: 2,
+				displayName: 'Jane',
+				signingOrder: 2 - editedIndex,
+				identifyMethods: [{ method: 'email', value: 'jane@example.com', mandatory: 0 }],
+			}
+			const savedSigners = editedIndex === 0 ? [editedSigner, otherSigner] : [otherSigner, editedSigner]
+			filesStore.getFile.mockReturnValue({ signers: savedSigners })
+			wrapper = createWrapper({
+				signerToEdit: {
+					localKey: 'signer:1',
+					displayName: 'John',
+					identifyMethods: [{ method, value }],
+				},
+			})
+			wrapper.vm.displayName = 'John Updated'
+
+			await wrapper.vm.saveSigner()
+
+			const { signers } = filesStore.saveOrUpdateSignatureRequest.mock.calls[0][0]
+			expect(signers).toHaveLength(2)
+			expect(signers[editedIndex]).toMatchObject({
+				displayName: 'John Updated',
+				signingOrder: editedIndex + 1,
+				identifyMethods: [{ method, value }],
+			})
+			expect(signers[1 - editedIndex]).toEqual(otherSigner)
+		})
+
+		it('keeps every identification method of the updated signer', async () => {
+			const identifyMethods = [
+				{ method: 'account', value: 'account-user', mandatory: 1 },
+				{ method: 'email', value: 'john@example.com', mandatory: 0 },
+			]
+			filesStore.getFile.mockReturnValue({ signers: [{ localKey: 'signer:1', displayName: 'John', identifyMethods }] })
+			wrapper = createWrapper({
+				signerToEdit: { localKey: 'signer:1', displayName: 'John', identifyMethods },
+			})
+			wrapper.vm.displayName = 'John Updated'
+
+			await wrapper.vm.saveSigner()
+
+			const { signers } = filesStore.saveOrUpdateSignatureRequest.mock.calls[0][0]
+			expect(signers).toHaveLength(1)
+			expect(signers[0].displayName).toBe('John Updated')
+			expect(signers[0].identifyMethods).toEqual(identifyMethods)
 		})
 
 		it('trims description before saving', async () => {
