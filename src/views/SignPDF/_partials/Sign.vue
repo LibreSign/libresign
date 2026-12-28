@@ -82,6 +82,9 @@
 				</NcCheckboxRadioSwitch>
 			</NcRadioGroup>
 			<template v-if="externalSigningActive" />
+			<div v-else-if="needIdentificationDocuments" class="no-identification-warning">
+				<Documents :sign-request-uuid="signRequestUuid" />
+			</div>
 			<template v-else-if="externalSigningRequired && awaitingExternalSigningOffer" />
 			<NcNoteCard v-else-if="externalSigningRequired" type="warning">
 				<!-- TRANSLATORS Shown instead of the usual LibreSign signature when the person who sent the document asked for a signature with a certificate from an external signing service, and no such service is available to this signer now. -->
@@ -135,9 +138,6 @@
 					@click="openModal('createPassword')">
 					{{ passwordSetupActionLabel }}
 				</NcButton>
-			</div>
-			<div v-else-if="needIdentificationDocuments" class="no-identification-warning">
-				<Documents :sign-request-uuid="signRequestUuid" />
 			</div>
 			<div v-else-if="hasBlockingSignError" class="sign-blocked-warning">
 				<p>
@@ -971,7 +971,7 @@ async function useSavedSignature() {
 }
 
 const submitSignature = async (methodConfig: SignatureMethodConfig = {}) => {
-	if (externalSigningActive.value) {
+	if (externalSigningRequired.value || externalSigningActive.value) {
 		return
 	}
 	geolocationFailureReason.value = null
@@ -1203,7 +1203,7 @@ function proceedWithSigning() {
 }
 
 function executeSigningAction(action: string) {
-	if (externalSigningActive.value) {
+	if (externalSigningRequired.value || externalSigningActive.value) {
 		return
 	}
 	ensureServices()
