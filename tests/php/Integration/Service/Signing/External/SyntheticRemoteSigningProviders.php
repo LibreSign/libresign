@@ -32,6 +32,11 @@ final class SyntheticRemoteSigningProviders implements RemoteSigningProviders {
 	}
 
 	#[\Override]
+	public function providesPersonalAuthorization(ExternalIntegrationRecord $integration): bool {
+		return false;
+	}
+
+	#[\Override]
 	public function forIntegration(ExternalIntegrationRecord $integration): RemoteSigningProvider {
 		if (!$this->supports($integration)) {
 			throw new \DomainException('Unsupported synthetic driver');

@@ -29,6 +29,7 @@ import { useSignMethodsStore } from './signMethods.js'
  * 	statusText?: string
  * 	signed?: string | null | boolean | unknown[]
  * 	signatureMethods?: SignatureMethodsRecord
+ * 	identifyMethods?: Array<{ method: string, value: string, requirement?: string }>
  * }} SignDocumentSigner
  */
 

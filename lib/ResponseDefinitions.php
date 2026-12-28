@@ -1224,6 +1224,7 @@ namespace OCA\Libresign;
  *     id: string,
  *     name: string,
  *     driverId: string,
+ *     personalAuthorization: bool,
  * }
  * @psalm-type LibresignExternalSigningCredential = array{
  *     id: string,

@@ -13,5 +13,7 @@ use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 interface RemoteSigningProviders {
 	public function supports(ExternalIntegrationRecord $integration): bool;
 
+	public function providesPersonalAuthorization(ExternalIntegrationRecord $integration): bool;
+
 	public function forIntegration(ExternalIntegrationRecord $integration): RemoteSigningProvider;
 }

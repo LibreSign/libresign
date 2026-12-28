@@ -1751,7 +1751,8 @@
                 "required": [
                     "id",
                     "name",
-                    "driverId"
+                    "driverId",
+                    "personalAuthorization"
                 ],
                 "properties": {
                     "id": {
@@ -1762,6 +1763,9 @@
                     },
                     "driverId": {
                         "type": "string"
+                    },
+                    "personalAuthorization": {
+                        "type": "boolean"
                     }
                 }
             },

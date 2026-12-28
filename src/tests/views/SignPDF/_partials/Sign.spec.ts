@@ -7,9 +7,12 @@ import type { VueWrapper } from '@vue/test-utils'
 import type * as focusTrapModule from 'focus-trap'
 import type * as vueRouterModule from 'vue-router'
 
+import { getCurrentUser } from '@nextcloud/auth'
+import { loadState } from '@nextcloud/initial-state'
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import ExternalSigning from '../../../../views/SignPDF/_partials/ExternalSigning.vue'
 import Sign from '../../../../views/SignPDF/_partials/Sign.vue'
 import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../../../constants.js'
 import { useSignStore } from '../../../../store/sign.js'
@@ -190,5 +193,193 @@ describe('Sign.vue approval labels and signing methods', () => {
 			uuid,
 			{ documentId: 42 },
 		)
+	})
+})
+
+describe('Sign.vue external signing path', () => {
+	let wrapper: VueWrapper | undefined
+	const uuid = 'external-sign-request-uuid'
+
+	afterEach(() => {
+		wrapper?.unmount()
+		wrapper = undefined
+		document.body.replaceChildren()
+		vi.mocked(getCurrentUser).mockReturnValue(null)
+		vi.mocked(loadState).mockImplementation((_app, _key, defaultValue) => defaultValue)
+	})
+
+	async function renderSigner({ experimental = true, method = 'clickToSign', account = 'signer', loggedUser = account }: { experimental?: boolean, method?: string, account?: string | null, loggedUser?: string | null } = {}) {
+		setActivePinia(createPinia())
+		vi.mocked(getCurrentUser).mockReturnValue(loggedUser === null ? null : { uid: loggedUser, displayName: loggedUser, isAdmin: false } as ReturnType<typeof getCurrentUser>)
+		vi.mocked(loadState).mockImplementation((_app, key, defaultValue) => key === 'experimental_features' ? experimental : defaultValue)
+		const signStore = useSignStore()
+		const signMethodsStore = useSignMethodsStore()
+		const methods = method === 'password'
+			? { password: { name: 'password', label: 'Signature password', hasSignatureFile: true } }
+			: { clickToSign: { name: 'clickToSign', label: 'Click to Sign', enabled: true } }
+		signStore.document = {
+			id: 42,
+			name: 'Contract.pdf',
+			description: '',
+			status: FILE_STATUS.ABLE_TO_SIGN,
+			statusText: 'Ready to sign',
+			url: '/apps/libresign/p/pdf/contract',
+			nodeId: 42,
+			nodeType: 'file',
+			uuid: 'contract-file-uuid',
+			signers: [{
+				me: true,
+				signRequestId: 601,
+				status: SIGN_REQUEST_STATUS.ABLE_TO_SIGN,
+				sign_request_uuid: uuid,
+				identifyMethods: account === null
+					? [{ method: 'email', value: 'signer@example.org', requirement: 'required' }]
+					: [{ method: 'account', value: account, requirement: 'required' }],
+			}],
+			visibleElements: [],
+			settings: { canSign: true, signatureMethods: methods },
+		}
+		signMethodsStore.settings = methods
+		currentRoute.name = 'SignPDF'
+		currentRoute.params.uuid = uuid
+		currentRoute.query = {}
+		currentRoute.path = `/f/sign/${uuid}/pdf`
+		wrapper = mount(Sign, {
+			global: {
+				stubs: {
+					Draw: true,
+					Documents: true,
+					Signatures: true,
+					ManagePassword: true,
+					CreatePassword: true,
+					UploadCertificate: true,
+					ExternalSigning: true,
+				},
+			},
+		})
+		await flushPromises()
+		return wrapper
+	}
+
+	const external = () => wrapper!.findComponent(ExternalSigning)
+	const nativeSignButton = () => wrapper!.findAll('button').find((button) => button.text().trim() === 'Sign document')
+
+	it('looks for a signing service for an account signer who signs with a click', async () => {
+		await renderSigner()
+
+		expect(external().exists()).toBe(true)
+		expect(external().props()).toEqual({
+			identity: { uuid, method: 'clickToSign', identifyValue: 'signer', token: '' },
+			active: false,
+		})
+		expect(wrapper!.text()).not.toContain('Choose how to sign this document')
+	})
+
+	it('looks for a signing service on the public sign page, where only the signer tells the account', async () => {
+		await renderSigner({ loggedUser: null })
+
+		expect(external().props('identity')).toEqual({ uuid, method: 'clickToSign', identifyValue: 'signer', token: '' })
+	})
+
+	it.each([
+		['experimental features are off', { experimental: false }],
+		['the signer signs with a password', { method: 'password' }],
+		['the signer is not bound to an account', { account: null }],
+	])('keeps the external path out when %s', async (_case, options) => {
+		await renderSigner(options)
+
+		expect(external().exists()).toBe(false)
+	})
+
+	it('lets the signer choose the signing service once one is offered', async () => {
+		await renderSigner()
+		external().vm.$emit('offered', true)
+		await flushPromises()
+
+		expect(wrapper!.text()).toContain('Choose how to sign this document')
+		expect(nativeSignButton()).toBeDefined()
+
+		await wrapper!.find('input[value="external"]').setValue(true)
+
+		expect(external().props('active')).toBe(true)
+		expect(nativeSignButton()).toBeUndefined()
+
+		await wrapper!.find('input[value="libresign"]').setValue(true)
+
+		expect(external().props('active')).toBe(false)
+		expect(nativeSignButton()).toBeDefined()
+	})
+
+	it('keeps the signer on the external path while a submission is unresolved', async () => {
+		await renderSigner()
+		external().vm.$emit('offered', true)
+		external().vm.$emit('submission-lock', true)
+		await flushPromises()
+
+		expect(external().props('active')).toBe(true)
+		expect(nativeSignButton()).toBeUndefined()
+		expect(wrapper!.find('input[value="libresign"]').attributes('disabled')).toBeDefined()
+	})
+
+	it.each([
+		['opens the native confirmation when the signer is not locked to the external path', false, true],
+		['ignores a native signing action while an external submission is unresolved', true, false],
+	])('%s', async (_case, locked, opened) => {
+		await renderSigner()
+		external().vm.$emit('offered', true)
+		external().vm.$emit('submission-lock', locked)
+		await flushPromises()
+
+		useSignStore().queueAction('sign')
+		await flushPromises()
+
+		expect(Boolean(useSignMethodsStore().modal.clickToSign)).toBe(opened)
+	})
+
+	it('closes a native confirmation opened before the external submission lock arrives', async () => {
+		await renderSigner()
+		external().vm.$emit('offered', true)
+		useSignStore().queueAction('sign')
+		await flushPromises()
+		expect(useSignMethodsStore().modal.clickToSign).toBe(true)
+
+		external().vm.$emit('submission-lock', true)
+		await flushPromises()
+
+		expect(useSignMethodsStore().modal.clickToSign).toBe(false)
+	})
+
+	it('keeps the external panel open when a lock restored on load is released', async () => {
+		await renderSigner()
+		external().vm.$emit('offered', true)
+		external().vm.$emit('submission-lock', true)
+		await flushPromises()
+
+		external().vm.$emit('submission-lock', false)
+		await flushPromises()
+
+		expect(external().props('active')).toBe(true)
+	})
+
+	it('returns to native signing when the external path stops applying to the signer', async () => {
+		await renderSigner()
+		external().vm.$emit('offered', true)
+		external().vm.$emit('submission-lock', true)
+		await flushPromises()
+
+		useSignMethodsStore().settings = { password: { name: 'password', label: 'Signature password', hasSignatureFile: true } }
+		await flushPromises()
+
+		expect(external().exists()).toBe(false)
+		expect(wrapper!.text()).not.toContain('Choose how to sign this document')
+		expect(nativeSignButton()).toBeDefined()
+	})
+
+	it('reports the external signature as a finished signing', async () => {
+		await renderSigner()
+		external().vm.$emit('signed', { signRequestUuid: uuid })
+		await flushPromises()
+
+		expect(wrapper!.emitted('signed')).toEqual([[{ signRequestUuid: uuid }]])
 	})
 })
