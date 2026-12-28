@@ -112,7 +112,7 @@ final class MetadataLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->folderService->method('getReadableNodeById')->with('user123', 123)->willReturn($fileNode);
 
 		$this->urlGenerator->method('linkToRoute')->willReturnCallback(
-			fn ($route, $params): string => "http://example.com/page/{$params['page']}"
+			fn (string $route, array $params): string => "http://example.com/page/{$params['page']}"
 		);
 
 		$fileData = new stdClass();

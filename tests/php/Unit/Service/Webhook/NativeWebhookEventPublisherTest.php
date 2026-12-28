@@ -24,6 +24,7 @@ use OCA\Libresign\Events\SigningRequestCompletedEvent;
 use OCA\Libresign\Events\SigningRequestReadyEvent;
 use OCA\Libresign\Service\Webhook\NativeWebhookEventPublisher;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -85,7 +86,7 @@ final class NativeWebhookEventPublisherTest extends TestCase {
 	public function testReadyEventIsPublishedForReadyRoot(): void {
 		$root = self::file(13, 'request-uuid', FileStatus::ABLE_TO_SIGN);
 		$this->dispatcher->expects($this->once())->method('dispatchTyped')
-			->willReturnCallback(static function ($event): void {
+			->willReturnCallback(static function (Event $event): void {
 				self::assertInstanceOf(SigningRequestReadyEvent::class, $event);
 				self::assertSame('request-uuid', $event->getWebhookSerializable()['requestUuid']);
 			});
@@ -106,7 +107,7 @@ final class NativeWebhookEventPublisherTest extends TestCase {
 		$root->setNodeType('envelope');
 		$this->files->method('getById')->with(13)->willReturn($root);
 		$this->dispatcher->expects($this->once())->method('dispatchTyped')
-			->with($this->callback(static function ($event): bool {
+			->with($this->callback(static function (Event $event): bool {
 				if (!$event instanceof SignerSignedWebhookEvent) {
 					return false;
 				}
@@ -127,7 +128,7 @@ final class NativeWebhookEventPublisherTest extends TestCase {
 		$this->files->method('getById')->with(13)->willReturn($root);
 		$published = [];
 		$this->dispatcher->method('dispatchTyped')->willReturnCallback(
-			static function ($event) use (&$published): void {
+			static function (Event $event) use (&$published): void {
 				$published[] = $event;
 				if ($event instanceof SignerRejectedWebhookEvent) {
 					throw new \RuntimeException('PRIVATE_REJECTION_COMMENT');
@@ -141,8 +142,8 @@ final class NativeWebhookEventPublisherTest extends TestCase {
 					&& !str_contains(json_encode($context), 'PRIVATE_REJECTION_COMMENT'),
 			));
 		$this->publisher->signerRejected($child, self::signer(true), FileStatus::ABLE_TO_SIGN->value);
-		$this->assertCount(1, array_filter($published, static fn ($event): bool => $event instanceof SigningRequestCanceledEvent));
-		$this->assertCount(1, array_filter($published, static fn ($event): bool => $event instanceof SignerRejectedWebhookEvent));
+		$this->assertCount(1, array_filter($published, static fn (Event $event): bool => $event instanceof SigningRequestCanceledEvent));
+		$this->assertCount(1, array_filter($published, static fn (Event $event): bool => $event instanceof SignerRejectedWebhookEvent));
 	}
 
 	public function testMissingEnvelopeDoesNotPublishARejectionOrTransitions(): void {
@@ -176,13 +177,13 @@ final class NativeWebhookEventPublisherTest extends TestCase {
 		$root = self::file(13, 'root-uuid', FileStatus::SIGNED);
 		$published = [];
 		$this->dispatcher->method('dispatchTyped')->willReturnCallback(
-			static function ($event) use (&$published): void {
+			static function (Event $event) use (&$published): void {
 				$published[] = $event;
 			});
 		$this->publisher->signerRejected($root, self::signer(true), FileStatus::PARTIAL_SIGNED->value);
-		$this->assertCount(1, array_filter($published, static fn ($event): bool => $event instanceof SigningRequestCompletedEvent));
-		$this->assertCount(0, array_filter($published, static fn ($event): bool => $event instanceof SigningRequestCanceledEvent));
-		$rejection = array_values(array_filter($published, static fn ($event): bool => $event instanceof SignerRejectedWebhookEvent))[0];
+		$this->assertCount(1, array_filter($published, static fn (Event $event): bool => $event instanceof SigningRequestCompletedEvent));
+		$this->assertCount(0, array_filter($published, static fn (Event $event): bool => $event instanceof SigningRequestCanceledEvent));
+		$rejection = array_values(array_filter($published, static fn (Event $event): bool => $event instanceof SignerRejectedWebhookEvent))[0];
 		$this->assertFalse($rejection->getWebhookSerializable()['workflowCanceled']);
 		$this->assertStringNotContainsString('PRIVATE_REJECTION_COMMENT', json_encode($rejection->getWebhookSerializable()));
 	}
@@ -221,7 +222,7 @@ final class NativeWebhookEventPublisherTest extends TestCase {
 		$root->setNodeType('envelope');
 		$this->files->expects($this->atLeast(2))->method('getById')->willReturnMap([[25, $child], [13, $root]]);
 		$this->dispatcher->expects($this->once())->method('dispatchTyped')
-			->with($this->callback(static function ($event): bool {
+			->with($this->callback(static function (Event $event): bool {
 				if (!$event instanceof NotificationDeliveryStatusChangedEvent) {
 					return false;
 				}
