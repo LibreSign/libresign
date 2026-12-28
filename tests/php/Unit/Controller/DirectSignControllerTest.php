@@ -90,13 +90,27 @@ final class DirectSignControllerTest extends TestCase {
 			['type' => 'string', 'format' => 'binary'],
 			$endpoint['responses']['200']['content']['application/pdf']['schema'],
 		);
-		foreach (['400', '403', '409', '422', '500'] as $status) {
+		foreach (['400', '403', '409', '500'] as $status) {
 			self::assertSame(
 				'string',
 				$endpoint['responses'][$status]['content']['application/json']['schema']['properties']['ocs']['properties']['data']['properties']['message']['type'],
 				$filename . ': undocumented error status ' . $status,
 			);
 		}
+		// 422 has two bodies: the signing failure {message} and the middleware
+		// {action, errors} sent when the account may not create signature requests.
+		$alternatives = $endpoint['responses']['422']['content']['application/json']['schema']['anyOf'] ?? [];
+		self::assertCount(2, $alternatives, $filename . ': 422 must document both bodies');
+		self::assertSame(
+			'string',
+			$alternatives[0]['properties']['ocs']['properties']['data']['properties']['message']['type'],
+			$filename . ': 422 signing failure body',
+		);
+		self::assertSame(
+			'#/components/schemas/ActionErrorResponse',
+			$alternatives[1]['properties']['ocs']['properties']['data']['$ref'],
+			$filename . ': 422 middleware body',
+		);
 		self::assertStringContainsString('idempotency', $endpoint['description']);
 	}
 

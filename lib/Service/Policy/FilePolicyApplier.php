@@ -14,6 +14,7 @@ use OCA\Libresign\Service\FileService;
 use OCA\Libresign\Service\FileStatusService;
 use OCA\Libresign\Service\Policy\Contract\IFilePolicyApplier;
 use OCA\Libresign\Service\Policy\Provider\PolicyProviders;
+use OCA\Libresign\Service\Policy\Provider\Signature\FilePolicy\SignatureFlowFilePolicyApplier;
 use OCP\IL10N;
 
 class FilePolicyApplier {
@@ -49,6 +50,18 @@ class FilePolicyApplier {
 		$isFrozen = FileStatusService::isPolicySnapshotFrozen($file, $this->fileMapper->findEnvelope($file));
 		foreach ($this->appliers as $applier) {
 			if ($isFrozen || $applier->supportsCoreFlowSync()) {
+				$applier->sync($file, $data);
+			}
+		}
+	}
+
+	/**
+	 * Resolve only the signing order policy of a file. A new envelope needs it
+	 * before its signers are added; its other policies live on its documents.
+	 */
+	public function syncSignatureFlow(FileEntity $file, array $data): void {
+		foreach ($this->appliers as $applier) {
+			if ($applier instanceof SignatureFlowFilePolicyApplier) {
 				$applier->sync($file, $data);
 			}
 		}

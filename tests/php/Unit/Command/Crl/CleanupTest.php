@@ -49,6 +49,12 @@ final class CleanupTest extends TestCase {
 			'negative-period' => ['-1 year', 'Invalid period format'],
 			'empty-period' => ['', 'Invalid period format'],
 			'numeric-only' => ['365', 'Invalid period format'],
+			'positive sign' => ['+1 year', 'Invalid period format'],
+			'relative words' => ['last year', 'Invalid period format'],
+			'a date' => ['2020-01-01', 'Invalid period format'],
+			'trailing text' => ['1 year ago', 'Invalid period format'],
+			'an amount too large to subtract safely' => ['9223372036854775807 minutes', 'Invalid period format'],
+			'an amount over four digits' => ['10000 days', 'Invalid period format'],
 		];
 	}
 
@@ -217,6 +223,45 @@ final class CleanupTest extends TestCase {
 			'1-year' => ['1 year'],
 			'2-years' => ['2 years'],
 			'1-week' => ['1 week'],
+			'combined' => ['1 year 6 months'],
+			'singular unit with capitals' => ['12 Hours'],
+		];
+	}
+
+	#[DataProvider('providerCleanupDates')]
+	public function testEveryPartOfThePeriodIsSubtracted(string $period, array $expectedSteps): void {
+		$stats = $this->getDefaultStatistics();
+		$this->crlService->method('getStatistics')->willReturn($stats);
+		$cleanupDates = [];
+		$this->crlService->expects($this->once())
+			->method('cleanupExpiredCertificates')
+			->willReturnCallback(static function (\DateTime $date) use (&$cleanupDates): int {
+				$cleanupDates[] = $date;
+				return 0;
+			});
+
+		$subtract = static function (array $steps): \DateTime {
+			$date = new \DateTime();
+			foreach ($steps as $step) {
+				$date->modify($step);
+			}
+			return $date;
+		};
+		$before = $subtract($expectedSteps);
+		[$status] = $this->runCommand(['--period' => $period]);
+		$after = $subtract($expectedSteps);
+
+		$this->assertSame(Command::SUCCESS, $status);
+		$this->assertGreaterThanOrEqual($before, $cleanupDates[0]);
+		$this->assertLessThanOrEqual($after, $cleanupDates[0]);
+	}
+
+	public static function providerCleanupDates(): array {
+		return [
+			'one part' => ['30 days', ['-30 days']],
+			// One step after the other, as on 29 February a year and then six
+			// months is not the same as eighteen months.
+			'two parts' => ['1 year 6 months', ['-1 year', '-6 months']],
 		];
 	}
 

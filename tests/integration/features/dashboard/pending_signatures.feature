@@ -9,7 +9,7 @@ Feature: dashboard/pending_signatures
       | value | (string){"factors":[{"name":"account","enabled":true,"requirement":"required","signatureMethods":{"clickToSign":{"enabled":true}}}]} |
     And the response should have a status code 200
     And user "signer1" exists
-    And set the email of user "signer1" to "signer1@domain.test"
+    And set the email of user "signer1" to "pending@domain.test"
     And user "signer2" exists
 
   @api
@@ -62,7 +62,7 @@ Feature: dashboard/pending_signatures
   Scenario: A request made to an account by its email is listed
     Given sending "post" to ocs "/apps/libresign/api/v1/request-signature"
       | file | {"base64":"<SMALL_VALID_PDF_BASE64>"} |
-      | signers | [{"displayName":"Signer 1","identifyMethods":[{"method":"account","value":"signer1@domain.test"}]}] |
+      | signers | [{"displayName":"Signer 1","identifyMethods":[{"method":"account","value":"pending@domain.test"}]}] |
       | name | Contract |
     And the response should have a status code 200
     And as user "signer1"
