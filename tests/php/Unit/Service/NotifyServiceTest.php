@@ -130,6 +130,7 @@ final class NotifyServiceTest extends TestCase {
 		return [
 			'sign request ID' => [['signRequestId' => 24]],
 			'sign request ID sent as text' => [['signRequestId' => '24']],
+			'sign request ID with a leading zero' => [['signRequestId' => '024']],
 			'sign request ID takes precedence over the email' => [['signRequestId' => 24, 'email' => 'other@example.invalid']],
 		];
 	}

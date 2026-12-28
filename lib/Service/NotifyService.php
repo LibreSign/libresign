@@ -118,7 +118,7 @@ class NotifyService {
 			if (!is_int($signRequestId) && !(is_string($signRequestId) && ctype_digit($signRequestId))) {
 				throw new LibresignException($this->l10n->t('Invalid signer data'));
 			}
-			return ['signRequestId' => (string)$signRequestId];
+			return ['signRequestId' => (string)(int)$signRequestId];
 		}
 		$this->identityDocumentValidator->haveValidMail($signer);
 		if (isset($signer['uid'])) {
