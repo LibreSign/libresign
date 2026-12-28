@@ -14,6 +14,7 @@ use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
+use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
 use OCA\Libresign\Service\Signing\External\Authorization;
@@ -95,7 +96,7 @@ final class CredentialSelectionTest extends AppDataTestCase {
 			$this->policies->clearSystem(ExternalSigningPolicy::KEY);
 			foreach ($this->createdIntegrations as $publicId) {
 				$record = $this->store->find($publicId);
-				if ($record instanceof \OCA\Libresign\Service\Signing\ExternalIntegrationRecord) {
+				if ($record instanceof ExternalIntegrationRecord) {
 					$this->store->softDelete($publicId, $record->revision);
 				}
 			}
@@ -200,7 +201,7 @@ final class CredentialSelectionTest extends AppDataTestCase {
 	}
 
 	public function testPolicyDenialNeverReachesTheProvider(): void {
-		$this->asAdmin(fn (): \OCA\Libresign\Service\Policy\Model\ResolvedPolicy => $this->policies->saveSystem(ExternalSigningPolicy::KEY, false));
+		$this->asAdmin(fn (): ResolvedPolicy => $this->policies->saveSystem(ExternalSigningPolicy::KEY, false));
 		$discovery = new SyntheticCredentialDiscovery([$this->remote('signing-credential', self::$signerPem)]);
 
 		try {
@@ -297,7 +298,7 @@ final class CredentialSelectionTest extends AppDataTestCase {
 	public function testPolicyRevokedAfterDiscoveryBlocksSigningBeforeTheProvider(): void {
 		$discovery = new SyntheticCredentialDiscovery([$this->remote('signing-credential', self::$signerPem)]);
 		$this->selection->discover($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $this->integration->id, $this->providedBy($discovery));
-		$this->asAdmin(fn (): \OCA\Libresign\Service\Policy\Model\ResolvedPolicy => $this->policies->saveSystem(ExternalSigningPolicy::KEY, false));
+		$this->asAdmin(fn (): ResolvedPolicy => $this->policies->saveSystem(ExternalSigningPolicy::KEY, false));
 
 		try {
 			$this->requireForSigning($discovery, 'signing-credential', self::fingerprint(self::$signerPem));
