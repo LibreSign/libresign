@@ -83,11 +83,13 @@ class LegalInformationFilePolicyApplier extends AbstractFilePolicyApplier {
 		}
 
 		// The resolver answers with arrays, so the text travels wrapped in one.
-		$storedText = $this->findFrozenSnapshotValue(
-			$file,
-			LegalInformationPolicy::KEY,
-			static fn (mixed $value): array => ['text' => is_scalar($value) ? (string)$value : ''],
-		);
+		$normalize = static fn (mixed $value): array => ['text' => is_scalar($value) ? (string)$value : ''];
+		// Validation shows the text each document stores, so that is the one to
+		// keep. An envelope stores none and answers with the one of its documents.
+		$ownEntry = $this->readSnapshotEntry($file, LegalInformationPolicy::KEY);
+		$storedText = $ownEntry === null
+			? $this->findFrozenSnapshotValue($file, LegalInformationPolicy::KEY, $normalize)
+			: $normalize($ownEntry['effectiveValue']);
 		if ($storedText !== null && is_scalar($submittedValue) && (string)$submittedValue === $storedText['text']) {
 			return;
 		}

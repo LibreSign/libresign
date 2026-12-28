@@ -31,6 +31,7 @@ use OCA\Libresign\Service\RequestSignatureWorkflowService;
 use OCA\Libresign\Tests\Api\ApiTestCase;
 use OCP\IDBConnection;
 use OCP\IUser;
+use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
@@ -950,6 +951,39 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		foreach ($documents as $document) {
 			$this->assertSame('Legal copy of the request', $this->getStoredSnapshot($document)[LegalInformationPolicy::KEY]['effectiveValue']);
 		}
+	}
+
+	/** @return array<string, array{string, int}> */
+	public static function provideLegalInformationSentToADocumentOfAnEnvelope(): array {
+		return [
+			'its own text' => ['Legal copy when the document was added', 200],
+			'the text of the first document' => ['Legal copy when the envelope was created', 422],
+		];
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	#[DataProvider('provideLegalInformationSentToADocumentOfAnEnvelope')]
+	public function testPatchComparesTheLegalInformationWithTheOneTheDocumentStores(string $submitted, int $expectedStatus): void {
+		$policyService = \OCP\Server::get(PolicyService::class);
+		$policyService->saveSystem(LegalInformationPolicy::KEY, 'Legal copy when the envelope was created', true);
+		[$envelope] = $this->createDocMdpEnvelope(DocMdpLevel::NOT_CERTIFIED->value, null, false);
+		$user = \OCP\Server::get(IUserManager::class)->get($envelope->getUserId());
+		$policyService->saveSystem(LegalInformationPolicy::KEY, 'Legal copy when the document was added', true);
+		$added = $this->requestSignFile([
+			'file' => ['base64' => base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'))],
+			'name' => 'added',
+			'userManager' => $user,
+			'status' => FileStatus::DRAFT->value,
+			'parentFileId' => $envelope->getId(),
+		]);
+		$signers = $this->buildEmailSigners(['one@test.coop']);
+		\OCP\Server::get(RequestSignatureWorkflowService::class)
+			->updateExistingRequest($user, $signers, $envelope->getUuid(), null, [], FileStatus::ABLE_TO_SIGN->value);
+
+		$this->patchSentRequest($added, $signers, 'uuid', $expectedStatus, [LegalInformationPolicy::KEY => $submitted]);
+
+		$this->assertSame('Legal copy when the document was added', $this->getStoredSnapshot($added)[LegalInformationPolicy::KEY]['effectiveValue']);
 	}
 
 	/**
