@@ -91,6 +91,10 @@ class Account extends AbstractIdentifyMethod {
 		$this->updateIdentifiedAt();
 	}
 
+	public function belongsTo(IUser $user): bool {
+		return $this->accountResolver->isUniquelyIdentifiedBy($user, $this->entity->getIdentifierValue());
+	}
+
 	private function getSigner(): IUser {
 		$identifierValue = $this->entity->getIdentifierValue();
 		$signer = $this->accountResolver->resolve($identifierValue, $this->userSession->getUser());

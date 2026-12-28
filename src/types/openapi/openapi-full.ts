@@ -3788,7 +3788,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Signing validation failed */
+            /** @description Signing validation failed, or the account is not allowed to create signature requests */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -3800,6 +3800,11 @@ export interface operations {
                             data: {
                                 message: string;
                             };
+                        };
+                    } | {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ActionErrorResponse"];
                         };
                     };
                 };
@@ -5209,7 +5214,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description No file provided or other problem with provided file */
+            /** @description No file provided or other problem with provided file, or the sign request UUID is malformed or unknown */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5218,7 +5223,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["MessageResponse"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
                         };
                     };
                 };
@@ -5276,6 +5281,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description The sign request UUID is malformed or unknown */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
         };
     };
     "id_docs-delete": {
@@ -5323,6 +5342,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["MessagesResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description The sign request UUID is malformed or unknown */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ActionErrorResponse"];
                         };
                     };
                 };
@@ -7710,7 +7743,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Invalid data */
+            /** @description Invalid data, or the sign request UUID is malformed or unknown */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -7719,7 +7752,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["MessageResponse"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
                         };
                     };
                 };
@@ -7759,6 +7792,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["UserElementsMessageResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description The sign request UUID is malformed or unknown */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ActionErrorResponse"];
                         };
                     };
                 };
@@ -7885,7 +7932,9 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: Record<string, never>;
+                            data: {
+                                [key: string]: unknown;
+                            };
                         };
                     };
                 };
@@ -7984,7 +8033,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Not found */
+            /** @description Not found, or the sign request UUID is malformed or unknown */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -7994,6 +8043,11 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["MessageResponse"];
+                        };
+                    } | {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ActionErrorResponse"];
                         };
                     };
                 };
@@ -8040,6 +8094,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["UserElementsMessageResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description The sign request UUID is malformed or unknown */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ActionErrorResponse"];
                         };
                     };
                 };
