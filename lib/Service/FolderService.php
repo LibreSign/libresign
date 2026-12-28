@@ -141,8 +141,8 @@ class FolderService {
 		try {
 			/** @var Folder $folder */
 			$folder = $containerFolder->get($path);
-		} catch (NotFoundException) {
-			throw new NotFoundException('Invalid node');
+		} catch (NotFoundException $e) {
+			throw new NotFoundException('Invalid node', previous: $e);
 		}
 		$file = $folder->getFirstNodeById($nodeId);
 		if (!$file instanceof File) {
@@ -212,7 +212,7 @@ class FolderService {
 	/**
 	 * Get or create the folder where a file should be stored
 	 *
-	 * @param array $data Must contain 'settings' and optionally 'name', 'userManager'
+	 * @param array<string, mixed> $data Must contain 'settings' and optionally 'name', 'userManager'
 	 * @param mixed $identifier User or string identifier
 	 * @return Folder The folder where files should be created
 	 * @throws LibresignException
@@ -249,18 +249,19 @@ class FolderService {
 
 	/**
 	 * @param array{settings: array, name: string} $data
-	 * @param IUser $owner
+	 * @param IUser|string|null $identifier
 	 */
 	public function getFolderName(array $data, $identifier): string {
 		if (isset($data['settings']['folderName'])) {
 			return $data['settings']['folderName'];
 		}
 
+		$defaultDateFormat = 'Y-m-d\TH-i-s-u';
 		if (!isset($data['settings']['folderPatterns'])) {
 			$data['settings']['separator'] = '_';
 			$data['settings']['folderPatterns'][] = [
 				'name' => 'date',
-				'setting' => 'Y-m-d\TH-i-s-u'
+				'setting' => $defaultDateFormat
 			];
 			$data['settings']['folderPatterns'][] = [
 				'name' => 'name'
@@ -273,7 +274,7 @@ class FolderService {
 		foreach ($data['settings']['folderPatterns'] as $pattern) {
 			switch ($pattern['name']) {
 				case 'date':
-					$folderName[] = (new \DateTime('now', new \DateTimeZone('UTC')))->format($pattern['setting']);
+					$folderName[] = (new \DateTime('now', new \DateTimeZone('UTC')))->format($pattern['setting'] ?? $defaultDateFormat);
 					break;
 				case 'name':
 					if (!empty($data['name'])) {
@@ -289,16 +290,16 @@ class FolderService {
 					break;
 			}
 		}
-		return implode($data['settings']['separator'], $folderName);
+		return implode($data['settings']['separator'] ?? '_', $folderName);
 	}
 
 	public function getFileByPath(string $path, ?string $userId = null): Node {
 		$userFolder = $userId !== null ? $this->getUserFolder($userId) : $this->getUserRootFolder();
 		try {
 			return $userFolder->get($path);
-		} catch (NotFoundException) {
+		} catch (NotFoundException $e) {
 			// TRANSLATORS Error shown when LibreSign cannot validate the uploaded or referenced document for signing.
-			throw new LibresignException($this->l10n->t('Invalid data to validate file'), 404);
+			throw new LibresignException($this->l10n->t('Invalid data to validate file'), 404, $e);
 		}
 	}
 
@@ -321,7 +322,7 @@ class FolderService {
 			return $userFolder;
 		}
 
-		$segments = array_filter(explode('/', $cleanPath), static fn (string $segment) => $segment !== '');
+		$segments = array_filter(explode('/', $cleanPath), static fn (string $segment): bool => $segment !== '');
 		$folder = $userFolder;
 		$isLastSegment = false;
 

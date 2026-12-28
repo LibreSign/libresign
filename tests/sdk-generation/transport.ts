@@ -1,10 +1,12 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-import * as assert from 'node:assert/strict'
-import axios, { AxiosError } from 'axios'
+
 import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios'
+
+import axios, { AxiosError } from 'axios'
+import * as assert from 'node:assert/strict'
 import { AppearanceApi, CertificatesApi, DocumentsApi, IdentityApi, PoliciesApi, RequestsApi, SigningApi } from '../../build/sdk-generation/typescript/api.js'
 import { Configuration } from '../../build/sdk-generation/typescript/configuration.js'
 
@@ -12,7 +14,7 @@ async function run() {
   let last!: InternalAxiosRequestConfig
   let status = 200
   let body: unknown = { ocs: { meta: { status: 'ok', statuscode: 200 }, data: { account: { uid: 'test', emailAddress: 'test@example.test', displayName: 'Test' }, settings: { canRequestSign: true, hasSignatureFile: false, phoneNumber: '' } } } }
-  const adapter: AxiosAdapter = async config => {
+  const adapter: AxiosAdapter = async (config) => {
     last = config
     const response = { data: body, status, statusText: String(status), headers: {}, config }
     if (config.validateStatus && !config.validateStatus(status)) {
@@ -92,10 +94,22 @@ async function run() {
   status = 200
   await root.accountMe({ apiVersion: 'v1', oCSAPIRequest: true })
   assert.equal(last.url, 'https://example.test/ocs/v2.php/apps/libresign/api/v1/account/me')
-  await identity.accountUploadPfx({ apiVersion: 'v1', oCSAPIRequest: true })
-  assert.equal(last.data, undefined)
-  await new AppearanceApi(configuration, undefined, instance).adminSignatureBackgroundSave({ apiVersion: 'v1', oCSAPIRequest: true })
-  assert.equal(last.data, undefined)
+  await identity.accountUploadPfx({ apiVersion: 'v1', oCSAPIRequest: true, file: new File(['pfx'], 'certificate.pfx') })
+  assert.ok(last.data instanceof FormData)
+  assert.equal((last.data.get('file') as File).name, 'certificate.pfx')
+  await new AppearanceApi(configuration, undefined, instance).adminSignatureBackgroundSave({ apiVersion: 'v1', oCSAPIRequest: true, image: new File(['png'], 'background.png') })
+  assert.ok(last.data instanceof FormData)
+  assert.equal((last.data.get('image') as File).name, 'background.png')
+  // `settings` goes before the files, so PHP's max_file_uploads drops a document rather than the settings.
+  await new DocumentsApi(configuration, undefined, instance).fileUpload({ apiVersion: 'v1', oCSAPIRequest: true, settings: { folderName: 'contracts' }, file: new File(['pdf'], 'contract.pdf') })
+  assert.ok(last.data instanceof FormData)
+  assert.deepEqual([...last.data.keys()].filter((key) => key === 'settings' || key === 'file'), ['settings', 'file'])
+  assert.equal((last.data.get('settings') as File).type, 'application/json')
+  assert.deepEqual(JSON.parse(await (last.data.get('settings') as File).text()), { folderName: 'contracts' })
+  assert.equal((last.data.get('file') as File).name, 'contract.pdf')
+  await new DocumentsApi(configuration, undefined, instance).fileUpload({ apiVersion: 'v1', oCSAPIRequest: true, settings: { folderName: 'contracts' }, files: [new File(['a'], 'a.pdf'), new File(['b'], 'b.pdf')] })
+  assert.ok(last.data instanceof FormData)
+  assert.deepEqual([...last.data.keys()].filter((key) => key === 'settings' || key === 'files[]'), ['settings', 'files[]', 'files[]'])
   await new DocumentsApi(configuration, undefined, instance).fileSave({ apiVersion: 'v1', oCSAPIRequest: true, fileSaveRequest: { file: { nodeId: 123 } } })
   assert.match(String(last.headers.get('Content-Type')), /application\/json/)
   assert.deepEqual(JSON.parse(String(last.data)), { file: { nodeId: 123 } })
@@ -108,7 +122,7 @@ async function run() {
   assert.equal(supplied.getUri(last), 'https://instance.test/installed/index.php/apps/libresign/certificate-policy.pdf')
   console.log('PASS: generated transport, root/subdirectory paths, independent basic/bearer auth, baseURL precedence, JSON, binary options and HTTP errors')
 }
-run().catch(error => {
+run().catch((error) => {
 	console.error(error)
 	process.exitCode = 1
 })

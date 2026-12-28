@@ -28,7 +28,7 @@ final class SettingsLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IdDocsPolicyService|MockObject $idDocsPolicyService;
 	private IdentifyMethodService|MockObject $identifyMethodService;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->accountSettingsProvider = $this->createMock(AccountSettingsProvider::class);
 		$this->idDocsMapper = $this->createMock(IdDocsMapper::class);
@@ -295,6 +295,9 @@ final class SettingsLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 
+	/**
+	 * @param int[] $fileStatuses
+	 */
 	#[DataProvider('providerGetIdentificationDocumentsStatus')]
 	public function testGetIdentificationDocumentsStatus(
 		bool $idDocsEnabled,
@@ -311,7 +314,7 @@ final class SettingsLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$user = null;
 		$signRequest = null;
-		$files = array_map(function (int $status) {
+		$files = array_map(function (int $status): File {
 			$file = new File();
 			$file->setStatus($status);
 			return $file;
@@ -334,7 +337,7 @@ final class SettingsLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getService();
 		$status = $service->getIdentificationDocumentsStatus($user, $signRequest);
 
-		$this->assertEquals($expected, $status);
+		$this->assertSame($expected, $status);
 	}
 
 	public function testGetIdentificationDocumentsStatusPassesSignRequestToPolicyService(): void {
@@ -394,7 +397,6 @@ final class SettingsLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testLoadSettingsEmptyUserIdReturnsNeedSend(): void {
-		$fileData = new \stdClass();
 		$options = $this->createMock(FileResponseOptions::class);
 		$options->method('isShowSettings')->willReturn(true);
 		$options->method('getMe')->willReturn(null);
@@ -405,7 +407,7 @@ final class SettingsLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service = $this->getService();
 		$status = $service->getIdentificationDocumentsStatus(null);
 
-		$this->assertEquals(SettingsLoader::IDENTIFICATION_DOCUMENTS_NEED_SEND, $status);
+		$this->assertSame(SettingsLoader::IDENTIFICATION_DOCUMENTS_NEED_SEND, $status);
 	}
 
 	public static function providerGetUserIdentificationSettings(): array {
@@ -483,6 +485,9 @@ final class SettingsLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 
+	/**
+	 * @param int[] $fileStatuses
+	 */
 	#[DataProvider('providerGetUserIdentificationSettings')]
 	public function testGetUserIdentificationSettings(
 		bool $idDocsEnabled,
@@ -500,7 +505,7 @@ final class SettingsLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$user = null;
 		$signRequest = null;
-		$files = array_map(function (int $status) {
+		$files = array_map(function (int $status): File {
 			$file = new File();
 			$file->setStatus($status);
 			return $file;

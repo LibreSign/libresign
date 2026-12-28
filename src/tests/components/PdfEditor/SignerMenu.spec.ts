@@ -1,12 +1,12 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
 import type { SignerSummaryRecord } from '../../../types/index.ts'
 
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
 import SignerMenu from '../../../components/PdfEditor/SignerMenu.vue'
 
 describe('SignerMenu.vue', () => {

@@ -50,18 +50,14 @@ class CaIdentifierService {
 	}
 
 	public function getCaId(): string {
-		$caId = $this->appConfig->getValueString(Application::APP_ID, 'ca_id');
-		return $caId;
+		return $this->appConfig->getValueString(Application::APP_ID, 'ca_id');
 	}
 
 	public function isValidCaId(string $caId, string $instanceId): bool {
 		$enginePattern = '[' . implode('', array_values(self::ENGINE_TYPES)) . ']';
 
 		$newPattern = '/^libresign-ca-id:' . preg_quote($instanceId, '/') . '_g:\d+_e:' . $enginePattern . '$/';
-		if (preg_match($newPattern, $caId)) {
-			return true;
-		}
-		return false;
+		return (bool)preg_match($newPattern, $caId);
 	}
 
 	public function generatePkiDirectoryName(string $caId): string {

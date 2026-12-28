@@ -330,10 +330,30 @@ export type paths = {
         put?: never;
         /**
          * Send a file
-         * @description Send a new file to Nextcloud and return the fileId used to create a signature request. File references can be sent as JSON using 'file' (single) or 'files' (list). Binary files use multipart/form-data: 'file' for one file, 'files[]' for several; the legacy 'file[]' field is also accepted. Do not combine these input forms. Multipart clients can send optional expectedFilesCount to reject incomplete batches.
-         *     **Note on multiple file uploads:** PHP has a limit on the number of files that can be uploaded in a single request (max_file_uploads directive, default 20). When uploading many files (more than 20), consider uploading them sequentially in multiple requests or use individual file uploads like the Files app does.
+         * @description Send a new file to Nextcloud and return the fileId used to create a signature request. File references are sent as JSON using 'file' (single) or 'files' (list). To send binary files use the multipart/form-data endpoint "Upload files". This route still accepts multipart requests for existing clients, but they are not part of its contract.
          */
         post: operations["file-save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ocs/v2.php/apps/libresign/api/{apiVersion}/file/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload files
+         * @description Send binary files to Nextcloud and return the fileId used to create a signature request. Use multipart/form-data: 'file' for one file, 'files[]' for several; the legacy 'file[]' field is also accepted. Do not combine these input forms. Send expectedFilesCount to reject incomplete batches.
+         *     **Note on multiple file uploads:** PHP has a limit on the number of files that can be uploaded in a single request (max_file_uploads directive, default 20). When uploading many files (more than 20), consider uploading them sequentially in multiple requests or use individual file uploads like the Files app does. When the documents alone reach that limit, send settings, as a form field when possible, or the request is rejected.
+         */
+        post: operations["file-upload"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1090,7 +1110,9 @@ export type components = {
             messages?: components["schemas"]["InfoMessage"][];
             message?: string;
         };
-        ActionErrorWithCode: components["schemas"]["ErrorItem"] & {
+        ActionErrorWithCode: {
+            message: string;
+            title?: string;
             /** Format: int64 */
             code?: number;
         };
@@ -1098,11 +1120,6 @@ export type components = {
             /** Format: int64 */
             action: number;
             message: string;
-        };
-        AdminSignatureMethodSetting: {
-            enabled: boolean;
-            label: string;
-            name: string;
         };
         Capabilities: {
             features: string[];
@@ -1133,15 +1150,39 @@ export type components = {
         };
         CertificatePfxData: {
             name: string;
-            subject: string;
-            issuer: string;
-            extensions: string;
+            subject: components["schemas"]["CertificateSubject"];
+            hash: string;
+            issuer: components["schemas"]["CertificateSubject"];
+            /** Format: int64 */
+            version: number;
             serialNumber: string;
             serialNumberHex: string;
-            validate: {
-                from: string;
-                to: string;
+            validFrom: string;
+            validTo: string;
+            /** Format: int64 */
+            validFrom_time_t: number;
+            /** Format: int64 */
+            validTo_time_t: number;
+            signatureTypeSN: string;
+            signatureTypeLN: string;
+            /** Format: int64 */
+            signatureTypeNID: number;
+            purposes: {
+                [key: string]: (boolean | string)[];
             };
+            extensions: {
+                [key: string]: string;
+            };
+            valid_from: string;
+            valid_to: string;
+            crl_urls: string[];
+            /** @enum {string} */
+            crl_validation: "valid" | "revoked" | "disabled" | "legacy_distribution_point" | "urls_inaccessible" | "validation_error" | "validation_failed" | "no_urls" | "missing";
+            crl_revoked_at?: string;
+            extracerts?: components["schemas"]["ParsedCertificate"][];
+        };
+        CertificateSubject: {
+            [key: string]: string | string[];
         };
         ConfigValueResponse: {
             key: string;
@@ -1233,13 +1274,42 @@ export type components = {
             signersCount: number;
             requested_by: components["schemas"]["RequestedBy"];
         };
-        DetailedFileResponse: components["schemas"]["DetailedFile"] & {
+        DetailedFileResponse: {
+            created_at: string;
+            files: components["schemas"]["FileListItem"][];
+            /** Format: int64 */
+            filesCount: number;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            nodeId: number | null;
+            uuid: string;
+            name: string;
+            /** Format: int64 */
+            status: number;
+            statusText: string;
+            /** @enum {string} */
+            nodeType: "file" | "envelope";
+            metadata: components["schemas"]["FileRuntimeMetadata"];
+            /** Format: int64 */
+            size: number;
+            /** Format: int64 */
+            docmdpLevel: number;
+            /** @enum {string} */
+            signatureFlow: "none" | "parallel" | "ordered_numeric";
+            policySnapshotFrozen: boolean;
+            visibleElements: components["schemas"]["VisibleElement"][];
+            signers: components["schemas"]["SignerDetail"][];
+            /** Format: int64 */
+            signersCount: number;
+            requested_by: components["schemas"]["RequestedBy"];
             message: string;
         };
         DynamicMetadataValue: Record<string, never>;
-        EffectiveCompoundPolicyWriteResponse: components["schemas"]["MessageResponse"] & {
+        EffectiveCompoundPolicyWriteResponse: {
+            message: string;
             policies: {
-                [key: string]: components["schemas"]["EffectivePolicyState"];
+                [key: string]: components["schemas"]["EffectivePolicyWriteState"];
             };
         };
         EffectivePoliciesResponse: {
@@ -1264,12 +1334,10 @@ export type components = {
             validationUrlIsPrivate?: boolean;
             observerProfileEnabled?: boolean;
         };
-        EffectivePolicyResponse: {
-            policy: components["schemas"]["EffectivePolicyState"];
-        };
         EffectivePolicyState: {
             policyKey: string;
             effectiveValue: components["schemas"]["EffectivePolicyValue"];
+            inheritedValue: components["schemas"]["EffectivePolicyValue"];
             meta?: components["schemas"]["EffectivePolicyMeta"];
             sourceScope: string;
             visible: boolean;
@@ -1289,6 +1357,20 @@ export type components = {
         EffectivePolicyValue: (boolean | number | string | {
             [key: string]: unknown;
         }) | null;
+        EffectivePolicyWriteState: {
+            policyKey: string;
+            effectiveValue: components["schemas"]["EffectivePolicyValue"];
+            inheritedValue: components["schemas"]["EffectivePolicyValue"];
+            meta?: components["schemas"]["EffectivePolicyMeta"];
+            sourceScope: string;
+            visible: boolean;
+            editableByCurrentActor: boolean;
+            allowedValues: components["schemas"]["EffectivePolicyValue"][];
+            canSaveAsUserDefault: boolean;
+            canUseAsRequestOverride: boolean;
+            preferenceWasCleared: boolean;
+            blockedBy: string | null;
+        };
         ErrorItem: {
             message: string;
             title?: string;
@@ -1331,7 +1413,7 @@ export type components = {
             settings?: components["schemas"]["Settings"];
         };
         FileRuntimeMetadata: components["schemas"]["ValidateMetadata"] | {
-            [key: string]: components["schemas"]["DynamicMetadataValue"];
+            [key: string]: unknown;
         };
         FileSummary: {
             /** Format: int64 */
@@ -1370,7 +1452,7 @@ export type components = {
             folderPatterns?: {
                 name: string;
                 setting?: string;
-            };
+            }[];
             /** Format: int64 */
             envelopeFolderId?: number;
         };
@@ -1381,7 +1463,7 @@ export type components = {
                 [key: string]: {
                     description?: string;
                     type?: string;
-                    example?: string;
+                    example?: string | number;
                     default?: string;
                 };
             };
@@ -1396,7 +1478,8 @@ export type components = {
         GeolocationCollectionStatus: "collected" | "denied" | "unavailable" | "skipped";
         /** @enum {string} */
         GeolocationRequirement: "disabled" | "required";
-        GroupCompoundPolicyWriteResponse: components["schemas"]["MessageResponse"] & {
+        GroupCompoundPolicyWriteResponse: {
+            message: string;
             policies: {
                 [key: string]: components["schemas"]["GroupPolicyState"];
             };
@@ -1416,7 +1499,10 @@ export type components = {
             allowedValues: components["schemas"]["EffectivePolicyValue"][];
             deletableByCurrentActor: boolean;
         };
-        GroupPolicyWriteResponse: components["schemas"]["MessageResponse"] & components["schemas"]["GroupPolicyResponse"];
+        GroupPolicyWriteResponse: {
+            message: string;
+            policy: components["schemas"]["GroupPolicyState"];
+        };
         IdDocFile: {
             account: {
                 userId: string;
@@ -1483,11 +1569,12 @@ export type components = {
              * Format: int64
              * @enum {integer}
              */
-            shareType: 0 | 4;
+            shareType?: 0 | 4;
             /** @enum {string} */
             method?: "account" | "email" | "signal" | "sms" | "telegram" | "whatsapp" | "whatsappbusiness" | "xmpp";
             /** @enum {string} */
             iconName?: "account" | "email" | "signal" | "sms" | "telegram" | "whatsapp" | "xmpp";
+            emailAddress?: string;
             acceptsEmailNotifications?: boolean;
         };
         IdentifyAccountsResponse: components["schemas"]["IdentifyAccount"][];
@@ -1566,6 +1653,38 @@ export type components = {
             last: string | null;
             first: string | null;
         };
+        ParsedCertificate: {
+            name: string;
+            subject: components["schemas"]["CertificateSubject"];
+            hash: string;
+            issuer: components["schemas"]["CertificateSubject"];
+            /** Format: int64 */
+            version: number;
+            serialNumber: string;
+            serialNumberHex: string;
+            validFrom: string;
+            validTo: string;
+            /** Format: int64 */
+            validFrom_time_t: number;
+            /** Format: int64 */
+            validTo_time_t: number;
+            signatureTypeSN: string;
+            signatureTypeLN: string;
+            /** Format: int64 */
+            signatureTypeNID: number;
+            purposes: {
+                [key: string]: (boolean | string)[];
+            };
+            extensions: {
+                [key: string]: string;
+            };
+            valid_from: string;
+            valid_to: string;
+            crl_urls: string[];
+            /** @enum {string} */
+            crl_validation: "valid" | "revoked" | "disabled" | "legacy_distribution_point" | "urls_inaccessible" | "validation_error" | "validation_failed" | "no_urls" | "missing";
+            crl_revoked_at?: string;
+        };
         /** @enum {string} */
         ParticipantRole: "signer" | "observer";
         PolicyActiveContext: {
@@ -1616,7 +1735,10 @@ export type components = {
             effectiveValue: number;
             sourceScope: string;
         };
-        PolicySnapshotSignatureMethodSetting: components["schemas"]["AdminSignatureMethodSetting"] & {
+        PolicySnapshotSignatureMethodSetting: {
+            enabled: boolean;
+            label: string;
+            name: string;
             identifyMethod?: string | null;
             needCode?: boolean;
             hasConfirmCode?: boolean;
@@ -1711,6 +1833,15 @@ export type components = {
         };
         PublicCapabilities: {
             libresign?: components["schemas"]["Capabilities"];
+        };
+        PublicValidationEffectivePoliciesResponse: {
+            policies: {
+                [key: string]: components["schemas"]["PublicValidationPolicyState"];
+            };
+        };
+        PublicValidationPolicyState: {
+            policyKey: string;
+            effectiveValue: string;
         };
         RequestPolicy: {
             overrides?: components["schemas"]["RequestPolicyOverrides"];
@@ -1815,20 +1946,53 @@ export type components = {
         };
         /** @enum {string} */
         SignatureRejectionVisibility: "requester" | "participants" | "public";
+        SignerAuthenticationRequiredResponse: {
+            /** Format: int64 */
+            action: number;
+            /** @enum {string} */
+            page_state: "authentication_required";
+            page_state_data: {
+                title: string;
+                description: string;
+                noteType: string;
+                icon: string;
+            };
+            errors: components["schemas"]["ErrorItem"][];
+        };
         SignerCertificateInfo: {
             serialNumber?: string;
             serialNumberHex?: string;
             hash?: string;
             subject?: components["schemas"]["DynamicMetadataValue"];
         };
-        SignerDetail: components["schemas"]["SignerSummary"] & {
+        SignerCreateAccountResponse: {
+            /** Format: int64 */
+            action: number;
+            settings: {
+                accountHash: string;
+            };
+            message: string;
+        };
+        SignerDetail: {
+            /** Format: int64 */
+            signRequestId: number;
+            displayName: string;
+            email?: string | null;
+            identifyMethods?: components["schemas"]["IdentifyMethod"][];
+            signed: string | null;
+            displayStatus: components["schemas"]["SignerDisplayStatus"];
+            /**
+             * Format: int64
+             * @enum {integer}
+             */
+            status?: 0 | 1 | 2 | 3 | 4;
+            statusText: string;
+            participantRole?: components["schemas"]["ParticipantRole"];
             description: string | null;
-            subject?: string;
+            subject?: components["schemas"]["CertificateSubject"];
             request_sign_date: string;
-            /** Format: int64 */
-            valid_from?: number;
-            /** Format: int64 */
-            valid_to?: number;
+            valid_from?: string;
+            valid_to?: string;
             remote_address?: string;
             user_agent?: string;
             notify?: components["schemas"]["Notify"][];
@@ -1889,6 +2053,12 @@ export type components = {
         SignerIpGeolocationStatus: "resolved" | "not_found" | "unavailable";
         /** @enum {string} */
         SignerIpGeolocationUnavailableReason: "database_not_ready" | "address_unavailable" | "lookup_failed";
+        SignerLoginRequiredResponse: {
+            /** Format: int64 */
+            action: number;
+            errors: string[];
+            redirect: string;
+        };
         SignerMetadata: {
             "remote-address"?: string;
             "user-agent"?: string;
@@ -1901,6 +2071,14 @@ export type components = {
             rejectedAt: string;
             comment?: string;
             commentPrivate?: boolean;
+        };
+        SignerRenewPromptResponse: {
+            /** Format: int64 */
+            action: number;
+            title: string;
+            body: string;
+            uuid: string;
+            renewButton: string;
         };
         SignerSummary: {
             /** Format: int64 */
@@ -1933,8 +2111,12 @@ export type components = {
             message: string;
             status: string;
         };
-        SystemPolicyWriteResponse: components["schemas"]["MessageResponse"] & components["schemas"]["EffectivePolicyResponse"];
-        UserCompoundPolicyWriteResponse: components["schemas"]["MessageResponse"] & {
+        SystemPolicyWriteResponse: {
+            message: string;
+            policy: components["schemas"]["EffectivePolicyWriteState"];
+        };
+        UserCompoundPolicyWriteResponse: {
+            message: string;
             policies: {
                 [key: string]: components["schemas"]["UserPolicyState"];
             };
@@ -1973,7 +2155,10 @@ export type components = {
             value: components["schemas"]["EffectivePolicyValue"] | null;
             allowChildOverride: boolean;
         };
-        UserPolicyWriteResponse: components["schemas"]["MessageResponse"] & components["schemas"]["UserPolicyResponse"];
+        UserPolicyWriteResponse: {
+            message: string;
+            policy: components["schemas"]["UserPolicyState"];
+        };
         ValidateMetadata: {
             extension: string;
             /** Format: int64 */
@@ -2024,7 +2209,21 @@ export type components = {
             file?: string;
             metadata: components["schemas"]["ValidateMetadata"];
         };
-        ValidatedChildSigner: components["schemas"]["SignerSummary"] & {
+        ValidatedChildSigner: {
+            /** Format: int64 */
+            signRequestId: number;
+            displayName: string;
+            email?: string | null;
+            identifyMethods?: components["schemas"]["IdentifyMethod"][];
+            signed: string | null;
+            displayStatus: components["schemas"]["SignerDisplayStatus"];
+            /**
+             * Format: int64
+             * @enum {integer}
+             */
+            status?: 0 | 1 | 2 | 3 | 4;
+            statusText: string;
+            participantRole?: components["schemas"]["ParticipantRole"];
             visibleElements?: components["schemas"]["VisibleElement"][];
         };
         ValidatedFile: {
@@ -2046,7 +2245,7 @@ export type components = {
             signatureFlow: "none" | "parallel" | "ordered_numeric";
             policySnapshotFrozen?: boolean;
             /** Format: int64 */
-            docmdpLevel: number;
+            docmdpLevel?: number;
             /** Format: int64 */
             filesCount: number;
             files: components["schemas"]["ValidatedChildFile"][];
@@ -2069,8 +2268,48 @@ export type components = {
             messages?: components["schemas"]["InfoMessage"][];
             visibleElements?: components["schemas"]["VisibleElement"][];
         };
-        ValidatedFileResponse: components["schemas"]["ValidatedFile"] & {
-            effective_policies?: components["schemas"]["EffectivePoliciesResponse"];
+        ValidatedFileResponse: {
+            /** Format: int64 */
+            id: number;
+            uuid: string;
+            name: string;
+            /**
+             * Format: int64
+             * @enum {integer}
+             */
+            status: 0 | 1 | 2 | 3 | 4 | 6;
+            statusText: string;
+            /** Format: int64 */
+            nodeId: number | null;
+            /** @enum {string} */
+            nodeType: "file" | "envelope";
+            /** @enum {string} */
+            signatureFlow: "none" | "parallel" | "ordered_numeric";
+            policySnapshotFrozen?: boolean;
+            /** Format: int64 */
+            docmdpLevel?: number;
+            /** Format: int64 */
+            filesCount: number;
+            files: components["schemas"]["ValidatedChildFile"][];
+            /** Format: int64 */
+            totalPages: number;
+            /** Format: int64 */
+            size: number;
+            pdfVersion: string;
+            created_at: string;
+            requested_by: components["schemas"]["RequestedBy"];
+            file?: string;
+            url?: string;
+            mime?: string;
+            pages?: components["schemas"]["ValidationPage"][];
+            metadata?: components["schemas"]["ValidateMetadata"];
+            signers?: components["schemas"]["SignerDetail"][];
+            /** Format: int64 */
+            signersCount?: number;
+            settings?: components["schemas"]["Settings"];
+            messages?: components["schemas"]["InfoMessage"][];
+            visibleElements?: components["schemas"]["VisibleElement"][];
+            effective_policies?: components["schemas"]["PublicValidationEffectivePoliciesResponse"];
         };
         ValidationPage: {
             /** Format: int64 */
@@ -2288,7 +2527,9 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: Record<string, never>;
+                            data: {
+                                [key: string]: unknown;
+                            };
                         };
                     };
                 };
@@ -2461,7 +2702,14 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
         responses: {
             /** @description Certificate saved with success */
             202: {
@@ -2795,7 +3043,7 @@ export interface operations {
                         folderPatterns?: {
                             name: string;
                             setting?: string;
-                        };
+                        }[];
                         /** Format: int64 */
                         envelopeFolderId?: number;
                     };
@@ -3047,7 +3295,14 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -3447,6 +3702,84 @@ export interface operations {
             };
         };
     };
+    "file-upload": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required to be true for the API request to pass */
+                "OCS-APIRequest": boolean;
+            };
+            path: {
+                apiVersion: "v1";
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * @description The name of file to sign
+                     * @default
+                     */
+                    name?: string;
+                    /** @description Settings to define how and where the file should be stored */
+                    settings?: components["schemas"]["FolderSettings"];
+                    /**
+                     * @description Number of files the client sent
+                     * @default null
+                     */
+                    expectedFilesCount?: string | null;
+                    /** Format: binary */
+                    file?: string;
+                    "files[]"?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["DetailedFileResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Failed to save data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
+        };
+    };
     "file-add-file-to-envelope": {
         parameters: {
             query?: never;
@@ -3461,7 +3794,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * @description Number of files the client sent
+                     * @default null
+                     */
+                    expectedFilesCount?: string | null;
+                    "files[]": string[];
+                };
+            };
+        };
         responses: {
             /** @description Files added successfully */
             200: {
@@ -3901,6 +4245,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["StatusMessageResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description The UUID is malformed or does not identify a sign request, rejected before the method runs */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ActionErrorResponse"];
                         };
                     };
                 };
@@ -4694,6 +5052,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description Request cannot be processed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
         };
     };
     "notify-notification-dismiss": {
@@ -4728,7 +5100,9 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: Record<string, never>;
+                            data: {
+                                [key: string]: unknown;
+                            };
                         };
                     };
                 };
@@ -6342,6 +6716,11 @@ export interface operations {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["MessageResponse"];
                         };
+                    } | {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["SignActionErrorResponse"] | components["schemas"]["SignerAuthenticationRequiredResponse"] | components["schemas"]["SignerRenewPromptResponse"] | components["schemas"]["SignerLoginRequiredResponse"];
+                        };
                     };
                 };
             };
@@ -6374,6 +6753,34 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["MessageResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description The sign request UUID is malformed or unknown, or the signed file is no longer available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description The sign request cannot be renewed, for example an invalid identification method, an expired or already signed request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["SignActionErrorResponse"];
                         };
                     };
                 };
@@ -6441,6 +6848,11 @@ export interface operations {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["MessageResponse"];
                         };
+                    } | {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["SignActionErrorResponse"] | components["schemas"]["SignerAuthenticationRequiredResponse"] | components["schemas"]["SignerRenewPromptResponse"] | components["schemas"]["SignerLoginRequiredResponse"];
+                        };
                     };
                 };
             };
@@ -6503,6 +6915,11 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["MessageResponse"];
+                        };
+                    } | {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["SignActionErrorResponse"] | components["schemas"]["SignerAuthenticationRequiredResponse"] | components["schemas"]["SignerRenewPromptResponse"] | components["schemas"]["SignerLoginRequiredResponse"];
                         };
                     };
                 };
@@ -6648,7 +7065,21 @@ export interface operations {
                     };
                 };
             };
-            /** @description The saved elements cannot be used */
+            /** @description The sign request UUID is malformed or unknown, or the signed file is no longer available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ActionErrorResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description The saved elements cannot be used or the signer must renew the link, log in, switch accounts or create an account first */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6657,7 +7088,7 @@ export interface operations {
                     "application/json": {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
-                            data: components["schemas"]["MessageResponse"];
+                            data: components["schemas"]["MessageResponse"] | components["schemas"]["ActionErrorResponse"] | components["schemas"]["SignerCreateAccountResponse"] | components["schemas"]["SignerAuthenticationRequiredResponse"] | components["schemas"]["SignerRenewPromptResponse"] | components["schemas"]["SignerLoginRequiredResponse"];
                         };
                     };
                 };

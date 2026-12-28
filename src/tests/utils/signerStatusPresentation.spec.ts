@@ -1,10 +1,9 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import { describe, expect, it } from 'vitest'
-
 import { SIGN_REQUEST_STATUS } from '../../constants.js'
 import { getSignerStatusLabel } from '../../utils/signerStatusPresentation.ts'
 
@@ -48,7 +47,7 @@ describe('getSignerStatusLabel', () => {
 
 	it('gives every hidden signer the same label', () => {
 		const labels = [SIGN_REQUEST_STATUS.DRAFT, SIGN_REQUEST_STATUS.ABLE_TO_SIGN, SIGN_REQUEST_STATUS.REJECTED]
-			.map(status => getSignerStatusLabel({ displayStatus: 'not_signed', status }, false))
+			.map((status) => getSignerStatusLabel({ displayStatus: 'not_signed', status }, false))
 
 		expect(new Set(labels).size).toBe(1)
 	})

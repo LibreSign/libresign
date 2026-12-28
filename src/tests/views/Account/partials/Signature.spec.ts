@@ -1,12 +1,13 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import type * as signatureModule from '../../../../views/Account/partials/Signature.vue'
+
+import { mount } from '@vue/test-utils'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../../../store/signatureElements.js', () => ({
 	useSignatureElementsStore: () => ({

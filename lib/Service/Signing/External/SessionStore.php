@@ -21,12 +21,12 @@ use OCP\Security\ICrypto;
 
 final class SessionStore {
 	use TTransactional;
-	private const TABLE = 'libresign_ext_sign_session';
-	private const PRIVATE_TABLE = 'libresign_ext_sign_private';
-	private const AUDIT_TABLE = 'libresign_ext_sign_audit';
-	private const ATTEMPT_TABLE = 'libresign_ext_sign_attempt';
-	private const ARTIFACT_REMOVED = 'publication_artifact_removed';
-	private const METADATA_COLUMNS = [
+	private const string TABLE = 'libresign_ext_sign_session';
+	private const string PRIVATE_TABLE = 'libresign_ext_sign_private';
+	private const string AUDIT_TABLE = 'libresign_ext_sign_audit';
+	private const string ATTEMPT_TABLE = 'libresign_ext_sign_attempt';
+	private const string ARTIFACT_REMOVED = 'publication_artifact_removed';
+	private const array METADATA_COLUMNS = [
 		'id', 'public_id', 'attempt_key', 'signer_slot', 'actor_id', 'sign_request_id', 'active_request_id',
 		'signing_profile', 'integration_id', 'integration_revision', 'credential_id', 'certificate_sha256',
 		'document_revision', 'document_sha256', 'payload_version', 'status', 'revision', 'expires_at',
@@ -116,11 +116,11 @@ final class SessionStore {
 			$existing = $this->findBySlot($slot, $actorId);
 			if ($existing !== null) {
 				if (!hash_equals((string)$existing['attempt_key'], $attemptKey)) {
-					throw new \DomainException('Another signing attempt already occupies this SignRequest');
+					throw new \DomainException('Another signing attempt already occupies this SignRequest', 0, $exception);
 				}
 				if ($existing['integration_id'] !== $integration->id || (int)$existing['integration_revision'] !== $integration->revision
 					|| $existing['credential_id'] !== $credentialId || $existing['signing_profile'] !== $profile) {
-					throw new \DomainException('Idempotent signing attempt context changed');
+					throw new \DomainException('Idempotent signing attempt context changed', 0, $exception);
 				}
 				$this->assertContext($existing, $documentRevision, $pdfBytes, $certificatePem);
 				return $this->metadata($existing);
@@ -148,7 +148,7 @@ final class SessionStore {
 		if (!in_array($row['status'], ['expired', 'rejected', 'failed'], true)
 			&& $this->expiryTimestamp($row) > time()) {
 			$integration = $this->integrations->find((string)$row['integration_id']);
-			if ($integration !== null && $integration->enabled
+			if ($integration instanceof ExternalIntegrationRecord && $integration->enabled
 				&& $integration->revision === (int)$row['integration_revision']) {
 				return false;
 			}
@@ -332,11 +332,7 @@ final class SessionStore {
 		}
 		$this->atomic(function () use ($row, $id, $expectedRevision): void {
 			$this->assertRevisionAndBump($row, $expectedRevision, (string)$row['actor_id'], SessionState::FAILED);
-			$qb = $this->db->getQueryBuilder();
-			$qb->update(self::PRIVATE_TABLE)
-				->set('secrets_enc', $qb->createNamedParameter(''))
-				->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
-				->executeStatement();
+			$this->clearProtectedState($id);
 			$this->audit($id, 'system:occ', 'operator_abandoned');
 		}, $this->db);
 	}
@@ -760,6 +756,7 @@ final class SessionStore {
 			throw new \DomainException('Expired or terminal signing session cannot change');
 		}
 		$this->atomic(function () use ($row, $expectedRevision, $actorId, $id, $json): void {
+			$this->lockSessionRow($id, $actorId);
 			$this->assertRevisionAndBump($row, $expectedRevision, $actorId, requireUnexpired: true);
 			$qb = $this->db->getQueryBuilder();
 			$updated = $qb->update(self::PRIVATE_TABLE)
@@ -777,7 +774,7 @@ final class SessionStore {
 	/** @return array<string, string> */
 	public function readContinuation(string $id, string $actorId): array {
 		$this->assertFeatureEnabled();
-		$row = $this->load($id, $actorId);
+		$row = $this->loadWithContinuation($id, $actorId);
 		if (in_array($row['status'], ['completed', 'rejected', 'expired', 'failed'], true)) {
 			throw new \DomainException('Terminal session continuation is unavailable');
 		}
@@ -785,13 +782,10 @@ final class SessionStore {
 			&& $this->expiryTimestamp($row) <= time()) {
 			throw new \DomainException('Expired session continuation is unavailable');
 		}
-		$qb = $this->db->getQueryBuilder();
-		$cipher = $qb->select('secrets_enc')->from(self::PRIVATE_TABLE)
-			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
-			->executeQuery()->fetchOne();
-		if ($cipher === false) {
+		if ($row['private_session_id'] === null) {
 			throw new \UnexpectedValueException('Private session record missing');
 		}
+		$cipher = $row['secrets_enc'];
 		if ($cipher === null || $cipher === '') {
 			return [];
 		}
@@ -835,16 +829,7 @@ final class SessionStore {
 				SessionState::EXPIRED,
 				SessionState::FAILED,
 			], true)) {
-				$purge = $this->db->getQueryBuilder();
-				$purge->update(self::TABLE)
-					->set('prepared_enc', $purge->createNamedParameter(''))
-					->set('signature_enc', $purge->createNamedParameter(null))
-					->where($purge->expr()->eq('public_id', $purge->createNamedParameter((string)$row['public_id'])))
-					->executeStatement();
-				$qb = $this->db->getQueryBuilder();
-				$qb->update(self::PRIVATE_TABLE)->set('secrets_enc', $qb->createNamedParameter(''))
-					->where($qb->expr()->eq('session_id', $qb->createNamedParameter((string)$row['public_id'])))
-					->executeStatement();
+				$this->clearProtectedState((string)$row['public_id']);
 			}
 			if ($next === SessionState::UNCERTAIN) {
 				$this->updateAttempt((string)$row['public_id'], 'uncertain');
@@ -852,6 +837,20 @@ final class SessionStore {
 			$this->audit((string)$row['public_id'], $actorId, $next->value);
 		}, $this->db);
 		return $this->get((string)$row['public_id'], $actorId);
+	}
+
+	private function clearProtectedState(string $id): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update(self::TABLE)
+			->set('prepared_enc', $qb->createNamedParameter(''))
+			->set('signature_enc', $qb->createNamedParameter(null))
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
+			->executeStatement();
+		$qb = $this->db->getQueryBuilder();
+		$qb->update(self::PRIVATE_TABLE)
+			->set('secrets_enc', $qb->createNamedParameter(''))
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($id)))
+			->executeStatement();
 	}
 
 	private function updateAttempt(string $sessionId, string $status): void {
@@ -882,7 +881,7 @@ final class SessionStore {
 		$qb->update(self::TABLE)
 			->set('revision', $qb->createFunction('revision + 1'))
 			->set('updated_at', $qb->createNamedParameter($this->now(), IQueryBuilder::PARAM_DATETIME_MUTABLE));
-		if ($next !== null) {
+		if ($next instanceof SessionState) {
 			$qb->set('status', $qb->createNamedParameter($next->value));
 		}
 		if ($encryptedSignature !== null) {
@@ -913,18 +912,34 @@ final class SessionStore {
 		return $row;
 	}
 
+	/** @return array<string, mixed> */
+	private function loadWithContinuation(string $id, string $actorId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select(...array_map(static fn (string $column): string => 'signing_session.' . $column, self::METADATA_COLUMNS))
+			->addSelect('private_data.secrets_enc')
+			->selectAlias('private_data.session_id', 'private_session_id')
+			->from(self::TABLE, 'signing_session')
+			->leftJoin('signing_session', self::PRIVATE_TABLE, 'private_data', $qb->expr()->eq('private_data.session_id', 'signing_session.public_id'));
+		return $this->fetchSession($qb, $id, $actorId, 'signing_session.');
+	}
+
 	/**
 	 * @param list<string> $columns
 	 * @return array<string, mixed>
 	 */
 	private function loadColumns(string $id, string $actorId, array $columns): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select(...$columns)->from(self::TABLE);
+		return $this->fetchSession($qb, $id, $actorId);
+	}
+
+	/** @return array<string, mixed> */
+	private function fetchSession(IQueryBuilder $qb, string $id, string $actorId, string $columnPrefix = ''): array {
 		if (preg_match('/^[a-f0-9]{32}$/D', $id) !== 1 || $actorId === '') {
 			throw new \OutOfBoundsException('Signing session not found');
 		}
-		$qb = $this->db->getQueryBuilder();
-		$row = $qb->select(...$columns)->from(self::TABLE)
-			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($id)))
-			->andWhere($qb->expr()->eq('actor_id', $qb->createNamedParameter($actorId)))
+		$row = $qb->where($qb->expr()->eq($columnPrefix . 'public_id', $qb->createNamedParameter($id)))
+			->andWhere($qb->expr()->eq($columnPrefix . 'actor_id', $qb->createNamedParameter($actorId)))
 			->executeQuery()->fetchAssociative();
 		if ($row === false) {
 			throw new \OutOfBoundsException('Signing session not found');
@@ -964,13 +979,13 @@ final class SessionStore {
 
 	private function assertIntegration(string $id, int $revision, bool $submitted = false): void {
 		if ($submitted) {
-			if ($this->integrations->findRetainedReference($id) === null) {
+			if (!$this->integrations->findRetainedReference($id) instanceof ExternalIntegrationRecord) {
 				throw new \DomainException('External signing integration reference is unavailable');
 			}
 			return;
 		}
 		$stored = $this->integrations->find($id);
-		if ($stored === null || !$stored->enabled || $stored->revision !== $revision) {
+		if (!$stored instanceof ExternalIntegrationRecord || !$stored->enabled || $stored->revision !== $revision) {
 			throw new \DomainException('External signing integration has changed or was disabled');
 		}
 	}

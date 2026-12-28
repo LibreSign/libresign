@@ -1,12 +1,11 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import { expect, test } from '@playwright/test'
-
-import { login } from '../support/nc-login.ts'
 import { ensureFilesHomeInitialized, waitForFilesNewMenuEntry } from '../support/nc-files.ts'
+import { login } from '../support/nc-login.ts'
 import { configureOpenSsl } from '../support/nc-provisioning.ts'
 import { getSmallValidPdfBuffer } from '../support/pdf-fixtures.ts'
 import { expectAddSignerControlVisible } from '../support/request-signature.ts'

@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -6,7 +6,7 @@
 import { expect, test } from '@playwright/test'
 import { login } from '../support/nc-login.ts'
 import { configureOpenSsl, deleteUserPfx, setSystemPolicy } from '../support/nc-provisioning.ts'
-import { clickAddSigner, selectAccountSigner } from '../support/request-signature.ts'
+import { clickAddSigner, selectAccountSigner, uploadSamplePdfFromUrl } from '../support/request-signature.ts'
 import { useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
 useFooterPolicyGuard()
@@ -45,9 +45,7 @@ test('sign herself with pkcs12 certificate', async ({ page }) => {
 
 	await page.goto('./apps/libresign')
 
-	await page.getByRole('button', { name: 'Upload from URL' }).click()
-	await page.getByRole('textbox', { name: 'URL of a PDF file' }).fill('https://raw.githubusercontent.com/LibreSign/libresign/main/tests/php/fixtures/pdfs/small_valid.pdf')
-	await page.getByRole('button', { name: 'Send' }).click()
+	await uploadSamplePdfFromUrl(page)
 	await clickAddSigner(page)
 	await selectAccountSigner(page, adminUser)
 	await page.getByRole('button', { name: 'Save' }).click()
@@ -62,8 +60,7 @@ test('sign herself with pkcs12 certificate', async ({ page }) => {
 	await page.getByText('Forgot password?').click()
 	await expect(page.getByRole('button', { name: 'Read certificate' })).toBeVisible()
 	await expect(page.getByRole('button', { name: 'Delete certificate' })).toBeVisible()
-	const signResponsePromise = page.waitForResponse((response) =>
-		response.request().method() === 'POST'
+	const signResponsePromise = page.waitForResponse((response) => response.request().method() === 'POST'
 		&& response.url().includes('/apps/libresign/api/v1/sign/'))
 	await page.getByRole('dialog', { name: 'Sign document' }).getByRole('button', { name: 'Sign document' }).click()
 	const signResponse = await signResponsePromise

@@ -301,41 +301,13 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
-
-import axios from '@nextcloud/axios'
-import { getCapabilities } from '@nextcloud/capabilities'
-import { loadState } from '@nextcloud/initial-state'
-import { showError, showSuccess } from '@nextcloud/dialogs'
-import { generateOcsUrl } from '@nextcloud/router'
-import { getCurrentUser } from '@nextcloud/auth'
-
-import NcButton from '@nextcloud/vue/components/NcButton'
-import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-import NcDialog from '@nextcloud/vue/components/NcDialog'
-import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import NcPasswordField from '@nextcloud/vue/components/NcPasswordField'
-import NcRichText from '@nextcloud/vue/components/NcRichText'
-
-import ModalVerificationCode from './ModalVerificationCode.vue'
-import { NON_RETRIABLE_SIGN_ERROR_CODE, shouldCloseCurrentModalOnSignError } from './signErrorUtils.ts'
-import Draw from '../../../components/Draw/Draw.vue'
-import Documents from '../../../views/Account/partials/Documents.vue'
-import Signatures from '../../../views/Account/partials/Signatures.vue'
-import CreatePassword from '../../../views/CreatePassword.vue'
-import ManagePassword from '../../Account/partials/ManagePassword.vue'
-import UploadCertificate from '../../../views/UploadCertificate.vue'
-
-import { useSidebarStore } from '../../../store/sidebar.js'
-import { useSignStore } from '../../../store/sign.js'
-import { useSignatureElementsStore } from '../../../store/signatureElements.js'
-import { useSignMethodsStore } from '../../../store/signMethods.js'
-import { useIdentificationDocumentStore } from '../../../store/identificationDocument.js'
-import { getSigningRouteUuid } from '../../../utils/signRequestUuid.ts'
-import type { operations } from '../../../types/openapi/openapi.ts'
+import type { CollectedGeolocation, GeolocationCollectionFailureReason } from '../../../helpers/signerGeolocation.ts'
+import type {
+	SignatureMethodConfig,
+	SignResult,
+	SignSubmissionAttempt,
+	SubmitSignaturePayload,
+} from '../../../services/signSubmit.ts'
 import type {
 	LibresignCapabilities,
 	SessionElementRecord,
@@ -343,8 +315,43 @@ import type {
 	UserElementRecord,
 	VisibleElementRecord,
 } from '../../../types/index.ts'
-import { SigningRequirementValidator } from '../../../services/SigningRequirementValidator.ts'
+import type { operations } from '../../../types/openapi/openapi.ts'
+
+import { getCurrentUser } from '@nextcloud/auth'
+import axios from '@nextcloud/axios'
+import { getCapabilities } from '@nextcloud/capabilities'
+import { showError, showSuccess } from '@nextcloud/dialogs'
+import { loadState } from '@nextcloud/initial-state'
+import { t } from '@nextcloud/l10n'
+import { generateOcsUrl } from '@nextcloud/router'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
+import NcDialog from '@nextcloud/vue/components/NcDialog'
+import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcPasswordField from '@nextcloud/vue/components/NcPasswordField'
+import NcRichText from '@nextcloud/vue/components/NcRichText'
+import Draw from '../../../components/Draw/Draw.vue'
+import Documents from '../../../views/Account/partials/Documents.vue'
+import Signatures from '../../../views/Account/partials/Signatures.vue'
+import CreatePassword from '../../../views/CreatePassword.vue'
+import UploadCertificate from '../../../views/UploadCertificate.vue'
+import ManagePassword from '../../Account/partials/ManagePassword.vue'
+import ModalVerificationCode from './ModalVerificationCode.vue'
+import { FILE_STATUS } from '../../../constants.js'
+import {
+	collectDeviceGeolocation,
+	isGeolocationRequired,
+	resolveFrozenGeolocationRequirement,
+} from '../../../helpers/signerGeolocation.ts'
+import { withCollectedDeviceGeolocation } from '../../../helpers/signGeolocationPayload.ts'
 import { SignFlowHandler } from '../../../services/SignFlowHandler.ts'
+import {
+	normalizeDocumentForVisibleElements,
+} from '../../../services/signingDocumentAdapter.ts'
+import { SigningRequirementValidator } from '../../../services/SigningRequirementValidator.ts'
 import {
 	buildSubmitSignaturePayload,
 	createBaseSubmitSignaturePayload,
@@ -352,27 +359,17 @@ import {
 	resolveSignSubmissionOutcome,
 } from '../../../services/signSubmit.ts'
 import {
-	normalizeDocumentForVisibleElements,
-} from '../../../services/signingDocumentAdapter.ts'
-import { FILE_STATUS } from '../../../constants.js'
-import { withCollectedDeviceGeolocation } from '../../../helpers/signGeolocationPayload.ts'
-import {
-	collectDeviceGeolocation,
-	isGeolocationRequired,
-	resolveFrozenGeolocationRequirement,
-} from '../../../helpers/signerGeolocation.ts'
-import type { CollectedGeolocation, GeolocationCollectionFailureReason } from '../../../helpers/signerGeolocation.ts'
-import {
 	getCurrentUserSignRequestIds,
-	hasVisibleElementsForCurrentUser,
 	getVisibleElementsFromDocument,
+	hasVisibleElementsForCurrentUser,
 } from '../../../services/visibleElementsService.ts'
-import type {
-	SignResult,
-	SignSubmissionAttempt,
-	SignatureMethodConfig,
-	SubmitSignaturePayload,
-} from '../../../services/signSubmit.ts'
+import { useIdentificationDocumentStore } from '../../../store/identificationDocument.js'
+import { useSidebarStore } from '../../../store/sidebar.js'
+import { useSignStore } from '../../../store/sign.js'
+import { useSignatureElementsStore } from '../../../store/signatureElements.js'
+import { useSignMethodsStore } from '../../../store/signMethods.js'
+import { getSigningRouteUuid } from '../../../utils/signRequestUuid.ts'
+import { NON_RETRIABLE_SIGN_ERROR_CODE, shouldCloseCurrentModalOnSignError } from './signErrorUtils.ts'
 
 type OpenApiAccountMe = operations['account-me']['responses'][200]['content']['application/json']['ocs']['data']
 type LibreSignAccountMe = Omit<OpenApiAccountMe, 'settings'> & {
@@ -653,10 +650,9 @@ const signRequestUuid = computed(() => {
 	const fallbackUuid = loadState('libresign', 'sign_request_uuid', '')
 	return String(getSigningRouteUuid(signStore.document, fallbackUuid, routeSignRequestUuid.value) || '')
 })
-const currentSignerGeolocationRequirement = computed(() =>
-	resolveFrozenGeolocationRequirement(signStore.document, {
-		signRequestUuid: signRequestUuid.value || routeSignRequestUuid.value,
-	}))
+const currentSignerGeolocationRequirement = computed(() => resolveFrozenGeolocationRequirement(signStore.document, {
+	signRequestUuid: signRequestUuid.value || routeSignRequestUuid.value,
+}))
 const requiresDeviceGeolocation = computed(() => isGeolocationRequired(currentSignerGeolocationRequirement.value))
 // TRANSLATORS Early notice shown on the signing screen when device-reported location is mandatory.
 const geolocationRequiredBannerText = t('libresign', 'Device-reported location is required to sign this document.')
@@ -885,7 +881,7 @@ const submitSignature = async (methodConfig: SignatureMethodConfig = {}) => {
 		}
 
 		const outcome = resolveSignSubmissionOutcome(attempts)
-		if (attempts.some(attempt => attempt.result.data?.signatureSaveStatus === 'failed')) {
+		if (attempts.some((attempt) => attempt.result.data?.signatureSaveStatus === 'failed')) {
 			showError(t('libresign', 'Your signature could not be saved for future documents'))
 		}
 		const modalCode = methodConfig.modalCode || methodConfig.method || 'token'
@@ -935,8 +931,7 @@ async function signWithPassword() {
 
 async function signWithTokenCode(token: string) {
 	const tokenMethods: TokenMethodKey[] = ['smsToken', 'whatsappToken', 'signalToken', 'telegramToken', 'xmppToken']
-	const activeMethod = tokenMethods.find((method) =>
-		Object.hasOwn(signMethodsStore.settings, method))
+	const activeMethod = tokenMethods.find((method) => Object.hasOwn(signMethodsStore.settings, method))
 
 	if (!activeMethod) {
 		throw new Error('No active token method found')

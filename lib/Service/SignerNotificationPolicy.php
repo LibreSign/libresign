@@ -12,7 +12,7 @@ use OCA\Libresign\Db\SignRequest;
 
 class SignerNotificationPolicy {
 	/**
-	 * @param array $signer Signer data with email or uid key
+	 * @param array<string, mixed> $signer Signer data with email or uid key
 	 * @param array<string, SignRequest[]> $signRequestIndex Indexed by identifierKey:identifierValue
 	 * @return array{code:string, params:array}|null
 	 */

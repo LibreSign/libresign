@@ -1,13 +1,31 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
+
+import { expect } from '@playwright/test'
 
 /** Accessible name of the admin option in the account signer search list. */
 export const ADMIN_SIGNER_OPTION = /admin.*admin@email\.tld/i
+
+/** Name that LibreSign gives to the PDF uploaded by uploadSamplePdfFromUrl(). */
+export const SAMPLE_PDF_NAME = 'pdf'
+
+/**
+ * Uploads the sample PDF through the "Upload from URL" dialog of the request page.
+ *
+ * Nextcloud downloads the file from its own debug route, so the test needs no internet access.
+ */
+export async function uploadSamplePdfFromUrl(page: Page): Promise<void> {
+	await page.getByRole('button', { name: 'Upload from URL' }).click()
+	const dialog = page.getByRole('dialog', { name: 'URL of a PDF file' })
+	await dialog.getByRole('textbox', { name: 'URL of a PDF file' })
+		.fill(`${process.env.PLAYWRIGHT_NEXTCLOUD_SELF_URL}/index.php/apps/libresign/develop/pdf`)
+	await dialog.getByRole('button', { name: 'Send' }).click()
+	await expect(dialog).toBeHidden({ timeout: 15_000 })
+}
 
 /**
  * Opens the add-signer dialog from the request-signature sidebar.

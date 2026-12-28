@@ -18,13 +18,10 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-
 import { mdiMenu } from '@mdi/js'
-
+import { t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-
 import { useSidebarStore } from '../../store/sidebar.js'
 
 defineOptions({

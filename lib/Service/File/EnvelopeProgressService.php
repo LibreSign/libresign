@@ -14,8 +14,6 @@ use stdClass;
 
 class EnvelopeProgressService {
 	/**
-	 * Compute progress.
-	 *
 	 * $signRequestsByFileId is a map: fileId => SignRequest[]
 	 * $identifyMethodsBySignRequest is a map: signRequestId => array of identify-method wrappers
 	 */
@@ -28,7 +26,7 @@ class EnvelopeProgressService {
 			return;
 		}
 
-		if (empty($childrenFiles)) {
+		if ($childrenFiles === []) {
 			$this->resetSignerCounts($fileData);
 			return;
 		}
@@ -63,9 +61,7 @@ class EnvelopeProgressService {
 				$identifyMethods = $identifyMethodsBySignRequest[$signRequestId] ?? [];
 
 				$signerKey = $this->buildSignerKey($identifyMethods);
-				if (!isset($signerProgress[$signerKey])) {
-					$signerProgress[$signerKey] = ['total' => 0, 'signed' => 0];
-				}
+				$signerProgress[$signerKey] ??= ['total' => 0, 'signed' => 0];
 
 				$signerProgress[$signerKey]['total']++;
 				if ($signRequest->getSigned()) {

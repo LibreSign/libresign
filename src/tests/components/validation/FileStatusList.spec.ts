@@ -1,16 +1,17 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MockedFunction } from 'vitest'
-import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import type { ValidationFileRecord } from '../../../types/index.ts'
+import type { MockedFunction } from 'vitest'
 import type * as fileStatusListModule from '../../../components/validation/FileStatusList.vue'
-import type * as fileStatusModule from '../../../utils/fileStatus.js'
 import type * as constantsModule from '../../../constants.js'
+import type { ValidationFileRecord } from '../../../types/index.ts'
+import type * as fileStatusModule from '../../../utils/fileStatus.js'
+
+import { mount } from '@vue/test-utils'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 type TranslationFn = (app: string, text: string) => string
 

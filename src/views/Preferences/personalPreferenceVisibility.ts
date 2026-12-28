@@ -1,9 +1,10 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import type { EffectivePolicyState } from '../../types/index.ts'
+
 import { realDefinitions } from '../Settings/PolicyWorkbench/settings/realDefinitions.ts'
 
 const getWorkbenchDefinition = (policyKey: string) => {
@@ -30,6 +31,10 @@ const defaultCanRenderWorkbenchPolicyForGroupAdmin = (policy: Pick<EffectivePoli
 
 export const isWorkbenchPolicyKey = (policyKey: string): boolean => {
 	return getWorkbenchDefinition(policyKey) !== null
+}
+
+export const isPolicyVisibleWithExperimentalFeatures = (policyKey: string, experimentalFeaturesEnabled: boolean): boolean => {
+	return policyKey !== 'external_signing_enabled' || experimentalFeaturesEnabled
 }
 
 export const canRenderWorkbenchPolicyForGroupAdmin = (

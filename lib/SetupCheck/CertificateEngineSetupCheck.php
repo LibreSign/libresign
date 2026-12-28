@@ -16,15 +16,10 @@ use OCP\SetupCheck\ISetupCheck;
 use OCP\SetupCheck\SetupResult;
 
 class CertificateEngineSetupCheck implements ISetupCheck {
-	private IL10N $l10n;
-	private CertificateEngineFactory $certificateEngineFactory;
-
 	public function __construct(
-		IL10N $l10n,
-		CertificateEngineFactory $certificateEngineFactory,
+		private IL10N $l10n,
+		private CertificateEngineFactory $certificateEngineFactory,
 	) {
-		$this->l10n = $l10n;
-		$this->certificateEngineFactory = $certificateEngineFactory;
 	}
 
 	#[\Override]
@@ -43,7 +38,7 @@ class CertificateEngineSetupCheck implements ISetupCheck {
 		try {
 			$engine = $this->certificateEngineFactory->getEngine();
 			$checkResults = $engine->configureCheck();
-		} catch (LibresignException $e) {
+		} catch (LibresignException) {
 			$engineName = $this->certificateEngineFactory->getEngine()->getName() ?? 'unknown';
 			return SetupResult::error(
 				// TRANSLATORS Warning shown in Nextcloud administration overview when LibreSign has no certificate engine configured.
@@ -81,17 +76,17 @@ class CertificateEngineSetupCheck implements ISetupCheck {
 		}
 
 		$tip = '';
-		if (!empty($tips)) {
+		if ($tips !== []) {
 			$tip = implode("\n", array_unique($tips));
 		}
 
 		if ($hasError) {
 			return SetupResult::error(implode("\n", $messages), $tip);
-		} elseif ($hasWarning) {
-			return SetupResult::warning(implode("\n", $messages), $tip);
-		} else {
-			// TRANSLATORS Success message in Nextcloud administration overview when the LibreSign certificate engine is configured correctly.
-			return SetupResult::success(implode("\n", $messages) ?: $this->l10n->t('Certificate engine is configured correctly'));
 		}
+		if ($hasWarning) {
+			return SetupResult::warning(implode("\n", $messages), $tip);
+		}
+		// TRANSLATORS Success message in Nextcloud administration overview when the LibreSign certificate engine is configured correctly.
+		return SetupResult::success(implode("\n", $messages) ?: $this->l10n->t('Certificate engine is configured correctly'));
 	}
 }

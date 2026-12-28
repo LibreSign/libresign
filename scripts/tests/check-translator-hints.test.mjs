@@ -1,7 +1,8 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { findAmbiguousTranslatorLines, findTranslatorHintProblems } from '../check-translator-hints.mjs'

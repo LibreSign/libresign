@@ -1,17 +1,18 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { shallowMount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
+import type { SignatureFlowValue } from '../../../types/index.ts'
+
+import { shallowMount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Signers from '../../../components/Signers/Signers.vue'
 import { useFilesStore } from '../../../store/files.js'
 import { PARTICIPANT_ROLE } from '../../../utils/participantRole.ts'
-import type { SignatureFlowValue } from '../../../types/index.ts'
 
 type FilesStore = ReturnType<typeof useFilesStore>
 type StoreFile = FilesStore['getFile'] extends (...args: any[]) => infer TResult ? TResult : never

@@ -60,12 +60,9 @@
 </template>
 
 <script>
-import { t } from '@nextcloud/l10n'
-
-import debounce from 'debounce'
-
 import { subscribe, unsubscribe } from '@nextcloud/event-bus'
-
+import { t } from '@nextcloud/l10n'
+import debounce from 'debounce'
 import { useFilesStore } from '../../store/files.js'
 import { useUserConfigStore } from '../../store/userconfig.js'
 

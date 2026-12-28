@@ -30,8 +30,6 @@ use Psr\Log\LoggerInterface;
  * Class FileMapper
  *
  * @package OCA\Libresign\Handler
- *
- * @method CfsslHandler setClient(Client $client)
  */
 class OpenSslHandler extends AEngineHandler implements IEngineHandler {
 	/** @var list<string> */
@@ -131,6 +129,9 @@ class OpenSslHandler extends AEngineHandler implements IEngineHandler {
 		CertificateHelper::saveFile($configPath . '/ca-key.pem', $pkeyout);
 	}
 
+	/**
+	 * @return array<string, string>
+	 */
 	private function getRootCsrOptions(string $configFile): array {
 		return [
 			'digest_alg' => 'sha256',
@@ -139,6 +140,9 @@ class OpenSslHandler extends AEngineHandler implements IEngineHandler {
 		];
 	}
 
+	/**
+	 * @return array<string, string>
+	 */
 	private function getRootCertOptions(string $configFile): array {
 
 		return [
@@ -148,6 +152,9 @@ class OpenSslHandler extends AEngineHandler implements IEngineHandler {
 		];
 	}
 
+	/**
+	 * @return array<string, string>
+	 */
 	private function getLeafCertOptions(string $configFile): array {
 		return [
 			'digest_alg' => 'sha256',
@@ -256,11 +263,11 @@ class OpenSslHandler extends AEngineHandler implements IEngineHandler {
 	}
 
 	protected function createPrivateKey(array $options): mixed {
-		return $this->runOpenSslOperation(static fn () => openssl_pkey_new($options));
+		return $this->runOpenSslOperation(static fn (): \OpenSSLAsymmetricKey|false => openssl_pkey_new($options));
 	}
 
 	protected function createCsr(array $distinguishedNames, mixed $privateKey, array $options): mixed {
-		return $this->runOpenSslOperation(static fn () => openssl_csr_new($distinguishedNames, $privateKey, $options));
+		return $this->runOpenSslOperation(static fn (): \OpenSSLCertificateSigningRequest|bool => openssl_csr_new($distinguishedNames, $privateKey, $options));
 	}
 
 	protected function signCsr(
@@ -271,7 +278,7 @@ class OpenSslHandler extends AEngineHandler implements IEngineHandler {
 		array $options,
 		int $serialNumber,
 	): mixed {
-		return $this->runOpenSslOperation(static fn () => openssl_csr_sign($csr, $caCertificate, $privateKey, $days, $options, $serialNumber));
+		return $this->runOpenSslOperation(static fn (): \OpenSSLCertificate|false => openssl_csr_sign($csr, $caCertificate, $privateKey, $days, $options, $serialNumber));
 	}
 
 	private function runOpenSslOperation(callable $operation): mixed {
@@ -296,7 +303,7 @@ class OpenSslHandler extends AEngineHandler implements IEngineHandler {
 		}
 		$this->lastOpenSslErrors = [];
 
-		if (empty($errors)) {
+		if ($errors === []) {
 			return new LibresignException($message . ': unknown OpenSSL error');
 		}
 
@@ -474,7 +481,7 @@ class OpenSslHandler extends AEngineHandler implements IEngineHandler {
 			$longName = lcfirst($longName) . 'Name';
 
 			if (is_array($value)) {
-				if (!empty($value)) {
+				if ($value !== []) {
 					$distinguishedNames[$longName] = implode(', ', $value);
 				}
 			} else {

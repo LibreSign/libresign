@@ -38,14 +38,14 @@
 </template>
 
 <script setup lang="ts">
+import type { SignerDetailRecord, SignerSummaryRecord } from '../../types/index.ts'
+
+import { mdiChevronDown } from '@mdi/js'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-
-import { mdiChevronDown } from '@mdi/js'
 import { getPdfEditorSignerId, getPdfEditorSignerLabel } from './pdfEditorModel.ts'
-import type { SignerDetailRecord, SignerSummaryRecord } from '../../types/index.ts'
 
 defineOptions({
 	name: 'SignerMenu',

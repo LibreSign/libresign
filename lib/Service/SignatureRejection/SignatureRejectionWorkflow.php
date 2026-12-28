@@ -123,7 +123,7 @@ class SignatureRejectionWorkflow {
 				$document,
 				$this->signRequestMapper->getByFileId($document->getId()),
 			);
-			if ($status === null || $status->value === $document->getStatus()) {
+			if (!$status instanceof FileStatus || $status->value === $document->getStatus()) {
 				continue;
 			}
 

@@ -19,10 +19,8 @@
 <script setup lang="ts">
 import { t } from '@nextcloud/l10n'
 import { computed } from 'vue'
-
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-
 import logger from '../../../logger.js'
 import { useFilesStore } from '../../../store/files.js'
 import { useKeyboardStore } from '../../../store/keyboard.js'

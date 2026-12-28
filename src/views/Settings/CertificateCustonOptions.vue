@@ -102,23 +102,18 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-
-import { computed, ref, watch } from 'vue'
-
-import { emit } from '@nextcloud/event-bus'
-
 import {
 	mdiDelete,
 	mdiPlus,
 } from '@mdi/js'
-
+import { emit } from '@nextcloud/event-bus'
+import { t } from '@nextcloud/l10n'
+import { computed, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcPopover from '@nextcloud/vue/components/NcPopover'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-
 import { options, selectCustonOption } from '../../helpers/certification.ts'
 
 defineOptions({
@@ -145,8 +140,7 @@ const certificateList = ref<CertificateOption[]>([])
 
 const availableOptions = computed(() => options.filter((option: { id: string }) => option.id !== 'CN'))
 
-const customNamesOptions = computed(() => availableOptions.value.filter((itemA: { id: string }) =>
-	!certificateList.value.some((itemB: CertificateOption) => itemB.id === itemA.id)))
+const customNamesOptions = computed(() => availableOptions.value.filter((itemA: { id: string }) => !certificateList.value.some((itemB: CertificateOption) => itemB.id === itemA.id)))
 
 watch(() => props.names, (values: CertificateOption[]) => {
 	certificateList.value = values as CertificateOption[]

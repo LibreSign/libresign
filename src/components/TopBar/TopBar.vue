@@ -12,7 +12,6 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-
 import SidebarToggle from './SidebarToggle.vue'
 
 defineOptions({

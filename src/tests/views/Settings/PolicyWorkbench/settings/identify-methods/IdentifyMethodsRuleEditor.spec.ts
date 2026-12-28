@@ -1,13 +1,13 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { EffectivePolicyValue } from '../../../../../../types/index.ts'
+
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import IdentifyMethodsRuleEditor from '../../../../../../views/Settings/PolicyWorkbench/settings/identify-methods/IdentifyMethodsRuleEditor.vue'
-import type { EffectivePolicyValue } from '../../../../../../types/index.ts'
 
 type EffectivePoliciesState = {
 	policies: {

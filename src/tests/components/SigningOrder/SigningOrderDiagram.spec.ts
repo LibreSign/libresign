@@ -1,13 +1,14 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import { mdiCheckCircle, mdiClockOutline, mdiCircleOutline } from '@mdi/js'
 import type * as signingOrderDiagramModule from '../../../components/SigningOrder/SigningOrderDiagram.vue'
+
+import { mdiCheckCircle, mdiCircleOutline, mdiClockOutline } from '@mdi/js'
+import { mount } from '@vue/test-utils'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 type SigningOrderDiagramComponent = typeof signingOrderDiagramModule.default
 

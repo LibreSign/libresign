@@ -10,6 +10,7 @@ namespace OCA\Libresign\Tests\Integration\Service;
 
 use OCA\Libresign\Handler\SignEngine\SignEngineFactory;
 use OCA\Libresign\Service\PdfSignatureDetectionService;
+use OCA\Libresign\Tests\Fixtures\PdfFixture;
 use OCA\Libresign\Tests\Fixtures\PdfFixtureCatalog;
 use OCA\Libresign\Tests\Fixtures\PdfGenerator;
 use OCA\Libresign\Tests\Integration\TestCase;
@@ -28,20 +29,20 @@ class PdfSignatureDetectionServiceTest extends TestCase {
 		$catalog = new PdfFixtureCatalog();
 
 		$signedFixture = $catalog->getByFilename('small_valid-signed.pdf');
-		$signedPdf = $signedFixture ? file_get_contents($signedFixture->getFilePath()) : '';
+		$signedPdf = $signedFixture instanceof PdfFixture ? file_get_contents($signedFixture->getFilePath()) : '';
 
 		$unsignedFixture = $catalog->getByFilename('small_valid.pdf');
-		$unsignedPdf = $unsignedFixture ? file_get_contents($unsignedFixture->getFilePath()) : '';
+		$unsignedPdf = $unsignedFixture instanceof PdfFixture ? file_get_contents($unsignedFixture->getFilePath()) : '';
 
 		return [
-			'signed PDF from catalog' => [fn () => $signedPdf, true],
-			'unsigned PDF from catalog' => [fn () => $unsignedPdf, false],
-			'synthetic PDF with DocMDP level 1' => [fn () => PdfGenerator::createPdfWithDocMdp(1), false],
-			'synthetic PDF with DocMDP level 2' => [fn () => PdfGenerator::createPdfWithDocMdp(2), false],
-			'synthetic PDF with DocMDP level 3' => [fn () => PdfGenerator::createPdfWithDocMdp(3), false],
+			'signed PDF from catalog' => [fn (): string|false => $signedPdf, true],
+			'unsigned PDF from catalog' => [fn (): string|false => $unsignedPdf, false],
+			'synthetic PDF with DocMDP level 1' => [fn (): string => PdfGenerator::createPdfWithDocMdp(1), false],
+			'synthetic PDF with DocMDP level 2' => [fn (): string => PdfGenerator::createPdfWithDocMdp(2), false],
+			'synthetic PDF with DocMDP level 3' => [fn (): string => PdfGenerator::createPdfWithDocMdp(3), false],
 			'synthetic minimal PDF unsigned' => [PdfGenerator::createMinimalPdf(...), false],
-			'empty string' => [fn () => '', false],
-			'invalid content' => [fn () => 'not a valid pdf content', false],
+			'empty string' => [fn (): string => '', false],
+			'invalid content' => [fn (): string => 'not a valid pdf content', false],
 		];
 	}
 

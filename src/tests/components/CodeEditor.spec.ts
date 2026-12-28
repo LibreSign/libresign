@@ -1,11 +1,10 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CodeEditor from '../../components/CodeEditor.vue'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())

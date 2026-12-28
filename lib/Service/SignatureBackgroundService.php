@@ -21,7 +21,6 @@ use OCP\Files\NotPermittedException;
 use OCP\Files\SimpleFS\InMemoryFile;
 use OCP\Files\SimpleFS\ISimpleFile;
 use OCP\Files\SimpleFS\ISimpleFolder;
-use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\ITempManager;
 
@@ -31,7 +30,6 @@ class SignatureBackgroundService {
 
 	public function __construct(
 		private IAppData $appData,
-		private IAppConfig $appConfig,
 		private IConfig $config,
 		private ITempManager $tempManager,
 		private SignatureTextService $signatureTextService,
@@ -50,7 +48,7 @@ class SignatureBackgroundService {
 	public function updateImage(string $tmpFile): void {
 		$folder = $this->getRootFolder();
 		$detectedMimeType = mime_content_type($tmpFile);
-		if (!in_array($detectedMimeType, ['image/png'], true)) {
+		if ($detectedMimeType !== 'image/png') {
 			throw new \Exception('Unsupported image type: ' . $detectedMimeType);
 		}
 
@@ -92,12 +90,16 @@ class SignatureBackgroundService {
 		$width = $image->getImageWidth();
 		$height = $image->getImageHeight();
 		$dimensions = $this->scaleDimensions($width, $height);
-		if ($dimensions['width'] === $width && $dimensions['height'] === $height && $image->readImageBlob($content) === 'PNG') {
+		if ($opacity === 1.0
+			&& $dimensions['width'] === $width
+			&& $dimensions['height'] === $height
+			&& $image->getImageFormat() === 'PNG'
+		) {
 			return $content;
 		}
 		$image->setImageResolution(300, 300);
 		$image->resampleImage(300, 300, Imagick::FILTER_LANCZOS, 1);
-		$image->setImageAlphaChannel(Imagick::ALPHACHANNEL_ACTIVATE);
+		$image->setImageAlphaChannel(Imagick::ALPHACHANNEL_SET);
 		$image->evaluateImage(Imagick::EVALUATE_MULTIPLY, $opacity, Imagick::CHANNEL_ALPHA);
 		$image->setImageFormat('png');
 		$image->resizeImage($dimensions['width'], $dimensions['height'], Imagick::FILTER_LANCZOS, 1);
@@ -123,26 +125,6 @@ class SignatureBackgroundService {
 		$returnHeight = (int)floor($height * $scale);
 
 		return ['width' => $returnWidth, 'height' => $returnHeight];
-	}
-
-	/**
-	 * @return array{width: int, height: int, x: int, y: int}
-	 */
-	private function fitWithinBounds(int $width, int $height, int $maxWidth, int $maxHeight): array {
-		if ($width <= 0 || $height <= 0 || $maxWidth <= 0 || $maxHeight <= 0) {
-			return ['width' => 0, 'height' => 0, 'x' => 0, 'y' => 0];
-		}
-
-		$scale = min($maxWidth / $width, $maxHeight / $height);
-		$fitWidth = max(1, (int)floor($width * $scale));
-		$fitHeight = max(1, (int)floor($height * $scale));
-
-		return [
-			'width' => $fitWidth,
-			'height' => $fitHeight,
-			'x' => (int)floor(max(0, $maxWidth - $fitWidth) / 2),
-			'y' => (int)floor(max(0, $maxHeight - $fitHeight) / 2),
-		];
 	}
 
 	public function delete(): void {

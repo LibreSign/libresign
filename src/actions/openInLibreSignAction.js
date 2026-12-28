@@ -1,18 +1,17 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2020-2024 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-import { registerFileAction, getSidebar } from '@nextcloud/files'
+
+import SvgAccountCheck from '@mdi/svg/svg/account-check.svg?raw'
 import { getCapabilities } from '@nextcloud/capabilities'
 import { emit } from '@nextcloud/event-bus'
+import { getSidebar, registerFileAction } from '@nextcloud/files'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { spawnDialog } from '@nextcloud/vue/functions/dialog'
 import EditNameDialog from '../components/Common/EditNameDialog.vue'
-
 import SvgIcon from '../../img/app-dark.svg?raw'
-import SvgAccountCheck from '@mdi/svg/svg/account-check.svg?raw'
-
 import { isAccountIdentificationEnabled } from '../services/selfSigning.ts'
 
 /**
@@ -54,7 +53,7 @@ export const action = {
 			return nodes[0].attributes?.['libresign-signature-status'] !== undefined
 		}
 
-		const allPdf = nodes.every(node => getNodeMime(node) === 'application/pdf')
+		const allPdf = nodes.every((node) => getNodeMime(node) === 'application/pdf')
 		if (!allPdf) {
 			return false
 		}
@@ -107,7 +106,7 @@ export const action = {
 			settings: {
 				path: envelopePath,
 			},
-			files: nodes.map(node => ({ fileId: getNodeFileId(node) })),
+			files: nodes.map((node) => ({ fileId: getNodeFileId(node) })),
 			filesCount: nodes.length,
 			signers: [],
 			uuid: null,

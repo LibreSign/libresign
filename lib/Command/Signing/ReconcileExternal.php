@@ -40,7 +40,8 @@ final class ReconcileExternal extends Command {
 			->setHelp(
 				"Read-only unless --abandon=REVISION is supplied. First try normal signer recovery.\n"
 				. "Abandonment is irreversible: it does not establish whether the remote provider signed.\n"
-				. "The submission ledger, exclusive request slot and encrypted signing evidence are retained.\n"
+				. "The encrypted prepared state, any received provider signature and the continuation data are deleted.\n"
+				. "The submission ledger and the exclusive request slot are retained.\n"
 				. 'An unpublished signed PDF left by the session is removed when it is unchanged and no document uses it,'
 				. ' and an unpublished update of a signed PDF is undone when the file still holds exactly that update;'
 				. ' run again with the new revision on a failed session to retry that removal.'
@@ -74,7 +75,7 @@ final class ReconcileExternal extends Command {
 				}
 				$integration = $input->getOption('integration');
 				$page = $this->sessions->listForOperator($integration === null ? null : (string)$integration, $after);
-				$io->table(['Session', 'SignRequest', 'Integration', 'Revision', 'Status'], array_map('array_values', $page['items']));
+				$io->table(['Session', 'SignRequest', 'Integration', 'Revision', 'Status'], array_map(array_values(...), $page['items']));
 				if ($page['nextCursor'] !== null) {
 					$io->note('Next page: --after=' . $page['nextCursor']);
 				}

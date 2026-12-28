@@ -20,6 +20,7 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\IDBConnection;
 use OCP\IL10N;
+use OCP\IUser;
 use OCP\IUserManager;
 use Sabre\DAV\UUIDUtil;
 
@@ -65,7 +66,7 @@ class SignRequestService {
 		?string $deliveryEventId = null,
 	): SignRequestEntity {
 		$identifyMethodsInstances = $this->identifyMethodService->getByUserData($identifyMethods);
-		if (empty($identifyMethodsInstances)) {
+		if ($identifyMethodsInstances === []) {
 			// TRANSLATORS Error shown when the chosen method to identify the signer (account, email, SMS, etc.) is invalid.
 			throw new \Exception($this->l10n->t('Invalid identification method'));
 		}
@@ -190,7 +191,7 @@ class SignRequestService {
 		}
 		foreach ($identifyMethodsInstances as $identifyMethod) {
 			if ($identifyMethod->getName() === 'account') {
-				return $this->userManager->get($identifyMethod->getEntity()->getIdentifierValue())->getDisplayName();
+				return $this->getAccountDisplayName($identifyMethod->getEntity()->getIdentifierValue());
 			}
 		}
 		foreach ($identifyMethodsInstances as $identifyMethod) {
@@ -199,6 +200,16 @@ class SignRequestService {
 			}
 		}
 		return '';
+	}
+
+	/** The account method accepts a user ID or an email that belongs to a single account. */
+	private function getAccountDisplayName(string $identifier): string {
+		$user = $this->userManager->get($identifier);
+		if ($user instanceof IUser) {
+			return $user->getDisplayName();
+		}
+		$users = $this->userManager->getByEmail($identifier);
+		return count($users) === 1 ? $users[0]->getDisplayName() : $identifier;
 	}
 
 	public function insertOrUpdateSignRequest(SignRequestEntity $signRequest): void {

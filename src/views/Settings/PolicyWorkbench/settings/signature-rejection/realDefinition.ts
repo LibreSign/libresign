@@ -1,14 +1,13 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
-import SignatureRejectionRuleEditor from './SignatureRejectionRuleEditor.vue'
 import type { EffectivePolicyState, EffectivePolicyValue } from '../../../../../types/index.ts'
-import { signatureRejectionPersonalPreferenceBehavior } from './personalPreferenceBehavior.ts'
 import type { RealPolicySettingDefinition } from '../realTypes.ts'
+
+import { t } from '@nextcloud/l10n'
+import SignatureRejectionRuleEditor from './SignatureRejectionRuleEditor.vue'
 import {
 	composeSignatureRejectionValue,
 	decomposeSignatureRejectionValue,
@@ -18,6 +17,7 @@ import {
 	SIGNATURE_REJECTION_ENABLED_KEY,
 	summarizeSignatureRejectionDraftValue,
 } from './model.ts'
+import { signatureRejectionPersonalPreferenceBehavior } from './personalPreferenceBehavior.ts'
 
 export const signatureRejectionRealDefinition: RealPolicySettingDefinition = {
 	key: SIGNATURE_REJECTION_ENABLED_KEY,
@@ -56,10 +56,9 @@ export const signatureRejectionRealDefinition: RealPolicySettingDefinition = {
 		return DEFAULT_SIGNATURE_REJECTION.enabled
 	},
 	summarizeValue: (value: EffectivePolicyValue) => summarizeSignatureRejectionDraftValue(value, t),
-	formatAllowOverride: (allowChildOverride: boolean) =>
-		allowChildOverride
-			// TRANSLATORS Policy inheritance message indicating group and account levels may define their own signature rejection rule.
-			? t('libresign', 'Groups and accounts can set their own rule')
-			// TRANSLATORS Policy inheritance message indicating child scopes must use this signature rejection rule.
-			: t('libresign', 'Groups and accounts must follow this value'),
+	formatAllowOverride: (allowChildOverride: boolean) => allowChildOverride
+		// TRANSLATORS Policy inheritance message indicating group and account levels may define their own signature rejection rule.
+		? t('libresign', 'Groups and accounts can set their own rule')
+		// TRANSLATORS Policy inheritance message indicating child scopes must use this signature rejection rule.
+		: t('libresign', 'Groups and accounts must follow this value'),
 }

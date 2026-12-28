@@ -1,14 +1,15 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import type { EffectivePolicyState, EffectivePolicyValue } from '../../../../../types/index.ts'
-import { canRenderPersonalPreferencePolicy } from '../../../../Preferences/personalPreferenceVisibility.ts'
 import type {
 	RealPolicyPersonalPreferenceBehavior,
 	RealPolicyPersonalPreferenceContext,
 } from '../realTypes.ts'
+
+import { canRenderPersonalPreferencePolicy } from '../../../../Preferences/personalPreferenceVisibility.ts'
 import {
 	normalizeSignatureStampDraftValue,
 	resolveCollectMetadataValue,

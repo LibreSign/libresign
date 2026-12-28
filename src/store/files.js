@@ -1,28 +1,26 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2020-2024 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { defineStore } from 'pinia'
-import { ref } from 'vue'
-
 import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
-import logger from '../logger.js'
 import { emit, subscribe } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import Moment from '@nextcloud/moment'
 import { generateOcsUrl } from '@nextcloud/router'
-
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
+import { FILE_STATUS } from '../constants.js'
+import logger from '../logger.js'
+import { isCurrentUserObserver, isSigningParticipant } from '../utils/participantRole.ts'
+import { getSigningRouteUuid } from '../utils/signRequestUuid.ts'
 import { useFilesSortingStore } from './filesSorting.js'
 import { useFiltersStore } from './filters.js'
 import { useIdentificationDocumentStore } from './identificationDocument.js'
 import { usePoliciesStore } from './policies.ts'
 import { useSidebarStore } from './sidebar.js'
-import { FILE_STATUS } from '../constants.js'
-import { getSigningRouteUuid } from '../utils/signRequestUuid.ts'
-import { isCurrentUserObserver, isSigningParticipant } from '../utils/participantRole.ts'
 
 /** @typedef {import('../types/index').IdentifyMethodRecord} SignerMethodRecord */
 /** @typedef {import('../types/index').FileSettings} FileSettings */
@@ -208,7 +206,7 @@ const _filesStore = defineStore('files', () => {
 		? {
 			...metadata,
 			d: Array.isArray(metadata.d)
-				? metadata.d.map(dimension => dimension && typeof dimension === 'object' ? { ...dimension } : dimension)
+				? metadata.d.map((dimension) => dimension && typeof dimension === 'object' ? { ...dimension } : dimension)
 				: metadata.d,
 		}
 		: metadata
@@ -226,7 +224,7 @@ const _filesStore = defineStore('files', () => {
 		? {
 			...signer,
 			identifyMethods: Array.isArray(signer.identifyMethods)
-				? signer.identifyMethods.map(method => ({ ...method }))
+				? signer.identifyMethods.map((method) => ({ ...method }))
 				: signer.identifyMethods,
 			visibleElements: Array.isArray(signer.visibleElements)
 				? signer.visibleElements.map(cloneVisibleElement)
@@ -662,8 +660,7 @@ const _filesStore = defineStore('files', () => {
 	}
 
 	async function removeFilesFromEnvelope(fileIds) {
-		const deletePromises = fileIds.map(id =>
-			axios.delete(generateOcsUrl('/apps/libresign/api/v1/file/file_id/{fileId}', { fileId: id })))
+		const deletePromises = fileIds.map((id) => axios.delete(generateOcsUrl('/apps/libresign/api/v1/file/file_id/{fileId}', { fileId: id })))
 
 		return await Promise.all(deletePromises)
 			.then(() => {
@@ -736,7 +733,7 @@ const _filesStore = defineStore('files', () => {
 		}
 		return selectedFile.signers
 			.filter(isSigningParticipant)
-			.filter(signer => signer.signed?.length > 0).length > 0
+			.filter((signer) => signer.signed?.length > 0).length > 0
 	}
 
 	function isFullSigned(file) {
@@ -753,7 +750,7 @@ const _filesStore = defineStore('files', () => {
 		const signingParticipants = selectedFile.signers.filter(isSigningParticipant)
 		return signingParticipants.length > 0
 			&& signingParticipants
-				.filter(signer => signer.signed?.length > 0).length === signingParticipants.length
+				.filter((signer) => signer.signed?.length > 0).length === signingParticipants.length
 	}
 
 	function canSign(file) {
@@ -770,7 +767,7 @@ const _filesStore = defineStore('files', () => {
 		const isSigned = (signer) => Array.isArray(signer.signed)
 			? signer.signed.length > 0
 			: !!signer.signed
-		const mySigners = (selectedFile?.signers?.filter(signer => signer.me) || [])
+		const mySigners = (selectedFile?.signers?.filter((signer) => signer.me) || [])
 			.filter(isSigningParticipant)
 		if (isFullSigned(selectedFile)
 			|| selectedFile.status <= 0
@@ -792,13 +789,13 @@ const _filesStore = defineStore('files', () => {
 			return true
 		}
 
-		const pendingSigners = selectedFile?.signers?.filter(signer => !isSigned(signer) && isSigningParticipant(signer)) || []
+		const pendingSigners = selectedFile?.signers?.filter((signer) => !isSigned(signer) && isSigningParticipant(signer)) || []
 		if (pendingSigners.length === 0) {
 			return false
 		}
 
-		const minOrder = Math.min(...pendingSigners.map(signer => signer.signingOrder || 1))
-		return mySigners.some(signer => (signer.signingOrder || 1) === minOrder)
+		const minOrder = Math.min(...pendingSigners.map((signer) => signer.signingOrder || 1))
+		return mySigners.some((signer) => (signer.signingOrder || 1) === minOrder)
 	}
 
 	function canValidate(file) {
@@ -909,7 +906,7 @@ const _filesStore = defineStore('files', () => {
 		if (signers === undefined) {
 			return
 		}
-		signers.map(signer => addLocalKeyToSigner(signer))
+		signers.map((signer) => addLocalKeyToSigner(signer))
 	}
 
 	/** @param {EditableSignerDraft} signer */
@@ -1155,7 +1152,7 @@ const _filesStore = defineStore('files', () => {
 		})
 			.then((response) => {
 				if (response.data?.ocs?.meta?.status === 'ok') {
-					const fileId = Object.keys(files.value).find(key => files.value[key].uuid === uuid)
+					const fileId = Object.keys(files.value).find((key) => files.value[key].uuid === uuid)
 					if (fileId && files.value[fileId]) {
 						files.value[fileId].name = newName
 						emit('libresign:envelope:renamed', { uuid, name: newName })
@@ -1185,7 +1182,7 @@ const _filesStore = defineStore('files', () => {
 		}
 
 		if (payload instanceof FormData) {
-			const response = await axios.post(generateOcsUrl('/apps/libresign/api/v1/file'), payload, {
+			const response = await axios.post(generateOcsUrl('/apps/libresign/api/v1/file/upload'), payload, {
 				...axiosConfig,
 				headers: {
 					'Content-Type': 'multipart/form-data',
@@ -1244,7 +1241,7 @@ const _filesStore = defineStore('files', () => {
 		}
 		params.set('details', requestDetails ? 'true' : 'false')
 		const filtersStore = useFiltersStore()
-		filtersStore.filterStatusArray.forEach(id => {
+		filtersStore.filterStatusArray.forEach((id) => {
 			params.append('status[]', id)
 		})
 		const modifiedRange = filtersStore.filterModifiedRange
@@ -1298,7 +1295,7 @@ const _filesStore = defineStore('files', () => {
 	}
 
 	function filesSorted() {
-		return ordered.value.map(key => files.value[key])
+		return ordered.value.map((key) => files.value[key])
 	}
 
 	/**
@@ -1348,7 +1345,7 @@ const _filesStore = defineStore('files', () => {
 		if (uuid || selectedFile.uuid) {
 			config.data.uuid = uuid || selectedFile.uuid
 		} else if (selectedFile.files) {
-			config.data.files = selectedFile.files.map(file => serializeRequestFile(file, { preferNodeId: true })).filter(Boolean)
+			config.data.files = selectedFile.files.map((file) => serializeRequestFile(file, { preferNodeId: true })).filter(Boolean)
 		} else if (selectedFile.id || selectedFile.nodeId || selectedFile.path || selectedFile.url) {
 			config.data.file = serializeRequestFile(selectedFile, { preferNodeId: true })
 		} else if (!isNaN(selectedFile.nodeId)) {

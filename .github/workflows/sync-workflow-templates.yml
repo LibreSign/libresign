@@ -185,7 +185,7 @@ jobs:
 
       - name: Create Pull Request
         if: ${{ !cancelled() && steps.sync-signer.outcome == 'success' }}
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ steps.auth-token.outputs.token }}
           commit-message: 'ci(actions): Update workflow templates from organization template repository'
@@ -197,7 +197,9 @@ jobs:
           branch: 'automated/noid/${{ matrix.branches }}-update-workflows'
           title: '[${{ matrix.branches }}] ci(actions): Update workflow templates from organization template repository'
           draft: ${{ steps.sync.outputs.blocked == 'true' && 'always-true' || 'false' }}
-          add-paths: .github/workflows/*.yml,.github/actions-lock.txt
+          # .github/*.y*ml also matches the workflows, so this pathspec never
+          # misses; a pathspec without matches would make git add nothing.
+          add-paths: .github/*.y*ml,.github/actions-lock.txt
           body: |
             Automated update of workflow templates from [LibreCodeCoop/.github](https://github.com/LibreCodeCoop/.github)
             ${{ steps.sync.outputs.summary }}

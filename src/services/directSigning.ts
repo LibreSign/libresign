@@ -1,12 +1,12 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { EffectivePolicyValue } from '../types/index.ts'
+
 import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
-
-import type { EffectivePolicyValue } from '../types/index.ts'
 import { normalizeIdentifyMethodsPolicy } from '../views/Settings/PolicyWorkbench/settings/identify-methods/model.ts'
 
 export type DirectSignInput = {
@@ -16,8 +16,7 @@ export type DirectSignInput = {
 }
 
 export function canSignDirectly(value: EffectivePolicyValue): boolean {
-	return normalizeIdentifyMethodsPolicy(value).some(factor =>
-		factor.name === 'account'
+	return normalizeIdentifyMethodsPolicy(value).some((factor) => factor.name === 'account'
 		&& factor.enabled
 		&& factor.signatureMethods.clickToSign?.enabled === true)
 }

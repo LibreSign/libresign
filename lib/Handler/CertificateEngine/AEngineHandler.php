@@ -22,6 +22,9 @@ use OCA\Libresign\Service\Crl\CrlRevocationChecker;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExpirationRules\ExpirationRulesPolicy;
 use OCA\Libresign\Service\Policy\Provider\IdentifyMethods\IdentifyMethodsPolicy;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\InvalidCertificateException;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\InvalidCertificateReason;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Presentation\Signer;
 use OCP\Files\AppData\IAppDataFactory;
 use OCP\Files\IAppData;
 use OCP\Files\SimpleFS\ISimpleFolder;
@@ -30,6 +33,8 @@ use OCP\IConfig;
 use OCP\IDateTimeFormatter;
 use OCP\ITempManager;
 use OCP\IURLGenerator;
+use OCP\L10N\IFactory;
+use OCP\Server;
 use OpenSSLAsymmetricKey;
 use OpenSSLCertificate;
 use Psr\Log\LoggerInterface;
@@ -131,12 +136,11 @@ abstract class AEngineHandler implements IEngineHandler {
 		}
 		$certContent = $this->opensslPkcs12Read($certificate, $currentPrivateKey);
 		$this->setPassword($newPrivateKey);
-		$certContent = self::exportToPkcs12($certContent['cert'], $certContent['pkey']);
-		return $certContent;
+		return self::exportToPkcs12($certContent['cert'], $certContent['pkey']);
 	}
 
 	#[\Override]
-	public function readCertificate(string $certificate, string $privateKey): array {
+	public function readCertificate(string $certificate, string $privateKey, ?string &$normalizedCertificate = null): array {
 		if (empty($certificate) || empty($privateKey)) {
 			throw new EmptyCertificateException();
 		}
@@ -149,6 +153,7 @@ abstract class AEngineHandler implements IEngineHandler {
 			}
 			$return['extracerts'] = $this->orderCertificates($return['extracerts']);
 		}
+		$normalizedCertificate = $certificate;
 		return $return;
 	}
 
@@ -225,7 +230,7 @@ abstract class AEngineHandler implements IEngineHandler {
 		$certData['crl_urls'] = [];
 	}
 
-	private static function convertArrayToUtf8($array) {
+	private static function convertArrayToUtf8(array|bool $array): bool|array {
 		foreach ($array as $key => $value) {
 			if (is_array($value)) {
 				$array[$key] = self::convertArrayToUtf8($value);
@@ -236,38 +241,36 @@ abstract class AEngineHandler implements IEngineHandler {
 		return $array;
 	}
 
-	public function opensslPkcs12Read(string &$certificate, string $privateKey): array {
-		openssl_pkcs12_read($certificate, $certContent, $privateKey);
-		if (!empty($certContent)) {
-			return $certContent;
+	public function opensslPkcs12Read(string &$certificate, #[\SensitiveParameter] string $privateKey): array {
+		try {
+			// Legacy archives (RC2, 3DES) are re-exported with modern encryption
+			// in pure PHP, without the OpenSSL CLI. Modern ones come back unchanged.
+			$normalized = Signer::pkcs12(true)->normalize($certificate, $privateKey);
+		} catch (InvalidCertificateException $e) {
+			throw match ($e->reason()) {
+				InvalidCertificateReason::WrongPassword => new InvalidPasswordException(),
+				InvalidCertificateReason::LegacyPkcs12Disabled,
+				InvalidCertificateReason::UnsupportedLegacyPkcs12 => $this->legacyPkcs12Exception(),
+				default => new LibresignException(Server::get(IFactory::class)->get(Application::APP_ID)->t('Could not read the signing certificate.')),
+			};
 		}
-		/**
-		 * Reference:
-		 *
-		 * https://github.com/php/php-src/issues/12128
-		 * https://www.php.net/manual/en/function.openssl-pkcs12-read.php#128992
-		 */
-		$msg = openssl_error_string();
-		if ($msg === 'error:0308010C:digital envelope routines::unsupported') {
-			$tempPassword = $this->tempManager->getTemporaryFile();
-			$tempEncriptedOriginal = $this->tempManager->getTemporaryFile();
-			$tempEncriptedRepacked = $this->tempManager->getTemporaryFile();
-			$tempDecrypted = $this->tempManager->getTemporaryFile();
-			file_put_contents($tempPassword, $privateKey);
-			file_put_contents($tempEncriptedOriginal, $certificate);
-			shell_exec(<<<REPACK_COMMAND
-				cat $tempPassword | openssl pkcs12 -legacy -in $tempEncriptedOriginal -nodes -out $tempDecrypted -passin stdin &&
-				cat $tempPassword | openssl pkcs12 -in $tempDecrypted -export -out $tempEncriptedRepacked -passout stdin
-				REPACK_COMMAND
-			);
-			$certificateRepacked = file_get_contents($tempEncriptedRepacked);
-			openssl_pkcs12_read($certificateRepacked, $certContent, $privateKey);
-			if (!empty($certContent)) {
-				$certificate = $certificateRepacked;
-				return $certContent;
-			}
+
+		if (!openssl_pkcs12_read($normalized, $certContent, $privateKey)) {
+			$this->drainOpenSslErrors();
+			throw new LibresignException(Server::get(IFactory::class)->get(Application::APP_ID)->t('Could not read the signing certificate.'));
 		}
-		throw new InvalidPasswordException();
+		$certificate = $normalized;
+		return $certContent;
+	}
+
+	private function drainOpenSslErrors(): void {
+		while (openssl_error_string() !== false) {
+		}
+	}
+
+	private function legacyPkcs12Exception(): LibresignException {
+		return new LibresignException(Server::get(IFactory::class)->get(Application::APP_ID)
+			->t('The signing certificate uses unsupported encryption. Re-export it as a PKCS#12 file with modern encryption.'));
 	}
 
 	/**
@@ -343,10 +346,10 @@ abstract class AEngineHandler implements IEngineHandler {
 
 	#[\Override]
 	public function populateInstance(array $rootCert): IEngineHandler {
-		if (empty($rootCert)) {
+		if ($rootCert === []) {
 			$rootCert = $this->appConfig->getValueArray(Application::APP_ID, 'rootCert');
 		}
-		if (!$rootCert) {
+		if ($rootCert === []) {
 			return $this;
 		}
 		if (!empty($rootCert['names'])) {
@@ -449,8 +452,7 @@ abstract class AEngineHandler implements IEngineHandler {
 		$reflection = new \ReflectionClass($node);
 		$reflectionProperty = $reflection->getProperty('folder');
 		$folder = $reflectionProperty->getValue($node);
-		$path = $folder->getInternalPath();
-		return $path;
+		return $folder->getInternalPath();
 	}
 
 	#[\Override]
@@ -473,8 +475,7 @@ abstract class AEngineHandler implements IEngineHandler {
 	public function getName(): string {
 		$reflect = new ReflectionClass($this);
 		$className = $reflect->getShortName();
-		$name = strtolower(substr($className, 0, -7));
-		return $name;
+		return strtolower(substr($className, 0, -7));
 	}
 
 	protected function getNames(): array {
@@ -488,8 +489,7 @@ abstract class AEngineHandler implements IEngineHandler {
 		if ($uid = $this->getUID()) {
 			$names['UID'] = $uid;
 		}
-		$names = array_filter($names, fn ($v) => !empty($v));
-		return $names;
+		return array_filter($names, fn (string|array $v): bool => !empty($v));
 	}
 
 	public function getUID(): string {
@@ -560,12 +560,12 @@ abstract class AEngineHandler implements IEngineHandler {
 			->setResource($this->getConfigureCheckResourceName());
 
 		$modernFeaturesCheck = $this->checkRootCertificateModernFeatures();
-		if ($modernFeaturesCheck) {
+		if ($modernFeaturesCheck instanceof ConfigureCheckHelper) {
 			$checks[] = $modernFeaturesCheck;
 		}
 
 		$expiryCheck = $this->checkRootCertificateExpiry();
-		if ($expiryCheck) {
+		if ($expiryCheck instanceof ConfigureCheckHelper) {
 			$checks[] = $expiryCheck;
 		}
 
@@ -635,7 +635,7 @@ abstract class AEngineHandler implements IEngineHandler {
 				$missingExtensions[] = 'CRL Distribution Points';
 			}
 
-			if (!empty($missingExtensions)) {
+			if ($missingExtensions !== []) {
 				$extensionsList = implode(', ', $missingExtensions);
 				$minorIssues[] = "Missing modern extensions: {$extensionsList}";
 			}
@@ -645,7 +645,7 @@ abstract class AEngineHandler implements IEngineHandler {
 				$minorIssues[] = 'LibreSign CA UUID not found in Organizational Unit';
 			}
 
-			if (!empty($criticalIssues)) {
+			if ($criticalIssues !== []) {
 				$issuesList = implode(', ', $criticalIssues);
 				return (new ConfigureCheckHelper())
 					->setErrorMessage("Root certificate has critical issues: {$issuesList}")
@@ -653,7 +653,7 @@ abstract class AEngineHandler implements IEngineHandler {
 					->setTip($this->getCertificateRegenerationTip());
 			}
 
-			if (!empty($minorIssues)) {
+			if ($minorIssues !== []) {
 				$issuesList = implode(', ', $minorIssues);
 				return (new ConfigureCheckHelper())
 					->setInfoMessage("Root certificate could benefit from modern features: {$issuesList}")
@@ -809,7 +809,7 @@ abstract class AEngineHandler implements IEngineHandler {
 			if (!$generated) {
 				$value = $this->removeCaIdFromOrganizationalUnit($value);
 			}
-			return empty($value) ? null : implode(', ', $value);
+			return $value === [] ? null : implode(', ', $value);
 		}
 		return $value;
 	}
@@ -817,7 +817,7 @@ abstract class AEngineHandler implements IEngineHandler {
 	private function removeCaIdFromOrganizationalUnit(array $organizationalUnits): array {
 		$filtered = array_filter(
 			$organizationalUnits,
-			fn ($item) => !str_starts_with((string)$item, 'libresign-ca-id:')
+			fn ($item): bool => !str_starts_with((string)$item, 'libresign-ca-id:')
 		);
 		return array_values($filtered);
 	}

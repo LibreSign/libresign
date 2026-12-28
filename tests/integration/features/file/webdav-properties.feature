@@ -5,7 +5,7 @@ Feature: webdav-properties
     And set the email of user "signer1" to "signer1@domain.test"
 
   Scenario: WebDAV PROPFIND returns LibreSign signature status properties
-    Given user "admin" uploads file "test.pdf" to "test-document.pdf"
+    Given user "admin" uploads file "tests/php/fixtures/pdfs/small_valid.pdf" to "test-document.pdf"
     When sending "post" to ocs "/apps/libresign/api/v1/request-signature"
       | file  | {"path":"/test-document.pdf"}                  |
       | signers | [{"identifyMethods":[{"method":"email","value":"signer1@domain.test"}]}] |

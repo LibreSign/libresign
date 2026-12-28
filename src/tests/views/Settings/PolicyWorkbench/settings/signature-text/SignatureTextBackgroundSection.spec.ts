@@ -1,11 +1,10 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-
 import SignatureTextBackgroundSection from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-text/SignatureTextBackgroundSection.vue'
 
 vi.mock('@nextcloud/l10n', () => ({
