@@ -57,3 +57,17 @@ Feature: Custom message for signers
     And there should be 1 emails in my inbox
     When I open the latest email to "external@domain.test"
     Then I should see "Urgent: Please sign by end of day" in the opened email
+
+  Scenario: Bulk reminder to an account selected by uid
+    Given sending "post" to ocs "/apps/libresign/api/v1/request-signature"
+      | file | {"base64":"<SMALL_VALID_PDF_BASE64>"} |
+      | name | Document for bulk reminder |
+      | signers | [{"identifyMethods":[{"method":"account","value":"signer1"}]}] |
+    And the response should have a status code 200
+    And fetch field "(FILE_ID)ocs.data.id" from previous JSON response
+    And my inbox is empty
+    When sending "post" to ocs "/apps/libresign/api/v1/notify/signers"
+      | fileId | <FILE_ID> |
+      | signers | [{"uid":"signer1"}] |
+    Then the response should have a status code 200
+    And there should be 1 emails in my inbox
