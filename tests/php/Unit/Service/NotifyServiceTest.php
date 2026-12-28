@@ -102,27 +102,51 @@ final class NotifyServiceTest extends TestCase {
 	}
 
 	public function testBulkNotifyOnlySelectedRecipient(): void {
-		$request = $this->request(SignRequestStatus::ABLE_TO_SIGN->value);
-		$this->requests->method('getByFileId')->willReturn([$request]);
-		$this->index->method('build')->willReturn(['email:selected@example.invalid' => [$request]]);
-		$first = new IdentifyMethod();
-		$first->setIdentifierKey('email');
-		$first->setIdentifierValue('selected@example.invalid');
-		$other = new IdentifyMethod();
-		$other->setIdentifierKey('email');
-		$other->setIdentifierValue('other@example.invalid');
-		$selected = $this->createMock(IIdentifyMethod::class);
-		$selected->method('getEntity')->willReturn($first);
-		$selected->expects($this->once())->method('notify')->with($this->callback(
+		$selected = $this->request(SignRequestStatus::ABLE_TO_SIGN->value);
+		$other = $this->request(SignRequestStatus::ABLE_TO_SIGN->value);
+		$other->setId(24);
+		$this->requests->method('getByFileId')->willReturn([$selected, $other]);
+		$this->index->method('build')->willReturn([
+			'email:selected@example.invalid' => [$selected],
+			'email:other@example.invalid' => [$other],
+		]);
+		$method = $this->createMock(IIdentifyMethod::class);
+		$method->expects($this->once())->method('notify')->with($this->callback(
 			static fn (string $eventId): bool => str_starts_with($eventId, 'manual:')
 		))->willReturn(true);
-		$unselected = $this->createMock(IIdentifyMethod::class);
-		$unselected->method('getEntity')->willReturn($other);
-		$unselected->expects($this->never())->method('notify');
-		$this->identifiers->method('getIdentifyMethodsFromSignRequestId')->willReturn([
-			'email' => [$selected, $unselected],
-		]);
+		$this->identifiers->expects($this->once())->method('getIdentifyMethodsFromSignRequestId')
+			->with(23)->willReturn(['email' => [$method]]);
+
 		$this->service->signers(12, [['email' => 'selected@example.invalid']]);
+	}
+
+	/** @return array<string, array{0: array<string, mixed>}> */
+	public static function phoneOnlyEntries(): array {
+		return [
+			'sign request ID' => [['signRequestId' => 24]],
+			'sign request ID sent as text' => [['signRequestId' => '24']],
+			'sign request ID takes precedence over the email' => [['signRequestId' => 24, 'email' => 'other@example.invalid']],
+		];
+	}
+
+	#[DataProvider('phoneOnlyEntries')]
+	public function testBulkNotifyReachesASignerIdentifiedOnlyByPhone(array $entry): void {
+		$byEmail = $this->request(SignRequestStatus::ABLE_TO_SIGN->value);
+		$byPhone = $this->request(SignRequestStatus::ABLE_TO_SIGN->value);
+		$byPhone->setId(24);
+		$this->requests->method('getByFileId')->willReturn([$byEmail, $byPhone]);
+		$this->index->method('build')->willReturn([
+			'signRequestId:23' => [$byEmail],
+			'email:other@example.invalid' => [$byEmail],
+			'signRequestId:24' => [$byPhone],
+			'sms:+5521999999999' => [$byPhone],
+		]);
+		$sms = $this->createMock(IIdentifyMethod::class);
+		$sms->expects($this->once())->method('notify')->willReturn(true);
+		$this->identifiers->expects($this->once())->method('getIdentifyMethodsFromSignRequestId')
+			->with(24)->willReturn(['sms' => [$sms]]);
+
+		$this->service->signers(12, [$entry]);
 	}
 
 	public static function blockedRecipients(): array {
@@ -130,6 +154,7 @@ final class NotifyServiceTest extends TestCase {
 			'draft by UID alongside a ready email' => [SignRequestStatus::DRAFT, ['email' => 'able@example.invalid', 'uid' => 'draftuser']],
 			'draft by email' => [SignRequestStatus::DRAFT, ['email' => 'alex@example.invalid']],
 			'rejected by email' => [SignRequestStatus::REJECTED, ['email' => 'alex@example.invalid']],
+			'draft by sign request ID' => [SignRequestStatus::DRAFT, ['signRequestId' => 24]],
 		];
 	}
 
@@ -143,6 +168,7 @@ final class NotifyServiceTest extends TestCase {
 		$this->index->method('build')->willReturn([
 			'email:able@example.invalid' => [$ready],
 			'account:draftuser' => [$blocked],
+			'signRequestId:24' => [$blocked],
 			'email:alex@example.invalid' => [$blocked],
 		]);
 		$this->identifiers->expects($this->never())->method('getIdentifyMethodsFromSignRequestId');

@@ -18,7 +18,7 @@ class SignerIndexProvider {
 
 	/**
 	 * @param SignRequest[] $signRequests
-	 * @return array<string, SignRequest[]>
+	 * @return array<string, SignRequest[]> Indexed by identifierKey:identifierValue and by signRequestId:ID
 	 */
 	public function build(array $signRequests): array {
 		if ($signRequests === []) {
@@ -29,6 +29,7 @@ class SignerIndexProvider {
 
 		$index = [];
 		foreach ($signRequests as $signRequest) {
+			$index['signRequestId:' . $signRequest->getId()][] = $signRequest;
 			$identifyMethods = $identifyMethodsBatch[$signRequest->getId()] ?? [];
 			foreach ($identifyMethods as $methodInstances) {
 				foreach ($methodInstances as $identifyMethod) {

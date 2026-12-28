@@ -48,7 +48,7 @@ class NotifyController extends AEnvironmentAwareOCSController {
 	 * Notify signers of a file
 	 *
 	 * @param integer $fileId The identifier value of LibreSign file
-	 * @param list<array{email?: string, uid?: string}> $signers The people to notify, each one by email or uid. To notify someone identified by phone or any other method, use notify/signer
+	 * @param list<array{signRequestId?: int, email?: string, uid?: string}> $signers The people to notify, each one by signRequestId, email or uid. signRequestId works for every identification method and takes precedence
 	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>|DataResponse<Http::STATUS_BAD_GATEWAY|Http::STATUS_INTERNAL_SERVER_ERROR, LibresignDangerMessagesResponse, array{}>
 	 *
 	 * 200: Request processed

@@ -10295,10 +10295,14 @@
                                     },
                                     "signers": {
                                         "type": "array",
-                                        "description": "The people to notify, each one by email or uid. To notify someone identified by phone or any other method, use notify/signer",
+                                        "description": "The people to notify, each one by signRequestId, email or uid. signRequestId works for every identification method and takes precedence",
                                         "items": {
                                             "type": "object",
                                             "properties": {
+                                                "signRequestId": {
+                                                    "type": "integer",
+                                                    "format": "int64"
+                                                },
                                                 "email": {
                                                     "type": "string"
                                                 },
