@@ -8,6 +8,7 @@ import type * as externalSigningModule from '../../../../services/externalSignin
 
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import ExternalSigning from '../../../../views/SignPDF/_partials/ExternalSigning.vue'
 import {
 	continueExternalSigning,
@@ -892,7 +893,24 @@ describe('ExternalSigning.vue', () => {
 		await buttonNamed(wrapper!, 'Sign this document')!.trigger('click')
 		await flushPromises()
 
-		expect((scrollIntoView.mock.contexts.at(-1) as Element).textContent).toContain(expectedText)
+		const card = wrapper!.findAllComponents(NcNoteCard).find((card) => card.text().includes(expectedText))
+		expect(card).toBeDefined()
+		expect(scrollIntoView.mock.contexts.at(-1)).toBe(card!.element)
+	})
+
+	it.each([
+		['the external signing section', { active: false }],
+		['the sidebar', { sidebarHidden: true }],
+	])('defers scrolling to an error until %s is shown', async (_label, hidden) => {
+		status.mockRejectedValueOnce(httpError(429))
+		const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+		wrapper = mount(ExternalSigning, { props: { identity, active: true, ...hidden } })
+		await flushPromises()
+		expect(scrollIntoView).not.toHaveBeenCalled()
+
+		await wrapper.setProps({ active: true, sidebarHidden: false })
+
+		expect(scrollIntoView.mock.contexts.at(-1)).toBe(wrapper.get('[role="alert"]').element)
 	})
 
 	it('keeps a hold raised while the signing service was unavailable', async () => {

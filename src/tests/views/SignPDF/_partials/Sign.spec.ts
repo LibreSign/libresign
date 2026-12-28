@@ -296,6 +296,7 @@ describe('Sign.vue external signing path', () => {
 		expect(external().props()).toEqual({
 			identity: { uuid, method: 'clickToSign', identifyValue: 'signer', token: '' },
 			active: false,
+			sidebarHidden: true,
 			heldBySubmission: false,
 			elements: [],
 			needsDrawing: false,

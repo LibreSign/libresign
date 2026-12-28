@@ -196,10 +196,12 @@ import { newRandomId } from '../../../utils/randomId.ts'
 const props = withDefaults(defineProps<{
 	identity: ExternalSigningIdentity
 	active: boolean
+	sidebarHidden?: boolean
 	heldBySubmission?: boolean
 	elements?: ExternalSigningElements
 	needsDrawing?: boolean
 }>(), {
+	sidebarHidden: false,
 	heldBySubmission: false,
 	elements: () => [],
 	needsDrawing: false,
@@ -872,7 +874,10 @@ async function startAnotherAttempt() {
 }
 
 watch([() => props.active, awaitingDrawing], loadCredentialsWhenShown)
-watch([errorMessage, stateGuidance], () => {
+watch([errorMessage, stateGuidance, () => props.active && !props.sidebarHidden], () => {
+	if (!props.active || props.sidebarHidden) {
+		return
+	}
 	const messageCard = errorCard.value ?? guidanceCard.value
 	messageCard?.$el.scrollIntoView({ block: 'nearest' })
 }, { flush: 'post' })
