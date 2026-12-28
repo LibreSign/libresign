@@ -11,7 +11,7 @@ namespace OCA\Libresign\Tests\OpenApi;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class OpenApiFunctionalTagsTest extends TestCase {
+final class OpenApiFunctionalTagsTest extends TestCase {
 	private static function root(): string {
 		return dirname(__DIR__, 4);
 	}

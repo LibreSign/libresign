@@ -13,8 +13,8 @@ use OCP\Http\Client\IResponse;
 use PHPUnit\Framework\TestCase;
 
 final class SyntheticCscResponder {
-	public const URL = 'https://synthetic-csc.example.org';
-	public const CREDENTIAL = 'synthetic-lab-key';
+	public const string URL = 'https://synthetic-csc.example.org';
+	public const string CREDENTIAL = 'synthetic-lab-key';
 	public readonly string $certificatePem;
 	private readonly \OpenSSLAsymmetricKey $privateKey;
 	private int $submissions = 0;

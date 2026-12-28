@@ -10,7 +10,7 @@ namespace OCA\Libresign\Service\Policy\Provider\IdentificationDocuments;
 
 final class IdentificationDocumentsPolicyValue {
 	/** @var list<string> */
-	private const DEFAULT_APPROVERS = ['admin'];
+	private const array DEFAULT_APPROVERS = ['admin'];
 
 	/**
 	 * Normalize payload structure.
@@ -70,7 +70,7 @@ final class IdentificationDocumentsPolicyValue {
 				array_map(strval(...), $rawValue['approvers']),
 				static fn (string $v): bool => $v !== ''
 			);
-			if (!empty($filtered)) {
+			if ($filtered !== []) {
 				$approvers = array_values($filtered);
 			}
 		}

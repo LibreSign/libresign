@@ -36,7 +36,8 @@ class PdfMetadataExtractor {
 			$this->content = $file->getContent();
 		} catch (\Throwable $e) {
 			throw new LibresignException(
-				sprintf('Unable to read file "%s": %s', $fileName, $e->getMessage())
+				sprintf('Unable to read file "%s": %s', $fileName, $e->getMessage()),
+				previous: $e,
 			);
 		}
 		if (!$this->content) {
@@ -55,7 +56,7 @@ class PdfMetadataExtractor {
 	}
 
 	private function getDocument(): Document {
-		if (!$this->document) {
+		if (!$this->document instanceof Document) {
 			$content = $this->getContent();
 			$this->document = $this->pdfParser->parse($content, $this->fileName);
 		}
@@ -118,7 +119,7 @@ class PdfMetadataExtractor {
 		if (!$pdfinfo) {
 			return [];
 		}
-		if (!preg_match_all('/Page +\d+ +size: +(\d+\.?\d*) x (\d+\.?\d*)/', (string)$pdfinfo, $pages)) {
+		if (!preg_match_all('/Page +\d+ +size: +(\d+\.?\d*) x (\d+\.?\d*)/', $pdfinfo, $pages)) {
 			return [];
 		}
 		$output = [

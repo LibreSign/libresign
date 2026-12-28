@@ -17,18 +17,19 @@ use OCA\Libresign\Service\Policy\Provider\ObserverProfile\ObserverProfilePolicy;
 use OCP\IL10N;
 use OCP\IUser;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 final class ObserverProfileFilePolicyApplierTest extends TestCase {
 	private PolicyService&MockObject $policyService;
 	private FileService&MockObject $fileService;
-	private IL10N&MockObject $l10n;
+	private IL10N&Stub $l10n;
 
 	protected function setUp(): void {
 		parent::setUp();
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->fileService = $this->createMock(FileService::class);
-		$this->l10n = $this->createMock(IL10N::class);
+		$this->l10n = $this->createStub(IL10N::class);
 	}
 
 	public function testApplyStoresEffectivePolicySnapshot(): void {

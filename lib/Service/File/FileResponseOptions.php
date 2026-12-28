@@ -85,7 +85,7 @@ class FileResponseOptions {
 	 * @param array<string, array<\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod>> $identifyMethodsOfSigner
 	 */
 	public function isViewerOfSigner(array $identifyMethodsOfSigner): bool {
-		if ($this->me === null && $this->identifyMethodId === null) {
+		if (!$this->me instanceof IUser && $this->identifyMethodId === null) {
 			return false;
 		}
 		$uid = $this->me?->getUID();

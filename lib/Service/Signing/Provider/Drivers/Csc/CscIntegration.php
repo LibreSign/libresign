@@ -24,10 +24,10 @@ use OCP\Http\Client\IClientService;
 use OCP\IConfig;
 use Psr\Log\LoggerInterface;
 
-final class CscIntegration implements RemoteSigningProvider {
+final readonly class CscIntegration implements RemoteSigningProvider {
 	private function __construct(
-		private readonly CscClient $client,
-		private readonly string $certificateSha256,
+		private CscClient $client,
+		private string $certificateSha256,
 	) {
 	}
 
@@ -63,7 +63,7 @@ final class CscIntegration implements RemoteSigningProvider {
 	public function certificates(?string $identifier = null): array {
 		$certificates = (new CscCertificateDiscovery($this->client))->certificates($identifier);
 		return array_values(array_filter($certificates,
-			fn (RemoteCertificate $certificate): bool => $this->hasPinnedCertificate($certificate)));
+			$this->hasPinnedCertificate(...)));
 	}
 
 	#[\Override]

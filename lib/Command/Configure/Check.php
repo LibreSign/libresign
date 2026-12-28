@@ -60,13 +60,10 @@ class Check extends Base {
 			if ($sign && $check->getCategory() === 'system') {
 				return true;
 			}
-			if ($certificate && $check->getCategory() === 'security') {
-				return true;
-			}
-			return false;
+			return $certificate && $check->getCategory() === 'security';
 		});
 
-		if (!empty($filteredRows)) {
+		if ($filteredRows !== []) {
 			$table = new Table($output);
 			$table->setColumnMaxWidth(3, 40);
 			foreach ($filteredRows as $row) {

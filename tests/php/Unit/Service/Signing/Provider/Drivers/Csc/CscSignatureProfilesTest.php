@@ -17,7 +17,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class CscSignatureProfilesTest extends TestCase {
-	private const CREDENTIAL = 'synthetic-profile-key';
+	private const string CREDENTIAL = 'synthetic-profile-key';
 
 	#[DataProvider('profiles')]
 	public function testTheCscSignatureCompletesAValidPdfInEverySupportedProfile(bool $padesBaselineB): void {

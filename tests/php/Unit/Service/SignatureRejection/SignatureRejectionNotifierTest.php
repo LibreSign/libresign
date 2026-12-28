@@ -16,6 +16,7 @@ use OCA\Libresign\Service\SequentialSigningService;
 use OCA\Libresign\Service\SignatureRejection\CommittedRejection;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionNotifier;
 use OCA\Libresign\Service\Webhook\NativeWebhookEventPublisher;
+use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -52,7 +53,7 @@ final class SignatureRejectionNotifierTest extends TestCase {
 			->with($file, $signer, FileStatus::ABLE_TO_SIGN->value);
 		$legacy = [];
 		$this->events->method('dispatchTyped')->willReturnCallback(
-			static function ($event) use (&$legacy): void {
+			static function (Event $event) use (&$legacy): void {
 				$legacy[] = $event;
 			},
 		);
@@ -204,7 +205,7 @@ final class SignatureRejectionNotifierTest extends TestCase {
 		]);
 		$legacy = null;
 		$this->events->method('dispatchTyped')->willReturnCallback(
-			static function ($event) use (&$legacy): void {
+			static function (Event $event) use (&$legacy): void {
 				$legacy = $event;
 			},
 		);

@@ -15,7 +15,6 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
 use OCA\Libresign\Handler\DocMdpHandler;
-use OCA\Libresign\Handler\FooterHandler;
 use OCA\Libresign\Handler\SignEngine\JSignPdf\JSignPdfHandler;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Service\CaIdentifierService;
@@ -31,13 +30,12 @@ use OCP\ITempManager;
 use OCP\IUser;
 use OCP\L10N\IFactory as IL10NFactory;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Psr\Log\LoggerInterface;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class SignFileServiceTemporaryImageTest extends AppDataTestCase {
 	private bool $cleanupTriggered = false;
 	private bool $imageReachedSigner = false;
@@ -75,7 +73,7 @@ final class SignFileServiceTemporaryImageTest extends AppDataTestCase {
 	/** @return array{file:LibresignFile,request:SignRequest,user:IUser,elementId:int,imageId:int,content:string} */
 	private function createVisibleSignatureRequest(): array {
 		$user = $this->createAccount('temporary-image-signer', 'test-password');
-		$png = (string)base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==');
+		$png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==');
 		$image = Server::get(IRootFolder::class)->getUserFolder($user->getUID())->newFile('signature.png', $png);
 		$file = $this->requestSignFile([
 			'file' => ['base64' => base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'))],
@@ -137,7 +135,6 @@ final class SignFileServiceTemporaryImageTest extends AppDataTestCase {
 			Server::get(IAppConfig::class),
 			$certificateFactory,
 			Server::get(IL10NFactory::class)->get('libresign'),
-			Server::get(FooterHandler::class),
 			Server::get(LoggerInterface::class),
 			Server::get(CaIdentifierService::class),
 			Server::get(DocMdpHandler::class),

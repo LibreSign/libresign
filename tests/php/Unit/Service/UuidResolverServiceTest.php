@@ -29,7 +29,7 @@ final class UuidResolverServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IdDocsMapper&MockObject $idDocsMapper;
 	private IdDocsPolicyService&MockObject $idDocsPolicyService;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->signFileService = $this->createMock(SignFileService::class);
 		$this->idDocsMapper = $this->createMock(IdDocsMapper::class);

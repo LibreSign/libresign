@@ -41,6 +41,7 @@ final class ReconcileExternal extends Command {
 			->setHelp(
 				"Read-only unless --abandon=REVISION or --release-signer=REVISION is supplied. First try normal signer recovery.\n"
 				. "Abandonment is irreversible: it does not establish whether the remote provider signed.\n"
+				. "The encrypted prepared state, any received provider signature and the continuation data are deleted.\n"
 				. "The submission ledger is retained while its sign request exists, and the signer keeps the request slot until --release-signer=REVISION is supplied.\n"
 				. "Once the sign request is deleted and the session has expired, the retention job removes the session with its ledger.\n"
 				. "Releasing lets that signer submit again, so the provider may produce a second signature for the request.\n"
@@ -80,7 +81,7 @@ final class ReconcileExternal extends Command {
 				}
 				$integration = $input->getOption('integration');
 				$page = $this->sessions->listForOperator($integration === null ? null : (string)$integration, $after);
-				$io->table(['Session', 'SignRequest', 'Integration', 'Revision', 'Status'], array_map('array_values', $page['items']));
+				$io->table(['Session', 'SignRequest', 'Integration', 'Revision', 'Status'], array_map(array_values(...), $page['items']));
 				if ($page['nextCursor'] !== null) {
 					$io->note('Next page: --after=' . $page['nextCursor']);
 				}
