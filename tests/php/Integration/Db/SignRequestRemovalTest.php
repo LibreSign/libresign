@@ -51,6 +51,7 @@ final class SignRequestRemovalTest extends \Test\TestCase {
 		try {
 			if (isset($this->db) && $this->db->inTransaction()) {
 				$this->db->rollBack();
+				self::invokePrivate($this->identifications, 'methodsBySignRequest', [[]]);
 			}
 		} finally {
 			parent::tearDown();
