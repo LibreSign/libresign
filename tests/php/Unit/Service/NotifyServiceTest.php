@@ -125,6 +125,30 @@ final class NotifyServiceTest extends TestCase {
 		$this->service->signers(12, [['email' => 'selected@example.invalid']]);
 	}
 
+	public function testBulkNotifyUsesEveryIdentifierOfTheEntry(): void {
+		$requests = [];
+		$methods = [];
+		$index = [];
+		foreach ([23 => ['email', 'able@example.invalid'], 24 => ['sms', '+5521999999999'], 25 => ['account', 'alex']] as $id => [$key, $value]) {
+			$request = $this->request(SignRequestStatus::ABLE_TO_SIGN->value);
+			$request->setId($id);
+			$requests[] = $request;
+			$index[$key . ':' . $value] = [$request];
+			$entity = new IdentifyMethod();
+			$entity->setIdentifierKey($key);
+			$entity->setIdentifierValue($value);
+			$method = $this->createMock(IIdentifyMethod::class);
+			$method->method('getEntity')->willReturn($entity);
+			$method->expects($this->once())->method('notify')->willReturn(true);
+			$methods[] = [$id, [$key => [$method]]];
+		}
+		$this->requests->method('getByFileId')->willReturn($requests);
+		$this->index->method('build')->willReturn($index);
+		$this->identifiers->method('getIdentifyMethodsFromSignRequestId')->willReturnMap($methods);
+
+		$this->service->signers(12, [['email' => 'able@example.invalid', 'sms' => '+5521999999999', 'uid' => 'alex']]);
+	}
+
 	public static function blockedRecipients(): array {
 		return [
 			'draft by UID alongside a ready email' => [SignRequestStatus::DRAFT, ['email' => 'able@example.invalid', 'uid' => 'draftuser']],
