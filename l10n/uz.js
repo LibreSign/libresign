@@ -97,6 +97,7 @@ OC.L10N.register(
     "Refresh" : "Yangilash",
     "Remove" : "O'chirish",
     "Enabled" : "Yoqilgan",
+    "Disabled" : "Disabled",
     "Disable" : "Oʻchirish",
     "Enable" : "Yoqish",
     "Retry" : "Qayta urinish",

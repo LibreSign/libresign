@@ -45,7 +45,7 @@ class PdfParser {
 			$this->logger->error('PDF parsing failed: ' . $th->getMessage());
 
 			// TRANSLATORS %s is the file name that could not be processed as PDF
-			throw new FileProcessingValidationException($this->l10n->t('Unable to process the file as a PDF document: %s', [$fileName]), self::CODE_INVALID_PDF);
+			throw new FileProcessingValidationException($this->l10n->t('Unable to process the file as a PDF document: %s', [$fileName]), self::CODE_INVALID_PDF, $th);
 		}
 	}
 

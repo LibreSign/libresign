@@ -78,6 +78,7 @@ final class IntegrationAccessTest extends TestCase {
 				}
 			}
 		} finally {
+			Server::get(IUserSession::class)->setUser(null);
 			parent::tearDown();
 		}
 	}

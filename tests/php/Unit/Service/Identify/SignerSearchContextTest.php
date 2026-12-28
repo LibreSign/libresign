@@ -11,7 +11,7 @@ namespace OCA\Libresign\Tests\Unit\Service\Identify;
 use OCA\Libresign\Service\Identify\SignerSearchContext;
 use PHPUnit\Framework\TestCase;
 
-class SignerSearchContextTest extends TestCase {
+final class SignerSearchContextTest extends TestCase {
 	public function testSetAndGetValues(): void {
 		$context = new SignerSearchContext();
 		$context->set('email', 'test@example.com', 'Test@Example.com');

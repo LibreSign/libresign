@@ -96,6 +96,7 @@ final class CredentialSelectionTest extends AppDataTestCase {
 				}
 			}
 		} finally {
+			Server::get(IUserSession::class)->setUser(null);
 			parent::tearDown();
 		}
 	}

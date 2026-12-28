@@ -10,6 +10,7 @@ namespace OCA\Libresign\Controller;
 
 use Exception;
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Exception\IdDocsUploadValidationException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Middleware\Attribute\RequireSignRequestUuid;
@@ -76,7 +77,7 @@ class IdDocsController extends AEnvironmentAwareOCSController implements ISignat
 		try {
 			if ($user = $this->userSession->getUser()) {
 				$this->idDocsService->addIdDocs($files, $user);
-			} elseif ($signRequest = $this->getSignRequestEntity()) {
+			} elseif (($signRequest = $this->getSignRequestEntity()) instanceof SignRequest) {
 				$this->idDocsService->addFilesToDocumentFolder($files, $signRequest);
 			} else {
 				throw new Exception('Invalid data');
@@ -137,7 +138,7 @@ class IdDocsController extends AEnvironmentAwareOCSController implements ISignat
 		try {
 			if ($user = $this->userSession->getUser()) {
 				$this->idDocsService->deleteIdDoc($nodeId, $user);
-			} elseif ($signRequest = $this->getSignRequestEntity()) {
+			} elseif (($signRequest = $this->getSignRequestEntity()) instanceof SignRequest) {
 				$this->idDocsService->deleteIdDocBySignRequest($nodeId, $signRequest);
 			} else {
 				throw new Exception('Invalid data');
@@ -211,7 +212,7 @@ class IdDocsController extends AEnvironmentAwareOCSController implements ISignat
 		try {
 			if ($user = $this->userSession->getUser()) {
 				$userId = $user->getUID();
-			} elseif ($signRequest = $this->getSignRequestEntity()) {
+			} elseif (($signRequest = $this->getSignRequestEntity()) instanceof SignRequest) {
 				$signRequestId = $signRequest->getId();
 			} elseif (!$userId && !$signRequestId) {
 				throw new Exception('Invalid data');
@@ -220,7 +221,7 @@ class IdDocsController extends AEnvironmentAwareOCSController implements ISignat
 			$filter = array_filter([
 				'userId' => $userId,
 				'signRequestId' => $signRequestId,
-			], static fn ($var): bool => $var !== null);
+			], static fn (string|int|null $var): bool => $var !== null);
 
 			$return = $this->idDocsService->list($filter, $page, $length);
 			return new DataResponse($return, Http::STATUS_OK);
@@ -265,7 +266,7 @@ class IdDocsController extends AEnvironmentAwareOCSController implements ISignat
 			$filter = array_filter([
 				'userId' => $userId,
 				'signRequestId' => $signRequestId,
-			], static fn ($var): bool => $var !== null);
+			], static fn (string|int|null $var): bool => $var !== null);
 			$sort = [];
 			if ($sortBy !== null) {
 				$sort[$sortBy] = $sortOrder ?? 'DESC';

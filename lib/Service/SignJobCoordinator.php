@@ -37,12 +37,15 @@ class SignJobCoordinator {
 	) {
 	}
 
+	/**
+	 * @param array<string, mixed> $argument
+	 */
 	public function runSignFile(array $argument): bool {
 		$file = null;
 		$signRequest = null;
 		$signingStarted = false;
 		try {
-			if (empty($argument)) {
+			if ($argument === []) {
 				throw new \InvalidArgumentException('SignFileJob: Cannot proceed with empty arguments');
 			}
 
@@ -70,6 +73,9 @@ class SignJobCoordinator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $argument
+	 */
 	public function runSignSingleFile(array $argument): bool {
 		$fileId = $argument['fileId'] ?? null;
 		$signRequestId = $argument['signRequestId'] ?? null;
@@ -78,7 +84,7 @@ class SignJobCoordinator {
 		$signingStarted = false;
 
 		try {
-			if (empty($argument)) {
+			if ($argument === []) {
 				throw new \InvalidArgumentException('SignSingleFileJob: Cannot proceed with empty arguments');
 			}
 
@@ -111,6 +117,7 @@ class SignJobCoordinator {
 	}
 
 	/**
+	 * @param array<string, mixed> $argument
 	 * @return array{0:int,1:int}
 	 */
 	private function requireIds(array $argument, string $jobName): array {
@@ -152,6 +159,9 @@ class SignJobCoordinator {
 		return $this->credentialsManager->retrieve($user->getUID(), $credentialsId);
 	}
 
+	/**
+	 * @param array<string, mixed> $argument
+	 */
 	private function hydrateSignService(array $argument, FileEntity $file, SignRequestEntity $signRequest): void {
 		$user = $this->resolveUser($argument['userId']);
 		// Always reset the context: one worker can process several signers.
@@ -160,7 +170,7 @@ class SignJobCoordinator {
 		);
 
 		$credentials = null;
-		if ($user && !$argument['isExternalSigner']) {
+		if ($user instanceof IUser && !$argument['isExternalSigner']) {
 			$this->folderService->setUserId($user->getUID());
 			$credentials = $this->retrieveCredentials($user, $argument['credentialsId'] ?? null);
 		}
@@ -216,6 +226,9 @@ class SignJobCoordinator {
 		$this->deleteCredentials($argument);
 	}
 
+	/**
+	 * @param array<string, mixed> $argument
+	 */
 	private function deleteCredentials(array $argument): void {
 		$credentialsId = $argument['credentialsId'] ?? null;
 		// External signers store their credentials in the anonymous vault, not

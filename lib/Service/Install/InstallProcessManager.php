@@ -89,7 +89,7 @@ class InstallProcessManager {
 	 * @param list<string> $command
 	 */
 	private function createProcess(array $command): Process {
-		if ($this->processFactory !== null) {
+		if ($this->processFactory instanceof Closure) {
 			return ($this->processFactory)($command);
 		}
 		return new Process($command);

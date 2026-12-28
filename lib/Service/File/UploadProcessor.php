@@ -32,7 +32,7 @@ class UploadProcessor {
 	/**
 	 * Get Node from uploaded file data
 	 *
-	 * @param array $data Must contain 'uploadedFile', 'userManager', 'name', and optionally 'settings'
+	 * @param array<string, mixed> $data Must contain 'uploadedFile', 'userManager', 'name', and optionally 'settings'
 	 * @return Node The created file node
 	 * @throws LibresignException
 	 */
@@ -50,9 +50,6 @@ class UploadProcessor {
 		$this->validateFileContent($content, $data['name'], $extension);
 
 		$folderToFile = $this->folderService->getFolderForFile($data, $data['userManager']);
-		if (!$folderToFile instanceof \OCP\Files\Folder) {
-			throw new LibresignException('Envelope folder not found');
-		}
 
 		@unlink($uploadedFile['tmp_name']);
 

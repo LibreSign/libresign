@@ -18,7 +18,7 @@ use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\SignRequestStatus;
 
 class ActiveSigningsService {
-	private const EMAIL_IDENTIFY_METHOD = 'email';
+	private const string EMAIL_IDENTIFY_METHOD = 'email';
 
 	public function __construct(
 		private FileMapper $fileMapper,

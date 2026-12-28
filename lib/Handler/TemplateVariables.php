@@ -33,7 +33,7 @@ use OCP\IL10N;
  */
 class TemplateVariables {
 	private array $variables = [];
-	private array $variablesMetadata = [];
+	private array $variablesMetadata;
 
 	public function __construct(
 		private IL10N $l10n,
