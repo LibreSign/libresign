@@ -82,9 +82,10 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 	 * Create signature element
 	 *
 	 * @param list<LibresignSavedSignatureElement> $elements Saved signature elements
-	 * @return DataResponse<Http::STATUS_OK, LibresignUserElementsMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignUserElementsMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: OK
+	 * 404: The sign request UUID is malformed or unknown
 	 * 422: Invalid data
 	 */
 	#[NoAdminRequired]
@@ -134,10 +135,10 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 	/**
 	 * Get signature elements
 	 *
-	 * @return DataResponse<Http::STATUS_OK, LibresignUserElementsResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignUserElementsResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignMessageResponse|LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: OK
-	 * 404: Invalid data
+	 * 404: Invalid data, or the sign request UUID is malformed or unknown
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
@@ -241,7 +242,7 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 	 * Get preview of signature elements of
 	 *
 	 * @param int $nodeId Node id of a Nextcloud file
-	 * @return FileDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|DataResponse<Http::STATUS_NOT_FOUND, array{}, array{}>
+	 * @return FileDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|DataResponse<Http::STATUS_NOT_FOUND, \stdClass, array{}>
 	 *
 	 * 200: OK
 	 * 404: Invalid data
@@ -280,7 +281,7 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 				$preview = new InMemoryFile(implode('.', ['signature', $extension]), file_get_contents($path));
 			}
 		} catch (DoesNotExistException) {
-			return new DataResponse([], Http::STATUS_NOT_FOUND);
+			return new DataResponse(new \stdClass(), Http::STATUS_NOT_FOUND);
 		}
 		return new FileDisplayResponse($preview, Http::STATUS_OK, [
 			'Content-Type' => $preview->getMimeType(),
@@ -324,9 +325,10 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 	 * @param int $nodeId Node id of a Nextcloud file
 	 * @param string $type The type of signature element
 	 * @param LibresignSavedSignatureFile $file Signature image supplied as base64 or URL
-	 * @return DataResponse<Http::STATUS_OK, LibresignUserElementsMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignUserElementsMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: OK
+	 * 404: The sign request UUID is malformed or unknown
 	 * 422: Error
 	 */
 	#[NoAdminRequired]
@@ -382,10 +384,10 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 	 * Delete signature element
 	 *
 	 * @param int $nodeId Node id of a Nextcloud file
-	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_NOT_FOUND, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_NOT_FOUND, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: OK
-	 * 404: Not found
+	 * 404: Not found, or the sign request UUID is malformed or unknown
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]

@@ -2131,7 +2131,7 @@ watch(footerPolicy, () => {
 })
 
 const handleEditSigner = ((event: NextcloudEvent) => {
-	editSigner((event as CustomEvent<EditableRequestSigner>).detail)
+	editSigner(event as unknown as EditableRequestSigner)
 }) as EventHandler<NextcloudEvent>
 
 watch(() => currentFile.value?.status, (newStatus) => {
