@@ -206,6 +206,16 @@ final class NotifyServiceTest extends TestCase {
 		$this->service->signers(12, [['email' => 'able@example.invalid'], ['email' => 'alex@example.invalid']]);
 	}
 
+	public function testSignRequestIdOfAnotherFileBlocksTheWholeBatch(): void {
+		$ready = $this->request(SignRequestStatus::ABLE_TO_SIGN->value);
+		$this->requests->method('getByFileId')->with(12)->willReturn([$ready]);
+		$this->index->method('build')->with([$ready])->willReturn(['signRequestId:23' => [$ready]]);
+		$this->identifiers->expects($this->never())->method('getIdentifyMethodsFromSignRequestId');
+
+		$this->expectException(LibresignException::class);
+		$this->service->signers(12, [['signRequestId' => 23], ['signRequestId' => 99]]);
+	}
+
 	public function testInvalidManualRequestIdDoesNotNotify(): void {
 		$this->requests->method('getByFileIdAndSignRequestId')
 			->willReturn($this->request(SignRequestStatus::ABLE_TO_SIGN->value));
