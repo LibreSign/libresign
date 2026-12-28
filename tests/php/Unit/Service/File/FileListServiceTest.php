@@ -1423,6 +1423,86 @@ final class FileListServiceTest extends TestCase {
 		$this->assertSame('required', $signerMetadata['deviceGeolocationRequirement']);
 	}
 
+	public function testEnrichValidatedFileSignersGeolocationMetadataStripsCertificateInfoForUnauthorizedViewer(): void {
+		$signRequest = $this->createSigner(100, 1);
+		$signRequest->setMetadata([
+			'certificate_info' => ['serialNumber' => '666'],
+		]);
+
+		$this->signRequestMapper->method('getById')->with(100)->willReturn($signRequest);
+		$this->user->method('getUID')->willReturn('other');
+
+		$file = [
+			'requested_by' => ['userId' => 'admin', 'displayName' => 'Admin'],
+			'signers' => [[
+				'signRequestId' => 100,
+				'me' => false,
+				'displayName' => 'Bob',
+				'metadata' => ['certificate_info' => ['serialNumber' => '666']],
+			]],
+		];
+
+		$service = $this->getService();
+		$result = $service->enrichValidatedFileSignersGeolocationMetadata($file, $this->user);
+
+		$signerMetadata = $result['signers'][0]['metadata'] ?? [];
+		$this->assertArrayNotHasKey('certificate_info', $signerMetadata);
+	}
+
+	public function testEnrichValidatedFileSignersGeolocationMetadataKeepsCertificateInfoForSignerOnly(): void {
+		$signRequest = $this->createSigner(100, 1);
+		$signRequest->setMetadata([
+			'certificate_info' => ['serialNumber' => '777'],
+		]);
+
+		$this->signRequestMapper->method('getById')->with(100)->willReturn($signRequest);
+		$this->user->method('getUID')->willReturn('bob');
+
+		$file = [
+			'requested_by' => ['userId' => 'admin', 'displayName' => 'Admin'],
+			'signers' => [[
+				'signRequestId' => 100,
+				'me' => true,
+				'displayName' => 'Bob',
+				'metadata' => ['certificate_info' => ['serialNumber' => '777']],
+			]],
+		];
+
+		$service = $this->getService();
+		$result = $service->enrichValidatedFileSignersGeolocationMetadata($file, $this->user);
+
+		$signerMetadata = $result['signers'][0]['metadata'] ?? [];
+		$this->assertArrayHasKey('certificate_info', $signerMetadata);
+		$this->assertSame('777', $signerMetadata['certificate_info']['serialNumber']);
+	}
+
+	public function testEnrichValidatedFileSignersGeolocationMetadataKeepsCertificateInfoForRequesterOnly(): void {
+		$signRequest = $this->createSigner(100, 1);
+		$signRequest->setMetadata([
+			'certificate_info' => ['serialNumber' => '888'],
+		]);
+
+		$this->signRequestMapper->method('getById')->with(100)->willReturn($signRequest);
+		$this->user->method('getUID')->willReturn('admin');
+
+		$file = [
+			'requested_by' => ['userId' => 'admin', 'displayName' => 'Admin'],
+			'signers' => [[
+				'signRequestId' => 100,
+				'me' => false,
+				'displayName' => 'Bob',
+				'metadata' => ['certificate_info' => ['serialNumber' => '888']],
+			]],
+		];
+
+		$service = $this->getService();
+		$result = $service->enrichValidatedFileSignersGeolocationMetadata($file, $this->user);
+
+		$signerMetadata = $result['signers'][0]['metadata'] ?? [];
+		$this->assertArrayHasKey('certificate_info', $signerMetadata);
+		$this->assertSame('888', $signerMetadata['certificate_info']['serialNumber']);
+	}
+
 	private static function createFileEntity(
 		int $id,
 		string $nodeType,

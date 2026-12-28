@@ -1224,6 +1224,14 @@ class FileListService {
 				if (!is_array($signer)) {
 					continue;
 				}
+				$canViewSensitive = !empty($signer['me']) || $isRequester;
+				if (!$canViewSensitive) {
+					if (is_array($signer['metadata'] ?? null) && array_key_exists('certificate_info', $signer['metadata'])) {
+						unset($signer['metadata']['certificate_info']);
+					}
+					continue;
+				}
+
 				$signRequestId = $signer['signRequestId'] ?? null;
 				if (!is_int($signRequestId) && !(is_string($signRequestId) && ctype_digit($signRequestId))) {
 					continue;
@@ -1231,10 +1239,6 @@ class FileListService {
 				try {
 					$signRequest = $this->signRequestMapper->getById((int)$signRequestId);
 				} catch (DoesNotExistException) {
-					continue;
-				}
-				$canViewSensitive = !empty($signer['me']) || $isRequester;
-				if (!$canViewSensitive) {
 					continue;
 				}
 
