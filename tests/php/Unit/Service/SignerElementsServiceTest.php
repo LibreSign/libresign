@@ -48,7 +48,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 	private IL10N&MockObject $l10n;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->folderService = $this->createMock(FolderService::class);
 		$this->sessionService = $this->createMock(SessionService::class);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
@@ -376,7 +376,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$second = new UserElement();
 		$second->setId(20);
 		$second->setStarred(1);
-		$this->userElementMapper->method('findOne')->willReturnMap([
+		$this->userElementMapper->expects($this->atLeast(2))->method('findOne')->willReturnMap([
 			[['id' => 10], $first],
 			[['id' => 20], $second],
 		]);
@@ -709,8 +709,8 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$mimeTypeDetector->method('detectString')->with($content)->willReturn($detectedMime);
 		$this->fileInputValidator = new FileInputValidator(
 			$this->l10n,
-			$this->createMock(SignRequestMapper::class),
-			$this->createMock(FileMapper::class),
+			$this->createStub(SignRequestMapper::class),
+			$this->createStub(FileMapper::class),
 			$mimeTypeDetector,
 			$this->folderService,
 		);

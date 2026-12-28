@@ -31,6 +31,9 @@ class Validator {
 	) {
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateSignersCount(array $data): void {
 		if (empty($data['signers'])) {
 			return;
@@ -40,7 +43,7 @@ class Validator {
 		$docMdpLevel = $this->getDocMdpLevel($data, $file);
 
 		if ($docMdpLevel === 1) {
-			if ($file && $file->getSignedHash()) {
+			if ($file instanceof File && $file->getSignedHash()) {
 				throw new LibresignException(
 					// TRANSLATORS Error shown when trying to add more signers to a document certified with DocMDP level that forbids further changes.
 					$this->l10n->t('This document has been certified with no changes allowed. You cannot add more signers to this document.')
@@ -104,6 +107,8 @@ class Validator {
 	 * request will certify with once saved, not the one it stores now. An
 	 * envelope is not certified itself: each of its documents is, with its own
 	 * level, so one that allows no changes is enough to refuse more signers.
+	 *
+	 * @param array<string, mixed> $data
 	 */
 	private function getDocMdpLevel(array $data, ?File &$file): int {
 		if (!empty($data['uuid'])) {

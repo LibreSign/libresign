@@ -37,7 +37,6 @@ final class FooterHandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 	private ITempManager $tempManager;
 	private FooterHandler $footerHandler;
 	private string $footerPolicyValue;
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
 		$this->appConfig = $this->getMockAppConfigWithReset();
@@ -124,6 +123,12 @@ final class FooterHandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 			->setTemplateVar('uuid', 'test-uuid')
 			->getFooter($dimensions);
 		$this->assertEmpty($actual);
+	}
+
+	public function testGetFooterWithoutPagesReturnsEmptyString(): void {
+		$this->l10n = $this->l10nFactory->get(Application::APP_ID);
+
+		$this->assertSame('', $this->getClass()->setTemplateVar('uuid', 'test-uuid')->getFooter([], true));
 	}
 
 	public function testAGivenFooterPolicyIsRenderedAsIsWhateverTheCurrentPolicy(): void {
@@ -315,7 +320,7 @@ final class FooterHandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		];
 
 		// LTR langages was ignored at CI because the returned text is flipped by MPDF
-		return array_filter($data, fn ($key): bool => !in_array($key, ['he']), ARRAY_FILTER_USE_KEY);
+		return array_filter($data, fn ($key): bool => $key !== 'he', ARRAY_FILTER_USE_KEY);
 	}
 
 	private function extractPdfContent(string $content, array $keys, string $direction): array {
@@ -325,7 +330,7 @@ final class FooterHandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		$pdf = $parser->parseContent($content);
 		$text = $pdf->getText();
 		$this->assertNotEmpty($text, 'PDF without text');
-		$content = explode("\n", (string)$text);
+		$content = explode("\n", $text);
 		$this->assertNotEmpty($content, 'PDF without any row');
 		$content = array_map(fn ($row): array => str_getcsv($row, ':', '"', '\\'), $content);
 

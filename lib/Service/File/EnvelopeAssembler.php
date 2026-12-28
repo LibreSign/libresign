@@ -20,6 +20,7 @@ use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\SignatureRejection\RejectionViewer;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionVisibilityService;
 use OCP\IURLGenerator;
+use OCP\IUser;
 use Psr\Log\LoggerInterface;
 
 class EnvelopeAssembler {
@@ -57,12 +58,8 @@ class EnvelopeAssembler {
 		$nodeId = $childFile->getSignedNodeId() ?: $childFile->getNodeId();
 		$fileNode = $this->folderService->getReadableNodeById($childFile->getUserId(), $nodeId);
 		if ($fileNode instanceof \OCP\Files\File) {
-			if (method_exists($fileNode, 'getSize')) {
-				$fileData->size = $fileNode->getSize();
-			}
-			if (method_exists($fileNode, 'getMimeType')) {
-				$fileData->mime = $fileNode->getMimeType();
-			}
+			$fileData->size = $fileNode->getSize();
+			$fileData->mime = $fileNode->getMimeType();
 		}
 		$fileData->size ??= 0;
 
@@ -81,7 +78,7 @@ class EnvelopeAssembler {
 		// A child document follows the same rejection visibility rules as a
 		// single file: the viewer must be known for every signer first.
 		$viewer = new RejectionViewer(
-			$options->getMe() !== null && $options->getMe()->getUID() === $childFile->getUserId(),
+			$options->getMe() instanceof IUser && $options->getMe()->getUID() === $childFile->getUserId(),
 			array_filter(
 				$signRequests,
 				fn (SignRequest $candidate): bool => $options->isViewerOfSigner($identifyMethodsBatch[$candidate->getId()] ?? []),
@@ -164,7 +161,7 @@ class EnvelopeAssembler {
 			try {
 				$fileNode = $this->folderService->getReadableNodeById($childFile->getUserId(), $childFile->getSignedNodeId());
 				if ($fileNode instanceof \OCP\Files\File) {
-					if ($this->certificateChainService !== null) {
+					if ($this->certificateChainService instanceof CertificateChainService) {
 						$certData = $this->certificateChainService->getCertificateChain($fileNode, $childFile, $options);
 					} else {
 						$resource = $fileNode->fopen('rb');

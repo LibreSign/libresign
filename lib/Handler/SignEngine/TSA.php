@@ -42,11 +42,14 @@ class TSA {
 		try {
 			if ($content instanceof Element && $content->value !== '') {
 				return $this->decodeWithCache($cmsDer = $content->value);
-			} elseif ($content instanceof Constructed) {
+			}
+			if ($content instanceof Constructed) {
 				return $this->decodeWithCache($cmsDer = $content->getEncoded());
-			} elseif (is_string($content)) {
+			}
+			if (is_string($content)) {
 				return $this->decodeWithCache($cmsDer = $content);
-			} elseif (is_array($content)) {
+			}
+			if (is_array($content)) {
 				return $content;
 			}
 		} catch (\Throwable $e) {
@@ -542,7 +545,6 @@ class TSA {
 		if (isset($decodedResult['type'])) {
 			$decodedResult = [$decodedResult];
 		}
-		$decodedResult ??= [];
 
 		if (count(self::$asn1DecodingCache) >= self::CACHE_SIZE_LIMIT) {
 			array_shift(self::$asn1DecodingCache);
@@ -552,6 +554,9 @@ class TSA {
 		return $decodedResult;
 	}
 
+	/**
+	 * @param array<string, mixed> $node
+	 */
 	private function getNodeContent(array $node): mixed {
 		$content = $node['content'] ?? null;
 		if (!$content instanceof BaseType) {

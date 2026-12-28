@@ -41,7 +41,6 @@ class IdentifyMethodMapper extends QBMapper {
 		$cursor = $qb->executeQuery();
 		$this->methodsBySignRequest[$signRequestId] = [];
 		while ($row = $cursor->fetch()) {
-			/** @var IdentifyMethod */
 			$this->methodsBySignRequest[$signRequestId][] = $this->mapRowToEntity($row);
 		}
 		return $this->methodsBySignRequest[$signRequestId];

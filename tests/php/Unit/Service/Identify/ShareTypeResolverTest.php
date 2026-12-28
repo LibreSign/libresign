@@ -16,10 +16,11 @@ use OCA\Libresign\Service\Identify\ShareTypeResolver;
 use OCA\Libresign\Service\IdentifyMethod\Account;
 use OCA\Libresign\Service\IdentifyMethod\Email;
 use OCP\Share\IShare;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class ShareTypeResolverTest extends TestCase {
+final class ShareTypeResolverTest extends TestCase {
 	private Email&MockObject $identifyEmailMethod;
 	private Account&MockObject $identifyAccountMethod;
 	private ShareTypeResolver $resolver;
@@ -34,9 +35,7 @@ class ShareTypeResolverTest extends TestCase {
 		);
 	}
 
-	/**
-	 * @dataProvider resolveScenariosProvider
-	 */
+	#[DataProvider('resolveScenariosProvider')]
 	public function testResolveScenarios(
 		string $method,
 		bool $emailEnabled,

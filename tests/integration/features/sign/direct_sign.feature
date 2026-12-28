@@ -90,7 +90,7 @@ Feature: Direct PDF signing API
     And run the command "libresign:install --use-local-cert --java" with result code 0
     And run the command "libresign:install --use-local-cert --jsignpdf" with result code 0
     And run the command "libresign:configure:openssl --cn test" with result code 0
-    And user "admin" uploads the valid PDF fixture to "direct-source.pdf"
+    And user "admin" uploads file "tests/php/fixtures/pdfs/small_valid.pdf" to "direct-source.pdf"
     And sending "post" to ocs "/apps/libresign/api/v1/policies/system/identify_methods"
       | value | (string){"factors":[{"name":"account","enabled":true,"requirement":"required","signatureMethods":{"clickToSign":{"enabled":true}}}]} |
     And the response should have a status code 200
@@ -107,7 +107,7 @@ Feature: Direct PDF signing API
     And run the command "libresign:install --use-local-cert --java" with result code 0
     And run the command "libresign:install --use-local-cert --jsignpdf" with result code 0
     And run the command "libresign:configure:openssl --cn test" with result code 0
-    And user "admin" uploads the valid PDF fixture to "direct-source.pdf"
+    And user "admin" uploads file "tests/php/fixtures/pdfs/small_valid.pdf" to "direct-source.pdf"
     And I retrieve the Nextcloud node ID for "direct-source.pdf" as "SOURCE_NODE_ID"
     And sending "post" to ocs "/apps/libresign/api/v1/policies/system/identify_methods"
       | value | (string){"factors":[{"name":"account","enabled":true,"requirement":"required","signatureMethods":{"clickToSign":{"enabled":true}}}]} |

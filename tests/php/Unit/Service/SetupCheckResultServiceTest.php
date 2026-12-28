@@ -26,7 +26,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
-class SetupCheckResultServiceTest extends TestCase {
+final class SetupCheckResultServiceTest extends TestCase {
 	private CertificateEngineFactory&MockObject $certificateEngineFactory;
 	private IAppConfig&MockObject $appConfig;
 	private JavaSetupCheck&Stub $javaSetupCheck;
@@ -36,7 +36,7 @@ class SetupCheckResultServiceTest extends TestCase {
 	private ImagickSetupCheck&Stub $imagickSetupCheck;
 	private SetupCheckResultService $service;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->certificateEngineFactory = $this->createMock(CertificateEngineFactory::class);
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->appConfig->method('getValueString')
@@ -76,7 +76,7 @@ class SetupCheckResultServiceTest extends TestCase {
 	/**
 	 * @param ISetupCheck&MockObject $check
 	 */
-	private function configureCheck($check, string $category, string $severity, string $description, ?string $link): void {
+	private function configureCheck(Stub|MockObject $check, string $category, string $severity, string $description, ?string $link): void {
 		$result = $this->createMock(SetupResult::class);
 		$result->method('getSeverity')->willReturn($severity);
 		$result->method('getDescription')->willReturn($description);
@@ -89,7 +89,7 @@ class SetupCheckResultServiceTest extends TestCase {
 		$result = $this->service->getFormattedChecks();
 
 		$this->assertCount(5, $result);
-		$resources = array_map(static fn (ConfigureCheckResult $check) => $check->getResource(), $result);
+		$resources = array_map(static fn (ConfigureCheckResult $check): string => $check->getResource(), $result);
 		$this->assertSame(['java', 'jsignpdf', 'pdftk', 'poppler', 'imagick'], $resources);
 		foreach ($result as $check) {
 			$this->assertNotSame('', $check->getCategory());
@@ -106,7 +106,7 @@ class SetupCheckResultServiceTest extends TestCase {
 
 		$result = $this->service->getFormattedChecks();
 
-		$resources = array_map(static fn (ConfigureCheckResult $check) => $check->getResource(), $result);
+		$resources = array_map(static fn (ConfigureCheckResult $check): string => $check->getResource(), $result);
 		$this->assertSame(['java', 'pdftk', 'poppler', 'imagick'], $resources);
 	}
 

@@ -19,26 +19,23 @@ use OCA\Libresign\Service\SignRequest\StatusService;
 use OCA\Libresign\Service\SignRequest\StatusUpdatePolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\MockObject\Stub;
 
 final class StatusServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private SequentialSigningService&MockObject $sequentialSigningService;
 	private FileStatusService&MockObject $fileStatusService;
-	private StatusCacheService&Stub $statusCacheService;
-	private StatusUpdatePolicy $statusUpdatePolicy;
 	private StatusService $service;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->sequentialSigningService = $this->createMock(SequentialSigningService::class);
 		$this->fileStatusService = $this->createMock(FileStatusService::class);
-		$this->statusCacheService = $this->createStub(StatusCacheService::class);
-		$this->statusUpdatePolicy = new StatusUpdatePolicy();
+		$statusCacheService = $this->createStub(StatusCacheService::class);
+		$statusUpdatePolicy = new StatusUpdatePolicy();
 		$this->service = new StatusService(
 			$this->sequentialSigningService,
 			$this->fileStatusService,
-			$this->statusCacheService,
-			$this->statusUpdatePolicy
+			$statusCacheService,
+			$statusUpdatePolicy
 		);
 	}
 
@@ -96,7 +93,7 @@ final class StatusServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	): void {
 		$this->sequentialSigningService->method('isOrderedNumericFlow')->willReturn($isOrdered);
 
-		if ($signerStatus !== null && $currentStatus !== null) {
+		if ($signerStatus !== null && $currentStatus instanceof SignRequestStatus) {
 			$desired = SignRequestStatus::from($signerStatus);
 			$this->sequentialSigningService
 				->method('isStatusUpgrade')

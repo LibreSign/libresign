@@ -31,8 +31,7 @@ final class CapabilitiesTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private EnvelopeService&Stub $envelopeService;
 	private PolicyService&MockObject $policyService;
 
-	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->signerElementsService = $this->createMock(SignerElementsService::class);
 		$this->signatureTextService = $this->createStub(SignatureTextService::class);
@@ -64,7 +63,7 @@ final class CapabilitiesTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	#[DataProvider('providerSignElementsIsAvailable')]
-	public function testSignElementsIsAvailable($isEnabled, $expected): void {
+	public function testSignElementsIsAvailable(bool $isEnabled, bool $expected): void {
 		$this->mockResolvedPolicies();
 		$this->signerElementsService->method('isSignElementsAvailable')->willReturn($isEnabled);
 		$capabilities = $this->getClass()->getCapabilities();

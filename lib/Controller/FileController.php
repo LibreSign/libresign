@@ -13,6 +13,7 @@ use OCA\Files_Sharing\SharedStorage;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Controller\Attribute\RequestFile;
 use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Exception\LibresignException;
@@ -39,6 +40,7 @@ use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\Http\FileDisplayResponse;
 use OCP\AppFramework\Http\RedirectResponse;
+use OCP\AppFramework\Http\Response;
 use OCP\Files\File;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
@@ -261,7 +263,7 @@ class FileController extends AEnvironmentAwareOCSController {
 				}
 			}
 
-			if ($signRequest) {
+			if ($signRequest instanceof SignRequest) {
 				$this->fileService->setSignRequest($signRequest);
 			}
 
@@ -401,7 +403,7 @@ class FileController extends AEnvironmentAwareOCSController {
 		bool $forceIcon = true,
 		string $mode = 'fill',
 		bool $mimeFallback = false,
-	) {
+	): DataResponse|RedirectResponse|Response {
 		if ($nodeId === -1 || $x === 0 || $y === 0) {
 			return new DataResponse([], Http::STATUS_BAD_REQUEST);
 		}
@@ -458,7 +460,7 @@ class FileController extends AEnvironmentAwareOCSController {
 		bool $forceIcon = true,
 		string $mode = 'fill',
 		bool $mimeFallback = false,
-	) {
+	): DataResponse|RedirectResponse|Response {
 		if ($fileId === -1 || $x === 0 || $y === 0) {
 			return new DataResponse([], Http::STATUS_BAD_REQUEST);
 		}
@@ -506,7 +508,7 @@ class FileController extends AEnvironmentAwareOCSController {
 		// Avoid expensive external preview generators for PDFs when a mime fallback is explicitly requested.
 		if ($mimeFallback && $node->getMimeType() === 'application/pdf') {
 			$mimeFallbackResponse = $this->getMimeFallbackResponse($node->getMimeType());
-			if ($mimeFallbackResponse !== null) {
+			if ($mimeFallbackResponse instanceof RedirectResponse) {
 				/** @var Http\RedirectResponse<Http::STATUS_SEE_OTHER, array{}> $mimeFallbackResponse */
 				return $mimeFallbackResponse;
 			}
@@ -531,7 +533,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			return $response;
 		} catch (NotFoundException) {
 			$mimeFallbackResponse = $mimeFallback ? $this->getMimeFallbackResponse($node->getMimeType()) : null;
-			if ($mimeFallbackResponse !== null) {
+			if ($mimeFallbackResponse instanceof RedirectResponse) {
 				/** @var Http\RedirectResponse<Http::STATUS_SEE_OTHER, array{}> $mimeFallbackResponse */
 				return $mimeFallbackResponse;
 			}
@@ -547,7 +549,7 @@ class FileController extends AEnvironmentAwareOCSController {
 			]);
 
 			$mimeFallbackResponse = $mimeFallback ? $this->getMimeFallbackResponse($node->getMimeType()) : null;
-			if ($mimeFallbackResponse !== null) {
+			if ($mimeFallbackResponse instanceof RedirectResponse) {
 				/** @var Http\RedirectResponse<Http::STATUS_SEE_OTHER, array{}> $mimeFallbackResponse */
 				return $mimeFallbackResponse;
 			}
@@ -666,8 +668,8 @@ class FileController extends AEnvironmentAwareOCSController {
 				$settings = (string)file_get_contents($part['tmp_name']);
 			}
 			$decoded = json_decode($settings, false, 512, JSON_THROW_ON_ERROR);
-		} catch (InvalidArgumentException|\JsonException) {
-			throw new LibresignException($invalid);
+		} catch (InvalidArgumentException|\JsonException $e) {
+			throw new LibresignException($invalid, previous: $e);
 		}
 
 		if (!$decoded instanceof \stdClass) {

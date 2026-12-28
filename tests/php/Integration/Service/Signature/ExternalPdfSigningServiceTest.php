@@ -1096,7 +1096,7 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		string $signature,
 	): bool {
 		$completed = $this->completeIndependently($prepared, $signature);
-		$this->assertNotFalse(strpos($completed, '%PDF'));
+		$this->assertStringContainsString('%PDF', $completed);
 		$signatures = $this->extractSignatures($completed);
 		if ($signatures === []) {
 			return false;
@@ -1110,7 +1110,7 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		return true;
 	}
 
-	private function fakeSignatureWithBinary(string $binary): object {
+	private function fakeSignatureWithBinary(string $binary): \stdClass {
 		$fake = new \stdClass();
 		$fake->binarySignature = $binary;
 

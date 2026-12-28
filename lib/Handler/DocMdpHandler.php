@@ -11,17 +11,11 @@ namespace OCA\Libresign\Handler;
 
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Enum\DocMdpLevel;
+use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Model\DocMdpPermission;
 use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureInventoryReader;
 use OCP\IL10N;
 
 class DocMdpHandler {
-	/** @var array<string, string[]> Allowed modification types per DocMDP level */
-	private const array ALLOWED_MODIFICATIONS = [
-		'CERTIFIED_NO_CHANGES_ALLOWED' => [],
-		'CERTIFIED_FORM_FILLING' => ['form_field', 'template', 'signature'],
-		'CERTIFIED_FORM_FILLING_AND_ANNOTATIONS' => ['form_field', 'template', 'annotation', 'signature'],
-	];
-
 	public function __construct(
 		private IL10N $l10n,
 	) {
@@ -95,9 +89,9 @@ class DocMdpHandler {
 
 		$inventory = (new PdfSignatureInventoryReader())->readFromString($content);
 		if ($inventory->isConclusive) {
-			return $inventory->docMdpPermission === null
-				? DocMdpLevel::NOT_CERTIFIED
-				: DocMdpLevel::from($inventory->docMdpPermission->value);
+			return $inventory->docMdpPermission instanceof DocMdpPermission
+				? DocMdpLevel::from($inventory->docMdpPermission->value)
+				: DocMdpLevel::NOT_CERTIFIED;
 		}
 
 		$isoStatus = $this->getIsoComplianceStatus($content);
@@ -122,6 +116,9 @@ class DocMdpHandler {
 		];
 	}
 
+	/**
+	 * @param array<string, mixed> $status
+	 */
 	private function isIsoCompliant(array $status): bool {
 		return $status['single_docmdp']
 			&& $status['docmdp_first']
@@ -129,6 +126,9 @@ class DocMdpHandler {
 			&& $status['sig_ref'];
 	}
 
+	/**
+	 * @param array<string, mixed> $status
+	 */
 	private function isOnlySingleDocMdpViolation(array $status): bool {
 		return !$status['single_docmdp']
 			&& $status['docmdp_first']
@@ -282,6 +282,7 @@ class DocMdpHandler {
 	 * Validate if modifications are allowed by DocMDP level
 	 * ISO 32000-1 Table 254: P=1 (no changes), P=2 (form fill), P=3 (form fill + annotations)
 	 *
+	 * @param array<string, mixed> $modificationInfo
 	 * @return array Validation result with keys: valid, status, message
 	 */
 	private function validateModifications(DocMdpLevel $docmdpLevel, array $modificationInfo, $pdfResource): array {
@@ -313,18 +314,7 @@ class DocMdpHandler {
 		}
 
 		$modificationType = $this->analyzeModificationType($pdfResource, $modificationInfo);
-		$allowedTypes = self::ALLOWED_MODIFICATIONS[$docmdpLevel->name] ?? null;
-
-		if ($allowedTypes === null) {
-			// TRANSLATORS Validation error for a signed PDF modified in a way that violates its DocMDP (document modification policy) certification rules.
-			return $this->buildValidationResult(
-				false,
-				File::MODIFICATION_VIOLATION,
-				$this->l10n->t('Invalid: Document was modified after signing (DocMDP violation)')
-			);
-		}
-
-		$isAllowed = in_array($modificationType, $allowedTypes, true);
+		$isAllowed = in_array($modificationType, $this->getAllowedModifications($docmdpLevel), true);
 
 		return $isAllowed
 			? $this->buildValidationResult(
@@ -337,6 +327,19 @@ class DocMdpHandler {
 				File::MODIFICATION_VIOLATION,
 				$this->getViolationMessage($docmdpLevel)
 			);
+	}
+
+	/**
+	 * A level that is not listed here allows no modification.
+	 *
+	 * @return list<string>
+	 */
+	private function getAllowedModifications(DocMdpLevel $level): array {
+		return match ($level) {
+			DocMdpLevel::CERTIFIED_FORM_FILLING => ['form_field', 'template', 'signature'],
+			DocMdpLevel::CERTIFIED_FORM_FILLING_AND_ANNOTATIONS => ['form_field', 'template', 'annotation', 'signature'],
+			default => [],
+		};
 	}
 
 	/**
@@ -400,7 +403,7 @@ class DocMdpHandler {
 	 * accurate classification when multiple patterns could match.
 	 *
 	 * @param resource $pdfResource PDF file resource
-	 * @param array $modificationInfo Modification detection info
+	 * @param array<string, mixed> $modificationInfo Modification detection info
 	 * @return string Modification type: signature, form_field, template, annotation, structural, unknown
 	 */
 	private function analyzeModificationType($pdfResource, array $modificationInfo): string {
@@ -438,7 +441,7 @@ class DocMdpHandler {
 		rewind($pdfResource);
 		$content = (string)stream_get_contents($pdfResource);
 		$inventory = (new PdfSignatureInventoryReader())->readFromString($content);
-		if (!$inventory->isConclusive || $inventory->docMdpPermission === null) {
+		if (!$inventory->isConclusive || !$inventory->docMdpPermission instanceof DocMdpPermission) {
 			return false;
 		}
 		foreach ($inventory->activeSignatures as $signature) {

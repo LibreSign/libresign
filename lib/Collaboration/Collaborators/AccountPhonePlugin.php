@@ -18,6 +18,7 @@ use OCP\Collaboration\Collaborators\ISearchResult;
 use OCP\Collaboration\Collaborators\SearchResultType;
 use OCP\IAppConfig;
 use OCP\IGroupManager;
+use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
 
@@ -84,7 +85,7 @@ class AccountPhonePlugin implements ISearchPlugin {
 				continue;
 			}
 			$user = $this->userManager->get($userId);
-			if ($user === null || !$user->isEnabled()) {
+			if (!$user instanceof IUser || !$user->isEnabled()) {
 				continue;
 			}
 			$userGroups = $this->groupManager->getUserGroupIds($user);

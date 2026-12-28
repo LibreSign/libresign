@@ -14,14 +14,14 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Helper\JSActions;
 use OCA\Libresign\Tests\Api\ApiTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class SignFileControllerTest extends ApiTestCase {
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testSignUsingFileIdWithInvalidFileToSign():void {
 		$this->createAccount('allowrequestsign', 'password', 'testGroup');
 
@@ -48,9 +48,7 @@ final class SignFileControllerTest extends ApiTestCase {
 		$this->assertEquals('File not found', $body['ocs']['data']['errors'][0]['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testSignUsingFileIdWithInvalidUuidToSign():void {
 		$this->createAccount('username', 'password');
 		$this->request
@@ -73,9 +71,7 @@ final class SignFileControllerTest extends ApiTestCase {
 		$this->assertEquals('Invalid UUID', $body['ocs']['data']['errors'][0]['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testSignUsingFileIdWithAlreadySignedFile():void {
 		$user = $this->createAccount('username', 'password');
 
@@ -119,9 +115,7 @@ final class SignFileControllerTest extends ApiTestCase {
 		$this->assertEquals('File already signed.', $body['ocs']['data']['errors'][0]['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testSignUsingFileIdWithNotFoundFile():void {
 		$user = $this->createAccount('username', 'password');
 
@@ -165,9 +159,7 @@ final class SignFileControllerTest extends ApiTestCase {
 		$this->assertEquals('File not found', $body['ocs']['data']['errors'][0]['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testSignUsingUuidWithEmptyToken():void {
 		$user = $this->createAccount('username', 'password');
 
@@ -204,9 +196,7 @@ final class SignFileControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testSignWithCertificateButEmptyPassword():void {
 		$user = $this->createAccount('username', 'password');
 
@@ -243,9 +233,7 @@ final class SignFileControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testAccountSignatureEndpointWithFailure():void {
 		$this->createAccount('username', 'password');
 
@@ -264,9 +252,7 @@ final class SignFileControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testDeleteSignFileIdSignRequestIdWithSuccess():void {
 		$user = $this->createAccount('allowrequestsign', 'password', 'testGroup');
 		$file = $this->requestSignFile([
@@ -297,9 +283,7 @@ final class SignFileControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testDeleteSignFileIdSignRequestIdWithError():void {
 		$this->createAccount('username', 'password');
 
@@ -314,9 +298,7 @@ final class SignFileControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testDeleteUsingSignFileIdWithSuccess():void {
 		$user = $this->createAccount('allowrequestsign', 'password', 'testGroup');
 		$file = $this->requestSignFile([
@@ -346,9 +328,7 @@ final class SignFileControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testDeleteUsingSignFileIdWithInvalidSignRequestGroup():void {
 		$this->createAccount('username', 'password');
 
@@ -363,9 +343,7 @@ final class SignFileControllerTest extends ApiTestCase {
 		$this->assertRequest();
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testDeleteUsingSignFileIdWithInvalidFile():void {
 		$this->createAccount('username', 'password');
 		$this->getMockAppConfig()->setValueString(Application::APP_ID, 'groups_request_sign', '{"allowGroups":["admin","testGroup"],"denyGroups":[]}');
@@ -388,19 +366,15 @@ final class SignFileControllerTest extends ApiTestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider invalidUuidProvider
-	 * @runInSeparateProcess
-	 */
+	#[DataProvider('invalidUuidProvider')]
+	#[RunInSeparateProcess]
 	public function testSignRenewRejectsInvalidUuid(string $uuid): void {
 		$data = $this->requestRenewError($uuid, 'email', 404);
 
 		$this->assertSame('Invalid UUID', $data['errors'][0]['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testSignRenewRejectsUnknownMethod(): void {
 		$signRequest = $this->createEmailSignRequest();
 
@@ -409,9 +383,7 @@ final class SignFileControllerTest extends ApiTestCase {
 		$this->assertSame('Invalid identification method', $data['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testSignRenewRejectsExpiredRequest(): void {
 		$signRequest = $this->createEmailSignRequest();
 		$this->ageSignRequest($signRequest);
@@ -422,9 +394,7 @@ final class SignFileControllerTest extends ApiTestCase {
 		$this->assertStringContainsString('expired', $data['errors'][0]['message']);
 	}
 
-	/**
-	 * @runInSeparateProcess
-	 */
+	#[RunInSeparateProcess]
 	public function testSignRenewRejectsSignedRequest(): void {
 		$signRequest = $this->createEmailSignRequest();
 		$signRequest->setSigned(new DateTime('now', new \DateTimeZone('UTC')));
@@ -447,12 +417,16 @@ final class SignFileControllerTest extends ApiTestCase {
 	}
 
 	private function createEmailSignRequest(): SignRequest {
+		return $this->createSignRequest('email', 'signer@test.coop');
+	}
+
+	private function createSignRequest(string $method, string $value): SignRequest {
 		$user = $this->createAccount('requester', 'password', 'testGroup');
 		$this->getMockAppConfig()->setValueString(Application::APP_ID, 'groups_request_sign', '{"allowGroups":["admin","testGroup"],"denyGroups":[]}');
 		$file = $this->requestSignFile([
 			'file' => ['base64' => base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'))],
 			'name' => 'test',
-			'signers' => [['identifyMethods' => [['method' => 'email', 'mandatory' => 0, 'value' => 'signer@test.coop']]]],
+			'signers' => [['identifyMethods' => [['method' => $method, 'mandatory' => 0, 'value' => $value]]]],
 			'userManager' => $user,
 		]);
 		return $this->getSignersFromFileId($file->getId())[0];
@@ -461,5 +435,77 @@ final class SignFileControllerTest extends ApiTestCase {
 	private function ageSignRequest(SignRequest $signRequest): void {
 		$signRequest->setCreatedAt(new DateTime('-1 day', new \DateTimeZone('UTC')));
 		\OCP\Server::get(SignRequestMapper::class)->update($signRequest);
+	}
+
+	public static function signerOperations(): array {
+		return [
+			'reject' => ['reject', ['comment' => 'Not agreed']],
+			'request code' => ['code', ['identifyMethod' => 'email', 'signMethod' => 'emailToken']],
+		];
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	#[DataProvider('signerOperations')]
+	public function testSignerOperationRejectsUnknownUuid(string $operation, array $body): void {
+		$data = $this->requestSignerError('/api/v1/sign/uuid/11111111-1111-4111-8111-111111111111/' . $operation, $body);
+
+		$this->assertSame(JSActions::ACTION_DO_NOTHING, $data['action']);
+		$this->assertNotEmpty($data['errors']);
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	#[DataProvider('signerOperations')]
+	public function testSignerOperationSendsAnonymousAccountSignerToLogin(string $operation, array $body): void {
+		$this->createAccount('signer', 'password');
+		$uuid = $this->createSignRequest('account', 'signer')->getUuid();
+
+		$data = $this->requestSignerError("/api/v1/sign/uuid/$uuid/$operation", $body);
+
+		$this->assertSame(JSActions::ACTION_REDIRECT, $data['action']);
+		$this->assertStringContainsString($uuid, $data['redirect']);
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	#[DataProvider('signerOperations')]
+	public function testSignerOperationOffersToRenewAnExpiredLink(string $operation, array $body): void {
+		$signRequest = $this->createEmailSignRequest();
+		$this->ageSignRequest($signRequest);
+		$this->getMockAppConfig()->setValueInt(Application::APP_ID, 'renewal_interval', 60);
+
+		$data = $this->requestSignerError('/api/v1/sign/uuid/' . $signRequest->getUuid() . '/' . $operation, $body);
+
+		$this->assertSame(JSActions::ACTION_RENEW_EMAIL, $data['action']);
+		$this->assertSame($signRequest->getUuid(), $data['uuid']);
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	#[DataProvider('signerOperations')]
+	public function testSignerOperationRejectsTheSessionOfAnotherAccount(string $operation, array $body): void {
+		$this->createAccount('another', 'password');
+		$uuid = $this->createEmailSignRequest()->getUuid();
+
+		$data = $this->requestSignerError("/api/v1/sign/uuid/$uuid/$operation", $body, 'another:password');
+
+		$this->assertSame('authentication_required', $data['page_state']);
+	}
+
+	private function requestSignerError(string $path, array $body, ?string $credentials = null): array {
+		$headers = ['Content-Type' => 'application/json'];
+		if ($credentials !== null) {
+			$headers['Authorization'] = 'Basic ' . base64_encode($credentials);
+		}
+		$this->request
+			->withMethod('POST')
+			->withRequestHeader($headers)
+			->withPath($path)
+			->withRequestBody($body)
+			->expectStatus(422);
+
+		$response = json_decode($this->assertRequest()->getBody()->getContents(), true);
+		return $response['ocs']['data'];
 	}
 }

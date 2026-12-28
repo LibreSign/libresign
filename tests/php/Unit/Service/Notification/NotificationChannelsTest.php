@@ -113,7 +113,7 @@ final class NotificationChannelsTest extends TestCase {
 		$container->method('get')->willReturn($provider);
 		$appManager = $this->createMock(IAppManager::class);
 		$appManager->method('isEnabledForAnyone')->willReturn(true);
-		$gateway = new TwofactorGatewayService($container, $appManager, $this->createMock(LoggerInterface::class));
+		$gateway = new TwofactorGatewayService($container, $appManager, $this->createStub(LoggerInterface::class));
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnCallback(static fn (string $value, array $params = []): string => vsprintf($value, $params));
 		$url = $this->createMock(IURLGenerator::class);
@@ -121,7 +121,7 @@ final class NotificationChannelsTest extends TestCase {
 		$channel = new GatewayChannel($gateway);
 		$mapper = $this->createMock(SignRequestMapper::class);
 		$mapper->method('getByIdUncached')->willReturn(new SignRequest());
-		$composer = new GatewayNotificationComposer(new NotificationHistoryService($mapper), $l10n, $url, new WhatsAppBusinessTemplateOptions($this->createMock(IAppConfig::class)));
+		$composer = new GatewayNotificationComposer(new NotificationHistoryService($mapper), $l10n, $url, new WhatsAppBusinessTemplateOptions($this->createStub(IAppConfig::class)));
 		$body = $composer->compose('sign_request', $this->request(), $this->file(), 'sms');
 		$this->assertTrue($channel->supports('gateway:sms'));
 		$this->assertFalse($channel->supports('mail'));

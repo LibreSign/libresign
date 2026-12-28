@@ -19,14 +19,14 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
 
-class ProcessManagerTest extends TestCase {
+final class ProcessManagerTest extends TestCase {
 	private const string INSTALL_SOURCE = 'install';
 	private const string WORKER_SOURCE = 'worker';
 
 	private IAppConfig&MockObject $appConfig;
 	private LoggerInterface&Stub $logger;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->logger = $this->createStub(LoggerInterface::class);

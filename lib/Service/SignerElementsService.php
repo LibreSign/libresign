@@ -181,6 +181,9 @@ class SignerElementsService {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function saveVisibleElement(array $data, string $sessionId, ?IUser $user): void {
 		if (isset($data['elementId'])) {
 			$this->updateFileOfVisibleElement($data);
@@ -193,6 +196,9 @@ class SignerElementsService {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function updateFileOfVisibleElement(array $data): void {
 		if (!isset($data['file'])) {
 			return;
@@ -202,6 +208,9 @@ class SignerElementsService {
 		$file->putContent($this->getFileRaw($data));
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function updateDataOfVisibleElement(array $data): void {
 		if (!isset($data['starred'])) {
 			return;
@@ -211,6 +220,9 @@ class SignerElementsService {
 		$this->userElementMapper->update($userElement);
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function saveFileOfVisibleElementUsingUser(array $data, IUser $user): File {
 		$rootSignatureFolder = $this->folderService->getFolder();
 		$folderName = $this->folderService->getFolderName($data, $user);
@@ -218,6 +230,9 @@ class SignerElementsService {
 		return $folderToFile->newFile(UUIDUtil::getUUID() . '.png', $this->getFileRaw($data));
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function saveFileOfVisibleElementUsingSession(array $data, string $sessionId): File {
 		if (!empty($data['nodeId'])) {
 			return $this->updateFileOfVisibleElementUsingSession($data);
@@ -225,6 +240,9 @@ class SignerElementsService {
 		return $this->createFileOfVisibleElementUsingSession($data, $sessionId);
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function updateFileOfVisibleElementUsingSession(array $data): File {
 		$fileList = $this->getElementsFromSession();
 		$element = array_filter($fileList, fn (File $element): bool => $element->getId() === $data['nodeId']);
@@ -237,6 +255,9 @@ class SignerElementsService {
 		return $element;
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function createFileOfVisibleElementUsingSession(array $data, string $sessionId): File {
 		return $this->createSessionElement($data['type'], $this->getFileRaw($data), $sessionId);
 	}
@@ -271,6 +292,9 @@ class SignerElementsService {
 		$this->createSessionElement($type, $content, $this->sessionService->getSessionId());
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function insertVisibleElement(array $data, IUser $user, File $file): void {
 		$userElement = new UserElement();
 		$userElement->setType($data['type']);
@@ -281,6 +305,9 @@ class SignerElementsService {
 		$this->userElementMapper->insert($userElement);
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function getFileRaw(array $data): string {
 		if (!empty($data['file']['url'])) {
 			if (!filter_var($data['file']['url'], FILTER_VALIDATE_URL)) {
@@ -367,7 +394,8 @@ class SignerElementsService {
 			[
 				self::RENDER_MODE_DESCRIPTION_ONLY,
 				self::RENDER_MODE_SIGNAME_AND_DESCRIPTION,
-			]
+			],
+			true
 		);
 	}
 }

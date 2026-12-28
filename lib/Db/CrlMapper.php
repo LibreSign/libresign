@@ -178,12 +178,7 @@ class CrlMapper extends QBMapper {
 		if ($certificate->isRevoked()) {
 			return true;
 		}
-
-		if ($certificate->getInvalidityDate() && $certificate->getInvalidityDate() <= $checkDate) {
-			return true;
-		}
-
-		return false;
+		return $certificate->getInvalidityDate() && $certificate->getInvalidityDate() <= $checkDate;
 	}
 
 	public function cleanupExpiredCertificates(?DateTime $before = null): int {
@@ -260,7 +255,7 @@ class CrlMapper extends QBMapper {
 		$scopes = [];
 		while (($row = $result->fetchAssociative()) !== false) {
 			$engineType = CertificateEngineType::tryFromValue($row['engine']);
-			if ($engineType === null) {
+			if (!$engineType instanceof CertificateEngineType) {
 				continue;
 			}
 

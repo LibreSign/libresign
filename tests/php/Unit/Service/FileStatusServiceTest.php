@@ -18,7 +18,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class FileStatusServiceTest extends TestCase {
+final class FileStatusServiceTest extends TestCase {
 	private FileMapper|MockObject $fileMapper;
 	private StatusCacheService|MockObject $statusCacheService;
 	private FileStatusService $service;
@@ -115,7 +115,7 @@ class FileStatusServiceTest extends TestCase {
 		$result = $this->service->updateFileStatusIfUpgrade($file, $newStatus);
 
 		$expectedStatus = $shouldUpdate ? $newStatus : $currentStatus;
-		$this->assertEquals($expectedStatus, $result->getStatus());
+		$this->assertSame($expectedStatus, $result->getStatus());
 	}
 
 	public static function dataFileStatusUpgrade(): array {
@@ -255,7 +255,7 @@ class FileStatusServiceTest extends TestCase {
 			->method('update')
 			->with($this->callback(function (FileEntity $updated): bool {
 				$this->assertStatusChangedAtSet($updated);
-				$this->assertEquals(FileStatus::PARTIAL_SIGNED->value, $updated->getStatus());
+				$this->assertSame(FileStatus::PARTIAL_SIGNED->value, $updated->getStatus());
 				return true;
 			}));
 
@@ -562,7 +562,7 @@ class FileStatusServiceTest extends TestCase {
 			->with($this->callback(function (FileEntity $file) use (&$updateCount): bool {
 				$updateCount++;
 				// Verify status is updated correctly
-				$this->assertEquals(FileStatus::ABLE_TO_SIGN->value, $file->getStatus());
+				$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $file->getStatus());
 				// Verify it's one of our children
 				$this->assertContains($file->getId(), [10, 11]);
 				return true;
@@ -572,7 +572,7 @@ class FileStatusServiceTest extends TestCase {
 		$this->service->propagateStatusToChildren($envelopeId, FileStatus::ABLE_TO_SIGN->value);
 
 		// Assert: Both children were updated
-		$this->assertEquals(2, $updateCount, 'Both children should have been updated');
+		$this->assertSame(2, $updateCount, 'Both children should have been updated');
 	}
 
 	public function testEnvelopeStatusTransitionFromDraftToAbleToSign(): void {

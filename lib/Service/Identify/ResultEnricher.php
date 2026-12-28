@@ -104,7 +104,7 @@ class ResultEnricher {
 			}
 
 			$user = $this->userManager->get($item['identify']);
-			if ($user === null) {
+			if (!$user instanceof IUser) {
 				continue;
 			}
 

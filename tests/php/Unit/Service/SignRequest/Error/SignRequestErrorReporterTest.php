@@ -16,7 +16,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 
-class SignRequestErrorReporterTest extends TestCase {
+final class SignRequestErrorReporterTest extends TestCase {
 	private ProgressService&MockObject $progressService;
 	private LoggerInterface&MockObject $logger;
 	private SignRequestErrorReporter $reporter;
@@ -358,11 +358,16 @@ class SignRequestErrorReporterTest extends TestCase {
 			->method('setSignRequestError')
 			->with(
 				'uuid-exception-types',
-				$this->callback(fn (array $payload): bool => $payload['message'] === $expectedMessage
-						&& $payload['code'] === $expectedCode
-						&& isset($payload['timestamp'])
-						&& isset($payload['fileId'])
-						&& $payload['fileId'] === 100),
+				$this->callback(function (array $payload) use ($expectedMessage, $expectedCode): bool {
+					$this->assertSame($expectedMessage, $payload['message']);
+					$this->assertSame($expectedCode, $payload['code']);
+					$this->assertArrayHasKey('timestamp', $payload);
+					$this->assertNotNull($payload['timestamp']);
+					$this->assertArrayHasKey('fileId', $payload);
+					$this->assertNotNull($payload['fileId']);
+					$this->assertSame(100, $payload['fileId']);
+					return true;
+				}),
 				300
 			);
 

@@ -28,7 +28,7 @@ use Psr\Log\LoggerInterface;
  * ldap extension.
  */
 class LdapCrlDownloader {
-	private const BINARY_CACHE_PREFIX = 'base64:';
+	private const string BINARY_CACHE_PREFIX = 'base64:';
 
 	private ICache $cache;
 
@@ -100,7 +100,7 @@ class LdapCrlDownloader {
 		$filter = $queryParts[2] ?? '(objectClass=*)';
 
 		$attributeNames = array_filter(
-			array_map(fn (string $attr) => explode(';', trim($attr))[0], explode(',', $attributeStr))
+			array_map(fn (string $attr): string => explode(';', trim($attr))[0], explode(',', $attributeStr))
 		);
 		if ($attributeNames === []) {
 			$attributeNames = ['certificateRevocationList'];
@@ -158,7 +158,6 @@ class LdapCrlDownloader {
 				foreach ($attributeNames as $name) {
 					// Some servers echo the option in the entry key, others return the bare name.
 					foreach ([strtolower($name) . ';binary', strtolower($name)] as $key) {
-						/** @psalm-suppress InvalidArrayOffset */
 						if (!empty($entries[0][$key][0])) {
 							return $entries[0][$key][0];
 						}

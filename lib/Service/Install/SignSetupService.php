@@ -14,7 +14,6 @@ use OCA\Libresign\Exception\EmptySignatureDataException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Exception\SignatureDataNotFoundException;
 use OCA\Libresign\Handler\CertificateEngine\CertificateHelper;
-use OCA\Libresign\Vendor\phpseclib4\Crypt\PublicKeyLoader;
 use OCA\Libresign\Vendor\phpseclib4\Crypt\RSA;
 use OCA\Libresign\Vendor\phpseclib4\Crypt\RSA\PrivateKey;
 use OCA\Libresign\Vendor\phpseclib4\File\X509;
@@ -23,6 +22,9 @@ use OCP\Files\NotFoundException;
 use OCP\ITempManager;
 
 class SignSetupService {
+	/**
+	 * @var string[]
+	 */
 	private array $exclude = [
 		'openssl_config',
 		'cfssl_config',
@@ -62,7 +64,7 @@ class SignSetupService {
 			throw new \Exception('dependencies>architecture not found at info.xml');
 		}
 		$architectures = $appInfo['dependencies']['architecture'] ?? null;
-		if ($architectures === null || $architectures === '' || $architectures === []) {
+		if (in_array($architectures, [null, '', []], true)) {
 			throw new \Exception('dependencies>architecture not found at info.xml');
 		}
 
@@ -87,7 +89,7 @@ class SignSetupService {
 		if (!$this->privateKey instanceof PrivateKey) {
 			if (file_exists(__DIR__ . '/../../../build/tools/certificates/local/libresign.key')) {
 				$privateKey = file_get_contents(__DIR__ . '/../../../build/tools/certificates/local/libresign.key');
-				$this->privateKey = PublicKeyLoader::loadPrivateKey($privateKey);
+				$this->privateKey = $this->loadRsaPrivateKey($privateKey);
 			} else {
 				$this->getDevelopCert();
 			}
@@ -96,6 +98,14 @@ class SignSetupService {
 			throw new LibresignException('Private key not found');
 		}
 		return $this->privateKey;
+	}
+
+	private function loadRsaPrivateKey(string $key): PrivateKey {
+		$privateKey = RSA::loadPrivateKey($key);
+		if (!$privateKey instanceof PrivateKey) {
+			throw new LibresignException('The private key is not an RSA key');
+		}
+		return $privateKey;
 	}
 
 	private function getCertificate(): X509 {
@@ -116,12 +126,9 @@ class SignSetupService {
 	/**
 	 * Write the signature of the app in the specified folder
 	 *
-	 * @param string $path
-	 * @param X509 $certificate
-	 * @param RSA $privateKey
 	 * @throws \Exception
 	 */
-	public function writeAppSignature() {
+	public function writeAppSignature(): void {
 		try {
 			$iterator = $this->getFolderIterator($this->getInstallPath());
 			$hashes = $this->generateHashes($iterator);
@@ -136,11 +143,11 @@ class SignSetupService {
 				$e->getMessage(),
 				$this->resource,
 				$this->target->architecture(),
-			));
+			), previous: $e);
 		} catch (\Exception $e) {
 			$appInfoDir = $this->getAppInfoDirectory();
 			if (!$this->fileAccessHelper->is_writable($appInfoDir)) {
-				throw new \Exception($appInfoDir . ' is not writable. Original error: ' . $e->getMessage());
+				throw new \Exception($appInfoDir . ' is not writable. Original error: ' . $e->getMessage(), previous: $e);
 			}
 			throw $e;
 		}
@@ -273,7 +280,6 @@ class SignSetupService {
 	/**
 	 * Enumerates all files belonging to the folder. Sensible defaults are excluded.
 	 *
-	 * @param string $root
 	 * @throws \Exception
 	 */
 	private function getFolderIterator(string $folderToIterate): \RecursiveIteratorIterator {
@@ -329,12 +335,6 @@ class SignSetupService {
 		return false;
 	}
 
-	/**
-	 * Creates the signature data
-	 *
-	 * @param X509 $certificate
-	 * @param RSA $privateKey
-	 */
 	private function createSignatureData(array $hashes): array {
 		ksort($hashes);
 
@@ -375,7 +375,7 @@ class SignSetupService {
 		openssl_x509_export($x509, $rootCertificate);
 		openssl_pkey_export($privateKey, $privateKeyCert);
 
-		$this->privateKey = RSA::loadPrivateKey($privateKeyCert);
+		$this->privateKey = $this->loadRsaPrivateKey($privateKeyCert);
 		$this->signingCertificate = X509::load($rootCertificate);
 
 		$rootCertPath = __DIR__ . '/../../../build/tools/certificates/local/';

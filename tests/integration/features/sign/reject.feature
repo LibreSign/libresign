@@ -1342,6 +1342,37 @@ Feature: sign-signature-rejection
       | key                  | value |
       | (jq).ocs.data.status | 3     |
 
+  @api
+  Scenario: An envelope draft is revalidated against the current administrator policy
+    Given as user "admin"
+    And user "signer1" exists
+    And run the command "libresign:configure:openssl --cn test" with result code 0
+    And sending "post" to ocs "/apps/libresign/api/v1/policies/system/rejection_enabled"
+      | value | false |
+      | allowChildOverride | true |
+    And the response should have a status code 200
+    And sending "post" to ocs "/apps/libresign/api/v1/request-signature"
+      | files | [{"base64":"<SMALL_VALID_PDF_BASE64>","name":"Doc1.pdf"},{"base64":"<SMALL_VALID_PDF_BASE64>","name":"Doc2.pdf"}] |
+      | signers | [{"identifyMethods":[{"method":"account","value":"signer1"}]}] |
+      | name | Package |
+      | status | 0 |
+      | policy | {"overrides":{"rejection_enabled":true}} |
+    And the response should have a status code 200
+    And fetch field "(FILE_ID)ocs.data.id" from previous JSON response
+    And fetch field "(FILE_UUID)ocs.data.uuid" from previous JSON response
+    And sending "post" to ocs "/apps/libresign/api/v1/policies/system/rejection_enabled"
+      | value | false |
+      | allowChildOverride | false |
+    And the response should have a status code 200
+    When sending "patch" to ocs "/apps/libresign/api/v1/request-signature"
+      | uuid | <FILE_UUID> |
+      | signers | [{"identifyMethods":[{"method":"account","value":"signer1"}]}] |
+      | status | 1 |
+    Then the response should have a status code 200
+    When as user "signer1"
+    And sending "post" to ocs "/apps/libresign/api/v1/sign/file_id/<FILE_ID>/reject"
+    Then the response should have a status code 422
+
   Scenario: A private rejection status is redacted for every unsigned signer on every response
     Given as user "admin"
     And user "signer1" exists

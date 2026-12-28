@@ -246,7 +246,7 @@ class PdfSignatureValidationService {
 	}
 
 	private function translateValidationReason(ValidationResult $result): ?string {
-		if ($result->reasonCode !== null) {
+		if ($result->reasonCode instanceof ValidationReason) {
 			return match ($result->reasonCode) {
 				ValidationReason::NO_BYTE_RANGE => (
 					// TRANSLATORS PDF digital signature validation. ByteRange is a PDF signature structure that defines exactly which byte ranges are protected by the cryptographic signature. This result means that structure is missing, so LibreSign cannot determine which document content was signed. Keep the user-facing text simple.

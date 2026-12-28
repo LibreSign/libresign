@@ -33,6 +33,9 @@ class InstallService {
 
 	private ?OutputInterface $output = null;
 	private string $resource = '';
+	/**
+	 * @var string[]
+	 */
 	private array $availableResources = [
 		'java',
 		'jsignpdf',
@@ -232,13 +235,9 @@ class InstallService {
 		}
 		$linuxDistribution = $this->getLinuxDistributionToDownloadJava();
 		$slugfyVersionNumber = str_replace('+', '_', self::JAVA_URL_PATH_NAME);
-		if ($this->target->architecture() === 'x86_64') {
-			$compressedFileName = 'OpenJDK21U-jre_x64_' . $linuxDistribution . '_hotspot_' . $slugfyVersionNumber . '.tar.gz';
-			$url = 'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-' . self::JAVA_URL_PATH_NAME . '/' . $compressedFileName;
-		} elseif ($this->target->architecture() === 'aarch64') {
-			$compressedFileName = 'OpenJDK21U-jre_aarch64_' . $linuxDistribution . '_hotspot_' . $slugfyVersionNumber . '.tar.gz';
-			$url = 'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-' . self::JAVA_URL_PATH_NAME . '/' . $compressedFileName;
-		}
+		$javaArchitecture = $this->target->architecture() === 'x86_64' ? 'x64' : 'aarch64';
+		$compressedFileName = 'OpenJDK21U-jre_' . $javaArchitecture . '_' . $linuxDistribution . '_hotspot_' . $slugfyVersionNumber . '.tar.gz';
+		$url = 'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-' . self::JAVA_URL_PATH_NAME . '/' . $compressedFileName;
 		$hash = DependencyReleaseChecksums::sha256($compressedFileName);
 		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource, empty: true);
 		try {
@@ -276,6 +275,7 @@ class InstallService {
 		$this->setResource('java');
 		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource);
 		try {
+			/** @throws NotFoundException not declared by ISimpleFolder */
 			$folder->delete();
 		} catch (NotFoundException) {
 		}
@@ -364,6 +364,7 @@ class InstallService {
 		$this->setResource('jsignpdf');
 		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource);
 		try {
+			/** @throws NotFoundException not declared by ISimpleFolder */
 			$folder->delete();
 		} catch (NotFoundException) {
 		}
@@ -412,6 +413,7 @@ class InstallService {
 		$this->setResource('pdftk');
 		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource);
 		try {
+			/** @throws NotFoundException not declared by ISimpleFolder */
 			$folder->delete();
 		} catch (NotFoundException) {
 		}
@@ -473,6 +475,7 @@ class InstallService {
 		$this->setResource('cfssl');
 		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource);
 		try {
+			/** @throws NotFoundException not declared by ISimpleFolder */
 			$folder->delete();
 		} catch (NotFoundException) {
 		}
@@ -480,10 +483,7 @@ class InstallService {
 	}
 
 	public function isCfsslBinInstalled(): bool {
-		if ($this->appConfig->getValueString(Application::APP_ID, 'cfssl_bin')) {
-			return true;
-		}
-		return false;
+		return (bool)$this->appConfig->getValueString(Application::APP_ID, 'cfssl_bin');
 	}
 
 	protected function download(
@@ -511,7 +511,7 @@ class InstallService {
 				$hash,
 				$hash_algo,
 				static function (int $downloadSize, int $downloaded) use ($progress, $progressBar): void {
-					if ($progressBar !== null) {
+					if ($progressBar instanceof ProgressBar) {
 						$progressBar->setMaxSteps($downloadSize);
 						$progressBar->setProgress($downloaded);
 					}
@@ -523,7 +523,7 @@ class InstallService {
 			try {
 				$progress->flush();
 			} finally {
-				if ($progressBar !== null) {
+				if ($progressBar instanceof ProgressBar) {
 					$progressBar->finish();
 					$this->output->writeln('');
 				}
@@ -531,6 +531,9 @@ class InstallService {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $names
+	 */
 	private function populateNamesWithInstanceId(array $names, string $engineName): array {
 		$caId = $this->caIdentifierService->generateCaId($engineName);
 
@@ -559,6 +562,7 @@ class InstallService {
 	}
 
 	/**
+	 * @param array<string, mixed> $properties
 	 * @todo Use an custom array for engine options
 	 */
 	public function generate(

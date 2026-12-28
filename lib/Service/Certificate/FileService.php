@@ -30,10 +30,6 @@ class FileService {
 	private function loadCertificateFileByGeneration(string $instanceId, int $generation, CertificateEngineType $engineType, string $filename): string {
 		try {
 			$engine = $this->certificateEngineFactory->getEngine($engineType->getEngineName());
-			if (!method_exists($engine, 'getConfigPathByParams')) {
-				return '';
-			}
-
 			$configPath = $engine->getConfigPathByParams($instanceId, $generation);
 			return $this->readCertificateFile($configPath . DIRECTORY_SEPARATOR . $filename);
 		} catch (\Exception $e) {

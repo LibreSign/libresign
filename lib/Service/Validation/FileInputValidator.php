@@ -15,6 +15,7 @@ use OCA\Libresign\Exception\FileProcessingValidationException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\FolderService;
 use OCP\Files\IMimeTypeDetector;
+use OCP\Files\Node;
 use OCP\Files\NotPermittedException;
 use OCP\IL10N;
 use OCP\IUser;
@@ -71,6 +72,9 @@ class FileInputValidator {
 		throw new LibresignException($this->l10n->t('File type: %s. Invalid fileID.', [$this->getTypeOfFile($type)]));
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateNewFile(array $data, int $type = self::TYPE_TO_SIGN, ?IUser $user = null): void {
 		$this->validateFile($data, $type, $user);
 		if (!empty($data['file']['nodeId'])) {
@@ -82,6 +86,9 @@ class FileInputValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateFile(array $data, int $type = self::TYPE_TO_SIGN, ?IUser $user = null): void {
 		if (empty($data['file'])) {
 			if (!empty($data['files'])) {
@@ -192,12 +199,12 @@ class FileInputValidator {
 		$userId = $this->resolveStoredFileUserId($nodeId, $userId);
 		try {
 			$node = $this->folderService->getReadableNodeById($userId, $nodeId);
-		} catch (UserNotFoundException) {
-			throw new LibresignException($this->l10n->t('User not found.'));
-		} catch (NotPermittedException) {
-			throw new LibresignException($this->l10n->t('You do not have permission for this action.'));
+		} catch (UserNotFoundException $e) {
+			throw new LibresignException($this->l10n->t('User not found.'), previous: $e);
+		} catch (NotPermittedException $e) {
+			throw new LibresignException($this->l10n->t('You do not have permission for this action.'), previous: $e);
 		}
-		if ($node === null) {
+		if (!$node instanceof Node) {
 			throw new LibresignException($this->l10n->t('File type: %s. Invalid fileID.', [$this->getTypeOfFile($type)]));
 		}
 	}
@@ -205,7 +212,7 @@ class FileInputValidator {
 	public function validateMimeTypeAcceptedByNodeId(int $nodeId, string $userId = '', int $type = self::TYPE_TO_SIGN): void {
 		$userId = $this->resolveStoredFileUserId($nodeId, $userId);
 		$file = $this->folderService->getReadableNodeById($userId, $nodeId);
-		if ($file === null) {
+		if (!$file instanceof Node) {
 			throw new LibresignException($this->l10n->t('File type: %s. Invalid fileID.', [$this->getTypeOfFile($type)]));
 		}
 		$this->validateMimeTypeAcceptedByMime($file->getMimeType(), $type);
@@ -223,11 +230,14 @@ class FileInputValidator {
 	public function validateLibreSignFileId(int $fileId): void {
 		try {
 			$this->fileMapper->getById($fileId);
-		} catch (\Throwable) {
-			throw new LibresignException($this->l10n->t('Invalid fileID'));
+		} catch (\Throwable $e) {
+			throw new LibresignException($this->l10n->t('Invalid fileID'), previous: $e);
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function resolveUserId(array $data, ?IUser $user): string {
 		if ($user instanceof IUser) {
 			return $user->getUID();
@@ -245,6 +255,9 @@ class FileInputValidator {
 		return $this->fileMapper->getByNodeId($nodeId)->getUserId();
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function elementNeedFile(array $data): bool {
 		return in_array($data['type'], ['signature', 'initial'], true);
 	}

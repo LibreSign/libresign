@@ -19,7 +19,6 @@ use OCA\Libresign\Service\EmailSignerElementsService;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\File\FileListService;
 use OCA\Libresign\Service\FileService;
-use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Policy\PolicyAuthorizationService;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\ValidationEffectivePolicyService;
@@ -34,7 +33,6 @@ use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Group\ISubAdmin;
-use OCP\IAppConfig;
 use OCP\IGroupManager;
 use OCP\IL10N;
 use OCP\IRequest;
@@ -42,30 +40,25 @@ use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class PageControllerTest extends TestCase {
 	private IRequest&MockObject $request;
 	private IUserSession&MockObject $userSession;
 	private AccountService&MockObject $accountService;
 	private CertificateEngineFactory&MockObject $certificateEngineFactory;
 	private IEngineHandler&MockObject $certificateEngine;
-	private FileService&MockObject $fileService;
 	private SignFileService&MockObject $signFileService;
 	private SignerElementsService&MockObject $signerElementsService;
 	private IInitialState&MockObject $initialState;
 	private ExperimentalFeaturesService&MockObject $experimentalFeatures;
-	private IGroupManager&MockObject $groupManager;
-	private ISubAdmin&MockObject $subAdmin;
-	private PolicyService&MockObject $policyService;
 	private PolicyAuthorizationService $policyAuthorizationService;
 	private IURLGenerator&MockObject $urlGenerator;
 	private PageController $controller;
-	private ?IUser $signedInUser;
+	private ?IUser $signedInUser = null;
 	private EmailSignerElementsService&MockObject $emailSignerElementsService;
 
 	private array $fileSettings = [
@@ -95,19 +88,19 @@ final class PageControllerTest extends TestCase {
 		$this->certificateEngineFactory = $this->createMock(CertificateEngineFactory::class);
 		$this->certificateEngineFactory->method('getEngine')->willReturn($this->certificateEngine);
 
-		$this->fileService = $this->createMock(FileService::class);
-		$this->fileService->method('setFile')->willReturnSelf();
-		$this->fileService->method('setSignRequest')->willReturnSelf();
-		$this->fileService->method('setHost')->willReturnSelf();
-		$this->fileService->method('setMe')->willReturnSelf();
-		$this->fileService->method('setSignerIdentified')->willReturnSelf();
-		$this->fileService->method('setIdentifyMethodId')->willReturnSelf();
-		$this->fileService->method('showVisibleElements')->willReturnSelf();
-		$this->fileService->method('showSigners')->willReturnSelf();
-		$this->fileService->method('showSettings')->willReturnSelf();
-		$this->fileService->method('showMessages')->willReturnSelf();
-		$this->fileService->method('showValidateFile')->willReturnSelf();
-		$this->fileService->method('toArray')->willReturnCallback(fn (): array => [
+		$fileService = $this->createMock(FileService::class);
+		$fileService->method('setFile')->willReturnSelf();
+		$fileService->method('setSignRequest')->willReturnSelf();
+		$fileService->method('setHost')->willReturnSelf();
+		$fileService->method('setMe')->willReturnSelf();
+		$fileService->method('setSignerIdentified')->willReturnSelf();
+		$fileService->method('setIdentifyMethodId')->willReturnSelf();
+		$fileService->method('showVisibleElements')->willReturnSelf();
+		$fileService->method('showSigners')->willReturnSelf();
+		$fileService->method('showSettings')->willReturnSelf();
+		$fileService->method('showMessages')->willReturnSelf();
+		$fileService->method('showValidateFile')->willReturnSelf();
+		$fileService->method('toArray')->willReturnCallback(fn (): array => [
 			'id' => 5,
 			'nodeId' => 50,
 			'status' => 1,
@@ -126,16 +119,16 @@ final class PageControllerTest extends TestCase {
 
 		$this->initialState = $this->createMock(IInitialState::class);
 		$this->experimentalFeatures = $this->createMock(ExperimentalFeaturesService::class);
-		$this->groupManager = $this->createMock(IGroupManager::class);
-		$this->groupManager->method('isAdmin')->willReturn(false);
-		$this->subAdmin = $this->createMock(ISubAdmin::class);
-		$this->subAdmin->method('isSubAdmin')->willReturn(false);
-		$this->policyService = $this->createMock(PolicyService::class);
-		$this->policyService->method('resolveKnownPolicyStates')->willReturn([]);
+		$groupManager = $this->createMock(IGroupManager::class);
+		$groupManager->method('isAdmin')->willReturn(false);
+		$subAdmin = $this->createMock(ISubAdmin::class);
+		$subAdmin->method('isSubAdmin')->willReturn(false);
+		$policyService = $this->createMock(PolicyService::class);
+		$policyService->method('resolveKnownPolicyStates')->willReturn([]);
 		$this->policyAuthorizationService = new PolicyAuthorizationService(
-			$this->groupManager,
-			$this->subAdmin,
-			$this->policyService,
+			$groupManager,
+			$subAdmin,
+			$policyService,
 		);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->urlGenerator
@@ -150,28 +143,24 @@ final class PageControllerTest extends TestCase {
 		$this->controller = new PageController(
 			request: $this->request,
 			userSession: $this->userSession,
-			sessionService: $this->createMock(SessionService::class),
+			sessionService: $this->createStub(SessionService::class),
 			initialState: $this->initialState,
 			accountService: $this->accountService,
 			certificateEngineFactory: $this->certificateEngineFactory,
 			signFileService: $this->signFileService,
 			requestSignatureService: \OCP\Server::get(RequestSignatureService::class),
-			policyService: $this->policyService,
-			validationEffectivePolicyService: new ValidationEffectivePolicyService($this->policyService),
+			policyService: $policyService,
+			validationEffectivePolicyService: new ValidationEffectivePolicyService($policyService),
 			policyAuthorizationService: $this->policyAuthorizationService,
 			signerElementsService: $this->signerElementsService,
-			l10n: $this->createMock(IL10N::class),
-			identifyMethodService: $this->createConfiguredMock(IdentifyMethodService::class, [
-				'getIdentifyMethodsSettings' => [],
-			]),
-			appConfig: \OCP\Server::get(IAppConfig::class),
-			fileService: $this->fileService,
+			l10n: $this->createStub(IL10N::class),
+			fileService: $fileService,
 			fileListService: \OCP\Server::get(FileListService::class),
 			fileMapper: \OCP\Server::get(\OCA\Libresign\Db\FileMapper::class),
 			signRequestMapper: \OCP\Server::get(\OCA\Libresign\Db\SignRequestMapper::class),
 			logger: \OCP\Server::get(LoggerInterface::class),
-			signingRequestValidator: $this->createMock(SigningRequestValidator::class),
-			eventDispatcher: $this->createMock(IEventDispatcher::class),
+			signingRequestValidator: $this->createStub(SigningRequestValidator::class),
+			eventDispatcher: $this->createStub(IEventDispatcher::class),
 			urlGenerator: $this->urlGenerator,
 			emailSignerElementsService: $this->emailSignerElementsService,
 			experimentalFeatures: $this->experimentalFeatures,
@@ -401,7 +390,7 @@ final class PageControllerTest extends TestCase {
 		$controller = new PageController(
 			request: $this->request,
 			userSession: $this->userSession,
-			sessionService: $this->createMock(SessionService::class),
+			sessionService: $this->createStub(SessionService::class),
 			initialState: $initialState,
 			accountService: $this->accountService,
 			certificateEngineFactory: $this->certificateEngineFactory,
@@ -411,20 +400,16 @@ final class PageControllerTest extends TestCase {
 			validationEffectivePolicyService: new ValidationEffectivePolicyService($policyService),
 			policyAuthorizationService: $this->policyAuthorizationService,
 			signerElementsService: $this->signerElementsService,
-			l10n: $this->createMock(IL10N::class),
-			identifyMethodService: $this->createConfiguredMock(IdentifyMethodService::class, [
-				'getIdentifyMethodsSettings' => [],
-			]),
-			appConfig: \OCP\Server::get(IAppConfig::class),
+			l10n: $this->createStub(IL10N::class),
 			fileService: $fileService,
 			fileListService: \OCP\Server::get(FileListService::class),
 			fileMapper: \OCP\Server::get(\OCA\Libresign\Db\FileMapper::class),
 			signRequestMapper: \OCP\Server::get(\OCA\Libresign\Db\SignRequestMapper::class),
 			logger: \OCP\Server::get(LoggerInterface::class),
-			signingRequestValidator: $this->createMock(SigningRequestValidator::class),
-			eventDispatcher: $this->createMock(IEventDispatcher::class),
+			signingRequestValidator: $this->createStub(SigningRequestValidator::class),
+			eventDispatcher: $this->createStub(IEventDispatcher::class),
 			urlGenerator: $this->urlGenerator,
-			emailSignerElementsService: $this->createMock(EmailSignerElementsService::class),
+			emailSignerElementsService: $this->createStub(EmailSignerElementsService::class),
 			experimentalFeatures: $this->experimentalFeatures,
 		);
 

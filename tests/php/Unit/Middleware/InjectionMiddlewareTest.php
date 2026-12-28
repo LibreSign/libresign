@@ -20,7 +20,6 @@ use OCA\Libresign\Service\FileAccessService;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ValidationAccess\ValidationAccessPolicy;
-use OCA\Libresign\Service\SignFileService;
 use OCA\Libresign\Service\UuidResolverService;
 use OCA\Libresign\Service\Validation\SignerValidator;
 use OCA\Libresign\Service\Validation\SigningRequestValidator;
@@ -79,7 +78,6 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private FileMapper&Stub $fileMapper;
 	private IInitialState $initialState;
 	private FileAccessService&Stub $fileAccessService;
-	private SignFileService&Stub $signFileService;
 	private UuidResolverService&Stub $uuidResolverService;
 	private PolicyService&MockObject $policyService;
 	private IL10N&MockObject $l10n;
@@ -90,7 +88,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private InitialStateService $initialStateService;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->request = $this->createMock(IRequest::class);
 		$this->session = $this->createMock(ISession::class);
 		$this->userSession = $this->createMock(IUserSession::class);
@@ -109,7 +107,6 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		);
 		$this->initialState = new InitialState($this->initialStateService, 'libresign');
 		$this->fileAccessService = $this->createStub(FileAccessService::class);
-		$this->signFileService = $this->createStub(SignFileService::class);
 		$this->uuidResolverService = $this->createStub(UuidResolverService::class);
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->l10n = $this->createMock(IL10N::class);
@@ -183,7 +180,6 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->fileMapper,
 			$this->initialState,
 			$this->fileAccessService,
-			$this->signFileService,
 			$this->uuidResolverService,
 			$this->policyService,
 			$this->l10n,
@@ -193,9 +189,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		);
 	}
 
-	/**
-	 * @dataProvider providerAfterException
-	 */
+	#[DataProvider('providerAfterException')]
 	public function testAfterException(string $message, int $code, string $exception, callable $expected): void {
 		$controller = $this->createMock(Controller::class);
 		$methodName = 'fake';
@@ -378,16 +372,11 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$built = new JSONResponse();
 		$controller
 			->expects($this->once())
-			->method('buildResponse')
-			->with(
-				$this->callback(function (DataResponse $response) use ($expectedStatus): bool {
-					$this->assertSame($expectedStatus, $response->getStatus());
-					$this->assertSame(['message' => 'a text here'], $response->getData());
-					return true;
-				}),
-				'json',
-			)
-			->willReturn($built);
+			->method('buildResponse')->willReturnCallback(function (DataResponse $response) use ($expectedStatus, $built): \OCP\AppFramework\Http\JSONResponse {
+				$this->assertSame($expectedStatus, $response->getStatus());
+				$this->assertSame(['message' => 'a text here'], $response->getData());
+				return $built;
+			});
 
 		$response = $this->getInjectionMiddleware()->afterException($controller, 'fake', $exception);
 

@@ -232,7 +232,7 @@ class Version13000Date20251031165700 extends SimpleMigrationStep {
 			$engineName = $engineType === 'o' ? 'openssl' : 'cfssl';
 
 			$rootCertCreationDate = $this->getRootCertificateCreationDate();
-			if ($rootCertCreationDate === null) {
+			if (!$rootCertCreationDate instanceof \DateTime) {
 				return;
 			}
 
@@ -374,6 +374,7 @@ class Version13000Date20251031165700 extends SimpleMigrationStep {
 			fclose($handle);
 
 			try {
+				/** @throws DbalException not declared by ISimpleFile */
 				$file->delete();
 			} catch (DbalException $e) {
 			}

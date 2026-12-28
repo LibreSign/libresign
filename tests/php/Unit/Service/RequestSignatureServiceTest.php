@@ -52,6 +52,7 @@ use OCP\IAppConfig;
 use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
@@ -63,7 +64,6 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 	private SignRequestMapper&MockObject $signRequestMapper;
 	private IdentifyMethodMapper&Stub $identifyMethodMapper;
 	private IUser&MockObject $user;
-	private IClientService&MockObject $clientService;
 	private IUserManager&Stub $userManager;
 	private FolderService&Stub $folderService;
 	private FileInputValidator&Stub $fileInputValidator;
@@ -92,7 +92,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 	private \OCA\Libresign\Service\NotificationDeliveryService&Stub $notifications;
 	private NativeWebhookEventPublisher&MockObject $webhooks;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->fileService = $this->createMock(FileService::class);
 		$this->l10n = $this->createMock(IL10N::class);
@@ -104,7 +104,6 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->identifyMethodMapper = $this->createStub(IdentifyMethodMapper::class);
 		$this->user = $this->createMock(IUser::class);
 		$this->folderService = $this->createStub(FolderService::class);
-		$this->clientService = $this->createMock(IClientService::class);
 		$this->userManager = $this->createStub(IUserManager::class);
 		$this->folderService = $this->createMock(FolderService::class);
 		$this->fileInputValidator = $this->createStub(FileInputValidator::class);
@@ -134,6 +133,9 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->webhooks = $this->createMock(NativeWebhookEventPublisher::class);
 	}
 
+	/**
+	 * @param string[] $methods
+	 */
 	private function getService(array $methods = []): RequestSignatureService|MockObject {
 		if ($methods !== []) {
 			return $this->getMockBuilder(RequestSignatureService::class)
@@ -345,12 +347,11 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			},
 		);
 		$this->fileService->expects($this->once())->method('getNodeFromData')
-			->with($this->callback(function (array $data) use (&$inTransaction): bool {
+			->willReturnCallback(function (array $data) use (&$inTransaction, $node): \PHPUnit\Framework\MockObject\MockObject&\OCP\Files\File {
 				$this->assertFalse($inTransaction, 'Storage creation must happen outside the database transaction');
 				$this->assertSame('https://example.invalid/contract.pdf', ($data['file']['url'] ?? null));
-				return true;
-			}))
-			->willReturn($node);
+				return $node;
+			});
 		$this->fileMapper->expects($this->once())->method('insert')->willReturnArgument(0);
 		$this->filePolicyApplier->expects($this->once())->method('applyAll')
 			->with($this->anything(), $this->callback(
@@ -455,7 +456,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$file->setStatus(\OCA\Libresign\Enum\FileStatus::DRAFT->value);
 		$this->fileMapper->method('getByUuid')->with('ready-uuid')->willReturn($file);
 		$this->fileStatusService->method('updateFileStatusIfUpgrade')
-			->willReturnCallback(static function ($file, int $status) {
+			->willReturnCallback(static function (File $file, int $status): File {
 				$file->setStatus($status);
 				return $file;
 			});
@@ -466,7 +467,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 				$committed = true;
 			});
 		$this->webhooks->expects($this->once())->method('requestReady')
-			->with($this->callback(static function ($published) use (&$committed, $file): bool {
+			->with($this->callback(static function (File $published) use (&$committed, $file): bool {
 				return $committed && $published === $file
 					&& $file->getStatus() === \OCA\Libresign\Enum\FileStatus::ABLE_TO_SIGN->value;
 			}));
@@ -489,7 +490,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			},
 		);
 		$this->fileStatusService->method('updateFileStatusIfUpgrade')->willReturnCallback(
-			function ($file, int $newStatus) use (&$inTransaction) {
+			function (File $file, int $newStatus) use (&$inTransaction): File {
 				$this->assertTrue($inTransaction, 'Ready status must be part of the signer transaction');
 				$file->setStatus($newStatus);
 				return $file;
@@ -528,7 +529,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		);
 		$this->fileStatusService->expects($this->once())->method('markReadyTransition');
 		$this->webhooks->expects($this->once())->method('requestReady')->with(
-			$this->callback(static function ($file) use (&$committed): bool {
+			$this->callback(static function (File $file) use (&$committed): bool {
 				return $committed
 					&& $file->getStatus() === \OCA\Libresign\Enum\FileStatus::ABLE_TO_SIGN->value
 					&& $file->getUuid() !== '';
@@ -548,7 +549,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$file->setStatus(\OCA\Libresign\Enum\FileStatus::DRAFT->value);
 		$this->fileMapper->method('getByUuid')->with('ready-uuid')->willReturn($file);
 		$this->fileStatusService->method('updateFileStatusIfUpgrade')
-			->willReturnCallback(static function ($file, int $status) {
+			->willReturnCallback(static function (File $file, int $status): File {
 				$file->setStatus($status);
 				return $file;
 			});
@@ -600,7 +601,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			},
 		);
 		$this->webhooks->expects($this->once())->method('requestReady')->with(
-			$this->callback(static function ($file) use (&$committed, $envelope): bool {
+			$this->callback(static function (File $file) use (&$committed, $envelope): bool {
 				return $committed
 					&& $file === $envelope
 					&& $file->getStatus() === \OCA\Libresign\Enum\FileStatus::ABLE_TO_SIGN->value;
@@ -633,7 +634,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			},
 		);
 		$this->fileStatusService->method('updateFileStatusIfUpgrade')->willReturnCallback(
-			static function ($file, int $newStatus) use (&$storedStatus) {
+			static function (File $file, int $newStatus) use (&$storedStatus): File {
 				$file->setStatus($newStatus);
 				$storedStatus = $newStatus;
 				return $file;
@@ -684,16 +685,14 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 		$service->expects($this->once())
 			->method('save')
-			->with($this->callback(function (array $payload): bool {
+			->willReturnCallback(function (array $payload) use ($fileEntity): \OCA\Libresign\Db\File {
 				$this->assertSame('My File', $payload['name']);
 				$this->assertSame(\OCA\Libresign\Enum\FileStatus::DRAFT->value, $payload['status']);
 				$this->assertSame(['path' => '/docs'], $payload['settings']);
 				$this->assertSame(['signature_flow' => 'parallel'], $payload['policyOverrides']);
 				$this->assertSame(['type' => 'group', 'id' => 'finance'], $payload['policyActiveContext']);
-				return true;
-			}
-			))
-			->willReturn($fileEntity);
+				return $fileEntity;
+			});
 
 		$result = $service->saveFiles([
 			'files' => [[
@@ -721,15 +720,14 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 		$service->expects($this->once())
 			->method('saveEnvelope')
-			->with($this->callback(function (array $payload): bool {
+			->willReturnCallback(function (array $payload) use ($envelope, $fileA, $fileB): array {
 				$this->assertSame(['signature_flow' => 'parallel'], $payload['policyOverrides']);
 				$this->assertSame(['type' => 'group', 'id' => 'finance'], $payload['policyActiveContext']);
-				return true;
-			}))
-			->willReturn([
-				'envelope' => $envelope,
-				'files' => [$fileA, $fileB],
-			]);
+				return [
+					'envelope' => $envelope,
+					'files' => [$fileA, $fileB],
+				];
+			});
 
 		$result = $service->saveFiles([
 			'files' => [
@@ -767,9 +765,6 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$client
 			->method('get')
 			->willReturn($response);
-		$this->clientService
-			->method('newClient')
-			->willReturn($client);
 
 		$this->getService()->validateNewRequestToFile([
 			'file' => ['url' => 'http://test.coop'],
@@ -1336,9 +1331,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		]);
 	}
 
-	/**
-	 * @dataProvider dataGetFileMetadata
-	 */
+	#[DataProvider('dataGetFileMetadata')]
 	public function testGetFileMetadata(string $extension, array $expected): void {
 		$inputFile = $this->createMock(\OC\Files\Node\File::class);
 		$inputFile
@@ -1362,12 +1355,10 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		];
 	}
 
-	/**
-	 * @dataProvider dataSaveVisibleElements
-	 */
-	public function testSaveVisibleElements($elements):void {
+	#[DataProvider('dataSaveVisibleElements')]
+	public function testSaveVisibleElements(array $elements):void {
 		$libreSignFile = new \OCA\Libresign\Db\File();
-		if (!empty($elements)) {
+		if ($elements !== []) {
 			$libreSignFile->setId(1);
 			$this->fileElementService
 				->expects($this->exactly(count($elements)))
@@ -1424,12 +1415,11 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->fileElementService
 			->expects($this->once())
 			->method('saveVisibleElement')
-			->with($this->callback(function (array $element) use ($expectedPersistedSignRequestId): bool {
+			->willReturnCallback(function (array $element) use ($expectedPersistedSignRequestId): \OCA\Libresign\Db\FileElement {
 				$this->assertSame(545, $element['fileId']);
 				$this->assertSame($expectedPersistedSignRequestId, $element['signRequestId']);
-				return true;
-			}))
-			->willReturn(new FileElement());
+				return new FileElement();
+			});
 
 		$actual = self::invokePrivate($this->getService(), 'saveVisibleElements', [[
 			'visibleElements' => [[

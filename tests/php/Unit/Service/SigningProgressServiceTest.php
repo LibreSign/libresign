@@ -16,12 +16,12 @@ use OCA\Libresign\Tests\Unit\TestCase;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
-class SigningProgressServiceTest extends TestCase {
+final class SigningProgressServiceTest extends TestCase {
 	private FileStatusService&MockObject $fileStatusService;
 	private LoggerInterface&MockObject $logger;
 	private SigningProgressService $service;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->fileStatusService = $this->createMock(FileStatusService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);

@@ -29,7 +29,7 @@ final class TokenClassesTest extends TestCase {
 	private IdentifyService&MockObject $identifyService;
 	private TokenService&MockObject $tokenService;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$identifyService = $this->getMockBuilder(IdentifyService::class)
 			->disableOriginalConstructor()
 			->onlyMethods(['getL10n', 'getSignRequestMapper', 'save'])
@@ -229,7 +229,7 @@ final class TokenClassesTest extends TestCase {
 		$parent = $reflection->getParentClass();
 
 		$this->assertNotFalse($parent);
-		$this->assertEquals(\OCA\Libresign\Service\IdentifyMethod\SignatureMethod\TwofactorGatewayToken::class, $parent->getName());
+		$this->assertSame(\OCA\Libresign\Service\IdentifyMethod\SignatureMethod\TwofactorGatewayToken::class, $parent->getName());
 	}
 
 	public static function providerTokenClasses(): array {

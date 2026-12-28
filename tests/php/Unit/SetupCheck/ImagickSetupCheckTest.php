@@ -24,7 +24,7 @@ namespace OCA\Libresign\Tests\Unit\SetupCheck {
 	use PHPUnit\Framework\MockObject\MockObject;
 	use PHPUnit\Framework\TestCase;
 
-	class ImagickSetupCheckTest extends TestCase {
+	final class ImagickSetupCheckTest extends TestCase {
 		/** @var array<string, bool> */
 		public static array $mockExtensionLoaded = [];
 
@@ -52,7 +52,7 @@ namespace OCA\Libresign\Tests\Unit\SetupCheck {
 			$result = $check->run();
 
 			$this->assertInstanceOf(SetupResult::class, $result);
-			$this->assertEquals('info', $result->getSeverity());
+			$this->assertSame('info', $result->getSeverity());
 			$this->assertStringContainsString('Imagick extension is not loaded', $result->getDescription());
 			$this->assertNotNull($result->getDescription());
 		}
@@ -64,7 +64,7 @@ namespace OCA\Libresign\Tests\Unit\SetupCheck {
 			$result = $check->run();
 
 			$this->assertInstanceOf(SetupResult::class, $result);
-			$this->assertEquals('success', $result->getSeverity());
+			$this->assertSame('success', $result->getSeverity());
 			$this->assertStringContainsString('Imagick extension is loaded', $result->getDescription());
 		}
 

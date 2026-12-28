@@ -161,7 +161,7 @@ class Crl extends Entity {
 	}
 
 	public function isExpired(): bool {
-		if ($this->validTo === null) {
+		if (!$this->validTo instanceof \DateTime) {
 			return false;
 		}
 		return $this->validTo < new \DateTime();

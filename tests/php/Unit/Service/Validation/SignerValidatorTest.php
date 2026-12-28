@@ -47,8 +47,7 @@ final class SignerValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private ObserverProfilePolicyService $observerProfilePolicyService;
 	private SignerValidator $validator;
 
-	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
@@ -71,7 +70,7 @@ final class SignerValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->identifyMethodService,
 			$this->sequentialSigningService,
 			$this->docMdpValidator,
-			$this->createMock(RuntimeRequirementValidator::class),
+			$this->createStub(RuntimeRequirementValidator::class),
 			$this->observerProfilePolicyService,
 		);
 	}
@@ -549,7 +548,7 @@ final class SignerValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->identifyMethodService,
 			$this->sequentialSigningService,
 			$this->docMdpValidator,
-			$this->createMock(RuntimeRequirementValidator::class),
+			$this->createStub(RuntimeRequirementValidator::class),
 			$this->observerProfilePolicyService,
 		);
 	}

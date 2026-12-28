@@ -30,7 +30,6 @@ use OCA\Libresign\Middleware\Attribute\RequireSignRequestUuid;
 use OCA\Libresign\Service\FileAccessService;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ValidationAccess\ValidationAccessPolicy;
-use OCA\Libresign\Service\SignFileService;
 use OCA\Libresign\Service\UuidResolverService;
 use OCA\Libresign\Service\Validation\SignerValidator;
 use OCA\Libresign\Service\Validation\SigningRequestValidator;
@@ -68,7 +67,6 @@ class InjectionMiddleware extends Middleware {
 		private FileMapper $fileMapper,
 		private IInitialState $initialState,
 		private FileAccessService $fileAccessService,
-		SignFileService $signFileService,
 		private UuidResolverService $uuidResolverService,
 		private PolicyService $policyService,
 		private IL10N $l10n,
@@ -82,7 +80,7 @@ class InjectionMiddleware extends Middleware {
 	 * @throws \Exception
 	 */
 	#[\Override]
-	public function beforeController(Controller $controller, string $methodName) {
+	public function beforeController(Controller $controller, string $methodName): void {
 		$this->isLoggedIn = null;
 		$this->isValidationUrlPrivate = null;
 
@@ -320,7 +318,7 @@ class InjectionMiddleware extends Middleware {
 				$this->signerValidator->validateSigner($uuid, $user);
 			}
 		} catch (LibresignException $e) {
-			throw new LibresignException($e->getMessage());
+			throw new LibresignException($e->getMessage(), previous: $e);
 		}
 	}
 
@@ -330,7 +328,7 @@ class InjectionMiddleware extends Middleware {
 		try {
 			$this->signerValidator->validateSignerUuid($uuid);
 		} catch (LibresignException $e) {
-			throw new LibresignException($e->getMessage());
+			throw new LibresignException($e->getMessage(), previous: $e);
 		}
 	}
 
@@ -383,7 +381,7 @@ class InjectionMiddleware extends Middleware {
 			return;
 		}
 
-		$path = $this->request->getRawPathInfo() ?? '';
+		$path = $this->request->getRawPathInfo();
 		$redirectUrl = str_contains($path, '/p/')
 			? $this->urlGenerator->linkToRouteAbsolute('libresign.page.validationFilePublic', [
 				'uuid' => $fileUuid,

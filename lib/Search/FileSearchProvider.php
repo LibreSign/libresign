@@ -133,6 +133,9 @@ class FileSearchProvider implements IProvider {
 	}
 
 	private function formatResult(File $file, IUser $user): SearchResultEntry {
+		// Participants find documents of other people: the place where the
+		// owner keeps the file is the owner's business, not theirs.
+		$isOwner = $file->getUserId() === $user->getUID();
 		$userFolder = $this->rootFolder->getUserFolder($file->getUserId());
 		$thumbnailUrl = '';
 		$subline = '';
@@ -156,13 +159,15 @@ class FileSearchProvider implements IProvider {
 					]
 				);
 
-				$path = $userFolder->getRelativePath($node->getPath());
-				$subline = $this->formatSubline($path);
+				if ($isOwner) {
+					$path = $userFolder->getRelativePath($node->getPath());
+					$subline = $this->formatSubline($path);
+				}
 			}
 		} catch (\Exception) {
 		}
 
-		if ($file->getUserId() === $user->getUID()) {
+		if ($isOwner) {
 			$link = $this->urlGenerator->linkToRouteAbsolute(
 				'libresign.page.indexFPath',
 				['path' => 'filelist/sign']
@@ -183,8 +188,10 @@ class FileSearchProvider implements IProvider {
 			$icon,
 		);
 
-		$searchResultEntry->addAttribute('fileId', (string)$file->getNodeId());
-		$searchResultEntry->addAttribute('path', $path);
+		if ($isOwner) {
+			$searchResultEntry->addAttribute('fileId', (string)$file->getNodeId());
+			$searchResultEntry->addAttribute('path', $path);
+		}
 
 		return $searchResultEntry;
 	}
@@ -194,8 +201,7 @@ class FileSearchProvider implements IProvider {
 			$path = ltrim(dirname($path), '/');
 			// TRANSLATORS This string indicates the location of a file in a given path.
 			return $this->l10n->t('in %s', [$path]);
-		} else {
-			return '';
 		}
+		return '';
 	}
 }
