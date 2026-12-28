@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Signing\External;
 
 use OCP\Lock\ILockingProvider;
+use Psr\Log\LoggerInterface;
 
 /**
  * Only one process at a time publishes a session or removes what an unfinished publication left behind.
@@ -16,6 +17,7 @@ use OCP\Lock\ILockingProvider;
 final class PublicationLock {
 	public function __construct(
 		private ILockingProvider $locking,
+		private LoggerInterface $logger,
 	) {
 	}
 
@@ -33,7 +35,16 @@ final class PublicationLock {
 		try {
 			return $operation();
 		} finally {
+			$this->release($key);
+		}
+	}
+
+	/** What the operation did is already committed, so a failure here must not replace its outcome. The lock expires by itself. */
+	private function release(string $key): void {
+		try {
 			$this->locking->releaseLock($key, ILockingProvider::LOCK_EXCLUSIVE);
+		} catch (\Throwable $exception) {
+			$this->logger->error('Publication lock release failed', ['exception' => $exception]);
 		}
 	}
 }

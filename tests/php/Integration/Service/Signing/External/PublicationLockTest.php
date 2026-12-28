@@ -14,12 +14,14 @@ use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IDBConnection;
 use OCP\Lock\LockedException;
 use OCP\Server;
+use Psr\Log\LoggerInterface;
 
 /** @group DB */
 final class PublicationLockTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private function lock(): PublicationLock {
 		// Limits the length of a key, unlike the memcache providers.
-		return new PublicationLock(new DBLockingProvider(Server::get(IDBConnection::class), Server::get(ITimeFactory::class)));
+		return new PublicationLock(new DBLockingProvider(Server::get(IDBConnection::class), Server::get(ITimeFactory::class)),
+			Server::get(LoggerInterface::class));
 	}
 
 	public function testASessionIsHeldByOneProcessAtATime(): void {
