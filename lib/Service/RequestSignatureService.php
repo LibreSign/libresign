@@ -176,6 +176,9 @@ class RequestSignatureService {
 		try {
 			$envelopePath = $data['settings']['path'] ?? null;
 			$envelope = $this->envelopeService->createEnvelope($envelopeName, $userId, $filesCount, $envelopePath);
+			// The envelope carries the signing order of its signers, so it needs
+			// the requester's flow before they are added, like its documents.
+			$this->updateSignatureFlowIfAllowed($envelope, $data);
 
 			$envelopeFolder = $this->envelopeService->getEnvelopeFolder($envelope);
 			$envelopeSettings = array_merge($data['settings'] ?? [], [
@@ -187,7 +190,12 @@ class RequestSignatureService {
 				$createdNodes[] = $node;
 
 				$fileData['node'] = $node;
-				$fileEntity = $this->createFileForEnvelope($fileData, $userManager, $envelopeSettings);
+				$fileEntity = $this->createFileForEnvelope(
+					$fileData,
+					$userManager,
+					$envelopeSettings,
+					$envelope->getSignatureFlowEnum(),
+				);
 				$this->envelopeService->addFileToEnvelope($envelope->getId(), $fileEntity);
 				$files[] = $fileEntity;
 			}
@@ -293,7 +301,12 @@ class RequestSignatureService {
 		}
 	}
 
-	private function createFileForEnvelope(array $fileData, ?IUser $userManager, array $settings): FileEntity {
+	private function createFileForEnvelope(
+		array $fileData,
+		?IUser $userManager,
+		array $settings,
+		SignatureFlow $signatureFlow,
+	): FileEntity {
 		if (!isset($fileData['node'])) {
 			throw new \InvalidArgumentException('Node not provided in file data');
 		}
@@ -307,6 +320,7 @@ class RequestSignatureService {
 			'userManager' => $userManager,
 			'status' => FileStatus::DRAFT->value,
 			'settings' => $settings,
+			'signatureFlow' => $signatureFlow->value,
 		]);
 	}
 

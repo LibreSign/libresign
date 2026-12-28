@@ -908,6 +908,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 	 */
 	public function testSaveEnvelopeExtractsFileDescriptorFromNestedFilesArrayItems(): void {
 		$service = $this->getService(['saveFile']);
+		$this->appConfig->method('getValueString')->willReturn(SignatureFlow::NONE->value);
 
 		$envelope = new \OCA\Libresign\Db\File();
 		$envelope->setId(10);
