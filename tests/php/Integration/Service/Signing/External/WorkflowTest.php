@@ -222,10 +222,10 @@ final class WorkflowTest extends AppDataTestCase {
 	public function testAPreparationWithAnOutdatedVisibleSignatureIsDiscardedBeforeSigning(bool $startsWithField, string $change): void {
 		$fields = Server::get(FileElementMapper::class);
 		$field = $startsWithField ? $this->visibleField() : null;
-		$elements = $field === null ? [] : [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]];
+		$elements = $field instanceof \OCA\Libresign\Db\FileElement ? [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]] : [];
 		$session = $this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
 			$this->integration->id, 'signing-credential', 'outdated-visible-signature', $elements);
-		if ($field === null) {
+		if (!$field instanceof \OCA\Libresign\Db\FileElement) {
 			$this->visibleField();
 		} elseif ($change === 'move') {
 			$field->setLlx(110);
@@ -255,14 +255,14 @@ final class WorkflowTest extends AppDataTestCase {
 	/** @param array<string, string> $expected */
 	#[\PHPUnit\Framework\Attributes\DataProvider('collectedConnections')]
 	public function testThePreparationRecordsTheAddressAndTheBrowserWhenThePolicyAllows(bool $allowed, string $browser, array $expected): void {
-		$this->asAdmin(fn () => $this->policies->saveSystem(CollectMetadataPolicy::KEY, $allowed));
+		$this->asAdmin(fn (): \OCA\Libresign\Service\Policy\Model\ResolvedPolicy => $this->policies->saveSystem(CollectMetadataPolicy::KEY, $allowed));
 		$connection = $this->createMock(RequestMetadataService::class);
 		$connection->method('collectMetadata')->willReturn(['remote-address' => '192.0.2.10', 'user-agent' => $browser]);
 		$this->overwriteService(SignerConnection::class, new SignerConnection($this->policies, $connection, Server::get(SignRequestMapper::class)));
 		try {
 			$this->signedByTheGuest('collected-metadata');
 		} finally {
-			$this->asAdmin(fn () => $this->policies->clearSystem(CollectMetadataPolicy::KEY));
+			$this->asAdmin(fn (): \OCA\Libresign\Service\Policy\Model\ResolvedPolicy => $this->policies->clearSystem(CollectMetadataPolicy::KEY));
 		}
 
 		$metadata = Server::get(SignRequestMapper::class)->getById($this->signRequest->getId())->getMetadata() ?? [];

@@ -252,7 +252,7 @@ final class ContextFactoryTest extends TestCase {
 		$signatureText = $this->createMock(SignatureTextService::class);
 		$signatureText->method('getRenderMode')->willReturn(SignerElementsService::RENDER_MODE_DESCRIPTION_ONLY);
 		$signatureText->method('parse')->willReturnCallback(function (string $template, array $stampContext): array {
-			if ($this->stampFailure !== null) {
+			if ($this->stampFailure instanceof \Exception) {
 				throw $this->stampFailure;
 			}
 			$this->renderedStamp = 'Signed by ' . $stampContext['SignerCommonName'];
