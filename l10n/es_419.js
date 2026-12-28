@@ -116,6 +116,7 @@ OC.L10N.register(
     "Message" : "Mensaje",
     "Resource" : "Recurso",
     "Dependencies" : "Dependencias",
+    "Disabled" : "Disabled",
     "Disable" : "Deshabilitar",
     "Retry" : "Reintentar",
     "Edit" : "Editar",

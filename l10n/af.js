@@ -89,6 +89,7 @@ OC.L10N.register(
     "New password" : "Nuwe wagwoord",
     "Resource" : "Hulpbron",
     "Dependencies" : "Afhanklikhede",
+    "Disabled" : "Disabled",
     "Disable" : "Deaktiveer",
     "Retry" : "Herprobeer",
     "Saving…" : "Bewaar…",
