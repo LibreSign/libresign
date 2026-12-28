@@ -92,12 +92,7 @@ class Account extends AbstractIdentifyMethod {
 	}
 
 	public function belongsTo(IUser $user): bool {
-		$identifierValue = $this->entity->getIdentifierValue();
-		$userId = $user->getUID();
-		if ($this->resolveSignerUser($identifierValue)?->getUID() !== $userId) {
-			return false;
-		}
-		return $userId === $identifierValue || count($this->userManager->getByEmail($identifierValue)) === 1;
+		return $this->accountResolver->isUniquelyIdentifiedBy($user, $this->entity->getIdentifierValue());
 	}
 
 	private function getSigner(): IUser {
