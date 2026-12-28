@@ -41,4 +41,22 @@ final class IdentifyControllerTest extends ApiTestCase {
 
 		$this->assertSame('searched', $body['ocs']['data'][0]['identify']);
 	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	public function testSearchingOwnAccountWithoutEmailReturnsEmptySubname(): void {
+		$this->createAccount('requester', 'password', 'admin')->setSystemEMailAddress('');
+		$this->request
+			->withRequestHeader([
+				'Authorization' => 'Basic ' . base64_encode('requester:password'),
+				'OCS-APIRequest' => 'true',
+			])
+			->withPath('/api/v1/identify-account/search')
+			->withQuery(['search' => 'requester']);
+
+		$body = json_decode($this->assertRequest()->getBody()->getContents(), true);
+
+		$this->assertSame('requester', $body['ocs']['data'][0]['identify']);
+		$this->assertSame('', $body['ocs']['data'][0]['subname']);
+	}
 }

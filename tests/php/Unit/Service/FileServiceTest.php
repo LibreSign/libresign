@@ -157,6 +157,13 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		self::assertSame(FileStatus::NOT_LIBRESIGN_FILE->value, $result['status']);
 		self::assertSame('external.pdf', $result['name']);
 		self::assertArrayNotHasKey('file', $result['files'][0]);
+		// The contract requires these values even when no record backs the file.
+		self::assertSame(0, $result['totalPages']);
+		self::assertSame('', $result['pdfVersion']);
+		self::assertEqualsCanonicalizing(['extension' => 'pdf', 'p' => 0], $result['metadata']);
+		self::assertSame($result['metadata'], $result['files'][0]['metadata']);
+		self::assertSame(0, $result['files'][0]['totalPages']);
+		self::assertSame('', $result['files'][0]['pdfVersion']);
 	}
 
 	public function testValidateExternalSignedPdfFromUploadLoadsCertificateSigners(): void {

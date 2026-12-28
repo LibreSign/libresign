@@ -67,6 +67,26 @@ final class ResultEnricherTest extends TestCase {
 		$this->assertEquals('account', $result[0]['iconName']);
 	}
 
+	public function testAddHerselfAccountWithoutEmailKeepsSubnameAsString(): void {
+		$this->userSession->method('getUser')
+			->willReturn($this->currentUser);
+		$this->currentUser->method('getUID')
+			->willReturn('admin');
+		$this->currentUser->method('getDisplayName')
+			->willReturn('admin');
+		$this->currentUser->method('getEMailAddress')
+			->willReturn(null);
+
+		$this->accountMethod->method('getSettings')
+			->willReturn(['enabled' => true]);
+
+		$result = $this->enricher->addHerselfAccount([], 'admin');
+
+		$this->assertCount(1, $result);
+		$this->assertSame('admin', $result[0]['identify']);
+		$this->assertSame('', $result[0]['subname']);
+	}
+
 	#[DataProvider('providerAddHerselfAccountDisabledOrDuplicate')]
 	public function testAddHerselfAccountDisabledOrDuplicate(bool $enabled, array $existingResults, int $expectedCount): void {
 		$this->accountMethod->method('getSettings')

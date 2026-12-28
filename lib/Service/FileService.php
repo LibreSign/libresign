@@ -39,6 +39,7 @@ use OCA\Libresign\Service\File\Pdf\PdfValidator;
 use OCA\Libresign\Service\File\SettingsLoader;
 use OCA\Libresign\Service\File\SignersLoader;
 use OCA\Libresign\Service\File\UploadProcessor;
+use OCA\Libresign\Service\File\ValidationMetadataNormalizer;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\Files\IMimeTypeDetector;
@@ -369,6 +370,12 @@ class FileService {
 			$this->setFile($libresignFile);
 		} catch (DoesNotExistException) {
 			$this->fileData->status = FileStatus::NOT_LIBRESIGN_FILE->value;
+			// There is no stored record to read the page count, PDF version and
+			// metadata from, so report the same empty values MetadataLoader uses
+			// when a record has none, instead of leaving them out of the response.
+			$this->fileData->totalPages = 0;
+			$this->fileData->pdfVersion = '';
+			$this->fileData->metadata = ValidationMetadataNormalizer::normalize([], (string)$file['name'], 0);
 		}
 		$this->fileData->name = $file['name'];
 		return $this;
