@@ -14,6 +14,7 @@ type SignerLike = {
 	metadata?: Record<string, unknown> | null
 	deviceGeolocationRequired?: boolean
 	identifyMethods?: Array<{ method: string, value: string }> | null
+	externalSigning?: { offered: boolean, unresolved: boolean } | null
 }
 
 type DocumentSettingsLike = {

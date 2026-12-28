@@ -8,11 +8,13 @@ import type * as focusTrapModule from 'focus-trap'
 import type * as vueRouterModule from 'vue-router'
 
 import { getCurrentUser } from '@nextcloud/auth'
+import axios from '@nextcloud/axios'
 import { loadState } from '@nextcloud/initial-state'
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ExternalSigning from '../../../../views/SignPDF/_partials/ExternalSigning.vue'
+import ModalVerificationCode from '../../../../views/SignPDF/_partials/ModalVerificationCode.vue'
 import Sign from '../../../../views/SignPDF/_partials/Sign.vue'
 import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../../../constants.js'
 import { useSignStore } from '../../../../store/sign.js'
@@ -206,17 +208,32 @@ describe('Sign.vue external signing path', () => {
 		document.body.replaceChildren()
 		vi.mocked(getCurrentUser).mockReturnValue(null)
 		vi.mocked(loadState).mockImplementation((_app, _key, defaultValue) => defaultValue)
+		vi.mocked(axios.get).mockResolvedValue({ data: { ocs: { data: { elements: [] } } } })
 	})
 
-	async function renderSigner({ experimental = true, method = 'clickToSign', account = 'signer', loggedUser = account }: { experimental?: boolean, method?: string, account?: string | null, loggedUser?: string | null } = {}) {
+	type CodeSigner = {
+		method: string
+		identifyMethod: string
+		value: string
+		externalSigning?: { offered: boolean, unresolved: boolean }
+	}
+
+	async function renderSigner({ experimental = true, method = 'clickToSign', account = 'signer', loggedUser = account, codeSigner }: { experimental?: boolean, method?: string, account?: string | null, loggedUser?: string | null, codeSigner?: CodeSigner } = {}) {
 		setActivePinia(createPinia())
 		vi.mocked(getCurrentUser).mockReturnValue(loggedUser === null ? null : { uid: loggedUser, displayName: loggedUser, isAdmin: false } as ReturnType<typeof getCurrentUser>)
 		vi.mocked(loadState).mockImplementation((_app, key, defaultValue) => key === 'experimental_features' ? experimental : defaultValue)
 		const signStore = useSignStore()
 		const signMethodsStore = useSignMethodsStore()
-		const methods = method === 'password'
-			? { password: { name: 'password', label: 'Signature password', hasSignatureFile: true } }
-			: { clickToSign: { name: 'clickToSign', label: 'Click to Sign', enabled: true } }
+		const methods = codeSigner
+			? { [codeSigner.method]: { label: 'Code', identifyMethod: codeSigner.identifyMethod, needCode: true, hasConfirmCode: true } }
+			: method === 'password'
+				? { password: { name: 'password', label: 'Signature password', hasSignatureFile: true } }
+				: { clickToSign: { name: 'clickToSign', label: 'Click to Sign', enabled: true } }
+		const identifyMethods = codeSigner
+			? [{ method: codeSigner.identifyMethod, value: codeSigner.value, requirement: 'required' }]
+			: account === null
+				? [{ method: 'email', value: 'signer@example.org', requirement: 'required' }]
+				: [{ method: 'account', value: account, requirement: 'required' }]
 		signStore.document = {
 			id: 42,
 			name: 'Contract.pdf',
@@ -232,9 +249,8 @@ describe('Sign.vue external signing path', () => {
 				signRequestId: 601,
 				status: SIGN_REQUEST_STATUS.ABLE_TO_SIGN,
 				sign_request_uuid: uuid,
-				identifyMethods: account === null
-					? [{ method: 'email', value: 'signer@example.org', requirement: 'required' }]
-					: [{ method: 'account', value: account, requirement: 'required' }],
+				identifyMethods,
+				...(codeSigner?.externalSigning ? { externalSigning: codeSigner.externalSigning } : {}),
 			}],
 			visibleElements: [],
 			settings: { canSign: true, signatureMethods: methods },
@@ -254,6 +270,7 @@ describe('Sign.vue external signing path', () => {
 					CreatePassword: true,
 					UploadCertificate: true,
 					ExternalSigning: true,
+					ModalVerificationCode: true,
 				},
 			},
 		})
@@ -271,6 +288,7 @@ describe('Sign.vue external signing path', () => {
 		expect(external().props()).toEqual({
 			identity: { uuid, method: 'clickToSign', identifyValue: 'signer', token: '' },
 			active: false,
+			heldBySubmission: false,
 		})
 		expect(wrapper!.text()).not.toContain('Choose how to sign this document')
 	})
@@ -381,5 +399,169 @@ describe('Sign.vue external signing path', () => {
 		await flushPromises()
 
 		expect(wrapper!.emitted('signed')).toEqual([[{ signRequestUuid: uuid }]])
+	})
+
+	describe('for a signer who confirms their identity with a code', () => {
+		const guest = { method: 'emailToken', identifyMethod: 'email', value: 'signer@example.org', externalSigning: { offered: true, unresolved: false } }
+		const codeDialog = () => wrapper!.findAllComponents(ModalVerificationCode).find((dialog) => dialog.props('purpose') === 'externalSigning')
+
+		it('offers a signing service to a guest before the code is confirmed', async () => {
+			await renderSigner({ account: null, loggedUser: null, codeSigner: guest })
+
+			expect(external().props('identity')).toEqual({ uuid, method: 'emailToken', identifyValue: 'signer@example.org', token: '' })
+			expect(wrapper!.text()).toContain('Choose how to sign this document')
+		})
+
+		it.each([
+			['an account signer with an email code', { ...guest, identifyMethod: 'account', value: 'signer' }, 'emailToken', 'signer'],
+			['a signer with a code by text message', { ...guest, method: 'smsToken', identifyMethod: 'sms', value: '+5511999999999' }, 'smsToken', '+5511999999999'],
+		])('binds the identity of %s', async (_case, codeSigner, signatureMethod, identifyValue) => {
+			await renderSigner({ loggedUser: null, codeSigner })
+
+			expect(external().props('identity')).toEqual({ uuid, method: signatureMethod, identifyValue, token: '' })
+		})
+
+		it.each([
+			['the server does not offer it', { ...guest, externalSigning: { offered: false, unresolved: false } }],
+			['the server tells nothing about it', { ...guest, externalSigning: undefined }],
+		])('keeps the external path out when %s', async (_case, codeSigner) => {
+			await renderSigner({ account: null, loggedUser: null, codeSigner })
+
+			expect(external().exists()).toBe(false)
+			expect(wrapper!.text()).not.toContain('Choose how to sign this document')
+		})
+
+		it('keeps a signer held by a submitted signature on the external path before the code is confirmed', async () => {
+			await renderSigner({ account: null, loggedUser: null, codeSigner: { ...guest, externalSigning: { offered: false, unresolved: true } } })
+
+			expect(external().props('heldBySubmission')).toBe(true)
+			expect(external().props('active')).toBe(true)
+			expect(nativeSignButton()).toBeUndefined()
+			expect(wrapper!.find('input[value="libresign"]').attributes('disabled')).toBeDefined()
+		})
+
+		it('hands the confirmed code only to the external path', async () => {
+			await renderSigner({ account: null, loggedUser: null, codeSigner: guest })
+			await wrapper!.find('input[value="external"]').setValue(true)
+
+			external().vm.$emit('code-required')
+			await flushPromises()
+
+			expect(codeDialog()!.props('mode')).toBe('email')
+			codeDialog()!.vm.$emit('confirmed', '123456')
+			await flushPromises()
+
+			expect(codeDialog()).toBeUndefined()
+			expect(external().props('identity')).toEqual({ uuid, method: 'emailToken', identifyValue: 'signer@example.org', token: '123456' })
+			expect(Boolean(useSignMethodsStore().modal.emailToken)).toBe(false)
+		})
+
+		it('asks for a code sent by message in the message mode of the dialog', async () => {
+			await renderSigner({ loggedUser: null, codeSigner: { ...guest, method: 'smsToken', identifyMethod: 'sms', value: '+5511999999999' } })
+
+			external().vm.$emit('code-required')
+			await flushPromises()
+
+			expect(codeDialog()!.props('mode')).toBe('token')
+		})
+
+		it('forgets a code the server refused', async () => {
+			await renderSigner({ account: null, loggedUser: null, codeSigner: guest })
+			external().vm.$emit('code-required')
+			await flushPromises()
+			codeDialog()!.vm.$emit('confirmed', '123456')
+			await flushPromises()
+
+			external().vm.$emit('code-rejected')
+			await flushPromises()
+
+			expect(external().props('identity')).toEqual({ uuid, method: 'emailToken', identifyValue: 'signer@example.org', token: '' })
+		})
+
+		it('does not fill the email dialog again with a code the server refused', async () => {
+			await renderSigner({ account: null, loggedUser: null, codeSigner: guest })
+			useSignMethodsStore().setEmailToken('000000')
+
+			external().vm.$emit('code-rejected')
+			await flushPromises()
+
+			expect(useSignMethodsStore().settings.emailToken?.token).toBe('')
+		})
+
+		it('keeps the code of the email dialog while the server accepts it', async () => {
+			await renderSigner({ account: null, loggedUser: null, codeSigner: guest })
+			useSignMethodsStore().setEmailToken('123456')
+			external().vm.$emit('code-required')
+			await flushPromises()
+
+			codeDialog()!.vm.$emit('confirmed', '123456')
+			await flushPromises()
+
+			expect(useSignMethodsStore().settings.emailToken?.token).toBe('123456')
+		})
+
+		it('asks for a new code when the page moves to another sign request', async () => {
+			await renderSigner({ account: null, loggedUser: null, codeSigner: guest })
+			external().vm.$emit('code-required')
+			await flushPromises()
+			codeDialog()!.vm.$emit('confirmed', '123456')
+			await flushPromises()
+			useSignMethodsStore().setEmailToken('123456')
+
+			const signStore = useSignStore()
+			const signerOfAnotherRequest = { ...signStore.document!.signers![0], signRequestId: 602, sign_request_uuid: 'another-sign-request-uuid', externalSigning: { offered: false, unresolved: true } }
+			signStore.document = { ...signStore.document!, signers: [signerOfAnotherRequest] }
+			currentRoute.params.uuid = 'another-sign-request-uuid'
+			await flushPromises()
+
+			expect(external().props('identity')).toEqual({ uuid: 'another-sign-request-uuid', method: 'emailToken', identifyValue: 'signer@example.org', token: '' })
+			expect(useSignMethodsStore().settings.emailToken?.token).toBe('')
+			expect(external().props('active')).toBe(true)
+			expect(external().props('heldBySubmission')).toBe(true)
+		})
+
+		it('keeps a signer who confirms with a code by message on the external path when the page moves to another sign request', async () => {
+			await renderSigner({ account: null, loggedUser: null, codeSigner: { ...guest, method: 'smsToken', identifyMethod: 'sms', value: '+5511999999999' } })
+			external().vm.$emit('code-required')
+			await flushPromises()
+			codeDialog()!.vm.$emit('confirmed', '123456')
+			await flushPromises()
+
+			const signStore = useSignStore()
+			const signerOfAnotherRequest = { ...signStore.document!.signers![0], signRequestId: 602, sign_request_uuid: 'another-sign-request-uuid', externalSigning: { offered: false, unresolved: true } }
+			signStore.document = { ...signStore.document!, signers: [signerOfAnotherRequest] }
+			currentRoute.params.uuid = 'another-sign-request-uuid'
+			await flushPromises()
+
+			expect(useSignMethodsStore().settings.emailToken).toBeUndefined()
+			expect(external().props('identity')).toEqual({ uuid: 'another-sign-request-uuid', method: 'smsToken', identifyValue: '+5511999999999', token: '' })
+			expect(external().props('heldBySubmission')).toBe(true)
+		})
+
+		it('keeps the external panel open when the lock of another sign request is released after the page moves to it', async () => {
+			await renderSigner({ account: null, loggedUser: null, codeSigner: { ...guest, externalSigning: { offered: true, unresolved: true } } })
+			const signStore = useSignStore()
+			const signerOfAnotherRequest = { ...signStore.document!.signers![0], signRequestId: 602, sign_request_uuid: 'another-sign-request-uuid' }
+			signStore.document = { ...signStore.document!, signers: [signerOfAnotherRequest] }
+			currentRoute.params.uuid = 'another-sign-request-uuid'
+			await flushPromises()
+
+			external().vm.$emit('submission-lock', false)
+			await flushPromises()
+
+			expect(external().props('active')).toBe(true)
+		})
+
+		it('gives the code dialog the phone number of a signed in signer', async () => {
+			vi.mocked(axios.get).mockImplementation(async (url: string) => ({
+				data: { ocs: { data: url.endsWith('/account/me') ? { settings: { canRequestSign: false, hasSignatureFile: false, phoneNumber: '+5511999999999' } } : { elements: [] } } },
+			}))
+			await renderSigner({ codeSigner: { ...guest, method: 'smsToken', identifyMethod: 'account', value: 'signer' } })
+
+			external().vm.$emit('code-required')
+			await flushPromises()
+
+			expect(codeDialog()!.props('phoneNumber')).toBe('+5511999999999')
+		})
 	})
 })
