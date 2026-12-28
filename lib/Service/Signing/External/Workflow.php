@@ -94,8 +94,7 @@ final class Workflow {
 		$integration = $this->integrationAccess->requireUsable($actor, $integrationId);
 		$source = $this->documents->forPreparation($actor->file);
 		$visibleElement = $this->visibleSignature->select($actor, $elements, $placement);
-		$footer = $this->sourceFooter->describe($source, $actor->file);
-		$pdfToSign = $this->sourceFooter->addTo($source, $actor->file);
+		$footer = $this->sourceFooter->prepare($source, $actor->file);
 		$offered = $this->selection->discover($signRequestUuid, $signatureMethod, $identifyValue,
 			$signingToken, $integrationId, $this->providerForIntegration());
 		$chosen = array_values(array_filter($offered, static fn (array $credential): bool => hash_equals($credential['id'], $credentialId)));
@@ -108,10 +107,10 @@ final class Workflow {
 		$signRequest = clone $actor->signRequest;
 		$signRequest->setMetadata(SignerConnection::apply($signRequest->getMetadata() ?? [], $connection));
 		$actor = new AuthorizedRequest($actor->file, $signRequest, $actor->actorId);
-		$context = $this->contexts->create($pdfToSign, $actor, $certificate->certificate, $visibleElement);
+		$context = $this->contexts->create($footer['pdf'], $actor, $certificate->certificate, $visibleElement);
 		return $this->operation->prepare($certificate, $integration, $context, $actor->actorId,
 			$actor->signRequest->getId(), $attemptId, $source->revision, $source->pdf, new \DateTimeImmutable(self::SESSION_LIFETIME),
-			$this->visibleSignature->describe($visibleElement, $elements), $connection, $footer);
+			$this->visibleSignature->describe($visibleElement, $elements), $connection, $footer['description']);
 	}
 
 	/** @return array{session: array<string, int|string>, publication: array{status: string, sessionId: string, signedNodeId: int, signedHash: string}|null} */
