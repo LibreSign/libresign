@@ -31,7 +31,7 @@ final class SignerIdentity {
 			return $certificateEmail;
 		}
 		$accountEmail = $user?->getEMailAddress();
-		if ($signRequest === null) {
+		if (!$signRequest instanceof \OCA\Libresign\Db\SignRequest) {
 			return $accountEmail;
 		}
 		try {

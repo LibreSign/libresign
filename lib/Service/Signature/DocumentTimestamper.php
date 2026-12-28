@@ -27,7 +27,7 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Service\OpenS
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Service\ShellProcessRunner;
 
 final class DocumentTimestamper {
-	private const HASH_BYTES = 32;
+	private const int HASH_BYTES = 32;
 
 	public function __construct(
 		private TimestampOptionsFactory $timestampOptions,
@@ -42,7 +42,7 @@ final class DocumentTimestamper {
 	 * @throws ExternalSigningTimestampUnsupportedException
 	 */
 	public function assertReadyFor(#[\SensitiveParameter] string $pdf): void {
-		if ($this->timestampOptions->create() === null) {
+		if (!$this->timestampOptions->create() instanceof \OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\TimestampOptionsDto) {
 			return;
 		}
 		try {
@@ -82,7 +82,7 @@ final class DocumentTimestamper {
 	 */
 	public function request(#[\SensitiveParameter] string $signedPdf): ?string {
 		$options = $this->timestampOptions->create();
-		if ($options === null) {
+		if (!$options instanceof \OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\TimestampOptionsDto) {
 			return null;
 		}
 		$this->assertCanBeTimestamped($signedPdf);

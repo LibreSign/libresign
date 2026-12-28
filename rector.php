@@ -103,6 +103,9 @@ return RectorConfig::configure()
 		\Rector\DeadCode\Rector\If_\ReduceAlwaysFalseIfOrRector::class => [
 			__DIR__ . '/lib/Service/Install/DependencyReleaseChecksums.php',
 		],
+		\Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPrivateMethodParameterRector::class => [
+			__DIR__ . '/lib/Controller/ExternalSigningWorkflowController.php',
+		],
 		// numeric array keys are integers, the cast is needed
 		\Rector\DeadCode\Rector\Cast\RecastingRemovalRector::class => [
 			__DIR__ . '/lib/Service/IdentifyMethodService.php',

@@ -20,7 +20,7 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningOptionsDto;
 use OCP\IUserSession;
 
 final class ContextFactory {
-	private const MAX_NAME_LENGTH = 128;
+	private const int MAX_NAME_LENGTH = 128;
 
 	public function __construct(
 		private SignerIdentity $signerIdentity,
