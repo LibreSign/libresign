@@ -86,6 +86,9 @@ class IdentityDocumentValidator {
 		return $this->idDocsPolicyService->canApproverSignIdDoc($user, $fileId, $status);
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function haveValidMail(array $data, ?int $type = null): void {
 		if ($type === FileInputValidator::TYPE_TO_SIGN) {
 			return;

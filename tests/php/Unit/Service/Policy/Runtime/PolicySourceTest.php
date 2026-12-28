@@ -74,7 +74,7 @@ final class PolicySourceTest extends TestCase {
 	private IdentifyMethodService&MockObject $identifyMethodService;
 	private PolicyRegistry $registry;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->config = $this->createMock(IConfig::class);
 		$this->coreAppConfig = self::getMockAppConfigWithReset();

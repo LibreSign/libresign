@@ -13,8 +13,6 @@ use OCP\IDBConnection;
 use OCP\IL10N;
 
 /**
- * Class FileTypeMapper
- *
  * @package OCA\Libresign\DB
  * @template-extends QBMapper<FileType>
  */

@@ -90,7 +90,7 @@ class AppConfigOverwrite extends AppConfig {
 			return $value;
 		}
 
-		if ($value === null || $value === false || $value === '') {
+		if (in_array($value, [null, false, ''], true)) {
 			return $default;
 		}
 

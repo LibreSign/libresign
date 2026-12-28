@@ -48,7 +48,7 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IUserManager&MockObject $userManager;
 	private MailService $service;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->mailer = $this->createMock(IMailer::class);

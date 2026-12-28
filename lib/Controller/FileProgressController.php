@@ -116,7 +116,7 @@ class FileProgressController extends AEnvironmentAwareOCSController {
 
 		/** @psalm-var LibresignProgressResponse $response */
 		$response = [
-			'status' => $statusEnum?->name ?? 'UNKNOWN',
+			'status' => $statusEnum->name ?? 'UNKNOWN',
 			'statusCode' => $status,
 			'statusText' => $this->fileMapper->getTextOfStatus($status),
 			'fileId' => $file->getId(),

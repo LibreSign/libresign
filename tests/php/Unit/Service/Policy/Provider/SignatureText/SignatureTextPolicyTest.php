@@ -21,7 +21,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class SignatureTextPolicyTest extends TestCase {
 	private SignatureTextPolicy $policy;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnCallback(static fn (string $text): string => $text);

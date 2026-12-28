@@ -19,7 +19,6 @@ use OCA\Libresign\Service\EmailSignerElementsService;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\File\FileListService;
 use OCA\Libresign\Service\FileService;
-use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Policy\PolicyAuthorizationService;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\ValidationEffectivePolicyService;
@@ -34,7 +33,6 @@ use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Group\ISubAdmin;
-use OCP\IAppConfig;
 use OCP\IGroupManager;
 use OCP\IL10N;
 use OCP\IRequest;
@@ -156,10 +154,6 @@ final class PageControllerTest extends TestCase {
 			policyAuthorizationService: $this->policyAuthorizationService,
 			signerElementsService: $this->signerElementsService,
 			l10n: $this->createStub(IL10N::class),
-			identifyMethodService: $this->createConfiguredMock(IdentifyMethodService::class, [
-				'getIdentifyMethodsSettings' => [],
-			]),
-			appConfig: \OCP\Server::get(IAppConfig::class),
 			fileService: $fileService,
 			fileListService: \OCP\Server::get(FileListService::class),
 			fileMapper: \OCP\Server::get(\OCA\Libresign\Db\FileMapper::class),
@@ -407,10 +401,6 @@ final class PageControllerTest extends TestCase {
 			policyAuthorizationService: $this->policyAuthorizationService,
 			signerElementsService: $this->signerElementsService,
 			l10n: $this->createStub(IL10N::class),
-			identifyMethodService: $this->createConfiguredMock(IdentifyMethodService::class, [
-				'getIdentifyMethodsSettings' => [],
-			]),
-			appConfig: \OCP\Server::get(IAppConfig::class),
 			fileService: $fileService,
 			fileListService: \OCP\Server::get(FileListService::class),
 			fileMapper: \OCP\Server::get(\OCA\Libresign\Db\FileMapper::class),

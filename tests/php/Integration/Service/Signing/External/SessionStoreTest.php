@@ -41,7 +41,6 @@ final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private array $createdSessions = [];
 	private string $certificate;
 
-	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
 		$this->db = Server::get(IDBConnection::class);
@@ -65,7 +64,6 @@ final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		$this->certificate = $pem;
 	}
 
-	#[\Override]
 	public function tearDown(): void {
 		try {
 			foreach ($this->createdIntegrations as $integrationId) {

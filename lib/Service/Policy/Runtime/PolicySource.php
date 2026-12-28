@@ -518,7 +518,7 @@ class PolicySource implements IPolicySource {
 
 			$parentPolicyKeys = $this->getParentPolicyKeys($policyKeys);
 			foreach ($groupBindings as $binding) {
-				$policyJson = $permissionSetsById[$binding->getPermissionSetId()]?->getDecodedPolicyJson() ?? [];
+				$policyJson = ($permissionSetsById[$binding->getPermissionSetId()] ?? null)?->getDecodedPolicyJson() ?? [];
 				$this->incrementGroupRuleCounts($counts, $policyJson, $parentPolicyKeys);
 			}
 		}
@@ -560,7 +560,7 @@ class PolicySource implements IPolicySource {
 
 			$parentPolicyKeys = $this->getParentPolicyKeys($policyKeys);
 			foreach ($groupBindings as $binding) {
-				$policyJson = $permissionSetsById[$binding->getPermissionSetId()]?->getDecodedPolicyJson() ?? [];
+				$policyJson = ($permissionSetsById[$binding->getPermissionSetId()] ?? null)?->getDecodedPolicyJson() ?? [];
 				$this->incrementGroupRuleCounts($counts, $policyJson, $parentPolicyKeys);
 			}
 		}
@@ -618,6 +618,9 @@ class PolicySource implements IPolicySource {
 		}
 
 		foreach ($userIdsByPolicy as $policyKey => $policyUserIds) {
+			if (!isset($counts[$policyKey])) {
+				continue;
+			}
 			$counts[$policyKey]['userCount'] = count($policyUserIds);
 		}
 	}
@@ -894,6 +897,9 @@ class PolicySource implements IPolicySource {
 		}
 
 		foreach (array_keys($ruleKeys) as $policyKey) {
+			if (!isset($counts[$policyKey])) {
+				continue;
+			}
 			$counts[$policyKey]['groupCount']++;
 		}
 	}

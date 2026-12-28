@@ -206,6 +206,7 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 			);
 		}
 		try {
+			/** @throws \Exception storage and database failures are not declared by unlock() */
 			$elements = $this->emailSignerElementsService->unlock($signRequest, $token);
 		} catch (LibresignException $e) {
 			$message = $e->getMessage();

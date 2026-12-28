@@ -102,6 +102,9 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 		return array_map(fn (AbstractSignatureMethod $method): array => $method->toArray(), $this->signatureMethods);
 	}
 
+	/**
+	 * @return string[]
+	 */
 	public function getAvailableSignatureMethods(): array {
 		return $this->availableSignatureMethods;
 	}
@@ -229,12 +232,12 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 			$folderService->setUserId($storageUserId);
 			try {
 				$folderService->getFileByNodeId($fileInfo['nodeId']);
-			} catch (NotFoundException) {
+			} catch (NotFoundException $e) {
 				throw new LibresignException(json_encode([
 					'action' => JSActions::ACTION_DO_NOTHING,
 					// TRANSLATORS Error shown during signer identification when the related document cannot be found.
 					'errors' => [['message' => $this->identifyService->getL10n()->t('File not found')]],
-				]), AppFrameworkHttp::STATUS_NOT_FOUND);
+				]), AppFrameworkHttp::STATUS_NOT_FOUND, $e);
 			} finally {
 				$folderService->setUserId($previousUserId);
 			}
@@ -262,11 +265,8 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 	protected function throwIfInvalidToken(): void {
 		$code = $this->getEntity()->getCode();
 		if ($code === null || $code === '') {
-			if ($this->codeSentByUser !== null) {
-				// TRANSLATORS Error shown when the verification code entered by the signer is incorrect.
-				throw new LibresignException($this->identifyService->getL10n()->t('Invalid code.'), self::CODE_INVALID_TOKEN);
-			}
-			return;
+			// TRANSLATORS Error shown when the verification code entered by the signer is incorrect.
+			throw new LibresignException($this->identifyService->getL10n()->t('Invalid code.'), self::CODE_INVALID_TOKEN);
 		}
 		if (empty($this->codeSentByUser) || !$this->identifyService->getHasher()->verify($this->codeSentByUser, $code)) {
 			// TRANSLATORS Error shown when the verification code entered by the signer is incorrect.

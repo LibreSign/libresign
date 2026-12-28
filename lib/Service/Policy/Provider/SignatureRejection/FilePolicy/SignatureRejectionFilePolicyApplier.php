@@ -51,9 +51,9 @@ class SignatureRejectionFilePolicyApplier extends AbstractFilePolicyApplier {
 		?FileMapper $fileMapper = null,
 	) {
 		parent::__construct($policyService, $fileService, $l10n, $fileMapper);
-		$this->storedValueReader = !$fileMapper instanceof FileMapper
-			? null
-			: new SignatureRejectionPolicyService($fileMapper);
+		$this->storedValueReader = $fileMapper instanceof FileMapper
+			? new SignatureRejectionPolicyService($fileMapper)
+			: null;
 		$this->rejectionPolicyValidator = new SignatureRejectionPolicyValidator($l10n);
 	}
 
@@ -205,7 +205,7 @@ class SignatureRejectionFilePolicyApplier extends AbstractFilePolicyApplier {
 		try {
 			return $this->rejectionPolicyValidator->validateRequest($resolvedValues, $submittedKeys);
 		} catch (\InvalidArgumentException $exception) {
-			throw new LibresignException($exception->getMessage(), Http::STATUS_UNPROCESSABLE_ENTITY);
+			throw new LibresignException($exception->getMessage(), Http::STATUS_UNPROCESSABLE_ENTITY, $exception);
 		}
 	}
 

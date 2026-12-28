@@ -47,7 +47,7 @@ final class FileListServiceTest extends TestCase {
 	private ?SignatureRejectionPolicyConfig $rejectionPolicy = null;
 	private IUser&MockObject $user;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);

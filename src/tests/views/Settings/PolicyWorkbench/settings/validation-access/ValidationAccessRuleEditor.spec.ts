@@ -107,6 +107,7 @@ describe('ValidationAccessRuleEditor.vue', () => {
 			{
 				policyKey: 'make_validation_url_private',
 				effectiveValue: true,
+				inheritedValue: null,
 				sourceScope: 'system',
 				visible: true,
 				editableByCurrentActor: true,

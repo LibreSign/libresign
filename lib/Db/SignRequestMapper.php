@@ -24,8 +24,6 @@ use OCP\IURLGenerator;
 use OCP\IUser;
 
 /**
- * Class SignRequestMapper
- *
  * @package OCA\Libresign\DB
  * @template-extends CachedQBMapper<SignRequest>
  */
@@ -422,8 +420,8 @@ class SignRequestMapper extends CachedQBMapper {
 
 		$result = $qb->executeQuery();
 		try {
-			/** @var array<string, mixed> $row */
 			while ($row = $result->fetch()) {
+				/** @var array<string, mixed> $row */
 				$signRequest = new SignRequest();
 				$identifyMethod = new IdentifyMethod();
 				foreach ($row as $key => $value) {
@@ -498,7 +496,6 @@ class SignRequestMapper extends CachedQBMapper {
 	/**
 	 * Get all signers by File Uuid
 	 *
-	 * @param string $nodeId
 	 * @return SignRequest[]
 	 */
 	public function getByFileUuid(string $uuid) {

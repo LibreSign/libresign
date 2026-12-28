@@ -318,7 +318,7 @@ class InjectionMiddleware extends Middleware {
 				$this->signerValidator->validateSigner($uuid, $user);
 			}
 		} catch (LibresignException $e) {
-			throw new LibresignException($e->getMessage());
+			throw new LibresignException($e->getMessage(), previous: $e);
 		}
 	}
 
@@ -328,7 +328,7 @@ class InjectionMiddleware extends Middleware {
 		try {
 			$this->signerValidator->validateSignerUuid($uuid);
 		} catch (LibresignException $e) {
-			throw new LibresignException($e->getMessage());
+			throw new LibresignException($e->getMessage(), previous: $e);
 		}
 	}
 
@@ -381,7 +381,7 @@ class InjectionMiddleware extends Middleware {
 			return;
 		}
 
-		$path = $this->request->getRawPathInfo() ?? '';
+		$path = $this->request->getRawPathInfo();
 		$redirectUrl = str_contains($path, '/p/')
 			? $this->urlGenerator->linkToRouteAbsolute('libresign.page.validationFilePublic', [
 				'uuid' => $fileUuid,

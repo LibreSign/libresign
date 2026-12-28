@@ -22,7 +22,7 @@ final class CleanupTest extends TestCase {
 	private CrlService&MockObject $crlService;
 	private Cleanup $command;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->crlService = $this->createMock(CrlService::class);
 		$this->command = new Cleanup($this->crlService);
@@ -415,6 +415,9 @@ final class CleanupTest extends TestCase {
 		return [$status, $output->fetch()];
 	}
 
+	/**
+	 * @return array<string, int>
+	 */
 	private function getDefaultStatistics(): array {
 		return [
 			'issued' => 10,

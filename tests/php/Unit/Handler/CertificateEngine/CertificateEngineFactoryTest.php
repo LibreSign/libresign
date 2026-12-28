@@ -32,12 +32,12 @@ final class CertificateEngineFactoryTest extends \OCA\Libresign\Tests\Unit\TestC
 	}
 
 	#[\Override]
-	public function tearDown(): void {
+	protected function tearDown(): void {
 		$this->resetEngineCache();
 	}
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->resetEngineCache();
 		$this->appConfig = $this->getMockAppConfigWithReset();
 		$this->openSslHandler = $this->createMock(OpenSslHandler::class);
