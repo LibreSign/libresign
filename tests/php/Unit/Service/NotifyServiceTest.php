@@ -48,7 +48,7 @@ final class NotifyServiceTest extends TestCase {
 		$identifyMethods = [
 			self::READY => ['email' => [$this->identifyMethod('email', 'ready@example.invalid')]],
 			self::OTHER_READY => ['email' => [$this->identifyMethod('email', 'other@example.invalid')]],
-			self::DRAFT => ['account' => [$this->identifyMethod('uid', 'draftuser')]],
+			self::DRAFT => ['email' => [$this->identifyMethod('email', 'draft@example.invalid')]],
 			self::SIGNED => ['email' => [$this->identifyMethod('email', 'signed@example.invalid')]],
 		];
 
@@ -101,10 +101,9 @@ final class NotifyServiceTest extends TestCase {
 	public static function refusedRecipients(): array {
 		return [
 			'nobody selected' => [[]],
-			'signing order not reached yet' => [[['uid' => 'draftuser']]],
+			'signing order not reached yet' => [[['email' => 'draft@example.invalid']]],
 			'already signed' => [[['email' => 'signed@example.invalid']]],
-			'ready signer followed by one who cannot sign now' => [[['email' => 'ready@example.invalid'], ['uid' => 'draftuser']]],
-			'ready email and draft UID in the same entry' => [[['email' => 'ready@example.invalid', 'uid' => 'draftuser']]],
+			'ready signer followed by one who cannot sign now' => [[['email' => 'ready@example.invalid'], ['email' => 'draft@example.invalid']]],
 		];
 	}
 
