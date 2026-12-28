@@ -16,7 +16,6 @@ use OCA\Libresign\Db\SignRequest as SignRequestEntity;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\ParticipantRole;
-use OCA\Libresign\Enum\SignerGeolocationMode;
 use OCA\Libresign\Exception\FileProcessingValidationException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\DocMdpHandler;
@@ -716,7 +715,7 @@ class RequestSignatureService {
 						participantRole: $participantRole,
 						afterPersist: function (SignRequestEntity $signRequest) use ($file, $requesterRequiresGeolocation, $requesterSigningMethod): void {
 							$requiresGeolocation = $requesterRequiresGeolocation;
-							if ($requiresGeolocation === null && $this->signerGeolocationPolicyService->getFrozenRequirement($signRequest) === null) {
+							if ($requiresGeolocation === null && !$this->signerGeolocationPolicyService->getFrozenRequirement($signRequest) instanceof \OCA\Libresign\Enum\SignerGeolocationMode) {
 								$requiresGeolocation = false;
 							}
 							if ($requiresGeolocation !== null) {
@@ -732,7 +731,7 @@ class RequestSignatureService {
 								$signRequest,
 								$requesterSigningMethod ?? RequestedSigningMethod::forRequest($signRequest),
 							);
-							if ($requesterSigningMethod !== null) {
+							if ($requesterSigningMethod instanceof \OCA\Libresign\Service\Signing\RequestedSigningMethod) {
 								$metadata = $signRequest->getMetadata() ?? [];
 								$metadata[RequestedSigningMethod::METADATA_KEY] = $requesterSigningMethod->value;
 								$signRequest->setMetadata($metadata);

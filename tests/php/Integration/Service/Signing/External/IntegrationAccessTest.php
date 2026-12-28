@@ -402,7 +402,7 @@ final class IntegrationAccessTest extends TestCase {
 		}
 		$signRequest = new SignRequest();
 		$signRequest->setId(4343);
-		if ($requestedSigningMethod !== null) {
+		if ($requestedSigningMethod instanceof \OCA\Libresign\Service\Signing\RequestedSigningMethod) {
 			$metadata[RequestedSigningMethod::METADATA_KEY] = $requestedSigningMethod->value;
 		}
 		$signRequest->setMetadata($metadata);

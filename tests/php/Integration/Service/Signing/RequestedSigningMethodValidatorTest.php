@@ -39,10 +39,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * @group DB
  */
 final class RequestedSigningMethodValidatorTest extends TestCase {
-	private const ADMIN = 'requested-method-admin';
-	private const OWNER = 'requested-method-owner';
-	private const FILE_ID = 5151;
-	private const SIGN_REQUEST_ID = 5252;
+	private const string ADMIN = 'requested-method-admin';
+	private const string OWNER = 'requested-method-owner';
+	private const int FILE_ID = 5151;
+	private const int SIGN_REQUEST_ID = 5252;
 
 	private PolicyService $policies;
 	private RequestedSigningMethodValidator $validator;
@@ -264,7 +264,7 @@ final class RequestedSigningMethodValidatorTest extends TestCase {
 	#[DataProvider('requirementsThatAllowAVisibleSignature')]
 	public function testOtherSignersCanGetAVisibleSignature(?RequestedSigningMethod $requirement): void {
 		$signRequest = $this->signRequest();
-		if ($requirement !== null) {
+		if ($requirement instanceof \OCA\Libresign\Service\Signing\RequestedSigningMethod) {
 			$signRequest->setMetadata([RequestedSigningMethod::METADATA_KEY => $requirement->value]);
 		}
 

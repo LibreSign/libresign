@@ -197,7 +197,7 @@ final class NativeSigningHoldTest extends TestCase {
 	private function signRequest(?RequestedSigningMethod $requestedSigningMethod = null): SignRequest {
 		$signRequest = new SignRequest();
 		$signRequest->setId(self::SIGN_REQUEST_ID);
-		if ($requestedSigningMethod !== null) {
+		if ($requestedSigningMethod instanceof \OCA\Libresign\Service\Signing\RequestedSigningMethod) {
 			$signRequest->setMetadata([RequestedSigningMethod::METADATA_KEY => $requestedSigningMethod->value]);
 		}
 		return $signRequest;
