@@ -5570,7 +5570,7 @@ export interface operations {
                      * @description The identifier value of LibreSign file
                      */
                     fileId: number;
-                    /** @description Who to notify. Each entry needs the email or the uid of the person */
+                    /** @description The people to notify, each one by email or uid. To notify someone identified by phone or any other method, use notify/signer */
                     signers: {
                         email?: string;
                         uid?: string;
