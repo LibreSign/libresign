@@ -105,7 +105,10 @@ final class SignJobCoordinatorTest extends TestCase {
 		$this->signRequestMapper->method('getByFileId')->with(10)->willReturn($signers);
 		$this->statusResolver->method('resolve')->with($file, $signers)->willReturn($resolved);
 		$this->fileService->expects($this->once())->method('update')
-			->with($this->callback(fn (File $updated): bool => $updated->getStatus() === $restored->value));
+			->with($this->callback(function (File $updated) use ($restored): bool {
+				$this->assertSame($restored->value, $updated->getStatus());
+				return true;
+			}));
 		$this->signFileService->expects($this->never())->method('sign');
 		$this->progressService->expects($this->once())->method('setSignRequestError')
 			->with('held-sign-request-uuid', $this->arrayHasKey('message'));
@@ -137,7 +140,10 @@ final class SignJobCoordinatorTest extends TestCase {
 		$this->signFileService->method('sign')
 			->willThrowException(new ExternalSigningHoldException('held', NativeSigningHold::HELD_BY_EXTERNAL_SIGNING));
 		$this->fileService->expects($this->once())->method('update')
-			->with($this->callback(fn (File $updated): bool => $updated->getStatus() === FileStatus::ABLE_TO_SIGN->value));
+			->with($this->callback(function (File $updated): bool {
+				$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $updated->getStatus());
+				return true;
+			}));
 
 		$this->assertFalse($this->coordinator->runSignFile($this->heldJobArguments()));
 		$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $file->getStatus());

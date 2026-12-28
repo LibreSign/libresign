@@ -35,9 +35,9 @@ use Psr\Log\LoggerInterface;
  * @group DB
  */
 final class NativeSigningHoldTest extends TestCase {
-	private const SIGN_REQUEST_ID = 87654;
-	private const SOURCE_PDF = 'synthetic-hold-source-pdf';
-	private const SOURCE_REVISION = 'file-hold-etag';
+	private const int SIGN_REQUEST_ID = 87654;
+	private const string SOURCE_PDF = 'synthetic-hold-source-pdf';
+	private const string SOURCE_REVISION = 'file-hold-etag';
 
 	private IDBConnection $db;
 	private ExternalIntegrationStore $integrations;
