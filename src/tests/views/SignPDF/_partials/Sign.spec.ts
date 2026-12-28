@@ -19,6 +19,7 @@ import ExternalSigning from '../../../../views/SignPDF/_partials/ExternalSigning
 import ModalVerificationCode from '../../../../views/SignPDF/_partials/ModalVerificationCode.vue'
 import Sign from '../../../../views/SignPDF/_partials/Sign.vue'
 import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../../../constants.js'
+import { useSidebarStore } from '../../../../store/sidebar.js'
 import { useSignStore } from '../../../../store/sign.js'
 import { useSignatureElementsStore } from '../../../../store/signatureElements.js'
 import { useSignMethodsStore } from '../../../../store/signMethods.js'
@@ -302,6 +303,18 @@ describe('Sign.vue external signing path', () => {
 			needsDrawing: false,
 		})
 		expect(wrapper!.text()).not.toContain('Choose how to sign this document')
+	})
+
+	it('tells the signing service when the signer opens and closes the sidebar', async () => {
+		await renderSigner()
+
+		useSidebarStore().activeSignTab()
+		await flushPromises()
+		expect(external().props('sidebarHidden')).toBe(false)
+
+		useSidebarStore().hideSidebar()
+		await flushPromises()
+		expect(external().props('sidebarHidden')).toBe(true)
 	})
 
 	it('looks for a signing service on the public sign page, where only the signer tells the account', async () => {

@@ -873,13 +873,27 @@ async function startAnotherAttempt() {
 	}
 }
 
+function scrollVerticallyIntoView(element: HTMLElement) {
+	const ancestors: [HTMLElement, number][] = []
+	for (let node = element.parentElement; node; node = node.parentElement) {
+		ancestors.push([node, node.scrollLeft])
+	}
+	element.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+	// The sidebar may still be sliding in, and scrolling to it would drag the page sideways.
+	for (const [node, scrollLeft] of ancestors) {
+		node.scrollLeft = scrollLeft
+	}
+}
+
 watch([() => props.active, awaitingDrawing], loadCredentialsWhenShown)
 watch([errorMessage, stateGuidance, () => props.active && !props.sidebarHidden], () => {
 	if (!props.active || props.sidebarHidden) {
 		return
 	}
 	const messageCard = errorCard.value ?? guidanceCard.value
-	messageCard?.$el.scrollIntoView({ block: 'nearest' })
+	if (messageCard) {
+		scrollVerticallyIntoView(messageCard.$el)
+	}
 }, { flush: 'post' })
 watch(needsCode, (missing) => {
 	if (missing) {

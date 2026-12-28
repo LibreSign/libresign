@@ -913,6 +913,22 @@ describe('ExternalSigning.vue', () => {
 		expect(scrollIntoView.mock.contexts.at(-1)).toBe(wrapper.get('[role="alert"]').element)
 	})
 
+	it('keeps the page from moving sideways while scrolling to a message', async () => {
+		status.mockRejectedValueOnce(httpError(429))
+		wrapper = mount(ExternalSigning, { props: { identity, active: true, sidebarHidden: true } })
+		await flushPromises()
+		const page = wrapper.element as HTMLElement
+		Object.defineProperty(page, 'scrollLeft', { configurable: true, writable: true, value: 0 })
+		const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {
+			page.scrollLeft = 336
+		})
+
+		await wrapper.setProps({ sidebarHidden: false })
+
+		expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', behavior: 'instant' })
+		expect(page.scrollLeft).toBe(0)
+	})
+
 	it('keeps a hold raised while the signing service was unavailable', async () => {
 		offering([laboratory])
 		status.mockResolvedValueOnce(session('preparing'))
