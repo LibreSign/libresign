@@ -392,6 +392,10 @@ type IdentifySignerToEdit = {
 	displayName?: string
 	description?: string
 	identifyMethods?: IdentifySignerMethod[]
+	geolocationRequired?: boolean
+	metadata?: {
+		geolocationRequirement?: string
+	}
 }
 type SigningOrderDiagramSigner = {
 	displayName?: string
@@ -641,6 +645,12 @@ function toIdentifySignerToEdit(signer: EditableRequestSigner): IdentifySignerTo
 		localKey: signer.localKey,
 		displayName: signer.displayName,
 		description: signer.description ?? undefined,
+		...(typeof signer.geolocationRequired === 'boolean'
+			? { geolocationRequired: signer.geolocationRequired }
+			: {}),
+		...(signer.metadata?.geolocationRequirement
+			? { metadata: { geolocationRequirement: signer.metadata.geolocationRequirement } }
+			: {}),
 		...(identifyMethods?.length ? { identifyMethods } : {}),
 	}
 }
@@ -1491,7 +1501,7 @@ watch(footerPolicy, () => {
 })
 
 const handleEditSigner = ((event: NextcloudEvent) => {
-	editSigner((event as CustomEvent<EditableRequestSigner>).detail)
+	editSigner(event as unknown as EditableRequestSigner)
 }) as EventHandler<NextcloudEvent>
 
 watch(() => currentFile.value?.status, (newStatus) => {
