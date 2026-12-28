@@ -11,12 +11,14 @@ namespace OCA\Libresign\Service\Signing\External;
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
+use Psr\Log\LoggerInterface;
 
 class ExternalSigningOffer {
 	public function __construct(
 		private ExperimentalFeaturesService $experimentalFeatures,
 		private IntegrationAccess $integrationAccess,
 		private SessionStore $sessions,
+		private LoggerInterface $logger,
 	) {
 	}
 
@@ -25,11 +27,27 @@ class ExternalSigningOffer {
 		if (!$this->experimentalFeatures->isEnabled()) {
 			return null;
 		}
-		$signRequestId = $signRequest->getId();
-		$session = $this->sessions->findForSignRequest($signRequestId, AuthorizedRequest::actorOf($signRequestId));
 		return [
-			'offered' => $signersTurn && $this->integrationAccess->isOfferedTo($file, $signRequest),
-			'unresolved' => $session !== null && SessionState::from((string)$session['status'])->holdsTheSigner(),
+			'offered' => $signersTurn && $this->isOffered($file, $signRequest),
+			'unresolved' => $this->holdsTheSigner($signRequest),
 		];
+	}
+
+	private function isOffered(File $file, SignRequest $signRequest): bool {
+		try {
+			return $this->integrationAccess->isOfferedTo($file, $signRequest);
+		} catch (\Throwable $exception) {
+			$this->logger->error('Could not check whether external signing is offered', ['exceptionClass' => $exception::class]);
+			return false;
+		}
+	}
+
+	private function holdsTheSigner(SignRequest $signRequest): bool {
+		try {
+			return $this->sessions->holdsSignRequest((int)$signRequest->getId());
+		} catch (\Throwable $exception) {
+			$this->logger->error('Could not check whether an external signature holds the signer', ['exceptionClass' => $exception::class]);
+			return true;
+		}
 	}
 }
