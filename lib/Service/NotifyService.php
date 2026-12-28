@@ -121,10 +121,11 @@ class NotifyService {
 			return ['signRequestId' => (string)$signRequestId];
 		}
 		$this->identityDocumentValidator->haveValidMail($signer);
-		return array_filter([
-			IdentifyMethodService::IDENTIFY_EMAIL => $signer['email'] ?? null,
-			IdentifyMethodService::IDENTIFY_ACCOUNT => $signer['uid'] ?? $signer['account'] ?? null,
-		], static fn (mixed $value): bool => is_string($value) && $value !== '');
+		if (isset($signer['uid'])) {
+			$signer[IdentifyMethodService::IDENTIFY_ACCOUNT] = $signer['uid'];
+			unset($signer['uid']);
+		}
+		return array_filter($signer, static fn (mixed $value): bool => is_string($value) && $value !== '');
 	}
 
 	/** @param list<array<string, string>> $signers */
