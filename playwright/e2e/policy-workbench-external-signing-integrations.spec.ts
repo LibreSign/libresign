@@ -1,19 +1,20 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 
+import { expect, test } from '@playwright/test'
 import { ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench.ts'
 import { login } from '../support/nc-login.ts'
 import {
-	configureOpenSsl,
 	deleteAppConfig,
 	deleteGroup,
 	deleteUser,
 	ensureGroupExists,
+	ensureOpenSslRootCertificate,
 	ensureSubadminOfGroup,
 	ensureUserExists,
 	ensureUserInGroup,
@@ -27,7 +28,6 @@ import {
 	restoreSystemPolicySnapshot,
 	setSystemPolicyEntry,
 } from '../support/policy-api.ts'
-import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 import { openPolicyWorkbenchSystemRuleEditor, waitForPolicyWorkbenchIdle } from '../support/policy-workbench-rules.ts'
 
 const adminUser = process.env.NEXTCLOUD_ADMIN_USER ?? 'admin'
@@ -48,7 +48,7 @@ test.describe.configure({ mode: 'serial', retries: 0, timeout: 120000 })
 
 let adminRequest: APIRequestContext
 let originalExperimentalFeatures: string | null
-let originalExternalSigningPolicy: SystemPolicySnapshot
+let originalExternalSigningPolicy: SystemPolicySnapshot | undefined
 
 async function listIntegrations(): Promise<IntegrationSummary[]> {
 	const integrations: IntegrationSummary[] = []
@@ -99,7 +99,7 @@ async function addService(page: Page, servicesDialog: Locator, name: string, tok
 		await servicesDialog.getByLabel('CSC service access token').fill(token)
 	}
 	const [response] = await Promise.all([
-		page.waitForResponse(response => response.request().method() === 'POST'
+		page.waitForResponse((response) => response.request().method() === 'POST'
 			&& response.url().includes('/apps/libresign/api/v1/admin/signing/integrations')),
 		servicesDialog.getByRole('button', { name: 'Save', exact: true }).click(),
 	])
@@ -119,6 +119,10 @@ test.beforeAll(async () => {
 })
 
 test.afterAll(async () => {
+	if (originalExternalSigningPolicy === undefined) {
+		await adminRequest?.dispose()
+		return
+	}
 	try {
 		await setAppConfig(adminRequest, 'libresign', 'experimental_features', '1')
 		await removeIntegrationsCreatedByThisRun()
@@ -159,9 +163,9 @@ test('administrator manages two instance-wide CSC services without the saved tok
 	await addService(page, servicesDialog, productionName, accessToken)
 	await addService(page, servicesDialog, homologationName)
 
-	const created = (await listIntegrations()).filter(integration => integration.name.endsWith(runId))
-	expect(created.map(integration => integration.name).sort()).toEqual([homologationName, productionName].sort())
-	const production = created.find(integration => integration.name === productionName)!
+	const created = (await listIntegrations()).filter((integration) => integration.name.endsWith(runId))
+	expect(created.map((integration) => integration.name).sort()).toEqual([homologationName, productionName].sort())
+	const production = created.find((integration) => integration.name === productionName)!
 	const detailResponse = await adminRequest.get(`${integrationsPath}/${production.id}`)
 	expect(await detailResponse.text()).not.toContain(accessToken)
 	expect((await detailResponse.json()).ocs.data.secretFields).toEqual([{ key: 'accessToken', isConfigured: true }])
@@ -174,7 +178,7 @@ test('administrator manages two instance-wide CSC services without the saved tok
 
 	await chooseAction(page, servicesDialog, homologationName, 'Remove')
 	const [deletion] = await Promise.all([
-		page.waitForResponse(response => response.request().method() === 'DELETE'
+		page.waitForResponse((response) => response.request().method() === 'DELETE'
 			&& response.url().includes('/apps/libresign/api/v1/admin/signing/integrations/')),
 		servicesDialog.getByRole('button', { name: 'Remove service' }).click(),
 	])
@@ -185,7 +189,7 @@ test('administrator manages two instance-wide CSC services without the saved tok
 
 test('group administrator sees the delegated policy without querying the administrator driver catalog', async ({ page }) => {
 	await setAppConfig(adminRequest, 'libresign', 'experimental_features', '1')
-	await configureOpenSsl(adminRequest, 'LibreSign Test')
+	await ensureOpenSslRootCertificate(adminRequest, 'LibreSign Test')
 	await ensureUserExists(adminRequest, groupAdminUser, groupAdminPassword)
 	await ensureGroupExists(adminRequest, groupId)
 	await ensureUserInGroup(adminRequest, groupAdminUser, groupId)
@@ -194,7 +198,7 @@ test('group administrator sees the delegated policy without querying the adminis
 	await setSystemPolicyEntry(adminRequest, 'external_signing_enabled', JSON.stringify(false), true)
 
 	const driverRequests: string[] = []
-	page.on('request', request => {
+	page.on('request', (request) => {
 		if (request.url().includes('/apps/libresign/api/v1/admin/signing/drivers')) {
 			driverRequests.push(request.url())
 		}

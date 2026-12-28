@@ -11,10 +11,11 @@ namespace OCA\Libresign\Tests\Integration\Db;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
-/** @group DB */
+#[Group('DB')]
 final class SignRequestNotificationHistoryTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState(false)]

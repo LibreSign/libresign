@@ -1,11 +1,11 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { loadState } from '@nextcloud/initial-state'
-
 import type { EffectivePoliciesResponse } from '../../../../../types/index.ts'
+
+import { loadState } from '@nextcloud/initial-state'
 
 export interface SignatureTextPolicyConfig {
 	template: string

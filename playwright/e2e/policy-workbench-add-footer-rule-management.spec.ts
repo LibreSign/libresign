@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  *
@@ -7,7 +7,6 @@
  */
 
 import { expect, test } from '@playwright/test'
-
 import { bootstrapLibreSignAdmin, ensureCatalogSettingCardVisible } from '../support/footer-policy-workbench.ts'
 import { login } from '../support/nc-login.ts'
 import { openPolicyWorkbenchSystemRuleEditor, waitForPolicyWorkbenchIdle } from '../support/policy-workbench-rules.ts'

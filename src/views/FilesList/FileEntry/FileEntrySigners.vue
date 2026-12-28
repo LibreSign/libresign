@@ -16,10 +16,11 @@
 </template>
 
 <script setup lang="ts">
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import { mdiAccountMultiple } from '@mdi/js'
 import { vTooltip } from 'floating-vue'
 import { computed } from 'vue'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+
 import 'floating-vue/dist/style.css'
 
 defineOptions({

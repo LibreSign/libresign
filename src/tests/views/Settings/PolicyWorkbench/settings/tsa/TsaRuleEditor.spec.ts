@@ -1,13 +1,14 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
 
+import { mount } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
 import { createL10nMock } from '../../../../../testHelpers/l10n.js'
+// eslint-disable-next-line perfectionist/sort-imports -- testHelpers/l10n.js must initialize before modules that invoke hoisted vi.mock('@nextcloud/l10n').
 import TsaRuleEditor from '../../../../../../views/Settings/PolicyWorkbench/settings/tsa/TsaRuleEditor.vue'
 
 vi.mock('@nextcloud/l10n', () => createL10nMock())
@@ -76,7 +77,7 @@ describe('TsaRuleEditor.vue', () => {
 
 		const options = wrapper.findAll('.select-stub')[HASH_ALGORITHM_SELECT].findAll('button')
 
-		expect(options.map(option => option.text())).toEqual(['SHA-256', 'SHA-384', 'SHA-512'])
+		expect(options.map((option) => option.text())).toEqual(['SHA-256', 'SHA-384', 'SHA-512'])
 	})
 
 	it('emits the chosen hash algorithm and keeps the rest of the payload', async () => {

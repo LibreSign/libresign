@@ -42,11 +42,14 @@ class TSA {
 		try {
 			if ($content instanceof Element && $content->value !== '') {
 				return $this->decodeWithCache($cmsDer = $content->value);
-			} elseif ($content instanceof Constructed) {
+			}
+			if ($content instanceof Constructed) {
 				return $this->decodeWithCache($cmsDer = $content->getEncoded());
-			} elseif (is_string($content)) {
+			}
+			if (is_string($content)) {
 				return $this->decodeWithCache($cmsDer = $content);
-			} elseif (is_array($content)) {
+			}
+			if (is_array($content)) {
 				return $content;
 			}
 		} catch (\Throwable $e) {
@@ -150,7 +153,7 @@ class TSA {
 
 				$subtree = $this->processContentCandidate($candidate['content'], $cmsDer);
 
-				if (!empty($subtree)) {
+				if ($subtree !== []) {
 					$tstInfoOctets = $this->findContentAfterOID($subtree, self::TIMESTAMP_OIDS['TST_INFO'], ASN1::TYPE_OCTET_STRING);
 					$cnHints = $this->extractCertificateHints($subtree);
 					if ($tstInfoOctets) {
@@ -451,7 +454,7 @@ class TSA {
 
 		$parts = array_filter(
 			array_map(
-				fn ($field) => empty($hints[$field])
+				fn (int|string $field): ?string => empty($hints[$field])
 					? null
 					: $mapping[$field] . '=' . addcslashes((string)$hints[$field], '/+<>"#;'),
 				array_keys($mapping)
@@ -542,9 +545,6 @@ class TSA {
 		if (isset($decodedResult['type'])) {
 			$decodedResult = [$decodedResult];
 		}
-		if ($decodedResult === null) {
-			$decodedResult = [];
-		}
 
 		if (count(self::$asn1DecodingCache) >= self::CACHE_SIZE_LIMIT) {
 			array_shift(self::$asn1DecodingCache);
@@ -554,6 +554,9 @@ class TSA {
 		return $decodedResult;
 	}
 
+	/**
+	 * @param array<string, mixed> $node
+	 */
 	private function getNodeContent(array $node): mixed {
 		$content = $node['content'] ?? null;
 		if (!$content instanceof BaseType) {
@@ -570,7 +573,7 @@ class TSA {
 	private function walkAsn1Tree(array $nodes): \Generator {
 		$processingStack = $nodes;
 
-		while (!empty($processingStack)) {
+		while ($processingStack !== []) {
 			$currentNode = array_shift($processingStack);
 			if (!is_array($currentNode)) {
 				continue;

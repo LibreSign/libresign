@@ -59,12 +59,12 @@ class VisibleElementValidator {
 			throw new LibresignException($this->l10n->t('Element must be associated with a user'));
 		}
 		$getter = array_key_exists('signRequestId', $element)
-			? fn () => $this->signRequestMapper->getById($element['signRequestId'])
-			: fn () => $this->signRequestMapper->getByUuid($element['uuid']);
+			? fn (): SignRequest => $this->signRequestMapper->getById($element['signRequestId'])
+			: fn (): SignRequest => $this->signRequestMapper->getByUuid($element['uuid']);
 		try {
 			$signRequest = $getter();
-		} catch (\Throwable) {
-			throw new LibresignException($this->l10n->t('User not found for element.'));
+		} catch (\Throwable $e) {
+			throw new LibresignException($this->l10n->t('User not found for element.'), previous: $e);
 		}
 
 		if (!$signRequest->getParticipantRoleEnum()->canSign()) {
@@ -73,6 +73,9 @@ class VisibleElementValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $element
+	 */
 	public function validateElementCoordinates(array $element): void {
 		if (!array_key_exists('coordinates', $element)) {
 			return;
@@ -91,6 +94,9 @@ class VisibleElementValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $element
+	 */
 	public function validateElementPage(array $element): void {
 		if (!array_key_exists('page', $element['coordinates'])) {
 			return;
@@ -103,6 +109,9 @@ class VisibleElementValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $element
+	 */
 	public function validateElementType(array $element): void {
 		if (!array_key_exists('type', $element)) {
 			if (!array_key_exists('elementId', $element)) {
@@ -207,21 +216,21 @@ class VisibleElementValidator {
 	/** @param SignRequest[] $childSignRequests */
 	private function validateUserHasNecessaryElements(SignRequest $signRequest, ?IUser $user, array $list = [], array $childSignRequests = []): void {
 		$fileElements = $this->fileElementMapper->getByFileIdAndSignRequestId($signRequest->getFileId(), $signRequest->getId());
-		if (empty($fileElements) && !empty($childSignRequests)) {
+		if ($fileElements === [] && $childSignRequests !== []) {
 			foreach ($childSignRequests as $childSr) {
 				$fileElements = array_merge($fileElements, $this->fileElementMapper->getByFileIdAndSignRequestId($childSr->getFileId(), $childSr->getId()));
 			}
 		}
 		$total = array_filter($fileElements, function (FileElement $fileElement) use ($list, $user): bool {
-			$found = array_filter($list, fn ($item): bool => $item['documentElementId'] === $fileElement->getId());
+			$found = array_filter($list, fn (array $item): bool => $item['documentElementId'] === $fileElement->getId());
 			if (!$found && $this->signerElementsService->canCreateSignature()) {
 				try {
 					if (!$user instanceof IUser) {
 						throw new \RuntimeException();
 					}
 					$this->userElementMapper->findMany(['user_id' => $user->getUID(), 'type' => $fileElement->getType()]);
-				} catch (\Throwable) {
-					throw new LibresignException($this->l10n->t('You need to define a visible signature or initials to sign this document.'));
+				} catch (\Throwable $e) {
+					throw new LibresignException($this->l10n->t('You need to define a visible signature or initials to sign this document.'), previous: $e);
 				}
 			}
 			return true;
@@ -237,7 +246,7 @@ class VisibleElementValidator {
 		if ($documentElement->getSignRequestId() === $signRequest->getId()) {
 			return;
 		}
-		if (!empty($childSignRequestIds) && in_array($documentElement->getSignRequestId(), $childSignRequestIds, true)) {
+		if ($childSignRequestIds !== [] && in_array($documentElement->getSignRequestId(), $childSignRequestIds, true)) {
 			return;
 		}
 		throw new LibresignException($this->l10n->t('Invalid data to sign file'), 1);

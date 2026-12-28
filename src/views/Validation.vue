@@ -115,27 +115,39 @@
 </template>
 
 <script setup lang="ts">
+import type {
+	LoadedValidationEnvelopeDocumentState,
+	LoadedValidationFileDocumentState,
+	ValidationDocumentState,
+	ValidationModificationInfo,
+	ValidationStatusInfo,
+} from '../services/validationDocument.ts'
+import type {
+	SignerDetailRecord,
+	ValidatedChildFileRecord,
+	ValidationFileRecord,
+} from '../types/index.ts'
+
 import {
 	mdiAlertCircle,
 	mdiAlertCircleOutline,
 	mdiArrowLeft,
 	mdiCancel,
-	mdiCheckCircle,
 	mdiCheckboxMarkedCircle,
+	mdiCheckCircle,
 	mdiHelpCircle,
 	mdiKey,
 	mdiUpload,
 } from '@mdi/js'
-import JSConfetti from 'js-confetti'
 import axios from '@nextcloud/axios'
 import { getCapabilities } from '@nextcloud/capabilities'
 import { formatFileSize } from '@nextcloud/files'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import Moment from '@nextcloud/moment'
-import { generateUrl, generateOcsUrl } from '@nextcloud/router'
+import { generateOcsUrl, generateUrl } from '@nextcloud/router'
+import JSConfetti from 'js-confetti'
 import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from 'vue'
-
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
@@ -148,12 +160,11 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 import EnvelopeValidation from '../components/validation/EnvelopeValidation.vue'
 import FileValidation from '../components/validation/FileValidation.vue'
 import SigningProgress from '../components/validation/SigningProgress.vue'
-
 import logoGray from '../../img/logo-gray.svg'
-import { openDocument } from '../utils/viewer.js'
-import { getStatusLabel } from '../utils/fileStatus.js'
-import { getSigningRouteUuid } from '../utils/signRequestUuid.ts'
 import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../constants.js'
+import { ACTION_CODES } from '../helpers/ActionMapping.ts'
+import logger from '../logger.js'
+import { normalizeRouteRecord } from '../services/routeNormalization.js'
 import {
 	isLoadedValidationEnvelopeDocument,
 	isLoadedValidationFileDocument,
@@ -162,25 +173,13 @@ import {
 	MODIFICATION_VIOLATION,
 	toValidationDocument,
 } from '../services/validationDocument.ts'
-import { ACTION_CODES } from '../helpers/ActionMapping.ts'
-import { normalizeRouteRecord } from '../services/routeNormalization.js'
-import logger from '../logger.js'
 import { useFilesStore } from '../store/files.js'
 import { usePoliciesStore } from '../store/policies.js'
-import { useSignStore } from '../store/sign.js'
 import { useSidebarStore } from '../store/sidebar.js'
-import type {
-	SignerDetailRecord,
-	ValidatedChildFileRecord,
-	ValidationFileRecord,
-} from '../types/index.ts'
-import type {
-	LoadedValidationEnvelopeDocumentState,
-	LoadedValidationFileDocumentState,
-	ValidationDocumentState,
-	ValidationModificationInfo,
-	ValidationStatusInfo,
-} from '../services/validationDocument.ts'
+import { useSignStore } from '../store/sign.js'
+import { getStatusLabel } from '../utils/fileStatus.js'
+import { getSigningRouteUuid } from '../utils/signRequestUuid.ts'
+import { openDocument } from '../utils/viewer.js'
 
 defineOptions({
 	name: 'Validation',
@@ -192,11 +191,11 @@ type RouteState = {
 	query: Record<string, string>
 }
 
-type ValidationRouteName
-	= | 'validation'
-		| 'ValidationFile'
-		| 'ValidationFileExternal'
-		| 'ValidationFileShortUrl'
+type ValidationRouteName =
+	| 'validation'
+	| 'ValidationFile'
+	| 'ValidationFileExternal'
+	| 'ValidationFileShortUrl'
 
 type RouterState = {
 	push: (location: unknown) => void
@@ -717,13 +716,13 @@ function getCrlValidationIconClass(signer: ValidationDisplaySigner) {
 
 function camelCaseToTitleCase(text: string) {
 	if (text.includes(' ')) {
-		return text.replace(/^./, str => str.toUpperCase())
+		return text.replace(/^./, (str) => str.toUpperCase())
 	}
 
 	return text
 		.replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
 		.replace(/([a-z])([A-Z])/g, '$1 $2')
-		.replace(/^./, str => str.toUpperCase())
+		.replace(/^./, (str) => str.toUpperCase())
 		.trim()
 }
 
@@ -844,8 +843,7 @@ function getDocumentValidationSummary(validationDocument: ValidationDocumentStat
 		}
 	}
 
-	if (signers.some(signer =>
-		signer.modification_validation?.valid === false
+	if (signers.some((signer) => signer.modification_validation?.valid === false
 		|| signer.modification_validation?.status === MODIFICATION_VIOLATION)) {
 		return {
 			message: t('libresign', 'The document contains changes that invalidate its certification'),
@@ -853,8 +851,7 @@ function getDocumentValidationSummary(validationDocument: ValidationDocumentStat
 		}
 	}
 
-	if (signers.some(signer =>
-		signer.document_modification_state === 'invalid_byte_range'
+	if (signers.some((signer) => signer.document_modification_state === 'invalid_byte_range'
 		|| signer.document_modification_state === 'invalid_eof_boundary')) {
 		return {
 			message: t('libresign', 'One or more digital signatures are invalid'),
@@ -862,8 +859,7 @@ function getDocumentValidationSummary(validationDocument: ValidationDocumentStat
 		}
 	}
 
-	if (signers.some(signer =>
-		signer.signature_validation !== undefined
+	if (signers.some((signer) => signer.signature_validation !== undefined
 		&& signer.signature_validation.id !== 1)) {
 		return {
 			message: t('libresign', 'One or more digital signatures are invalid'),
@@ -871,11 +867,10 @@ function getDocumentValidationSummary(validationDocument: ValidationDocumentStat
 		}
 	}
 
-	const hasDocumentModificationState = signers.some(signer => signer.document_modification_state !== undefined)
+	const hasDocumentModificationState = signers.some((signer) => signer.document_modification_state !== undefined)
 
 	const hasDocumentModificationWarning = hasDocumentModificationState
-		? signers.some(signer =>
-			signer.document_modification_state !== undefined
+		? signers.some((signer) => signer.document_modification_state !== undefined
 			&& signer.document_modification_state !== 'unchanged')
 		: signers.some((signer) => {
 			const modifications = signer.modifications as { modified?: boolean } | undefined
@@ -995,7 +990,7 @@ function handleValidationSuccess(data: unknown) {
 	const isSignedDoc = isSignedDocumentStatus(document.value?.status)
 	const allFilesSigned = Array.isArray(document.value?.files)
 		&& document.value.files.length > 0
-		&& document.value.files.every(file => isSignedDocumentStatus(file.status))
+		&& document.value.files.every((file) => isSignedDocumentStatus(file.status))
 	const signerCompleted = isCurrentSignerSigned()
 	const shouldSyncSignedState = isSignedDoc || allFilesSigned || signerCompleted
 	if (shouldSyncSignedState) {
@@ -1065,13 +1060,13 @@ async function refreshAfterAsyncSigning() {
 		const isSigned = isSignedDocumentStatus(document.value?.status)
 		const allFilesSigned = Array.isArray(document.value?.files)
 			&& document.value.files.length > 0
-			&& document.value.files.every(file => isSignedDocumentStatus(file.status))
+			&& document.value.files.every((file) => isSignedDocumentStatus(file.status))
 
 		if (isSigned || allFilesSigned) {
 			return
 		}
 
-		await new Promise(resolve => setTimeout(resolve, 900))
+		await new Promise((resolve) => setTimeout(resolve, 900))
 	}
 }
 
@@ -1101,7 +1096,7 @@ function handleSigningError(message?: string) {
 }
 
 function isCurrentSignerSigned() {
-	const signer = document.value?.signers.find(row => row.me)
+	const signer = document.value?.signers.find((row) => row.me)
 	return !!signer?.signed || Number(signer?.status) === SIGN_REQUEST_STATUS.SIGNED
 }
 

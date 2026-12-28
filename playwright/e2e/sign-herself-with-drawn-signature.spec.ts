@@ -1,14 +1,14 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 
+import { expect, test } from '@playwright/test'
 import { login } from '../support/nc-login.ts'
-import { configureOpenSsl, clearSignatureElements, resetUserSigningCertificate, setSystemPolicy } from '../support/nc-provisioning.ts'
-import { clickAddSigner, selectAccountSigner } from '../support/request-signature.ts'
+import { clearSignatureElements, configureOpenSsl, resetUserSigningCertificate, setSystemPolicy } from '../support/nc-provisioning.ts'
+import { clickAddSigner, selectAccountSigner, uploadSamplePdfFromUrl } from '../support/request-signature.ts'
 import { clickSignDocumentButton } from '../support/sign-flow.ts'
 import { useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
@@ -86,10 +86,7 @@ test('sign herself with drawn signature', async ({ page }) => {
 	)
 
 	await page.goto('./apps/libresign')
-	await page.getByRole('button', { name: 'Upload from URL' }).click()
-	await page.getByRole('textbox', { name: 'URL of a PDF file' }).click()
-	await page.getByRole('textbox', { name: 'URL of a PDF file' }).fill('https://raw.githubusercontent.com/LibreSign/libresign/main/tests/php/fixtures/pdfs/small_valid.pdf')
-	await page.getByRole('button', { name: 'Send' }).click()
+	await uploadSamplePdfFromUrl(page)
 	await clickAddSigner(page)
 	await selectAccountSigner(page, 'a')
 
@@ -115,7 +112,7 @@ test('sign herself with drawn signature', async ({ page }) => {
 	await expect(pdfPage).toBeVisible()
 	await expect(pageOverlay).toBeVisible()
 	page.off('pageerror', collectPdfPageError)
-	expect(pdfPageErrors.map(error => error.message)).toEqual([])
+	expect(pdfPageErrors.map((error) => error.message)).toEqual([])
 
 	await editSignerLink.click()
 
@@ -161,8 +158,7 @@ test('sign herself with drawn signature', async ({ page }) => {
 	await expect(page.getByRole('button', { name: 'Sign document' }).first()).toBeVisible({ timeout: 15_000 })
 
 	await clickSignDocumentButton(page)
-	const signResponsePromise = page.waitForResponse((response) =>
-		response.request().method() === 'POST'
+	const signResponsePromise = page.waitForResponse((response) => response.request().method() === 'POST'
 		&& response.url().includes('/apps/libresign/api/v1/sign/'))
 	await page.getByRole('dialog', { name: 'Sign document' }).getByRole('button', { name: 'Sign document' }).click()
 	const signResponse = await signResponsePromise

@@ -1,15 +1,15 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, vi } from 'vitest'
-
 import type { EffectivePolicyState } from '../../../../../../views/Settings/PolicyWorkbench/settings/realTypes.ts'
+
+import { describe, expect, it, vi } from 'vitest'
 import {
 	COLLECT_METADATA_POLICY_KEY,
-	SIGNATURE_STAMP_POLICY_KEY,
 	collectMetadataPersonalPreferenceBehavior,
+	SIGNATURE_STAMP_POLICY_KEY,
 	signatureStampPersonalPreferenceBehavior,
 } from '../../../../../../views/Settings/PolicyWorkbench/settings/signature-text/personalPreferenceBehavior.ts'
 
@@ -23,6 +23,7 @@ function createPolicyState(overrides: Partial<EffectivePolicyState>): EffectiveP
 	return {
 		policyKey: overrides.policyKey ?? 'policy',
 		effectiveValue: overrides.effectiveValue ?? null,
+		inheritedValue: null,
 		sourceScope: overrides.sourceScope ?? 'system',
 		visible: overrides.visible ?? true,
 		editableByCurrentActor: overrides.editableByCurrentActor ?? true,

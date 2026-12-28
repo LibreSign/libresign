@@ -11,9 +11,7 @@ namespace OCA\Libresign\Dashboard;
 
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Db\File;
-use OCA\Libresign\Db\SignRequest;
-use OCA\Libresign\Db\SignRequestMapper;
-use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Db\PendingSignatureFinder;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCP\Dashboard\IAPIWidget;
 use OCP\Dashboard\IAPIWidgetV2;
@@ -25,6 +23,7 @@ use OCP\Dashboard\Model\WidgetItem;
 use OCP\Dashboard\Model\WidgetItems;
 use OCP\IL10N;
 use OCP\IURLGenerator;
+use OCP\IUserManager;
 use OCP\IUserSession;
 use Override;
 
@@ -32,8 +31,9 @@ class PendingSignaturesWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget
 	public function __construct(
 		private IL10N $l10n,
 		private IURLGenerator $urlGenerator,
-		private SignRequestMapper $signRequestMapper,
+		private PendingSignatureFinder $pendingSignatures,
 		private IUserSession $userSession,
+		private IUserManager $userManager,
 		private CertificateEngineFactory $certificateEngineFactory,
 	) {
 	}
@@ -89,47 +89,28 @@ class PendingSignaturesWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget
 			return new WidgetItems([], $this->l10n->t('User not found'));
 		}
 
-		$result = $this->signRequestMapper->getFilesAssociatedFilesWithMe(
-			$user,
-			['status' => [FileStatus::ABLE_TO_SIGN->value, FileStatus::PARTIAL_SIGNED->value]],
-			1,
-			$limit,
-			['sortBy' => 'created_at', 'sortDirection' => 'desc']
-		);
-
 		$items = [];
-
-		foreach ($result['data'] as $fileEntity) {
-			$signRequests = $this->signRequestMapper->getByFileId($fileEntity->getId());
-
-			foreach ($signRequests as $signRequest) {
-				if ($signRequest->getSigned()) {
-					continue;
-				}
-
-				$item = new WidgetItem(
-					$fileEntity->getName(),
-					$this->getSubtitle($signRequest, $fileEntity),
-					$this->urlGenerator->linkToRouteAbsolute('libresign.page.signFPath', ['uuid' => $signRequest->getUuid(), 'path' => 'pdf']),
-					$this->urlGenerator->getAbsoluteURL(
-						$this->urlGenerator->imagePath('core', 'filetypes/application-pdf.svg')
-					),
-					$this->getTimestamp($fileEntity)
-				);
-
-				$items[] = $item;
-			}
+		foreach ($this->pendingSignatures->findForUser($user, $limit) as $pending) {
+			$items[] = new WidgetItem(
+				$pending->file->getName(),
+				$this->getSubtitle($pending->file),
+				$this->urlGenerator->linkToRouteAbsolute('libresign.page.signFPath', ['uuid' => $pending->signRequestUuid, 'path' => 'pdf']),
+				$this->urlGenerator->getAbsoluteURL(
+					$this->urlGenerator->imagePath('core', 'filetypes/application-pdf.svg')
+				),
+				$this->getTimestamp($pending->file)
+			);
 		}
 
 		return new WidgetItems(
 			$items,
 			// TRANSLATORS Empty dashboard state shown when there are no documents waiting for the current user's signature.
-			empty($items) ? $this->l10n->t('No pending signatures') : '',
+			$items === [] ? $this->l10n->t('No pending signatures') : '',
 		);
 	}
 
-	private function getSubtitle(SignRequest $signRequest, File $fileEntity): string {
-		$displayName = $signRequest->getDisplayName();
+	private function getSubtitle(File $fileEntity): string {
+		$displayName = $this->userManager->get($fileEntity->getUserId())?->getDisplayName() ?? $fileEntity->getUserId();
 		$createdAt = $fileEntity->getCreatedAt();
 		if ($createdAt instanceof \DateTime) {
 			$date = $createdAt->format('d/m/Y');

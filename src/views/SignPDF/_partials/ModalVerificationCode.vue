@@ -143,25 +143,21 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
 import {
 	mdiEmail,
 	mdiFormTextboxPassword,
 } from '@mdi/js'
-import { computed, nextTick, ref, watch } from 'vue'
-
-import md5 from 'blueimp-md5'
-
 import axios from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
 import { loadState } from '@nextcloud/initial-state'
-
+import { t } from '@nextcloud/l10n'
+import md5 from 'blueimp-md5'
+import { computed, nextTick, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-
 import { useSignStore } from '../../../store/sign.js'
 import { useSignatureElementsStore } from '../../../store/signatureElements.js'
 import { useSignMethodsStore } from '../../../store/signMethods.js'

@@ -54,13 +54,10 @@
 </template>
 
 <script setup lang="ts">
+import svgDelete from '@mdi/svg/svg/delete.svg?raw'
+import { showError, showSuccess } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import { computed, onMounted, ref } from 'vue'
-
-import svgDelete from '@mdi/svg/svg/delete.svg?raw'
-
-import { showError, showSuccess } from '@nextcloud/dialogs'
-
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcButton from '@nextcloud/vue/components/NcButton'
@@ -68,7 +65,6 @@ import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwit
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-
 import logger from '../../logger.js'
 import { useFilesStore } from '../../store/files.js'
 import { useSelectionStore } from '../../store/selection.js'
@@ -129,16 +125,16 @@ async function onActionClick(action: BatchAction) {
 
 		const results = await action.execBatch(selectionStore.selected)
 
-		if (!results.some(result => result !== null)) {
+		if (!results.some((result) => result !== null)) {
 			return
 		}
 
-		if (results.some(result => result === false)) {
+		if (results.some((result) => result === false)) {
 			const failedSources = selectionSources
 				.filter((source, index) => results[index] === false)
 			selectionStore.set(failedSources)
 
-			if (results.some(result => result === null)) {
+			if (results.some((result) => result === null)) {
 				return
 			}
 

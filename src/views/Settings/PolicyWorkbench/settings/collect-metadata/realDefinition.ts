@@ -1,14 +1,14 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
 import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 import type { RealPolicySettingDefinition } from '../realTypes.ts'
-import { collectMetadataPersonalPreferenceBehavior } from '../signature-text/personalPreferenceBehavior.ts'
+
+import { t } from '@nextcloud/l10n'
 import CollectMetadataRuleEditor from './CollectMetadataRuleEditor.vue'
+import { collectMetadataPersonalPreferenceBehavior } from '../signature-text/personalPreferenceBehavior.ts'
 
 function resolveCollectMetadata(value: EffectivePolicyValue): boolean | null {
 	if (typeof value === 'boolean') {

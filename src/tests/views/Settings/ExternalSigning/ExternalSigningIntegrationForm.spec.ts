@@ -1,24 +1,37 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
+import type { ExternalSigningDriver, ExternalSigningInstance } from '../../../../services/externalSigningAdmin.ts'
+
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import ExternalSigningIntegrationForm from '../../../../views/Settings/ExternalSigning/ExternalSigningIntegrationForm.vue'
 import { ExternalSigningAdminError } from '../../../../services/externalSigningAdminOcs.ts'
-import type { ExternalSigningDriver, ExternalSigningInstance } from '../../../../services/externalSigningAdmin.ts'
 
 vi.mock('@nextcloud/l10n', () => globalThis.mockNextcloudL10n())
 
 const driver: ExternalSigningDriver = {
-	id: 'csc-v1', name: 'CSC v1', description: 'Test', experimental: true, available: true, unavailableReason: null,
+	id: 'csc-v1',
+name: 'CSC v1',
+description: 'Test',
+experimental: true,
+available: true,
+unavailableReason: null,
 	fields: [
 		{ key: 'baseUrl', label: 'CSC service URL', type: 'url', secret: false, required: true, validation: { schemes: ['https'], allowUserInfo: false } },
 		{ key: 'accessToken', label: 'CSC service access token', type: 'password', secret: true, required: false, validation: {} },
 	],
 }
 const existing: ExternalSigningInstance = {
-	id: 'one', driverId: 'csc-v1', name: 'Existing', enabled: false, configuration: { baseUrl: 'https://example.invalid' }, configuredSecretFields: ['accessToken'], revision: 4,
+	id: 'one',
+driverId: 'csc-v1',
+name: 'Existing',
+enabled: false,
+configuration: { baseUrl: 'https://example.invalid' },
+configuredSecretFields: ['accessToken'],
+revision: 4,
 }
 
 function createWrapper(save = vi.fn().mockResolvedValue(existing)) {
@@ -61,7 +74,7 @@ describe('ExternalSigningIntegrationForm', () => {
 		await wrapper.find('form').trigger('submit')
 		await flushPromises()
 		expect(save).not.toHaveBeenCalled()
-		expect(wrapper.findAll('button').every(button => button.attributes('disabled') !== undefined)).toBe(true)
+		expect(wrapper.findAll('button').every((button) => button.attributes('disabled') !== undefined)).toBe(true)
 	})
 
 	it('sends only explicitly replaced secrets', async () => {

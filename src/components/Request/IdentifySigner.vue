@@ -82,35 +82,32 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed, onBeforeMount, ref } from 'vue'
+import type { IdentifyAccountRecord } from '../../types/index.ts'
+import type { ParticipantRole } from '../../utils/participantRole.ts'
 
 import svgAccount from '@mdi/svg/svg/account.svg?raw'
 import svgEmail from '@mdi/svg/svg/email.svg?raw'
 import svgSms from '@mdi/svg/svg/message-processing.svg?raw'
 import svgWhatsapp from '@mdi/svg/svg/whatsapp.svg?raw'
 import svgXmpp from '@mdi/svg/svg/xmpp.svg?raw'
-
+import { showError } from '@nextcloud/dialogs'
+import { t } from '@nextcloud/l10n'
+import { computed, onBeforeMount, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import { showError } from '@nextcloud/dialogs'
-
 import SignerSelect from './SignerSelect.vue'
-
 import svgSignal from '../../../img/logo-signal-app.svg?raw'
 import svgTelegram from '../../../img/logo-telegram-app.svg?raw'
 import { SIGN_REQUEST_STATUS } from '../../constants.js'
 import { useFilesStore } from '../../store/files.js'
 import { usePoliciesStore } from '../../store/policies.ts'
-import { resolveSignerGeolocationMode } from '../../views/Settings/PolicyWorkbench/settings/signer-geolocation/model.ts'
 import { getSignRequestStatusText } from '../../utils/getSignRequestStatusText.ts'
 import { isObserverParticipant, PARTICIPANT_ROLE } from '../../utils/participantRole.ts'
-import type { ParticipantRole } from '../../utils/participantRole.ts'
-import type { IdentifyAccountRecord } from '../../types/index.ts'
+import { resolveSignerGeolocationMode } from '../../views/Settings/PolicyWorkbench/settings/signer-geolocation/model.ts'
 
 defineOptions({
 	name: 'IdentifySigner',
@@ -170,6 +167,7 @@ type SignerMethodValue = {
 }
 
 type SignerToEdit = {
+	localKey?: string
 	displayName?: string
 	description?: string
 	participantRole?: ParticipantRole
@@ -183,13 +181,10 @@ type SignerToEdit = {
 type FilesStore = ReturnType<typeof useFilesStore>
 type StoredSigner = NonNullable<ReturnType<FilesStore['getFile']>['signers']>[number]
 
-const isObserver = computed(() => {
-	if (isObserverParticipant(props.signerToEdit)) {
-		return true
-	}
-
-	return props.participantRole === PARTICIPANT_ROLE.OBSERVER
-})
+const isNewSigner = computed(() => !props.signerToEdit || Object.keys(props.signerToEdit).length === 0)
+const isObserver = computed(() => isNewSigner.value
+	? props.participantRole === PARTICIPANT_ROLE.OBSERVER
+	: isObserverParticipant(props.signerToEdit))
 const signerNameLabel = computed(() => isObserver.value
 	// TRANSLATORS Field label for observer display name.
 	? t('libresign', 'Observer name')
@@ -237,7 +232,6 @@ const signerGeolocationMode = computed(() => {
 const showGeolocationRequirementToggle = computed(() => signerGeolocationMode.value === 'optional')
 
 const signerSelected = computed(() => identify.value.length > 0)
-const isNewSigner = computed(() => !props.signerToEdit || Object.keys(props.signerToEdit).length === 0)
 const saveButtonText = computed(() => isNewSigner.value ? saveSignerButtonLabel : updateSignerButtonLabel)
 const identifyMethodLabel = computed(() => {
 	if (!identifyMethod.value) {
@@ -375,7 +369,7 @@ async function saveSigner() {
 	const file = filesStore.getFile()
 	const signers: StoredSigner[] = Array.isArray(file?.signers) ? [...file.signers] : []
 	const participantRole = isObserver.value ? PARTICIPANT_ROLE.OBSERVER : PARTICIPANT_ROLE.SIGNER
-	signers.push({
+	const signerData: StoredSigner = {
 		displayName: displayName.value,
 		// Always send the description: an empty string tells the backend to clear it.
 		description: description.value.trim(),
@@ -395,7 +389,20 @@ async function saveSigner() {
 					value: identify.value,
 			},
 		],
-	})
+	}
+	const editedSignerIndex = props.signerToEdit?.localKey
+		? signers.findIndex((signer) => signer.localKey === props.signerToEdit.localKey)
+		: -1
+	if (editedSignerIndex === -1) {
+		signers.push(signerData)
+	} else {
+		const savedSigner = signers[editedSignerIndex]
+		signers[editedSignerIndex] = {
+			...savedSigner,
+			...signerData,
+			identifyMethods: savedSigner.identifyMethods,
+		}
+	}
 
 	try {
 		const response = await filesStore.saveOrUpdateSignatureRequest({ signers })

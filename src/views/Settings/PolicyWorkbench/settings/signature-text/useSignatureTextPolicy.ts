@@ -1,16 +1,17 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
+import type { SignatureTextPolicyConfig } from './model.ts'
+
+import { computed } from 'vue'
 import { usePoliciesStore } from '../../../../../store/policies.ts'
 import {
 	getDefaultSignatureTextPolicyConfig,
 	normalizeSignatureTextPolicyConfig,
 } from './model.ts'
-import type { SignatureTextPolicyConfig } from './model.ts'
 
 const SIGNATURE_TEXT_DEFAULTS = getDefaultSignatureTextPolicyConfig()
 

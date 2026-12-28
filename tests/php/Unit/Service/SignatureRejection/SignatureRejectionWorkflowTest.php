@@ -27,7 +27,6 @@ final class SignatureRejectionWorkflowTest extends TestCase {
 	use SignatureRejectionSamples;
 
 	private SignRequestMapper&MockObject $signRequests;
-	private FileMapper&MockObject $files;
 	private SequentialSigningService&MockObject $sequential;
 	private SigningWorkflowStatusResolver&MockObject $statusResolver;
 	private FileStatusService&MockObject $statuses;
@@ -38,17 +37,17 @@ final class SignatureRejectionWorkflowTest extends TestCase {
 
 	protected function setUp(): void {
 		$this->signRequests = $this->createMock(SignRequestMapper::class);
-		$this->files = $this->createMock(FileMapper::class);
+		$files = $this->createMock(FileMapper::class);
 		$this->sequential = $this->createMock(SequentialSigningService::class);
 		$this->statusResolver = $this->createMock(SigningWorkflowStatusResolver::class);
 		$this->statuses = $this->createMock(FileStatusService::class);
 		$this->identification = $this->createMock(IdentifyMethodService::class);
 		$this->workflow = new SignatureRejectionWorkflow(
-			$this->signRequests, $this->files, $this->identification,
+			$this->signRequests, $files, $this->identification,
 			$this->sequential, $this->statusResolver, $this->statuses,
 		);
 		$this->sequential->method('setFile')->willReturnSelf();
-		$this->files->method('getById')
+		$files->method('getById')
 			->willReturnCallback(fn (int $id): File => $this->storedFiles[$id]);
 	}
 
@@ -197,7 +196,6 @@ final class SignatureRejectionWorkflowTest extends TestCase {
 
 	public function testEnvelopeContinuesSequentialOrderOnEachRejectedDocument(): void {
 		$envelope = $this->envelope();
-		$documents = [$envelope];
 		$signers = [];
 		foreach ([21, 22, 1] as $id) {
 			$file = $id === 1 ? $envelope : $this->file();

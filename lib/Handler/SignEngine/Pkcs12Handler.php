@@ -13,12 +13,12 @@ use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\CertificateEngine\OrderCertificatesTrait;
 use OCA\Libresign\Handler\DocMdpHandler;
-use OCA\Libresign\Handler\FooterHandler;
 use OCA\Libresign\Handler\SignEngine\JSignPdf\JSignPdfHandler;
 use OCA\Libresign\Service\CaIdentifierService;
 use OCA\Libresign\Service\Crl\CrlService;
 use OCA\Libresign\Service\FolderService;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
+use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Model\DocumentModificationState;
 use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Model\ExtractedSignature;
 use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Model\TimestampToken;
 use OCA\Libresign\Vendor\phpseclib4\Exception\UnexpectedValueException;
@@ -32,7 +32,7 @@ class Pkcs12Handler extends SignEngineHandler {
 	use OrderCertificatesTrait;
 	protected string $certificate = '';
 	/** @var array<string, class-string<SignEngineHandler>> */
-	private const ENGINE_HANDLERS = [
+	private const array ENGINE_HANDLERS = [
 		'jSignPdfHandler' => JSignPdfHandler::class,
 		'phpNativeHandler' => PhpNativeHandler::class,
 	];
@@ -47,7 +47,6 @@ class Pkcs12Handler extends SignEngineHandler {
 		private IAppConfig $appConfig,
 		protected CertificateEngineFactory $certificateEngineFactory,
 		private IL10N $l10n,
-		private FooterHandler $footerHandler,
 		private LoggerInterface $logger,
 		private CaIdentifierService $caIdentifierService,
 		private DocMdpHandler $docMdpHandler,
@@ -156,7 +155,7 @@ class Pkcs12Handler extends SignEngineHandler {
 		}
 
 		$chain = $this->extractCertificateChain($pemCertificates);
-		if (!empty($chain)) {
+		if ($chain !== []) {
 			$result['chain'] = $this->orderCertificates($chain);
 			$result = $this->enrichLeafWithNativeData(
 				$result,
@@ -225,9 +224,7 @@ class Pkcs12Handler extends SignEngineHandler {
 
 		return array_filter(
 			$result,
-			static fn (mixed $value): bool => $value !== null
-				&& $value !== ''
-				&& $value !== [],
+			static fn (mixed $value): bool => !in_array($value, [null, '', []], true),
 		);
 	}
 
@@ -245,7 +242,7 @@ class Pkcs12Handler extends SignEngineHandler {
 			}
 
 			$parsed = $certificateEngine->parseCertificate($pemCertificate);
-			if (!$parsed) {
+			if ($parsed === []) {
 				continue;
 			}
 
@@ -352,7 +349,7 @@ class Pkcs12Handler extends SignEngineHandler {
 		$leaf['signing_hash_algorithm'] = $signature->hashAlgorithm;
 		$leaf['covers_entire_document'] = $metadata->coversEntireDocument;
 
-		if ($metadata->documentModificationState !== null) {
+		if ($metadata->documentModificationState instanceof DocumentModificationState) {
 			$leaf['document_modification_state']
 				= $metadata->documentModificationState->value;
 		}
@@ -371,13 +368,11 @@ class Pkcs12Handler extends SignEngineHandler {
 			$leaf['certificate_validation'] = $validation['certificateValidation'];
 		}
 
-		if (!isset($leaf['certificate_validation'])) {
-			$leaf['certificate_validation'] = [
-				'id' => 3,
-				// TRANSLATORS Status label on LibreSign signature validation when the signer certificate's issuing CA is not in the trusted store.
-				'label' => $this->l10n->t('Certificate issuer is unknown.'),
-			];
-		}
+		$leaf['certificate_validation'] ??= [
+			'id' => 3,
+			// TRANSLATORS Status label on LibreSign signature validation when the signer certificate's issuing CA is not in the trusted store.
+			'label' => $this->l10n->t('Certificate issuer is unknown.'),
+		];
 
 		return $result;
 	}

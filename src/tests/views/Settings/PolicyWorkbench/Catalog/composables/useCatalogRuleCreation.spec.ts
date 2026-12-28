@@ -1,11 +1,10 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import { describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
-
 import { useCatalogRuleCreation } from '../../../../../../views/Settings/PolicyWorkbench/Catalog/composables/useCatalogRuleCreation.ts'
 
 vi.mock('@nextcloud/l10n', () => ({

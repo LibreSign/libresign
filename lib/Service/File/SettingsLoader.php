@@ -42,7 +42,7 @@ class SettingsLoader {
 
 		$fileData->settings = $this->getUserIdentificationSettings($options->getMe(), $options->getSignRequest());
 
-		if ($options->getMe()) {
+		if ($options->getMe() instanceof IUser) {
 			$fileData->settings = array_merge(
 				$fileData->settings,
 				$this->accountSettingsProvider->getSettings($options->getMe()),
@@ -73,7 +73,7 @@ class SettingsLoader {
 			return self::IDENTIFICATION_DOCUMENTS_DISABLED;
 		}
 
-		if ($user && $this->idDocsPolicyService->userCanApproveValidationDocuments($user, false)) {
+		if ($user instanceof IUser && $this->idDocsPolicyService->userCanApproveValidationDocuments($user, false)) {
 			return self::IDENTIFICATION_DOCUMENTS_APPROVED;
 		}
 
@@ -84,11 +84,11 @@ class SettingsLoader {
 
 	/** @return array<int, File>|null */
 	private function getIdDocFiles(?IUser $user, ?SignRequest $signRequest): ?array {
-		if ($user) {
+		if ($user instanceof IUser) {
 			return $this->idDocsMapper->getFilesOfAccount($user->getUID());
 		}
 
-		if ($signRequest) {
+		if ($signRequest instanceof SignRequest) {
 			return $this->idDocsMapper->getFilesOfSignRequest($signRequest->getId());
 		}
 
@@ -101,12 +101,12 @@ class SettingsLoader {
 			return self::IDENTIFICATION_DOCUMENTS_NEED_SEND;
 		}
 
-		$deleted = array_filter($files, fn (File $file) => $file->getStatus() === FileStatus::DELETED->value);
+		$deleted = array_filter($files, fn (File $file): bool => $file->getStatus() === FileStatus::DELETED->value);
 		if (count($deleted) === count($files)) {
 			return self::IDENTIFICATION_DOCUMENTS_NEED_SEND;
 		}
 
-		$signed = array_filter($files, fn (File $file) => $file->getStatus() === FileStatus::SIGNED->value);
+		$signed = array_filter($files, fn (File $file): bool => $file->getStatus() === FileStatus::SIGNED->value);
 		if (count($signed) !== count($files)) {
 			return self::IDENTIFICATION_DOCUMENTS_NEED_APPROVAL;
 		}

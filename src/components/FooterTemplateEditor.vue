@@ -147,28 +147,7 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed, nextTick, onMounted, ref } from 'vue'
-
-import debounce from 'debounce'
-
-import axios from '@nextcloud/axios'
-import { generateOcsUrl } from '@nextcloud/router'
-
-import NcButton from '@nextcloud/vue/components/NcButton'
-import NcDialog from '@nextcloud/vue/components/NcDialog'
-import NcFormBoxButton from '@nextcloud/vue/components/NcFormBoxButton'
-import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-import NcTextField from '@nextcloud/vue/components/NcTextField'
-import Linkify from '@nextcloud/vue/directives/Linkify'
-
 import PDFElements from '@libresign/pdf-elements'
-import '@libresign/pdf-elements/dist/index.css'
-
-import CodeEditor from './CodeEditor.vue'
-import { ensurePdfWorker } from '../helpers/pdfWorker.ts'
-import logger from '../logger.js'
-
 import {
 	mdiCheck,
 	mdiContentCopy,
@@ -177,7 +156,23 @@ import {
 	mdiMagnifyPlusOutline,
 	mdiUndoVariant,
 } from '@mdi/js'
+import axios from '@nextcloud/axios'
+import { t } from '@nextcloud/l10n'
+import { generateOcsUrl } from '@nextcloud/router'
+import Linkify from '@nextcloud/vue/directives/Linkify'
+import debounce from 'debounce'
+import { computed, nextTick, onMounted, ref } from 'vue'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcDialog from '@nextcloud/vue/components/NcDialog'
+import NcFormBoxButton from '@nextcloud/vue/components/NcFormBoxButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import NcTextField from '@nextcloud/vue/components/NcTextField'
+import CodeEditor from './CodeEditor.vue'
+import { ensurePdfWorker } from '../helpers/pdfWorker.ts'
+import logger from '../logger.js'
+
+import '@libresign/pdf-elements/dist/index.css'
 
 defineOptions({
 	name: 'FooterTemplateEditor',
@@ -312,13 +307,13 @@ function resetTemplateToDefault() {
 			height: Number(previewHeight.value),
 		},
 		{ responseType: 'blob' },
-	).then(response => {
+	).then((response) => {
 		footerTemplate.value = ''
 		originalTemplate.value = ''
 		isDefaultTemplate.value = true
 		emit('template-reset')
 		setPdfPreview(response.data)
-	}).catch(error => {
+	}).catch((error) => {
 		logger.error('Error resetting footer template', { error })
 	})
 }
@@ -347,9 +342,9 @@ function saveFooterTemplate() {
 			height: Number(previewHeight.value),
 		},
 		{ responseType: 'blob' },
-	).then(response => {
+	).then((response) => {
 		setPdfPreview(response.data)
-	}).catch(error => {
+	}).catch((error) => {
 		logger.error('Error saving footer template', { error })
 	})
 }
@@ -405,7 +400,7 @@ function updateScale() {
 
 onMounted(() => {
 	axios.get(generateOcsUrl('/apps/libresign/api/v1/footer-template'))
-		.then(response => {
+		.then((response) => {
 				const template = response.data.ocs.data.template
 				const width = response.data.ocs.data.preview_width
 				const height = response.data.ocs.data.preview_height

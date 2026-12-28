@@ -8,24 +8,12 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\IdentifyMethod;
 
-use OCA\Libresign\Db\FileElementMapper;
-use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Service\IdentifyMethodService;
-use OCA\Libresign\Service\SessionService;
 use OCA\Libresign\Service\TwofactorGatewayService;
-use OCP\AppFramework\Utility\ITimeFactory;
-use OCP\Files\IRootFolder;
-use OCP\IUserSession;
 
 class TwofactorGateway extends AbstractIdentifyMethod {
 	public function __construct(
 		protected IdentifyService $identifyService,
-		private IdentifyMethodMapper $identifyMethodMapper,
-		private IRootFolder $root,
-		private ITimeFactory $timeFactory,
-		private SessionService $sessionService,
-		private FileElementMapper $fileElementMapper,
-		private IUserSession $userSession,
 		private TwofactorGatewayService $twofactorGatewayService,
 	) {
 		parent::__construct(
@@ -64,7 +52,7 @@ class TwofactorGateway extends AbstractIdentifyMethod {
 
 	#[\Override]
 	public function getSettings(): array {
-		if (!empty($this->settings)) {
+		if ($this->settings !== []) {
 			return $this->settings;
 		}
 		$this->settings = parent::getSettingsFromDatabase(

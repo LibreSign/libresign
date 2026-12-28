@@ -1,14 +1,13 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { n, t } from '@nextcloud/l10n'
-
-import RequestSignGroupsRuleEditor from './RequestSignGroupsRuleEditor.vue'
-
 import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 import type { RealPolicySettingDefinition } from '../realTypes.ts'
+
+import { n, t } from '@nextcloud/l10n'
+import RequestSignGroupsRuleEditor from './RequestSignGroupsRuleEditor.vue'
 import {
 	DEFAULT_REQUEST_SIGN_DENY_GROUPS,
 	DEFAULT_REQUEST_SIGN_GROUPS,

@@ -514,7 +514,11 @@ export type components = {
             };
             version: string;
         };
-        CertificateDataGenerated: components["schemas"]["EngineHandler"] & {
+        CertificateDataGenerated: {
+            configPath: string;
+            cfsslUri?: string;
+            policySection: components["schemas"]["PolicySection"][];
+            rootCert: components["schemas"]["RootCertificate"];
             generated: boolean;
         };
         CertificateEngineConfigResponse: {
@@ -571,9 +575,10 @@ export type components = {
             success: boolean;
             message: string;
         };
-        EffectiveCompoundPolicyWriteResponse: components["schemas"]["MessageResponse"] & {
+        EffectiveCompoundPolicyWriteResponse: {
+            message: string;
             policies: {
-                [key: string]: components["schemas"]["EffectivePolicyState"];
+                [key: string]: components["schemas"]["EffectivePolicyWriteState"];
             };
         };
         EffectivePolicyMeta: {
@@ -593,12 +598,13 @@ export type components = {
             validationUrlIsPrivate?: boolean;
             observerProfileEnabled?: boolean;
         };
-        EffectivePolicyResponse: {
-            policy: components["schemas"]["EffectivePolicyState"];
-        };
-        EffectivePolicyState: {
+        EffectivePolicyValue: (boolean | number | string | {
+            [key: string]: unknown;
+        }) | null;
+        EffectivePolicyWriteState: {
             policyKey: string;
             effectiveValue: components["schemas"]["EffectivePolicyValue"];
+            inheritedValue: components["schemas"]["EffectivePolicyValue"];
             meta?: components["schemas"]["EffectivePolicyMeta"];
             sourceScope: string;
             visible: boolean;
@@ -608,16 +614,7 @@ export type components = {
             canUseAsRequestOverride: boolean;
             preferenceWasCleared: boolean;
             blockedBy: string | null;
-            /** Format: int64 */
-            groupCount: number;
-            /** Format: int64 */
-            userCount: number;
-            /** Format: int64 */
-            everyoneCount: number;
         };
-        EffectivePolicyValue: (boolean | number | string | {
-            [key: string]: unknown;
-        }) | null;
         EngineHandler: {
             configPath: string;
             cfsslUri?: string;
@@ -638,7 +635,20 @@ export type components = {
             /** Format: int64 */
             nextCursor: number | null;
         };
-        ExternalIntegrationResponse: components["schemas"]["ExternalIntegrationSummary"] & {
+        ExternalIntegrationResponse: {
+            id: string;
+            driverId: string;
+            name: string;
+            configuration: {
+                [key: string]: unknown;
+            };
+            enabled: boolean;
+            hasSecrets: boolean;
+            /** Format: int64 */
+            revision: number;
+            createdAt: string;
+            updatedAt: string;
+            driverAvailable: boolean;
             secretFields: components["schemas"]["ExternalIntegrationSecretField"][];
         };
         ExternalIntegrationSecretField: {
@@ -763,7 +773,10 @@ export type components = {
             visibleToChild: boolean;
             allowedValues: components["schemas"]["EffectivePolicyValue"][];
         };
-        SystemPolicyWriteResponse: components["schemas"]["MessageResponse"] & components["schemas"]["EffectivePolicyResponse"];
+        SystemPolicyWriteResponse: {
+            message: string;
+            policy: components["schemas"]["EffectivePolicyWriteState"];
+        };
     };
     responses: never;
     parameters: never;
@@ -1249,7 +1262,14 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    image: string;
+                };
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -1379,7 +1399,14 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    pdf: string;
+                };
+            };
+        };
         responses: {
             /** @description OK */
             200: {

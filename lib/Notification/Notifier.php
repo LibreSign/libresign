@@ -9,8 +9,6 @@ declare(strict_types=1);
 namespace OCA\Libresign\Notification;
 
 use OCA\Libresign\AppInfo\Application;
-use OCA\Libresign\Db\FileMapper;
-use OCA\Libresign\Db\SignRequestMapper;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\L10N\IFactory;
@@ -25,8 +23,6 @@ class Notifier implements INotifier {
 		private IFactory $factory,
 		private IURLGenerator $url,
 		private Definitions $definitions,
-		private FileMapper $fileMapper,
-		private SignRequestMapper $signRequestMapper,
 	) {
 	}
 

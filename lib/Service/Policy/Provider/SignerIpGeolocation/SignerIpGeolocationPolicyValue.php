@@ -26,10 +26,7 @@ final class SignerIpGeolocationPolicyValue {
 			return self::defaults();
 		}
 
-		$mode = SignerIpGeolocationMode::tryFrom((string)($rawValue['mode'] ?? ''));
-		if ($mode === null) {
-			$mode = SignerIpGeolocationMode::DISABLED;
-		}
+		$mode = SignerIpGeolocationMode::tryFrom((string)($rawValue['mode'] ?? '')) ?? SignerIpGeolocationMode::DISABLED;
 
 		return [
 			'mode' => $mode->value,

@@ -1,12 +1,13 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 import type {
-  SignFileSignByFileIdRequest,
-  SignFileSignBySignerUuidRequest,
   SignatureElementsCreateSignatureElementRequest,
   SignatureElementsPatchSignatureElementRequest,
+  SignFileSignByFileIdRequest,
+  SignFileSignBySignerUuidRequest,
 } from '../../build/sdk-generation/typescript/api.js'
 
 const sign: SignFileSignByFileIdRequest = {

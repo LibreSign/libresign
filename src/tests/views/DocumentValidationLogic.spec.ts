@@ -1,11 +1,12 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 import type { mount } from '@vue/test-utils'
-import { setActivePinia, createPinia } from 'pinia'
+
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@nextcloud/axios', () => ({
 	default: {
@@ -63,7 +64,7 @@ describe('Document Validation Flow Business Logic', () => {
 				],
 			}
 
-			const isValid = document.signatures.every(s => s.verified)
+			const isValid = document.signatures.every((s) => s.verified)
 			expect(isValid).toBe(true)
 		})
 
@@ -75,7 +76,7 @@ describe('Document Validation Flow Business Logic', () => {
 				],
 			}
 
-			const isValid = document.signatures.every(s => s.verified)
+			const isValid = document.signatures.every((s) => s.verified)
 			expect(isValid).toBe(false)
 		})
 
@@ -131,7 +132,7 @@ describe('Document Validation Flow Business Logic', () => {
 			const requiredSigners = ['alice', 'bob', 'charlie']
 			const actualSigners = ['alice', 'bob', 'charlie']
 
-			const allSigned = requiredSigners.every(req => actualSigners.includes(req))
+			const allSigned = requiredSigners.every((req) => actualSigners.includes(req))
 			expect(allSigned).toBe(true)
 		})
 
@@ -139,7 +140,7 @@ describe('Document Validation Flow Business Logic', () => {
 			const requiredSigners = ['alice', 'bob', 'charlie']
 			const actualSigners = ['alice', 'bob']
 
-			const allSigned = requiredSigners.every(req => actualSigners.includes(req))
+			const allSigned = requiredSigners.every((req) => actualSigners.includes(req))
 			expect(allSigned).toBe(false)
 		})
 

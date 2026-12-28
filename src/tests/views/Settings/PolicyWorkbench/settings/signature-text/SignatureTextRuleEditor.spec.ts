@@ -1,4 +1,4 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -6,10 +6,8 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
-
-import { getDefaultSignatureTextPolicyConfig } from '@/views/Settings/PolicyWorkbench/settings/signature-text/model'
-
 import SignatureTextRuleEditor from '@/views/Settings/PolicyWorkbench/settings/signature-text/SignatureTextRuleEditor.vue'
+import { getDefaultSignatureTextPolicyConfig } from '@/views/Settings/PolicyWorkbench/settings/signature-text/model'
 
 vi.mock('@nextcloud/initial-state', () => ({
 	loadState: vi.fn((_app: string, key: string, defaultValue: unknown) => {

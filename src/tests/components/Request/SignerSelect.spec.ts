@@ -1,13 +1,13 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { getCurrentUser } from '@nextcloud/auth'
 import { mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SignerSelect from '../../../components/Request/SignerSelect.vue'
 import { PARTICIPANT_ROLE } from '../../../utils/participantRole.ts'
-import { getCurrentUser } from '@nextcloud/auth'
 
 const supportedIconNames = [
 	'account',

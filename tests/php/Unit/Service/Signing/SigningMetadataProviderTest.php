@@ -60,8 +60,8 @@ final class SigningMetadataProviderTest extends TestCase {
 		$ip = $this->createMock(SignerIpGeolocationPolicyService::class);
 		$ip->expects(self::never())->method('collectMetadata');
 		$provider = new SigningMetadataProvider(
-			$this->createMock(IRequest::class),
-			$this->createMock(RequestMetadataService::class),
+			$this->createStub(IRequest::class),
+			$this->createStub(RequestMetadataService::class),
 			$device,
 			$ip,
 		);

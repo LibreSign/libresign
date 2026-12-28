@@ -1,7 +1,8 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 // Normalized-input experiment: writes a disposable copy of openapi-full.json in
 // which every `anyOf` schema keyword is renamed to `oneOf`. `oneOf` requires
 // exactly one matching alternative, so the copy is not an equivalent validation

@@ -1,11 +1,12 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
 import type { EffectivePolicyValue } from '../../../../../types/index.ts'
 import type { RealPolicySettingDefinition } from '../realTypes.ts'
+
+import { t } from '@nextcloud/l10n'
 import ExternalSigningEnabledRuleEditor from './ExternalSigningEnabledRuleEditor.vue'
 
 function resolveEnabled(value: EffectivePolicyValue): boolean | null {
@@ -36,12 +37,10 @@ export const externalSigningRealDefinition: RealPolicySettingDefinition = {
 	normalizeDraftValue: (value) => resolveEnabled(value) ?? false,
 	hasSelectableDraftValue: (value) => resolveEnabled(value) !== null,
 	normalizeAllowChildOverride: (_scope, allowChildOverride) => allowChildOverride,
-	getFallbackSystemDefault: (value, sourceScope) =>
-		sourceScope === 'system' && value !== null && value !== undefined
+	getFallbackSystemDefault: (value, sourceScope) => sourceScope === 'system' && value !== null && value !== undefined
 			? resolveEnabled(value) ?? false
 			: false,
-	summarizeValue: (value) =>
-		resolveEnabled(value) === true
+	summarizeValue: (value) => resolveEnabled(value) === true
 			? t('libresign', 'Enabled')
 			: t('libresign', 'Disabled'),
 	formatAllowOverride: (allowed) => allowed

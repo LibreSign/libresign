@@ -63,14 +63,15 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import type { ExternalSigningDraft, ExternalSigningDriver, ExternalSigningField, ExternalSigningInstance } from '../../../services/externalSigningAdmin.ts'
+
 import { t } from '@nextcloud/l10n'
+import { reactive, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { pendingSecretChanges, validateExternalSigningDraft } from '../../../services/externalSigningAdmin.ts'
 import { ExternalSigningAdminError, isExternalSigningMutationOutcomeUnknown } from '../../../services/externalSigningAdminOcs.ts'
 import { administrationErrorMessage } from './administrationErrorMessage.ts'
-import type { ExternalSigningDriver, ExternalSigningDraft, ExternalSigningField, ExternalSigningInstance } from '../../../services/externalSigningAdmin.ts'
 
 const props = defineProps<{ driver: ExternalSigningDriver, existing?: ExternalSigningInstance, save: (draft: ExternalSigningDraft) => Promise<ExternalSigningInstance>, locked?: boolean }>()
 const emit = defineEmits<{ saved: [instance: ExternalSigningInstance], cancel: [], uncertain: [], conflict: [], unavailable: [] }>()
@@ -97,7 +98,7 @@ function getFieldErrorMessage(key: string): string {
 		// TRANSLATORS Validation message when an external signing secret was typed with spaces only.
 		return t('libresign', 'This value cannot contain only spaces.')
 	}
-	if (props.driver.fields.find(field => field.key === key)?.secret) {
+	if (props.driver.fields.find((field) => field.key === key)?.secret) {
 		// TRANSLATORS Validation message for an external signing secret longer than the permitted limit.
 		return t('libresign', 'The secret exceeds the allowed length.')
 	}

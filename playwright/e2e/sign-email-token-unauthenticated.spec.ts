@@ -1,12 +1,12 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { test, expect } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { createMailpitClient, extractSignLink, extractTokenFromEmail, waitForEmailTo } from '../support/mailpit.ts'
 import { login } from '../support/nc-login.ts'
 import { configureOpenSsl, setAppConfig, setCertificateEngine, setSystemPolicy } from '../support/nc-provisioning.ts'
-import { createMailpitClient, waitForEmailTo, extractSignLink, extractTokenFromEmail } from '../support/mailpit.ts'
 import { getSmallValidPdfBase64 } from '../support/pdf-fixtures.ts'
 import { useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
@@ -148,8 +148,7 @@ test('sign document with email token as unauthenticated signer', async ({ page }
 	await expect(page.getByText('Step 3 of 3 - Signature')).toBeVisible()
 	await expect(page.getByText('Your identity has been')).toBeVisible()
 	await expect(page.getByText('You can now sign the document.')).toBeVisible()
-	const signResponsePromise = page.waitForResponse((response) =>
-		response.request().method() === 'POST'
+	const signResponsePromise = page.waitForResponse((response) => response.request().method() === 'POST'
 		&& response.url().includes('/apps/libresign/api/v1/sign/'))
 	await page.getByRole('dialog', { name: 'Signature confirmation' }).getByRole('button', { name: 'Sign document' }).click()
 	const signResponse = await signResponsePromise

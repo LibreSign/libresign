@@ -27,7 +27,6 @@ use Psr\Log\LoggerInterface;
 
 final class DirectSignControllerTest extends TestCase {
 	private IRequest&MockObject $request;
-	private IUserSession&MockObject $session;
 	private DirectSigningService&MockObject $signing;
 	private LoggerInterface&MockObject $logger;
 	private DirectSignController $controller;
@@ -35,12 +34,12 @@ final class DirectSignControllerTest extends TestCase {
 
 	protected function setUp(): void {
 		$this->request = $this->createMock(IRequest::class);
-		$this->session = $this->createMock(IUserSession::class);
+		$session = $this->createMock(IUserSession::class);
 		$this->signing = $this->createMock(DirectSigningService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->actor = $this->createMock(IUser::class);
-		$this->session->method('getUser')->willReturn($this->actor);
-		$this->controller = new DirectSignController($this->request, $this->session, $this->signing, $this->logger);
+		$session->method('getUser')->willReturn($this->actor);
+		$this->controller = new DirectSignController($this->request, $session, $this->signing, $this->logger);
 	}
 
 	public function testDedicatedRouteRequiresAuthenticatedRequestManagerAndIsNotPublic(): void {

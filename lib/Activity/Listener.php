@@ -67,14 +67,12 @@ class Listener implements IEventListener {
 				$event->getLibreSignFile(),
 				$event->getIdentifyMethod(),
 			),
+			default => throw new \UnhandledMatchError('Unexpected event: ' . $event::class),
 		};
 	}
 
 	/**
 	 * Invitation activity: "{actor} invited you to {call}"
-	 *
-	 * @param Room $room
-	 * @param Attendee[] $attendees
 	 */
 	protected function generateNewSignNotificationActivity(
 		SignRequest $signRequest,

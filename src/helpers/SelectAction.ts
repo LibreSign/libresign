@@ -1,13 +1,13 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2021 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { loadState } from '@nextcloud/initial-state'
 import type { RouteLocationLike } from './isExternal.ts'
 
+import { loadState } from '@nextcloud/initial-state'
+import { ACTION_CODE_TO_ROUTE, ACTION_CODES } from './ActionMapping.ts'
 import { isExternal } from './isExternal.ts'
-import { ACTION_CODES, ACTION_CODE_TO_ROUTE } from './ActionMapping.ts'
 
 const redirectURL = loadState('libresign', 'redirect', 'Home')
 

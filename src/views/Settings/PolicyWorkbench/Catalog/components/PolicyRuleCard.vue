@@ -53,8 +53,8 @@
 </template>
 
 <script setup lang="ts">
-import NcButton from '@nextcloud/vue/components/NcButton'
 import { ref } from 'vue'
+import NcButton from '@nextcloud/vue/components/NcButton'
 
 defineOptions({
 	name: 'PolicyRuleCard',

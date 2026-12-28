@@ -34,7 +34,7 @@ class SignRequest implements IProvider {
 			throw new UnknownActivityException('app');
 		}
 
-		if (!in_array($event->getSubject(), ['new_sign_request', 'update_sign_request'])) {
+		if (!in_array($event->getSubject(), ['new_sign_request', 'update_sign_request'], true)) {
 			throw new UnknownActivityException('subject');
 		}
 
@@ -85,7 +85,8 @@ class SignRequest implements IProvider {
 		if ($subject === 'new_sign_request') {
 			// TRANSLATORS Activity message shown to a signer. {from} is the requester name and {file} is the document filename.
 			return $l->t('{from} requested your signature on {file}');
-		} elseif ($subject === 'update_sign_request') {
+		}
+		if ($subject === 'update_sign_request') {
 			// TRANSLATORS Activity message shown when an existing signature request was updated. {from} is the requester name and {file} is the document filename.
 			return $l->t('{from} updated the signature request for {file}');
 		}

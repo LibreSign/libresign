@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  *
@@ -10,11 +10,11 @@
  * Exit codes: 0 when the images match within the tolerance, 1 when they do
  * not (the visual diff is written to <diff.png>), 2 on invalid usage.
  */
+
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
-
 import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
 

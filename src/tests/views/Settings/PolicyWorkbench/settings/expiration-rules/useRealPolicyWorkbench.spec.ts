@@ -1,10 +1,9 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import {
 	clearGroupPolicy,
 	fetchEffectivePolicies,
@@ -15,6 +14,7 @@ import {
 	saveSystemPolicy,
 	saveSystemPolicyCompound,
 } from '../workbenchTestUtils.ts'
+// eslint-disable-next-line perfectionist/sort-imports -- workbenchTestUtils registers vi.mock() hooks that must evaluate before useRealPolicyWorkbench.
 import { createRealPolicyWorkbenchState } from '../../../../../../views/Settings/PolicyWorkbench/useRealPolicyWorkbench.ts'
 
 describe('expiration rules workbench', () => {

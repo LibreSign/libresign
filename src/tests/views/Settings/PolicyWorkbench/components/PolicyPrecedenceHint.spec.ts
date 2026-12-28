@@ -1,11 +1,10 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreSign contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-
 import PolicyPrecedenceHint from '../../../../../views/Settings/PolicyWorkbench/components/PolicyPrecedenceHint.vue'
 
 function escapeHtml(value: string) {

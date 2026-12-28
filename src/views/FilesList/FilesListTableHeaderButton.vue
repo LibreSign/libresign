@@ -24,14 +24,13 @@
 </template>
 
 <script setup lang="ts">
-import NcButton from '@nextcloud/vue/components/NcButton'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import {
 	mdiMenuDown,
 	mdiMenuUp,
 } from '@mdi/js'
 import { computed } from 'vue'
-
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import { useFilesSortingStore } from '../../store/filesSorting.js'
 
 defineOptions({

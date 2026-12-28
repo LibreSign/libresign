@@ -80,13 +80,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
-
 import axios from '@nextcloud/axios'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
+import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-
 import SignatureTextBackgroundSection from './SignatureTextBackgroundSection.vue'
 import SignatureTextDimensionsSection from './SignatureTextDimensionsSection.vue'
 import SignatureTextPreviewSection from './SignatureTextPreviewSection.vue'

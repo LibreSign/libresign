@@ -1,14 +1,13 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
-import SignatureFooterRuleEditor from './SignatureFooterRuleEditor.vue'
-
 import type { EffectivePolicyMeta, EffectivePolicyState, EffectivePolicyValue } from '../../../../../types/index.ts'
 import type { RealPolicySettingDefinition } from '../realTypes.ts'
+
+import { t } from '@nextcloud/l10n'
+import SignatureFooterRuleEditor from './SignatureFooterRuleEditor.vue'
 import {
 	getDefaultSignatureFooterPolicyConfig,
 	normalizeSignatureFooterPolicyConfig,
@@ -131,8 +130,7 @@ export const signatureFooterRealDefinition: RealPolicySettingDefinition = {
 
 		return summary.join(' • ')
 	},
-	formatAllowOverride: (allowChildOverride: boolean) =>
-		allowChildOverride
-			? allowChildOverrideSummary
-			: denyChildOverrideSummary,
+	formatAllowOverride: (allowChildOverride: boolean) => allowChildOverride
+		? allowChildOverrideSummary
+		: denyChildOverrideSummary,
 }

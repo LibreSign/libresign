@@ -30,8 +30,8 @@ final class FileMapperCacheTest extends TestCase {
 		$factory->method('isAvailable')->willReturn(true);
 		$factory->method('createDistributed')->willReturn($cache);
 		$mapper = new FileMapper(
-			$this->createMock(IDBConnection::class),
-			$this->createMock(IL10N::class),
+			$this->createStub(IDBConnection::class),
+			$this->createStub(IL10N::class),
 			$factory,
 		);
 		$file = new File();

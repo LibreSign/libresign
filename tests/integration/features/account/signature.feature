@@ -46,6 +46,7 @@ Feature: account/signature
     And run the command "config:app:set libresign certificate_engine --value=cfssl" with result code 0
     And run the command "libresign:install --use-local-cert --cfssl" with result code 0
     And run the command "libresign:configure:cfssl --cn=Common\ Name --c=BR --o=Organization --st=State\ of\ Company --l=City\ Name --ou=Organization\ Unit" with result code 0
+    And run the command "user:setting signer1 libresign folder /Behat-CFSSL" with result code 0
     When sending "delete" to ocs "/apps/libresign/api/v1/account/pfx"
     Then the response should have a status code 202
     When sending "post" to ocs "/apps/libresign/api/v1/account/pfx/read"
@@ -102,6 +103,23 @@ Feature: account/signature
       | (jq).ocs.data.extensions                  | (jq).subjectKeyIdentifier != ""                                                          |
       | (jq).ocs.data.crl_urls\|length              | 1                                                                                        |
       | (jq).ocs.data.extensions.crlDistributionPoints \|test("URI:http") | true                                                                 |
+    And run the command "files:get signer1/files/Behat-CFSSL/signature.pfx - | php -r 'openssl_pkcs12_read(stream_get_contents(STDIN), $pfx, \"password\"); echo $pfx[\"cert\"] ?? \"\";' | openssl x509 -noout -text -nameopt oneline" with result code 0
+    And the output of the last command should contain the following text:
+      """
+      Public Key Algorithm: rsaEncryption
+      """
+    And the output of the last command should contain the following text:
+      """
+      Public-Key: (2048 bit)
+      """
+    And the output of the last command should contain the following text:
+      """
+      CA:FALSE
+      """
+    And the output of the last command should contain the following text:
+      """
+      CN = "account:signer1, signer1-displayname"
+      """
 
   Scenario: Create pfx with success using OpenSSL
     Given user "signer1" exists

@@ -168,9 +168,7 @@ final class Version19005Date20261109110000Test extends TestCase {
 		$factory = $this->createMock(IAppDataFactory::class);
 		$factory->method('get')->willReturn($appData);
 		$output = $this->createMock(IOutput::class);
-		$output->expects($this->once())->method('info')->with($this->callback(static function (string $message): bool {
-			return str_contains($message, 'backup-config-webhook_sign_url_') && !str_contains($message, 'secret=abc');
-		}));
+		$output->expects($this->once())->method('info')->with($this->callback(static fn (string $message): bool => str_contains($message, 'backup-config-webhook_sign_url_') && !str_contains($message, 'secret=abc')));
 
 		$this->runPreSchema($this->migration($config, $factory), false, $output);
 	}

@@ -1,17 +1,36 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and LibreCode contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { computed, nextTick, reactive, ref } from 'vue'
 import type { Ref } from 'vue'
+import type { EffectivePolicyState, EffectivePolicyValue } from '../../../types/index.ts'
+import type {
+	CompoundPolicyMemberRecords,
+	PersistedSystemPolicyRecord,
+	PolicyRuleRecord,
+	PolicyScope,
+} from './policyWorkbenchCompoundPolicies.ts'
 
 import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
-
+import { computed, nextTick, reactive, ref } from 'vue'
+import logger from '../../../logger.js'
+import { usePoliciesStore } from '../../../store/policies.ts'
+import { canRenderWorkbenchPolicyForGroupAdmin } from '../../Preferences/personalPreferenceVisibility.ts'
+import {
+	buildSignatureStampDraftValue,
+	clearCompoundPolicyTarget,
+	clearCompoundUserPreferences,
+	COLLECT_METADATA_POLICY_KEY,
+	hydrateCompoundPolicyRules,
+	isSignatureStampPolicyKey,
+	REQUEST_SIGN_GROUPS_POLICY_KEY,
+	saveCompoundPolicyValue,
+} from './policyWorkbenchCompoundPolicies.ts'
 import {
 	getEnabledIdentifyMethodNames,
 	restrictIdentifyMethodsPolicyToNames,
@@ -22,26 +41,6 @@ import {
 	resolveRequestSignGroups,
 	serializeRequestSignGroups,
 } from './settings/request-sign-groups/model.ts'
-import {
-	buildSignatureStampDraftValue,
-	clearCompoundPolicyTarget,
-	clearCompoundUserPreferences,
-	hydrateCompoundPolicyRules,
-	isSignatureStampPolicyKey,
-	REQUEST_SIGN_GROUPS_POLICY_KEY,
-	saveCompoundPolicyValue,
-	COLLECT_METADATA_POLICY_KEY,
-} from './policyWorkbenchCompoundPolicies.ts'
-import type {
-	CompoundPolicyMemberRecords,
-	PersistedSystemPolicyRecord,
-	PolicyRuleRecord,
-	PolicyScope,
-} from './policyWorkbenchCompoundPolicies.ts'
-import logger from '../../../logger.js'
-import { usePoliciesStore } from '../../../store/policies.ts'
-import type { EffectivePolicyState, EffectivePolicyValue } from '../../../types/index.ts'
-import { canRenderWorkbenchPolicyForGroupAdmin } from '../../Preferences/personalPreferenceVisibility.ts'
 
 interface PolicyStickySummary {
 	currentBaseValue: string

@@ -24,22 +24,20 @@ class Filter implements IFilter {
 		protected IL10N $l,
 		protected IURLGenerator $url,
 	) {
-		$this->l = $l;
-		$this->url = $url;
 	}
 
 	#[\Override]
-	public function getIdentifier() {
+	public function getIdentifier(): string {
 		return Application::APP_ID;
 	}
 
 	#[\Override]
-	public function getName() {
+	public function getName(): string {
 		return 'LibreSign';
 	}
 
 	#[\Override]
-	public function getPriority() {
+	public function getPriority(): int {
 		return 31;
 	}
 
@@ -49,12 +47,12 @@ class Filter implements IFilter {
 	}
 
 	#[\Override]
-	public function filterTypes(array $types) {
+	public function filterTypes(array $types): array {
 		return array_intersect(self::ALLOWED_TYPES, $types);
 	}
 
 	#[\Override]
-	public function allowedApps() {
+	public function allowedApps(): array {
 		return [
 			Application::APP_ID,
 		];

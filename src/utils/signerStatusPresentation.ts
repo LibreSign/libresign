@@ -1,12 +1,12 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { t } from '@nextcloud/l10n'
-
-import { SIGN_REQUEST_STATUS } from '../constants.js'
 import type { SignerDetailRecord } from '../types/index.ts'
+
+import { t } from '@nextcloud/l10n'
+import { SIGN_REQUEST_STATUS } from '../constants.js'
 import { isObserverParticipant } from './participantRole.ts'
 
 type SignerStatusLike = {

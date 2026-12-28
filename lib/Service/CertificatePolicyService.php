@@ -34,13 +34,7 @@ class CertificatePolicyService {
 		}
 
 		$blob = file_get_contents($tmpFile);
-		$rootFolder = $this->appData->getFolder('/');
-		try {
-			$rootFolder->newFile('certificate-policy.pdf', $blob);
-		} catch (NotFoundException) {
-			$file = $rootFolder->getFile('certificate-policy.pdf');
-			$file->putContent($blob);
-		}
+		$this->appData->getFolder('/')->newFile('certificate-policy.pdf', $blob);
 		return $this->urlGenerator->linkToRouteAbsolute('libresign.CertificatePolicy.getCertificatePolicy');
 	}
 

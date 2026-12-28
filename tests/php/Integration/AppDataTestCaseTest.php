@@ -16,14 +16,14 @@ use PHPUnit\Framework\TestCase as PHPUnitTestCase;
 final class AppDataTestCaseTest extends PHPUnitTestCase {
 	private string $root = '';
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->root = sys_get_temp_dir() . '/libresign-appdata-copy-' . bin2hex(random_bytes(6));
 		mkdir($this->root . '/source', 0750, true);
 		mkdir($this->root . '/dest', 0750, true);
 	}
 
-	public function tearDown(): void {
+	protected function tearDown(): void {
 		self::callAppDataHelper('removeDirectoryRecursively', [$this->root]);
 		parent::tearDown();
 	}

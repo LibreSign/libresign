@@ -1,7 +1,13 @@
 {
+	"repositories": [
+		{
+			"type": "vcs",
+			"url": "https://github.com/lfals/openapi-extractor"
+		}
+	],
 	"require-dev": {
 		"cweagans/composer-patches": "^2.0",
-		"nextcloud/openapi-extractor": "^1.9.1"
+		"nextcloud/openapi-extractor": "dev-feat/request-file-attribute#09ef491004673976d99eedc6a932549899501bb8"
 	},
 	"config": {
 		"allow-plugins": {

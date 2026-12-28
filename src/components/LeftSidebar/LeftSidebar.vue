@@ -64,9 +64,6 @@
 </template>
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed } from 'vue'
-import { getCurrentInstance } from 'vue'
 import {
 	mdiAccountCheck,
 	mdiFileCheck,
@@ -74,17 +71,16 @@ import {
 	mdiFolder,
 	mdiShieldLock,
 } from '@mdi/js'
-
 import { getCurrentUser } from '@nextcloud/auth'
 import { loadState } from '@nextcloud/initial-state'
-
+import { t } from '@nextcloud/l10n'
+import { computed } from 'vue'
+import { getCurrentInstance } from 'vue'
 import NcAppNavigation from '@nextcloud/vue/components/NcAppNavigation'
 import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
 import NcAppNavigationSettings from '@nextcloud/vue/components/NcAppNavigationSettings'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
-
 import Settings from '../Settings/Settings.vue'
-
 import { useFilesStore } from '../../store/files.js'
 
 defineOptions({

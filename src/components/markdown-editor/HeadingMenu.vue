@@ -55,10 +55,8 @@
 
 <script setup>
 import { mdiChevronDown, mdiChevronUp } from '@mdi/js'
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-
 import { t } from '@nextcloud/l10n'
-
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 
 defineOptions({

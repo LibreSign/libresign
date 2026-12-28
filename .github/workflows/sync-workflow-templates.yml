@@ -185,7 +185,7 @@ jobs:
 
       - name: Create Pull Request
         if: ${{ !cancelled() && steps.sync-signer.outcome == 'success' }}
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ steps.auth-token.outputs.token }}
           commit-message: 'ci(actions): Update workflow templates from organization template repository'
@@ -197,10 +197,33 @@ jobs:
           branch: 'automated/noid/${{ matrix.branches }}-update-workflows'
           title: '[${{ matrix.branches }}] ci(actions): Update workflow templates from organization template repository'
           draft: ${{ steps.sync.outputs.blocked == 'true' && 'always-true' || 'false' }}
-          add-paths: .github/workflows/*.yml,.github/actions-lock.txt
+          # .github/*.y*ml also matches the workflows, so this pathspec never
+          # misses; a pathspec without matches would make git add nothing.
+          add-paths: .github/*.y*ml,.github/actions-lock.txt
           body: |
             Automated update of workflow templates from [LibreCodeCoop/.github](https://github.com/LibreCodeCoop/.github)
             ${{ steps.sync.outputs.summary }}
           labels: |
             dependencies
             3. to review
+
+      - name: Reconcile blocked synchronization PR draft status
+        if: ${{ !cancelled() && steps.auth-token.outcome == 'success' && steps.sync.outputs.blocked == 'true' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.auth-token.outputs.token }}
+          BASE_BRANCH: ${{ matrix.branches }}
+          BRANCH: automated/noid/${{ matrix.branches }}-update-workflows
+        run: |
+          set -euo pipefail
+          # An existing ready PR must be blocked even when no changes remain
+          # to publish or the commit signer did not run.
+          prs="$(gh api --method GET --paginate "repos/${GITHUB_REPOSITORY}/pulls" -f state=open -f head="${GITHUB_REPOSITORY_OWNER}:${BRANCH}" -f base="${BASE_BRANCH}" -f per_page=100 --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | "\(.number):\(.draft)"')"
+          [[ -n "${prs}" ]] || exit 0
+          if [[ ! "${prs}" =~ ^([0-9]+):(true|false)$ ]]; then
+            echo "::error::Unexpected synchronization pull request inventory"
+            exit 1
+          fi
+          if [[ "${BASH_REMATCH[2]}" == false ]]; then
+            gh pr ready "${BASH_REMATCH[1]}" --repo "${GITHUB_REPOSITORY}" --undo
+          fi

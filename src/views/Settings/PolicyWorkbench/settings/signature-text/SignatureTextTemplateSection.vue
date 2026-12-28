@@ -97,10 +97,8 @@
 
 <script setup lang="ts">
 import { mdiCheck, mdiContentCopy, mdiHelpCircleOutline, mdiUndoVariant } from '@mdi/js'
-import { ref } from 'vue'
-
 import { t } from '@nextcloud/l10n'
-
+import { ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcFormBoxButton from '@nextcloud/vue/components/NcFormBoxButton'

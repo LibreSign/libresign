@@ -1,12 +1,13 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { ExternalSigningDraft } from '../../services/externalSigningAdmin.ts'
+
 import axios from '@nextcloud/axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createExternalSigningAdminOcsAdapter, ExternalSigningAdminError } from '../../services/externalSigningAdminOcs.ts'
-import type { ExternalSigningDraft } from '../../services/externalSigningAdmin.ts'
 
 vi.mock('@nextcloud/axios', () => ({
 	default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
@@ -63,7 +64,7 @@ describe('external signing administrative OCS adapter', () => {
 			.mockResolvedValueOnce(ocs({ items: [summary()], nextCursor: 8 }))
 			.mockResolvedValueOnce(ocs({ items: [summary({ id: secondId, name: 'Second CSC' })], nextCursor: null }))
 		const instances = await createExternalSigningAdminOcsAdapter().list()
-		expect(instances.map(item => item.id)).toEqual([firstId, secondId])
+		expect(instances.map((item) => item.id)).toEqual([firstId, secondId])
 		expect(instances[0].configuration.baseUrl).toBe('https://csc.example.org')
 		expect(vi.mocked(axios.get).mock.calls[0]).toEqual([endpoint, { params: { afterId: 0, pageSize: 50 } }])
 		expect(vi.mocked(axios.get).mock.calls[1]).toEqual([endpoint, { params: { afterId: 8, pageSize: 50 } }])

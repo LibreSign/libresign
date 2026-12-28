@@ -1,14 +1,13 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import { describe, expect, it } from 'vitest'
-
 import {
 	DEFAULT_MAIL_SENDER_STRATEGY,
-	MAIL_SENDER_STRATEGIES,
 	isMailSenderStrategy,
+	MAIL_SENDER_STRATEGIES,
 	normalizeMailSenderStrategy,
 } from '../../../../../../views/Settings/PolicyWorkbench/settings/mail-sender-strategy/model.ts'
 
