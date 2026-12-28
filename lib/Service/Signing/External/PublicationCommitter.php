@@ -263,6 +263,8 @@ final class PublicationCommitter implements PublicationTransaction {
 		if (!is_array($metadata) || (array_is_list($metadata) && $metadata !== [])) {
 			throw new \DomainException('Malformed signer metadata');
 		}
+		$connection = $this->sessions->connectionForPublication($context->sessionId, $requestId, $context->actorId);
+		$metadata = SignerConnection::apply($metadata, $connection);
 		$metadata['certificate_info'] = [];
 		foreach (['serialNumber', 'serialNumberHex', 'hash', 'subject'] as $field) {
 			if (isset($certificate[$field])) {

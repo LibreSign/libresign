@@ -257,7 +257,7 @@ describe('Sign.vue external signing path', () => {
 				...(externalSigning ? { externalSigning } : {}),
 				...(requirement ? { metadata: { signingMethodRequirement: requirement } } : {}),
 			}],
-			visibleElements: visibleField ? [{ elementId: 31, signRequestId: 601, fileId: 42, type: 'signature', coordinates: { page: 1, left: 10, top: 10, width: 100, height: 50 } }] : [],
+			visibleElements: visibleField ? [{ elementId: 31, signRequestId: 601, fileId: 42, type: 'signature', coordinates: { page: 1, llx: 10, lly: 40, urx: 110, ury: 90, left: 10, top: 10, width: 100, height: 50 } }] : [],
 			settings: { canSign: true, signatureMethods: methods },
 		} as unknown as typeof signStore.document
 		if (drawing) {
@@ -298,6 +298,7 @@ describe('Sign.vue external signing path', () => {
 			active: false,
 			heldBySubmission: false,
 			elements: [],
+			placement: '',
 			needsDrawing: false,
 		})
 		expect(wrapper!.text()).not.toContain('Choose how to sign this document')
@@ -399,6 +400,7 @@ describe('Sign.vue external signing path', () => {
 			await chooseExternal({})
 
 			expect(external().props('needsDrawing')).toBe(true)
+			expect(external().props('placement')).toBe('31:1:10:40:110:90')
 			expect(external().props('elements')).toEqual([])
 			expect(button('Define your signature.')).toHaveLength(1)
 

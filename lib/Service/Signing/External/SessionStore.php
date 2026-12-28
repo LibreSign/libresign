@@ -46,7 +46,10 @@ final class SessionStore {
 	) {
 	}
 
-	/** @return array<string, int|string> */
+	/**
+	 * @param array<string, string> $connection
+	 * @return array<string, int|string>
+	 */
 	public function create(
 		string $actorId,
 		int $signRequestId,
@@ -60,6 +63,7 @@ final class SessionStore {
 		\DateTimeImmutable $expiresAt,
 		string $profile = 'pdf-basic',
 		string $visibleSignature = '',
+		array $connection = [],
 	): array {
 		$this->assertFeatureEnabled();
 		if ($attemptId === '' || strlen($attemptId) > 128 || $signRequestId < 1 || $actorId === '' || strlen($actorId) > 255
@@ -75,7 +79,7 @@ final class SessionStore {
 			throw new \DomainException('Prepared payload does not match authoritative document');
 		}
 		$certificateHash = $this->certificateFingerprint($certificatePem);
-		$encrypted = $this->protect(PreparedStateCodec::encode($prepared, $certificatePem, $visibleSignature));
+		$encrypted = $this->protect(PreparedStateCodec::encode($prepared, $certificatePem, $visibleSignature, $connection));
 		$this->assertFitsDatabasePacket(strlen($encrypted) + strlen($actorId) + strlen($credentialId) + strlen($documentRevision));
 		$id = bin2hex(random_bytes(16));
 		$attemptKey = hash('sha256', $signRequestId . ':' . strlen($actorId) . ':' . $actorId . ':' . $attemptId);
@@ -958,8 +962,24 @@ final class SessionStore {
 	}
 
 	public function preparedVisibleSignature(string $id, int $signRequestId, string $actorId): string {
-		$this->getForSignRequest($id, $signRequestId, $actorId);
-		return PreparedStateCodec::visibleSignature($this->unprotect((string)$this->loadWithProtected($id, $actorId, 'prepared_enc')['prepared_enc']));
+		$this->assertFeatureEnabled();
+		$this->validateSignerContext($signRequestId, $actorId);
+		$row = $this->loadWithProtected($id, $actorId, 'prepared_enc');
+		if ((int)$row['sign_request_id'] !== $signRequestId
+			|| !in_array($row['status'], [SessionState::PREPARING->value, SessionState::READY_TO_SIGN->value], true)) {
+			throw new \DomainException('Signing preparation is no longer available');
+		}
+		return PreparedStateCodec::visibleSignature($this->unprotect((string)$row['prepared_enc']));
+	}
+
+	/** @return array<string, string> */
+	public function connectionForPublication(string $id, int $signRequestId, string $actorId): array {
+		$this->assertFeatureEnabled();
+		$row = $this->loadWithProtected($id, $actorId, 'prepared_enc');
+		if ((int)$row['sign_request_id'] !== $signRequestId || $row['status'] !== SessionState::COMPLETING->value) {
+			throw new \DomainException('Publication has not been reserved');
+		}
+		return PreparedStateCodec::connection($this->unprotect((string)$row['prepared_enc']));
 	}
 
 	public function certificateForCompletion(string $id, int $signRequestId, string $actorId): string {

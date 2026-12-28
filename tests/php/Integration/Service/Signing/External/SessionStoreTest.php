@@ -696,6 +696,8 @@ PHP);
 		self::assertNotSame($old['id'], $new['id']);
 		self::assertSame('expired', $this->sessions->get((string)$old['id'], 'synthetic-user')['status']);
 		self::assertSame($new['id'], $this->sessions->findForSignRequest(12345, 'synthetic-user')['id']);
+		$this->expectException(\DomainException::class);
+		$this->sessions->preparedVisibleSignature((string)$old['id'], 12345, 'synthetic-user');
 	}
 
 	public function testDifferentAttemptCannotCreateSecondSessionForSameSignRequest(): void {

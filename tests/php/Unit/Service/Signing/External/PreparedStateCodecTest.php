@@ -36,6 +36,7 @@ final class PreparedStateCodecTest extends TestCase {
 			'preparationInputSha256' => hash('sha256', 'synthetic-pdf'),
 			'certificatePem' => self::CERTIFICATE,
 			'visibleSignature' => '',
+			'connection' => '[]',
 		];
 	}
 
@@ -106,7 +107,7 @@ final class PreparedStateCodecTest extends TestCase {
 	}
 
 	public function testAPreparationStoredWithoutThatInformationHadNoVisibleSignature(): void {
-		self::assertSame('', PreparedStateCodec::visibleSignature(json_encode(array_diff_key(self::validData(), ['visibleSignature' => true]), JSON_THROW_ON_ERROR)));
+		self::assertSame('', PreparedStateCodec::visibleSignature(json_encode(array_diff_key(self::validData(), ['visibleSignature' => true, 'connection' => true]), JSON_THROW_ON_ERROR)));
 	}
 
 	public function testPinnedCertificateIsRejectedFromUntrustedState(): void {

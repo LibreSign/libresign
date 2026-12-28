@@ -68,16 +68,18 @@ class SignRequestMapper extends CachedQBMapper {
 	}
 
 	/**
-	 * @param array<string, mixed> $changes
-	 * @return array<string, mixed> the metadata stored after the merge
+	 * @template T
+	 * @param list<int> $ids
+	 * @param callable(): T $write
+	 * @return T
 	 */
-	public function mergeMetadata(int $signRequestId, array $changes): array {
-		return $this->atomic(function () use ($signRequestId, $changes): array {
-			$stored = $this->lockFromDatabase($signRequestId);
-			$metadata = array_merge($stored->getMetadata() ?? [], $changes);
-			$stored->setMetadata($metadata);
-			$this->update($stored);
-			return $metadata;
+	public function withPlacementLocks(array $ids, callable $write): mixed {
+		sort($ids, SORT_NUMERIC);
+		return $this->atomic(function () use ($ids, $write) {
+			foreach (array_unique($ids) as $id) {
+				$this->lockFromDatabase($id);
+			}
+			return $write();
 		}, $this->db);
 	}
 

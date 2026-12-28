@@ -193,10 +193,12 @@ const props = withDefaults(defineProps<{
 	identity: ExternalSigningIdentity
 	active: boolean
 	heldBySubmission?: boolean
+	placement?: string
 	elements?: ExternalSigningElements
 	needsDrawing?: boolean
 }>(), {
 	heldBySubmission: false,
+	placement: '',
 	elements: () => [],
 	needsDrawing: false,
 })
@@ -663,7 +665,7 @@ function prepare() {
 	attemptId ||= newRandomId()
 	const integrationId = selectedIntegrationId.value
 	const credentialId = selectedCredentialId.value
-	return execute('prepare', () => startExternalSigning(props.identity, integrationId, credentialId, attemptId, props.elements), applySession)
+	return execute('prepare', () => startExternalSigning(props.identity, integrationId, credentialId, attemptId, props.elements, props.placement), applySession)
 }
 
 function sign() {

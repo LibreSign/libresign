@@ -7703,6 +7703,11 @@
                                         "items": {
                                             "$ref": "#/components/schemas/SigningElement"
                                         }
+                                    },
+                                    "placement": {
+                                        "type": "string",
+                                        "default": "",
+                                        "description": "Displayed field as id:page:llx:lly:urx:ury, empty when no field was displayed"
                                     }
                                 }
                             }

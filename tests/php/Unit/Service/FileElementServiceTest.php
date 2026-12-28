@@ -41,6 +41,8 @@ final class FileElementServiceTest extends TestCase {
 		$signRequest = new SignRequest();
 		$signRequest->setId(45);
 		$signRequestMapper = $this->createMock(SignRequestMapper::class);
+		$signRequestMapper->expects($this->once())->method('withPlacementLocks')->with([45], self::isType('callable'))
+			->willReturnCallback(static fn (array $ids, callable $write): mixed => $write());
 		$signRequestMapper->method('getById')->with(45)->willReturn($signRequest);
 		$validator = $this->createMock(RequestedSigningMethodValidator::class);
 		$validator->expects($this->once())->method('assertCanHaveVisibleSignature')->with($signRequest, self::isInstanceOf(FileElement::class))
@@ -58,6 +60,8 @@ final class FileElementServiceTest extends TestCase {
 		$signRequest = new SignRequest();
 		$signRequest->setId(45);
 		$signRequestMapper = $this->createMock(SignRequestMapper::class);
+		$signRequestMapper->expects($this->once())->method('withPlacementLocks')->with([45], self::isType('callable'))
+			->willReturnCallback(static fn (array $ids, callable $write): mixed => $write());
 		$signRequestMapper->method('getById')->with(45)->willReturn($signRequest);
 		$validator = $this->createMock(RequestedSigningMethodValidator::class);
 		$validator->expects($this->once())->method('assertCanHaveVisibleSignature')->with($signRequest, self::isInstanceOf(FileElement::class));
@@ -71,6 +75,8 @@ final class FileElementServiceTest extends TestCase {
 	public function testTheLimitOfVisibleSignaturesIsCheckedAfterAllOfThemAreSaved(): void {
 		$steps = [];
 		$signRequestMapper = $this->createMock(SignRequestMapper::class);
+		$signRequestMapper->expects($this->once())->method('withPlacementLocks')->with([45, 46], self::isType('callable'))
+			->willReturnCallback(static fn (array $ids, callable $write): mixed => $write());
 		$signRequestMapper->method('getById')->willReturn(new SignRequest());
 		$validator = $this->createMock(RequestedSigningMethodValidator::class);
 		$validator->method('assertCanHaveVisibleSignature')->willReturnCallback(function () use (&$steps): void {

@@ -93,6 +93,17 @@ final class VisibleSignatureTest extends TestCase {
 		$this->select([['documentElementId' => self::FILE_ELEMENT_ID, 'profileNodeId' => self::IMAGE_NODE_ID]]);
 	}
 
+	public function testMovingTheSameFieldBeforePreparationInvalidatesTheDisplayedPosition(): void {
+		$this->expectException(ExternalSigningVisibleSignatureOutdatedException::class);
+		$this->select([['documentElementId' => self::FILE_ELEMENT_ID, 'profileNodeId' => self::IMAGE_NODE_ID]], self::FILE_ELEMENT_ID . ':1:10:20:30:40');
+	}
+
+	public function testAnUnexpectedTextOnlyFieldIsRejected(): void {
+		$this->drawsSignature = false;
+		$this->expectException(ExternalSigningVisibleSignatureOutdatedException::class);
+		$this->select([], '');
+	}
+
 	public function testAStampWithoutADrawingNeedsNothingFromTheSigner(): void {
 		$this->drawsSignature = false;
 
@@ -175,7 +186,7 @@ final class VisibleSignatureTest extends TestCase {
 	}
 
 	/** @param array<array-key, mixed> $elements */
-	private function select(array $elements): ?\OCA\Libresign\DataObjects\VisibleElementAssoc {
+	private function select(array $elements, ?string $placement = null): ?\OCA\Libresign\DataObjects\VisibleElementAssoc {
 		$fileElement = new FileElement();
 		$fileElement->setId(self::FILE_ELEMENT_ID);
 		$fileElements = $this->createMock(FileElementMapper::class);
@@ -197,6 +208,6 @@ final class VisibleSignatureTest extends TestCase {
 			new SignatureImage($this->folders, $this->signerElements, new TemporarySignatureImageService($temporaryFiles, $translations), $translations, new NullLogger()),
 			$this->createMock(IUserSession::class),
 			$this->session,
-		))->select(new AuthorizedRequest($file, $signRequest, 'sign-request:171'), $elements);
+		))->select(new AuthorizedRequest($file, $signRequest, 'sign-request:171'), $elements, $placement ?? ($this->hasField ? self::FILE_ELEMENT_ID . ':0:0:0:0:0' : ''));
 	}
 }

@@ -31,9 +31,11 @@ class FileElementService {
 	}
 
 	public function saveVisibleElement(array $element): FileElement {
-		$fileElement = $this->getVisibleElementFromProperties($element);
-		$this->assertSignerCanHave($fileElement);
-		return $this->persist($fileElement);
+		return $this->signRequestMapper->withPlacementLocks([(int)$element['signRequestId']], function () use ($element): FileElement {
+			$fileElement = $this->getVisibleElementFromProperties($element);
+			$this->assertSignerCanHave($fileElement);
+			return $this->persist($fileElement);
+		});
 	}
 
 	/**
@@ -41,12 +43,15 @@ class FileElementService {
 	 * @return list<FileElement>
 	 */
 	public function saveVisibleElements(array $elements): array {
-		$saved = [];
-		foreach ($elements as $element) {
-			$saved[] = $this->persist($this->getVisibleElementFromProperties($element));
-		}
-		array_walk($saved, $this->assertSignerCanHave(...));
-		return $saved;
+		$ids = array_map('intval', array_column($elements, 'signRequestId'));
+		return $this->signRequestMapper->withPlacementLocks($ids, function () use ($elements): array {
+			$saved = [];
+			foreach ($elements as $element) {
+				$saved[] = $this->persist($this->getVisibleElementFromProperties($element));
+			}
+			array_walk($saved, $this->assertSignerCanHave(...));
+			return $saved;
+		});
 	}
 
 	private function assertSignerCanHave(FileElement $fileElement): void {

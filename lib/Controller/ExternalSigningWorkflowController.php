@@ -107,6 +107,7 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	 * @param string $integrationId Integration offered to the signer
 	 * @param string $credentialId Credential offered by the integration
 	 * @param string $attemptId Idempotency key chosen by the client; it grants no access
+	 * @param string $placement Displayed field as id:page:llx:lly:urx:ury, empty when no field was displayed
 	 * @param list<LibresignSigningElement> $elements Visible signature of the signer, required when the signer has a field and draws the signature
 	 * @return DataResponse<Http::STATUS_OK, LibresignExternalSigningStartResponse, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_INTERNAL_SERVER_ERROR|Http::STATUS_SERVICE_UNAVAILABLE, LibresignErrorResponse, array{}>
 	 *
@@ -127,9 +128,9 @@ final class ExternalSigningWorkflowController extends AEnvironmentAwareOCSContro
 	#[OpenAPI(tags: ['signing'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/signing/external/{uuid}/sessions', requirements: ['apiVersion' => '(v1)'])]
 	public function start(string $uuid, string $method, string $identifyValue, #[\SensitiveParameter] string $token,
-		string $integrationId, string $credentialId, string $attemptId, array $elements = []): DataResponse {
+		string $integrationId, string $credentialId, string $attemptId, array $elements = [], string $placement = ''): DataResponse {
 		return $this->respond($uuid, fn (): array => ['session' => self::publicSession(
-			$this->workflow->start($uuid, $method, $identifyValue, $token, $integrationId, $credentialId, $attemptId, $elements),
+			$this->workflow->start($uuid, $method, $identifyValue, $token, $integrationId, $credentialId, $attemptId, $elements, $placement),
 		)], false, true);
 	}
 

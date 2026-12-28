@@ -159,6 +159,7 @@
 				:active="externalSigningActive"
 				:held-by-submission="externalSigningHeld"
 				:elements="externalSigningElements"
+				:placement="externalPlacement"
 				:needs-drawing="needCreateSignature"
 				@drawing-lock="externalDrawingLocked = $event"
 				@offered="onExternalSigningOffered"
@@ -802,6 +803,15 @@ const externalSigningRequired = computed(() => requestedSigningMethod(currentSig
 const externalSigningActive = computed(() => externalSubmissionLocked.value
 	|| (externalSigningOffered.value && (externalSigningChosen.value || externalSigningRequired.value)))
 
+const externalPlacement = computed(() => {
+	const field = getVisibleElementsFromDocument(visibleElementsDocument.value)
+		.find((row) => row.signRequestId !== undefined && currentUserSignRequestIds.value.has(row.signRequestId))
+	if (!field) {
+		return ''
+	}
+	const { page, llx, lly, urx, ury } = field.coordinates
+	return [field.elementId, page, llx, lly, urx, ury].join(':')
+})
 const externalSigningElements = computed(() => buildSubmitSignaturePayload({
 	basePayload: {},
 	elements: elements.value,

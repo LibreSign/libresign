@@ -33,8 +33,12 @@ final class VisibleSignature {
 	}
 
 	/** @param array<array-key, mixed> $elements */
-	public function select(AuthorizedRequest $signer, array $elements): ?VisibleElementAssoc {
+	public function select(AuthorizedRequest $signer, array $elements, string $placement): ?VisibleElementAssoc {
 		$field = $this->fieldOf($signer);
+		$current = $field === null ? '' : implode(':', $this->placementOf($field));
+		if ($placement !== $current) {
+			throw new ExternalSigningVisibleSignatureOutdatedException('The displayed signature field has changed');
+		}
 		if (!$field instanceof \OCA\Libresign\Db\FileElement && $elements === []) {
 			return null;
 		}

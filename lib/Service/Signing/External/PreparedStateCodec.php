@@ -24,7 +24,7 @@ final class PreparedStateCodec {
 	private const int MAX_CERTIFICATE_BYTES = 16384;
 	private const array KEYS = [
 		'version', 'inputBase64', 'inputType', 'digestAlgorithm', 'signatureAlgorithm',
-		'signatureEncoding', 'state', 'preparationInputSha256', 'certificatePem', 'visibleSignature',
+		'signatureEncoding', 'state', 'preparationInputSha256', 'certificatePem', 'visibleSignature', 'connection',
 	];
 
 	public static function assertSourceSize(int $bytes): void {
@@ -33,7 +33,8 @@ final class PreparedStateCodec {
 		}
 	}
 
-	public static function encode(PreparedExternalOperation $prepared, string $certificatePem, string $visibleSignature = ''): string {
+	/** @param array<string, string> $connection */
+	public static function encode(PreparedExternalOperation $prepared, string $certificatePem, string $visibleSignature = '', array $connection = []): string {
 		if (!self::isValidCertificateField($certificatePem)) {
 			throw new \InvalidArgumentException('Invalid pinned signing certificate');
 		}
@@ -54,6 +55,7 @@ final class PreparedStateCodec {
 			'preparationInputSha256' => $prepared->preparationInputSha256,
 			'certificatePem' => $certificatePem,
 			'visibleSignature' => $visibleSignature,
+			'connection' => json_encode($connection, JSON_THROW_ON_ERROR),
 		], JSON_THROW_ON_ERROR);
 		if (strlen($json) > self::MAX_JSON_BYTES) {
 			throw new ExternalSigningPreparationTooLargeException('Prepared signing state exceeds safe storage limit');
@@ -101,6 +103,15 @@ final class PreparedStateCodec {
 		}
 	}
 
+	/** @return array<string, string> */
+	public static function connection(#[\SensitiveParameter] string $json): array {
+		$data = json_decode(self::parse($json)['connection'], true, 4, JSON_THROW_ON_ERROR);
+		if (!is_array($data) || array_filter($data, 'is_string') !== $data) {
+			throw new \UnexpectedValueException('Invalid signer connection');
+		}
+		return $data;
+	}
+
 	private static function isValidCertificateField(string $certificatePem): bool {
 		return $certificatePem !== '' && strlen($certificatePem) <= self::MAX_CERTIFICATE_BYTES;
 	}
@@ -112,7 +123,7 @@ final class PreparedStateCodec {
 		}
 		$data = json_decode($json, true, 16, JSON_THROW_ON_ERROR);
 		if (is_array($data)) {
-			$data += ['visibleSignature' => ''];
+			$data += ['visibleSignature' => '', 'connection' => '[]'];
 		}
 		if (!is_array($data) || array_keys($data) !== self::KEYS || $data['version'] !== self::FORMAT) {
 			throw new \UnexpectedValueException('Unsupported prepared state schema');

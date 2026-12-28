@@ -173,7 +173,7 @@ final class WorkflowTest extends AppDataTestCase {
 	public function testThePublishedPdfShowsTheSignatureTheSignerDrew(): void {
 		$field = $this->visibleField();
 
-		$signedPdf = $this->signedByTheGuest('visible-signature', [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]]);
+		$signedPdf = $this->signedByTheGuest('visible-signature', [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]], $field->getId() . ':1:100:50:200:100');
 
 		self::assertSame(1, (new PdfSignatureInventoryReader())->readFromString($signedPdf)->activeSignatureCount);
 		self::assertSame(1, preg_match('~/Rect\s*\[([^\]]+)\]~', $signedPdf, $field));
@@ -183,11 +183,11 @@ final class WorkflowTest extends AppDataTestCase {
 	}
 
 	public function testTheDrawnSignatureIsAskedBeforeAnyProviderCall(): void {
-		$this->visibleField();
+		$field = $this->visibleField();
 
 		try {
 			$this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
-				$this->integration->id, 'signing-credential', 'missing-drawing');
+				$this->integration->id, 'signing-credential', 'missing-drawing', [], $field->getId() . ':1:100:50:200:100');
 			self::fail('The signature must not be prepared without the drawing');
 		} catch (ExternalSigningVisibleSignatureMissingException) {
 		}
@@ -198,7 +198,7 @@ final class WorkflowTest extends AppDataTestCase {
 	public function testASecondFieldPlacedAfterThePreparationStopsTheSubmission(): void {
 		$field = $this->visibleField();
 		$session = $this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
-			$this->integration->id, 'signing-credential', 'second-field', [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]]);
+			$this->integration->id, 'signing-credential', 'second-field', [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]], $field->getId() . ':1:100:50:200:100');
 		$this->visibleField();
 
 		try {
@@ -225,7 +225,7 @@ final class WorkflowTest extends AppDataTestCase {
 		$field = $startsWithField ? $this->visibleField() : null;
 		$elements = $field instanceof \OCA\Libresign\Db\FileElement ? [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]] : [];
 		$session = $this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
-			$this->integration->id, 'signing-credential', 'outdated-visible-signature', $elements);
+			$this->integration->id, 'signing-credential', 'outdated-visible-signature', $elements, $field ? $field->getId() . ':1:100:50:200:100' : '');
 		if (!$field instanceof \OCA\Libresign\Db\FileElement) {
 			$this->visibleField();
 		} elseif ($change === 'move') {
@@ -253,13 +253,43 @@ final class WorkflowTest extends AppDataTestCase {
 		];
 	}
 
+	public function testARejectedAttemptCannotReplaceTheConnectionOfThePublishedSession(): void {
+		$this->asAdmin(fn () => $this->policies->saveSystem(CollectMetadataPolicy::KEY, true));
+		try {
+			$connection = $this->createMock(RequestMetadataService::class);
+			$connection->method('collectMetadata')->willReturn(
+				['remote-address' => '192.0.2.10', 'user-agent' => 'First browser'],
+				['remote-address' => '192.0.2.11', 'user-agent' => 'Second browser'],
+			);
+			$this->overwriteService(SignerConnection::class, new SignerConnection($this->policies, $connection));
+			$workflow = $this->workflow();
+			$uuid = $this->signRequest->getUuid();
+			$session = $workflow->start($uuid, 'emailToken', self::GUEST, self::SIGNING_CODE,
+				$this->integration->id, 'signing-credential', 'first-browser');
+			try {
+				$workflow->start($uuid, 'emailToken', self::GUEST, self::SIGNING_CODE,
+					$this->integration->id, 'signing-credential', 'second-browser');
+				self::fail('A competing preparation must be rejected');
+			} catch (\DomainException) {
+			}
+			$mapper = Server::get(SignRequestMapper::class);
+			self::assertArrayNotHasKey('remote-address', $mapper->getByIdUncached($this->signRequest->getId())->getMetadata() ?? []);
+			$workflow->continue($uuid, 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+			$metadata = $mapper->getByIdUncached($this->signRequest->getId())->getMetadata();
+			self::assertSame('192.0.2.10', $metadata['remote-address']);
+			self::assertSame('First browser', $metadata['user-agent']);
+		} finally {
+			$this->asAdmin(fn () => $this->policies->clearSystem(CollectMetadataPolicy::KEY));
+		}
+	}
+
 	/** @param array<string, string> $expected */
 	#[\PHPUnit\Framework\Attributes\DataProvider('collectedConnections')]
-	public function testThePreparationRecordsTheAddressAndTheBrowserWhenThePolicyAllows(bool $allowed, string $browser, array $expected): void {
+	public function testPublicationRecordsThePreparingConnectionWhenThePolicyAllows(bool $allowed, string $browser, array $expected): void {
 		$this->asAdmin(fn (): \OCA\Libresign\Service\Policy\Model\ResolvedPolicy => $this->policies->saveSystem(CollectMetadataPolicy::KEY, $allowed));
 		$connection = $this->createMock(RequestMetadataService::class);
 		$connection->method('collectMetadata')->willReturn(['remote-address' => '192.0.2.10', 'user-agent' => $browser]);
-		$this->overwriteService(SignerConnection::class, new SignerConnection($this->policies, $connection, Server::get(SignRequestMapper::class)));
+		$this->overwriteService(SignerConnection::class, new SignerConnection($this->policies, $connection));
 		try {
 			$this->signedByTheGuest('collected-metadata');
 		} finally {
@@ -918,10 +948,10 @@ final class WorkflowTest extends AppDataTestCase {
 	}
 
 	/** @param list<array{documentElementId: int, profileNodeId?: int}> $elements */
-	private function signedByTheGuest(string $attemptId, array $elements = []): string {
+	private function signedByTheGuest(string $attemptId, array $elements = [], string $placement = ''): string {
 		$workflow = $this->workflow();
 		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
-			$this->integration->id, 'signing-credential', $attemptId, $elements);
+			$this->integration->id, 'signing-credential', $attemptId, $elements, $placement);
 		$result = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
 		self::assertSame(SessionState::COMPLETED->value, $result['session']['status']);
 		return $this->publishedPdf();

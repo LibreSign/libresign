@@ -4104,6 +4104,11 @@ export interface operations {
                      * @default []
                      */
                     elements?: components["schemas"]["SigningElement"][];
+                    /**
+                     * @description Displayed field as id:page:llx:lly:urx:ury, empty when no field was displayed
+                     * @default
+                     */
+                    placement?: string;
                 };
             };
         };

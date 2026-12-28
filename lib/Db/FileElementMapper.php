@@ -66,7 +66,7 @@ class FileElementMapper extends QBMapper {
 	/**
 	 * @return FileElement[]
 	 */
-	public function getByFileIdAndSignRequestId(int $fileId, ?int $signRequestId): array {
+	public function getByFileIdAndSignRequestId(int $fileId, ?int $signRequestId, bool $forUpdate = false): array {
 		$qb = $this->db->getQueryBuilder();
 
 		$qb->select('fe.*')
@@ -74,6 +74,10 @@ class FileElementMapper extends QBMapper {
 			->where(
 				$qb->expr()->eq('fe.file_id', $qb->createNamedParameter($fileId))
 			);
+		if ($forUpdate && $this->db->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {
+			// A batch may already have a repeatable-read snapshot from before the signer lock.
+			$qb->forUpdate();
+		}
 		if ($signRequestId) {
 			$qb->andWhere(
 				$qb->expr()->eq('fe.sign_request_id', $qb->createNamedParameter($signRequestId, IQueryBuilder::PARAM_INT))
