@@ -32,7 +32,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class AuthorizationTest extends AppDataTestCase {
 	use SignRequestFixtures;
 
-	private const SIGNING_CODE = '481516';
+	private const string SIGNING_CODE = '481516';
 
 	private Authorization $authorization;
 
@@ -326,8 +326,8 @@ final class AuthorizationTest extends AppDataTestCase {
 		self::assertSame($signRequest->getId(), $authorized->signRequest->getId());
 
 		foreach ([
-			fn () => $this->authorization->authorizeToInspect($signRequest->getUuid(), 'emailToken', 'guest-who-signed@example.org', self::SIGNING_CODE),
-			fn () => $this->authorization->authorize($signRequest->getUuid(), 'emailToken', 'guest-who-signed@example.org', self::SIGNING_CODE),
+			fn (): \OCA\Libresign\Service\Signing\External\AuthorizedRequest => $this->authorization->authorizeToInspect($signRequest->getUuid(), 'emailToken', 'guest-who-signed@example.org', self::SIGNING_CODE),
+			fn (): \OCA\Libresign\Service\Signing\External\AuthorizedRequest => $this->authorization->authorize($signRequest->getUuid(), 'emailToken', 'guest-who-signed@example.org', self::SIGNING_CODE),
 		] as $authorizeWithoutStatus) {
 			try {
 				$authorizeWithoutStatus();

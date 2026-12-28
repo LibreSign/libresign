@@ -33,8 +33,8 @@ use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class AuthorizationTest extends TestCase {
-	private const REQUEST_UUID = 'e5a47a8c-7f34-4b8e-9ceb-282e454e61f1';
-	private const GUEST_EMAIL = 'external@example.org';
+	private const string REQUEST_UUID = 'e5a47a8c-7f34-4b8e-9ceb-282e454e61f1';
+	private const string GUEST_EMAIL = 'external@example.org';
 
 	private Authorization $authorization;
 	private SignerValidator $signerValidator;
@@ -47,8 +47,7 @@ final class AuthorizationTest extends TestCase {
 	/** @var array<string, string> */
 	private array $accountIdsByEmail = [];
 
-	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->enabled = true;
 		$this->currentUser = null;
@@ -60,7 +59,6 @@ final class AuthorizationTest extends TestCase {
 		$this->file = new File();
 		$this->file->setId(45678);
 		$this->file->setStatus(FileStatus::ABLE_TO_SIGN->value);
-
 		$features = $this->createMock(ExperimentalFeaturesService::class);
 		$features->method('isEnabled')->willReturnCallback(fn (): bool => $this->enabled);
 		$requests = $this->createMock(SignRequestMapper::class);

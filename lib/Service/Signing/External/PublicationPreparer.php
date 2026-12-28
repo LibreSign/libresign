@@ -16,6 +16,7 @@ use OCA\Libresign\Exception\ExternalSigningSourceDocumentChangedException;
 use OCA\Libresign\Service\Signature\DocumentTimestamper;
 use OCA\Libresign\Service\Signature\Exception\ExternalSigningException;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
+use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\SignerException;
 
@@ -84,7 +85,7 @@ final class PublicationPreparer implements PublicationPreparation {
 		}
 		$this->assertUnchanged($document);
 		$integration = $this->integrations->findRetainedReference((string)$session['integrationId']);
-		if ($integration === null) {
+		if (!$integration instanceof ExternalIntegrationRecord) {
 			throw new \DomainException('External signing integration reference is unavailable');
 		}
 
@@ -102,11 +103,6 @@ final class PublicationPreparer implements PublicationPreparation {
 		$output = $this->artifacts->ensure($document->node, $fileId, $requestId, $signedPdf, $journal,
 			function (PublicationArtifact $artifact) use ($sessionId, $actorId, &$revision): void {
 				$revision = (int)$this->sessions->recordPublicationArtifact($sessionId, $actorId, $revision, $artifact)['revision'];
-			},
-			function () use ($sessionId, $actorId): void {
-				if ($this->sessions->get($sessionId, $actorId)['status'] !== SessionState::COMPLETING->value) {
-					throw new ExternalSigningPublicationClosedException('Publication was closed while its file was being created');
-				}
 			});
 		$this->assertUnchanged($document);
 
@@ -152,7 +148,7 @@ final class PublicationPreparer implements PublicationPreparation {
 		#[\SensitiveParameter] string $expectedCertificatePem,
 	): PublicationContext {
 		$integration = $this->integrations->findRetainedReference((string)$session['integrationId']);
-		if ($integration === null) {
+		if (!$integration instanceof ExternalIntegrationRecord) {
 			throw new \DomainException('External signing integration reference is unavailable');
 		}
 		$document = new DocumentRevision($written->node, $previous, (string)$session['documentRevision']);

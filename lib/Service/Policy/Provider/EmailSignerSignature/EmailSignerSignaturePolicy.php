@@ -19,8 +19,8 @@ use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
  * scope, so only the system scope is supported.
  */
 final class EmailSignerSignaturePolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'persist_email_signer_signatures';
-	public const SYSTEM_APP_CONFIG_KEY = self::KEY;
+	public const string KEY = 'persist_email_signer_signatures';
+	public const string SYSTEM_APP_CONFIG_KEY = self::KEY;
 
 	#[\Override]
 	public function keys(): array {

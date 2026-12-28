@@ -17,13 +17,13 @@ use OCA\Libresign\Service\Policy\Provider\Helper\DelegationLayerHelper;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class ExpirationRulesPolicy implements IPolicyDefinitionProvider {
-	public const KEY_MAXIMUM_VALIDITY = 'maximum_validity';
-	public const KEY_RENEWAL_INTERVAL = 'renewal_interval';
-	public const KEY_EXPIRY_IN_DAYS = 'expiry_in_days';
+	public const string KEY_MAXIMUM_VALIDITY = 'maximum_validity';
+	public const string KEY_RENEWAL_INTERVAL = 'renewal_interval';
+	public const string KEY_EXPIRY_IN_DAYS = 'expiry_in_days';
 
-	public const DEFAULT_MAXIMUM_VALIDITY = 0;
-	public const DEFAULT_RENEWAL_INTERVAL = 0;
-	public const DEFAULT_EXPIRY_IN_DAYS = 365;
+	public const int DEFAULT_MAXIMUM_VALIDITY = 0;
+	public const int DEFAULT_RENEWAL_INTERVAL = 0;
+	public const int DEFAULT_EXPIRY_IN_DAYS = 365;
 
 	#[\Override]
 	public function keys(): array {

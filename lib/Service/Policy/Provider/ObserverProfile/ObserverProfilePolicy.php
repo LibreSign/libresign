@@ -19,8 +19,8 @@ use OCA\Libresign\Service\Policy\Provider\Helper\SiblingPolicyEffectiveBoolReade
 use OCA\Libresign\Service\Policy\Provider\ValidationAccess\ValidationAccessPolicy;
 
 final class ObserverProfilePolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'enable_observer_profile';
-	public const SYSTEM_APP_CONFIG_KEY = self::KEY;
+	public const string KEY = 'enable_observer_profile';
+	public const string SYSTEM_APP_CONFIG_KEY = self::KEY;
 
 	public function __construct(
 		private SiblingPolicyEffectiveBoolReader $siblingPolicyEffectiveBoolReader,

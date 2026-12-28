@@ -25,7 +25,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class FileProgressControllerTest extends TestCase {
+final class FileProgressControllerTest extends TestCase {
 	private FileProgressController $controller;
 	private FileMapper&MockObject $fileMapper;
 	private SignRequestMapper&MockObject $signRequestMapper;
@@ -95,7 +95,7 @@ class FileProgressControllerTest extends TestCase {
 
 		$this->fileMapper
 			->method('getTextOfStatus')
-			->willReturnCallback(fn ($s) => FileStatus::tryFrom($s)?->name ?? 'UNKNOWN');
+			->willReturnCallback(fn (int|FileStatus $s): string => FileStatus::tryFrom($s)?->name ?? 'UNKNOWN');
 
 		$this->progressService
 			->method('getStatusCodeForSignRequest')
@@ -146,7 +146,7 @@ class FileProgressControllerTest extends TestCase {
 
 		$this->fileMapper
 			->method('getTextOfStatus')
-			->willReturnCallback(fn ($s) => FileStatus::tryFrom($s)?->name ?? 'UNKNOWN');
+			->willReturnCallback(fn (int|FileStatus $s): string => FileStatus::tryFrom($s)?->name ?? 'UNKNOWN');
 
 		$this->progressService
 			->method('getStatusCodeForSignRequest')
@@ -196,7 +196,7 @@ class FileProgressControllerTest extends TestCase {
 
 		$this->fileMapper
 			->method('getTextOfStatus')
-			->willReturnCallback(fn ($s) => FileStatus::tryFrom($s)?->name ?? 'UNKNOWN');
+			->willReturnCallback(fn (int|FileStatus $s): string => FileStatus::tryFrom($s)?->name ?? 'UNKNOWN');
 
 		$this->progressService
 			->method('getStatusCodeForSignRequest')
@@ -330,7 +330,7 @@ class FileProgressControllerTest extends TestCase {
 
 		$this->fileMapper
 			->method('getTextOfStatus')
-			->willReturnCallback(fn ($s) => FileStatus::tryFrom($s)?->name ?? 'UNKNOWN');
+			->willReturnCallback(fn (int|FileStatus $s): string => FileStatus::tryFrom($s)?->name ?? 'UNKNOWN');
 
 		$statusCode = $expectedStatus === 'SIGNED'
 			? FileStatus::SIGNED->value

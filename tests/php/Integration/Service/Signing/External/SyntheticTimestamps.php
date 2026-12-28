@@ -36,7 +36,7 @@ trait SyntheticTimestamps {
 				throw new LibresignException('Synthetic timestamp host is unknown');
 			}
 		});
-		$applier ??= $authority === null ? new DocumentTimestampApplier() : new DocumentTimestampApplier(timestampTokenProvider: $authority);
+		$applier ??= $authority instanceof \OCA\Libresign\Tests\Integration\Service\Signing\External\SyntheticTimestampAuthority ? new DocumentTimestampApplier(timestampTokenProvider: $authority) : new DocumentTimestampApplier();
 		return new DocumentTimestamper(new TimestampOptionsFactory($policyService, $this->createMock(IAppConfig::class)), $configuration, $applier, $processRunner);
 	}
 }

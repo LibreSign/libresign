@@ -37,10 +37,12 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * @group DB
  */
 final class IntegrationAccessTest extends TestCase {
-	private const ADMIN = 'external-signing-policy-admin';
-	private const OWNER_IN_ENABLED_GROUP = 'external-signing-owner-enabled';
-	private const OWNER_ELSEWHERE = 'external-signing-owner-elsewhere';
-	private const ENABLED_GROUP = 'external-signing-enabled-group';
+	use FreshLibresignServices;
+
+	private const string ADMIN = 'external-signing-policy-admin';
+	private const string OWNER_IN_ENABLED_GROUP = 'external-signing-owner-enabled';
+	private const string OWNER_ELSEWHERE = 'external-signing-owner-elsewhere';
+	private const string ENABLED_GROUP = 'external-signing-enabled-group';
 
 	private IntegrationAccess $access;
 	private ExternalIntegrationStore $store;
@@ -54,6 +56,7 @@ final class IntegrationAccessTest extends TestCase {
 	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
+		$this->forgetServicesResolvedByOtherTests();
 		$this->getMockAppConfig()->setValueBool(Application::APP_ID, 'experimental_features', true);
 		$admin = $this->createAccount(self::ADMIN, 'password', 'admin');
 		$this->createAccount(self::OWNER_IN_ENABLED_GROUP, 'password', self::ENABLED_GROUP);
@@ -85,11 +88,12 @@ final class IntegrationAccessTest extends TestCase {
 			}
 			foreach ($this->createdIntegrations as $publicId) {
 				$record = $this->store->find($publicId);
-				if ($record !== null) {
+				if ($record instanceof \OCA\Libresign\Service\Signing\ExternalIntegrationRecord) {
 					$this->store->softDelete($publicId, $record->revision);
 				}
 			}
 		} finally {
+			Server::get(IUserSession::class)->setUser(null);
 			parent::tearDown();
 		}
 	}
@@ -413,7 +417,7 @@ final class IntegrationAccessTest extends TestCase {
 		}
 		$signRequest = new SignRequest();
 		$signRequest->setId(4343);
-		if ($requestedSigningMethod !== null) {
+		if ($requestedSigningMethod instanceof \OCA\Libresign\Service\Signing\RequestedSigningMethod) {
 			$metadata[RequestedSigningMethod::METADATA_KEY] = $requestedSigningMethod->value;
 		}
 		$signRequest->setMetadata($metadata);

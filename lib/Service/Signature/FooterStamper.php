@@ -59,7 +59,7 @@ final class FooterStamper {
 			]);
 			return $pdfContent;
 		} catch (\RuntimeException|LibresignException $exception) {
-			throw new LibresignException($exception->getMessage());
+			throw new LibresignException($exception->getMessage(), previous: $exception);
 		}
 	}
 }

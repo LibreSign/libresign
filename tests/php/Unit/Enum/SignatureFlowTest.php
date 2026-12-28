@@ -23,9 +23,9 @@ final class SignatureFlowTest extends TestCase {
 
 	#[DataProvider('validFlowProvider')]
 	public function testBidirectionalConversion(SignatureFlow $flow, int $expectedNumeric, string $expectedString): void {
-		$this->assertEquals($expectedNumeric, $flow->toNumeric());
+		$this->assertSame($expectedNumeric, $flow->toNumeric());
 		$this->assertSame($flow, SignatureFlow::fromNumeric($expectedNumeric));
-		$this->assertEquals($expectedString, $flow->value);
+		$this->assertSame($expectedString, $flow->value);
 	}
 
 	public static function invalidNumericProvider(): array {

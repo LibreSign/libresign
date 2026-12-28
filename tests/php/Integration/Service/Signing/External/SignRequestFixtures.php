@@ -17,9 +17,6 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Service\FolderService;
-use OCA\Libresign\Service\IdentifyMethod\Account;
-use OCA\Libresign\Service\IdentifyMethod\Email;
-use OCA\Libresign\Service\IdentifyMethod\IdentifyService;
 use OCA\Libresign\Service\Signing\RequestedSigningMethod;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
@@ -28,6 +25,8 @@ use OCP\Security\IHasher;
 use OCP\Server;
 
 trait SignRequestFixtures {
+	use FreshLibresignServices;
+
 	private ?string $requestOwnerId = null;
 	/** @var array<string, array{configvalue: string, type: int, lazy: int}|null> */
 	private array $replacedConfiguration = [];
@@ -44,10 +43,7 @@ trait SignRequestFixtures {
 			]],
 		]);
 		$this->configureForEveryService('experimental_features', true);
-		$appContainer = \OC::$server->getRegisteredAppContainer(Application::APP_ID);
-		foreach ([IdentifyService::class, Account::class, Email::class] as $serviceCachingIdentificationSettings) {
-			$this->overwriteService($serviceCachingIdentificationSettings, $appContainer->resolve($serviceCachingIdentificationSettings));
-		}
+		$this->forgetServicesResolvedByOtherTests();
 	}
 
 	private function configureForEveryService(string $key, array|bool|string $value): void {

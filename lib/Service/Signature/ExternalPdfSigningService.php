@@ -11,9 +11,11 @@ namespace OCA\Libresign\Service\Signature;
 use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Service\Signature\Exception\ExternalSigningException;
 use OCA\Libresign\Vendor\phpseclib4\File\CMS\SignedData;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\CertificationLevel;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\HashAlgorithm;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureProfile;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningContextDto;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\TimestampOptionsDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Service\ExternalPdfSigningService as UpstreamExternalPdfSigningService;
 
 /**
@@ -60,7 +62,7 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Service\Exter
  * @psalm-import-type MappedPdfValidationResult from PdfSignatureValidationDefinitions
  */
 final class ExternalPdfSigningService {
-	private const PLACEHOLDER_SIGNATURE = 'placeholder';
+	private const string PLACEHOLDER_SIGNATURE = 'placeholder';
 
 	public function __construct(
 		private PdfSignatureValidationService $signatureValidation,
@@ -170,7 +172,7 @@ final class ExternalPdfSigningService {
 				'The requested PAdES profile is not supported by the pinned external signing engine.',
 			);
 		}
-		if ($context->options->timestamp !== null) {
+		if ($context->options->timestamp instanceof TimestampOptionsDto) {
 			throw new ExternalSigningException(
 				'RFC3161 timestamping is not supported by the external prepare API.'
 				. ' Remove the timestamp option or sign through the synchronous engine.',
@@ -186,7 +188,7 @@ final class ExternalPdfSigningService {
 	 * @throws ExternalSigningException when a signed PDF requests certification
 	 */
 	private function assertCertificationCanBeIntroduced(SigningContextDto $context): void {
-		if ($context->options->certificationLevel === null) {
+		if (!$context->options->certificationLevel instanceof CertificationLevel) {
 			return;
 		}
 
@@ -442,7 +444,7 @@ final class ExternalPdfSigningService {
 				|| $baselineContents === '' || $completedContents === ''
 				|| ! hash_equals($baselineContents, $completedContents)) {
 				throw new ExternalSigningException(
-					'An existing signature\'s contents changed during completion.',
+					"An existing signature's contents changed during completion.",
 				);
 			}
 			$wasValid = $baselineEntry['signatureValidation']['isValid'] ?? false;

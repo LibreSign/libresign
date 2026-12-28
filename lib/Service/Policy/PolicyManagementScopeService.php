@@ -103,7 +103,7 @@ final class PolicyManagementScopeService {
 		}
 
 		$managedGroupIds = array_values(array_map(
-			static fn ($group): string => $group->getGID(),
+			static fn (\OCP\IGroup $group): string => $group->getGID(),
 			$this->subAdmin->getSubAdminsGroups($user),
 		));
 		if ($managedGroupIds === []) {
@@ -118,7 +118,7 @@ final class PolicyManagementScopeService {
 	 * @return array<string, array{groupCount: int, userCount: int, everyoneCount: int}>
 	 */
 	private function resolveVisibleRuleCountsForActor(?IUser $user): array {
-		if ($user === null) {
+		if (!$user instanceof IUser) {
 			return [];
 		}
 

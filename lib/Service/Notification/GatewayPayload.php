@@ -10,8 +10,8 @@ namespace OCA\Libresign\Service\Notification;
 
 /** Validate structured gateway options before both immediate delivery and queue persistence. */
 final readonly class GatewayPayload implements NotificationPayload {
-	private const MAX_PARAMETERS = 32;
-	private const MAX_PARAMETER_BYTES = 4096;
+	private const int MAX_PARAMETERS = 32;
+	private const int MAX_PARAMETER_BYTES = 4096;
 
 	public function __construct(
 		public string $gatewayName,

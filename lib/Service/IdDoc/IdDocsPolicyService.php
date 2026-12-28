@@ -51,7 +51,7 @@ class IdDocsPolicyService {
 		// If this document was linked to a signing request, its original
 		// policy must be resolvable. Never replace a missing link with today's
 		// more permissive account policy.
-		if ($idDocs->getSignRequestId() !== null && $signRequest === null) {
+		if ($idDocs->getSignRequestId() !== null && !$signRequest instanceof SignRequest) {
 			return false;
 		}
 		if (!$this->isIdentificationDocumentsEnabled($user, $signRequest)) {
@@ -61,11 +61,7 @@ class IdDocsPolicyService {
 			return false;
 		}
 		$readyStatuses = [FileStatus::ABLE_TO_SIGN->value, FileStatus::PARTIAL_SIGNED->value];
-		if (!in_array($status, $readyStatuses, true)) {
-			return false;
-		}
-
-		return true;
+		return in_array($status, $readyStatuses, true);
 	}
 
 	public function isIdentificationDocumentsEnabled(?IUser $user = null, ?SignRequest $signRequest = null): bool {
@@ -74,7 +70,7 @@ class IdDocsPolicyService {
 			return IdentificationDocumentsPolicyValue::isEnabled($snapshotValue, false);
 		}
 
-		$resolved = $user
+		$resolved = $user instanceof IUser
 			? $this->policyService->resolveForUser(IdentificationDocumentsPolicy::KEY, $user)
 			: $this->policyService->resolve(IdentificationDocumentsPolicy::KEY);
 		$value = $resolved->getEffectiveValue();
@@ -92,7 +88,7 @@ class IdDocsPolicyService {
 			return IdentificationDocumentsPolicyValue::getApprovers($snapshotValue);
 		}
 
-		$resolved = $user
+		$resolved = $user instanceof IUser
 			? $this->policyService->resolveForUser(IdentificationDocumentsPolicy::KEY, $user)
 			: $this->policyService->resolve(IdentificationDocumentsPolicy::KEY);
 		$value = $resolved->getEffectiveValue();
@@ -100,12 +96,12 @@ class IdDocsPolicyService {
 	}
 
 	public function userCanApproveValidationDocuments(?IUser $user, bool $throw = true): bool {
-		if ($user === null) {
+		if (!$user instanceof IUser) {
 			return false;
 		}
 
 		$authorized = $this->getApprovalGroups($user);
-		if (empty($authorized)) {
+		if ($authorized === []) {
 			$authorized = ApprovalGroupsPolicyValue::DEFAULT_GROUPS;
 		}
 
@@ -123,7 +119,7 @@ class IdDocsPolicyService {
 
 	/** @return list<string> */
 	public function getApprovalGroups(?IUser $user = null): array {
-		$resolved = $user
+		$resolved = $user instanceof IUser
 			? $this->policyService->resolveForUser(ApprovalGroupsPolicy::KEY, $user)
 			: $this->policyService->resolve(ApprovalGroupsPolicy::KEY);
 
@@ -136,7 +132,7 @@ class IdDocsPolicyService {
 		if (!$file instanceof FileEntity) {
 			// A missing file from a linked request cannot justify falling back
 			// to a policy that may have been enabled only after this request.
-			return $signRequest !== null ? ['enabled' => false, 'approvers' => []] : null;
+			return $signRequest instanceof SignRequest ? ['enabled' => false, 'approvers' => []] : null;
 		}
 
 		$metadata = $file->getMetadata() ?? [];
