@@ -87,7 +87,7 @@ final class IntegrationAccessTest extends TestCase {
 			}
 			foreach ($this->createdIntegrations as $publicId) {
 				$record = $this->store->find($publicId);
-				if ($record instanceof \OCA\Libresign\Service\Signing\ExternalIntegrationRecord) {
+				if ($record instanceof ExternalIntegrationRecord) {
 					$this->store->softDelete($publicId, $record->revision);
 				}
 			}
