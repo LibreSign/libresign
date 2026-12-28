@@ -332,6 +332,27 @@ describe('Sign.vue external signing path', () => {
 		expect(nativeSignButton()).toBeDefined()
 	})
 
+	it.each([
+		['password setup', 'Define a password and sign the document.'],
+		['certificate upload', 'Upload certificate'],
+		['signature creation', 'Define your signature.'],
+	])('keeps %s available while identification documents are enabled', async (setup, label) => {
+		await renderSigner({ method: 'password' })
+		const signMethods = useSignMethodsStore()
+		signMethods.settings = { password: { name: 'password', label: 'Signature password', hasSignatureFile: setup === 'signature creation' } }
+		if (setup === 'certificate upload') {
+			signMethods.certificateEngine = 'none'
+		}
+		if (setup === 'signature creation') {
+			useSignStore().document!.visibleElements = [{ elementId: 1, signRequestId: 601, fileId: 42, type: 'signature', coordinates: { page: 1, left: 0, top: 0, width: 10, height: 10 } }]
+		}
+		useIdentificationDocumentStore().setEnabled(true)
+		await flushPromises()
+
+		expect(wrapper!.findAll('button').map((button) => button.text().trim())).toContain(label)
+		expect(wrapper!.find('documents-stub').exists()).toBe(false)
+	})
+
 	describe('when the requester requires a certificate from a signing service', () => {
 		const requiredExternalSignatureNotice = 'The person who requested this signature asked you to sign with a certificate from an external signing service'
 

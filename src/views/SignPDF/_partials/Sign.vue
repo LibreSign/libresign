@@ -82,7 +82,7 @@
 				</NcCheckboxRadioSwitch>
 			</NcRadioGroup>
 			<template v-if="externalSigningActive" />
-			<div v-else-if="needIdentificationDocuments" class="no-identification-warning">
+			<div v-else-if="externalSigningRequired && needIdentificationDocuments" class="no-identification-warning">
 				<Documents :sign-request-uuid="signRequestUuid" />
 			</div>
 			<template v-else-if="externalSigningRequired && awaitingExternalSigningOffer" />
@@ -138,6 +138,9 @@
 					@click="openModal('createPassword')">
 					{{ passwordSetupActionLabel }}
 				</NcButton>
+			</div>
+			<div v-else-if="needIdentificationDocuments" class="no-identification-warning">
+				<Documents :sign-request-uuid="signRequestUuid" />
 			</div>
 			<div v-else-if="hasBlockingSignError" class="sign-blocked-warning">
 				<p>
