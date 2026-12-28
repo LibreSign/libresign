@@ -31,6 +31,7 @@ final class SignedFileWriterTest extends \OCA\Libresign\Tests\Integration\TestCa
 	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
+		Server::get(IUserSession::class)->setUser(null);
 		$user = $this->createAccount('writer-owner-' . bin2hex(random_bytes(5)), 'discard-after-test');
 		$this->folder = Server::get(IRootFolder::class)->getUserFolder($user->getUID());
 		$this->file = $this->folder->newFile('signed.pdf', self::PREVIOUS);
