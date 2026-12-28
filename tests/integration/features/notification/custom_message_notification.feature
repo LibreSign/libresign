@@ -71,3 +71,40 @@ Feature: Custom message for signers
       | signers | [{"uid":"signer1"}] |
     Then the response should have a status code 200
     And there should be 1 emails in my inbox
+
+  Scenario: Bulk reminder to a signer selected by sign request ID
+    Given sending "post" to ocs "/apps/libresign/api/v1/request-signature"
+      | file | {"base64":"<SMALL_VALID_PDF_BASE64>"} |
+      | name | Document for bulk reminder |
+      | signers | [{"identifyMethods":[{"method":"email","value":"external@domain.test"}],"displayName":"External Signer"},{"identifyMethods":[{"method":"account","value":"signer1"}]}] |
+    And the response should have a status code 200
+    And fetch field "(FILE_ID)ocs.data.id" from previous JSON response
+    And fetch field "(SIGN_REQUEST_ID)ocs.data.signers.0.signRequestId" from previous JSON response
+    And my inbox is empty
+    When sending "post" to ocs "/apps/libresign/api/v1/notify/signers"
+      | fileId | <FILE_ID> |
+      | signers | [{"signRequestId":<SIGN_REQUEST_ID>}] |
+    Then the response should have a status code 200
+    And there should be 1 emails in my inbox
+    When I open the latest email to "external@domain.test"
+
+  Scenario: Bulk reminder is refused when one sign request ID belongs to another document
+    Given sending "post" to ocs "/apps/libresign/api/v1/request-signature"
+      | file | {"base64":"<SMALL_VALID_PDF_BASE64>"} |
+      | name | Another document |
+      | signers | [{"identifyMethods":[{"method":"account","value":"signer1"}]}] |
+    And the response should have a status code 200
+    And fetch field "(OTHER_SIGN_REQUEST_ID)ocs.data.signers.0.signRequestId" from previous JSON response
+    And sending "post" to ocs "/apps/libresign/api/v1/request-signature"
+      | file | {"base64":"<SMALL_VALID_PDF_BASE64>"} |
+      | name | Document for bulk reminder |
+      | signers | [{"identifyMethods":[{"method":"email","value":"external@domain.test"}],"displayName":"External Signer"}] |
+    And the response should have a status code 200
+    And fetch field "(FILE_ID)ocs.data.id" from previous JSON response
+    And fetch field "(SIGN_REQUEST_ID)ocs.data.signers.0.signRequestId" from previous JSON response
+    And my inbox is empty
+    When sending "post" to ocs "/apps/libresign/api/v1/notify/signers"
+      | fileId | <FILE_ID> |
+      | signers | [{"signRequestId":<SIGN_REQUEST_ID>},{"signRequestId":<OTHER_SIGN_REQUEST_ID>}] |
+    Then the response should have a status code 422
+    And there should be 0 emails in my inbox

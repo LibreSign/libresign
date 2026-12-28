@@ -4852,11 +4852,16 @@ export interface operations {
                      * @description The identifier value of LibreSign file
                      */
                     fileId: number;
-                    /** @description The people to notify, each one by email or uid. To notify someone identified by phone or any other method, use notify/signer */
-                    signers: {
-                        email?: string;
+                    /** @description The people to notify, each one by signRequestId, email or uid. signRequestId works for every identification method and takes precedence */
+                    signers: ({
+                        /** Format: int64 */
+                        signRequestId: number;
+                    } | {
+                        email: string;
                         uid?: string;
-                    }[];
+                    } | {
+                        uid: string;
+                    })[];
                 };
             };
         };

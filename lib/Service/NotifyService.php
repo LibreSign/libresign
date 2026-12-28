@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service;
 
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Db\IdentifyMethod;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\SignRequestStatus;
@@ -64,7 +65,6 @@ class NotifyService {
 		$signRequestIndex = $this->signerIndexProvider->build($signRequests);
 		$recipients = [];
 		foreach ($signers as $signer) {
-			$this->identityDocumentValidator->haveValidMail($signer);
 			$recipient = $this->toStoredIdentifiers($signer);
 			$this->validateSignerForNotification($recipient, $signRequestIndex);
 			$recipients[] = $recipient;
@@ -96,7 +96,7 @@ class NotifyService {
 		foreach ($identifyMethods as $instances) {
 			foreach ($instances as $instance) {
 				$entity = $instance->getEntity();
-				if ($signers !== [] && !$this->isSelectedRecipient($signers, $entity->getIdentifierKey(), $entity->getIdentifierValue())) {
+				if ($signers !== [] && !$this->isSelectedRecipient($signers, $signRequest, $entity)) {
 					continue;
 				}
 				$instance->willNotifyUser(true);
@@ -106,12 +106,21 @@ class NotifyService {
 	}
 
 	/**
-	 * The API identifies an account by `uid`, but it is stored as `account`.
+	 * A sign request ID selects one signer, whatever the identification method.
+	 * An account comes as `uid`, but it is stored as `account`.
 	 *
 	 * @param array<string, mixed> $signer
 	 * @return array<string, string>
 	 */
 	private function toStoredIdentifiers(array $signer): array {
+		$signRequestId = $signer['signRequestId'] ?? null;
+		if ($signRequestId !== null) {
+			if (!is_int($signRequestId) && !(is_string($signRequestId) && ctype_digit($signRequestId))) {
+				throw new LibresignException($this->l10n->t('Invalid signer data'));
+			}
+			return ['signRequestId' => (string)(int)$signRequestId];
+		}
+		$this->identityDocumentValidator->haveValidMail($signer);
 		if (isset($signer['uid'])) {
 			$signer[IdentifyMethodService::IDENTIFY_ACCOUNT] = $signer['uid'];
 			unset($signer['uid']);
@@ -120,9 +129,11 @@ class NotifyService {
 	}
 
 	/** @param list<array<string, string>> $signers */
-	private function isSelectedRecipient(array $signers, string $key, string $value): bool {
+	private function isSelectedRecipient(array $signers, SignRequest $signRequest, IdentifyMethod $identifyMethod): bool {
 		foreach ($signers as $signer) {
-			if (($signer[$key] ?? null) === $value) {
+			if (($signer['signRequestId'] ?? null) === (string)$signRequest->getId()
+				|| ($signer[$identifyMethod->getIdentifierKey()] ?? null) === $identifyMethod->getIdentifierValue()
+			) {
 				return true;
 			}
 		}
@@ -139,7 +150,7 @@ class NotifyService {
 	}
 
 	/**
-	 * @param array<string, SignRequest[]> $signRequestIndex Indexed by identifierKey:identifierValue
+	 * @param array<string, SignRequest[]> $signRequestIndex Indexed by identifierKey:identifierValue and by signRequestId:ID
 	 * @throws \OCA\Libresign\Exception\LibresignException
 	 */
 	private function validateSignerForNotification(array $signer, array $signRequestIndex): void {
