@@ -15,6 +15,7 @@ import {
 	selectAccountSigner,
 	selectEmailSigner,
 	selectIdentifyMethodTab,
+	uploadSamplePdfFromUrl,
 } from '../support/request-signature.ts'
 import { makeAdminContext, useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
@@ -82,9 +83,7 @@ test('requester edits saved account and email signers from the sidebar', async (
 		process.env.NEXTCLOUD_ADMIN_PASSWORD ?? 'admin',
 	)
 	await page.goto('./apps/libresign')
-	await page.getByRole('button', { name: 'Upload from URL' }).click()
-	await page.getByRole('textbox', { name: 'URL of a PDF file' }).fill('https://raw.githubusercontent.com/LibreSign/libresign/main/tests/php/fixtures/pdfs/small_valid.pdf')
-	await page.getByRole('button', { name: 'Send' }).click()
+	await uploadSamplePdfFromUrl(page)
 
 	await clickAddSigner(page)
 	await selectIdentifyMethodTab(page, 'Account')
