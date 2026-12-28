@@ -57,13 +57,13 @@ class AccountResolver {
 		return null;
 	}
 
-	/** An email shared by several accounts identifies none of them. */
-	public function identifiesOnly(?string $identifierValue, IUser $user): bool {
+	/** A shared email never identifies an account, even when the backend also accepts it as a user ID. */
+	public function isUniquelyIdentifiedBy(IUser $user, string $identifierValue): bool {
 		$userId = $user->getUID();
 		if ($this->resolve($identifierValue, $user)?->getUID() !== $userId) {
 			return false;
 		}
-		return $userId === $identifierValue || count($this->userManager->getByEmail((string)$identifierValue)) === 1;
+		return $userId === $identifierValue || count($this->userManager->getByEmail($identifierValue)) === 1;
 	}
 
 	private function userMatchesIdentifier(IUser $user, string $identifierValue): bool {
