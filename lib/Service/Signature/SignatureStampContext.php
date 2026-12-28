@@ -35,12 +35,12 @@ final class SignatureStampContext {
 			'IssuerCommonName' => SignerIdentity::displayValue($certificateData['issuer']['CN'] ?? ''),
 			'SignerCommonName' => $this->signerIdentity->commonName($certificateData),
 			'LocalSignerTimezone' => $this->dateTimeZone->getTimeZone()->getName(),
-			'ValidationURL' => $file === null ? '' : $this->validationUrl($file),
+			'ValidationURL' => $file instanceof \OCA\Libresign\Db\File ? $this->validationUrl($file) : '',
 			'LocalSignerSignatureDateTime' => (new \DateTime('now', new \DateTimeZone('UTC')))
 				->format(\DateTimeInterface::ATOM),
 		];
 		$email = $this->signerIdentity->email($certificateData, $user, $signRequest);
-		if ($email !== null || $user !== null) {
+		if ($email !== null || $user instanceof \OCP\IUser) {
 			$context['SignerEmail'] = $email;
 		}
 		$signerMetadata = $signRequest->getMetadata() ?? [];

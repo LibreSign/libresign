@@ -165,9 +165,10 @@ final class SignerGeolocationPolicyServiceTest extends TestCase {
 			->method('update')
 			->with($this->callback(function (SignRequest $updated): bool {
 				$metadata = $updated->getMetadata() ?? [];
-
-				return isset($metadata['notify'])
-					&& $metadata[SignerGeolocationPolicyService::METADATA_REQUIREMENT_KEY] === SignerGeolocationMode::DISABLED->value;
+				$this->assertArrayHasKey('notify', $metadata);
+				$this->assertNotNull($metadata['notify']);
+				$this->assertSame(SignerGeolocationMode::DISABLED->value, $metadata[SignerGeolocationPolicyService::METADATA_REQUIREMENT_KEY]);
+				return true;
 			}));
 
 		$this->getService()->persistEffectiveRequirement($signRequest, $file, false);

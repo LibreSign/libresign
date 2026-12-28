@@ -34,7 +34,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
-class SignJobCoordinatorTest extends TestCase {
+final class SignJobCoordinatorTest extends TestCase {
 	private FileMapper&MockObject $fileMapper;
 	private SignRequestMapper&MockObject $signRequestMapper;
 	private SignFileService&MockObject $signFileService;
@@ -43,7 +43,6 @@ class SignJobCoordinatorTest extends TestCase {
 	private ICredentialsManager&MockObject $credentialsManager;
 	private ProgressService&MockObject $progressService;
 	private FileService&MockObject $fileService;
-	private SignRequestErrorReporter $errorReporter;
 	private LoggerInterface&MockObject $logger;
 	private NativeSigningHold&MockObject $nativeSigningHold;
 	private SigningWorkflowStatusResolver&MockObject $statusResolver;
@@ -52,7 +51,7 @@ class SignJobCoordinatorTest extends TestCase {
 	private IdDocApprovalGuard&MockObject $idDocApprovalGuard;
 	private SignJobCoordinator $coordinator;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->fileMapper = $this->createMock(FileMapper::class);
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
@@ -65,7 +64,7 @@ class SignJobCoordinatorTest extends TestCase {
 		$this->fileService = $this->createMock(FileService::class);
 		$this->nativeSigningHold = $this->createMock(NativeSigningHold::class);
 		$this->statusResolver = $this->createMock(SigningWorkflowStatusResolver::class);
-		$this->errorReporter = new SignRequestErrorReporter(
+		$errorReporter = new SignRequestErrorReporter(
 			$this->progressService,
 			$this->logger,
 		);
@@ -80,7 +79,7 @@ class SignJobCoordinatorTest extends TestCase {
 			$this->userManager,
 			$this->credentialsManager,
 			$this->progressService,
-			$this->errorReporter,
+			$errorReporter,
 			$this->logger,
 			$this->fileService,
 			$this->idDocApprovalGuard,
@@ -106,7 +105,10 @@ class SignJobCoordinatorTest extends TestCase {
 		$this->signRequestMapper->method('getByFileId')->with(10)->willReturn($signers);
 		$this->statusResolver->method('resolve')->with($file, $signers)->willReturn($resolved);
 		$this->fileService->expects($this->once())->method('update')
-			->with($this->callback(fn (File $updated): bool => $updated->getStatus() === $restored->value));
+			->with($this->callback(function (File $updated) use ($restored): bool {
+				$this->assertSame($restored->value, $updated->getStatus());
+				return true;
+			}));
 		$this->signFileService->expects($this->never())->method('sign');
 		$this->progressService->expects($this->once())->method('setSignRequestError')
 			->with('held-sign-request-uuid', $this->arrayHasKey('message'));
@@ -138,7 +140,10 @@ class SignJobCoordinatorTest extends TestCase {
 		$this->signFileService->method('sign')
 			->willThrowException(new ExternalSigningHoldException('held', NativeSigningHold::HELD_BY_EXTERNAL_SIGNING));
 		$this->fileService->expects($this->once())->method('update')
-			->with($this->callback(fn (File $updated): bool => $updated->getStatus() === FileStatus::ABLE_TO_SIGN->value));
+			->with($this->callback(function (File $updated): bool {
+				$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $updated->getStatus());
+				return true;
+			}));
 
 		$this->assertFalse($this->coordinator->runSignFile($this->heldJobArguments()));
 		$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $file->getStatus());
@@ -408,7 +413,10 @@ class SignJobCoordinatorTest extends TestCase {
 
 		$this->fileService->expects($this->once())
 			->method('update')
-			->with($this->callback(fn (File $updated): bool => $updated->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
+			->with($this->callback(function (File $updated): bool {
+				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updated->getStatus());
+				return true;
+			}))
 			->willReturnArgument(0);
 
 		$this->credentialsManager->expects($this->once())
@@ -464,7 +472,10 @@ class SignJobCoordinatorTest extends TestCase {
 
 		$this->fileService->expects($this->once())
 			->method('update')
-			->with($this->callback(fn (File $updated): bool => $updated->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
+			->with($this->callback(function (File $updated): bool {
+				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updated->getStatus());
+				return true;
+			}))
 			->willReturnArgument(0);
 
 		$this->credentialsManager->expects($this->once())
@@ -569,7 +580,10 @@ class SignJobCoordinatorTest extends TestCase {
 
 		$this->fileService->expects($this->once())
 			->method('update')
-			->with($this->callback(fn (File $updated): bool => $updated->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
+			->with($this->callback(function (File $updated): bool {
+				$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $updated->getStatus());
+				return true;
+			}))
 			->willReturnArgument(0);
 
 		$this->coordinator->runSignSingleFile([

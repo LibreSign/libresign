@@ -25,7 +25,7 @@ final class TimestampOptionsFactoryTest extends TestCase {
 	private TimestampOptionsFactory $factory;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->appConfig = $this->getMockAppConfigWithReset();
 		$policyService = $this->createMock(PolicyService::class);
 		$policyService->method('resolve')->with(TsaPolicy::KEY)->willReturnCallback(

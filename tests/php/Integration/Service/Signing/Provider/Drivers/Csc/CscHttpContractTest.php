@@ -16,7 +16,7 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Service\CurlH
 use PHPUnit\Framework\TestCase;
 
 final class CscHttpContractTest extends TestCase {
-	private const PINNED_CERTIFICATE_SHA256 = '0000000000000000000000000000000000000000000000000000000000000000';
+	private const string PINNED_CERTIFICATE_SHA256 = '0000000000000000000000000000000000000000000000000000000000000000';
 
 	private static MockWebServer $server;
 
@@ -35,7 +35,7 @@ final class CscHttpContractTest extends TestCase {
 		$adapter = CscIntegration::forSyntheticLab(new CurlHttpClient(), self::$server->getServerRoot(), self::PINNED_CERTIFICATE_SHA256);
 		$this->assertSame([], $adapter->certificates());
 		$last = self::$server->getLastRequest();
-		$this->assertNotNull($last);
+		$this->assertInstanceOf(\donatj\MockWebServer\RequestInfo::class, $last);
 		$this->assertSame('POST', $last->getRequestMethod());
 		$this->assertSame('/csc/v1/credentials/list', $last->getRequestUri());
 	}

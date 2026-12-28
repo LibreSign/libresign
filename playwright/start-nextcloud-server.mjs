@@ -103,7 +103,7 @@ async function copyAppSource() {
 	await runExec(['chown', 'www-data:www-data', 'apps-writable'], { user: 'root' })
 	await runExec(['sh', '-ec', [
 		'mkdir apps-writable/libresign',
-		'tar -C libresign-source --exclude=./node_modules --exclude=./.git --exclude=./tests --exclude=./playwright --exclude=./test-results -cf - . | tar -C apps-writable/libresign -xf -',
+		'tar -C libresign-source --exclude=./node_modules --exclude=./.git --exclude=./playwright --exclude=./test-results -cf - . | tar -C apps-writable/libresign -xf -',
 	].join('\n')])
 }
 

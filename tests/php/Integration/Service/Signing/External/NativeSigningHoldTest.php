@@ -37,9 +37,11 @@ use Psr\Log\LoggerInterface;
  * @group DB
  */
 final class NativeSigningHoldTest extends TestCase {
-	private const SIGN_REQUEST_ID = 87654;
-	private const SOURCE_PDF = 'synthetic-hold-source-pdf';
-	private const SOURCE_REVISION = 'file-hold-etag';
+	use FreshLibresignServices;
+
+	private const int SIGN_REQUEST_ID = 87654;
+	private const string SOURCE_PDF = 'synthetic-hold-source-pdf';
+	private const string SOURCE_REVISION = 'file-hold-etag';
 
 	private IDBConnection $db;
 	private ExternalIntegrationStore $integrations;
@@ -51,6 +53,7 @@ final class NativeSigningHoldTest extends TestCase {
 	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
+		$this->forgetServicesResolvedByOtherTests();
 		$this->db = Server::get(IDBConnection::class);
 		$this->integrations = Server::get(ExternalIntegrationStore::class);
 		$this->sessions = $this->sessionStore($this->db);
@@ -197,7 +200,7 @@ final class NativeSigningHoldTest extends TestCase {
 	private function signRequest(?RequestedSigningMethod $requestedSigningMethod = null): SignRequest {
 		$signRequest = new SignRequest();
 		$signRequest->setId(self::SIGN_REQUEST_ID);
-		if ($requestedSigningMethod !== null) {
+		if ($requestedSigningMethod instanceof \OCA\Libresign\Service\Signing\RequestedSigningMethod) {
 			$signRequest->setMetadata([RequestedSigningMethod::METADATA_KEY => $requestedSigningMethod->value]);
 		}
 		return $signRequest;

@@ -20,7 +20,7 @@ use PHPUnit\Framework\TestCase;
 final class IdentifyMethodsPolicyTest extends TestCase {
 	private IdentifyMethodService&MockObject $identifyMethodService;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->identifyMethodService = $this->createMock(IdentifyMethodService::class);
 	}
@@ -97,7 +97,7 @@ final class IdentifyMethodsPolicyTest extends TestCase {
 
 		$this->assertSame('account', $normalized['factors'][0]['name']);
 		$this->assertSame('email', $normalized['factors'][1]['name']);
-		$this->assertSame(true, $normalized['factors'][0]['enabled']);
+		$this->assertTrue($normalized['factors'][0]['enabled']);
 	}
 
 	public function testProviderSupportsDelegatedGroupAdminOverlays(): void {

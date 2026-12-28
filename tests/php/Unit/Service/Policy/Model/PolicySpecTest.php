@@ -280,7 +280,7 @@ final class PolicySpecTest extends TestCase {
 			key: 'signature_flow',
 			defaultSystemValue: 'none',
 			allowedValues: [],
-			validator: static function (mixed $value, PolicyContext $context): void {
+			validator: static function (mixed $value, PolicyContext $context): never {
 				throw new \DomainException('custom validation failed');
 			},
 			supportsRequestOverride: true,
@@ -399,7 +399,7 @@ final class PolicySpecTest extends TestCase {
 			supportsRequestOverride: true,
 			requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
 			supportsGroupAdminDelegation: true,
-			delegatedValueValidator: static function (): void {
+			delegatedValueValidator: static function (): never {
 				throw new \DomainException('delegation rule violated');
 			},
 		);

@@ -8,21 +8,18 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
-use OC\Lock\DBLockingProvider;
 use OCA\Libresign\Service\Signing\External\ImmutableArtifactStore;
 use OCA\Libresign\Service\Signing\External\PublicationArtifact;
-use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\EventDispatcher\GenericEvent;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
-use OCP\IDBConnection;
-use OCP\IUserSession;
-use OCP\Lock\ILockingProvider;
 use OCP\Server;
 
 /** @group DB */
 final class ImmutableArtifactStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
-	private const SIGNED = "%PDF-1.7\nsigned bytes\n%%EOF";
+	private const string SIGNED = "%PDF-1.7\nsigned bytes\n%%EOF";
 
 	private Folder $folder;
 	private File $source;
@@ -36,12 +33,12 @@ final class ImmutableArtifactStoreTest extends \OCA\Libresign\Tests\Integration\
 	}
 
 	private function store(): ImmutableArtifactStore {
-		return new ImmutableArtifactStore(Server::get(IUserSession::class), Server::get(ILockingProvider::class));
+		return Server::get(ImmutableArtifactStore::class);
 	}
 
 	/** @return list<string> */
 	private function names(): array {
-		$names = array_map(static fn ($node): string => $node->getName(), $this->folder->getDirectoryListing());
+		$names = array_map(static fn (\OCP\Files\Node $node): string => $node->getName(), $this->folder->getDirectoryListing());
 		sort($names);
 		return $names;
 	}
@@ -64,21 +61,29 @@ final class ImmutableArtifactStoreTest extends \OCA\Libresign\Tests\Integration\
 		self::assertSame(self::SIGNED, $output->getContent());
 	}
 
-	public function testTheSignedFileCanBeWrittenAgainWithTheDatabaseLockingProvider(): void {
-		$store = new ImmutableArtifactStore(Server::get(IUserSession::class), new DBLockingProvider(
-			Server::get(IDBConnection::class), Server::get(ITimeFactory::class)));
-		$recorded = null;
+	public function testAFileEditedRightAfterItsCreationIsKept(): void {
+		$name = $this->journal()->name;
+		$edit = static function (GenericEvent $event) use ($name): void {
+			$node = $event->getSubject();
+			if ($node instanceof File && $node->getName() === $name) {
+				$node->putContent('edited by the owner');
+			}
+		};
+		$dispatcher = Server::get(IEventDispatcher::class);
+		$dispatcher->addListener('\\' . \OCP\Files::class . '::postCreate', $edit);
 
-		$store->ensure($this->source, 7, 9, self::SIGNED, null,
-			function (PublicationArtifact $artifact) use (&$recorded): void {
-				$recorded = $artifact;
+		try {
+			$this->store()->ensure($this->source, 7, 9, self::SIGNED, $this->journal(), static function (): void {
 			});
-		self::assertInstanceOf(PublicationArtifact::class, $recorded);
-		$output = $store->ensure($this->source, 7, 9, self::SIGNED, $recorded, static function (): never {
-			throw new \LogicException('A recorded name must not be recorded again');
-		});
+			self::fail('An edited file must not be published');
+		} catch (\DomainException) {
+		} finally {
+			$dispatcher->removeListener('\\' . \OCP\Files::class . '::postCreate', $edit);
+		}
 
-		self::assertSame($recorded->name, $output->getName());
+		$node = $this->folder->get($name);
+		self::assertInstanceOf(File::class, $node);
+		self::assertSame('edited by the owner', $node->getContent());
 	}
 
 	public function testNothingIsCreatedWhenTheNameCannotBeRecorded(): void {

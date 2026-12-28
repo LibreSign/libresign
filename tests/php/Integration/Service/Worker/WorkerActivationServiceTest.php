@@ -15,7 +15,7 @@ use OCP\App\IAppManager;
 use OCP\Server;
 use PHPUnit\Framework\TestCase;
 
-class WorkerActivationServiceTest extends TestCase {
+final class WorkerActivationServiceTest extends TestCase {
 	public function testRegisteredStaleSigningJobStillResolvesAfterUpgrade(): void {
 		Server::get(IAppManager::class)->loadApp('libresign');
 		$this->assertInstanceOf(CleanupStaleSigningStatus::class, Server::get(CleanupStaleSigningStatus::class));

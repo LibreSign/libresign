@@ -38,6 +38,7 @@ OC.L10N.register(
     "Save" : "Захаваць",
     "Text" : "Тэкст",
     "Upload" : "Запампаваць",
+    "Color" : "Колер",
     "Choose color" : "Выберыце колер",
     "Delete" : "Выдаліць",
     "Change file" : "Змяніць файл",

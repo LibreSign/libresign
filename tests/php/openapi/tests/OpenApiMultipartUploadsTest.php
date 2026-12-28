@@ -21,7 +21,7 @@ final class OpenApiMultipartUploadsTest extends TestCase {
 	// TODO(#9087): Point vendor-bin/openapi-extractor back to
 	// nextcloud/openapi-extractor when it contains nextcloud/openapi-extractor#405,
 	// and remove the RequestFile attribute when OCP ships it.
-	private const BINARY = ['type' => 'string', 'format' => 'binary'];
+	private const array BINARY = ['type' => 'string', 'format' => 'binary'];
 
 	public static function uploadProvider(): array {
 		$single = static fn (string $field): array => [
@@ -64,9 +64,6 @@ final class OpenApiMultipartUploadsTest extends TestCase {
 		}
 	}
 
-	/**
-	 * @param string $file
-	 */
 	#[DataProvider('publicScopes')]
 	public function testFileUploadIsMultipartAndFileSaveStaysJson(string $file): void {
 		$upload = $this->findOperation($file, 'file-upload');

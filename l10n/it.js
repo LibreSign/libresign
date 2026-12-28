@@ -397,6 +397,7 @@ OC.L10N.register(
     "Download binaries" : "Scarica i binari",
     "Binaries required to work. Download size could be nearly {size}, please wait a moment." : "I binari sono necessari per funzionare. La dimensione del download potrebbe essere vicina ai{size}, attendi un momento.",
     "Dependencies" : "Dipendenze",
+    "{name} (unavailable)" : "{name} (non disponibile)",
     "Enabled" : "Abilitata",
     "Disabled" : "Disabilitata",
     "Disable" : "Disabilita",

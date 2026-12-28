@@ -16,7 +16,7 @@ use OCP\Server;
 
 /** @group DB */
 final class QueuedSigningJobsTest extends \OCA\Libresign\Tests\Integration\TestCase {
-	private const FILE_ID = 987001;
+	private const int FILE_ID = 987001;
 
 	/** @var list<array{class: class-string, argument: array<string, int>}> */
 	private array $added = [];

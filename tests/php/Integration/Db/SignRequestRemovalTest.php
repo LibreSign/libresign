@@ -28,11 +28,10 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use Sabre\DAV\UUIDUtil;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class SignRequestRemovalTest extends \Test\TestCase {
 	private SignRequestMapper $requests;
 	private FileMapper $files;
@@ -52,6 +51,7 @@ final class SignRequestRemovalTest extends \Test\TestCase {
 		try {
 			if (isset($this->db) && $this->db->inTransaction()) {
 				$this->db->rollBack();
+				self::invokePrivate($this->identifications, 'methodsBySignRequest', [[]]);
 			}
 		} finally {
 			parent::tearDown();

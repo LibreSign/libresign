@@ -58,7 +58,7 @@ class PhpNativeHandler extends Pkcs12Handler {
 		$timestamp = $this->timestampOptions->create();
 		$certificationLevel = $this->resolveCertificationLevel($pdfContent);
 
-		if (empty($visibleElements)) {
+		if ($visibleElements === []) {
 			return $service->sign(SignPdfRequestDto::fromRequired(
 				new PdfContentDto($pdfContent),
 				$certificate,
@@ -107,10 +107,6 @@ class PhpNativeHandler extends Pkcs12Handler {
 				$this->getPassword(),
 				$normalizedCertificate,
 			);
-
-		if (!is_array($result)) {
-			throw new \RuntimeException('Failed to read certificate data');
-		}
 
 		if ($normalizedCertificate !== null) {
 			$this->setCertificate($normalizedCertificate);
