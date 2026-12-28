@@ -36,6 +36,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * @group DB
  */
 final class IntegrationAccessTest extends TestCase {
+	use FreshLibresignServices;
+
 	private const string ADMIN = 'external-signing-policy-admin';
 	private const string OWNER_IN_ENABLED_GROUP = 'external-signing-owner-enabled';
 	private const string OWNER_ELSEWHERE = 'external-signing-owner-elsewhere';
@@ -53,6 +55,7 @@ final class IntegrationAccessTest extends TestCase {
 	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
+		$this->forgetServicesResolvedByOtherTests();
 		$this->getMockAppConfig()->setValueBool(Application::APP_ID, 'experimental_features', true);
 		$admin = $this->createAccount(self::ADMIN, 'password', 'admin');
 		$this->createAccount(self::OWNER_IN_ENABLED_GROUP, 'password', self::ENABLED_GROUP);
