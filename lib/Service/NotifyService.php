@@ -49,7 +49,7 @@ class NotifyService {
 		if ($requestId !== null && !preg_match('/\A[a-f0-9]{32}\z/D', $requestId)) {
 			throw new LibresignException($this->l10n->t('Invalid notification request ID'));
 		}
-		$this->notify($signRequest, $requestId);
+		$this->notify($signRequest, [], $requestId);
 	}
 
 	public function signers(int $fileId, array $signers): void {
@@ -62,19 +62,15 @@ class NotifyService {
 		$this->signingRequestValidator->iRequestedSignThisFile($this->userSession->getUser(), $fileId);
 		$signRequests = $this->signRequestMapper->getByFileId($fileId);
 		$signRequestIndex = $this->signerIndexProvider->build($signRequests);
-		$selected = [];
+		$recipients = [];
 		foreach ($signers as $signer) {
 			$this->identityDocumentValidator->haveValidMail($signer);
-			$identifiers = $this->toStoredIdentifiers($signer);
-			$this->validateSignerForNotification($identifiers, $signRequestIndex);
-			foreach ($identifiers as $key => $value) {
-				foreach ($signRequestIndex[$key . ':' . $value] ?? [] as $signRequest) {
-					$selected[$signRequest->getId()] = $signRequest;
-				}
-			}
+			$recipient = $this->toStoredIdentifiers($signer);
+			$this->validateSignerForNotification($recipient, $signRequestIndex);
+			$recipients[] = $recipient;
 		}
-		foreach ($selected as $signRequest) {
-			$this->notify($signRequest);
+		foreach ($signRequests as $signRequest) {
+			$this->notify($signRequest, $recipients);
 		}
 	}
 
@@ -94,11 +90,15 @@ class NotifyService {
 		$this->notificationManager->markProcessed($notification);
 	}
 
-	private function notify(SignRequest $signRequest, ?string $requestId = null): void {
+	private function notify(SignRequest $signRequest, array $signers = [], ?string $requestId = null): void {
 		$identifyMethods = $this->identifyMethodService->getIdentifyMethodsFromSignRequestId($signRequest->getId());
 		$eventId = 'manual:' . ($requestId ?? bin2hex(random_bytes(16)));
 		foreach ($identifyMethods as $instances) {
 			foreach ($instances as $instance) {
+				$entity = $instance->getEntity();
+				if ($signers !== [] && !$this->isSelectedRecipient($signers, $entity->getIdentifierKey(), $entity->getIdentifierValue())) {
+					continue;
+				}
 				$instance->willNotifyUser(true);
 				$instance->notify($eventId);
 			}
@@ -112,11 +112,20 @@ class NotifyService {
 	 * @return array<string, string>
 	 */
 	private function toStoredIdentifiers(array $signer): array {
-		if (isset($signer['uid'])) {
-			$signer[IdentifyMethodService::IDENTIFY_ACCOUNT] = $signer['uid'];
-			unset($signer['uid']);
+		return array_filter([
+			IdentifyMethodService::IDENTIFY_EMAIL => $signer['email'] ?? null,
+			IdentifyMethodService::IDENTIFY_ACCOUNT => $signer['uid'] ?? $signer['account'] ?? null,
+		], static fn (mixed $value): bool => is_string($value) && $value !== '');
+	}
+
+	/** @param list<array<string, string>> $signers */
+	private function isSelectedRecipient(array $signers, string $key, string $value): bool {
+		foreach ($signers as $signer) {
+			if (($signer[$key] ?? null) === $value) {
+				return true;
+			}
 		}
-		return array_filter($signer, is_string(...));
+		return false;
 	}
 
 	private function validatePendingNotification(SignRequest $request): void {

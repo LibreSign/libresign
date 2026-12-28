@@ -101,35 +101,28 @@ final class NotifyServiceTest extends TestCase {
 		);
 	}
 
-	public function testBulkNotifyReachesTheSelectedPersonThroughEveryMethod(): void {
-		$selected = $this->request(SignRequestStatus::ABLE_TO_SIGN->value);
-		$other = $this->request(SignRequestStatus::ABLE_TO_SIGN->value);
-		$other->setId(24);
-		$this->requests->method('getByFileId')->willReturn([$selected, $other]);
-		$this->index->method('build')->willReturn([
-			'email:selected@example.invalid' => [$selected],
-			'account:selecteduser' => [$selected],
-			'email:other@example.invalid' => [$other],
+	public function testBulkNotifyOnlySelectedRecipient(): void {
+		$request = $this->request(SignRequestStatus::ABLE_TO_SIGN->value);
+		$this->requests->method('getByFileId')->willReturn([$request]);
+		$this->index->method('build')->willReturn(['email:selected@example.invalid' => [$request]]);
+		$first = new IdentifyMethod();
+		$first->setIdentifierKey('email');
+		$first->setIdentifierValue('selected@example.invalid');
+		$other = new IdentifyMethod();
+		$other->setIdentifierKey('email');
+		$other->setIdentifierValue('other@example.invalid');
+		$selected = $this->createMock(IIdentifyMethod::class);
+		$selected->method('getEntity')->willReturn($first);
+		$selected->expects($this->once())->method('notify')->with($this->callback(
+			static fn (string $eventId): bool => str_starts_with($eventId, 'manual:')
+		))->willReturn(true);
+		$unselected = $this->createMock(IIdentifyMethod::class);
+		$unselected->method('getEntity')->willReturn($other);
+		$unselected->expects($this->never())->method('notify');
+		$this->identifiers->method('getIdentifyMethodsFromSignRequestId')->willReturn([
+			'email' => [$selected, $unselected],
 		]);
-		$notified = [];
-		$methods = [];
-		foreach ([23 => ['email', 'account'], 24 => ['email']] as $id => $names) {
-			foreach ($names as $name) {
-				$method = $this->createStub(IIdentifyMethod::class);
-				$method->method('notify')->willReturnCallback(static function (string $eventId) use (&$notified, $id, $name): bool {
-					$notified[] = [$id, $name, str_starts_with($eventId, 'manual:')];
-					return true;
-				});
-				$methods[$id][$name] = [$method];
-			}
-		}
-		$this->identifiers->method('getIdentifyMethodsFromSignRequestId')->willReturnCallback(
-			static fn (int $id): array => $methods[$id],
-		);
-
 		$this->service->signers(12, [['email' => 'selected@example.invalid']]);
-
-		$this->assertSame([[23, 'email', true], [23, 'account', true]], $notified);
 	}
 
 	public static function blockedRecipients(): array {
