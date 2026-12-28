@@ -86,11 +86,16 @@ final class FooterStamperTest extends TestCase {
 	}
 
 	public function testAStampThatFailsIsReported(): void {
-		$this->failToStampWith(new \RuntimeException('Failed to merge the PDF with the footer.'));
+		$failure = new \RuntimeException('Failed to merge the PDF with the footer.');
+		$this->failToStampWith($failure);
 
-		$this->expectException(LibresignException::class);
-		$this->expectExceptionMessage('Failed to merge the PDF with the footer.');
-		$this->stamp();
+		try {
+			$this->stamp();
+			self::fail('A failed stamp must be reported');
+		} catch (LibresignException $exception) {
+			self::assertSame($failure->getMessage(), $exception->getMessage());
+			self::assertSame($failure, $exception->getPrevious());
+		}
 	}
 
 	private function failToStampWith(\Throwable $failure): void {
