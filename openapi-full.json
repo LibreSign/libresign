@@ -11311,14 +11311,14 @@
                                     },
                                     "signers": {
                                         "type": "array",
-                                        "description": "Signers data",
+                                        "description": "Who to notify. Each entry needs the email or the uid of the person",
                                         "items": {
                                             "type": "object",
-                                            "required": [
-                                                "email"
-                                            ],
                                             "properties": {
                                                 "email": {
+                                                    "type": "string"
+                                                },
+                                                "uid": {
                                                     "type": "string"
                                                 }
                                             }
