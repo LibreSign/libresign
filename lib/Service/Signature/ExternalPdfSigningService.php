@@ -62,7 +62,7 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Service\Exter
  * @psalm-import-type MappedPdfValidationResult from PdfSignatureValidationDefinitions
  */
 final class ExternalPdfSigningService {
-	private const PLACEHOLDER_SIGNATURE = 'placeholder';
+	private const string PLACEHOLDER_SIGNATURE = 'placeholder';
 
 	public function __construct(
 		private PdfSignatureValidationService $signatureValidation,

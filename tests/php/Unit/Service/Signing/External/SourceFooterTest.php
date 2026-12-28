@@ -33,7 +33,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 final class SourceFooterTest extends TestCase {
-	private const FIXTURES = __DIR__ . '/../../../../fixtures/pdfs/';
+	private const string FIXTURES = __DIR__ . '/../../../../fixtures/pdfs/';
 
 	private FooterHandler&MockObject $footerHandler;
 	private Pdf&MockObject $pdf;
