@@ -16,7 +16,7 @@ use OCP\IPhoneNumberUtil;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class ManualPhonePluginTest extends TestCase {
+final class ManualPhonePluginTest extends TestCase {
 	#[DataProvider('providerValidPhoneNumbers')]
 	public function testSearchAddsAnExactManualEntryForAValidPhoneNumber(
 		string $method,

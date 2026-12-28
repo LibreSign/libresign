@@ -9,10 +9,10 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Policy\Provider\SignatureText;
 
 final class SignatureTextPolicyValue {
-	public const DEFAULT_TEMPLATE_FONT_SIZE = 9.8;
-	public const DEFAULT_SIGNATURE_FONT_SIZE = 20.0;
-	public const DEFAULT_SIGNATURE_WIDTH = 350.0;
-	public const DEFAULT_SIGNATURE_HEIGHT = 100.0;
+	public const float DEFAULT_TEMPLATE_FONT_SIZE = 9.8;
+	public const float DEFAULT_SIGNATURE_FONT_SIZE = 20.0;
+	public const float DEFAULT_SIGNATURE_WIDTH = 350.0;
+	public const float DEFAULT_SIGNATURE_HEIGHT = 100.0;
 
 	/**
 	 * @var array{
@@ -25,7 +25,7 @@ final class SignatureTextPolicyValue {
 	 *     render_mode: 'default'|'graphic'|'text'|'description_only',
 	 * }
 	 */
-	public const DEFAULTS = [
+	public const array DEFAULTS = [
 		'template' => '',
 		'template_font_size' => self::DEFAULT_TEMPLATE_FONT_SIZE,
 		'signature_font_size' => self::DEFAULT_SIGNATURE_FONT_SIZE,

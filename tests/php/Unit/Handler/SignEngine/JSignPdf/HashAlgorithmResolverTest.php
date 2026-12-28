@@ -17,7 +17,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class HashAlgorithmResolverTest extends TestCase {
+final class HashAlgorithmResolverTest extends TestCase {
 	private PolicyService&MockObject $policyService;
 
 	#[\Override]

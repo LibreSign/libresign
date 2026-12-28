@@ -25,7 +25,7 @@ final class PdfSignatureValidationServiceTest extends TestCase {
 	private IL10N&MockObject $l10n;
 	private LoggerInterface&MockObject $logger;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->appConfig->method('getValueString')->willReturn('');
@@ -205,7 +205,6 @@ final class PdfSignatureValidationServiceTest extends TestCase {
 			$service = new PdfSignatureValidationService(
 				$appConfig,
 				$this->l10n,
-				$this->logger,
 			);
 
 			$property = new \ReflectionProperty(

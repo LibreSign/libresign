@@ -126,7 +126,7 @@ trait LibresignTrait {
 	 * @return array<int, File> Array of files, empty if no file entity loaded
 	 */
 	public function getNextcloudFiles(): array {
-		if (!$this->fileEntity) {
+		if (!$this->fileEntity instanceof FileEntity) {
 			return [];
 		}
 

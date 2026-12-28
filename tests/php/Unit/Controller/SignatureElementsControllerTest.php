@@ -49,18 +49,18 @@ final class SignatureElementsControllerTest extends \OCA\Libresign\Tests\Unit\Te
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
 		$controller = new SignatureElementsController(
-			$this->createMock(IRequest::class),
+			$this->createStub(IRequest::class),
 			$l10n,
 			$this->accountService,
-			$this->createMock(SignerElementsService::class),
-			$this->createMock(SignatureTextService::class),
+			$this->createStub(SignerElementsService::class),
+			$this->createStub(SignatureTextService::class),
 			$this->userSession,
-			$this->createMock(SessionService::class),
-			$this->createMock(SignFileService::class),
-			$this->createMock(IPreview::class),
-			$this->createMock(IMimeIconProvider::class),
-			$this->createMock(IURLGenerator::class),
-			$this->createMock(VisibleElementValidator::class),
+			$this->createStub(SessionService::class),
+			$this->createStub(SignFileService::class),
+			$this->createStub(IPreview::class),
+			$this->createStub(IMimeIconProvider::class),
+			$this->createStub(IURLGenerator::class),
+			$this->createStub(VisibleElementValidator::class),
 			$this->emailSignerElementsService,
 			$this->logger,
 		);

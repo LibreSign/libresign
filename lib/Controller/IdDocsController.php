@@ -10,6 +10,7 @@ namespace OCA\Libresign\Controller;
 
 use Exception;
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Exception\IdDocsUploadValidationException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Middleware\Attribute\RequireSignRequestUuid;
@@ -32,6 +33,7 @@ use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
 /**
+ * @psalm-import-type LibresignActionErrorResponse from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignIdDocFile from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignIdDocs from \OCA\Libresign\ResponseDefinitions
  * @psalm-import-type LibresignIdDocsApprovalListResponse from \OCA\Libresign\ResponseDefinitions
@@ -59,10 +61,11 @@ class IdDocsController extends AEnvironmentAwareOCSController implements ISignat
 	 * Add identification documents to user profile
 	 *
 	 * @param list<LibresignIdDocs> $files The list of files to add to profile
-	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_UNAUTHORIZED, LibresignIdDocsUploadErrorResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_UNAUTHORIZED, LibresignIdDocsUploadErrorResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: Certificate saved with success
 	 * 401: No file provided or other problem with provided file
+	 * 404: The sign request UUID is malformed or unknown
 	 */
 	#[PublicPage]
 	#[AnonRateLimit(limit: 30, period: 60)]
@@ -76,7 +79,7 @@ class IdDocsController extends AEnvironmentAwareOCSController implements ISignat
 		try {
 			if ($user = $this->userSession->getUser()) {
 				$this->idDocsService->addIdDocs($files, $user);
-			} elseif ($signRequest = $this->getSignRequestEntity()) {
+			} elseif (($signRequest = $this->getSignRequestEntity()) instanceof SignRequest) {
 				$this->idDocsService->addFilesToDocumentFolder($files, $signRequest);
 			} else {
 				throw new Exception('Invalid data');
@@ -120,10 +123,11 @@ class IdDocsController extends AEnvironmentAwareOCSController implements ISignat
 	 * @param int $nodeId the nodeId of file to be delete
 	 * @param string|null $uuid Sign request UUID for unauthenticated access
 	 *
-	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_UNAUTHORIZED, LibresignMessagesResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_UNAUTHORIZED, LibresignMessagesResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: File deleted with success
 	 * 401: Failure to delete file from account
+	 * 404: The sign request UUID is malformed or unknown
 	 */
 	#[PublicPage]
 	#[AnonRateLimit(limit: 30, period: 60)]
@@ -137,7 +141,7 @@ class IdDocsController extends AEnvironmentAwareOCSController implements ISignat
 		try {
 			if ($user = $this->userSession->getUser()) {
 				$this->idDocsService->deleteIdDoc($nodeId, $user);
-			} elseif ($signRequest = $this->getSignRequestEntity()) {
+			} elseif (($signRequest = $this->getSignRequestEntity()) instanceof SignRequest) {
 				$this->idDocsService->deleteIdDocBySignRequest($nodeId, $signRequest);
 			} else {
 				throw new Exception('Invalid data');
@@ -190,10 +194,10 @@ class IdDocsController extends AEnvironmentAwareOCSController implements ISignat
 	 * @param int|null $signRequestId Sign request ID to filter by
 	 * @param int|null $page the number of page to return
 	 * @param int|null $length Total of elements to return
-	 * @return DataResponse<Http::STATUS_OK, LibresignIdDocsListResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignMessageResponse, array{}>
+	 * @return DataResponse<Http::STATUS_OK, LibresignIdDocsListResponse, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignMessageResponse|LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: Certificate saved with success
-	 * 404: No file provided or other problem with provided file
+	 * 404: No file provided or other problem with provided file, or the sign request UUID is malformed or unknown
 	 */
 	#[PublicPage]
 	#[AnonRateLimit(limit: 30, period: 60)]
@@ -211,7 +215,7 @@ class IdDocsController extends AEnvironmentAwareOCSController implements ISignat
 		try {
 			if ($user = $this->userSession->getUser()) {
 				$userId = $user->getUID();
-			} elseif ($signRequest = $this->getSignRequestEntity()) {
+			} elseif (($signRequest = $this->getSignRequestEntity()) instanceof SignRequest) {
 				$signRequestId = $signRequest->getId();
 			} elseif (!$userId && !$signRequestId) {
 				throw new Exception('Invalid data');
@@ -220,7 +224,7 @@ class IdDocsController extends AEnvironmentAwareOCSController implements ISignat
 			$filter = array_filter([
 				'userId' => $userId,
 				'signRequestId' => $signRequestId,
-			], static fn ($var): bool => $var !== null);
+			], static fn (string|int|null $var): bool => $var !== null);
 
 			$return = $this->idDocsService->list($filter, $page, $length);
 			return new DataResponse($return, Http::STATUS_OK);
@@ -265,7 +269,7 @@ class IdDocsController extends AEnvironmentAwareOCSController implements ISignat
 			$filter = array_filter([
 				'userId' => $userId,
 				'signRequestId' => $signRequestId,
-			], static fn ($var): bool => $var !== null);
+			], static fn (string|int|null $var): bool => $var !== null);
 			$sort = [];
 			if ($sortBy !== null) {
 				$sort[$sortBy] = $sortOrder ?? 'DESC';

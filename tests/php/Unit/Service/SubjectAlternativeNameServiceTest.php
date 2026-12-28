@@ -16,11 +16,11 @@ use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
-class SubjectAlternativeNameServiceTest extends TestCase {
+final class SubjectAlternativeNameServiceTest extends TestCase {
 	private SubjectAlternativeNameService $service;
 	private IUserManager&MockObject $userManager;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 
 		$this->userManager = $this->createMock(IUserManager::class);

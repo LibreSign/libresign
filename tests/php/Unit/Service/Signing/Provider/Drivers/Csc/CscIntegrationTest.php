@@ -111,8 +111,8 @@ final class CscIntegrationTest extends TestCase {
 		$this->assertSame(openssl_x509_fingerprint($pem, 'sha256'), openssl_x509_fingerprint($certificates[0]->certificate->certificatePem, 'sha256'));
 		$payload = self::payload();
 		$this->assertNotSame('', $adapter->sign($payload, $certificates[0])->bytes);
-		$authorized = array_values(array_filter($requests, static fn (array $request) => $request[0] === 'credentials/authorize'));
-		$submitted = array_values(array_filter($requests, static fn (array $request) => $request[0] === 'signatures/signHash'));
+		$authorized = array_values(array_filter($requests, static fn (array $request): bool => $request[0] === 'credentials/authorize'));
+		$submitted = array_values(array_filter($requests, static fn (array $request): bool => $request[0] === 'signatures/signHash'));
 		$this->assertCount(1, $authorized);
 		$this->assertCount(1, $submitted);
 		$this->assertSame([$payload->inputBase64], $authorized[0][1]['hash']);
@@ -216,7 +216,7 @@ final class CscIntegrationTest extends TestCase {
 		try {
 			$adapter->sign(self::payload(), $certificate);
 			$this->fail('Expected unknown outcome');
-		} catch (RemoteSigningOutcomeUnknownException $exception) {
+		} catch (RemoteSigningOutcomeUnknownException) {
 			$this->assertSame(1, $attempts);
 		}
 	}

@@ -16,7 +16,7 @@ use OCP\EventDispatcher\IWebhookCompatibleEvent;
 
 /** One committed business rejection, independent of identification-method count. */
 final class SignerRejectedWebhookEvent extends Event implements IWebhookCompatibleEvent {
-	public const CONTRACT_VERSION = 1;
+	public const int CONTRACT_VERSION = 1;
 
 	private function __construct(
 		private readonly string $requestUuid,

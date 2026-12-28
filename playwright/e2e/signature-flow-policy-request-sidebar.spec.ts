@@ -20,7 +20,7 @@ import {
 	createAuthenticatedRequestContext,
 	setSystemPolicyEntry,
 } from '../support/policy-api.ts'
-import { clickAddSigner, selectEmailSigner } from '../support/request-signature.ts'
+import { clickAddSigner, selectEmailSigner, uploadSamplePdfFromUrl } from '../support/request-signature.ts'
 import { useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
 useRequestSignPolicyGuard()
@@ -102,9 +102,7 @@ test('request sidebar persists signature flow preference through policies endpoi
 	await clearUserPolicyPreference(adminRequestContext, POLICY_KEY, [200, 401, 500])
 
 	await page.goto('./apps/libresign')
-	await page.getByRole('button', { name: 'Upload from URL' }).click()
-	await page.getByRole('textbox', { name: 'URL of a PDF file' }).fill('https://raw.githubusercontent.com/LibreSign/libresign/main/tests/php/fixtures/pdfs/small_valid.pdf')
-	await page.getByRole('button', { name: 'Send' }).click()
+	await uploadSamplePdfFromUrl(page)
 
 	await addEmailSigner(page, 'signer01@libresign.coop', 'Signer 01')
 	await addEmailSigner(page, 'signer02@libresign.coop', 'Signer 02')
@@ -166,9 +164,7 @@ for (const systemFlow of ['ordered_numeric', 'parallel'] as const) {
 		await login(page.request, GROUP_ADMIN_USER, GROUP_ADMIN_PASSWORD)
 		await page.goto('./apps/libresign/f/request')
 		await expect(page.getByRole('heading', { name: 'Request Signatures' })).toBeVisible()
-		await page.getByRole('button', { name: 'Upload from URL' }).click()
-		await page.getByRole('textbox', { name: 'URL of a PDF file' }).fill('https://raw.githubusercontent.com/LibreSign/libresign/main/tests/php/fixtures/pdfs/small_valid.pdf')
-		await page.getByRole('button', { name: 'Send' }).click()
+		await uploadSamplePdfFromUrl(page)
 
 		await addEmailSigner(page, 'signer11@libresign.coop', 'Signer 11')
 		await addEmailSigner(page, 'signer12@libresign.coop', 'Signer 12')

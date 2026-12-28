@@ -25,7 +25,7 @@ final class CscRemoteSigningProviders implements RemoteSigningProviders {
 
 	#[\Override]
 	public function supports(ExternalIntegrationRecord $integration): bool {
-		return $this->laboratoryFor($integration) !== null;
+		return $this->laboratoryFor($integration) instanceof \OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscIntegration;
 	}
 
 	#[\Override]

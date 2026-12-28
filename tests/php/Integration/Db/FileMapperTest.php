@@ -16,10 +16,9 @@ use OCA\Libresign\Service\FileStatusService;
 use OCA\Libresign\Service\SignRequest\StatusCacheService;
 use OCP\IDBConnection;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class FileMapperTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private FileMapper $fileMapper;
 	private IdDocsMapper $idDocsMapper;

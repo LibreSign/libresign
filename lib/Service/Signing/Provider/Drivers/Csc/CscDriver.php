@@ -9,8 +9,6 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Signing\Provider\Drivers\Csc;
 
 use OCA\Libresign\ResponseDefinitions;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\Contract\RemoteCertificateDiscoveryInterface;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\Contract\RemoteSignatureProviderInterface;
 use OCP\IL10N;
 
 /**
@@ -21,7 +19,7 @@ use OCP\IL10N;
  * @psalm-import-type LibresignExternalSigningDriver from ResponseDefinitions
  */
 final class CscDriver {
-	public const ID = 'csc-v1';
+	public const string ID = 'csc-v1';
 
 	public function __construct(
 		private IL10N $l10n,
@@ -30,8 +28,6 @@ final class CscDriver {
 
 	/** @return LibresignExternalSigningDriver */
 	public function metadata(): array {
-		$available = $this->isAdapterInstalled();
-
 		return [
 			'id' => self::ID,
 			// TRANSLATORS Name of an external signing provider.
@@ -39,8 +35,9 @@ final class CscDriver {
 			// TRANSLATORS Description of an external signing provider.
 			'description' => $this->l10n->t('Sign with an external CSC-compatible service using pre-discovered RSA certificates.'),
 			'experimental' => true,
-			'available' => $available,
-			'unavailableReason' => $available ? null : 'signerphp_csc_adapter_missing',
+			// The SignerPHP adapter is bundled in 3rdparty.
+			'available' => true,
+			'unavailableReason' => null,
 			'fields' => [
 				[
 					'key' => 'baseUrl',
@@ -64,15 +61,5 @@ final class CscDriver {
 				],
 			],
 		];
-	}
-
-	/**
-	 * This means the reusable SignerPHP adapter is installed, not that any
-	 * administrative instance is configured or ready to sign.
-	 */
-	private function isAdapterInstalled(): bool {
-		return class_exists('OCA\\Libresign\\Vendor\\SignerPHP\\PdfSigner\\Infrastructure\\Remote\\Csc\\CscClient')
-			&& is_subclass_of('OCA\\Libresign\\Vendor\\SignerPHP\\PdfSigner\\Infrastructure\\Remote\\Csc\\CscCertificateDiscovery', RemoteCertificateDiscoveryInterface::class)
-			&& is_subclass_of('OCA\\Libresign\\Vendor\\SignerPHP\\PdfSigner\\Infrastructure\\Remote\\Csc\\CscSignatureProvider', RemoteSignatureProviderInterface::class);
 	}
 }

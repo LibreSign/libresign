@@ -25,7 +25,6 @@ use OCA\Libresign\Service\SequentialSigningService;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\File as NextcloudFile;
 use OCP\IDBConnection;
-use OCP\IUserSession;
 use OCP\Lock\ILockingProvider;
 use Psr\Log\LoggerInterface;
 
@@ -42,14 +41,15 @@ final class PublicationCommitter implements PublicationTransaction {
 		private PublicationEligibility $eligibility,
 		private IdDocApprovalGuard $identificationDocuments,
 		private LoggerInterface $logger,
-		private IUserSession $userSession,
+		private SignedFileWriter $writer,
 	) {
 	}
 
 	/** @return array{file:FileEntity,activated:list<SignRequest>,previousStatus:int,session:array<string,int|string>} */
 	#[\Override]
 	public function commit(PublicationContext $context): array {
-		$committed = $context->update === null ? $this->commitNewFile($context) : $this->commitInTransaction($context);
+		$this->writeSignedFileUpdate($context);
+		$committed = $this->commitWhileFilesAreLocked($context);
 
 		$request = $context->signRequest;
 		$request->setSigned($committed['signedAt']);
@@ -60,7 +60,7 @@ final class PublicationCommitter implements PublicationTransaction {
 	}
 
 	/** @return array{file:FileEntity,activated:list<SignRequest>,previousStatus:int,signedAt:DateTime,session:array<string,int|string>} */
-	private function commitNewFile(PublicationContext $context): array {
+	private function commitWhileFilesAreLocked(PublicationContext $context): array {
 		$context->document->node->lock(ILockingProvider::LOCK_SHARED);
 		try {
 			$context->output->lock(ILockingProvider::LOCK_SHARED);
@@ -76,11 +76,10 @@ final class PublicationCommitter implements PublicationTransaction {
 
 	/** @return array{file:FileEntity,activated:list<SignRequest>,previousStatus:int,signedAt:DateTime,session:array<string,int|string>} */
 	private function commitInTransaction(PublicationContext $context): array {
-		$signedRequest = clone $context->signRequest;
 		$signers = [];
 		try {
-			return $this->transaction(function () use ($context, $signedRequest, &$signers): array {
-				return $this->publish($context, $signedRequest, $signers);
+			return $this->transaction(function () use ($context, &$signers): array {
+				return $this->publish($context, $signers);
 			});
 		} catch (\Throwable $exception) {
 			$this->forgetUncommittedSigners($signers);
@@ -108,10 +107,12 @@ final class PublicationCommitter implements PublicationTransaction {
 		return $result;
 	}
 
-	/** @return array{file:FileEntity,activated:list<SignRequest>,previousStatus:int,signedAt:DateTime,session:array<string,int|string>} */
-	/** @param list<SignRequest> $signers */
-	private function publish(PublicationContext $context, SignRequest $request, array &$signers): array {
-		$requestId = (int)$request->getId();
+	/**
+	 * @param list<SignRequest> $signers
+	 * @return array{file:FileEntity,activated:list<SignRequest>,previousStatus:int,signedAt:DateTime,session:array<string,int|string>}
+	 */
+	private function publish(PublicationContext $context, array &$signers): array {
+		$requestId = (int)$context->signRequest->getId();
 		$fileId = (int)$context->file->getId();
 		$locked = $this->files->getByIdForUpdate($fileId);
 		$previousStatus = $locked->getStatus();
@@ -121,11 +122,11 @@ final class PublicationCommitter implements PublicationTransaction {
 		$now = new DateTime('now', new DateTimeZone('UTC'));
 		$this->claimSignRequest($requestId, $fileId, $context->signedHash, $now);
 		$this->storeSignerCertificate($requestId, $context);
+		$request = $this->lockedRequest($signers, $requestId);
 		$request->setSigned($now);
 		$request->setSignedHash($context->signedHash);
 		$request->setStatusEnum(SignRequestStatus::SIGNED);
 		$activated = $this->advanceSigners($locked, $request, $context, $signers);
-		$this->writeSignedFileUpdate($context);
 		$session = $this->sessions->markCompleted(
 			$context->sessionId, $context->actorId, $context->sessionRevision,
 			$context->document->revision, $context->document->pdf, $context->certificatePem,
@@ -137,6 +138,16 @@ final class PublicationCommitter implements PublicationTransaction {
 			'signedAt' => $now,
 			'session' => $session,
 		];
+	}
+
+	/** @param list<SignRequest> $signers */
+	private function lockedRequest(array $signers, int $requestId): SignRequest {
+		foreach ($signers as $signer) {
+			if ($signer->getId() === $requestId) {
+				return $signer;
+			}
+		}
+		throw new ExternalSigningPublicationClosedException('Signing request no longer exists');
 	}
 
 	/** @param list<SignRequest> $signers */
@@ -171,17 +182,8 @@ final class PublicationCommitter implements PublicationTransaction {
 			|| $locked->getNodeId() !== $context->file->getNodeId()) {
 			throw new ExternalSigningPublicationClosedException('Document revision changed during publication');
 		}
-		if ($context->update !== null) {
-			$expected = $context->pendingContent === null ? $context->signedHash : $context->update->previousSha256;
-			if (!hash_equals($expected, hash('sha256', $context->output->getContent()))) {
-				throw new ExternalSigningPublicationClosedException('Signed PDF changed during publication');
-			}
-			return;
-		}
-		try {
-			$context->document->assertUnchanged();
-		} catch (\DomainException $exception) {
-			throw new ExternalSigningPublicationClosedException($exception->getMessage(), 0, $exception);
+		if (!$context->update instanceof \OCA\Libresign\Service\Signing\External\SignedFileUpdate) {
+			$this->assertSourceUnchanged($context);
 		}
 		DocumentRevision::freshEntry($context->output);
 		if (!hash_equals($context->signedHash, hash('sha256', $context->output->getContent()))) {
@@ -189,28 +191,26 @@ final class PublicationCommitter implements PublicationTransaction {
 		}
 	}
 
+	private function assertSourceUnchanged(PublicationContext $context): void {
+		try {
+			$context->document->assertUnchanged();
+		} catch (\DomainException $exception) {
+			throw new ExternalSigningPublicationClosedException($exception->getMessage(), 0, $exception);
+		}
+	}
+
+	/** Outside the transaction, because a rollback would undo the file cache but not the written bytes. */
 	private function writeSignedFileUpdate(PublicationContext $context): void {
-		if ($context->update === null || $context->pendingContent === null) {
+		if (!$context->update instanceof \OCA\Libresign\Service\Signing\External\SignedFileUpdate || $context->pendingContent === null) {
 			return;
 		}
-		if (!hash_equals($context->update->previousSha256, hash('sha256', $context->output->getContent()))) {
-			throw new ExternalSigningPublicationClosedException('Signed PDF changed during publication');
-		}
-		$owner = $context->output->getOwner();
-		$currentUser = $this->userSession->getUser();
-		$switchUser = $owner !== null && $currentUser?->getUID() !== $owner->getUID();
-		if ($switchUser) {
-			$this->userSession->setVolatileActiveUser($owner);
-		}
 		try {
-			$context->output->putContent($context->pendingContent);
-		} finally {
-			if ($switchUser) {
-				$this->userSession->setVolatileActiveUser($currentUser);
-			}
+			$written = $this->writer->replace($context->output, $context->update->previousSha256, $context->pendingContent);
+		} catch (\Throwable $exception) {
+			throw new ExternalSigningPublicationRolledBackException($exception);
 		}
-		if (!hash_equals($context->signedHash, hash('sha256', $context->output->getContent()))) {
-			throw new \DomainException('Signed PDF failed integrity verification');
+		if (!$written) {
+			throw new ExternalSigningPublicationClosedException('Signed PDF changed during publication');
 		}
 	}
 
@@ -239,13 +239,8 @@ final class PublicationCommitter implements PublicationTransaction {
 		$locked->setSignedNodeId($context->output->getId());
 		$locked->setSignedHash($context->signedHash);
 		$fileId = (int)$locked->getId();
-		foreach ($signers as $index => $signer) {
-			if ($signer->getId() === $request->getId()) {
-				$signers[$index] = $request;
-			}
-		}
 		$newStatus = $this->statusResolver->resolve($locked, $signers);
-		if ($newStatus !== null) {
+		if ($newStatus instanceof \OCA\Libresign\Enum\FileStatus) {
 			$locked->setStatus($newStatus->value);
 		}
 		$this->identificationDocuments->clearCompletedReservation($locked);

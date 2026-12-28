@@ -17,26 +17,24 @@ use OCA\Libresign\Service\SignatureBackgroundService;
 use OCA\Libresign\Service\SignatureTextService;
 use OCA\Libresign\Service\SignerElementsService;
 use OCP\Files\IAppData;
-use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\ITempManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 final class SignatureBackgroundServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private SignatureBackgroundService $service;
-	private IAppConfig $appConfig;
-	private IAppData&MockObject $appData;
-	private IConfig&MockObject $config;
+	private IAppData&Stub $appData;
+	private IConfig&Stub $config;
 	private ITempManager&MockObject $tempManager;
 	private SignatureTextService&MockObject $signatureTextService;
 	private PolicyService&MockObject $policyService;
 
 	#[\Override]
-	public function setUp(): void {
-		$this->appData = $this->createMock(IAppData::class);
-		$this->appConfig = $this->getMockAppConfigWithReset();
-		$this->config = $this->createMock(IConfig::class);
+	protected function setUp(): void {
+		$this->appData = $this->createStub(IAppData::class);
+		$this->config = $this->createStub(IConfig::class);
 		$this->tempManager = $this->createMock(ITempManager::class);
 		$this->tempManager->method('getTempBaseDir')->willReturn(sys_get_temp_dir());
 		$this->signatureTextService = $this->createMock(SignatureTextService::class);
@@ -46,7 +44,6 @@ final class SignatureBackgroundServiceTest extends \OCA\Libresign\Tests\Unit\Tes
 	private function getClass(): SignatureBackgroundService {
 		$this->service = new SignatureBackgroundService(
 			$this->appData,
-			$this->appConfig,
 			$this->config,
 			$this->tempManager,
 			$this->signatureTextService,
@@ -55,29 +52,50 @@ final class SignatureBackgroundServiceTest extends \OCA\Libresign\Tests\Unit\Tes
 		return $this->service;
 	}
 
-	/**
-	 * @return array{width: int, height: int, x: int, y: int}
-	 */
-	#[DataProvider('providerFitWithinBounds')]
-	public function testFitWithinBounds(
-		int $width,
-		int $height,
-		int $maxWidth,
-		int $maxHeight,
-		array $expected,
-	): void {
-		$class = $this->getClass();
-		$result = self::invokePrivate($class, 'fitWithinBounds', [$width, $height, $maxWidth, $maxHeight]);
+	public function testOptimizeImageKeepsPngWithinLimits(): void {
+		$png = $this->createImage('png');
 
-		$this->assertSame($expected, $result);
+		$this->assertSame($png, $this->optimizeImage($png));
 	}
 
-	public static function providerFitWithinBounds(): array {
+	#[DataProvider('providerOptimizeImageOpacity')]
+	public function testOptimizeImageOpacity(string $format, string $color, int $size, float $opacity, float $expectedAlpha): void {
+		$image = new \Imagick();
+		$image->readImageBlob($this->optimizeImage($this->createImage($format, $color, $size), $opacity));
+
+		$alpha = $image->getImagePixelColor(5, 5)->getColorValue(\Imagick::COLOR_ALPHA);
+		$this->assertEqualsWithDelta($expectedAlpha, $alpha, 0.01);
+	}
+
+	public static function providerOptimizeImageOpacity(): array {
 		return [
-			'fits with identical ratio' => [1000, 500, 200, 100, ['width' => 200, 'height' => 100, 'x' => 0, 'y' => 0]],
-			'letterbox horizontally' => [1000, 1000, 200, 100, ['width' => 100, 'height' => 100, 'x' => 50, 'y' => 0]],
-			'upscales small image without distortion' => [100, 50, 200, 100, ['width' => 200, 'height' => 100, 'x' => 0, 'y' => 0]],
+			'opaque png that fits' => ['png', 'red', 10, 0.5, 0.5],
+			'opaque png to resize' => ['png', 'red', 2000, 1, 1],
+			'opaque png to resize with opacity' => ['png', 'red', 2000, 0.5, 0.5],
+			'opaque jpeg' => ['jpeg', 'red', 10, 1, 1],
+			'translucent png that fits' => ['png', 'rgba(255, 0, 0, 0.8)', 10, 0.5, 0.4],
+			'translucent png to resize' => ['png', 'rgba(255, 0, 0, 0.8)', 2000, 1, 0.8],
 		];
+	}
+
+	public function testOptimizeImageConvertsOtherFormatsToPng(): void {
+		$image = new \Imagick();
+		$image->readImageBlob($this->optimizeImage($this->createImage('jpeg')));
+
+		$this->assertSame('PNG', $image->getImageFormat());
+	}
+
+	private function createImage(string $format, string $color = 'red', int $size = 10): string {
+		$image = new \Imagick();
+		$image->newImage($size, $size, $color);
+		$image->setImageFormat($format);
+		return $image->getImageBlob();
+	}
+
+	private function optimizeImage(string $content, float $opacity = 1): string {
+		$this->signatureTextService->method('getFullSignatureWidth')->willReturn(350.0);
+		$this->signatureTextService->method('getFullSignatureHeight')->willReturn(100.0);
+		return self::invokePrivate($this->getClass(), 'optmizeImage', [$content, $opacity]);
 	}
 
 	#[DataProvider('providerScaleDimensions')]

@@ -55,7 +55,7 @@ class UuidResolverService {
 
 			try {
 				$this->idDocsMapper->getByFileId($file->getId());
-				if (!$user || !$this->idDocsPolicyService->canApproverSignIdDoc($user, $file->getId(), $file->getStatus())) {
+				if (!$user instanceof IUser || !$this->idDocsPolicyService->canApproverSignIdDoc($user, $file->getId(), $file->getStatus())) {
 					throw new IdDocAccessDeniedException('User is not authorized to access this identification document');
 				}
 
@@ -64,8 +64,8 @@ class UuidResolverService {
 					'file' => $file,
 					'type' => 'id_doc',
 				];
-			} catch (DoesNotExistException) {
-				throw new NotAnIdDocException('File is not an identification document');
+			} catch (DoesNotExistException $e) {
+				throw new NotAnIdDocException('File is not an identification document', previous: $e);
 			}
 		} catch (IdDocAccessDeniedException|NotAnIdDocException $e) {
 			throw $e;

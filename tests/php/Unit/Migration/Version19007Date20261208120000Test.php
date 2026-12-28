@@ -18,7 +18,7 @@ use OCP\Migration\IOutput;
 use PHPUnit\Framework\TestCase;
 
 final class Version19007Date20261208120000Test extends TestCase {
-	private const SESSION_TABLES = [
+	private const array SESSION_TABLES = [
 		'libresign_ext_sign_session',
 		'libresign_ext_sign_private',
 		'libresign_ext_sign_audit',

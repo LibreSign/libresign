@@ -54,7 +54,7 @@ final class OpenApiExternalSigningWorkflowTest extends TestCase {
 	public function testTheSignerOperationIsNotAnAdministrationOperation(string $operationId): void {
 		$spec = self::loadSpec('openapi-administration.json');
 		foreach ($spec['paths'] as $operations) {
-			self::assertNotContains($operationId, array_column(array_filter($operations, 'is_array'), 'operationId'));
+			self::assertNotContains($operationId, array_column(array_filter($operations, is_array(...)), 'operationId'));
 		}
 	}
 

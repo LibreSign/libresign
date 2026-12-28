@@ -75,7 +75,7 @@ class CrlApiController extends AEnvironmentAwareOCSController {
 			'owner' => $owner,
 			'serial_number' => $serialNumber,
 			'revoked_by' => $revokedBy,
-		], fn ($value): bool => $value !== null);
+		], fn (string|int|null $value): bool => $value !== null);
 
 		$sort = [];
 		if ($sortBy !== null) {
@@ -145,12 +145,11 @@ class CrlApiController extends AEnvironmentAwareOCSController {
 					'success' => true,
 					'message' => 'Certificate revoked successfully',
 				]);
-			} else {
-				return new DataResponse([
-					'success' => false,
-					'message' => 'Failed to revoke certificate. It may not exist or already be revoked.',
-				], Http::STATUS_NOT_FOUND);
 			}
+			return new DataResponse([
+				'success' => false,
+				'message' => 'Failed to revoke certificate. It may not exist or already be revoked.',
+			], Http::STATUS_NOT_FOUND);
 		} catch (\InvalidArgumentException $e) {
 			return new DataResponse([
 				'success' => false,

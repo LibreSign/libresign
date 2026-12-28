@@ -11,7 +11,6 @@ namespace OCA\Libresign\Service\File;
 
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Service\FolderService;
-use OCP\Files\IMimeTypeDetector;
 use OCP\IURLGenerator;
 use Psr\Log\LoggerInterface;
 use stdClass;
@@ -19,15 +18,13 @@ use stdClass;
 class MetadataLoader {
 	public function __construct(
 		private FolderService $folderService,
-		private IMimeTypeDetector $mimeTypeDetector,
 		private IURLGenerator $urlGenerator,
-		private FileContentProvider $contentProvider,
 		private LoggerInterface $logger,
 	) {
 	}
 
 	public function loadMetadata(?File $file, stdClass $fileData): void {
-		if (!$file) {
+		if (!$file instanceof File) {
 			return;
 		}
 
@@ -37,16 +34,8 @@ class MetadataLoader {
 			$fileNode = $this->getFileNode($file);
 			$metadata = $rawMetadata;
 
-			if (method_exists($fileNode, 'getSize')) {
-				$fileData->size = $fileNode->getSize();
-			}
-
-			if (method_exists($fileNode, 'getMimeType')) {
-				$fileData->mime = $fileNode->getMimeType();
-			} else {
-				$content = $this->contentProvider->getContentFromLibresignFile($file);
-				$fileData->mime = $this->mimeTypeDetector->detectString($content);
-			}
+			$fileData->size = $fileNode->getSize();
+			$fileData->mime = $fileNode->getMimeType();
 
 			$fileData->pages = $this->getPages($file);
 			$fileData->totalPages = (int)($metadata['p'] ?? count($fileData->pages ?? []));
