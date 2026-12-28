@@ -76,17 +76,17 @@ class CertificateEngineSetupCheck implements ISetupCheck {
 		}
 
 		$tip = '';
-		if (!empty($tips)) {
+		if ($tips !== []) {
 			$tip = implode("\n", array_unique($tips));
 		}
 
 		if ($hasError) {
 			return SetupResult::error(implode("\n", $messages), $tip);
-		} elseif ($hasWarning) {
-			return SetupResult::warning(implode("\n", $messages), $tip);
-		} else {
-			// TRANSLATORS Success message in Nextcloud administration overview when the LibreSign certificate engine is configured correctly.
-			return SetupResult::success(implode("\n", $messages) ?: $this->l10n->t('Certificate engine is configured correctly'));
 		}
+		if ($hasWarning) {
+			return SetupResult::warning(implode("\n", $messages), $tip);
+		}
+		// TRANSLATORS Success message in Nextcloud administration overview when the LibreSign certificate engine is configured correctly.
+		return SetupResult::success(implode("\n", $messages) ?: $this->l10n->t('Certificate engine is configured correctly'));
 	}
 }

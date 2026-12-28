@@ -66,7 +66,7 @@ final class ValidationMetadataNormalizer {
 				continue;
 			}
 
-			if (!is_callable($guard) || !$guard($metadata[$key])) {
+			if (!$guard($metadata[$key])) {
 				unset($metadata[$key]);
 			}
 		}

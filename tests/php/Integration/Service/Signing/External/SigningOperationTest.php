@@ -45,9 +45,9 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 	use SyntheticSigningKeys;
 	use SyntheticTimestamps;
 
-	private const SIGN_REQUEST_ID = 917_000_001;
-	private const ACTOR = 'sign-request:917000001';
-	private const DOCUMENT_REVISION = 'synthetic-etag';
+	private const int SIGN_REQUEST_ID = 917_000_001;
+	private const string ACTOR = 'sign-request:917000001';
+	private const string DOCUMENT_REVISION = 'synthetic-etag';
 
 	private IDBConnection $db;
 	private ExternalIntegrationStore $integrations;

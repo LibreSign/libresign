@@ -43,8 +43,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 	use SignRequestFixtures;
 
-	private const ADMIN = 'requested-method-request-admin';
-	private const SIGNER_EMAIL = 'requested-method-signer@example.org';
+	private const string ADMIN = 'requested-method-request-admin';
+	private const string SIGNER_EMAIL = 'requested-method-signer@example.org';
 
 	private PolicyService $policies;
 
@@ -154,7 +154,7 @@ final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 			'identifyMethods' => [['method' => 'email', 'value' => self::SIGNER_EMAIL, 'mandatory' => 1]],
 			...$signerChanges,
 		];
-		if ($requirement !== null) {
+		if ($requirement instanceof \OCA\Libresign\Service\Signing\RequestedSigningMethod) {
 			$signer[RequestedSigningMethod::METADATA_KEY] = $requirement->value;
 		}
 		$request = [
@@ -163,7 +163,7 @@ final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 			'signers' => [$signer],
 			'userManager' => $owner,
 		];
-		if ($existing === null) {
+		if (!$existing instanceof \OCA\Libresign\Db\File) {
 			$request['file'] = ['base64' => base64_encode((string)file_get_contents(__DIR__ . '/../../../../fixtures/pdfs/small_valid.pdf'))];
 		} else {
 			$request['uuid'] = $existing->getUuid();

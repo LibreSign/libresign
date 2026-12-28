@@ -77,6 +77,9 @@ class CertificateSignersMergeService {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $signer
+	 */
 	private function isTechnicalTimestampEntry(array $signer): bool {
 		if (!isset($signer['timestamp']) || !is_array($signer['timestamp'])) {
 			return false;
@@ -109,6 +112,9 @@ class CertificateSignersMergeService {
 		return null;
 	}
 
+	/**
+	 * @param array<string, mixed> $signer
+	 */
 	private function hydrateTimestampOnly(\stdClass $targetSigner, array $signer): void {
 		$targetSigner->timestamp = $signer['timestamp'];
 		if (isset($signer['timestamp']['genTime']) && $signer['timestamp']['genTime'] instanceof DateTimeInterface) {
@@ -118,6 +124,7 @@ class CertificateSignersMergeService {
 
 	/**
 	 * @param callable(array, string): (?string) $resolveUid
+	 * @param array<string, mixed> $signer
 	 */
 	private function resolveCertSignerUid(array $signer, array $existingSigners, string $host, callable $resolveUid): ?string {
 		if (!isset($signer['chain'][0]) || !is_array($signer['chain'][0])) {
@@ -161,7 +168,7 @@ class CertificateSignersMergeService {
 			return null;
 		}
 
-		if (empty($existingSigners)) {
+		if ($existingSigners === []) {
 			return $defaultIndex;
 		}
 
@@ -175,6 +182,7 @@ class CertificateSignersMergeService {
 	/**
 	 * @param callable(array, string): (?string) $resolveUid
 	 * @param callable(string): (?string) $lookupAccountDisplayName
+	 * @param array<string, mixed> $signer
 	 */
 	private function hydrateSignerFromCertData(
 		\stdClass $targetSigner,
@@ -234,6 +242,7 @@ class CertificateSignersMergeService {
 
 	/**
 	 * @param callable(array, string): (?string) $resolveUid
+	 * @param array<string, mixed> $signer
 	 */
 	private function assignSignerUid(\stdClass $targetSigner, array $signer, ?string $resolvedUid, string $host, callable $resolveUid): void {
 		if (isset($signer['uid'])) {
@@ -253,6 +262,7 @@ class CertificateSignersMergeService {
 
 	/**
 	 * @param callable(string): (?string) $lookupAccountDisplayName
+	 * @param array<string, mixed> $signer
 	 */
 	private function assignSignerDisplayName(\stdClass $targetSigner, array $signer, ?string $preservedDisplayName, callable $lookupAccountDisplayName): void {
 		if ($preservedDisplayName) {
@@ -306,6 +316,9 @@ class CertificateSignersMergeService {
 		return $map;
 	}
 
+	/**
+	 * @param array<string, mixed> $certSigner
+	 */
 	private function findMatchingSignerIndex(array $indexMap, ?string $resolvedUid, array $certSigner): ?int {
 		$identifiers = [];
 		if ($resolvedUid) {
@@ -330,6 +343,9 @@ class CertificateSignersMergeService {
 		return $index;
 	}
 
+	/**
+	 * @param array<int, mixed> $chain
+	 */
 	private function processChainData(\stdClass $signer, array $chain): void {
 		$signer->chain = [];
 
@@ -362,6 +378,9 @@ class CertificateSignersMergeService {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $endEntityCert
+	 */
 	private function enrichSignerWithCertificateValidation(\stdClass $signer, array $endEntityCert): void {
 		if (isset($endEntityCert['name']) && !isset($signer->name)) {
 			$signer->name = $endEntityCert['name'];
@@ -416,9 +435,10 @@ class CertificateSignersMergeService {
 
 	/**
 	 * @param callable(array, string): (?string) $resolveUid
+	 * @param array<string, mixed> $certData
 	 */
 	private function tryMatchWithExistingSigners(array $certData, array $existingSigners, string $host, callable $resolveUid): ?string {
-		if (empty($existingSigners)) {
+		if ($existingSigners === []) {
 			return null;
 		}
 

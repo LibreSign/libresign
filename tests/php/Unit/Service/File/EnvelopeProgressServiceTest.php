@@ -51,7 +51,7 @@ final class EnvelopeProgressServiceTest extends TestCase {
 		}]];
 	}
 
-	private function makeSignRequest(int $id, ?\DateTime $signed, ?string $method = null, ?string $value = null): DbSignRequest {
+	private function makeSignRequest(int $id, ?\DateTime $signed): DbSignRequest {
 		$sr = new DbSignRequest();
 		$sr->setId($id);
 		$sr->setSigned($signed);
@@ -114,9 +114,9 @@ final class EnvelopeProgressServiceTest extends TestCase {
 		$child2->setId(12);
 		$childrenFiles = [$child1, $child2];
 
-		$sr1 = $this->makeSignRequest(1, null, 'email', 'a@example.com');
-		$sr2 = $this->makeSignRequest(2, new \DateTime(), 'email', 'a@example.com');
-		$sr3 = $this->makeSignRequest(3, new \DateTime(), 'email', 'a@example.com');
+		$sr1 = $this->makeSignRequest(1, null);
+		$sr2 = $this->makeSignRequest(2, new \DateTime());
+		$sr3 = $this->makeSignRequest(3, new \DateTime());
 
 		$signRequestsByFileId = [11 => [$sr1, $sr2], 12 => [$sr3]];
 		$identifyMethodsBySignRequest = [1 => $this->identifyMethodWrapper('email', 'a@example.com'), 2 => $this->identifyMethodWrapper('email', 'a@example.com'), 3 => $this->identifyMethodWrapper('email', 'a@example.com')];

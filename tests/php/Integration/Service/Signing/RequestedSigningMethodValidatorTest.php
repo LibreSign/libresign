@@ -28,6 +28,7 @@ use OCA\Libresign\Service\Signing\Provider\ExternalSigningDriverCatalog;
 use OCA\Libresign\Service\Signing\Provider\RemoteSigningProviders;
 use OCA\Libresign\Service\Signing\RequestedSigningMethod;
 use OCA\Libresign\Service\Signing\RequestedSigningMethodValidator;
+use OCA\Libresign\Tests\Integration\Service\Signing\External\FreshLibresignServices;
 use OCA\Libresign\Tests\Integration\TestCase;
 use OCP\AppFramework\Http;
 use OCP\IUserSession;
@@ -39,10 +40,12 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * @group DB
  */
 final class RequestedSigningMethodValidatorTest extends TestCase {
-	private const ADMIN = 'requested-method-admin';
-	private const OWNER = 'requested-method-owner';
-	private const FILE_ID = 5151;
-	private const SIGN_REQUEST_ID = 5252;
+	use FreshLibresignServices;
+
+	private const string ADMIN = 'requested-method-admin';
+	private const string OWNER = 'requested-method-owner';
+	private const int FILE_ID = 5151;
+	private const int SIGN_REQUEST_ID = 5252;
 
 	private PolicyService $policies;
 	private RequestedSigningMethodValidator $validator;
@@ -52,6 +55,7 @@ final class RequestedSigningMethodValidatorTest extends TestCase {
 	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
+		$this->forgetServicesResolvedByOtherTests();
 		$this->getMockAppConfig()->setValueBool(Application::APP_ID, 'experimental_features', true);
 		Server::get(IUserSession::class)->setUser($this->createAccount(self::ADMIN, 'password', 'admin'));
 		$this->createAccount(self::OWNER, 'password');
@@ -264,7 +268,7 @@ final class RequestedSigningMethodValidatorTest extends TestCase {
 	#[DataProvider('requirementsThatAllowAVisibleSignature')]
 	public function testOtherSignersCanGetAVisibleSignature(?RequestedSigningMethod $requirement): void {
 		$signRequest = $this->signRequest();
-		if ($requirement !== null) {
+		if ($requirement instanceof \OCA\Libresign\Service\Signing\RequestedSigningMethod) {
 			$signRequest->setMetadata([RequestedSigningMethod::METADATA_KEY => $requirement->value]);
 		}
 

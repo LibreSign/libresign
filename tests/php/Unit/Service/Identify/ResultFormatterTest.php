@@ -16,7 +16,7 @@ use OCA\Libresign\Service\Identify\ResultFormatter;
 use OCP\Share\IShare;
 use PHPUnit\Framework\TestCase;
 
-class ResultFormatterTest extends TestCase {
+final class ResultFormatterTest extends TestCase {
 	private ResultFormatter $formatter;
 
 	protected function setUp(): void {

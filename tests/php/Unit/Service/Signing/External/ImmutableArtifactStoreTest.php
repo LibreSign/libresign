@@ -8,17 +8,17 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Unit\Service\Signing\External;
 
+use OCA\Libresign\Service\Signing\External\FileOwnerSession;
 use OCA\Libresign\Service\Signing\External\ImmutableArtifactStore;
 use OCA\Libresign\Service\Signing\External\PublicationArtifact;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\IUser;
 use OCP\IUserSession;
-use OCP\Lock\ILockingProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ImmutableArtifactStoreTest extends TestCase {
-	public function testAnInterruptedWriteRemovesThePartialFileAndReleasesTheLock(): void {
+	public function testAnInterruptedWriteRemovesThePartialFile(): void {
 		$owner = $this->createMock(IUser::class);
 		$owner->method('getUID')->willReturn('owner');
 		$folder = $this->createMock(Folder::class);
@@ -43,13 +43,10 @@ final class ImmutableArtifactStoreTest extends TestCase {
 			$written = $name;
 			throw new \RuntimeException('Interrupted write');
 		});
-		$locking = $this->createMock(ILockingProvider::class);
-		$locking->expects($this->once())->method('acquireLock');
-		$locking->expects($this->once())->method('releaseLock');
 		$recorded = null;
 
 		try {
-			(new ImmutableArtifactStore($session, $locking))->ensure($source, 23, 42, 'signed bytes', null,
+			(new ImmutableArtifactStore(new FileOwnerSession($session)))->ensure($source, 23, 42, 'signed bytes', null,
 				static function (PublicationArtifact $artifact) use (&$recorded): void {
 					$recorded = $artifact;
 				});
@@ -84,7 +81,7 @@ final class ImmutableArtifactStoreTest extends TestCase {
 		$journal = new PublicationArtifact($folderId, $ownerUid, 'contract_signed_23_42_' . str_repeat('a', 32) . '.pdf', hash('sha256', $content));
 
 		$this->expectException(\DomainException::class);
-		(new ImmutableArtifactStore($this->createMock(IUserSession::class), $this->createMock(ILockingProvider::class)))
+		(new ImmutableArtifactStore(new FileOwnerSession($this->createMock(IUserSession::class))))
 			->ensure($source, 23, 42, 'signed bytes', $journal, static function (): void {
 			});
 	}

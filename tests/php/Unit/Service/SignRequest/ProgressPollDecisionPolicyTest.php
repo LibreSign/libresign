@@ -12,7 +12,7 @@ use OCA\Libresign\Service\SignRequest\ProgressPollDecisionPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class ProgressPollDecisionPolicyTest extends TestCase {
+final class ProgressPollDecisionPolicyTest extends TestCase {
 	private ProgressPollDecisionPolicy $policy;
 
 	protected function setUp(): void {

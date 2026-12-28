@@ -46,11 +46,11 @@ use Psr\Log\LoggerInterface;
  * @group DB
  */
 final class ExternalSigningOfferTest extends TestCase {
-	private const ADMIN = 'external-signing-offer-admin';
-	private const OWNER = 'external-signing-offer-owner';
-	private const SIGN_REQUEST_ID = 76543;
-	private const SOURCE_PDF = 'synthetic-offer-source-pdf';
-	private const SOURCE_REVISION = 'file-offer-etag';
+	private const string ADMIN = 'external-signing-offer-admin';
+	private const string OWNER = 'external-signing-offer-owner';
+	private const int SIGN_REQUEST_ID = 76543;
+	private const string SOURCE_PDF = 'synthetic-offer-source-pdf';
+	private const string SOURCE_REVISION = 'file-offer-etag';
 
 	private IDBConnection $db;
 	private ExternalIntegrationStore $store;

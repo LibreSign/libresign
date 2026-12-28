@@ -23,7 +23,7 @@ final class SignatureStampPreviewNativeServiceTest extends \OCA\Libresign\Tests\
 	private SignatureBackgroundService&MockObject $signatureBackgroundService;
 	private SignatureStampPreviewNativeService $service;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->signatureTextService = $this->createMock(SignatureTextService::class);
 		$this->signatureBackgroundService = $this->createMock(SignatureBackgroundService::class);
@@ -73,8 +73,8 @@ final class SignatureStampPreviewNativeServiceTest extends \OCA\Libresign\Tests\
 		);
 
 		$this->assertSame($expected, trim((new Parser())->parseContent($pdf)->getText()));
-		$this->assertTrue(str_contains($pdf, '/Im2 Do'));
-		$this->assertTrue(str_contains($pdf, '/SMask'));
+		$this->assertStringContainsString('/Im2 Do', $pdf);
+		$this->assertStringContainsString('/SMask', $pdf);
 	}
 
 	public static function providerUnicodePreviewText(): array {

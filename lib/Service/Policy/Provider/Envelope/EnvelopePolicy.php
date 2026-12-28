@@ -17,8 +17,8 @@ use OCA\Libresign\Service\Policy\Provider\Helper\DelegationLayerHelper;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class EnvelopePolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'envelope_enabled';
-	public const SYSTEM_APP_CONFIG_KEY = self::KEY;
+	public const string KEY = 'envelope_enabled';
+	public const string SYSTEM_APP_CONFIG_KEY = self::KEY;
 
 	#[\Override]
 	public function keys(): array {

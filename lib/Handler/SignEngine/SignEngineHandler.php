@@ -156,8 +156,6 @@ abstract class SignEngineHandler implements IPkcs12SignEngineHandler {
 	}
 
 	/**
-	 * Generate certificate
-	 *
 	 * @param array $user Example: ['host' => '', 'name' => '']
 	 * @param string $signPassword Password of signature
 	 * @param string $friendlyName Friendly name
@@ -198,9 +196,9 @@ abstract class SignEngineHandler implements IPkcs12SignEngineHandler {
 		try {
 			$folder = $this->folderService->getFolder();
 			$folder->newFile($this->pfxFilename, $content);
-		} catch (NotPermittedException) {
+		} catch (NotPermittedException $e) {
 			// TRANSLATORS Permission error when LibreSign tries to store the user's signing certificate (PFX) in their Nextcloud home folder.
-			throw new LibresignException($this->l10n->t('You do not have permission for this action.'));
+			throw new LibresignException($this->l10n->t('You do not have permission for this action.'), previous: $e);
 		} finally {
 			$this->folderService->setUserId($previousUserId);
 		}
@@ -215,9 +213,9 @@ abstract class SignEngineHandler implements IPkcs12SignEngineHandler {
 			$folder = $this->folderService->getFolder();
 			$file = $folder->get($this->pfxFilename);
 			$file->delete();
-		} catch (NotPermittedException) {
+		} catch (NotPermittedException $e) {
 			// TRANSLATORS Permission error when LibreSign tries to delete the user's signing certificate (PFX) from their Nextcloud home folder.
-			throw new LibresignException($this->l10n->t('You do not have permission for this action.'));
+			throw new LibresignException($this->l10n->t('You do not have permission for this action.'), previous: $e);
 		} catch (NotFoundException|InvalidPathException) {
 		} finally {
 			$this->folderService->setUserId($previousUserId);
@@ -237,9 +235,9 @@ abstract class SignEngineHandler implements IPkcs12SignEngineHandler {
 			/** @var \OCP\Files\File */
 			$node = $folder->get($this->pfxFilename);
 			$certificate = $node->getContent();
-		} catch (NotFoundException) {
+		} catch (NotFoundException $e) {
 			// TRANSLATORS Error shown to the signer when LibreSign has no stored signing certificate/password yet; they must create a signing password before signing.
-			throw new PasswordToSignNotDefinedException($this->l10n->t('Password to sign not defined. Create a password to sign.'), 400);
+			throw new PasswordToSignNotDefinedException($this->l10n->t('Password to sign not defined. Create a password to sign.'), 400, $e);
 		} finally {
 			$this->folderService->setUserId($previousUserId);
 		}
@@ -266,7 +264,7 @@ abstract class SignEngineHandler implements IPkcs12SignEngineHandler {
 		$stream = $this->getFileStream();
 
 		$chain = $this->getCertificateChain($stream);
-		if (empty($chain)) {
+		if ($chain === []) {
 			throw new \UnexpectedValueException('Certificate chain is empty.');
 		}
 

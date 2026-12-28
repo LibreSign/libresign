@@ -11,20 +11,14 @@ namespace OCA\Libresign\Service\Signing\External;
 use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
 use OCP\Files\File as NextcloudFile;
 use OCP\Files\Folder;
-use OCP\IUserSession;
-use OCP\Lock\ILockingProvider;
 
 final class ImmutableArtifactStore {
 	public function __construct(
-		private IUserSession $userSession,
-		private ILockingProvider $locking,
+		private FileOwnerSession $ownerSession,
 	) {
 	}
 
-	/**
-	 * @param callable(PublicationArtifact): void $record
-	 * @param null|callable(): void $assertStillPublishing
-	 */
+	/** @param callable(PublicationArtifact): void $record */
 	public function ensure(
 		NextcloudFile $source,
 		int $fileId,
@@ -32,12 +26,11 @@ final class ImmutableArtifactStore {
 		#[\SensitiveParameter] string $content,
 		?PublicationArtifact $journal,
 		callable $record,
-		?callable $assertStillPublishing = null,
 	): NextcloudFile {
 		$folder = $source->getParent();
 		$ownerUid = $source->getOwner()?->getUID() ?? '';
 		$hash = hash('sha256', $content);
-		if ($journal === null) {
+		if (!$journal instanceof \OCA\Libresign\Service\Signing\External\PublicationArtifact) {
 			$baseName = mb_strcut(pathinfo($source->getName(), PATHINFO_FILENAME), 0, 80, 'UTF-8');
 			$journal = new PublicationArtifact($folder->getId(), $ownerUid,
 				$baseName . '_signed_' . $fileId . '_' . $requestId . '_' . bin2hex(random_bytes(16)) . '.pdf', $hash);
@@ -47,24 +40,9 @@ final class ImmutableArtifactStore {
 			throw new ExternalSigningPublicationClosedException('Recorded publication artifact does not belong to this document');
 		}
 
-		$lock = 'libresign/publication-artifact/' . md5($folder->getId() . '/' . $journal->name);
-		$this->locking->acquireLock($lock, ILockingProvider::LOCK_EXCLUSIVE);
-		$currentUser = $this->userSession->getUser();
-		$owner = $source->getOwner();
-		try {
-			if ($owner !== null && $currentUser?->getUID() !== $owner->getUID()) {
-				$this->userSession->setVolatileActiveUser($owner);
-			}
-			if ($folder->nodeExists($journal->name)) {
-				return $this->recorded($folder, $journal);
-			}
-			return $this->create($folder, $journal, $content, $assertStillPublishing);
-		} finally {
-			if ($owner !== null && $currentUser?->getUID() !== $owner->getUID()) {
-				$this->userSession->setVolatileActiveUser($currentUser);
-			}
-			$this->locking->releaseLock($lock, ILockingProvider::LOCK_EXCLUSIVE);
-		}
+		return $this->ownerSession->run($source->getOwner(), fn (): NextcloudFile => $folder->nodeExists($journal->name)
+			? $this->recorded($folder, $journal)
+			: $this->create($folder, $journal, $content));
 	}
 
 	private function recorded(Folder $folder, PublicationArtifact $journal): NextcloudFile {
@@ -75,26 +53,19 @@ final class ImmutableArtifactStore {
 		return $node;
 	}
 
-	private function create(
-		Folder $folder,
-		PublicationArtifact $journal,
-		#[\SensitiveParameter] string $content,
-		?callable $assertStillPublishing,
-	): NextcloudFile {
+	private function create(Folder $folder, PublicationArtifact $journal, #[\SensitiveParameter] string $content): NextcloudFile {
 		try {
 			$created = $folder->newFile($journal->name, $content);
-			if (!$journal->matches($created)) {
-				throw new \DomainException('New publication artifact failed integrity verification');
-			}
-			if ($assertStillPublishing !== null) {
-				$assertStillPublishing();
-			}
-			return $created;
 		} catch (\Throwable $exception) {
 			if ($folder->nodeExists($journal->name)) {
 				$folder->get($journal->name)->delete();
 			}
 			throw $exception;
 		}
+		if (!$journal->matches($created)) {
+			// Somebody may have edited it already, so it is kept.
+			throw new \DomainException('New publication artifact failed integrity verification');
+		}
+		return $created;
 	}
 }

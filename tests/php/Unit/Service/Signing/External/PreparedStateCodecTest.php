@@ -21,7 +21,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class PreparedStateCodecTest extends TestCase {
-	private const CERTIFICATE = "-----BEGIN CERTIFICATE-----\nsynthetic-public-data\n-----END CERTIFICATE-----";
+	private const string CERTIFICATE = "-----BEGIN CERTIFICATE-----\nsynthetic-public-data\n-----END CERTIFICATE-----";
 
 	/** @return array<string, int|string> */
 	private static function validData(): array {
@@ -192,7 +192,7 @@ final class PreparedStateCodecTest extends TestCase {
 
 	public function testANewPreparationAcceptsAPdfAtTheBudget(): void {
 		PreparedStateCodec::assertSourceSize(PreparedStateCodec::MAX_SOURCE_BYTES);
-		self::assertSame(4 * 1024 * 1024, PreparedStateCodec::MAX_SOURCE_BYTES);
+		self::assertSame(PreparedStateCodec::MAX_SOURCE_BYTES, 4 * 1024 * 1024);
 	}
 
 	public function testANewPreparationRejectsAPdfOneByteOverTheBudget(): void {

@@ -22,7 +22,7 @@ final class RevokeTest extends TestCase {
 	private CrlService&MockObject $crlService;
 	private Revoke $command;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->crlService = $this->createMock(CrlService::class);
 		$this->command = new Revoke($this->crlService);

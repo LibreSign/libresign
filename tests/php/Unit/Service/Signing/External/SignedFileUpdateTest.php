@@ -13,8 +13,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class SignedFileUpdateTest extends TestCase {
-	private const PREVIOUS = "%PDF-1.7\nprevious revision";
-	private const SIGNED = "%PDF-1.7\nprevious revision\nincremental signature";
+	private const string PREVIOUS = "%PDF-1.7\nprevious revision";
+	private const string SIGNED = "%PDF-1.7\nprevious revision\nincremental signature";
 
 	private static function update(): SignedFileUpdate {
 		return new SignedFileUpdate(7, 'owner', strlen(self::PREVIOUS), hash('sha256', self::PREVIOUS), hash('sha256', self::SIGNED));

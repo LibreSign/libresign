@@ -24,6 +24,7 @@ use OCA\Libresign\Service\Notification\WhatsAppBusinessTemplateOptions;
 use OCA\Libresign\Service\NotificationDeliveryService;
 use OCA\Libresign\Service\TwofactorGatewayService;
 use OCP\App\IAppManager;
+use OCP\EventDispatcher\Event;
 use OCP\IAppConfig;
 use OCP\IL10N;
 use OCP\IURLGenerator;
@@ -36,7 +37,7 @@ final class TwofactorGatewayListenerTest extends TestCase {
 		$apps = $this->createMock(IAppManager::class);
 		$apps->method('isEnabledForAnyone')->with('twofactor_gateway')->willReturn(true);
 		$service = new TwofactorGatewayService(
-			$this->createMock(ContainerInterface::class), $apps, $this->createMock(LoggerInterface::class),
+			$this->createStub(ContainerInterface::class), $apps, $this->createStub(LoggerInterface::class),
 		);
 		$mapper = $this->createMock(SignRequestMapper::class);
 		$mapper->method('getByIdUncached')->willReturn(new SignRequest());
@@ -103,6 +104,11 @@ final class TwofactorGatewayListenerTest extends TestCase {
 			'whatsapp_business_template_language' => 'pt_BR',
 		];
 		$this->listener($delivery, $settings)->handle($this->invitation('whatsappbusiness', '5511999990000'));
+	}
+
+	public function testEventWithoutHandlerIsNotSilentlyIgnored(): void {
+		$this->expectException(\UnhandledMatchError::class);
+		$this->listener($this->createStub(NotificationDeliveryService::class))->handle(new Event());
 	}
 
 	public function testNotificationErrorsStillPropagate(): void {

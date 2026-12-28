@@ -18,6 +18,7 @@ use OCA\Libresign\Service\NotifyService;
 use OCP\AppFramework\Http;
 use OCP\IL10N;
 use OCP\IRequest;
+use OCP\IUser;
 use OCP\IUserSession;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -26,15 +27,17 @@ final class NotifyControllerTest extends TestCase {
 	private NotifyService $service;
 	private NotificationDeliveryStatusService $statusService;
 	private NotifyController $controller;
+	private IUserSession $userSession;
 
 	protected function setUp(): void {
 		$this->service = $this->createMock(NotifyService::class);
 		$this->statusService = $this->createMock(NotificationDeliveryStatusService::class);
+		$this->userSession = $this->createStub(IUserSession::class);
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnCallback(static fn (string $message): string => $message);
 		$this->controller = new NotifyController(
-			$this->createMock(IRequest::class), $l10n, $this->service, $this->statusService,
-			$this->createMock(IUserSession::class), $this->createMock(LoggerInterface::class),
+			$this->createStub(IRequest::class), $l10n, $this->service, $this->statusService,
+			$this->userSession, $this->createStub(LoggerInterface::class),
 		);
 	}
 
@@ -43,6 +46,15 @@ final class NotifyControllerTest extends TestCase {
 		$response = $this->controller->signer(12, 23);
 		$this->assertSame(Http::STATUS_OK, $response->getStatus());
 		$this->assertSame('Notification request processed. Delivery is not confirmed.', $response->getData()['message']);
+	}
+
+	public function testDismissSerializesAnEmptyJsonObject(): void {
+		$this->userSession->method('getUser')->willReturn($this->createStub(IUser::class));
+		$this->service->expects($this->once())->method('notificationDismiss');
+		$response = $this->controller->notificationDismiss('signRequest', 12, 'subject', 1700000000);
+
+		$this->assertSame(Http::STATUS_OK, $response->getStatus());
+		$this->assertSame('{}', json_encode($response->getData()));
 	}
 
 	public function testStatusUsesAuthorizedQueryAndNoStoreCache(): void {

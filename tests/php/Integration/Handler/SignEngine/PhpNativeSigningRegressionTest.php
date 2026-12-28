@@ -99,7 +99,6 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 		);
 	}
 
-	#[\Override]
 	public function tearDown(): void {
 		// A test may throw during signing. Fixtures must always be removed.
 		foreach ($this->testSignRequests as $request) {
@@ -300,7 +299,7 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 		$pdfPath = $this->tempPath('');
 
 		try {
-			$guard->execute($args, '12345', function () use ($pdfPath): void {
+			$guard->execute($args, '12345', function () use ($pdfPath): never {
 				file_put_contents($pdfPath, $this->handler->getSignedContent());
 				throw new \RuntimeException('Simulated interruption after writing PDF');
 			});
@@ -343,7 +342,7 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 			\OCP\Server::get(SignRequestMapper::class),
 			\OCP\Server::get(ILockingProvider::class),
 			\OCP\Server::get(IJobList::class),
-			$this->createMock(SignRequestErrorReporter::class),
+			$this->createStub(SignRequestErrorReporter::class),
 			$this->logger,
 		);
 	}
@@ -352,7 +351,6 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 		$validationService = new PdfSignatureValidationService(
 			$this->appConfig,
 			$this->l10n,
-			$this->logger,
 		);
 		$temp = tmpfile();
 		$this->assertNotFalse($temp);
@@ -363,8 +361,7 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 		$entries = $validationService->validateFromResource($temp);
 		$this->assertCount($expectedSignatureCount, $entries, 'the validator must see every signature');
 		foreach ($entries as $index => $entry) {
-			$this->assertSame(
-				true,
+			$this->assertTrue(
 				$entry['signatureValidation']['isValid'] ?? null,
 				"signature #$index must be cryptographically valid per LibreSign's validation service"
 				. ' (failure reason: ' . ($entry['signatureValidation']['reason'] ?? 'n/a') . ')',
