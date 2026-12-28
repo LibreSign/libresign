@@ -242,7 +242,7 @@ class SignatureElementsController extends AEnvironmentAwareOCSController impleme
 	 * Get preview of signature elements of
 	 *
 	 * @param int $nodeId Node id of a Nextcloud file
-	 * @return FileDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|DataResponse<Http::STATUS_NOT_FOUND, array{}, array{}>
+	 * @return FileDisplayResponse<Http::STATUS_OK, array{Content-Type: string}>|DataResponse<Http::STATUS_NOT_FOUND, \stdClass, array{}>
 	 *
 	 * 200: OK
 	 * 404: Invalid data
