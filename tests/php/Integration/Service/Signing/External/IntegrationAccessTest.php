@@ -37,10 +37,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * @group DB
  */
 final class IntegrationAccessTest extends TestCase {
-	private const ADMIN = 'external-signing-policy-admin';
-	private const OWNER_IN_ENABLED_GROUP = 'external-signing-owner-enabled';
-	private const OWNER_ELSEWHERE = 'external-signing-owner-elsewhere';
-	private const ENABLED_GROUP = 'external-signing-enabled-group';
+	private const string ADMIN = 'external-signing-policy-admin';
+	private const string OWNER_IN_ENABLED_GROUP = 'external-signing-owner-enabled';
+	private const string OWNER_ELSEWHERE = 'external-signing-owner-elsewhere';
+	private const string ENABLED_GROUP = 'external-signing-enabled-group';
 
 	private IntegrationAccess $access;
 	private ExternalIntegrationStore $store;
@@ -85,11 +85,12 @@ final class IntegrationAccessTest extends TestCase {
 			}
 			foreach ($this->createdIntegrations as $publicId) {
 				$record = $this->store->find($publicId);
-				if ($record !== null) {
+				if ($record instanceof \OCA\Libresign\Service\Signing\ExternalIntegrationRecord) {
 					$this->store->softDelete($publicId, $record->revision);
 				}
 			}
 		} finally {
+			Server::get(IUserSession::class)->setUser(null);
 			parent::tearDown();
 		}
 	}

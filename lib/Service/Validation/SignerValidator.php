@@ -43,6 +43,9 @@ class SignerValidator {
 	) {
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateIdentifySigners(array $data): void {
 		if (empty($data['signers'])) {
 			return;
@@ -54,7 +57,7 @@ class SignerValidator {
 		$this->docMdpValidator->validateSignersCount($data);
 		$this->validateDocMdpPdfRestrictions($data);
 		foreach ($data['signers'] as $signer) {
-			if (!is_array($signer) || empty($signer)) {
+			if (!is_array($signer) || $signer === []) {
 				throw new LibresignException($this->l10n->t('No signers'));
 			}
 			if (isset($signer['displayName']) && mb_strlen($signer['displayName']) > 64) {
@@ -67,7 +70,10 @@ class SignerValidator {
 		}
 	}
 
-	/** @return list<array{name: string, value: string}> */
+	/**
+	 * @param array<string, mixed> $signer
+	 * @return list<array{name: string, value: string}>
+	 */
 	public function normalizeSignerIdentifyMethods(array $signer): array {
 		if (empty($signer['identifyMethods']) || !is_array($signer['identifyMethods'])) {
 			throw new LibresignException('No identify methods for signer');
@@ -194,9 +200,8 @@ class SignerValidator {
 
 		if ($status === SignRequestStatus::DRAFT) {
 			try {
-				if ($this->idDocsMapper->getByFileId($signRequest->getFileId())) {
-					return;
-				}
+				$this->idDocsMapper->getByFileId($signRequest->getFileId());
+				return;
 			} catch (\Throwable) {
 			}
 			$this->throwSignerActionError($this->l10n->t('You are not allowed to sign this document yet'));
@@ -239,6 +244,9 @@ class SignerValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function validateSigningParticipantsRequired(array $data): void {
 		if (($data['status'] ?? FileStatus::DRAFT->value) === FileStatus::DRAFT->value) {
 			return;
@@ -263,6 +271,10 @@ class SignerValidator {
 		throw new LibresignException($this->l10n->t('At least one signer is required'));
 	}
 
+	/**
+	 * @param array<string, mixed> $signer
+	 * @param array<string, mixed> $data
+	 */
 	private function validateParticipantRole(array $signer, array $data): void {
 		$roleValue = $signer['participantRole'] ?? ParticipantRole::SIGNER->value;
 		if (!is_string($roleValue)) {
@@ -271,8 +283,8 @@ class SignerValidator {
 
 		try {
 			$role = ParticipantRole::from($roleValue);
-		} catch (\ValueError) {
-			throw new LibresignException('Invalid participant role');
+		} catch (\ValueError $e) {
+			throw new LibresignException('Invalid participant role', previous: $e);
 		}
 
 		if ($role === ParticipantRole::OBSERVER
@@ -283,6 +295,9 @@ class SignerValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function getExistingRequestFile(array $data): ?File {
 		$uuid = $data['uuid'] ?? null;
 		if (!is_string($uuid) || $uuid === '') {
@@ -296,6 +311,9 @@ class SignerValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function validateDocMdpPdfRestrictions(array $data): void {
 		if (empty($data['uuid']) || empty($data['signers'])) {
 			return;
@@ -312,32 +330,32 @@ class SignerValidator {
 		}
 		$methodsList = $this->identifyMethodService->getIdentifyMethodsFromSignRequestId($signRequest->getId());
 		$identifyMethod = $this->searchMethodByNameAndValue($methodsList, $methodName, $identifyValue);
-		if ($identifyMethod) {
+		if ($identifyMethod instanceof IIdentifyMethod) {
 			return $identifyMethod;
 		}
 		$signMethods = $this->identifyMethodService->getSignMethodsOfIdentifiedFactors($signRequest->getId());
 		$ownerName = $signMethods[$methodName]['identifyMethod'] ?? null;
 		if (is_string($ownerName)) {
 			$identifyMethod = $this->searchMethodByNameAndValue($methodsList, $ownerName, $identifyValue);
-			if ($identifyMethod) {
+			if ($identifyMethod instanceof IIdentifyMethod) {
 				return $identifyMethod;
 			}
 			if ($identifyValue !== null && $identifyValue !== '') {
 				// The catalog retains only the last owner of a shared signature method.
 				$identifyMethod = $this->findPersistedOwnerOfSignatureMethod($methodsList, $methodName, $identifyValue);
-				if ($identifyMethod) {
+				if ($identifyMethod instanceof IIdentifyMethod) {
 					return $identifyMethod;
 				}
 			}
 		}
 		$identifyMethod = $this->searchMethodByNameAndValue($signMethods, $methodName, $identifyValue);
-		if ($identifyMethod) {
+		if ($identifyMethod instanceof IIdentifyMethod) {
 			return $identifyMethod;
 		}
-		if (!empty($methodsList)) {
+		if ($methodsList !== []) {
 			return $this->getFirstAvailableMethod($methodsList);
 		}
-		if (!empty($signMethods)) {
+		if ($signMethods !== []) {
 			return $this->getFirstAvailableMethod($signMethods);
 		}
 		throw new LibresignException($this->l10n->t('Invalid identification method'));
@@ -362,6 +380,9 @@ class SignerValidator {
 		return null;
 	}
 
+	/**
+	 * @param array<string, mixed> $methods
+	 */
 	private function searchMethodByNameAndValue(array $methods, string $methodName, ?string $identifyValue): ?IIdentifyMethod {
 		if (!isset($methods[$methodName])) {
 			return null;

@@ -10,7 +10,7 @@ namespace OCA\Libresign\Service\Policy\Provider\ApprovalGroups;
 
 final class ApprovalGroupsPolicyValue {
 	/** @var list<string> */
-	public const DEFAULT_GROUPS = ['admin'];
+	public const array DEFAULT_GROUPS = ['admin'];
 
 	/** @return list<string> */
 	public static function decode(mixed $rawValue): array {

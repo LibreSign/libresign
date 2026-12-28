@@ -13,7 +13,7 @@ use OCA\Libresign\Db\NotificationAttemptMapper;
 use OCA\Libresign\Db\NotificationDelivery;
 use OCA\Libresign\Db\NotificationDeliveryMapper;
 use OCP\AppFramework\Utility\ITimeFactory;
-use OCP\IConfig;
+use OCP\IAppConfig;
 use OCP\IDBConnection;
 use PHPUnit\Framework\TestCase;
 
@@ -24,15 +24,15 @@ final class PruneNotificationHistoryTest extends TestCase {
 		$attempts->expects($this->never())->method('deleteOlderThan');
 		$deliveries->expects($this->never())->method('redactOlderThan');
 		$deliveries->method('findStaleSending')->willReturn([]);
-		$config = $this->createMock(IConfig::class);
-		$config->method('getAppValue')->willReturn('0');
+		$appConfig = $this->createMock(IAppConfig::class);
+		$appConfig->method('getValueInt')->willReturn(0);
 
 		$job = new PruneNotificationHistory(
-			$this->createMock(ITimeFactory::class),
+			$this->createStub(ITimeFactory::class),
 			$attempts,
 			$deliveries,
-			$this->createMock(IDBConnection::class),
-			$config,
+			$this->createStub(IDBConnection::class),
+			$appConfig,
 		);
 		$job->run(null);
 	}
@@ -45,14 +45,14 @@ final class PruneNotificationHistoryTest extends TestCase {
 			->with($this->isInstanceOf(\DateTime::class), 500)->willReturn(0);
 		$deliveries->expects($this->once())->method('redactOlderThan')
 			->with($this->isInstanceOf(\DateTime::class), 500)->willReturn(0);
-		$config = $this->createMock(IConfig::class);
-		$config->method('getAppValue')->willReturn('365');
+		$appConfig = $this->createMock(IAppConfig::class);
+		$appConfig->method('getValueInt')->willReturn(365);
 
 		(new PruneNotificationHistory(
-			$this->createMock(ITimeFactory::class),
+			$this->createStub(ITimeFactory::class),
 			$attempts, $deliveries,
-			$this->createMock(IDBConnection::class),
-			$config,
+			$this->createStub(IDBConnection::class),
+			$appConfig,
 		))->run(null);
 	}
 
@@ -71,9 +71,9 @@ final class PruneNotificationHistoryTest extends TestCase {
 		$db->expects($this->never())->method('rollBack');
 
 		(new PruneNotificationHistory(
-			$this->createMock(ITimeFactory::class),
+			$this->createStub(ITimeFactory::class),
 			$attempts, $deliveries, $db,
-			$this->createMock(IConfig::class),
+			$this->createStub(IAppConfig::class),
 		))->run(null);
 	}
 }

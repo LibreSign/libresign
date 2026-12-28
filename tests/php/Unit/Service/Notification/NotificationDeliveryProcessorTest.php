@@ -47,7 +47,7 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$crypto = $this->createMock(ICrypto::class);
 		$crypto->method('encrypt')->willReturnCallback(static fn (string $s): string => 'sealed:' . $s);
 		$crypto->method('decrypt')->willReturnCallback(static fn (string $s): string => substr($s, 7));
-		return new NotificationEnvelopeCodec($crypto, $this->createMock(IManager::class));
+		return new NotificationEnvelopeCodec($crypto, $this->createStub(IManager::class));
 	}
 
 	private function registry(): NotificationTransportRegistry {
@@ -83,11 +83,14 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$mapper->method('findById')->with(31)->willReturn($delivery);
 		$submission = $this->createMock(NotificationSubmissionService::class);
 		$submission->expects($this->once())->method('submit')
-			->with($delivery, $this->callback(static fn (NotificationMessage $msg): bool => $msg->recipient === 'signer@example.invalid'),
+			->with($delivery, $this->callback(static function (NotificationMessage $msg): bool {
+				self::assertSame('signer@example.invalid', $msg->recipient);
+				return true;
+			}),
 				$this->isInstanceOf(NotificationChannel::class))
 			->willReturn(true);
 		(new NotificationDeliveryProcessor(
-			$mapper, $this->createMock(SignRequestMapper::class), $codec, $this->registry(), $submission, $this->createMock(LoggerInterface::class),
+			$mapper, $this->createStub(SignRequestMapper::class), $codec, $this->registry(), $submission, $this->createStub(LoggerInterface::class),
 		))->process(31);
 	}
 
@@ -101,7 +104,7 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$submission = $this->createMock(NotificationSubmissionService::class);
 		$submission->expects($this->never())->method('submit');
 		(new NotificationDeliveryProcessor(
-			$mapper, $requests, $this->codec(), $this->registry(), $submission, $this->createMock(LoggerInterface::class),
+			$mapper, $requests, $this->codec(), $this->registry(), $submission, $this->createStub(LoggerInterface::class),
 		))->process(31);
 	}
 
@@ -117,7 +120,7 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$submission = $this->createMock(NotificationSubmissionService::class);
 		$submission->expects($this->never())->method('submit');
 		(new NotificationDeliveryProcessor(
-			$mapper, $requests, $this->codec(), $this->registry(), $submission, $this->createMock(LoggerInterface::class),
+			$mapper, $requests, $this->codec(), $this->registry(), $submission, $this->createStub(LoggerInterface::class),
 		))->process(31);
 	}
 
@@ -135,7 +138,7 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$submission = $this->createMock(NotificationSubmissionService::class);
 		$submission->expects($this->once())->method('submit')->willReturn(true);
 		(new NotificationDeliveryProcessor(
-			$mapper, $requests, $codec, $this->registry(), $submission, $this->createMock(LoggerInterface::class),
+			$mapper, $requests, $codec, $this->registry(), $submission, $this->createStub(LoggerInterface::class),
 		))->process(31);
 	}
 
@@ -153,7 +156,7 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$requests->method('getByIdUncached')->willReturn($request);
 		$submission = $this->createMock(NotificationSubmissionService::class);
 		$submission->expects($this->once())->method('submit')->willReturn(true);
-		(new NotificationDeliveryProcessor($mapper, $requests, $codec, $this->registry(), $submission, $this->createMock(LoggerInterface::class)))->process(31);
+		(new NotificationDeliveryProcessor($mapper, $requests, $codec, $this->registry(), $submission, $this->createStub(LoggerInterface::class)))->process(31);
 	}
 
 	public function testFutureTemporaryFailureIsNotSentEarly(): void {
@@ -164,7 +167,7 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$mapper->method('findById')->willReturn($delivery);
 		$submission = $this->createMock(NotificationSubmissionService::class);
 		$submission->expects($this->never())->method('submit');
-		(new NotificationDeliveryProcessor($mapper, $this->createMock(SignRequestMapper::class), $this->codec(), $this->registry(), $submission, $this->createMock(LoggerInterface::class)))->process(31);
+		(new NotificationDeliveryProcessor($mapper, $this->createStub(SignRequestMapper::class), $this->codec(), $this->registry(), $submission, $this->createStub(LoggerInterface::class)))->process(31);
 	}
 
 	public function testCompletedDeliveryIsNeverSubmittedAgain(): void {
@@ -175,7 +178,7 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$submission = $this->createMock(NotificationSubmissionService::class);
 		$submission->expects($this->never())->method('submit');
 		(new NotificationDeliveryProcessor(
-			$mapper, $this->createMock(SignRequestMapper::class), $this->codec(), $this->registry(), $submission, $this->createMock(LoggerInterface::class),
+			$mapper, $this->createStub(SignRequestMapper::class), $this->codec(), $this->registry(), $submission, $this->createStub(LoggerInterface::class),
 		))->process(31);
 	}
 
@@ -191,7 +194,7 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$submission = $this->createMock(NotificationSubmissionService::class);
 		$submission->expects($this->never())->method('submit');
 		(new NotificationDeliveryProcessor(
-			$mapper, $requests, $this->codec(), $this->registry(), $submission, $this->createMock(LoggerInterface::class),
+			$mapper, $requests, $this->codec(), $this->registry(), $submission, $this->createStub(LoggerInterface::class),
 		))->process(31);
 	}
 

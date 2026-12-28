@@ -15,6 +15,8 @@ use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
 use OCP\Files\Cache\CacheEntryRemovedEvent;
+use OCP\Files\Cache\ICacheEntry;
+use OCP\Files\Cache\IFileAccess;
 use OCP\Files\Events\Node\BeforeNodeDeletedEvent;
 use OCP\Files\File;
 use OCP\Files\Folder;
@@ -26,6 +28,7 @@ use OCP\IDBConnection;
 class BeforeNodeDeletedListener implements IEventListener {
 	public function __construct(
 		private IDBConnection $db,
+		private IFileAccess $fileAccess,
 	) {
 	}
 
@@ -36,7 +39,7 @@ class BeforeNodeDeletedListener implements IEventListener {
 			if (!$node instanceof File && !$node instanceof Folder) {
 				return;
 			}
-			if ($node instanceof File && !in_array($node->getMimeType(), FileInputValidator::VALID_MIMETIPE)) {
+			if ($node instanceof File && !in_array($node->getMimeType(), FileInputValidator::VALID_MIMETIPE, true)) {
 				return;
 			}
 
@@ -45,8 +48,20 @@ class BeforeNodeDeletedListener implements IEventListener {
 		}
 
 		if ($event instanceof CacheEntryRemovedEvent) {
+			if ($this->wasMovedToAnotherStorage($event->getFileId())) {
+				return;
+			}
 			$this->deleteAllByNodeId($event->getFileId());
 		}
+	}
+
+	/**
+	 * Moving a node between storages removes it from the source cache, which
+	 * dispatches the same event as a deletion. Nextcloud updates the cache before
+	 * dispatching, so an entry that still exists was moved, not deleted.
+	 */
+	private function wasMovedToAnotherStorage(int $nodeId): bool {
+		return $this->fileAccess->getByFileId($nodeId) instanceof ICacheEntry;
 	}
 
 	private function deleteAllByNodeId(int $nodeId): void {

@@ -13,13 +13,11 @@ use OCP\IDBConnection;
 use OCP\IL10N;
 
 /**
- * Class FileTypeMapper
- *
  * @package OCA\Libresign\DB
  * @template-extends QBMapper<FileType>
  */
 class FileTypeMapper extends QBMapper {
-	private $types = [];
+	private array $types = [];
 
 	public function __construct(
 		IDBConnection $db,
@@ -43,7 +41,7 @@ class FileTypeMapper extends QBMapper {
 	}
 
 	public function getTypes(): array {
-		if (empty($this->types)) {
+		if ($this->types === []) {
 			$qb = $this->db->getQueryBuilder();
 			$qb->select('*')
 				->from($this->getTableName());

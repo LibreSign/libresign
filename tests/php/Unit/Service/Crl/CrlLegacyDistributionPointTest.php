@@ -41,12 +41,12 @@ final class CrlLegacyDistributionPointTest extends TestCase {
 
 		$urlGenerator = $this->createMock(IURLGenerator::class);
 		$urlGenerator->method('linkToRouteAbsolute')->willReturn($templateUrl);
-		$tempManager = $this->createMock(ITempManager::class);
-		$logger = $this->createMock(LoggerInterface::class);
+		$tempManager = $this->createStub(ITempManager::class);
+		$logger = $this->createStub(LoggerInterface::class);
 		$cache = $this->createMock(ICache::class);
 		$cacheFactory = $this->createMock(ICacheFactory::class);
 		$cacheFactory->method('createDistributed')->willReturn($cache);
-		$ldapDownloader = $this->createMock(LdapCrlDownloader::class);
+		$ldapDownloader = $this->createStub(LdapCrlDownloader::class);
 
 		$checker = new CrlRevocationChecker(
 			$config,
@@ -78,12 +78,12 @@ final class CrlLegacyDistributionPointTest extends TestCase {
 
 		$urlGenerator = $this->createMock(IURLGenerator::class);
 		$urlGenerator->method('linkToRouteAbsolute')->willReturn('https://cloud.example.com/nextcloud/apps/libresign/crl/libresign_INSTANCEID_999999_ENGINETYPE.crl');
-		$tempManager = $this->createMock(ITempManager::class);
-		$logger = $this->createMock(LoggerInterface::class);
+		$tempManager = $this->createStub(ITempManager::class);
+		$logger = $this->createStub(LoggerInterface::class);
 		$cache = $this->createMock(ICache::class);
 		$cacheFactory = $this->createMock(ICacheFactory::class);
 		$cacheFactory->method('createDistributed')->willReturn($cache);
-		$ldapDownloader = $this->createMock(LdapCrlDownloader::class);
+		$ldapDownloader = $this->createStub(LdapCrlDownloader::class);
 
 		$checker = new CrlRevocationChecker(
 			$config,

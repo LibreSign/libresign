@@ -20,11 +20,11 @@ final class LibreSignConfigurationCollectorTest extends TestCase {
 	private IAppConfig $appConfig;
 	private string $pkiPath = '';
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->appConfig = self::getMockAppConfigWithReset();
 	}
 
-	public function tearDown(): void {
+	protected function tearDown(): void {
 		if ($this->pkiPath !== '') {
 			array_map(unlink(...), glob($this->pkiPath . '/*') ?: []);
 			rmdir($this->pkiPath);

@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@nextcloud/axios": "2.6.0",
-    "axios": "1.20.0"
+    "axios": "1.23.0"
   },
   "devDependencies": {
     "@types/jsdom": "21.1.7",

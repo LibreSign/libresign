@@ -16,11 +16,11 @@ use OCP\Files\Node;
 use OCP\IUser;
 use PHPUnit\Framework\MockObject\MockObject;
 
-class EnvelopeFileRelocatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
+final class EnvelopeFileRelocatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private FolderService&MockObject $folderService;
 	private EnvelopeFileRelocator $relocator;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->folderService = $this->createMock(FolderService::class);
 		$this->relocator = new EnvelopeFileRelocator($this->folderService);

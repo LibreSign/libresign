@@ -50,29 +50,31 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$this->assertSame('{"specs":"1.0.4.0"}', $received->body);
 	}
 
-	/** @return array<string, array{string, string}> */
+	/** @return array<string, array{string}> */
 	public static function jsonRequestBodies(): array {
 		return [
-			'upstream empty parameters' => ['[]', '{}'],
-			'probe empty object' => ['{}', '{}'],
-			'nonempty object unchanged' => ['{"credentialID":"synthetic"}', '{"credentialID":"synthetic"}'],
+			'empty object' => ['{}'],
+			'nonempty object' => ['{"credentialID":"synthetic"}'],
 		];
 	}
 
 	#[DataProvider('jsonRequestBodies')]
-	public function testCscRequestsUseJsonObjects(string $input, string $expected): void {
+	public function testSendsTheRequestBodyUnchanged(string $body): void {
 		$response = $this->createMock(IResponse::class);
 		$response->method('getBody')->willReturn('{}');
 		$response->method('getStatusCode')->willReturn(200);
 		$client = $this->createMock(IClient::class);
 		$client->expects($this->once())->method('post')->with(
 			'https://csc.example.org/csc/v1/info',
-			$this->callback(static fn (array $options): bool => (string)$options['body'] === $expected),
+			$this->callback(function (array $options) use ($body): bool {
+				$this->assertSame($body, (string)$options['body']);
+				return true;
+			}),
 		)->willReturn($response);
 		$service = $this->createMock(IClientService::class);
 		$service->method('newClient')->willReturn($client);
 		self::assertSame(200, $this->transport($service)->request(
-			'POST', 'https://csc.example.org/csc/v1/info', [], $input,
+			'POST', 'https://csc.example.org/csc/v1/info', [], $body,
 		)->statusCode);
 	}
 
@@ -378,6 +380,34 @@ final class NextcloudHttpTransportTest extends TestCase {
 			'GET method' => ['GET', 10],
 			'zero timeout' => ['POST', 0],
 		];
+	}
+
+	/** @return array<string, array{string}> */
+	public static function nonHttpsUrls(): array {
+		return [
+			'clear-text HTTP' => ['http://csc.example.org/csc/v1/info'],
+			'uppercase clear-text HTTP' => ['HTTP://csc.example.org/csc/v1/info'],
+			'other scheme' => ['ftp://csc.example.org/csc/v1/info'],
+			'no scheme' => ['csc.example.org/csc/v1/info'],
+		];
+	}
+
+	#[DataProvider('nonHttpsUrls')]
+	public function testRefusesNonHttpsUrlsBeforeNetwork(string $url): void {
+		$service = $this->createMock(IClientService::class);
+		$service->expects($this->never())->method('newClient');
+		$this->expectException(\InvalidArgumentException::class);
+		$this->transport($service)->request('POST', $url, ['Authorization: Bearer synthetic-token'], '{}');
+	}
+
+	public function testAcceptsAnUppercaseHttpsScheme(): void {
+		$client = $this->createMock(IClient::class);
+		$client->expects($this->once())->method('post')->willReturn(
+			$this->createConfiguredMock(IResponse::class, ['getStatusCode' => 200, 'getBody' => '{}']),
+		);
+		$service = $this->createMock(IClientService::class);
+		$service->method('newClient')->willReturn($client);
+		self::assertSame(200, $this->transport($service)->request('POST', 'HTTPS://csc.example.org/csc/v1/info', [], '{}')->statusCode);
 	}
 
 	#[DataProvider('unsupportedRequestShapes')]

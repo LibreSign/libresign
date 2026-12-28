@@ -21,7 +21,7 @@ final class SignerGeolocationFilePolicyApplierTest extends \OCA\Libresign\Tests\
 	private FileService&MockObject $fileService;
 	private IL10N&MockObject $l10n;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->fileService = $this->createMock(FileService::class);

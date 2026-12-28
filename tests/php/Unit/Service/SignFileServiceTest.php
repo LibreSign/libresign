@@ -60,7 +60,6 @@ use OCA\Libresign\Service\Policy\Provider\CollectMetadata\CollectMetadataPolicy;
 use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicyValue;
-use OCA\Libresign\Service\SessionService;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionPolicyService;
 use OCA\Libresign\Service\SignerElementsService;
@@ -79,8 +78,8 @@ use OCA\Libresign\Service\Webhook\NativeWebhookEventPublisher;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
+use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
-use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\IAppConfig;
@@ -94,6 +93,7 @@ use OCP\Security\ISecureRandom;
 use OCP\User\Exceptions\UserNotFoundException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
 
 final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
@@ -104,7 +104,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private \OCA\Libresign\Db\NotificationDeliveryMapper&MockObject $notificationDeliveries;
 	private IdDocsMapper&MockObject $idDocsMapper;
 	private FolderService&MockObject $folderService;
-	private LoggerInterface&MockObject $logger;
+	private LoggerInterface&Stub $logger;
 	private IAppConfig $appConfig;
 	private IdentityDocumentValidator&MockObject $identityDocumentValidator;
 	private SigningRequestValidator&MockObject $signingRequestValidator;
@@ -121,7 +121,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IdentifyMethodMapper&MockObject $identifyMethodMapper;
 	private ITempManager|MockObject $tempManager;
 	private IdentifyMethodService&MockObject $identifyMethodService;
-	private ITimeFactory&MockObject $timeFactory;
+	private ITimeFactory&Stub $timeFactory;
 	private SignEngineFactory&MockObject $signEngineFactory;
 	private SignedEventFactory&MockObject $signedEventFactory;
 	private Pdf&MockObject $pdf;
@@ -132,10 +132,9 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private SigningCoordinatorService&MockObject $signingCoordinatorService;
 	private IJobList&MockObject $jobList;
 	private ICredentialsManager&MockObject $credentialsManager;
-	private StatusService&MockObject $statusService;
+	private StatusService&Stub $statusService;
 	private EnvelopeStatusDeterminer&MockObject $envelopeStatusDeterminer;
 	private TsaValidationService&MockObject $tsaValidationService;
-	private CertificateValidityPolicy $certificateValidityPolicy;
 	private PfxProvider $pfxProvider;
 	private SubjectAlternativeNameService&MockObject $subjectAlternativeNameService;
 	private SignRequestService&MockObject $signRequestService;
@@ -149,7 +148,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private \OCA\Libresign\Service\IdDoc\IdDocApprovalGuard&MockObject $approvalGuard;
 	private NativeSigningHold&MockObject $nativeSigningHold;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->approvalGuard = $this->createMock(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class);
 		$this->nativeSigningHold = $this->createMock(NativeSigningHold::class);
 		$this->l10n = $this->createMock(IL10N::class);
@@ -162,7 +161,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->idDocsMapper = $this->createMock(IdDocsMapper::class);
 		$this->footerHandler = $this->createMock(FooterHandler::class);
 		$this->folderService = $this->createMock(FolderService::class);
-		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->logger = $this->createStub(LoggerInterface::class);
 		$this->appConfig = $this->getMockAppConfigWithReset();
 		$this->identityDocumentValidator = $this->createMock(IdentityDocumentValidator::class);
 		$this->signingRequestValidator = $this->createMock(SigningRequestValidator::class);
@@ -184,7 +183,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->identifyMethodMapper = $this->createMock(IdentifyMethodMapper::class);
 		$this->tempManager = $this->createMock(ITempManager::class);
 		$this->identifyMethodService = $this->createMock(IdentifyMethodService::class);
-		$this->timeFactory = $this->createMock(ITimeFactory::class);
+		$this->timeFactory = $this->createStub(ITimeFactory::class);
 		$this->signEngineFactory = $this->createMock(SignEngineFactory::class);
 		$this->signedEventFactory = $this->createMock(SignedEventFactory::class);
 		$this->pdf = $this->createMock(Pdf::class);
@@ -196,12 +195,12 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->signingCoordinatorService = $this->createMock(SigningCoordinatorService::class);
 		$this->jobList = $this->createMock(IJobList::class);
 		$this->credentialsManager = $this->createMock(ICredentialsManager::class);
-		$this->statusService = $this->createMock(StatusService::class);
+		$this->statusService = $this->createStub(StatusService::class);
 		$this->envelopeStatusDeterminer = $this->createMock(EnvelopeStatusDeterminer::class);
 		$this->tsaValidationService = $this->createMock(TsaValidationService::class);
-		$this->certificateValidityPolicy = new CertificateValidityPolicy();
+		$certificateValidityPolicy = new CertificateValidityPolicy();
 		$this->pfxProvider = new PfxProvider(
-			$this->certificateValidityPolicy,
+			$certificateValidityPolicy,
 			$this->eventDispatcher,
 			$this->secureRandom,
 		);
@@ -252,21 +251,18 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$expiryCalls = [];
 		$engine->expects($this->exactly(2))
 			->method('setLeafExpiryOverrideInDays')
-			->willReturnCallback(function ($value) use (&$expiryCalls, $engine) {
+			->willReturnCallback(function (?int $value) use (&$expiryCalls, $engine): \PHPUnit\Framework\MockObject\MockObject {
 				$expiryCalls[] = $value;
 				return $engine;
 			});
 
 		$engine->expects($this->once())
-			->method('generateCertificate')
-			->with(
-				$this->callback(fn (array $user): bool => $user['host'] === 'user@example.com'
-						&& $user['uid'] === 'user@example.com'
-						&& $user['name'] === 'User Example'),
-				$this->isType('string'),
-				'User Example',
-			)
-			->willReturn('cert');
+			->method('generateCertificate')->willReturnCallback(function (array $user): string {
+				$this->assertSame('user@example.com', $user['host']);
+				$this->assertSame('user@example.com', $user['uid']);
+				$this->assertSame('User Example', $user['name']);
+				return 'cert';
+			});
 
 		$engine->expects($this->never())->method('getPfxOfCurrentSigner');
 
@@ -347,9 +343,12 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('add')
 			->with(
 				SignSingleFileJob::class,
-				$this->callback(fn (array $args): bool => $args['fileId'] === 2
-						&& $args['signRequestId'] === 200
-						&& $args['signRequestUuid'] === 'uuid-b')
+				$this->callback(function (array $args): bool {
+					$this->assertSame(2, $args['fileId']);
+					$this->assertSame(200, $args['signRequestId']);
+					$this->assertSame('uuid-b', $args['signRequestUuid']);
+					return true;
+				})
 			);
 
 		$enqueued = $service->enqueueParallelSigningJobs([
@@ -383,15 +382,23 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->with(
 				'',
 				$this->stringContains('libresign_sign_'),
-				$this->callback(fn (array $payload): bool => $payload['signWithoutPassword'] === true
-						&& isset($payload['expires']))
+				$this->callback(function (array $payload): bool {
+					$this->assertTrue($payload['signWithoutPassword']);
+					$this->assertArrayHasKey('expires', $payload);
+					$this->assertNotNull($payload['expires']);
+					return true;
+				})
 			);
 
 		$this->jobList->expects($this->once())
 			->method('add')
 			->with(
 				SignSingleFileJob::class,
-				$this->callback(fn (array $args): bool => isset($args['credentialsId']))
+				$this->callback(function (array $args): bool {
+					$this->assertArrayHasKey('credentialsId', $args);
+					$this->assertNotNull($args['credentialsId']);
+					return true;
+				})
 			);
 
 		$enqueued = $service->enqueueParallelSigningJobs([
@@ -531,13 +538,8 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$identifyService->method('getL10n')->willReturn($this->l10n);
 		$identifyMethod = new EmailIdentifyMethod(
 			$identifyService,
-			$this->createMock(IdentifyMethodMapper::class),
-			$this->createMock(IRootFolder::class),
-			$this->createMock(ITimeFactory::class),
-			$this->createMock(SessionService::class),
-			$this->createMock(FileElementMapper::class),
-			$this->createMock(IUserSession::class),
-			$this->createMock(LoggerInterface::class),
+			$this->createStub(IUserSession::class),
+			$this->createStub(LoggerInterface::class),
 		);
 		$this->assertContains(ISignatureMethod::SIGNATURE_METHOD_EMAIL_TOKEN, $identifyMethod->getAvailableSignatureMethods());
 
@@ -556,7 +558,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	private function getService(array $methods = []): SignFileService|MockObject {
-		if ($methods) {
+		if ($methods !== []) {
 			return $this->getMockBuilder(SignFileService::class)
 				->setConstructorArgs([
 					$this->l10n,
@@ -566,7 +568,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					$this->footerHandler,
 					$this->folderService,
 					$this->logger,
-					$this->appConfig,
 					$this->identityDocumentValidator,
 					$this->signingRequestValidator,
 					$this->signerValidator,
@@ -617,7 +618,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->footerHandler,
 			$this->folderService,
 			$this->logger,
-			$this->appConfig,
 			$this->identityDocumentValidator,
 			$this->signingRequestValidator,
 			$this->signerValidator,
@@ -661,12 +661,12 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testCanDeleteRequestSignatureWhenDocumentAlreadySigned():void {
 		$file = $this->createMock(\OCA\Libresign\Db\File::class);
-		$file->method('__call')->with($this->equalTo('getId'))->willReturn(1);
+		$file->method('__call')->with('getId')->willReturn(1);
 		$this->fileMapper->method('getByUuid')->willReturn($file);
 		$signRequest = $this->createMock(\OCA\Libresign\Db\SignRequest::class);
 		$signRequest
 			->method('__call')
-			->willReturnCallback(fn (string $method)
+			->willReturnCallback(fn (string $method): string
 				=> match ($method) {
 					'getSigned' => '2021-01-01 01:01:01',
 				}
@@ -678,12 +678,12 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testCanDeleteRequestSignatureWhenNoSignatureWasRequested():void {
 		$file = $this->createMock(\OCA\Libresign\Db\File::class);
-		$file->method('__call')->with($this->equalTo('getId'))->willReturn(1);
+		$file->method('__call')->with('getId')->willReturn(1);
 		$this->fileMapper->method('getByUuid')->willReturn($file);
 		$signRequest = $this->createMock(\OCA\Libresign\Db\SignRequest::class);
 		$signRequest
 			->method('__call')
-			->willReturnCallback(fn (string $method)
+			->willReturnCallback(fn (string $method): ?int
 				=> match ($method) {
 					'getSigned' => null,
 					'getId' => 171,
@@ -765,7 +765,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->setSignRequest($signRequest)
 			->setLibreSignFile($libreSignFile)
 			->sign();
-		$this->assertEquals(2, $totalCalls, 'setSignedHash should be called twice');
+		$this->assertSame(2, $totalCalls, 'setSignedHash should be called twice');
 	}
 
 	public static function dataSignGenerateASha256OfSignedFile(): array {
@@ -808,17 +808,18 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service->method('getEngine')->willReturn($pkcs12Handler);
 
 		$signRequest = $this->createMock(SignRequest::class);
-		$signRequest->method('__call')->willReturnCallback(fn ($method, $args) => match ($method) {
+		$signRequest->method('__call')->willReturnCallback(fn (string $method, array $args): ?int => match ($method) {
 			'getId' => 44,
 			'getFileId' => 1,
 			'getSigningOrder' => 1,
 			default => null,
 		});
 		$libreSignFile = $this->createMock(\OCA\Libresign\Db\File::class);
-		$libreSignFile->method('__call')->willReturnCallback(function ($method) {
+		$libreSignFile->method('__call')->willReturnCallback(function (string $method): \OCA\Libresign\Enum\DocMdpLevel|false|null {
 			if ($method === 'getDocmdpLevelEnum') {
 				return \OCA\Libresign\Enum\DocMdpLevel::NOT_CERTIFIED;
-			} elseif ($method === 'isEnvelope') {
+			}
+			if ($method === 'isEnvelope') {
 				return false;
 			}
 			return null;
@@ -858,16 +859,17 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service->method('getEngine')->willReturn($pkcs12Handler);
 
 		$signRequest = $this->createMock(SignRequest::class);
-		$signRequest->method('__call')->willReturnCallback(fn ($method, $args) => match ($method) {
+		$signRequest->method('__call')->willReturnCallback(fn (string $method, array $args): ?int => match ($method) {
 			'getFileId' => 1,
 			'getSigningOrder' => 1,
 			default => null,
 		});
 		$libreSignFile = $this->createMock(\OCA\Libresign\Db\File::class);
-		$libreSignFile->method('__call')->willReturnCallback(function ($method) {
+		$libreSignFile->method('__call')->willReturnCallback(function (string $method): \OCA\Libresign\Enum\DocMdpLevel|false|null {
 			if ($method === 'getDocmdpLevelEnum') {
 				return \OCA\Libresign\Enum\DocMdpLevel::NOT_CERTIFIED;
-			} elseif ($method === 'isEnvelope') {
+			}
+			if ($method === 'isEnvelope') {
 				return false;
 			}
 			return null;
@@ -959,7 +961,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->webhooks->expects($this->once())->method('signerSigned')->with($file, $signer);
 		$this->eventDispatcher->method('dispatchTyped')->willReturnCallback(
-			static function ($event): void {
+			static function (Event $event): void {
 				if ($event instanceof SignedEvent) {
 					throw new \RuntimeException('private callback details');
 				}
@@ -1020,7 +1022,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			[$envelope, $signRequest, new DateTime()]
 		);
 
-		$this->assertEquals(FileStatusEnum::SIGNED->value, $envelope->getStatus());
+		$this->assertSame(FileStatusEnum::SIGNED->value, $envelope->getStatus());
 	}
 
 	public function testEnqueueParallelSigningJobsStoresPerFileCredentials(): void {
@@ -1134,7 +1136,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$pkcs12Handler->method('getLastSignedDate')->willReturn(new \DateTime());
 		$service->method('getEngine')->willReturn($pkcs12Handler);
 
-		$signRequestCallback = (fn ($method, $args) => match ($method) {
+		$signRequestCallback = (fn ($method, $args): ?int => match ($method) {
 			'getFileId' => 1,
 			'getSigningOrder' => 1,
 			default => null,
@@ -1151,7 +1153,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->setLibreSignFile($libreSignFile)
 			->sign();
 
-		$this->assertEquals($finalStatus, $libreSignFile->getStatus());
+		$this->assertSame($finalStatus, $libreSignFile->getStatus());
 
 		$updatedFields = $libreSignFile->getUpdatedFields();
 		if ($fileStatus !== $finalStatus) {
@@ -1264,14 +1266,14 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service->method('getNextcloudFiles')->willReturn([$mockFile]);
 
 		$libreSignFile = $this->createMock(\OCA\Libresign\Db\File::class);
-		$libreSignFile->method('__call')->willReturnCallback(fn ($method) => match ($method) {
+		$libreSignFile->method('__call')->willReturnCallback(fn (string $method): false|\OCA\Libresign\Enum\DocMdpLevel|null => match ($method) {
 			'isEnvelope' => false,
 			'getDocmdpLevelEnum' => \OCA\Libresign\Enum\DocMdpLevel::NOT_CERTIFIED,
 			default => null,
 		});
 
 		$signRequest = $this->createMock(SignRequest::class);
-		$signRequest->method('__call')->willReturnCallback(fn ($method) => match ($method) {
+		$signRequest->method('__call')->willReturnCallback(fn (string $method): ?int => match ($method) {
 			'getFileId' => 1,
 			'getSigningOrder' => 1,
 			default => null,
@@ -1452,7 +1454,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		// A regular signer could not submit this site, and a later admin change must not replace it.
 		$this->policyValues[FooterPolicy::KEY] = FooterPolicyValue::encode(['validationSite' => 'https://current.example/']);
 		$libreSignFile = $this->createRequestWithStoredFooter($status, $metadata, FooterPolicyValue::encode(['validationSite' => 'https://frozen.example/']));
-		if ($envelope !== null) {
+		if ($envelope instanceof File) {
 			$libreSignFile->setParentFileId(5);
 			$this->fileMapper->method('findEnvelope')->with($libreSignFile)->willReturn($envelope);
 		}
@@ -1559,7 +1561,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$libreSignFile->setStatus($status);
 		$libreSignFile->setMetadata($metadata);
 		$libreSignFile->setDocmdpLevelEnum(DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED);
-		if ($envelope !== null) {
+		if ($envelope instanceof File) {
 			$libreSignFile->setParentFileId(5);
 			$this->fileMapper->method('findEnvelope')->with($libreSignFile)->willReturn($envelope);
 		}
@@ -1573,14 +1575,13 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$engine = new Pkcs12Handler(
 			$folderService,
 			$this->appConfig,
-			$this->createMock(CertificateEngineFactory::class),
+			$this->createStub(CertificateEngineFactory::class),
 			$this->l10n,
-			$this->footerHandler,
-			$this->createMock(LoggerInterface::class),
-			$this->createMock(CaIdentifierService::class),
-			$this->createMock(DocMdpHandler::class),
-			$this->createMock(CrlService::class),
-			$this->createMock(PdfSignatureValidationService::class),
+			$this->createStub(LoggerInterface::class),
+			$this->createStub(CaIdentifierService::class),
+			$this->createStub(DocMdpHandler::class),
+			$this->createStub(CrlService::class),
+			$this->createStub(PdfSignatureValidationService::class),
 		);
 
 		$service = $this->getService(['getFileToSign', 'readCertificate']);
@@ -1693,7 +1694,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest = $this->createMock(SignRequest::class);
 		$signRequest
 			->method('__call')
-			->willReturnCallback(fn (string $method)
+			->willReturnCallback(fn (string $method): int|array
 				=> match ($method) {
 					'getId' => 171,
 					'getMetadata' => [],
@@ -1843,7 +1844,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest = $this->createMock(SignRequest::class);
 		$signRequest
 			->method('__call')
-			->willReturnCallback(fn (string $method)
+			->willReturnCallback(fn (string $method): int|array
 				=> match ($method) {
 					'getId' => 171,
 					'getMetadata' => $metadata,
@@ -1851,7 +1852,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			);
 		$service->setSignRequest($signRequest);
 		$actual = $this->invokePrivate($service, 'getSignatureParams');
-		if (empty($expected)) {
+		if ($expected === []) {
 			$this->assertArrayNotHasKey('SignerIP', $actual);
 			$this->assertArrayNotHasKey('SignerUserAgent', $actual);
 			return;
@@ -1905,7 +1906,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service->method('readCertificate')->willReturn([]);
 
 		$signRequest = $this->createMock(SignRequest::class);
-		$signRequest->method('__call')->willReturnCallback(fn (string $method) => match ($method) {
+		$signRequest->method('__call')->willReturnCallback(fn (string $method): int|array|null => match ($method) {
 			'getId' => 1,
 			'getMetadata' => [],
 			default => null,
@@ -1954,7 +1955,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest = $this->createMock(SignRequest::class);
 		$signRequest
 			->method('__call')
-			->willReturnCallback(fn (string $method)
+			->willReturnCallback(fn (string $method): int
 				=> match ($method) {
 					'getFileId' => 171,
 					'getId' => 171,
@@ -1962,7 +1963,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			);
 		$service->setSignRequest($signRequest);
 
-		$fileElements = array_map(function ($value): FileElement {
+		$fileElements = array_map(function (array $value): FileElement {
 			$fileElement = new FileElement();
 			$fileElement->setId($value['id']);
 			return $fileElement;
@@ -1972,7 +1973,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->signerElementsService->method('canCreateSignature')->willReturn($canCreateSignature);
 
 		$this->userElementMapper->method('findOne')->willReturnCallback(function () use ($signatureFile): UserElement {
-			if (!empty($signatureFile)) {
+			if ($signatureFile !== []) {
 				$userElement = new UserElement();
 				$userElement->setFileId(1);
 				return $userElement;
@@ -1981,9 +1982,9 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		});
 
 		$this->folderService->method('getFileByNodeId')
-			->willReturnCallback(function ($id) use ($signatureFile) {
+			->willReturnCallback(function (int $id) use ($signatureFile): \OCP\Files\File {
 				if (isset($signatureFile[$id]) && $signatureFile[$id]['valid']) {
-					$file = $this->getMockBuilder(\OCP\Files\File::class)->getMock();
+					$file = $this->createMock(\OCP\Files\File::class);
 					$file->method('getContent')->willReturn($signatureFile[$id]['content']);
 					return $file;
 				}
@@ -1992,7 +1993,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		\bovigo\vfs\vfsStream::setup('home');
 		$this->tempManager->method('getTemporaryFile')
-			->willReturnCallback(function ($postFix): string {
+			->willReturnCallback(function (string $postFix): string {
 				preg_match('/.*(\d+).*/', $postFix, $matches);
 				return 'vfs://home/_' . $matches[1] . '.png';
 			});
@@ -2270,8 +2271,8 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		if ($exceptionMessage) {
 			$this->expectExceptionMessageMatches($exceptionMessage);
 		}
-		$leaf = $this->createMock($typeOfNode);
-		$this->folderService->method('getReadableNodeById')->willReturnCallback(fn () => match ($exceptionMessage) {
+		$leaf = $this->createStub($typeOfNode);
+		$this->folderService->method('getReadableNodeById')->willReturnCallback(fn (): \OCP\Files\Node => match ($exceptionMessage) {
 			'/User not found/' => throw new UserNotFoundException(),
 			'/not have permission/' => throw new NotPermittedException(),
 			default => $leaf,
@@ -2334,7 +2335,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$service->method('getEngine')->willReturn($engineMock);
 
 		$signRequest = $this->createMock(SignRequest::class);
-		$signRequest->method('__call')->willReturnCallback(fn ($method) => match ($method) {
+		$signRequest->method('__call')->willReturnCallback(fn (string $method): ?int => match ($method) {
 			'getFileId' => 1,
 			'getSigningOrder' => 1,
 			default => null,
@@ -2428,7 +2429,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest = $this->createMock(SignRequest::class);
 		$signRequest
 			->method('__call')
-			->willReturnCallback(fn (string $method)
+			->willReturnCallback(fn (string $method): ?int
 				=> match ($method) {
 					'getFileId' => $fileId,
 					'getId' => $signRequestId,
@@ -3030,7 +3031,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequest2->setId(3);
 		$signRequest2->setFileId(20);
 
-		$this->signRequestMapper->method('getByFileId')
+		$this->signRequestMapper->expects($this->atLeast(2))->method('getByFileId')
 			->willReturnMap([
 				[10, [$signRequest1a, $signRequest1b]],
 				[20, [$signRequest2]],
@@ -3069,7 +3070,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('update')
 			->with($this->callback(function (SignRequest $sr) use ($signedDate): bool {
 				$this->assertEquals($signedDate, $sr->getSigned());
-				$this->assertEquals(\OCA\Libresign\Enum\SignRequestStatus::SIGNED, $sr->getStatusEnum());
+				$this->assertSame(\OCA\Libresign\Enum\SignRequestStatus::SIGNED, $sr->getStatusEnum());
 				return true;
 			}));
 
@@ -3200,7 +3201,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->willReturn($currentUser);
 		$this->userSession->expects($this->exactly(2))
 			->method('setVolatileActiveUser')
-			->with($this->callback(static function ($user) use ($owner, $currentUser): bool {
+			->with($this->callback(static function (?\OCP\IUser $user) use ($owner, $currentUser): bool {
 				static $calls = 0;
 				$calls++;
 
@@ -3260,7 +3261,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('validateDocMdpAllowsSignatures');
 		$service->expects($this->exactly(2))
 			->method('getEngine')
-			->willReturnCallback(function () use ($service, $fileToSign, $engine) {
+			->willReturnCallback(function () use ($service, $fileToSign, $engine): \PHPUnit\Framework\MockObject\MockObject {
 				$fileToSignProperty = new \ReflectionProperty(SignFileService::class, 'fileToSign');
 				$fileToSignProperty->setValue($service, $fileToSign);
 				return $engine;
@@ -3283,7 +3284,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->willReturn($currentUser);
 		$this->userSession->expects($this->exactly(2))
 			->method('setVolatileActiveUser')
-			->with($this->callback(static function ($user) use ($owner, $currentUser): bool {
+			->with($this->callback(static function (?\OCP\IUser $user) use ($owner, $currentUser): bool {
 				static $calls = 0;
 				$calls++;
 
@@ -3309,7 +3310,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		if ($hasFile) {
 			$mockFile = $this->createMock(\OCP\Files\File::class);
 
-			if ($deleteException) {
+			if ($deleteException instanceof \Exception) {
 				$mockFile->method('delete')
 					->willThrowException($deleteException);
 			} else {
@@ -3418,7 +3419,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$firstFile, $secondFile]);
 		$this->signRequestMapper->method('getByEnvelopeChildrenAndIdentifyMethod')
 			->with(1, 10)->willReturn([$firstRequest, $secondRequest]);
-		$this->signRequestMapper->method('getByFileId')->willReturnMap([
+		$this->signRequestMapper->expects($this->atLeast(2))->method('getByFileId')->willReturnMap([
 			[2, [$firstRequest, $otherRequest]],
 			[3, [$secondRequest]],
 		]);

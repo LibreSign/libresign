@@ -13,7 +13,7 @@ use OCA\Libresign\Db\IdentifyMethod;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-class IdentifyMethodTest extends TestCase {
+final class IdentifyMethodTest extends TestCase {
 	public static function uniqueIdentifierProvider(): array {
 		return [
 			'email identifier' => [
