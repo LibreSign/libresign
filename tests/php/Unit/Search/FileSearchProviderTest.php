@@ -16,6 +16,8 @@ use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\SearchProvider\SearchProviderPolicy;
 use OCA\Libresign\Tests\Unit\TestCase;
 use OCP\App\IAppManager;
+use OCP\DB\Exception as DBException;
+use OCP\Exceptions\AppConfigTypeConflictException;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
 use OCP\IL10N;
@@ -199,13 +201,21 @@ final class FileSearchProviderTest extends TestCase {
 
 	/**
 	 * Nextcloud builds the list of every app's providers from getOrder(), so it
-	 * must never throw.
+	 * must not fail because of a policy that cannot be resolved.
 	 */
-	public function testProviderIsHiddenWhenThePolicyCannotBeResolved(): void {
-		$this->policyService->method('resolve')->willThrowException(new \RuntimeException('Database is gone'));
+	#[DataProvider('providerPolicyFailure')]
+	public function testProviderIsHiddenWhenThePolicyCannotBeResolved(\Exception $failure): void {
+		$this->policyService->method('resolve')->willThrowException($failure);
 		$this->logger->expects($this->once())->method('error');
 
 		$this->assertNull($this->provider->getOrder('files.view.index', []));
+	}
+
+	public static function providerPolicyFailure(): array {
+		return [
+			'database error' => [new DBException('Database is gone')],
+			'setting stored with another type' => [new AppConfigTypeConflictException('Stored as boolean')],
+		];
 	}
 
 	/**
@@ -227,8 +237,9 @@ final class FileSearchProviderTest extends TestCase {
 		$this->assertSame([], $data['entries']);
 	}
 
-	public function testSearchDoesNotQueryDocumentsWhenThePolicyCannotBeResolved(): void {
-		$this->policyService->method('resolveForUser')->willThrowException(new \RuntimeException('Database is gone'));
+	#[DataProvider('providerPolicyFailure')]
+	public function testSearchDoesNotQueryDocumentsWhenThePolicyCannotBeResolved(\Exception $failure): void {
+		$this->policyService->method('resolveForUser')->willThrowException($failure);
 		$this->logger->expects($this->once())->method('error');
 		$this->fileMapper->expects($this->never())->method('getFilesToSearchProvider');
 

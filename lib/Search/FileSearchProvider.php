@@ -15,6 +15,8 @@ use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\SearchProvider\SearchProviderPolicy;
 use OCP\App\IAppManager;
+use OCP\DB\Exception as DBException;
+use OCP\Exceptions\AppConfigTypeConflictException;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
 use OCP\IL10N;
@@ -122,11 +124,11 @@ class FileSearchProvider implements IProvider {
 	 */
 	private function isEnabledByPolicy(?IUser $user = null): bool {
 		try {
-			$policy = $user === null
-				? $this->policyService->resolve(SearchProviderPolicy::KEY)
-				: $this->policyService->resolveForUser(SearchProviderPolicy::KEY, $user);
+			$policy = $user instanceof IUser
+				? $this->policyService->resolveForUser(SearchProviderPolicy::KEY, $user)
+				: $this->policyService->resolve(SearchProviderPolicy::KEY);
 			return $policy->getEffectiveValueAsBool();
-		} catch (\Throwable $e) {
+		} catch (DBException|AppConfigTypeConflictException $e) {
 			$this->logger->error('Could not resolve the LibreSign search provider policy', ['exception' => $e]);
 			return false;
 		}
