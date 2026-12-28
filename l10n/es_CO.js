@@ -131,6 +131,7 @@ OC.L10N.register(
     "Username" : "Usuario",
     "Learn more" : "Conoce más",
     "Try again" : "Reintentar",
+    "Continue" : "Continue",
     "Complete" : "Terminar",
     "State" : "Estado",
     "Not found" : "No encontrado",
