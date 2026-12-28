@@ -102,9 +102,12 @@ final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	}
 
 	private function artifactCleanup(): \OCA\Libresign\Service\Signing\External\PublicationArtifactCleanup {
-		return new \OCA\Libresign\Service\Signing\External\PublicationArtifactCleanup($this->db, $this->sessions,
-			Server::get(\OCA\Libresign\Db\FileMapper::class), Server::get(\OCA\Libresign\Db\SignRequestMapper::class),
-			Server::get(\OCP\Files\IRootFolder::class), Server::get(\OCP\IUserManager::class), Server::get(\OCP\IUserSession::class));
+		return new \OCA\Libresign\Service\Signing\External\PublicationArtifactCleanup($this->sessions,
+			Server::get(\OCA\Libresign\Db\FileMapper::class),
+			Server::get(\OCP\Files\IRootFolder::class), Server::get(\OCP\IUserManager::class),
+			Server::get(\OCA\Libresign\Service\Signing\External\PublicationLock::class),
+			Server::get(\OCA\Libresign\Service\Signing\External\FileOwnerSession::class),
+			Server::get(\OCA\Libresign\Service\Signing\External\SignedFileWriter::class));
 	}
 
 	private function integration(): ExternalIntegrationRecord {
