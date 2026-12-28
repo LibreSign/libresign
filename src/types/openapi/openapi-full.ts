@@ -5603,9 +5603,10 @@ export interface operations {
                      * @description The identifier value of LibreSign file
                      */
                     fileId: number;
-                    /** @description Signers data */
+                    /** @description The people to notify, each one by email or uid. To notify someone identified by phone or any other method, use notify/signer */
                     signers: {
-                        email: string;
+                        email?: string;
+                        uid?: string;
                     }[];
                 };
             };

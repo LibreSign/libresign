@@ -10389,14 +10389,14 @@
                                     },
                                     "signers": {
                                         "type": "array",
-                                        "description": "Signers data",
+                                        "description": "The people to notify, each one by email or uid. To notify someone identified by phone or any other method, use notify/signer",
                                         "items": {
                                             "type": "object",
-                                            "required": [
-                                                "email"
-                                            ],
                                             "properties": {
                                                 "email": {
+                                                    "type": "string"
+                                                },
+                                                "uid": {
                                                     "type": "string"
                                                 }
                                             }
