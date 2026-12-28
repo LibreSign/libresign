@@ -53,7 +53,7 @@ use Psr\Log\LoggerInterface;
 final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
 	use ExternalSigningScenario;
 
-	private const SESSION_FIELDS = ['id', 'status', 'revision', 'integrationId', 'credentialId', 'certificateSha256', 'expiresAt'];
+	private const array SESSION_FIELDS = ['id', 'status', 'revision', 'integrationId', 'credentialId', 'certificateSha256', 'expiresAt'];
 
 	#[\Override]
 	public function setUp(): void {
@@ -113,7 +113,7 @@ final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
 		$controller = $this->controller(logger: $logger);
 		$session = $controller->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
 			$this->integration->id, 'signing-credential', 'api-provider-down')->getData()['session'];
-		$this->providers->discovery->beforeListing = static fn () => throw new ExternalSigningRequestNotSentException('connection refused');
+		$this->providers->discovery->beforeListing = static fn (): never => throw new ExternalSigningRequestNotSentException('connection refused');
 
 		$response = $controller->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, $session['id']);
 
@@ -234,7 +234,7 @@ final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
 		$node->putContent($node->getContent() . str_repeat("\n", 1024 * 1024));
 		$this->overwriteService(DatabasePacketLimit::class, new class(Server::get(IDBConnection::class)) extends DatabasePacketLimit {
 			#[\Override]
-			public function bytes(): ?int {
+			public function bytes(): int {
 				return 1024 * 1024;
 			}
 		});

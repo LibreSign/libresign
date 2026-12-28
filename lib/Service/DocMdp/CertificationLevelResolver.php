@@ -31,10 +31,10 @@ final class CertificationLevelResolver {
 
 	public function resolve(?DocMdpLevel $storedLevel, string $pdfContent): ?CertificationLevel {
 		$level = $storedLevel;
-		if ($level === null && $this->currentConfiguration->isEnabled()) {
+		if (!$level instanceof \OCA\Libresign\Enum\DocMdpLevel && $this->currentConfiguration->isEnabled()) {
 			$level = $this->currentConfiguration->getLevel();
 		}
-		if ($level === null || !$level->isCertifying() || ExistingSignatures::areIn($pdfContent)) {
+		if (!$level instanceof \OCA\Libresign\Enum\DocMdpLevel || !$level->isCertifying() || ExistingSignatures::areIn($pdfContent)) {
 			return null;
 		}
 		return CertificationLevel::fromInt($level->value);

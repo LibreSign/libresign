@@ -31,7 +31,6 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\SignerException;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Presentation\Signer;
 use OCP\ITempManager;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Psr\Log\LoggerInterface;
 
 /**
  * Integration tests for the internal resumable external PDF-signing
@@ -73,7 +72,6 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		$this->validation = new PdfSignatureValidationService(
 			$appConfig,
 			$l10n,
-			\OCP\Server::get(LoggerInterface::class),
 		);
 		$this->service = new ExternalPdfSigningService(
 			$this->validation,
@@ -563,7 +561,7 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 			$this->buildContext($pdf, $signer['certificate'], [$signer['ca']], signatureProfile: SignatureProfile::PadesBaselineB),
 		);
 		$validSignature = $this->externalSign($prepared->upstream->payload->input(), $signer['privateKey'], 'rsa');
-		$this->assertTrue($this->independentOpensslCmsVerifies($prepared, $validSignature, $pdf));
+		$this->assertTrue($this->independentOpensslCmsVerifies($prepared, $validSignature));
 
 		try {
 			$this->service->complete($prepared, $validSignature, $pdf, $other['certificate']);
@@ -573,7 +571,7 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		}
 
 		$wrongSignature = $this->externalSign($prepared->upstream->payload->input(), $other['privateKey'], 'rsa');
-		$this->assertFalse($this->independentOpensslCmsVerifies($prepared, $wrongSignature, $pdf));
+		$this->assertFalse($this->independentOpensslCmsVerifies($prepared, $wrongSignature));
 		$this->expectException(ExternalSigningException::class);
 		$this->service->complete($prepared, $wrongSignature, $pdf, $signer['certificate']);
 	}
@@ -1100,7 +1098,7 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 
 		// Mathematical verification is independent of key usage.
 		$this->assertTrue(
-			$this->independentOpensslCmsVerifies($prepared, $signature, $pdf),
+			$this->independentOpensslCmsVerifies($prepared, $signature),
 			'A signature by a certificate without keyUsage must still verify mathematically.',
 		);
 
@@ -1130,7 +1128,7 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		$signature = $this->externalSign($prepared->upstream->payload->input(), $identity['privateKey'], 'rsa');
 
 		$this->assertTrue(
-			$this->independentOpensslCmsVerifies($prepared, $signature, $pdf),
+			$this->independentOpensslCmsVerifies($prepared, $signature),
 			'OpenSSL verifies the signature mathematically regardless of key usage.',
 		);
 
@@ -1150,10 +1148,9 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 	private function independentOpensslCmsVerifies(
 		PreparedExternalOperation $prepared,
 		string $signature,
-		string $originalPdf,
 	): bool {
 		$completed = $this->completeIndependently($prepared, $signature);
-		$this->assertNotFalse(strpos($completed, '%PDF'));
+		$this->assertStringContainsString('%PDF', $completed);
 		$signatures = $this->extractSignatures($completed);
 		if ($signatures === []) {
 			return false;
@@ -1167,7 +1164,7 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		return true;
 	}
 
-	private function fakeSignatureWithBinary(string $binary): object {
+	private function fakeSignatureWithBinary(string $binary): \stdClass {
 		$fake = new \stdClass();
 		$fake->binarySignature = $binary;
 

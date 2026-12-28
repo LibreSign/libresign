@@ -54,7 +54,7 @@ class AppConfigOverwrite extends AppConfig {
 			$app,
 			$key,
 			$default,
-			fn () => parent::getValue($app, $key, (string)$default) // AppConfig::getValue retorna string
+			fn () => parent::getValue($app, $key, $default) // AppConfig::getValue retorna string
 		);
 	}
 
@@ -90,7 +90,7 @@ class AppConfigOverwrite extends AppConfig {
 			return $value;
 		}
 
-		if ($value === null || $value === false || $value === '') {
+		if (in_array($value, [null, false, ''], true)) {
 			return $default;
 		}
 

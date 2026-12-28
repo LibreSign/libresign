@@ -141,8 +141,8 @@ class FolderService {
 		try {
 			/** @var Folder $folder */
 			$folder = $containerFolder->get($path);
-		} catch (NotFoundException) {
-			throw new NotFoundException('Invalid node');
+		} catch (NotFoundException $e) {
+			throw new NotFoundException('Invalid node', previous: $e);
 		}
 		$file = $folder->getFirstNodeById($nodeId);
 		if (!$file instanceof File) {
@@ -212,7 +212,7 @@ class FolderService {
 	/**
 	 * Get or create the folder where a file should be stored
 	 *
-	 * @param array $data Must contain 'settings' and optionally 'name', 'userManager'
+	 * @param array<string, mixed> $data Must contain 'settings' and optionally 'name', 'userManager'
 	 * @param mixed $identifier User or string identifier
 	 * @return Folder The folder where files should be created
 	 * @throws LibresignException
@@ -249,7 +249,7 @@ class FolderService {
 
 	/**
 	 * @param array{settings: array, name: string} $data
-	 * @param IUser $owner
+	 * @param IUser|string|null $identifier
 	 */
 	public function getFolderName(array $data, $identifier): string {
 		if (isset($data['settings']['folderName'])) {
@@ -297,9 +297,9 @@ class FolderService {
 		$userFolder = $userId !== null ? $this->getUserFolder($userId) : $this->getUserRootFolder();
 		try {
 			return $userFolder->get($path);
-		} catch (NotFoundException) {
+		} catch (NotFoundException $e) {
 			// TRANSLATORS Error shown when LibreSign cannot validate the uploaded or referenced document for signing.
-			throw new LibresignException($this->l10n->t('Invalid data to validate file'), 404);
+			throw new LibresignException($this->l10n->t('Invalid data to validate file'), 404, $e);
 		}
 	}
 

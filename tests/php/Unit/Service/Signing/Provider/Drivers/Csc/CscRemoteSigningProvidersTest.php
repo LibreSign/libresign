@@ -25,8 +25,11 @@ final class CscRemoteSigningProvidersTest extends TestCase {
 		$logger = $this->createMock(LoggerInterface::class);
 		$logger->expects($this->once())->method('warning')->with(
 			$this->stringContains('CSC integration cannot be offered'),
-			$this->callback(static fn (array $context): bool => $context['integrationId'] === str_repeat('b', 32)
-				&& $context['reason'] === 'CSC requires Nextcloud local-address blocking and DNS pinning.'),
+			$this->callback(function (array $context): bool {
+				$this->assertSame(str_repeat('b', 32), $context['integrationId']);
+				$this->assertSame('CSC requires Nextcloud local-address blocking and DNS pinning.', $context['reason']);
+				return true;
+			}),
 		);
 		$providers = new CscRemoteSigningProviders($this->createMock(IClientService::class), $config, $logger);
 

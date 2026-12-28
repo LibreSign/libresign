@@ -20,6 +20,7 @@ use OCA\Libresign\Service\Install\InstallService;
 use OCA\Libresign\Service\Install\InstallTarget;
 use OCA\Libresign\Service\Install\JSignPdfRelease;
 use OCA\Libresign\Service\Install\SignSetupService;
+use OCP\Files\NotFoundException;
 use OCP\Files\SimpleFS\ISimpleFile;
 use OCP\Files\SimpleFS\ISimpleFolder;
 use OCP\IAppConfig;
@@ -90,8 +91,10 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->with(
 				'java',
 				$this->callback(
-					static fn (InstallTarget $target): bool
-						=> $target->architecture() === InstallTarget::normalizeArchitecture(php_uname('m')),
+					static function (InstallTarget $target): bool {
+						self::assertSame(InstallTarget::normalizeArchitecture(php_uname('m')), $target->architecture());
+						return true;
+					},
 				),
 			)
 			->willReturn(123);
@@ -245,6 +248,44 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->assertTrue(chmod($tmpFile, 0700));
 
 		return $tmpFile;
+	}
+
+	#[DataProvider('provideUninstall')]
+	public function testUninstallForgetsTheDependency(string $method, string $pathKey, bool $folderIsMissing): void {
+		$installService = $this->getInstallService();
+		$config = [$pathKey => '/path/of/the/dependency', 'unrelated' => 'value'];
+		$this->appConfig->method('getValueString')
+			->willReturnCallback(static function (string $_app, string $key, string $default = '') use (&$config): string {
+				return $config[$key] ?? $default;
+			});
+		$this->appConfig->method('deleteKey')
+			->willReturnCallback(static function (string $_app, string $key) use (&$config): void {
+				unset($config[$key]);
+			});
+		$folder = $this->createMock(ISimpleFolder::class);
+		$delete = $folder->expects($this->once())->method('delete');
+		if ($folderIsMissing) {
+			$delete->willThrowException(new NotFoundException());
+		}
+		$this->dependencyStorage->method('resourceFolder')->willReturn($folder);
+
+		$installService->$method();
+
+		$this->assertSame(['unrelated' => 'value'], $config);
+	}
+
+	public static function provideUninstall(): \Generator {
+		$dependencies = [
+			'java' => ['uninstallJava', 'java_path'],
+			'jsignpdf' => ['uninstallJSignPdf', 'jsignpdf_path'],
+			'jsignpdf from an old version' => ['uninstallJSignPdf', 'jsignpdf_jar_path'],
+			'pdftk' => ['uninstallPdftk', 'pdftk_path'],
+			'cfssl' => ['uninstallCfssl', 'cfssl_bin'],
+		];
+		foreach ($dependencies as $name => [$method, $pathKey]) {
+			yield $name => [$method, $pathKey, false];
+			yield $name . ', folder already gone' => [$method, $pathKey, true];
+		}
 	}
 
 	public function testSetArchitectureRejectsUnsupportedArchitecture(): void {

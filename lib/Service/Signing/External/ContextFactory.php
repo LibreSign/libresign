@@ -27,8 +27,8 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningOptionsDto;
 use OCP\IUserSession;
 
 final class ContextFactory {
-	private const MAX_NAME_LENGTH = 128;
-	private const FONT_CANNOT_WRITE_TEXT = 'Unicode text requires an embedded TrueType font covering every shaped glyph.';
+	private const int MAX_NAME_LENGTH = 128;
+	private const string FONT_CANNOT_WRITE_TEXT = 'Unicode text requires an embedded TrueType font covering every shaped glyph.';
 
 	public function __construct(
 		private SignerIdentity $signerIdentity,

@@ -25,7 +25,7 @@ use Psr\Log\LoggerInterface;
 final class NotificationEventRouterTest extends TestCase {
 	private function event(?string $id = null): SendSignNotificationEvent {
 		return new SendSignNotificationEvent(
-			new SignRequest(), new File(), $this->createMock(IIdentifyMethod::class), $id,
+			new SignRequest(), new File(), $this->createStub(IIdentifyMethod::class), $id,
 		);
 	}
 
@@ -51,10 +51,10 @@ final class NotificationEventRouterTest extends TestCase {
 				$this->invocations++;
 			}
 		};
-		$router = NotificationEventRouter::fromModules([$module], $this->createMock(LoggerInterface::class));
+		$router = NotificationEventRouter::fromModules([$module], $this->createStub(LoggerInterface::class));
 		$router->handle($this->event('sign-request-write:synthetic'));
 		$router->handle(new SignRequestCanceledEvent(
-			new SignRequest(), new File(), $this->createMock(IIdentifyMethod::class),
+			new SignRequest(), new File(), $this->createStub(IIdentifyMethod::class),
 		));
 		$this->assertSame(1, $module->invocations);
 	}
@@ -79,13 +79,13 @@ final class NotificationEventRouterTest extends TestCase {
 			}
 		};
 		$this->expectException(\InvalidArgumentException::class);
-		NotificationEventRouter::fromModules([$module], $this->createMock(LoggerInterface::class));
+		NotificationEventRouter::fromModules([$module], $this->createStub(LoggerInterface::class));
 	}
 
 	public function testAutomaticMailFailureDoesNotPreventOtherChannels(): void {
 		$calls = [];
 		$mail = $this->createMock(IEventListener::class);
-		$mail->method('handle')->willReturnCallback(static function () use (&$calls): void {
+		$mail->method('handle')->willReturnCallback(static function () use (&$calls): never {
 			$calls[] = 'mail';
 			throw new \RuntimeException('synthetic SMTP failure');
 		});
@@ -112,7 +112,7 @@ final class NotificationEventRouterTest extends TestCase {
 		$db->method('inTransaction')->willReturn(true);
 		$router = new NotificationEventRouter(
 			[SendSignNotificationEvent::class => [$first, $second]],
-			$this->createMock(LoggerInterface::class),
+			$this->createStub(LoggerInterface::class),
 			$db,
 		);
 		$this->expectException(\LogicException::class);
@@ -129,7 +129,7 @@ final class NotificationEventRouterTest extends TestCase {
 				$gatewayCalled = true;
 			},
 		);
-		$router = new NotificationEventRouter([SendSignNotificationEvent::class => [$mail, $gateway]], $this->createMock(LoggerInterface::class));
+		$router = new NotificationEventRouter([SendSignNotificationEvent::class => [$mail, $gateway]], $this->createStub(LoggerInterface::class));
 		try {
 			$router->handle($this->event('manual:synthetic'));
 			$this->fail('Partial failure must reach the manual API');
@@ -148,11 +148,11 @@ final class NotificationEventRouterTest extends TestCase {
 		$gateway = $this->createMock(IEventListener::class);
 		$gateway->expects($this->never())->method('handle');
 
-		$method = $this->createMock(IIdentifyMethod::class);
+		$method = $this->createStub(IIdentifyMethod::class);
 		$router = new NotificationEventRouter([
 			SendSignNotificationEvent::class => [$requests, $mail, $gateway],
 			SignRequestCanceledEvent::class => [$requests, $mail],
-		], $this->createMock(LoggerInterface::class));
+		], $this->createStub(LoggerInterface::class));
 
 		$router->handle(new SignRequestCanceledEvent(new SignRequest(), new File(), $method));
 	}
@@ -167,7 +167,7 @@ final class NotificationEventRouterTest extends TestCase {
 			});
 			$handlers[] = $handler;
 		}
-		(new NotificationEventRouter([SendSignNotificationEvent::class => $handlers], $this->createMock(LoggerInterface::class)))
+		(new NotificationEventRouter([SendSignNotificationEvent::class => $handlers], $this->createStub(LoggerInterface::class)))
 			->handle($this->event('sign-request-write:synthetic'));
 		$this->assertSame(['nextcloud', 'mail', 'third-party'], $calls);
 	}
@@ -177,7 +177,7 @@ final class NotificationEventRouterTest extends TestCase {
 		$first->method('handle')->willThrowException(new \LogicException('open transaction'));
 		$second = $this->createMock(IEventListener::class);
 		$second->expects($this->once())->method('handle');
-		$router = new NotificationEventRouter([SendSignNotificationEvent::class => [$first, $second]], $this->createMock(LoggerInterface::class));
+		$router = new NotificationEventRouter([SendSignNotificationEvent::class => [$first, $second]], $this->createStub(LoggerInterface::class));
 		$this->expectException(\LogicException::class);
 		$router->handle($this->event('sign-request-write:synthetic'));
 	}
@@ -190,7 +190,7 @@ final class NotificationEventRouterTest extends TestCase {
 		$second->expects($this->once())->method('handle');
 		$router = new NotificationEventRouter([
 			SendSignNotificationEvent::class => [$first, $second],
-		], $this->createMock(LoggerInterface::class));
+		], $this->createStub(LoggerInterface::class));
 		$this->expectExceptionObject($original);
 		$router->handle($this->event('manual:synthetic'));
 	}
@@ -198,7 +198,7 @@ final class NotificationEventRouterTest extends TestCase {
 	public function testProgrammingErrorsAreNotHiddenAsTransportFailures(): void {
 		$handler = $this->createMock(IEventListener::class);
 		$handler->method('handle')->willThrowException(new \TypeError('programming error'));
-		$router = new NotificationEventRouter([SendSignNotificationEvent::class => [$handler]], $this->createMock(LoggerInterface::class));
+		$router = new NotificationEventRouter([SendSignNotificationEvent::class => [$handler]], $this->createStub(LoggerInterface::class));
 		$this->expectException(\TypeError::class);
 		$router->handle($this->event('sign-request-write:synthetic'));
 	}

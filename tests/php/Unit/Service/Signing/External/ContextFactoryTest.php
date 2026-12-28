@@ -50,7 +50,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ContextFactoryTest extends TestCase {
-	private const UNREADABLE_CERTIFICATE = 'synthetic-certificate';
+	private const string UNREADABLE_CERTIFICATE = 'synthetic-certificate';
 
 	private string $renderedStamp = '';
 	private ?\Exception $stampFailure = null;
@@ -238,7 +238,7 @@ final class ContextFactoryTest extends TestCase {
 		$signRequest->setDisplayName($displayName);
 		$file = new File();
 		$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
-		if ($storedLevel !== null) {
+		if ($storedLevel instanceof \OCA\Libresign\Enum\DocMdpLevel) {
 			$file->setDocmdpLevelEnum($storedLevel);
 			$file->setMetadata(['policy_snapshot' => [DocMdpPolicy::KEY => ['effectiveValue' => $storedLevel->value]]]);
 		}

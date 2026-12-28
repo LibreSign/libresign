@@ -14,14 +14,12 @@ use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Service\AccountService;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
-use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Validation\SigningRequestValidator;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
-use OCP\IRequest;
 use OCP\IUserSession;
 
 /**
@@ -29,12 +27,10 @@ use OCP\IUserSession;
  */
 class TemplateLoader implements IEventListener {
 	public function __construct(
-		private IRequest $request,
 		private IUserSession $userSession,
 		private AccountService $accountService,
 		private IInitialState $initialState,
 		private SigningRequestValidator $signingRequestValidator,
-		private IdentifyMethodService $identifyMethodService,
 		private CertificateEngineFactory $certificateEngineFactory,
 		private PolicyService $policyService,
 		private IAppManager $appManager,

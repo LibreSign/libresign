@@ -121,7 +121,7 @@ class Version11000Date20250114182030 extends SimpleMigrationStep {
 				continue;
 			}
 			$constraint = $row['sign_request_id'] . ',' . $row['identifier_key'] . ',' . $row['identifier_value'];
-			if (in_array($constraint, $fixedConstraints)) {
+			if (in_array($constraint, $fixedConstraints, true)) {
 				continue;
 			}
 			$insertedNonFixed[] = $constraint;

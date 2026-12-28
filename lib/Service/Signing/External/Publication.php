@@ -22,6 +22,7 @@ final class Publication {
 		private PublicationNotifications $events,
 		private PublicationArtifactCleanup $cleanup,
 		private SessionStore $sessions,
+		private PublicationLock $lock,
 		private LoggerInterface $logger,
 	) {
 	}
@@ -35,8 +36,10 @@ final class Publication {
 		#[\SensitiveParameter] string $expectedCertificatePem,
 	): array {
 		try {
-			$context = $this->preparer->prepare($file, $signRequest, $actorId, $sessionId, $expectedCertificatePem);
-			$committed = $this->committer->commit($context);
+			[$context, $committed] = $this->lock->run($sessionId, function () use ($file, $signRequest, $actorId, $sessionId, $expectedCertificatePem): array {
+				$context = $this->preparer->prepare($file, $signRequest, $actorId, $sessionId, $expectedCertificatePem);
+				return [$context, $this->committer->commit($context)];
+			});
 		} catch (ExternalSigningPublicationClosedException $exception) {
 			$this->close($sessionId, $actorId, $exception instanceof ExternalSigningSourceDocumentChangedException);
 			throw $exception;

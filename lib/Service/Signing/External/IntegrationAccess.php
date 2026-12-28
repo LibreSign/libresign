@@ -21,7 +21,7 @@ use OCA\Libresign\Service\Signing\Provider\RemoteSigningProviders;
 use OCA\Libresign\Service\Signing\RequestedSigningMethod;
 
 final class IntegrationAccess {
-	private const PAGE_SIZE = 100;
+	private const int PAGE_SIZE = 100;
 
 	public function __construct(
 		private ExternalIntegrationStore $integrations,
@@ -35,7 +35,7 @@ final class IntegrationAccess {
 
 	public function requireUsable(AuthorizedRequest $request, string $integrationId): ExternalIntegrationRecord {
 		$integration = $this->policyAllows($request->file, $request->signRequest) ? $this->integrations->find($integrationId) : null;
-		if ($integration === null || !$this->canStartSigning($integration, $this->availableDriverIds())) {
+		if (!$integration instanceof \OCA\Libresign\Service\Signing\ExternalIntegrationRecord || !$this->canStartSigning($integration, $this->availableDriverIds())) {
 			throw new ExternalSigningAccessDeniedException('External signing integration is not available');
 		}
 		return $integration;
@@ -43,7 +43,7 @@ final class IntegrationAccess {
 
 	public function requireRecoverable(string $integrationId): ExternalIntegrationRecord {
 		$integration = $this->integrations->findRetainedReference($integrationId);
-		if ($integration === null
+		if (!$integration instanceof \OCA\Libresign\Service\Signing\ExternalIntegrationRecord
 			|| !$this->availability->canRecoverSigning(in_array($integration->driverId, $this->availableDriverIds(), true))) {
 			throw new ExternalSigningAccessDeniedException('External signing integration is not available');
 		}

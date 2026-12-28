@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Unit\Service\SignatureRejection;
 
+use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\LibresignException;
@@ -72,7 +74,7 @@ final class SignatureRejectionServiceTest extends TestCase {
 		$signer = $this->signer();
 		$this->rules->method('validate')->willReturn(new RejectionInput(null, false, true));
 		$this->persistence->method('commit')->willReturnCallback(
-			static function ($file, $signer): CommittedRejection {
+			static function (File $file, SignRequest $signer): CommittedRejection {
 				$signer->setStatusEnum(SignRequestStatus::REJECTED);
 				return new CommittedRejection($file->getStatus(), []);
 			},
