@@ -784,11 +784,18 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 				'uuid',
 				'The identification documents flow cannot be changed after the signing flow has started.',
 			],
-			'legal information' => [
+			'legal information by node' => [
 				LegalInformationPolicy::KEY,
 				'Legal copy of the request',
 				'Legal copy chosen afterwards',
 				'nodeId',
+				'The legal information cannot be changed after the signing flow has started.',
+			],
+			'legal information by uuid' => [
+				LegalInformationPolicy::KEY,
+				'Legal copy of the request',
+				'Legal copy chosen afterwards',
+				'uuid',
 				'The legal information cannot be changed after the signing flow has started.',
 			],
 			'device-reported location' => [
@@ -905,6 +912,44 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$this->assertSame('The observer profile cannot be changed after the signing flow has started.', $body['ocs']['data']['message']);
 		$this->assertSame($before, $this->getStoredSnapshot($file));
 		$this->assertCount(1, $this->getSignersFromFileId($file->getId()));
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	public function testSendingADraftByUuidKeepsTheLegalInformationChosenForTheRequest(): void {
+		$user = $this->createAccount('allowrequestsign', 'password', 'testGroup');
+		$appConfig = $this->getMockAppConfig();
+		$appConfig->setValueString(Application::APP_ID, 'groups_request_sign', '{"allowGroups":["admin","testGroup"],"denyGroups":[]}');
+		$appConfig->setValueBool(Application::APP_ID, 'notifyUnsignedUser', false);
+		\OCP\Server::get(PolicyService::class)->saveSystem(LegalInformationPolicy::KEY, 'Legal copy of the administrator', true);
+		$signers = $this->buildEmailSigners(['external-signer@test.coop']);
+		$draft = $this->requestSignFile([
+			'file' => ['base64' => base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'))],
+			'name' => 'test',
+			'signers' => $signers,
+			'userManager' => $user,
+			'status' => FileStatus::DRAFT->value,
+			'policyOverrides' => [LegalInformationPolicy::KEY => 'Legal copy of the request'],
+		]);
+
+		\OCP\Server::get(RequestSignatureWorkflowService::class)
+			->updateExistingRequest($user, $signers, $draft->getUuid(), null, [], FileStatus::ABLE_TO_SIGN->value);
+
+		$this->assertSame('Legal copy of the request', $this->getStoredSnapshot($draft)[LegalInformationPolicy::KEY]['effectiveValue']);
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	public function testPatchRefusesAnotherLegalInformationOnceTheEnvelopeWasSent(): void {
+		\OCP\Server::get(PolicyService::class)->saveSystem(LegalInformationPolicy::KEY, 'Legal copy of the request', true);
+		[$envelope, $documents] = $this->createDocMdpEnvelope(DocMdpLevel::NOT_CERTIFIED->value, null);
+		$signers = $this->buildEmailSigners(['one@test.coop']);
+
+		$this->patchSentRequest($envelope, $signers, 'uuid', 422, [LegalInformationPolicy::KEY => 'Legal copy chosen afterwards']);
+
+		foreach ($documents as $document) {
+			$this->assertSame('Legal copy of the request', $this->getStoredSnapshot($document)[LegalInformationPolicy::KEY]['effectiveValue']);
+		}
 	}
 
 	/**
