@@ -100,8 +100,11 @@ class RequestSignatureService {
 		if (count($data['files']) === 1) {
 			$fileData = $data['files'][0];
 
+			// A blank name, which is what the upload endpoint passes when the client
+			// sends none, must fall back to the name of the file, not stay empty.
+			$requestedName = $data['name'] ?? '';
 			$saveData = [
-				'name' => $data['name'] ?? $fileData['name'] ?? '',
+				'name' => trim((string)$requestedName) !== '' ? $requestedName : ($fileData['name'] ?? ''),
 				'userManager' => $data['userManager'],
 				'status' => FileStatus::DRAFT->value,
 				'settings' => $data['settings'],
@@ -521,7 +524,12 @@ class RequestSignatureService {
 		if ($name === '') {
 			$name = $node->getName();
 		}
-		$file->setName($this->removeExtensionFromName($name, $metadata));
+		$name = $this->removeExtensionFromName($name, $metadata);
+		if ($name === '') {
+			// TRANSLATORS Error shown when creating a signature request without a document file name.
+			throw new LibresignException($this->l10n->t('File name is required'));
+		}
+		$file->setName($name);
 		$file->setMetadata($metadata);
 		if (isset($data['status'])) {
 			$file->setStatus($data['status']);
