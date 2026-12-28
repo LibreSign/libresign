@@ -13,6 +13,7 @@ use OCA\Libresign\Service\Signing\External\ImmutableArtifactStore;
 use OCA\Libresign\Service\Signing\External\PublicationArtifact;
 use OCP\Files\File;
 use OCP\Files\Folder;
+use OCP\Files\ISetupManager;
 use OCP\IUser;
 use OCP\IUserSession;
 use PHPUnit\Framework\TestCase;
@@ -46,7 +47,7 @@ final class ImmutableArtifactStoreTest extends TestCase {
 		$recorded = null;
 
 		try {
-			(new ImmutableArtifactStore(new FileOwnerSession($session)))->ensure($source, 23, 42, 'signed bytes', null,
+			(new ImmutableArtifactStore(new FileOwnerSession($session, $this->createMock(ISetupManager::class))))->ensure($source, 23, 42, 'signed bytes', null,
 				static function (PublicationArtifact $artifact) use (&$recorded): void {
 					$recorded = $artifact;
 				});
@@ -81,7 +82,7 @@ final class ImmutableArtifactStoreTest extends TestCase {
 		$journal = new PublicationArtifact($folderId, $ownerUid, 'contract_signed_23_42_' . str_repeat('a', 32) . '.pdf', hash('sha256', $content));
 
 		$this->expectException(\DomainException::class);
-		(new ImmutableArtifactStore(new FileOwnerSession($this->createMock(IUserSession::class))))
+		(new ImmutableArtifactStore(new FileOwnerSession($this->createMock(IUserSession::class), $this->createMock(ISetupManager::class))))
 			->ensure($source, 23, 42, 'signed bytes', $journal, static function (): void {
 			});
 	}

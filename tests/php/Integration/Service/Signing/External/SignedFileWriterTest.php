@@ -15,6 +15,8 @@ use OCP\Files\Events\Node\NodeWrittenEvent;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
+use OCP\Files\Node;
 use OCP\IUserSession;
 use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
@@ -104,6 +106,38 @@ final class SignedFileWriterTest extends \OCA\Libresign\Tests\Integration\TestCa
 
 		self::assertSame([[$this->file->getId(), strlen(self::UPDATED), $this->file->getOwner()?->getUID()]], $writers);
 		self::assertSame($before, $session->getUser()?->getUID());
+	}
+
+	public function testTheOwnerKeepsThePreviousVersionWhenAnotherAccountIsSigning(): void {
+		$signer = $this->createAccount('writer-signer-' . bin2hex(random_bytes(5)), 'discard-after-test');
+		$setupManager = Server::get(ISetupManager::class);
+		$setupManager->tearDown();
+		$setupManager->setupForUser($signer);
+		$session = Server::get(IUserSession::class);
+		$before = $session->getUser();
+		$session->setVolatileActiveUser($signer);
+
+		try {
+			$this->during(NodeWrittenEvent::class, static function (): void {
+			}, function (): void {
+				self::assertTrue($this->replace());
+			});
+			self::assertSame($signer->getUID(), $session->getUser()?->getUID());
+		} finally {
+			$session->setVolatileActiveUser($before);
+		}
+
+		self::assertSame([self::PREVIOUS], $this->previousVersions());
+	}
+
+	/** @return list<string> */
+	private function previousVersions(): array {
+		$versions = Server::get(IRootFolder::class)->get('/' . $this->file->getOwner()?->getUID() . '/files_versions');
+		self::assertInstanceOf(Folder::class, $versions);
+		return array_map(static function (Node $version): string {
+			self::assertInstanceOf(File::class, $version);
+			return $version->getContent();
+		}, $versions->getDirectoryListing());
 	}
 
 	/** Runs the action with a listener that is called once. */
