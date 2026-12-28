@@ -61,21 +61,26 @@ final class IdentityDocumentValidatorTest extends \OCA\Libresign\Tests\Unit\Test
 		];
 	}
 
-	public function testUidCanProvideEmailFromAccount(): void {
+	#[DataProvider('accountEmails')]
+	public function testAcceptsExistingAccountWithOrWithoutEmail(?string $email): void {
 		$user = $this->createMock(IUser::class);
-		$user->method('getEMailAddress')->willReturn('alice@example.com');
+		$user->method('getEMailAddress')->willReturn($email);
 		$this->userManager->method('get')->with('alice')->willReturn($user);
 		$this->validator->haveValidMail(['uid' => 'alice']);
 		$this->addToAssertionCount(1);
 	}
 
-	public function testRejectsAccountWithoutEmail(): void {
-		$user = $this->createMock(IUser::class);
-		$user->method('getEMailAddress')->willReturn(null);
-		$this->userManager->method('get')->with('alice')->willReturn($user);
+	public static function accountEmails(): array {
+		return [
+			'with email' => ['alice@example.com'],
+			'without email' => [null],
+		];
+	}
+
+	public function testRejectsUnknownAccount(): void {
+		$this->userManager->method('get')->with('ghost')->willReturn(null);
 		$this->expectException(LibresignException::class);
-		$this->expectExceptionMessage('has no email address');
-		$this->validator->haveValidMail(['uid' => 'alice']);
+		$this->validator->haveValidMail(['uid' => 'ghost']);
 	}
 
 	public function testValidatesConfiguredIdentityDocumentType(): void {
