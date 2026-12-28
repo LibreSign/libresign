@@ -4174,6 +4174,9 @@
                     "policySnapshotFrozen": {
                         "type": "boolean"
                     },
+                    "observerProfileEnabled": {
+                        "type": "boolean"
+                    },
                     "docmdpLevel": {
                         "type": "integer",
                         "format": "int64"
@@ -4321,6 +4324,9 @@
                         ]
                     },
                     "policySnapshotFrozen": {
+                        "type": "boolean"
+                    },
+                    "observerProfileEnabled": {
                         "type": "boolean"
                     },
                     "docmdpLevel": {
