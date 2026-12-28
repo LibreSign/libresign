@@ -27,8 +27,8 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 final class FooterStamperTest extends TestCase {
-	private const DOCUMENT = '%PDF-document';
-	private const STORED_POLICY = '{"enabled":true}';
+	private const string DOCUMENT = '%PDF-document';
+	private const string STORED_POLICY = '{"enabled":true}';
 
 	private FooterHandler&MockObject $footerHandler;
 	private Pdf&MockObject $pdf;

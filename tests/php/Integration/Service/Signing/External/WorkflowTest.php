@@ -250,7 +250,7 @@ final class WorkflowTest extends AppDataTestCase {
 			self::assertSame(SessionState::EXPIRED->value, $continued['session']['status']);
 			self::assertSame(0, $this->providers->signer->calls);
 		} finally {
-			if ($addedSigner !== null) {
+			if ($addedSigner instanceof \OCA\Libresign\Db\SignRequest) {
 				$signRequests->delete($addedSigner);
 			}
 		}
