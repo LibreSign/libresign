@@ -28,6 +28,7 @@ use OCA\Libresign\Service\Signing\Provider\ExternalSigningDriverCatalog;
 use OCA\Libresign\Service\Signing\Provider\RemoteSigningProviders;
 use OCA\Libresign\Service\Signing\RequestedSigningMethod;
 use OCA\Libresign\Service\Signing\RequestedSigningMethodValidator;
+use OCA\Libresign\Tests\Integration\Service\Signing\External\FreshLibresignServices;
 use OCA\Libresign\Tests\Integration\TestCase;
 use OCP\AppFramework\Http;
 use OCP\IUserSession;
@@ -39,6 +40,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * @group DB
  */
 final class RequestedSigningMethodValidatorTest extends TestCase {
+	use FreshLibresignServices;
+
 	private const string ADMIN = 'requested-method-admin';
 	private const string OWNER = 'requested-method-owner';
 	private const int FILE_ID = 5151;
@@ -52,6 +55,7 @@ final class RequestedSigningMethodValidatorTest extends TestCase {
 	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
+		$this->forgetServicesResolvedByOtherTests();
 		$this->getMockAppConfig()->setValueBool(Application::APP_ID, 'experimental_features', true);
 		Server::get(IUserSession::class)->setUser($this->createAccount(self::ADMIN, 'password', 'admin'));
 		$this->createAccount(self::OWNER, 'password');

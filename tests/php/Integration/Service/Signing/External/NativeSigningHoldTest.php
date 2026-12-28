@@ -37,6 +37,8 @@ use Psr\Log\LoggerInterface;
  * @group DB
  */
 final class NativeSigningHoldTest extends TestCase {
+	use FreshLibresignServices;
+
 	private const int SIGN_REQUEST_ID = 87654;
 	private const string SOURCE_PDF = 'synthetic-hold-source-pdf';
 	private const string SOURCE_REVISION = 'file-hold-etag';
@@ -51,6 +53,7 @@ final class NativeSigningHoldTest extends TestCase {
 	#[\Override]
 	public function setUp(): void {
 		parent::setUp();
+		$this->forgetServicesResolvedByOtherTests();
 		$this->db = Server::get(IDBConnection::class);
 		$this->integrations = Server::get(ExternalIntegrationStore::class);
 		$this->sessions = $this->sessionStore($this->db);

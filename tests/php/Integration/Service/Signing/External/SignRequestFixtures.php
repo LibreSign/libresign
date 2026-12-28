@@ -9,7 +9,6 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
 use OC\AppConfig;
-use OC\AppFramework\Services\AppConfig as LibresignAppConfig;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\IdentifyMethod;
@@ -18,18 +17,7 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Service\FolderService;
-use OCA\Libresign\Service\IdentifyMethod\Account;
-use OCA\Libresign\Service\IdentifyMethod\Email;
-use OCA\Libresign\Service\IdentifyMethod\IdentifyService;
-use OCA\Libresign\Service\IdentifyMethodService;
-use OCA\Libresign\Service\Policy\PolicyService;
-use OCA\Libresign\Service\Policy\Runtime\PolicyAppConfigValueReader;
-use OCA\Libresign\Service\Policy\Runtime\PolicySource;
-use OCA\Libresign\Service\RequestSignatureService;
-use OCA\Libresign\Service\Signing\External\Authorization;
 use OCA\Libresign\Service\Signing\RequestedSigningMethod;
-use OCA\Libresign\Service\SignRequest\SignRequestService;
-use OCA\Libresign\Service\Validation\SignerValidator;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\IUser;
@@ -37,6 +25,8 @@ use OCP\Security\IHasher;
 use OCP\Server;
 
 trait SignRequestFixtures {
+	use FreshLibresignServices;
+
 	private ?string $requestOwnerId = null;
 	/** @var array<string, array{configvalue: string, type: int, lazy: int}|null> */
 	private array $replacedConfiguration = [];
@@ -53,23 +43,7 @@ trait SignRequestFixtures {
 			]],
 		]);
 		$this->configureForEveryService('experimental_features', true);
-		$appContainer = \OC::$server->getRegisteredAppContainer(Application::APP_ID);
-		$appContainer->registerService(LibresignAppConfig::class, static fn (): LibresignAppConfig => $appContainer->resolve(LibresignAppConfig::class));
-		foreach ([
-			PolicyAppConfigValueReader::class,
-			PolicySource::class,
-			PolicyService::class,
-			IdentifyService::class,
-			Account::class,
-			Email::class,
-			IdentifyMethodService::class,
-			SignerValidator::class,
-			SignRequestService::class,
-			RequestSignatureService::class,
-			Authorization::class,
-		] as $serviceCachingIdentificationSettings) {
-			$this->overwriteService($serviceCachingIdentificationSettings, $appContainer->resolve($serviceCachingIdentificationSettings));
-		}
+		$this->forgetServicesResolvedByOtherTests();
 	}
 
 	private function configureForEveryService(string $key, array|bool $value): void {

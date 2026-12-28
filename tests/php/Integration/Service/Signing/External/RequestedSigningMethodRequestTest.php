@@ -139,7 +139,6 @@ final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 			Server::get(IFactory::class)->get('libresign', 'en'),
 		));
 		$appContainer = \OC::$server->getRegisteredAppContainer(Application::APP_ID);
-		$this->restoreService(RequestSignatureService::class);
 		$this->overwriteService(RequestSignatureService::class, $appContainer->resolve(RequestSignatureService::class));
 	}
 
