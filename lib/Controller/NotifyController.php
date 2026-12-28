@@ -40,7 +40,7 @@ class NotifyController extends AEnvironmentAwareController {
 	 * Notify signers of a file
 	 *
 	 * @param integer $fileId The identifier value of LibreSign file
-	 * @param array{email: string}[] $signers Signers data
+	 * @param list<array{email?: string, uid?: string}> $signers The people to notify, each one by email or uid. To notify someone identified by phone or any other method, use notify/signer
 	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNAUTHORIZED, LibresignDangerMessagesResponse, array{}>
 	 *
 	 * 200: OK
