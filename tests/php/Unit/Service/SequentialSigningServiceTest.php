@@ -11,6 +11,7 @@ namespace OCA\Libresign\Tests\Unit\Service;
 use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\SignatureFlow;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Service\IdentifyMethodService;
@@ -156,6 +157,21 @@ final class SequentialSigningServiceTest extends TestCase {
 				1,
 				1,
 			],
+			'an order that already signed is skipped' => [
+				[[1, SignRequestStatus::SIGNED, 1], [2, SignRequestStatus::SIGNED, 2], [3, SignRequestStatus::DRAFT, 3]],
+				1,
+				1,
+			],
+			'an earlier order that can already sign holds the next one back' => [
+				[[1, SignRequestStatus::ABLE_TO_SIGN, 0], [2, SignRequestStatus::SIGNED, 2], [3, SignRequestStatus::DRAFT, 4]],
+				2,
+				0,
+			],
+			'an earlier order still waiting is released before the next one' => [
+				[[1, SignRequestStatus::DRAFT, 0], [2, SignRequestStatus::SIGNED, 2], [3, SignRequestStatus::DRAFT, 4], [4, SignRequestStatus::DRAFT, 4]],
+				2,
+				1,
+			],
 			'activate only draft signers of next order' => [
 				[[1, SignRequestStatus::SIGNED, 1], [2, SignRequestStatus::DRAFT, 2], [3, SignRequestStatus::SIGNED, 2]],
 				1,
@@ -218,6 +234,7 @@ final class SequentialSigningServiceTest extends TestCase {
 	public function testActivateAfterDeletionDoesNotDependOnPreviouslySelectedFile(): void {
 		$file = new FileEntity();
 		$file->setId(55);
+		$file->setStatusEnum(FileStatus::ABLE_TO_SIGN);
 		$file->setSignatureFlowEnum(SignatureFlow::ORDERED_NUMERIC);
 
 		$requests = $this->buildSignRequests([
@@ -236,10 +253,10 @@ final class SequentialSigningServiceTest extends TestCase {
 
 	public static function reorderAfterDeletionProvider(): array {
 		return [
-			'removing order-zero participant does not activate signers' => [
+			'removing order-zero participant releases the next order' => [
 				[[1, SignRequestStatus::DRAFT, 1]],
 				0,
-				0,
+				1,
 			],
 			'rejected lower order does not block the next signer' => [
 				[[1, SignRequestStatus::REJECTED, 1], [2, SignRequestStatus::DRAFT, 3]],
@@ -283,6 +300,7 @@ final class SequentialSigningServiceTest extends TestCase {
 	public function testReorderAfterDeletionOrderedFlow(array $requests, int $deletedOrder, int $expectedActivations): void {
 		$file = new FileEntity();
 		$file->setId(55);
+		$file->setStatusEnum(FileStatus::ABLE_TO_SIGN);
 		$file->setSignatureFlowEnum(SignatureFlow::ORDERED_NUMERIC);
 		$this->service->setFile($file);
 

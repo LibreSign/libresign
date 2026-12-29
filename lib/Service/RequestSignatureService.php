@@ -15,6 +15,7 @@ use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Db\SignRequest as SignRequestEntity;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\FileProcessingValidationException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\DocMdpHandler;
@@ -520,16 +521,18 @@ class RequestSignatureService {
 	private function deleteIdentifyMethodIfNotExits(array $signers, FileEntity $file): void {
 		$normalizedSigners = $this->validateHelper->normalizeRequestSigners($signers);
 		$signRequests = $this->signRequestMapper->getByFileId($file->getId());
+		// Whose turn it is depends on the signers saved next, so a removal here
+		// does not invite anybody.
 		foreach ($signRequests as $key => $signRequest) {
 			$identifyMethods = $this->identifyMethod->getIdentifyMethodsFromSignRequestId($signRequest->getId());
 			if (empty($identifyMethods)) {
-				$this->unassociateToUser($file->getId(), $signRequest->getId());
+				$this->unassociateToUser($file->getId(), $signRequest->getId(), notifyActivated: false);
 				continue;
 			}
 			foreach ($identifyMethods as $methodName => $list) {
 				foreach ($list as $method) {
 					if (!$this->identifyMethodExists($normalizedSigners, $method)) {
-						$this->unassociateToUser($file->getId(), $signRequest->getId());
+						$this->unassociateToUser($file->getId(), $signRequest->getId(), notifyActivated: false);
 						continue 3;
 					}
 				}
@@ -564,7 +567,12 @@ class RequestSignatureService {
 			$this->identifyMethod->clearCache();
 
 			$this->sequentialSigningService->resetOrderCounter();
-			$fileStatus = $data['status'] ?? null;
+			// A send payload cannot reopen a finished file for signing.
+			$isFinished = in_array($file->getStatusEnum(), [FileStatus::SIGNED, FileStatus::DELETED, FileStatus::CANCELED], true);
+			$fileStatus = $isFinished ? FileStatus::DRAFT->value : ($data['status'] ?? null);
+			$notifyBySignRequestId = [];
+			$deferNotifications = $fileStatus === FileStatus::ABLE_TO_SIGN->value
+				&& $this->sequentialSigningService->isOrderedNumericFlow();
 			$requester = ($data['userManager'] ?? null) instanceof IUser ? $data['userManager'] : null;
 
 			foreach ($normalizedSigners as $signer) {
@@ -592,7 +600,7 @@ class RequestSignatureService {
 						],
 						displayName: $signer['displayName'] ?? '',
 						description: $signer['description'] ?? null,
-						notify: $shouldNotify,
+						notify: $shouldNotify && !$deferNotifications,
 						fileId: $file->getId(),
 						signingOrder: $signingOrder,
 						fileStatus: $fileStatus,
@@ -614,10 +622,42 @@ class RequestSignatureService {
 						},
 					);
 					$return[] = $lastSignRequest;
+					$notifyBySignRequestId[$lastSignRequest->getId()] = $shouldNotify;
 				}
 			}
+			$this->activateCurrentOrder($file, $fileStatus, $notifyBySignRequestId, $deferNotifications);
 		}
 		return $return;
+	}
+
+	/**
+	 * Saving signers one at a time can leave the order the workflow has reached
+	 * with nobody able to sign: when it does not start at 1, or when a signer
+	 * joins an order whose earlier orders are already signed.
+	 *
+	 * @param array<int, bool> $notifyBySignRequestId
+	 */
+	private function activateCurrentOrder(FileEntity $file, ?int $fileStatus, array $notifyBySignRequestId, bool $deferNotifications): void {
+		// The sidebar saves a reordered list as a draft before the requester sends it.
+		if ($fileStatus === FileStatus::DRAFT->value) {
+			return;
+		}
+		$sent = [FileStatus::ABLE_TO_SIGN->value, FileStatus::PARTIAL_SIGNED->value];
+		if (!in_array($file->getStatus(), $sent, true) && !in_array($fileStatus, $sent, true)) {
+			return;
+		}
+		$recipients = $this->sequentialSigningService->activateCurrentOrder($file->getId());
+		if ($deferNotifications) {
+			// A later entry may introduce a lower order. Notify only the final ready set.
+			$recipients = array_filter(
+				$this->signRequestMapper->getByFileId($file->getId()),
+				static fn (SignRequestEntity $request): bool => $request->getStatusEnum() === SignRequestStatus::ABLE_TO_SIGN,
+			);
+		}
+		$this->sequentialSigningService->notifyActivatedSigners(array_values(array_filter(
+			$recipients,
+			static fn (SignRequestEntity $request): bool => $notifyBySignRequestId[$request->getId()] ?? false,
+		)));
 	}
 
 	private function saveVisibleElements(array $data, FileEntity $file): array {
@@ -681,8 +721,8 @@ class RequestSignatureService {
 		}
 	}
 
-	public function unassociateToUser(int $fileId, int $signRequestId, bool $notify = true): void {
-		$this->signerRemovalService->remove($fileId, $signRequestId, $notify);
+	public function unassociateToUser(int $fileId, int $signRequestId, bool $notify = true, bool $notifyActivated = true): void {
+		$this->signerRemovalService->remove($fileId, $signRequestId, $notify, $notifyActivated);
 	}
 
 	public function deleteRequestSignature(array $data): void {
