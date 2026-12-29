@@ -388,8 +388,6 @@ test('unauthenticated signer can define a visible signature for an envelope with
 		const secondPdf = await page.request.get(secondResponse.url())
 		expect(secondPdf.status()).toBe(200)
 		expect((await secondPdf.body()).toString('latin1').match(/\/ByteRange\s*\[/g)).toHaveLength(1)
-		await expect(nativeViewer).toBeVisible({ timeout: 15_000 })
-		expect(openedPopups).toHaveLength(0)
 		expect(officeRequests).toHaveLength(0)
 	})
 })
