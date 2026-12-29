@@ -101,6 +101,7 @@ import PdfEditor from '../PdfEditor/PdfEditor.vue'
 import Signer from '../Signers/Signer.vue'
 
 import { FILE_STATUS } from '../../constants.js'
+import router from '../../router/router'
 import { getSigningRouteUuid } from '../../utils/signRequestUuid.ts'
 import { useFilesStore } from '../../store/files.js'
 import {
@@ -831,10 +832,7 @@ function handleDeleteSigner(object: unknown) {
 async function goToSign() {
 	const uuid = getSigningRouteUuid(document.value)
 	if (await save()) {
-		const route = instance?.proxy?.$router.resolve({ name: 'SignPDF', params: { uuid } })
-		if (route?.href) {
-			window.location.href = route.href
-		}
+		window.location.href = router.resolve({ name: 'SignPDF', params: { uuid } }).href
 	}
 }
 
