@@ -25,6 +25,8 @@ use OCP\DB\Types;
  * @method ?string getCode()
  * @method ?\DateTime getIdentifiedAtDate()
  * @method ?\DateTime getLastAttemptDate()
+ * @method void setCodeAttemptAt(?\DateTime $codeAttemptAt)
+ * @method ?\DateTime getCodeAttemptAt()
  * @method void setMetadata(array $metadata)
  * @method array getMetadata()
  */
@@ -37,6 +39,7 @@ class IdentifyMethod extends Entity {
 	public ?string $code = null;
 	public ?\DateTime $identifiedAtDate = null;
 	public ?\DateTime $lastAttemptDate = null;
+	protected ?\DateTime $codeAttemptAt = null;
 	protected ?array $metadata = null;
 
 	public function __construct() {
@@ -48,6 +51,7 @@ class IdentifyMethod extends Entity {
 		$this->addType('attempts', Types::INTEGER);
 		$this->addType('identifiedAtDate', Types::DATETIME);
 		$this->addType('lastAttemptDate', Types::DATETIME);
+		$this->addType('codeAttemptAt', Types::DATETIME);
 		$this->addType('metadata', Types::JSON);
 	}
 

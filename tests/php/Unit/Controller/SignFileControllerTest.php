@@ -13,11 +13,13 @@ use OCA\Libresign\Controller\SignFileController;
 use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\SigningErrorHandler;
 use OCA\Libresign\Helper\ValidateHelper;
 use OCA\Libresign\Service\AsyncSigningService;
 use OCA\Libresign\Service\File\SettingsLoader;
 use OCA\Libresign\Service\FileService;
+use OCA\Libresign\Service\IdentifyMethod\AbstractIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\RequestMetadataService;
 use OCA\Libresign\Service\SignFileService;
@@ -200,4 +202,13 @@ final class SignFileControllerTest extends TestCase {
 		);
 	}
 
+	public function testWrongCodeSlowsDownTheNextRequest(): void {
+		$this->signFileService->method('getLibresignFile')
+			->willThrowException(new LibresignException('', AbstractIdentifyMethod::CODE_INVALID_TOKEN));
+
+		$response = $this->getController()->signUsingUuid('signer-uuid', 'emailToken', token: '000000');
+
+		$this->assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
+		$this->assertTrue($response->isThrottled());
+	}
 }
