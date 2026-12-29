@@ -1197,11 +1197,13 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->sequentialSigningService->method('determineSigningOrder')->willReturn(2);
 		$next = new SignRequest();
 		$next->setId(11);
+		$next->setFileId(77);
 		$next->setStatusEnum(SignRequestStatus::DRAFT);
 		$signed = new SignRequest();
 		$signed->setId(10);
 		$signed->setStatusEnum(SignRequestStatus::SIGNED);
 		$this->signRequestMapper->method('getByFileId')->willReturn([$signed, $next]);
+		$this->signRequestMapper->method('getById')->willReturn($next);
 		$this->signRequestService->method('createOrUpdateSignRequest')->willReturn($next);
 		$failure = new \RuntimeException('synthetic ' . $failingStep . ' failure');
 		$activation = $this->sequentialSigningService->expects($this->once())
@@ -1675,6 +1677,9 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$libreSignFile = new \OCA\Libresign\Db\File();
 		if ($elements !== []) {
 			$libreSignFile->setId(1);
+			$signRequest = new SignRequest();
+			$signRequest->setFileId(1);
+			$this->signRequestMapper->method('getById')->willReturn($signRequest);
 			$this->fileElementService
 				->expects($this->exactly(count($elements)))
 				->method('saveVisibleElement');
@@ -1688,8 +1693,8 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 	public static function dataSaveVisibleElements():array {
 		return [
 			[[]],
-			[[['uid' => 1]]],
-			[[['uid' => 1], ['uid' => 1]]],
+			[[['fileId' => 1, 'signRequestId' => 1]]],
+			[[['fileId' => 1, 'signRequestId' => 1], ['fileId' => 1, 'signRequestId' => 1]]],
 		];
 	}
 
@@ -1709,8 +1714,11 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$resolvedSignRequest->setId($inputSignRequestId);
 		$resolvedSignRequest->setFileId($resolvedSignRequestFileId);
 
+		$childFile = new \OCA\Libresign\Db\File();
+		$childFile->setId(545);
+		$this->fileMapper->method('getChildrenFiles')->willReturn([$childFile]);
+
 		$this->signRequestMapper
-			->expects($this->once())
 			->method('getById')
 			->with($inputSignRequestId)
 			->willReturn($resolvedSignRequest);
