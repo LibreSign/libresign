@@ -8,18 +8,83 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Unit\Service;
 
+use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileElement;
+use OCA\Libresign\Db\FileElementMapper;
+use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\FileElementService;
+use OCA\Libresign\Service\Signing\RequestedSigningMethodValidator;
 use OCA\Libresign\Tests\Unit\TestCase;
+use OCP\AppFramework\Utility\ITimeFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class FileElementServiceTest extends TestCase {
-	private function getService(): FileElementService {
-		$fileMapper = $this->createMock(\OCA\Libresign\Db\FileMapper::class);
-		$fileElementMapper = $this->createMock(\OCA\Libresign\Db\FileElementMapper::class);
-		$timeFactory = $this->createMock(\OCP\AppFramework\Utility\ITimeFactory::class);
+	private function getService(
+		?FileMapper $fileMapper = null,
+		?FileElementMapper $fileElementMapper = null,
+		?SignRequestMapper $signRequestMapper = null,
+		?RequestedSigningMethodValidator $requestedSigningMethodValidator = null,
+	): FileElementService {
+		return new FileElementService(
+			$fileMapper ?? $this->createMock(FileMapper::class),
+			$fileElementMapper ?? $this->createMock(FileElementMapper::class),
+			$this->createMock(ITimeFactory::class),
+			$signRequestMapper ?? $this->createMock(SignRequestMapper::class),
+			$requestedSigningMethodValidator ?? $this->createMock(RequestedSigningMethodValidator::class),
+		);
+	}
 
-		return new FileElementService($fileMapper, $fileElementMapper, $timeFactory);
+	public function testAVisibleSignatureIsNotSavedForASignerWhoMustSignExternally(): void {
+		$signRequest = new SignRequest();
+		$signRequest->setId(45);
+		$signRequestMapper = $this->createMock(SignRequestMapper::class);
+		$signRequestMapper->method('getById')->with(45)->willReturn($signRequest);
+		$validator = $this->createMock(RequestedSigningMethodValidator::class);
+		$validator->expects($this->once())->method('assertCanHaveVisibleSignature')->with($signRequest)
+			->willThrowException(new LibresignException('refused', 422));
+		$fileElementMapper = $this->createMock(FileElementMapper::class);
+		$fileElementMapper->expects($this->never())->method('insert');
+		$fileElementMapper->expects($this->never())->method('update');
+
+		$this->expectExceptionCode(422);
+		$this->getService($this->fileMapperWithFile(), $fileElementMapper, $signRequestMapper, $validator)
+			->saveVisibleElement($this->visibleElementFor(45));
+	}
+
+	public function testAVisibleSignatureIsSavedWhenTheSignerMayHaveOne(): void {
+		$signRequest = new SignRequest();
+		$signRequest->setId(45);
+		$signRequestMapper = $this->createMock(SignRequestMapper::class);
+		$signRequestMapper->method('getById')->with(45)->willReturn($signRequest);
+		$validator = $this->createMock(RequestedSigningMethodValidator::class);
+		$validator->expects($this->once())->method('assertCanHaveVisibleSignature')->with($signRequest);
+		$fileElementMapper = $this->createMock(FileElementMapper::class);
+		$fileElementMapper->expects($this->once())->method('insert');
+
+		$this->getService($this->fileMapperWithFile(), $fileElementMapper, $signRequestMapper, $validator)
+			->saveVisibleElement($this->visibleElementFor(45));
+	}
+
+	private function fileMapperWithFile(): FileMapper {
+		$file = new File();
+		$file->setId(67);
+		$file->setMetadata(['d' => [['w' => 600, 'h' => 800]]]);
+		$fileMapper = $this->createMock(FileMapper::class);
+		$fileMapper->method('getById')->with(67)->willReturn($file);
+		return $fileMapper;
+	}
+
+	/** @return array<string, mixed> */
+	private function visibleElementFor(int $signRequestId): array {
+		return [
+			'fileId' => 67,
+			'signRequestId' => $signRequestId,
+			'type' => 'signature',
+			'coordinates' => ['page' => 1, 'urx' => 300, 'ury' => 400, 'llx' => 100, 'lly' => 200],
+		];
 	}
 
 	#[DataProvider('dataFormatVisibleElements')]

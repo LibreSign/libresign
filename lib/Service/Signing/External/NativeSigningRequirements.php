@@ -22,12 +22,17 @@ final class NativeSigningRequirements {
 	}
 
 	public function requiredFor(File $file, SignRequest $signRequest): bool {
-		if ($file->isEnvelope() || $file->hasParent()) {
-			return true;
-		}
-		if ($this->geolocation->getFrozenRequirement($signRequest) === SignerGeolocationMode::REQUIRED) {
-			return true;
-		}
+		return $this->requiredRegardlessOfVisibleSignature($file, $signRequest)
+			|| $this->hasVisibleSignature($file, $signRequest);
+	}
+
+	public function requiredRegardlessOfVisibleSignature(File $file, SignRequest $signRequest): bool {
+		return $file->isEnvelope()
+			|| $file->hasParent()
+			|| $this->geolocation->getFrozenRequirement($signRequest) === SignerGeolocationMode::REQUIRED;
+	}
+
+	public function hasVisibleSignature(File $file, SignRequest $signRequest): bool {
 		return $this->elements->getByFileIdAndSignRequestId($file->getId(), $signRequest->getId()) !== [];
 	}
 }

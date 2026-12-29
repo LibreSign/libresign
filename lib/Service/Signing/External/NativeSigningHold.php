@@ -10,6 +10,7 @@ namespace OCA\Libresign\Service\Signing\External;
 
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Exception\ExternalSigningHoldException;
+use OCA\Libresign\Service\Signing\RequestedSigningMethod;
 use OCP\AppFramework\Http;
 use OCP\IL10N;
 use Psr\Log\LoggerInterface;
@@ -17,6 +18,7 @@ use Psr\Log\LoggerInterface;
 class NativeSigningHold {
 	public const int HELD_BY_EXTERNAL_SIGNING = Http::STATUS_CONFLICT;
 	public const int CHECK_UNAVAILABLE = Http::STATUS_SERVICE_UNAVAILABLE;
+	public const int EXTERNAL_SIGNING_REQUIRED = Http::STATUS_UNPROCESSABLE_ENTITY;
 
 	public function __construct(
 		private SessionStore $sessions,
@@ -26,6 +28,13 @@ class NativeSigningHold {
 	}
 
 	public function assertNativeSigningAllowed(SignRequest $signRequest): void {
+		if (!RequestedSigningMethod::forRequest($signRequest)->allowsLibreSign()) {
+			throw new ExternalSigningHoldException(
+				// TRANSLATORS Error shown to a signer who tries the usual LibreSign signature although the person who sent the document asked for a signature with a certificate from an external signing service.
+				$this->l10n->t('The person who requested this signature asked you to sign with a certificate from an external signing service.'),
+				self::EXTERNAL_SIGNING_REQUIRED,
+			);
+		}
 		try {
 			$held = $this->sessions->holdsSignRequest((int)$signRequest->getId());
 		} catch (\Throwable $exception) {

@@ -86,7 +86,7 @@ async function createRequestForGuest(guestEmail: string): Promise<string> {
 			name: `external-signing-code-${Date.now()}.pdf`,
 			status: 1,
 			file: { name: 'external-signing-code.pdf', base64: await getSmallValidPdfBase64() },
-			signers: [{ displayName: 'Guest signer', identifyMethods: [{ method: 'email', value: guestEmail, mandatory: 1 }] }],
+			signers: [{ displayName: 'Guest signer', identifyMethods: [{ method: 'email', value: guestEmail, mandatory: 1 }], signingMethodRequirement: 'signer_choice' }],
 		},
 	})
 	expect(response.ok(), await response.text()).toBeTruthy()

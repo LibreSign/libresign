@@ -79,7 +79,7 @@ async function createRequestForAdmin(): Promise<string> {
 			name: `external-signing-${Date.now()}.pdf`,
 			status: 1,
 			file: { name: 'external-signing.pdf', base64: await getSmallValidPdfBase64() },
-			signers: [{ displayName: 'Admin', identifyMethods: [{ method: 'account', value: adminUser, mandatory: 1 }] }],
+			signers: [{ displayName: 'Admin', identifyMethods: [{ method: 'account', value: adminUser, mandatory: 1 }], signingMethodRequirement: 'signer_choice' }],
 		},
 	})
 	expect(response.ok(), await response.text()).toBeTruthy()

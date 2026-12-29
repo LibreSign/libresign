@@ -166,6 +166,7 @@ namespace OCA\Libresign;
  *     status?: int,
  *     participantRole?: LibresignParticipantRole,
  *     deviceGeolocationRequired?: bool,
+ *     signingMethodRequirement?: 'libresign'|'external_certificate'|'signer_choice',
  * }
  * @psalm-type LibresignNewFile = array{
  *     base64?: string,
@@ -289,6 +290,7 @@ namespace OCA\Libresign;
  *     remote-address?: string,
  *     user-agent?: string,
  *     deviceGeolocationRequirement?: LibresignGeolocationRequirement,
+ *     signingMethodRequirement?: 'libresign'|'external_certificate'|'signer_choice',
  *     geolocation?: LibresignSignerGeolocation,
  *     notify?: list<LibresignNotify>,
  *     certificate_info?: LibresignSignerCertificateInfo,

@@ -26,6 +26,7 @@ use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
 use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscDriver;
 use OCA\Libresign\Service\Signing\Provider\ExternalSigningDriverCatalog;
+use OCA\Libresign\Service\Signing\RequestedSigningMethod;
 use OCA\Libresign\Tests\Integration\TestCase;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\HashAlgorithm;
@@ -247,6 +248,7 @@ final class ExternalSigningOfferTest extends TestCase {
 	private function signRequest(): SignRequest {
 		$signRequest = new SignRequest();
 		$signRequest->setId(self::SIGN_REQUEST_ID);
+		$signRequest->setMetadata([RequestedSigningMethod::METADATA_KEY => RequestedSigningMethod::SIGNER_CHOICE->value]);
 		return $signRequest;
 	}
 

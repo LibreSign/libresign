@@ -6,6 +6,7 @@
 import type { VueWrapper } from '@vue/test-utils'
 import type * as focusTrapModule from 'focus-trap'
 import type * as vueRouterModule from 'vue-router'
+import type { RequestedSigningMethod } from '../../../../utils/requestedSigningMethod.ts'
 
 import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
@@ -17,6 +18,7 @@ import ExternalSigning from '../../../../views/SignPDF/_partials/ExternalSigning
 import ModalVerificationCode from '../../../../views/SignPDF/_partials/ModalVerificationCode.vue'
 import Sign from '../../../../views/SignPDF/_partials/Sign.vue'
 import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../../../constants.js'
+import { useIdentificationDocumentStore } from '../../../../store/identificationDocument.js'
 import { useSignStore } from '../../../../store/sign.js'
 import { useSignMethodsStore } from '../../../../store/signMethods.js'
 
@@ -218,7 +220,7 @@ describe('Sign.vue external signing path', () => {
 		externalSigning?: { offered: boolean, unresolved: boolean }
 	}
 
-	async function renderSigner({ experimental = true, method = 'clickToSign', account = 'signer', loggedUser = account, codeSigner }: { experimental?: boolean, method?: string, account?: string | null, loggedUser?: string | null, codeSigner?: CodeSigner } = {}) {
+	async function renderSigner({ experimental = true, method = 'clickToSign', account = 'signer', loggedUser = account, codeSigner, requirement, externalSigning }: { experimental?: boolean, method?: string, account?: string | null, loggedUser?: string | null, codeSigner?: CodeSigner, requirement?: RequestedSigningMethod, externalSigning?: { offered: boolean, unresolved: boolean } } = {}) {
 		setActivePinia(createPinia())
 		vi.mocked(getCurrentUser).mockReturnValue(loggedUser === null ? null : { uid: loggedUser, displayName: loggedUser, isAdmin: false } as ReturnType<typeof getCurrentUser>)
 		vi.mocked(loadState).mockImplementation((_app, key, defaultValue) => key === 'experimental_features' ? experimental : defaultValue)
@@ -251,6 +253,8 @@ describe('Sign.vue external signing path', () => {
 				sign_request_uuid: uuid,
 				identifyMethods,
 				...(codeSigner?.externalSigning ? { externalSigning: codeSigner.externalSigning } : {}),
+				...(externalSigning ? { externalSigning } : {}),
+				...(requirement ? { metadata: { signingMethodRequirement: requirement } } : {}),
 			}],
 			visibleElements: [],
 			settings: { canSign: true, signatureMethods: methods },
@@ -326,6 +330,102 @@ describe('Sign.vue external signing path', () => {
 
 		expect(external().props('active')).toBe(false)
 		expect(nativeSignButton()).toBeDefined()
+	})
+
+	it.each([
+		['password setup', 'Define a password and sign the document.'],
+		['certificate upload', 'Upload certificate'],
+		['signature creation', 'Define your signature.'],
+	])('keeps %s available while identification documents are enabled', async (setup, label) => {
+		await renderSigner({ method: 'password' })
+		const signMethods = useSignMethodsStore()
+		signMethods.settings = { password: { name: 'password', label: 'Signature password', hasSignatureFile: setup === 'signature creation' } }
+		if (setup === 'certificate upload') {
+			signMethods.certificateEngine = 'none'
+		}
+		if (setup === 'signature creation') {
+			useSignStore().document!.visibleElements = [{ elementId: 1, signRequestId: 601, fileId: 42, type: 'signature', coordinates: { page: 1, left: 0, top: 0, width: 10, height: 10 } }]
+		}
+		useIdentificationDocumentStore().setEnabled(true)
+		await flushPromises()
+
+		expect(wrapper!.findAll('button').map((button) => button.text().trim())).toContain(label)
+		expect(wrapper!.find('documents-stub').exists()).toBe(false)
+	})
+
+	describe('when the requester requires a certificate from a signing service', () => {
+		const requiredExternalSignatureNotice = 'The person who requested this signature asked you to sign with a certificate from an external signing service'
+
+		it.each([false, true])('shows identification documents when waitingApproval is %s', async (waitingApproval) => {
+			await renderSigner({ requirement: 'external_certificate', account: null, codeSigner: { method: 'emailToken', identifyMethod: 'email', value: 'guest@example.org' } })
+			const documents = useIdentificationDocumentStore()
+			documents.setEnabled(true)
+			documents.setWaitingApproval(waitingApproval)
+			await flushPromises()
+
+			expect(wrapper!.find('documents-stub').exists()).toBe(true)
+			expect(wrapper!.text()).not.toContain(requiredExternalSignatureNotice)
+			expect(nativeSignButton()).toBeUndefined()
+		})
+
+		it.each([false, true])('blocks native actions when service discovery has finished: %s', async (finished) => {
+			await renderSigner({ requirement: 'external_certificate', externalSigning: { offered: true, unresolved: false } })
+			if (finished) {
+				external().vm.$emit('offered', false)
+				await flushPromises()
+			}
+			const store = useSignStore()
+			const submit = vi.spyOn(store, 'submitSignature').mockResolvedValue({ status: 'signed', data: {} })
+			store.queueAction('sign')
+			await flushPromises()
+
+			expect(useSignMethodsStore().modal.clickToSign).toBeFalsy()
+			await (wrapper!.vm as unknown as { submitSignature: (config: { method: string }) => Promise<void> }).submitSignature({ method: 'clickToSign' })
+			expect(submit).not.toHaveBeenCalled()
+		})
+
+		it('goes straight to the signing service without offering LibreSign', async () => {
+			await renderSigner({ requirement: 'external_certificate', externalSigning: { offered: true, unresolved: false } })
+			external().vm.$emit('offered', true)
+			await flushPromises()
+
+			expect(wrapper!.text()).not.toContain('Choose how to sign this document')
+			expect(external().props('active')).toBe(true)
+			expect(nativeSignButton()).toBeUndefined()
+			expect(wrapper!.text()).not.toContain(requiredExternalSignatureNotice)
+		})
+
+		it.each([
+			['the server does not offer a signing service', { externalSigning: { offered: false, unresolved: false } }],
+			['experimental features are off', { experimental: false }],
+		])('never shows the usual signature and explains why when %s', async (_case, options) => {
+			await renderSigner({ requirement: 'external_certificate', ...options })
+
+			expect(nativeSignButton()).toBeUndefined()
+			expect(wrapper!.text()).toContain(requiredExternalSignatureNotice)
+		})
+
+		it('waits for the signing service before explaining that none is available', async () => {
+			await renderSigner({ requirement: 'external_certificate', externalSigning: { offered: true, unresolved: false } })
+
+			expect(nativeSignButton()).toBeUndefined()
+			expect(wrapper!.text()).not.toContain(requiredExternalSignatureNotice)
+
+			external().vm.$emit('offered', false)
+			await flushPromises()
+
+			expect(nativeSignButton()).toBeUndefined()
+			expect(wrapper!.text()).toContain(requiredExternalSignatureNotice)
+		})
+
+		it('keeps the usual choice for a signer who may choose', async () => {
+			await renderSigner({ requirement: 'signer_choice', externalSigning: { offered: true, unresolved: false } })
+			external().vm.$emit('offered', true)
+			await flushPromises()
+
+			expect(wrapper!.text()).toContain('Choose how to sign this document')
+			expect(nativeSignButton()).toBeDefined()
+		})
 	})
 
 	it('keeps the signer on the external path while a submission is unresolved', async () => {

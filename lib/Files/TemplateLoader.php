@@ -13,6 +13,7 @@ use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Service\AccountService;
+use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Validation\SigningRequestValidator;
 use OCP\App\IAppManager;
@@ -34,6 +35,7 @@ class TemplateLoader implements IEventListener {
 		private PolicyService $policyService,
 		private IAppManager $appManager,
 		private TemplateLoaderAssets $assets,
+		private ExperimentalFeaturesService $experimentalFeatures,
 	) {
 	}
 
@@ -68,6 +70,7 @@ class TemplateLoader implements IEventListener {
 				'policies' => $this->policyService->resolveKnownPolicyStates(),
 			],
 			'can_request_sign' => $this->canRequestSign(),
+			'experimental_features' => $this->experimentalFeatures->isEnabled(),
 		];
 	}
 
