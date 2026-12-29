@@ -155,7 +155,6 @@ OC.L10N.register(
     "File type: %s. Invalid Base64 file." : "Тип фајла: %s. Неисправан Base64 фајл.",
     "This file is not yours" : "Овај фајл није ваш",
     "No user data" : "Нема корисничких података",
-    "User %s has no email address." : "Корисник %s нема и-мејл адресу.",
     "Email required" : "Потребан је и-мејл",
     "No signers" : "Нема потписника",
     "This file cannot be signed. Invalid status: %s" : "Овај фајл не може да се потпише. Неисправни статус: %s",
