@@ -77,6 +77,27 @@ class FileResponseOptions {
 		return $this->signerIdentified;
 	}
 
+	/**
+	 * Whether the authenticated account belongs to the signer. Opening the
+	 * signing link is not enough: whoever receives the link can do that without
+	 * proving to be the signer.
+	 *
+	 * @param array<string, array<\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod>> $identifyMethodsOfSigner
+	 */
+	public function isAuthenticatedAsSigner(array $identifyMethodsOfSigner): bool {
+		if (!$this->me instanceof IUser) {
+			return false;
+		}
+		foreach ($identifyMethodsOfSigner as $methods) {
+			foreach ($methods as $identifyMethod) {
+				if (in_array($identifyMethod->getEntity()->getIdentifierValue(), [$this->me->getUID(), $this->me->getEMailAddress()], true)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	public function setMe(?IUser $user): self {
 		$this->me = $user;
 		return $this;
