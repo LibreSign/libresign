@@ -74,6 +74,15 @@ class NotificationDeliveryService {
 		// A transport failure cannot undo the already committed business event.
 		return $this->submission->submit($delivery, $message, $channel);
 	}
+
+	/**
+	 * Withdraw the invitations of a signer that were not handed to a transport
+	 * yet, the ones waiting for flushCommitted() included.
+	 */
+	public function cancelPendingInvitations(int $signRequestId): void {
+		$this->deliveries->cancelPendingInvitations($signRequestId);
+	}
+
 	/**
 	 * Preserve synchronous delivery after, never inside, domain transactions.
 	 * A request that committed must succeed even if SMTP fails afterwards.

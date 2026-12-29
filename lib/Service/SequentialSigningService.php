@@ -11,6 +11,7 @@ namespace OCA\Libresign\Service;
 use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\SignRequest as SignRequestEntity;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\SignatureFlow;
 use OCA\Libresign\Enum\SignRequestStatus;
 use Psr\Log\LoggerInterface;
@@ -96,12 +97,52 @@ class SequentialSigningService {
 			return [];
 		}
 
-		$nextOrder = $this->findNextOrder($allSignRequests, $completedOrder);
+		// Somebody may have finished signing after an earlier order was added. That
+		// order goes first, so the search does not start at the completed one.
+		$nextOrder = $this->findLowestPendingOrder($allSignRequests);
 		if ($nextOrder === null) {
 			return [];
 		}
 
 		return $this->activateSignersForOrder($allSignRequests, $nextOrder);
+	}
+
+	/**
+	 * Make the signers of the lowest order that still has someone to sign able
+	 * to sign, once every lower order is complete.
+	 *
+	 * Statuses are decided one signer at a time while they are saved, and an
+	 * order is otherwise only released when the order before it is completed.
+	 * A request whose orders do not start at 1, or a signer added to an order
+	 * the workflow has already reached, would then wait for a signature that
+	 * never comes. Call this after the signers of a request are saved.
+	 *
+	 * Like activateNextOrder(), it only persists the activation.
+	 *
+	 * @return list<SignRequestEntity> The signers moved to ABLE_TO_SIGN.
+	 */
+	public function activateCurrentOrder(int $fileId): array {
+		if (!$this->isOrderedNumericFlow()) {
+			return [];
+		}
+
+		$allSignRequests = $this->signRequestMapper->getByFileId($fileId);
+		$currentOrder = $this->findLowestPendingOrder($allSignRequests);
+		if ($currentOrder === null) {
+			return [];
+		}
+
+		// An earlier order may have been added after a later signer was released.
+		foreach ($allSignRequests as $request) {
+			if ($this->isSigningParticipant($request)
+				&& $request->getSigningOrder() > $currentOrder
+				&& $request->getStatusEnum() === SignRequestStatus::ABLE_TO_SIGN
+				&& $request->getSigned() === null) {
+				$request->setStatusEnum(SignRequestStatus::DRAFT);
+				$this->signRequestMapper->update($request);
+			}
+		}
+		return $this->activateSignersForOrder($allSignRequests, $currentOrder);
 	}
 
 	/**
@@ -128,11 +169,15 @@ class SequentialSigningService {
 			return;
 		}
 
+		// A signer sent back to wait can be activated again in the same state.
+		// Each activation is a new event, or the second notification would be
+		// discarded as a repetition of the first.
+		$deliveryEventId = 'signer-activated:' . bin2hex(random_bytes(16));
 		foreach ($identifyMethods as $methodGroup) {
 			foreach ($methodGroup as $identifyMethod) {
 				try {
 					$identifyMethod->willNotifyUser(true);
-					$identifyMethod->notify();
+					$identifyMethod->notify($deliveryEventId);
 				} catch (\Exception $e) {
 					$this->logger->error('Error notifying an activated signer: ' . $e->getMessage(), [
 						'exception' => $e,
@@ -165,26 +210,19 @@ class SequentialSigningService {
 	 * @return list<SignRequestEntity>
 	 */
 	public function activateAfterDeletion(FileEntity $file, int $deletedOrder): array {
-		if ($deletedOrder < 1 || $file->getSignatureFlowEnum() !== SignatureFlow::ORDERED_NUMERIC) {
+		if ($file->getStatusEnum() === FileStatus::DRAFT || $file->getSignatureFlowEnum() !== SignatureFlow::ORDERED_NUMERIC) {
 			return [];
 		}
 
 		$allSignRequests = $this->signRequestMapper->getByFileId($file->getId());
-		$hasSignersAtDeletedOrder = array_filter(
-			$allSignRequests,
-			static fn (SignRequestEntity $sr): bool => $sr->getSigningOrder() === $deletedOrder,
-		);
-		if ($hasSignersAtDeletedOrder !== []) {
+		$currentOrder = $this->findLowestPendingOrder($allSignRequests);
+		// Somebody still has to sign at the removed order or before it, so the
+		// removal does not change whose turn it is.
+		if ($currentOrder === null || $currentOrder <= $deletedOrder) {
 			return [];
 		}
 
-		$previousOrder = $deletedOrder - 1;
-		if ($previousOrder > 0 && !$this->isOrderFullyCompleted($allSignRequests, $previousOrder)) {
-			return [];
-		}
-
-		$nextOrder = $this->findNextOrder($allSignRequests, $deletedOrder);
-		return $nextOrder !== null ? $this->activateSignersForOrder($allSignRequests, $nextOrder) : [];
+		return $this->activateSignersForOrder($allSignRequests, $currentOrder);
 	}
 
 	/**
@@ -192,33 +230,37 @@ class SequentialSigningService {
 	 * it must not hold the next order back when the workflow continues after a
 	 * rejection.
 	 */
-	private function isOrderFullyCompleted(array $signRequests, int $order): bool {
-		$pendingSigners = array_filter(
-			$signRequests,
-			fn ($sr): bool => $this->isSigningParticipant($sr)
-				&& $sr->getSigningOrder() === $order
-				&& $sr->getStatusEnum() !== SignRequestStatus::SIGNED
-				&& $sr->getStatusEnum() !== SignRequestStatus::REJECTED
-		);
-
-		return $pendingSigners === [];
+	private function isPending(SignRequestEntity $signRequest): bool {
+		return $this->isSigningParticipant($signRequest)
+			&& $signRequest->getStatusEnum() !== SignRequestStatus::SIGNED
+			&& $signRequest->getStatusEnum() !== SignRequestStatus::REJECTED;
 	}
 
-	private function findNextOrder(array $signRequests, int $completedOrder): ?int {
-		$allOrders = array_unique(array_map(
-			fn ($sr) => $this->isSigningParticipant($sr) ? $sr->getSigningOrder() : null,
-			$signRequests,
-		));
-		$allOrders = array_values(array_filter($allOrders, static fn (?int $order): bool => $order !== null && $order > 0));
-		sort($allOrders);
-
-		foreach ($allOrders as $order) {
-			if ($order > $completedOrder) {
-				return $order;
+	private function isOrderFullyCompleted(array $signRequests, int $order): bool {
+		foreach ($signRequests as $signRequest) {
+			if ($signRequest->getSigningOrder() === $order && $this->isPending($signRequest)) {
+				return false;
 			}
 		}
 
-		return null;
+		return true;
+	}
+
+	/**
+	 * An order whose signers are all done is skipped: a signer added to an
+	 * earlier order can complete it after the orders that follow.
+	 *
+	 * @param list<SignRequestEntity> $signRequests
+	 */
+	private function findLowestPendingOrder(array $signRequests): ?int {
+		$orders = [];
+		foreach ($signRequests as $signRequest) {
+			if ($this->isPending($signRequest)) {
+				$orders[] = $signRequest->getSigningOrder();
+			}
+		}
+
+		return $orders === [] ? null : min($orders);
 	}
 
 	/**
