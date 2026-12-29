@@ -109,7 +109,6 @@
     "File type: %s. Invalid Base64 file." : "Vrsta datoteke: %s. Neveljavna datoteka Base64.",
     "This file is not yours" : "Ta datoteka ni vaša",
     "No user data" : "Ni uporabniških podatkov",
-    "User %s has no email address." : "Uporabnik %s nima navedenega elektronskega naslova.",
     "Email required" : "Zahtevan je elektronski naslov",
     "This file cannot be signed. Invalid status: %s" : "Te datoteke ni mogoče podpisati. Neveljavno stanje: %s",
     "Invalid status code for file." : "Neveljavna koda stanja datoteke.",

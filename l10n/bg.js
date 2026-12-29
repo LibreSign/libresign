@@ -96,7 +96,6 @@ OC.L10N.register(
     "document to sign" : "документ за подпис",
     "This file is not yours" : "Този файл не е ваш",
     "No user data" : "Няма потребителски данни",
-    "User %s has no email address." : "Потребител %s няма имейл адрес.",
     "Email required" : "Нужен е имейл",
     "This file cannot be signed. Invalid status: %s" : "Този файл не може да бъде подписан. Невалидно състояние: %s",
     "Invalid status code for file." : "Невалиден код на състоянието за файла.",

@@ -3024,6 +3024,7 @@ export type components = {
             /** @enum {string} */
             signatureFlow: "none" | "parallel" | "ordered_numeric";
             policySnapshotFrozen?: boolean;
+            observerProfileEnabled?: boolean;
             /** Format: int64 */
             docmdpLevel?: number;
             /** Format: int64 */
@@ -3066,6 +3067,7 @@ export type components = {
             /** @enum {string} */
             signatureFlow: "none" | "parallel" | "ordered_numeric";
             policySnapshotFrozen?: boolean;
+            observerProfileEnabled?: boolean;
             /** Format: int64 */
             docmdpLevel?: number;
             /** Format: int64 */
@@ -6227,10 +6229,16 @@ export interface operations {
                      * @description The identifier value of LibreSign file
                      */
                     fileId: number;
-                    /** @description Signers data */
-                    signers: {
+                    /** @description The people to notify, each one by signRequestId, email or uid. signRequestId works for every identification method and takes precedence */
+                    signers: ({
+                        /** Format: int64 */
+                        signRequestId: number;
+                    } | {
                         email: string;
-                    }[];
+                        uid?: string;
+                    } | {
+                        uid: string;
+                    })[];
                 };
             };
         };
