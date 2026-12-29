@@ -35,6 +35,8 @@ final class PreparedStateCodecTest extends TestCase {
 			'state' => 'opaque-server-side-preparation',
 			'preparationInputSha256' => hash('sha256', 'synthetic-pdf'),
 			'certificatePem' => self::CERTIFICATE,
+			'visibleSignature' => '',
+			'connection' => '[]',
 		];
 	}
 
@@ -98,6 +100,16 @@ final class PreparedStateCodecTest extends TestCase {
 		PreparedStateCodec::decode($json);
 	}
 
+	public function testTheVisibleSignatureUsedInThePreparationIsKept(): void {
+		$json = PreparedStateCodec::encode(self::prepared(), self::CERTIFICATE, 'synthetic-visible-signature');
+
+		self::assertSame('synthetic-visible-signature', PreparedStateCodec::visibleSignature($json));
+	}
+
+	public function testAPreparationStoredWithoutThatInformationHadNoVisibleSignature(): void {
+		self::assertSame('', PreparedStateCodec::visibleSignature(json_encode(array_diff_key(self::validData(), ['visibleSignature' => true, 'connection' => true]), JSON_THROW_ON_ERROR)));
+	}
+
 	public function testPinnedCertificateIsRejectedFromUntrustedState(): void {
 		$this->expectException(\UnexpectedValueException::class);
 		PreparedStateCodec::pinnedCertificate(json_encode(array_diff_key(self::validData(), ['certificatePem' => true]), JSON_THROW_ON_ERROR));
@@ -139,7 +151,7 @@ final class PreparedStateCodecTest extends TestCase {
 	}
 
 	public function testEncodingRejectsOversizedOpaquePreparation(): void {
-		$this->expectException(\InvalidArgumentException::class);
+		$this->expectException(ExternalSigningPreparationTooLargeException::class);
 		PreparedStateCodec::encode(self::prepared(str_repeat('x', PreparedStateCodec::MAX_JSON_BYTES)), self::CERTIFICATE);
 	}
 

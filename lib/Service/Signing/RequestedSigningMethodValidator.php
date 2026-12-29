@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Signing;
 
 use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\FileElement;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
@@ -40,7 +41,7 @@ class RequestedSigningMethodValidator {
 		if (!$this->experimentalFeatures->isEnabled()
 			|| !$signRequest->getParticipantRoleEnum()->canSign()
 			|| $this->nativeRequirements->requiredRegardlessOfVisibleSignature($file, $signRequest)
-			|| ($requested === RequestedSigningMethod::EXTERNAL_CERTIFICATE && $this->nativeRequirements->hasVisibleSignature($file, $signRequest))
+			|| ($requested === RequestedSigningMethod::EXTERNAL_CERTIFICATE && $this->nativeRequirements->requiredFor($file, $signRequest))
 			|| !$this->integrationAccess->ownerPolicyAllows($file)) {
 			throw $this->cannotRequire();
 		}
@@ -54,11 +55,12 @@ class RequestedSigningMethodValidator {
 		);
 	}
 
-	public function assertCanHaveVisibleSignature(SignRequest $signRequest): void {
-		if (RequestedSigningMethod::forRequest($signRequest) === RequestedSigningMethod::EXTERNAL_CERTIFICATE) {
+	public function assertCanHaveVisibleSignature(SignRequest $signRequest, FileElement $fileElement): void {
+		if (RequestedSigningMethod::forRequest($signRequest) === RequestedSigningMethod::EXTERNAL_CERTIFICATE
+			&& $this->nativeRequirements->requiredOncePlaced($fileElement, $signRequest)) {
 			throw new LibresignException(
-				// TRANSLATORS Error shown to the person requesting signatures who places a visible signature for a signer that must sign with a certificate from an external signing service, which cannot add one.
-				$this->l10n->t('A signer who must sign with a certificate from an external signing service cannot have a visible signature.'),
+				// TRANSLATORS Error shown to the person requesting signatures who places a second visible signature for a signer that must sign with a certificate from an external signing service, which can add only one.
+				$this->l10n->t('A signer who must sign with a certificate from an external signing service can have only one visible signature.'),
 				Http::STATUS_UNPROCESSABLE_ENTITY,
 			);
 		}

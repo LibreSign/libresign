@@ -30,7 +30,10 @@ final class SigningOperation {
 	) {
 	}
 
-	/** @return array<string, int|string> */
+	/**
+	 * @param array<string, string> $connection
+	 * @return array<string, int|string>
+	 */
 	public function prepare(
 		RemoteCertificate $certificate,
 		ExternalIntegrationRecord $integration,
@@ -40,6 +43,8 @@ final class SigningOperation {
 		string $attemptId,
 		string $documentRevision,
 		\DateTimeImmutable $expiresAt,
+		string $visibleSignature = '',
+		array $connection = [],
 	): array {
 		$this->assertExpectedCertificate($trustedContext, $certificate);
 		$this->timestamper->assertReadyFor($trustedContext->pdf->content);
@@ -49,7 +54,7 @@ final class SigningOperation {
 			$actorId, $signRequestId, $attemptId, $integration,
 			$certificate->identifier, $certificate->certificate->certificatePem,
 			$documentRevision, $trustedContext->pdf->content, $prepared, $expiresAt,
-			$trustedContext->options->signatureProfile->value,
+			$trustedContext->options->signatureProfile->value, $visibleSignature, $connection,
 		);
 	}
 

@@ -10,12 +10,15 @@ namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\FileElement;
+use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\SignerGeolocationMode;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
+use OCA\Libresign\Service\FileElementService;
 use OCA\Libresign\Service\FolderService;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
@@ -87,6 +90,138 @@ final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 		}
 	}
 
+	public function testTheRequesterPlacesOneVisibleSignatureForASignerWhoMustSignExternally(): void {
+		$file = $this->saveRequest(RequestedSigningMethod::EXTERNAL_CERTIFICATE);
+		$signRequestId = $this->onlySignerOf($file)->getId();
+		$place = static fn (): FileElement => Server::get(FileElementService::class)->saveVisibleElement([
+			'fileId' => $file->getId(),
+			'signRequestId' => $signRequestId,
+			'type' => 'signature',
+			'coordinates' => ['page' => 1, 'left' => 10, 'top' => 10, 'width' => 100, 'height' => 50],
+		]);
+
+		$place();
+		try {
+			$place();
+			self::fail('A second visible signature was saved for a signer who must sign externally');
+		} catch (LibresignException $exception) {
+			self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $exception->getCode());
+		}
+
+		self::assertCount(1, Server::get(FileElementMapper::class)->getByFileIdAndSignRequestId($file->getId(), $signRequestId));
+	}
+
+	public function testTheRequesterSwapsTheVisibleSignaturesOfTwoSignersWhoMustSignExternally(): void {
+		$secondSigner = ['displayName' => 'Second signer', 'identifyMethods' => [['method' => 'email', 'value' => 'requested-method-second@example.org', 'mandatory' => 1]],
+			RequestedSigningMethod::METADATA_KEY => RequestedSigningMethod::EXTERNAL_CERTIFICATE->value];
+		$file = $this->saveRequest(RequestedSigningMethod::EXTERNAL_CERTIFICATE, otherSigners: [$secondSigner]);
+		[$first, $second] = array_map(static fn (SignRequest $signRequest): int => $signRequest->getId(), Server::get(SignRequestMapper::class)->getByFileId($file->getId()));
+		$element = static fn (int $signRequestId, ?int $elementId = null): array => [
+			'elementId' => $elementId,
+			'fileId' => $file->getId(),
+			'signRequestId' => $signRequestId,
+			'type' => 'signature',
+			'coordinates' => ['page' => 1, 'left' => 10, 'top' => 10, 'width' => 100, 'height' => 50],
+		];
+		$elements = Server::get(FileElementService::class);
+		$ofFirst = $elements->saveVisibleElement($element($first))->getId();
+		$ofSecond = $elements->saveVisibleElement($element($second))->getId();
+
+		$elements->saveVisibleElements([$element($second, $ofFirst), $element($first, $ofSecond)]);
+
+		$saved = Server::get(FileElementMapper::class);
+		self::assertSame([$ofSecond], array_map(static fn (FileElement $field): int => $field->getId(), $saved->getByFileIdAndSignRequestId($file->getId(), $first)));
+		self::assertSame([$ofFirst], array_map(static fn (FileElement $field): int => $field->getId(), $saved->getByFileIdAndSignRequestId($file->getId(), $second)));
+	}
+
+	public function testSavingFieldsDoesNotWaitForTheUncommittedFieldsOfOtherSigners(): void {
+		$config = Server::get(\OC\SystemConfig::class);
+		if ($config->getValue('dbtype') !== 'mysql') {
+			self::markTestSkipped('Only MySQL and MariaDB lock the rows a locking read merely scans');
+		}
+		$file = $this->saveRequest(RequestedSigningMethod::EXTERNAL_CERTIFICATE);
+		$signRequestId = $this->onlySignerOf($file)->getId();
+		$factory = Server::get(\OC\DB\ConnectionFactory::class);
+		$other = $factory->getConnection('mysql', $factory->createConnectionParams());
+		$main = Server::get(\OCP\IDBConnection::class);
+		$main->executeStatement('SET SESSION innodb_lock_wait_timeout = 2');
+		$other->beginTransaction();
+		try {
+			$other->executeStatement('INSERT INTO `*PREFIX*libresign_file_element` (`file_id`, `sign_request_id`, `type`, `page`, `created_at`) VALUES (?, ?, ?, ?, ?)',
+				[$file->getId() + 1000, $signRequestId + 1000, 'signature', 1, '2026-01-01 00:00:00']);
+
+			$saved = Server::get(FileElementService::class)->saveVisibleElements([[
+				'fileId' => $file->getId(),
+				'signRequestId' => $signRequestId,
+				'type' => 'signature',
+				'coordinates' => ['page' => 1, 'left' => 10, 'top' => 10, 'width' => 100, 'height' => 50],
+			]]);
+
+			self::assertCount(1, $saved);
+		} finally {
+			$other->rollBack();
+			$other->close();
+			$main->executeStatement('SET SESSION innodb_lock_wait_timeout = DEFAULT');
+		}
+	}
+
+	/** @return array<string, array{\Closure(FileElementService, array<string, mixed>): mixed}> */
+	public static function waysToPlaceAField(): array {
+		return [
+			'one field' => [static fn (FileElementService $elements, array $element): mixed => $elements->saveVisibleElement($element)],
+			'several fields' => [static fn (FileElementService $elements, array $element): mixed => $elements->saveVisibleElements([$element])],
+		];
+	}
+
+	/** @param \Closure(FileElementService, array<string, mixed>): mixed $place */
+	#[DataProvider('waysToPlaceAField')]
+	public function testTwoRequestsPlacingAFieldAtTheSameTimeLeaveOnlyOne(\Closure $place): void {
+		$config = Server::get(\OC\SystemConfig::class);
+		if ($config->getValue('dbtype') !== 'mysql') {
+			self::markTestSkipped('The lock wait limit used here is specific to MySQL and MariaDB');
+		}
+		$file = $this->saveRequest(RequestedSigningMethod::EXTERNAL_CERTIFICATE);
+		$signRequestId = $this->onlySignerOf($file)->getId();
+		$element = [
+			'fileId' => $file->getId(),
+			'signRequestId' => $signRequestId,
+			'type' => 'signature',
+			'coordinates' => ['page' => 1, 'left' => 10, 'top' => 10, 'width' => 100, 'height' => 50],
+		];
+		$elements = Server::get(FileElementService::class);
+		$factory = Server::get(\OC\DB\ConnectionFactory::class);
+		$other = $factory->getConnection('mysql', $factory->createConnectionParams());
+		$main = Server::get(\OCP\IDBConnection::class);
+		$main->executeStatement('SET SESSION innodb_lock_wait_timeout = 1');
+		$other->beginTransaction();
+		try {
+			$other->executeQuery('SELECT `id` FROM `*PREFIX*libresign_sign_request` WHERE `id` = ? FOR UPDATE', [$signRequestId])->fetchOne();
+			$other->executeStatement('INSERT INTO `*PREFIX*libresign_file_element` (`file_id`, `sign_request_id`, `type`, `page`, `created_at`) VALUES (?, ?, ?, ?, ?)',
+				[$file->getId(), $signRequestId, 'signature', 1, '2026-01-01 00:00:00']);
+			try {
+				$place($elements, $element);
+				self::fail('A field was placed while another request was placing one for the same signer');
+			} catch (\OCP\DB\Exception $exception) {
+				self::assertSame(\OCP\DB\Exception::REASON_LOCK_WAIT_TIMEOUT, $exception->getReason());
+			}
+			$other->commit();
+			try {
+				$place($elements, $element);
+				self::fail('A second field was placed after the other request finished');
+			} catch (LibresignException $exception) {
+				self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $exception->getCode());
+			}
+		} finally {
+			if ($other->inTransaction()) {
+				$other->rollBack();
+			}
+			$other->close();
+			$main->executeStatement('SET SESSION innodb_lock_wait_timeout = DEFAULT');
+		}
+
+		self::assertCount(1, Server::get(FileElementMapper::class)->getByFileIdAndSignRequestId($file->getId(), $signRequestId));
+	}
+
 	public function testTheSavedRequirementSurvivesAnEditAfterExternalSigningWasSwitchedOff(): void {
 		$file = $this->saveRequest(RequestedSigningMethod::SIGNER_CHOICE);
 		$this->configureForEveryService('experimental_features', false);
@@ -142,8 +277,11 @@ final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 		$this->overwriteService(RequestSignatureService::class, $appContainer->resolve(RequestSignatureService::class));
 	}
 
-	/** @param array<string, mixed> $signerChanges */
-	private function saveRequest(?RequestedSigningMethod $requirement, ?File $existing = null, string $displayName = 'Signer', array $signerChanges = []): File {
+	/**
+	 * @param array<string, mixed> $signerChanges
+	 * @param list<array<string, mixed>> $otherSigners
+	 */
+	private function saveRequest(?RequestedSigningMethod $requirement, ?File $existing = null, string $displayName = 'Signer', array $signerChanges = [], array $otherSigners = []): File {
 		$this->requestOwnerId ??= 'requested-method-owner-' . bin2hex(random_bytes(4));
 		$owner = $this->account($this->requestOwnerId);
 		$folders = Server::get(FolderService::class);
@@ -160,7 +298,7 @@ final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 		$request = [
 			'name' => 'requested signing method',
 			'status' => FileStatus::ABLE_TO_SIGN->value,
-			'signers' => [$signer],
+			'signers' => [$signer, ...$otherSigners],
 			'userManager' => $owner,
 		];
 		if (!$existing instanceof \OCA\Libresign\Db\File) {

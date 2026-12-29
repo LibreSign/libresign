@@ -24,7 +24,7 @@ final class PreparedStateCodec {
 	private const int MAX_CERTIFICATE_BYTES = 16384;
 	private const array KEYS = [
 		'version', 'inputBase64', 'inputType', 'digestAlgorithm', 'signatureAlgorithm',
-		'signatureEncoding', 'state', 'preparationInputSha256', 'certificatePem',
+		'signatureEncoding', 'state', 'preparationInputSha256', 'certificatePem', 'visibleSignature', 'connection',
 	];
 
 	public static function assertSourceSize(int $bytes): void {
@@ -33,7 +33,8 @@ final class PreparedStateCodec {
 		}
 	}
 
-	public static function encode(PreparedExternalOperation $prepared, string $certificatePem): string {
+	/** @param array<string, string> $connection */
+	public static function encode(PreparedExternalOperation $prepared, string $certificatePem, string $visibleSignature = '', array $connection = []): string {
 		if (!self::isValidCertificateField($certificatePem)) {
 			throw new \InvalidArgumentException('Invalid pinned signing certificate');
 		}
@@ -41,7 +42,7 @@ final class PreparedStateCodec {
 		$rawBytes = strlen($payload->inputBase64) + strlen($prepared->upstream->state)
 			+ strlen($prepared->preparationInputSha256) + strlen($certificatePem);
 		if ($rawBytes > self::MAX_JSON_BYTES) {
-			throw new \InvalidArgumentException('Prepared signing state exceeds safe storage limit');
+			throw new ExternalSigningPreparationTooLargeException('Prepared signing state exceeds safe storage limit');
 		}
 		$json = json_encode([
 			'version' => self::FORMAT,
@@ -53,9 +54,11 @@ final class PreparedStateCodec {
 			'state' => $prepared->upstream->state,
 			'preparationInputSha256' => $prepared->preparationInputSha256,
 			'certificatePem' => $certificatePem,
+			'visibleSignature' => $visibleSignature,
+			'connection' => json_encode($connection, JSON_THROW_ON_ERROR),
 		], JSON_THROW_ON_ERROR);
 		if (strlen($json) > self::MAX_JSON_BYTES) {
-			throw new \InvalidArgumentException('Prepared signing state exceeds safe storage limit');
+			throw new ExternalSigningPreparationTooLargeException('Prepared signing state exceeds safe storage limit');
 		}
 		try {
 			self::decode($json);
@@ -92,6 +95,23 @@ final class PreparedStateCodec {
 		}
 	}
 
+	public static function visibleSignature(#[\SensitiveParameter] string $json): string {
+		try {
+			return self::parse($json)['visibleSignature'];
+		} catch (\Throwable) {
+			throw new \UnexpectedValueException('Prepared signing session cannot be restored');
+		}
+	}
+
+	/** @return array<string, string> */
+	public static function connection(#[\SensitiveParameter] string $json): array {
+		$data = json_decode(self::parse($json)['connection'], true, 4, JSON_THROW_ON_ERROR);
+		if (!is_array($data) || array_filter($data, is_string(...)) !== $data) {
+			throw new \UnexpectedValueException('Invalid signer connection');
+		}
+		return $data;
+	}
+
 	private static function isValidCertificateField(string $certificatePem): bool {
 		return $certificatePem !== '' && strlen($certificatePem) <= self::MAX_CERTIFICATE_BYTES;
 	}
@@ -102,6 +122,9 @@ final class PreparedStateCodec {
 			throw new \UnexpectedValueException('Oversized prepared state');
 		}
 		$data = json_decode($json, true, 16, JSON_THROW_ON_ERROR);
+		if (is_array($data)) {
+			$data += ['visibleSignature' => '', 'connection' => '[]'];
+		}
 		if (!is_array($data) || array_keys($data) !== self::KEYS || $data['version'] !== self::FORMAT) {
 			throw new \UnexpectedValueException('Unsupported prepared state schema');
 		}

@@ -68,6 +68,35 @@ class SignRequestMapper extends CachedQBMapper {
 	}
 
 	/**
+	 * @template T
+	 * @param list<int> $ids
+	 * @param callable(array<int, SignRequest>): T $write receives the locked rows, read past the cache
+	 * @return T
+	 */
+	public function withPlacementLocks(array $ids, callable $write): mixed {
+		sort($ids, SORT_NUMERIC);
+		return $this->atomic(function () use ($ids, $write) {
+			$locked = [];
+			foreach (array_unique($ids) as $id) {
+				$locked[$id] = $this->lockFromDatabase($id);
+			}
+			return $write($locked);
+		}, $this->db);
+	}
+
+	private function lockFromDatabase(int $signRequestId): SignRequest {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($signRequestId, IQueryBuilder::PARAM_INT)));
+		if ($this->db->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {
+			$qb->forUpdate();
+		}
+		/** @var SignRequest */
+		return $this->findEntity($qb);
+	}
+
+	/**
 	 * @return boolean true when is the first notification
 	 */
 	public function incrementNotificationCounter(SignRequest $signRequest, string $method): bool {
@@ -75,15 +104,7 @@ class SignRequestMapper extends CachedQBMapper {
 			// Bypass entity caches: mail, activity and in-app notification
 			// listeners share this JSON log. Lock the latest DB row so two
 			// writers cannot replace each other's entries.
-			$qb = $this->db->getQueryBuilder();
-			$qb->select('*')
-				->from($this->getTableName())
-				->where($qb->expr()->eq('id', $qb->createNamedParameter($signRequest->getId(), IQueryBuilder::PARAM_INT)));
-			if ($this->db->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {
-				$qb->forUpdate();
-			}
-			/** @var SignRequest $fromDatabase */
-			$fromDatabase = $this->findEntity($qb);
+			$fromDatabase = $this->lockFromDatabase($signRequest->getId());
 			$metadata = $fromDatabase->getMetadata() ?? [];
 			// First in THIS channel, not first across unrelated channels.
 			// The shared legacy history and its reminder dates are preserved.

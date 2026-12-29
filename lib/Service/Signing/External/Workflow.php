@@ -42,6 +42,8 @@ final class Workflow {
 		private Publication $publication,
 		private DocumentSource $documents,
 		private ContextFactory $contexts,
+		private VisibleSignature $visibleSignature,
+		private SignerConnection $connection,
 	) {
 	}
 
@@ -72,7 +74,10 @@ final class Workflow {
 		];
 	}
 
-	/** @return array<string, int|string> */
+	/**
+	 * @param array<array-key, mixed> $elements
+	 * @return array<string, int|string>
+	 */
 	public function start(
 		string $signRequestUuid,
 		string $signatureMethod,
@@ -81,10 +86,13 @@ final class Workflow {
 		string $integrationId,
 		string $credentialId,
 		string $attemptId,
+		array $elements = [],
+		string $placement = '',
 	): array {
 		$actor = $this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 		$integration = $this->integrationAccess->requireUsable($actor, $integrationId);
 		$source = $this->documents->forPreparation($actor->file);
+		$visibleElement = $this->visibleSignature->select($actor, $elements, $placement);
 		$offered = $this->selection->discover($signRequestUuid, $signatureMethod, $identifyValue,
 			$signingToken, $integrationId, $this->providerForIntegration());
 		$chosen = array_values(array_filter($offered, static fn (array $credential): bool => hash_equals($credential['id'], $credentialId)));
@@ -93,9 +101,14 @@ final class Workflow {
 		}
 		$certificate = $this->selection->requireCredentialForSigning($signRequestUuid, $signatureMethod, $identifyValue,
 			$signingToken, $integrationId, $this->providerForIntegration(), $credentialId, $chosen[0]['certificateSha256']);
-		$context = $this->contexts->create($source->pdf, $actor, $certificate->certificate);
+		$connection = $this->connection->collect();
+		$signRequest = clone $actor->signRequest;
+		$signRequest->setMetadata(SignerConnection::apply($signRequest->getMetadata() ?? [], $connection));
+		$actor = new AuthorizedRequest($actor->file, $signRequest, $actor->actorId);
+		$context = $this->contexts->create($source->pdf, $actor, $certificate->certificate, $visibleElement);
 		return $this->operation->prepare($certificate, $integration, $context, $actor->actorId,
-			$actor->signRequest->getId(), $attemptId, $source->revision, new \DateTimeImmutable(self::SESSION_LIFETIME));
+			$actor->signRequest->getId(), $attemptId, $source->revision, new \DateTimeImmutable(self::SESSION_LIFETIME),
+			$this->visibleSignature->describe($visibleElement, $elements), $connection);
 	}
 
 	/** @return array{session: array<string, int|string>, publication: array{status: string, sessionId: string, signedNodeId: int, signedHash: string}|null} */
@@ -117,13 +130,29 @@ final class Workflow {
 			return ['session' => $session, 'publication' => null];
 		}
 		$source = $this->documents->get($actor->file);
-		if ($unsubmitted && ($session['documentRevision'] !== $source->revision
-			|| !hash_equals((string)$session['documentSha256'], hash('sha256', $source->pdf)))) {
-			$this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
-			return [
-				'session' => $this->sessions->discardOutdatedPreparation($sessionId, $signRequestId, $actor->actorId, $source->revision, $source->pdf),
-				'publication' => null,
-			];
+		if ($unsubmitted) {
+			try {
+				$visibleSignatureChanged = !$this->visibleSignature->isCurrent($actor,
+					$this->sessions->preparedVisibleSignature($sessionId, $signRequestId, $actor->actorId));
+				if ($visibleSignatureChanged || $session['documentRevision'] !== $source->revision
+					|| !hash_equals((string)$session['documentSha256'], hash('sha256', $source->pdf))) {
+					$this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
+					return [
+						'session' => $this->sessions->discardOutdatedPreparation($sessionId, $signRequestId, $actor->actorId, $source->revision, $source->pdf, $visibleSignatureChanged),
+						'publication' => null,
+					];
+				}
+			} catch (\DomainException $exception) {
+				// Another continuation or the expiration may have moved the session after it was read.
+				$session = $this->sessions->getForSignRequest($sessionId, $signRequestId, $actor->actorId);
+				if (in_array($session['status'], [SessionState::PREPARING->value, SessionState::READY_TO_SIGN->value], true)) {
+					throw $exception;
+				}
+				if ($this->hasNothingToContinue($session)) {
+					return ['session' => $session, 'publication' => null];
+				}
+				$unsubmitted = false;
+			}
 		}
 		if ($unsubmitted) {
 			if ($integration->revision !== (int)$session['integrationRevision']) {
