@@ -19,6 +19,7 @@ use OCA\Libresign\Service\Policy\Provider\ExpirationRules\ExpirationRulesPolicy;
 use OCA\Libresign\Service\Policy\Runtime\PolicySource;
 use OCA\Libresign\Service\RequestSignatureService;
 use OCA\Libresign\Tests\Integration\TestCase;
+use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserSession;
 use OCP\Server;
@@ -36,21 +37,23 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[PreserveGlobalState(false)]
 final class ExpirationRulesFilePolicyApplierTest extends TestCase {
 	private const string KEY = ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY;
-	private const string GROUP = 'maximum-validity-finance';
 	private const int NO_LIMIT = 0;
 	private const int ONE_HOUR = 3600;
 	private const int ONE_DAY = 86400;
 
 	private IUser $requester;
+	private string $group;
 
 	public function setUp(): void {
 		parent::setUp();
-		$this->requester = $this->createAccount('maximum-validity-requester', 'Requester-Pass-2026!', self::GROUP);
+		$this->group = self::getUniqueID('maximum-validity-group-');
+		$this->requester = $this->createAccount(self::getUniqueID('maximum-validity-requester-'), 'Requester-Pass-2026!', $this->group);
 	}
 
 	public function tearDown(): void {
 		try {
-			Server::get(PolicySource::class)->clearGroupPolicy(self::KEY, self::GROUP);
+			Server::get(PolicySource::class)->clearGroupPolicy(self::KEY, $this->group);
+			Server::get(IGroupManager::class)->get($this->group)?->delete();
 		} finally {
 			parent::tearDown();
 		}
@@ -139,10 +142,10 @@ final class ExpirationRulesFilePolicyApplierTest extends TestCase {
 		$policies = Server::get(PolicySource::class);
 		$policies->saveSystemPolicy(self::KEY, $system, true);
 		if ($group === null) {
-			$policies->clearGroupPolicy(self::KEY, self::GROUP);
+			$policies->clearGroupPolicy(self::KEY, $this->group);
 			return;
 		}
-		$policies->saveGroupPolicy(self::KEY, self::GROUP, $group, false, true);
+		$policies->saveGroupPolicy(self::KEY, $this->group, $group, false, true);
 	}
 
 	private function request(FileStatus $status): File {
@@ -193,12 +196,15 @@ final class ExpirationRulesFilePolicyApplierTest extends TestCase {
 	private function isExpiredTwoHoursLater(File $file): bool {
 		$signRequests = Server::get(SignRequestMapper::class);
 		[$signRequest] = $signRequests->getByFileId($file->getId());
-		$signRequest->setCreatedAt(new \DateTime('-2 hours'));
-		$signRequests->update($signRequest);
 
 		// The signer has no account: nobody is logged in.
 		Server::get(IUserSession::class)->setUser(null);
 		$email = Server::get(IdentifyMethodService::class)->getIdentifyMethodsFromSignRequestId($signRequest->getId())['email'][0];
+		// Accepted now, so only the time that passes can make it refused.
+		$email->validateToRenew();
+
+		$signRequest->setCreatedAt(new \DateTime('-2 hours'));
+		$signRequests->update($signRequest);
 		try {
 			$email->validateToRenew();
 			return false;
