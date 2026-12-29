@@ -15,6 +15,7 @@ use OCA\Libresign\Service\Crl\Ldap\LdapCrlDownloader;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\CrlValidation\CrlValidationPolicy;
+use OCP\Http\Client\IClientService;
 use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IConfig;
@@ -56,6 +57,7 @@ final class CrlLegacyDistributionPointTest extends TestCase {
 			$logger,
 			$cacheFactory,
 			$ldapDownloader,
+			$this->createStub(IClientService::class),
 		);
 
 		$result = $checker->validate([$url], '');
@@ -93,6 +95,7 @@ final class CrlLegacyDistributionPointTest extends TestCase {
 			$logger,
 			$cacheFactory,
 			$ldapDownloader,
+			$this->createStub(IClientService::class),
 		);
 
 		$result = $checker->validate(['https://cloud.example.com/prefix/index.php/apps/libresign/crl'], '');

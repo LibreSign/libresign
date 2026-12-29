@@ -16,6 +16,7 @@ use OCA\Libresign\Service\Crl\Ldap\LdapCrlDownloader;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\CrlValidation\CrlValidationPolicy;
+use OCP\Http\Client\IClientService;
 use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IConfig;
@@ -85,12 +86,12 @@ class CrlRevocationCheckerTestable extends CrlRevocationChecker {
 	}
 
 	#[\Override]
-	protected function fetchRemoteCrlContent(string $url, $context): string|false {
+	protected function fetchRemoteCrlContent(string $url): string|false {
 		if ($this->remoteCrlContent !== null) {
 			return $this->remoteCrlContent;
 		}
 
-		return parent::fetchRemoteCrlContent($url, $context);
+		return parent::fetchRemoteCrlContent($url);
 	}
 
 	#[\Override]
@@ -145,6 +146,7 @@ class CrlRevocationCheckerTest extends TestCase {
 			$this->logger,
 			$this->cacheFactory,
 			$this->ldapDownloader,
+			$this->createStub(IClientService::class),
 		);
 	}
 
