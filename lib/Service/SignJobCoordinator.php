@@ -15,12 +15,17 @@ use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCA\Libresign\Service\SignRequest\ProgressService;
+use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Db\TTransactional;
+use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Security\ICredentialsManager;
 use Psr\Log\LoggerInterface;
 
 class SignJobCoordinator {
+	use TTransactional;
+
 	public function __construct(
 		private FileMapper $fileMapper,
 		private SignRequestMapper $signRequestMapper,
@@ -32,6 +37,7 @@ class SignJobCoordinator {
 		private SignRequestErrorReporter $signRequestErrorReporter,
 		private LoggerInterface $logger,
 		private FileService $fileService,
+		private IDBConnection $db,
 	) {
 	}
 
@@ -47,6 +53,9 @@ class SignJobCoordinator {
 			[$file, $signRequest] = $this->loadEntities($fileId, $signRequestId);
 			$this->progressService->clearSignRequestError($signRequest->getUuid());
 			$this->hydrateSignService($argument, $file, $signRequest);
+			if ($file->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value) {
+				$this->markInProgress($file);
+			}
 
 			$this->signFileService->sign();
 		} catch (\Throwable $e) {
@@ -171,14 +180,24 @@ class SignJobCoordinator {
 			->setVisibleElements($argument['visibleElements'] ?? []);
 	}
 
+	/**
+	 * The status time tells a running job from an interrupted one, so it is
+	 * set when the worker starts: a job can wait in the queue for longer than
+	 * the stale timeout.
+	 */
 	private function markInProgress(FileEntity $file): void {
-		$statusBefore = $file->getStatus();
-		if ($statusBefore === FileStatus::SIGNING_IN_PROGRESS->value) {
-			return;
+		try {
+			$current = $this->atomic(function () use ($file): FileEntity {
+				$locked = $this->fileMapper->getByIdForUpdate($file->getId());
+				$locked->setStatusEnum(FileStatus::SIGNING_IN_PROGRESS);
+				return $this->fileService->update($locked);
+			}, $this->db);
+		} catch (DoesNotExistException $e) {
+			$this->fileMapper->invalidateCachedEntity($file);
+			throw new \RuntimeException('The file was deleted before signing started', 0, $e);
 		}
-
-		$file->setStatusEnum(FileStatus::SIGNING_IN_PROGRESS);
-		$this->fileService->update($file);
+		$file->setStatus($current->getStatus());
+		$file->setMetadata($current->getMetadata() ?? []);
 	}
 
 	private function deleteCredentials(?string $userId, ?string $credentialsId): void {
