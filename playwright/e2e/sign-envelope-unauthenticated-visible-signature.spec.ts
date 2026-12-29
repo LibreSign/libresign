@@ -4,17 +4,40 @@
  */
 
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
+import type { SystemPolicySnapshot } from '../support/policy-api.ts'
 
 import { expect, test } from '@playwright/test'
 import { createMailpitClient, extractSignLink, waitForEmailTo } from '../support/mailpit.ts'
 import { configureOpenSsl, setCertificateEngine, setSystemPolicy } from '../support/nc-provisioning.ts'
 import { getSmallValidPdfBase64 } from '../support/pdf-fixtures.ts'
+import { getSystemPolicySnapshot, restoreSystemPolicySnapshot } from '../support/policy-api.ts'
 import { clickSignDocumentButton } from '../support/sign-flow.ts'
-import { useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies.ts'
+import { makeAdminContext, useFooterPolicyGuard, useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
 useFooterPolicyGuard()
 useRequestSignPolicyGuard()
-test.setTimeout(60_000)
+// Both tests write the same system policy, so they cannot run in parallel.
+test.describe.configure({ mode: 'serial', timeout: 60_000 })
+
+const VALIDATION_ACCESS_POLICY_KEY = 'make_validation_url_private'
+let adminContext: APIRequestContext
+let originalValidationAccess: SystemPolicySnapshot | null = null
+
+test.beforeEach(async () => {
+	originalValidationAccess = null
+	adminContext = await makeAdminContext()
+	originalValidationAccess = await getSystemPolicySnapshot(adminContext, VALIDATION_ACCESS_POLICY_KEY)
+})
+
+test.afterEach(async () => {
+	try {
+		if (originalValidationAccess) {
+			await restoreSystemPolicySnapshot(adminContext, VALIDATION_ACCESS_POLICY_KEY, originalValidationAccess)
+		}
+	} finally {
+		await adminContext?.dispose()
+	}
+})
 
 type EnvelopeSigningScenario = {
 	envelopeName: string
@@ -90,7 +113,7 @@ async function enableEnvelopeScenario(request: APIRequestContext, privateValidat
 
 	// This flow opens signed PDFs as an anonymous signer; do not inherit a
 	// private validation policy left by another Playwright scenario.
-	await setSystemPolicy(request, 'make_validation_url_private', privateValidation ? '1' : '0')
+	await setSystemPolicy(request, VALIDATION_ACCESS_POLICY_KEY, privateValidation ? '1' : '0')
 	await setSystemPolicy(request, 'envelope_enabled', '1')
 	await setSystemPolicy(request, 'identification_documents', JSON.stringify({ enabled: false, approvers: ['admin'] }))
 	await setSystemPolicy(
@@ -300,25 +323,21 @@ async function signEnvelope(page: Page, privateValidation: boolean) {
 }
 
 test('email signer can view a privately validated document in files_pdfviewer', async ({ page }) => {
-	try {
-		await signEnvelope(page, true)
-		const pdfResponse = page.context().waitForEvent('response', (response) => response.request().method() === 'GET'
-			&& response.url().includes('/apps/libresign/p/pdf/'))
-		await page.getByRole('button', { name: 'Show details' }).first().click()
-		await page.getByRole('button', { name: 'View document' }).first().click()
-		const response = await pdfResponse
-		expect(response.status()).toBe(200)
-		expect(new URL(response.url()).pathname).toMatch(/\/p\/pdf\/[^/]+\/sign\/[^/]+$/)
-		await expect(page.locator('[role="dialog"][data-handler="pdf"]')).toBeVisible()
-		await expect.poll(async () => {
-			const viewer = page.frames().find((frame) => frame.url().includes('/apps/files_pdfviewer/'))
-			return viewer?.evaluate(() => (window as typeof window & {
-				PDFViewerApplication?: { pdfDocument?: { numPages?: number } }
-			}).PDFViewerApplication?.pdfDocument?.numPages ?? 0) ?? 0
-		}, { timeout: 15_000 }).toBeGreaterThan(0)
-	} finally {
-		await setSystemPolicy(page.request, 'make_validation_url_private', '0')
-	}
+	await signEnvelope(page, true)
+	const pdfResponse = page.context().waitForEvent('response', (response) => response.request().method() === 'GET'
+		&& response.url().includes('/apps/libresign/p/pdf/'))
+	await page.getByRole('button', { name: 'Show details' }).first().click()
+	await page.getByRole('button', { name: 'View document' }).first().click()
+	const response = await pdfResponse
+	expect(response.status()).toBe(200)
+	expect(new URL(response.url()).pathname).toMatch(/\/p\/pdf\/[^/]+\/sign\/[^/]+$/)
+	await expect(page.locator('[role="dialog"][data-handler="pdf"]')).toBeVisible()
+	await expect.poll(async () => {
+		const viewer = page.frames().find((frame) => frame.url().includes('/apps/files_pdfviewer/'))
+		return viewer?.evaluate(() => (window as typeof window & {
+			PDFViewerApplication?: { pdfDocument?: { numPages?: number } }
+		}).PDFViewerApplication?.pdfDocument?.numPages ?? 0) ?? 0
+	}, { timeout: 15_000 }).toBeGreaterThan(0)
 })
 
 test('unauthenticated signer can define a visible signature for an envelope with multiple PDFs', async ({ page }) => {
