@@ -130,6 +130,24 @@ class SignRequestMapper extends CachedQBMapper {
 	}
 
 	/**
+	 * Take the turn back from a signer, unless the signature is already in the
+	 * database: somebody may sign after the caller read the signers.
+	 */
+	public function returnToWaitIfUnsigned(SignRequest $signRequest): bool {
+		$qb = $this->db->getQueryBuilder();
+		$updated = $qb->update($this->getTableName())
+			->set('status', $qb->createNamedParameter(SignRequestStatus::DRAFT->value, IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($signRequest->getId(), IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('status', $qb->createNamedParameter(SignRequestStatus::ABLE_TO_SIGN->value, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->isNull('signed'))
+			->executeStatement();
+		// Whatever the result, the copy the caller read is no longer reliable.
+		$this->invalidateCachedEntity($signRequest);
+
+		return $updated === 1;
+	}
+
+	/**
 	 * Get sign request by UUID
 	 *
 	 * @throws DoesNotExistException
