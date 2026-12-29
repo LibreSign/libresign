@@ -205,8 +205,27 @@ class PhpNativeHandler extends Pkcs12Handler {
 
 		return new SignatureMetadataDto(
 			actor: ($name !== null || $email !== null)
-				? new SignatureActorDto(name: $name, contactInfo: $email)
+				? new SignatureActorDto(
+					name: $this->escapePdfString($name),
+					contactInfo: $this->escapePdfString($email),
+				)
 				: null,
+		);
+	}
+
+	/**
+	 * The library writes the text between parentheses without escaping it, and
+	 * whoever issued the certificate chose this text: a parenthesis would close
+	 * the string and what comes after it would become part of the signature.
+	 */
+	private function escapePdfString(?string $text): ?string {
+		if ($text === null) {
+			return null;
+		}
+		return preg_replace_callback(
+			'~[\x00-\x1F\x7F\\\\()/<>\[\]{}%]~',
+			static fn (array $match): string => sprintf('\\%03o', ord($match[0])),
+			$text,
 		);
 	}
 
