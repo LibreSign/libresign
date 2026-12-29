@@ -173,7 +173,7 @@ final class ExternalPdfSigningService {
 			return;
 		}
 
-		if ($this->signatureValidation->validateFromString($context->pdf->content) !== []) {
+		if (ExistingSignatures::areIn($context->pdf->content)) {
 			throw new ExternalSigningException(
 				'A certification signature cannot be added after an existing signature.',
 			);

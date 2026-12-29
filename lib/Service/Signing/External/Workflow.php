@@ -14,6 +14,8 @@ use OCA\Libresign\Exception\ExternalSigningProviderUnavailableException;
 use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
 use OCA\Libresign\Exception\ExternalSigningRequestNotSentException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
+use OCA\Libresign\Exception\ExternalSigningTimestampNotReadyException;
+use OCA\Libresign\Exception\ExternalSigningTimestampUnsupportedException;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\Provider\RemoteSigningProvider;
 use OCA\Libresign\Service\Signing\Provider\RemoteSigningProviders;
@@ -39,6 +41,7 @@ final class Workflow {
 		private SigningOperation $operation,
 		private Publication $publication,
 		private DocumentSource $documents,
+		private ContextFactory $contexts,
 	) {
 	}
 
@@ -90,8 +93,7 @@ final class Workflow {
 		}
 		$certificate = $this->selection->requireCredentialForSigning($signRequestUuid, $signatureMethod, $identifyValue,
 			$signingToken, $integrationId, $this->providerForIntegration(), $credentialId, $chosen[0]['certificateSha256']);
-		$context = ContextFactory::create($source->pdf, (string)$actor->signRequest->getDisplayName(),
-			$certificate->certificate->certificatePem, $certificate->certificate->chainPem);
+		$context = $this->contexts->create($source->pdf, $actor, $certificate->certificate);
 		return $this->operation->prepare($certificate, $integration, $context, $actor->actorId,
 			$actor->signRequest->getId(), $attemptId, $source->revision, new \DateTimeImmutable(self::SESSION_LIFETIME));
 	}
@@ -137,7 +139,7 @@ final class Workflow {
 				}
 				$this->operation->sign($this->providers->forIntegration($integration), $certificate, $integration, $sessionId,
 					$signRequestId, $actor->actorId, $source->revision, $source->pdf);
-			} catch (ExternalSigningRevisionConflictException|ExternalSigningOutcomeUncertainException|ExternalSigningNotSubmittedException|ExternalSigningProviderUnavailableException $exception) {
+			} catch (ExternalSigningRevisionConflictException|ExternalSigningOutcomeUncertainException|ExternalSigningNotSubmittedException|ExternalSigningProviderUnavailableException|ExternalSigningTimestampNotReadyException|ExternalSigningTimestampUnsupportedException $exception) {
 				$current = $this->sessions->getForSignRequest($sessionId, $signRequestId, $actor->actorId);
 				if ($this->hasNothingToContinue($current)) {
 					return ['session' => $current, 'publication' => null];

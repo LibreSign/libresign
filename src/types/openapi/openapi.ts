@@ -3460,7 +3460,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Invalid parameters, credential not offered or PDF too large */
+            /** @description Invalid parameters, credential not offered, PDF too large or PDF that cannot be timestamped */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3518,6 +3518,20 @@ export interface operations {
             };
             /** @description Server error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["ErrorResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description The timestamp service is not ready; nothing was prepared */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3659,7 +3673,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Signing service unavailable; nothing was submitted and the same session can be continued */
+            /** @description The timestamp service or the signing service is unavailable; a signature already received is kept, otherwise nothing was submitted */
             503: {
                 headers: {
                     [name: string]: unknown;
