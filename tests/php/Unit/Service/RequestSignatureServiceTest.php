@@ -299,6 +299,39 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->assertSame([$envelope, $locked], $synced);
 	}
 
+	/** @return array<string, array{0: string}> */
+	public static function waysToSave(): array {
+		return [
+			'the request with its signers' => ['save'],
+			'only the file' => ['saveFile'],
+		];
+	}
+
+	#[DataProvider('waysToSave')]
+	public function testAFailedSaveDropsTheCacheOfEverythingItMayHaveWritten(string $method): void {
+		$envelope = $this->storedFile(7, FileStatus::DRAFT);
+		$envelope->setNodeType('envelope');
+		$document = $this->storedFile(8, FileStatus::DRAFT);
+		$this->fileMapper->method('getByUuid')->willReturn($envelope);
+		$this->fileMapper->method('getChildrenFiles')->willReturn([$document]);
+		$this->fileMapper->method('getByIdForUpdate')
+			->willReturnCallback(static fn (int $id): File => $id === 8 ? $document : $envelope);
+		$this->fileStatusService->method('updateFileStatusIfUpgrade')
+			->willThrowException(new \RuntimeException('the status could not be written'));
+		$dropped = [];
+		$this->fileMapper->method('invalidateCachedEntity')
+			->willReturnCallback(static function (File $file) use (&$dropped): void {
+				$dropped[] = $file;
+			});
+
+		try {
+			$this->getService()->$method(['uuid' => 'envelope-uuid', 'status' => FileStatus::ABLE_TO_SIGN->value]);
+			$this->fail('The save must fail.');
+		} catch (\RuntimeException) {
+			$this->assertSame([$envelope, $document], $dropped);
+		}
+	}
+
 	private function storedFile(int $id, FileStatus $status): File {
 		$file = new File();
 		$file->setId($id);
