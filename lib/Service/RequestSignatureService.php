@@ -620,6 +620,7 @@ class RequestSignatureService {
 		if (empty($data['visibleElements'])) {
 			return [];
 		}
+		$this->throwIfVisibleElementsBelongToAnotherRequest($data['visibleElements'], $file);
 		$persisted = [];
 		foreach ($data['visibleElements'] as $element) {
 			if ($file->isEnvelope() && !empty($element['signRequestId'])) {
@@ -639,6 +640,38 @@ class RequestSignatureService {
 			$persisted[] = $this->fileElementService->saveVisibleElement($element);
 		}
 		return $persisted;
+	}
+
+	/**
+	 * The person may only be allowed to change this request, so everything that
+	 * an element refers to has to be part of it.
+	 */
+	private function throwIfVisibleElementsBelongToAnotherRequest(array $elements, FileEntity $file): void {
+		$fileIdsOfRequest = [$file->getId()];
+		if ($file->isEnvelope()) {
+			foreach ($this->fileMapper->getChildrenFiles($file->getId()) as $childFile) {
+				$fileIdsOfRequest[] = $childFile->getId();
+			}
+		}
+		foreach ($elements as $element) {
+			try {
+				$fileIds = [
+					empty($element['uuid'])
+						? (int)($element['fileId'] ?? 0)
+						: $this->fileMapper->getByUuid($element['uuid'])->getId(),
+					$this->signRequestMapper->getById((int)($element['signRequestId'] ?? 0))->getFileId(),
+				];
+				if (!empty($element['elementId'])) {
+					$fileIds[] = $this->fileElementMapper->getById((int)$element['elementId'])->getFileId();
+				}
+			} catch (DoesNotExistException) {
+				$fileIds = [0];
+			}
+			if (array_diff($fileIds, $fileIdsOfRequest) !== []) {
+				// TRANSLATORS Error shown when the position of a signature refers to a document or to a signer of another signature request.
+				throw new LibresignException($this->l10n->t('The visible element does not belong to this signature request'));
+			}
+		}
 	}
 
 	public function validateNewRequestToFile(array $data): void {
