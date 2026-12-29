@@ -307,7 +307,7 @@ function fileSelect(event: Event) {
 		image.value = String(fileReader.result || '')
 	})
 
-	fileReader.addEventListener('error', error => {
+	fileReader.addEventListener('error', (error) => {
 		logger.error('Failed to read file', { error })
 	})
 
@@ -366,7 +366,7 @@ function close() {
 	emit('close')
 }
 
-watch(hasImage, value => {
+watch(hasImage, (value) => {
 	if (!value) {
 		zoomLevel.value = 1
 		pendingFitCenter.value = false

@@ -18,6 +18,7 @@ use OCA\Libresign\Service\Policy\Provider\DrawInkColor\DrawInkColorPolicy;
 use OCA\Libresign\Service\Policy\Provider\EmailSignerSignature\EmailSignerSignaturePolicy;
 use OCA\Libresign\Service\Policy\Provider\Envelope\EnvelopePolicy;
 use OCA\Libresign\Service\Policy\Provider\ExpirationRules\ExpirationRulesPolicy;
+use OCA\Libresign\Service\Policy\Provider\ExternalSigning\ExternalSigningPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
 use OCA\Libresign\Service\Policy\Provider\IdentificationDocuments\IdentificationDocumentsPolicy;
 use OCA\Libresign\Service\Policy\Provider\IdentifyMethods\IdentifyMethodsPolicy;
@@ -27,6 +28,7 @@ use OCA\Libresign\Service\Policy\Provider\NotificationDelivery\NotificationDeliv
 use OCA\Libresign\Service\Policy\Provider\ObserverProfile\ObserverProfilePolicy;
 use OCA\Libresign\Service\Policy\Provider\Reminder\ReminderPolicy;
 use OCA\Libresign\Service\Policy\Provider\RequestSignGroups\RequestSignGroupsPolicy;
+use OCA\Libresign\Service\Policy\Provider\SearchProvider\SearchProviderPolicy;
 use OCA\Libresign\Service\Policy\Provider\Signature\SignatureFlowPolicy;
 use OCA\Libresign\Service\Policy\Provider\SignatureHashAlgorithm\SignatureHashAlgorithmPolicy;
 use OCA\Libresign\Service\Policy\Provider\SignatureRejection\SignatureRejectionPolicy;
@@ -40,7 +42,7 @@ use OCA\Libresign\Service\Policy\Provider\Worker\WorkerConfigPolicy;
 
 final class PolicyProviders {
 	/** @var array<string, class-string> */
-	public const BY_KEY = [
+	public const array BY_KEY = [
 		ApprovalGroupsPolicy::KEY => ApprovalGroupsPolicy::class,
 		CollectMetadataPolicy::KEY => CollectMetadataPolicy::class,
 		ConfettiPolicy::KEY => ConfettiPolicy::class,
@@ -50,6 +52,7 @@ final class PolicyProviders {
 		DrawInkColorPolicy::KEY => DrawInkColorPolicy::class,
 		EmailSignerSignaturePolicy::KEY => EmailSignerSignaturePolicy::class,
 		EnvelopePolicy::KEY => EnvelopePolicy::class,
+		ExternalSigningPolicy::KEY => ExternalSigningPolicy::class,
 		ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY => ExpirationRulesPolicy::class,
 		ExpirationRulesPolicy::KEY_RENEWAL_INTERVAL => ExpirationRulesPolicy::class,
 		ExpirationRulesPolicy::KEY_EXPIRY_IN_DAYS => ExpirationRulesPolicy::class,
@@ -59,6 +62,7 @@ final class PolicyProviders {
 		LegalInformationPolicy::KEY => LegalInformationPolicy::class,
 		MailSenderStrategyPolicy::KEY => MailSenderStrategyPolicy::class,
 		NotificationDeliveryModePolicy::KEY => NotificationDeliveryModePolicy::class,
+		SearchProviderPolicy::KEY => SearchProviderPolicy::class,
 		SignatureHashAlgorithmPolicy::KEY => SignatureHashAlgorithmPolicy::class,
 		SignatureRejectionPolicy::KEY_ENABLED => SignatureRejectionPolicy::class,
 		SignatureRejectionPolicy::KEY_BEHAVIOR => SignatureRejectionPolicy::class,

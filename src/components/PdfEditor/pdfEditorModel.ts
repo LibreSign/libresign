@@ -56,7 +56,7 @@ export function findPdfObjectLocation(documents: Array<{ allObjects?: Array<Arra
 	for (let docIndex = 0; docIndex < (documents || []).length; docIndex++) {
 		const pages = documents?.[docIndex]?.allObjects || []
 		for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
-			if (pages[pageIndex]?.some(object => object.id === objectId)) {
+			if (pages[pageIndex]?.some((object) => object.id === objectId)) {
 				return { docIndex, pageIndex }
 			}
 		}
@@ -75,7 +75,7 @@ export function resolvePdfEditorSignerChange(options: {
 		return null
 	}
 
-	const targetSigner = options.availableSigners.find(candidate => getPdfEditorSignerId(candidate) === signerId)
+	const targetSigner = options.availableSigners.find((candidate) => getPdfEditorSignerId(candidate) === signerId)
 	if (!targetSigner) {
 		return null
 	}
@@ -169,6 +169,22 @@ export function createPdfObjectId(): string {
 	return `obj-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
 
+/**
+ * The editor's Duplicate action copies every field of a box, its saved
+ * visibleElement included, and gives the copy a new id. Only the box created
+ * for a saved element stands for it, wherever the copy is placed.
+ */
+export function ownsSavedVisibleElement(object: {
+	id?: string
+	visibleElement?: VisibleElementRecord | null
+	visibleElementObjectId?: string
+}): boolean {
+	if (!object.visibleElement) {
+		return false
+	}
+	return object.visibleElementObjectId === undefined || object.visibleElementObjectId === object.id
+}
+
 export function createPdfEditorObject({
 	signer,
 	visibleElement,
@@ -185,13 +201,14 @@ export function createPdfEditorObject({
 	id: string
 	signer: SignerSummaryRecord | SignerDetailRecord
 	visibleElement?: VisibleElementRecord
+	visibleElementObjectId?: string
 	documentIndex?: number
 } {
 	return {
 		id: objectId,
 		type: 'signature',
 		signer,
-		...(visibleElement ? { visibleElement } : {}),
+		...(visibleElement ? { visibleElement, visibleElementObjectId: objectId } : {}),
 		...(documentIndex !== undefined ? { documentIndex } : {}),
 		x: placement.x,
 		y: placement.y,

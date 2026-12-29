@@ -78,7 +78,7 @@ class JavaSetupCheck implements ISetupCheck {
 		}
 
 		$verifyResult = $this->verifyResourceIntegrity('java', $debugEnabled);
-		if (!empty($verifyResult)) {
+		if ($verifyResult !== []) {
 			[$errorMsg, $tip] = $this->getErrorAndTipFromVerify($verifyResult, 'java', $debugEnabled, $this->l10n);
 			return SetupResult::error($errorMsg, $tip);
 		}
@@ -92,8 +92,8 @@ class JavaSetupCheck implements ISetupCheck {
 			);
 		}
 
-		/** @var list<string> $output */
 		exec($javaPath . ' -version 2>&1', $output, $returnCode);
+		/** @var list<string> $output */
 		if ((empty($output) || $returnCode !== 0)
 			&& $this->operatingSystem->getSELinuxStatus() === OperatingSystem::SELINUX_ENFORCING) {
 			return SetupResult::error(

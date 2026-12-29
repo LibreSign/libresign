@@ -728,11 +728,10 @@ const stopPollingFunction = ref<null | (() => void)>(null)
 const signatureFlowPolicy = computed(() => policiesStore.getPolicy('signature_flow'))
 const footerPolicy = computed(() => policiesStore.getPolicy('add_footer'))
 const observerProfilePolicy = computed(() => policiesStore.getPolicy('enable_observer_profile'))
-const observerProfileEnabled = computed(() => observerProfilePolicy.value?.effectiveValue === true)
 const canChooseSigningOrderAtRequestLevel = computed(() => policiesStore.canUseRequestOverride('signature_flow'))
 const canChooseFooterTemplateAtRequestLevel = computed(() => policiesStore.canUseRequestOverride('add_footer'))
 const isAdminFlowForced = computed(() => !canChooseSigningOrderAtRequestLevel.value)
-// Once sent, a request keeps its signature flow and footer even if it returns to draft, so the status alone does not tell.
+// Once sent, a request keeps its signature flow, footer and observer profile even if it returns to draft, so the status alone does not tell.
 const isPolicySnapshotFrozen = computed(() => filesStore.getFile()?.policySnapshotFrozen === true)
 
 watch(() => policiesStore.getEffectiveValue('identify_methods'), (value) => {
@@ -762,6 +761,24 @@ const signatureFlow = computed(() => {
 	}
 
 	return 'parallel'
+})
+
+const observerProfileEnabled = computed(() => {
+	const file = filesStore.getFile()
+
+	if (isPolicySnapshotFrozen.value) {
+		// The detail strips the stored snapshot and gives its value instead.
+		// An envelope that stores no value of its own keeps the first one its documents store.
+		const storedValue = [file, ...(file?.files ?? [])]
+			.map((document) => document?.metadata?.policy_snapshot?.enable_observer_profile?.effectiveValue)
+			.find((value) => value !== undefined)
+			?? file?.observerProfileEnabled
+		if (storedValue !== undefined) {
+			return storedValue
+		}
+	}
+
+	return observerProfilePolicy.value?.effectiveValue === true
 })
 
 const canSaveSignatureFlowPreference = computed(() => signatureFlowPolicy.value?.canSaveAsUserDefault ?? false)
@@ -801,7 +818,7 @@ const isCurrentFileDetailed = computed(() => currentFile.value?.detailsLoaded ==
 const notificationIssueItems = computed(() => Object.entries(notificationIssues.value).map(([id, issue]) => ({
 	id: Number(id),
 	// TRANSLATORS Participant who must sign the PDF; also used when a signer name is missing.
-	name: currentFile.value?.signers?.find(signer => signer.signRequestId === Number(id))?.displayName || t('libresign', 'Signer'),
+	name: currentFile.value?.signers?.find((signer) => signer.signRequestId === Number(id))?.displayName || t('libresign', 'Signer'),
 	issue,
 })))
 
@@ -815,7 +832,7 @@ function notificationIssueHeading(issue: NotificationIssue): string {
 
 function notificationIssueFromStatus(status: NotificationStatus | null): NotificationIssue {
 	const channels = status?.channels ?? []
-	const allFailed = channels.length > 0 && channels.every(channel => channel.state === 'failed' || channel.state === 'canceled')
+	const allFailed = channels.length > 0 && channels.every((channel) => channel.state === 'failed' || channel.state === 'canceled')
 	return {
 		type: allFailed ? 'error' : 'warning',
 		message: allFailed
@@ -1040,7 +1057,7 @@ function getMethodConfig(methodName: string | undefined): IdentifyMethodPolicyEn
 	if (!methodName) {
 		return undefined
 	}
-	return methods.value.find(method => method.name === methodName)
+	return methods.value.find((method) => method.name === methodName)
 }
 
 function getOcsErrorData(error: unknown): OcsErrorData | null {
@@ -1301,7 +1318,7 @@ function ensureHasSigningParticipants(): boolean {
 }
 
 function getCurrentSigningOrder(signersNotSigned: EditableRequestSigner[]) {
-	return Math.min(...signersNotSigned.map(s => s.signingOrder || 1))
+	return Math.min(...signersNotSigned.map((s) => s.signingOrder || 1))
 }
 
 function hasOrderDraftSigners(file: EditableRequestFile | null | undefined, order: number) {
@@ -1390,7 +1407,7 @@ const enabledMethods = computed(() => {
 			return [signerMethodConfig]
 		}
 	}
-	return methods.value.filter(method => method.enabled)
+	return methods.value.filter((method) => method.enabled)
 })
 
 const isSignerMethodDisabled = computed(() => {
@@ -1566,7 +1583,7 @@ function syncSelectedFooterTemplateSourceWithPolicy() {
 		return
 	}
 
-	if (!footerTemplateSourceOptions.value.some(option => option.value === selectedFooterTemplateSource.value)) {
+	if (!footerTemplateSourceOptions.value.some((option) => option.value === selectedFooterTemplateSource.value)) {
 		selectedFooterTemplateSource.value = footerTemplateSourceOptions.value[0]?.value ?? 'effective'
 	}
 }
@@ -1773,7 +1790,7 @@ function confirmSigningOrder(signer: EditableRequestSigner) {
 		delete observer.signingOrder
 	})
 
-	if (sortedSigners.every(currentSigner => typeof currentSigner.signingOrder === 'number')) {
+	if (sortedSigners.every((currentSigner) => typeof currentSigner.signingOrder === 'number')) {
 		normalizeSigningOrders(sortedSigners as Array<{ signingOrder: number }>)
 	}
 	file.signers = [...sortedSigners, ...observers]
@@ -1810,7 +1827,7 @@ async function sendNotify(signer: EditableRequestSigner): Promise<void> {
 	try {
 		const result = await submitAndWatchNotification(query, {
 			signal: controller.signal,
-			onUpdate: status => {
+			onUpdate: (status) => {
 				latestStatus = status
 			},
 		})
@@ -1830,7 +1847,7 @@ async function sendNotify(signer: EditableRequestSigner): Promise<void> {
 	} finally {
 		if (notificationControllers.get(signerId) === controller) {
 			notificationControllers.delete(signerId)
-			pendingNotificationIds.value = pendingNotificationIds.value.filter(id => id !== signerId)
+			pendingNotificationIds.value = pendingNotificationIds.value.filter((id) => id !== signerId)
 		}
 	}
 }
@@ -2131,7 +2148,7 @@ watch(footerPolicy, () => {
 })
 
 const handleEditSigner = ((event: NextcloudEvent) => {
-	editSigner((event as CustomEvent<EditableRequestSigner>).detail)
+	editSigner(event as unknown as EditableRequestSigner)
 }) as EventHandler<NextcloudEvent>
 
 watch(() => currentFile.value?.status, (newStatus) => {

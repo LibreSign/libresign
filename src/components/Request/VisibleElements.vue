@@ -134,6 +134,7 @@ import {
 import { useFilesStore } from '../../store/files.js'
 import { isSigningParticipant } from '../../utils/participantRole.ts'
 import { getSigningRouteUuid } from '../../utils/signRequestUuid.ts'
+import { ownsSavedVisibleElement } from '../PdfEditor/pdfEditorModel.ts'
 
 type FilesStoreContract = ReturnType<typeof useFilesStore>
 type EditableRequestFile = ReturnType<FilesStoreContract['getEditableFile']>
@@ -163,6 +164,7 @@ type PdfObject = {
 	height: number
 	signer?: SignerSummaryRecord | null
 	visibleElement?: VisibleElementRecord | null
+	visibleElementObjectId?: string
 	documentIndex?: number
 	pageNumber: number
 }
@@ -416,53 +418,52 @@ function toVisibleElementsDocument(document: EditableRequestFile): DocumentLike 
 	}
 }
 
-const normalizeVisibleElements = (elements: VisibleElementRecord[]): VisibleElementRecord[] =>
-	elements.flatMap((element) => {
-		if (element.type !== 'signature') {
-			return []
-		}
+const normalizeVisibleElements = (elements: VisibleElementRecord[]): VisibleElementRecord[] => elements.flatMap((element) => {
+	if (element.type !== 'signature') {
+		return []
+	}
 
-		if (!element.coordinates) {
-			return []
-		}
+	if (!element.coordinates) {
+		return []
+	}
 
-		const page = Number(element.coordinates.page)
-		const left = Number(element.coordinates.left)
-		const top = Number(element.coordinates.top)
-		const normalizedFileId = Number(element.fileId)
-		const normalizedSignRequestId = Number(element.signRequestId)
-		const normalizedElementId = Number(element.elementId)
-		const rawWidth = element.coordinates.width
-		const rawHeight = element.coordinates.height
-		const width = rawWidth === undefined ? undefined : Number(rawWidth)
-		const height = rawHeight === undefined ? undefined : Number(rawHeight)
+	const page = Number(element.coordinates.page)
+	const left = Number(element.coordinates.left)
+	const top = Number(element.coordinates.top)
+	const normalizedFileId = Number(element.fileId)
+	const normalizedSignRequestId = Number(element.signRequestId)
+	const normalizedElementId = Number(element.elementId)
+	const rawWidth = element.coordinates.width
+	const rawHeight = element.coordinates.height
+	const width = rawWidth === undefined ? undefined : Number(rawWidth)
+	const height = rawHeight === undefined ? undefined : Number(rawHeight)
 
-		if (![page, left, top].every(Number.isFinite)) {
-			return []
-		}
+	if (![page, left, top].every(Number.isFinite)) {
+		return []
+	}
 
-		if (!Number.isFinite(normalizedFileId) || !Number.isFinite(normalizedSignRequestId) || !Number.isFinite(normalizedElementId)) {
-			return []
-		}
+	if (!Number.isFinite(normalizedFileId) || !Number.isFinite(normalizedSignRequestId) || !Number.isFinite(normalizedElementId)) {
+		return []
+	}
 
-		if ((width !== undefined && !Number.isFinite(width)) || (height !== undefined && !Number.isFinite(height))) {
-			return []
-		}
+	if ((width !== undefined && !Number.isFinite(width)) || (height !== undefined && !Number.isFinite(height))) {
+		return []
+	}
 
-		return [{
-			type: 'signature',
-			elementId: normalizedElementId,
-			fileId: normalizedFileId,
-			signRequestId: normalizedSignRequestId,
-			coordinates: {
-				page,
-				left,
-				top,
-				...(width !== undefined ? { width } : {}),
-				...(height !== undefined ? { height } : {}),
-			},
-		} satisfies VisibleElementRecord]
-	})
+	return [{
+		type: 'signature',
+		elementId: normalizedElementId,
+		fileId: normalizedFileId,
+		signRequestId: normalizedSignRequestId,
+		coordinates: {
+			page,
+			left,
+			top,
+			...(width !== undefined ? { width } : {}),
+			...(height !== undefined ? { height } : {}),
+		},
+	} satisfies VisibleElementRecord]
+})
 
 const filesStore = useFilesStore() as FilesStore
 const instance = getCurrentInstance()
@@ -595,7 +596,7 @@ const pdfFiles = computed<PdfInput[]>(() => visibleElementsFiles.value.flatMap((
 	const fileUrl = getFileUrl(file)
 	return fileUrl ? [fileUrl] : []
 }))
-const pdfFileNames = computed(() => documentFiles.value.map(file => `${file.name}.${file.metadata?.extension || 'pdf'}`))
+const pdfFileNames = computed(() => documentFiles.value.map((file) => `${file.name}.${file.metadata?.extension || 'pdf'}`))
 const documentNameWithExtension = computed(() => {
 	const currentDocument = document.value
 	if (!currentDocument.metadata?.extension) {
@@ -775,7 +776,7 @@ function closeModal() {
 
 function getPageHeightForFile(fileId: number, page: number) {
 	const filesToSearch = documentFilesForMapping.value
-	const fileInfo = filesToSearch.find(file => file.id === fileId)
+	const fileInfo = filesToSearch.find((file) => file.id === fileId)
 	return fileInfo?.metadata?.d?.[page - 1]?.h
 }
 
@@ -906,7 +907,7 @@ async function goToSign() {
 async function save() {
 	loading.value = true
 	await nextTick()
-	await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+	await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 	const visibleElements = buildVisibleElements()
 
 	try {
@@ -1020,73 +1021,102 @@ function buildVisibleElements() {
 				return
 			}
 
-			if (object.visibleElement?.fileId !== undefined
+			const placed = buildPlacedVisibleElement(object, docIndex, currentFiles)
+			if (placed) {
+				visibleElements.push(placed)
+				return
+			}
+
+			// Keep a saved element where it is stored when its page is not measured
+			// yet, so saving does not drop it. Its signer may still have changed.
+			if (object.visibleElement
+				&& ownsSavedVisibleElement(object)
+				&& object.visibleElement.fileId !== undefined
 				&& object.visibleElement?.signRequestId !== undefined
 				&& object.visibleElement?.coordinates) {
+				const { fileId } = object.visibleElement
+				const storedFile = currentFiles.find((file) => file.id === fileId)
+				const signRequestId = storedFile ? resolveVisibleElementSignRequestId(object, storedFile) : null
 				visibleElements.push({
 					type: 'signature',
-					fileId: object.visibleElement.fileId,
-					signRequestId: object.visibleElement.signRequestId,
+					fileId,
+					signRequestId: signRequestId ?? object.visibleElement.signRequestId,
 					...(object.visibleElement.elementId !== undefined ? { elementId: object.visibleElement.elementId } : {}),
 					coordinates: {
 						...object.visibleElement.coordinates,
 					},
 				})
-				return
 			}
-
-			let globalPageNumber = object.pageNumber
-			const pageInfos = Object.keys(filePagesMap.value).map((page) => filePagesMap.value[Number(page)])
-			for (const info of pageInfos) {
-				if (info.fileIndex === docIndex) {
-					globalPageNumber = info.startPage + object.pageNumber - 1
-					break
-				}
-			}
-
-			const pageInfo = filePagesMap.value[globalPageNumber]
-			if (!pageInfo) {
-				return
-			}
-			const pageHeight = getPageHeightForFile(pageInfo.id, object.pageNumber)
-			if (!pageHeight) {
-				return
-			}
-
-			const coordinates = {
-				page: globalPageNumber,
-				width: Math.floor(object.width),
-				height: Math.floor(object.height),
-				left: Math.floor(object.x),
-				top: Math.floor(object.y),
-			}
-
-			const targetFileId = pageInfo.id
-			const pageNumber = globalPageNumber - pageInfo.startPage + 1
-
-			const fileInfo = currentFiles.find((file) => file.id === targetFileId)
-			if (!fileInfo) {
-				return
-			}
-			const signRequestId = resolveVisibleElementSignRequestId(object, fileInfo)
-			if (signRequestId === null) {
-				return
-			}
-
-			visibleElements.push({
-				type: 'signature',
-				fileId: targetFileId,
-				signRequestId,
-				...(object.visibleElement?.elementId !== undefined ? { elementId: object.visibleElement.elementId } : {}),
-				coordinates: {
-					...coordinates,
-					page: pageNumber,
-				},
-			})
 		})
 	}
 
 	return visibleElements
+}
+
+/**
+ * Where the element is now in the editor: its page, position, size and
+ * signer, which the requester may have changed since it was saved.
+ */
+function buildPlacedVisibleElement(
+	object: PdfObject,
+	docIndex: number,
+	currentFiles: EditableRequestChildFile[],
+): EditableVisibleElementPayload | null {
+	let globalPageNumber = object.pageNumber
+	const pageInfos = Object.keys(filePagesMap.value).map((page) => filePagesMap.value[Number(page)])
+	for (const info of pageInfos) {
+		if (info.fileIndex === docIndex) {
+			globalPageNumber = info.startPage + object.pageNumber - 1
+			break
+		}
+	}
+
+	// Without a page count, this document has no pages in the map and the number
+	// can match a page of another document.
+	const pageInfo = filePagesMap.value[globalPageNumber]
+	if (!pageInfo || pageInfo.fileIndex !== docIndex) {
+		return null
+	}
+	const pageHeight = getPageHeightForFile(pageInfo.id, object.pageNumber)
+	if (!pageHeight) {
+		return null
+	}
+
+	// A click can return a whole PDF point just below its original value after scaling.
+	const tolerance = 0.001
+	const coordinates = {
+		page: globalPageNumber,
+		width: Math.floor(object.width + tolerance),
+		height: Math.floor(object.height + tolerance),
+		left: Math.floor(object.x + tolerance),
+		top: Math.floor(object.y + tolerance),
+	}
+
+	const targetFileId = pageInfo.id
+	const pageNumber = globalPageNumber - pageInfo.startPage + 1
+
+	const fileInfo = currentFiles.find((file) => file.id === targetFileId)
+	if (!fileInfo) {
+		return null
+	}
+	const signRequestId = resolveVisibleElementSignRequestId(object, fileInfo)
+	if (signRequestId === null) {
+		return null
+	}
+
+	return {
+		type: 'signature',
+		fileId: targetFileId,
+		signRequestId,
+		// A copy of a saved element is saved as a new element.
+		...(object.visibleElement?.elementId !== undefined && ownsSavedVisibleElement(object)
+			? { elementId: object.visibleElement.elementId }
+			: {}),
+		coordinates: {
+			...coordinates,
+			page: pageNumber,
+		},
+	}
 }
 
 onMounted(() => {

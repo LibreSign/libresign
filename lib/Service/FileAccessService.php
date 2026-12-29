@@ -15,6 +15,7 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\SignRequestStatus;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\IUser;
 use OCP\IUserSession;
 
@@ -29,7 +30,7 @@ class FileAccessService {
 
 	public function userCanAccessFileById(int $fileId, ?IUser $user = null): bool {
 		$user = $this->resolveUser($user);
-		if (!$user) {
+		if (!$user instanceof IUser) {
 			return false;
 		}
 
@@ -38,11 +39,50 @@ class FileAccessService {
 
 	public function userCanAccessFileByNodeId(int $nodeId, ?IUser $user = null): bool {
 		$user = $this->resolveUser($user);
-		if (!$user) {
+		if (!$user instanceof IUser) {
 			return false;
 		}
 
 		return $this->userCanAccessFile($this->fileMapper->getByNodeId($nodeId), $user);
+	}
+
+	/**
+	 * Whether holding this sign request UUID allows reading the file.
+	 *
+	 * Covers the file of the sign request and, for an envelope, only the
+	 * documents assigned to the same participant.
+	 */
+	public function signRequestCanAccessFile(string $signRequestUuid, string $fileUuid): bool {
+		if ($signRequestUuid === '' || $fileUuid === '') {
+			return false;
+		}
+
+		try {
+			$signRequest = $this->signRequestMapper->getByUuid($signRequestUuid);
+			$file = $this->fileMapper->getByUuid($fileUuid);
+		} catch (DoesNotExistException) {
+			return false;
+		}
+
+		if ($file->getStatus() === FileStatus::DRAFT->value || $signRequest->getStatus() === SignRequestStatus::DRAFT->value) {
+			return false;
+		}
+		if ($signRequest->getFileId() === $file->getId()) {
+			return true;
+		}
+
+		$envelopeId = $file->getParentFileId();
+		if ($envelopeId === null || $signRequest->getFileId() !== $envelopeId) {
+			return false;
+		}
+
+		foreach ($this->signRequestMapper->getByEnvelopeChildrenAndIdentifyMethod($envelopeId, $signRequest->getId()) as $childSignRequest) {
+			if ($childSignRequest->getFileId() === $file->getId() && $childSignRequest->getStatus() !== SignRequestStatus::DRAFT->value) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private function resolveUser(?IUser $user): ?IUser {

@@ -20,7 +20,7 @@ use PHPUnit\Framework\TestCase;
 
 final class RecoverPendingNotificationsTest extends TestCase {
 	private function recover(NotificationDeliveryMapper $mapper, IJobList $jobs, ?IAppConfig $config = null): RecoverPendingNotifications {
-		return new RecoverPendingNotifications($this->createMock(ITimeFactory::class), $mapper, $jobs, $config ?? $this->createMock(IAppConfig::class));
+		return new RecoverPendingNotifications($this->createStub(ITimeFactory::class), $mapper, $jobs, $config ?? $this->createMock(IAppConfig::class));
 	}
 
 	public function testRecoveryOnlyQueuesDueDeliveriesWithoutRunningTransports(): void {

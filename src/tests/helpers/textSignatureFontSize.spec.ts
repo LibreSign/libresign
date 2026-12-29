@@ -30,7 +30,7 @@ describe('resolveTextSignatureLayout', () => {
 		if (!layout) {
 			throw new Error('Expected a visible layout')
 		}
-		expect(layout.lines.map(line => line.text).join(' ')).toBe(text.replace(/\s+/g, ' '))
+		expect(layout.lines.map((line) => line.text).join(' ')).toBe(text.replace(/\s+/g, ' '))
 		for (const line of layout.lines) {
 			const bounds = measureText(line.text, layout.fontSize)
 			expect(line.x - bounds.actualBoundingBoxLeft).toBeGreaterThanOrEqual(6 - 0.001)
@@ -81,7 +81,7 @@ describe('resolveTextSignatureLayout', () => {
 			measureText: measure,
 		})
 		expect(layout?.fontSize).toBe(15)
-		expect(layout?.lines.map(line => line.text)).toEqual(['mmmmmmmm', 'É gy'])
+		expect(layout?.lines.map((line) => line.text)).toEqual(['mmmmmmmm', 'É gy'])
 	})
 
 	it('preserves the layout proportions at twice the canvas resolution', () => {
@@ -89,7 +89,7 @@ describe('resolveTextSignatureLayout', () => {
 		const small = resolveTextSignatureLayout({ text, canvasWidth: 350, canvasHeight: 100, measureText })
 		const large = resolveTextSignatureLayout({ text, canvasWidth: 700, canvasHeight: 200, measureText })
 		expect(Math.abs((large?.fontSize ?? 0) - (small?.fontSize ?? 0) * 2)).toBeLessThanOrEqual(1)
-		expect(large?.lines.map(line => line.text)).toEqual(small?.lines.map(line => line.text))
+		expect(large?.lines.map((line) => line.text)).toEqual(small?.lines.map((line) => line.text))
 	})
 
 	it.each([

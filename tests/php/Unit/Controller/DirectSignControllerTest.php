@@ -27,7 +27,6 @@ use Psr\Log\LoggerInterface;
 
 final class DirectSignControllerTest extends TestCase {
 	private IRequest&MockObject $request;
-	private IUserSession&MockObject $session;
 	private DirectSigningService&MockObject $signing;
 	private LoggerInterface&MockObject $logger;
 	private DirectSignController $controller;
@@ -35,12 +34,12 @@ final class DirectSignControllerTest extends TestCase {
 
 	protected function setUp(): void {
 		$this->request = $this->createMock(IRequest::class);
-		$this->session = $this->createMock(IUserSession::class);
+		$session = $this->createMock(IUserSession::class);
 		$this->signing = $this->createMock(DirectSigningService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->actor = $this->createMock(IUser::class);
-		$this->session->method('getUser')->willReturn($this->actor);
-		$this->controller = new DirectSignController($this->request, $this->session, $this->signing, $this->logger);
+		$session->method('getUser')->willReturn($this->actor);
+		$this->controller = new DirectSignController($this->request, $session, $this->signing, $this->logger);
 	}
 
 	public function testDedicatedRouteRequiresAuthenticatedRequestManagerAndIsNotPublic(): void {
@@ -91,13 +90,27 @@ final class DirectSignControllerTest extends TestCase {
 			['type' => 'string', 'format' => 'binary'],
 			$endpoint['responses']['200']['content']['application/pdf']['schema'],
 		);
-		foreach (['400', '403', '409', '422', '500'] as $status) {
+		foreach (['400', '403', '409', '500'] as $status) {
 			self::assertSame(
 				'string',
 				$endpoint['responses'][$status]['content']['application/json']['schema']['properties']['ocs']['properties']['data']['properties']['message']['type'],
 				$filename . ': undocumented error status ' . $status,
 			);
 		}
+		// 422 has two bodies: the signing failure {message} and the middleware
+		// {action, errors} sent when the account may not create signature requests.
+		$alternatives = $endpoint['responses']['422']['content']['application/json']['schema']['anyOf'] ?? [];
+		self::assertCount(2, $alternatives, $filename . ': 422 must document both bodies');
+		self::assertSame(
+			'string',
+			$alternatives[0]['properties']['ocs']['properties']['data']['properties']['message']['type'],
+			$filename . ': 422 signing failure body',
+		);
+		self::assertSame(
+			'#/components/schemas/ActionErrorResponse',
+			$alternatives[1]['properties']['ocs']['properties']['data']['$ref'],
+			$filename . ': 422 middleware body',
+		);
 		self::assertStringContainsString('idempotency', $endpoint['description']);
 	}
 

@@ -15,9 +15,9 @@ use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 /** Delivery defaults to synchronous mode; async must be enabled explicitly. */
 final class NotificationDeliveryModePolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'notification_delivery_mode';
-	public const MODE_SYNC = 'sync';
-	public const MODE_ASYNC = 'async';
+	public const string KEY = 'notification_delivery_mode';
+	public const string MODE_SYNC = 'sync';
+	public const string MODE_ASYNC = 'async';
 
 	#[\Override]
 	public function keys(): array {

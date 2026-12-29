@@ -779,6 +779,15 @@ describe('PdfEditor Component - Business Rules', () => {
 			expect(wrapper.emitted('pdf-editor:on-delete-signer')?.[0]?.[0]).toEqual(visibleElement)
 		})
 
+		it('does not delete the saved element when a copy of its box is deleted', () => {
+			const visibleElement = { type: 'signature' as const, elementId: 10, signRequestId: 1, fileId: 3, coordinates: { page: 1, left: 0, top: 0 } }
+			const copy = { id: 'obj-copy', signer: { email: 'test@example.com' }, visibleElement, visibleElementObjectId: 'obj-1' }
+
+			wrapper.vm.handleDeleteObject({ object: copy })
+
+			expect(wrapper.emitted('pdf-editor:on-delete-signer')).toBeFalsy()
+		})
+
 		it('does not emit delete event when object has no visible element', () => {
 			const object = { id: 'obj-1', signer: { email: 'test@example.com' } }
 
@@ -829,7 +838,7 @@ describe('PdfEditor Component - Business Rules', () => {
 
 		it('awaits page promise resolution', async () => {
 			let resolveSecondPage: ((value: object) => void) | undefined
-			const secondPagePromise = new Promise<object>(resolve => {
+			const secondPagePromise = new Promise<object>((resolve) => {
 				resolveSecondPage = resolve
 			})
 
@@ -860,7 +869,7 @@ describe('PdfEditor Component - Business Rules', () => {
 
 		it('waits for a pending page promise before resolving', async () => {
 			let resolveSecondPage: ((value: object) => void) | undefined
-			const secondPagePromise = new Promise<object>(resolve => {
+			const secondPagePromise = new Promise<object>((resolve) => {
 				resolveSecondPage = resolve
 			})
 
@@ -906,7 +915,7 @@ describe('PdfEditor Component - Business Rules', () => {
 	describe('RULE: addSigner awaits page render for multi-document envelopes', () => {
 		it('awaits second document page before adding element', async () => {
 			let resolveSecondPage: ((value: unknown) => void) | undefined
-			const secondPagePromise = new Promise(resolve => {
+			const secondPagePromise = new Promise((resolve) => {
 				resolveSecondPage = resolve
 			})
 

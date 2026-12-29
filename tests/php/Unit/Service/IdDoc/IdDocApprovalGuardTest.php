@@ -29,7 +29,7 @@ final class IdDocApprovalGuardTest extends TestCase {
 	private function guard(IdDocsMapper $docs, FileMapper $files, FileStatusService $statuses, IDBConnection $db, ?SignRequestMapper $requests = null): IdDocApprovalGuard {
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
-		return new IdDocApprovalGuard($docs, $files, $statuses, $db, $l10n, $this->createMock(LoggerInterface::class), $requests ?? $this->createMock(SignRequestMapper::class));
+		return new IdDocApprovalGuard($docs, $files, $statuses, $db, $l10n, $this->createStub(LoggerInterface::class), $requests ?? $this->createMock(SignRequestMapper::class));
 	}
 
 	private function file(int $status): File {

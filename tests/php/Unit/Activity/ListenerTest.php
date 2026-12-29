@@ -19,6 +19,7 @@ use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCP\Activity\IEvent;
 use OCP\Activity\IManager;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\EventDispatcher\Event;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserSession;
@@ -26,23 +27,22 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
-class ListenerTest extends TestCase {
+final class ListenerTest extends TestCase {
 	private IManager&MockObject $activityManager;
 	private IUserSession&MockObject $userSession;
-	private IURLGenerator&MockObject $urlGenerator;
 	private SignRequestMapper&MockObject $signRequestMapper;
 	private Listener $listener;
 
 	protected function setUp(): void {
 		$this->activityManager = $this->createMock(IManager::class);
 		$this->userSession = $this->createMock(IUserSession::class);
-		$this->urlGenerator = $this->createMock(IURLGenerator::class);
+		$urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
 
 		$timeFactory = $this->createMock(ITimeFactory::class);
 		$timeFactory->method('getTime')->willReturn(1718770000);
 
-		$this->urlGenerator->method('linkToRouteAbsolute')
+		$urlGenerator->method('linkToRouteAbsolute')
 			->willReturnCallback(static function (string $route, array $params = []): string {
 				if ($route === 'libresign.page.indexFPath') {
 					return 'https://example.test/apps/libresign/f/' . ($params['path'] ?? '');
@@ -59,10 +59,10 @@ class ListenerTest extends TestCase {
 		$this->listener = new Listener(
 			$this->activityManager,
 			$this->userSession,
-			$this->createMock(LoggerInterface::class),
+			$this->createStub(LoggerInterface::class),
 			$timeFactory,
-			$this->createMock(AccountService::class),
-			$this->urlGenerator,
+			$this->createStub(AccountService::class),
+			$urlGenerator,
 			$this->signRequestMapper,
 		);
 	}
@@ -113,6 +113,11 @@ class ListenerTest extends TestCase {
 			$capturedSubjectParams['file']['link'] ?? null,
 		);
 		$this->assertStringNotContainsString('/p/validation/', $capturedSubjectParams['file']['link'] ?? '');
+	}
+
+	public function testEventWithoutHandlerIsNotSilentlyIgnored(): void {
+		$this->expectException(\UnhandledMatchError::class);
+		$this->listener->handle(new Event());
 	}
 
 	private function createObserverSignNotificationEvent(): SendSignNotificationEvent {

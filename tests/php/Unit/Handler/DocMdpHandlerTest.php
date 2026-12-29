@@ -15,17 +15,15 @@ use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Tests\Fixtures\PdfGenerator;
 use OCP\IL10N;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 final class DocMdpHandlerTest extends TestCase {
-	private IL10N&MockObject $l10n;
 	private DocMdpHandler $handler;
 
 	protected function setUp(): void {
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnArgument(0);
-		$this->handler = new DocMdpHandler($this->l10n);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnArgument(0);
+		$this->handler = new DocMdpHandler($l10n);
 	}
 
 	public function testUnsignedPdfIsDetectedAsLevelNone(): void {
@@ -238,6 +236,29 @@ final class DocMdpHandlerTest extends TestCase {
 		fclose($resource);
 
 		$this->assertSame(DocMdpLevel::NOT_CERTIFIED->value, $result['docmdp']['level'], 'Must reject indirect DocMDP with /V 1.3 (only /V /1.2 allowed)');
+	}
+
+	#[DataProvider('forbiddenModificationProvider')]
+	public function testCertificationRejectsWhatItsLevelDoesNotAllow(int $pValue, string $pdfWithModification): void {
+		$result = $this->extractFromContent(PdfGenerator::$pdfWithModification($pValue));
+
+		$this->assertSame($pValue, $result['docmdp']['level']);
+		$this->assertFalse($result['modification_validation']['valid']);
+		$this->assertSame(File::MODIFICATION_VIOLATION, $result['modification_validation']['status']);
+	}
+
+	public static function forbiddenModificationProvider(): \Generator {
+		yield 'P=1 form field' => [1, 'createPdfWithFormFieldModification'];
+		yield 'P=1 annotation' => [1, 'createPdfWithAnnotationModification'];
+		yield 'P=1 page template' => [1, 'createPdfWithPageTemplate'];
+		yield 'P=1 signature' => [1, 'createPdfWithSubsequentSignature'];
+		yield 'P=2 annotation' => [2, 'createPdfWithAnnotationModification'];
+		// Includes every case of the enum, so that a new level has to be handled
+		foreach (DocMdpLevel::cases() as $level) {
+			if ($level->isCertifying()) {
+				yield 'P=' . $level->value . ' page structure' => [$level->value, 'createPdfWithStructuralModification'];
+			}
+		}
 	}
 
 	public static function docMdpLevelExtractionProvider(): array {

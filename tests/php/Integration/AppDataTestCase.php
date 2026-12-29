@@ -18,8 +18,8 @@ use OCA\Libresign\Service\RequestSignatureService;
 use OCP\IConfig;
 
 class AppDataTestCase extends TestCase {
-	private const TEST_DIR_MODE = 0750;
-	private const TEST_FILE_MODE = 0640;
+	private const int TEST_DIR_MODE = 0750;
+	private const int TEST_FILE_MODE = 0640;
 
 	protected static MockWebServer $server;
 	private static bool $preservedOriginalAppData = false;

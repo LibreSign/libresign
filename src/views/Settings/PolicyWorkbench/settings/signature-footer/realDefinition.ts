@@ -130,8 +130,7 @@ export const signatureFooterRealDefinition: RealPolicySettingDefinition = {
 
 		return summary.join(' • ')
 	},
-	formatAllowOverride: (allowChildOverride: boolean) =>
-		allowChildOverride
-			? allowChildOverrideSummary
-			: denyChildOverrideSummary,
+	formatAllowOverride: (allowChildOverride: boolean) => allowChildOverride
+		? allowChildOverrideSummary
+		: denyChildOverrideSummary,
 }
