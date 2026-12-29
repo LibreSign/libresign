@@ -22,7 +22,7 @@ export const openDocument = ({ fileUrl, filename, nodeId, mime = 'application/pd
 	const url = new URL(fileUrl, window.location.origin)
 	const isSameOrigin = url.origin === window.location.origin
 	const isSignedPdf = isSameOrigin && mime === 'application/pdf'
-		&& /\/apps\/libresign\/p\/pdf\/[^/]+$/.test(url.pathname)
+		&& /\/apps\/libresign\/p\/pdf\/[^/]+(?:\/sign\/[^/]+)?$/.test(url.pathname)
 	const viewer = globalThis.OCA?.Viewer
 	const source = isSameOrigin ? url.pathname + url.search + url.hash : url.href
 

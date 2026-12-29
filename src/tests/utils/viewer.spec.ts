@@ -62,12 +62,16 @@ describe('openDocument on Nextcloud 33-35', () => {
 		expect(openSpy).not.toHaveBeenCalled()
 	})
 
-	it('falls back on public pages even if the PDF handler is registered', () => {
+	it.each([
+		['public', '/apps/libresign/p/pdf/signed-uuid'],
+		['private', '/apps/libresign/p/pdf/signed-uuid/sign/sign-request-uuid'],
+	])('falls back for anonymous visitors even if the PDF handler is registered and validation is %s', (_name, fileUrl) => {
 		mocks.getCurrentUser.mockReturnValue(null)
-		openDocument({ fileUrl: '/apps/libresign/p/pdf/signed-uuid', filename: 'signed.pdf', nodeId: 123 })
+		openDocument({ fileUrl, filename: 'signed.pdf', nodeId: 123 })
+		expect(viewer.open).not.toHaveBeenCalled()
 		expect(viewer.openWith).not.toHaveBeenCalled()
 		expect(openSpy).toHaveBeenCalledOnce()
-		expect(new URL(openSpy.mock.calls[0][0] as string).pathname).toBe('/apps/libresign/p/pdf/signed-uuid')
+		expect(new URL(openSpy.mock.calls[0][0] as string).pathname).toBe(fileUrl)
 	})
 
 	it('does not let Office handlers handle signed UUID PDFs', () => {
