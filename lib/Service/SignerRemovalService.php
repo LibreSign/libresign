@@ -101,8 +101,11 @@ class SignerRemovalService {
 			foreach ($this->fileElementMapper->getByFileIdAndSignRequestId($file->getId(), $signRequest->getId()) as $element) {
 				$this->fileElementMapper->delete($element);
 			}
-			foreach ($this->sequentialSigningService->activateAfterDeletion($file, $signRequest->getSigningOrder()) as $activated) {
-				$changes->activated($activated);
+			// Nobody waits for an observer, so removing one releases no signer.
+			if ($signRequest->getParticipantRoleEnum()->canSign()) {
+				foreach ($this->sequentialSigningService->activateAfterDeletion($file, $signRequest->getSigningOrder()) as $activated) {
+					$changes->activated($activated);
+				}
 			}
 			$this->revertToDraftWhenEmpty($file);
 		}
