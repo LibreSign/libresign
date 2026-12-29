@@ -615,7 +615,7 @@ class FileController extends AEnvironmentAwareOCSController {
 	 * When the documents alone reach that limit, send settings, as a form field when possible,
 	 * or the request is rejected.
 	 *
-	 * @param string $name The name of file to sign
+	 * @param string $name The name of file to sign. When empty, the name of the uploaded file is used for a single file and a dated name for an envelope of several files
 	 * @param LibresignFolderSettings $settings Settings to define how and where the file should be stored
 	 * @param string|null $expectedFilesCount Number of files the client sent
 	 * @return DataResponse<Http::STATUS_OK, LibresignDetailedFileResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse|LibresignActionErrorResponse, array{}>
