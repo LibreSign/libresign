@@ -80,6 +80,8 @@ class EmailToken extends AbstractSignatureMethod implements IToken {
 			);
 		}
 
+		$this->throwIfCodeRequestRefused();
+
 		$signRequestMapper = $this->identifyService->getSignRequestMapper();
 		$signRequest = $signRequestMapper->getById($this->getEntity()->getSignRequestId());
 		$displayName = $signRequest->getDisplayName();

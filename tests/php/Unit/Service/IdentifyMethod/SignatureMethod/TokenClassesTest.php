@@ -32,7 +32,7 @@ final class TokenClassesTest extends TestCase {
 	public function setUp(): void {
 		$identifyService = $this->getMockBuilder(IdentifyService::class)
 			->disableOriginalConstructor()
-			->onlyMethods(['getL10n', 'getSignRequestMapper', 'save'])
+			->onlyMethods(['getL10n', 'getSignRequestMapper', 'save', 'isCodeRequestRefused'])
 			->getMock();
 		$identifyService->method('getL10n')->willReturn(
 			\OCP\Server::get(IL10NFactory::class)->get(\OCA\Libresign\AppInfo\Application::APP_ID)
