@@ -480,6 +480,19 @@ class ValidateHelper {
 			$statusText = $this->fileMapper->getTextOfStatus($file->getStatus());
 			throw new LibresignException($this->l10n->t('This file cannot be signed. Invalid status: %s', $statusText));
 		}
+		$this->validateEnvelopeWasNotDeleted($file);
+	}
+
+	private function validateEnvelopeWasNotDeleted(File $file): void {
+		if (!$file->hasParent()) {
+			return;
+		}
+		try {
+			$this->fileMapper->getById($file->getParentFileId());
+		} catch (DoesNotExistException $e) {
+			// TRANSLATORS Error shown when someone tries to sign a document of an envelope that was deleted.
+			throw new LibresignException($this->l10n->t('This document cannot be signed because its envelope was deleted.'), 0, $e);
+		}
 	}
 
 	public function validateIfNodeIdExists(int $nodeId, string $userId = '', int $type = self::TYPE_TO_SIGN): void {
