@@ -351,8 +351,9 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 
 	/**
 	 * The maximum validity stored on the request when it was sent, resolved for
-	 * the requester. Legacy sent requests retain the runtime policy of the person
-	 * opening the link. Drafts use the requester's current policy.
+	 * the requester. Drafts, and requests sent before the value was stored, use the
+	 * current policy of the requester: the signer may have no account, or belong
+	 * to groups with other rules.
 	 */
 	private function getRequestMaximumValidity(SignRequest $signRequest): int {
 		$fileId = $signRequest->getFileId();
@@ -363,8 +364,9 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 		$file = $fileMapper->getById($fileId);
 		if (FileStatusService::isPolicySnapshotFrozen($file, $fileMapper->findEnvelope($file))) {
 			$stored = MaximumValidityPolicyValue::snapshotResolver($fileMapper)->findSnapshot($file);
-			return $stored['seconds']
-				?? $this->getRuntimeConfigInt(ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY, SessionService::NO_MAXIMUM_VALIDITY);
+			if (isset($stored['seconds'])) {
+				return $stored['seconds'];
+			}
 		}
 		return MaximumValidityPolicyValue::normalize($this->identifyService->getPolicyService()
 			->resolveForUserId(ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY, $file->getUserId())

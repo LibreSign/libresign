@@ -86,17 +86,18 @@ final class ExpirationRulesFilePolicyApplierTest extends TestCase {
 		$this->assertSame($expired, $this->isExpiredTwoHoursLater($file));
 	}
 
-	/** @return array<string, array{0: int, 1: int, 2: bool}> */
+	/** @return array<string, array{0: ?int, 1: int, 2: bool}> */
 	public static function limitsForALegacyRequest(): array {
 		return [
-			'only the requester group has a limit' => [self::ONE_HOUR, self::NO_LIMIT, false],
-			'only the system has a limit' => [self::NO_LIMIT, self::ONE_HOUR, true],
+			'only the requester group has a limit' => [self::ONE_HOUR, self::NO_LIMIT, true],
+			'the requester group removes the system limit' => [self::NO_LIMIT, self::ONE_HOUR, false],
+			'the requester group has no rule' => [null, self::ONE_HOUR, true],
 		];
 	}
 
-	/** The signer has no account, so the system limit is the one that applies. */
+	/** The signer has no account, so the limit cannot come from whoever opens the link. */
 	#[DataProvider('limitsForALegacyRequest')]
-	public function testARequestSentBeforeTheValueWasStoredFollowsThePolicyOfTheSigner(int $groupLimit, int $systemLimit, bool $expired): void {
+	public function testARequestSentBeforeTheValueWasStoredFollowsThePolicyOfTheRequester(?int $groupLimit, int $systemLimit, bool $expired): void {
 		$this->setLimits($groupLimit, $systemLimit);
 		$file = $this->request(FileStatus::ABLE_TO_SIGN);
 		$metadata = $file->getMetadata();
