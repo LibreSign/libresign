@@ -18,8 +18,10 @@ final class SyntheticTimestampAuthority implements TimestampTokenProviderInterfa
 	public bool $unavailable = false;
 	public bool $stampsOtherContent = false;
 	private string $directory;
+	private string $programPath;
 
 	public function __construct() {
+		$this->programPath = (string)getenv('PATH');
 		$this->directory = sys_get_temp_dir() . '/ls-tsa-' . bin2hex(random_bytes(6));
 		Assert::assertTrue(mkdir($this->directory, 0700));
 		file_put_contents($this->directory . '/tsa.cnf', implode("\n", [
@@ -58,7 +60,8 @@ final class SyntheticTimestampAuthority implements TimestampTokenProviderInterfa
 		$content = substr($signableDocument, $byteRange[0], $byteRange[1]) . substr($signableDocument, $byteRange[2], $byteRange[3]);
 		file_put_contents($this->directory . '/content', $this->stampsOtherContent ? 'other content' : $content);
 		$directory = escapeshellarg($this->directory);
-		exec("cd $directory && openssl ts -query -data content -sha256 -cert -out query 2>&1"
+		$programPath = escapeshellarg($this->programPath);
+		exec("export PATH=$programPath; cd $directory && openssl ts -query -data content -sha256 -cert -out query 2>&1"
 			. ' && openssl ts -reply -config tsa.cnf -queryfile query -token_out -out token 2>&1', $output, $exitCode);
 		Assert::assertSame(0, $exitCode, implode("\n", $output));
 		return strtoupper(bin2hex((string)file_get_contents($this->directory . '/token')));
