@@ -36,9 +36,9 @@ final class SignerNotificationPolicyTest extends \OCA\Libresign\Tests\Unit\TestC
 	public function testReturnsErrorWhenSignerAlreadySigned(): void {
 		$policy = new SignerNotificationPolicy();
 		$signRequest = $this->makeSignRequest('Jane Doe', new \DateTime('now'));
-		$index = ['uid:jane' => [$signRequest]];
+		$index = ['account:jane' => [$signRequest]];
 
-		$error = $policy->getValidationError(['uid' => 'jane'], $index);
+		$error = $policy->getValidationError(['account' => 'jane'], $index);
 
 		$this->assertSame('already_signed', $error['code']);
 		$this->assertSame(['Jane Doe'], $error['params']);
