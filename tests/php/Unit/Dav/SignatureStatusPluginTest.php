@@ -18,6 +18,12 @@ use Sabre\DAV\INode;
 use Sabre\DAV\PropFind;
 
 final class SignatureStatusPluginTest extends TestCase {
+	public function tearDown(): void {
+		// Do not leave the mock for the tests that run after this one.
+		unset(\OC::$server[FileService::class]);
+		parent::tearDown();
+	}
+
 	#[DataProvider('providerPropFindSkipsHandle')]
 	public function testPropFindSkipsHandle(
 		string $nodeClass,

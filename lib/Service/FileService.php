@@ -901,7 +901,12 @@ class FileService {
 			return;
 		}
 
-		$parentEnvelope = $this->fileMapper->getById($file->getParentFileId());
+		try {
+			$parentEnvelope = $this->fileMapper->getById($file->getParentFileId());
+		} catch (DoesNotExistException) {
+			// Older versions could leave a document pointing to a deleted envelope.
+			return;
+		}
 		if ($parentEnvelope->getNodeType() === 'envelope') {
 			$this->updateEnvelopeFilesCount($parentEnvelope, -1);
 		}
