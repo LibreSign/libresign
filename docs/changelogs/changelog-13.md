@@ -129,6 +129,14 @@ Types of changes:
   [#10190](https://github.com/LibreSign/libresign/pull/10190)
 - let the order the workflow has reached sign
   [#10193](https://github.com/LibreSign/libresign/pull/10193)
+- enforce structural DocMDP compliance in PDF validation and signing
+- select the document only by the identifier of the route
+- refuse to sign documents of a deleted envelope
+- escape the signer name in the PDF signature
+- limit the attempts of verification code
+- show signer metadata only to who may see it
+- only change visible elements of the own request
+- apply the local access rules of the server to CRL downloads
 
 ## 13.4.9 - 2026-11-04
 
