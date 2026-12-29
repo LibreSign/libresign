@@ -327,6 +327,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$signRequestA = new SignRequest();
 		$signRequestA->setId(100);
 		$signRequestA->setUuid('uuid-a');
+		$signRequestA->setSigned(new DateTime('2026-01-15 10:00:00'));
 
 		$signRequestB = new SignRequest();
 		$signRequestB->setId(200);
@@ -354,6 +355,63 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		]);
 
 		$this->assertSame(1, $enqueued);
+	}
+
+	/**
+	 * Regression: a document keeps the hash of its last signature, so it must not
+	 * be taken as already signed by the signers who come next.
+	 */
+	#[DataProvider('signersOfAnAlreadySignedDocument')]
+	public function testDocumentSignedBySomeoneElseIsStillQueued(?string $signedAt, int $expectedJobs): void {
+		$file = new File();
+		$file->setId(2);
+		$file->setNodeId(20);
+		$file->setUserId('user1');
+		$file->setSignedHash('hash-of-the-previous-signature');
+		$signRequest = new SignRequest();
+		$signRequest->setId(200);
+		$signRequest->setUuid('uuid-b');
+		if ($signedAt !== null) {
+			$signRequest->setSigned(new DateTime($signedAt));
+		}
+		$this->folderService->method('getReadableNodeById')->willReturn($this->createMock(\OCP\Files\File::class));
+		$this->jobList->expects($this->exactly($expectedJobs))->method('add');
+
+		$enqueued = $this->getService()->enqueueParallelSigningJobs([['file' => $file, 'signRequest' => $signRequest]]);
+
+		$this->assertSame($expectedJobs, $enqueued);
+	}
+
+	#[DataProvider('signersOfAnAlreadySignedDocument')]
+	public function testQueuedJobSignsDocumentSignedBySomeoneElse(?string $signedAt, int $expectedSignatures): void {
+		$service = $this->getService([
+			'getEngine', 'computeHash', 'validateDocMdpAllowsSignatures',
+			'updateSignRequest', 'updateLibreSignFile', 'dispatchSignedEvent',
+		]);
+		$file = new File();
+		$file->setId(2);
+		$file->setStatus(FileStatus::PARTIAL_SIGNED->value);
+		$file->setSignedHash('hash-of-the-previous-signature');
+		$signRequest = new SignRequest();
+		$signRequest->setId(200);
+		if ($signedAt !== null) {
+			$signRequest->setSigned(new DateTime($signedAt));
+		}
+		$signedFile = $this->createMock(\OCP\Files\File::class);
+		$signedFile->method('getId')->willReturn(999);
+		$engine = $this->createMock(Pkcs12Handler::class);
+		$engine->expects($this->exactly($expectedSignatures))->method('sign')->willReturn($signedFile);
+		$service->method('getEngine')->willReturn($engine);
+		$service->method('computeHash')->willReturn('hash');
+
+		$service->signSingleFile($file, $signRequest);
+	}
+
+	public static function signersOfAnAlreadySignedDocument(): array {
+		return [
+			'signer who has not signed yet' => [null, 1],
+			'signer who already signed' => ['2026-01-15 10:00:00', 0],
+		];
 	}
 
 	public function testEnqueueParallelSigningJobsStoresCredentialsWhenPasswordless(): void {
@@ -907,8 +965,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
 		$signer = new SignRequest();
 		$signer->setId(31);
-		$signer->setSigned(new DateTime('2026-11-09T11:00:00Z'));
-		$signer->setSignedHash('signed-content-hash');
 
 		$signedFile = $this->createMock(\OCP\Files\File::class);
 		$signedFile->method('getId')->willReturn(123);
@@ -917,6 +973,10 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$engine->method('getInputFile')->willReturn($signedFile);
 		$service->method('getEngine')->willReturn($engine);
 		$service->method('computeHash')->willReturn('signed-content-hash');
+		$service->method('updateSignRequest')->willReturnCallback(static function (string $hash) use ($signer): void {
+			$signer->setSigned(new DateTime('2026-11-09T11:00:00Z'));
+			$signer->setSignedHash($hash);
+		});
 		$this->fileMapper->method('getById')->willReturn($file);
 		$this->signedEventFactory->method('make')->willReturn($this->createMock(SignedEvent::class));
 
