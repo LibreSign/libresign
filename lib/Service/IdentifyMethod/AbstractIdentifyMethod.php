@@ -271,10 +271,29 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 			// TRANSLATORS Error shown when the verification code entered by the signer is incorrect.
 			throw new LibresignException($this->identifyService->getL10n()->t('Invalid code.'), self::CODE_INVALID_TOKEN);
 		}
-		if (empty($this->codeSentByUser) || !$this->identifyService->getHasher()->verify($this->codeSentByUser, $code)) {
+		if (empty($this->codeSentByUser)) {
 			// TRANSLATORS Error shown when the verification code entered by the signer is incorrect.
 			throw new LibresignException($this->identifyService->getL10n()->t('Invalid code.'), self::CODE_INVALID_TOKEN);
 		}
+		if ($this->identifyService->isCodeAttemptRefused($this->getEntity())) {
+			$this->throwTooManyCodeAttempts();
+		}
+		if (!$this->identifyService->getHasher()->verify($this->codeSentByUser, $code)) {
+			// TRANSLATORS Error shown when the verification code entered by the signer is incorrect.
+			throw new LibresignException($this->identifyService->getL10n()->t('Invalid code.'), self::CODE_INVALID_TOKEN);
+		}
+		$this->identifyService->resetCodeAttempts($this->getEntity());
+	}
+
+	protected function throwIfCodeRequestRefused(): void {
+		if ($this->identifyService->isCodeRequestRefused($this->getEntity())) {
+			$this->throwTooManyCodeAttempts();
+		}
+	}
+
+	private function throwTooManyCodeAttempts(): never {
+		// TRANSLATORS Error shown when the signer entered a wrong verification code too many times.
+		throw new LibresignException($this->identifyService->getL10n()->t('Too many invalid codes. Wait 15 minutes and request a new code.'), self::CODE_INVALID_TOKEN);
 	}
 
 	protected function renewSession(): void {

@@ -89,6 +89,8 @@ class TwofactorGatewayToken extends AbstractSignatureMethod implements IToken {
 			throw new LibresignException($this->identifyService->getL10n()->t('Unable to send verification code.'));
 		}
 
+		$this->throwIfCodeRequestRefused();
+
 		$signRequestMapper = $this->identifyService->getSignRequestMapper();
 		$signRequest = $signRequestMapper->getById($this->getEntity()->getSignRequestId());
 		$displayName = $signRequest->getDisplayName();

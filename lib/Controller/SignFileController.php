@@ -21,13 +21,16 @@ use OCA\Libresign\Middleware\Attribute\RequireSigner;
 use OCA\Libresign\ResponseDefinitions;
 use OCA\Libresign\Service\AsyncSigningService;
 use OCA\Libresign\Service\EmailSignerElementsService;
+use OCA\Libresign\Service\IdentifyMethod\AbstractIdentifyMethod;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionService;
 use OCA\Libresign\Service\SignFileService;
 use OCA\Libresign\Service\Signing\SigningPreparationService;
 use OCA\Libresign\Service\Validation\SigningRequestValidator;
 use OCA\Libresign\Service\Worker\WorkerConfiguration;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\AnonRateLimit;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
+use OCP\AppFramework\Http\Attribute\BruteForceProtection;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\Attribute\OpenAPI;
@@ -92,6 +95,8 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 	#[NoCSRFRequired]
 	#[RequireManager]
 	#[PublicPage]
+	#[AnonRateLimit(limit: 20, period: 60)]
+	#[BruteForceProtection(action: 'libresign_sign_token')]
 	#[OpenAPI(tags: ['signing'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/sign/file_id/{fileId}', requirements: ['apiVersion' => '(v1)'])]
 	public function signByFileId(int $fileId, string $method, array $elements = [], string $identifyValue = '', string $token = '', bool $async = false, ?array $deviceGeolocation = null): DataResponse {
@@ -121,6 +126,8 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 	#[NoCSRFRequired]
 	#[RequireSigner]
 	#[PublicPage]
+	#[AnonRateLimit(limit: 20, period: 60)]
+	#[BruteForceProtection(action: 'libresign_sign_token')]
 	#[OpenAPI(tags: ['signing'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/sign/uuid/{uuid}', requirements: ['apiVersion' => '(v1)'])]
 	public function signBySignerUuid(string $uuid, string $method, array $elements = [], string $identifyValue = '', string $token = '', bool $async = false, ?array $deviceGeolocation = null, bool $saveSignature = false): DataResponse {
@@ -194,7 +201,11 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 			return $response;
 		} catch (\Throwable $e) {
 			$data = $this->errorHandler->handleException($e);
-			return new DataResponse($data, Http::STATUS_UNPROCESSABLE_ENTITY);
+			$response = new DataResponse($data, Http::STATUS_UNPROCESSABLE_ENTITY);
+			if ($e->getCode() === AbstractIdentifyMethod::CODE_INVALID_TOKEN) {
+				$response->throttle();
+			}
+			return $response;
 		}
 	}
 
@@ -424,6 +435,7 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 	#[NoCSRFRequired]
 	#[RequireSigner]
 	#[PublicPage]
+	#[AnonRateLimit(limit: 10, period: 300)]
 	#[OpenAPI(tags: ['signing'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/sign/uuid/{uuid}/code', requirements: ['apiVersion' => '(v1)'])]
 	public function requestCodeBySignerUuid(
@@ -467,6 +479,7 @@ class SignFileController extends AEnvironmentAwareOCSController implements ISign
 	#[RequestHeader(name: 'libresign-sign-request-uuid', description: 'The UUID of the sign request, used to identify the request', indirect: true)]
 	#[RequireSigner]
 	#[PublicPage]
+	#[AnonRateLimit(limit: 10, period: 300)]
 	#[OpenAPI(tags: ['signing'])]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/sign/file_id/{fileId}/code', requirements: ['apiVersion' => '(v1)'])]
 	public function requestCodeByFileId(int $fileId, ?string $identifyMethod = null, ?string $signMethod = null): DataResponse {
