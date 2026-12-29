@@ -889,6 +889,7 @@ class FileService {
 	}
 
 	public function delete(int $fileId, bool $deleteFile = true): void {
+		$files = [];
 		$updatedEnvelopes = [];
 		try {
 			$files = $this->atomic(function () use ($fileId, &$updatedEnvelopes): array {
@@ -900,11 +901,12 @@ class FileService {
 				return $files;
 			}, $this->db);
 		} finally {
-			foreach ($updatedEnvelopes as $envelope) {
+			// A concurrent reader may have cached a deleted row before commit.
+			foreach ([...$updatedEnvelopes, ...$files] as $file) {
 				try {
-					$this->fileMapper->invalidateCachedEntity($envelope);
+					$this->fileMapper->invalidateCachedEntity($file);
 				} catch (\Exception $e) {
-					$this->logger->warning('Unable to invalidate envelope count after deletion transaction', ['exception' => $e]);
+					$this->logger->warning('Unable to invalidate file cache after deletion transaction', ['exception' => $e]);
 				}
 			}
 		}
@@ -1030,7 +1032,12 @@ class FileService {
 			}
 		}
 		foreach ($decrements as $parentId => $count) {
-			$envelope = $this->fileMapper->getByIdForUpdate($parentId);
+			try {
+				$envelope = $this->fileMapper->getByIdForUpdate($parentId);
+			} catch (DoesNotExistException) {
+				// Older versions could leave a document pointing to a deleted envelope.
+				continue;
+			}
 			if ($envelope->isEnvelope()) {
 				$updatedEnvelopes[$parentId] = $envelope;
 				$this->changeEnvelopeFilesCount($envelope, -$count);
