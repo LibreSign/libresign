@@ -20,7 +20,7 @@ use PHPUnit\Framework\TestCase;
 final class IdentifyMethodsPolicyTest extends TestCase {
 	private IdentifyMethodService&MockObject $identifyMethodService;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->identifyMethodService = $this->createMock(IdentifyMethodService::class);
 	}

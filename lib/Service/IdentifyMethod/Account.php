@@ -13,7 +13,6 @@ use OCA\Libresign\Helper\JSActions;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
 use OCP\IURLGenerator;
 use OCP\IUser;
-use OCP\IUserManager;
 use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
@@ -26,7 +25,7 @@ class Account extends AbstractIdentifyMethod {
 	public string $defaultSignatureMethod = ISignatureMethod::SIGNATURE_METHOD_PASSWORD;
 	public function __construct(
 		protected IdentifyService $identifyService,
-		private IUserManager $userManager,
+		private AccountResolver $accountResolver,
 		private IUserSession $userSession,
 		private IURLGenerator $urlGenerator,
 		private LoggerInterface $logger,
@@ -92,9 +91,13 @@ class Account extends AbstractIdentifyMethod {
 		$this->updateIdentifiedAt();
 	}
 
+	public function belongsTo(IUser $user): bool {
+		return $this->accountResolver->isUniquelyIdentifiedBy($user, $this->entity->getIdentifierValue());
+	}
+
 	private function getSigner(): IUser {
 		$identifierValue = $this->entity->getIdentifierValue();
-		$signer = $this->resolveSignerUser($identifierValue);
+		$signer = $this->accountResolver->resolve($identifierValue, $this->userSession->getUser());
 		if (!$signer instanceof IUser) {
 			$this->logger->warning('Account identify could not resolve signer user', [
 				'identifier' => $identifierValue,
@@ -107,54 +110,6 @@ class Account extends AbstractIdentifyMethod {
 			]));
 		}
 		return $signer;
-	}
-
-	private function resolveSignerUser(?string $identifierValue): ?IUser {
-		if ($identifierValue === null || $identifierValue === '') {
-			return null;
-		}
-
-		$signer = $this->userManager->get($identifierValue);
-		if ($signer instanceof IUser) {
-			return $signer;
-		}
-
-		$byEmail = $this->userManager->getByEmail($identifierValue);
-		if (is_array($byEmail)) {
-			if (count($byEmail) === 1 && $byEmail[0] instanceof IUser) {
-				return $byEmail[0];
-			}
-			if (count($byEmail) > 1) {
-				// Shared emails cannot identify a unique Nextcloud account signer.
-				return null;
-			}
-		}
-
-		// Some backends can miss a direct get() while still returning the exact
-		// UID through search. Never collapse case variants here: distinct
-		// case-sensitive backend accounts must remain distinct identities.
-		foreach ($this->userManager->search($identifierValue) as $candidate) {
-			if ($candidate instanceof IUser && $candidate->getUID() === $identifierValue) {
-				return $candidate;
-			}
-		}
-
-		// Last resort when UserManager cannot resolve the identifier but the
-		// active session already is that account (UID or unique email value).
-		$sessionUser = $this->userSession->getUser();
-		if ($sessionUser instanceof IUser && $this->userMatchesIdentifier($sessionUser, $identifierValue)) {
-			return $sessionUser;
-		}
-
-		return null;
-	}
-
-	private function userMatchesIdentifier(IUser $user, string $identifierValue): bool {
-		if ($user->getUID() === $identifierValue) {
-			return true;
-		}
-		$email = $user->getEMailAddress();
-		return is_string($email) && $email !== '' && strcasecmp($email, $identifierValue) === 0;
 	}
 
 	private function authenticatedUserIsTheSigner(IUser $signer): void {
@@ -228,10 +183,6 @@ class Account extends AbstractIdentifyMethod {
 		if ($total === 0) {
 			return true;
 		}
-
-		if ($total === 1 && !empty($current)) {
-			return true;
-		}
-		return false;
+		return $total === 1 && !empty($current);
 	}
 }

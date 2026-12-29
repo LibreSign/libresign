@@ -32,6 +32,9 @@ final class Pkcs7HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		$this->certificateEngineFactory = $this->createStub(CertificateEngineFactory::class);
 	}
 
+	/**
+	 * @param string[] $methods
+	 */
 	private function getInstance(array $methods = []): Pkcs7Handler|MockObject {
 		if ($methods === []) {
 			return new Pkcs7Handler(

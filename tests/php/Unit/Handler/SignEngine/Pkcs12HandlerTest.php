@@ -12,7 +12,6 @@ use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
 use OCA\Libresign\Handler\DocMdpHandler;
-use OCA\Libresign\Handler\FooterHandler;
 use OCA\Libresign\Handler\SignEngine\JSignPdf\JSignPdfHandler;
 use OCA\Libresign\Handler\SignEngine\PhpNativeHandler;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
@@ -32,7 +31,7 @@ use Psr\Log\LoggerInterface;
 final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private FolderService&MockObject $folderService;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->folderService = $this->createMock(FolderService::class);
 	}
@@ -43,7 +42,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$appConfig ?? $this->createMock(IAppConfig::class),
 			$factory ?? $this->createMock(CertificateEngineFactory::class),
 			$this->createStub(IL10N::class),
-			$this->createStub(FooterHandler::class),
 			$this->createStub(LoggerInterface::class),
 			$this->createStub(CaIdentifierService::class),
 			$this->createStub(DocMdpHandler::class),
@@ -180,7 +178,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$appConfig,
 			$this->createStub(CertificateEngineFactory::class),
 			$this->createStub(IL10N::class),
-			$this->createStub(FooterHandler::class),
 			$this->createStub(LoggerInterface::class),
 			$this->createStub(CaIdentifierService::class),
 			$this->createStub(DocMdpHandler::class),

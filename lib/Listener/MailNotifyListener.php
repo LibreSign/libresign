@@ -72,6 +72,7 @@ class MailNotifyListener implements NotificationModule {
 				$event->getLibreSignFile(),
 				$event->getDeliveryEventId(),
 			),
+			default => throw new \UnhandledMatchError('Unexpected event: ' . $event::class),
 		};
 	}
 

@@ -20,7 +20,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class EnvelopeStatusDeterminerTest extends TestCase {
 	private EnvelopeStatusDeterminer $determiner;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->determiner = new EnvelopeStatusDeterminer();
 	}
@@ -164,7 +164,7 @@ final class EnvelopeStatusDeterminerTest extends TestCase {
 		// File ID not present in signRequestsMap - should be treated as no requests
 		$result = $this->determiner->determineStatus([$file], []);
 
-		$this->assertEquals(FileStatus::DRAFT->value, $result);
+		$this->assertSame(FileStatus::DRAFT->value, $result);
 	}
 
 	public function testDetermineStatusIgnoresUnsignedObservers(): void {
@@ -184,7 +184,7 @@ final class EnvelopeStatusDeterminerTest extends TestCase {
 			[1 => [$signer, $observer]],
 		);
 
-		$this->assertEquals(FileStatus::SIGNED->value, $result);
+		$this->assertSame(FileStatus::SIGNED->value, $result);
 	}
 
 	public function testDetermineStatusWithOnlyObserversReturnsDraft(): void {
@@ -200,6 +200,6 @@ final class EnvelopeStatusDeterminerTest extends TestCase {
 			[1 => [$observer]],
 		);
 
-		$this->assertEquals(FileStatus::DRAFT->value, $result);
+		$this->assertSame(FileStatus::DRAFT->value, $result);
 	}
 }

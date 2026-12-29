@@ -19,7 +19,7 @@ final class PdfParserTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private LoggerInterface|MockObject $logger;
 	private IL10N|MockObject $l10n;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->l10n = $this->createMock(IL10N::class);

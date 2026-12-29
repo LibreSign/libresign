@@ -33,6 +33,9 @@ class InstallService {
 
 	private ?OutputInterface $output = null;
 	private string $resource = '';
+	/**
+	 * @var string[]
+	 */
 	private array $availableResources = [
 		'java',
 		'jsignpdf',
@@ -272,6 +275,7 @@ class InstallService {
 		$this->setResource('java');
 		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource);
 		try {
+			/** @throws NotFoundException not declared by ISimpleFolder */
 			$folder->delete();
 		} catch (NotFoundException) {
 		}
@@ -360,6 +364,7 @@ class InstallService {
 		$this->setResource('jsignpdf');
 		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource);
 		try {
+			/** @throws NotFoundException not declared by ISimpleFolder */
 			$folder->delete();
 		} catch (NotFoundException) {
 		}
@@ -408,6 +413,7 @@ class InstallService {
 		$this->setResource('pdftk');
 		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource);
 		try {
+			/** @throws NotFoundException not declared by ISimpleFolder */
 			$folder->delete();
 		} catch (NotFoundException) {
 		}
@@ -469,6 +475,7 @@ class InstallService {
 		$this->setResource('cfssl');
 		$folder = $this->dependencyStorage->resourceFolder($this->target, $this->resource);
 		try {
+			/** @throws NotFoundException not declared by ISimpleFolder */
 			$folder->delete();
 		} catch (NotFoundException) {
 		}
@@ -476,10 +483,7 @@ class InstallService {
 	}
 
 	public function isCfsslBinInstalled(): bool {
-		if ($this->appConfig->getValueString(Application::APP_ID, 'cfssl_bin')) {
-			return true;
-		}
-		return false;
+		return (bool)$this->appConfig->getValueString(Application::APP_ID, 'cfssl_bin');
 	}
 
 	protected function download(
@@ -527,6 +531,9 @@ class InstallService {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $names
+	 */
 	private function populateNamesWithInstanceId(array $names, string $engineName): array {
 		$caId = $this->caIdentifierService->generateCaId($engineName);
 
@@ -555,6 +562,7 @@ class InstallService {
 	}
 
 	/**
+	 * @param array<string, mixed> $properties
 	 * @todo Use an custom array for engine options
 	 */
 	public function generate(

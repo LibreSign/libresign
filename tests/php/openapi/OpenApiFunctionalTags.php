@@ -73,6 +73,9 @@ final class OpenApiFunctionalTags {
 		return $operations;
 	}
 
+	/**
+	 * @param array<string, mixed> $operation
+	 */
 	public static function routeKey(array $operation): string {
 		return $operation['method'] . ' ' . $operation['path'];
 	}

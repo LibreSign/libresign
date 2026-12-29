@@ -131,6 +131,7 @@ OC.L10N.register(
     "Username" : "Usuario",
     "Learn more" : "Conoce más",
     "Try again" : "Reintentar",
+    "Continue" : "Continue",
     "Complete" : "Terminar",
     "Hello {name}" : "Hola {name}",
     "_{count} file_::_{count} files_" : ["{count} archivo","{count} archivos","{count} archivos"],

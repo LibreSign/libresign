@@ -57,7 +57,7 @@ class AsyncSigningService {
 			'userId' => $user?->getUID() ?? $libreSignFile->getUserId(),
 			'credentialsId' => $credentialsId,
 			'isExternalSigner' => !$user instanceof IUser,
-			'signatureSessionId' => !$user instanceof IUser ? $this->sessionService->getSessionId() : null,
+			'signatureSessionId' => $user instanceof IUser ? null : $this->sessionService->getSessionId(),
 			'userUniqueIdentifier' => $userUniqueIdentifier,
 			'friendlyName' => $signRequest->getDisplayName(),
 			'signatureMethod' => $signatureMethod,

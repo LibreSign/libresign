@@ -36,6 +36,9 @@ class FileElementService {
 		return $fileElement;
 	}
 
+	/**
+	 * @param array<string, mixed> $properties
+	 */
 	private function getVisibleElementFromProperties(array $properties): FileElement {
 		if (!empty($properties['elementId'])) {
 			$fileElement = $this->fileElementMapper->getById($properties['elementId']);
@@ -66,6 +69,9 @@ class FileElementService {
 		return $fileElement;
 	}
 
+	/**
+	 * @param array<string, mixed> $properties
+	 */
 	private function translateCoordinatesToInternalNotation(array $properties, File $file): array {
 		$translated['page'] = $properties['coordinates']['page'] ?? 1;
 		$metadata = $file->getMetadata();

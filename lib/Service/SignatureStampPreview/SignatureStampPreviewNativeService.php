@@ -18,7 +18,6 @@ use OCA\Libresign\Vendor\LibreSign\XObjectTemplate\Pdf\EmbeddedPdfImage;
 use OCA\Libresign\Vendor\LibreSign\XObjectTemplate\Pdf\FilesystemPdfImageEmbedder;
 use OCA\Libresign\Vendor\LibreSign\XObjectTemplate\Pdf\PdfImageEmbedderInterface;
 use OCA\Libresign\Vendor\LibreSign\XObjectTemplate\Pdf\SinglePagePdfExporter;
-use OCP\Files\NotFoundException;
 
 class SignatureStampPreviewNativeService {
 	private const string PREVIEW_DOCUMENT_UUID = '11111111-2222-4333-8444-555555555555';
@@ -199,12 +198,11 @@ class SignatureStampPreviewNativeService {
 			if ($backgroundType === 'default') {
 				$blob = $this->signatureBackgroundService->getDefaultImageBlob();
 			} elseif ($backgroundType === 'custom') {
-				$blob = $this->signatureBackgroundService->getCustomImageBlob();
-				$blob ??= $this->signatureBackgroundService->getDefaultImageBlob();
+				$blob = $this->signatureBackgroundService->getCustomImageBlob() ?? $this->signatureBackgroundService->getDefaultImageBlob();
 			} else {
 				$blob = $this->signatureBackgroundService->getImage()->getContent();
 			}
-		} catch (NotFoundException|\Throwable) {
+		} catch (\Throwable) {
 			return null;
 		}
 

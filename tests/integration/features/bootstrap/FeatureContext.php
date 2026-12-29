@@ -147,14 +147,6 @@ class FeatureContext extends NextcloudApiContext implements OpenedEmailStorageAw
 		]);
 	}
 
-	#[Given('user :user uploads the valid PDF fixture to :path')]
-	public function uploadValidPdfFixture(string $user, string $path): void {
-		$pdf = file_get_contents(__DIR__ . '/../../../php/fixtures/pdfs/small_valid.pdf');
-		Assert::stringNotEmpty($pdf, 'The PDF fixture must exist');
-		$this->sendWebDavRequest($user, 'PUT', $path, $pdf);
-		Assert::inArray($this->response->getStatusCode(), [201, 204]);
-	}
-
 	#[Given('I send a file to be signed')]
 	public function iSendAFileToBeSigned(DataTable $body): void {
 		$this->sendOCSRequest('post', '/apps/libresign/api/v1/request-signature', $body);
@@ -261,14 +253,6 @@ class FeatureContext extends NextcloudApiContext implements OpenedEmailStorageAw
 		preg_match('/f\/sign\/(?<uuid>[\w-]+)\/pdf$/', $found['link'], $matches);
 		Assert::keyExists($matches, 'uuid', 'UUID not found on email');
 		$this->fields['SIGN_REQUEST_UUID'] = $matches['uuid'];
-	}
-
-	#[Given('user :user uploads file :source to :path')]
-	public function userUploadsFileTo(string $user, string $source, string $path): void {
-		$filePath = __DIR__ . '/../assets/' . $source;
-		$content = file_exists($filePath) ? file_get_contents($filePath) : "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/MediaBox[0 0 612 792]/Parent 2 0 R/Resources<<>>>>endobj\nxref\n0 4\n0000000000 65535 f\n0000000009 00000 n\n0000000052 00000 n\n0000000101 00000 n\ntrailer<</Size 4/Root 1 0 R>>\nstartxref\n178\n%%EOF";
-		$this->sendWebDavRequest($user, 'PUT', $path, $content);
-		Assert::inArray($this->response->getStatusCode(), [201, 204], 'Failed to upload file');
 	}
 
 	#[Given('user :user gets WebDAV properties for :path')]

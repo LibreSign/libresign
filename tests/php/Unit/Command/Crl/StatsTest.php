@@ -21,7 +21,7 @@ final class StatsTest extends TestCase {
 	private CrlService&MockObject $crlService;
 	private Stats $command;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->crlService = $this->createMock(CrlService::class);
 		$this->command = new Stats($this->crlService);
