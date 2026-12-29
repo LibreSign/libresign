@@ -63,6 +63,7 @@ use OCA\Libresign\Service\Policy\Provider\CollectMetadata\CollectMetadataPolicy;
 use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicyValue;
+use OCA\Libresign\Service\Signature\FooterStamper;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
 use OCA\Libresign\Service\Signature\SignatureImage;
 use OCA\Libresign\Service\Signature\SignatureStampContext;
@@ -623,6 +624,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	private function getService(array $methods = []): SignFileService|MockObject {
 		$footerPolicies = new FooterPolicyResolver($this->fileMapper, $this->policyService);
+		$footerStamper = new FooterStamper($this->footerHandler, $footerPolicies, $this->pdf, $this->tempManager, $this->logger);
 		$signatureStampContext = new SignatureStampContext(
 			new SignerIdentity($this->subjectAlternativeNameService, $this->identifyMethodService, $this->createMock(AccountResolver::class)),
 			$this->dateTimeZone,
@@ -643,7 +645,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					$this->fileMapper,
 					$this->signRequestMapper,
 					$this->idDocsMapper,
-					$this->footerHandler,
+					$footerStamper,
 					$this->folderService,
 					$this->logger,
 					$this->identityDocumentValidator,
@@ -657,13 +659,11 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					$this->secureRandom,
 					$this->urlGenerator,
 					$this->identifyMethodMapper,
-					$this->tempManager,
 					$this->signingCoordinatorService,
 					$this->identifyMethodService,
 					$this->timeFactory,
 					$this->signEngineFactory,
 					$this->signedEventFactory,
-					$this->pdf,
 					$this->docMdpHandler,
 					$this->pdfSignatureDetectionService,
 					$this->sequentialSigningService,
@@ -675,7 +675,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 					$this->tsaValidationService,
 					$this->pfxProvider,
 					$signatureStampContext,
-					$footerPolicies,
 					$signatureImage,
 					$this->signRequestService,
 					$this->policyService,
@@ -694,7 +693,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->fileMapper,
 			$this->signRequestMapper,
 			$this->idDocsMapper,
-			$this->footerHandler,
+			$footerStamper,
 			$this->folderService,
 			$this->logger,
 			$this->identityDocumentValidator,
@@ -708,13 +707,11 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->secureRandom,
 			$this->urlGenerator,
 			$this->identifyMethodMapper,
-			$this->tempManager,
 			$this->signingCoordinatorService,
 			$this->identifyMethodService,
 			$this->timeFactory,
 			$this->signEngineFactory,
 			$this->signedEventFactory,
-			$this->pdf,
 			$this->docMdpHandler,
 			$this->pdfSignatureDetectionService,
 			$this->sequentialSigningService,
@@ -726,7 +723,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->tsaValidationService,
 			$this->pfxProvider,
 			$signatureStampContext,
-			$footerPolicies,
 			$signatureImage,
 			$this->signRequestService,
 			$this->policyService,

@@ -25,6 +25,7 @@ final class PreparedStateCodec {
 	private const array KEYS = [
 		'version', 'inputBase64', 'inputType', 'digestAlgorithm', 'signatureAlgorithm',
 		'signatureEncoding', 'state', 'preparationInputSha256', 'certificatePem', 'visibleSignature', 'connection',
+		'preparationInputLength', 'footer',
 	];
 
 	public static function assertSourceSize(int $bytes): void {
@@ -34,7 +35,7 @@ final class PreparedStateCodec {
 	}
 
 	/** @param array<string, string> $connection */
-	public static function encode(PreparedExternalOperation $prepared, string $certificatePem, string $visibleSignature = '', array $connection = []): string {
+	public static function encode(PreparedExternalOperation $prepared, string $certificatePem, string $visibleSignature = '', array $connection = [], string $footer = ''): string {
 		if (!self::isValidCertificateField($certificatePem)) {
 			throw new \InvalidArgumentException('Invalid pinned signing certificate');
 		}
@@ -56,6 +57,8 @@ final class PreparedStateCodec {
 			'certificatePem' => $certificatePem,
 			'visibleSignature' => $visibleSignature,
 			'connection' => json_encode($connection, JSON_THROW_ON_ERROR),
+			'preparationInputLength' => (string)$prepared->preparationInputLength,
+			'footer' => $footer,
 		], JSON_THROW_ON_ERROR);
 		if (strlen($json) > self::MAX_JSON_BYTES) {
 			throw new ExternalSigningPreparationTooLargeException('Prepared signing state exceeds safe storage limit');
@@ -81,6 +84,7 @@ final class PreparedStateCodec {
 			return new PreparedExternalOperation(
 				new PreparedExternalSignature($payload, $data['state']),
 				$data['preparationInputSha256'],
+				(int)$data['preparationInputLength'],
 			);
 		} catch (\Throwable) {
 			throw new \UnexpectedValueException('Prepared signing session cannot be restored');
@@ -112,6 +116,14 @@ final class PreparedStateCodec {
 		return $data;
 	}
 
+	public static function footer(#[\SensitiveParameter] string $json): string {
+		try {
+			return self::parse($json)['footer'];
+		} catch (\Throwable) {
+			throw new \UnexpectedValueException('Prepared signing session cannot be restored');
+		}
+	}
+
 	private static function isValidCertificateField(string $certificatePem): bool {
 		return $certificatePem !== '' && strlen($certificatePem) <= self::MAX_CERTIFICATE_BYTES;
 	}
@@ -123,7 +135,7 @@ final class PreparedStateCodec {
 		}
 		$data = json_decode($json, true, 16, JSON_THROW_ON_ERROR);
 		if (is_array($data)) {
-			$data += ['visibleSignature' => '', 'connection' => '[]'];
+			$data += ['visibleSignature' => '', 'connection' => '[]', 'preparationInputLength' => '0', 'footer' => ''];
 		}
 		if (!is_array($data) || array_keys($data) !== self::KEYS || $data['version'] !== self::FORMAT) {
 			throw new \UnexpectedValueException('Unsupported prepared state schema');
@@ -135,6 +147,7 @@ final class PreparedStateCodec {
 			}
 		}
 		if (!preg_match('/^[a-f0-9]{64}$/D', $data['preparationInputSha256'])
+			|| !ctype_digit($data['preparationInputLength'])
 			|| $data['state'] === '' || !is_string(base64_decode($data['inputBase64'], true))
 			|| !self::isValidCertificateField($data['certificatePem'])) {
 			throw new \UnexpectedValueException('Invalid prepared state');

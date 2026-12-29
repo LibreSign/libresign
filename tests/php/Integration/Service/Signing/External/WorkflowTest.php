@@ -10,9 +10,11 @@ namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
 use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\FileMapper;
+use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\DocMdpLevel;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
+use OCA\Libresign\Exception\ExternalSigningFooterFailedException;
 use OCA\Libresign\Exception\ExternalSigningNotSubmittedException;
 use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
 use OCA\Libresign\Exception\ExternalSigningProviderUnavailableException;
@@ -43,6 +45,7 @@ use OCP\IDBConnection;
 use OCP\IUserSession;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Sabre\DAV\UUIDUtil;
 
 /**
  * @group DB
@@ -180,6 +183,119 @@ final class WorkflowTest extends AppDataTestCase {
 		self::assertSame([100.0, 100.0, 200.0, 50.0], array_map(static fn (string $edge): float => round((float)$edge), explode(' ', $field[1])));
 		self::assertStringContainsString('/n2 ', $signedPdf);
 		self::assertGreaterThan(0, substr_count($signedPdf, '/Subtype/Image'));
+	}
+
+	public function testThePublishedPdfIsTheSourceWithTheFooterAndTheSignature(): void {
+		$stampedPdfs = [];
+		$this->stampFootersWith(static function (string $input, string $stamp) use (&$stampedPdfs): string {
+			self::assertStringStartsWith('%PDF-', $stamp);
+			return $stampedPdfs[] = $input . '% footer ' . bin2hex(random_bytes(8)) . "\n";
+		});
+		$source = $this->publishedPdf();
+
+		$signedPdf = $this->signedByTheGuest('footer');
+
+		self::assertCount(1, $stampedPdfs);
+		self::assertStringStartsWith($source, $stampedPdfs[0]);
+		self::assertStringStartsWith($stampedPdfs[0], $signedPdf);
+		self::assertSame(1, (new PdfSignatureInventoryReader())->readFromString($signedPdf)->activeSignatureCount);
+	}
+
+	public function testTheSessionBindsTheSourcePdfWhenTheSignedOneCarriesTheFooterAndTheConnection(): void {
+		$this->stampFootersWith(static fn (string $input): string => $input . "% footer\n");
+		$stampContexts = $this->recordStampContexts();
+		$field = $this->visibleField();
+		$elements = [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]];
+		$this->asAdmin(fn (): \OCA\Libresign\Service\Policy\Model\ResolvedPolicy => $this->policies->saveSystem(CollectMetadataPolicy::KEY, true));
+		try {
+			$connection = $this->createMock(RequestMetadataService::class);
+			$connection->method('collectMetadata')->willReturn(['remote-address' => '192.0.2.10', 'user-agent' => 'Synthetic browser']);
+			$this->overwriteService(SignerConnection::class, new SignerConnection($this->policies, $connection));
+			$source = $this->publishedPdf();
+			$workflow = $this->workflow();
+			$uuid = $this->signRequest->getUuid();
+
+			$session = $workflow->start($uuid, 'emailToken', self::GUEST, self::SIGNING_CODE,
+				$this->integration->id, 'signing-credential', 'footer-and-connection', $elements, $field->getId() . ':1:100:50:200:100');
+			$workflow->continue($uuid, 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+		} finally {
+			$this->asAdmin(fn (): \OCA\Libresign\Service\Policy\Model\ResolvedPolicy => $this->policies->clearSystem(CollectMetadataPolicy::KEY));
+		}
+
+		self::assertSame(hash('sha256', $source), $session['documentSha256']);
+		self::assertStringStartsWith($source . "% footer\n", $this->publishedPdf());
+		self::assertSame(['192.0.2.10'], array_column($stampContexts->getArrayCopy(), 'SignerIP'));
+		self::assertSame(['Synthetic browser'], array_column($stampContexts->getArrayCopy(), 'SignerUserAgent'));
+		$metadata = Server::get(SignRequestMapper::class)->getById($this->signRequest->getId())->getMetadata() ?? [];
+		self::assertSame('192.0.2.10', $metadata['remote-address']);
+	}
+
+	/** @return array<string, array{array<string, bool>, array<string, bool>}> */
+	public static function footerPolicyChanges(): array {
+		return [
+			'the footer changed' => [['enabled' => true], ['enabled' => true, 'writeQrcodeOnFooter' => false]],
+			'the footer was turned off' => [['enabled' => true], ['enabled' => false]],
+			'the footer was turned on' => [['enabled' => false], ['enabled' => true]],
+		];
+	}
+
+	/**
+	 * @param array<string, bool> $preparedWith
+	 * @param array<string, bool> $changedTo
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider('footerPolicyChanges')]
+	public function testAPreparationWithAnOutdatedFooterIsDiscardedBeforeSigning(array $preparedWith, array $changedTo): void {
+		$this->stampFootersWith(static fn (string $input): string => $input . "% footer\n");
+		$this->storeFooterPolicy($preparedWith);
+		$session = $this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'outdated-footer');
+		$this->storeFooterPolicy($changedTo);
+
+		$continued = $this->workflow()->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::EXPIRED->value, $continued['session']['status']);
+		self::assertNull($continued['publication']);
+		self::assertSame(0, $this->providers->signer->calls);
+	}
+
+	public function testASignerAddedWhileTheFooterWasCreatedDiscardsThePreparation(): void {
+		$signRequests = Server::get(SignRequestMapper::class);
+		$addedSigner = null;
+		$this->stampFootersWith(function (string $input) use ($signRequests, &$addedSigner): string {
+			$signer = new SignRequest();
+			$signer->setFileId($this->signRequest->getFileId());
+			$signer->setUuid(UUIDUtil::getUUID());
+			$signer->setDisplayName('Added signer');
+			$signer->setCreatedAt(new \DateTime('now', new \DateTimeZone('UTC')));
+			$addedSigner = $signRequests->insert($signer);
+			return $input . "% footer\n";
+		});
+		try {
+			$session = $this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+				$this->integration->id, 'signing-credential', 'added-signer');
+
+			$continued = $this->workflow()->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+			self::assertSame(SessionState::EXPIRED->value, $continued['session']['status']);
+			self::assertSame(0, $this->providers->signer->calls);
+		} finally {
+			if ($addedSigner instanceof \OCA\Libresign\Db\SignRequest) {
+				$signRequests->delete($addedSigner);
+			}
+		}
+	}
+
+	public function testAFooterThatFailsStopsThePreparationBeforeAnyProviderCall(): void {
+		$this->stampFootersWith(static fn (): string => throw new \RuntimeException('Failed to merge the PDF with the footer.'));
+
+		try {
+			$this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+				$this->integration->id, 'signing-credential', 'failed-footer');
+			self::fail('The document must not be prepared without its footer');
+		} catch (ExternalSigningFooterFailedException) {
+		}
+		self::assertSame(0, $this->providers->discovery->calls);
+		self::assertSame(0, $this->sessionCount());
 	}
 
 	public function testTheDrawnSignatureIsAskedBeforeAnyProviderCall(): void {
