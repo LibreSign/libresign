@@ -63,8 +63,8 @@ class VisibleElementValidator {
 			: fn (): SignRequest => $this->signRequestMapper->getByUuid($element['uuid']);
 		try {
 			$signRequest = $getter();
-		} catch (\Throwable) {
-			throw new LibresignException($this->l10n->t('User not found for element.'));
+		} catch (\Throwable $e) {
+			throw new LibresignException($this->l10n->t('User not found for element.'), previous: $e);
 		}
 
 		if (!$signRequest->getParticipantRoleEnum()->canSign()) {
@@ -73,6 +73,9 @@ class VisibleElementValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $element
+	 */
 	public function validateElementCoordinates(array $element): void {
 		if (!array_key_exists('coordinates', $element)) {
 			return;
@@ -91,6 +94,9 @@ class VisibleElementValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $element
+	 */
 	public function validateElementPage(array $element): void {
 		if (!array_key_exists('page', $element['coordinates'])) {
 			return;
@@ -103,6 +109,9 @@ class VisibleElementValidator {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $element
+	 */
 	public function validateElementType(array $element): void {
 		if (!array_key_exists('type', $element)) {
 			if (!array_key_exists('elementId', $element)) {
@@ -220,8 +229,8 @@ class VisibleElementValidator {
 						throw new \RuntimeException();
 					}
 					$this->userElementMapper->findMany(['user_id' => $user->getUID(), 'type' => $fileElement->getType()]);
-				} catch (\Throwable) {
-					throw new LibresignException($this->l10n->t('You need to define a visible signature or initials to sign this document.'));
+				} catch (\Throwable $e) {
+					throw new LibresignException($this->l10n->t('You need to define a visible signature or initials to sign this document.'), previous: $e);
 				}
 			}
 			return true;

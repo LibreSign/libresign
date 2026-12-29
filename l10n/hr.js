@@ -79,7 +79,6 @@ OC.L10N.register(
     "Invalid fileID" : "Nevažeći fileID",
     "document to sign" : "dokument za potpisivanje",
     "No user data" : "Nema korisničkih podataka",
-    "User %s has no email address." : "Korisnik %s nema adresu e-pošte.",
     "Email required" : "Adresa e-pošte je obavezna",
     "This file cannot be signed. Invalid status: %s" : "Ovu datoteku nije moguće potpisati. Nevažeći status: %s",
     "Invalid status code for file." : "Nevažeća šifra statusa za datoteku.",

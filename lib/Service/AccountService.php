@@ -40,6 +40,9 @@ class AccountService {
 	) {
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateCreateToSign(array $data): void {
 		if (!UUIDUtil::validateUUID($data['uuid'])) {
 			// TRANSLATORS Account setup error when the signature-request UUID used to create a guest account is invalid.
@@ -101,8 +104,8 @@ class AccountService {
 			try {
 				$emailTemplate = $this->newUserMail->generateTemplate($newUser, false);
 				$this->newUserMail->sendMail($newUser, $emailTemplate);
-			} catch (\Exception) {
-				throw new LibresignException('Unable to send the invitation', 1);
+			} catch (\Exception $e) {
+				throw new LibresignException('Unable to send the invitation', 1, $e);
 			}
 		}
 

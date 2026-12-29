@@ -192,10 +192,6 @@ class PhpNativeHandler extends Pkcs12Handler {
 				$normalizedCertificate,
 			);
 
-		if (!is_array($result)) {
-			throw new \RuntimeException('Failed to read certificate data');
-		}
-
 		if ($normalizedCertificate !== null) {
 			$this->setCertificate($normalizedCertificate);
 		}

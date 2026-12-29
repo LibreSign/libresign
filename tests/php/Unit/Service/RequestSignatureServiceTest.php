@@ -92,7 +92,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 	private \OCA\Libresign\Service\NotificationDeliveryService&Stub $notifications;
 	private NativeWebhookEventPublisher&MockObject $webhooks;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->fileService = $this->createMock(FileService::class);
 		$this->l10n = $this->createMock(IL10N::class);
@@ -167,6 +167,9 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->assertSame($file, $service->appendDraftParticipants($this->user, 'draft-uuid', $selected));
 	}
 
+	/**
+	 * @param string[] $methods
+	 */
 	private function getService(array $methods = []): RequestSignatureService|MockObject {
 		if ($methods !== []) {
 			return $this->getMockBuilder(RequestSignatureService::class)
@@ -654,6 +657,15 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 		$this->assertSame($envelope, $result['envelope']);
 		$this->assertSame(\OCA\Libresign\Enum\FileStatus::ABLE_TO_SIGN->value, $envelope->getStatus());
+	}
+
+	public function testDeletingARequestKeepsTheFilesButRemovesEveryRecordLikeDeletingTheFile(): void {
+		$file = new \OCA\Libresign\Db\File();
+		$file->setId(31);
+		$this->fileMapper->method('getById')->with(31)->willReturn($file);
+		$this->fileService->expects($this->once())->method('delete')->with(31, false);
+
+		$this->getService()->deleteRequestSignature(['file' => ['fileId' => 31]]);
 	}
 
 	public function testFailedSignerWriteCanBeRetriedWithoutLosingReadyEvent(): void {

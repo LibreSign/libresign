@@ -89,6 +89,7 @@ class RequestSignatureService {
 	/**
 	 * Save files - creates single file or envelope based on files count
 	 *
+	 * @param array<string, mixed> $data
 	 * @return array{file: FileEntity, children: list<FileEntity>}
 	 */
 	public function saveFiles(array $data): array {
@@ -208,6 +209,9 @@ class RequestSignatureService {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function save(array $data): FileEntity {
 		$file = null;
 		$createdNode = null;
@@ -270,6 +274,9 @@ class RequestSignatureService {
 		return $result['file'];
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function propagateSignersToChildren(FileEntity $envelope, array $data): void {
 		if ($envelope->getNodeType() !== 'envelope' || empty($data['signers'])) {
 			return;
@@ -293,6 +300,9 @@ class RequestSignatureService {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function saveEnvelope(array $data): array {
 		$this->envelopeService->validateEnvelopeConstraints(count($data['files']));
 
@@ -309,6 +319,9 @@ class RequestSignatureService {
 		try {
 			$envelopePath = $data['settings']['path'] ?? null;
 			$envelope = $this->envelopeService->createEnvelope($envelopeName, $userId, $filesCount, $envelopePath, $data);
+			// The envelope carries the signing order of its signers, so it needs
+			// the requester's flow before they are added, like its documents.
+			$this->filePolicyApplier->syncSignatureFlow($envelope, $data);
 
 			$envelopeFolder = $this->envelopeService->getEnvelopeFolder($envelope);
 			$envelopeSettings = array_merge($data['settings'] ?? [], [
@@ -363,6 +376,10 @@ class RequestSignatureService {
 		];
 	}
 
+	/**
+	 * @param array<string, mixed> $fileData
+	 * @param array<string, mixed> $settings
+	 */
 	private function processFileData(array $fileData, ?IUser $userManager, array $settings): Node {
 		$name = $this->requireFileName($fileData);
 
@@ -393,6 +410,9 @@ class RequestSignatureService {
 		return $sourceNode;
 	}
 
+	/**
+	 * @param array<string, mixed> $fileData
+	 */
 	private function requireFileName(array $fileData): string {
 		$name = trim((string)($fileData['name'] ?? ''));
 		if ($name === '') {
@@ -497,7 +517,9 @@ class RequestSignatureService {
 	/**
 	 * Resolve newly supplied content before a caller's record transaction.
 	 * Existing file references are never registered as owned storage nodes.
+	 *
 	 * @param callable(Node):void $trackNode
+	 * @param array<string, mixed> $data
 	 */
 	public function prepareStorageForSave(array $data, callable $trackNode): array {
 		if ($this->hasNewStorageInput($data)) {
@@ -509,6 +531,9 @@ class RequestSignatureService {
 		return $data;
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function hasNewStorageInput(array $data): bool {
 		return empty($data['uuid'])
 			&& !isset($data['file']['fileNode'])
@@ -529,7 +554,10 @@ class RequestSignatureService {
 		$this->signerValidator->validateIdentifySigners($data);
 	}
 
-	/** @return array{file: FileEntity, becameReady: bool} */
+	/**
+	 * @param array<string, mixed> $data
+	 * @return array{file: FileEntity, becameReady: bool}
+	 */
 	private function persistFile(array $data, ?Node $createdNode = null): array {
 		if (!empty($data['uuid'])) {
 			$file = $this->fileMapper->getByUuid($data['uuid']);
@@ -620,6 +648,8 @@ class RequestSignatureService {
 	/**
 	 * The file LibreSign already registered for the node a request points at,
 	 * which the request then updates instead of creating another one.
+	 *
+	 * @param array<string, mixed> $data
 	 */
 	private function getFileOfNode(array $data): ?FileEntity {
 		$nodeId = null;
@@ -635,9 +665,9 @@ class RequestSignatureService {
 			return $this->fileMapper->getByNodeId($nodeId);
 		} catch (DoesNotExistException) {
 			return null;
-		} catch (MultipleObjectsReturnedException) {
+		} catch (MultipleObjectsReturnedException $e) {
 			// TRANSLATORS Error shown when a document cannot be updated because LibreSign has more than one record for it.
-			throw new FileProcessingValidationException($this->l10n->t('This document is registered more than once, so it cannot be updated. Please contact your administrator.'), 422);
+			throw new FileProcessingValidationException($this->l10n->t('This document is registered more than once, so it cannot be updated. Please contact your administrator.'), 422, $e);
 		}
 	}
 
@@ -659,6 +689,9 @@ class RequestSignatureService {
 		return $metadata;
 	}
 
+	/**
+	 * @param array<string, mixed> $metadata
+	 */
 	private function removeExtensionFromName(string $name, array $metadata): string {
 		if (!isset($metadata['extension'])) {
 			return $name;
@@ -703,6 +736,7 @@ class RequestSignatureService {
 	}
 
 	/**
+	 * @param array<string, mixed> $data
 	 * @return SignRequestEntity[]
 	 *
 	 * @psalm-return list<SignRequestEntity>
@@ -779,6 +813,9 @@ class RequestSignatureService {
 		return $return;
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function saveVisibleElements(array $data, FileEntity $file): array {
 		if (empty($data['visibleElements'])) {
 			return [];
@@ -810,6 +847,9 @@ class RequestSignatureService {
 		$this->signingRequestValidator->validateFileStatus($data);
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateNewFile(array $data): void {
 		if (empty($data['name'])) {
 			// TRANSLATORS Error shown when creating a signature request without a document file name.
@@ -818,6 +858,9 @@ class RequestSignatureService {
 		$this->fileInputValidator->validateNewFile($data);
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateSigners(array $data): void {
 		if (empty($data['signers'])) {
 			if (($data['status'] ?? FileStatus::ABLE_TO_SIGN->value) === FileStatus::DRAFT->value) {
@@ -849,22 +892,20 @@ class RequestSignatureService {
 		$this->signerRemovalService->remove($fileId, $signRequestId, $notify);
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function deleteRequestSignature(array $data): void {
 		if (!empty($data['uuid'])) {
-			$signatures = $this->signRequestMapper->getByFileUuid($data['uuid']);
 			$fileData = $this->fileMapper->getByUuid($data['uuid']);
 		} elseif (!empty($data['file']['fileId'])) {
 			$fileData = $this->fileMapper->getById($data['file']['fileId']);
-			$signatures = $this->signRequestMapper->getByFileId($fileData->getId());
 		} else {
 			// TRANSLATORS Error shown when a signature-request action is missing both the document identifier and the file object.
 			throw new \Exception($this->l10n->t('Please provide either UUID or File object'));
 		}
-		foreach ($signatures as $signRequest) {
-			$this->identifyMethod->deleteBySignRequestId($signRequest->getId());
-			$this->signRequestMapper->delete($signRequest);
-		}
-		$this->fileMapper->delete($fileData);
-		$this->fileElementService->deleteVisibleElements($fileData->getId());
+		// Same records as deleting the file, so an envelope takes its documents
+		// with it, but the files themselves are kept.
+		$this->fileService->delete($fileData->getId(), deleteFile: false);
 	}
 }

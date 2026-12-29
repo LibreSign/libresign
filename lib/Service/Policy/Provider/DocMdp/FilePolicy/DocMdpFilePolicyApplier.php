@@ -21,6 +21,13 @@ class DocMdpFilePolicyApplier extends AbstractFilePolicyApplier {
 
 	#[\Override]
 	public function apply(FileEntity $file, array $data): void {
+		if ($this->inheritFrozenEnvelopeSnapshot($file, DocMdpPolicy::KEY)) {
+			$storedLevel = $this->readSnapshotEntry($file, DocMdpPolicy::KEY)['effectiveValue'] ?? null;
+			$file->setDocmdpLevelEnum(DocMdpLevel::tryFrom((int)$storedLevel) ?? DocMdpLevel::NOT_CERTIFIED);
+			$this->assertFrozenLevelIsKept($file, $this->getOverrides($data));
+			return;
+		}
+
 		$resolvedPolicy = $this->resolveForRequester($data);
 		$file->setDocmdpLevelEnum($this->toLevel($resolvedPolicy));
 		$this->storePolicySnapshot($file, $resolvedPolicy);

@@ -27,7 +27,7 @@ final class LibresignTraitTest extends TestCase {
 	private SignFileService&MockObject $signFileService;
 	private LibresignTraitControllerStub $controller;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$request = $this->createStub(IRequest::class);
 		$this->signFileService = $this->createMock(SignFileService::class);

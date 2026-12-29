@@ -115,7 +115,7 @@ final class FileStatusServiceTest extends TestCase {
 		$result = $this->service->updateFileStatusIfUpgrade($file, $newStatus);
 
 		$expectedStatus = $shouldUpdate ? $newStatus : $currentStatus;
-		$this->assertEquals($expectedStatus, $result->getStatus());
+		$this->assertSame($expectedStatus, $result->getStatus());
 	}
 
 	public static function dataFileStatusUpgrade(): array {
@@ -255,7 +255,7 @@ final class FileStatusServiceTest extends TestCase {
 			->method('update')
 			->with($this->callback(function (FileEntity $updated): bool {
 				$this->assertStatusChangedAtSet($updated);
-				$this->assertEquals(FileStatus::PARTIAL_SIGNED->value, $updated->getStatus());
+				$this->assertSame(FileStatus::PARTIAL_SIGNED->value, $updated->getStatus());
 				return true;
 			}));
 
@@ -562,7 +562,7 @@ final class FileStatusServiceTest extends TestCase {
 			->with($this->callback(function (FileEntity $file) use (&$updateCount): bool {
 				$updateCount++;
 				// Verify status is updated correctly
-				$this->assertEquals(FileStatus::ABLE_TO_SIGN->value, $file->getStatus());
+				$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $file->getStatus());
 				// Verify it's one of our children
 				$this->assertContains($file->getId(), [10, 11]);
 				return true;

@@ -41,7 +41,7 @@ final class EmailTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private LoggerInterface&Stub $logger;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->identifyService = $this->createMock(IdentifyService::class);
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));

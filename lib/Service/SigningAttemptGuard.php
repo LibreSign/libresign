@@ -31,7 +31,19 @@ class SigningAttemptGuard {
 	) {
 	}
 
-	/** Return false for an already completed or unsafe-to-repeat operation. */
+	/** Read the latest receipt without triggering recovery or changing its phase. */
+	public function canQueue(int $signRequestId): bool {
+		$request = $this->signRequestMapper->getByIdUncached($signRequestId);
+		$phase = $request->getMetadata()[self::METADATA_KEY]['phase'] ?? null;
+		return !$request->getSignedHash() && $request->getSigned() === null
+			&& !in_array($phase, ['running', 'uncertain', 'finished'], true);
+	}
+
+	/**
+	 * Return false for an already completed or unsafe-to-repeat operation.
+	 *
+	 * @param array<string, mixed> $argument
+	 */
 	public function execute(array $argument, string $jobId, callable $run): bool {
 		$id = $argument['signRequestId'] ?? null;
 		if (!is_int($id) || $id <= 0) {
@@ -49,6 +61,9 @@ class SigningAttemptGuard {
 		return $completed;
 	}
 
+	/**
+	 * @param array<string, mixed> $argument
+	 */
 	private function beginAttempt(int $id, string $jobId, array $argument): bool {
 		$key = 'libresign:sign-attempt:' . $id;
 		$this->lockingProvider->acquireLock($key, ILockingProvider::LOCK_EXCLUSIVE);
@@ -72,6 +87,9 @@ class SigningAttemptGuard {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $argument
+	 */
 	private function shouldRejectPriorAttempt(SignRequest $request, string $jobId, array $argument): bool {
 		$metadata = $request->getMetadata() ?? [];
 		$previous = $metadata[self::METADATA_KEY] ?? null;

@@ -238,6 +238,29 @@ final class DocMdpHandlerTest extends TestCase {
 		$this->assertSame(DocMdpLevel::NOT_CERTIFIED->value, $result['docmdp']['level'], 'Must reject indirect DocMDP with /V 1.3 (only /V /1.2 allowed)');
 	}
 
+	#[DataProvider('forbiddenModificationProvider')]
+	public function testCertificationRejectsWhatItsLevelDoesNotAllow(int $pValue, string $pdfWithModification): void {
+		$result = $this->extractFromContent(PdfGenerator::$pdfWithModification($pValue));
+
+		$this->assertSame($pValue, $result['docmdp']['level']);
+		$this->assertFalse($result['modification_validation']['valid']);
+		$this->assertSame(File::MODIFICATION_VIOLATION, $result['modification_validation']['status']);
+	}
+
+	public static function forbiddenModificationProvider(): \Generator {
+		yield 'P=1 form field' => [1, 'createPdfWithFormFieldModification'];
+		yield 'P=1 annotation' => [1, 'createPdfWithAnnotationModification'];
+		yield 'P=1 page template' => [1, 'createPdfWithPageTemplate'];
+		yield 'P=1 signature' => [1, 'createPdfWithSubsequentSignature'];
+		yield 'P=2 annotation' => [2, 'createPdfWithAnnotationModification'];
+		// Includes every case of the enum, so that a new level has to be handled
+		foreach (DocMdpLevel::cases() as $level) {
+			if ($level->isCertifying()) {
+				yield 'P=' . $level->value . ' page structure' => [$level->value, 'createPdfWithStructuralModification'];
+			}
+		}
+	}
+
 	public static function docMdpLevelExtractionProvider(): array {
 		return [
 			'Level P=0 NOT_CERTIFIED' => [0, DocMdpLevel::NOT_CERTIFIED],

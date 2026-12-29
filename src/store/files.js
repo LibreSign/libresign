@@ -119,6 +119,7 @@ import { useSidebarStore } from './sidebar.js'
  * 	requested_by?: Partial<RequestedByRecord>
  * 	signatureFlow?: SignatureFlowValue | null
  * 	policySnapshotFrozen?: boolean
+ * 	observerProfileEnabled?: boolean
  * 	signers?: EditableSignerDraft[] | null
  * 	visibleElements?: VisibleElementRecord[] | null
  * 	url?: string
@@ -154,6 +155,7 @@ import { useSidebarStore } from './sidebar.js'
  * 	requested_by?: Partial<RequestedByRecord>
  * 	signatureFlow?: SignatureFlowValue | null
  * 	policySnapshotFrozen?: boolean
+ * 	observerProfileEnabled?: boolean
  * 	signers?: EditableSignerDraft[] | null
  * 	visibleElements?: (VisibleElementRecord | VisibleElementDraft)[] | null
  * 	signersCount?: number
@@ -1198,11 +1200,20 @@ const _filesStore = defineStore('files', () => {
 
 	async function deleteMultiple(fileIds, deleteFileFlag) {
 		const store = getStore()
+		const errors = []
 		loading.value = true
-		for (const fileId of fileIds) {
-			await store.delete(files.value[fileId], deleteFileFlag)
+		try {
+			for (const fileId of [...fileIds]) {
+				try {
+					await store.delete(files.value[fileId], deleteFileFlag)
+				} catch (error) {
+					errors.push(error)
+				}
+			}
+			return errors
+		} finally {
+			loading.value = false
 		}
-		loading.value = false
 	}
 
 	async function rename(uuid, newName) {

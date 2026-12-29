@@ -31,6 +31,9 @@ class AccountCertificateService {
 	) {
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateCertificateData(array $data): void {
 		if (array_key_exists('email', $data['user']) && empty($data['user']['email'])) {
 			// TRANSLATORS Account setup error when the user must have an email address in their Nextcloud profile before continuing.
@@ -55,15 +58,16 @@ class AccountCertificateService {
 	}
 
 	/**
+	 * @param array<string, mixed> $file
 	 * @throws LibresignException at savePfx
 	 * @throws InvalidArgumentException
 	 */
 	public function uploadPfx(array $file, IUser $user): void {
 		try {
 			$this->uploadHelper->validateUploadedFile($file);
-		} catch (InvalidArgumentException) {
+		} catch (InvalidArgumentException $e) {
 			// TRANSLATORS Error when the uploaded certificate file is not valid
-			throw new InvalidArgumentException($this->l10n->t('Invalid file provided. Need to be a .pfx file.'));
+			throw new InvalidArgumentException($this->l10n->t('Invalid file provided. Need to be a .pfx file.'), previous: $e);
 		}
 
 		if ($file['size'] > 10 * 1024) {

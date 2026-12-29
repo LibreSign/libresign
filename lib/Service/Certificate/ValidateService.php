@@ -45,6 +45,9 @@ class ValidateService {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $rule
+	 */
 	private function validateString(string $fieldName, string $value, array $rule): void {
 		$value = trim($value);
 		$length = strlen($value);
@@ -62,6 +65,9 @@ class ValidateService {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $rule
+	 */
 	private function validateArray(string $fieldName, array $values, array $rule): void {
 		$arrayLength = count($values);
 		if (isset($rule['minItems']) && $arrayLength < $rule['minItems']) {

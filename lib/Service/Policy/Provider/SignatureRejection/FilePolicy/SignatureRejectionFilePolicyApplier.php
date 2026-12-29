@@ -51,9 +51,9 @@ class SignatureRejectionFilePolicyApplier extends AbstractFilePolicyApplier {
 		?FileMapper $fileMapper = null,
 	) {
 		parent::__construct($policyService, $fileService, $l10n, $fileMapper);
-		$this->storedValueReader = !$fileMapper instanceof FileMapper
-			? null
-			: new SignatureRejectionPolicyService($fileMapper);
+		$this->storedValueReader = $fileMapper instanceof FileMapper
+			? new SignatureRejectionPolicyService($fileMapper)
+			: null;
 		$this->rejectionPolicyValidator = new SignatureRejectionPolicyValidator($l10n);
 	}
 
@@ -61,6 +61,13 @@ class SignatureRejectionFilePolicyApplier extends AbstractFilePolicyApplier {
 	public function apply(FileEntity $file, array $data): void {
 		$user = ($data['userManager'] ?? null) instanceof IUser ? $data['userManager'] : null;
 		$submittedValues = $this->readSubmittedValues($data);
+
+		// A document added to an envelope that already entered the signing flow
+		// follows the configuration the envelope froze.
+		if ($this->inheritFrozenEnvelopeSnapshot($file, ...SignatureRejectionPolicy::ALL_KEYS)) {
+			$this->assertFrozenConfigurationIsKept($file, $submittedValues);
+			return;
+		}
 
 		$this->storeConfiguration(
 			$file,
@@ -198,7 +205,7 @@ class SignatureRejectionFilePolicyApplier extends AbstractFilePolicyApplier {
 		try {
 			return $this->rejectionPolicyValidator->validateRequest($resolvedValues, $submittedKeys);
 		} catch (\InvalidArgumentException $exception) {
-			throw new LibresignException($exception->getMessage(), Http::STATUS_UNPROCESSABLE_ENTITY);
+			throw new LibresignException($exception->getMessage(), Http::STATUS_UNPROCESSABLE_ENTITY, $exception);
 		}
 	}
 

@@ -345,7 +345,7 @@ final class AEngineHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 
 		$instance->setEngine($engine);
 
-		$this->assertEquals($engine, $instance->getEngine());
+		$this->assertSame($engine, $instance->getEngine());
 	}
 
 	#[DataProvider('dataProviderIdentifyMethodsNoneEngine')]

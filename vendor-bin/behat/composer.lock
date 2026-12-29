@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c4258f04182df00980a0e350e14b328d",
+    "content-hash": "d420b4ae50c1511ac4efd082d90c4ae4",
     "packages": [],
     "packages-dev": [
         {
@@ -1022,20 +1022,24 @@
         },
         {
             "name": "libresign/nextcloud-behat",
-            "version": "v2.0.3",
+            "version": "v2.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/LibreSign/nextcloud-behat.git",
-                "reference": "4c4256633fdf31b22af654a0f6afae65e7721d47"
+                "reference": "d8f0b9e6622ef062caf195b5025ad4f8434dc37e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/LibreSign/nextcloud-behat/zipball/4c4256633fdf31b22af654a0f6afae65e7721d47",
-                "reference": "4c4256633fdf31b22af654a0f6afae65e7721d47",
+                "url": "https://api.github.com/repos/LibreSign/nextcloud-behat/zipball/d8f0b9e6622ef062caf195b5025ad4f8434dc37e",
+                "reference": "d8f0b9e6622ef062caf195b5025ad4f8434dc37e",
                 "shasum": ""
             },
             "require": {
                 "behat/behat": "^4.0",
+                "ext-dom": "*",
+                "ext-libxml": "*",
+                "ext-posix": "*",
+                "ext-simplexml": "*",
                 "guzzlehttp/guzzle": "^7.10 || ^8.0",
                 "libresign/behat-builtin-extension": "^1.0",
                 "php": ">=8.3",
@@ -1076,9 +1080,9 @@
             ],
             "support": {
                 "issues": "https://github.com/LibreSign/nextcloud-behat/issues",
-                "source": "https://github.com/LibreSign/nextcloud-behat/tree/v2.0.3"
+                "source": "https://github.com/LibreSign/nextcloud-behat/tree/v2.1.0"
             },
-            "time": "2026-12-15T14:01:29+00:00"
+            "time": "2026-12-27T15:29:59+00:00"
         },
         {
             "name": "nyholm/psr7",
