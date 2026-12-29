@@ -38,7 +38,7 @@ final class IdentifyServiceTest extends TestCase {
 	private FileMapper&MockObject $fileMapper;
 	private IdentifyService $service;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 
 		$this->identifyMethodMapper = $this->createMock(IdentifyMethodMapper::class);

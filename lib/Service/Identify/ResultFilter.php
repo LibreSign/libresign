@@ -36,6 +36,9 @@ class ResultFilter {
 		return $return;
 	}
 
+	/**
+	 * @param array<string, mixed> $item
+	 */
 	private function scoreItem(array $item): int {
 		$label = (string)($item['label'] ?? '');
 		$unique = (string)($item['shareWithDisplayNameUnique'] ?? '');
@@ -51,7 +54,7 @@ class ResultFilter {
 	}
 
 	public function excludeEmpty(array $list): array {
-		return array_filter($list, fn (array $result): bool => strlen((string)($result['value']['shareWith'] ?? '')) > 0);
+		return array_filter($list, fn (array $result): bool => (string)($result['value']['shareWith'] ?? '') !== '');
 	}
 
 	public function excludeNotAllowed(array $list, array $allowedMethods = []): array {

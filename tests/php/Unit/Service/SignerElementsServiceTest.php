@@ -48,7 +48,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 	private IL10N&MockObject $l10n;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->folderService = $this->createMock(FolderService::class);
 		$this->sessionService = $this->createMock(SessionService::class);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);

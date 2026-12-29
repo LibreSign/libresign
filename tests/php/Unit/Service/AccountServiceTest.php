@@ -48,7 +48,7 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private SignerElementsService&MockObject $signerElementsService;
 	private RequestSignAuthorizationService&MockObject $requestSignAuthorizationService;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->accountFileService = $this->createMock(AccountFileService::class);
 		$this->accountCertificateService = $this->createMock(AccountCertificateService::class);

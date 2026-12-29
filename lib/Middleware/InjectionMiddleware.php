@@ -118,13 +118,13 @@ class InjectionMiddleware extends Middleware {
 			return;
 		}
 
-		if ($this->shouldForcePrivateValidationRedirect($reflectionMethod)) {
-			$this->throwPrivateValidationRedirect($this->request->getRawPathInfo());
-		}
-
 		/** @var PrivateValidation $privateValidation */
 		$privateValidation = current($attributes)->newInstance();
 		if ($this->isLoggedIn() || !$this->isValidationUrlPrivate()) {
+			return;
+		}
+
+		if ($privateValidation->allowParticipantOfFile() && $this->isParticipantOfRequestedFile()) {
 			return;
 		}
 
@@ -274,6 +274,14 @@ class InjectionMiddleware extends Middleware {
 		return !$privateValidation->allowValidSignRequestUuid();
 	}
 
+	private function isParticipantOfRequestedFile(): bool {
+		$signRequestUuid = $this->request->getParam('signRequestUuid');
+		$fileUuid = $this->request->getParam('uuid');
+
+		return is_string($signRequestUuid) && is_string($fileUuid)
+			&& $this->fileAccessService->signRequestCanAccessFile($signRequestUuid, $fileUuid);
+	}
+
 	private function getUuidFromRequest(): ?string {
 		return $this->request->getParam('uuid', $this->request->getHeader('libresign-sign-request-uuid'));
 	}
@@ -318,7 +326,7 @@ class InjectionMiddleware extends Middleware {
 				$this->signerValidator->validateSigner($uuid, $user);
 			}
 		} catch (LibresignException $e) {
-			throw new LibresignException($e->getMessage());
+			throw new LibresignException($e->getMessage(), previous: $e);
 		}
 	}
 
@@ -328,7 +336,7 @@ class InjectionMiddleware extends Middleware {
 		try {
 			$this->signerValidator->validateSignerUuid($uuid);
 		} catch (LibresignException $e) {
-			throw new LibresignException($e->getMessage());
+			throw new LibresignException($e->getMessage(), previous: $e);
 		}
 	}
 
@@ -381,7 +389,7 @@ class InjectionMiddleware extends Middleware {
 			return;
 		}
 
-		$path = $this->request->getRawPathInfo() ?? '';
+		$path = $this->request->getRawPathInfo();
 		$redirectUrl = str_contains($path, '/p/')
 			? $this->urlGenerator->linkToRouteAbsolute('libresign.page.validationFilePublic', [
 				'uuid' => $fileUuid,

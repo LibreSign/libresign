@@ -50,6 +50,11 @@ describe('external signing policy rule editor', () => {
 		expect(createExternalSigningAdminOcsAdapter).not.toHaveBeenCalled()
 	})
 
+	it('explains that the rule follows the account that sent the signature request', () => {
+		const editor = mountEditor({ editorScope: 'group' })
+		expect(editor.text()).toContain('signature requests sent by the selected accounts or groups')
+	})
+
 	it('emits the allow/deny value', async () => {
 		const editor = mountEditor({ modelValue: false })
 		await editor.findComponent({ name: 'NcCheckboxRadioSwitch' }).vm.$emit('update:modelValue', true)

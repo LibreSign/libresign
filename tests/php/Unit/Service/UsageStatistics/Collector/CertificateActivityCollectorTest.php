@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
 final class CertificateActivityCollectorTest extends TestCase {
 	private UsageActivityReader&MockObject $reader;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->reader = $this->createMock(UsageActivityReader::class);
 		$this->reader->method('countSigningCertificatesIssued')->willReturn(4);
 		$this->reader->method('countSigningCertificatesRevoked')->willReturn(1);

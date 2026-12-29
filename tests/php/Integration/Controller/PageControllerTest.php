@@ -19,9 +19,10 @@ use OCA\Libresign\Service\EmailSignerElementsService;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\File\FileListService;
 use OCA\Libresign\Service\FileService;
-use OCA\Libresign\Service\IdentifyMethodService;
+use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyAuthorizationService;
 use OCA\Libresign\Service\Policy\PolicyService;
+use OCA\Libresign\Service\Policy\Provider\ValidationAccess\ValidationAccessPolicy;
 use OCA\Libresign\Service\Policy\ValidationEffectivePolicyService;
 use OCA\Libresign\Service\RequestSignatureService;
 use OCA\Libresign\Service\SessionService;
@@ -34,7 +35,6 @@ use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Group\ISubAdmin;
-use OCP\IAppConfig;
 use OCP\IGroupManager;
 use OCP\IL10N;
 use OCP\IRequest;
@@ -56,6 +56,7 @@ final class PageControllerTest extends TestCase {
 	private SignFileService&MockObject $signFileService;
 	private SignerElementsService&MockObject $signerElementsService;
 	private IInitialState&MockObject $initialState;
+	private bool $privateValidation = false;
 	private ExperimentalFeaturesService&MockObject $experimentalFeatures;
 	private PolicyAuthorizationService $policyAuthorizationService;
 	private IURLGenerator&MockObject $urlGenerator;
@@ -127,6 +128,8 @@ final class PageControllerTest extends TestCase {
 		$subAdmin->method('isSubAdmin')->willReturn(false);
 		$policyService = $this->createMock(PolicyService::class);
 		$policyService->method('resolveKnownPolicyStates')->willReturn([]);
+		$policyService->method('resolve')->with(ValidationAccessPolicy::KEY)
+			->willReturnCallback(fn (): ResolvedPolicy => (new ResolvedPolicy())->setEffectiveValue($this->privateValidation));
 		$this->policyAuthorizationService = new PolicyAuthorizationService(
 			$groupManager,
 			$subAdmin,
@@ -156,10 +159,6 @@ final class PageControllerTest extends TestCase {
 			policyAuthorizationService: $this->policyAuthorizationService,
 			signerElementsService: $this->signerElementsService,
 			l10n: $this->createStub(IL10N::class),
-			identifyMethodService: $this->createConfiguredMock(IdentifyMethodService::class, [
-				'getIdentifyMethodsSettings' => [],
-			]),
-			appConfig: \OCP\Server::get(IAppConfig::class),
 			fileService: $fileService,
 			fileListService: \OCP\Server::get(FileListService::class),
 			fileMapper: \OCP\Server::get(\OCA\Libresign\Db\FileMapper::class),
@@ -197,7 +196,17 @@ final class PageControllerTest extends TestCase {
 		self::assertStringContainsString("worker-src 'self'", $response->getContentSecurityPolicy()->buildPolicy());
 	}
 
-	public function testPublicSignAllowsSelfWorkerSrcDomain(): void {
+	public static function validationModes(): array {
+		return ['private' => [true], 'public' => [false]];
+	}
+
+	#[DataProvider('validationModes')]
+	public function testPublicSignProvidesValidationModeAndAllowsSelfWorkerSrcDomain(bool $private): void {
+		$this->privateValidation = $private;
+		$state = [];
+		$this->initialState->method('provideInitialState')->willReturnCallback(static function (string $key, mixed $value) use (&$state): void {
+			$state[$key] = $value;
+		});
 		$fileEntity = new FileEntity();
 		$fileEntity->setId(5);
 		$fileEntity->setName('small_valid');
@@ -213,6 +222,7 @@ final class PageControllerTest extends TestCase {
 		$this->controller->loadNextcloudFileFromUuid('sign-uuid');
 
 		$response = $this->controller->sign('sign-uuid');
+		self::assertSame($private, $state['validation_private']);
 
 		self::assertStringContainsString("worker-src 'self'", $response->getContentSecurityPolicy()->buildPolicy());
 	}
@@ -407,10 +417,6 @@ final class PageControllerTest extends TestCase {
 			policyAuthorizationService: $this->policyAuthorizationService,
 			signerElementsService: $this->signerElementsService,
 			l10n: $this->createStub(IL10N::class),
-			identifyMethodService: $this->createConfiguredMock(IdentifyMethodService::class, [
-				'getIdentifyMethodsSettings' => [],
-			]),
-			appConfig: \OCP\Server::get(IAppConfig::class),
 			fileService: $fileService,
 			fileListService: \OCP\Server::get(FileListService::class),
 			fileMapper: \OCP\Server::get(\OCA\Libresign\Db\FileMapper::class),

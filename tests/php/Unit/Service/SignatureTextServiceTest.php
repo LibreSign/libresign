@@ -44,7 +44,7 @@ final class SignatureTextServiceTest extends \OCA\Libresign\Tests\Unit\TestCase 
 	private array $policyValues = [];
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
 		$this->dateTimeZone = $this->createMock(IDateTimeZone::class);
@@ -328,6 +328,41 @@ final class SignatureTextServiceTest extends \OCA\Libresign\Tests\Unit\TestCase 
 			'mixed accented and emoji' => ['Renée 💡 Dubois', mb_strlen('Renée 💡')],
 			'greek with space' => ['Αθήνα Ελλάδα', mb_strlen('Ελλάδα')],
 		];
+	}
+
+	#[DataProvider('providerSignerNameAlignment')]
+	public function testSignerNameIsDrawnAtTheRequestedSide(?string $align, string $expectedSide): void {
+		$arguments = ['text' => 'Name', 'width' => 350, 'height' => 100, 'fontSize' => 20, 'scale' => 1];
+		if ($align !== null) {
+			$arguments['align'] = $align;
+		}
+		$image = new Imagick();
+		$image->readImageBlob($this->getClass()->signerNameImage(...$arguments));
+
+		$image->trimImage(0);
+		$left = $image->getImagePage()['x'];
+		$right = 350 - $left - $image->getImageWidth();
+
+		$side = match (true) {
+			abs($left - $right) <= 10 => 'center',
+			$left < $right => 'left',
+			default => 'right',
+		};
+		$this->assertSame($expectedSide, $side);
+	}
+
+	public static function providerSignerNameAlignment(): array {
+		return [
+			'default' => [null, 'center'],
+			'left' => ['left', 'left'],
+			'center' => ['center', 'center'],
+			'right' => ['right', 'right'],
+		];
+	}
+
+	public function testSignerNameRejectsUnknownAlignment(): void {
+		$this->expectException(\UnhandledMatchError::class);
+		$this->getClass()->signerNameImage(text: 'Name', width: 350, height: 100, align: 'justify');
 	}
 
 	#[DataProvider('providerSignerNameImage')]

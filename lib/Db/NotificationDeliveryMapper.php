@@ -151,7 +151,7 @@ class NotificationDeliveryMapper extends QBMapper {
 		$updated = $update
 			->set('state', $qb->createNamedParameter($state->value))
 			->set('updated_at', $qb->createNamedParameter($now, IQueryBuilder::PARAM_DATETIME_MUTABLE))
-			->set('next_attempt_at', $qb->createNamedParameter($retryAt, !$retryAt instanceof \DateTime ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_DATETIME_MUTABLE))
+			->set('next_attempt_at', $qb->createNamedParameter($retryAt, $retryAt instanceof \DateTime ? IQueryBuilder::PARAM_DATETIME_MUTABLE : IQueryBuilder::PARAM_NULL))
 			->where($qb->expr()->eq('id', $qb->createNamedParameter($deliveryId, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->eq('state', $qb->createNamedParameter(NotificationDeliveryState::SENDING->value)))
 			->executeStatement();

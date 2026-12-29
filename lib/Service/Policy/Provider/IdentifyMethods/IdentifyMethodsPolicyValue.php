@@ -109,7 +109,7 @@ final class IdentifyMethodsPolicyValue {
 	private static function prepareInputFromArrayPayload(array $payload): array {
 		if (array_is_list($payload)) {
 			return [
-				'factors' => array_values($payload),
+				'factors' => $payload,
 				'sharedMinimumTotalVerifiedFactors' => null,
 				'globalCanCreateAccount' => null,
 			];
@@ -472,6 +472,7 @@ final class IdentifyMethodsPolicyValue {
 	}
 
 	/**
+	 * @param array<string, mixed> $normalizedPayload
 	 * @return list<array<string, mixed>>
 	 */
 	public static function extractFactors(array $normalizedPayload): array {
@@ -482,6 +483,9 @@ final class IdentifyMethodsPolicyValue {
 		return [];
 	}
 
+	/**
+	 * @param array<string, mixed> $normalizedPayload
+	 */
 	public static function resolveGlobalCanCreateAccount(array $normalizedPayload): ?bool {
 		if (array_key_exists('can_create_account', $normalizedPayload)) {
 			return (bool)$normalizedPayload['can_create_account'];

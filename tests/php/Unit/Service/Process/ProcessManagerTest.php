@@ -26,7 +26,7 @@ final class ProcessManagerTest extends TestCase {
 	private IAppConfig&MockObject $appConfig;
 	private LoggerInterface&Stub $logger;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->logger = $this->createStub(LoggerInterface::class);

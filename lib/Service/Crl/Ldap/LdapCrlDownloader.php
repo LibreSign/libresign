@@ -158,7 +158,6 @@ class LdapCrlDownloader {
 				foreach ($attributeNames as $name) {
 					// Some servers echo the option in the entry key, others return the bare name.
 					foreach ([strtolower($name) . ';binary', strtolower($name)] as $key) {
-						/** @psalm-suppress InvalidArrayOffset */
 						if (!empty($entries[0][$key][0])) {
 							return $entries[0][$key][0];
 						}
