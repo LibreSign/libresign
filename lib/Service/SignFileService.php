@@ -149,6 +149,8 @@ class SignFileService {
 
 	/**
 	 * Can delete sing request
+	 *
+	 * @param array<string, mixed> $data
 	 */
 	public function canDeleteRequestSignature(array $data): void {
 		if (!empty($data['uuid'])) {
@@ -343,9 +345,9 @@ class SignFileService {
 				'user_id' => $this->user->getUID(),
 				'type' => $fileElement->getType(),
 			]);
-		} catch (MultipleObjectsReturnedException|DoesNotExistException|Exception) {
+		} catch (MultipleObjectsReturnedException|DoesNotExistException|Exception $e) {
 			// TRANSLATORS Error shown when signing requires a visible signature or initials image and the signer has not defined one yet.
-			throw new LibresignException($this->l10n->t('You need to define a visible signature or initials to sign this document.'));
+			throw new LibresignException($this->l10n->t('You need to define a visible signature or initials to sign this document.'), previous: $e);
 		}
 		return $userElement->getNodeId();
 	}
@@ -356,9 +358,9 @@ class SignFileService {
 			if (!$node instanceof File) {
 				throw new \Exception('Node content is empty or unavailable.');
 			}
-		} catch (\Throwable) {
+		} catch (\Throwable $e) {
 			// TRANSLATORS Error shown when signing requires a visible signature or initials image and the signer has not defined one yet.
-			throw new LibresignException($this->l10n->t('You need to define a visible signature or initials to sign this document.'));
+			throw new LibresignException($this->l10n->t('You need to define a visible signature or initials to sign this document.'), previous: $e);
 		}
 
 		$content = $node->getContent();
@@ -400,6 +402,9 @@ class SignFileService {
 		return null;
 	}
 
+	/**
+	 * @return array<int, VisibleElementAssoc>
+	 */
 	public function getVisibleElements(): array {
 		return $this->elements;
 	}
@@ -562,6 +567,9 @@ class SignFileService {
 		$this->engine = null;
 	}
 
+	/**
+	 * @param array<string, mixed> $state
+	 */
 	private function restoreCachedState(array $state): void {
 		$this->fileToSign = $state['fileToSign'];
 		$this->createdSignedFile = $state['createdSignedFile'];
@@ -611,6 +619,9 @@ class SignFileService {
 		$this->jobList->add(SignSingleFileJob::class, $args);
 	}
 
+	/**
+	 * @param array<string, mixed> $args
+	 */
 	private function addCredentialsToJobArgs(array $args, SignRequestEntity $signRequest, FileEntity $file): array {
 		if (!($this->signWithoutPassword || !empty($this->password))) {
 			return $args;
@@ -805,10 +816,7 @@ class SignFileService {
 		}
 
 		try {
-			$envelopeId = $this->libreSignFile->isEnvelope()
-				? $this->libreSignFile->getId()
-				: $this->libreSignFile->getParentFileId();
-			$result['envelope'] = $this->fileMapper->getById($envelopeId);
+			$result['envelope'] = $this->fileMapper->getById($this->libreSignFile->getParentFileId());
 			$identifyMethod = $this->identifyMethodService->getIdentifiedMethod($this->signRequest->getId());
 			$result['envelopeSignRequest'] = $this->signRequestMapper->getByIdentifyMethodAndFileId(
 				$identifyMethod,
@@ -964,6 +972,9 @@ class SignFileService {
 			);
 	}
 
+	/**
+	 * @param array<string, mixed> $certificateInfo
+	 */
 	private function storeCertificateInfoInMetadata(array $certificateInfo): void {
 		$metadata = $this->signRequest->getMetadata() ?? [];
 
@@ -1054,6 +1065,9 @@ class SignFileService {
 		return $this->addMetadataToSignatureParams($signatureParams);
 	}
 
+	/**
+	 * @param array<string, mixed> $certificateData
+	 */
 	private function buildBaseSignatureParams(array $certificateData): array {
 		$issuerCommonName = $this->normalizeCertificateFieldToString($certificateData['issuer']['CN'] ?? '');
 		$signerCommonName = $this->normalizeCertificateFieldToString($certificateData['subject']['CN'] ?? '');
@@ -1101,6 +1115,9 @@ class SignFileService {
 		return $value === null ? '' : (string)$value;
 	}
 
+	/**
+	 * @param array<string, mixed> $signatureParams
+	 */
 	private function addEmailToSignatureParams(array $signatureParams, array $certificateData): array {
 		$email = $this->subjectAlternativeNameService->extractEmailFromCertificate($certificateData);
 		if ($email) {
@@ -1120,6 +1137,9 @@ class SignFileService {
 		return $signatureParams;
 	}
 
+	/**
+	 * @param array<string, mixed> $signatureParams
+	 */
 	private function addMetadataToSignatureParams(array $signatureParams): array {
 		$signRequestMetadata = $this->signRequest->getMetadata();
 		if (isset($signRequestMetadata['remote-address'])) {
@@ -1137,6 +1157,9 @@ class SignFileService {
 		return $signatureParams;
 	}
 
+	/**
+	 * @param array<string, mixed> $metadata
+	 */
 	public function storeUserMetadata(array $metadata = []): self {
 		$patch = [];
 
@@ -1238,8 +1261,6 @@ class SignFileService {
 	}
 
 	/**
-	 * Get file to sign
-	 *
 	 * @throws LibresignException
 	 */
 	protected function getFileToSign(): File {
@@ -1301,9 +1322,9 @@ class SignFileService {
 		$engine->setCertificate($this->getOrGeneratePfxContent($this->engine));
 		$engine->setPassword($this->password);
 
-		if ($this->engine::class === Pkcs12Handler::class) {
+		if ($engine::class === Pkcs12Handler::class) {
 			$this->restoreMissingVisibleElementImages();
-			$this->engine
+			$engine
 				->setVisibleElements($this->getVisibleElements())
 				->setSignatureParams($this->getSignatureParams())
 				->setDocMdpLevel($this->getDocMdpLevel());
@@ -1322,9 +1343,9 @@ class SignFileService {
 			}
 
 			throw new \Exception('Invalid arguments');
-		} catch (DoesNotExistException) {
+		} catch (DoesNotExistException $e) {
 			// TRANSLATORS Error shown when the document to sign cannot be found.
-			throw new LibresignException($this->l10n->t('File not found'), 1);
+			throw new LibresignException($this->l10n->t('File not found'), 1, $e);
 		}
 	}
 
@@ -1488,9 +1509,9 @@ class SignFileService {
 				throw new LibresignException($this->l10n->t('You rejected this document, so you cannot sign it.'), 1);
 			}
 			return $signRequest;
-		} catch (DoesNotExistException) {
+		} catch (DoesNotExistException $e) {
 			// TRANSLATORS Error shown when the data required to apply a digital signature is missing or invalid.
-			throw new LibresignException($this->l10n->t('Invalid data to sign file'), 1);
+			throw new LibresignException($this->l10n->t('Invalid data to sign file'), 1, $e);
 		}
 	}
 
@@ -1531,7 +1552,7 @@ class SignFileService {
 				]);
 				$pdfContent = $originalContent;
 			} catch (RuntimeException|LibresignException $e) {
-				throw new LibresignException($e->getMessage());
+				throw new LibresignException($e->getMessage(), previous: $e);
 			}
 		} else {
 			$pdfContent = $originalContent;
@@ -1587,14 +1608,14 @@ class SignFileService {
 	protected function getNodeByIdUsingUid(string $uid, int $nodeId): File {
 		try {
 			$fileToSign = $this->folderService->getReadableNodeById($uid, $nodeId);
-		} catch (UserNotFoundException) {
+		} catch (UserNotFoundException $e) {
 			$this->logger->error('[file-access] UserNotFoundException for uid={uid}', ['uid' => $uid]);
 			// TRANSLATORS Error shown when the Nextcloud user linked to the signer cannot be found.
-			throw new LibresignException($this->l10n->t('User not found.'));
-		} catch (NotPermittedException) {
+			throw new LibresignException($this->l10n->t('User not found.'), previous: $e);
+		} catch (NotPermittedException $e) {
 			$this->logger->error('[file-access] NotPermittedException for uid={uid}', ['uid' => $uid]);
 			// TRANSLATORS Permission error shown when the current user cannot perform the requested signing action.
-			throw new LibresignException($this->l10n->t('You do not have permission for this action.'));
+			throw new LibresignException($this->l10n->t('You do not have permission for this action.'), previous: $e);
 		} catch (\Throwable $e) {
 			$this->logger->error('[file-access] Failed to resolve node - nodeId={nodeId} error={error}', [
 				'nodeId' => $nodeId,
@@ -1674,9 +1695,9 @@ class SignFileService {
 			);
 
 			return $this->createdSignedFile;
-		} catch (NotPermittedException) {
+		} catch (NotPermittedException $e) {
 			// TRANSLATORS Permission error shown when the current user cannot perform the requested signing action.
-			throw new LibresignException($this->l10n->t('You do not have permission for this action.'));
+			throw new LibresignException($this->l10n->t('You do not have permission for this action.'), previous: $e);
 		}
 	}
 
@@ -1772,7 +1793,7 @@ class SignFileService {
 	public function getAvailableIdentifyMethodsFromSettings(): array {
 		$identifyMethods = $this->identifyMethodService->getIdentifyMethodsSettings();
 		return array_map(fn (array $identifyMethod): array => [
-			'requirement' => IdentifyMethodRequirement::tryFrom((string)($identifyMethod['requirement'] ?? ''))?->value
+			'requirement' => IdentifyMethodRequirement::tryFrom((string)($identifyMethod['requirement'] ?? ''))->value
 				?? IdentifyMethodRequirement::OPTIONAL->value,
 			'identifiedAtDate' => null,
 			'validateCode' => false,
@@ -1790,7 +1811,6 @@ class SignFileService {
 	}
 
 	/**
-	 * Get PDF URLs for signing
 	 * For envelopes: returns URLs for all child files
 	 * For regular files: returns URL for the file itself
 	 *

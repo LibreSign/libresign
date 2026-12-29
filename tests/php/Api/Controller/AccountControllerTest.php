@@ -10,7 +10,6 @@ namespace OCA\Libresign\Tests\Api\Controller;
 
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\DocMdpHandler;
-use OCA\Libresign\Handler\FooterHandler;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Service\CaIdentifierService;
 use OCA\Libresign\Service\Crl\CrlService;
@@ -21,6 +20,7 @@ use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureExtr
 use OCP\IAppConfig;
 use OCP\L10N\IFactory as IL10NFactory;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Psr\Log\LoggerInterface;
 
@@ -101,7 +101,6 @@ final class AccountControllerTest extends ApiTestCase {
 				\OCP\Server::get(IAppConfig::class),
 				\OCP\Server::get(CertificateEngineFactory::class),
 				\OCP\Server::get(IL10NFactory::class)->get('libresign'),
-				\OCP\Server::get(FooterHandler::class),
 				\OCP\Server::get(LoggerInterface::class),
 				\OCP\Server::get(CaIdentifierService::class),
 				\OCP\Server::get(DocMdpHandler::class),
@@ -136,5 +135,59 @@ final class AccountControllerTest extends ApiTestCase {
 		}
 
 		@rmdir($path);
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	public function testReadPfxDataReturnsTheCertificate(): void {
+		$data = $this->readPfxData($this->createPfx(['CN' => 'Signer', 'O' => 'LibreCode']));
+
+		$this->assertSame('Signer', $data->subject->CN);
+		$this->assertSame('LibreCode', $data->issuer->O);
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	public function testReadPfxDataSendsEmptyNamesAndExtensionsAsObjects(): void {
+		$data = $this->readPfxData($this->createPfx([]));
+
+		foreach ([$data, $data->extracerts[0]] as $certificate) {
+			$this->assertEquals(new \stdClass(), $certificate->subject);
+			$this->assertEquals(new \stdClass(), $certificate->issuer);
+			$this->assertEquals(new \stdClass(), $certificate->extensions);
+		}
+	}
+
+	private function readPfxData(string $pfx): \stdClass {
+		$this->createAccount('pfxowner', 'password');
+		\OCP\Server::get(Pkcs12Handler::class)->savePfx('pfxowner', $pfx);
+		$this->request
+			->withMethod('POST')
+			->withRequestHeader([
+				'Authorization' => 'Basic ' . base64_encode('pfxowner:password'),
+				'Content-Type' => 'application/json',
+			])
+			->withPath('/api/v1/account/pfx/read')
+			->withRequestBody(['password' => 'pfx-password'])
+			->expectStatus(202);
+
+		return json_decode($this->assertRequest()->getBody()->getContents())->ocs->data;
+	}
+
+	/**
+	 * The OpenSSL configuration has no defaults, so the certificate only has the given subject.
+	 *
+	 * @param array<string, string> $subject
+	 */
+	private function createPfx(array $subject): string {
+		$config = tempnam(sys_get_temp_dir(), 'openssl');
+		file_put_contents($config, "[req]\ndistinguished_name = dn\n[dn]\n[no_extensions]\n");
+		$options = ['config' => $config, 'digest_alg' => 'sha256', 'x509_extensions' => 'no_extensions'];
+		$privateKey = openssl_pkey_new(['private_key_bits' => 2048]);
+		$csr = openssl_csr_new($subject, $privateKey, $options);
+		$certificate = openssl_csr_sign($csr, null, $privateKey, 1, $options);
+		unlink($config);
+		openssl_pkcs12_export($certificate, $pfx, $privateKey, 'pfx-password', ['extracerts' => [$certificate]]);
+		return $pfx;
 	}
 }

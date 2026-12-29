@@ -35,7 +35,7 @@ final class TemplateLoaderTest extends TestCase {
 	private TemplateLoaderAssets&MockObject $assets;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->accountService = $this->createMock(AccountService::class);
 		$this->initialState = $this->createMock(IInitialState::class);

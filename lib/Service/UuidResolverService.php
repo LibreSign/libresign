@@ -64,8 +64,8 @@ class UuidResolverService {
 					'file' => $file,
 					'type' => 'id_doc',
 				];
-			} catch (DoesNotExistException) {
-				throw new NotAnIdDocException('File is not an identification document');
+			} catch (DoesNotExistException $e) {
+				throw new NotAnIdDocException('File is not an identification document', previous: $e);
 			}
 		} catch (IdDocAccessDeniedException|NotAnIdDocException $e) {
 			throw $e;

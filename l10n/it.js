@@ -149,7 +149,6 @@ OC.L10N.register(
     "File type: %s. Invalid Base64 file." : "Tipo di file: %s. File Base64 non valido.",
     "This file is not yours" : "Questo file non è tuo",
     "No user data" : "Nessun dato utente",
-    "User %s has no email address." : "L'utente %s non ha un indirizzo email.",
     "Email required" : "Email richiesta",
     "This file cannot be signed. Invalid status: %s" : "Questo file non può essere firmato. Status invalido: %s",
     "Invalid status code for file." : "Codice di stato non valido per il file.",

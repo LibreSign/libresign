@@ -18,7 +18,6 @@ use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Helper\JSActions;
 use OCA\Libresign\Service\AccountService;
 use OCA\Libresign\Service\SessionService;
-use OCA\Libresign\Service\SignerElementsService;
 use OCA\Libresign\Service\SignFileService;
 use OCP\Accounts\IAccountManager;
 use OCP\AppFramework\Http;
@@ -57,7 +56,6 @@ class AccountController extends AEnvironmentAwareOCSController implements ISigna
 		private IAccountManager $accountManager,
 		private AccountService $accountService,
 		protected SignFileService $signFileService,
-		private SignerElementsService $signerElementsService,
 		private Pkcs12Handler $pkcs12Handler,
 		private Chain $loginChain,
 		private IURLGenerator $urlGenerator,
@@ -405,10 +403,26 @@ class AccountController extends AEnvironmentAwareOCSController implements ISigna
 				Http::STATUS_BAD_REQUEST
 			);
 		}
+		$data = $this->sendEmptyCertificateMapsAsObjects($data);
+		if (isset($data['extracerts'])) {
+			$data['extracerts'] = array_map($this->sendEmptyCertificateMapsAsObjects(...), $data['extracerts']);
+		}
 		return new DataResponse(
 			$data,
 			Http::STATUS_ACCEPTED
 		);
+	}
+
+	/**
+	 * An empty PHP array is written as a JSON list, but these fields are objects.
+	 */
+	private function sendEmptyCertificateMapsAsObjects(array $certificate): array {
+		foreach (['subject', 'issuer', 'extensions'] as $field) {
+			if ($certificate[$field] === []) {
+				$certificate[$field] = new \stdClass();
+			}
+		}
+		return $certificate;
 	}
 
 	/**

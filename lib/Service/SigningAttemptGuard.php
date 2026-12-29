@@ -39,7 +39,11 @@ class SigningAttemptGuard {
 			&& !in_array($phase, ['running', 'uncertain', 'finished'], true);
 	}
 
-	/** Return false for an already completed or unsafe-to-repeat operation. */
+	/**
+	 * Return false for an already completed or unsafe-to-repeat operation.
+	 *
+	 * @param array<string, mixed> $argument
+	 */
 	public function execute(array $argument, string $jobId, callable $run): bool {
 		$id = $argument['signRequestId'] ?? null;
 		if (!is_int($id) || $id <= 0) {
@@ -57,6 +61,9 @@ class SigningAttemptGuard {
 		return $completed;
 	}
 
+	/**
+	 * @param array<string, mixed> $argument
+	 */
 	private function beginAttempt(int $id, string $jobId, array $argument): bool {
 		$key = 'libresign:sign-attempt:' . $id;
 		$this->lockingProvider->acquireLock($key, ILockingProvider::LOCK_EXCLUSIVE);
@@ -80,6 +87,9 @@ class SigningAttemptGuard {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $argument
+	 */
 	private function shouldRejectPriorAttempt(SignRequest $request, string $jobId, array $argument): bool {
 		$metadata = $request->getMetadata() ?? [];
 		$previous = $metadata[self::METADATA_KEY] ?? null;

@@ -71,11 +71,7 @@ class NotificationPreferenceResolver {
 			}
 
 			$userSetting = $this->activitySettingsStore->getUserSetting($userId, $channel, $type);
-			if (!$this->isActivitySettingEnabled($userSetting)) {
-				return true;
-			}
-
-			return false;
+			return !$this->isActivitySettingEnabled($userSetting);
 		}
 
 		$configKey = sprintf('notify_%s_%s', $channel, $type);

@@ -32,7 +32,7 @@ class UploadProcessor {
 	/**
 	 * Get Node from uploaded file data
 	 *
-	 * @param array $data Must contain 'uploadedFile', 'userManager', 'name', and optionally 'settings'
+	 * @param array<string, mixed> $data Must contain 'uploadedFile', 'userManager', 'name', and optionally 'settings'
 	 * @return Node The created file node
 	 * @throws LibresignException
 	 */
