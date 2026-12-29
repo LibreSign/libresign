@@ -20,7 +20,7 @@ use Psr\Log\LoggerInterface;
  * A crash after the signing engine starts is ambiguous until manually reconciled.
  */
 class SigningAttemptGuard {
-	private const string METADATA_KEY = 'async_signing_attempt';
+	public const string METADATA_KEY = 'async_signing_attempt';
 
 	public function __construct(
 		private SignRequestMapper $signRequestMapper,
@@ -29,6 +29,14 @@ class SigningAttemptGuard {
 		private SignRequestErrorReporter $errorReporter,
 		private LoggerInterface $logger,
 	) {
+	}
+
+	/** Read the latest receipt without triggering recovery or changing its phase. */
+	public function canQueue(int $signRequestId): bool {
+		$request = $this->signRequestMapper->getByIdUncached($signRequestId);
+		$phase = $request->getMetadata()[self::METADATA_KEY]['phase'] ?? null;
+		return !$request->getSignedHash() && $request->getSigned() === null
+			&& !in_array($phase, ['running', 'uncertain', 'finished'], true);
 	}
 
 	/** Return false for an already completed or unsafe-to-repeat operation. */
