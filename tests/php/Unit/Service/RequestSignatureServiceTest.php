@@ -1188,13 +1188,9 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('failuresAfterActivationStarted')]
 	public function testRollingBackASaveEvictsTheSignersItMayHaveActivatedFromTheCache(string $failingStep): void {
-		$this->fileMapper->method('getByUuid')->willReturnCallback(static function (): File {
-			$file = new \OCA\Libresign\Db\File();
-			$file->setId(77);
-			$file->setUuid('activation-rollback');
-			$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
-			return $file;
-		});
+		$file = $this->storedFile(77, FileStatus::ABLE_TO_SIGN);
+		$this->fileMapper->method('getByUuid')->willReturn($file);
+		$this->fileMapper->method('getByIdForUpdate')->with(77)->willReturn($file);
 		$this->fileStatusService->method('updateFileStatusIfUpgrade')->willReturnArgument(0);
 		$this->signerValidator->method('normalizeRequestSigners')
 			->willReturnCallback(static fn (array $signers): array => $signers);
