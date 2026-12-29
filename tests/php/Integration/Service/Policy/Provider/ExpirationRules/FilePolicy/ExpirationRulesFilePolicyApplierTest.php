@@ -6,7 +6,7 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\Libresign\Tests\Integration\Service;
+namespace OCA\Libresign\Tests\Integration\Service\Policy\Provider\ExpirationRules\FilePolicy;
 
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileMapper;
@@ -34,7 +34,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[Group('DB')]
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState(false)]
-final class RequestMaximumValidityTest extends TestCase {
+final class ExpirationRulesFilePolicyApplierTest extends TestCase {
 	private const string KEY = ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY;
 	private const string GROUP = 'maximum-validity-finance';
 	private const int NO_LIMIT = 0;
@@ -171,7 +171,7 @@ final class RequestMaximumValidityTest extends TestCase {
 	}
 
 	private function pdf(): string {
-		return base64_encode((string)file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'));
+		return base64_encode((string)file_get_contents(__DIR__ . '/../../../../../../fixtures/pdfs/small_valid.pdf'));
 	}
 
 	/** @return list<array<string, mixed>> */
