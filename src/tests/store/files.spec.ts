@@ -153,6 +153,65 @@ describe('files store - critical business rules', () => {
 		axiosMock.get.mockResolvedValue(generateOCSResponse({ payload: null }))
 	})
 
+	it.each([422, 403, 500, undefined])('releases only known precommit import refusals (%s)', async (status) => {
+		const store = useFilesStore()
+		await store.addFile({ id: 123, uuid: 'draft', status: 0, signers: [] }, { detailsLoaded: true })
+		store.selectedFileId = 123
+		vi.mocked(axios.post).mockRejectedValueOnce({ response: { status } })
+		await expect(store.importCsvParticipants('draft', { csv: 'email', records: [1] })).rejects.toBeDefined()
+		if (status === 422 || status === 403) {
+			vi.mocked(axios).mockResolvedValueOnce(generateOCSResponse({ payload: { id: 123, uuid: 'draft', status: 0, signers: [] } }))
+		}
+		const result = await store.saveOrUpdateSignatureRequest()
+		if (status === 422 || status === 403) {
+			expect(axiosMock).toHaveBeenCalledTimes(1)
+		} else {
+			expect(result).toMatchObject({ success: false })
+			expect(axiosMock).not.toHaveBeenCalled()
+		}
+	})
+
+	it('does not release a pending POST through an early detail refresh or erase an earlier guard on rejection', async () => {
+		const store = useFilesStore()
+		await store.addFile({ id: 123, uuid: 'draft', status: 0, signers: [] }, { detailsLoaded: true })
+		store.selectedFileId = 123
+		store.requireParticipantRefresh(123)
+		let reject!: (reason: unknown) => void
+		vi.mocked(axios.post).mockImplementationOnce(() => new Promise((_resolve, fail) => {
+			reject = fail
+		}))
+		const pending = store.importCsvParticipants('draft', { csv: 'email', records: [1] })
+		const refusal = expect(pending).rejects.toBeDefined()
+		await expect(store.fetchFileDetail({ fileId: 123, force: true })).rejects.toThrow('CSV import is still pending')
+		expect(await store.saveOrUpdateSignatureRequest()).toMatchObject({ success: false })
+		reject({ response: { status: 422 } })
+		await refusal
+		expect(await store.saveOrUpdateSignatureRequest()).toMatchObject({ success: false })
+	})
+
+	it('recovers pending imports only from safe detail and still permits later removal', async () => {
+		const store = useFilesStore()
+		const original = { id: 123, uuid: 'draft', status: 0, name: 'Draft', signers: [{ signRequestId: 11, email: 'a@example.test', identifyMethods: [{ method: 'email' as const, value: 'a@example.test', requirement: 'optional' as const }] }] }
+		await store.addFile(original, { detailsLoaded: true })
+		store.selectedFileId = 123
+		store.requireParticipantRefresh(123)
+		axiosMock.get.mockRejectedValue(new Error('offline'))
+		await expect(store.fetchFileDetail({ fileId: 123, force: true })).rejects.toThrow('offline')
+		expect(await store.saveOrUpdateSignatureRequest()).toMatchObject({ success: false })
+		expect(axiosMock).not.toHaveBeenCalled()
+		store.getEditableFile().name = 'Unsaved local name'
+		await expect(store.fetchFileDetail({ fileId: 123, force: true })).rejects.toThrow('Local request changed')
+		expect(store.getFile().name).toBe('Unsaved local name')
+		store.getEditableFile().name = original.name
+		axiosMock.get.mockResolvedValue(generateOCSResponse({ payload: { ...original, signers: [...original.signers, { signRequestId: 12, identifyMethods: [{ method: 'email', value: 'b@example.test' }] }] } }))
+		await store.fetchFileDetail({ fileId: 123 })
+		expect(store.getFile().signers).toHaveLength(2)
+		store.getEditableFile().signers = [store.getFile().signers![0]]
+		axiosMock.mockResolvedValue(generateOCSResponse({ payload: original }))
+		await store.saveOrUpdateSignatureRequest()
+		expect(axiosMock).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ signers: [expect.objectContaining({ identifyMethods: [expect.objectContaining({ value: 'a@example.test' })] })] }) }))
+	})
+
 	describe('RULE: removing selected file clears selection', () => {
 		it('removing selected file resets selectedFileId', () => {
 			const store = useFilesStore()

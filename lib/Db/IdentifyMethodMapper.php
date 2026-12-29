@@ -28,8 +28,8 @@ class IdentifyMethodMapper extends QBMapper {
 	/**
 	 * @return IdentifyMethod[]
 	 */
-	public function getIdentifyMethodsFromSignRequestId(int $signRequestId): array {
-		if (!empty($this->methodsBySignRequest[$signRequestId])) {
+	public function getIdentifyMethodsFromSignRequestId(int $signRequestId, bool $fresh = false): array {
+		if (!$fresh && !empty($this->methodsBySignRequest[$signRequestId])) {
 			return $this->methodsBySignRequest[$signRequestId];
 		}
 		$qb = $this->db->getQueryBuilder();
