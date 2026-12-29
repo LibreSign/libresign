@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { createRouter, createWebHistory, type Router, type RouteRecordRaw } from 'vue-router'
+import { createMemoryHistory, createRouter, createWebHistory, type Router, type RouteRecordRaw, type RouterHistory } from 'vue-router'
 
 import { getCurrentUser } from '@nextcloud/auth'
 import { loadState } from '@nextcloud/initial-state'
@@ -24,6 +24,20 @@ function generateWebBasePath(): string {
 	return generateUrl('/apps/libresign', {}, {
 		noRewrite: doesURLContainIndexPHP,
 	})
+}
+
+/**
+ * Create the router history for the current page
+ *
+ * The Files sidebar tab imports this router as well. There, a web history would
+ * rewrite the address of the Files page to one below the LibreSign base path, so
+ * other apps get a memory history, which still resolves LibreSign addresses.
+ */
+function createHistory(): RouterHistory {
+	const base = generateWebBasePath()
+	const { pathname } = window.location
+	const isLibreSignPage = pathname === base || pathname.startsWith(base + '/')
+	return isLibreSignPage ? createWebHistory(base) : createMemoryHistory(base)
 }
 
 function canAccessPoliciesWorkbench(): boolean {
@@ -226,7 +240,7 @@ const routes: RouteRecordRaw[] = [
 ]
 
 const router: Router = createRouter({
-	history: createWebHistory(generateWebBasePath()),
+	history: createHistory(),
 	linkActiveClass: 'active',
 	routes,
 })
