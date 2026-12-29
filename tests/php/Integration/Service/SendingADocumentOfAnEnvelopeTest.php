@@ -130,6 +130,8 @@ final class SendingADocumentOfAnEnvelopeTest extends TestCase {
 	private function storedStatus(File $file): int {
 		$qb = Server::get(IDBConnection::class)->getQueryBuilder();
 		$qb->select('status')->from('libresign_file')->where($qb->expr()->eq('id', $qb->createNamedParameter($file->getId())));
-		return (int)$qb->executeQuery()->fetchOne();
+		$status = $qb->executeQuery()->fetchOne();
+		$this->assertNotFalse($status, 'File ' . $file->getId() . ' is no longer stored.');
+		return (int)$status;
 	}
 }
