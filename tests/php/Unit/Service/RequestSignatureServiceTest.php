@@ -1077,7 +1077,11 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		if ($failingStep === 'notification') {
 			$identifyMethod->method('notify')->willThrowException($failure);
 		}
-		$this->fileElementService->method('saveVisibleElement')->willThrowException($failure);
+		if ($failingStep === 'visible elements') {
+			$this->fileElementService->method('saveVisibleElement')->willThrowException($failure);
+		} else {
+			$this->fileElementService->expects($this->never())->method('saveVisibleElement');
+		}
 		$this->db->expects($this->once())->method('rollBack');
 		$this->db->expects($this->never())->method('commit');
 

@@ -11,6 +11,7 @@ namespace OCA\Libresign\Tests\Unit\Service;
 use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\ParticipantRole;
 use OCA\Libresign\Enum\SignatureFlow;
 use OCA\Libresign\Enum\SignRequestStatus;
@@ -286,6 +287,25 @@ final class SequentialSigningServiceTest extends TestCase {
 		$this->assertSame(SignRequestStatus::DRAFT, $cara->getStatusEnum());
 	}
 
+	public function testALaterSignerIsReleasedWhenTheOrderInBetweenAlreadySigned(): void {
+		$file = new FileEntity();
+		$file->setSignatureFlowEnum(SignatureFlow::ORDERED_NUMERIC);
+		$this->service->setFile($file);
+		[$added, $second, $third] = $requests = $this->buildSignRequests([
+			[4, SignRequestStatus::DRAFT, 1],
+			[2, SignRequestStatus::SIGNED, 2],
+			[3, SignRequestStatus::ABLE_TO_SIGN, 3],
+		]);
+		$this->signRequestMapper->method('getByFileId')->willReturn($requests);
+
+		$this->assertSame([$added], $this->service->activateCurrentOrder(99));
+		$this->assertSame(SignRequestStatus::DRAFT, $third->getStatusEnum());
+
+		$added->setStatusEnum(SignRequestStatus::SIGNED);
+		$this->assertSame([$third], $this->service->activateNextOrder(99, 1));
+		$this->assertSame(SignRequestStatus::SIGNED, $second->getStatusEnum());
+	}
+
 	public static function activateCurrentOrderProvider(): array {
 		return [
 			'orders that do not start at 1' => [
@@ -529,6 +549,7 @@ final class SequentialSigningServiceTest extends TestCase {
 
 	public function testActivateAfterDeletionDoesNotDependOnPreviouslySelectedFile(): void {
 		$file = new FileEntity();
+		$file->setStatusEnum(FileStatus::ABLE_TO_SIGN);
 		$file->setId(55);
 		$file->setSignatureFlowEnum(SignatureFlow::ORDERED_NUMERIC);
 
@@ -548,10 +569,21 @@ final class SequentialSigningServiceTest extends TestCase {
 
 	public static function reorderAfterDeletionProvider(): array {
 		return [
-			'removing order-zero participant does not activate signers' => [
-				[[1, SignRequestStatus::DRAFT, 1]],
+			'removing the order-zero signer releases order 1' => [
+				[[1, SignRequestStatus::DRAFT, 1], [2, SignRequestStatus::DRAFT, 2]],
 				0,
+				1,
+			],
+			'removing a later order while an order before the gap is pending' => [
+				[[1, SignRequestStatus::ABLE_TO_SIGN, 2], [2, SignRequestStatus::DRAFT, 7]],
+				5,
 				0,
+			],
+			'removing a signer from a request not sent yet' => [
+				[[2, SignRequestStatus::DRAFT, 2]],
+				1,
+				0,
+				FileStatus::DRAFT,
 			],
 			'first signer deleted activates next order' => [
 				[[2, SignRequestStatus::DRAFT, 2]],
@@ -587,8 +619,9 @@ final class SequentialSigningServiceTest extends TestCase {
 	}
 
 	#[DataProvider('reorderAfterDeletionProvider')]
-	public function testReorderAfterDeletionOrderedFlow(array $requests, int $deletedOrder, int $expectedActivations): void {
+	public function testReorderAfterDeletionOrderedFlow(array $requests, int $deletedOrder, int $expectedActivations, FileStatus $fileStatus = FileStatus::ABLE_TO_SIGN): void {
 		$file = new FileEntity();
+		$file->setStatusEnum($fileStatus);
 		$file->setId(55);
 		$file->setSignatureFlowEnum(SignatureFlow::ORDERED_NUMERIC);
 		$this->service->setFile($file);
