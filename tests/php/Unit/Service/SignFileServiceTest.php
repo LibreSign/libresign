@@ -2539,6 +2539,45 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->assertSame($signRequest, $result);
 	}
 
+	public static function participantRoles(): array {
+		return [
+			'signer, by UUID' => [ParticipantRole::SIGNER, true],
+			'signer, by file ID' => [ParticipantRole::SIGNER, false],
+			'observer, by UUID' => [ParticipantRole::OBSERVER, true],
+			'observer, by file ID' => [ParticipantRole::OBSERVER, false],
+		];
+	}
+
+	#[DataProvider('participantRoles')]
+	public function testOnlyAParticipantWhoSignsGetsASignRequestToSign(ParticipantRole $role, bool $useUuid): void {
+		$file = new File();
+		$file->setId(10);
+		$file->setNodeType('file');
+
+		$signRequest = new SignRequest();
+		$signRequest->setId(20);
+		$signRequest->setFileId(10);
+		$signRequest->setSigningOrder(0);
+		$signRequest->setParticipantRoleEnum($role);
+		$this->signRequestMapper->method('getByUuid')->willReturn($signRequest);
+		$this->signRequestMapper->method('getByFileId')->willReturn([$signRequest]);
+
+		$entity = new IdentifyMethod();
+		$entity->setIdentifierKey(IdentifyMethodService::IDENTIFY_ACCOUNT);
+		$entity->setIdentifierValue('participant');
+		$this->identifyMethodMapper->method('getIdentifyMethodsFromSignRequestId')->willReturn([$entity]);
+		$user = $this->createMock(\OCP\IUser::class);
+		$user->method('getUID')->willReturn('participant');
+
+		if (!$role->canSign()) {
+			$this->expectException(LibresignException::class);
+		}
+
+		$result = $this->getService()->getSignRequestToSign($file, $useUuid ? '123e4567-e89b-12d3-a456-426614174000' : null, $user);
+
+		$this->assertSame($signRequest, $result);
+	}
+
 	#[DataProvider('identificationDocumentRejectionSigningCases')]
 	public function testRejectedIdDocCannotBeSignedThroughAnyLookupRoute(bool $useUuid): void {
 		$service = $this->getService();

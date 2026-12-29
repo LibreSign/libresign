@@ -1483,6 +1483,10 @@ class SignFileService {
 			if (!$signRequest instanceof SignRequestEntity) {
 				throw new DoesNotExistException('Sign request not found');
 			}
+			if (!$signRequest->getParticipantRoleEnum()->canSign()) {
+				// TRANSLATORS Validation error when an observer tries to sign a document.
+				throw new LibresignException($this->l10n->t('Observers cannot sign this document'), 1);
+			}
 			$signRequestFile = $libresignFile;
 			if ($signRequestFile->getId() !== $signRequest->getFileId()) {
 				$signRequestFile = $this->fileMapper->getById($signRequest->getFileId());
