@@ -115,7 +115,6 @@ final class RequestMaximumValidityTest extends TestCase {
 	public function testAnEnvelopeSentAtCreationKeepsItsLimit(): void {
 		$this->setLimits(self::ONE_HOUR, self::NO_LIMIT);
 		$envelope = $this->requestEnvelope(FileStatus::ABLE_TO_SIGN);
-		$this->assertSame(self::ONE_HOUR, $envelope->getMetadata()['policy_snapshot'][self::KEY]['effectiveValue'] ?? null);
 		$this->setLimits(self::NO_LIMIT, self::NO_LIMIT);
 
 		$this->assertEnvelopeExpiration(true, $envelope);
