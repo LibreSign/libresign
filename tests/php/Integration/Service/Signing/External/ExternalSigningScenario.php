@@ -113,6 +113,9 @@ trait ExternalSigningScenario {
 	/** @return \ArrayObject<int, array<string, mixed>> what each visible stamp was rendered with */
 	private function recordStampContexts(): \ArrayObject {
 		$contexts = new \ArrayObject();
+		// Built before the recorder exists, so that restoring them does not bring it back.
+		Server::get(VisibleSignatureAppearance::class);
+		Server::get(ContextFactory::class);
 		$builder = Server::get(SignatureStampAppearanceBuilder::class);
 		$recorder = $this->createMock(SignatureStampAppearanceBuilder::class);
 		$recorder->method('buildXObject')->willReturnCallback(
