@@ -19,6 +19,125 @@ Types of changes:
 <!-- changelog-linker -->
 <!-- changelog-linker -->
 
+## 13.4.10 - 2026-12-29
+
+### Changed
+- Update translations
+- Internal maintenance
+- Update dependencies
+- Fix signing with legacy PKCS#12 certificates
+  [#9798](https://github.com/LibreSign/libresign/pull/9798)
+
+### Fixed
+- reuse verified Java after config reset
+  [#9382](https://github.com/LibreSign/libresign/pull/9382)
+- propagate TypeScript generation failures (stable33 backport)
+  [#9464](https://github.com/LibreSign/libresign/pull/9464)
+- make ID document upload error type non-nullable
+  [#9465](https://github.com/LibreSign/libresign/pull/9465)
+- document optional sign request UUID headers
+  [#9484](https://github.com/LibreSign/libresign/pull/9484)
+- detect multipart file uploads and reject truncated batches (#9435)
+  [#9487](https://github.com/LibreSign/libresign/pull/9487)
+- reject ambiguous file inputs without extractor changes (#9435)
+  [#9491](https://github.com/LibreSign/libresign/pull/9491)
+- reject failed verification-code recipients
+  [#9508](https://github.com/LibreSign/libresign/pull/9508)
+- deliver sign invitations to email-identified existing users
+  [#9509](https://github.com/LibreSign/libresign/pull/9509)
+- end unified search pagination and order results stably
+  [#9573](https://github.com/LibreSign/libresign/pull/9573)
+- scope managed workflow synchronization
+  [#9579](https://github.com/LibreSign/libresign/pull/9579)
+- preserve frozen PDF DocMDP certification (#9375)
+  [#9584](https://github.com/LibreSign/libresign/pull/9584)
+- prevent OpenSSL system defaults in signer certificate subjects
+  [#9585](https://github.com/LibreSign/libresign/pull/9585)
+- avoid exposing unexpected ID document upload errors
+  [#9591](https://github.com/LibreSign/libresign/pull/9591)
+- accept chains that repeat a certificate name
+  [#9644](https://github.com/LibreSign/libresign/pull/9644)
+- ignore unreferenced signature dictionaries
+  [#9655](https://github.com/LibreSign/libresign/pull/9655)
+- never certify a document that is already signed
+  [#9670](https://github.com/LibreSign/libresign/pull/9670)
+- accept DSS and document timestamp updates after certification
+  [#9692](https://github.com/LibreSign/libresign/pull/9692)
+- encode native signature stamps as WinAnsi
+  [#9705](https://github.com/LibreSign/libresign/pull/9705)
+- restore initial crop selection for uploaded signatures
+  [#9749](https://github.com/LibreSign/libresign/pull/9749)
+- patch phpseclib for ECDSA CMS id-ecPublicKey signatures
+  [#9766](https://github.com/LibreSign/libresign/pull/9766)
+- distinguish session and account signature element contracts
+  [#9770](https://github.com/LibreSign/libresign/pull/9770)
+- load envelope files with details on /f/sign (#9571)
+  [#9774](https://github.com/LibreSign/libresign/pull/9774)
+- restore folder service user and skip already signed children in envelopes
+  [#9930](https://github.com/LibreSign/libresign/pull/9930)
+- distinguish unverified signatures from integrity failures
+  [#9933](https://github.com/LibreSign/libresign/pull/9933)
+- count distinct documents in list pagination total
+  [#9936](https://github.com/LibreSign/libresign/pull/9936)
+- fetch LDAP CRL distribution points again
+  [#9945](https://github.com/LibreSign/libresign/pull/9945)
+- make document list sorting deterministic
+  [#9947](https://github.com/LibreSign/libresign/pull/9947)
+- cover the whole document with the RFC 3161 timestamp
+  [#10063](https://github.com/LibreSign/libresign/pull/10063)
+- do not show the owner's folders to other participants
+  [#10073](https://github.com/LibreSign/libresign/pull/10073)
+- preserve signing data when files move between storages
+  [#10099](https://github.com/LibreSign/libresign/pull/10099)
+- keep opaque images visible with ImageMagick 7
+  [#10104](https://github.com/LibreSign/libresign/pull/10104)
+- accept an account given by email without a display name
+  [#10108](https://github.com/LibreSign/libresign/pull/10108)
+- show only my actionable signing requests
+  [#10111](https://github.com/LibreSign/libresign/pull/10111)
+- only remind people who can sign now
+  [#10120](https://github.com/LibreSign/libresign/pull/10120)
+- accept only explicit periods in the cleanup command
+  [#10123](https://github.com/LibreSign/libresign/pull/10123)
+- keep the signing order of an envelope created with its signers
+  [#10129](https://github.com/LibreSign/libresign/pull/10129)
+- apply the waiting-participant rule when notifying in bulk
+  [#10135](https://github.com/LibreSign/libresign/pull/10135)
+- edit saved signers from the sidebar
+  [#10137](https://github.com/LibreSign/libresign/pull/10137)
+- find people by uid when notifying in bulk
+  [#10147](https://github.com/LibreSign/libresign/pull/10147)
+- restore eligible draft signers after the v12.2.0 and v13.0.0 backfill
+  [#10153](https://github.com/LibreSign/libresign/pull/10153)
+- keep the envelope pending until every document is signed
+  [#10157](https://github.com/LibreSign/libresign/pull/10157)
+- remove an envelope's documents when keeping its files
+  [#10158](https://github.com/LibreSign/libresign/pull/10158)
+- keep a document while its signing job may still be running
+  [#10161](https://github.com/LibreSign/libresign/pull/10161)
+- save where saved signature boxes were moved to
+  [#10164](https://github.com/LibreSign/libresign/pull/10164)
+- let every signer sign an envelope in background
+  [#10171](https://github.com/LibreSign/libresign/pull/10171)
+- refuse sending one document of a draft envelope
+  [#10175](https://github.com/LibreSign/libresign/pull/10175)
+- use the uploaded file name when upload receives no name
+  [#10178](https://github.com/LibreSign/libresign/pull/10178)
+- keep the address when the LibreSign tab opens
+  [#10185](https://github.com/LibreSign/libresign/pull/10185)
+- open the sign page from the signature positions dialog
+  [#10190](https://github.com/LibreSign/libresign/pull/10190)
+- let the order the workflow has reached sign
+  [#10193](https://github.com/LibreSign/libresign/pull/10193)
+- enforce structural DocMDP compliance in PDF validation and signing
+- select the document only by the identifier of the route
+- refuse to sign documents of a deleted envelope
+- escape the signer name in the PDF signature
+- limit the attempts of verification code
+- show signer metadata only to who may see it
+- only change visible elements of the own request
+- apply the local access rules of the server to CRL downloads
+
 ## 13.4.9 - 2026-11-04
 
 ### Changed
