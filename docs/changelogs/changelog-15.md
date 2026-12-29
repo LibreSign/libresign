@@ -143,6 +143,16 @@ Types of changes:
   [#10195](https://github.com/LibreSign/libresign/pull/10195)
 - do not let a late save change a request already sent
   [#10196](https://github.com/LibreSign/libresign/pull/10196)
+- enforce structural DocMDP compliance in PDF validation and signing
+- limit the attempts of verification code
+- apply the maximum validity of the requester
+- refuse to sign documents of a deleted envelope
+- escape the signer name in the PDF signature
+- only accept interface settings as user config
+- select the document only by the identifier of the route
+- show signer metadata only to who may see it
+- only change visible elements of the own request
+- apply the local access rules of the server to CRL downloads
 
 ## 15.0.12 - 2026-11-04
 
