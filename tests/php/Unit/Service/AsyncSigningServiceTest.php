@@ -12,16 +12,20 @@ namespace OCA\Libresign\Tests\Unit\Service;
 use OCA\Libresign\BackgroundJob\SignFileJob;
 use OCA\Libresign\Db\File as LibreSignFile;
 use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
+use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\AsyncSigningService;
 use OCA\Libresign\Service\FileStatusService;
 use OCA\Libresign\Service\SessionService;
 use OCA\Libresign\Service\SigningAttemptGuard;
+use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCA\Libresign\Service\Worker\WorkerActivationService;
 use OCP\BackgroundJob\IJobList;
 use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IUser;
+use OCP\Lock\ILockingProvider;
 use OCP\Security\ICredentialsManager;
 use OCP\Security\ISecureRandom;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -36,6 +40,7 @@ final class AsyncSigningServiceTest extends TestCase {
 	private ISecureRandom&MockObject $secureRandom;
 	private FileStatusService&MockObject $fileStatusService;
 	private IDBConnection&MockObject $db;
+	private SignRequestMapper&MockObject $signRequestMapper;
 
 	protected function setUp(): void {
 		$this->jobList = $this->createMock(IJobList::class);
@@ -43,6 +48,7 @@ final class AsyncSigningServiceTest extends TestCase {
 		$this->secureRandom = $this->createMock(ISecureRandom::class);
 		$this->fileStatusService = $this->createMock(FileStatusService::class);
 		$this->db = $this->createMock(IDBConnection::class);
+		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
 		$workerActivationService = $this->createStub(WorkerActivationService::class);
 
 		$this->service = new AsyncSigningService(
@@ -55,7 +61,13 @@ final class AsyncSigningServiceTest extends TestCase {
 			$this->createStub(LoggerInterface::class),
 			$this->createConfiguredMock(SessionService::class, ['getSessionId' => 'server-derived-session']),
 			$this->createStub(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class),
-			$this->createStub(SigningAttemptGuard::class),
+			new SigningAttemptGuard(
+				$this->signRequestMapper,
+				$this->createStub(ILockingProvider::class),
+				$this->jobList,
+				$this->createStub(SignRequestErrorReporter::class),
+				$this->createStub(LoggerInterface::class),
+			),
 			$this->createStub(IL10N::class),
 		);
 	}
@@ -342,4 +354,49 @@ final class AsyncSigningServiceTest extends TestCase {
 		$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $file->getStatus());
 	}
 
+	/**
+	 * Regression #9739: the worker would skip the new job, leaving the envelope
+	 * "signing in progress" forever, so the retry is refused before queueing.
+	 */
+	#[DataProvider('previousEnvelopeAttempts')]
+	public function testEnvelopeIsQueuedOnlyWhenTheWorkerWouldRunIt(?string $phase, bool $accepted): void {
+		$envelope = new LibreSignFile();
+		$envelope->setId(1);
+		$envelope->setNodeType('envelope');
+		$envelope->setMetadata([]);
+		$envelope->setStatus(FileStatus::PARTIAL_SIGNED->value);
+		$request = new SignRequest();
+		$request->setId(10);
+		$request->setDisplayName('Test Signer');
+		// The worker may have written its receipt after the request was loaded.
+		$stored = clone $request;
+		if ($phase !== null) {
+			$stored->setMetadata([SigningAttemptGuard::METADATA_KEY => ['jobId' => '42', 'phase' => $phase]]);
+		}
+		$this->signRequestMapper->method('getByIdUncached')->willReturn($stored);
+		$this->secureRandom->method('generate')->willReturn('random');
+		$this->jobList->expects($accepted ? $this->once() : $this->never())->method('add');
+		$this->credentialsManager->expects($accepted ? $this->once() : $this->never())->method('store');
+
+		$refused = false;
+		try {
+			$this->service->enqueueSigningJob($envelope, $request, null, 'account:test', true, null, null, [], []);
+		} catch (LibresignException) {
+			$refused = true;
+		}
+
+		$this->assertSame(!$accepted, $refused);
+		$expectedStatus = $accepted ? FileStatus::SIGNING_IN_PROGRESS : FileStatus::PARTIAL_SIGNED;
+		$this->assertSame($expectedStatus->value, $envelope->getStatus());
+	}
+
+	public static function previousEnvelopeAttempts(): array {
+		return [
+			'never tried' => [null, true],
+			'failed before signing started' => ['failed', true],
+			'still running' => ['running', false],
+			'failed while signing' => ['uncertain', false],
+			'queued the documents, but one was not signed' => ['finished', false],
+		];
+	}
 }

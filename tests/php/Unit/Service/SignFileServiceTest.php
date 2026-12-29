@@ -40,7 +40,6 @@ use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Handler\SignEngine\Pkcs7Handler;
 use OCA\Libresign\Handler\SignEngine\SignEngineFactory;
 use OCA\Libresign\Handler\SignEngine\SignEngineHandler;
-use OCA\Libresign\Service\AsyncSigningService;
 use OCA\Libresign\Service\CaIdentifierService;
 use OCA\Libresign\Service\CertificateValidityPolicy;
 use OCA\Libresign\Service\Crl\CrlService;
@@ -62,14 +61,11 @@ use OCA\Libresign\Service\Policy\Provider\CollectMetadata\CollectMetadataPolicy;
 use OCA\Libresign\Service\Policy\Provider\DocMdp\DocMdpPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicy;
 use OCA\Libresign\Service\Policy\Provider\Footer\FooterPolicyValue;
-use OCA\Libresign\Service\SessionService;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionPolicyService;
 use OCA\Libresign\Service\SignerElementsService;
 use OCA\Libresign\Service\SignFileService;
-use OCA\Libresign\Service\SigningAttemptGuard;
 use OCA\Libresign\Service\SigningCoordinatorService;
-use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCA\Libresign\Service\SignRequest\SignRequestService;
 use OCA\Libresign\Service\SignRequest\StatusService;
 use OCA\Libresign\Service\SubjectAlternativeNameService;
@@ -79,7 +75,6 @@ use OCA\Libresign\Service\Validation\IdentityDocumentValidator;
 use OCA\Libresign\Service\Validation\SignerValidator;
 use OCA\Libresign\Service\Validation\SigningRequestValidator;
 use OCA\Libresign\Service\Webhook\NativeWebhookEventPublisher;
-use OCA\Libresign\Service\Worker\WorkerActivationService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
@@ -89,12 +84,10 @@ use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\IAppConfig;
 use OCP\IDateTimeZone;
-use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\ITempManager;
 use OCP\IURLGenerator;
 use OCP\IUserSession;
-use OCP\Lock\ILockingProvider;
 use OCP\Security\ICredentialsManager;
 use OCP\Security\ISecureRandom;
 use OCP\User\Exceptions\UserNotFoundException;
@@ -3094,7 +3087,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->sequentialSigningService->method('setFile')->willReturnSelf();
 		$this->sequentialSigningService->expects($expectedComplete ? $this->once() : $this->never())->method('releaseNextOrder');
 
-		self::invokePrivate($service, 'handleSignedEnvelopeSignRequest', [$envelope, $envelopeSignRequest, null, FileStatus::PARTIAL_SIGNED->value]);
+		self::invokePrivate($service, 'handleSignedEnvelopeSignRequest', [$envelope, $envelopeSignRequest, null]);
 
 		$this->assertSame($expectedComplete, $envelopeSignRequest->getSigned() !== null);
 	}
@@ -3467,65 +3460,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->sequentialSigningService->method('setFile')->willReturnSelf();
 		$service->setLibreSignFile($envelope)->setSignRequest($envelopeRequest)->setCurrentUser(null);
 		return [$service, $envelope, $envelopeRequest, $firstRequest, $secondRequest, $engine, $signedFile, $failure];
-	}
-
-	public static function backgroundEnvelopeCases(): array {
-		return [
-			'both documents signed' => [false],
-			'second document failed' => [true],
-		];
-	}
-
-	#[DataProvider('backgroundEnvelopeCases')]
-	public function testBackgroundEnvelopeSigning(bool $fails): void {
-		[$service, $envelope, $request, $first, $second, $engine, $signedFile, $failure] = $this->prepareTwoDocumentEnvelope();
-		$engine->expects($this->exactly(2))->method('sign')->willReturnOnConsecutiveCalls(
-			$signedFile, $fails ? $this->throwException($failure) : $signedFile,
-		);
-		$this->signRequestMapper->method('getByIdUncached')->with(10)->willReturn($request);
-		$this->signRequestMapper->method('update')->willReturnArgument(0);
-		$guard = new SigningAttemptGuard(
-			$this->signRequestMapper, $this->createStub(ILockingProvider::class), $this->jobList,
-			$this->createStub(SignRequestErrorReporter::class), $this->logger,
-		);
-		$queue = new AsyncSigningService(
-			$this->jobList, $this->credentialsManager, $this->secureRandom, $this->fileStatusService,
-			$this->createStub(IDBConnection::class), $this->createStub(WorkerActivationService::class),
-			$this->logger, $this->createStub(SessionService::class), $this->approvalGuard, $guard, $this->l10n,
-		);
-		$this->jobList->expects($this->once())->method('add');
-		$this->credentialsManager->expects($this->once())->method('store');
-		$this->fileStatusService->expects($this->once())->method('updateForQueuedJob');
-		// The request passed to the retry may predate the worker's receipt.
-		$retryRequest = clone $request;
-		$queue->enqueueSigningJob($envelope, $request, null, 'account:test', true, null, null, [], []);
-		$this->assertSame(FileStatus::SIGNING_IN_PROGRESS->value, $envelope->getStatus());
-		$completed = $guard->execute(['signRequestId' => 10], '42', function () use ($service, $failure): bool {
-			try {
-				$service->sign(true);
-				return true;
-			} catch (LibresignException $e) {
-				$this->assertSame($failure, $e);
-				return false;
-			}
-		});
-		$this->assertSame(!$fails, $completed);
-		$this->assertNotNull($first->getSigned());
-		$this->assertSame(!$fails, $second->getSigned() !== null);
-		$this->assertSame(FileStatus::PARTIAL_SIGNED->value, $envelope->getStatus());
-		if (!$fails) {
-			$this->assertNotNull($request->getSigned());
-			$this->assertSame(SignRequestStatus::SIGNED, $request->getStatusEnum());
-			return;
-		}
-		$this->assertNull($request->getSigned());
-		try {
-			$queue->enqueueSigningJob($envelope, $retryRequest, null, 'account:test', true, null, null, [], []);
-			$this->fail('A failed background attempt must be reviewed before retrying.');
-		} catch (LibresignException $e) {
-			$this->assertStringContainsString('review', $e->getMessage());
-		}
-		$this->assertSame(FileStatus::PARTIAL_SIGNED->value, $envelope->getStatus());
 	}
 
 	#[DataProvider('envelopeDocumentFailureCases')]
