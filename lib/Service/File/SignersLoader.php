@@ -60,8 +60,9 @@ class SignersLoader {
 
 		// Who the viewer is has to be known for every signer before any of
 		// them is presented: a hidden rejection redacts all unsigned signers.
+		$isRequester = $options->getMe() instanceof IUser && $options->getMe()->getUID() === $file->getUserId();
 		$viewer = new RejectionViewer(
-			$options->getMe() instanceof IUser && $options->getMe()->getUID() === $file->getUserId(),
+			$isRequester,
 			array_filter(
 				$signers,
 				fn (SignRequest $candidate): bool => $options->isViewerOfSigner($identifyMethodsBatch[$candidate->getId()] ?? []),
@@ -109,7 +110,6 @@ class SignersLoader {
 			$fileData->signers[$index]->description = $signer->getDescription();
 			$fileData->signers[$index]->displayName = $signer->getDisplayName();
 			$fileData->signers[$index]->request_sign_date = $signer->getCreatedAt()->format(DateTimeInterface::ATOM);
-			$fileData->signers[$index]->metadata = $signer->getMetadata();
 			$fileData->signers[$index]->identifyMethods = [];
 			$fileData->signers[$index]->visibleElements = [];
 			foreach ($identifyMethods as $type => $methods) {
@@ -172,6 +172,11 @@ class SignersLoader {
 			}
 			$isRouteSigner = $options->getSignRequest()?->getId() === $signer->getId();
 			$fileData->signers[$index]->me = $isRouteSigner || $options->isViewerOfSigner($identifyMethods);
+			$fileData->signers[$index]->metadata = SignerMetadataPresenter::present(
+				$signer->getMetadata(),
+				$options->isAuthenticatedAsSigner($identifyMethods),
+				$isRequester,
+			);
 
 			if ($fileData->signers[$index]->me) {
 				$fileData->signers[$index]->sign_request_uuid = $signer->getUuid();
