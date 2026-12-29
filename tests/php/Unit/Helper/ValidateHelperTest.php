@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Helper;
 
 use OC\User\NoUserException;
+use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\FileTypeMapper;
@@ -17,6 +18,7 @@ use OCA\Libresign\Db\IdDocsMapper;
 use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Db\UserElementMapper;
+use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Helper\JSActions;
@@ -1629,5 +1631,32 @@ final class ValidateHelperTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		if (!$shouldThrow) {
 			$this->assertTrue(true);
 		}
+	}
+
+	#[DataProvider('parentCases')]
+	public function testDocumentOfADeletedEnvelopeCannotBeSigned(?int $parentId, bool $parentExists, bool $valid): void {
+		$file = new File();
+		$file->setId(10);
+		$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
+		$file->setParentFileId($parentId);
+		if (!$parentExists) {
+			$this->fileMapper->method('getById')->willThrowException(new DoesNotExistException(''));
+		}
+
+		if ($valid) {
+			$this->expectNotToPerformAssertions();
+		} else {
+			$this->expectException(LibresignException::class);
+		}
+
+		$this->getValidateHelper()->fileCanBeSigned($file);
+	}
+
+	public static function parentCases(): array {
+		return [
+			'without envelope' => [null, false, true],
+			'envelope exists' => [9, true, true],
+			'envelope was deleted' => [9, false, false],
+		];
 	}
 }
