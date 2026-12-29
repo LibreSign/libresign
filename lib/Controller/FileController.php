@@ -567,7 +567,7 @@ class FileController extends AEnvironmentAwareController {
 	 * or use individual file uploads like the Files app does.
 	 *
 	 * @param LibresignNewFile $file File to save
-	 * @param string $name The name of file to sign
+	 * @param string $name The name of file to sign. When empty, the name of the uploaded file is used for a single file and a dated name for an envelope of several files
 	 * @param LibresignFolderSettings $settings Settings to define how and where the file should be stored
 	 * @param list<LibresignNewFile> $files Multiple files to create an envelope (optional, use either file or files)
 	 * @return DataResponse<Http::STATUS_OK, LibresignDetailedFileResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>
