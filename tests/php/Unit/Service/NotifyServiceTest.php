@@ -33,6 +33,9 @@ final class NotifyServiceTest extends TestCase {
 	private const OTHER_READY = 2;
 	private const DRAFT = 3;
 	private const SIGNED = 4;
+	private const ACCOUNT = 5;
+	private const PHONE = 6;
+	private const DRAFT_ACCOUNT = 7;
 
 	/** @var string[] Identifiers of who was notified */
 	private array $notified = [];
@@ -44,12 +47,18 @@ final class NotifyServiceTest extends TestCase {
 			self::OTHER_READY => $this->signRequest(self::OTHER_READY, SignRequestStatus::ABLE_TO_SIGN),
 			self::DRAFT => $this->signRequest(self::DRAFT, SignRequestStatus::DRAFT),
 			self::SIGNED => $this->signRequest(self::SIGNED, SignRequestStatus::SIGNED),
+			self::ACCOUNT => $this->signRequest(self::ACCOUNT, SignRequestStatus::ABLE_TO_SIGN),
+			self::PHONE => $this->signRequest(self::PHONE, SignRequestStatus::ABLE_TO_SIGN),
+			self::DRAFT_ACCOUNT => $this->signRequest(self::DRAFT_ACCOUNT, SignRequestStatus::DRAFT),
 		];
 		$identifyMethods = [
 			self::READY => ['email' => [$this->identifyMethod('email', 'ready@example.invalid')]],
 			self::OTHER_READY => ['email' => [$this->identifyMethod('email', 'other@example.invalid')]],
 			self::DRAFT => ['email' => [$this->identifyMethod('email', 'draft@example.invalid')]],
 			self::SIGNED => ['email' => [$this->identifyMethod('email', 'signed@example.invalid')]],
+			self::ACCOUNT => ['account' => [$this->identifyMethod('account', 'jane')]],
+			self::PHONE => ['sms' => [$this->identifyMethod('sms', '+5521999999999')]],
+			self::DRAFT_ACCOUNT => ['account' => [$this->identifyMethod('account', 'draftuser')]],
 		];
 
 		$signRequestMapper = $this->createStub(SignRequestMapper::class);
@@ -88,6 +97,14 @@ final class NotifyServiceTest extends TestCase {
 				[['email' => 'ready@example.invalid'], ['email' => 'other@example.invalid']],
 				['ready@example.invalid', 'other@example.invalid'],
 			],
+			'an account by uid' => [
+				[['uid' => 'jane']],
+				['jane'],
+			],
+			'every identifier of the entry' => [
+				[['email' => 'ready@example.invalid', 'uid' => 'jane', 'sms' => '+5521999999999']],
+				['ready@example.invalid', 'jane', '+5521999999999'],
+			],
 		];
 	}
 
@@ -103,6 +120,7 @@ final class NotifyServiceTest extends TestCase {
 			'nobody selected' => [[]],
 			'signing order not reached yet' => [[['email' => 'draft@example.invalid']]],
 			'already signed' => [[['email' => 'signed@example.invalid']]],
+			'account that cannot sign now alongside a ready email' => [[['email' => 'ready@example.invalid', 'uid' => 'draftuser']]],
 			'ready signer followed by one who cannot sign now' => [[['email' => 'ready@example.invalid'], ['email' => 'draft@example.invalid']]],
 		];
 	}

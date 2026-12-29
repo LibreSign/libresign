@@ -753,13 +753,9 @@ class ValidateHelper {
 		}
 		if (empty($data['email'])) {
 			if (!empty($data['uid'])) {
-				$user = $this->userManager->get($data['uid']);
-				if (!$user) {
+				// An account without an email still gets the Nextcloud notification.
+				if (!$this->userManager->get($data['uid'])) {
 					throw new LibresignException($this->l10n->t('User not found.'));
-				}
-				if (!$user->getEMailAddress()) {
-					// TRANSLATORS There is no email address for given user
-					throw new LibresignException($this->l10n->t('User %s has no email address.', [$data['uid']]));
 				}
 			} else {
 				throw new LibresignException($this->l10n->t('Email required'));
