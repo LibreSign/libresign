@@ -953,14 +953,7 @@ class FileService {
 			}
 		} catch (DoesNotExistException) {
 			// Ordinary signature requests have no identification-document record.
-			// One being signed is kept while its worker may still write it, but
-			// not forever: nothing releases the status of an interrupted job.
-			if ($file->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value
-				&& !FileMapper::isStaleSigning($file, new \DateTime('-' . FileMapper::SIGNING_STALE_AFTER_MINUTES . ' minutes'))
-			) {
-				// TRANSLATORS Error when a document cannot be deleted because it, or its approval, is being signed.
-				throw new LibresignException($this->l10n->t('This document is being signed.'));
-			}
+			$this->assertSigningJobIsNotRunning($file);
 		}
 		$files = [];
 		if ($file->getNodeType() === 'envelope') {
@@ -970,6 +963,19 @@ class FileService {
 		}
 		$files[] = $file;
 		return $files;
+	}
+
+	/**
+	 * A document being signed is kept while its worker may still write it, but
+	 * not forever: nothing releases the status of an interrupted job.
+	 */
+	private function assertSigningJobIsNotRunning(File $file): void {
+		if ($file->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value
+			&& !FileMapper::isStaleSigning($file, new \DateTime('-' . FileMapper::SIGNING_STALE_AFTER_MINUTES . ' minutes'))
+		) {
+			// TRANSLATORS Error when a document cannot be deleted because it, or its approval, is being signed.
+			throw new LibresignException($this->l10n->t('This document is being signed.'));
+		}
 	}
 
 	private function deleteFileRecords(File $file): void {
@@ -1047,6 +1053,8 @@ class FileService {
 				continue;
 			}
 			if ($envelope->isEnvelope()) {
+				// The job of an envelope signs its documents.
+				$this->assertSigningJobIsNotRunning($envelope);
 				$updatedEnvelopes[$parentId] = $envelope;
 				$this->changeEnvelopeFilesCount($envelope, -$count);
 				$this->fileMapper->updateWithoutCache($envelope);

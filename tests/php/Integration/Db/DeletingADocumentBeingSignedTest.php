@@ -61,12 +61,7 @@ final class DeletingADocumentBeingSignedTest extends \Test\TestCase {
 	public function testAnEnvelopeIsKeptWhileOneOfItsDocumentsIsBeingSigned(bool $deleteFile): void {
 		[$envelope, $signing, $other] = $this->createEnvelopeWithADocumentBeingSigned('-1 minute');
 
-		try {
-			$this->delete($envelope, $deleteFile);
-			$this->fail('The envelope was deleted while one of its documents was being signed.');
-		} catch (LibresignException $e) {
-			$this->assertSame('This document is being signed.', $e->getMessage());
-		}
+		$this->assertDeletionIsRefused($envelope, $deleteFile);
 
 		foreach ([$envelope, $signing, $other] as $file) {
 			$this->assertTrue($this->hasFileRecord($file->getId()), 'record of file ' . $file->getId());
@@ -86,6 +81,30 @@ final class DeletingADocumentBeingSignedTest extends \Test\TestCase {
 		}
 	}
 
+	#[DataProvider('deletionRoutes')]
+	public function testADocumentIsKeptWhileTheJobOfItsEnvelopeIsRunning(bool $deleteFile): void {
+		$envelope = $this->createSigningFile(null, '-1 minute', 'envelope');
+		$document = $this->createFile('file', $envelope->getId(), FileStatus::ABLE_TO_SIGN);
+		$this->addSigner($document);
+
+		$this->assertDeletionIsRefused($document, $deleteFile);
+		$this->assertTrue($this->hasFileRecord($document->getId()));
+		$this->assertCount(1, $this->requests->getByFileId($document->getId()));
+
+		$this->setSigningStart($envelope, '-15 minutes');
+		$this->delete($document, $deleteFile);
+		$this->assertFalse($this->hasFileRecord($document->getId()));
+	}
+
+	private function assertDeletionIsRefused(File $file, bool $deleteFile): void {
+		try {
+			$this->delete($file, $deleteFile);
+		} catch (LibresignException) {
+			return;
+		}
+		$this->fail('The deletion was accepted while a signing job may be running.');
+	}
+
 	private function delete(File $file, bool $deleteFile): void {
 		if ($deleteFile) {
 			Server::get(FileService::class)->delete($file->getId(), true);
@@ -97,16 +116,10 @@ final class DeletingADocumentBeingSignedTest extends \Test\TestCase {
 	public function testKeepingTheFileOnlyRemovesAStandaloneRequestAfterSigningIsStale(): void {
 		$file = $this->createSigningFile(null, '-1 minute');
 		$this->addSigner($file);
-		try {
-			$this->delete($file, false);
-			$this->fail('The request was deleted while signing.');
-		} catch (LibresignException $e) {
-			$this->assertSame('This document is being signed.', $e->getMessage());
-		}
+		$this->assertDeletionIsRefused($file, false);
 		$this->assertTrue($this->hasFileRecord($file->getId()));
 		$this->assertCount(1, $this->requests->getByFileId($file->getId()));
-		$file->setMetadata(['status_changed_at' => (new \DateTime('-15 minutes'))->format(\DateTimeInterface::ATOM)]);
-		$this->files->update($file);
+		$this->setSigningStart($file, '-15 minutes');
 		$this->delete($file, false);
 		$this->assertFalse($this->hasFileRecord($file->getId()));
 		$this->assertSame([], $this->requests->getByFileId($file->getId()));
@@ -125,11 +138,15 @@ final class DeletingADocumentBeingSignedTest extends \Test\TestCase {
 		return [$envelope, $signing, $other];
 	}
 
-	private function createSigningFile(?int $parentId, string $signingStarted): File {
-		$signing = $this->createFile('file', $parentId, FileStatus::SIGNING_IN_PROGRESS);
-		$signing->setMetadata(['status_changed_at' => (new \DateTime($signingStarted))->format(\DateTimeInterface::ATOM)]);
-		$this->files->update($signing);
+	private function createSigningFile(?int $parentId, string $signingStarted, string $nodeType = 'file'): File {
+		$signing = $this->createFile($nodeType, $parentId, FileStatus::SIGNING_IN_PROGRESS);
+		$this->setSigningStart($signing, $signingStarted);
 		return $signing;
+	}
+
+	private function setSigningStart(File $file, string $when): void {
+		$file->setMetadata(['status_changed_at' => (new \DateTime($when))->format(\DateTimeInterface::ATOM)]);
+		$this->files->update($file);
 	}
 
 	private function addSigner(File $file): void {

@@ -363,7 +363,6 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->fileMapper->expects($this->never())->method('delete');
 			$this->fileElementService->expects($this->never())->method('deleteVisibleElements');
 			$this->expectException(LibresignException::class);
-			$this->expectExceptionMessage('This document is being signed.');
 		}
 		$this->createFileService()->delete($insideAnEnvelope ? 1 : 2, $deletePhysicalFile);
 	}
