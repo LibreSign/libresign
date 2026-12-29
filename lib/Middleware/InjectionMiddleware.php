@@ -118,13 +118,13 @@ class InjectionMiddleware extends Middleware {
 			return;
 		}
 
-		if ($this->shouldForcePrivateValidationRedirect($reflectionMethod)) {
-			$this->throwPrivateValidationRedirect($this->request->getRawPathInfo());
-		}
-
 		/** @var PrivateValidation $privateValidation */
 		$privateValidation = current($attributes)->newInstance();
 		if ($this->isLoggedIn() || !$this->isValidationUrlPrivate()) {
+			return;
+		}
+
+		if ($privateValidation->allowParticipantOfFile() && $this->isParticipantOfRequestedFile()) {
 			return;
 		}
 
@@ -272,6 +272,14 @@ class InjectionMiddleware extends Middleware {
 		/** @var PrivateValidation $privateValidation */
 		$privateValidation = current($attributes)->newInstance();
 		return !$privateValidation->allowValidSignRequestUuid();
+	}
+
+	private function isParticipantOfRequestedFile(): bool {
+		$signRequestUuid = $this->request->getParam('signRequestUuid');
+		$fileUuid = $this->request->getParam('uuid');
+
+		return is_string($signRequestUuid) && is_string($fileUuid)
+			&& $this->fileAccessService->signRequestCanAccessFile($signRequestUuid, $fileUuid);
 	}
 
 	private function getUuidFromRequest(): ?string {
