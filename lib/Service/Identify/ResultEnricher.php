@@ -51,7 +51,7 @@ class ResultEnricher {
 			'identify' => $user->getUID(),
 			'isNoUser' => false,
 			'displayName' => $user->getDisplayName(),
-			'subname' => $user->getEMailAddress(),
+			'subname' => $user->getEMailAddress() ?? '',
 			'iconName' => 'account',
 			'method' => 'account',
 		];
