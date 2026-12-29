@@ -1013,6 +1013,7 @@ function buildVisibleElements() {
 	const visibleElements: EditableVisibleElementPayload[] = []
 	const currentFiles = documentFilesForMapping.value
 	const numDocuments = currentFiles.length
+
 	for (let docIndex = 0; docIndex < numDocuments; docIndex++) {
 		const objects = getPdfObjectsForDocument(docIndex)
 		objects.forEach((object: PdfObject) => {
