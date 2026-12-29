@@ -46,7 +46,7 @@ final class Version8000Date20240405142042Test extends TestCase {
 	private function mockSchema(object $platform, array $tables): ISchemaWrapper&MockObject {
 		$schema = $this->createMock(ISchemaWrapper::class);
 		$schema->method('getDatabasePlatform')->willReturn($platform);
-		$schema->method('getTable')->willReturnCallback(static fn (string $name) => $tables[$name]);
+		$schema->method('getTable')->willReturnCallback(static fn (string $name): ITable => $tables[$name]);
 		return $schema;
 	}
 

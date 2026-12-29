@@ -79,7 +79,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private ISetupManager&MockObject $setupManager;
 	private IUserManager&MockObject $userManager;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->root = $this->createMock(IRootFolder::class);
 		$this->appDataFactory = $this->createMock(IAppDataFactory::class);

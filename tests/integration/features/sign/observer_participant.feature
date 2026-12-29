@@ -170,7 +170,7 @@ Feature: sign/observer_participant
       | key                   | value                                  |
       | (jq).ocs.data.message | Observer participants are not enabled  |
 
-  Scenario: Existing request can add observers after the policy is enabled
+  Scenario: Request sent without the observer profile refuses observers after the policy is enabled
     Given as user "admin"
     And user "signer1" exists
     And user "observer1" exists
@@ -180,7 +180,32 @@ Feature: sign/observer_participant
     When sending "post" to ocs "/apps/libresign/api/v1/request-signature"
       | file | {"base64":"<SMALL_VALID_PDF_BASE64>"} |
       | signers | [{"displayName":"Signer Name","participantRole":"signer","identifyMethods":[{"method":"account","value":"signer1"}]}] |
-      | name | Request created without observers |
+      | name | Request sent without observers |
+    Then the response should have a status code 200
+    And fetch field "(FILE_UUID)ocs.data.uuid" from previous JSON response
+    When sending "post" to ocs "/apps/libresign/api/v1/policies/system/enable_observer_profile"
+      | value | true |
+    Then the response should have a status code 200
+    When sending "patch" to ocs "/apps/libresign/api/v1/request-signature"
+      | uuid | <FILE_UUID> |
+      | signers | [{"displayName":"Signer Name","participantRole":"signer","identifyMethods":[{"method":"account","value":"signer1"}]},{"displayName":"Observer Name","participantRole":"observer","identifyMethods":[{"method":"account","value":"observer1"}]}] |
+    Then the response should have a status code 422
+    And the response should be a JSON array with the following mandatory values
+      | key                   | value                                                                   |
+      | (jq).ocs.data.message | The observer profile cannot be changed after the signing flow has started. |
+
+  Scenario: Draft request can add observers after the policy is enabled
+    Given as user "admin"
+    And user "signer1" exists
+    And user "observer1" exists
+    And sending "post" to ocs "/apps/libresign/api/v1/policies/system/enable_observer_profile"
+      | value | false |
+    And the response should have a status code 200
+    When sending "post" to ocs "/apps/libresign/api/v1/request-signature"
+      | file | {"base64":"<SMALL_VALID_PDF_BASE64>"} |
+      | signers | [{"displayName":"Signer Name","participantRole":"signer","identifyMethods":[{"method":"account","value":"signer1"}]}] |
+      | name | Draft created without observers |
+      | status | 0 |
     Then the response should have a status code 200
     And fetch field "(FILE_UUID)ocs.data.uuid" from previous JSON response
     When sending "post" to ocs "/apps/libresign/api/v1/policies/system/enable_observer_profile"

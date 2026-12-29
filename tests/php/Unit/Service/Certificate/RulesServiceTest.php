@@ -16,7 +16,7 @@ final class RulesServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IL10N $l10n;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')->willReturnArgument(0);
 	}

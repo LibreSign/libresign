@@ -29,7 +29,7 @@ final class UserDeletedTest extends TestCase {
 	private LoggerInterface&MockObject $logger;
 	private UserDeleted $job;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 
 		$this->fileMapper = $this->createMock(FileMapper::class);

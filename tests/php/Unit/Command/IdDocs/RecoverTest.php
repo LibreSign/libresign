@@ -15,6 +15,9 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class RecoverTest extends TestCase {
+	/**
+	 * @param array<string, bool> $input
+	 */
 	private function runCommand(array $results, bool $execute, array $input = []): CommandTester {
 		$service = $this->createMock(IdDocsRecoveryService::class);
 		$service->expects($this->once())->method('run')->with($execute)->willReturn($results);

@@ -36,7 +36,7 @@ final class SetupCheckResultServiceTest extends TestCase {
 	private ImagickSetupCheck&Stub $imagickSetupCheck;
 	private SetupCheckResultService $service;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->certificateEngineFactory = $this->createMock(CertificateEngineFactory::class);
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->appConfig->method('getValueString')

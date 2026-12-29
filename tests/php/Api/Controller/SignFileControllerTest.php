@@ -16,6 +16,7 @@ use OCA\Libresign\Helper\JSActions;
 use OCA\Libresign\Tests\Api\ApiTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 #[Group('DB')]
@@ -416,12 +417,16 @@ final class SignFileControllerTest extends ApiTestCase {
 	}
 
 	private function createEmailSignRequest(): SignRequest {
+		return $this->createSignRequest('email', 'signer@test.coop');
+	}
+
+	private function createSignRequest(string $method, string $value): SignRequest {
 		$user = $this->createAccount('requester', 'password', 'testGroup');
 		$this->getMockAppConfig()->setValueString(Application::APP_ID, 'groups_request_sign', '{"allowGroups":["admin","testGroup"],"denyGroups":[]}');
 		$file = $this->requestSignFile([
 			'file' => ['base64' => base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'))],
 			'name' => 'test',
-			'signers' => [['identifyMethods' => [['method' => 'email', 'mandatory' => 0, 'value' => 'signer@test.coop']]]],
+			'signers' => [['identifyMethods' => [['method' => $method, 'mandatory' => 0, 'value' => $value]]]],
 			'userManager' => $user,
 		]);
 		return $this->getSignersFromFileId($file->getId())[0];
@@ -430,5 +435,77 @@ final class SignFileControllerTest extends ApiTestCase {
 	private function ageSignRequest(SignRequest $signRequest): void {
 		$signRequest->setCreatedAt(new DateTime('-1 day', new \DateTimeZone('UTC')));
 		\OCP\Server::get(SignRequestMapper::class)->update($signRequest);
+	}
+
+	public static function signerOperations(): array {
+		return [
+			'reject' => ['reject', ['comment' => 'Not agreed']],
+			'request code' => ['code', ['identifyMethod' => 'email', 'signMethod' => 'emailToken']],
+		];
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	#[DataProvider('signerOperations')]
+	public function testSignerOperationRejectsUnknownUuid(string $operation, array $body): void {
+		$data = $this->requestSignerError('/api/v1/sign/uuid/11111111-1111-4111-8111-111111111111/' . $operation, $body);
+
+		$this->assertSame(JSActions::ACTION_DO_NOTHING, $data['action']);
+		$this->assertNotEmpty($data['errors']);
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	#[DataProvider('signerOperations')]
+	public function testSignerOperationSendsAnonymousAccountSignerToLogin(string $operation, array $body): void {
+		$this->createAccount('signer', 'password');
+		$uuid = $this->createSignRequest('account', 'signer')->getUuid();
+
+		$data = $this->requestSignerError("/api/v1/sign/uuid/$uuid/$operation", $body);
+
+		$this->assertSame(JSActions::ACTION_REDIRECT, $data['action']);
+		$this->assertStringContainsString($uuid, $data['redirect']);
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	#[DataProvider('signerOperations')]
+	public function testSignerOperationOffersToRenewAnExpiredLink(string $operation, array $body): void {
+		$signRequest = $this->createEmailSignRequest();
+		$this->ageSignRequest($signRequest);
+		$this->getMockAppConfig()->setValueInt(Application::APP_ID, 'renewal_interval', 60);
+
+		$data = $this->requestSignerError('/api/v1/sign/uuid/' . $signRequest->getUuid() . '/' . $operation, $body);
+
+		$this->assertSame(JSActions::ACTION_RENEW_EMAIL, $data['action']);
+		$this->assertSame($signRequest->getUuid(), $data['uuid']);
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	#[DataProvider('signerOperations')]
+	public function testSignerOperationRejectsTheSessionOfAnotherAccount(string $operation, array $body): void {
+		$this->createAccount('another', 'password');
+		$uuid = $this->createEmailSignRequest()->getUuid();
+
+		$data = $this->requestSignerError("/api/v1/sign/uuid/$uuid/$operation", $body, 'another:password');
+
+		$this->assertSame('authentication_required', $data['page_state']);
+	}
+
+	private function requestSignerError(string $path, array $body, ?string $credentials = null): array {
+		$headers = ['Content-Type' => 'application/json'];
+		if ($credentials !== null) {
+			$headers['Authorization'] = 'Basic ' . base64_encode($credentials);
+		}
+		$this->request
+			->withMethod('POST')
+			->withRequestHeader($headers)
+			->withPath($path)
+			->withRequestBody($body)
+			->expectStatus(422);
+
+		$response = json_decode($this->assertRequest()->getBody()->getContents(), true);
+		return $response['ocs']['data'];
 	}
 }

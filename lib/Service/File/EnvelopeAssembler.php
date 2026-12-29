@@ -58,12 +58,8 @@ class EnvelopeAssembler {
 		$nodeId = $childFile->getSignedNodeId() ?: $childFile->getNodeId();
 		$fileNode = $this->folderService->getReadableNodeById($childFile->getUserId(), $nodeId);
 		if ($fileNode instanceof \OCP\Files\File) {
-			if (method_exists($fileNode, 'getSize')) {
-				$fileData->size = $fileNode->getSize();
-			}
-			if (method_exists($fileNode, 'getMimeType')) {
-				$fileData->mime = $fileNode->getMimeType();
-			}
+			$fileData->size = $fileNode->getSize();
+			$fileData->mime = $fileNode->getMimeType();
 		}
 		$fileData->size ??= 0;
 

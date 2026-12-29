@@ -10,7 +10,7 @@ import { createMailpitClient, extractSignLink, waitForEmailTo } from '../support
 import { login } from '../support/nc-login.ts'
 import { configureOpenSsl, deleteAppConfig, getAppConfig, getSystemPolicyValue, setAppConfig, setCertificateEngine, setSystemPolicy } from '../support/nc-provisioning.ts'
 import { setSystemPolicyEntry } from '../support/policy-api.ts'
-import { clickAddSigner, selectEmailSigner } from '../support/request-signature.ts'
+import { clickAddSigner, selectEmailSigner, uploadSamplePdfFromUrl } from '../support/request-signature.ts'
 import { clickSignDocumentButton } from '../support/sign-flow.ts'
 import { makeAdminContext, useRequestSignPolicyGuard } from '../support/system-policies.ts'
 
@@ -169,9 +169,7 @@ test('request signatures from two signers in sequential order', async ({ page, a
 	const signer02Email = `sequential-signer02-${timestamp}@libresign.coop`
 
 	await page.goto('./apps/libresign')
-	await page.getByRole('button', { name: 'Upload from URL' }).click()
-	await page.getByRole('textbox', { name: 'URL of a PDF file' }).fill('https://raw.githubusercontent.com/LibreSign/libresign/main/tests/php/fixtures/pdfs/small_valid.pdf')
-	await page.getByRole('button', { name: 'Send' }).click()
+	await uploadSamplePdfFromUrl(page)
 
 	// Add first signer — only email method is active, so the field appears directly (no tabs)
 	await addEmailSigner(page, signer01Email, 'Signer 01')

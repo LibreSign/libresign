@@ -113,6 +113,7 @@ OC.L10N.register(
     "Username" : "მომხმარებლის სახელი",
     "Learn more" : "შეიტყვეთ მეტი",
     "Try again" : "სცადეთ ახლიდან",
+    "Continue" : "Continue",
     "Complete" : "დასრულებულია",
     "Hello {name}" : "გამარჯობა {name}",
     "_{count} file_::_{count} files_" : ["{count} ფაილი","{count} ფაილი"],

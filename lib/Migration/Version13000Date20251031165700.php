@@ -374,6 +374,7 @@ class Version13000Date20251031165700 extends SimpleMigrationStep {
 			fclose($handle);
 
 			try {
+				/** @throws DbalException not declared by ISimpleFile */
 				$file->delete();
 			} catch (DbalException $e) {
 			}

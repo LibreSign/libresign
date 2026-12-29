@@ -28,7 +28,7 @@ final class EmailTokenTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private TokenService&MockObject $tokenService;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$identifyService = $this->getMockBuilder(IdentifyService::class)
 			->disableOriginalConstructor()
 			->onlyMethods(['getL10n', 'getSignRequestMapper', 'getHasher', 'getUserManager', 'save'])

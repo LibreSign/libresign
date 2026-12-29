@@ -68,5 +68,8 @@
     <stubs>
         <file name="tests/stubs/OC/Core/Command/Base.php" />
         <file name="tests/stubs/OC/Hooks/Emitter.php" />
+        <file name="tests/stubs/GuzzleHttp/Exception/TransferException.php" />
+        <file name="tests/stubs/GuzzleHttp/Exception/RequestException.php" />
+        <file name="tests/stubs/GuzzleHttp/Exception/ConnectException.php" />
     </stubs>
 </psalm>

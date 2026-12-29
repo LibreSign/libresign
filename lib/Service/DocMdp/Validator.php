@@ -31,6 +31,9 @@ class Validator {
 	) {
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function validateSignersCount(array $data): void {
 		if (empty($data['signers'])) {
 			return;
@@ -104,6 +107,8 @@ class Validator {
 	 * request will certify with once saved, not the one it stores now. An
 	 * envelope is not certified itself: each of its documents is, with its own
 	 * level, so one that allows no changes is enough to refuse more signers.
+	 *
+	 * @param array<string, mixed> $data
 	 */
 	private function getDocMdpLevel(array $data, ?File &$file): int {
 		if (!empty($data['uuid'])) {

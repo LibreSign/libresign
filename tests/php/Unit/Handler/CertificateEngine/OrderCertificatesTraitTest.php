@@ -19,7 +19,7 @@ final class OrderCertificatesTraitTest extends \OCA\Libresign\Tests\Unit\TestCas
 	private Test $orderCertificates;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->orderCertificates = new Test();
 	}
 

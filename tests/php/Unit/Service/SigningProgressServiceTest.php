@@ -21,7 +21,7 @@ final class SigningProgressServiceTest extends TestCase {
 	private LoggerInterface&MockObject $logger;
 	private SigningProgressService $service;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->fileStatusService = $this->createMock(FileStatusService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);

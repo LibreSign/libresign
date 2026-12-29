@@ -18,7 +18,7 @@ final class MimeServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IMimeTypeDetector|MockObject $mimeTypeDetector;
 	private FileInputValidator|MockObject $fileInputValidator;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->mimeTypeDetector = $this->createMock(IMimeTypeDetector::class);
 		$this->fileInputValidator = $this->createMock(FileInputValidator::class);
