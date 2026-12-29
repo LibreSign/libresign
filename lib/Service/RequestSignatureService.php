@@ -443,7 +443,8 @@ class RequestSignatureService {
 	 * } $data
 	 */
 	public function saveFile(array $data): FileEntity {
-		return $this->persistFile($data)['file'];
+		// The lock of an already registered file only lasts until its transaction ends.
+		return $this->atomic(fn (): array => $this->persistFile($data), $this->db)['file'];
 	}
 
 	/**

@@ -263,8 +263,16 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$locked = $this->storedFile(7, FileStatus::ABLE_TO_SIGN);
 		$this->fileMapper->method('getByUuid')->willReturn($copy);
 		$this->fileMapper->method('getByNodeId')->willReturn($copy);
+		$inTransaction = false;
+		$this->db->method('beginTransaction')->willReturnCallback(static function () use (&$inTransaction): void {
+			$inTransaction = true;
+		});
 		$this->fileMapper->method('getByIdForUpdate')->with(7)->willReturn($locked);
-		$this->fileStatusService->method('updateFileStatusIfUpgrade')->willReturnArgument(0);
+		$this->fileStatusService->method('updateFileStatusIfUpgrade')
+			->willReturnCallback(function (File $file) use (&$inTransaction): File {
+				$this->assertTrue($inTransaction, 'The lock only lasts as long as a transaction.');
+				return $file;
+			});
 
 		$saved = $this->getService()->saveFile([...$identifier, 'userManager' => $this->user]);
 

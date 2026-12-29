@@ -403,7 +403,8 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$this->assertRequest();
 		$after = $fileMapper->getById($file->getId());
 		$this->assertSame(DocMdpLevel::CERTIFIED_FORM_FILLING, $after->getDocmdpLevelEnum());
-		$this->assertSame($before->getMetadata()['policy_snapshot']['docmdp'], $after->getMetadata()['policy_snapshot']['docmdp']);
+		// MySQL returns the keys of a JSON column in its own order.
+		$this->assertEquals($before->getMetadata()['policy_snapshot']['docmdp'], $after->getMetadata()['policy_snapshot']['docmdp']);
 	}
 
 	#[RunInSeparateProcess]
