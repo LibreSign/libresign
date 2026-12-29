@@ -1061,7 +1061,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->signerValidator->method('normalizeRequestSigners')->willReturnArgument(0);
 		$this->sequentialSigningService->method('isOrderedNumericFlow')->willReturn(true);
 		$this->sequentialSigningService->method('determineSigningOrder')->willReturnArgument(0);
-		$this->signRequestMapper->method('getByFileId')->willReturnOnConsecutiveCalls([], [$later, $first], [$later, $first]);
+		$this->signRequestMapper->method('getByFileId')->willReturnOnConsecutiveCalls([], [$later, $first], [$later, $first], [$later, $first]);
 		$this->signRequestService->expects($this->exactly(2))->method('createOrUpdateSignRequest')
 			->with($this->anything(), $this->anything(), $this->anything(), false)
 			->willReturnOnConsecutiveCalls($later, $first);

@@ -546,3 +546,48 @@ Feature: sequential-signing
     When sending "post" to ocs "/apps/libresign/api/v1/sign/uuid/<SIGN_UUID>"
       | method | clickToSign |
     Then the response should have a status code 200
+
+  Scenario: Replacing the first signer invites only the signer whose turn it is, once
+    Given user "seq-olga" exists
+    And user "seq-pete" exists
+    And user "seq-quinn" exists
+    And reset notifications of user "seq-olga"
+    And reset notifications of user "seq-pete"
+    And reset notifications of user "seq-quinn"
+    And as user "admin"
+    And sending "post" to ocs "/apps/libresign/api/v1/policies/system/signature_flow"
+      | value | ordered_numeric |
+    And the response should have a status code 200
+    When sending "post" to ocs "/apps/libresign/api/v1/request-signature"
+      | file | {"base64":"<SMALL_VALID_PDF_BASE64>"} |
+      | signers | [{"identifyMethods":[{"method":"account","value":"seq-olga"}],"signingOrder":1},{"identifyMethods":[{"method":"account","value":"seq-pete"}],"signingOrder":2}] |
+      | name | First signer replaced |
+    Then the response should have a status code 200
+    And fetch field "(FILE_UUID)ocs.data.uuid" from previous JSON response
+    Given as user "admin"
+    When sending "patch" to ocs "/apps/libresign/api/v1/request-signature"
+      | uuid | <FILE_UUID> |
+      | status | 1 |
+      | signers | [{"identifyMethods":[{"method":"account","value":"seq-pete"}],"signingOrder":2},{"identifyMethods":[{"method":"account","value":"seq-quinn"}],"signingOrder":1}] |
+    Then the response should have a status code 200
+    Given as user "seq-pete"
+    When sending "get" to ocs "/apps/notifications/api/v2/notifications"
+    Then the response should be a JSON array with the following mandatory values
+      | key                   | value |
+      | (jq).ocs.data\|length | 0     |
+    Given as user "seq-quinn"
+    When sending "get" to ocs "/apps/notifications/api/v2/notifications"
+    Then the response should be a JSON array with the following mandatory values
+      | key                   | value |
+      | (jq).ocs.data\|length | 1     |
+    Given as user "admin"
+    When sending "patch" to ocs "/apps/libresign/api/v1/request-signature"
+      | uuid | <FILE_UUID> |
+      | status | 1 |
+      | signers | [{"identifyMethods":[{"method":"account","value":"seq-pete"}],"signingOrder":2}] |
+    Then the response should have a status code 200
+    Given as user "seq-pete"
+    When sending "get" to ocs "/apps/notifications/api/v2/notifications"
+    Then the response should be a JSON array with the following mandatory values
+      | key                   | value |
+      | (jq).ocs.data\|length | 1     |

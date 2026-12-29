@@ -702,6 +702,9 @@ class RequestSignatureService {
 		$return = [];
 		if (!empty($data['signers'])) {
 			$normalizedSigners = $this->signerValidator->normalizeRequestSigners($data['signers']);
+			// Whoever signs meanwhile waits for this write, or is already read as
+			// signed: a status decided here never overwrites a new signature.
+			$this->signRequestMapper->getByFileIdForUpdate($file->getId());
 			$this->deleteIdentifyMethodIfNotExits($normalizedSigners, $file);
 			$this->identifyMethod->clearCache();
 
@@ -773,6 +776,7 @@ class RequestSignatureService {
 				}
 			}
 			$this->activateCurrentOrder($file, $signerFileStatus, $notifyBySignRequestId, $deferNotifications);
+			$this->cancelInvitationsOfWaitingSigners($file);
 		}
 		return $return;
 	}
@@ -815,11 +819,26 @@ class RequestSignatureService {
 			// As when the request is saved, the delivery is queued with the
 			// transaction and sent once it commits.
 			$deliveryEventId = 'sign-request-write:' . bin2hex(random_bytes(16));
+			// It replaces an invitation not sent yet, such as the one queued when
+			// this same write removed the signer who came before.
+			$this->notifications->cancelPendingInvitations($activated->getId());
 			foreach ($this->identifyMethod->getIdentifyMethodsFromSignRequestId($activated->getId()) as $methods) {
 				foreach ($methods as $identifyMethod) {
 					$identifyMethod->willNotifyUser(true);
 					$identifyMethod->notify($deliveryEventId);
 				}
+			}
+		}
+	}
+
+	/**
+	 * A signer sent back to wait may still have an invitation not sent yet, from
+	 * an earlier write or from this one. The signer is invited when the turn comes.
+	 */
+	private function cancelInvitationsOfWaitingSigners(FileEntity $file): void {
+		foreach ($this->signRequestMapper->getByFileId($file->getId()) as $signRequest) {
+			if ($signRequest->getStatusEnum() === SignRequestStatus::DRAFT) {
+				$this->notifications->cancelPendingInvitations($signRequest->getId());
 			}
 		}
 	}
