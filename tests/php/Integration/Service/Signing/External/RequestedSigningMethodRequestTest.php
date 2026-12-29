@@ -165,6 +165,63 @@ final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 		}
 	}
 
+	/** @return array<string, array{\Closure(FileElementService, array<string, mixed>): mixed}> */
+	public static function waysToPlaceAField(): array {
+		return [
+			'one field' => [static fn (FileElementService $elements, array $element): mixed => $elements->saveVisibleElement($element)],
+			'several fields' => [static fn (FileElementService $elements, array $element): mixed => $elements->saveVisibleElements([$element])],
+		];
+	}
+
+	/** @param \Closure(FileElementService, array<string, mixed>): mixed $place */
+	#[DataProvider('waysToPlaceAField')]
+	public function testTwoRequestsPlacingAFieldAtTheSameTimeLeaveOnlyOne(\Closure $place): void {
+		$config = Server::get(\OC\SystemConfig::class);
+		if ($config->getValue('dbtype') !== 'mysql') {
+			self::markTestSkipped('The lock wait limit used here is specific to MySQL and MariaDB');
+		}
+		$file = $this->saveRequest(RequestedSigningMethod::EXTERNAL_CERTIFICATE);
+		$signRequestId = $this->onlySignerOf($file)->getId();
+		$element = [
+			'fileId' => $file->getId(),
+			'signRequestId' => $signRequestId,
+			'type' => 'signature',
+			'coordinates' => ['page' => 1, 'left' => 10, 'top' => 10, 'width' => 100, 'height' => 50],
+		];
+		$elements = Server::get(FileElementService::class);
+		$factory = Server::get(\OC\DB\ConnectionFactory::class);
+		$other = $factory->getConnection('mysql', $factory->createConnectionParams());
+		$main = Server::get(\OCP\IDBConnection::class);
+		$main->executeStatement('SET SESSION innodb_lock_wait_timeout = 1');
+		$other->beginTransaction();
+		try {
+			$other->executeQuery('SELECT `id` FROM `*PREFIX*libresign_sign_request` WHERE `id` = ? FOR UPDATE', [$signRequestId])->fetchOne();
+			$other->executeStatement('INSERT INTO `*PREFIX*libresign_file_element` (`file_id`, `sign_request_id`, `type`, `page`, `created_at`) VALUES (?, ?, ?, ?, ?)',
+				[$file->getId(), $signRequestId, 'signature', 1, '2026-01-01 00:00:00']);
+			try {
+				$place($elements, $element);
+				self::fail('A field was placed while another request was placing one for the same signer');
+			} catch (\OCP\DB\Exception $exception) {
+				self::assertSame(\OCP\DB\Exception::REASON_LOCK_WAIT_TIMEOUT, $exception->getReason());
+			}
+			$other->commit();
+			try {
+				$place($elements, $element);
+				self::fail('A second field was placed after the other request finished');
+			} catch (LibresignException $exception) {
+				self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $exception->getCode());
+			}
+		} finally {
+			if ($other->inTransaction()) {
+				$other->rollBack();
+			}
+			$other->close();
+			$main->executeStatement('SET SESSION innodb_lock_wait_timeout = DEFAULT');
+		}
+
+		self::assertCount(1, Server::get(FileElementMapper::class)->getByFileIdAndSignRequestId($file->getId(), $signRequestId));
+	}
+
 	public function testTheSavedRequirementSurvivesAnEditAfterExternalSigningWasSwitchedOff(): void {
 		$file = $this->saveRequest(RequestedSigningMethod::SIGNER_CHOICE);
 		$this->configureForEveryService('experimental_features', false);
