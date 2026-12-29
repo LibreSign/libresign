@@ -24,9 +24,6 @@ use Psr\Log\LoggerInterface;
  * those statuses back to ABLE_TO_SIGN after a timeout period.
  */
 class CleanupStaleSigningStatus extends TimedJob {
-	/** @var int Timeout in minutes - files in IN_PROGRESS for longer will be reverted */
-	private const STALE_TIMEOUT_MINUTES = 10;
-
 	public function __construct(
 		ITimeFactory $time,
 		private FileMapper $fileMapper,
@@ -45,7 +42,7 @@ class CleanupStaleSigningStatus extends TimedJob {
 	#[\Override]
 	public function run($argument): void {
 		$staleThreshold = new DateTime();
-		$staleThreshold->modify('-' . self::STALE_TIMEOUT_MINUTES . ' minutes');
+		$staleThreshold->modify('-' . FileMapper::SIGNING_STALE_AFTER_MINUTES . ' minutes');
 
 		try {
 			$staleFiles = $this->fileMapper->findStaleSigningInProgress($staleThreshold);
