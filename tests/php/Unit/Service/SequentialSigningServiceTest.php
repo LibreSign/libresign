@@ -172,6 +172,16 @@ final class SequentialSigningServiceTest extends TestCase {
 				1,
 				1,
 			],
+			'an earlier order that can already sign holds the next one back' => [
+				[[1, SignRequestStatus::ABLE_TO_SIGN, 0], [2, SignRequestStatus::SIGNED, 2], [3, SignRequestStatus::DRAFT, 4]],
+				2,
+				0,
+			],
+			'an earlier order still waiting is released before the next one' => [
+				[[1, SignRequestStatus::DRAFT, 0], [2, SignRequestStatus::SIGNED, 2], [3, SignRequestStatus::DRAFT, 4], [4, SignRequestStatus::DRAFT, 4]],
+				2,
+				1,
+			],
 			'activate only draft signers of next order' => [
 				[[1, SignRequestStatus::SIGNED, 1], [2, SignRequestStatus::DRAFT, 2], [3, SignRequestStatus::SIGNED, 2]],
 				1,

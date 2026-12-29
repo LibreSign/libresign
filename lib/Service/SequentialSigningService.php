@@ -97,7 +97,9 @@ class SequentialSigningService {
 			return [];
 		}
 
-		$nextOrder = $this->findLowestPendingOrder($allSignRequests, $completedOrder);
+		// Somebody may have finished signing after an earlier order was added. That
+		// order goes first, so the search does not start at the completed one.
+		$nextOrder = $this->findLowestPendingOrder($allSignRequests);
 		if ($nextOrder === null) {
 			return [];
 		}
@@ -249,12 +251,11 @@ class SequentialSigningService {
 	 * earlier order can complete it after the orders that follow.
 	 *
 	 * @param list<SignRequestEntity> $signRequests
-	 * @param int $after Only consider the orders after this one
 	 */
-	private function findLowestPendingOrder(array $signRequests, int $after = -1): ?int {
+	private function findLowestPendingOrder(array $signRequests): ?int {
 		$orders = [];
 		foreach ($signRequests as $signRequest) {
-			if ($signRequest->getSigningOrder() > $after && $this->isPending($signRequest)) {
+			if ($this->isPending($signRequest)) {
 				$orders[] = $signRequest->getSigningOrder();
 			}
 		}
