@@ -146,6 +146,89 @@ Feature: sequential-signing
       | key                   | value |
       | (jq).ocs.data\|length | 1     |
 
+  @api
+  Scenario: An envelope that could not be signed stays pending until the signer retries
+    Given user "signer1" exists
+    And user "signer2" exists
+    And sending "post" to ocs "/apps/libresign/api/v1/policies/system/signature_flow"
+      | value | ordered_numeric |
+    And the response should have a status code 200
+    And sending "post" to ocs "/apps/libresign/api/v1/request-signature"
+      | files | [{"base64":"<SMALL_VALID_PDF_BASE64>","name":"Doc1.pdf"},{"base64":"<SMALL_VALID_PDF_BASE64>","name":"Doc2.pdf"}] |
+      | signers | [{"identifyMethods":[{"method":"account","value":"signer1"}],"signingOrder":1},{"identifyMethods":[{"method":"account","value":"signer2"}],"signingOrder":2}] |
+      | name | Package to retry |
+      | status | 1 |
+    And the response should have a status code 200
+    # The timestamp server is unreachable, so no document can be signed
+    And sending "post" to ocs "/apps/libresign/api/v1/policies/system/tsa_settings"
+      | value | (string){"url":"http://127.0.0.1:9/tsr","policy_oid":"","auth_type":"none","username":""} |
+    And the response should have a status code 200
+    And as user "signer1"
+    And sending "get" to ocs "/apps/libresign/api/v1/file/list?details=1"
+    And fetch field "(SIGN_REQUEST_UUID)ocs.data.data.0.signers.0.sign_request_uuid" from previous JSON response
+    When sending "post" to ocs "/apps/libresign/api/v1/sign/uuid/<SIGN_REQUEST_UUID>"
+      | method | clickToSign |
+    Then the response should have a status code 422
+    # The second signer still waits
+    Given as user "signer2"
+    When sending "get" to ocs "/apps/libresign/api/v1/file/list?details=1"
+    Then the response should be a JSON array with the following mandatory values
+      | key                        | value |
+      | (jq).ocs.data.data\|length | 0     |
+    # Once the timestamp server is out of the way, the same signer can finish
+    Given as user "admin"
+    And sending "post" to ocs "/apps/libresign/api/v1/policies/system/tsa_settings"
+      | value | (string){"url":"","policy_oid":"","auth_type":"none","username":""} |
+    And the response should have a status code 200
+    And as user "signer1"
+    When sending "post" to ocs "/apps/libresign/api/v1/sign/uuid/<SIGN_REQUEST_UUID>"
+      | method | clickToSign |
+    Then the response should have a status code 200
+    Given as user "signer2"
+    When sending "get" to ocs "/apps/libresign/api/v1/file/list?details=1"
+    Then the response should be a JSON array with the following mandatory values
+      | key                        | value |
+      | (jq).ocs.data.data\|length | 1     |
+
+  @api
+  Scenario: An envelope signed in background releases the next signer after its last document
+    Given user "signer1" exists
+    And user "signer2" exists
+    And sending "post" to ocs "/apps/libresign/api/v1/policies/system/signature_flow"
+      | value | ordered_numeric |
+    And the response should have a status code 200
+    And sending "post" to ocs "/apps/libresign/api/v1/policies/system/worker_config"
+      | value | (string){"worker_type":"external","parallel_workers":4} |
+    And the response should have a status code 200
+    And run the command "config:app:set libresign signing_mode --value=async --type=string" with result code 0
+    And sending "post" to ocs "/apps/libresign/api/v1/request-signature"
+      | files | [{"base64":"<SMALL_VALID_PDF_BASE64>","name":"Doc1.pdf"},{"base64":"<SMALL_VALID_PDF_BASE64>","name":"Doc2.pdf"}] |
+      | signers | [{"identifyMethods":[{"method":"account","value":"signer1"}],"signingOrder":1},{"identifyMethods":[{"method":"account","value":"signer2"}],"signingOrder":2}] |
+      | name | Package in background |
+      | status | 1 |
+    And the response should have a status code 200
+    And as user "signer1"
+    And sending "get" to ocs "/apps/libresign/api/v1/file/list?details=1"
+    And fetch field "(SIGN_REQUEST_UUID)ocs.data.data.0.signers.0.sign_request_uuid" from previous JSON response
+    When sending "post" to ocs "/apps/libresign/api/v1/sign/uuid/<SIGN_REQUEST_UUID>"
+      | method | clickToSign |
+      | async | true |
+    Then the response should have a status code 200
+    # The first job queues one job per document
+    When run the command "background-job:worker --once 'OCA\Libresign\BackgroundJob\SignFileJob'" with result code 0
+    And run the command "background-job:worker --once 'OCA\Libresign\BackgroundJob\SignSingleFileJob'" with result code 0
+    And as user "signer2"
+    And sending "get" to ocs "/apps/libresign/api/v1/file/list?details=1"
+    Then the response should be a JSON array with the following mandatory values
+      | key                        | value |
+      | (jq).ocs.data.data\|length | 0     |
+    When run the command "background-job:worker --once 'OCA\Libresign\BackgroundJob\SignSingleFileJob'" with result code 0
+    And run the command "config:app:set libresign signing_mode --value=sync --type=string" with result code 0
+    And sending "get" to ocs "/apps/libresign/api/v1/file/list?details=1"
+    Then the response should be a JSON array with the following mandatory values
+      | key                        | value |
+      | (jq).ocs.data.data\|length | 1     |
+
   Scenario: An earlier signer added after sending goes first, wherever it is listed
     Given user "seq-alex" exists
     And user "seq-riley" exists
@@ -203,7 +286,6 @@ Feature: sequential-signing
       | method | clickToSign |
     Then the response should have a status code 200
 
-
   Scenario: A new signing order saved as draft waits until the request is sent
     Given user "seq-dana" exists
     And user "seq-eli" exists
@@ -253,7 +335,6 @@ Feature: sequential-signing
     When sending "post" to ocs "/apps/libresign/api/v1/sign/uuid/<SIGN_UUID>"
       | method | clickToSign |
     Then the response should have a status code 200
-
 
   Scenario: A finished document accepts new observers but releases no new signer
     Given user "seq-frank" exists
