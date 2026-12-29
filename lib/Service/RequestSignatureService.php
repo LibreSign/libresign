@@ -159,7 +159,7 @@ class RequestSignatureService {
 	 * @param array<string, mixed> $data
 	 */
 	public function save(array $data): FileEntity {
-		$file = null;
+		$written = [];
 		$createdNode = null;
 
 		// Creating a storage node cannot be rolled back by the database transaction.
@@ -172,8 +172,8 @@ class RequestSignatureService {
 
 		$this->activatedSignRequests = [];
 		try {
-			$result = $this->atomic(function () use ($data, &$file, $createdNode): array {
-				$result = $this->persistFile($data, $createdNode);
+			$result = $this->atomic(function () use ($data, &$written, $createdNode): array {
+				$result = $this->persistFile($data, $written, $createdNode);
 				$file = $result['file'];
 				$data['status'] ??= $file->getStatus();
 				$this->sequentialSigningService->setFile($file);
@@ -196,16 +196,7 @@ class RequestSignatureService {
 					]);
 				}
 			}
-			if ($file instanceof FileEntity) {
-				try {
-					$this->fileMapper->invalidateCachedEntity($file);
-					$this->fileStatusService->invalidateCachedStatus($file);
-				} catch (\Throwable $cacheError) {
-					$this->logger->warning('Unable to invalidate request caches after rollback', [
-						'errorType' => get_debug_type($cacheError),
-					]);
-				}
-			}
+			$this->forgetCachedFiles($written);
 			throw $e;
 		}
 
@@ -456,7 +447,35 @@ class RequestSignatureService {
 	 * } $data
 	 */
 	public function saveFile(array $data): FileEntity {
-		return $this->persistFile($data)['file'];
+		$written = [];
+		try {
+			// The lock of an already registered file only lasts until its transaction ends.
+			return $this->atomic(function () use ($data, &$written): array {
+				return $this->persistFile($data, $written);
+			}, $this->db)['file'];
+		} catch (\Throwable $e) {
+			$this->forgetCachedFiles($written);
+			throw $e;
+		}
+	}
+
+	/**
+	 * A rollback does not reach the caches, which would keep answering with
+	 * values that were never committed.
+	 *
+	 * @param list<FileEntity> $files
+	 */
+	private function forgetCachedFiles(array $files): void {
+		foreach ($files as $file) {
+			try {
+				$this->fileMapper->invalidateCachedEntity($file);
+				$this->fileStatusService->invalidateCachedStatus($file);
+			} catch (\Throwable $cacheError) {
+				$this->logger->warning('Unable to invalidate request caches after rollback', [
+					'errorType' => get_debug_type($cacheError),
+				]);
+			}
+		}
 	}
 
 	/**
@@ -511,11 +530,12 @@ class RequestSignatureService {
 
 	/**
 	 * @param array<string, mixed> $data
+	 * @param list<FileEntity> $written receives the files this may have written, also when it fails
 	 * @return array{file: FileEntity, becameReady: bool}
 	 */
-	private function persistFile(array $data, ?Node $createdNode = null): array {
+	private function persistFile(array $data, array &$written, ?Node $createdNode = null): array {
 		if (!empty($data['uuid'])) {
-			$file = $this->fileMapper->getByUuid($data['uuid']);
+			$file = $this->lockForSave($this->fileMapper->getByUuid($data['uuid']), $written);
 			$this->assertKeepsDraftEnvelopeWhole($file, $data);
 			$this->filePolicyApplier->syncCoreFlowPolicies($file, $data);
 			if ($file->isEnvelope()
@@ -525,7 +545,7 @@ class RequestSignatureService {
 				// Resolve each draft document before freezing the envelope:
 				// its frozen state also applies to children that have not transitioned yet.
 				foreach ($this->fileMapper->getChildrenFiles($file->getId()) as $child) {
-					$this->filePolicyApplier->syncCoreFlowPolicies($child, $data);
+					$this->filePolicyApplier->syncCoreFlowPolicies($this->lockForSave($child, $written), $data);
 				}
 			}
 			if (!empty($data['name'])) {
@@ -536,6 +556,7 @@ class RequestSignatureService {
 		}
 		$file = $this->getFileOfNode($data);
 		if ($file instanceof FileEntity) {
+			$file = $this->lockForSave($file, $written);
 			$this->assertKeepsDraftEnvelopeWhole($file, $data);
 			$this->filePolicyApplier->syncAllPolicies($file, $data);
 			return $this->upgradeExistingFileStatus($file, $data['status'] ?? 0);
@@ -584,6 +605,7 @@ class RequestSignatureService {
 
 		$this->filePolicyApplier->applyAll($file, $data);
 
+		$written[] = $file;
 		$this->fileMapper->insert($file);
 		return [
 			'file' => $file,
@@ -600,6 +622,21 @@ class RequestSignatureService {
 			'becameReady' => $wasDraft && !$file->hasParent()
 				&& $file->getStatus() === FileStatus::ABLE_TO_SIGN->value,
 		];
+	}
+
+	/**
+	 * Saving decides from what the request already stores and writes all of its
+	 * metadata back. Another save waits until this one ends, and then decides from
+	 * the committed values instead of a copy, cached or read before the lock.
+	 *
+	 * Lock the file before its signers, the order used when a signer is removed.
+	 *
+	 * @param list<FileEntity> $written
+	 */
+	private function lockForSave(FileEntity $file, array &$written): FileEntity {
+		$locked = $this->fileMapper->getByIdForUpdate($file->getId());
+		$written[] = $locked;
+		return $locked;
 	}
 
 	/**

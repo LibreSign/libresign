@@ -229,6 +229,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			->method('getByNodeId')
 			->with(9007199254740993)
 			->willReturn($existing);
+		$this->fileMapper->method('getByIdForUpdate')->with(7)->willReturn($existing);
 		$this->filePolicyApplier->expects($this->once())
 			->method('syncAllPolicies')
 			->with($existing, $this->anything());
@@ -248,10 +249,102 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->assertSame($existing, $result);
 	}
 
+	/** @return array<string, array{0: array<string, mixed>}> */
+	public static function identifiersOfAStoredRequest(): array {
+		return [
+			'by UUID' => [['uuid' => 'request-uuid']],
+			'by node ID' => [['file' => ['nodeId' => 171]]],
+		];
+	}
+
+	/** Somebody else sent the request after this save read it as a draft. */
+	#[DataProvider('identifiersOfAStoredRequest')]
+	public function testSaveFileWorksWithTheLockedRequestAndNotWithTheCopyReadBefore(array $identifier): void {
+		$copy = $this->storedFile(7, FileStatus::DRAFT);
+		$locked = $this->storedFile(7, FileStatus::ABLE_TO_SIGN);
+		$this->fileMapper->method('getByUuid')->willReturn($copy);
+		$this->fileMapper->method('getByNodeId')->willReturn($copy);
+		$inTransaction = false;
+		$this->db->method('beginTransaction')->willReturnCallback(static function () use (&$inTransaction): void {
+			$inTransaction = true;
+		});
+		$this->fileMapper->method('getByIdForUpdate')->with(7)->willReturn($locked);
+		$this->fileStatusService->method('updateFileStatusIfUpgrade')
+			->willReturnCallback(function (File $file) use (&$inTransaction): File {
+				$this->assertTrue($inTransaction, 'The lock only lasts as long as a transaction.');
+				return $file;
+			});
+
+		$saved = $this->getService()->saveFile([...$identifier, 'userManager' => $this->user]);
+
+		$this->assertSame($locked, $saved);
+	}
+
+	public function testSendingAnEnvelopeSyncsThePoliciesOfItsLockedDocuments(): void {
+		$envelope = $this->storedFile(7, FileStatus::DRAFT);
+		$envelope->setNodeType('envelope');
+		$locked = $this->storedFile(8, FileStatus::DRAFT);
+		$this->fileMapper->method('getByUuid')->willReturn($envelope);
+		$this->fileMapper->method('getChildrenFiles')->willReturn([$this->storedFile(8, FileStatus::DRAFT)]);
+		$this->fileMapper->method('getByIdForUpdate')
+			->willReturnCallback(static fn (int $id): File => $id === 8 ? $locked : $envelope);
+		$this->fileStatusService->method('updateFileStatusIfUpgrade')->willReturnArgument(0);
+		$synced = [];
+		$this->filePolicyApplier->method('syncCoreFlowPolicies')
+			->willReturnCallback(static function (File $file) use (&$synced): void {
+				$synced[] = $file;
+			});
+
+		$this->getService()->saveFile(['uuid' => 'envelope-uuid', 'status' => FileStatus::ABLE_TO_SIGN->value]);
+
+		$this->assertSame([$envelope, $locked], $synced);
+	}
+
+	/** @return array<string, array{0: string}> */
+	public static function waysToSave(): array {
+		return [
+			'the request with its signers' => ['save'],
+			'only the file' => ['saveFile'],
+		];
+	}
+
+	#[DataProvider('waysToSave')]
+	public function testAFailedSaveDropsTheCacheOfEverythingItMayHaveWritten(string $method): void {
+		$envelope = $this->storedFile(7, FileStatus::DRAFT);
+		$envelope->setNodeType('envelope');
+		$document = $this->storedFile(8, FileStatus::DRAFT);
+		$this->fileMapper->method('getByUuid')->willReturn($envelope);
+		$this->fileMapper->method('getChildrenFiles')->willReturn([$document]);
+		$this->fileMapper->method('getByIdForUpdate')
+			->willReturnCallback(static fn (int $id): File => $id === 8 ? $document : $envelope);
+		$this->fileStatusService->method('updateFileStatusIfUpgrade')
+			->willThrowException(new \RuntimeException('the status could not be written'));
+		$dropped = [];
+		$this->fileMapper->method('invalidateCachedEntity')
+			->willReturnCallback(static function (File $file) use (&$dropped): void {
+				$dropped[] = $file;
+			});
+
+		try {
+			$this->getService()->$method(['uuid' => 'envelope-uuid', 'status' => FileStatus::ABLE_TO_SIGN->value]);
+			$this->fail('The save must fail.');
+		} catch (\RuntimeException) {
+			$this->assertSame([$envelope, $document], $dropped);
+		}
+	}
+
+	private function storedFile(int $id, FileStatus $status): File {
+		$file = new File();
+		$file->setId($id);
+		$file->setStatusEnum($status);
+		return $file;
+	}
+
 	public function testSaveFileDoesNotCreateAnotherFileWhenTheRegisteredOneRefusesTheUpdate(): void {
 		$existing = new \OCA\Libresign\Db\File();
 		$existing->setId(7);
 		$this->fileMapper->method('getByNodeId')->willReturn($existing);
+		$this->fileMapper->method('getByIdForUpdate')->with(7)->willReturn($existing);
 		$this->filePolicyApplier->method('syncAllPolicies')
 			->willThrowException(new LibresignException('The signing order cannot be changed after the signing flow has started.', 422));
 		$this->fileService->expects($this->never())->method('getNodeFromData');
@@ -454,9 +547,11 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 	public function testReadyRequestEventIsPublishedOnlyAfterSignerTransactionCommits(): void {
 		$file = new \OCA\Libresign\Db\File();
+		$file->setId(41);
 		$file->setUuid('ready-uuid');
 		$file->setStatus(\OCA\Libresign\Enum\FileStatus::DRAFT->value);
 		$this->fileMapper->method('getByUuid')->with('ready-uuid')->willReturn($file);
+		$this->fileMapper->method('getByIdForUpdate')->with(41)->willReturn($file);
 		$this->fileStatusService->method('updateFileStatusIfUpgrade')
 			->willReturnCallback(static function (File $file, int $status): File {
 				$file->setStatus($status);
@@ -482,9 +577,11 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 	public function testReadyStatusUpdateSharesTheSignerTransaction(): void {
 		$file = new \OCA\Libresign\Db\File();
+		$file->setId(41);
 		$file->setUuid('transaction-uuid');
 		$file->setStatus(\OCA\Libresign\Enum\FileStatus::DRAFT->value);
 		$this->fileMapper->method('getByUuid')->willReturn($file);
+		$this->fileMapper->method('getByIdForUpdate')->with(41)->willReturn($file);
 		$inTransaction = false;
 		$this->db->expects($this->once())->method('beginTransaction')->willReturnCallback(
 			static function () use (&$inTransaction): void {
@@ -547,9 +644,11 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 	public function testReadyRequestEventIsNotPublishedWhenSignerPersistenceFails(): void {
 		$file = new \OCA\Libresign\Db\File();
+		$file->setId(41);
 		$file->setUuid('ready-uuid');
 		$file->setStatus(\OCA\Libresign\Enum\FileStatus::DRAFT->value);
 		$this->fileMapper->method('getByUuid')->with('ready-uuid')->willReturn($file);
+		$this->fileMapper->method('getByIdForUpdate')->with(41)->willReturn($file);
 		$this->fileStatusService->method('updateFileStatusIfUpgrade')
 			->willReturnCallback(static function (File $file, int $status): File {
 				$file->setStatus($status);
@@ -635,15 +734,15 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 	public function testFailedSignerWriteCanBeRetriedWithoutLosingReadyEvent(): void {
 		$storedStatus = \OCA\Libresign\Enum\FileStatus::DRAFT->value;
-		$this->fileMapper->method('getByUuid')->willReturnCallback(
-			static function () use (&$storedStatus): File {
-				$file = new \OCA\Libresign\Db\File();
-				$file->setId(42);
-				$file->setUuid('retry-ready');
-				$file->setStatus($storedStatus);
-				return $file;
-			},
-		);
+		$readStored = static function () use (&$storedStatus): File {
+			$file = new \OCA\Libresign\Db\File();
+			$file->setId(42);
+			$file->setUuid('retry-ready');
+			$file->setStatus($storedStatus);
+			return $file;
+		};
+		$this->fileMapper->method('getByUuid')->willReturnCallback($readStored);
+		$this->fileMapper->method('getByIdForUpdate')->willReturnCallback($readStored);
 		$this->fileStatusService->method('updateFileStatusIfUpgrade')->willReturnCallback(
 			static function (File $file, int $newStatus) use (&$storedStatus): File {
 				$file->setStatus($newStatus);
@@ -1089,13 +1188,9 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('failuresAfterActivationStarted')]
 	public function testRollingBackASaveEvictsTheSignersItMayHaveActivatedFromTheCache(string $failingStep): void {
-		$this->fileMapper->method('getByUuid')->willReturnCallback(static function (): File {
-			$file = new \OCA\Libresign\Db\File();
-			$file->setId(77);
-			$file->setUuid('activation-rollback');
-			$file->setStatus(FileStatus::ABLE_TO_SIGN->value);
-			return $file;
-		});
+		$file = $this->storedFile(77, FileStatus::ABLE_TO_SIGN);
+		$this->fileMapper->method('getByUuid')->willReturn($file);
+		$this->fileMapper->method('getByIdForUpdate')->with(77)->willReturn($file);
 		$this->fileStatusService->method('updateFileStatusIfUpgrade')->willReturnArgument(0);
 		$this->signerValidator->method('normalizeRequestSigners')
 			->willReturnCallback(static fn (array $signers): array => $signers);
