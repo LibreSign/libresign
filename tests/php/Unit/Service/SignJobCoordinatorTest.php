@@ -20,6 +20,7 @@ use OCA\Libresign\Service\SignJobCoordinator;
 use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCA\Libresign\Service\SignRequest\ProgressService;
 use OCA\Libresign\Tests\Unit\TestCase;
+use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Security\ICredentialsManager;
@@ -50,6 +51,8 @@ class SignJobCoordinatorTest extends TestCase {
 		$this->progressService = $this->createMock(ProgressService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->fileService = $this->createMock(FileService::class);
+		$this->fileService->method('update')->willReturnArgument(0);
+		$this->fileMapper->method('getByIdForUpdate')->willReturnCallback(fn (int $id): File => $this->fileMapper->getById($id));
 		$this->errorReporter = new SignRequestErrorReporter(
 			$this->progressService,
 			$this->logger,
@@ -65,6 +68,7 @@ class SignJobCoordinatorTest extends TestCase {
 			$this->errorReporter,
 			$this->logger,
 			$this->fileService,
+			$this->createStub(IDBConnection::class),
 		);
 	}
 
