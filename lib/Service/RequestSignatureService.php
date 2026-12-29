@@ -31,10 +31,12 @@ use OCA\Libresign\Service\SignerGeolocation\SignerGeolocationPolicyService;
 use OCA\Libresign\Service\SignRequest\SignRequestService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\Node;
 use OCP\Http\Client\IClientService;
 use OCP\IAppConfig;
+use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -42,6 +44,7 @@ use Psr\Log\LoggerInterface;
 use Sabre\DAV\UUIDUtil;
 
 class RequestSignatureService {
+	use TTransactional;
 
 	public function __construct(
 		protected FileService $fileService,
@@ -71,6 +74,7 @@ class RequestSignatureService {
 		protected FilePolicyApplier $filePolicyApplier,
 		protected SignerGeolocationPolicyService $signerGeolocationPolicyService,
 		protected SignerRemovalService $signerRemovalService,
+		protected IDBConnection $db,
 	) {
 	}
 
@@ -378,46 +382,9 @@ class RequestSignatureService {
 	 * } $data
 	 */
 	public function saveFile(array $data): FileEntity {
-		if (!empty($data['uuid'])) {
-			$file = $this->fileMapper->getByUuid($data['uuid']);
-			$this->assertKeepsDraftEnvelopeWhole($file, $data);
-			$this->filePolicyApplier->syncCoreFlowPolicies($file, $data);
-			if ($file->isEnvelope()
-				&& $file->getStatus() === FileStatus::DRAFT->value
-				&& ($data['status'] ?? null) === FileStatus::ABLE_TO_SIGN->value
-			) {
-				// Resolve each draft document before freezing the envelope:
-				// its frozen state also applies to children that have not transitioned yet.
-				foreach ($this->fileMapper->getChildrenFiles($file->getId()) as $child) {
-					$this->filePolicyApplier->syncCoreFlowPolicies($child, $data);
-				}
-			}
-			if (!empty($data['name'])) {
-				$file->setName($data['name']);
-				$this->fileService->update($file);
-			}
-			return $this->fileStatusService->updateFileStatusIfUpgrade($file, $data['status'] ?? 0);
-		}
-		$fileId = null;
-		if (isset($data['file']['fileNode']) && $data['file']['fileNode'] instanceof Node) {
-			$fileId = $data['file']['fileNode']->getId();
-		} elseif (!empty($data['file']['nodeId'])) {
-			$fileId = $data['file']['nodeId'];
-		}
-		if (!is_null($fileId)) {
-			try {
-				$file = $this->fileMapper->getByNodeId($fileId);
-			} catch (DoesNotExistException) {
-				$file = null;
-			} catch (MultipleObjectsReturnedException) {
-				// TRANSLATORS Error shown when a document has multiple LibreSign records.
-				throw new FileProcessingValidationException($this->l10n->t('This document is registered more than once, so it cannot be updated. Please contact your administrator.'), 422);
-			}
-			if ($file !== null) {
-				$this->assertKeepsDraftEnvelopeWhole($file, $data);
-				$this->filePolicyApplier->syncAllPolicies($file, $data);
-				return $this->fileStatusService->updateFileStatusIfUpgrade($file, $data['status'] ?? 0);
-			}
+		$file = $this->updateStoredFile($data);
+		if ($file instanceof FileEntity) {
+			return $file;
 		}
 
 		$node = $this->fileService->getNodeFromData($data);
@@ -465,6 +432,92 @@ class RequestSignatureService {
 
 		$this->fileMapper->insert($file);
 		return $file;
+	}
+
+	/**
+	 * @param array<string, mixed> $data
+	 * @return FileEntity|null Null when the request has no file registered yet
+	 */
+	private function updateStoredFile(array $data): ?FileEntity {
+		$written = [];
+		try {
+			// The lock only lasts until the transaction ends.
+			return $this->atomic(function () use ($data, &$written): ?FileEntity {
+				return $this->persistStoredFile($data, $written);
+			}, $this->db);
+		} catch (\Throwable $e) {
+			$this->forgetCachedFiles($written);
+			throw $e;
+		}
+	}
+
+	/**
+	 * @param array<string, mixed> $data
+	 * @param list<FileEntity> $written receives the files this may have written, also when it fails
+	 */
+	private function persistStoredFile(array $data, array &$written): ?FileEntity {
+		if (!empty($data['uuid'])) {
+			$file = $this->lockForSave($this->fileMapper->getByUuid($data['uuid']), $written);
+			$this->assertKeepsDraftEnvelopeWhole($file, $data);
+			$this->filePolicyApplier->syncCoreFlowPolicies($file, $data);
+			if ($file->isEnvelope()
+				&& $file->getStatus() === FileStatus::DRAFT->value
+				&& ($data['status'] ?? null) === FileStatus::ABLE_TO_SIGN->value
+			) {
+				// Resolve each draft document before freezing the envelope:
+				// its frozen state also applies to children that have not transitioned yet.
+				foreach ($this->fileMapper->getChildrenFiles($file->getId()) as $child) {
+					$this->filePolicyApplier->syncCoreFlowPolicies($this->lockForSave($child, $written), $data);
+				}
+			}
+			if (!empty($data['name'])) {
+				$file->setName($data['name']);
+				$this->fileService->update($file);
+			}
+			return $this->fileStatusService->updateFileStatusIfUpgrade($file, $data['status'] ?? 0);
+		}
+		$file = $this->getFileOfNode($data);
+		if ($file === null) {
+			return null;
+		}
+		$file = $this->lockForSave($file, $written);
+		$this->assertKeepsDraftEnvelopeWhole($file, $data);
+		$this->filePolicyApplier->syncAllPolicies($file, $data);
+		return $this->fileStatusService->updateFileStatusIfUpgrade($file, $data['status'] ?? 0);
+	}
+
+	/**
+	 * Saving decides from what the request already stores and writes all of its
+	 * metadata back. Another save waits until this one ends, and then decides from
+	 * the committed values instead of a copy, cached or read before the lock.
+	 *
+	 * Lock the file before its signers, the order used when a signer is removed.
+	 *
+	 * @param list<FileEntity> $written
+	 */
+	private function lockForSave(FileEntity $file, array &$written): FileEntity {
+		$locked = $this->fileMapper->getByIdForUpdate($file->getId());
+		$written[] = $locked;
+		return $locked;
+	}
+
+	/**
+	 * A rollback does not reach the caches, which would keep answering with
+	 * values that were never committed.
+	 *
+	 * @param list<FileEntity> $files
+	 */
+	private function forgetCachedFiles(array $files): void {
+		foreach ($files as $file) {
+			try {
+				$this->fileMapper->invalidateCachedEntity($file);
+				$this->fileStatusService->invalidateCachedStatus($file);
+			} catch (\Throwable $cacheError) {
+				$this->logger->warning('Unable to invalidate request caches after rollback', [
+					'errorType' => get_debug_type($cacheError),
+				]);
+			}
+		}
 	}
 
 	/**

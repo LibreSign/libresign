@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Unit\Service;
 
+use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileElement;
 use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\FileMapper;
@@ -16,6 +17,7 @@ use OCA\Libresign\Db\IdentifyMethod;
 use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\DocMdpHandler;
 use OCA\Libresign\Helper\FileUploadHelper;
@@ -44,9 +46,11 @@ use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
 use OCP\IAppConfig;
+use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
@@ -80,6 +84,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 	private SignRequestService&MockObject $signRequestService;
 	private FilePolicyApplier&MockObject $filePolicyApplier;
 	private SignerGeolocationPolicyService&MockObject $signerGeolocationPolicyService;
+	private IDBConnection&MockObject $db;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -116,6 +121,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->signRequestService = $this->createMock(SignRequestService::class);
 		$this->filePolicyApplier = $this->createMock(FilePolicyApplier::class);
 		$this->signerGeolocationPolicyService = $this->createMock(SignerGeolocationPolicyService::class);
+		$this->db = $this->createMock(IDBConnection::class);
 	}
 
 	private function getService(array $methods = []): RequestSignatureService|MockObject {
@@ -149,6 +155,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 					$this->filePolicyApplier,
 					$this->signerGeolocationPolicyService,
 					$this->signerRemovalService,
+					$this->db,
 				])
 				->onlyMethods($methods)
 				->getMock();
@@ -182,6 +189,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			$this->filePolicyApplier,
 			$this->signerGeolocationPolicyService,
 			$this->signerRemovalService,
+			$this->db,
 		);
 	}
 
@@ -189,6 +197,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$existing = new \OCA\Libresign\Db\File();
 		$existing->setId(7);
 		$this->fileMapper->expects($this->once())->method('getByNodeId')->with(171)->willReturn($existing);
+		$this->fileMapper->method('getByIdForUpdate')->with(7)->willReturn($existing);
 		$this->filePolicyApplier->expects($this->once())->method('syncAllPolicies')->with($existing, $this->anything());
 		$this->fileStatusService->expects($this->once())->method('updateFileStatusIfUpgrade')->willReturn($existing);
 		$this->fileMapper->expects($this->never())->method('insert');
@@ -202,10 +211,102 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->assertSame($existing, $result);
 	}
 
+	/** @return array<string, array{0: array<string, mixed>}> */
+	public static function identifiersOfAStoredRequest(): array {
+		return [
+			'by UUID' => [['uuid' => 'request-uuid']],
+			'by node ID' => [['file' => ['nodeId' => 171]]],
+		];
+	}
+
+	/** Somebody else sent the request after this save read it as a draft. */
+	#[DataProvider('identifiersOfAStoredRequest')]
+	public function testSaveFileWorksWithTheLockedRequestAndNotWithTheCopyReadBefore(array $identifier): void {
+		$copy = $this->storedFile(7, FileStatus::DRAFT);
+		$locked = $this->storedFile(7, FileStatus::ABLE_TO_SIGN);
+		$this->fileMapper->method('getByUuid')->willReturn($copy);
+		$this->fileMapper->method('getByNodeId')->willReturn($copy);
+		$inTransaction = false;
+		$this->db->method('beginTransaction')->willReturnCallback(static function () use (&$inTransaction): void {
+			$inTransaction = true;
+		});
+		$this->fileMapper->method('getByIdForUpdate')->with(7)->willReturn($locked);
+		$this->fileStatusService->method('updateFileStatusIfUpgrade')
+			->willReturnCallback(function (File $file) use (&$inTransaction): File {
+				$this->assertTrue($inTransaction, 'The lock only lasts as long as a transaction.');
+				return $file;
+			});
+
+		$saved = $this->getService()->saveFile([...$identifier, 'userManager' => $this->user]);
+
+		$this->assertSame($locked, $saved);
+	}
+
+	public function testSendingAnEnvelopeSyncsThePoliciesOfItsLockedDocuments(): void {
+		$envelope = $this->storedFile(7, FileStatus::DRAFT);
+		$envelope->setNodeType('envelope');
+		$locked = $this->storedFile(8, FileStatus::DRAFT);
+		$this->fileMapper->method('getByUuid')->willReturn($envelope);
+		$this->fileMapper->method('getChildrenFiles')->willReturn([$this->storedFile(8, FileStatus::DRAFT)]);
+		$this->fileMapper->method('getByIdForUpdate')
+			->willReturnCallback(static fn (int $id): File => $id === 8 ? $locked : $envelope);
+		$this->fileStatusService->method('updateFileStatusIfUpgrade')->willReturnArgument(0);
+		$synced = [];
+		$this->filePolicyApplier->method('syncCoreFlowPolicies')
+			->willReturnCallback(static function (File $file) use (&$synced): void {
+				$synced[] = $file;
+			});
+
+		$this->getService()->saveFile(['uuid' => 'envelope-uuid', 'status' => FileStatus::ABLE_TO_SIGN->value]);
+
+		$this->assertSame([$envelope, $locked], $synced);
+	}
+
+	/** @return array<string, array{0: string}> */
+	public static function waysToSave(): array {
+		return [
+			'the request with its signers' => ['save'],
+			'only the file' => ['saveFile'],
+		];
+	}
+
+	#[DataProvider('waysToSave')]
+	public function testAFailedSaveDropsTheCacheOfEverythingItMayHaveWritten(string $method): void {
+		$envelope = $this->storedFile(7, FileStatus::DRAFT);
+		$envelope->setNodeType('envelope');
+		$document = $this->storedFile(8, FileStatus::DRAFT);
+		$this->fileMapper->method('getByUuid')->willReturn($envelope);
+		$this->fileMapper->method('getChildrenFiles')->willReturn([$document]);
+		$this->fileMapper->method('getByIdForUpdate')
+			->willReturnCallback(static fn (int $id): File => $id === 8 ? $document : $envelope);
+		$this->fileStatusService->method('updateFileStatusIfUpgrade')
+			->willThrowException(new \RuntimeException('the status could not be written'));
+		$dropped = [];
+		$this->fileMapper->method('invalidateCachedEntity')
+			->willReturnCallback(static function (File $file) use (&$dropped): void {
+				$dropped[] = $file;
+			});
+
+		try {
+			$this->getService()->$method(['uuid' => 'envelope-uuid', 'status' => FileStatus::ABLE_TO_SIGN->value]);
+			$this->fail('The save must fail.');
+		} catch (\RuntimeException) {
+			$this->assertSame([$envelope, $document], $dropped);
+		}
+	}
+
+	private function storedFile(int $id, FileStatus $status): File {
+		$file = new File();
+		$file->setId($id);
+		$file->setStatusEnum($status);
+		return $file;
+	}
+
 	public function testSaveFilePropagatesPolicyFailuresWithoutInsertingAnotherRecord(): void {
 		$existing = new \OCA\Libresign\Db\File();
 		$existing->setId(7);
 		$this->fileMapper->method('getByNodeId')->willReturn($existing);
+		$this->fileMapper->method('getByIdForUpdate')->with(7)->willReturn($existing);
 		$this->filePolicyApplier->method('syncAllPolicies')
 			->willThrowException(new LibresignException('Policy denied', 422));
 		$this->fileStatusService->expects($this->never())->method('updateFileStatusIfUpgrade');
@@ -809,6 +910,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 				$this->filePolicyApplier,
 				$this->signerGeolocationPolicyService,
 				$this->signerRemovalService,
+				$this->db,
 			])
 			->onlyMethods(['unassociateToUser'])
 			->getMock();
@@ -883,6 +985,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 				$this->filePolicyApplier,
 				$this->signerGeolocationPolicyService,
 				$this->signerRemovalService,
+				$this->db,
 			])
 			->onlyMethods(['unassociateToUser'])
 			->getMock();
