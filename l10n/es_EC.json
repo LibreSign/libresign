@@ -91,7 +91,6 @@
     "document to sign" : "documento a firmar",
     "This file is not yours" : "Este archivo no es tuyo",
     "No user data" : "No hay datos de usuario",
-    "User %s has no email address." : "El usuario %s no tiene dirección de correo electrónico.",
     "Email required" : "Correo electrónico requerido",
     "This file cannot be signed. Invalid status: %s" : "Este archivo no puede ser firmado. Estado inválido: %s",
     "Invalid status code for file." : "Código de estado inválido para el archivo.",
