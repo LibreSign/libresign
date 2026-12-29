@@ -133,7 +133,7 @@
 				<!-- TRANSLATORS Label before the current state of the signature at the signing service. -->
 				{{ t('libresign', 'Signature progress') }}: <strong>{{ statusMessage }}</strong>
 			</p>
-			<NcNoteCard v-if="stateGuidance" :type="session.status === 'uncertain' ? 'warning' : 'info'">
+			<NcNoteCard v-if="stateGuidance" ref="guidanceCard" :type="session.status === 'uncertain' ? 'warning' : 'info'">
 				{{ stateGuidance }}
 			</NcNoteCard>
 			<NcButton
@@ -158,7 +158,11 @@
 			<!-- TRANSLATORS Button that reads the signature state again without signing. -->
 			{{ t('libresign', 'Check status') }}
 		</NcButton>
-		<NcNoteCard v-if="errorMessage" type="error" role="alert">
+		<NcNoteCard
+			v-if="errorMessage"
+			ref="errorCard"
+			type="error"
+			role="alert">
 			{{ errorMessage }}
 		</NcNoteCard>
 	</section>
@@ -174,7 +178,7 @@ import type {
 import type { ExternalSigningElements } from '../../../services/externalSigning.ts'
 
 import { t } from '@nextcloud/l10n'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
@@ -192,11 +196,13 @@ import { newRandomId } from '../../../utils/randomId.ts'
 const props = withDefaults(defineProps<{
 	identity: ExternalSigningIdentity
 	active: boolean
+	sidebarHidden?: boolean
 	heldBySubmission?: boolean
 	placement?: string
 	elements?: ExternalSigningElements
 	needsDrawing?: boolean
 }>(), {
+	sidebarHidden: false,
 	heldBySubmission: false,
 	placement: '',
 	elements: () => [],
@@ -224,6 +230,8 @@ const credentialsLoaded = ref(false)
 const selectedCredentialId = ref('')
 const session = ref<ExternalSigningSession | null>(null)
 const errorMessage = ref('')
+const errorCard = useTemplateRef<InstanceType<typeof NcNoteCard>>('errorCard')
+const guidanceCard = useTemplateRef<InstanceType<typeof NcNoteCard>>('guidanceCard')
 const mustCheckStatus = ref(props.heldBySubmission)
 const staleService = ref(false)
 const verifyingEmptyCertificates = ref(false)
@@ -867,7 +875,28 @@ async function startAnotherAttempt() {
 	}
 }
 
+function scrollVerticallyIntoView(element: HTMLElement) {
+	const ancestors: [HTMLElement, number][] = []
+	for (let node = element.parentElement; node; node = node.parentElement) {
+		ancestors.push([node, node.scrollLeft])
+	}
+	element.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+	// The sidebar may still be sliding in, and scrolling to it would drag the page sideways.
+	for (const [node, scrollLeft] of ancestors) {
+		node.scrollLeft = scrollLeft
+	}
+}
+
 watch([() => props.active, awaitingDrawing], loadCredentialsWhenShown)
+watch([errorMessage, stateGuidance, () => props.active && !props.sidebarHidden], () => {
+	if (!props.active || props.sidebarHidden) {
+		return
+	}
+	const messageCard = errorCard.value ?? guidanceCard.value
+	if (messageCard) {
+		scrollVerticallyIntoView(messageCard.$el)
+	}
+}, { flush: 'post' })
 watch(needsCode, (missing) => {
 	if (missing) {
 		return
@@ -899,6 +928,10 @@ onBeforeUnmount(() => {
 	border: 1px solid var(--color-border);
 	border-radius: var(--border-radius-large);
 	min-width: 0;
+
+	h3 {
+		margin: 0;
+	}
 
 	&__field,
 	&__identity,

@@ -8,6 +8,7 @@ import type * as externalSigningModule from '../../../../services/externalSignin
 
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import ExternalSigning from '../../../../views/SignPDF/_partials/ExternalSigning.vue'
 import {
 	continueExternalSigning,
@@ -875,6 +876,57 @@ describe('ExternalSigning.vue', () => {
 		expect(proceed).toHaveBeenCalledTimes(2)
 		expect(proceed).toHaveBeenLastCalledWith(identity, 'session-1')
 		expect(wrapper!.text()).not.toContain('The document was not signed')
+	})
+
+	it.each([
+		['an error', () => proceed.mockRejectedValueOnce(httpError(503, 'external_signing_provider_unavailable')), 'The document was not signed because the signing service is not responding.'],
+		['the guidance of an uncertain signature', () => proceed.mockResolvedValueOnce({ session: session('uncertain'), publication: null }), 'We could not confirm whether this document was signed.'],
+	])('brings %s into view when it appears', async (_message, answer, expectedText) => {
+		offering([laboratory])
+		start.mockResolvedValue(session('preparing'))
+		answer()
+		await render()
+		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
+		await flushPromises()
+		const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+
+		await buttonNamed(wrapper!, 'Sign this document')!.trigger('click')
+		await flushPromises()
+
+		const card = wrapper!.findAllComponents(NcNoteCard).find((card) => card.text().includes(expectedText))
+		expect(card).toBeDefined()
+		expect(scrollIntoView.mock.contexts.at(-1)).toBe(card!.element)
+	})
+
+	it.each([
+		['the external signing section', { active: false }],
+		['the sidebar', { sidebarHidden: true }],
+	])('defers scrolling to an error until %s is shown', async (_label, hidden) => {
+		status.mockRejectedValueOnce(httpError(429))
+		const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+		wrapper = mount(ExternalSigning, { props: { identity, active: true, ...hidden } })
+		await flushPromises()
+		expect(scrollIntoView).not.toHaveBeenCalled()
+
+		await wrapper.setProps({ active: true, sidebarHidden: false })
+
+		expect(scrollIntoView.mock.contexts.at(-1)).toBe(wrapper.get('[role="alert"]').element)
+	})
+
+	it('keeps the page from moving sideways while scrolling to a message', async () => {
+		status.mockRejectedValueOnce(httpError(429))
+		wrapper = mount(ExternalSigning, { props: { identity, active: true, sidebarHidden: true } })
+		await flushPromises()
+		const page = wrapper.element as HTMLElement
+		Object.defineProperty(page, 'scrollLeft', { configurable: true, writable: true, value: 0 })
+		const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {
+			page.scrollLeft = 336
+		})
+
+		await wrapper.setProps({ sidebarHidden: false })
+
+		expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', behavior: 'instant' })
+		expect(page.scrollLeft).toBe(0)
 	})
 
 	it('keeps a hold raised while the signing service was unavailable', async () => {

@@ -160,6 +160,7 @@
 				:key="externalSigningIdentity.uuid"
 				:identity="externalSigningIdentity"
 				:active="externalSigningActive"
+				:sidebar-hidden="!sidebarStore.isVisible"
 				:held-by-submission="externalSigningHeld"
 				:elements="externalSigningElements"
 				:placement="externalPlacement"
