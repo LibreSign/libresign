@@ -87,7 +87,6 @@
     "document to sign" : "dokument do podpisania",
     "This file is not yours" : "Ten plik nie jest Twój",
     "No user data" : "Brak danych użytkownika",
-    "User %s has no email address." : "Użytkownik %s nie ma adresu e-mail.",
     "Email required" : "Wymagany e-mail",
     "This file cannot be signed. Invalid status: %s" : "Nie można podpisać tego pliku. Nieprawidłowy status: %s",
     "Invalid status code for file." : "Nieprawidłowy kod statusu pliku.",

@@ -99,7 +99,6 @@ OC.L10N.register(
     "document to sign" : "aláírandó dokumentum",
     "This file is not yours" : "Ez a fájl nem az Öné",
     "No user data" : "Nincs felhaszálói adat",
-    "User %s has no email address." : "%s felhasználónak nincs e-mail-címe.",
     "Email required" : "E-mail szükséges",
     "This file cannot be signed. Invalid status: %s" : "Ez a fájl nem írható alá. Érvénytelen állapot: %s",
     "Invalid status code for file." : "Érvénytelen állapotkód a fájlhoz.",
