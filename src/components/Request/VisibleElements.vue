@@ -1027,17 +1027,20 @@ function buildVisibleElements() {
 				return
 			}
 
-			// Keep a saved element as stored when its page is not measured yet,
-			// so saving does not drop it.
+			// Keep a saved element where it is stored when its page is not measured
+			// yet, so saving does not drop it. Its signer may still have changed.
 			if (object.visibleElement
 				&& ownsSavedVisibleElement(object)
 				&& object.visibleElement.fileId !== undefined
 				&& object.visibleElement?.signRequestId !== undefined
 				&& object.visibleElement?.coordinates) {
+				const { fileId } = object.visibleElement
+				const storedFile = currentFiles.find((file) => file.id === fileId)
+				const signRequestId = storedFile ? resolveVisibleElementSignRequestId(object, storedFile) : null
 				visibleElements.push({
 					type: 'signature',
-					fileId: object.visibleElement.fileId,
-					signRequestId: object.visibleElement.signRequestId,
+					fileId,
+					signRequestId: signRequestId ?? object.visibleElement.signRequestId,
 					...(object.visibleElement.elementId !== undefined ? { elementId: object.visibleElement.elementId } : {}),
 					coordinates: {
 						...object.visibleElement.coordinates,
@@ -1068,8 +1071,10 @@ function buildPlacedVisibleElement(
 		}
 	}
 
+	// Without a page count, this document has no pages in the map and the number
+	// can match a page of another document.
 	const pageInfo = filePagesMap.value[globalPageNumber]
-	if (!pageInfo) {
+	if (!pageInfo || pageInfo.fileIndex !== docIndex) {
 		return null
 	}
 	const pageHeight = getPageHeightForFile(pageInfo.id, object.pageNumber)

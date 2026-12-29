@@ -1030,13 +1030,13 @@ describe('VisibleElements Component - Business Rules', () => {
 			expect(result[1].coordinates.page).toBe(1)
 		})
 
-		const mockEditorObjects = (objects: unknown[]) => {
+		const mockEditorObjects = (objects: unknown[], objectsDocIndex = 0) => {
 			Object.defineProperty(wrapper.vm.$, 'refs', {
 				value: {
 					pdfEditor: {
 						$refs: {
 							pdfElements: {
-								getAllObjects: (docIndex: number) => (docIndex === 0 ? objects : []),
+								getAllObjects: (docIndex: number) => (docIndex === objectsDocIndex ? objects : []),
 							},
 						},
 					},
@@ -1121,17 +1121,23 @@ describe('VisibleElements Component - Business Rules', () => {
 			expect(element.elementId).toBe(7)
 		})
 
-		it('keeps a saved element as stored while its page is not measured', () => {
+		it.each([
+			{ action: 'keeps the signer', signRequestId: 101 },
+			{ action: 'saves the signer it was reassigned to', signRequestId: 102 },
+		])('keeps a saved element where it is stored while its page is not measured and $action', ({ signRequestId }) => {
 			filesStore.files[1].files = [{
 				id: 10,
 				name: 'doc1',
 				file: '/path/to/doc1.pdf',
 				metadata: { p: 1 },
-				signers: [{ signRequestId: 101, identifyMethods: [{ method: 'email', value: 'a', requirement: 'optional' }] } as any],
+				signers: [
+					{ signRequestId: 101, identifyMethods: [{ method: 'email', value: 'a', requirement: 'optional' }] } as any,
+					{ signRequestId: 102, identifyMethods: [{ method: 'email', value: 'b', requirement: 'optional' }] } as any,
+				],
 			}]
 			wrapper.vm.buildFilePagesMap()
 			mockEditorObjects([{
-				signer: { signRequestId: 101, identifyMethods: [{ method: 'email', value: 'a' }] },
+				signer: { signRequestId },
 				visibleElement: savedElement,
 				pageNumber: 1,
 				x: 99,
@@ -1143,10 +1149,32 @@ describe('VisibleElements Component - Business Rules', () => {
 			expect(wrapper.vm.buildVisibleElements()).toEqual([{
 				type: 'signature',
 				fileId: 10,
-				signRequestId: 101,
+				signRequestId,
 				elementId: 7,
 				coordinates: { page: 1, left: 10, top: 20, width: 30, height: 40 },
 			}])
+		})
+
+		it('keeps a saved element in its own document when only another document has a page count', () => {
+			const signers = [{ signRequestId: 101, identifyMethods: [{ method: 'email', value: 'a', requirement: 'optional' }] } as any]
+			filesStore.files[1].files = [
+				{ id: 20, name: 'other', file: '/path/to/other.pdf', metadata: { p: 1, d: [{ w: 80, h: 100 }] }, signers },
+				{ id: 10, name: 'doc1', file: '/path/to/doc1.pdf', metadata: {}, signers },
+			]
+			wrapper.vm.buildFilePagesMap()
+			mockEditorObjects([{
+				signer: { signRequestId: 101 },
+				visibleElement: savedElement,
+				pageNumber: 1,
+				x: 50,
+				y: 50,
+				width: 30,
+				height: 40,
+			}], 1)
+
+			expect(wrapper.vm.buildVisibleElements()).toEqual([
+				expect.objectContaining({ elementId: 7, fileId: 10, coordinates: savedElement.coordinates }),
+			])
 		})
 
 		it.each([
