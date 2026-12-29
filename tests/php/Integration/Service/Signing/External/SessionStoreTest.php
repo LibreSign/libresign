@@ -697,6 +697,8 @@ PHP);
 		self::assertNotSame($old['id'], $new['id']);
 		self::assertSame('expired', $this->sessions->get((string)$old['id'], 'synthetic-user')['status']);
 		self::assertSame($new['id'], $this->sessions->findForSignRequest(12345, 'synthetic-user')['id']);
+		$this->expectException(\DomainException::class);
+		$this->sessions->preparedVisibleSignature((string)$old['id'], 12345, 'synthetic-user');
 	}
 
 	public function testDifferentAttemptCannotCreateSecondSessionForSameSignRequest(): void {
@@ -1296,6 +1298,20 @@ PHP);
 
 	public function testAPreparationWithTheExpectedFooterIsAccepted(): void {
 		self::assertSame(SessionState::PREPARING->value, $this->createFor('synthetic-source-pdf with footer', 'synthetic-footer')['status']);
+	}
+
+	public function testTheFooterOfAnOpenPreparationIsReturned(): void {
+		$session = $this->createFor('synthetic-source-pdf with footer', 'synthetic-footer');
+
+		self::assertSame('synthetic-footer', $this->sessions->preparedFooter((string)$session['id'], 12345, 'synthetic-user'));
+	}
+
+	public function testTheFooterOfAClosedPreparationIsNotRead(): void {
+		$session = $this->createFor('synthetic-source-pdf with footer', 'synthetic-footer');
+		$this->sessions->discardOutdatedPreparation((string)$session['id'], 12345, 'synthetic-user', 'file-123-etag-789', 'synthetic-source-pdf');
+
+		$this->expectExceptionMessage('Signing preparation is no longer available');
+		$this->sessions->preparedFooter((string)$session['id'], 12345, 'synthetic-user');
 	}
 
 	/** @return array<string, int|string> */

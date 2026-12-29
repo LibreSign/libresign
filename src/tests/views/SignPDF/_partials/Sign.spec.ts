@@ -222,7 +222,7 @@ describe('Sign.vue external signing path', () => {
 		externalSigning?: { offered: boolean, unresolved: boolean }
 	}
 
-	async function renderSigner({ experimental = true, method = 'clickToSign', account = 'signer', loggedUser = account, codeSigner, requirement, externalSigning, visibleField = false, drawing = false }: { visibleField?: boolean, drawing?: boolean, experimental?: boolean, method?: string, account?: string | null, loggedUser?: string | null, codeSigner?: CodeSigner, requirement?: RequestedSigningMethod, externalSigning?: { offered: boolean, unresolved: boolean } } = {}) {
+	async function renderSigner({ experimental = true, method = 'clickToSign', account = 'signer', loggedUser = account, codeSigner, requirement, externalSigning, visibleField = false, drawing = false, otherInvitation = false }: { otherInvitation?: boolean, visibleField?: boolean, drawing?: boolean, experimental?: boolean, method?: string, account?: string | null, loggedUser?: string | null, codeSigner?: CodeSigner, requirement?: RequestedSigningMethod, externalSigning?: { offered: boolean, unresolved: boolean } } = {}) {
 		setActivePinia(createPinia())
 		vi.mocked(getCurrentUser).mockReturnValue(loggedUser === null ? null : { uid: loggedUser, displayName: loggedUser, isAdmin: false } as ReturnType<typeof getCurrentUser>)
 		vi.mocked(loadState).mockImplementation((_app, key, defaultValue) => key === 'experimental_features' ? experimental : defaultValue)
@@ -257,8 +257,10 @@ describe('Sign.vue external signing path', () => {
 				...(codeSigner?.externalSigning ? { externalSigning: codeSigner.externalSigning } : {}),
 				...(externalSigning ? { externalSigning } : {}),
 				...(requirement ? { metadata: { signingMethodRequirement: requirement } } : {}),
-			}],
-			visibleElements: visibleField ? [{ elementId: 31, signRequestId: 601, fileId: 42, type: 'signature', coordinates: { page: 1, left: 10, top: 10, width: 100, height: 50 } }] : [],
+			}, ...(otherInvitation
+				? [{ me: true, signRequestId: 602, status: SIGN_REQUEST_STATUS.ABLE_TO_SIGN, sign_request_uuid: 'other-uuid', identifyMethods }]
+				: [])],
+			visibleElements: visibleField ? [...(otherInvitation ? [{ elementId: 32, signRequestId: 602, fileId: 42, type: 'signature', coordinates: { page: 1, llx: 1, lly: 2, urx: 3, ury: 4, left: 1, top: 1, width: 2, height: 2 } }] : []), { elementId: 31, signRequestId: 601, fileId: 42, type: 'signature', coordinates: { page: 1, llx: 10, lly: 40, urx: 110, ury: 90, left: 10, top: 10, width: 100, height: 50 } }] : [],
 			settings: { canSign: true, signatureMethods: methods },
 		} as unknown as typeof signStore.document
 		if (drawing) {
@@ -300,6 +302,7 @@ describe('Sign.vue external signing path', () => {
 			sidebarHidden: true,
 			heldBySubmission: false,
 			elements: [],
+			placement: '',
 			needsDrawing: false,
 		})
 		expect(wrapper!.text()).not.toContain('Choose how to sign this document')
@@ -413,6 +416,7 @@ describe('Sign.vue external signing path', () => {
 			await chooseExternal({})
 
 			expect(external().props('needsDrawing')).toBe(true)
+			expect(external().props('placement')).toBe('31:1:10:40:110:90')
 			expect(external().props('elements')).toEqual([])
 			expect(button('Define your signature.')).toHaveLength(1)
 
@@ -426,6 +430,21 @@ describe('Sign.vue external signing path', () => {
 
 			expect(external().props('needsDrawing')).toBe(false)
 			expect(external().props('elements')).toEqual([{ documentElementId: 31, profileNodeId: 42 }])
+		})
+
+		it('sends only the field of the invitation being signed', async () => {
+			await chooseExternal({ drawing: true, otherInvitation: true })
+
+			expect(external().props('placement')).toBe('31:1:10:40:110:90')
+			expect(external().props('elements')).toEqual([{ documentElementId: 31, profileNodeId: 42 }])
+		})
+
+		it('sends no placement when only another invitation has a field', async () => {
+			await chooseExternal({ otherInvitation: true })
+			useSignStore().document!.visibleElements = useSignStore().document!.visibleElements!.filter((element: { signRequestId?: number }) => element.signRequestId === 602)
+			await flushPromises()
+
+			expect(external().props('placement')).toBe('')
 		})
 
 		it('locks the drawing of a prepared external signature only on the external path', async () => {

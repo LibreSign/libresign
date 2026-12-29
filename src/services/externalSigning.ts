@@ -60,8 +60,9 @@ export async function startExternalSigning(
 	credentialId: string,
 	attemptId: string,
 	elements: ExternalSigningElements = [],
+	placement = '',
 ): Promise<ExternalSigningSession> {
-	const result = await post<StartResponse>(identity, 'sessions', { integrationId, credentialId, attemptId, ...(elements.length > 0 ? { elements } : {}) })
+	const result = await post<StartResponse>(identity, 'sessions', { integrationId, credentialId, attemptId, ...(placement ? { placement } : {}), ...(elements.length > 0 ? { elements } : {}) })
 	if (!result.session) {
 		throw new Error('Signing session was not created')
 	}

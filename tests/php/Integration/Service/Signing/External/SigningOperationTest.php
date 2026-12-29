@@ -225,6 +225,13 @@ final class SigningOperationTest extends \OCA\Libresign\Tests\Integration\TestCa
 
 		self::assertSame(SessionState::FAILED->value, $this->sessions->getForSignRequest((string)$session['id'], self::SIGN_REQUEST_ID, self::ACTOR)['status']);
 		self::assertNull($this->sessions->findForSignRequest(self::SIGN_REQUEST_ID, self::ACTOR));
+		$qb = $this->db->getQueryBuilder();
+		$events = $qb->select('event')->from('libresign_ext_sign_audit')
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter($session['id'])))
+			->executeQuery()->fetchAllAssociative();
+		$events = array_column($events, 'event');
+		self::assertContains('released_timestamp_unsupported', $events);
+		self::assertNotContains('released_after_source_change', $events);
 		$this->timestampUrl = '';
 		[, , $nextSession] = $this->prepared();
 		self::assertNotSame($session['id'], $nextSession['id']);

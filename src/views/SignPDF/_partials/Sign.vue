@@ -160,6 +160,7 @@
 				:sidebar-hidden="!sidebarStore.isVisible"
 				:held-by-submission="externalSigningHeld"
 				:elements="externalSigningElements"
+				:placement="externalPlacement"
 				:needs-drawing="needCreateSignature"
 				@drawing-lock="externalDrawingLocked = $event"
 				@offered="onExternalSigningOffered"
@@ -401,6 +402,7 @@ import {
 	getCurrentUserSignRequestIds,
 	getVisibleElementsFromDocument,
 	hasVisibleElementsForCurrentUser,
+	idsMatch,
 } from '../../../services/visibleElementsService.ts'
 import { useIdentificationDocumentStore } from '../../../store/identificationDocument.js'
 import { useSidebarStore } from '../../../store/sidebar.js'
@@ -803,9 +805,21 @@ const externalSigningRequired = computed(() => requestedSigningMethod(currentSig
 const externalSigningActive = computed(() => externalSubmissionLocked.value
 	|| (externalSigningOffered.value && (externalSigningChosen.value || externalSigningRequired.value)))
 
+// The external signature belongs to one sign request, even when the account has other invitations in the document.
+const belongsToCurrentSigner = (signRequestId: unknown) => currentSigner.value?.signRequestId !== undefined
+	&& idsMatch(signRequestId, currentSigner.value.signRequestId)
+const externalPlacement = computed(() => {
+	const field = getVisibleElementsFromDocument(visibleElementsDocument.value)
+		.find((row) => belongsToCurrentSigner(row.signRequestId))
+	if (!field) {
+		return ''
+	}
+	const { page, llx, lly, urx, ury } = field.coordinates
+	return [field.elementId, page, llx, lly, urx, ury].join(':')
+})
 const externalSigningElements = computed(() => buildSubmitSignaturePayload({
 	basePayload: {},
-	elements: elements.value,
+	elements: elements.value.filter((row) => belongsToCurrentSigner(row.signRequestId)),
 	canCreateSignature: canCreateSignature.value,
 	signatures: signatureElementsStore.signs,
 }).elements ?? [])

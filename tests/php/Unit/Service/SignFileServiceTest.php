@@ -47,6 +47,7 @@ use OCA\Libresign\Service\File\SigningWorkflowStatusResolver;
 use OCA\Libresign\Service\FileStatusService;
 use OCA\Libresign\Service\FolderService;
 use OCA\Libresign\Service\FooterPolicyResolver;
+use OCA\Libresign\Service\IdentifyMethod\AccountResolver;
 use OCA\Libresign\Service\IdentifyMethod\Email as EmailIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethod\IdentifyService;
 use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
@@ -566,7 +567,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$footerPolicies = new FooterPolicyResolver($this->fileMapper, $this->policyService);
 		$footerStamper = new FooterStamper($this->footerHandler, $footerPolicies, $this->pdf, $this->tempManager, $this->logger);
 		$signatureStampContext = new SignatureStampContext(
-			new SignerIdentity($this->subjectAlternativeNameService, $this->identifyMethodService),
+			new SignerIdentity($this->subjectAlternativeNameService, $this->identifyMethodService, $this->createMock(AccountResolver::class)),
 			$this->dateTimeZone,
 			$this->urlGenerator,
 			$footerPolicies,

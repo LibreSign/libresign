@@ -315,10 +315,10 @@ final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
 	}
 
 	public function testAMissingDrawnSignatureIsABadRequestWithItsOwnError(): void {
-		$this->visibleField();
+		$field = $this->visibleField();
 
 		$response = $this->controller()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
-			$this->integration->id, 'signing-credential', 'api-missing-drawing');
+			$this->integration->id, 'signing-credential', 'api-missing-drawing', [], $field->getId() . ':1:100:50:200:100');
 
 		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
 		self::assertSame(['error' => 'external_signing_visible_signature_missing'], $response->getData());
@@ -343,7 +343,7 @@ final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
 		$field = $this->visibleField();
 
 		$response = $this->controller()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
-			$this->integration->id, 'signing-credential', 'api-stamp-text', [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]]);
+			$this->integration->id, 'signing-credential', 'api-stamp-text', [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]], $field->getId() . ':1:100:50:200:100');
 
 		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
 		self::assertSame(['error' => 'external_signing_stamp_text_unsupported'], $response->getData());
@@ -363,7 +363,7 @@ final class ExternalSigningWorkflowControllerTest extends AppDataTestCase {
 		));
 
 		$response = $this->controller()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
-			$this->integration->id, 'signing-credential', 'api-stamp-template', [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]]);
+			$this->integration->id, 'signing-credential', 'api-stamp-template', [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]], $field->getId() . ':1:100:50:200:100');
 
 		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
 		self::assertSame(['error' => 'external_signing_stamp_unusable'], $response->getData());

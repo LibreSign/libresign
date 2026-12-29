@@ -46,7 +46,10 @@ final class SessionStore {
 	) {
 	}
 
-	/** @return array<string, int|string> */
+	/**
+	 * @param array<string, string> $connection
+	 * @return array<string, int|string>
+	 */
 	public function create(
 		string $actorId,
 		int $signRequestId,
@@ -60,6 +63,7 @@ final class SessionStore {
 		\DateTimeImmutable $expiresAt,
 		string $profile = 'pdf-basic',
 		string $visibleSignature = '',
+		array $connection = [],
 		string $footer = '',
 	): array {
 		$this->assertFeatureEnabled();
@@ -76,7 +80,7 @@ final class SessionStore {
 			throw new \DomainException('Prepared payload does not match authoritative document');
 		}
 		$certificateHash = $this->certificateFingerprint($certificatePem);
-		$encrypted = $this->protect(PreparedStateCodec::encode($prepared, $certificatePem, $visibleSignature, $footer));
+		$encrypted = $this->protect(PreparedStateCodec::encode($prepared, $certificatePem, $visibleSignature, $connection, $footer));
 		$this->assertFitsDatabasePacket(strlen($encrypted) + strlen($actorId) + strlen($credentialId) + strlen($documentRevision));
 		$id = bin2hex(random_bytes(16));
 		$attemptKey = hash('sha256', $signRequestId . ':' . strlen($actorId) . ':' . $actorId . ':' . $attemptId);
@@ -333,13 +337,13 @@ final class SessionStore {
 	}
 
 	/** @return array<string, int|string> */
-	public function failReceivedSignatureAndReleaseSigner(string $id, string $actorId, int $expectedRevision): array {
+	public function failReceivedSignatureAndReleaseSigner(string $id, string $actorId, int $expectedRevision, bool $timestampUnsupported = false): array {
 		$row = $this->receivedSignature($id, $actorId);
-		$this->atomic(function () use ($row, $id, $actorId, $expectedRevision): void {
+		$this->atomic(function () use ($row, $id, $actorId, $expectedRevision, $timestampUnsupported): void {
 			$this->assertRevisionAndBump($row, $expectedRevision, $actorId, SessionState::FAILED);
 			$this->releaseUnusedPreparation($id);
 			$this->audit($id, $actorId, SessionState::FAILED->value);
-			$this->audit($id, $actorId, 'released_after_source_change');
+			$this->audit($id, $actorId, $timestampUnsupported ? 'released_timestamp_unsupported' : 'released_after_source_change');
 		}, $this->db);
 		return $this->get($id, $actorId);
 	}
@@ -959,13 +963,33 @@ final class SessionStore {
 	}
 
 	public function preparedVisibleSignature(string $id, int $signRequestId, string $actorId): string {
-		$this->getForSignRequest($id, $signRequestId, $actorId);
-		return PreparedStateCodec::visibleSignature($this->unprotect((string)$this->loadWithProtected($id, $actorId, 'prepared_enc')['prepared_enc']));
+		return PreparedStateCodec::visibleSignature($this->openPreparation($id, $signRequestId, $actorId));
+	}
+
+	/** @return array<string, string> */
+	public function connectionForPublication(string $id, int $signRequestId, string $actorId): array {
+		$this->assertFeatureEnabled();
+		$row = $this->loadWithProtected($id, $actorId, 'prepared_enc');
+		if ((int)$row['sign_request_id'] !== $signRequestId || $row['status'] !== SessionState::COMPLETING->value) {
+			throw new \DomainException('Publication has not been reserved');
+		}
+		return PreparedStateCodec::connection($this->unprotect((string)$row['prepared_enc']));
 	}
 
 	public function preparedFooter(string $id, int $signRequestId, string $actorId): string {
-		$this->getForSignRequest($id, $signRequestId, $actorId);
-		return PreparedStateCodec::footer($this->unprotect((string)$this->loadWithProtected($id, $actorId, 'prepared_enc')['prepared_enc']));
+		return PreparedStateCodec::footer($this->openPreparation($id, $signRequestId, $actorId));
+	}
+
+	/** The stored preparation is decrypted only while it can still be submitted. */
+	private function openPreparation(string $id, int $signRequestId, string $actorId): string {
+		$this->assertFeatureEnabled();
+		$this->validateSignerContext($signRequestId, $actorId);
+		$row = $this->loadWithProtected($id, $actorId, 'prepared_enc');
+		if ((int)$row['sign_request_id'] !== $signRequestId
+			|| !in_array($row['status'], [SessionState::PREPARING->value, SessionState::READY_TO_SIGN->value], true)) {
+			throw new \DomainException('Signing preparation is no longer available');
+		}
+		return $this->unprotect((string)$row['prepared_enc']);
 	}
 
 	public function certificateForCompletion(string $id, int $signRequestId, string $actorId): string {

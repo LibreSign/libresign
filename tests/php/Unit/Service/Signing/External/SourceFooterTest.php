@@ -36,6 +36,8 @@ final class SourceFooterTest extends TestCase {
 	private const string FIXTURES = __DIR__ . '/../../../../fixtures/pdfs/';
 
 	private FooterHandler&MockObject $footerHandler;
+	/** @var array<string, mixed> */
+	private array $templateVars = [];
 	private Pdf&MockObject $pdf;
 	private LoggerInterface&MockObject $logger;
 	private FileEntity $document;
@@ -46,7 +48,12 @@ final class SourceFooterTest extends TestCase {
 	protected function setUp(): void {
 		$this->footerHandler = $this->createMock(FooterHandler::class);
 		$this->footerHandler->method('getMetadata')->willReturn(['d' => [['w' => 595, 'h' => 842]]]);
-		$this->footerHandler->method('setTemplateVar')->willReturnSelf();
+		$this->footerHandler->method('setTemplateVar')->willReturnCallback(
+			function (string $name, mixed $value): FooterHandler {
+				$this->templateVars[$name] = $value;
+				return $this->footerHandler;
+			}
+		);
 		$this->pdf = $this->createMock(Pdf::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->document = new FileEntity();
@@ -65,7 +72,25 @@ final class SourceFooterTest extends TestCase {
 		$this->footerHandler->method('getFooter')->willReturn('%PDF-footer');
 		$this->pdf->method('applyStamp')->willReturn('%PDF-with-footer');
 
-		self::assertSame('%PDF-with-footer', $this->footer()->addTo($this->source('small_valid.pdf'), $this->document));
+		$source = $this->source('small_valid.pdf');
+		$signers = [$this->signer(1, 'Ann')];
+		$mapper = $this->createMock(SignRequestMapper::class);
+		$mapper->expects(self::once())->method('getByFileId')->with(7)->willReturn($signers);
+		$prepared = $this->footer(mapper: $mapper)->prepare($source, $this->document);
+
+		self::assertSame([['displayName' => 'Ann', 'signed' => null]], $this->templateVars['signers']);
+		self::assertSame('%PDF-with-footer', $prepared['pdf']);
+		self::assertSame($this->footer($signers)->describe($source, $this->document), $prepared['description']);
+	}
+
+	public function testDisabledFooterSkipsSignerAndMetadataLookups(): void {
+		$this->storePolicy('{"enabled":false}');
+		$source = $this->source('small_valid.pdf');
+		$mapper = $this->createMock(SignRequestMapper::class);
+		$mapper->expects(self::never())->method('getByFileId');
+		$this->footerHandler->expects(self::never())->method('getMetadata');
+
+		self::assertSame(['pdf' => $source->pdf, 'description' => ''], $this->footer(mapper: $mapper)->prepare($source, $this->document));
 	}
 
 	public function testADocumentWithASignedFileKeepsTheFooterItAlreadyHas(): void {
@@ -73,14 +98,14 @@ final class SourceFooterTest extends TestCase {
 		$this->footerHandler->expects(self::never())->method('getFooter');
 		$source = $this->source('small_valid.pdf');
 
-		self::assertSame($source->pdf, $this->footer()->addTo($source, $this->document));
+		self::assertSame(['pdf' => $source->pdf, 'description' => ''], $this->footer()->prepare($source, $this->document));
 	}
 
 	public function testAPdfThatArrivedSignedIsNotChanged(): void {
 		$this->footerHandler->expects(self::never())->method('getFooter');
 		$source = $this->source('small_valid-signed.pdf');
 
-		self::assertSame($source->pdf, $this->footer()->addTo($source, $this->document));
+		self::assertSame(['pdf' => $source->pdf, 'description' => ''], $this->footer()->prepare($source, $this->document));
 	}
 
 	/** @return array<string, array{string, \Throwable}> */
@@ -103,7 +128,7 @@ final class SourceFooterTest extends TestCase {
 		}
 
 		try {
-			$this->footer()->addTo($this->source('small_valid.pdf'), $this->document);
+			$this->footer()->prepare($this->source('small_valid.pdf'), $this->document);
 			self::fail('The document must not be prepared without its footer');
 		} catch (ExternalSigningFooterFailedException $exception) {
 			self::assertSame($failure->getMessage(), $exception->getPrevious()?->getMessage());
@@ -121,7 +146,7 @@ final class SourceFooterTest extends TestCase {
 		]);
 
 		$this->expectException(ExternalSigningPreparationTooLargeException::class);
-		$this->footer()->addTo($source, $this->document);
+		$this->footer()->prepare($source, $this->document);
 	}
 
 	public function testThePolicyIsDescribedOnlyWhenTheDocumentReceivesTheFooter(): void {
@@ -166,17 +191,19 @@ final class SourceFooterTest extends TestCase {
 	}
 
 	/** @param list<SignRequest> $signers */
-	private function footer(array $signers = []): SourceFooter {
+	private function footer(array $signers = [], ?SignRequestMapper $mapper = null): SourceFooter {
 		$temporaryFiles = $this->createMock(ITempManager::class);
 		$temporaryFiles->method('getTemporaryFile')->willReturnCallback(
 			fn (): string => $this->temporaryFiles[] = (string)tempnam(sys_get_temp_dir(), 'source-footer-'));
-		$signRequests = $this->createMock(SignRequestMapper::class);
-		$signRequests->method('getByFileId')->with(7)->willReturn($signers);
+		if (!$mapper instanceof SignRequestMapper) {
+			$mapper = $this->createMock(SignRequestMapper::class);
+			$mapper->method('getByFileId')->with(7)->willReturn($signers);
+		}
 		$footerPolicies = new FooterPolicyResolver($this->createMock(FileMapper::class), $this->createMock(PolicyService::class));
 
 		return new SourceFooter(
 			new FooterStamper($this->footerHandler, $footerPolicies, $this->pdf, $temporaryFiles, $this->createMock(LoggerInterface::class)),
-			$signRequests,
+			$mapper,
 			$footerPolicies,
 			$this->logger,
 		);

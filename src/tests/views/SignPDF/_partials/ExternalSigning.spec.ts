@@ -519,7 +519,7 @@ describe('ExternalSigning.vue', () => {
 		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
 		await flushPromises()
 
-		expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, '07'.repeat(16), [])
+		expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, '07'.repeat(16), [], '')
 	})
 
 	it('prepares once even when the signer clicks twice', async () => {
@@ -536,7 +536,7 @@ describe('ExternalSigning.vue', () => {
 		finishPreparation(session('preparing'))
 		await flushPromises()
 
-		expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, firstAttempt, [])
+		expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, firstAttempt, [], '')
 		expect(wrapper!.text()).toContain('Signature progress: Ready for you to sign')
 		expect(buttonNamed(wrapper!, 'Sign this document')).toBeDefined()
 	})
@@ -558,7 +558,7 @@ describe('ExternalSigning.vue', () => {
 
 		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
 		await flushPromises()
-		expect(start).toHaveBeenLastCalledWith(identity, laboratory.id, credential.id, firstAttempt, [])
+		expect(start).toHaveBeenLastCalledWith(identity, laboratory.id, credential.id, firstAttempt, [], '')
 	})
 
 	describe('with a visible signature', () => {
@@ -620,7 +620,7 @@ describe('ExternalSigning.vue', () => {
 			expect(drawingLock()).toEqual([true])
 			await flushPromises()
 
-			expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, firstAttempt, elements)
+			expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, firstAttempt, elements, '')
 			expect(drawingLock()).toEqual([true])
 		})
 
@@ -987,7 +987,7 @@ describe('ExternalSigning.vue', () => {
 		await buttonNamed(wrapper!, 'Continue to sign')!.trigger('click')
 		await flushPromises()
 
-		expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, firstAttempt, [])
+		expect(start).toHaveBeenCalledExactlyOnceWith(identity, laboratory.id, credential.id, firstAttempt, [], '')
 		expect(wrapper!.emitted('submission-lock')?.at(-1)).toEqual([false])
 	})
 

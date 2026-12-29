@@ -14,6 +14,8 @@ use OCA\Libresign\Exception\ExternalSigningProviderUnavailableException;
 use OCA\Libresign\Exception\ExternalSigningPublicationClosedException;
 use OCA\Libresign\Exception\ExternalSigningRequestNotSentException;
 use OCA\Libresign\Exception\ExternalSigningRevisionConflictException;
+use OCA\Libresign\Exception\ExternalSigningTimestampNotReadyException;
+use OCA\Libresign\Exception\ExternalSigningTimestampUnsupportedException;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\Provider\RemoteSigningProvider;
 use OCA\Libresign\Service\Signing\Provider\RemoteSigningProviders;
@@ -86,13 +88,13 @@ final class Workflow {
 		string $credentialId,
 		string $attemptId,
 		array $elements = [],
+		string $placement = '',
 	): array {
 		$actor = $this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 		$integration = $this->integrationAccess->requireUsable($actor, $integrationId);
 		$source = $this->documents->forPreparation($actor->file);
-		$visibleElement = $this->visibleSignature->select($actor, $elements);
-		$footer = $this->sourceFooter->describe($source, $actor->file);
-		$pdfToSign = $this->sourceFooter->addTo($source, $actor->file);
+		$visibleElement = $this->visibleSignature->select($actor, $elements, $placement);
+		$footer = $this->sourceFooter->prepare($source, $actor->file);
 		$offered = $this->selection->discover($signRequestUuid, $signatureMethod, $identifyValue,
 			$signingToken, $integrationId, $this->providerForIntegration());
 		$chosen = array_values(array_filter($offered, static fn (array $credential): bool => hash_equals($credential['id'], $credentialId)));
@@ -101,11 +103,14 @@ final class Workflow {
 		}
 		$certificate = $this->selection->requireCredentialForSigning($signRequestUuid, $signatureMethod, $identifyValue,
 			$signingToken, $integrationId, $this->providerForIntegration(), $credentialId, $chosen[0]['certificateSha256']);
-		$this->connection->record($actor->signRequest);
-		$context = $this->contexts->create($pdfToSign, $actor, $certificate->certificate, $visibleElement);
+		$connection = $this->connection->collect();
+		$signRequest = clone $actor->signRequest;
+		$signRequest->setMetadata(SignerConnection::apply($signRequest->getMetadata() ?? [], $connection));
+		$actor = new AuthorizedRequest($actor->file, $signRequest, $actor->actorId);
+		$context = $this->contexts->create($footer['pdf'], $actor, $certificate->certificate, $visibleElement);
 		return $this->operation->prepare($certificate, $integration, $context, $actor->actorId,
 			$actor->signRequest->getId(), $attemptId, $source->revision, $source->pdf, new \DateTimeImmutable(self::SESSION_LIFETIME),
-			$this->visibleSignature->describe($visibleElement, $elements), $footer);
+			$this->visibleSignature->describe($visibleElement, $elements), $connection, $footer['description']);
 	}
 
 	/** @return array{session: array<string, int|string>, publication: array{status: string, sessionId: string, signedNodeId: int, signedHash: string}|null} */
@@ -127,16 +132,30 @@ final class Workflow {
 			return ['session' => $session, 'publication' => null];
 		}
 		$source = $this->documents->get($actor->file);
-		$preparationChanged = $unsubmitted && (!$this->visibleSignature->isCurrent($actor,
-			$this->sessions->preparedVisibleSignature($sessionId, $signRequestId, $actor->actorId))
-			|| !hash_equals($this->sessions->preparedFooter($sessionId, $signRequestId, $actor->actorId), $this->sourceFooter->describe($source, $actor->file)));
-		if ($unsubmitted && ($preparationChanged || $session['documentRevision'] !== $source->revision
-			|| !hash_equals((string)$session['documentSha256'], hash('sha256', $source->pdf)))) {
-			$this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
-			return [
-				'session' => $this->sessions->discardOutdatedPreparation($sessionId, $signRequestId, $actor->actorId, $source->revision, $source->pdf, $preparationChanged),
-				'publication' => null,
-			];
+		if ($unsubmitted) {
+			try {
+				$preparationChanged = !$this->visibleSignature->isCurrent($actor,
+					$this->sessions->preparedVisibleSignature($sessionId, $signRequestId, $actor->actorId))
+					|| !hash_equals($this->sessions->preparedFooter($sessionId, $signRequestId, $actor->actorId), $this->sourceFooter->describe($source, $actor->file));
+				if ($preparationChanged || $session['documentRevision'] !== $source->revision
+					|| !hash_equals((string)$session['documentSha256'], hash('sha256', $source->pdf))) {
+					$this->authorization->authorize($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
+					return [
+						'session' => $this->sessions->discardOutdatedPreparation($sessionId, $signRequestId, $actor->actorId, $source->revision, $source->pdf, $preparationChanged),
+						'publication' => null,
+					];
+				}
+			} catch (\DomainException $exception) {
+				// Another continuation or the expiration may have moved the session after it was read.
+				$session = $this->sessions->getForSignRequest($sessionId, $signRequestId, $actor->actorId);
+				if (in_array($session['status'], [SessionState::PREPARING->value, SessionState::READY_TO_SIGN->value], true)) {
+					throw $exception;
+				}
+				if ($this->hasNothingToContinue($session)) {
+					return ['session' => $session, 'publication' => null];
+				}
+				$unsubmitted = false;
+			}
 		}
 		if ($unsubmitted) {
 			if ($integration->revision !== (int)$session['integrationRevision']) {
@@ -152,7 +171,7 @@ final class Workflow {
 				}
 				$this->operation->sign($this->providers->forIntegration($integration), $certificate, $integration, $sessionId,
 					$signRequestId, $actor->actorId, $source->revision, $source->pdf);
-			} catch (ExternalSigningRevisionConflictException|ExternalSigningOutcomeUncertainException|ExternalSigningNotSubmittedException|ExternalSigningProviderUnavailableException $exception) {
+			} catch (ExternalSigningRevisionConflictException|ExternalSigningOutcomeUncertainException|ExternalSigningNotSubmittedException|ExternalSigningProviderUnavailableException|ExternalSigningTimestampNotReadyException|ExternalSigningTimestampUnsupportedException $exception) {
 				$current = $this->sessions->getForSignRequest($sessionId, $signRequestId, $actor->actorId);
 				if ($this->hasNothingToContinue($current)) {
 					return ['session' => $current, 'publication' => null];

@@ -49,8 +49,8 @@ describe('external signing OCS client', () => {
 
 	it('sends the visible signature of the signer with the preparation', async () => {
 		post.mockResolvedValueOnce(respond({ session }))
-		await startExternalSigning(guest, 'lab', 'credential-1', 'stable-attempt', [{ documentElementId: 31, profileNodeId: 42 }])
-		expect(post.mock.calls[0][1]).toEqual(expect.objectContaining({ elements: [{ documentElementId: 31, profileNodeId: 42 }] }))
+		await startExternalSigning(guest, 'lab', 'credential-1', 'stable-attempt', [{ documentElementId: 31, profileNodeId: 42 }], '31:1:10:40:110:90')
+		expect(post.mock.calls[0][1]).toEqual(expect.objectContaining({ placement: '31:1:10:40:110:90', elements: [{ documentElementId: 31, profileNodeId: 42 }] }))
 	})
 
 	it('retrieves and continues a session without exposing tokens or PDF bytes in URLs', async () => {

@@ -13,6 +13,7 @@ use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\IdentifyMethod;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Service\FooterPolicyResolver;
+use OCA\Libresign\Service\IdentifyMethod\AccountResolver;
 use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
@@ -78,7 +79,7 @@ final class SignatureStampContextTest extends TestCase {
 		$signRequest->setMetadata($signerMetadata);
 
 		return (new SignatureStampContext(
-			new SignerIdentity(new SubjectAlternativeNameService($this->createMock(IUserManager::class)), $identifyMethods),
+			new SignerIdentity(new SubjectAlternativeNameService($this->createMock(IUserManager::class)), $identifyMethods, $this->createMock(AccountResolver::class)),
 			$timeZone,
 			$urlGenerator,
 			new FooterPolicyResolver($this->createMock(FileMapper::class), $policies),

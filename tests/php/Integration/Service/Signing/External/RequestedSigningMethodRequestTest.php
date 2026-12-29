@@ -134,6 +134,37 @@ final class RequestedSigningMethodRequestTest extends AppDataTestCase {
 		self::assertSame([$ofFirst], array_map(static fn (FileElement $field): int => $field->getId(), $saved->getByFileIdAndSignRequestId($file->getId(), $second)));
 	}
 
+	public function testSavingFieldsDoesNotWaitForTheUncommittedFieldsOfOtherSigners(): void {
+		$config = Server::get(\OC\SystemConfig::class);
+		if ($config->getValue('dbtype') !== 'mysql') {
+			self::markTestSkipped('Only MySQL and MariaDB lock the rows a locking read merely scans');
+		}
+		$file = $this->saveRequest(RequestedSigningMethod::EXTERNAL_CERTIFICATE);
+		$signRequestId = $this->onlySignerOf($file)->getId();
+		$factory = Server::get(\OC\DB\ConnectionFactory::class);
+		$other = $factory->getConnection('mysql', $factory->createConnectionParams());
+		$main = Server::get(\OCP\IDBConnection::class);
+		$main->executeStatement('SET SESSION innodb_lock_wait_timeout = 2');
+		$other->beginTransaction();
+		try {
+			$other->executeStatement('INSERT INTO `*PREFIX*libresign_file_element` (`file_id`, `sign_request_id`, `type`, `page`, `created_at`) VALUES (?, ?, ?, ?, ?)',
+				[$file->getId() + 1000, $signRequestId + 1000, 'signature', 1, '2026-01-01 00:00:00']);
+
+			$saved = Server::get(FileElementService::class)->saveVisibleElements([[
+				'fileId' => $file->getId(),
+				'signRequestId' => $signRequestId,
+				'type' => 'signature',
+				'coordinates' => ['page' => 1, 'left' => 10, 'top' => 10, 'width' => 100, 'height' => 50],
+			]]);
+
+			self::assertCount(1, $saved);
+		} finally {
+			$other->rollBack();
+			$other->close();
+			$main->executeStatement('SET SESSION innodb_lock_wait_timeout = DEFAULT');
+		}
+	}
+
 	public function testTheSavedRequirementSurvivesAnEditAfterExternalSigningWasSwitchedOff(): void {
 		$file = $this->saveRequest(RequestedSigningMethod::SIGNER_CHOICE);
 		$this->configureForEveryService('experimental_features', false);

@@ -36,6 +36,7 @@ final class PreparedStateCodecTest extends TestCase {
 			'preparationInputSha256' => hash('sha256', 'synthetic-pdf'),
 			'certificatePem' => self::CERTIFICATE,
 			'visibleSignature' => '',
+			'connection' => '[]',
 			'preparationInputLength' => '13',
 			'footer' => '',
 		];
@@ -110,7 +111,7 @@ final class PreparedStateCodecTest extends TestCase {
 	}
 
 	public function testAPreparationStoredWithoutThatInformationHadNoVisibleSignature(): void {
-		self::assertSame('', PreparedStateCodec::visibleSignature(json_encode(array_diff_key(self::validData(), ['visibleSignature' => true, 'preparationInputLength' => true, 'footer' => true]), JSON_THROW_ON_ERROR)));
+		self::assertSame('', PreparedStateCodec::visibleSignature(json_encode(array_diff_key(self::validData(), ['visibleSignature' => true, 'connection' => true, 'preparationInputLength' => true, 'footer' => true]), JSON_THROW_ON_ERROR)));
 	}
 
 	public function testTheFooterPolicyUsedInThePreparationIsKept(): void {
@@ -127,6 +128,14 @@ final class PreparedStateCodecTest extends TestCase {
 		$json = json_encode(array_diff_key(self::validData(), ['preparationInputLength' => true, 'footer' => true]), JSON_THROW_ON_ERROR);
 
 		self::assertSame(0, PreparedStateCodec::decode($json)->preparationInputLength);
+	}
+
+	public function testAPreparationStoredBeforeTheFooterKeepsTheSignerConnection(): void {
+		$stored = array_replace(self::validData(), ['connection' => '{"remote-address":"192.0.2.10"}']);
+		$json = json_encode(array_diff_key($stored, ['preparationInputLength' => true, 'footer' => true]), JSON_THROW_ON_ERROR);
+
+		self::assertSame(['remote-address' => '192.0.2.10'], PreparedStateCodec::connection($json));
+		self::assertSame('', PreparedStateCodec::footer($json));
 	}
 
 	public function testPinnedCertificateIsRejectedFromUntrustedState(): void {

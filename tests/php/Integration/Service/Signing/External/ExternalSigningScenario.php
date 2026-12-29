@@ -24,8 +24,11 @@ use OCA\Libresign\Service\SessionService;
 use OCA\Libresign\Service\Signature\DocumentTimestamper;
 use OCA\Libresign\Service\Signature\FooterStamper;
 use OCA\Libresign\Service\Signature\SignatureImage;
+use OCA\Libresign\Service\Signature\VisibleSignatureAppearance;
+use OCA\Libresign\Service\SignatureStampPreview\SignatureStampAppearanceBuilder;
 use OCA\Libresign\Service\SignerElementsService;
 use OCA\Libresign\Service\Signing\External\Authorization;
+use OCA\Libresign\Service\Signing\External\ContextFactory;
 use OCA\Libresign\Service\Signing\External\CredentialEligibility;
 use OCA\Libresign\Service\Signing\External\CredentialSelection;
 use OCA\Libresign\Service\Signing\External\IntegrationAccess;
@@ -41,6 +44,7 @@ use OCA\Libresign\Service\Signing\Provider\Drivers\Csc\CscDriver;
 use OCA\Libresign\Service\Signing\Provider\ExternalSigningDriverCatalog;
 use OCA\Libresign\Service\Signing\Provider\RemoteSigningProviders;
 use OCA\Libresign\Service\Validation\VisibleElementValidator;
+use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureAppearanceXObjectDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SigningCertificateDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -104,6 +108,28 @@ trait ExternalSigningScenario {
 			static fn (string $input, string $stamp): string => $applyStamp((string)file_get_contents($input), (string)file_get_contents($stamp)));
 		$this->overwriteService(Pdf::class, $pdf);
 		$this->storeFooterPolicy(FooterPolicyValue::defaults());
+	}
+
+	/** @return \ArrayObject<int, array<string, mixed>> what each visible stamp was rendered with */
+	private function recordStampContexts(): \ArrayObject {
+		$contexts = new \ArrayObject();
+		// Built before the recorder exists, so that restoring them does not bring it back.
+		Server::get(VisibleSignatureAppearance::class);
+		Server::get(ContextFactory::class);
+		$builder = Server::get(SignatureStampAppearanceBuilder::class);
+		$recorder = $this->createMock(SignatureStampAppearanceBuilder::class);
+		$recorder->method('buildXObject')->willReturnCallback(
+			static function (mixed ...$arguments) use ($builder, $contexts): SignatureAppearanceXObjectDto {
+				$contexts->append($arguments[3]);
+				return $builder->buildXObject(...$arguments);
+			});
+		$this->overwriteService(SignatureStampAppearanceBuilder::class, $recorder);
+		$appContainer = \OC::$server->getRegisteredAppContainer('libresign');
+		foreach ([VisibleSignatureAppearance::class, ContextFactory::class] as $serviceRenderingTheStamp) {
+			$this->restoreService($serviceRenderingTheStamp);
+			$this->overwriteService($serviceRenderingTheStamp, $appContainer->resolve($serviceRenderingTheStamp));
+		}
+		return $contexts;
 	}
 
 	private function useProviders(RemoteSigningProviders $providers): void {

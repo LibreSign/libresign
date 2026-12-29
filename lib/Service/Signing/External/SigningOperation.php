@@ -30,7 +30,10 @@ final class SigningOperation {
 	) {
 	}
 
-	/** @return array<string, int|string> */
+	/**
+	 * @param array<string, string> $connection
+	 * @return array<string, int|string>
+	 */
 	public function prepare(
 		RemoteCertificate $certificate,
 		ExternalIntegrationRecord $integration,
@@ -42,6 +45,7 @@ final class SigningOperation {
 		#[\SensitiveParameter] string $sourcePdf,
 		\DateTimeImmutable $expiresAt,
 		string $visibleSignature = '',
+		array $connection = [],
 		string $footer = '',
 	): array {
 		$this->assertExpectedCertificate($trustedContext, $certificate);
@@ -52,7 +56,7 @@ final class SigningOperation {
 			$actorId, $signRequestId, $attemptId, $integration,
 			$certificate->identifier, $certificate->certificate->certificatePem,
 			$documentRevision, $sourcePdf, $prepared, $expiresAt,
-			$trustedContext->options->signatureProfile->value, $visibleSignature, $footer,
+			$trustedContext->options->signatureProfile->value, $visibleSignature, $connection, $footer,
 		);
 	}
 
@@ -115,7 +119,7 @@ final class SigningOperation {
 		try {
 			$documentTimestamp = $this->timestamper->request($validatedPdf);
 		} catch (ExternalSigningTimestampUnsupportedException $exception) {
-			$this->sessions->failReceivedSignatureAndReleaseSigner($sessionId, $actorId, (int)$metadata['revision']);
+			$this->sessions->failReceivedSignatureAndReleaseSigner($sessionId, $actorId, (int)$metadata['revision'], timestampUnsupported: true);
 			throw new ExternalSigningPublicationClosedException('The signed document cannot receive the required timestamp', 0, $exception);
 		}
 		$session = $this->sessions->reservePublication($sessionId, $actorId, (int)$metadata['revision'],

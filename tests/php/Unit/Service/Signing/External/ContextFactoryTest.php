@@ -22,6 +22,7 @@ use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\DocMdp\CertificationLevelResolver;
 use OCA\Libresign\Service\DocMdp\ConfigService;
 use OCA\Libresign\Service\FooterPolicyResolver;
+use OCA\Libresign\Service\IdentifyMethod\AccountResolver;
 use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Policy\PolicyService;
@@ -226,12 +227,14 @@ final class ContextFactoryTest extends TestCase {
 		$identifyMethod->method('getEntity')->willReturn($identifier);
 		$identifyMethods = $this->createMock(IdentifyMethodService::class);
 		$identifyMethods->method('getIdentifiedMethod')->with(171)->willReturn($identifyMethod);
+		$accounts = $this->createMock(AccountResolver::class);
 		$userSession = $this->createMock(IUserSession::class);
 		if ($accountEmail !== null) {
 			$user = $this->createMock(IUser::class);
 			$user->method('getUID')->willReturn('signer');
 			$user->method('getEMailAddress')->willReturn($accountEmail);
 			$userSession->method('getUser')->willReturn($user);
+			$accounts->method('resolve')->with('signer', $user)->willReturn($user);
 		}
 		$signRequest = new SignRequest();
 		$signRequest->setId(171);
@@ -246,7 +249,7 @@ final class ContextFactoryTest extends TestCase {
 		$currentConfiguration->method('isEnabled')->willReturn($currentLevel->isCertifying());
 		$currentConfiguration->method('getLevel')->willReturn($currentLevel);
 		$file->setMetadata(($file->getMetadata() ?? []) + ['d' => [['w' => 595, 'h' => 842]]]);
-		$signerIdentity = new SignerIdentity(new SubjectAlternativeNameService($this->createMock(IUserManager::class)), $identifyMethods);
+		$signerIdentity = new SignerIdentity(new SubjectAlternativeNameService($this->createMock(IUserManager::class)), $identifyMethods, $accounts);
 		$timeZone = $this->createMock(IDateTimeZone::class);
 		$timeZone->method('getTimeZone')->willReturn(new \DateTimeZone('UTC'));
 		$signatureText = $this->createMock(SignatureTextService::class);

@@ -28,11 +28,12 @@ final class SourceFooter {
 	) {
 	}
 
-	public function addTo(DocumentRevision $source, FileEntity $document): string {
-		if (!$this->receivesFooter($source, $document)) {
-			return $source->pdf;
+	/** @return array{pdf: string, description: string} */
+	public function prepare(DocumentRevision $source, FileEntity $document): array {
+		[$description, $signers] = $this->snapshot($source, $document);
+		if ($description === '') {
+			return ['pdf' => $source->pdf, 'description' => ''];
 		}
-		$signers = $this->signRequests->getByFileId((int)$document->getId());
 		try {
 			$pdfWithFooter = $this->footerStamper->stamp($source->pdf, $source->node, $document, $signers);
 		} catch (\Throwable $exception) {
@@ -47,18 +48,23 @@ final class SourceFooter {
 			]);
 			throw $exception;
 		}
-		return $pdfWithFooter;
+		return ['pdf' => $pdfWithFooter, 'description' => $description];
 	}
 
 	public function describe(DocumentRevision $source, FileEntity $document): string {
+		return $this->snapshot($source, $document)[0];
+	}
+
+	/** @return array{string, array<SignRequest>} */
+	private function snapshot(DocumentRevision $source, FileEntity $document): array {
 		$footerPolicy = $this->footerPolicies->valueFor($document);
 		if (!FooterPolicyValue::isEnabled($footerPolicy) || !$this->receivesFooter($source, $document)) {
-			return '';
+			return ['', []];
 		}
-		$signerIds = array_map(static fn (SignRequest $signer): int => (int)$signer->getId(),
-			$this->signRequests->getByFileId((int)$document->getId()));
+		$signers = $this->signRequests->getByFileId((int)$document->getId());
+		$signerIds = array_map(static fn (SignRequest $signer): int => (int)$signer->getId(), $signers);
 		sort($signerIds);
-		return hash('sha256', json_encode([$footerPolicy, $signerIds], JSON_THROW_ON_ERROR));
+		return [hash('sha256', json_encode([$footerPolicy, $signerIds], JSON_THROW_ON_ERROR)), $signers];
 	}
 
 	private function receivesFooter(DocumentRevision $source, FileEntity $document): bool {
