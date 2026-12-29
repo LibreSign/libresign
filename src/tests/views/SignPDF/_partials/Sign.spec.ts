@@ -18,6 +18,7 @@ import Signatures from '../../../../views/Account/partials/Signatures.vue'
 import ExternalSigning from '../../../../views/SignPDF/_partials/ExternalSigning.vue'
 import ModalVerificationCode from '../../../../views/SignPDF/_partials/ModalVerificationCode.vue'
 import Sign from '../../../../views/SignPDF/_partials/Sign.vue'
+import DefineSignature from '../../../../views/SignPDF/_partials/DefineSignature.vue'
 import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../../../../constants.js'
 import { useSignStore } from '../../../../store/sign.js'
 import { useSignatureElementsStore } from '../../../../store/signatureElements.js'
@@ -221,7 +222,7 @@ describe('Sign.vue external signing path', () => {
 		externalSigning?: { offered: boolean, unresolved: boolean }
 	}
 
-	async function renderSigner({ experimental = true, method = 'clickToSign', account = 'signer', loggedUser = account, codeSigner, requirement, externalSigning, visibleField = false, drawing = false, otherInvitation = false, linkUuid = uuid }: { linkUuid?: string, otherInvitation?: boolean, visibleField?: boolean, drawing?: boolean, experimental?: boolean, method?: string, account?: string | null, loggedUser?: string | null, codeSigner?: CodeSigner, requirement?: RequestedSigningMethod, externalSigning?: { offered: boolean, unresolved: boolean } } = {}) {
+	async function renderSigner({ experimental = true, method = 'clickToSign', account = 'signer', loggedUser = account, codeSigner, requirement, externalSigning, visibleField = false, drawing = false, otherInvitation = false }: { otherInvitation?: boolean, visibleField?: boolean, drawing?: boolean, experimental?: boolean, method?: string, account?: string | null, loggedUser?: string | null, codeSigner?: CodeSigner, requirement?: RequestedSigningMethod, externalSigning?: { offered: boolean, unresolved: boolean } } = {}) {
 		setActivePinia(createPinia())
 		vi.mocked(getCurrentUser).mockReturnValue(loggedUser === null ? null : { uid: loggedUser, displayName: loggedUser, isAdmin: false } as ReturnType<typeof getCurrentUser>)
 		vi.mocked(loadState).mockImplementation((_app, key, defaultValue) => key === 'experimental_features' ? experimental : defaultValue)
@@ -267,9 +268,9 @@ describe('Sign.vue external signing path', () => {
 		}
 		signMethodsStore.settings = methods
 		currentRoute.name = 'SignPDF'
-		currentRoute.params.uuid = linkUuid
+		currentRoute.params.uuid = uuid
 		currentRoute.query = {}
-		currentRoute.path = `/f/sign/${linkUuid}/pdf`
+		currentRoute.path = `/f/sign/${uuid}/pdf`
 		wrapper = mount(Sign, {
 			global: {
 				stubs: {
@@ -443,14 +444,11 @@ describe('Sign.vue external signing path', () => {
 
 			expect(external().props('needsDrawing')).toBe(true)
 			expect(external().props('elements')).toEqual([])
-		})
 
-		it('signs the invitation the link opens when the account has another one listed first', async () => {
-			await chooseExternal({ drawing: true, otherInvitation: true, linkUuid: 'other-uuid' })
+			useSignatureElementsStore().emailSigner = { confirmMethod: 'emailToken' } as never
+			await flushPromises()
 
-			expect(external().props('identity')).toEqual({ uuid: 'other-uuid', method: 'clickToSign', identifyValue: 'signer', token: '' })
-			expect(external().props('placement')).toBe('32:1:1:2:3:4')
-			expect(external().props('elements')).toEqual([{ documentElementId: 32, profileNodeId: 42 }])
+			expect(external().findComponent(DefineSignature).props('canUseSaved')).toBe(true)
 		})
 
 		it('locks the drawing of a prepared external signature only on the external path', async () => {

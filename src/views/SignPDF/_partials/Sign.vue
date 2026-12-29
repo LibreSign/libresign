@@ -169,7 +169,7 @@
 				@code-rejected="onExternalSigningCodeRejected">
 				<template #drawing>
 					<DefineSignature
-						:can-use-saved="canUseSavedSignature"
+						:can-use-saved="externalNeedsDrawing && Boolean(signatureElementsStore.emailSigner)"
 						:disabled="loading"
 						@use-saved="useSavedSignature"
 						@define="openModal('createSignature')" />
@@ -768,11 +768,7 @@ const externalDrawingLocked = ref(false)
 const externalSigningCode = ref('')
 const externalCodeDialogOpen = ref(false)
 const CODE_SIGNATURE_METHODS: SignMethodKey[] = ['emailToken', 'smsToken', 'whatsappToken', 'signalToken', 'telegramToken', 'xmppToken']
-// The account may hold more than one invitation; the external signature is for the one the link opens.
-const currentSigner = computed(() => getCurrentSigner({
-	signers: signStore.document?.signers?.filter((signer) => signer.sign_request_uuid === routeSignRequestUuid.value),
-}) ?? getCurrentSigner(signStore.document))
-const externalSignRequestUuid = computed(() => String(currentSigner.value?.sign_request_uuid || signRequestUuid.value))
+const currentSigner = computed(() => getCurrentSigner(signStore.document))
 const currentSignerAccount = computed(() => {
 	return currentSigner.value?.identifyMethods?.find((identifyMethod) => identifyMethod.method === 'account')?.value ?? ''
 })
@@ -790,15 +786,15 @@ const codeSigningIdentity = computed(() => {
 	return method && identifyValue !== '' ? { method, identifyValue } : null
 })
 const externalSigningIdentity = computed<ExternalSigningIdentity | null>(() => {
-	if (!experimentalFeaturesEnabled || isApprovalRoute.value || externalSignRequestUuid.value === '' || !ableToSign.value) {
+	if (!experimentalFeaturesEnabled || isApprovalRoute.value || signRequestUuid.value === '' || !ableToSign.value) {
 		return null
 	}
 	const accountUid = currentSignerAccount.value
 	if (accountUid !== '' && Object.hasOwn(signMethodsStore.settings, 'clickToSign')) {
-		return { uuid: externalSignRequestUuid.value, method: 'clickToSign', identifyValue: accountUid, token: '' }
+		return { uuid: signRequestUuid.value, method: 'clickToSign', identifyValue: accountUid, token: '' }
 	}
 	const codeSigner = codeSigningIdentity.value
-	return codeSigner ? { uuid: externalSignRequestUuid.value, ...codeSigner, token: externalSigningCode.value } : null
+	return codeSigner ? { uuid: signRequestUuid.value, ...codeSigner, token: externalSigningCode.value } : null
 })
 const externalSigningOfferAnswered = ref(false)
 const awaitingExternalSigningOffer = computed(() => currentSigner.value?.externalSigning?.offered === true
