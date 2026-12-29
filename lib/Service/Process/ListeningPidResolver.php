@@ -124,7 +124,7 @@ class ListeningPidResolver {
 				continue;
 			}
 
-			$inode = $matches[1] ?? '';
+			$inode = $matches[1];
 			if (!isset($inodesByPort[$inode])) {
 				continue;
 			}
@@ -146,7 +146,7 @@ class ListeningPidResolver {
 			return [];
 		}
 
-		return array_values($fdPaths);
+		return $fdPaths;
 	}
 
 	protected function readProcFdTarget(string $fdPath): ?string {
@@ -199,9 +199,9 @@ class ListeningPidResolver {
 
 			$localAddress = $columns[1];
 			$state = $columns[3];
-			$inode = $columns[9] ?? '';
+			$inode = $columns[9];
 
-			if ($state !== '0A' || !is_string($inode) || $inode === '') {
+			if ($state !== '0A' || $inode === '') {
 				continue;
 			}
 

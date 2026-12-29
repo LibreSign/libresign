@@ -15,7 +15,6 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
 use OCA\Libresign\Handler\DocMdpHandler;
-use OCA\Libresign\Handler\FooterHandler;
 use OCA\Libresign\Handler\SignEngine\JSignPdf\JSignPdfHandler;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Service\CaIdentifierService;
@@ -136,7 +135,6 @@ final class SignFileServiceTemporaryImageTest extends AppDataTestCase {
 			Server::get(IAppConfig::class),
 			$certificateFactory,
 			Server::get(IL10NFactory::class)->get('libresign'),
-			Server::get(FooterHandler::class),
 			Server::get(LoggerInterface::class),
 			Server::get(CaIdentifierService::class),
 			Server::get(DocMdpHandler::class),

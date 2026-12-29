@@ -16,9 +16,17 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\SignRequestStatus;
+use OCA\Libresign\Service\Policy\PolicyService;
+use OCA\Libresign\Service\Policy\Provider\NotificationDelivery\NotificationDeliveryModePolicy;
+use OCA\Libresign\Service\Policy\Provider\Reminder\ReminderPolicy;
+use OCA\Libresign\Service\Policy\Provider\Reminder\ReminderPolicyValue;
+use OCA\Libresign\Service\ReminderService;
+use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Sabre\DAV\UUIDUtil;
 
 #[Group('DB')]
@@ -49,6 +57,7 @@ final class SignRequestMapperTest extends \OCA\Libresign\Tests\Integration\TestC
 
 	public function tearDown(): void {
 		foreach ($this->insertedSignRequests as $signRequest) {
+			$this->deleteNotificationDeliveries($signRequest->getId());
 			$this->identifyMethodMapper->deleteBySignRequestId($signRequest->getId());
 			$this->signRequestMapper->delete($signRequest);
 		}
@@ -298,6 +307,71 @@ final class SignRequestMapperTest extends \OCA\Libresign\Tests\Integration\TestC
 
 		$this->assertSame([$target->getId()], $this->ids($result['data']));
 		$this->assertSame(1, $result['pagination']->getPagination(1, 10)['total']);
+	}
+
+	/**
+	 * Reminders say "you have a document to sign". Only people who can sign
+	 * the document now may receive them.
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	public function testRemindersOnlyGoToSignersWhoCanSignNow(): void {
+		$file = $this->insertFile('reminders', new \DateTime('2026-01-01 10:00:00'), status: FileStatus::ABLE_TO_SIGN->value);
+		$this->insertParticipantWithEmail($file, 'can sign now', SignRequestStatus::ABLE_TO_SIGN);
+		$this->insertParticipantWithEmail($file, 'waiting for their turn', SignRequestStatus::DRAFT);
+		$this->insertParticipantWithEmail($file, 'observer', SignRequestStatus::OBSERVING);
+		$this->insertParticipantWithEmail($file, 'rejected', SignRequestStatus::REJECTED);
+		$this->insertParticipantWithEmail($file, 'signed', SignRequestStatus::SIGNED, signed: true);
+
+		$policyService = Server::get(PolicyService::class);
+		$policyService->saveSystem(NotificationDeliveryModePolicy::KEY, NotificationDeliveryModePolicy::MODE_SYNC, false);
+		$policyService->saveSystem(ReminderPolicy::KEY, ReminderPolicyValue::encode([
+			'days_before' => 1,
+			'days_between' => 1,
+			'max' => 5,
+			'send_timer' => '10:00',
+		]), false);
+
+		Server::get(ReminderService::class)->sendReminders();
+
+		$reminded = [];
+		foreach ($this->insertedSignRequests as $signRequest) {
+			$metadata = $this->signRequestMapper->getByIdUncached($signRequest->getId())->getMetadata();
+			if (count($metadata['notify']) > 1) {
+				$reminded[] = $signRequest->getDisplayName();
+			}
+		}
+		$this->assertSame(['can sign now'], $reminded);
+	}
+
+	private function deleteNotificationDeliveries(int $signRequestId): void {
+		$delete = Server::get(IDBConnection::class)->getQueryBuilder();
+		$delete->delete('libresign_notification_delivery')
+			->where($delete->expr()->eq('sign_request_id', $delete->createNamedParameter($signRequestId)))
+			->executeStatement();
+	}
+
+	private function insertParticipantWithEmail(File $file, string $name, SignRequestStatus $status, bool $signed = false): SignRequest {
+		$signRequest = new SignRequest();
+		$signRequest->setUuid(bin2hex(random_bytes(16)));
+		$signRequest->setFileId($file->getId());
+		$signRequest->setStatusEnum($status);
+		$signRequest->setCreatedAt(new \DateTime('2026-01-01 10:00:00', new \DateTimeZone('UTC')));
+		$signRequest->setDisplayName($name);
+		$signRequest->setMetadata(['notify' => [['method' => 'mail', 'date' => strtotime('-2 days')]]]);
+		if ($signed) {
+			$signRequest->setSigned(new \DateTime('2026-01-02 10:00:00', new \DateTimeZone('UTC')));
+		}
+		$inserted = $this->signRequestMapper->insert($signRequest);
+		$this->insertedSignRequests[] = $inserted;
+
+		$method = new IdentifyMethod();
+		$method->setSignRequestId($inserted->getId());
+		$method->setIdentifierKey('email');
+		$method->setIdentifierValue(str_replace(' ', '-', $name) . '-' . uniqid() . '@example.com');
+		$method->setMandatory(1);
+		$this->identifyMethodMapper->insert($method);
+		return $inserted;
 	}
 
 	/**

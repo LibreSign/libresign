@@ -25,7 +25,7 @@ final class SignatureFlowTest extends TestCase {
 	public function testBidirectionalConversion(SignatureFlow $flow, int $expectedNumeric, string $expectedString): void {
 		$this->assertSame($expectedNumeric, $flow->toNumeric());
 		$this->assertSame($flow, SignatureFlow::fromNumeric($expectedNumeric));
-		$this->assertEquals($expectedString, $flow->value);
+		$this->assertSame($expectedString, $flow->value);
 	}
 
 	public static function invalidNumericProvider(): array {

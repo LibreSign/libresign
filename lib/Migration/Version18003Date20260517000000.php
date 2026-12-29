@@ -396,7 +396,7 @@ class Version18003Date20260517000000 extends SimpleMigrationStep {
 		);
 
 		// Only update if we have legacy values or no existing consolidated value
-		if (!empty($existingValue) && $existingValue !== '') {
+		if (!empty($existingValue)) {
 			// Already consolidated, just clean up legacy keys
 			$this->deleteLegacySignatureTextKeys();
 			return;

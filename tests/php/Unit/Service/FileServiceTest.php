@@ -15,68 +15,69 @@ use OCA\Libresign\Service\FileService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\Entity;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\Stub;
 
 final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private \PHPUnit\Framework\MockObject\MockObject $fileMapper;
 	private \PHPUnit\Framework\MockObject\MockObject $signRequestMapper;
-	private \PHPUnit\Framework\MockObject\MockObject $fileElementMapper;
+	private Stub $fileElementMapper;
 	private \PHPUnit\Framework\MockObject\MockObject $fileElementService;
 	private \PHPUnit\Framework\MockObject\MockObject $folderService;
 	private \PHPUnit\Framework\MockObject\MockObject $idDocsMapper;
-	private \PHPUnit\Framework\MockObject\MockObject $identifyMethodService;
+	private Stub $identifyMethodService;
 	private \PHPUnit\Framework\MockObject\MockObject $userManager;
 	private \PHPUnit\Framework\MockObject\MockObject $urlGenerator;
-	private \PHPUnit\Framework\MockObject\MockObject $mimeTypeDetector;
+	private Stub $mimeTypeDetector;
 	private \PHPUnit\Framework\MockObject\MockObject $pkcs12Handler;
-	private \PHPUnit\Framework\MockObject\MockObject $docMdpHandler;
+	private Stub $docMdpHandler;
 	private \PHPUnit\Framework\MockObject\MockObject $pdfValidator;
-	private \PHPUnit\Framework\MockObject\MockObject $logger;
+	private Stub $logger;
 	private \PHPUnit\Framework\MockObject\MockObject $l10n;
 	private \PHPUnit\Framework\MockObject\MockObject $envelopeService;
 	private \PHPUnit\Framework\MockObject\MockObject $signersLoader;
 	private \PHPUnit\Framework\MockObject\MockObject $uploadHelper;
-	private \PHPUnit\Framework\MockObject\MockObject $envelopeAssembler;
-	private \PHPUnit\Framework\MockObject\MockObject $envelopeProgressService;
-	private \PHPUnit\Framework\MockObject\MockObject $certificateChainService;
+	private Stub $envelopeAssembler;
+	private Stub $envelopeProgressService;
+	private Stub $certificateChainService;
 	private \PHPUnit\Framework\MockObject\MockObject $mimeService;
 	private \PHPUnit\Framework\MockObject\MockObject $contentProvider;
-	private \PHPUnit\Framework\MockObject\MockObject $uploadProcessor;
-	private \PHPUnit\Framework\MockObject\MockObject $metadataLoader;
-	private \PHPUnit\Framework\MockObject\MockObject $settingsLoader;
-	private \PHPUnit\Framework\MockObject\MockObject $messagesLoader;
-	private \PHPUnit\Framework\MockObject\MockObject $fileStatusService;
+	private Stub $uploadProcessor;
+	private Stub $metadataLoader;
+	private Stub $settingsLoader;
+	private Stub $messagesLoader;
+	private Stub $fileStatusService;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 
 		$this->fileMapper = $this->createMock(\OCA\Libresign\Db\FileMapper::class);
 		$this->signRequestMapper = $this->createMock(\OCA\Libresign\Db\SignRequestMapper::class);
-		$this->fileElementMapper = $this->createMock(\OCA\Libresign\Db\FileElementMapper::class);
+		$this->fileElementMapper = $this->createStub(\OCA\Libresign\Db\FileElementMapper::class);
 		$this->fileElementService = $this->createMock(\OCA\Libresign\Service\FileElementService::class);
 		$this->folderService = $this->createMock(\OCA\Libresign\Service\FolderService::class);
 		$this->idDocsMapper = $this->createMock(\OCA\Libresign\Db\IdDocsMapper::class);
-		$this->identifyMethodService = $this->createMock(\OCA\Libresign\Service\IdentifyMethodService::class);
+		$this->identifyMethodService = $this->createStub(\OCA\Libresign\Service\IdentifyMethodService::class);
 		$this->userManager = $this->createMock(\OCP\IUserManager::class);
 		$this->urlGenerator = $this->createMock(\OCP\IURLGenerator::class);
-		$this->mimeTypeDetector = $this->createMock(\OCP\Files\IMimeTypeDetector::class);
+		$this->mimeTypeDetector = $this->createStub(\OCP\Files\IMimeTypeDetector::class);
 		$this->pkcs12Handler = $this->createMock(\OCA\Libresign\Handler\SignEngine\Pkcs12Handler::class);
-		$this->docMdpHandler = $this->createMock(\OCA\Libresign\Handler\DocMdpHandler::class);
+		$this->docMdpHandler = $this->createStub(\OCA\Libresign\Handler\DocMdpHandler::class);
 		$this->pdfValidator = $this->createMock(\OCA\Libresign\Service\File\Pdf\PdfValidator::class);
-		$this->logger = $this->createMock(\Psr\Log\LoggerInterface::class);
+		$this->logger = $this->createStub(\Psr\Log\LoggerInterface::class);
 		$this->l10n = $this->createMock(\OCP\IL10N::class);
 		$this->envelopeService = $this->createMock(\OCA\Libresign\Service\Envelope\EnvelopeService::class);
 		$this->signersLoader = $this->createMock(\OCA\Libresign\Service\File\SignersLoader::class);
 		$this->uploadHelper = $this->createMock(\OCA\Libresign\Helper\FileUploadHelper::class);
-		$this->envelopeAssembler = $this->createMock(\OCA\Libresign\Service\File\EnvelopeAssembler::class);
-		$this->envelopeProgressService = $this->createMock(\OCA\Libresign\Service\File\EnvelopeProgressService::class);
-		$this->certificateChainService = $this->createMock(\OCA\Libresign\Service\File\CertificateChainService::class);
+		$this->envelopeAssembler = $this->createStub(\OCA\Libresign\Service\File\EnvelopeAssembler::class);
+		$this->envelopeProgressService = $this->createStub(\OCA\Libresign\Service\File\EnvelopeProgressService::class);
+		$this->certificateChainService = $this->createStub(\OCA\Libresign\Service\File\CertificateChainService::class);
 		$this->mimeService = $this->createMock(\OCA\Libresign\Service\File\MimeService::class);
 		$this->contentProvider = $this->createMock(\OCA\Libresign\Service\File\FileContentProvider::class);
-		$this->uploadProcessor = $this->createMock(\OCA\Libresign\Service\File\UploadProcessor::class);
-		$this->metadataLoader = $this->createMock(\OCA\Libresign\Service\File\MetadataLoader::class);
-		$this->settingsLoader = $this->createMock(\OCA\Libresign\Service\File\SettingsLoader::class);
-		$this->messagesLoader = $this->createMock(\OCA\Libresign\Service\File\MessagesLoader::class);
-		$this->fileStatusService = $this->createMock(\OCA\Libresign\Service\FileStatusService::class);
+		$this->uploadProcessor = $this->createStub(\OCA\Libresign\Service\File\UploadProcessor::class);
+		$this->metadataLoader = $this->createStub(\OCA\Libresign\Service\File\MetadataLoader::class);
+		$this->settingsLoader = $this->createStub(\OCA\Libresign\Service\File\SettingsLoader::class);
+		$this->messagesLoader = $this->createStub(\OCA\Libresign\Service\File\MessagesLoader::class);
+		$this->fileStatusService = $this->createStub(\OCA\Libresign\Service\FileStatusService::class);
 	}
 
 	private function createFileService(): FileService {
@@ -820,6 +821,104 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	public static function provideViewersWhoAreNotTheRequester(): iterable {
 		yield 'anonymous' => [null];
 		yield 'another account' => ['signer-user'];
+	}
+
+	public function testToArrayGivesTheRequesterTheStoredObserverProfile(): void {
+		$file = $this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value);
+		$file->setMetadata(self::observerProfileSnapshot(false));
+
+		$result = $this->createFileService()->setFile($file)->setMe($this->createUser('creator-user'))->toArray();
+
+		$this->assertFalse($result['observerProfileEnabled']);
+	}
+
+	public function testToArrayUsesTheFirstObserverProfileTheDocumentsStoreWhenTheEnvelopeStoresNone(): void {
+		$file = $this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value);
+		$file->setNodeType('envelope');
+		$withoutProfile = new \OCA\Libresign\Db\File();
+		$first = new \OCA\Libresign\Db\File();
+		$first->setMetadata(self::observerProfileSnapshot(true));
+		$second = new \OCA\Libresign\Db\File();
+		$second->setMetadata(self::observerProfileSnapshot(false));
+		$this->fileMapper = $this->createMock(\OCA\Libresign\Db\FileMapper::class);
+		$this->fileMapper->method('getChildrenFiles')->willReturn([$withoutProfile, $first, $second]);
+
+		$result = $this->createFileService()->setFile($file)->setMe($this->createUser('creator-user'))->toArray();
+
+		$this->assertTrue($result['observerProfileEnabled']);
+	}
+
+	public function testToArrayGivesTheDocumentTheObserverProfileOfItsEnvelope(): void {
+		$file = $this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value);
+		$file->setMetadata(self::observerProfileSnapshot(true));
+		$file->setParentFileId(10);
+		$envelope = new \OCA\Libresign\Db\File();
+		$envelope->setId(10);
+		$envelope->setNodeType('envelope');
+		$envelope->setMetadata(self::observerProfileSnapshot(false));
+		$this->fileMapper = $this->createMock(\OCA\Libresign\Db\FileMapper::class);
+		$this->fileMapper->method('getById')->with(10)->willReturn($envelope);
+
+		$result = $this->createFileService()->setFile($file)->setMe($this->createUser('creator-user'))->toArray();
+
+		$this->assertFalse($result['observerProfileEnabled']);
+	}
+
+	public function testToArrayGivesTheDocumentWithoutAProfileTheOneOfItsEnvelope(): void {
+		$file = $this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value);
+		$file->setParentFileId(10);
+		$envelope = new \OCA\Libresign\Db\File();
+		$envelope->setId(10);
+		$envelope->setNodeType('envelope');
+		$envelope->setMetadata(self::observerProfileSnapshot(true));
+		$this->fileMapper = $this->createMock(\OCA\Libresign\Db\FileMapper::class);
+		$this->fileMapper->method('getById')->with(10)->willReturn($envelope);
+
+		$result = $this->createFileService()->setFile($file)->setMe($this->createUser('creator-user'))->toArray();
+
+		$this->assertTrue($result['observerProfileEnabled']);
+	}
+
+	public function testToArrayOmitsTheObserverProfileWhenNeitherTheDocumentNorItsEnvelopeStoreOne(): void {
+		$file = $this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value);
+		$file->setParentFileId(10);
+		$envelope = new \OCA\Libresign\Db\File();
+		$envelope->setId(10);
+		$envelope->setNodeType('envelope');
+		$this->fileMapper = $this->createMock(\OCA\Libresign\Db\FileMapper::class);
+		$this->fileMapper->method('getById')->with(10)->willReturn($envelope);
+		$this->fileMapper->method('getChildrenFiles')->willReturn([]);
+
+		$result = $this->createFileService()->setFile($file)->setMe($this->createUser('creator-user'))->toArray();
+
+		$this->assertArrayNotHasKey('observerProfileEnabled', $result);
+	}
+
+	public function testToArrayOmitsTheObserverProfileWhenNothingIsStored(): void {
+		$result = $this->createFileService()
+			->setFile($this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value))
+			->setMe($this->createUser('creator-user'))
+			->toArray();
+
+		$this->assertArrayNotHasKey('observerProfileEnabled', $result);
+	}
+
+	#[DataProvider('provideViewersWhoAreNotTheRequester')]
+	public function testToArrayGivesNobodyElseTheStoredObserverProfile(?string $viewerUid): void {
+		$file = $this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value);
+		$file->setMetadata(self::observerProfileSnapshot(false));
+
+		$result = $this->createFileService()
+			->setFile($file)
+			->setMe($viewerUid === null ? null : $this->createUser($viewerUid))
+			->toArray();
+
+		$this->assertArrayNotHasKey('observerProfileEnabled', $result);
+	}
+
+	/** @return array<string, mixed> */
+	private static function observerProfileSnapshot(bool $effectiveValue): array {
+		return ['policy_snapshot' => ['enable_observer_profile' => ['effectiveValue' => $effectiveValue, 'sourceScope' => 'system']]];
 	}
 
 	private function createRequestedFile(int $status): \OCA\Libresign\Db\File {

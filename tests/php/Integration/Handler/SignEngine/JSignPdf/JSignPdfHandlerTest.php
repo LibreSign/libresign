@@ -929,6 +929,36 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 		];
 	}
 
+	/** @param list<string> $colors */
+	#[DataProvider('providerOpaqueImages')]
+	public function testOpaqueImagesStayOpaqueInTheStamp(string $method, array $colors): void {
+		$this->persistSignatureStampPolicy('');
+		$paths = array_map(fn (string $color): string => $this->createPng(700, 200, $color), $colors);
+
+		$path = self::invokePrivate($this->getInstance(), $method, [...$paths, 5.0]);
+
+		$image = new \Imagick((string)$path);
+		$center = $image->getImagePixelColor(intdiv($image->getImageWidth(), 2), intdiv($image->getImageHeight(), 2));
+		$this->assertEqualsWithDelta(1, $center->getColorValue(\Imagick::COLOR_ALPHA), 0.01);
+	}
+
+	public static function providerOpaqueImages(): array {
+		return [
+			'background only' => ['prepareBackgroundForPdf', ['red']],
+			'background under a signature' => ['mergeBackgroundWithSignature', ['red', 'transparent']],
+			'signature over a background' => ['mergeBackgroundWithSignature', ['transparent', 'red']],
+		];
+	}
+
+	private function createPng(int $width, int $height, string $color): string {
+		$image = new \Imagick();
+		$image->newImage($width, $height, $color);
+		$image->setImageFormat('png');
+		$path = (string)$this->tempManager->getTemporaryFile('.png');
+		$image->writeImage($path);
+		return $path;
+	}
+
 	private function createTransparentPng(int $width, int $height): string {
 		$image = new \Imagick();
 		$image->newImage($width, $height, new \ImagickPixel('transparent'));

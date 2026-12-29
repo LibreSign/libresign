@@ -1153,7 +1153,7 @@ class FileListService {
 		}
 		try {
 			$fileNode = $this->folderService->getReadableNodeById($file->getUserId(), $nodeId);
-			if ($fileNode instanceof NodeFile && method_exists($fileNode, 'getSize')) {
+			if ($fileNode instanceof NodeFile) {
 				return max(0, (int)$fileNode->getSize());
 			}
 		} catch (\Throwable) {

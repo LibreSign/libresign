@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service;
 
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Db\IdentifyMethod;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\SignRequestStatus;
@@ -62,12 +63,14 @@ class NotifyService {
 		$this->signingRequestValidator->iRequestedSignThisFile($this->userSession->getUser(), $fileId);
 		$signRequests = $this->signRequestMapper->getByFileId($fileId);
 		$signRequestIndex = $this->signerIndexProvider->build($signRequests);
+		$recipients = [];
 		foreach ($signers as $signer) {
-			$this->identityDocumentValidator->haveValidMail($signer);
-			$this->validateSignerForNotification($signer, $signRequestIndex);
+			$recipient = $this->toStoredIdentifiers($signer);
+			$this->validateSignerForNotification($recipient, $signRequestIndex);
+			$recipients[] = $recipient;
 		}
 		foreach ($signRequests as $signRequest) {
-			$this->notify($signRequest, $signers);
+			$this->notify($signRequest, $recipients);
 		}
 	}
 
@@ -93,7 +96,7 @@ class NotifyService {
 		foreach ($identifyMethods as $instances) {
 			foreach ($instances as $instance) {
 				$entity = $instance->getEntity();
-				if ($signers !== [] && !$this->isSelectedRecipient($signers, $entity->getIdentifierKey(), $entity->getIdentifierValue())) {
+				if ($signers !== [] && !$this->isSelectedRecipient($signers, $signRequest, $entity)) {
 					continue;
 				}
 				$instance->willNotifyUser(true);
@@ -102,10 +105,35 @@ class NotifyService {
 		}
 	}
 
+	/**
+	 * A sign request ID selects one signer, whatever the identification method.
+	 * An account comes as `uid`, but it is stored as `account`.
+	 *
+	 * @param array<string, mixed> $signer
+	 * @return array<string, string>
+	 */
+	private function toStoredIdentifiers(array $signer): array {
+		$signRequestId = $signer['signRequestId'] ?? null;
+		if ($signRequestId !== null) {
+			if (!is_int($signRequestId) && !(is_string($signRequestId) && ctype_digit($signRequestId))) {
+				throw new LibresignException($this->l10n->t('Invalid signer data'));
+			}
+			return ['signRequestId' => (string)(int)$signRequestId];
+		}
+		$this->identityDocumentValidator->haveValidMail($signer);
+		if (isset($signer['uid'])) {
+			$signer[IdentifyMethodService::IDENTIFY_ACCOUNT] = $signer['uid'];
+			unset($signer['uid']);
+		}
+		return array_filter($signer, static fn (mixed $value): bool => is_string($value) && $value !== '');
+	}
+
 	/** @param list<array<string, string>> $signers */
-	private function isSelectedRecipient(array $signers, string $key, string $value): bool {
+	private function isSelectedRecipient(array $signers, SignRequest $signRequest, IdentifyMethod $identifyMethod): bool {
 		foreach ($signers as $signer) {
-			if (($signer[$key] ?? null) === $value) {
+			if (($signer['signRequestId'] ?? null) === (string)$signRequest->getId()
+				|| ($signer[$identifyMethod->getIdentifierKey()] ?? null) === $identifyMethod->getIdentifierValue()
+			) {
 				return true;
 			}
 		}
@@ -122,7 +150,7 @@ class NotifyService {
 	}
 
 	/**
-	 * @param array<string, SignRequest[]> $signRequestIndex Indexed by identifierKey:identifierValue
+	 * @param array<string, SignRequest[]> $signRequestIndex Indexed by identifierKey:identifierValue and by signRequestId:ID
 	 * @throws \OCA\Libresign\Exception\LibresignException
 	 */
 	private function validateSignerForNotification(array $signer, array $signRequestIndex): void {
@@ -133,6 +161,8 @@ class NotifyService {
 				'not_requested' => $this->l10n->t('No signature was requested from %s', $error['params']),
 				// TRANSLATORS Error shown when notifying a signer who already completed their signature. %s is the signer name.
 				'already_signed' => $this->l10n->t('%s already signed this file', $error['params']),
+				// TRANSLATORS Error shown when notifying a participant who cannot sign now.
+				'not_waiting' => $this->l10n->t('This participant is not waiting for a notification'),
 				// TRANSLATORS Error shown when the signer data used for a notification is invalid.
 				default => $this->l10n->t('Invalid signer data'),
 			};

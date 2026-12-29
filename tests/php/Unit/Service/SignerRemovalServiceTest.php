@@ -24,6 +24,7 @@ use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\SequentialSigningService;
 use OCA\Libresign\Service\SignerRemovalService;
 use OCA\Libresign\Tests\Unit\TestCase;
+use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
 use OCP\IL10N;
@@ -246,7 +247,7 @@ final class SignerRemovalServiceTest extends TestCase {
 			$committed = true;
 		});
 		$this->events->expects($this->once())->method('dispatchTyped')
-			->willReturnCallback(function ($event) use (&$committed): void {
+			->willReturnCallback(function (Event $event) use (&$committed): void {
 				$this->assertFalse($committed, 'Cancellation intent must be persisted before commit');
 				$this->assertInstanceOf(SignRequestCanceledEvent::class, $event);
 			});

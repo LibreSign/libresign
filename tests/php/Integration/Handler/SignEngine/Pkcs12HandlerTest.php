@@ -10,11 +10,11 @@ namespace OCA\Libresign\Tests\Integration\Handler\SignEngine;
  */
 
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Exception\PasswordToSignNotDefinedException;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
 use OCA\Libresign\Handler\DocMdpHandler;
-use OCA\Libresign\Handler\FooterHandler;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Service\CaIdentifierService;
 use OCA\Libresign\Service\Crl\CrlService;
@@ -38,7 +38,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 	private FolderService&MockObject $folderService;
 	private IAppConfig $appConfig;
 	private IL10N $l10n;
-	private FooterHandler&Stub $footerHandler;
 	private LoggerInterface&MockObject $logger;
 	private CertificateEngineFactory&MockObject $certificateEngineFactory;
 	private CaIdentifierService&Stub $caIdentifierService;
@@ -72,7 +71,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		});
 		$this->certificateEngineFactory->method('getEngine')->willReturn($certificateEngine);
 		$this->l10n = \OCP\Server::get(IL10NFactory::class)->get(Application::APP_ID);
-		$this->footerHandler = $this->createStub(FooterHandler::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->caIdentifierService = $this->createStub(CaIdentifierService::class);
 		$this->docMdpHandler = $this->createMock(DocMdpHandler::class);
@@ -107,7 +105,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 					$this->appConfig,
 					$this->certificateEngineFactory,
 					$this->l10n,
-					$this->footerHandler,
 					$this->logger,
 					$this->caIdentifierService,
 					$this->docMdpHandler,
@@ -122,7 +119,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 			$this->appConfig,
 			$this->certificateEngineFactory,
 			$this->l10n,
-			$this->footerHandler,
 			$this->logger,
 			$this->caIdentifierService,
 			$this->docMdpHandler,
@@ -132,12 +128,35 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 	}
 
 	public function testSavePfxWhenNoPermission(): void {
+		$error = new NotPermittedException();
 		$node = $this->createMock(\OCP\Files\Folder::class);
-		$node->method('newFile')->willThrowException(new NotPermittedException());
+		$node->method('newFile')->willThrowException($error);
 		$this->folderService->method('getFolder')->willReturn($node);
 
-		$this->expectExceptionMessage('You do not have permission');
-		$this->getHandler()->savePfx('userId', 'content');
+		try {
+			$this->getHandler()->savePfx('userId', 'content');
+			$this->fail('Missing permission must be reported');
+		} catch (LibresignException $exception) {
+			$this->assertStringContainsString('You do not have permission', $exception->getMessage());
+			$this->assertSame($error, $exception->getPrevious());
+		}
+	}
+
+	public function testDeletePfxWhenNoPermission(): void {
+		$error = new NotPermittedException();
+		$file = $this->createMock(\OCP\Files\File::class);
+		$file->method('delete')->willThrowException($error);
+		$folder = $this->createMock(\OCP\Files\Folder::class);
+		$folder->method('get')->willReturn($file);
+		$this->folderService->method('getFolder')->willReturn($folder);
+
+		try {
+			$this->getHandler()->deletePfx('userId');
+			$this->fail('Missing permission must be reported');
+		} catch (LibresignException $exception) {
+			$this->assertStringContainsString('You do not have permission', $exception->getMessage());
+			$this->assertSame($error, $exception->getPrevious());
+		}
 	}
 
 	public function testSavePfxReturnsContent(): void {
@@ -146,13 +165,19 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 	}
 
 	public function testGetPfxOfCurrentSignerWithoutPfxFile(): void {
+		$error = new NotFoundException();
 		$node = $this->createMock(\OCP\Files\Folder::class);
-		$node->method('get')->willThrowException(new NotFoundException());
+		$node->method('get')->willThrowException($error);
 		$this->folderService->method('getFolder')->willReturn($node);
-		$this->expectException(PasswordToSignNotDefinedException::class);
-		// SigningErrorHandler maps code 400 to the password creation action.
-		$this->expectExceptionCode(400);
-		$this->getHandler()->getPfxOfCurrentSigner('userId');
+
+		try {
+			$this->getHandler()->getPfxOfCurrentSigner('userId');
+			$this->fail('Missing certificate must be reported');
+		} catch (PasswordToSignNotDefinedException $exception) {
+			// SigningErrorHandler maps code 400 to the password creation action.
+			$this->assertSame(400, $exception->getCode());
+			$this->assertSame($error, $exception->getPrevious());
+		}
 	}
 
 	public function testGetPfxOfCurrentSignerWithEmptyPfxFile(): void {
@@ -732,7 +757,6 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 			$this->appConfig,
 			$certificateEngineFactory,
 			$this->l10n,
-			$this->footerHandler,
 			$this->logger,
 			$this->caIdentifierService,
 			$this->docMdpHandler,

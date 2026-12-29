@@ -74,7 +74,8 @@ final class CertificateEngineSetupCheckTest extends TestCase {
 					$this->assertSame('Define the certificate engine to use', $arg1);
 					$this->assertEquals([], $arg2);
 					return 'Define the certificate engine to use';
-				} elseif ($calls === 2) {
+				}
+				if ($calls === 2) {
 					$this->assertSame('Run occ libresign:configure:%s --help', $arg1);
 					$this->assertEquals(['cfssl'], $arg2);
 					return 'Run occ libresign:configure:cfssl --help';

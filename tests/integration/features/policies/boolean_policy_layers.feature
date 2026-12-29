@@ -59,6 +59,7 @@ Feature: policies/boolean_policy_layers
       | policy_key                       |
       | envelope_enabled                 |
       | show_confetti_after_signing      |
+      | search_provider_enabled          |
 
   Scenario: System-only boolean policies reject user-scope assignments
     Given as user "admin"

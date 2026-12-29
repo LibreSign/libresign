@@ -22,7 +22,7 @@ final class JavaHelperTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private string|false $originalLang;
 	private string|false $originalLocale;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->originalLang = getenv('LANG');
 		$this->originalLocale = setlocale(LC_CTYPE, '0');
@@ -32,7 +32,7 @@ final class JavaHelperTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->logger = $this->createMock(LoggerInterface::class);
 	}
 
-	public function tearDown(): void {
+	protected function tearDown(): void {
 		if ($this->originalLang === false) {
 			putenv('LANG');
 		} else {
@@ -46,6 +46,9 @@ final class JavaHelperTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		parent::tearDown();
 	}
 
+	/**
+	 * @param string[] $methods
+	 */
 	private function getInstance(array $methods = []): MockObject|JavaHelper {
 		if ($methods === []) {
 			return new JavaHelper(

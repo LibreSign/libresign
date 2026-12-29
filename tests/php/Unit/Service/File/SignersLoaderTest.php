@@ -45,7 +45,7 @@ final class SignersLoaderTest extends TestCase {
 	private IAccountManager&Stub $accountManager;
 	private IUserManager&MockObject $userManager;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
 		$this->identifyMethodService = $this->createMock(IdentifyMethodService::class);

@@ -82,7 +82,6 @@
     "Invalid fileID" : "잘못된 fileID",
     "document to sign" : "서명할 문서",
     "No user data" : "사용자 데이터 없음",
-    "User %s has no email address." : "사용자 %s는 이메일 주소가 없습니다.",
     "Email required" : "이메일 필요",
     "This file cannot be signed. Invalid status: %s" : "이 파일은 서명할 수 없습니다. 잘못된 상태: %s",
     "Invalid status code for file." : "Invalid status code for file.",

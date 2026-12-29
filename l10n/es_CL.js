@@ -133,6 +133,7 @@ OC.L10N.register(
     "Learn more" : "Conoce más",
     "Try again" : "Reintentar",
     "Forgot password?" : "¿Olvidaste tu contraseña?",
+    "Continue" : "Continue",
     "Complete" : "Terminar",
     "Organization" : "Organización",
     "Hello {name}" : "Hola {name}",

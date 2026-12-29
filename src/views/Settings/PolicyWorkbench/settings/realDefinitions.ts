@@ -25,6 +25,7 @@ import { notificationDeliveryRealDefinition } from './notification-delivery/real
 import { observerProfileRealDefinition } from './observer-profile/realDefinition.ts'
 import { reminderRealDefinition } from './reminder/realDefinition.ts'
 import { requestSignGroupsRealDefinition } from './request-sign-groups/realDefinition.ts'
+import { searchProviderRealDefinition } from './search-provider/realDefinition.ts'
 import { signatureFlowRealDefinition } from './signature-flow/realDefinition.ts'
 import { signatureFooterRealDefinition } from './signature-footer/realDefinition.ts'
 import { signatureHashAlgorithmRealDefinition } from './signature-hash-algorithm/realDefinition.ts'
@@ -80,4 +81,5 @@ export const realDefinitions = {
 	signing_mode: { ...signingModeRealDefinition, category: 'system-behavior' },
 	mail_sender_strategy: { ...mailSenderStrategyRealDefinition, category: 'system-behavior' },
 	notification_delivery_mode: { ...notificationDeliveryRealDefinition, category: 'system-behavior' },
+	search_provider_enabled: { ...searchProviderRealDefinition, category: 'system-behavior' },
 } satisfies Record<string, RealPolicySettingDefinition>

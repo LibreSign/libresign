@@ -181,7 +181,6 @@
     "This file is not yours" : "بۇ ھۆججەت سىزنىڭ ئەمەس",
     "You need to have an approved identification document to sign." : "ئىمزا قويۇش ئۈچۈن تەستىقلانغان كىملىكىڭىزنى ئىسپاتلايدىغان ھۆججەت بولۇشى كېرەك.",
     "No user data" : "ئىشلەتكۈچى سانلىق مەلۇماتلىرى يوق",
-    "User %s has no email address." : "ئىشلەتكۈچى %s نىڭ ئېلېكترونلۇق خەت ئادرېسى يوق.",
     "Email required" : "ئېلېكترونلۇق خەت تەلەپ قىلىنىدۇ",
     "No signers" : "ئىمزا قويغۇچىلار يوق",
     "This file cannot be signed. Invalid status: %s" : "بۇ ھۆججەتكە ئىمزا قويغىلى بولمايدۇ. ئىناۋەتسىز ھالەت: %s",
