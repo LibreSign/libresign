@@ -14,6 +14,7 @@ use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\SubjectAlternativeNameService;
 use OCP\Accounts\IAccountManager;
+use OCP\IUser;
 use OCP\IUserManager;
 
 /**
@@ -51,6 +52,7 @@ class SignersLoader {
 			->setIsRequest(false)
 			->getIdentifyMethodsFromSignRequestIds($signRequestIds);
 
+		$isRequester = $options->getMe() instanceof IUser && $options->getMe()->getUID() === $file->getUserId();
 		foreach ($signers as $signer) {
 			$identifyMethods = $identifyMethodsBatch[$signer->getId()] ?? [];
 			if (!empty($fileData->signers)) {
@@ -88,7 +90,11 @@ class SignersLoader {
 			$fileData->signers[$index]->description = $signer->getDescription();
 			$fileData->signers[$index]->displayName = $signer->getDisplayName();
 			$fileData->signers[$index]->request_sign_date = $signer->getCreatedAt()->format(DateTimeInterface::ATOM);
-			$fileData->signers[$index]->metadata = $signer->getMetadata();
+			$fileData->signers[$index]->metadata = SignerMetadataPresenter::present(
+				$signer->getMetadata(),
+				$options->isAuthenticatedAsSigner($identifyMethods),
+				$isRequester,
+			);
 			$fileData->signers[$index]->identifyMethods = [];
 			$fileData->signers[$index]->visibleElements = [];
 			foreach ($identifyMethods as $type => $methods) {

@@ -613,6 +613,7 @@ class FileService {
 		$this->syncSingleFileCollection();
 
 		$return = json_decode(json_encode($this->fileData), true);
+		$return['signers'] = array_values($return['signers'] ?? []);
 		ksort($return);
 		return $return;
 	}

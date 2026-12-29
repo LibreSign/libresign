@@ -17,6 +17,7 @@ use OCA\Libresign\Service\FileElementService;
 use OCA\Libresign\Service\IdentifyMethodService;
 use OCP\Files\IRootFolder;
 use OCP\IURLGenerator;
+use OCP\IUser;
 use Psr\Log\LoggerInterface;
 
 class EnvelopeAssembler {
@@ -74,6 +75,8 @@ class EnvelopeAssembler {
 			->setIsRequest(false)
 			->getIdentifyMethodsFromSignRequestIds($signRequestIds);
 
+		$isRequester = $options->getMe() instanceof IUser && $options->getMe()->getUID() === $childFile->getUserId();
+
 		foreach ($signRequests as $signRequest) {
 			$identifyMethods = $identifyMethodsBatch[$signRequest->getId()] ?? [];
 			$identifyMethodsArray = [];
@@ -118,7 +121,11 @@ class EnvelopeAssembler {
 			$signer->status = $signRequest->getStatus();
 			$signer->statusText = $this->signRequestMapper->getTextOfSignerStatus($signRequest->getStatus());
 			$signer->identifyMethods = $identifyMethodsArray;
-			$signer->metadata = $signRequest->getMetadata();
+			$signer->metadata = SignerMetadataPresenter::present(
+				$signRequest->getMetadata(),
+				$options->isAuthenticatedAsSigner($identifyMethods),
+				$isRequester,
+			);
 			$signer->visibleElements = [];
 			$fileData->signers[] = $signer;
 		}
