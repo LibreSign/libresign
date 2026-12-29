@@ -145,3 +145,166 @@ Feature: sequential-signing
     Then the response should be a JSON array with the following mandatory values
       | key                   | value |
       | (jq).ocs.data\|length | 1     |
+
+  Scenario: An earlier signer added after sending goes first, wherever it is listed
+    Given user "seq-alex" exists
+    And user "seq-riley" exists
+    And reset notifications of user "seq-alex"
+    And reset notifications of user "seq-riley"
+    And as user "admin"
+    And sending "post" to ocs "/apps/libresign/api/v1/policies/system/signature_flow"
+      | value | ordered_numeric |
+    And the response should have a status code 200
+    When sending "post" to ocs "/apps/libresign/api/v1/request-signature"
+      | file | {"base64":"<SMALL_VALID_PDF_BASE64>"} |
+      | signers | [{"identifyMethods":[{"method":"account","value":"seq-riley"}],"signingOrder":2}] |
+      | name | Earlier signer added |
+    Then the response should have a status code 200
+    And fetch field "(FILE_UUID)ocs.data.uuid" from previous JSON response
+    Given as user "seq-riley"
+    When sending "get" to ocs "/apps/notifications/api/v2/notifications"
+    Then the response should be a JSON array with the following mandatory values
+      | key                   | value |
+      | (jq).ocs.data\|length | 1     |
+    And reset notifications of user "seq-riley"
+    Given as user "admin"
+    When sending "patch" to ocs "/apps/libresign/api/v1/request-signature"
+      | uuid | <FILE_UUID> |
+      | status | 1 |
+      | signers | [{"identifyMethods":[{"method":"account","value":"seq-riley"}],"signingOrder":2},{"identifyMethods":[{"method":"account","value":"seq-alex"}],"signingOrder":1}] |
+    Then the response should have a status code 200
+    Given as user "seq-riley"
+    When sending "get" to ocs "/apps/notifications/api/v2/notifications"
+    Then the response should be a JSON array with the following mandatory values
+      | key                   | value |
+      | (jq).ocs.data\|length | 0     |
+    Given as user "seq-alex"
+    When sending "get" to ocs "/apps/notifications/api/v2/notifications"
+    Then the response should be a JSON array with the following mandatory values
+      | key                   | value |
+      | (jq).ocs.data\|length | 1     |
+    Given as user "seq-alex"
+    When sending "get" to ocs "/apps/libresign/api/v1/file/list?details=1"
+    Then the response should have a status code 200
+    And fetch field "(SIGN_UUID)(jq).ocs.data.data[0].signers[]|select(.me).sign_request_uuid" from previous JSON response
+    When sending "post" to ocs "/apps/libresign/api/v1/sign/uuid/<SIGN_UUID>"
+      | method | clickToSign |
+    Then the response should have a status code 200
+    Given as user "seq-riley"
+    When sending "get" to ocs "/apps/notifications/api/v2/notifications"
+    Then the response should be a JSON array with the following mandatory values
+      | key                   | value |
+      | (jq).ocs.data\|length | 1     |
+    Given as user "seq-riley"
+    When sending "get" to ocs "/apps/libresign/api/v1/file/list?details=1"
+    Then the response should have a status code 200
+    And fetch field "(SIGN_UUID)(jq).ocs.data.data[0].signers[]|select(.me).sign_request_uuid" from previous JSON response
+    When sending "post" to ocs "/apps/libresign/api/v1/sign/uuid/<SIGN_UUID>"
+      | method | clickToSign |
+    Then the response should have a status code 200
+
+
+  Scenario: A new signing order saved as draft waits until the request is sent
+    Given user "seq-dana" exists
+    And user "seq-eli" exists
+    And reset notifications of user "seq-dana"
+    And reset notifications of user "seq-eli"
+    And as user "admin"
+    And sending "post" to ocs "/apps/libresign/api/v1/policies/system/signature_flow"
+      | value | ordered_numeric |
+    And the response should have a status code 200
+    When sending "post" to ocs "/apps/libresign/api/v1/request-signature"
+      | file | {"base64":"<SMALL_VALID_PDF_BASE64>"} |
+      | signers | [{"identifyMethods":[{"method":"account","value":"seq-dana"}],"signingOrder":1},{"identifyMethods":[{"method":"account","value":"seq-eli"}],"signingOrder":2}] |
+      | name | Reordered request |
+    Then the response should have a status code 200
+    And fetch field "(FILE_UUID)ocs.data.uuid" from previous JSON response
+    Given as user "admin"
+    When sending "patch" to ocs "/apps/libresign/api/v1/request-signature"
+      | uuid | <FILE_UUID> |
+      | status | 0 |
+      | signers | [{"identifyMethods":[{"method":"account","value":"seq-dana"}],"signingOrder":2},{"identifyMethods":[{"method":"account","value":"seq-eli"}],"signingOrder":1}] |
+    Then the response should have a status code 200
+    Given as user "seq-eli"
+    When sending "get" to ocs "/apps/notifications/api/v2/notifications"
+    Then the response should be a JSON array with the following mandatory values
+      | key                   | value |
+      | (jq).ocs.data\|length | 0     |
+    Given as user "seq-eli"
+    When sending "get" to ocs "/apps/libresign/api/v1/file/list?details=1"
+    Then the response should be a JSON array with the following mandatory values
+      | key                        | value |
+      | (jq).ocs.data.data\|length | 0     |
+    Given as user "admin"
+    When sending "patch" to ocs "/apps/libresign/api/v1/request-signature"
+      | uuid | <FILE_UUID> |
+      | status | 1 |
+      | signers | [{"identifyMethods":[{"method":"account","value":"seq-dana"}],"signingOrder":2},{"identifyMethods":[{"method":"account","value":"seq-eli"}],"signingOrder":1}] |
+    Then the response should have a status code 200
+    Given as user "seq-eli"
+    When sending "get" to ocs "/apps/notifications/api/v2/notifications"
+    Then the response should be a JSON array with the following mandatory values
+      | key                   | value |
+      | (jq).ocs.data\|length | 1     |
+    Given as user "seq-eli"
+    When sending "get" to ocs "/apps/libresign/api/v1/file/list?details=1"
+    Then the response should have a status code 200
+    And fetch field "(SIGN_UUID)(jq).ocs.data.data[0].signers[]|select(.me).sign_request_uuid" from previous JSON response
+    When sending "post" to ocs "/apps/libresign/api/v1/sign/uuid/<SIGN_UUID>"
+      | method | clickToSign |
+    Then the response should have a status code 200
+
+
+  Scenario: A finished document accepts new observers but releases no new signer
+    Given user "seq-frank" exists
+    And user "seq-gina" exists
+    And user "seq-hugo" exists
+    And reset notifications of user "seq-frank"
+    And reset notifications of user "seq-gina"
+    And reset notifications of user "seq-hugo"
+    And as user "admin"
+    And sending "post" to ocs "/apps/libresign/api/v1/policies/system/signature_flow"
+      | value | ordered_numeric |
+    And the response should have a status code 200
+    And sending "post" to ocs "/apps/libresign/api/v1/policies/system/enable_observer_profile"
+      | value | true |
+    And the response should have a status code 200
+    When sending "post" to ocs "/apps/libresign/api/v1/request-signature"
+      | file | {"base64":"<SMALL_VALID_PDF_BASE64>"} |
+      | signers | [{"identifyMethods":[{"method":"account","value":"seq-frank"}],"signingOrder":1}] |
+      | name | Finished request |
+    Then the response should have a status code 200
+    And fetch field "(FILE_UUID)ocs.data.uuid" from previous JSON response
+    Given as user "seq-frank"
+    When sending "get" to ocs "/apps/libresign/api/v1/file/list?details=1"
+    Then the response should have a status code 200
+    And fetch field "(SIGN_UUID)(jq).ocs.data.data[0].signers[]|select(.me).sign_request_uuid" from previous JSON response
+    When sending "post" to ocs "/apps/libresign/api/v1/sign/uuid/<SIGN_UUID>"
+      | method | clickToSign |
+    Then the response should have a status code 200
+    Given as user "admin"
+    When sending "patch" to ocs "/apps/libresign/api/v1/request-signature"
+      | uuid | <FILE_UUID> |
+      | status | 1 |
+      | signers | [{"identifyMethods":[{"method":"account","value":"seq-frank"}],"signingOrder":1},{"identifyMethods":[{"method":"account","value":"seq-gina"}],"signingOrder":2},{"identifyMethods":[{"method":"account","value":"seq-hugo"}],"participantRole":"observer"}] |
+    Then the response should have a status code 200
+    Given as user "seq-gina"
+    When sending "get" to ocs "/apps/notifications/api/v2/notifications"
+    Then the response should be a JSON array with the following mandatory values
+      | key                   | value |
+      | (jq).ocs.data\|length | 0     |
+    Given as user "seq-gina"
+    When sending "get" to ocs "/apps/libresign/api/v1/file/list?details=1"
+    Then the response should be a JSON array with the following mandatory values
+      | key                        | value |
+      | (jq).ocs.data.data\|length | 0     |
+    Given as user "seq-hugo"
+    When sending "get" to ocs "/apps/notifications/api/v2/notifications"
+    Then the response should be a JSON array with the following mandatory values
+      | key                   | value |
+      | (jq).ocs.data\|length | 1     |
+    Given as user "seq-hugo"
+    When sending "get" to ocs "/apps/libresign/api/v1/file/list?details=1"
+    Then the response should be a JSON array with the following mandatory values
+      | key                        | value |
+      | (jq).ocs.data.data\|length | 1     |

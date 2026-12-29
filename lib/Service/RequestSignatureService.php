@@ -180,6 +180,7 @@ class RequestSignatureService {
 				return $result;
 			}, $this->db);
 		} catch (\Throwable $e) {
+			$this->forgetActivatedSignRequests();
 			if ($createdNode instanceof Node) {
 				try {
 					$createdNode->delete();
@@ -196,7 +197,6 @@ class RequestSignatureService {
 				try {
 					$this->fileMapper->invalidateCachedEntity($file);
 					$this->fileStatusService->invalidateCachedStatus($file);
-					$this->forgetActivatedSignRequests();
 				} catch (\Throwable $cacheError) {
 					$this->logger->warning('Unable to invalidate request caches after rollback', [
 						'errorType' => get_debug_type($cacheError),
@@ -675,12 +675,12 @@ class RequestSignatureService {
 
 			$this->sequentialSigningService->resetOrderCounter();
 			$fileStatus = $data['status'] ?? null;
-			if (in_array($file->getStatusEnum(), [FileStatus::SIGNED, FileStatus::DELETED, FileStatus::CANCELED], true)) {
-				// A send payload cannot reopen a finished file.
-				$fileStatus = FileStatus::DRAFT->value;
-			}
+			// A send payload cannot reopen a finished file for signing. Observers do
+			// not sign, so they can still be added to it.
+			$isFinished = in_array($file->getStatusEnum(), [FileStatus::SIGNED, FileStatus::DELETED, FileStatus::CANCELED], true);
+			$signerFileStatus = $isFinished ? FileStatus::DRAFT->value : $fileStatus;
 			$notifyBySignRequestId = [];
-			$deferNotifications = $fileStatus === FileStatus::ABLE_TO_SIGN->value
+			$deferNotifications = $signerFileStatus === FileStatus::ABLE_TO_SIGN->value
 				&& $this->sequentialSigningService->isOrderedNumericFlow();
 
 			foreach ($normalizedSigners as $signer) {
@@ -717,7 +717,7 @@ class RequestSignatureService {
 						notify: $shouldNotify && !($deferNotifications && $participantRole->canSign()),
 						fileId: $file->getId(),
 						signingOrder: $signingOrder,
-						fileStatus: $fileStatus,
+						fileStatus: $participantRole->canSign() ? $signerFileStatus : $fileStatus,
 						signerStatus: $signerStatus,
 						participantRole: $participantRole,
 						afterPersist: function (SignRequestEntity $signRequest) use ($file, $requesterRequiresGeolocation): void {
@@ -740,7 +740,7 @@ class RequestSignatureService {
 					$notifyBySignRequestId[$lastSignRequest->getId()] = $shouldNotify;
 				}
 			}
-			$this->activateCurrentOrder($file, $fileStatus, $notifyBySignRequestId, $deferNotifications);
+			$this->activateCurrentOrder($file, $signerFileStatus, $notifyBySignRequestId, $deferNotifications);
 		}
 		return $return;
 	}
@@ -795,14 +795,17 @@ class RequestSignatureService {
 	private function forgetActivatedSignRequests(): void {
 		$activated = $this->activatedSignRequests;
 		$this->activatedSignRequests = [];
-		try {
-			foreach ($activated as $signRequest) {
+		foreach ($activated as $signRequest) {
+			try {
 				$this->signRequestMapper->invalidateEntityCache($signRequest);
+			} catch (\Exception $cacheError) {
+				// The cache backend decides what it throws. It must not hide the
+				// error that rolled the write back.
+				$this->logger->warning('Unable to invalidate an activated sign request after rollback', [
+					'signRequestId' => $signRequest->getId(),
+					'exception' => $cacheError,
+				]);
 			}
-		} catch (\Throwable $cacheError) {
-			$this->logger->warning('Unable to invalidate activated sign requests after rollback', [
-				'errorType' => get_debug_type($cacheError),
-			]);
 		}
 	}
 
