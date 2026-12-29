@@ -15,6 +15,7 @@ use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Helper\JSActions;
 use OCA\Libresign\Service\Policy\RequestSignAuthorizationService;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
 use OCP\IL10N;
 use OCP\IUser;
@@ -58,6 +59,19 @@ class SigningRequestValidator {
 		if (!in_array($file->getStatus(), [FileStatus::ABLE_TO_SIGN->value, FileStatus::PARTIAL_SIGNED->value], true)) {
 			$statusText = $this->fileMapper->getTextOfStatus($file->getStatus());
 			throw new LibresignException($this->l10n->t('This file cannot be signed. Invalid status: %s', $statusText));
+		}
+		$this->validateEnvelopeWasNotDeleted($file);
+	}
+
+	private function validateEnvelopeWasNotDeleted(File $file): void {
+		if (!$file->hasParent()) {
+			return;
+		}
+		try {
+			$this->fileMapper->getById($file->getParentFileId());
+		} catch (DoesNotExistException $e) {
+			// TRANSLATORS Error shown when someone tries to sign a document of an envelope that was deleted.
+			throw new LibresignException($this->l10n->t('This document cannot be signed because its envelope was deleted.'), 0, $e);
 		}
 	}
 
