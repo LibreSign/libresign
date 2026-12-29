@@ -32,6 +32,7 @@ use OCA\Libresign\Service\Validation\FileInputValidator;
 use OCA\Libresign\Service\Validation\SigningRequestValidator;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\AnonRateLimit;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
@@ -178,6 +179,7 @@ class FileController extends AEnvironmentAwareOCSController {
 	#[NoCSRFRequired]
 	#[PublicPage]
 	#[OpenAPI(tags: ['verification'])]
+	#[AnonRateLimit(limit: 20, period: 60)]
 	#[RequestFile('file', required: true)]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/file/validate/', requirements: ['apiVersion' => '(v1)'])]
 	public function validateBinary(): DataResponse {
