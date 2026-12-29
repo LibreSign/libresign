@@ -23,7 +23,7 @@ final class FileServiceTest extends TestCase {
 	private CertificateEngineFactory&MockObject $engineFactory;
 	private LoggerInterface&MockObject $logger;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->engineFactory = $this->createMock(CertificateEngineFactory::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->service = new FileService($this->engineFactory, $this->logger);

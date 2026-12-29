@@ -151,7 +151,6 @@
     "File type: %s. Invalid Base64 file." : "Тип файлу: %s. Неправильний файл у форматі Base64.",
     "This file is not yours" : "Цей файл не належить вам",
     "No user data" : "Немає даних користувача",
-    "User %s has no email address." : "Користувач %s не має електронної пошти.",
     "Email required" : "Обов'язкова наявність електронної пошти",
     "No signers" : "Немає підписантів",
     "This file cannot be signed. Invalid status: %s" : "Цей файл не може бути підписано. Недійсний статус: %s",

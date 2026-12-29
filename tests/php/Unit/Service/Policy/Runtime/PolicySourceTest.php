@@ -74,7 +74,7 @@ final class PolicySourceTest extends TestCase {
 	private IdentifyMethodService&MockObject $identifyMethodService;
 	private PolicyRegistry $registry;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->config = $this->createMock(IConfig::class);
 		$this->coreAppConfig = self::getMockAppConfigWithReset();
@@ -1186,7 +1186,7 @@ final class PolicySourceTest extends TestCase {
 
 		$this->permissionSetMapper
 			->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with(99)
 			->willReturn($permissionSet);
 
@@ -1272,7 +1272,7 @@ final class PolicySourceTest extends TestCase {
 
 		$this->permissionSetMapper
 			->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with(109)
 			->willReturn($permissionSet);
 
@@ -1368,7 +1368,7 @@ final class PolicySourceTest extends TestCase {
 
 		$this->permissionSetMapper
 			->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with(111)
 			->willReturn($permissionSet);
 
@@ -1490,7 +1490,7 @@ final class PolicySourceTest extends TestCase {
 
 		$this->permissionSetMapper
 			->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with(112)
 			->willReturn($permissionSet);
 
@@ -1542,7 +1542,7 @@ final class PolicySourceTest extends TestCase {
 
 		$this->permissionSetMapper
 			->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with(113)
 			->willReturn($permissionSet);
 
@@ -1608,7 +1608,7 @@ final class PolicySourceTest extends TestCase {
 
 		$this->permissionSetMapper
 			->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with(114)
 			->willReturn($permissionSet);
 
@@ -1660,7 +1660,7 @@ final class PolicySourceTest extends TestCase {
 
 		$this->permissionSetMapper
 			->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with(110)
 			->willReturn($permissionSet);
 
@@ -1829,7 +1829,7 @@ final class PolicySourceTest extends TestCase {
 
 		$this->permissionSetMapper
 			->expects($this->once())
-			->method('getById')
+			->method('getByIdForUpdate')
 			->with(77)
 			->willReturn($permissionSet);
 

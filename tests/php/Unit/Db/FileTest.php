@@ -24,7 +24,7 @@ final class FileWithNullableStatusForTest extends File {
 final class FileTest extends TestCase {
 	private File $file;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->file = new File();
 	}

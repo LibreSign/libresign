@@ -35,7 +35,7 @@ final class IdDocsRecoveryServiceTest extends TestCase {
 	private IUserManager&MockObject $userManager;
 	private IDBConnection&MockObject $db;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->idDocsMapper = $this->createMock(IdDocsMapper::class);
 		$this->fileMapper = $this->createMock(FileMapper::class);
 		$this->folderService = $this->createMock(FolderService::class);

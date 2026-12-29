@@ -18,7 +18,7 @@ import {
 } from '../support/policy-api.ts'
 
 type BooleanWorkbenchSetting = {
-	policyKey: 'envelope_enabled' | 'crl_external_validation_enabled' | 'show_confetti_after_signing'
+	policyKey: 'envelope_enabled' | 'crl_external_validation_enabled' | 'show_confetti_after_signing' | 'search_provider_enabled'
 	title: string
 }
 
@@ -29,6 +29,7 @@ const booleanSettings: BooleanWorkbenchSetting[] = [
 	{ policyKey: 'envelope_enabled', title: 'Signing envelopes' },
 	{ policyKey: 'crl_external_validation_enabled', title: 'External CRL validation' },
 	{ policyKey: 'show_confetti_after_signing', title: 'Confetti animation' },
+	{ policyKey: 'search_provider_enabled', title: 'LibreSign search results' },
 ]
 
 let adminContext: Awaited<ReturnType<typeof createAuthenticatedRequestContext>> | null = null

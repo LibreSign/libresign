@@ -102,7 +102,7 @@ class UsageReportBuilder {
 	/** The month of the first LibreSign activity, where the historical series starts. */
 	public function firstActivityPeriod(): ?ReportPeriod {
 		$firstActivityAt = $this->activityReader->firstActivityAt();
-		return !$firstActivityAt instanceof \DateTimeImmutable ? null : ReportPeriod::monthContaining($firstActivityAt);
+		return $firstActivityAt instanceof \DateTimeImmutable ? ReportPeriod::monthContaining($firstActivityAt) : null;
 	}
 
 	/**

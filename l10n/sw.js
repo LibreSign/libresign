@@ -181,7 +181,6 @@ OC.L10N.register(
     "This file is not yours" : "This file is not yours",
     "You need to have an approved identification document to sign." : "You need to have an approved identification document to sign.",
     "No user data" : "No user data",
-    "User %s has no email address." : "User %s has no email address.",
     "Email required" : "Email required",
     "No signers" : "No signers",
     "This file cannot be signed. Invalid status: %s" : "This file cannot be signed. Invalid status: %s",

@@ -27,7 +27,7 @@ final class SequentialSigningServiceTest extends TestCase {
 	private LoggerInterface&MockObject $logger;
 	private SequentialSigningService $service;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
 		$this->identifyMethodService = $this->createMock(IdentifyMethodService::class);

@@ -548,10 +548,6 @@ class CrlService {
 
 		$engine = $this->certificateEngineFactory->getEngine();
 
-		if (!method_exists($engine, 'generateCrlDer')) {
-			throw new \RuntimeException('Current certificate engine does not support CRL generation');
-		}
-
 		$crlNumber = $this->getNextCrlNumber($instanceId, $generation, $engineType);
 
 		return $engine->generateCrlDer($revokedCertificates, $instanceId, $generation, $crlNumber);

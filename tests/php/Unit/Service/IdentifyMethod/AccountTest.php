@@ -11,6 +11,7 @@ namespace OCA\Libresign\Tests\Unit\Service\IdentifyMethod;
 use OCA\Libresign\Db\IdentifyMethod;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\IdentifyMethod\Account;
+use OCA\Libresign\Service\IdentifyMethod\AccountResolver;
 use OCA\Libresign\Service\IdentifyMethod\IdentifyService;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
 use OCP\IL10N;
@@ -31,7 +32,7 @@ final class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private LoggerInterface&Stub $logger;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->identifyService = $this->createMock(IdentifyService::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->userSession = $this->createMock(IUserSession::class);
@@ -47,7 +48,7 @@ final class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private function getClass(): Account {
 		return new Account(
 			$this->identifyService,
-			$this->userManager,
+			new AccountResolver($this->userManager),
 			$this->userSession,
 			$this->urlGenerator,
 			$this->logger,
@@ -91,6 +92,51 @@ final class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->expectExceptionMessageMatches('/.*Invalid user.*/');
 
 		$account->validateToRequest();
+	}
+
+	/** @return array<string, array{string, ?string, list<string>, string, bool}> */
+	public static function accountOwnershipCases(): array {
+		return [
+			'same uid' => ['alice', 'alice', [], 'alice', true],
+			'uid of another account' => ['alice', 'alice', [], 'bob', false],
+			'uid that differs only by case' => ['Alice', 'Alice', [], 'alice', false],
+			'unique email of the account' => ['alice@example.org', null, ['alice'], 'alice', true],
+			'unique email of another account' => ['alice@example.org', null, ['alice'], 'bob', false],
+			'email shared by two accounts' => ['shared@example.org', null, ['alice', 'bob'], 'alice', false],
+			'unique email that the backend also accepts as uid' => ['alice@example.org', 'alice', ['alice'], 'alice', true],
+			'shared email that the backend also accepts as uid' => ['shared@example.org', 'alice', ['alice', 'bob'], 'alice', false],
+			'uid of an account that is the email of another' => ['bob@example.org', 'bob@example.org', ['bob'], 'bob', false],
+			'account whose uid is the email of another' => ['bob@example.org', 'bob@example.org', ['bob'], 'bob@example.org', true],
+			'unknown account' => ['ghost@example.org', null, [], 'alice', false],
+		];
+	}
+
+	/** @param list<string> $accountIdsWithEmail */
+	#[DataProvider('accountOwnershipCases')]
+	public function testBelongsToTheResolvedAccountOnly(
+		string $identifier,
+		?string $accountId,
+		array $accountIdsWithEmail,
+		string $candidateId,
+		bool $expected,
+	): void {
+		$this->userManager->method('get')->with($identifier)
+			->willReturn($accountId === null ? null : $this->userWithId($accountId));
+		$this->userManager->method('getByEmail')->with($identifier)
+			->willReturn(array_map($this->userWithId(...), $accountIdsWithEmail));
+		$this->userManager->method('search')->with($identifier)->willReturn([]);
+		$entity = new IdentifyMethod();
+		$entity->setIdentifierValue($identifier);
+		$account = $this->getClass();
+		$account->setEntity($entity);
+
+		self::assertSame($expected, $account->belongsTo($this->userWithId($candidateId)));
+	}
+
+	private function userWithId(string $userId): IUser {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn($userId);
+		return $user;
 	}
 
 	public function testAuthenticatedUserIsTheSignerRejectsUidThatDiffersOnlyByCase(): void {
@@ -299,10 +345,10 @@ final class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	private function createAccountWithMockSignatureMethods(array $signatureMethods): Account {
-		return new class($this->identifyService, $this->userManager, $this->userSession, $this->urlGenerator, $this->logger, $signatureMethods) extends Account {
+		return new class($this->identifyService, new AccountResolver($this->userManager), $this->userSession, $this->urlGenerator, $this->logger, $signatureMethods) extends Account {
 			public function __construct(
 				IdentifyService $identifyService,
-				IUserManager $userManager,
+				AccountResolver $accountResolver,
 				IUserSession $userSession,
 				IURLGenerator $urlGenerator,
 				LoggerInterface $logger,
@@ -310,7 +356,7 @@ final class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			) {
 				parent::__construct(
 					$identifyService,
-					$userManager,
+					$accountResolver,
 					$userSession,
 					$urlGenerator,
 					$logger,

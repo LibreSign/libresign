@@ -219,6 +219,9 @@ class ReminderService {
 		};
 	}
 
+	/**
+	 * @param array<string, mixed> $summarized
+	 */
 	protected function willNotify(array $summarized, \DateTime $now, int $daysBefore, int $daysBetween, int $max): bool {
 		if ($this->isMaxReached($summarized['total'], $max)) {
 			return false;
@@ -239,7 +242,7 @@ class ReminderService {
 	}
 
 	private function shouldNotifyAfterSomeDays(?\DateTime $date, \DateTime $now, int $maxDays): bool {
-		$daysAfter = $date?->diff($now)?->days ?? 0;
+		$daysAfter = $date?->diff($now)->days ?? 0;
 		return $maxDays > 0 && $daysAfter >= $maxDays;
 	}
 

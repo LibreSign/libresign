@@ -21,7 +21,7 @@ final class MessagesLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private SignersLoader|MockObject $signersLoader;
 	private IL10N|MockObject $l10n;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->signersLoader = $this->createMock(SignersLoader::class);
 		$this->l10n = $this->createMock(IL10N::class);
