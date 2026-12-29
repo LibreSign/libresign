@@ -8,243 +8,204 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Integration\Service;
 
-use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileMapper;
-use OCA\Libresign\Db\IdentifyMethod;
-use OCA\Libresign\Db\IdentifyMethodMapper;
-use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
-use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\LibresignException;
-use OCA\Libresign\Service\FileStatusService;
+use OCA\Libresign\Helper\JSActions;
 use OCA\Libresign\Service\IdentifyMethodService;
-use OCA\Libresign\Service\Policy\FilePolicyApplier;
-use OCA\Libresign\Service\Policy\Model\PolicyLayer;
 use OCA\Libresign\Service\Policy\Provider\ExpirationRules\ExpirationRulesPolicy;
 use OCA\Libresign\Service\Policy\Runtime\PolicySource;
 use OCA\Libresign\Service\RequestSignatureService;
 use OCA\Libresign\Tests\Integration\TestCase;
-use OCP\IAppConfig;
 use OCP\IUser;
 use OCP\IUserSession;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
-use Sabre\DAV\UUIDUtil;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * An external signer opens a request its requester's group limits to one hour.
+ * An external signer opens, two hours later, a request whose requester belongs
+ * to a group with its own maximum validity.
  */
 #[Group('DB')]
+#[RunTestsInSeparateProcesses]
+#[PreserveGlobalState(false)]
 final class RequestMaximumValidityTest extends TestCase {
 	private const string KEY = ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY;
 	private const string GROUP = 'maximum-validity-finance';
+	private const int NO_LIMIT = 0;
+	private const int ONE_HOUR = 3600;
+	private const int ONE_DAY = 86400;
 
-	private PolicySource $policies;
 	private IUser $requester;
-	/** @var array<string, array{0: string, 1: mixed}|null> raw system entries before the test */
-	private array $systemEntries = [];
-	private ?PolicyLayer $groupPolicy = null;
 
 	public function setUp(): void {
 		parent::setUp();
-		$this->policies = Server::get(PolicySource::class);
 		$this->requester = $this->createAccount('maximum-validity-requester', 'Requester-Pass-2026!', self::GROUP);
-		// The signer has no account: nobody is logged in.
-		Server::get(IUserSession::class)->setUser(null);
-		$this->rememberPolicies();
-		$this->policies->saveSystemPolicy(self::KEY, 0, true);
-		$this->policies->saveGroupPolicy(self::KEY, self::GROUP, 3600, false, true);
 	}
 
 	public function tearDown(): void {
 		try {
-			$this->restorePolicies();
+			Server::get(PolicySource::class)->clearGroupPolicy(self::KEY, self::GROUP);
 		} finally {
 			parent::tearDown();
 		}
 	}
 
-	/** Policy values are app config, which the database cleanup does not restore. */
-	private function rememberPolicies(): void {
-		$appConfig = Server::get(IAppConfig::class);
-		foreach ([self::KEY, self::KEY . '.allow_child_override'] as $key) {
-			if (!$appConfig->hasKey(Application::APP_ID, $key)) {
-				$this->systemEntries[$key] = null;
-				continue;
-			}
-			$this->systemEntries[$key] = $appConfig->getValueType(Application::APP_ID, $key) === IAppConfig::VALUE_INT
-				? ['int', $appConfig->getValueInt(Application::APP_ID, $key)]
-				: ['string', $appConfig->getValueString(Application::APP_ID, $key)];
+	/** @return array<string, array{0: ?int, 1: int, 2: ?int, 3: int, 4: bool}> */
+	public static function policyChangesAfterSending(): array {
+		return [
+			'group limit removed' => [self::ONE_HOUR, self::NO_LIMIT, self::NO_LIMIT, self::NO_LIMIT, true],
+			'group limit extended' => [self::ONE_HOUR, self::NO_LIMIT, self::ONE_DAY, self::NO_LIMIT, true],
+			'group limit shortened' => [self::ONE_DAY, self::NO_LIMIT, self::ONE_HOUR, self::NO_LIMIT, false],
+			'group limit added' => [self::NO_LIMIT, self::NO_LIMIT, self::ONE_HOUR, self::NO_LIMIT, false],
+			'system limit removed' => [null, self::ONE_HOUR, null, self::NO_LIMIT, true],
+			'system limit added' => [null, self::NO_LIMIT, null, self::ONE_HOUR, false],
+		];
+	}
+
+	#[DataProvider('policyChangesAfterSending')]
+	public function testASentRequestKeepsTheMaximumValidityItWasSentWith(
+		?int $groupLimit,
+		int $systemLimit,
+		?int $laterGroupLimit,
+		int $laterSystemLimit,
+		bool $expired,
+	): void {
+		$this->setLimits($groupLimit, $systemLimit);
+		$file = $this->request(FileStatus::ABLE_TO_SIGN);
+		$this->setLimits($laterGroupLimit, $laterSystemLimit);
+
+		$this->assertSame($expired, $this->isExpiredTwoHoursLater($file));
+	}
+
+	/** @return array<string, array{0: int, 1: int, 2: bool}> */
+	public static function limitsForALegacyRequest(): array {
+		return [
+			'only the requester group has a limit' => [self::ONE_HOUR, self::NO_LIMIT, false],
+			'only the system has a limit' => [self::NO_LIMIT, self::ONE_HOUR, true],
+		];
+	}
+
+	/** The signer has no account, so the system limit is the one that applies. */
+	#[DataProvider('limitsForALegacyRequest')]
+	public function testARequestSentBeforeTheValueWasStoredFollowsThePolicyOfTheSigner(int $groupLimit, int $systemLimit, bool $expired): void {
+		$this->setLimits($groupLimit, $systemLimit);
+		$file = $this->request(FileStatus::ABLE_TO_SIGN);
+		$metadata = $file->getMetadata();
+		unset($metadata['policy_snapshot'][self::KEY]);
+		$file->setMetadata($metadata);
+		Server::get(FileMapper::class)->update($file);
+
+		$this->assertSame($expired, $this->isExpiredTwoHoursLater($file));
+	}
+
+	public function testADraftFollowsTheCurrentLimitOfTheRequester(): void {
+		$this->setLimits(self::ONE_DAY, self::NO_LIMIT);
+		$file = $this->request(FileStatus::DRAFT);
+		$this->setLimits(self::ONE_HOUR, self::NO_LIMIT);
+
+		$this->assertTrue($this->isExpiredTwoHoursLater($file));
+	}
+
+	public function testAnEnvelopeSentAtCreationKeepsItsLimit(): void {
+		$this->setLimits(self::ONE_HOUR, self::NO_LIMIT);
+		$envelope = $this->requestEnvelope(FileStatus::ABLE_TO_SIGN);
+		$this->assertSame(self::ONE_HOUR, $envelope->getMetadata()['policy_snapshot'][self::KEY]['effectiveValue'] ?? null);
+		$this->setLimits(self::NO_LIMIT, self::NO_LIMIT);
+
+		$this->assertEnvelopeExpiration(true, $envelope);
+	}
+
+	public function testAnEnvelopeSentLaterKeepsTheLimitOfWhenItWasSent(): void {
+		$this->setLimits(self::ONE_HOUR, self::NO_LIMIT);
+		$envelope = $this->requestEnvelope(FileStatus::DRAFT);
+		$this->setLimits(self::ONE_DAY, self::NO_LIMIT);
+		Server::get(RequestSignatureService::class)->save([
+			'uuid' => $envelope->getUuid(),
+			'status' => FileStatus::ABLE_TO_SIGN->value,
+			'userManager' => $this->requester,
+			'signers' => $this->signers(),
+		]);
+		$this->setLimits(self::ONE_HOUR, self::NO_LIMIT);
+
+		$this->assertEnvelopeExpiration(false, $envelope);
+	}
+
+	private function setLimits(?int $group, int $system): void {
+		$policies = Server::get(PolicySource::class);
+		$policies->saveSystemPolicy(self::KEY, $system, true);
+		if ($group === null) {
+			$policies->clearGroupPolicy(self::KEY, self::GROUP);
+			return;
 		}
-		$this->groupPolicy = $this->policies->loadGroupPolicyConfig(self::KEY, self::GROUP);
+		$policies->saveGroupPolicy(self::KEY, self::GROUP, $group, false, true);
 	}
 
-	private function restorePolicies(): void {
-		if (!$this->groupPolicy instanceof PolicyLayer) {
-			$this->policies->clearGroupPolicy(self::KEY, self::GROUP);
-		} else {
-			$this->policies->saveGroupPolicy(self::KEY, self::GROUP, $this->groupPolicy->getValue(), $this->groupPolicy->isAllowChildOverride(), $this->groupPolicy->isCreatedBySystemAdmin());
-		}
-		$appConfig = Server::get(IAppConfig::class);
-		foreach ($this->systemEntries as $key => $entry) {
-			$appConfig->deleteKey(Application::APP_ID, $key);
-			if ($entry === null) {
-				continue;
-			}
-			if ($entry[0] === 'int') {
-				$appConfig->setValueInt(Application::APP_ID, $key, (int)$entry[1]);
-			} else {
-				$appConfig->setValueString(Application::APP_ID, $key, (string)$entry[1]);
-			}
-		}
-	}
-
-	public function testASentRequestExpiresAfterTheRequestersMaximumValidityEvenIfThePolicyChanges(): void {
-		$signRequest = $this->sendRequestTwoHoursAgo(storeItsPolicies: true);
-		// The group lifts the limit after the request was sent.
-		$this->policies->saveGroupPolicy(self::KEY, self::GROUP, 0, false, true);
-
-		$this->assertSame('This signing request has expired and can no longer be used.', $this->openAsTheSigner($signRequest));
-	}
-
-	public function testARequestSentWithoutALimitDoesNotExpireWhenALimitIsAddedLater(): void {
-		$this->policies->saveGroupPolicy(self::KEY, self::GROUP, 0, false, true);
-		$signRequest = $this->sendRequestTwoHoursAgo(storeItsPolicies: true);
-		$this->policies->saveGroupPolicy(self::KEY, self::GROUP, 3600, false, true);
-
-		$this->assertNull($this->openAsTheSigner($signRequest));
-	}
-
-	public function testLegacyRequestKeepsTheExternalSignersUnlimitedRuntimePolicy(): void {
-		$signRequest = $this->sendRequestTwoHoursAgo(storeItsPolicies: false);
-		$this->assertNull($this->openAsTheSigner($signRequest));
-	}
-
-	public function testLegacyRequestUsesTheSystemLimitEvenWhenTheRequesterHasNoLimit(): void {
-		$this->policies->saveSystemPolicy(self::KEY, 3600, true);
-		$this->policies->saveGroupPolicy(self::KEY, self::GROUP, 0, false, true);
-		$signRequest = $this->sendRequestTwoHoursAgo(storeItsPolicies: false);
-
-		$this->assertSame('This signing request has expired and can no longer be used.', $this->openAsTheSigner($signRequest));
-	}
-
-	public function testStoredSystemLimitSurvivesItsRemoval(): void {
-		$this->policies->clearGroupPolicy(self::KEY, self::GROUP);
-		$this->policies->saveSystemPolicy(self::KEY, 3600, true);
-		$signRequest = $this->sendRequestTwoHoursAgo(storeItsPolicies: true);
-		$this->policies->saveSystemPolicy(self::KEY, 0, true);
-		$this->assertSame('This signing request has expired and can no longer be used.', $this->openAsTheSigner($signRequest));
-	}
-
-	public function testEnvelopeSentAtCreationStoresTheRequesterLimit(): void {
+	private function request(FileStatus $status): File {
 		Server::get(IUserSession::class)->setUser($this->requester);
-		$pdf = base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'));
-		$result = Server::get(RequestSignatureService::class)->saveEnvelope([
+		return Server::get(RequestSignatureService::class)->save([
+			'name' => 'contract',
+			'file' => ['base64' => $this->pdf()],
+			'userManager' => $this->requester,
+			'status' => $status->value,
+			'signers' => $this->signers(),
+		]);
+	}
+
+	private function requestEnvelope(FileStatus $status): File {
+		Server::get(IUserSession::class)->setUser($this->requester);
+		return Server::get(RequestSignatureService::class)->saveEnvelope([
 			'name' => 'Contracts',
 			'userManager' => $this->requester,
 			'files' => [
-				['name' => 'first.pdf', 'file' => ['base64' => $pdf]],
-				['name' => 'second.pdf', 'file' => ['base64' => $pdf]],
+				['name' => 'first.pdf', 'file' => ['base64' => $this->pdf()]],
+				['name' => 'second.pdf', 'file' => ['base64' => $this->pdf()]],
 			],
-			'status' => FileStatus::ABLE_TO_SIGN->value,
-		]);
-
-		$stored = Server::get(FileMapper::class)->getByIdForUpdate($result['envelope']->getId());
-		$this->assertSame(3600, $stored->getMetadata()['policy_snapshot'][self::KEY]['effectiveValue'] ?? null);
+			'status' => $status->value,
+			'signers' => $this->signers(),
+		])['envelope'];
 	}
 
-	public function testAnEnvelopeKeepsTheValueItWasSentWithWhicheverDocumentIsSentFirst(): void {
-		$files = Server::get(FileMapper::class);
-		$envelope = $this->createDraft('envelope', null);
-		$first = $this->createDraft('file', $envelope->getId());
-		$second = $this->createDraft('file', $envelope->getId());
-		// The requester's limit grows to a day before the second document is sent on its own.
-		$this->policies->saveGroupPolicy(self::KEY, self::GROUP, 86400, false, true);
-		Server::get(FilePolicyApplier::class)->syncCoreFlowPolicies($second, []);
-		Server::get(FileStatusService::class)->updateFileStatusIfUpgrade($second, FileStatus::ABLE_TO_SIGN->value);
-		$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $files->getById($envelope->getId())->getStatus());
-
-		$signerOfTheFirst = $this->addSignerTwoHoursAgo($first);
-		$this->assertNull($this->openAsTheSigner($signerOfTheFirst), 'the envelope was sent with a day');
-
-		$this->policies->saveGroupPolicy(self::KEY, self::GROUP, 3600, false, true);
-		$this->assertNull($this->openAsTheSigner($signerOfTheFirst), 'a later policy change does not apply');
+	private function pdf(): string {
+		return base64_encode((string)file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'));
 	}
 
-	private function createDraft(string $nodeType, ?int $envelopeId): File {
-		$file = new File();
-		$file->setUuid(UUIDUtil::getUUID());
-		$file->setName($nodeType . '.pdf');
-		$file->setUserId($this->requester->getUID());
-		$file->setNodeType($nodeType);
-		$file->setParentFileId($envelopeId);
-		$file->setStatusEnum(FileStatus::DRAFT);
-		$file->setCreatedAt(new \DateTime('-2 hours'));
-		$file->setMetadata($nodeType === 'envelope' ? ['filesCount' => 2] : []);
-		if ($nodeType !== 'envelope') {
-			Server::get(FilePolicyApplier::class)->applyAll($file, ['userManager' => $this->requester]);
+	/** @return list<array<string, mixed>> */
+	private function signers(): array {
+		return [[
+			'displayName' => 'External signer',
+			'identifyMethods' => [['method' => 'email', 'value' => 'external.signer@example.test']],
+		]];
+	}
+
+	private function assertEnvelopeExpiration(bool $expired, File $envelope): void {
+		$documents = Server::get(FileMapper::class)->getChildrenFiles($envelope->getId());
+		$this->assertCount(2, $documents);
+		foreach ([$envelope, ...$documents] as $file) {
+			$this->assertSame($expired, $this->isExpiredTwoHoursLater($file), $file->getName());
 		}
-		return Server::get(FileMapper::class)->insert($file);
 	}
 
-	private function addSignerTwoHoursAgo(File $file): SignRequest {
-		$signRequest = new SignRequest();
-		$signRequest->setUuid(UUIDUtil::getUUID());
-		$signRequest->setFileId($file->getId());
-		$signRequest->setDisplayName('External signer');
-		$signRequest->setStatusEnum(SignRequestStatus::ABLE_TO_SIGN);
+	private function isExpiredTwoHoursLater(File $file): bool {
+		$signRequests = Server::get(SignRequestMapper::class);
+		[$signRequest] = $signRequests->getByFileId($file->getId());
 		$signRequest->setCreatedAt(new \DateTime('-2 hours'));
-		Server::get(SignRequestMapper::class)->insert($signRequest);
+		$signRequests->update($signRequest);
 
-		$method = new IdentifyMethod();
-		$method->setSignRequestId($signRequest->getId());
-		$method->setIdentifierKey('email');
-		$method->setIdentifierValue('external.signer@example.test');
-		$method->setMandatory(1);
-		Server::get(IdentifyMethodMapper::class)->insert($method);
-		return $signRequest;
-	}
-
-	private function sendRequestTwoHoursAgo(bool $storeItsPolicies): SignRequest {
-		$file = new File();
-		$file->setUuid(UUIDUtil::getUUID());
-		$file->setName('contract.pdf');
-		$file->setUserId($this->requester->getUID());
-		$file->setNodeType('file');
-		$file->setStatusEnum(FileStatus::ABLE_TO_SIGN);
-		$file->setCreatedAt(new \DateTime('-2 hours'));
-		if ($storeItsPolicies) {
-			Server::get(FilePolicyApplier::class)->applyAll($file, ['userManager' => $this->requester]);
-		}
-		Server::get(FileMapper::class)->insert($file);
-
-		$signRequest = new SignRequest();
-		$signRequest->setUuid(UUIDUtil::getUUID());
-		$signRequest->setFileId($file->getId());
-		$signRequest->setDisplayName('External signer');
-		$signRequest->setStatusEnum(SignRequestStatus::ABLE_TO_SIGN);
-		$signRequest->setCreatedAt(new \DateTime('-2 hours'));
-		Server::get(SignRequestMapper::class)->insert($signRequest);
-
-		$method = new IdentifyMethod();
-		$method->setSignRequestId($signRequest->getId());
-		$method->setIdentifierKey('email');
-		$method->setIdentifierValue('external.signer@example.test');
-		$method->setMandatory(1);
-		Server::get(IdentifyMethodMapper::class)->insert($method);
-		return $signRequest;
-	}
-
-	/** @return string|null the error the signer gets, null when the request can still be used */
-	private function openAsTheSigner(SignRequest $signRequest): ?string {
+		// The signer has no account: nobody is logged in.
+		Server::get(IUserSession::class)->setUser(null);
 		$email = Server::get(IdentifyMethodService::class)->getIdentifyMethodsFromSignRequestId($signRequest->getId())['email'][0];
 		try {
-			self::invokePrivate($email, 'throwIfMaximumValidityExpired');
-			return null;
+			$email->validateToRenew();
+			return false;
 		} catch (LibresignException $e) {
-			return json_decode($e->getMessage(), true)['errors'][0]['message'];
+			$this->assertSame(JSActions::ACTION_DO_NOTHING, json_decode($e->getMessage(), true)['action'] ?? null, $e->getMessage());
+			return true;
 		}
 	}
 }

@@ -8,7 +8,6 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Policy\Provider\ExpirationRules;
 
-use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Service\Policy\FrozenFilePolicySnapshotResolver;
 
@@ -30,13 +29,13 @@ final class MaximumValidityPolicyValue {
 		return ExpirationRulesPolicy::DEFAULT_MAXIMUM_VALIDITY;
 	}
 
-	/** The value stored on this file only, null when it has none. */
-	public static function getStoredValue(FileEntity $file): ?int {
-		$entry = (($file->getMetadata() ?? [])['policy_snapshot'] ?? [])[ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY] ?? null;
-		if (!is_array($entry) || !array_key_exists('effectiveValue', $entry)) {
-			return null;
-		}
-		return self::normalize($entry['effectiveValue']);
+	/**
+	 * The snapshot resolver answers with arrays, so the seconds travel wrapped in one.
+	 *
+	 * @return array{seconds: int}
+	 */
+	public static function wrap(mixed $rawValue): array {
+		return ['seconds' => self::normalize($rawValue)];
 	}
 
 	/**
@@ -49,7 +48,7 @@ final class MaximumValidityPolicyValue {
 		return new FrozenFilePolicySnapshotResolver(
 			$fileMapper,
 			ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY,
-			static fn (mixed $value): array => ['seconds' => self::normalize($value)],
+			self::wrap(...),
 		);
 	}
 }

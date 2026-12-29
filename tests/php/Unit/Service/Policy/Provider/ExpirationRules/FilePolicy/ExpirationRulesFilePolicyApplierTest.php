@@ -13,18 +13,20 @@ use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\FileService;
-use OCA\Libresign\Service\Policy\FilePolicyApplier;
 use OCA\Libresign\Service\Policy\Model\PolicySpec;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\ExpirationRules\ExpirationRulesPolicy;
 use OCA\Libresign\Service\Policy\Provider\ExpirationRules\FilePolicy\ExpirationRulesFilePolicyApplier;
+use OCA\Libresign\Tests\Unit\Service\Policy\FrozenEnvelopeFixture;
 use OCP\IL10N;
 use OCP\IUser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
 final class ExpirationRulesFilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
+	use FrozenEnvelopeFixture;
+
 	private const string KEY = ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY;
 
 	private PolicyService&MockObject $policyService;
@@ -32,27 +34,18 @@ final class ExpirationRulesFilePolicyApplierTest extends \OCA\Libresign\Tests\Un
 	private FileMapper&MockObject $fileMapper;
 	private IL10N&MockObject $l10n;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->policyService->method('getRequestLifecycle')->willReturn(PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT);
 		$this->fileService = $this->createMock(FileService::class);
 		$this->fileMapper = $this->createMock(FileMapper::class);
-		$this->fileMapper->method('findEnvelope')->willReturn(null);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')->willReturnArgument(0);
 	}
 
 	private function getApplier(): ExpirationRulesFilePolicyApplier {
 		return new ExpirationRulesFilePolicyApplier($this->policyService, $this->fileService, $this->l10n, $this->fileMapper);
-	}
-
-	public function testItIsTheApplierOfTheExpirationRulesPolicies(): void {
-		$applier = new FilePolicyApplier($this->policyService, $this->fileService, $this->l10n, $this->fileMapper);
-		$appliers = self::invokePrivate($applier, 'appliers');
-
-		$found = array_filter($appliers, static fn (object $applier): bool => $applier instanceof ExpirationRulesFilePolicyApplier);
-		$this->assertCount(1, $found);
 	}
 
 	public function testApplyStoresTheMaximumValidityResolvedForTheRequester(): void {
@@ -135,7 +128,7 @@ final class ExpirationRulesFilePolicyApplierTest extends \OCA\Libresign\Tests\Un
 		$this->fileService->expects($this->never())->method('update');
 
 		$this->expectException(LibresignException::class);
-		$this->expectExceptionMessage('The maximum validity cannot be changed after the signing flow has started.');
+		$this->expectExceptionCode(422);
 		$this->getApplier()->sync($file, ['policyOverrides' => [self::KEY => 86400]]);
 	}
 
@@ -150,7 +143,7 @@ final class ExpirationRulesFilePolicyApplierTest extends \OCA\Libresign\Tests\Un
 
 		if ($refused) {
 			$this->expectException(LibresignException::class);
-			$this->expectExceptionMessage('The maximum validity cannot be changed after the signing flow has started.');
+			$this->expectExceptionCode(422);
 		}
 		$this->getApplier()->sync($file, ['policyOverrides' => [self::KEY => $sentAgain]]);
 		$this->assertSame([], $file->getMetadata());
@@ -163,54 +156,29 @@ final class ExpirationRulesFilePolicyApplierTest extends \OCA\Libresign\Tests\Un
 		];
 	}
 
-	#[DataProvider('waysADocumentGetsItsValue')]
-	public function testADocumentOfADraftEnvelopeStoresItsValueOnTheEnvelopeToo(string $way): void {
-		$envelope = $this->envelope(FileStatus::DRAFT);
-		$document = $this->file(FileStatus::DRAFT, stored: 3600);
-		$document->setParentFileId(1);
-		$this->fileMapper->method('getById')->with(1)->willReturn($envelope);
-		$this->policyService->method('resolveForUserId')->willReturn($this->resolved(86400, 'user'));
-		$this->policyService->method('resolveForUser')->willReturn($this->resolved(86400, 'user'));
-		$updated = [];
-		$this->fileService->method('update')->willReturnCallback(static function (File $file) use (&$updated): File {
-			$updated[] = $file->getId();
-			return $file;
-		});
-
-		$way === 'sync' ? $this->getApplier()->sync($document, []) : $this->getApplier()->apply($document, []);
-
-		$this->assertSame(['effectiveValue' => 86400, 'sourceScope' => 'user'], $envelope->getMetadata()['policy_snapshot'][self::KEY]);
-		$this->assertSame(1, $envelope->getMetadata()['filesCount'], 'the rest of the envelope metadata');
-		$this->assertContains(1, $updated, 'the envelope is saved');
-	}
-
-	public static function waysADocumentGetsItsValue(): array {
-		return ['added to the envelope' => ['apply'], 'synced when sent' => ['sync']];
-	}
-
-	public function testASentEnvelopeIsNotChangedByItsDocuments(): void {
-		$envelope = $this->envelope(FileStatus::ABLE_TO_SIGN);
-		$envelope->setMetadata(['filesCount' => 1, 'policy_snapshot' => [self::KEY => ['effectiveValue' => 3600, 'sourceScope' => 'group']]]);
-		$before = $envelope->getMetadata();
+	#[DataProvider('valuesSentWithADocumentOfAFrozenEnvelope')]
+	public function testADocumentAddedToAFrozenEnvelopeKeepsTheValueOfTheEnvelope(array $data, bool $refused): void {
 		$document = new File();
-		$document->setParentFileId(1);
-		$this->fileMapper->method('getById')->with(1)->willReturn($envelope);
-		$this->policyService->method('resolveForUser')->willReturn($this->resolved(86400, 'user'));
-		$this->fileService->expects($this->never())->method('update');
+		$entry = [self::KEY => ['effectiveValue' => 3600, 'sourceScope' => 'group']];
+		$this->addToEnvelope($this->fileMapper, $document, $entry);
+		$this->fileMapper->method('getById')->willReturn($this->fileMapper->findEnvelope($document));
+		$this->policyService->expects($this->never())->method('resolveForUser');
 
-		$this->getApplier()->apply($document, []);
+		if ($refused) {
+			$this->expectException(LibresignException::class);
+			$this->expectExceptionCode(422);
+		}
+		$this->getApplier()->apply($document, $data);
 
-		$this->assertSame($before, $envelope->getMetadata());
+		$this->assertSame(['policy_snapshot' => $entry], $document->getMetadata());
 	}
 
-	private function envelope(FileStatus $status): File {
-		$envelope = new File();
-		$envelope->setId(1);
-		$envelope->setUserId('requester');
-		$envelope->setNodeType('envelope');
-		$envelope->setStatusEnum($status);
-		$envelope->setMetadata(['filesCount' => 1]);
-		return $envelope;
+	public static function valuesSentWithADocumentOfAFrozenEnvelope(): array {
+		return [
+			'no value' => [[], false],
+			'the same value' => [['policyOverrides' => [self::KEY => 3600]], false],
+			'another value' => [['policyOverrides' => [self::KEY => 86400]], true],
+		];
 	}
 
 	private function file(FileStatus $status, int $stored): File {

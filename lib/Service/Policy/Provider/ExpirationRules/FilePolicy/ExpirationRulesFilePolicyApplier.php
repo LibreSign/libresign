@@ -9,14 +9,11 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\Policy\Provider\ExpirationRules\FilePolicy;
 
 use OCA\Libresign\Db\File as FileEntity;
-use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Exception\LibresignException;
-use OCA\Libresign\Service\FileStatusService;
 use OCA\Libresign\Service\Policy\AbstractFilePolicyApplier;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\Provider\ExpirationRules\ExpirationRulesPolicy;
 use OCA\Libresign\Service\Policy\Provider\ExpirationRules\MaximumValidityPolicyValue;
-use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
 use OCP\IUser;
 
@@ -35,13 +32,17 @@ final class ExpirationRulesFilePolicyApplier extends AbstractFilePolicyApplier {
 	public function apply(FileEntity $file, array $data): void {
 		$user = ($data['userManager'] ?? null) instanceof IUser ? $data['userManager'] : null;
 		$requestOverrides = $this->getOverrides($data);
+		if ($this->inheritFrozenEnvelopeSnapshot($file, self::KEY)) {
+			$this->assertFrozenValueIsKept($file, $requestOverrides);
+			return;
+		}
+
 		$activeContext = $this->extractActiveContext($data);
 		$resolvedPolicy = $activeContext === null
 			? $this->policyService->resolveForUser(self::KEY, $user, $requestOverrides)
 			: $this->policyService->resolveForUser(self::KEY, $user, $requestOverrides, $activeContext);
 		$this->assertOverrideAllowed($requestOverrides, $resolvedPolicy);
 		$this->storeMaximumValidity($file, $resolvedPolicy);
-		$this->storeOnDraftEnvelope($file, $resolvedPolicy);
 	}
 
 	#[\Override]
@@ -62,7 +63,6 @@ final class ExpirationRulesFilePolicyApplier extends AbstractFilePolicyApplier {
 		if (($file->getMetadata() ?? []) !== $metadataBeforeUpdate) {
 			$this->fileService->update($file);
 		}
-		$this->storeOnDraftEnvelope($file, $resolvedPolicy);
 	}
 
 	#[\Override]
@@ -91,9 +91,7 @@ final class ExpirationRulesFilePolicyApplier extends AbstractFilePolicyApplier {
 			return;
 		}
 
-		$stored = $this->fileMapper instanceof FileMapper
-			? MaximumValidityPolicyValue::snapshotResolver($this->fileMapper)->findSnapshot($file)['seconds'] ?? null
-			: MaximumValidityPolicyValue::getStoredValue($file);
+		$stored = $this->findFrozenSnapshotValue($file, self::KEY, MaximumValidityPolicyValue::wrap(...))['seconds'] ?? null;
 		// For a legacy request, compare a resubmitted override with the requester's
 		// current setting without storing it. Opening the link still uses runtime policy.
 		$stored ??= MaximumValidityPolicyValue::normalize(
@@ -105,39 +103,13 @@ final class ExpirationRulesFilePolicyApplier extends AbstractFilePolicyApplier {
 
 		throw new LibresignException(
 			// TRANSLATORS Error shown when someone tries to change how long a signing request stays valid after the signing flow already started.
-			$this->l10n?->t('The maximum validity cannot be changed after the signing flow has started.')
-				?? 'The maximum validity cannot be changed after the signing flow has started.',
+			$this->l10n->t('The maximum validity cannot be changed after the signing flow has started.'),
 			Http::STATUS_UNPROCESSABLE_ENTITY,
 		);
 	}
 
-	/**
-	 * The envelope answers for its documents. Storing the value on it while it
-	 * is a draft means it holds one whichever document freezes it first, and
-	 * removing a document cannot change it.
-	 */
-	private function storeOnDraftEnvelope(FileEntity $document, ResolvedPolicy $resolvedPolicy): void {
-		$envelopeId = $document->getParentFileId();
-		if ($envelopeId === null || !$this->fileMapper instanceof FileMapper) {
-			return;
-		}
-		try {
-			$envelope = $this->fileMapper->getById($envelopeId);
-		} catch (DoesNotExistException) {
-			return;
-		}
-		if (!$envelope->isEnvelope() || FileStatusService::isPolicySnapshotFrozen($envelope)) {
-			return;
-		}
-		$metadataBeforeUpdate = $envelope->getMetadata() ?? [];
-		$this->storeMaximumValidity($envelope, $resolvedPolicy);
-		if (($envelope->getMetadata() ?? []) !== $metadataBeforeUpdate) {
-			$this->fileService->update($envelope);
-		}
-	}
-
 	private function storeMaximumValidity(FileEntity $file, ResolvedPolicy $resolvedPolicy): void {
-		parent::storePolicySnapshot(
+		$this->storePolicySnapshot(
 			$file,
 			$resolvedPolicy,
 			MaximumValidityPolicyValue::normalize($resolvedPolicy->getEffectiveValue()),
