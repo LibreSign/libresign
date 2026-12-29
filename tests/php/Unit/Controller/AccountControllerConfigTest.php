@@ -45,17 +45,33 @@ final class AccountControllerConfigTest extends TestCase {
 		$config = $this->createMock(IUserConfig::class);
 		$config->expects($this->once())
 			->method('setValueString')
-			->with('account-test', 'libresign', 'setting', $stored)
+			->with('account-test', 'libresign', 'files_list_sorting_mode', $stored)
 			->willReturn(true);
-		$response = $this->controller($config)->setConfig('setting', $input);
+		$response = $this->controller($config)->setConfig('files_list_sorting_mode', $input);
 		$this->assertSame(Http::STATUS_OK, $response->getStatus());
-		$this->assertSame(['key' => 'setting', 'value' => $stored], $response->getData());
+		$this->assertSame(['key' => 'files_list_sorting_mode', 'value' => $stored], $response->getData());
 	}
 
 	public function testExplicitNullDoesNotWriteAConfigValue(): void {
 		$config = $this->createMock(IUserConfig::class);
 		$config->expects($this->never())->method('setValueString');
-		$response = $this->controller($config)->setConfig('setting', null);
+		$response = $this->controller($config)->setConfig('files_list_sorting_mode', null);
+		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+	}
+
+	public static function keysOutsideTheInterface(): array {
+		return [
+			'policy assigned by an administrator' => ['policy.groups_request_sign.assigned'],
+			'policy preference' => ['policy.signature_flow'],
+			'unknown key' => ['setting'],
+		];
+	}
+
+	#[DataProvider('keysOutsideTheInterface')]
+	public function testOnlyInterfaceSettingsAreWritten(string $key): void {
+		$config = $this->createMock(IUserConfig::class);
+		$config->expects($this->never())->method('setValueString');
+		$response = $this->controller($config)->setConfig($key, 'value');
 		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
 	}
 

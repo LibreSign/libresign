@@ -13,6 +13,7 @@ use OC\Authentication\Login\Chain;
 use OC\Authentication\Login\LoginData;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Controller\Attribute\RequestFile;
+use OCA\Libresign\Enum\UserInterfaceSetting;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Helper\JSActions;
@@ -444,6 +445,9 @@ class AccountController extends AEnvironmentAwareOCSController implements ISigna
 			$user = $this->userSession->getUser();
 			if (!$user) {
 				throw new \Exception('User not authenticated');
+			}
+			if (UserInterfaceSetting::tryFrom($key) === null) {
+				throw new \InvalidArgumentException('Unknown setting.');
 			}
 			if ($value === null) {
 				throw new \InvalidArgumentException('A non-null config value is required.');

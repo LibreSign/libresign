@@ -1167,6 +1167,42 @@ final class DefaultPolicyResolverTest extends TestCase {
 		$this->assertSame(['system'], $resolved->getMeta()['supportedScopes']);
 	}
 
+	#[DataProvider('scopesOfUserLayer')]
+	public function testUserLayerOnlyAppliesToPoliciesOfUserScope(array $supportedScopes, string $expected): void {
+		$source = new InMemoryPolicySource();
+		$source->systemLayer = (new PolicyLayer())
+			->setScope('global')
+			->setValue('sync')
+			->setAllowChildOverride(true)
+			->setVisibleToChild(true);
+		$source->userPolicy = (new PolicyLayer())
+			->setScope('user_policy')
+			->setValue('async')
+			->setAllowChildOverride(true)
+			->setVisibleToChild(true);
+
+		$definition = new PolicySpec(
+			key: 'signing_mode',
+			defaultSystemValue: 'sync',
+			allowedValues: ['sync', 'async'],
+			supportsUserPreference: false,
+			supportsRequestOverride: false,
+			requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,
+			supportedScopes: $supportedScopes,
+		);
+
+		$resolved = (new DefaultPolicyResolver($source))->resolve($definition, PolicyContext::fromUserId('john'));
+
+		$this->assertSame($expected, $resolved->getEffectiveValue());
+	}
+
+	public static function scopesOfUserLayer(): array {
+		return [
+			'user scope' => [[PolicySpec::SCOPE_SYSTEM, PolicySpec::SCOPE_USER], 'async'],
+			'without user scope' => [[PolicySpec::SCOPE_SYSTEM, PolicySpec::SCOPE_GROUP], 'sync'],
+		];
+	}
+
 	private function getValueChoiceDefinition(): PolicySpec {
 		return new PolicySpec(
 			key: 'signature_flow',
