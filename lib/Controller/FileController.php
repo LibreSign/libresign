@@ -204,40 +204,30 @@ class FileController extends AEnvironmentAwareController {
 	/**
 	 * Validate a file
 	 *
-	 * @param string|null $type The type of identifier could be Uuid or FileId
+	 * @param 'Uuid'|'FileId' $type The type of identifier
 	 * @param string|int $identifier The identifier value, could be string or integer, if UUID will be a string, if FileId will be an integer
 	 * @return DataResponse<Http::STATUS_OK, LibresignValidatedFile, array{}>|DataResponse<Http::STATUS_NOT_FOUND, LibresignActionErrorResponse, array{}>
 	 */
 	private function validate(
-		?string $type = null,
-		$identifier = null,
+		string $type,
+		string|int $identifier,
 		bool $showVisibleElements = true,
 		bool $showMessages = true,
 		bool $showValidateFile = true,
 	): DataResponse {
 		try {
 			$signRequest = null;
-			if ($type === 'Uuid' && !empty($identifier)) {
+			// Only the identifier of the route selects the file. Falling back to other
+			// request parameters would skip the access check of the route that owns them.
+			if ($type === 'Uuid') {
 				try {
 					$this->fileService->setFileByUuid((string)$identifier);
 				} catch (LibresignException) {
 					$this->fileService->setFileBySignerUuid((string)$identifier);
 					$signRequest = $this->signRequestMapper->getBySignerUuidAndUserId((string)$identifier);
 				}
-			} elseif ($type === 'SignerUuid' && !empty($identifier)) {
-				$this->fileService->setFileBySignerUuid((string)$identifier);
-				$signRequest = $this->signRequestMapper->getBySignerUuidAndUserId((string)$identifier);
-			} elseif ($type === 'FileId' && !empty($identifier)) {
+			} else {
 				$this->fileService->setFileById((int)$identifier);
-			} elseif ($this->request->getParam('fileId')) {
-				$this->fileService->setFileById((int)$this->request->getParam('fileId'));
-			} elseif ($this->request->getParam('uuid')) {
-				try {
-					$this->fileService->setFileByUuid((string)$this->request->getParam('uuid'));
-				} catch (LibresignException) {
-					$this->fileService->setFileBySignerUuid((string)$this->request->getParam('uuid'));
-					$signRequest = $this->signRequestMapper->getBySignerUuidAndUserId((string)$this->request->getParam('uuid'));
-				}
 			}
 
 			if ($signRequest) {

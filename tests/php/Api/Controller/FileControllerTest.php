@@ -8,10 +8,13 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Api\Controller;
 
+use ByJG\ApiTools\Base\Schema;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Helper\JSActions;
 use OCA\Libresign\Service\Envelope\EnvelopeService;
 use OCA\Libresign\Tests\Api\ApiTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /**
  * @internal
@@ -264,5 +267,54 @@ final class FileControllerTest extends ApiTestCase {
 			->assertResponseCode(403);
 
 		$this->assertRequest();
+	}
+
+	#[DataProvider('requestersWithoutAccessToTheFile')]
+	#[RunInSeparateProcess]
+	public function testValidateByUuidIgnoresAnIdentifierSentInTheQuery(string $uuid, array $headers): void {
+		$owner = $this->createAccount('username', 'password');
+		$this->createAccount('stranger', 'password');
+		$file = $this->requestSignFile([
+			'file' => ['base64' => base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'))],
+			'name' => 'test',
+			'signers' => [
+				[
+					'identifyMethods' => [[
+						'method' => 'email',
+						'mandatory' => 0,
+						'value' => 'person@test.coop',
+					]],
+				],
+			],
+			'userManager' => $owner,
+		]);
+
+		// The contract does not have this parameter, and the client of the tests refuses to send it.
+		$data = $this->removeBasePath(json_decode(file_get_contents('openapi-full.json'), true));
+		$data['servers'][] = ['url' => '/ocs/v2.php/ocsapp/apps/libresign'];
+		$data['paths']['/api/{apiVersion}/file/validate/uuid/{uuid}']['get']['parameters'][] = [
+			'name' => 'fileId',
+			'in' => 'query',
+			'schema' => ['type' => 'integer'],
+		];
+		$this->setSchema(Schema::getInstance($data));
+
+		$this->request
+			->withRequestHeader($headers)
+			->withPath('/api/v1/file/validate/uuid/' . $uuid)
+			->withQuery(['fileId' => $file->getId()])
+			->assertResponseCode(404);
+
+		$this->assertRequest();
+	}
+
+	public static function requestersWithoutAccessToTheFile(): array {
+		$stranger = ['Authorization' => 'Basic ' . base64_encode('stranger:password')];
+		return [
+			'anonymous, value that PHP takes as empty' => ['0', []],
+			'anonymous, unknown value' => ['invalid', []],
+			'user without access, value that PHP takes as empty' => ['0', $stranger],
+			'user without access, unknown value' => ['invalid', $stranger],
+		];
 	}
 }
