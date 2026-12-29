@@ -24,7 +24,7 @@ commit-msg:
   jobs:
     - name: commit message
       run: |
-        if ! git interpret-trailers --parse < "{1}" | grep -Eqi '^signed-off-by:[[:space:]]+[^[:space:]]'; then
+        if ! git interpret-trailers --parse --no-divider < "{1}" | grep -Eqi '^signed-off-by:[[:space:]]+[^[:space:]]'; then
           echo "commit message is missing a DCO Signed-off-by trailer. Use 'git commit -s'." >&2
           exit 1
         fi
