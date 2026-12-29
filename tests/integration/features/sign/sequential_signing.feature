@@ -70,6 +70,52 @@ Feature: sequential-signing
     Then the response should have a status code 200
 
   @api
+  Scenario: Every signer signs all documents of an envelope signed in background
+    Given user "signer1" exists
+    And user "signer2" exists
+    And run the command "config:app:set libresign worker_type --value=external --type=string" with result code 0
+    And run the command "config:app:set libresign signing_mode --value=async --type=string" with result code 0
+    And sending "post" to ocs "/apps/libresign/api/v1/request-signature"
+      | files | [{"base64":"<SMALL_VALID_PDF_BASE64>","name":"Doc1.pdf"},{"base64":"<SMALL_VALID_PDF_BASE64>","name":"Doc2.pdf"}] |
+      | signers | [{"identifyMethods":[{"method":"account","value":"signer1"}],"signingOrder":1},{"identifyMethods":[{"method":"account","value":"signer2"}],"signingOrder":2}] |
+      | signatureFlow | ordered_numeric |
+      | name | Package for two signers |
+    And the response should have a status code 200
+    And fetch field "(ENVELOPE_UUID)ocs.data.uuid" from previous JSON response
+    And sending "patch" to ocs "/apps/libresign/api/v1/request-signature"
+      | uuid | <ENVELOPE_UUID> |
+      | status | 1 |
+    And the response should have a status code 200
+    And as user "signer1"
+    And sending "get" to ocs "/apps/libresign/api/v1/file/list?details=1"
+    And fetch field "(SIGN_REQUEST_UUID)ocs.data.data.0.signers.0.sign_request_uuid" from previous JSON response
+    When sending "post" to ocs "/apps/libresign/api/v1/sign/uuid/<SIGN_REQUEST_UUID>"
+      | method | clickToSign |
+      | async | true |
+    Then the response should have a status code 200
+    # The first job queues one job per document
+    When run the command "background-job:worker --once 'OCA\Libresign\BackgroundJob\SignFileJob'" with result code 0
+    And run the command "background-job:worker --once 'OCA\Libresign\BackgroundJob\SignSingleFileJob'" with result code 0
+    And run the command "background-job:worker --once 'OCA\Libresign\BackgroundJob\SignSingleFileJob'" with result code 0
+    And as user "signer2"
+    And sending "get" to ocs "/apps/libresign/api/v1/file/list?details=1"
+    And fetch field "(SIGN_REQUEST_UUID)ocs.data.data.0.signers.1.sign_request_uuid" from previous JSON response
+    When sending "post" to ocs "/apps/libresign/api/v1/sign/uuid/<SIGN_REQUEST_UUID>"
+      | method | clickToSign |
+      | async | true |
+    Then the response should have a status code 200
+    # The first job queues one job per document
+    When run the command "background-job:worker --once 'OCA\Libresign\BackgroundJob\SignFileJob'" with result code 0
+    And run the command "background-job:worker --once 'OCA\Libresign\BackgroundJob\SignSingleFileJob'" with result code 0
+    And run the command "background-job:worker --once 'OCA\Libresign\BackgroundJob\SignSingleFileJob'" with result code 0
+    And run the command "config:app:set libresign signing_mode --value=sync --type=string" with result code 0
+    And sending "get" to ocs "/apps/libresign/api/v1/file/list?details=1"
+    Then the response should be a JSON array with the following mandatory values
+      | key                                                                      | value |
+      | (jq).ocs.data.data[0].status                                             | 3     |
+      | (jq)[.ocs.data.data[0].signers[] \| select(.signed != null)] \| length | 2     |
+
+  @api
   Scenario: Signers of an envelope created in one request sign in the requested order
     Given user "signer1" exists
     And user "signer2" exists
