@@ -40,6 +40,9 @@ use OCA\Libresign\Service\File\SettingsLoader;
 use OCA\Libresign\Service\File\SignersLoader;
 use OCA\Libresign\Service\File\UploadProcessor;
 use OCA\Libresign\Service\File\ValidationMetadataNormalizer;
+use OCA\Libresign\Service\Policy\FrozenFilePolicySnapshotResolver;
+use OCA\Libresign\Service\Policy\Provider\ObserverProfile\ObserverProfilePolicy;
+use OCA\Libresign\Service\Policy\Provider\ObserverProfile\ObserverProfilePolicyValue;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\Files\IMimeTypeDetector;
@@ -482,6 +485,10 @@ class FileService {
 				$this->file,
 				$this->file->hasParent() ? $this->envelopeService->getEnvelopeByFileId($this->file->getId()) : null,
 			);
+			$observerProfileEnabled = $this->getStoredObserverProfile();
+			if ($observerProfileEnabled !== null) {
+				$this->fileData->observerProfileEnabled = $observerProfileEnabled;
+			}
 		}
 
 		if ($this->fileData->nodeType !== 'envelope' && !$this->file->getParentFileId()) {
@@ -523,6 +530,15 @@ class FileService {
 		if (!isset($this->fileData->files) || !is_array($this->fileData->files)) {
 			$this->fileData->files = [];
 		}
+	}
+
+	private function getStoredObserverProfile(): ?bool {
+		$stored = (new FrozenFilePolicySnapshotResolver(
+			$this->fileMapper,
+			ObserverProfilePolicy::KEY,
+			static fn (mixed $value): array => ['enabled' => ObserverProfilePolicyValue::normalize($value)],
+		))->findSnapshot($this->file);
+		return $stored['enabled'] ?? null;
 	}
 
 	private function loadVisibleElements(): void {
@@ -880,6 +896,7 @@ class FileService {
 	}
 
 	public function delete(int $fileId, bool $deleteFile = true): void {
+		$files = [];
 		$updatedEnvelopes = [];
 		try {
 			$files = $this->atomic(function () use ($fileId, &$updatedEnvelopes): array {
@@ -891,11 +908,12 @@ class FileService {
 				return $files;
 			}, $this->db);
 		} finally {
-			foreach ($updatedEnvelopes as $envelope) {
+			// A concurrent reader may have cached a deleted row before commit.
+			foreach ([...$updatedEnvelopes, ...$files] as $file) {
 				try {
-					$this->fileMapper->invalidateCachedEntity($envelope);
+					$this->fileMapper->invalidateCachedEntity($file);
 				} catch (\Exception $e) {
-					$this->logger->warning('Unable to invalidate envelope count after deletion transaction', ['exception' => $e]);
+					$this->logger->warning('Unable to invalidate file cache after deletion transaction', ['exception' => $e]);
 				}
 			}
 		}
@@ -937,11 +955,12 @@ class FileService {
 				throw new LibresignException($this->l10n->t('Rejected documents are retained for audit purposes.'));
 			}
 			if ($file->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value) {
-				// TRANSLATORS Error when a document cannot be deleted while an approval is being signed.
+				// TRANSLATORS Error when a document cannot be deleted because it, or its approval, is being signed.
 				throw new LibresignException($this->l10n->t('This document is being signed.'));
 			}
 		} catch (DoesNotExistException) {
 			// Ordinary signature requests have no identification-document record.
+			$this->assertSigningJobIsNotRunning($file);
 		}
 		$files = [];
 		if ($file->getNodeType() === 'envelope') {
@@ -951,6 +970,19 @@ class FileService {
 		}
 		$files[] = $file;
 		return $files;
+	}
+
+	/**
+	 * A document being signed is kept while its worker may still write it, but
+	 * not forever: nothing releases the status of an interrupted job.
+	 */
+	private function assertSigningJobIsNotRunning(File $file): void {
+		if ($file->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value
+			&& !FileMapper::isStaleSigning($file, new \DateTime('-' . FileMapper::SIGNING_STALE_AFTER_MINUTES . ' minutes'))
+		) {
+			// TRANSLATORS Error when a document cannot be deleted because it, or its approval, is being signed.
+			throw new LibresignException($this->l10n->t('This document is being signed.'));
+		}
 	}
 
 	private function deleteFileRecords(File $file): void {
@@ -1021,8 +1053,15 @@ class FileService {
 			}
 		}
 		foreach ($decrements as $parentId => $count) {
-			$envelope = $this->fileMapper->getByIdForUpdate($parentId);
+			try {
+				$envelope = $this->fileMapper->getByIdForUpdate($parentId);
+			} catch (DoesNotExistException) {
+				// Older versions could leave a document pointing to a deleted envelope.
+				continue;
+			}
 			if ($envelope->isEnvelope()) {
+				// The job of an envelope signs its documents.
+				$this->assertSigningJobIsNotRunning($envelope);
 				$updatedEnvelopes[$parentId] = $envelope;
 				$this->changeEnvelopeFilesCount($envelope, -$count);
 				$this->fileMapper->updateWithoutCache($envelope);

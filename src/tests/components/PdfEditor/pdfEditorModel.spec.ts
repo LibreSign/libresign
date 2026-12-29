@@ -14,6 +14,7 @@ import {
 	findPdfObjectLocation,
 	getPdfEditorSignerId,
 	getPdfEditorSignerLabel,
+	ownsSavedVisibleElement,
 	resolvePdfEditorSignerChange,
 } from '../../../components/PdfEditor/pdfEditorModel.ts'
 
@@ -192,12 +193,29 @@ describe('pdfEditorModel', () => {
 				type: 'signature',
 				signer,
 				visibleElement: { type: 'signature', elementId: 1, signRequestId: 2, fileId: 3, coordinates: { page: 1, left: 10, top: 20 } },
+				visibleElementObjectId: 'obj-fixed',
 				documentIndex: 0,
 				x: 10,
 				y: 20,
 				width: 30,
 				height: 40,
 			})
+		})
+
+		it('lets only the box created for a saved element stand for it, not a copy of the box', () => {
+			const visibleElement = { type: 'signature' as const, elementId: 1, signRequestId: 2, fileId: 3, coordinates: { page: 1, left: 10, top: 20 } }
+			const original = createPdfEditorObject({
+				signer: createSigner(),
+				visibleElement,
+				placement: { docIndex: 0, pageIndex: 0, x: 10, y: 20, width: 30, height: 40 },
+				objectId: 'obj-original',
+			})
+			// What the editor's Duplicate action makes of it.
+			const copy = { ...original, id: 'obj-copy', x: 22, y: 32 }
+
+			expect(ownsSavedVisibleElement(original)).toBe(true)
+			expect(ownsSavedVisibleElement(copy)).toBe(false)
+			expect(ownsSavedVisibleElement({ id: 'obj-new' })).toBe(false)
 		})
 
 		it('creates ids with the expected prefix and random suffix', () => {

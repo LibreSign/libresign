@@ -167,6 +167,7 @@ type SignerMethodValue = {
 }
 
 type SignerToEdit = {
+	localKey?: string
 	displayName?: string
 	description?: string
 	participantRole?: ParticipantRole
@@ -180,13 +181,10 @@ type SignerToEdit = {
 type FilesStore = ReturnType<typeof useFilesStore>
 type StoredSigner = NonNullable<ReturnType<FilesStore['getFile']>['signers']>[number]
 
-const isObserver = computed(() => {
-	if (isObserverParticipant(props.signerToEdit)) {
-		return true
-	}
-
-	return props.participantRole === PARTICIPANT_ROLE.OBSERVER
-})
+const isNewSigner = computed(() => !props.signerToEdit || Object.keys(props.signerToEdit).length === 0)
+const isObserver = computed(() => isNewSigner.value
+	? props.participantRole === PARTICIPANT_ROLE.OBSERVER
+	: isObserverParticipant(props.signerToEdit))
 const signerNameLabel = computed(() => isObserver.value
 	// TRANSLATORS Field label for observer display name.
 	? t('libresign', 'Observer name')
@@ -234,7 +232,6 @@ const signerGeolocationMode = computed(() => {
 const showGeolocationRequirementToggle = computed(() => signerGeolocationMode.value === 'optional')
 
 const signerSelected = computed(() => identify.value.length > 0)
-const isNewSigner = computed(() => !props.signerToEdit || Object.keys(props.signerToEdit).length === 0)
 const saveButtonText = computed(() => isNewSigner.value ? saveSignerButtonLabel : updateSignerButtonLabel)
 const identifyMethodLabel = computed(() => {
 	if (!identifyMethod.value) {
@@ -372,7 +369,7 @@ async function saveSigner() {
 	const file = filesStore.getFile()
 	const signers: StoredSigner[] = Array.isArray(file?.signers) ? [...file.signers] : []
 	const participantRole = isObserver.value ? PARTICIPANT_ROLE.OBSERVER : PARTICIPANT_ROLE.SIGNER
-	signers.push({
+	const signerData: StoredSigner = {
 		displayName: displayName.value,
 		// Always send the description: an empty string tells the backend to clear it.
 		description: description.value.trim(),
@@ -392,7 +389,20 @@ async function saveSigner() {
 					value: identify.value,
 			},
 		],
-	})
+	}
+	const editedSignerIndex = props.signerToEdit?.localKey
+		? signers.findIndex((signer) => signer.localKey === props.signerToEdit.localKey)
+		: -1
+	if (editedSignerIndex === -1) {
+		signers.push(signerData)
+	} else {
+		const savedSigner = signers[editedSignerIndex]
+		signers[editedSignerIndex] = {
+			...savedSigner,
+			...signerData,
+			identifyMethods: savedSigner.identifyMethods,
+		}
+	}
 
 	try {
 		const response = await filesStore.saveOrUpdateSignatureRequest({ signers })

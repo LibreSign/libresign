@@ -77,7 +77,6 @@ import {
 	mdiEye,
 } from '@mdi/js'
 import { t } from '@nextcloud/l10n'
-import { generateUrl } from '@nextcloud/router'
 import { computed, toRefs } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
@@ -85,6 +84,7 @@ import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
 import SignerDetails from './SignerDetails.vue'
 import { FILE_STATUS } from '../../constants.js'
+import { getDocumentPdfUrl } from '../../utils/documentPdfUrl.ts'
 import { getStatusLabel } from '../../utils/fileStatus.js'
 import { filterParticipantsByRole, PARTICIPANT_ROLE } from '../../utils/participantRole.ts'
 import { openDocument } from '../../utils/viewer.js'
@@ -153,7 +153,7 @@ async function viewDocument() {
 	if (!document.value.uuid || !document.value.name) {
 		return
 	}
-	const fileUrl = generateUrl('/apps/libresign/p/pdf/{uuid}', { uuid: document.value.uuid })
+	const fileUrl = getDocumentPdfUrl(document.value.uuid)
 	await openDocument({
 		fileUrl,
 		filename: document.value.name,

@@ -343,6 +343,54 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 
+	#[DataProvider('documentsBeingSigned')]
+	public function testADocumentIsKeptWhileItsSigningJobMayStillBeRunning(array $metadata, string $createdAt, bool $insideAnEnvelope, bool $deletePhysicalFile, bool $deleted): void {
+		$envelope = new \OCA\Libresign\Db\File();
+		$envelope->setId(1);
+		$envelope->setNodeType('envelope');
+		$envelope->setStatus(FileStatus::PARTIAL_SIGNED->value);
+		$document = new \OCA\Libresign\Db\File();
+		$document->setId(2);
+		$document->setStatus(FileStatus::SIGNING_IN_PROGRESS->value);
+		$document->setMetadata($metadata);
+		$document->setCreatedAt(new \DateTime($createdAt));
+		if ($insideAnEnvelope) {
+			$document->setParentFileId(1);
+		}
+		$this->fileMapper->expects($this->exactly($insideAnEnvelope ? 2 : 1))->method('lockForIdDocDecision')->willReturnMap([[1, $envelope], [2, $document]]);
+		$this->fileMapper->method('getChildrenFiles')->with(1)->willReturn([$document]);
+		$this->fileMapper->method('getById')->with(1)->willReturn($envelope);
+		$this->fileMapper->method('getByIdForUpdate')->with(1)->willReturn($envelope);
+		$this->idDocsMapper->method('getByFileId')->willThrowException(new DoesNotExistException('No identification document'));
+		$this->signRequestMapper->method('getByFileId')->willReturn([]);
+		$this->l10n->method('t')->willReturnArgument(0);
+
+		if ($deleted) {
+			$this->fileMapper->expects($this->exactly($insideAnEnvelope ? 2 : 1))->method('delete');
+		} else {
+			$this->fileMapper->expects($this->never())->method('delete');
+			$this->fileElementService->expects($this->never())->method('deleteVisibleElements');
+			$this->expectException(LibresignException::class);
+		}
+		$this->createFileService()->delete($insideAnEnvelope ? 1 : 2, $deletePhysicalFile);
+	}
+
+	public static function documentsBeingSigned(): array {
+		$recent = ['status_changed_at' => (new \DateTime('-1 minute'))->format(\DateTimeInterface::ATOM)];
+		$old = ['status_changed_at' => (new \DateTime('-30 minutes'))->format(\DateTimeInterface::ATOM)];
+		return [
+			'signing started a minute ago' => [$recent, '-1 day', false, true, false],
+			'signing started a minute ago, keeping the file' => [$recent, '-1 day', false, false, false],
+			'a document of the envelope started a minute ago' => [$recent, '-1 day', true, false, false],
+			'created a minute ago, no status time' => [[], '-1 minute', false, true, false],
+			'unreadable status time' => [['status_changed_at' => 'not a date'], '-1 day', false, true, false],
+			'interrupted 30 minutes ago' => [$old, '-1 day', false, true, true],
+			'interrupted 30 minutes ago, keeping the file' => [$old, '-1 day', false, false, true],
+			'a document of the envelope interrupted 30 minutes ago' => [$old, '-1 day', true, false, true],
+			'created a day ago, no status time' => [[], '-1 day', false, false, true],
+		];
+	}
+
 	#[DataProvider('childDeletionOutcomes')]
 	public function testChildDeletionDoesNotPublishUncommittedEnvelopeCount(bool $fail): void {
 		$envelope = new \OCA\Libresign\Db\File();
@@ -361,7 +409,10 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				self::assertSame(1, $file->getMetadata()['filesCount']);
 				return true;
 			}));
-		$this->fileMapper->expects($this->once())->method('invalidateCachedEntity')->with($envelope);
+		$invalidated = [];
+		$this->fileMapper->method('invalidateCachedEntity')->willReturnCallback(static function ($file) use (&$invalidated): void {
+			$invalidated[] = $file->getId();
+		});
 		$this->folderService->expects($this->never())->method('getFileByNodeId');
 		if ($fail) {
 			$this->fileElementService->method('deleteVisibleElements')->willThrowException(new \RuntimeException('Synthetic deletion failure'));
@@ -371,7 +422,11 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		} else {
 			$this->fileMapper->expects($this->once())->method('delete')->with($child);
 		}
-		$this->createFileService()->delete(2);
+		try {
+			$this->createFileService()->delete(2);
+		} finally {
+			$this->assertSame($fail ? [1] : [1, 2], $invalidated);
+		}
 	}
 
 	public static function childDeletionOutcomes(): array {
@@ -829,6 +884,104 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	public static function provideViewersWhoAreNotTheRequester(): iterable {
 		yield 'anonymous' => [null];
 		yield 'another account' => ['signer-user'];
+	}
+
+	public function testToArrayGivesTheRequesterTheStoredObserverProfile(): void {
+		$file = $this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value);
+		$file->setMetadata(self::observerProfileSnapshot(false));
+
+		$result = $this->createFileService()->setFile($file)->setMe($this->createUser('creator-user'))->toArray();
+
+		$this->assertFalse($result['observerProfileEnabled']);
+	}
+
+	public function testToArrayUsesTheFirstObserverProfileTheDocumentsStoreWhenTheEnvelopeStoresNone(): void {
+		$file = $this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value);
+		$file->setNodeType('envelope');
+		$withoutProfile = new \OCA\Libresign\Db\File();
+		$first = new \OCA\Libresign\Db\File();
+		$first->setMetadata(self::observerProfileSnapshot(true));
+		$second = new \OCA\Libresign\Db\File();
+		$second->setMetadata(self::observerProfileSnapshot(false));
+		$this->fileMapper = $this->createMock(\OCA\Libresign\Db\FileMapper::class);
+		$this->fileMapper->method('getChildrenFiles')->willReturn([$withoutProfile, $first, $second]);
+
+		$result = $this->createFileService()->setFile($file)->setMe($this->createUser('creator-user'))->toArray();
+
+		$this->assertTrue($result['observerProfileEnabled']);
+	}
+
+	public function testToArrayGivesTheDocumentTheObserverProfileOfItsEnvelope(): void {
+		$file = $this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value);
+		$file->setMetadata(self::observerProfileSnapshot(true));
+		$file->setParentFileId(10);
+		$envelope = new \OCA\Libresign\Db\File();
+		$envelope->setId(10);
+		$envelope->setNodeType('envelope');
+		$envelope->setMetadata(self::observerProfileSnapshot(false));
+		$this->fileMapper = $this->createMock(\OCA\Libresign\Db\FileMapper::class);
+		$this->fileMapper->method('getById')->with(10)->willReturn($envelope);
+
+		$result = $this->createFileService()->setFile($file)->setMe($this->createUser('creator-user'))->toArray();
+
+		$this->assertFalse($result['observerProfileEnabled']);
+	}
+
+	public function testToArrayGivesTheDocumentWithoutAProfileTheOneOfItsEnvelope(): void {
+		$file = $this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value);
+		$file->setParentFileId(10);
+		$envelope = new \OCA\Libresign\Db\File();
+		$envelope->setId(10);
+		$envelope->setNodeType('envelope');
+		$envelope->setMetadata(self::observerProfileSnapshot(true));
+		$this->fileMapper = $this->createMock(\OCA\Libresign\Db\FileMapper::class);
+		$this->fileMapper->method('getById')->with(10)->willReturn($envelope);
+
+		$result = $this->createFileService()->setFile($file)->setMe($this->createUser('creator-user'))->toArray();
+
+		$this->assertTrue($result['observerProfileEnabled']);
+	}
+
+	public function testToArrayOmitsTheObserverProfileWhenNeitherTheDocumentNorItsEnvelopeStoreOne(): void {
+		$file = $this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value);
+		$file->setParentFileId(10);
+		$envelope = new \OCA\Libresign\Db\File();
+		$envelope->setId(10);
+		$envelope->setNodeType('envelope');
+		$this->fileMapper = $this->createMock(\OCA\Libresign\Db\FileMapper::class);
+		$this->fileMapper->method('getById')->with(10)->willReturn($envelope);
+		$this->fileMapper->method('getChildrenFiles')->willReturn([]);
+
+		$result = $this->createFileService()->setFile($file)->setMe($this->createUser('creator-user'))->toArray();
+
+		$this->assertArrayNotHasKey('observerProfileEnabled', $result);
+	}
+
+	public function testToArrayOmitsTheObserverProfileWhenNothingIsStored(): void {
+		$result = $this->createFileService()
+			->setFile($this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value))
+			->setMe($this->createUser('creator-user'))
+			->toArray();
+
+		$this->assertArrayNotHasKey('observerProfileEnabled', $result);
+	}
+
+	#[DataProvider('provideViewersWhoAreNotTheRequester')]
+	public function testToArrayGivesNobodyElseTheStoredObserverProfile(?string $viewerUid): void {
+		$file = $this->createRequestedFile(FileStatus::ABLE_TO_SIGN->value);
+		$file->setMetadata(self::observerProfileSnapshot(false));
+
+		$result = $this->createFileService()
+			->setFile($file)
+			->setMe($viewerUid === null ? null : $this->createUser($viewerUid))
+			->toArray();
+
+		$this->assertArrayNotHasKey('observerProfileEnabled', $result);
+	}
+
+	/** @return array<string, mixed> */
+	private static function observerProfileSnapshot(bool $effectiveValue): array {
+		return ['policy_snapshot' => ['enable_observer_profile' => ['effectiveValue' => $effectiveValue, 'sourceScope' => 'system']]];
 	}
 
 	private function createRequestedFile(int $status): \OCA\Libresign\Db\File {

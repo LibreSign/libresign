@@ -40,6 +40,61 @@ final class SignatureElementsControllerTest extends ApiTestCase {
 		$this->assertSame('Invalid UUID', $data['errors'][0]['message']);
 	}
 
+	/**
+	 * The middleware answers {action, errors} before the controller runs. Each
+	 * response is checked against the documented 404 schema by assertRequest().
+	 */
+	public static function operationsBehindTheSignRequestUuid(): array {
+		return [
+			'create element' => ['POST', '/api/v1/signature/elements', ['elements' => []]],
+			'list elements' => ['GET', '/api/v1/signature/elements', null],
+			'patch element' => ['PATCH', '/api/v1/signature/elements/1', ['type' => 'signature']],
+			'delete element' => ['DELETE', '/api/v1/signature/elements/1', null],
+			'preview element' => ['GET', '/api/v1/signature/elements/preview/1', null],
+			'add id documents' => ['POST', '/api/v1/id-docs', ['files' => []]],
+			'delete id document' => ['DELETE', '/api/v1/id-docs/1', null],
+			'list id documents' => ['GET', '/api/v1/id-docs', null],
+		];
+	}
+
+	#[RunInSeparateProcess]
+	#[DataProvider('operationsBehindTheSignRequestUuid')]
+	public function testOperationsBehindTheSignRequestUuidDocumentTheInvalidUuidBody(string $method, string $path, ?array $body): void {
+		$this->request
+			->withMethod($method)
+			->withRequestHeader([
+				'OCS-APIRequest' => 'true',
+				'Content-Type' => 'application/json',
+				'libresign-sign-request-uuid' => '11111111-1111-4111-8111-111111111111',
+			])
+			->withPath($path)
+			->expectStatus(404);
+		if ($body !== null) {
+			$this->request->withRequestBody($body);
+		}
+
+		$data = json_decode($this->assertRequest()->getBody()->getContents(), true)['ocs']['data'];
+
+		$this->assertSame(JSActions::ACTION_DO_NOTHING, $data['action']);
+		$this->assertSame('Invalid UUID', $data['errors'][0]['message']);
+	}
+
+	#[RunInSeparateProcess]
+	public function testPreviewOfMissingElementAnswersAnEmptyJsonObject(): void {
+		$this->createAccount('requester', 'password');
+		$this->request
+			->withRequestHeader([
+				'Authorization' => 'Basic ' . base64_encode('requester:password'),
+				'OCS-APIRequest' => 'true',
+			])
+			->withPath('/api/v1/signature/elements/preview/999999')
+			->expectStatus(404);
+
+		$raw = $this->assertRequest()->getBody()->getContents();
+
+		$this->assertSame('{}', json_encode(json_decode($raw)->ocs->data));
+	}
+
 	#[RunInSeparateProcess]
 	public function testUseSavedSignatureElementsAskToRenewExpiredLink(): void {
 		$signRequest = $this->createEmailSignRequest();

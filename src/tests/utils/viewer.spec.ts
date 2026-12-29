@@ -72,7 +72,11 @@ describe('openDocument on Nextcloud 36', () => {
 		expect(windowOpen).not.toHaveBeenCalled()
 	})
 
-	it('selects PDF.js even when an Office handler has higher priority', async () => {
+	it.each([
+		['public', '/apps/libresign/p/pdf/signed-uuid'],
+		['private', '/apps/libresign/p/pdf/signed-uuid/sign/sign-request-uuid'],
+	])('selects PDF.js even when an Office handler has higher priority and validation is %s', async (_name, fileUrl) => {
+		mocks.canView.mockReturnValue(true)
 		const officeEnabled = vi.fn(() => true)
 		mocks.getHandlers.mockReturnValue(new Map([
 			['eurooffice', { id: 'eurooffice', enabled: officeEnabled }],
@@ -80,7 +84,7 @@ describe('openDocument on Nextcloud 36', () => {
 		]))
 
 		await openDocument({
-			fileUrl: '/apps/libresign/p/pdf/signed-uuid',
+			fileUrl,
 			filename: 'signed.pdf',
 			nodeId: 500,
 		})
