@@ -1273,7 +1273,6 @@ class SignFileService {
 
 		array_map(function (IIdentifyMethod $identifyMethod): void {
 			$entity = $identifyMethod->getEntity();
-			$entity->setAttempts($entity->getAttempts() + 1);
 			$entity->setLastAttemptDate($this->timeFactory->getDateTime());
 			$identifyMethod->save();
 		}, $identifyMethods[$method]);

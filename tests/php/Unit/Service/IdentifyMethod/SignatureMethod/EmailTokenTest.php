@@ -31,7 +31,7 @@ final class EmailTokenTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	public function setUp(): void {
 		$identifyService = $this->getMockBuilder(IdentifyService::class)
 			->disableOriginalConstructor()
-			->onlyMethods(['getL10n', 'getSignRequestMapper', 'getHasher', 'getUserManager', 'save'])
+			->onlyMethods(['getL10n', 'getSignRequestMapper', 'getHasher', 'getUserManager', 'save', 'isCodeAttemptRefused', 'isCodeRequestRefused', 'resetCodeAttempts'])
 			->getMock();
 		$identifyService->method('getL10n')->willReturn(
 			\OCP\Server::get(IL10NFactory::class)->get(\OCA\Libresign\AppInfo\Application::APP_ID)

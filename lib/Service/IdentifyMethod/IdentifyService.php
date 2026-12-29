@@ -29,6 +29,9 @@ use OCP\Security\IHasher;
 use Psr\Log\LoggerInterface;
 
 class IdentifyService {
+	private const int MAX_CODE_ATTEMPTS = 5;
+	private const string CODE_LOCK_INTERVAL = 'PT15M';
+
 	private ?array $savedSettings = null;
 	public function __construct(
 		private IdentifyMethodMapper $identifyMethodMapper,
@@ -59,6 +62,38 @@ class IdentifyService {
 		$this->identifyMethodMapper->insertOrUpdate($identifyMethod);
 		$this->propagateIdentifiedDateToEnvelopeChildren($identifyMethod);
 		return;
+	}
+
+	/**
+	 * Count the attempt of using a verification code.
+	 *
+	 * A code accepts a few attempts. After that a new one is necessary, and it
+	 * is only sent some time later. The count belongs to the signer and not to
+	 * the network address, that an attacker can change.
+	 *
+	 * @return bool true when the attempt has to be refused without verifying the code
+	 */
+	public function isCodeAttemptRefused(IdentifyMethod $identifyMethod): bool {
+		return !$this->identifyMethodMapper->registerCodeAttempt(
+			$identifyMethod->getId(),
+			self::MAX_CODE_ATTEMPTS,
+			$this->timeFactory->getDateTime(),
+		);
+	}
+
+	/**
+	 * @return bool true when the attempts were exceeded a short time ago
+	 */
+	public function isCodeRequestRefused(IdentifyMethod $identifyMethod): bool {
+		$this->identifyMethodMapper->resetCodeAttempts(
+			$identifyMethod->getId(),
+			$this->timeFactory->getDateTime()->sub(new \DateInterval(self::CODE_LOCK_INTERVAL)),
+		);
+		return $this->identifyMethodMapper->countCodeAttempts($identifyMethod->getId()) >= self::MAX_CODE_ATTEMPTS;
+	}
+
+	public function resetCodeAttempts(IdentifyMethod $identifyMethod): void {
+		$this->identifyMethodMapper->resetCodeAttempts($identifyMethod->getId());
 	}
 
 	private function propagateIdentifiedDateToEnvelopeChildren(IdentifyMethod $identifyMethod): void {
