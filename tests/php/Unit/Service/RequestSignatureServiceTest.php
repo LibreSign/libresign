@@ -283,6 +283,51 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->assertSame([$fileEntity], $result['children']);
 	}
 
+	#[\PHPUnit\Framework\Attributes\DataProvider('providerBlankRequestedName')]
+	public function testSaveFilesFallsBackToTheFileNameWhenNoNameWasRequested(?string $requestedName): void {
+		$service = $this->getService(['save']);
+
+		$fileEntity = new \OCA\Libresign\Db\File();
+		$service->expects($this->once())
+			->method('save')
+			->willReturnCallback(function (array $payload) use ($fileEntity): \OCA\Libresign\Db\File {
+				$this->assertSame('One', $payload['name']);
+				return $fileEntity;
+			});
+
+		$service->saveFiles([
+			'files' => [['name' => 'One', 'uploadedFile' => 'payload']],
+			'name' => $requestedName,
+			'userManager' => $this->user,
+			'settings' => [],
+		]);
+	}
+
+	public static function providerBlankRequestedName(): array {
+		return [
+			'empty string, the default of the upload endpoint' => [''],
+			'only spaces' => ['   '],
+			'null' => [null],
+		];
+	}
+
+	public function testSaveFileRefusesAnEmptyNameInsteadOfFailingOnTheDatabase(): void {
+		$node = $this->createMock(\OCP\Files\File::class);
+		$node->method('getId')->willReturn(171);
+		$node->method('getExtension')->willReturn('pdf');
+		$node->method('getName')->willReturn('.pdf');
+		$this->fileService->method('getNodeFromData')->willReturn($node);
+		$this->fileMapper->expects($this->never())->method('insert');
+
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionMessage('File name is required');
+
+		$this->getService()->saveFile([
+			'userManager' => $this->user,
+			'name' => '',
+		]);
+	}
+
 	public function testSaveFilesUsesEnvelopeForMultipleFiles(): void {
 		$service = $this->getService(['saveEnvelope']);
 
