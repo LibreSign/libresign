@@ -203,6 +203,9 @@ final class WorkflowTest extends AppDataTestCase {
 
 	public function testTheSessionBindsTheSourcePdfWhenTheSignedOneCarriesTheFooterAndTheConnection(): void {
 		$this->stampFootersWith(static fn (string $input): string => $input . "% footer\n");
+		$stampContexts = $this->recordStampContexts();
+		$field = $this->visibleField();
+		$elements = [['documentElementId' => $field->getId(), 'profileNodeId' => $this->drawnSignature()]];
 		$this->asAdmin(fn (): \OCA\Libresign\Service\Policy\Model\ResolvedPolicy => $this->policies->saveSystem(CollectMetadataPolicy::KEY, true));
 		try {
 			$connection = $this->createMock(RequestMetadataService::class);
@@ -213,7 +216,7 @@ final class WorkflowTest extends AppDataTestCase {
 			$uuid = $this->signRequest->getUuid();
 
 			$session = $workflow->start($uuid, 'emailToken', self::GUEST, self::SIGNING_CODE,
-				$this->integration->id, 'signing-credential', 'footer-and-connection');
+				$this->integration->id, 'signing-credential', 'footer-and-connection', $elements, $field->getId() . ':1:100:50:200:100');
 			$workflow->continue($uuid, 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
 		} finally {
 			$this->asAdmin(fn (): \OCA\Libresign\Service\Policy\Model\ResolvedPolicy => $this->policies->clearSystem(CollectMetadataPolicy::KEY));
@@ -221,6 +224,8 @@ final class WorkflowTest extends AppDataTestCase {
 
 		self::assertSame(hash('sha256', $source), $session['documentSha256']);
 		self::assertStringStartsWith($source . "% footer\n", $this->publishedPdf());
+		self::assertSame(['192.0.2.10'], array_column($stampContexts->getArrayCopy(), 'SignerIP'));
+		self::assertSame(['Synthetic browser'], array_column($stampContexts->getArrayCopy(), 'SignerUserAgent'));
 		$metadata = Server::get(SignRequestMapper::class)->getById($this->signRequest->getId())->getMetadata() ?? [];
 		self::assertSame('192.0.2.10', $metadata['remote-address']);
 	}
