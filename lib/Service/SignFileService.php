@@ -473,7 +473,7 @@ class SignFileService {
 		$previousState = $this->saveCachedState();
 		$this->resetCachedState();
 
-		if ($libreSignFile->getSignedHash()) {
+		if ($signRequest->getSigned()) {
 			$this->restoreCachedState($previousState);
 			return;
 		}
@@ -547,7 +547,8 @@ class SignFileService {
 			$file = $signRequestData['file'];
 			$signRequest = $signRequestData['signRequest'];
 
-			if ($file->getSignedHash()) {
+			// The file hash only tells that somebody signed it, not this signer
+			if ($signRequest->getSigned()) {
 				continue;
 			}
 
