@@ -24,7 +24,6 @@ use Psr\Log\LoggerInterface;
  * status automatically would permit an unsafe second signature.
  */
 class CleanupStaleSigningStatus extends TimedJob {
-	private const int STALE_TIMEOUT_MINUTES = 10;
 	private const int MAX_FILE_IDS_IN_LOG = 10;
 
 	public function __construct(
@@ -40,7 +39,7 @@ class CleanupStaleSigningStatus extends TimedJob {
 	#[\Override]
 	public function run($argument): void {
 		$staleFiles = $this->fileMapper->findStaleSigningInProgress(
-			new DateTime('-' . self::STALE_TIMEOUT_MINUTES . ' minutes'),
+			new DateTime('-' . FileMapper::SIGNING_STALE_AFTER_MINUTES . ' minutes'),
 		);
 		if ($staleFiles === []) {
 			return;

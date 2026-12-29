@@ -16,6 +16,9 @@ type FileDetailMock = Partial<FileEntrySource> & {
 const getCurrentUserMock = vi.hoisted(() => vi.fn(() => ({ uid: 'admin' })))
 const addSelfMock = vi.hoisted(() => vi.fn(async () => ({ success: true })))
 
+const showErrorMock = vi.hoisted(() => vi.fn())
+vi.mock('@nextcloud/dialogs', () => ({ showError: showErrorMock }))
+
 const openDocumentMock = vi.fn()
 
 const actionsMenuStoreMock = {
@@ -516,6 +519,17 @@ describe('FileEntryActions.vue', () => {
 			filename: 'contract.pdf',
 			nodeId: 17,
 		})
+	})
+
+	it('shows the refusal and enables the dialog again', async () => {
+		const wrapper = createWrapper()
+		const message = 'This document is being signed.'
+		filesStoreMock.delete.mockRejectedValueOnce({ response: { data: { ocs: { data: { message } } } } })
+
+		await wrapper.vm.doDelete()
+
+		expect(showErrorMock).toHaveBeenCalledWith(message)
+		expect(wrapper.vm.deleting).toBe(false)
 	})
 
 	it('confirms deletion through the store and clears the deleting state', async () => {
