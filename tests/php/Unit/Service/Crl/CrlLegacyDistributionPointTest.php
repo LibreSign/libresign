@@ -12,6 +12,7 @@ namespace OCA\Libresign\Tests\Unit\Service\Crl;
 use OCA\Libresign\Enum\CrlValidationStatus;
 use OCA\Libresign\Service\Crl\CrlRevocationChecker;
 use OCA\Libresign\Service\Crl\Ldap\LdapCrlDownloader;
+use OCP\Http\Client\IClientService;
 use OCP\IAppConfig;
 use OCP\ICache;
 use OCP\ICacheFactory;
@@ -52,6 +53,7 @@ final class CrlLegacyDistributionPointTest extends TestCase {
 			$logger,
 			$cacheFactory,
 			$ldapDownloader,
+			$this->createStub(IClientService::class),
 		);
 
 		$result = $checker->validate([$url], '');
@@ -87,6 +89,7 @@ final class CrlLegacyDistributionPointTest extends TestCase {
 			$logger,
 			$cacheFactory,
 			$ldapDownloader,
+			$this->createStub(IClientService::class),
 		);
 
 		$result = $checker->validate(['https://cloud.example.com/prefix/index.php/apps/libresign/crl'], '');
