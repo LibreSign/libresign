@@ -29,7 +29,7 @@ final class CertificatePolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestC
 	private IL10N $l10n;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->appData = $this->createMock(IAppData::class);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->appConfig = $this->getMockAppConfigWithReset();

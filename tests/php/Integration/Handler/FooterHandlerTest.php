@@ -320,7 +320,7 @@ final class FooterHandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 		];
 
 		// LTR langages was ignored at CI because the returned text is flipped by MPDF
-		return array_filter($data, fn ($key): bool => !in_array($key, ['he'], true), ARRAY_FILTER_USE_KEY);
+		return array_filter($data, fn ($key): bool => $key !== 'he', ARRAY_FILTER_USE_KEY);
 	}
 
 	private function extractPdfContent(string $content, array $keys, string $direction): array {

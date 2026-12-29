@@ -23,7 +23,7 @@ final class TsaValidationServiceTest extends \OCA\Libresign\Tests\Unit\TestCase 
 	private TsaValidationService $service;
 	private string $tsaPolicyValue = '';
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$policyService = $this->createMock(PolicyService::class);
 		$policyService

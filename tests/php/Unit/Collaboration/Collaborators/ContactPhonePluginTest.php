@@ -50,7 +50,7 @@ final class ContactPhonePluginTest extends TestCase {
 
 		$groupManager = $this->createMock(IGroupManager::class);
 		$groupManager->method('getUserGroupIds')
-			->willReturnCallback(function ($subject) use ($currentUser, $contactUser, $currentGroups, $contactGroups): array {
+			->willReturnCallback(function (IUser $subject) use ($currentUser, $contactUser, $currentGroups, $contactGroups): array {
 				if ($subject === $currentUser) {
 					return $currentGroups;
 				}
@@ -458,7 +458,7 @@ final class ContactPhonePluginTest extends TestCase {
 
 		$groupManager = $this->createMock(IGroupManager::class);
 		$groupManager->method('getUserGroupIds')
-			->willReturnCallback(function ($subject) use ($currentUser, $contactUser): array {
+			->willReturnCallback(function (IUser $subject) use ($currentUser, $contactUser): array {
 				if ($subject === $currentUser || $subject === $contactUser) {
 					return ['sales'];
 				}
@@ -568,7 +568,7 @@ final class ContactPhonePluginTest extends TestCase {
 		$searchNormalizer = $this->createMock(SearchNormalizer::class);
 		$searchNormalizer->method('tryNormalizePhoneNumber')
 			->willReturnCallback(function (string $input): ?string {
-				if ($input === '+12025551234' || $input === '+12025551235' || $input === '+12025559999' || $input === '') {
+				if (in_array($input, ['+12025551234', '+12025551235', '+12025559999', ''], true)) {
 					return $input;
 				}
 
@@ -776,8 +776,8 @@ final class ContactPhonePluginTest extends TestCase {
 
 		$groupManager = $this->createMock(IGroupManager::class);
 		$groupManager->method('getUserGroupIds')
-			->willReturnCallback(function ($user): array {
-				$uid = $user instanceof IUser ? $user->getUID() : (string)$user;
+			->willReturnCallback(function (IUser $user): array {
+				$uid = $user->getUID();
 				if ($uid === 'current') {
 					return ['sales'];
 				}

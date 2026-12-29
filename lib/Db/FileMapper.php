@@ -19,8 +19,6 @@ use OCP\IDBConnection;
 use OCP\IL10N;
 
 /**
- * Class FileMapper
- *
  * @package OCA\Libresign\DB
  * @template-extends CachedQBMapper<File>
  */
@@ -342,7 +340,7 @@ class FileMapper extends CachedQBMapper {
 			$this->cacheEntity($child);
 		}
 
-		return array_values($children);
+		return $children;
 	}
 
 	public function getParentEnvelope(int $fileId): ?File {

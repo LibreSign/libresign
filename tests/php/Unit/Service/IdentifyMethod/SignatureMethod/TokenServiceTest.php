@@ -32,7 +32,7 @@ final class TokenServiceTest extends TestCase {
 	private IAppManager&MockObject $appManager;
 	private LoggerInterface&Stub $logger;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 
 		$this->secureRandom = $this->createMock(ISecureRandom::class);

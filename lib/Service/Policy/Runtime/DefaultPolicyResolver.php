@@ -277,7 +277,7 @@ final class DefaultPolicyResolver implements IPolicyResolver {
 		}
 
 		if (!$hasVisibleLayer || $combinedChoices === []) {
-			return [$currentValue, $currentSourceScope, false, $visible && $hasVisibleLayer];
+			return [$currentValue, $currentSourceScope, false, $hasVisibleLayer];
 		}
 
 		$resolved->setAllowedValues($combinedChoices);
@@ -342,8 +342,7 @@ final class DefaultPolicyResolver implements IPolicyResolver {
 			} catch (\InvalidArgumentException) {
 				// Stored config value is invalid (e.g. leftover from an unconfigured
 				// or migrated state). Skip this layer and keep the current/default value.
-				$canOverrideBelow = $canOverrideBelow && $layer->isAllowChildOverride();
-				return [$currentValue, $currentSourceScope, $canOverrideBelow, $visible];
+				return [$currentValue, $currentSourceScope, $layer->isAllowChildOverride(), $visible];
 			}
 			$currentValue = $normalized;
 			$currentSourceScope = $layer->getScope();

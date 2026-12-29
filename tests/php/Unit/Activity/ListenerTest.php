@@ -19,6 +19,7 @@ use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCP\Activity\IEvent;
 use OCP\Activity\IManager;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\EventDispatcher\Event;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserSession;
@@ -112,6 +113,11 @@ final class ListenerTest extends TestCase {
 			$capturedSubjectParams['file']['link'] ?? null,
 		);
 		$this->assertStringNotContainsString('/p/validation/', $capturedSubjectParams['file']['link'] ?? '');
+	}
+
+	public function testEventWithoutHandlerIsNotSilentlyIgnored(): void {
+		$this->expectException(\UnhandledMatchError::class);
+		$this->listener->handle(new Event());
 	}
 
 	private function createObserverSignNotificationEvent(): SendSignNotificationEvent {

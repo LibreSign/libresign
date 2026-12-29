@@ -31,6 +31,7 @@ OC.L10N.register(
     "Name" : "नाम",
     "Update" : "अपडेट करें",
     "Choose" : "चुनें",
+    "Send" : "Send",
     "Create" : "बनाएँ",
     "Previous" : "पिछला",
     "Next" : "आगे",

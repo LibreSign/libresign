@@ -36,7 +36,8 @@ class PdfMetadataExtractor {
 			$this->content = $file->getContent();
 		} catch (\Throwable $e) {
 			throw new LibresignException(
-				sprintf('Unable to read file "%s": %s', $fileName, $e->getMessage())
+				sprintf('Unable to read file "%s": %s', $fileName, $e->getMessage()),
+				previous: $e,
 			);
 		}
 		if (!$this->content) {

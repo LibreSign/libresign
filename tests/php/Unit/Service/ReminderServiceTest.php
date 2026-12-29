@@ -34,7 +34,7 @@ final class ReminderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private LoggerInterface|MockObject $logger;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->jobList = $this->createMock(IJobList::class);
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->dateTimeZone = $this->createMock(IDateTimeZone::class);

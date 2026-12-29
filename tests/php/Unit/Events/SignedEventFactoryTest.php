@@ -26,13 +26,16 @@ final class SignedEventFactoryTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IdentifyMethodService&Stub $identifyMethodService;
 	private IL10N $l10n;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->userManager = $this->createStub(IUserManager::class);
 		$this->identifyMethodService = $this->createStub(IdentifyMethodService::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
 	}
 
+	/**
+	 * @param string[] $methods
+	 */
 	private function getInstance(array $methods = []): SignedEventFactory|MockObject {
 		if ($methods !== []) {
 			return $this->getMockBuilder(SignedEventFactory::class)

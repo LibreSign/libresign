@@ -40,7 +40,7 @@ final class SignJobCoordinatorTest extends TestCase {
 	private LoggerInterface&MockObject $logger;
 	private SignJobCoordinator $coordinator;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->fileMapper = $this->createMock(FileMapper::class);
 		$this->signRequestMapper = $this->createMock(SignRequestMapper::class);
