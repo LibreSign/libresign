@@ -102,8 +102,7 @@ final class ObserverProfileFilePolicyApplier extends AbstractFilePolicyApplier {
 
 		throw new LibresignException(
 			// TRANSLATORS Error shown when someone tries to change the observer profile of a request, or to add an observer to a request that was sent without it, after the signing flow already started.
-			$this->l10n?->t('The observer profile cannot be changed after the signing flow has started.')
-				?? 'The observer profile cannot be changed after the signing flow has started.',
+			$this->l10n->t('The observer profile cannot be changed after the signing flow has started.'),
 			Http::STATUS_UNPROCESSABLE_ENTITY,
 		);
 	}

@@ -99,8 +99,7 @@ class IdentificationDocumentsFilePolicyApplier extends AbstractFilePolicyApplier
 
 		throw new LibresignException(
 			// TRANSLATORS Error shown when someone tries to change whether signers must submit identification documents after the signing flow already started.
-			$this->l10n?->t('The identification documents flow cannot be changed after the signing flow has started.')
-				?? 'The identification documents flow cannot be changed after the signing flow has started.',
+			$this->l10n->t('The identification documents flow cannot be changed after the signing flow has started.'),
 			Http::STATUS_UNPROCESSABLE_ENTITY,
 		);
 	}

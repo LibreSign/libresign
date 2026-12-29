@@ -390,17 +390,6 @@ final class AbstractFilePolicyApplierTest extends TestCase {
 		];
 	}
 
-	public function testNothingIsInheritedWithoutAFileMapper(): void {
-		$this->policyService->method('getRequestLifecycle')->willReturn(PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT);
-		$file = new FileEntity();
-		$file->setParentFileId(10);
-
-		$applier = new AbstractFilePolicyApplierTestDouble($this->policyService, $this->fileService, $this->l10n);
-
-		self::assertFalse($applier->exposeInheritFrozenEnvelopeSnapshot($file, 'snapshot_policy'));
-		self::assertNull($file->getMetadata());
-	}
-
 	public function testOnlyAPolicyStoredOnTheRequestCanBeInherited(): void {
 		$this->policyService->method('getRequestLifecycle')->with('runtime_policy')->willReturn(PolicySpec::LIFECYCLE_RUNTIME);
 
