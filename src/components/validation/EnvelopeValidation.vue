@@ -215,7 +215,6 @@ import {
 } from '@mdi/js'
 import { n, t } from '@nextcloud/l10n'
 import Moment from '@nextcloud/moment'
-import { generateUrl } from '@nextcloud/router'
 import { computed, ref, watch } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
@@ -232,6 +231,7 @@ import {
 	getStoredDeviceGeolocation,
 	getStoredIpGeolocation,
 } from '../../helpers/signerStoredGeolocation.ts'
+import { getDocumentPdfUrl } from '../../utils/documentPdfUrl.ts'
 import { getStatusLabel } from '../../utils/fileStatus.js'
 import { filterParticipantsByRole, isObserverParticipant, PARTICIPANT_ROLE } from '../../utils/participantRole.ts'
 import { getSignerStatusLabel } from '../../utils/signerStatusPresentation.ts'
@@ -405,7 +405,7 @@ function viewFile(file: EnvelopeFile) {
 	if (!file.uuid || !file.name) {
 		return
 	}
-	const fileUrl = generateUrl('/apps/libresign/p/pdf/{uuid}', { uuid: file.uuid })
+	const fileUrl = getDocumentPdfUrl(file.uuid)
 	return openDocument({
 		fileUrl,
 		filename: file.name,

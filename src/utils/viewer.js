@@ -52,7 +52,7 @@ export const openDocument = async ({ fileUrl, filename, nodeId, mime = 'applicat
 	const url = new URL(fileUrl, window.location.origin)
 	const isSameOrigin = url.origin === window.location.origin
 	const isLibreSignPdf = isSameOrigin && mime === 'application/pdf'
-		&& /\/apps\/libresign\/p\/pdf\/[^/]+$/.test(url.pathname)
+		&& /\/apps\/libresign\/p\/pdf\/[^/]+(?:\/sign\/[^/]+)?$/.test(url.pathname)
 
 	if (isSameOrigin) {
 		const file = createViewerFile(url, filename, mime, isLibreSignPdf ? undefined : nodeId)
