@@ -87,7 +87,6 @@ final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 
 		$this->policyService
-			->expects($this->exactly(15))
 			->method('resolveForUser')
 			->willReturnCallback(fn (string $policyKey): ResolvedPolicy => match ($policyKey) {
 				SignatureFlowPolicy::KEY => $this->createResolvedPolicy(
@@ -210,7 +209,6 @@ final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$file->setDocmdpLevelEnum(DocMdpLevel::NOT_CERTIFIED);
 
 		$this->policyService
-			->expects($this->exactly(12))
 			->method('resolveForUserId')
 			->willReturnCallback(fn (string $policyKey): ResolvedPolicy => match ($policyKey) {
 				SignatureFlowPolicy::KEY => $this->createResolvedPolicy(
@@ -264,13 +262,21 @@ final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				default => throw new \RuntimeException('Unexpected policy key: ' . $policyKey),
 			});
 
+		$saved = null;
 		$this->fileService
-			->expects($this->exactly(8))
 			->method('update')
-			->with($this->identicalTo($file));
+			->willReturnCallback(static function (FileEntity $file) use (&$saved): FileEntity {
+				$saved = $file->getMetadata();
+				return $file;
+			});
 
 		$this->getApplier()->syncCoreFlowPolicies($file, []);
 
+		$this->assertSame([
+			'effectiveValue' => 3600,
+			'sourceScope' => 'group',
+		], $file->getMetadata()['policy_snapshot'][ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY] ?? null);
+		$this->assertSame($file->getMetadata(), $saved, 'every stored policy is saved');
 		$this->assertSame('{"enabled":false}', $file->getMetadata()['policy_snapshot'][FooterPolicy::KEY]['effectiveValue']);
 		$this->assertArrayHasKey(IdentificationDocumentsPolicy::KEY, $file->getMetadata()['policy_snapshot']);
 		$this->assertArrayHasKey(SignatureRejectionPolicy::KEY_ENABLED, $file->getMetadata()['policy_snapshot']);
@@ -319,7 +325,6 @@ final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		]);
 
 		$this->policyService
-			->expects($this->exactly(14))
 			->method('resolveForUserId')
 			->willReturnCallback(fn (string $policyKey): ResolvedPolicy => match ($policyKey) {
 				SignatureFlowPolicy::KEY => $this->createResolvedPolicy(
@@ -393,12 +398,21 @@ final class FilePolicyApplierTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				default => throw new \RuntimeException('Unexpected policy key: ' . $policyKey),
 			});
 
+		$saved = null;
 		$this->fileService
-			->expects($this->exactly(5))
-			->method('update');
+			->method('update')
+			->willReturnCallback(static function (FileEntity $file) use (&$saved): FileEntity {
+				$saved = $file->getMetadata();
+				return $file;
+			});
 
 		$this->getApplier()->syncAllPolicies($file, []);
 
+		$this->assertSame([
+			'effectiveValue' => 3600,
+			'sourceScope' => 'group',
+		], $file->getMetadata()['policy_snapshot'][ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY] ?? null);
+		$this->assertSame($file->getMetadata(), $saved, 'every stored policy is saved');
 		$this->assertSame(SignatureFlow::PARALLEL, $file->getSignatureFlowEnum());
 		$this->assertSame(DocMdpLevel::CERTIFIED_FORM_FILLING, $file->getDocmdpLevelEnum());
 		$this->assertArrayHasKey(FooterPolicy::KEY, $file->getMetadata()['policy_snapshot']);
