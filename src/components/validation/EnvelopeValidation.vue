@@ -161,7 +161,6 @@
 
 <script setup lang="ts">
 import { n, t } from '@nextcloud/l10n'
-import { generateUrl } from '@nextcloud/router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
@@ -181,6 +180,7 @@ import {
 	mdiPackageVariantClosed,
 } from '@mdi/js'
 import Moment from '@nextcloud/moment'
+import { getDocumentPdfUrl } from '../../utils/documentPdfUrl'
 import { getStatusLabel } from '../../utils/fileStatus.js'
 import { openDocument } from '../../utils/viewer.js'
 import { useIsTouchDevice } from '../../composables/useIsTouchDevice.js'
@@ -281,7 +281,7 @@ function viewFile(file: EnvelopeFile) {
 	if (!file.uuid || !file.name) {
 		return
 	}
-	const fileUrl = generateUrl('/apps/libresign/p/pdf/{uuid}', { uuid: file.uuid })
+	const fileUrl = getDocumentPdfUrl(file.uuid)
 	return openDocument({
 		fileUrl,
 		filename: file.name,

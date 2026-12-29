@@ -36,6 +36,7 @@ use OCP\ISession;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserSession;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
@@ -61,6 +62,12 @@ final class PrivateValidationProtectedController extends Controller {
 final class PrivateValidationFallbackProtectedController extends Controller {
 	#[PrivateValidation]
 	public function show(): void {
+	}
+}
+
+final class PrivateValidationParticipantController extends Controller {
+	#[PrivateValidation(allowParticipantOfFile: true)]
+	public function getPdf(): void {
 	}
 }
 
@@ -406,6 +413,46 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$injectionMiddleware = $this->getInjectionMiddleware();
 		$injectionMiddleware->beforeController($controller, 'validation');
+	}
+
+	#[DataProvider('provideParticipantOfFileScenarios')]
+	public function testPrivateFileRequiresSignRequestOfThatFile(mixed $signRequestUuid, bool $canAccess, bool $isAllowed): void {
+		$this->userSession->method('isLoggedIn')->willReturn(false);
+		$this->policyService->method('resolve')
+			->with(ValidationAccessPolicy::KEY)
+			->willReturn((new ResolvedPolicy())->setEffectiveValue(true));
+		$this->request->method('getParam')
+			->willReturnCallback(fn (string $key, $default = null) => match ($key) {
+				'uuid' => 'file-uuid',
+				'signRequestUuid' => $signRequestUuid,
+				default => $default,
+			});
+		$this->fileAccessService->expects(is_string($signRequestUuid) ? $this->once() : $this->never())
+			->method('signRequestCanAccessFile')
+			->with($signRequestUuid, 'file-uuid')
+			->willReturn($canAccess);
+		$this->l10n->method('t')->willReturnArgument(0);
+
+		if (!$isAllowed) {
+			$this->expectException(LibresignException::class);
+			$this->expectExceptionCode(Http::STATUS_UNAUTHORIZED);
+		}
+
+		$this->getInjectionMiddleware()->beforeController(
+			new PrivateValidationParticipantController('libresign', $this->request),
+			'getPdf',
+		);
+
+		$this->addToAssertionCount(1);
+	}
+
+	public static function provideParticipantOfFileScenarios(): array {
+		return [
+			'participant of the file' => ['sign-request-uuid', true, true],
+			'participant of another file' => ['other-sign-request-uuid', false, false],
+			'file UUID alone' => [null, false, false],
+			'not a string' => [['sign-request-uuid'], false, false],
+		];
 	}
 
 	public function testBeforeControllerRedirectsProtectedValidationPathWithoutResolvedRouteName(): void {

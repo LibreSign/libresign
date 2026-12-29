@@ -139,6 +139,7 @@ import SigningProgress from '../components/validation/SigningProgress.vue'
 
 import logoGray from '../../img/logo-gray.svg'
 import { openDocument } from '../utils/viewer.js'
+import { getDocumentPdfUrl } from '../utils/documentPdfUrl'
 import { getStatusLabel } from '../utils/fileStatus.js'
 import { getSigningRouteUuid } from '../utils/signRequestUuid.ts'
 import { FILE_STATUS, SIGN_REQUEST_STATUS } from '../constants.js'
@@ -586,7 +587,7 @@ async function viewDocument() {
 	if (!document.value?.uuid || !document.value?.name) {
 		return
 	}
-	const fileUrl = generateUrl('/apps/libresign/p/pdf/{uuid}', { uuid: document.value.uuid })
+	const fileUrl = getDocumentPdfUrl(document.value.uuid)
 	await openDocument({
 		fileUrl,
 		filename: document.value.name,

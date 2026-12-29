@@ -53,7 +53,6 @@
 </template>
 
 <script setup lang="ts">
-import { generateUrl } from '@nextcloud/router'
 import { t } from '@nextcloud/l10n'
 import { computed, toRefs } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
@@ -65,6 +64,7 @@ import {
 	mdiEye,
 } from '@mdi/js'
 
+import { getDocumentPdfUrl } from '../../utils/documentPdfUrl'
 import { getStatusLabel } from '../../utils/fileStatus.js'
 import { openDocument } from '../../utils/viewer.js'
 import SignerDetails from './SignerDetails.vue'
@@ -102,7 +102,7 @@ async function viewDocument() {
 	if (!document.value.uuid || !document.value.name) {
 		return
 	}
-	const fileUrl = generateUrl('/apps/libresign/p/pdf/{uuid}', { uuid: document.value.uuid })
+	const fileUrl = getDocumentPdfUrl(document.value.uuid)
 	await openDocument({
 		fileUrl,
 		filename: document.value.name,

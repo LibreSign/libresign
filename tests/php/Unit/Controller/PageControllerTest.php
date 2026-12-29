@@ -19,8 +19,10 @@ use OCA\Libresign\Service\AccountService;
 use OCA\Libresign\Service\File\FileListService;
 use OCA\Libresign\Service\FileService;
 use OCA\Libresign\Service\IdentifyMethodService;
+use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyAuthorizationService;
 use OCA\Libresign\Service\Policy\PolicyService;
+use OCA\Libresign\Service\Policy\Provider\ValidationAccess\ValidationAccessPolicy;
 use OCA\Libresign\Service\Policy\ValidationEffectivePolicyService;
 use OCA\Libresign\Service\RequestSignatureService;
 use OCA\Libresign\Service\SessionService;
@@ -39,6 +41,7 @@ use OCP\IRequest;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserSession;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
@@ -52,6 +55,7 @@ final class PageControllerTest extends TestCase {
 	private SignFileService&MockObject $signFileService;
 	private SignerElementsService&MockObject $signerElementsService;
 	private IInitialState&MockObject $initialState;
+	private bool $privateValidation = false;
 	private IGroupManager&MockObject $groupManager;
 	private ISubAdmin&MockObject $subAdmin;
 	private PolicyService&MockObject $policyService;
@@ -118,6 +122,8 @@ final class PageControllerTest extends TestCase {
 		$this->subAdmin->method('isSubAdmin')->willReturn(false);
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->policyService->method('resolveKnownPolicyStates')->willReturn([]);
+		$this->policyService->method('resolve')->with(ValidationAccessPolicy::KEY)
+			->willReturnCallback(fn (): ResolvedPolicy => (new ResolvedPolicy())->setEffectiveValue($this->privateValidation));
 		$this->policyAuthorizationService = new PolicyAuthorizationService(
 			$this->groupManager,
 			$this->subAdmin,
@@ -170,7 +176,17 @@ final class PageControllerTest extends TestCase {
 		self::assertStringContainsString("worker-src 'self'", $response->getContentSecurityPolicy()->buildPolicy());
 	}
 
-	public function testPublicSignAllowsSelfWorkerSrcDomain(): void {
+	public static function validationModes(): array {
+		return ['private' => [true], 'public' => [false]];
+	}
+
+	#[DataProvider('validationModes')]
+	public function testPublicSignProvidesValidationModeAndAllowsSelfWorkerSrcDomain(bool $private): void {
+		$this->privateValidation = $private;
+		$state = [];
+		$this->initialState->method('provideInitialState')->willReturnCallback(static function (string $key, mixed $value) use (&$state): void {
+			$state[$key] = $value;
+		});
 		$fileEntity = new FileEntity();
 		$fileEntity->setId(5);
 		$fileEntity->setName('small_valid');
@@ -186,6 +202,7 @@ final class PageControllerTest extends TestCase {
 		$this->controller->loadNextcloudFileFromSignRequestUuid('sign-uuid');
 
 		$response = $this->controller->sign('sign-uuid');
+		self::assertSame($private, $state['validation_private']);
 
 		self::assertStringContainsString("worker-src 'self'", $response->getContentSecurityPolicy()->buildPolicy());
 	}
