@@ -1,7 +1,7 @@
 {
   "name": "libresign",
   "description": "A app for signing documents",
-  "version": "14.2.9",
+  "version": "14.2.10",
   "license": "agpl",
   "private": true,
   "scripts": {

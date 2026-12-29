@@ -19,6 +19,117 @@ Types of changes:
 <!-- changelog-linker -->
 <!-- changelog-linker -->
 
+## 14.2.10 - 2026-12-29
+
+### Changed
+- Update translations
+- Internal maintenance
+- Update dependencies
+- Fix signing with legacy PKCS#12 certificates
+  [#9797](https://github.com/LibreSign/libresign/pull/9797)
+
+### Fixed
+- reuse verified Java after config reset
+  [#9381](https://github.com/LibreSign/libresign/pull/9381)
+- propagate TypeScript generation failures (stable34 backport)
+  [#9463](https://github.com/LibreSign/libresign/pull/9463)
+- make ID document upload error type non-nullable
+  [#9467](https://github.com/LibreSign/libresign/pull/9467)
+- document optional sign request UUID headers
+  [#9485](https://github.com/LibreSign/libresign/pull/9485)
+- detect multipart file uploads and reject truncated batches (#9435)
+  [#9488](https://github.com/LibreSign/libresign/pull/9488)
+- reject ambiguous file inputs without extractor changes (#9435)
+  [#9492](https://github.com/LibreSign/libresign/pull/9492)
+- reject failed verification-code recipients
+  [#9507](https://github.com/LibreSign/libresign/pull/9507)
+- deliver sign invitations to email-identified existing users
+  [#9510](https://github.com/LibreSign/libresign/pull/9510)
+- end unified search pagination and order results stably
+  [#9574](https://github.com/LibreSign/libresign/pull/9574)
+- scope managed workflow synchronization
+  [#9578](https://github.com/LibreSign/libresign/pull/9578)
+- preserve frozen PDF DocMDP certification (#9375)
+  [#9583](https://github.com/LibreSign/libresign/pull/9583)
+- prevent OpenSSL system defaults in signer certificate subjects
+  [#9586](https://github.com/LibreSign/libresign/pull/9586)
+- avoid exposing unexpected ID document upload errors
+  [#9592](https://github.com/LibreSign/libresign/pull/9592)
+- accept chains that repeat a certificate name
+  [#9645](https://github.com/LibreSign/libresign/pull/9645)
+- ignore unreferenced signature dictionaries
+  [#9654](https://github.com/LibreSign/libresign/pull/9654)
+- never certify a document that is already signed
+  [#9671](https://github.com/LibreSign/libresign/pull/9671)
+- accept DSS and document timestamp updates after certification
+  [#9693](https://github.com/LibreSign/libresign/pull/9693)
+- encode native signature stamps as WinAnsi
+  [#9706](https://github.com/LibreSign/libresign/pull/9706)
+- restore initial crop selection for uploaded signatures
+  [#9750](https://github.com/LibreSign/libresign/pull/9750)
+- patch phpseclib for ECDSA CMS id-ecPublicKey signatures
+  [#9767](https://github.com/LibreSign/libresign/pull/9767)
+- distinguish session and account signature element contracts
+  [#9771](https://github.com/LibreSign/libresign/pull/9771)
+- load envelope files with details on /f/sign (#9571)
+  [#9775](https://github.com/LibreSign/libresign/pull/9775)
+- restore folder service user and skip already signed children in envelopes
+  [#9931](https://github.com/LibreSign/libresign/pull/9931)
+- distinguish unverified signatures from integrity failures
+  [#9934](https://github.com/LibreSign/libresign/pull/9934)
+- count distinct documents in list pagination total
+  [#9937](https://github.com/LibreSign/libresign/pull/9937)
+- fetch LDAP CRL distribution points again
+  [#9946](https://github.com/LibreSign/libresign/pull/9946)
+- make document list sorting deterministic
+  [#9948](https://github.com/LibreSign/libresign/pull/9948)
+- cover the whole document with the RFC 3161 timestamp
+  [#10062](https://github.com/LibreSign/libresign/pull/10062)
+- do not show the owner's folders to other participants
+  [#10074](https://github.com/LibreSign/libresign/pull/10074)
+- preserve signing data when files move between storages
+  [#10098](https://github.com/LibreSign/libresign/pull/10098)
+- keep opaque images visible with ImageMagick 7
+  [#10105](https://github.com/LibreSign/libresign/pull/10105)
+- accept an account given by email without a display name
+  [#10109](https://github.com/LibreSign/libresign/pull/10109)
+- show only my actionable signing requests
+  [#10112](https://github.com/LibreSign/libresign/pull/10112)
+- only remind people who can sign now
+  [#10121](https://github.com/LibreSign/libresign/pull/10121)
+- accept only explicit periods in the cleanup command
+  [#10124](https://github.com/LibreSign/libresign/pull/10124)
+- keep the signing order of an envelope created with its signers
+  [#10128](https://github.com/LibreSign/libresign/pull/10128)
+- apply the waiting-participant rule when notifying in bulk
+  [#10134](https://github.com/LibreSign/libresign/pull/10134)
+- edit saved signers from the sidebar
+  [#10138](https://github.com/LibreSign/libresign/pull/10138)
+- find people by uid when notifying in bulk
+  [#10148](https://github.com/LibreSign/libresign/pull/10148)
+- restore eligible draft signers after the v12.2.0 and v13.0.0 backfill
+  [#10152](https://github.com/LibreSign/libresign/pull/10152)
+- keep the envelope pending until every document is signed
+  [#10156](https://github.com/LibreSign/libresign/pull/10156)
+- remove an envelope's documents when keeping its files
+  [#10159](https://github.com/LibreSign/libresign/pull/10159)
+- keep a document while its signing job may still be running
+  [#10162](https://github.com/LibreSign/libresign/pull/10162)
+- save where saved signature boxes were moved to
+  [#10165](https://github.com/LibreSign/libresign/pull/10165)
+- let every signer sign an envelope in background
+  [#10170](https://github.com/LibreSign/libresign/pull/10170)
+- refuse sending one document of a draft envelope
+  [#10174](https://github.com/LibreSign/libresign/pull/10174)
+- use the uploaded file name when upload receives no name
+  [#10177](https://github.com/LibreSign/libresign/pull/10177)
+- keep the address when the LibreSign tab opens
+  [#10186](https://github.com/LibreSign/libresign/pull/10186)
+- open the sign page from the signature positions dialog
+  [#10191](https://github.com/LibreSign/libresign/pull/10191)
+- let the order the workflow has reached sign
+  [#10194](https://github.com/LibreSign/libresign/pull/10194)
+
 ## 14.2.9 - 2026-11-04
 
 ### Changed
