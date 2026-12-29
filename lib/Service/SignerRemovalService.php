@@ -47,7 +47,11 @@ class SignerRemovalService {
 	) {
 	}
 
-	public function remove(int $fileId, int $signRequestId, bool $notify = true): void {
+	/**
+	 * @param bool $notify Tell the removed signer
+	 * @param bool $notifyActivated Invite the signers whose turn comes with the removal
+	 */
+	public function remove(int $fileId, int $signRequestId, bool $notify = true, bool $notifyActivated = true): void {
 		$changes = new RemovalChanges();
 		try {
 			$this->atomic(
@@ -59,7 +63,9 @@ class SignerRemovalService {
 			$this->invalidateCaches($changes);
 		}
 
-		$this->sequentialSigningService->notifyActivatedSigners($changes->activatedSigners);
+		if ($notifyActivated) {
+			$this->sequentialSigningService->notifyActivatedSigners($changes->activatedSigners);
+		}
 		if ($notify && $changes->file !== null && $changes->signRequest !== null
 			&& $changes->signRequest->getStatus() === SignRequestStatus::ABLE_TO_SIGN->value
 		) {
