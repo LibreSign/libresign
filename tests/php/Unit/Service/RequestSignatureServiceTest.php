@@ -227,6 +227,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			->method('getByNodeId')
 			->with(9007199254740993)
 			->willReturn($existing);
+		$this->fileMapper->method('getByIdForUpdate')->with(7)->willReturn($existing);
 		$this->filePolicyApplier->expects($this->once())
 			->method('syncAllPolicies')
 			->with($existing, $this->anything());
@@ -250,6 +251,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$existing = new \OCA\Libresign\Db\File();
 		$existing->setId(7);
 		$this->fileMapper->method('getByNodeId')->willReturn($existing);
+		$this->fileMapper->method('getByIdForUpdate')->with(7)->willReturn($existing);
 		$this->filePolicyApplier->method('syncAllPolicies')
 			->willThrowException(new LibresignException('The signing order cannot be changed after the signing flow has started.', 422));
 		$this->fileService->expects($this->never())->method('getNodeFromData');
@@ -452,9 +454,11 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 	public function testReadyRequestEventIsPublishedOnlyAfterSignerTransactionCommits(): void {
 		$file = new \OCA\Libresign\Db\File();
+		$file->setId(41);
 		$file->setUuid('ready-uuid');
 		$file->setStatus(\OCA\Libresign\Enum\FileStatus::DRAFT->value);
 		$this->fileMapper->method('getByUuid')->with('ready-uuid')->willReturn($file);
+		$this->fileMapper->method('getByIdForUpdate')->with(41)->willReturn($file);
 		$this->fileStatusService->method('updateFileStatusIfUpgrade')
 			->willReturnCallback(static function (File $file, int $status): File {
 				$file->setStatus($status);
@@ -480,9 +484,11 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 	public function testReadyStatusUpdateSharesTheSignerTransaction(): void {
 		$file = new \OCA\Libresign\Db\File();
+		$file->setId(41);
 		$file->setUuid('transaction-uuid');
 		$file->setStatus(\OCA\Libresign\Enum\FileStatus::DRAFT->value);
 		$this->fileMapper->method('getByUuid')->willReturn($file);
+		$this->fileMapper->method('getByIdForUpdate')->with(41)->willReturn($file);
 		$inTransaction = false;
 		$this->db->expects($this->once())->method('beginTransaction')->willReturnCallback(
 			static function () use (&$inTransaction): void {
@@ -545,9 +551,11 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 	public function testReadyRequestEventIsNotPublishedWhenSignerPersistenceFails(): void {
 		$file = new \OCA\Libresign\Db\File();
+		$file->setId(41);
 		$file->setUuid('ready-uuid');
 		$file->setStatus(\OCA\Libresign\Enum\FileStatus::DRAFT->value);
 		$this->fileMapper->method('getByUuid')->with('ready-uuid')->willReturn($file);
+		$this->fileMapper->method('getByIdForUpdate')->with(41)->willReturn($file);
 		$this->fileStatusService->method('updateFileStatusIfUpgrade')
 			->willReturnCallback(static function (File $file, int $status): File {
 				$file->setStatus($status);
@@ -633,15 +641,15 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 	public function testFailedSignerWriteCanBeRetriedWithoutLosingReadyEvent(): void {
 		$storedStatus = \OCA\Libresign\Enum\FileStatus::DRAFT->value;
-		$this->fileMapper->method('getByUuid')->willReturnCallback(
-			static function () use (&$storedStatus): File {
-				$file = new \OCA\Libresign\Db\File();
-				$file->setId(42);
-				$file->setUuid('retry-ready');
-				$file->setStatus($storedStatus);
-				return $file;
-			},
-		);
+		$readStored = static function () use (&$storedStatus): File {
+			$file = new \OCA\Libresign\Db\File();
+			$file->setId(42);
+			$file->setUuid('retry-ready');
+			$file->setStatus($storedStatus);
+			return $file;
+		};
+		$this->fileMapper->method('getByUuid')->willReturnCallback($readStored);
+		$this->fileMapper->method('getByIdForUpdate')->willReturnCallback($readStored);
 		$this->fileStatusService->method('updateFileStatusIfUpgrade')->willReturnCallback(
 			static function (File $file, int $newStatus) use (&$storedStatus): File {
 				$file->setStatus($newStatus);

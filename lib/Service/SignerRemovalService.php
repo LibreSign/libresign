@@ -111,12 +111,13 @@ class SignerRemovalService {
 	/**
 	 * Lock the entire set of signing requests for each affected file, not only
 	 * the removed signer. A concurrent signature must not invalidate preflight.
+	 * Lock each file before its signers, the order used when a request is saved.
 	 *
 	 * @return list<array{FileEntity, SignRequestEntity, list<SignRequestEntity>}>
 	 */
 	private function getRemovalTargets(int $fileId, int $signRequestId): array {
-		$rootSigners = $this->signRequestMapper->getByFileIdForUpdate($fileId);
 		$file = $this->fileMapper->getByIdForUpdate($fileId);
+		$rootSigners = $this->signRequestMapper->getByFileIdForUpdate($fileId);
 		$targets = [[$file, $this->requireSigner($rootSigners, $signRequestId), $rootSigners]];
 		if (!$file->isEnvelope()) {
 			return $targets;
@@ -132,8 +133,8 @@ class SignerRemovalService {
 		ksort($childIds);
 
 		foreach ($childIds as $childFileId => $requestIds) {
-			$signers = $this->signRequestMapper->getByFileIdForUpdate($childFileId);
 			$child = $this->fileMapper->getByIdForUpdate($childFileId);
+			$signers = $this->signRequestMapper->getByFileIdForUpdate($childFileId);
 			if ($child->getParentFileId() !== $fileId) {
 				throw new DoesNotExistException('Envelope child is no longer associated with its parent');
 			}

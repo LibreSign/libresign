@@ -502,7 +502,7 @@ class RequestSignatureService {
 	 */
 	private function persistFile(array $data, ?Node $createdNode = null): array {
 		if (!empty($data['uuid'])) {
-			$file = $this->fileMapper->getByUuid($data['uuid']);
+			$file = $this->lockForSave($this->fileMapper->getByUuid($data['uuid']));
 			$this->assertKeepsDraftEnvelopeWhole($file, $data);
 			$this->filePolicyApplier->syncCoreFlowPolicies($file, $data);
 			if ($file->isEnvelope()
@@ -512,7 +512,7 @@ class RequestSignatureService {
 				// Resolve each draft document before freezing the envelope:
 				// its frozen state also applies to children that have not transitioned yet.
 				foreach ($this->fileMapper->getChildrenFiles($file->getId()) as $child) {
-					$this->filePolicyApplier->syncCoreFlowPolicies($child, $data);
+					$this->filePolicyApplier->syncCoreFlowPolicies($this->lockForSave($child), $data);
 				}
 			}
 			if (!empty($data['name'])) {
@@ -590,6 +590,17 @@ class RequestSignatureService {
 	}
 
 	/**
+	 * Saving decides from what the request already stores and writes all of its
+	 * metadata back. Another save waits until this one ends, and then decides from
+	 * the committed values instead of a copy, cached or read before the lock.
+	 *
+	 * Lock the file before its signers, the order used when a signer is removed.
+	 */
+	private function lockForSave(FileEntity $file): FileEntity {
+		return $this->fileMapper->getByIdForUpdate($file->getId());
+	}
+
+	/**
 	 * The file LibreSign already registered for the node a request points at,
 	 * which the request then updates instead of creating another one.
 	 *
@@ -606,7 +617,7 @@ class RequestSignatureService {
 			return null;
 		}
 		try {
-			return $this->fileMapper->getByNodeId($nodeId);
+			return $this->lockForSave($this->fileMapper->getByNodeId($nodeId));
 		} catch (DoesNotExistException) {
 			return null;
 		} catch (MultipleObjectsReturnedException $e) {
