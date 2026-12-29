@@ -92,8 +92,7 @@ class SignatureFlowFilePolicyApplier extends AbstractFilePolicyApplier {
 
 		throw new LibresignException(
 			// TRANSLATORS Error shown when someone tries to change whether signers sign in order after the signing flow already started.
-			$this->l10n?->t('The signing order cannot be changed after the signing flow has started.')
-				?? 'The signing order cannot be changed after the signing flow has started.',
+			$this->l10n->t('The signing order cannot be changed after the signing flow has started.'),
 			Http::STATUS_UNPROCESSABLE_ENTITY,
 		);
 	}

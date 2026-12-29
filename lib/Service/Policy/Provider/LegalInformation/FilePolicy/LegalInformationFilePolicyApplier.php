@@ -96,8 +96,7 @@ class LegalInformationFilePolicyApplier extends AbstractFilePolicyApplier {
 
 		throw new LibresignException(
 			// TRANSLATORS Error shown when someone tries to change the legal information of a document after the signing flow already started.
-			$this->l10n?->t('The legal information cannot be changed after the signing flow has started.')
-				?? 'The legal information cannot be changed after the signing flow has started.',
+			$this->l10n->t('The legal information cannot be changed after the signing flow has started.'),
 			Http::STATUS_UNPROCESSABLE_ENTITY,
 		);
 	}

@@ -4763,6 +4763,9 @@
                     "docmdp": {
                         "$ref": "#/components/schemas/PolicySnapshotNumericEntry"
                     },
+                    "maximum_validity": {
+                        "$ref": "#/components/schemas/PolicySnapshotNumericEntry"
+                    },
                     "signature_flow": {
                         "$ref": "#/components/schemas/PolicySnapshotEntry"
                     },

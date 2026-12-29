@@ -120,8 +120,7 @@ class DocMdpFilePolicyApplier extends AbstractFilePolicyApplier {
 
 		throw new LibresignException(
 			// TRANSLATORS Error shown when someone tries to change the PDF certification (DocMDP level) of a document after the signing flow already started.
-			$this->l10n?->t('The PDF certification cannot be changed after the signing flow has started.')
-				?? 'The PDF certification cannot be changed after the signing flow has started.',
+			$this->l10n->t('The PDF certification cannot be changed after the signing flow has started.'),
 			Http::STATUS_UNPROCESSABLE_ENTITY,
 		);
 	}

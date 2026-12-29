@@ -43,12 +43,12 @@ final class SignerIpGeolocationFilePolicyApplierTest extends \OCA\Libresign\Test
 		$this->fileMapper = $this->createMock(FileMapper::class);
 	}
 
-	private function getApplier(bool $withFileMapper = false): SignerIpGeolocationFilePolicyApplier {
+	private function getApplier(): SignerIpGeolocationFilePolicyApplier {
 		return new SignerIpGeolocationFilePolicyApplier(
 			$this->policyService,
 			$this->fileService,
 			$this->l10n,
-			$withFileMapper ? $this->fileMapper : null,
+			$this->fileMapper,
 		);
 	}
 
@@ -198,7 +198,7 @@ final class SignerIpGeolocationFilePolicyApplierTest extends \OCA\Libresign\Test
 		$this->policyService->expects($this->never())->method('resolveForUserId');
 		$this->fileService->expects($this->never())->method('update');
 
-		$applier = $this->getApplier(withFileMapper: true);
+		$applier = $this->getApplier();
 		$applier->sync($envelope, ['policyOverrides' => [SignerIpGeolocationPolicy::KEY => self::STORED]]);
 
 		$this->expectException(LibresignException::class);
@@ -232,7 +232,7 @@ final class SignerIpGeolocationFilePolicyApplierTest extends \OCA\Libresign\Test
 
 		$this->policyService->expects($this->never())->method('resolveForUser');
 
-		$this->getApplier(withFileMapper: true)->apply($file, []);
+		$this->getApplier()->apply($file, []);
 
 		$this->assertSame([
 			'policy_snapshot' => [
@@ -251,7 +251,7 @@ final class SignerIpGeolocationFilePolicyApplierTest extends \OCA\Libresign\Test
 		$this->expectException(LibresignException::class);
 		$this->expectExceptionCode(422);
 
-		$this->getApplier(withFileMapper: true)->apply($file, ['policyOverrides' => [SignerIpGeolocationPolicy::KEY => ['mode' => 'disabled']]]);
+		$this->getApplier()->apply($file, ['policyOverrides' => [SignerIpGeolocationPolicy::KEY => ['mode' => 'disabled']]]);
 	}
 
 	/** @param array<string, mixed> $metadata */
