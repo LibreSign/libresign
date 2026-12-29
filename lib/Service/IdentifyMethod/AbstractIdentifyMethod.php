@@ -12,6 +12,7 @@ use DateTime;
 use InvalidArgumentException;
 use OC\AppFramework\Http as AppFrameworkHttp;
 use OCA\Libresign\Db\IdentifyMethod;
+use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\IdentifyMethodRequirement;
 use OCA\Libresign\Events\SendSignNotificationEvent;
@@ -242,11 +243,11 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 	}
 
 	protected function throwIfMaximumValidityExpired(): void {
-		$maximumValidity = $this->getRuntimeConfigInt(ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY, SessionService::NO_MAXIMUM_VALIDITY);
+		$signRequest = $this->identifyService->getSignRequestMapper()->getById($this->getEntity()->getSignRequestId());
+		$maximumValidity = $this->getMaximumValidityOfRequester($signRequest);
 		if ($maximumValidity <= 0) {
 			return;
 		}
-		$signRequest = $this->identifyService->getSignRequestMapper()->getById($this->getEntity()->getSignRequestId());
 		$now = $this->identifyService->getTimeFactory()->getDateTime();
 		$expirationDate = (clone $signRequest->getCreatedAt())
 			->add(new \DateInterval('PT' . $maximumValidity . 'S'));
@@ -257,6 +258,17 @@ abstract class AbstractIdentifyMethod implements IIdentifyMethod {
 				'errors' => [['message' => $this->identifyService->getL10n()->t('Link expired.')]],
 			]));
 		}
+	}
+
+	/**
+	 * The limit belongs to who requested the signature: the signer may have no
+	 * account, or belong to groups with other rules.
+	 */
+	private function getMaximumValidityOfRequester(SignRequest $signRequest): int {
+		$requesterId = $this->identifyService->getFileMapper()->getById($signRequest->getFileId())->getUserId();
+		return (int)($this->identifyService->getPolicyService()
+			->resolveForUserId(ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY, $requesterId)
+			->getEffectiveValue() ?? SessionService::NO_MAXIMUM_VALIDITY);
 	}
 
 	protected function throwIfInvalidToken(): void {

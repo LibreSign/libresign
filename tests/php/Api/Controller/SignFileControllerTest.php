@@ -8,9 +8,19 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Api\Controller;
 
+use ByJG\ApiTools\Base\Schema;
 use DateTime;
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Db\SignRequest;
+use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Helper\JSActions;
+use OCA\Libresign\Service\Policy\Provider\ExpirationRules\ExpirationRulesPolicy;
+use OCA\Libresign\Service\Policy\Runtime\PolicySource;
 use OCA\Libresign\Tests\Api\ApiTestCase;
+use OCP\IGroupManager;
+use OCP\IUserManager;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /**
  * @group DB
@@ -376,5 +386,67 @@ final class SignFileControllerTest extends ApiTestCase {
 			->expectStatus(401);
 
 		$this->assertRequest();
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(false)]
+	public function testMaximumValidityOfTheRequesterGroupAppliesToASignerWithoutAccount(): void {
+		$signRequest = $this->createEmailSignRequest();
+		$this->ageSignRequest($signRequest);
+		$groupId = 'maximum-validity';
+		$groupManager = \OCP\Server::get(IGroupManager::class);
+		$group = $groupManager->createGroup($groupId);
+		$group->addUser(\OCP\Server::get(IUserManager::class)->get('requester'));
+		$source = \OCP\Server::get(PolicySource::class);
+		$source->saveGroupPolicy(ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY, $groupId, 60, false, true);
+
+		try {
+			$data = $this->requestRenewError($signRequest->getUuid(), 'email', 422);
+		} finally {
+			$source->clearGroupPolicy(ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY, $groupId);
+			$group->delete();
+		}
+
+		$this->assertSame(JSActions::ACTION_DO_NOTHING, $data['action']);
+	}
+
+	private function requestRenewError(string $uuid, string $method, int $status): array {
+		// The contract of this branch does not list the refusal of an expired request.
+		$data = $this->removeBasePath(json_decode(file_get_contents('openapi-full.json'), true));
+		$data['servers'][] = ['url' => '/ocs/v2.php/ocsapp/apps/libresign'];
+		$data['paths']['/api/{apiVersion}/sign/uuid/{uuid}/renew/{method}']['post']['responses'][(string)$status] = [
+			'description' => 'Refused',
+			'content' => ['application/json' => ['schema' => ['type' => 'object']]],
+		];
+		$this->setSchema(Schema::getInstance($data));
+
+		$this->request
+			->withMethod('POST')
+			->withPath("/api/v1/sign/uuid/$uuid/renew/$method")
+			->expectStatus($status);
+
+		$body = json_decode($this->assertRequest()->getBody()->getContents(), true);
+		return $body['ocs']['data'];
+	}
+
+	private function createEmailSignRequest(): SignRequest {
+		return $this->createSignRequest('email', 'signer@test.coop');
+	}
+
+	private function createSignRequest(string $method, string $value): SignRequest {
+		$user = $this->createAccount('requester', 'password', 'testGroup');
+		$this->getMockAppConfig()->setValueString(Application::APP_ID, 'groups_request_sign', '{"allowGroups":["admin","testGroup"],"denyGroups":[]}');
+		$file = $this->requestSignFile([
+			'file' => ['base64' => base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'))],
+			'name' => 'test',
+			'signers' => [['identifyMethods' => [['method' => $method, 'mandatory' => 0, 'value' => $value]]]],
+			'userManager' => $user,
+		]);
+		return $this->getSignersFromFileId($file->getId())[0];
+	}
+
+	private function ageSignRequest(SignRequest $signRequest): void {
+		$signRequest->setCreatedAt(new DateTime('-1 day', new \DateTimeZone('UTC')));
+		\OCP\Server::get(SignRequestMapper::class)->update($signRequest);
 	}
 }
