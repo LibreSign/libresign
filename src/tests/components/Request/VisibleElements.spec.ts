@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it, beforeEach, vi } from 'vitest'
+import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -54,6 +54,7 @@ vi.mock('@nextcloud/dialogs', () => ({
 vi.mock('@nextcloud/router', () => ({
 	generateOcsUrl: vi.fn((path) => `/ocs${path}`),
 	generateUrl: vi.fn((path, params) => path.replace('{uuid}', params?.uuid ?? '')),
+	getRootUrl: vi.fn(() => ''),
 }))
 
 vi.mock('@libresign/pdf-elements', () => ({
@@ -119,6 +120,7 @@ describe('VisibleElements Component - Business Rules', () => {
 		onSelectSigner: (signer: Record<string, unknown>) => void
 		buildVisibleElements: () => VisibleElementRecord[]
 		save: () => Promise<boolean>
+		goToSign: () => Promise<void>
 		aggregateVisibleElementsByFiles: (input: unknown) => unknown[]
 		fetchFiles: () => Promise<void>
 	}
@@ -1287,6 +1289,40 @@ describe('VisibleElements Component - Business Rules', () => {
 
 			expect(result).toBe(false)
 			expect(showError).toHaveBeenCalledWith('save failed')
+		})
+	})
+
+	describe('RULE: signing from the dialog opens the sign page', () => {
+		const initialLocation = window.location
+
+		beforeEach(() => {
+			Object.defineProperty(window, 'location', {
+				configurable: true,
+				value: { pathname: '/apps/files/files/1', href: '/apps/files/files/1' },
+			})
+			filesStore.files[1].status = FILE_STATUS.ABLE_TO_SIGN
+			filesStore.files[1].signers = [{ me: true, sign_request_uuid: 'valid-uuid' }]
+		})
+
+		afterEach(() => {
+			Object.defineProperty(window, 'location', { configurable: true, value: initialLocation })
+		})
+
+		// The Files sidebar tab mounts the dialog without installing the router
+		it('goes to the sign page after saving, also without a router in the app', async () => {
+			filesStore.saveOrUpdateSignatureRequest = vi.fn().mockResolvedValue({ message: 'saved' })
+
+			await wrapper.vm.goToSign()
+
+			expect(window.location.href).toBe('/apps/libresign/f/sign/valid-uuid/pdf')
+		})
+
+		it('stays on the page when saving fails', async () => {
+			filesStore.saveOrUpdateSignatureRequest = vi.fn().mockRejectedValue(new Error('failed'))
+
+			await wrapper.vm.goToSign()
+
+			expect(window.location.href).toBe('/apps/files/files/1')
 		})
 	})
 
