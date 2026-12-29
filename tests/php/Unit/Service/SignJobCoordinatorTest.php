@@ -13,13 +13,15 @@ use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
-use OCA\Libresign\Service\FileService;
+use OCA\Libresign\Service\FileStatusService;
 use OCA\Libresign\Service\FolderService;
 use OCA\Libresign\Service\SignFileService;
 use OCA\Libresign\Service\SignJobCoordinator;
 use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCA\Libresign\Service\SignRequest\ProgressService;
+use OCA\Libresign\Service\SignRequest\StatusCacheService;
 use OCA\Libresign\Tests\Unit\TestCase;
+use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Security\ICredentialsManager;
@@ -34,7 +36,6 @@ class SignJobCoordinatorTest extends TestCase {
 	private IUserManager&MockObject $userManager;
 	private ICredentialsManager&MockObject $credentialsManager;
 	private ProgressService&MockObject $progressService;
-	private FileService&MockObject $fileService;
 	private SignRequestErrorReporter $errorReporter;
 	private LoggerInterface&MockObject $logger;
 	private SignJobCoordinator $coordinator;
@@ -49,7 +50,7 @@ class SignJobCoordinatorTest extends TestCase {
 		$this->credentialsManager = $this->createMock(ICredentialsManager::class);
 		$this->progressService = $this->createMock(ProgressService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
-		$this->fileService = $this->createMock(FileService::class);
+		$this->fileMapper->method('getByIdForUpdate')->willReturnCallback(fn (int $id): File => $this->fileMapper->getById($id));
 		$this->errorReporter = new SignRequestErrorReporter(
 			$this->progressService,
 			$this->logger,
@@ -64,7 +65,8 @@ class SignJobCoordinatorTest extends TestCase {
 			$this->progressService,
 			$this->errorReporter,
 			$this->logger,
-			$this->fileService,
+			new FileStatusService($this->fileMapper, $this->createStub(StatusCacheService::class)),
+			$this->createStub(IDBConnection::class),
 		);
 	}
 
@@ -149,8 +151,8 @@ class SignJobCoordinatorTest extends TestCase {
 		$this->signFileService->expects($this->once())
 			->method('signSingleFile');
 
-		$this->fileService->expects($this->once())
-			->method('update')
+		$this->fileMapper->expects($this->once())
+			->method('updateWithoutCache')
 			->with($this->callback(fn (File $updated) => $updated->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
 			->willReturnArgument(0);
 
@@ -205,8 +207,8 @@ class SignJobCoordinatorTest extends TestCase {
 			->method('signSingleFile')
 			->willThrowException(new \RuntimeException('failure'));
 
-		$this->fileService->expects($this->once())
-			->method('update')
+		$this->fileMapper->expects($this->once())
+			->method('updateWithoutCache')
 			->with($this->callback(fn (File $updated) => $updated->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
 			->willReturnArgument(0);
 
@@ -310,8 +312,8 @@ class SignJobCoordinatorTest extends TestCase {
 		$exception = new \InvalidArgumentException('Invalid parameters', 400);
 		$this->signFileService->method('signSingleFile')->willThrowException($exception);
 
-		$this->fileService->expects($this->once())
-			->method('update')
+		$this->fileMapper->expects($this->once())
+			->method('updateWithoutCache')
 			->with($this->callback(fn (File $updated) => $updated->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value))
 			->willReturnArgument(0);
 

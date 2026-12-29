@@ -59,6 +59,7 @@
 </template>
 
 <script setup lang="ts">
+import { showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -88,6 +89,7 @@ import { useActionsMenuStore } from '../../../store/actionsmenu.js'
 import { useFilesStore } from '../../../store/files.js'
 import { useSidebarStore } from '../../../store/sidebar.js'
 import { useSignStore } from '../../../store/sign.js'
+import { deletionErrorMessage } from '../../../utils/deletionError.ts'
 import type { FileEntrySource } from '../../../composables/useFileEntry.js'
 
 defineOptions({
@@ -258,8 +260,13 @@ async function onActionClick(action: Pick<MenuAction, 'id'>) {
 
 async function doDelete() {
 	deleting.value = true
-	await filesStore.delete(props.source, deleteFile.value)
-	deleting.value = false
+	try {
+		await filesStore.delete(props.source, deleteFile.value)
+	} catch (error) {
+		showError(deletionErrorMessage(error))
+	} finally {
+		deleting.value = false
+	}
 }
 
 function openFile() {

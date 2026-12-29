@@ -833,13 +833,46 @@ class FileService {
 
 	public function delete(int $fileId, bool $deleteFile = true): void {
 		$file = $this->fileMapper->getById($fileId);
+		$this->assertNoSigningJobIsRunning($file);
+		$this->deleteWithChildren($file, $deleteFile);
+	}
 
+	/**
+	 * Everything is checked before the first deletion, so a refusal keeps all
+	 * the records. The job of an envelope signs its documents, so a document is
+	 * also kept while its envelope is being signed.
+	 */
+	private function assertNoSigningJobIsRunning(File $file): void {
+		$files = [$this->fileMapper->getByIdForUpdate($file->getId())];
+		if ($file->getNodeType() === 'envelope') {
+			array_push($files, ...$this->fileMapper->getChildrenFiles($file->getId()));
+		}
+		if ($file->getParentFileId() !== null) {
+			try {
+				$files[] = $this->fileMapper->getByIdForUpdate($file->getParentFileId());
+			} catch (DoesNotExistException) {
+				// Older versions could leave a document pointing to a deleted envelope.
+			}
+		}
+
+		$staleThreshold = new \DateTime('-' . FileMapper::SIGNING_STALE_AFTER_MINUTES . ' minutes');
+		foreach ($files as $each) {
+			if ($each->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value
+				&& !FileMapper::isStaleSigning($each, $staleThreshold)
+			) {
+				// TRANSLATORS Error when a document cannot be deleted because it is being signed.
+				throw new LibresignException($this->l10n->t('This document is being signed.'));
+			}
+		}
+	}
+
+	private function deleteWithChildren(File $file, bool $deleteFile): void {
 		$this->decrementEnvelopeFilesCountIfNeeded($file);
 
 		if ($file->getNodeType() === 'envelope') {
 			$childrenFiles = $this->fileMapper->getChildrenFiles($file->getId());
 			foreach ($childrenFiles as $childFile) {
-				$this->delete($childFile->getId(), $deleteFile);
+				$this->deleteWithChildren($childFile, $deleteFile);
 			}
 		}
 
