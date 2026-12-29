@@ -60,6 +60,9 @@ class IdDocsService {
 	) {
 	}
 
+	/**
+	 * @param array<string, mixed> $file
+	 */
 	private function validateTypeOfFile(int $fileIndex, array $file): void {
 		$profileFileTypes = $this->fileTypeMapper->getTypes();
 		if (!array_key_exists($file['type'], $profileFileTypes)) {
@@ -93,6 +96,9 @@ class IdDocsService {
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $file
+	 */
 	private function validateIdDoc(int $fileIndex, array $file, IUser $user): void {
 		try {
 			$this->identityDocumentValidator->validateFileTypeExists($file['type']);
@@ -103,7 +109,7 @@ class IdDocsService {
 				'type' => 'danger',
 				'file' => $fileIndex,
 				'message' => $e->getMessage()
-			]));
+			]), previous: $e);
 		}
 	}
 
@@ -123,7 +129,7 @@ class IdDocsService {
 					'type' => 'danger',
 					'file' => $fileIndex,
 					'message' => $e->getMessage(),
-				]));
+				]), previous: $e);
 			}
 		}
 		return $files;
@@ -281,7 +287,7 @@ class IdDocsService {
 
 	public function list(array $filter, ?int $page = null, ?int $length = null, array $sort = [], bool $includeReviewer = false): array {
 		$page ??= 1;
-		$length ??= (int)$this->appConfig->getValueInt(Application::APP_ID, 'length_of_page', 100);
+		$length ??= $this->appConfig->getValueInt(Application::APP_ID, 'length_of_page', 100);
 		$data = $this->idDocsMapper->list($filter, $page, $length, $sort);
 		if (!$includeReviewer) {
 			foreach ($data['data'] as &$entry) {

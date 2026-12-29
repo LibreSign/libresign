@@ -14,6 +14,7 @@ use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\IdDocsMapper;
+use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\IdentifyMethodRequirement;
@@ -38,6 +39,9 @@ use OCA\Libresign\Service\File\Pdf\PdfValidator;
 use OCA\Libresign\Service\File\SettingsLoader;
 use OCA\Libresign\Service\File\SignersLoader;
 use OCA\Libresign\Service\File\UploadProcessor;
+use OCA\Libresign\Service\Policy\FrozenFilePolicySnapshotResolver;
+use OCA\Libresign\Service\Policy\Provider\ObserverProfile\ObserverProfilePolicy;
+use OCA\Libresign\Service\Policy\Provider\ObserverProfile\ObserverProfilePolicyValue;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\Files\IMimeTypeDetector;
@@ -130,6 +134,9 @@ class FileService {
 		return $this->fileStatusService->update($file);
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	public function getNodeFromData(array $data): Node {
 		$data['userManager'] ??= '';
 		if (!$this->folderService->getUserId() && $data['userManager'] instanceof \OCP\IUser) {
@@ -171,10 +178,16 @@ class FileService {
 		return $this->mimeService->getExtension($content);
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function getFileRaw(array $data): string {
 		return $this->contentProvider->getContentFromData($data);
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 */
 	private function resolveFileName(array $data, string $extension): string {
 		$name = '';
 		if (isset($data['name'])) {
@@ -293,9 +306,9 @@ class FileService {
 	private function setFileOrFail(callable $resolver): self {
 		try {
 			$file = $resolver();
-		} catch (\Throwable) {
+		} catch (\Throwable $e) {
 			// TRANSLATORS Error shown when LibreSign cannot validate the uploaded or referenced document for signing.
-			throw new LibresignException($this->l10n->t('Invalid data to validate file'), 404);
+			throw new LibresignException($this->l10n->t('Invalid data to validate file'), 404, $e);
 		}
 
 		if (!$file instanceof File) {
@@ -411,7 +424,7 @@ class FileService {
 		if ($this->file->getSignedNodeId()) {
 			$fileNode = $this->getFile();
 			$certData = $this->certificateChainService->getCertificateChain($fileNode, $this->file, $this->options);
-			if ($certData) {
+			if ($certData !== []) {
 				$this->signersLoader->loadSignersFromCertData($this->fileData, $certData, $this->options->getHost());
 			}
 		}
@@ -446,7 +459,7 @@ class FileService {
 	}
 
 	private function loadLibreSignData(): void {
-		if (!$this->file) {
+		if (!$this->file instanceof File) {
 			return;
 		}
 		$this->fileData->id = $this->file->getId();
@@ -460,11 +473,15 @@ class FileService {
 		$this->fileData->docmdpLevel = $this->file->getDocmdpLevel();
 		$this->fileData->nodeType = $this->file->getNodeType();
 		// Validation is public: only the requester learns about the freeze.
-		if ($this->options->getMe() !== null && $this->options->getMe()->getUID() === $this->file->getUserId()) {
+		if ($this->options->getMe() instanceof IUser && $this->options->getMe()->getUID() === $this->file->getUserId()) {
 			$this->fileData->policySnapshotFrozen = FileStatusService::isPolicySnapshotFrozen(
 				$this->file,
 				$this->file->hasParent() ? $this->envelopeService->getEnvelopeByFileId($this->file->getId()) : null,
 			);
+			$observerProfileEnabled = $this->getStoredObserverProfile();
+			if ($observerProfileEnabled !== null) {
+				$this->fileData->observerProfileEnabled = $observerProfileEnabled;
+			}
 		}
 
 		if ($this->fileData->nodeType !== 'envelope' && !$this->file->getParentFileId()) {
@@ -472,7 +489,7 @@ class FileService {
 
 			$childrenFiles = $this->fileMapper->getChildrenFiles($fileId);
 
-			if (!empty($childrenFiles)) {
+			if ($childrenFiles !== []) {
 				$this->file->setNodeType('envelope');
 				$this->fileMapper->update($this->file);
 
@@ -489,7 +506,7 @@ class FileService {
 			$this->loadEnvelopeFiles();
 			if ($this->file->getStatus() === FileStatus::SIGNED->value) {
 				$latestSignedDate = $this->getLatestSignedDateFromEnvelope();
-				if ($latestSignedDate) {
+				if ($latestSignedDate instanceof \DateTime) {
 					$this->fileData->signedDate = $latestSignedDate->format(DateTimeInterface::ATOM);
 				}
 			}
@@ -506,6 +523,15 @@ class FileService {
 		if (!isset($this->fileData->files) || !is_array($this->fileData->files)) {
 			$this->fileData->files = [];
 		}
+	}
+
+	private function getStoredObserverProfile(): ?bool {
+		$stored = (new FrozenFilePolicySnapshotResolver(
+			$this->fileMapper,
+			ObserverProfilePolicy::KEY,
+			static fn (mixed $value): array => ['enabled' => ObserverProfilePolicyValue::normalize($value)],
+		))->findSnapshot($this->file);
+		return $stored['enabled'] ?? null;
 	}
 
 	private function loadVisibleElements(): void {
@@ -549,15 +575,15 @@ class FileService {
 	}
 
 	private function getLatestSignedDateFromEnvelope(): ?\DateTime {
-		if (!$this->file || $this->file->getNodeType() !== 'envelope') {
+		if (!$this->file instanceof File || $this->file->getNodeType() !== 'envelope') {
 			return null;
 		}
 
 		$childrenFiles = $this->fileMapper->getChildrenFiles($this->file->getId());
 		$latestDate = null;
 
-		$childFileIds = array_map(fn ($childFile) => $childFile->getId(), $childrenFiles);
-		if (empty($childFileIds)) {
+		$childFileIds = array_map(fn (File $childFile) => $childFile->getId(), $childrenFiles);
+		if ($childFileIds === []) {
 			return null;
 		}
 
@@ -573,7 +599,7 @@ class FileService {
 	}
 
 	private function loadEnvelopeFiles(): void {
-		if (!$this->file || $this->file->getNodeType() !== 'envelope') {
+		if (!$this->file instanceof File || $this->file->getNodeType() !== 'envelope') {
 			return;
 		}
 
@@ -593,7 +619,7 @@ class FileService {
 		}
 
 		$envelope = $this->envelopeService->getEnvelopeByFileId($this->file->getId());
-		if (!$envelope) {
+		if (!$envelope instanceof File) {
 			return;
 		}
 
@@ -701,7 +727,6 @@ class FileService {
 				$summary['visibleElements'] = $signerData['visibleElements'];
 			}
 
-			/** @var LibresignValidatedChildSigner $summary */
 			$summaries[] = $summary;
 		}
 
@@ -709,7 +734,7 @@ class FileService {
 	}
 
 	/**
-	 * @psalm-return 0|1|2|3|4|null
+	 * @return 0|1|2|3|4|null
 	 */
 	private function normalizeSignerSummaryStatus(mixed $status): ?int {
 		if ($status === null || $status === '') {
@@ -719,7 +744,7 @@ class FileService {
 	}
 
 	/**
-	 * @psalm-return 'draft'|'ready_to_sign'|'signed'|'rejected'|'observing'|'not_signed'
+	 * @return 'draft'|'ready_to_sign'|'signed'|'rejected'|'observing'|'not_signed'
 	 */
 	private function normalizeSignerDisplayStatus(mixed $displayStatus, mixed $status): string {
 		if (is_string($displayStatus) && ($known = SignerDisplayStatus::tryFrom($displayStatus)) !== null) {
@@ -733,8 +758,7 @@ class FileService {
 	}
 
 	/**
-	 * @return LibresignIdentifyMethod[]|null
-	 * @psalm-return list<LibresignIdentifyMethod>|null
+	 * @return list<LibresignIdentifyMethod>|null
 	 */
 	private function normalizeSignerIdentifyMethods(mixed $identifyMethods): ?array {
 		if (!is_array($identifyMethods)) {
@@ -812,6 +836,9 @@ class FileService {
 		return null;
 	}
 
+	/**
+	 * @param array<string, mixed> $signerData
+	 */
 	private function extractValidSignRequestId(array $signerData): ?int {
 		$signRequestId = $signerData['signRequestId'] ?? null;
 
@@ -827,16 +854,16 @@ class FileService {
 	}
 
 	private function computeEnvelopeSignersProgress(): void {
-		if (!$this->file || $this->file->getParentFileId() || empty($this->fileData->signers)) {
+		if (!$this->file instanceof File || $this->file->getParentFileId() || empty($this->fileData->signers)) {
 			return;
 		}
 
 		$childrenFiles = $this->fileMapper->getChildrenFiles($this->file->getId());
-		if (empty($childrenFiles)) {
+		if ($childrenFiles === []) {
 			return;
 		}
 
-		$childFileIds = array_map(fn ($childFile) => $childFile->getId(), $childrenFiles);
+		$childFileIds = array_map(fn (File $childFile) => $childFile->getId(), $childrenFiles);
 		$allSignRequests = $this->signRequestMapper->getByMultipleFileId($childFileIds);
 
 		$signRequestsByFileId = array_fill_keys($childFileIds, []);
@@ -846,7 +873,7 @@ class FileService {
 
 		$identifyMethodsBySignRequest = [];
 		if (!empty($allSignRequests)) {
-			$allSignRequestIds = array_map(fn ($sr) => $sr->getId(), $allSignRequests);
+			$allSignRequestIds = array_map(fn (SignRequest $sr) => $sr->getId(), $allSignRequests);
 			$identifyMethodsBySignRequest = $this->identifyMethodService
 				->setIsRequest(false)
 				->getIdentifyMethodsFromSignRequestIds($allSignRequestIds);
@@ -904,7 +931,7 @@ class FileService {
 				}
 			}
 		}
-		if ($failure !== null) {
+		if ($failure instanceof \Exception) {
 			throw $failure;
 		}
 	}

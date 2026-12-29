@@ -15,33 +15,30 @@ use OCA\Libresign\Service\Policy\Provider\SignatureText\SignatureTextPolicyValue
 use OCA\Libresign\Service\SignatureBackgroundService;
 use OCA\Libresign\Service\SignatureTextService;
 use OCP\Files\IAppData;
-use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\ITempManager;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 final class SignatureBackgroundServiceConsolidatedTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private SignatureBackgroundService $service;
-	private IAppConfig $appConfig;
-	private IAppData&MockObject $appData;
-	private IConfig&MockObject $config;
-	private ITempManager&MockObject $tempManager;
-	private SignatureTextService&MockObject $signatureTextService;
+	private IAppData&Stub $appData;
+	private IConfig&Stub $config;
+	private ITempManager&Stub $tempManager;
+	private SignatureTextService&Stub $signatureTextService;
 	private PolicyService&MockObject $policyService;
 
-	public function setUp(): void {
-		$this->appData = $this->createMock(IAppData::class);
-		$this->appConfig = $this->getMockAppConfigWithReset();
-		$this->config = $this->createMock(IConfig::class);
-		$this->tempManager = $this->createMock(ITempManager::class);
-		$this->signatureTextService = $this->createMock(SignatureTextService::class);
+	protected function setUp(): void {
+		$this->appData = $this->createStub(IAppData::class);
+		$this->config = $this->createStub(IConfig::class);
+		$this->tempManager = $this->createStub(ITempManager::class);
+		$this->signatureTextService = $this->createStub(SignatureTextService::class);
 		$this->policyService = $this->createMock(PolicyService::class);
 	}
 
 	private function getClass(): SignatureBackgroundService {
 		$this->service = new SignatureBackgroundService(
 			$this->appData,
-			$this->appConfig,
 			$this->config,
 			$this->tempManager,
 			$this->signatureTextService,

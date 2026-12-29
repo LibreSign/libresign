@@ -52,7 +52,7 @@ final class Version19006Date20261130190000Test extends TestCase {
 			->with('bucket', Types::INTEGER, ['notnull' => true, 'unsigned' => true])->willReturn($column);
 		$lockTable->expects($createLock ? self::once() : self::never())->method('setPrimaryKey')->with(['bucket'])->willReturnSelf();
 		$schema = $this->createMock(ISchemaWrapper::class);
-		$schema->method('hasTable')->willReturnMap([
+		$schema->expects($this->atLeast(2))->method('hasTable')->willReturnMap([
 			['libresign_id_docs', $hasDocuments],
 			['libresign_iddoc_lock', $hasLock],
 		]);

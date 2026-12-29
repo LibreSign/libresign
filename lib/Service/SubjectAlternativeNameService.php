@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service;
 
+use OCP\IUser;
 use OCP\IUserManager;
 
 /**
@@ -19,6 +20,9 @@ class SubjectAlternativeNameService {
 	) {
 	}
 
+	/**
+	 * @param array<string, mixed> $certificateData
+	 */
 	public function parseFromCertificate(array $certificateData): ?array {
 		if (empty($certificateData['extensions']['subjectAltName'])) {
 			return null;
@@ -66,6 +70,9 @@ class SubjectAlternativeNameService {
 		return implode(', ', $altNames);
 	}
 
+	/**
+	 * @param array<string, mixed> $certificateData
+	 */
 	public function resolveUid(array $certificateData, string $host): ?string {
 		if (!empty($certificateData['subject']['CN'])) {
 			$cn = $certificateData['subject']['CN'];
@@ -90,7 +97,7 @@ class SubjectAlternativeNameService {
 			if (str_ends_with((string)$value, $host)) {
 				$uid = str_replace('@' . $host, '', $value);
 				$user = $this->userManager->get($uid);
-				if ($user) {
+				if ($user instanceof IUser) {
 					return IdentifyMethodService::IDENTIFY_ACCOUNT . ':' . $uid;
 				}
 
@@ -110,7 +117,7 @@ class SubjectAlternativeNameService {
 			}
 
 			$user = $this->userManager->get($value);
-			if ($user) {
+			if ($user instanceof IUser) {
 				return IdentifyMethodService::IDENTIFY_ACCOUNT . ':' . $user->getUID();
 			}
 		}
@@ -132,6 +139,9 @@ class SubjectAlternativeNameService {
 		return null;
 	}
 
+	/**
+	 * @param array<string, mixed> $certificateData
+	 */
 	public function extractEmailFromCertificate(array $certificateData): ?string {
 		if (empty($certificateData['extensions']['subjectAltName'])) {
 			return null;

@@ -13,6 +13,7 @@ use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Enum\IdDocEvent;
 use OCP\IL10N;
 use OCP\IURLGenerator;
+use OCP\IUser;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
 use OCP\Mail\IEMailTemplate;
@@ -49,7 +50,7 @@ class IdDocEventEmailTemplateBuilder {
 	// Resolve language at delivery time: a queued message has no request context.
 	private function recipientL10n(?string $userId): IL10N {
 		$recipient = $userId !== null ? $this->users->get($userId) : null;
-		$language = $recipient !== null ? $this->l10nFactory->getUserLanguage($recipient) : null;
+		$language = $recipient instanceof IUser ? $this->l10nFactory->getUserLanguage($recipient) : null;
 		return $this->l10nFactory->get('libresign', $language);
 	}
 

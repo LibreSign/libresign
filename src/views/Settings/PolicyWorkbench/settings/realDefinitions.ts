@@ -16,6 +16,7 @@ import {
 	expiryInDaysRealDefinition,
 	maximumValidityRealDefinition,
 } from './expiration-rules/realDefinitions.ts'
+import { externalSigningRealDefinition } from './external-signing/realDefinition.ts'
 import { identificationDocumentsRealDefinition } from './identification-documents/realDefinition.ts'
 import { identifyMethodsRealDefinition } from './identify-methods/realDefinition.ts'
 import { legalInformationRealDefinition } from './legal-information/realDefinition.ts'
@@ -24,6 +25,7 @@ import { notificationDeliveryRealDefinition } from './notification-delivery/real
 import { observerProfileRealDefinition } from './observer-profile/realDefinition.ts'
 import { reminderRealDefinition } from './reminder/realDefinition.ts'
 import { requestSignGroupsRealDefinition } from './request-sign-groups/realDefinition.ts'
+import { searchProviderRealDefinition } from './search-provider/realDefinition.ts'
 import { signatureFlowRealDefinition } from './signature-flow/realDefinition.ts'
 import { signatureFooterRealDefinition } from './signature-footer/realDefinition.ts'
 import { signatureHashAlgorithmRealDefinition } from './signature-hash-algorithm/realDefinition.ts'
@@ -47,6 +49,7 @@ export const realDefinitions = {
 	// 2. How signing works
 	signature_flow: { ...signatureFlowRealDefinition, category: 'how-signing-works' },
 	envelope_enabled: { ...envelopeRealDefinition, category: 'how-signing-works' },
+	external_signing_enabled: { ...externalSigningRealDefinition, category: 'how-signing-works' },
 	rejection_enabled: { ...signatureRejectionRealDefinition, category: 'how-signing-works' },
 
 	// 3. What the signer sees
@@ -78,4 +81,5 @@ export const realDefinitions = {
 	signing_mode: { ...signingModeRealDefinition, category: 'system-behavior' },
 	mail_sender_strategy: { ...mailSenderStrategyRealDefinition, category: 'system-behavior' },
 	notification_delivery_mode: { ...notificationDeliveryRealDefinition, category: 'system-behavior' },
+	search_provider_enabled: { ...searchProviderRealDefinition, category: 'system-behavior' },
 } satisfies Record<string, RealPolicySettingDefinition>

@@ -19,7 +19,6 @@ use OCA\Libresign\Service\MailService;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\MailSenderStrategy\MailSenderStrategyPolicy;
-use OCP\IAppConfig;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUser;
@@ -44,29 +43,26 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private LoggerInterface&MockObject $logger;
 	private IMailer&MockObject $mailer;
 	private FileMapper&MockObject $fileMapper;
-	private IL10N&MockObject $l10n;
 	private IdDocRejectionEmailTemplateBuilder&MockObject $rejectionEmailTemplates;
 	private IdDocEventEmailTemplateBuilder&MockObject $eventEmailTemplates;
 	private IURLGenerator&MockObject $urlGenerator;
-	private IAppConfig&MockObject $appConfig;
 	private PolicyService&MockObject $policyService;
 	private IMailProviderManager&MockObject $mailProviderManager;
 	private IUserManager&MockObject $userManager;
 	private MailService $service;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->mailer = $this->createMock(IMailer::class);
 		$this->fileMapper = $this->createMock(FileMapper::class);
-		$this->l10n = $this->createMock(IL10N::class);
+		$l10n = $this->createMock(IL10N::class);
 		$this->rejectionEmailTemplates = $this->createMock(IdDocRejectionEmailTemplateBuilder::class);
 		$this->eventEmailTemplates = $this->createMock(IdDocEventEmailTemplateBuilder::class);
-		$this->l10n
+		$l10n
 			->method('t')
 			->willReturnArgument(0);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
-		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->mailProviderManager = $this->createMock(IMailProviderManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
@@ -74,9 +70,8 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->logger,
 			$this->mailer,
 			$this->fileMapper,
-			$this->l10n,
+			$l10n,
 			$this->urlGenerator,
-			$this->appConfig,
 			$this->policyService,
 			$this->mailProviderManager,
 			$this->userManager,
@@ -214,7 +209,7 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->mockStrategy(MailSenderStrategyPolicy::STRATEGY_SYSTEM);
 		$this->mailer
 			->method('send')
-			->willReturnCallback(function ():void {
+			->willReturnCallback(function (): never {
 				throw new \Exception('Error Processing Request', 1);
 			});
 
@@ -534,9 +529,6 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->method('getById')
 			->with(1)
 			->willReturn($file);
-		$this->appConfig
-			->method('getValueBool')
-			->willReturn(true);
 	}
 
 	private function mockStrategy(string $strategy): void {

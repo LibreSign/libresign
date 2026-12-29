@@ -9,76 +9,49 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\IdentifyMethod;
 
 use OCA\Libresign\Db\IdentifyMethod;
-use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\IdentifyMethod\Account;
+use OCA\Libresign\Service\IdentifyMethod\AccountResolver;
 use OCA\Libresign\Service\IdentifyMethod\IdentifyService;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
-use OCA\Libresign\Service\MailService;
-use OCA\Libresign\Service\SessionService;
-use OCP\AppFramework\Utility\ITimeFactory;
-use OCP\EventDispatcher\IEventDispatcher;
-use OCP\Files\IRootFolder;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
-use OCP\Security\IHasher;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
 
-class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
+final class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private IdentifyService&MockObject $identifyService;
 	private IUserManager&MockObject $userManager;
-	private IEventDispatcher&MockObject $eventDispatcher;
-	private IdentifyMethodMapper&MockObject $identifyMethodMapper;
 	private IUserSession&MockObject $userSession;
-	private IURLGenerator&MockObject $urlGenerator;
-	private IRootFolder&MockObject $root;
-	private IHasher&MockObject $hasher;
-	private ITimeFactory&MockObject $timeFactory;
-	private LoggerInterface&MockObject $logger;
-	private SessionService&MockObject $sessionService;
-	private MailService&MockObject $mailService;
-	private IL10N $l10n;
+	private IURLGenerator&Stub $urlGenerator;
+	private LoggerInterface&Stub $logger;
 
 	#[\Override]
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->identifyService = $this->createMock(IdentifyService::class);
 		$this->userManager = $this->createMock(IUserManager::class);
-		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
-		$this->identifyMethodMapper = $this->createMock(IdentifyMethodMapper::class);
 		$this->userSession = $this->createMock(IUserSession::class);
-		$this->urlGenerator = $this->createMock(IURLGenerator::class);
-		$this->root = $this->createMock(IRootFolder::class);
-		$this->hasher = $this->createMock(IHasher::class);
-		$this->timeFactory = $this->createMock(ITimeFactory::class);
-		$this->logger = $this->createMock(LoggerInterface::class);
-		$this->sessionService = $this->createMock(SessionService::class);
-		$this->mailService = $this->createMock(MailService::class);
+		$this->urlGenerator = $this->createStub(IURLGenerator::class);
+		$this->logger = $this->createStub(LoggerInterface::class);
 
-		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
-		$this->identifyService->method('getL10n')->willReturn($this->l10n);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));
+		$this->identifyService->method('getL10n')->willReturn($l10n);
 		$this->identifyService->method('getAppConfig')->willReturn($this->getMockAppConfig());
 	}
 
 	private function getClass(): Account {
 		return new Account(
 			$this->identifyService,
-			$this->userManager,
-			$this->eventDispatcher,
-			$this->identifyMethodMapper,
+			new AccountResolver($this->userManager),
 			$this->userSession,
 			$this->urlGenerator,
-			$this->root,
-			$this->hasher,
-			$this->timeFactory,
 			$this->logger,
-			$this->sessionService,
-			$this->mailService,
 		);
 	}
 
@@ -119,6 +92,51 @@ class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->expectExceptionMessageMatches('/.*Invalid user.*/');
 
 		$account->validateToRequest();
+	}
+
+	/** @return array<string, array{string, ?string, list<string>, string, bool}> */
+	public static function accountOwnershipCases(): array {
+		return [
+			'same uid' => ['alice', 'alice', [], 'alice', true],
+			'uid of another account' => ['alice', 'alice', [], 'bob', false],
+			'uid that differs only by case' => ['Alice', 'Alice', [], 'alice', false],
+			'unique email of the account' => ['alice@example.org', null, ['alice'], 'alice', true],
+			'unique email of another account' => ['alice@example.org', null, ['alice'], 'bob', false],
+			'email shared by two accounts' => ['shared@example.org', null, ['alice', 'bob'], 'alice', false],
+			'unique email that the backend also accepts as uid' => ['alice@example.org', 'alice', ['alice'], 'alice', true],
+			'shared email that the backend also accepts as uid' => ['shared@example.org', 'alice', ['alice', 'bob'], 'alice', false],
+			'uid of an account that is the email of another' => ['bob@example.org', 'bob@example.org', ['bob'], 'bob', false],
+			'account whose uid is the email of another' => ['bob@example.org', 'bob@example.org', ['bob'], 'bob@example.org', true],
+			'unknown account' => ['ghost@example.org', null, [], 'alice', false],
+		];
+	}
+
+	/** @param list<string> $accountIdsWithEmail */
+	#[DataProvider('accountOwnershipCases')]
+	public function testBelongsToTheResolvedAccountOnly(
+		string $identifier,
+		?string $accountId,
+		array $accountIdsWithEmail,
+		string $candidateId,
+		bool $expected,
+	): void {
+		$this->userManager->method('get')->with($identifier)
+			->willReturn($accountId === null ? null : $this->userWithId($accountId));
+		$this->userManager->method('getByEmail')->with($identifier)
+			->willReturn(array_map($this->userWithId(...), $accountIdsWithEmail));
+		$this->userManager->method('search')->with($identifier)->willReturn([]);
+		$entity = new IdentifyMethod();
+		$entity->setIdentifierValue($identifier);
+		$account = $this->getClass();
+		$account->setEntity($entity);
+
+		self::assertSame($expected, $account->belongsTo($this->userWithId($candidateId)));
+	}
+
+	private function userWithId(string $userId): IUser {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn($userId);
+		return $user;
 	}
 
 	public function testAuthenticatedUserIsTheSignerRejectsUidThatDiffersOnlyByCase(): void {
@@ -327,35 +345,21 @@ class AccountTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	private function createAccountWithMockSignatureMethods(array $signatureMethods): Account {
-		return new class($this->identifyService, $this->userManager, $this->eventDispatcher, $this->identifyMethodMapper, $this->userSession, $this->urlGenerator, $this->root, $this->hasher, $this->timeFactory, $this->logger, $this->sessionService, $this->mailService, $signatureMethods) extends Account {
+		return new class($this->identifyService, new AccountResolver($this->userManager), $this->userSession, $this->urlGenerator, $this->logger, $signatureMethods) extends Account {
 			public function __construct(
 				IdentifyService $identifyService,
-				IUserManager $userManager,
-				IEventDispatcher $eventDispatcher,
-				IdentifyMethodMapper $identifyMethodMapper,
+				AccountResolver $accountResolver,
 				IUserSession $userSession,
 				IURLGenerator $urlGenerator,
-				IRootFolder $root,
-				IHasher $hasher,
-				ITimeFactory $timeFactory,
 				LoggerInterface $logger,
-				SessionService $sessionService,
-				MailService $mailService,
 				private array $mockSignatureMethods,
 			) {
 				parent::__construct(
 					$identifyService,
-					$userManager,
-					$eventDispatcher,
-					$identifyMethodMapper,
+					$accountResolver,
 					$userSession,
 					$urlGenerator,
-					$root,
-					$hasher,
-					$timeFactory,
 					$logger,
-					$sessionService,
-					$mailService,
 				);
 			}
 

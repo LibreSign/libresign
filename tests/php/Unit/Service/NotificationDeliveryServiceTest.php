@@ -44,7 +44,6 @@ final class NotificationDeliveryServiceTest extends TestCase {
 	private NotificationDeliveryMapper&MockObject $deliveries;
 	private NotificationAttemptMapper&MockObject $attempts;
 	private IDBConnection&MockObject $db;
-	private NotificationDeliveryModeResolver&MockObject $mode;
 	private IJobList&MockObject $jobs;
 	private WorkerActivationService&MockObject $activation;
 	private IdDocStaleNoticeGuard&MockObject $staleNotices;
@@ -61,8 +60,8 @@ final class NotificationDeliveryServiceTest extends TestCase {
 		$this->asyncMode = false;
 		$this->db = $this->createMock(IDBConnection::class);
 		$this->db->method('inTransaction')->willReturnCallback(fn (): bool => $this->insideTransaction);
-		$this->mode = $this->createMock(NotificationDeliveryModeResolver::class);
-		$this->mode->method('isAsync')->willReturnCallback(fn (): bool => $this->asyncMode);
+		$mode = $this->createMock(NotificationDeliveryModeResolver::class);
+		$mode->method('isAsync')->willReturnCallback(fn (): bool => $this->asyncMode);
 		$this->jobs = $this->createMock(IJobList::class);
 		$this->activation = $this->createMock(WorkerActivationService::class);
 		$this->staleNotices = $this->createMock(IdDocStaleNoticeGuard::class);
@@ -75,17 +74,17 @@ final class NotificationDeliveryServiceTest extends TestCase {
 		$this->service = new NotificationDeliveryService(
 			new NotificationDeliveryRegistrar(
 				$this->deliveries, new NotificationDeliveryKeyFactory($config),
-				$crypto, $this->db,
+				$crypto,
 			),
 			new NotificationSubmissionService(
 				$this->deliveries, $this->attempts, $this->db,
 				new NotificationFailureClassifier(),
-				new NotificationHistoryService($this->createMock(\OCA\Libresign\Db\SignRequestMapper::class)),
-				$this->createMock(LoggerInterface::class),
-				$this->createMock(\OCA\Libresign\Service\Webhook\NativeWebhookEventPublisher::class),
+				new NotificationHistoryService($this->createStub(\OCA\Libresign\Db\SignRequestMapper::class)),
+				$this->createStub(LoggerInterface::class),
+				$this->createStub(\OCA\Libresign\Service\Webhook\NativeWebhookEventPublisher::class),
 			),
-			new NotificationEnvelopeCodec($handoffCrypto, $this->createMock(IManager::class)),
-			$this->mode,
+			new NotificationEnvelopeCodec($handoffCrypto, $this->createStub(IManager::class)),
+			$mode,
 			$this->jobs,
 			$this->db,
 			$this->deliveries,
@@ -135,7 +134,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 
 		$this->assertTrue($this->send(
 			'write:synthetic', 'sign_request', $this->file, $this->request, 'signer@example.invalid',
-			static function (): void {
+			static function (): never {
 				throw new \LogicException('The provider must not run before commit');
 			},
 		));
@@ -206,7 +205,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 		$this->activation->expects($this->once())->method('ensureNotificationWorkerRunning')->willReturn(false);
 		$this->assertTrue($this->send(
 			'manual:synthetic', 'sign_request', $this->file, $this->request, 'signer@example.invalid',
-			static function (): void {
+			static function (): never {
 				throw new \LogicException('Transport ran in the HTTP request');
 			},
 		));
@@ -222,7 +221,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 		$this->expectException(\LogicException::class);
 		$this->send(
 			'write:failure', 'sign_request', $this->file, $this->request, 'signer@example.invalid',
-			static function (): void {
+			static function (): never {
 				throw new \LogicException('Transport must not run during rollback');
 			},
 		);
@@ -270,7 +269,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 
 		$this->assertFalse($this->send(
 			'same-source', 'sign_request', $this->file, $this->request, 'signer@example.invalid',
-			static function (): void {
+			static function (): never {
 				throw new \LogicException('A completed event must not send another email');
 			},
 		));
@@ -306,7 +305,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 
 		$this->assertFalse($this->send(
 			'race-1', 'sign_request', $this->file, $this->request, 'signer@example.invalid',
-			static function (): void {
+			static function (): never {
 				throw new \LogicException('Lost claim must not reach SMTP');
 			},
 		));
@@ -321,7 +320,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 
 		$this->expectException(MailTransportException::class);
 		$this->send('failure-1', 'sign_request', $this->file, $this->request, 'signer@example.invalid',
-			static function (): void {
+			static function (): never {
 				throw new MailTransportException('Recipient rejected', NotificationDeliveryState::FAILED, 'recipient_rejected_unclassified');
 			},
 		);
@@ -337,7 +336,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 		$this->expectException(NotificationPreparationException::class);
 		$this->send(
 			'history-failed', 'sign_request', $this->file, $this->request, 'signer@example.invalid',
-			static function (): void {
+			static function (): never {
 				throw new NotificationPreparationException('history_write_failed');
 			},
 		);
@@ -352,7 +351,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 
 		$this->expectException(\RuntimeException::class);
 		$this->send('timeout', 'sign_request', $this->file, $this->request, 'signer@example.invalid',
-			static function (): void {
+			static function (): never {
 				throw new \RuntimeException('timeout after SMTP DATA');
 			},
 		);
@@ -365,7 +364,7 @@ final class NotificationDeliveryServiceTest extends TestCase {
 
 		$this->expectException(\TypeError::class);
 		$this->send('bug', 'sign_request', $this->file, $this->request, 'signer@example.invalid',
-			static function (): void {
+			static function (): never {
 				throw new \TypeError('programming error');
 			},
 		);

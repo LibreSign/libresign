@@ -15,8 +15,8 @@ use OCA\Libresign\Service\Policy\Model\PolicySpec;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class ApprovalGroupsPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'approval_group';
-	public const SYSTEM_APP_CONFIG_KEY = self::KEY;
+	public const string KEY = 'approval_group';
+	public const string SYSTEM_APP_CONFIG_KEY = self::KEY;
 
 	#[\Override]
 	public function keys(): array {

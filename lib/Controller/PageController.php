@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Controller;
 
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
@@ -21,10 +22,10 @@ use OCA\Libresign\Middleware\Attribute\RequireSetupOk;
 use OCA\Libresign\Middleware\Attribute\RequireSignRequestUuid;
 use OCA\Libresign\Service\AccountService;
 use OCA\Libresign\Service\EmailSignerElementsService;
+use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\File\FileListService;
 use OCA\Libresign\Service\FileService;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\TokenService;
-use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\Policy\PolicyAuthorizationService;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\ValidationEffectivePolicyService;
@@ -49,7 +50,6 @@ use OCP\AppFramework\Http\RedirectResponse;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\EventDispatcher\IEventDispatcher;
-use OCP\IAppConfig;
 use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IURLGenerator;
@@ -73,8 +73,6 @@ class PageController extends AEnvironmentPageAwareController {
 		private PolicyAuthorizationService $policyAuthorizationService,
 		private SignerElementsService $signerElementsService,
 		protected IL10N $l10n,
-		private IdentifyMethodService $identifyMethodService,
-		private IAppConfig $appConfig,
 		private FileService $fileService,
 		private FileListService $fileListService,
 		private FileMapper $fileMapper,
@@ -84,6 +82,7 @@ class PageController extends AEnvironmentPageAwareController {
 		private IEventDispatcher $eventDispatcher,
 		private IURLGenerator $urlGenerator,
 		private EmailSignerElementsService $emailSignerElementsService,
+		private ExperimentalFeaturesService $experimentalFeatures,
 	) {
 		parent::__construct(
 			request: $request,
@@ -121,6 +120,7 @@ class PageController extends AEnvironmentPageAwareController {
 		$this->initialState->provideInitialState('effective_policies', [
 			'policies' => $this->policyService->resolveKnownPolicyStates(),
 		]);
+		$this->initialState->provideInitialState('experimental_features', $this->experimentalFeatures->isEnabled());
 
 		Util::addScript(Application::APP_ID, 'libresign-main');
 		Util::addStyle(Application::APP_ID, 'libresign-main');
@@ -132,7 +132,7 @@ class PageController extends AEnvironmentPageAwareController {
 		$response = new TemplateResponse(Application::APP_ID, 'main');
 
 		$policy = new ContentSecurityPolicy();
-		$policy->addAllowedFrameDomain('\'self\'');
+		$policy->addAllowedFrameDomain("'self'");
 		$policy->addAllowedWorkerSrcDomain("'self'");
 		$response->setContentSecurityPolicy($policy);
 
@@ -254,7 +254,7 @@ class PageController extends AEnvironmentPageAwareController {
 				}
 			}
 
-			if ($signRequest) {
+			if ($signRequest instanceof SignRequest) {
 				$this->fileService->setSignRequest($signRequest);
 			}
 
@@ -441,7 +441,6 @@ class PageController extends AEnvironmentPageAwareController {
 	}
 
 	private function provideSignerSignatues(): void {
-		$signatures = [];
 		if ($this->userSession->getUser()) {
 			$signatures = $this->signerElementsService->getUserElements($this->userSession->getUser()->getUID());
 		} else {
@@ -515,7 +514,7 @@ class PageController extends AEnvironmentPageAwareController {
 	#[PublicPage]
 	#[AnonRateLimit(limit: 300, period: 60)]
 	#[FrontpageRoute(verb: 'GET', url: '/p/pdf/{uuid}')]
-	public function getPdf($uuid) {
+	public function getPdf($uuid): \OCP\AppFramework\Http\DataResponse|\OCP\AppFramework\Http\FileDisplayResponse {
 		try {
 			$file = $this->accountService->getPdfByUuid($uuid);
 		} catch (DoesNotExistException) {
@@ -544,7 +543,7 @@ class PageController extends AEnvironmentPageAwareController {
 	#[FrontpageRoute(verb: 'GET', url: '/pdf/{uuid}')]
 	public function getPdfFile($uuid): FileDisplayResponse {
 		$files = $this->getNextcloudFiles();
-		if (empty($files)) {
+		if ($files === []) {
 			throw new LibresignException(json_encode([
 				'action' => JSActions::ACTION_DO_NOTHING,
 				// TRANSLATORS Error shown on the LibreSign page when the requested document cannot be found.
@@ -571,15 +570,15 @@ class PageController extends AEnvironmentPageAwareController {
 	#[AnonRateLimit(limit: 30, period: 60)]
 	#[FrontpageRoute(verb: 'GET', url: '/p/validation')]
 	public function validation(): TemplateResponse {
-		if ($this->getFileEntity()) {
+		if ($this->getFileEntity() instanceof File) {
 			$this->initialState->provideInitialState('config',
 				$this->accountService->getConfig($this->userSession->getUser())
 			);
 			$this->initialState->provideInitialState('file', [
-				'uuid' => $this->getFileEntity()?->getUuid(),
+				'uuid' => $this->getFileEntity()->getUuid(),
 				'description' => $this->getSignRequestEntity()?->getDescription(),
 			]);
-			$this->initialState->provideInitialState('filename', $this->getFileEntity()?->getName());
+			$this->initialState->provideInitialState('filename', $this->getFileEntity()->getName());
 			$this->initialState->provideInitialState('pdfs', $this->getPdfUrls());
 			$this->initialState->provideInitialState('signer',
 				$this->signFileService->getSignerData(
@@ -599,7 +598,6 @@ class PageController extends AEnvironmentPageAwareController {
 	 *
 	 * The path is used only by frontend
 	 *
-	 * @param string $uuid Sign request uuid
 	 * @return TemplateResponse<Http::STATUS_OK, array{}>
 	 *
 	 * 200: OK
@@ -620,7 +618,6 @@ class PageController extends AEnvironmentPageAwareController {
 	/**
 	 * Show validation page
 	 *
-	 * @param string $uuid Sign request uuid
 	 * @return TemplateResponse<Http::STATUS_OK, array{}>
 	 *
 	 * 200: OK
@@ -684,7 +681,7 @@ class PageController extends AEnvironmentPageAwareController {
 			);
 		}
 
-		if ($signRequest) {
+		if ($signRequest instanceof SignRequest) {
 			$this->fileService->setSignRequest($signRequest);
 		}
 

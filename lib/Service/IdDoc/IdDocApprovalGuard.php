@@ -49,6 +49,13 @@ class IdDocApprovalGuard {
 		}
 	}
 
+	public function assertSignable(File $file): File {
+		if ($this->isIdentificationDocument($file)) {
+			return $this->lockAndValidate($file, true);
+		}
+		return $file;
+	}
+
 	/** Called inside the queue transaction before persisting its job and status. */
 	public function assertCanQueue(File $file): void {
 		$current = $this->lockAndValidate($file, false);
@@ -147,9 +154,9 @@ class IdDocApprovalGuard {
 				|| ($expectedPrevious !== null && $previous !== $expectedPrevious)) {
 				return false;
 			}
-			if ($queuedRequest !== null) {
+			if ($queuedRequest instanceof SignRequest) {
 				$updatedRequest = $this->markQueuedAttemptFailed($queuedRequest, $file->getId());
-				if ($updatedRequest === null) {
+				if (!$updatedRequest instanceof SignRequest) {
 					// A changed or completed receipt means this worker no longer owns the attempt.
 					return false;
 				}
@@ -164,7 +171,7 @@ class IdDocApprovalGuard {
 			return true;
 		}, $this->db);
 		if ($restored) {
-			if ($updatedRequest !== null) {
+			if ($updatedRequest instanceof SignRequest) {
 				try {
 					$this->requests->invalidateCachedEntity($updatedRequest);
 				} catch (\Exception $e) {

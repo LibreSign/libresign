@@ -24,6 +24,7 @@ use OCA\Libresign\Service\IdentifyMethodService;
 use OCA\Libresign\Service\SequentialSigningService;
 use OCA\Libresign\Service\SignerRemovalService;
 use OCA\Libresign\Tests\Unit\TestCase;
+use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
 use OCP\IL10N;
@@ -68,7 +69,7 @@ final class SignerRemovalServiceTest extends TestCase {
 			$l10n,
 			$this->db,
 			$this->logger,
-			$this->createMock(\OCA\Libresign\Service\NotificationDeliveryService::class),
+			$this->createStub(\OCA\Libresign\Service\NotificationDeliveryService::class),
 			$this->notificationDeliveries,
 		);
 	}
@@ -234,7 +235,7 @@ final class SignerRemovalServiceTest extends TestCase {
 
 	public function testNotificationFollowsSuccessfulCommit(): void {
 		$file = $this->file();
-		$method = $this->createMock(IIdentifyMethod::class);
+		$method = $this->createStub(IIdentifyMethod::class);
 		$this->givenSigner($file, $this->signer(), ['account' => [$method]]);
 		$this->allowPendingRemoval();
 		$other = $this->signer(SignRequestStatus::DRAFT);
@@ -246,7 +247,7 @@ final class SignerRemovalServiceTest extends TestCase {
 			$committed = true;
 		});
 		$this->events->expects($this->once())->method('dispatchTyped')
-			->willReturnCallback(function ($event) use (&$committed): void {
+			->willReturnCallback(function (Event $event) use (&$committed): void {
 				$this->assertFalse($committed, 'Cancellation intent must be persisted before commit');
 				$this->assertInstanceOf(SignRequestCanceledEvent::class, $event);
 			});
@@ -259,7 +260,7 @@ final class SignerRemovalServiceTest extends TestCase {
 	public function testFailedCancellationIntentRollsBackBeforeSignerDeletion(): void {
 		$file = $this->file();
 		$signer = $this->signer();
-		$identify = $this->createMock(IIdentifyMethod::class);
+		$identify = $this->createStub(IIdentifyMethod::class);
 		$this->givenSigner($file, $signer, ['account' => [$identify]]);
 		$this->requests->expects($this->never())->method('deleteIfUnsigned');
 		$this->db->expects($this->once())->method('rollBack');
@@ -273,7 +274,7 @@ final class SignerRemovalServiceTest extends TestCase {
 	}
 
 	public function testCacheFailureDoesNotObscureCommittedRemovalOrSkipNotification(): void {
-		$method = $this->createMock(IIdentifyMethod::class);
+		$method = $this->createStub(IIdentifyMethod::class);
 		$this->givenSigner($this->file(), $this->signer(), ['account' => [$method]]);
 		$this->allowPendingRemoval();
 		$other = $this->signer(SignRequestStatus::DRAFT);

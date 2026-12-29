@@ -20,7 +20,7 @@ use OCP\Security\ICrypto;
  * The encrypted snapshot also supports cancellation after a signer is removed.
  */
 final class NotificationEnvelopeCodec {
-	private const MAX_BODY_BYTES = 16384;
+	private const int MAX_BODY_BYTES = 16384;
 
 	public function __construct(
 		private ICrypto $crypto,
@@ -144,6 +144,9 @@ final class NotificationEnvelopeCodec {
 		);
 	}
 
+	/**
+	 * @param array<string, mixed> $payload
+	 */
 	private function restorePayload(array $payload): NotificationPayload {
 		return match ($payload['type'] ?? null) {
 			'id_doc_rejection' => new IdDocRejectionPayload(

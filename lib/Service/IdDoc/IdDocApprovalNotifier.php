@@ -39,7 +39,7 @@ class IdDocApprovalNotifier {
 		}
 		$document = $this->findDocument($file);
 		$signRequestId = $document?->getSignRequestId();
-		if ($document === null || $signRequestId === null || $document->getRejectedAt() !== null) {
+		if (!$document instanceof IdDocs || $signRequestId === null || $document->getRejectedAt() !== null) {
 			return;
 		}
 		// With a rejection policy that lets the workflow continue, the file can
