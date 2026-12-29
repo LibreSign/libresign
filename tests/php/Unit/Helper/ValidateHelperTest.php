@@ -749,6 +749,20 @@ final class ValidateHelperTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 
+	public function testHaveValidMailAcceptsAnAccountWithoutEmail(): void {
+		$user = $this->createMock(\OCP\IUser::class);
+		$user->method('getEMailAddress')->willReturn(null);
+		$this->userManager->method('get')->with('jane')->willReturn($user);
+		$this->getValidateHelper()->haveValidMail(['uid' => 'jane']);
+		$this->addToAssertionCount(1);
+	}
+
+	public function testHaveValidMailRefusesAnUnknownAccount(): void {
+		$this->userManager->method('get')->with('ghost')->willReturn(null);
+		$this->expectException(LibresignException::class);
+		$this->getValidateHelper()->haveValidMail(['uid' => 'ghost']);
+	}
+
 	public function testValidateIfNodeIdExistsWhenUserNotFound():void {
 		$this->expectExceptionMessage('User not found');
 		$userFolder = $this->createMock(\OCP\Files\Folder::class);
