@@ -3725,7 +3725,7 @@ export interface operations {
             content: {
                 "multipart/form-data": {
                     /**
-                     * @description The name of file to sign
+                     * @description The name of file to sign. When empty, the name of the uploaded file is used for a single file and a dated name for an envelope of several files
                      * @default
                      */
                     name?: string;
