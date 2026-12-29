@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Tests\Unit\Service\IdDoc;
 
 use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\IdDocs;
 use OCA\Libresign\Db\IdDocsMapper;
 use OCA\Libresign\Db\SignRequest;
@@ -68,7 +69,9 @@ final class IdDocApprovalNotifierTest extends TestCase {
 			$calls[] = 'flush';
 		});
 
-		(new IdDocApprovalNotifier($documents, $requests, $resolver, $dispatcher, $db))->notify($file);
+		(new IdDocApprovalNotifier(
+			$documents, $requests, $resolver, $dispatcher, $db, $this->createStub(FileMapper::class),
+		))->notify($file);
 
 		// A failing transport must not prevent the other channel from being registered.
 		$this->assertSame(['beginTransaction', 'dispatch', 'commit', 'flush'], $calls);
@@ -100,8 +103,90 @@ final class IdDocApprovalNotifierTest extends TestCase {
 		(new IdDocApprovalNotifier(
 			$documents, $requests,
 			$resolver, $dispatcher,
-			$this->createMock(IDBConnection::class),
+			$this->createStub(IDBConnection::class),
+			$this->createStub(FileMapper::class),
 		))->notify($this->file($status));
+	}
+
+	#[DataProvider('canceledTargetWorkflowCases')]
+	public function testCA07DoesNotNotifyWhenTargetSigningWorkflowIsCanceled(bool $missingTargetFile): void {
+		$idDocFile = $this->file(FileStatus::SIGNED);
+		$document = $this->document();
+		$documents = $this->createStub(IdDocsMapper::class);
+		$documents->method('getByFileId')->willReturn($document);
+
+		$request = new SignRequest();
+		$request->setId(42);
+		$request->setFileId(99);
+		$requests = $this->createStub(SignRequestMapper::class);
+		$requests->method('getById')->willReturn($request);
+		$requests->method('getByFileId')->willReturn([]);
+
+		$files = $this->createStub(FileMapper::class);
+		if ($missingTargetFile) {
+			$files->method('getById')->willThrowException(new DoesNotExistException(''));
+		} else {
+			$targetFile = new File();
+			$targetFile->setId(99);
+			$targetFile->setStatus(FileStatus::CANCELED->value);
+			$files->method('getById')->willReturn($targetFile);
+		}
+
+		$resolver = $this->createStub(IdDocRejectionRecipientResolver::class);
+		$resolver->method('resolve')->willReturn([['uid' => 'maria', 'email' => 'maria@example.test']]);
+		$dispatcher = $this->createMock(IdDocEventDispatcher::class);
+		$dispatcher->expects($this->never())->method('dispatch');
+		$dispatcher->expects($this->never())->method('flushCommitted');
+		$db = $this->createMock(IDBConnection::class);
+		$db->expects($this->never())->method('beginTransaction');
+
+		(new IdDocApprovalNotifier($documents, $requests, $resolver, $dispatcher, $db, $files))->notify($idDocFile);
+	}
+
+	public static function canceledTargetWorkflowCases(): array {
+		return [
+			'CA07: target file canceled' => [false],
+			'target file removed' => [true],
+		];
+	}
+
+	#[DataProvider('openTargetWorkflowStatuses')]
+	public function testCA08NotifiesWhenTargetSigningWorkflowRemainsOpen(FileStatus $targetStatus): void {
+		$idDocFile = $this->file(FileStatus::SIGNED);
+		$document = $this->document();
+		$documents = $this->createStub(IdDocsMapper::class);
+		$documents->method('getByFileId')->willReturn($document);
+
+		$request = new SignRequest();
+		$request->setId(42);
+		$request->setFileId(99);
+		$requests = $this->createStub(SignRequestMapper::class);
+		$requests->method('getById')->willReturn($request);
+		$requests->method('getByFileId')->willReturn([]);
+
+		$targetFile = new File();
+		$targetFile->setId(99);
+		$targetFile->setStatus($targetStatus->value);
+		$files = $this->createMock(FileMapper::class);
+		$files->expects($this->once())->method('getById')->with(99)->willReturn($targetFile);
+
+		$resolver = $this->createStub(IdDocRejectionRecipientResolver::class);
+		$resolver->method('resolve')->willReturn([['uid' => 'maria', 'email' => 'maria@example.test']]);
+		$dispatcher = $this->createMock(IdDocEventDispatcher::class);
+		$dispatcher->expects($this->once())->method('dispatch')
+			->with(IdDocEvent::Approved, $document, $idDocFile, $request, 'maria', 'maria@example.test');
+		$dispatcher->expects($this->once())->method('flushCommitted');
+
+		(new IdDocApprovalNotifier(
+			$documents, $requests, $resolver, $dispatcher, $this->createStub(IDBConnection::class), $files,
+		))->notify($idDocFile);
+	}
+
+	public static function openTargetWorkflowStatuses(): array {
+		return [
+			'CA08: ready to sign' => [FileStatus::ABLE_TO_SIGN],
+			'CA08: partially signed' => [FileStatus::PARTIAL_SIGNED],
+		];
 	}
 
 	public static function silentCases(): array {

@@ -16,6 +16,7 @@ use OCA\Libresign\Db\NotificationDelivery;
 use OCA\Libresign\Db\NotificationDeliveryMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\NotificationDeliveryState;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Service\Notification\IdDocStaleNoticeGuard;
@@ -43,11 +44,14 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		NotificationTransportRegistry $registry,
 		NotificationSubmissionService $submission,
 		LoggerInterface $logger,
+		?FileMapper $files = null,
 	): NotificationDeliveryProcessor {
-		$documents = $this->createMock(IdDocsMapper::class);
+		$documents = $this->createStub(IdDocsMapper::class);
 		$documents->method('getByFileId')->willReturn(new IdDocs());
-		$files = $this->createMock(FileMapper::class);
-		$files->method('getByIdForUpdate')->willReturn(new File());
+		if (!$files instanceof FileMapper) {
+			$files = $this->createStub(FileMapper::class);
+			$files->method('getByIdForUpdate')->willReturn(new File());
+		}
 		return new NotificationDeliveryProcessor(
 			$mapper, $requests, $codec, $registry, $submission, $logger,
 			new IdDocStaleNoticeGuard($requests, $documents, $files, $mapper),
@@ -197,6 +201,33 @@ final class NotificationDeliveryProcessorTest extends TestCase {
 		$submission->expects($this->never())->method('submit');
 		$this->processor(
 			$mapper, $requests, $this->codec(), $this->registry(), $submission, $this->createStub(LoggerInterface::class),
+		)->process(31);
+	}
+
+	public function testCA08PendingApprovedIdDocNoticeForCanceledTargetFileIsCanceledBeforeTransport(): void {
+		$codec = $this->codec();
+		$delivery = $this->delivery();
+		$delivery->setEventType('id_doc_approved');
+		$this->enqueueSnapshot($delivery, $codec);
+		$mapper = $this->createMock(NotificationDeliveryMapper::class);
+		$mapper->method('findById')->willReturn($delivery);
+		$mapper->expects($this->once())->method('cancelPending')->with(31)->willReturn(true);
+		$mapper->expects($this->never())->method('cancelPendingInvitations');
+		$signRequest = new SignRequest();
+		$signRequest->setId(23);
+		$signRequest->setFileId(99);
+		$signRequest->setStatusEnum(SignRequestStatus::ABLE_TO_SIGN);
+		$requests = $this->createStub(SignRequestMapper::class);
+		$requests->method('getByIdUncached')->willReturn($signRequest);
+		$targetFile = new File();
+		$targetFile->setId(99);
+		$targetFile->setStatus(FileStatus::CANCELED->value);
+		$files = $this->createMock(FileMapper::class);
+		$files->expects($this->once())->method('getByIdForUpdate')->with(99)->willReturn($targetFile);
+		$submission = $this->createMock(NotificationSubmissionService::class);
+		$submission->expects($this->never())->method('submit');
+		$this->processor(
+			$mapper, $requests, $codec, $this->registry(), $submission, $this->createStub(LoggerInterface::class), $files,
 		)->process(31);
 	}
 

@@ -12,6 +12,7 @@ use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\IdDocsMapper;
 use OCA\Libresign\Db\NotificationDelivery;
 use OCA\Libresign\Db\NotificationDeliveryMapper;
+use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\IdDocEvent;
@@ -22,8 +23,9 @@ use OCP\AppFramework\Db\DoesNotExistException;
  * Single rule for queued identification document notices, shared by the
  * background and synchronous paths. A notice names the document and may link to
  * the request, so it is dropped once either was removed or rejected. A submission
- * notice also expires when the document is approved. A signed request alone does
- * not make a notice stale: approval precedes the signer's turn.
+ * notice also expires when the document is approved, and an approval notice
+ * expires when the target signing workflow is canceled. A signed request alone
+ * does not make a notice stale: approval precedes the signer's turn.
  */
 class IdDocStaleNoticeGuard {
 	public function __construct(
@@ -49,10 +51,12 @@ class IdDocStaleNoticeGuard {
 			$request = $this->signRequests->getByIdUncached($delivery->getSignRequestId());
 			$document = $this->documents->getByFileId($delivery->getFileId());
 			$reviewed = $this->isReviewAlreadyDone($delivery);
+			$workflowCanceled = $this->isTargetWorkflowCanceled($delivery, $request);
 		} catch (DoesNotExistException) {
 			return false;
 		}
 		return !$reviewed
+			&& !$workflowCanceled
 			&& $request->getStatusEnum() !== SignRequestStatus::REJECTED
 			&& $document->getRejectedAt() === null;
 	}
@@ -62,5 +66,14 @@ class IdDocStaleNoticeGuard {
 		return $delivery->getEventType() === IdDocEvent::Submitted->value
 			// Bypasses the entity cache: another request may have approved it.
 			&& $this->files->getByIdForUpdate($delivery->getFileId())->getStatus() === FileStatus::SIGNED->value;
+	}
+
+	/** Signers cannot act on an approval once the target signing workflow is canceled. */
+	private function isTargetWorkflowCanceled(NotificationDelivery $delivery, SignRequest $request): bool {
+		$targetFileId = $request->getFileId();
+		return $delivery->getEventType() === IdDocEvent::Approved->value
+			&& $targetFileId !== null
+			// Bypasses the entity cache: another request may have canceled it.
+			&& $this->files->getByIdForUpdate($targetFileId)->getStatus() === FileStatus::CANCELED->value;
 	}
 }
