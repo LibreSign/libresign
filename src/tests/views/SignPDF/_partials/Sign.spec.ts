@@ -221,7 +221,7 @@ describe('Sign.vue external signing path', () => {
 		externalSigning?: { offered: boolean, unresolved: boolean }
 	}
 
-	async function renderSigner({ experimental = true, method = 'clickToSign', account = 'signer', loggedUser = account, codeSigner, requirement, externalSigning, visibleField = false, drawing = false, otherInvitation = false }: { otherInvitation?: boolean, visibleField?: boolean, drawing?: boolean, experimental?: boolean, method?: string, account?: string | null, loggedUser?: string | null, codeSigner?: CodeSigner, requirement?: RequestedSigningMethod, externalSigning?: { offered: boolean, unresolved: boolean } } = {}) {
+	async function renderSigner({ experimental = true, method = 'clickToSign', account = 'signer', loggedUser = account, codeSigner, requirement, externalSigning, visibleField = false, drawing = false, otherInvitation = false, linkUuid = uuid }: { linkUuid?: string, otherInvitation?: boolean, visibleField?: boolean, drawing?: boolean, experimental?: boolean, method?: string, account?: string | null, loggedUser?: string | null, codeSigner?: CodeSigner, requirement?: RequestedSigningMethod, externalSigning?: { offered: boolean, unresolved: boolean } } = {}) {
 		setActivePinia(createPinia())
 		vi.mocked(getCurrentUser).mockReturnValue(loggedUser === null ? null : { uid: loggedUser, displayName: loggedUser, isAdmin: false } as ReturnType<typeof getCurrentUser>)
 		vi.mocked(loadState).mockImplementation((_app, key, defaultValue) => key === 'experimental_features' ? experimental : defaultValue)
@@ -267,9 +267,9 @@ describe('Sign.vue external signing path', () => {
 		}
 		signMethodsStore.settings = methods
 		currentRoute.name = 'SignPDF'
-		currentRoute.params.uuid = uuid
+		currentRoute.params.uuid = linkUuid
 		currentRoute.query = {}
-		currentRoute.path = `/f/sign/${uuid}/pdf`
+		currentRoute.path = `/f/sign/${linkUuid}/pdf`
 		wrapper = mount(Sign, {
 			global: {
 				stubs: {
@@ -431,6 +431,26 @@ describe('Sign.vue external signing path', () => {
 			await flushPromises()
 
 			expect(external().props('placement')).toBe('')
+			expect(external().props('needsDrawing')).toBe(false)
+		})
+
+		it('asks for the drawing even when the field of another invitation already has one', async () => {
+			await chooseExternal({ otherInvitation: true })
+			const signStore = useSignStore()
+			signStore.document!.visibleElements = signStore.document!.visibleElements!.map((element: { elementId?: number }) => element.elementId === 32 ? { ...element, type: 'initial' } : element)
+			useSignatureElementsStore().signs.initial = { id: 10, type: 'initial', createdAt: '2026-01-01', file: { url: '/initial', nodeId: 43 } } as never
+			await flushPromises()
+
+			expect(external().props('needsDrawing')).toBe(true)
+			expect(external().props('elements')).toEqual([])
+		})
+
+		it('signs the invitation the link opens when the account has another one listed first', async () => {
+			await chooseExternal({ drawing: true, otherInvitation: true, linkUuid: 'other-uuid' })
+
+			expect(external().props('identity')).toEqual({ uuid: 'other-uuid', method: 'clickToSign', identifyValue: 'signer', token: '' })
+			expect(external().props('placement')).toBe('32:1:1:2:3:4')
+			expect(external().props('elements')).toEqual([{ documentElementId: 32, profileNodeId: 42 }])
 		})
 
 		it('locks the drawing of a prepared external signature only on the external path', async () => {

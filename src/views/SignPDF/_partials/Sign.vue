@@ -160,7 +160,7 @@
 				:held-by-submission="externalSigningHeld"
 				:elements="externalSigningElements"
 				:placement="externalPlacement"
-				:needs-drawing="needCreateSignature"
+				:needs-drawing="externalNeedsDrawing"
 				@drawing-lock="externalDrawingLocked = $event"
 				@offered="onExternalSigningOffered"
 				@submission-lock="onExternalSubmissionLock"
@@ -768,7 +768,11 @@ const externalDrawingLocked = ref(false)
 const externalSigningCode = ref('')
 const externalCodeDialogOpen = ref(false)
 const CODE_SIGNATURE_METHODS: SignMethodKey[] = ['emailToken', 'smsToken', 'whatsappToken', 'signalToken', 'telegramToken', 'xmppToken']
-const currentSigner = computed(() => getCurrentSigner(signStore.document))
+// The account may hold more than one invitation; the external signature is for the one the link opens.
+const currentSigner = computed(() => getCurrentSigner({
+	signers: signStore.document?.signers?.filter((signer) => signer.sign_request_uuid === routeSignRequestUuid.value),
+}) ?? getCurrentSigner(signStore.document))
+const externalSignRequestUuid = computed(() => String(currentSigner.value?.sign_request_uuid || signRequestUuid.value))
 const currentSignerAccount = computed(() => {
 	return currentSigner.value?.identifyMethods?.find((identifyMethod) => identifyMethod.method === 'account')?.value ?? ''
 })
@@ -786,15 +790,15 @@ const codeSigningIdentity = computed(() => {
 	return method && identifyValue !== '' ? { method, identifyValue } : null
 })
 const externalSigningIdentity = computed<ExternalSigningIdentity | null>(() => {
-	if (!experimentalFeaturesEnabled || isApprovalRoute.value || signRequestUuid.value === '' || !ableToSign.value) {
+	if (!experimentalFeaturesEnabled || isApprovalRoute.value || externalSignRequestUuid.value === '' || !ableToSign.value) {
 		return null
 	}
 	const accountUid = currentSignerAccount.value
 	if (accountUid !== '' && Object.hasOwn(signMethodsStore.settings, 'clickToSign')) {
-		return { uuid: signRequestUuid.value, method: 'clickToSign', identifyValue: accountUid, token: '' }
+		return { uuid: externalSignRequestUuid.value, method: 'clickToSign', identifyValue: accountUid, token: '' }
 	}
 	const codeSigner = codeSigningIdentity.value
-	return codeSigner ? { uuid: signRequestUuid.value, ...codeSigner, token: externalSigningCode.value } : null
+	return codeSigner ? { uuid: externalSignRequestUuid.value, ...codeSigner, token: externalSigningCode.value } : null
 })
 const externalSigningOfferAnswered = ref(false)
 const awaitingExternalSigningOffer = computed(() => currentSigner.value?.externalSigning?.offered === true
@@ -822,6 +826,10 @@ const externalSigningElements = computed(() => buildSubmitSignaturePayload({
 	canCreateSignature: canCreateSignature.value,
 	signatures: signatureElementsStore.signs,
 }).elements ?? [])
+// A drawing for the field of another invitation does not fill the one being signed.
+const externalNeedsDrawing = computed(() => canCreateSignature.value
+	&& externalPlacement.value !== ''
+	&& externalSigningElements.value.length === 0)
 
 watch(externalSubmissionLocked, (locked) => {
 	if (locked) {
