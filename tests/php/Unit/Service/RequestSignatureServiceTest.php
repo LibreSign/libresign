@@ -17,6 +17,7 @@ use OCA\Libresign\Db\IdentifyMethod;
 use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\ParticipantRole;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\DocMdpHandler;
@@ -245,6 +246,56 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		]);
 
 		$this->assertSame($existing, $result);
+	}
+
+	/** @return array<string, array{0: array<string, mixed>}> */
+	public static function identifiersOfAStoredRequest(): array {
+		return [
+			'by UUID' => [['uuid' => 'request-uuid']],
+			'by node ID' => [['file' => ['nodeId' => 171]]],
+		];
+	}
+
+	/** Somebody else sent the request after this save read it as a draft. */
+	#[DataProvider('identifiersOfAStoredRequest')]
+	public function testSaveFileWorksWithTheLockedRequestAndNotWithTheCopyReadBefore(array $identifier): void {
+		$copy = $this->storedFile(7, FileStatus::DRAFT);
+		$locked = $this->storedFile(7, FileStatus::ABLE_TO_SIGN);
+		$this->fileMapper->method('getByUuid')->willReturn($copy);
+		$this->fileMapper->method('getByNodeId')->willReturn($copy);
+		$this->fileMapper->method('getByIdForUpdate')->with(7)->willReturn($locked);
+		$this->fileStatusService->method('updateFileStatusIfUpgrade')->willReturnArgument(0);
+
+		$saved = $this->getService()->saveFile([...$identifier, 'userManager' => $this->user]);
+
+		$this->assertSame($locked, $saved);
+	}
+
+	public function testSendingAnEnvelopeSyncsThePoliciesOfItsLockedDocuments(): void {
+		$envelope = $this->storedFile(7, FileStatus::DRAFT);
+		$envelope->setNodeType('envelope');
+		$locked = $this->storedFile(8, FileStatus::DRAFT);
+		$this->fileMapper->method('getByUuid')->willReturn($envelope);
+		$this->fileMapper->method('getChildrenFiles')->willReturn([$this->storedFile(8, FileStatus::DRAFT)]);
+		$this->fileMapper->method('getByIdForUpdate')
+			->willReturnCallback(static fn (int $id): File => $id === 8 ? $locked : $envelope);
+		$this->fileStatusService->method('updateFileStatusIfUpgrade')->willReturnArgument(0);
+		$synced = [];
+		$this->filePolicyApplier->method('syncCoreFlowPolicies')
+			->willReturnCallback(static function (File $file) use (&$synced): void {
+				$synced[] = $file;
+			});
+
+		$this->getService()->saveFile(['uuid' => 'envelope-uuid', 'status' => FileStatus::ABLE_TO_SIGN->value]);
+
+		$this->assertSame([$envelope, $locked], $synced);
+	}
+
+	private function storedFile(int $id, FileStatus $status): File {
+		$file = new File();
+		$file->setId($id);
+		$file->setStatusEnum($status);
+		return $file;
 	}
 
 	public function testSaveFileDoesNotCreateAnotherFileWhenTheRegisteredOneRefusesTheUpdate(): void {
