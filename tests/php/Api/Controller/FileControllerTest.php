@@ -17,6 +17,7 @@ use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Helper\JSActions;
 use OCA\Libresign\Service\Envelope\EnvelopeService;
 use OCA\Libresign\Service\FileStatusService;
+use OCA\Libresign\Service\Policy\Provider\ObserverProfile\ObserverProfilePolicyValue;
 use OCA\Libresign\Tests\Api\ApiTestCase;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\CertificateCredentialsDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\PdfContentDto;
@@ -105,6 +106,7 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertFalse($body['ocs']['data']['settings']['canRequestSign'], 'Can permission to request sign');
 		$this->assertFalse($body['ocs']['data']['settings']['canSign'], 'Can permission to sign');
 		$this->assertArrayNotHasKey('policySnapshotFrozen', $body['ocs']['data']);
+		$this->assertArrayNotHasKey('observerProfileEnabled', $body['ocs']['data']);
 	}
 
 	#[RunInSeparateProcess]
@@ -134,6 +136,7 @@ final class FileControllerTest extends ApiTestCase {
 		$response = $this->assertRequest();
 		$body = json_decode($response->getBody()->getContents(), true);
 		$this->assertSame(FileStatusService::isPolicySnapshotFrozen($file), $body['ocs']['data']['policySnapshotFrozen']);
+		$this->assertSame(ObserverProfilePolicyValue::getSnapshotEffectiveValue($file), $body['ocs']['data']['observerProfileEnabled'] ?? null);
 	}
 
 	#[RunInSeparateProcess]

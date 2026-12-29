@@ -82,6 +82,9 @@
 				</NcCheckboxRadioSwitch>
 			</NcRadioGroup>
 			<template v-if="externalSigningActive" />
+			<div v-else-if="externalSigningRequired && needIdentificationDocuments" class="no-identification-warning">
+				<Documents :sign-request-uuid="signRequestUuid" />
+			</div>
 			<template v-else-if="externalSigningRequired && awaitingExternalSigningOffer" />
 			<NcNoteCard v-else-if="externalSigningRequired" type="warning">
 				<!-- TRANSLATORS Shown instead of the usual LibreSign signature when the person who sent the document asked for a signature with a certificate from an external signing service, and no such service is available to this signer now. -->
@@ -161,7 +164,7 @@
 				:held-by-submission="externalSigningHeld"
 				:elements="externalSigningElements"
 				:placement="externalPlacement"
-				:needs-drawing="needCreateSignature"
+				:needs-drawing="externalNeedsDrawing"
 				@drawing-lock="externalDrawingLocked = $event"
 				@offered="onExternalSigningOffered"
 				@submission-lock="onExternalSubmissionLock"
@@ -170,7 +173,7 @@
 				@code-rejected="onExternalSigningCodeRejected">
 				<template #drawing>
 					<DefineSignature
-						:can-use-saved="canUseSavedSignature"
+						:can-use-saved="externalNeedsDrawing && Boolean(signatureElementsStore.emailSigner)"
 						:disabled="loading"
 						@use-saved="useSavedSignature"
 						@define="openModal('createSignature')" />
@@ -823,6 +826,10 @@ const externalSigningElements = computed(() => buildSubmitSignaturePayload({
 	canCreateSignature: canCreateSignature.value,
 	signatures: signatureElementsStore.signs,
 }).elements ?? [])
+// A drawing for the field of another invitation does not fill the one being signed.
+const externalNeedsDrawing = computed(() => canCreateSignature.value
+	&& externalPlacement.value !== ''
+	&& externalSigningElements.value.length === 0)
 
 watch(externalSubmissionLocked, (locked) => {
 	if (locked) {
@@ -990,7 +997,7 @@ async function useSavedSignature() {
 }
 
 const submitSignature = async (methodConfig: SignatureMethodConfig = {}) => {
-	if (externalSigningActive.value) {
+	if (externalSigningRequired.value || externalSigningActive.value) {
 		return
 	}
 	geolocationFailureReason.value = null
@@ -1222,7 +1229,7 @@ function proceedWithSigning() {
 }
 
 function executeSigningAction(action: string) {
-	if (externalSigningActive.value) {
+	if (externalSigningRequired.value || externalSigningActive.value) {
 		return
 	}
 	ensureServices()

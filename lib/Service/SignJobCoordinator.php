@@ -19,12 +19,17 @@ use OCA\Libresign\Service\IdDoc\IdDocApprovalGuard;
 use OCA\Libresign\Service\Signing\External\NativeSigningHold;
 use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCA\Libresign\Service\SignRequest\ProgressService;
+use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Db\TTransactional;
+use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Security\ICredentialsManager;
 use Psr\Log\LoggerInterface;
 
 class SignJobCoordinator {
+	use TTransactional;
+
 	public function __construct(
 		private FileMapper $fileMapper,
 		private SignRequestMapper $signRequestMapper,
@@ -35,7 +40,8 @@ class SignJobCoordinator {
 		private ProgressService $progressService,
 		private SignRequestErrorReporter $signRequestErrorReporter,
 		private LoggerInterface $logger,
-		private FileService $fileService,
+		private FileStatusService $statuses,
+		private IDBConnection $db,
 		private IdDocApprovalGuard $idDocApprovalGuard,
 		private NativeSigningHold $nativeSigningHold,
 		private SigningWorkflowStatusResolver $statusResolver,
@@ -61,6 +67,9 @@ class SignJobCoordinator {
 			$this->progressService->clearSignRequestError($signRequest->getUuid());
 			$this->hydrateSignService($argument, $file, $signRequest);
 			$this->nativeSigningHold->assertNativeSigningAllowed($signRequest);
+			if ($file->getStatus() === FileStatus::SIGNING_IN_PROGRESS->value) {
+				$this->markInProgress($file);
+			}
 
 			$signingStarted = true;
 			$this->signFileService->sign(true);
@@ -254,7 +263,7 @@ class SignJobCoordinator {
 			return;
 		}
 		$file->setStatusEnum($this->statusResolver->resolve($file, $signers) ?? FileStatus::ABLE_TO_SIGN);
-		$this->fileService->update($file);
+		$this->statuses->update($file);
 	}
 
 	/** @param list<SignRequestEntity> $signers */
@@ -287,14 +296,25 @@ class SignJobCoordinator {
 		return false;
 	}
 
+	/**
+	 * The status time tells a running job from an interrupted one, so it is
+	 * set when the worker starts: a job can wait in the queue for longer than
+	 * the stale timeout.
+	 */
 	private function markInProgress(FileEntity $file): void {
-		$statusBefore = $file->getStatus();
-		if ($statusBefore === FileStatus::SIGNING_IN_PROGRESS->value) {
-			return;
+		try {
+			$current = $this->atomic(function () use ($file): FileEntity {
+				$locked = $this->fileMapper->getByIdForUpdate($file->getId());
+				$locked->setStatusEnum(FileStatus::SIGNING_IN_PROGRESS);
+				return $this->statuses->updateForQueuedJob($locked);
+			}, $this->db);
+		} catch (DoesNotExistException $e) {
+			$this->fileMapper->invalidateCachedEntity($file);
+			throw new \RuntimeException('The file was deleted before signing started', 0, $e);
 		}
-
-		$file->setStatusEnum(FileStatus::SIGNING_IN_PROGRESS);
-		$this->fileService->update($file);
+		$file->setStatus($current->getStatus());
+		$file->setMetadata($current->getMetadata() ?? []);
+		$this->statuses->onQueuedJobCommitted($current);
 	}
 
 	private function releaseBeforeSigning(FileEntity $file, SignRequestEntity $request): void {

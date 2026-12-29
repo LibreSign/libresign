@@ -477,12 +477,35 @@ class RequestSignatureService {
 	}
 
 	/**
+	 * The status of one document moves the whole envelope out of draft, while its
+	 * other documents stay drafts, frozen with the settings they were added with.
+	 *
+	 * @param array<string, mixed> $data
+	 */
+	private function assertKeepsDraftEnvelopeWhole(FileEntity $file, array $data): void {
+		$status = $data['status'] ?? FileStatus::DRAFT->value;
+		if ($status <= FileStatus::DRAFT->value) {
+			return;
+		}
+		if ($this->fileMapper->findEnvelope($file)?->getStatus() !== FileStatus::DRAFT->value) {
+			return;
+		}
+		if ($status === FileStatus::DELETED->value) {
+			// TRANSLATORS Error when an API request marks a document of an unsent envelope as deleted by changing its status, instead of deleting the document.
+			throw new LibresignException($this->l10n->t('The status of a document in a draft envelope cannot be changed to deleted. Delete the document instead.'));
+		}
+		// TRANSLATORS Error when someone tries to send a single document that belongs to an envelope which has not been sent yet.
+		throw new LibresignException($this->l10n->t('Send the envelope to request signatures on its documents.'));
+	}
+
+	/**
 	 * @param array<string, mixed> $data
 	 * @return array{file: FileEntity, becameReady: bool}
 	 */
 	private function persistFile(array $data, ?Node $createdNode = null): array {
 		if (!empty($data['uuid'])) {
 			$file = $this->fileMapper->getByUuid($data['uuid']);
+			$this->assertKeepsDraftEnvelopeWhole($file, $data);
 			$this->filePolicyApplier->syncCoreFlowPolicies($file, $data);
 			if ($file->isEnvelope()
 				&& $file->getStatus() === FileStatus::DRAFT->value
@@ -502,6 +525,7 @@ class RequestSignatureService {
 		}
 		$file = $this->getFileOfNode($data);
 		if ($file instanceof FileEntity) {
+			$this->assertKeepsDraftEnvelopeWhole($file, $data);
 			$this->filePolicyApplier->syncAllPolicies($file, $data);
 			return $this->upgradeExistingFileStatus($file, $data['status'] ?? 0);
 		}
@@ -831,20 +855,15 @@ class RequestSignatureService {
 	 */
 	public function deleteRequestSignature(array $data): void {
 		if (!empty($data['uuid'])) {
-			$signatures = $this->signRequestMapper->getByFileUuid($data['uuid']);
 			$fileData = $this->fileMapper->getByUuid($data['uuid']);
 		} elseif (!empty($data['file']['fileId'])) {
 			$fileData = $this->fileMapper->getById($data['file']['fileId']);
-			$signatures = $this->signRequestMapper->getByFileId($fileData->getId());
 		} else {
 			// TRANSLATORS Error shown when a signature-request action is missing both the document identifier and the file object.
 			throw new \Exception($this->l10n->t('Please provide either UUID or File object'));
 		}
-		foreach ($signatures as $signRequest) {
-			$this->identifyMethod->deleteBySignRequestId($signRequest->getId());
-			$this->signRequestMapper->delete($signRequest);
-		}
-		$this->fileMapper->delete($fileData);
-		$this->fileElementService->deleteVisibleElements($fileData->getId());
+		// Same records as deleting the file, so an envelope takes its documents
+		// with it, but the files themselves are kept.
+		$this->fileService->delete($fileData->getId(), deleteFile: false);
 	}
 }

@@ -13,12 +13,12 @@ use OCA\Libresign\Enum\SignRequestStatus;
 
 class SignerNotificationPolicy {
 	/**
-	 * @param array<string, mixed> $signer Signer data with email or uid key
-	 * @param array<string, SignRequest[]> $signRequestIndex Indexed by identifierKey:identifierValue
+	 * @param array<string, mixed> $signer Signer data with email, account or signRequestId key
+	 * @param array<string, SignRequest[]> $signRequestIndex Indexed by identifierKey:identifierValue and by signRequestId:ID
 	 * @return array{code:string, params:array}|null
 	 */
 	public function getValidationError(array $signer, array $signRequestIndex): ?array {
-		// Dispatch matches any identifier in the entry, including a UID alongside an email.
+		// Dispatch matches any identifier in the entry, including an account alongside an email.
 		$matchingSignRequests = [];
 		foreach ($signer as $key => $value) {
 			if (is_string($value)) {
@@ -30,7 +30,7 @@ class SignerNotificationPolicy {
 		if ($matchingSignRequests === []) {
 			return [
 				'code' => 'not_requested',
-				'params' => [$signer['email'] ?? $signer['uid'] ?? ''],
+				'params' => [$signer['email'] ?? $signer['account'] ?? $signer['signRequestId'] ?? ''],
 			];
 		}
 

@@ -136,12 +136,12 @@ async function tellThePageAboutExternalSigning(page: Page, externalSigning: { of
 		}
 		const response = await route.fetch()
 		const html = await response.text()
-		const pattern = /(id="initial-state-libresign-signers" value=")([^"]+)(")/
-		expect(html, 'the signing page carries the signers initial state').toMatch(pattern)
-		const body = html.replace(pattern, (_match, before: string, encoded: string, after: string) => {
-			const signers = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8')) as Array<Record<string, unknown>>
-			const changed = signers.map((signer) => signer.me ? { ...signer, externalSigning } : signer)
-			return before + Buffer.from(JSON.stringify(changed), 'utf8').toString('base64') + after
+		const pattern = /(<script type="application\/json" id="initial-state">)(.+?)(<\/script>)/s
+		expect(html, 'the signing page carries the initial state').toMatch(pattern)
+		const body = html.replace(pattern, (_match, before: string, json: string, after: string) => {
+			const initialState = JSON.parse(json) as { libresign: { signers: Array<Record<string, unknown>> } }
+			initialState.libresign.signers = initialState.libresign.signers.map((signer) => signer.me ? { ...signer, externalSigning } : signer)
+			return before + JSON.stringify(initialState).replaceAll('<', '\\u003c') + after
 		})
 		return route.fulfill({ response, body })
 	})

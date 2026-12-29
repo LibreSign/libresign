@@ -114,7 +114,7 @@ final class DocumentTimestamperTest extends TestCase {
 		$this->timestamper($this->authority)->request($this->pdfWith($catalog, $page, $object));
 	}
 
-	public function testPreflightWorksWithoutTheOpensslProgram(): void {
+	public function testTheDocumentIsTimestampedOnAServerWithoutTheOpensslProgram(): void {
 		$this->timestampUrl = 'https://tsa.example.org';
 		$timestamper = $this->timestamper($this->authority);
 		$path = (string)getenv('PATH');
@@ -122,9 +122,12 @@ final class DocumentTimestamperTest extends TestCase {
 		try {
 			$timestamper->assertReadyFor($this->pdf);
 			self::assertSame(0, $this->authority->calls);
+			$stamped = $timestamper->append($this->pdf, (string)$timestamper->request($this->pdf));
 		} finally {
 			putenv('PATH=' . $path);
 		}
+
+		self::assertSame(1, (new PdfSignatureInventoryReader())->readFromString($stamped)->activeSignatureCount);
 	}
 
 	private function pdfWith(string $catalog, string $page, string $object): string {

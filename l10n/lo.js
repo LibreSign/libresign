@@ -154,7 +154,6 @@ OC.L10N.register(
     "File type: %s. Invalid Base64 file." : "ປະເພດໄຟລ໌: %s. ໄຟລ໌ Base64 ບໍ່ຖືກຕ້ອງ.",
     "This file is not yours" : "ໄຟລ໌ນີ້ບໍ່ແມ່ນຂອງທ່ານ",
     "No user data" : "ບໍ່ມີຂໍ້ມູນຜູ້ໃຊ້",
-    "User %s has no email address." : "ຜູ້ໃຊ້ %s ບໍ່ມີທີ່ຢູ່ອີເມວ.",
     "Email required" : "ຕ້ອງມີອີເມວ",
     "No signers" : "ບໍ່ມີຜູ້ເຊັນ",
     "This file cannot be signed. Invalid status: %s" : "ບໍ່ສາມາດເຊັນໄຟລ໌ນີ້ໄດ້. ສະຖານະບໍ່ຖືກຕ້ອງ: %s",

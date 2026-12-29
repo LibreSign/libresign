@@ -42,6 +42,25 @@ final class SigningAttemptGuardTest extends TestCase {
 		);
 	}
 
+	public static function blockedReceipts(): array {
+		return [
+			'active job' => ['running'],
+			'interrupted job' => ['uncertain'],
+			'completed job' => ['finished'],
+		];
+	}
+
+	#[DataProvider('blockedReceipts')]
+	public function testQueueCheckDoesNotChangeAnExistingReceipt(string $phase): void {
+		$metadata = [SigningAttemptGuard::METADATA_KEY => ['jobId' => '10', 'phase' => $phase]];
+		$this->request->setMetadata($metadata);
+		$this->mapper->expects($this->never())->method('update');
+		$this->reporter->expects($this->never())->method('error');
+
+		$this->assertFalse($this->guard->canQueue(42));
+		$this->assertSame($metadata, $this->request->getMetadata());
+	}
+
 	public function testPersistsAttemptBeforeSigningAndMarksCompleteAfterReturn(): void {
 		$phases = [];
 		$this->mapper->expects($this->exactly(2))->method('update')->willReturnCallback(function (SignRequest $request) use (&$phases): SignRequest {

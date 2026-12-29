@@ -1071,6 +1071,27 @@ status: 1,
 			expect(store.files[3]).toBeUndefined()
 		})
 
+		it('keeps a refused document and continues deleting the remaining files', async () => {
+			const store = useFilesStore()
+			for (const id of [1, 2, 3]) {
+				store.files[id] = { id, name: id + '.pdf' }
+			}
+			const refusal = new Error('This document is being signed.')
+			let attempt = 0
+			axiosMock.delete.mockImplementation(async () => {
+				if (++attempt === 2) {
+					throw refusal
+				}
+				return {}
+			})
+
+			expect(await store.deleteMultiple([1, 2, 3], false)).toEqual([refusal])
+			expect(store.files[1]).toBeUndefined()
+			expect(store.files[2].id).toBe(2)
+			expect(store.files[3]).toBeUndefined()
+			expect(store.loading).toBe(false)
+		})
+
 		it('sets loading state during bulk deletion', async () => {
 			const store = useFilesStore()
 			store.files[1] = { id: 1, name: 'file1.pdf' }

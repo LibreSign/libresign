@@ -456,7 +456,7 @@ class SignFileService {
 		$previousState = $this->saveCachedState();
 		$this->resetCachedState();
 
-		if ($libreSignFile->getSignedHash()) {
+		if ($signRequest->getSigned()) {
 			$this->restoreCachedState($previousState);
 			return;
 		}
@@ -551,7 +551,8 @@ class SignFileService {
 			$file = $signRequestData['file'];
 			$signRequest = $signRequestData['signRequest'];
 
-			if ($file->getSignedHash()) {
+			// The file hash only tells that somebody signed it, not this signer
+			if ($signRequest->getSigned()) {
 				continue;
 			}
 
@@ -628,6 +629,7 @@ class SignFileService {
 	 */
 	private function signSequentially(array $signRequests, bool $queued = false): ?DateTimeInterface {
 		$envelopeLastSignedDate = null;
+		$firstEnvelopeFailure = null;
 		$envelopeContext = $this->getEnvelopeContext();
 		$completionTarget = $envelopeContext['envelope'] instanceof FileEntity
 			? $envelopeContext['envelope']
@@ -674,6 +676,8 @@ class SignFileService {
 				if (!$isEnvelope) {
 					throw $e;
 				}
+				// Finish the other documents before reporting the first failure.
+				$firstEnvelopeFailure ??= $e;
 				continue;
 			}
 
@@ -695,6 +699,9 @@ class SignFileService {
 		}
 
 		$this->dispatchCompletionIfTransition($completionTarget, $previousCompletionStatus);
+		if ($firstEnvelopeFailure instanceof Exception) {
+			throw $firstEnvelopeFailure;
+		}
 		return $envelopeLastSignedDate;
 	}
 
@@ -820,6 +827,9 @@ class SignFileService {
 		if (!($envelopeSignRequest instanceof SignRequestEntity)) {
 			return;
 		}
+		if (!$this->signerSignedEveryEnvelopeDocument($envelope, $envelopeSignRequest)) {
+			return;
+		}
 
 		$envelopeSignRequest->setSigned($signedDate ?: new DateTime());
 		$envelopeSignRequest->setStatusEnum(\OCA\Libresign\Enum\SignRequestStatus::SIGNED);
@@ -830,6 +840,28 @@ class SignFileService {
 				$envelopeSignRequest->getFileId(),
 				$envelopeSignRequest->getSigningOrder()
 			);
+	}
+
+	/**
+	 * The envelope request stands for the signer's requests on every document
+	 * of the envelope. It is complete only when all of them are signed: while
+	 * one is missing, the signer must still be able to sign it and the next
+	 * signing order must wait.
+	 */
+	private function signerSignedEveryEnvelopeDocument(FileEntity $envelope, SignRequestEntity $envelopeSignRequest): bool {
+		$envelopeId = $envelope->getId();
+		$envelopeSignRequestId = $envelopeSignRequest->getId();
+		if ($envelopeId === null || $envelopeSignRequestId === null) {
+			return true;
+		}
+
+		$documentRequests = $this->signRequestMapper->getByEnvelopeChildrenAndIdentifyMethod($envelopeId, $envelopeSignRequestId);
+		foreach ($documentRequests as $documentRequest) {
+			if ($documentRequest->getParticipantRoleEnum()->canSign() && $documentRequest->getSigned() === null) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private function updateEnvelopeMetadata(FileEntity $envelope): void {

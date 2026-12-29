@@ -91,6 +91,7 @@ import { useFilesStore } from '../../../store/files.js'
 import { usePoliciesStore } from '../../../store/policies.ts'
 import { useSidebarStore } from '../../../store/sidebar.js'
 import { useSignStore } from '../../../store/sign.js'
+import { deletionErrorMessage } from '../../../utils/deletionError.ts'
 import { openFilesListSidebarForFile } from '../../../utils/filesListSidebar.ts'
 import { getSigningRouteUuid } from '../../../utils/signRequestUuid.ts'
 import { openDocument } from '../../../utils/viewer.js'
@@ -283,8 +284,13 @@ async function onActionClick(action: Pick<MenuAction, 'id'>) {
 
 async function doDelete() {
 	deleting.value = true
-	await filesStore.delete(props.source, deleteFile.value)
-	deleting.value = false
+	try {
+		await filesStore.delete(props.source, deleteFile.value)
+	} catch (error) {
+		showError(deletionErrorMessage(error))
+	} finally {
+		deleting.value = false
+	}
 }
 
 function openFile() {
