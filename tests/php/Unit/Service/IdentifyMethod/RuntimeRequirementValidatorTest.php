@@ -26,7 +26,7 @@ final class RuntimeRequirementValidatorTest extends \OCA\Libresign\Tests\Unit\Te
 	private FileMapper&MockObject $fileMapper;
 	private IL10N&MockObject $l10n;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->identifyMethodService = $this->createMock(IdentifyMethodService::class);
 		$this->fileMapper = $this->createMock(FileMapper::class);

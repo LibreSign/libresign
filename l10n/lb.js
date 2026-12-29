@@ -104,6 +104,7 @@ OC.L10N.register(
     "Everyone" : "Jiddereen",
     "Group" : "Grupp",
     "Value" : "Wäert",
+    "Change" : "Änneren",
     "Folder name" : "Dossiers Numm:",
     "seconds" : "Sekonnen",
     "minutes" : "Minutten",

@@ -27,7 +27,7 @@ final class UsageReportBuilderTest extends TestCase {
 	private UsageActivityReader&MockObject $activityReader;
 	private ITimeFactory&MockObject $timeFactory;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->activityReader = $this->createMock(UsageActivityReader::class);
 		$this->timeFactory = $this->createMock(ITimeFactory::class);
 		// period() is the most recent closed month at this instant.
@@ -237,6 +237,9 @@ final class UsageReportBuilderTest extends TestCase {
 		]);
 	}
 
+	/**
+	 * @return array<string, bool|string>
+	 */
 	private function metric(string $category, string $key, string $type, string $kind, string $aggregation, bool $required): array {
 		return [
 			'category' => $category,

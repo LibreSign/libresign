@@ -32,7 +32,7 @@ final class AccountCertificateServiceTest extends \OCA\Libresign\Tests\Unit\Test
 	private IMimeTypeDetector&MockObject $mimeTypeDetector;
 	private CrlService&MockObject $crlService;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')->willReturnArgument(0);

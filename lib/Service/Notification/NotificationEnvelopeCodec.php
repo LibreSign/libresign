@@ -139,6 +139,9 @@ final class NotificationEnvelopeCodec {
 		);
 	}
 
+	/**
+	 * @param array<string, mixed> $payload
+	 */
 	private function restorePayload(array $payload): NotificationPayload {
 		return match ($payload['type'] ?? null) {
 			'id_doc_rejection' => new IdDocRejectionPayload(

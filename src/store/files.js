@@ -119,6 +119,7 @@ import { useSidebarStore } from './sidebar.js'
  * 	requested_by?: Partial<RequestedByRecord>
  * 	signatureFlow?: SignatureFlowValue | null
  * 	policySnapshotFrozen?: boolean
+ * 	observerProfileEnabled?: boolean
  * 	signers?: EditableSignerDraft[] | null
  * 	visibleElements?: VisibleElementRecord[] | null
  * 	url?: string
@@ -154,6 +155,7 @@ import { useSidebarStore } from './sidebar.js'
  * 	requested_by?: Partial<RequestedByRecord>
  * 	signatureFlow?: SignatureFlowValue | null
  * 	policySnapshotFrozen?: boolean
+ * 	observerProfileEnabled?: boolean
  * 	signers?: EditableSignerDraft[] | null
  * 	visibleElements?: (VisibleElementRecord | VisibleElementDraft)[] | null
  * 	signersCount?: number

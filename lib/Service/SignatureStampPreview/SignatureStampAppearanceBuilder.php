@@ -18,6 +18,9 @@ class SignatureStampAppearanceBuilder {
 	) {
 	}
 
+	/**
+	 * @param array<string, mixed> $context
+	 */
 	public function buildXObject(
 		int $width,
 		int $height,

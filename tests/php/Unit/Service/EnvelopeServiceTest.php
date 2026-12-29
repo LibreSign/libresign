@@ -31,7 +31,7 @@ final class EnvelopeServiceTest extends TestCase {
 	private EnvelopeService $service;
 	private mixed $observerPolicyEffectiveValue = false;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->fileMapper = $this->createMock(FileMapper::class);
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => $parameters === [] ? $text : vsprintf($text, $parameters));

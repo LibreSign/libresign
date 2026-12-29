@@ -49,7 +49,7 @@ final class JavaSetupCheckTest extends TestCase {
 	private IConfig&MockObject $systemConfig;
 	private OperatingSystem&MockObject $operatingSystem;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		parent::setUp();
 		FileSystemMock::$files = [];
 		ExecMock::$commands = [];
@@ -64,7 +64,7 @@ final class JavaSetupCheckTest extends TestCase {
 		$this->operatingSystem = $this->createMock(OperatingSystem::class);
 	}
 
-	public function tearDown(): void {
+	protected function tearDown(): void {
 		FileSystemMock::$files = [];
 		ExecMock::$commands = [];
 		parent::tearDown();

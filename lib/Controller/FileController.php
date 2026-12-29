@@ -668,8 +668,8 @@ class FileController extends AEnvironmentAwareOCSController {
 				$settings = (string)file_get_contents($part['tmp_name']);
 			}
 			$decoded = json_decode($settings, false, 512, JSON_THROW_ON_ERROR);
-		} catch (InvalidArgumentException|\JsonException) {
-			throw new LibresignException($invalid);
+		} catch (InvalidArgumentException|\JsonException $e) {
+			throw new LibresignException($invalid, previous: $e);
 		}
 
 		if (!$decoded instanceof \stdClass) {

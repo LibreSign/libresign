@@ -77,6 +77,7 @@ use OCA\Libresign\Service\Webhook\NativeWebhookEventPublisher;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
+use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
@@ -145,7 +146,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	private \OCA\Libresign\Service\IdDoc\IdDocApprovalGuard&MockObject $approvalGuard;
 
-	public function setUp(): void {
+	protected function setUp(): void {
 		$this->approvalGuard = $this->createMock(\OCA\Libresign\Service\IdDoc\IdDocApprovalGuard::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n
@@ -812,7 +813,8 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$libreSignFile->method('__call')->willReturnCallback(function (string $method): \OCA\Libresign\Enum\DocMdpLevel|false|null {
 			if ($method === 'getDocmdpLevelEnum') {
 				return \OCA\Libresign\Enum\DocMdpLevel::NOT_CERTIFIED;
-			} elseif ($method === 'isEnvelope') {
+			}
+			if ($method === 'isEnvelope') {
 				return false;
 			}
 			return null;
@@ -861,7 +863,8 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$libreSignFile->method('__call')->willReturnCallback(function (string $method): \OCA\Libresign\Enum\DocMdpLevel|false|null {
 			if ($method === 'getDocmdpLevelEnum') {
 				return \OCA\Libresign\Enum\DocMdpLevel::NOT_CERTIFIED;
-			} elseif ($method === 'isEnvelope') {
+			}
+			if ($method === 'isEnvelope') {
 				return false;
 			}
 			return null;
@@ -919,7 +922,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->webhooks->expects($this->once())->method('signerSigned')->with($file, $signer);
 		$this->eventDispatcher->method('dispatchTyped')->willReturnCallback(
-			static function ($event): void {
+			static function (Event $event): void {
 				if ($event instanceof SignedEvent) {
 					throw new \RuntimeException('private callback details');
 				}
@@ -980,7 +983,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			[$envelope, $signRequest, new DateTime()]
 		);
 
-		$this->assertEquals(FileStatusEnum::SIGNED->value, $envelope->getStatus());
+		$this->assertSame(FileStatusEnum::SIGNED->value, $envelope->getStatus());
 	}
 
 	public function testEnqueueParallelSigningJobsStoresPerFileCredentials(): void {
@@ -1535,7 +1538,6 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$this->appConfig,
 			$this->createStub(CertificateEngineFactory::class),
 			$this->l10n,
-			$this->footerHandler,
 			$this->createStub(LoggerInterface::class),
 			$this->createStub(CaIdentifierService::class),
 			$this->createStub(DocMdpHandler::class),
@@ -1952,7 +1954,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		\bovigo\vfs\vfsStream::setup('home');
 		$this->tempManager->method('getTemporaryFile')
-			->willReturnCallback(function ($postFix): string {
+			->willReturnCallback(function (string $postFix): string {
 				preg_match('/.*(\d+).*/', $postFix, $matches);
 				return 'vfs://home/_' . $matches[1] . '.png';
 			});

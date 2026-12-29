@@ -10,7 +10,6 @@ namespace OCA\Libresign\Service\GeoIp;
 
 use OCA\Libresign\Enum\GeoIpDatabaseStatus;
 use OCA\Libresign\Vendor\GeoIp2\Database\Reader;
-use OCA\Libresign\Vendor\MaxMind\Db\Reader\InvalidDatabaseException;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -88,7 +87,7 @@ class GeoIpDatabaseStatusService {
 			} finally {
 				$reader->close();
 			}
-		} catch (InvalidDatabaseException|\Throwable $exception) {
+		} catch (\Throwable $exception) {
 			$this->logger->warning('GeoIP database validation failed', [
 				'exception' => $exception::class,
 			]);

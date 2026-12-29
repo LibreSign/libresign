@@ -22,6 +22,9 @@ use OCP\IRequest;
 use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
+/**
+ * @psalm-import-type LibresignActionErrorResponse from \OCA\Libresign\ResponseDefinitions
+ */
 final class DirectSignController extends AEnvironmentAwareOCSController {
 	public function __construct(
 		IRequest $request,
@@ -54,13 +57,13 @@ final class DirectSignController extends AEnvironmentAwareOCSController {
 	 * @param array{folderName?: string, path?: string, separator?: string, folderPatterns?: list<array{name: string, setting?: string}>, envelopeFolderId?: int} $settings Optional request file settings
 	 * @param array<string, mixed>|null $policy Authorized request-level policy overrides
 	 *
-	 * @return DataDownloadResponse<Http::STATUS_OK, 'application/pdf', array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
+	 * @return DataDownloadResponse<Http::STATUS_OK, 'application/pdf', array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignActionErrorResponse, array{}>
 	 *
 	 * 200: Signed PDF document
 	 * 400: Invalid direct-sign payload
 	 * 403: Account signing not permitted
 	 * 409: Signing not completed
-	 * 422: Signing validation failed
+	 * 422: Signing validation failed, or the account is not allowed to create signature requests
 	 * 500: Unexpected signing failure
 	 */
 	#[NoAdminRequired]

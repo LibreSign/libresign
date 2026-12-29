@@ -21,6 +21,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class GatewayNotificationComposerTest extends TestCase {
+	/**
+	 * @param array<string, string> $settings
+	 */
 	private function composer(bool $first = true, array $settings = [], ?callable $translation = null): GatewayNotificationComposer {
 		$stored = new SignRequest();
 		$stored->setMetadata($first ? [] : ['notify' => [['method' => 'whatsappbusiness']]]);
@@ -56,6 +59,9 @@ final class GatewayNotificationComposerTest extends TestCase {
 		return [$request, $file];
 	}
 
+	/**
+	 * @return array<string, string>
+	 */
 	private function settings(): array {
 		return [
 			'whatsapp_business_template_name' => 'synthetic_utility',

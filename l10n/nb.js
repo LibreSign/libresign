@@ -113,7 +113,6 @@ OC.L10N.register(
     "File type: %s. Invalid Base64 file." : "Filtype: %s. Ugyldig Base64-fil.",
     "This file is not yours" : "Denne filen er ikke din",
     "No user data" : "Ingen brukerdata",
-    "User %s has no email address." : "Bruker %s har ingen e-postadresse.",
     "Email required" : "E-post kreves",
     "This file cannot be signed. Invalid status: %s" : "Denne filen kan ikke signeres. Ugyldig status: %s",
     "Invalid status code for file." : "Ugyldig statuskode for fil.",

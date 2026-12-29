@@ -34,8 +34,6 @@ use OCP\IURLGenerator;
 use Psr\Log\LoggerInterface;
 
 /**
- * Class CfsslHandler
- *
  * @package OCA\Libresign\Handler
  *
  * @method CfsslHandler setClient(Client $client)
@@ -236,9 +234,9 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 			;
 		} catch (RequestException|ConnectException $th) {
 			if ($th->getHandlerContext() && $th->getHandlerContext()['error']) {
-				throw new \Exception($th->getHandlerContext()['error'], 1);
+				throw new \Exception($th->getHandlerContext()['error'], 1, $th);
 			}
-			throw new LibresignException($th->getMessage(), 500);
+			throw new LibresignException($th->getMessage(), 500, $th);
 		}
 
 		$responseDecoded = json_decode((string)$response->getBody(), true);
@@ -302,13 +300,13 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 		} catch (RequestException $th) {
 			switch ($th->getCode()) {
 				case 404:
-					throw new \Exception('Endpoint /health of CFSSL server not found. Maybe you are using incompatible version of CFSSL server. Use latests version.', 1);
+					throw new \Exception('Endpoint /health of CFSSL server not found. Maybe you are using incompatible version of CFSSL server. Use latests version.', 1, $th);
 				default:
 					if ($th->getHandlerContext() && $th->getHandlerContext()['error']) {
 						if (str_contains((string)$th->getHandlerContext()['error'], 'connect')) {
 							return false;
 						}
-						throw new \Exception($th->getHandlerContext()['error'], 1);
+						throw new \Exception($th->getHandlerContext()['error'], 1, $th);
 					}
 					return false;
 			}
@@ -390,10 +388,8 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 			'port' => $port,
 		]);
 
-		$this->processManager->findRunningPid(
-			self::PROCESS_SOURCE,
-			fn (array $entry): bool => ($entry['context']['uri'] ?? '') === $uri,
-		);
+		// Registers a server that is running but not in the registry yet
+		$this->getServerPid();
 
 		foreach ($this->processManager->listRunning(self::PROCESS_SOURCE) as $entry) {
 			if (($entry['context']['uri'] ?? '') !== $uri) {
@@ -592,9 +588,9 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 
 			return $responseData['success'];
 		} catch (RequestException|ConnectException $e) {
-			throw new \RuntimeException('Failed to communicate with CFSSL server: ' . $e->getMessage());
+			throw new \RuntimeException('Failed to communicate with CFSSL server: ' . $e->getMessage(), previous: $e);
 		} catch (\Throwable $e) {
-			throw new \RuntimeException('CFSSL certificate revocation error: ' . $e->getMessage());
+			throw new \RuntimeException('CFSSL certificate revocation error: ' . $e->getMessage(), previous: $e);
 		}
 	}
 
@@ -605,7 +601,7 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 
 		$serialNumber = $parsed['serialNumberHex'];
 
-		$owner = $this->getCommonName() ?? 'Unknown';
+		$owner = $this->getCommonName();
 
 		$expiresAt = null;
 		if (isset($parsed['validTo_time_t'])) {
@@ -645,7 +641,7 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 			throw new \RuntimeException('Root certificate has no serial number');
 		}
 
-		$owner = $this->getCommonName() ?? 'Root CA';
+		$owner = $this->getCommonName();
 
 		$expiresAt = null;
 		if (isset($parsed['validTo_time_t'])) {

@@ -57,10 +57,7 @@ class CaIdentifierService {
 		$enginePattern = '[' . implode('', array_values(self::ENGINE_TYPES)) . ']';
 
 		$newPattern = '/^libresign-ca-id:' . preg_quote($instanceId, '/') . '_g:\d+_e:' . $enginePattern . '$/';
-		if (preg_match($newPattern, $caId)) {
-			return true;
-		}
-		return false;
+		return (bool)preg_match($newPattern, $caId);
 	}
 
 	public function generatePkiDirectoryName(string $caId): string {
