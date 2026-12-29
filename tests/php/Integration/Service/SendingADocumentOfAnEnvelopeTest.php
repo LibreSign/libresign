@@ -43,19 +43,29 @@ final class SendingADocumentOfAnEnvelopeTest extends TestCase {
 		];
 	}
 
-	#[DataProvider('documentIdentifiers')]
-	public function testADocumentOfADraftEnvelopeCannotBeSentOnItsOwn(bool $byNodeId): void {
+	public static function refusedStatusChanges(): array {
+		return [
+			'sent by UUID' => [FileStatus::ABLE_TO_SIGN, false],
+			'sent by node ID' => [FileStatus::ABLE_TO_SIGN, true],
+			'marked as deleted by UUID' => [FileStatus::DELETED, false],
+			'marked as deleted by node ID' => [FileStatus::DELETED, true],
+		];
+	}
+
+	#[DataProvider('refusedStatusChanges')]
+	public function testADocumentCannotTakeADraftEnvelopeOutOfDraft(FileStatus $status, bool $byNodeId): void {
 		$envelope = $this->createFile('envelope', null, FileStatus::DRAFT);
 		$first = $this->createFile('file', $envelope->getId(), FileStatus::DRAFT);
 		$second = $this->createFile('file', $envelope->getId(), FileStatus::DRAFT);
 
+		$refused = false;
 		try {
-			Server::get(RequestSignatureService::class)->save($this->sendPayload($second, $byNodeId));
-			$this->fail('A single document of a draft envelope was sent.');
-		} catch (LibresignException $e) {
-			$this->assertSame('Send the envelope to request signatures on its documents.', $e->getMessage());
+			Server::get(RequestSignatureService::class)->save([...$this->sendPayload($second, $byNodeId), 'status' => $status->value]);
+		} catch (LibresignException) {
+			$refused = true;
 		}
 
+		$this->assertTrue($refused, 'The status of a single document of a draft envelope was changed.');
 		foreach ([$envelope, $first, $second] as $file) {
 			$this->assertSame(FileStatus::DRAFT->value, $this->storedStatus($file), 'status of file ' . $file->getId());
 		}
@@ -70,15 +80,6 @@ final class SendingADocumentOfAnEnvelopeTest extends TestCase {
 		Server::get(RequestSignatureService::class)->save($this->sendPayload($document, $byNodeId));
 
 		$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $this->storedStatus($document));
-	}
-
-	public function testDeletingADraftDocumentByUuidIsNotSendingIt(): void {
-		$envelope = $this->createFile('envelope', null, FileStatus::DRAFT);
-		$document = $this->createFile('file', $envelope->getId(), FileStatus::DRAFT);
-
-		Server::get(RequestSignatureService::class)->save([...$this->sendPayload($document), 'status' => FileStatus::DELETED->value]);
-
-		$this->assertSame(FileStatus::DELETED->value, $this->storedStatus($document));
 	}
 
 	public function testADocumentOfASentEnvelopeIsStillUpdated(): void {

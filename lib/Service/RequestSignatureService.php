@@ -472,24 +472,25 @@ class RequestSignatureService {
 	}
 
 	/**
-	 * Sending one document would mark the whole envelope as sent while its other
-	 * documents stay drafts, frozen with the settings they were added with.
+	 * The status of one document moves the whole envelope out of draft, while its
+	 * other documents stay drafts, frozen with the settings they were added with.
 	 *
 	 * @param array<string, mixed> $data
 	 */
-	private function assertNotSendingOneDocumentOfADraftEnvelope(FileEntity $file, array $data): void {
+	private function assertKeepsDraftEnvelopeWhole(FileEntity $file, array $data): void {
 		$status = $data['status'] ?? FileStatus::DRAFT->value;
-		if (!$file->hasParent() || $status <= FileStatus::DRAFT->value || $status === FileStatus::DELETED->value) {
+		if ($status <= FileStatus::DRAFT->value) {
 			return;
 		}
-		$envelope = $this->fileMapper->findEnvelope($file);
-		if ($envelope?->getStatus() !== FileStatus::DRAFT->value) {
+		if ($this->fileMapper->findEnvelope($file)?->getStatus() !== FileStatus::DRAFT->value) {
 			return;
 		}
-		throw new LibresignException(
-			// TRANSLATORS Error when someone tries to send a single document that belongs to an envelope which has not been sent yet.
-			$this->l10n->t('Send the envelope to request signatures on its documents.'),
-		);
+		if ($status === FileStatus::DELETED->value) {
+			// TRANSLATORS Error when an API request marks a document of an unsent envelope as deleted by changing its status, instead of deleting the document.
+			throw new LibresignException($this->l10n->t('The status of a document in a draft envelope cannot be changed to deleted. Delete the document instead.'));
+		}
+		// TRANSLATORS Error when someone tries to send a single document that belongs to an envelope which has not been sent yet.
+		throw new LibresignException($this->l10n->t('Send the envelope to request signatures on its documents.'));
 	}
 
 	/**
@@ -499,7 +500,7 @@ class RequestSignatureService {
 	private function persistFile(array $data, ?Node $createdNode = null): array {
 		if (!empty($data['uuid'])) {
 			$file = $this->fileMapper->getByUuid($data['uuid']);
-			$this->assertNotSendingOneDocumentOfADraftEnvelope($file, $data);
+			$this->assertKeepsDraftEnvelopeWhole($file, $data);
 			$this->filePolicyApplier->syncCoreFlowPolicies($file, $data);
 			if ($file->isEnvelope()
 				&& $file->getStatus() === FileStatus::DRAFT->value
@@ -519,7 +520,7 @@ class RequestSignatureService {
 		}
 		$file = $this->getFileOfNode($data);
 		if ($file instanceof FileEntity) {
-			$this->assertNotSendingOneDocumentOfADraftEnvelope($file, $data);
+			$this->assertKeepsDraftEnvelopeWhole($file, $data);
 			$this->filePolicyApplier->syncAllPolicies($file, $data);
 			return $this->upgradeExistingFileStatus($file, $data['status'] ?? 0);
 		}
