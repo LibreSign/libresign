@@ -122,6 +122,7 @@ import type {
 	ValidationMetadataRecord,
 	VisibleElementRecord,
 } from '../../types/index'
+import { ownsSavedVisibleElement } from '../PdfEditor/pdfEditorModel'
 
 type FilesStoreContract = ReturnType<typeof useFilesStore>
 type EditableRequestFile = ReturnType<FilesStoreContract['getEditableFile']>
@@ -151,6 +152,7 @@ type PdfObject = {
 	height: number
 	signer?: SignerSummaryRecord | null
 	visibleElement?: VisibleElementRecord | null
+	visibleElementObjectId?: string
 	documentIndex?: number
 	pageNumber: number
 }
@@ -880,8 +882,10 @@ function buildVisibleElements() {
 				}
 			}
 
+			// Without a page count, this document has no pages in the map and the number
+			// can match a page of another document.
 			const pageInfo = filePagesMap.value[globalPageNumber]
-			if (!pageInfo) {
+			if (!pageInfo || pageInfo.fileIndex !== docIndex) {
 				return
 			}
 			const pageHeight = getPageHeightForFile(pageInfo.id, object.pageNumber)
@@ -889,12 +893,14 @@ function buildVisibleElements() {
 				return
 			}
 
+			// A click can return a whole PDF point just below its original value after scaling.
+			const tolerance = 0.001
 			const coordinates = {
 				page: globalPageNumber,
-				width: Math.floor(object.width),
-				height: Math.floor(object.height),
-				left: Math.floor(object.x),
-				top: Math.floor(object.y),
+				width: Math.floor(object.width + tolerance),
+				height: Math.floor(object.height + tolerance),
+				left: Math.floor(object.x + tolerance),
+				top: Math.floor(object.y + tolerance),
 			}
 
 			const targetFileId = pageInfo.id
@@ -920,7 +926,10 @@ function buildVisibleElements() {
 				type: 'signature',
 				fileId: targetFileId,
 				signRequestId,
-				...(object.visibleElement?.elementId !== undefined ? { elementId: object.visibleElement.elementId } : {}),
+				// A copy of a saved element is saved as a new element.
+				...(object.visibleElement?.elementId !== undefined && ownsSavedVisibleElement(object)
+					? { elementId: object.visibleElement.elementId }
+					: {}),
 				coordinates: {
 					...coordinates,
 					page: pageNumber,
