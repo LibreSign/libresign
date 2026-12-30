@@ -382,6 +382,10 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 
 	public function stopIfRunning(): void {
 		$uri = $this->getCfsslUri();
+		if (!in_array(parse_url($uri, PHP_URL_HOST), ['127.0.0.1', 'localhost', '[::1]'], true)) {
+			// A remote server is not managed by LibreSign, and its port says nothing about local processes
+			return;
+		}
 		$port = (int)(parse_url($uri, PHP_URL_PORT) ?? 0);
 		$this->processManager->setSourceHint(self::PROCESS_SOURCE, [
 			'uri' => $uri,
