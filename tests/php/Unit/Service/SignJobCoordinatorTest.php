@@ -144,7 +144,7 @@ final class SignJobCoordinatorTest extends TestCase {
 			return null;
 		});
 
-		$this->assertTrue($this->coordinator->$job(['fileId' => 10, 'signRequestId' => 20, 'userId' => '', 'isExternalSigner' => true]));
+		$this->assertTrue($this->coordinator->{$job}(['fileId' => 10, 'signRequestId' => 20, 'userId' => '', 'isExternalSigner' => true]));
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('jobsStartingLate')]
@@ -166,7 +166,7 @@ final class SignJobCoordinatorTest extends TestCase {
 		$this->fileMapper->expects($this->never())->method('updateWithoutCache');
 		$this->signFileService->expects($this->never())->method($signMethod);
 
-		$this->assertFalse($this->coordinator->$job(['fileId' => 10, 'signRequestId' => 20, 'userId' => '', 'isExternalSigner' => true]));
+		$this->assertFalse($this->coordinator->{$job}(['fileId' => 10, 'signRequestId' => 20, 'userId' => '', 'isExternalSigner' => true]));
 	}
 
 	public function testRunSignSingleFileMarksInProgressAndDeletesCredentialsOnSuccess(): void {

@@ -55,7 +55,7 @@ final class FileServiceTest extends TestCase {
 			->expects($this->never())
 			->method('debug');
 
-		$result = $this->service->$methodName($instanceId, $generation, $engineType);
+		$result = $this->service->{$methodName}($instanceId, $generation, $engineType);
 		$this->assertEquals('', $result);
 	}
 
@@ -90,7 +90,7 @@ final class FileServiceTest extends TestCase {
 			->expects($this->never())
 			->method('debug');
 
-		$result = $this->service->$methodName('instance-1', 1, CertificateEngineType::OpenSSL);
+		$result = $this->service->{$methodName}('instance-1', 1, CertificateEngineType::OpenSSL);
 		$this->assertSame($expectedContent, $result);
 	}
 

@@ -136,7 +136,7 @@ final class AccountFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->assertSame($request, $service->getSignRequestByUuid('uuid-a'));
 
 		$this->expectExceptionObject($error);
-		$service->$method('missing-uuid');
+		$service->{$method}('missing-uuid');
 	}
 
 	public static function provideUuidLookupMethods(): array {

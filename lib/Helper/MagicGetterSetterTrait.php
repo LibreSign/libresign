@@ -21,9 +21,9 @@ trait MagicGetterSetterTrait {
 			}
 		}
 		if ($matches['type'] === 'get') {
-			return $this->$property;
+			return $this->{$property};
 		}
-		$this->$property = $arguments[0] ?? null;
+		$this->{$property} = $arguments[0] ?? null;
 		return $this;
 	}
 }
