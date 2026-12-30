@@ -146,7 +146,7 @@ final class FileInputValidatorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$file = new LibresignFile();
 		$file->setUserId('owner');
 		$this->fileMapper->method('getByNodeId')->with(10)->willReturn($file);
-		$this->folderService->expects($this->once())->method('getReadableNodeById')->with('owner', 10)->willReturn($this->createMock(File::class));
+		$this->folderService->expects($this->once())->method('getReadableNodeById')->with('owner', 10)->willReturn($this->createStub(File::class));
 
 		$this->validator->validateIfNodeIdExists(10);
 	}

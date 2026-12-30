@@ -593,6 +593,9 @@ final class FileListServiceTest extends TestCase {
 				public function setRouteName(string $routeName): void {
 				}
 
+				/**
+				 * @return array<string, int|null>
+				 */
 				public function getPagination(int $page, int $length, array $filter): array {
 					return [
 						'total' => 1,

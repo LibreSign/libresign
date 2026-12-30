@@ -302,12 +302,12 @@ final class PolicySpecTest extends TestCase {
 			requestLifecycle: PolicySpec::LIFECYCLE_REQUEST_SNAPSHOT,
 		);
 
-		$this->assertTrue($spec->$method());
+		$this->assertTrue($spec->{$method}());
 	}
 
 	#[DataProvider('provideSupportFlagsDisabled')]
 	public function testSupportFlagsCanBeDisabled(PolicySpec $spec, string $method): void {
-		$this->assertFalse($spec->$method());
+		$this->assertFalse($spec->{$method}());
 	}
 
 	/** @return array<string, array{0: string}> */

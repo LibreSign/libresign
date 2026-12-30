@@ -48,7 +48,7 @@ final class Version19007Date20261208120000Test extends TestCase {
 
 	private function migrate(ISchemaWrapper $schema): ?ISchemaWrapper {
 		return (new Version19007Date20261208120000())->changeSchema(
-			$this->createMock(IOutput::class), static fn (): ISchemaWrapper => $schema, [],
+			$this->createStub(IOutput::class), static fn (): ISchemaWrapper => $schema, [],
 		);
 	}
 

@@ -326,7 +326,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			});
 
 		try {
-			$this->getService()->$method(['uuid' => 'envelope-uuid', 'status' => FileStatus::ABLE_TO_SIGN->value]);
+			$this->getService()->{$method}(['uuid' => 'envelope-uuid', 'status' => FileStatus::ABLE_TO_SIGN->value]);
 			$this->fail('The save must fail.');
 		} catch (\RuntimeException) {
 			$this->assertSame([$envelope, $document], $dropped);
@@ -1875,8 +1875,8 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$folder = $this->createMock(Folder::class);
 		$folder->method('getId')->willReturn(99);
 
-		$nodeA = $this->createMock(\OCP\Files\Node::class);
-		$nodeB = $this->createMock(\OCP\Files\Node::class);
+		$nodeA = $this->createStub(\OCP\Files\Node::class);
+		$nodeB = $this->createStub(\OCP\Files\Node::class);
 
 		$childA = new \OCA\Libresign\Db\File();
 		$childA->setId(11);

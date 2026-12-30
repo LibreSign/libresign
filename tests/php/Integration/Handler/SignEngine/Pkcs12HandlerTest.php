@@ -298,7 +298,7 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Integration\TestCase 
 
 	public function testSavePfxCreatesFileSuccessfully(): void {
 		$folder = $this->createMock(\OCP\Files\Folder::class);
-		$file = $this->createMock(\OCP\Files\File::class);
+		$file = $this->createStub(\OCP\Files\File::class);
 
 		$folder->expects($this->once())
 			->method('newFile')

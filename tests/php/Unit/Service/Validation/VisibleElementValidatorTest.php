@@ -394,7 +394,7 @@ final class VisibleElementValidatorTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->signerElementsService->expects($this->once())
 			->method('getElementFromSessionByNodeId')
 			->with(101)
-			->willReturn($this->createMock(\OCP\Files\File::class));
+			->willReturn($this->createStub(\OCP\Files\File::class));
 
 		$this->validator->validateVisibleElementsRelation(
 			[['documentElementId' => 5, 'profileNodeId' => 101]],

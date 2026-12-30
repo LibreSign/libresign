@@ -346,7 +346,7 @@ final class MailServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->mailProviderManager->expects($this->once())
 			->method('findServiceByAddress')
 			->with('requester', 'requester@domain.coop')
-			->willReturn($this->createMock(IService::class));
+			->willReturn($this->createStub(IService::class));
 		$this->mailProviderManager->expects($this->never())
 			->method('services');
 		$this->logger->expects($this->once())

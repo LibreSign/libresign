@@ -163,7 +163,7 @@ final class RequestDeletionKeepingFilesTest extends \Test\TestCase {
 		$this->assertSame($rollback, $this->hasFileRecord($document->getId()));
 		foreach (['getById' => $document->getId(), 'getByNodeId' => $document->getNodeId()] as $lookup => $id) {
 			try {
-				$found = $mapper->$lookup($id);
+				$found = $mapper->{$lookup}($id);
 				$this->assertTrue($rollback, $lookup . ' returned a deleted file');
 				$this->assertSame($document->getId(), $found->getId());
 			} catch (DoesNotExistException) {

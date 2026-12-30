@@ -64,7 +64,7 @@ final class AdminTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	 */
 	private function stubGetFormDependencies(): void {
 		$this->accountService->method('getConfig')->willReturn([]);
-		$this->userSession->method('getUser')->willReturn($this->createMock(IUser::class));
+		$this->userSession->method('getUser')->willReturn($this->createStub(IUser::class));
 		$this->policyService->method('getAllRuleCounts')->willReturn([]);
 		$this->policyService->method('resolveKnownPolicyStatesWithRuleCounts')->willReturn([]);
 

@@ -126,7 +126,7 @@ class CfsslHandlerTest extends AppDataTestCase {
 			->getMock();
 
 		$handler->method('createProcess')
-			->willReturn($this->createMock(Process::class));
+			->willReturn($this->createStub(Process::class));
 
 		self::invokePrivate($handler, 'stopIfRunning');
 

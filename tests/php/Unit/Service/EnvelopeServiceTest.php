@@ -344,7 +344,7 @@ final class EnvelopeServiceTest extends TestCase {
 		$envelope = new FileEntity();
 		$envelope->setUserId('storage-user');
 		$envelope->setNodeId(321);
-		$folder = $this->createMock(Folder::class);
+		$folder = $this->createStub(Folder::class);
 
 		$this->folderService
 			->expects($this->once())

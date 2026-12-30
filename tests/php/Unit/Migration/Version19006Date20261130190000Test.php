@@ -61,7 +61,7 @@ final class Version19006Date20261130190000Test extends TestCase {
 			->with('libresign_iddoc_lock')->willReturn($lockTable);
 
 		$result = (new Version19006Date20261130190000())->changeSchema(
-			$this->createMock(IOutput::class),
+			$this->createStub(IOutput::class),
 			static fn (): ISchemaWrapper => $schema,
 			[],
 		);

@@ -47,10 +47,10 @@ final class TemplateVariablesTest extends TestCase {
 		$setter = 'set' . ucfirst($variable);
 		$getter = 'get' . ucfirst($variable);
 
-		$result = $this->variables->$setter($value);
+		$result = $this->variables->{$setter}($value);
 		$this->assertSame($this->variables, $result);
 
-		$this->assertSame($value, $this->variables->$getter());
+		$this->assertSame($value, $this->variables->{$getter}());
 
 		$this->assertTrue($this->variables->has($variable));
 	}
@@ -84,7 +84,7 @@ final class TemplateVariablesTest extends TestCase {
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage("Template variable 'invalidVar' is not allowed");
 
-		$this->variables->$method('value');
+		$this->variables->{$method}('value');
 	}
 
 	public function testMergeRejectsInvalidVariables(): void {
@@ -108,7 +108,7 @@ final class TemplateVariablesTest extends TestCase {
 		$this->expectExceptionMessage("must be of type {$expected}, got {$actual}");
 
 		$method = 'set' . ucfirst($variable);
-		$this->variables->$method($value);
+		$this->variables->{$method}($value);
 	}
 
 	#[DataProvider('provideInvalidTypes')]
