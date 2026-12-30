@@ -18,10 +18,18 @@ class IdDocSubmissionNotifier {
 	public function __construct(
 		private IdDocApproverRecipientResolver $recipients,
 		private IdDocEventDispatcher $dispatcher,
+		private IdDocsPolicyService $policy,
+		private IdDocSubmissionThrottle $throttle,
 	) {
 	}
 
 	public function queue(IdDocs $document, File $file, SignRequest $signRequest, ?string $uploaderUserId): void {
+		if (
+			!$this->policy->isIdentificationDocumentsEnabled(signRequest: $signRequest)
+			|| $this->throttle->shouldSuppress($signRequest, $uploaderUserId)
+		) {
+			return;
+		}
 		foreach ($this->recipients->resolve($uploaderUserId) as $recipient) {
 			$this->dispatcher->dispatch(
 				IdDocEvent::Submitted, $document, $file, $signRequest, $recipient['uid'], $recipient['email'],
