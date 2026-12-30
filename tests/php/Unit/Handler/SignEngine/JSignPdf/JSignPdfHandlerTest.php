@@ -828,7 +828,6 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 
-	/** @return list<string> The JSignPdf options of each signing call */
 	public function testAReusedHandlerStampsTheNameOfEachSigner(): void {
 		if (!self::$certificateEngineFactory instanceof CertificateEngineFactory || empty(self::$certificateContent)) {
 			$this->markTestSkipped('Certificate initialization failed');
@@ -851,10 +850,11 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		foreach (['Alice', 'Bob'] as $signer) {
 			$params = $this->signDocument($handler, DocMdpLevel::NOT_CERTIFIED, true, $signer);
-			$this->assertStringContainsString("'--l2-text=" . $signer . "'", $params[0]);
+			$this->assertStringContainsString("'--l2-text' '" . $signer . "'", $params[0]);
 		}
 	}
 
+	/** @return list<string> The JSignPdf options of each signing call */
 	private function signDocument(JSignPdfHandler $handler, DocMdpLevel $level, bool $visible, string $signer = 'Test User'): array {
 		$inputFile = $this->createMock(\OC\Files\Node\File::class);
 		$inputFile->method('getContent')->willReturn('%PDF-1.6');
