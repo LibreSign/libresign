@@ -176,6 +176,9 @@ final class SequentialOrderActivationTest extends \Test\TestCase {
 		Server::get(IdentifyMethodMapper::class)->insert($method);
 	}
 
+	/**
+	 * @return array<string, mixed>
+	 */
 	private function signer(string $name, string $email, int $order): array {
 		return [
 			'displayName' => $name,

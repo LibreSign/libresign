@@ -159,6 +159,9 @@ final class OpenApiErrorBodyContractTest extends TestCase {
 		return $operation['responses'][$status]['content']['application/json']['schema']['properties']['ocs']['properties']['data'] ?? [];
 	}
 
+	/**
+	 * @return array<string, mixed>
+	 */
 	private function load(string $file): array {
 		$source = file_get_contents(dirname(__DIR__, 4) . '/' . $file);
 		self::assertNotFalse($source);

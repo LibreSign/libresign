@@ -135,6 +135,9 @@ class PendingSignaturesWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget
 		return array_values($widgetItems->getItems());
 	}
 
+	/**
+	 * @return list<WidgetButton>
+	 */
 	#[Override]
 	public function getWidgetButtons(string $userId): array {
 		return [
