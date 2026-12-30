@@ -419,7 +419,7 @@ final class NextcloudHttpTransportTest extends TestCase {
 	}
 
 	private function transport(IClientService $service, ?IConfig $config = null, ?LoggerInterface $logger = null): NextcloudHttpTransport {
-		return new NextcloudHttpTransport($service, $config ?? $this->config(), $logger ?? $this->createMock(LoggerInterface::class));
+		return new NextcloudHttpTransport($service, $config ?? $this->config(), $logger ?? $this->createStub(LoggerInterface::class));
 	}
 
 	/** @param array<string, bool> $systemValues */

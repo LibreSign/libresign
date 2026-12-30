@@ -85,7 +85,7 @@ final class FileControllerUploadSettingsTest extends TestCase {
 
 	private function userSession(?IUser $user = null): IUserSession {
 		$userSession = $this->createMock(IUserSession::class);
-		$userSession->method('getUser')->willReturn($user ?? $this->createMock(IUser::class));
+		$userSession->method('getUser')->willReturn($user ?? $this->createStub(IUser::class));
 		return $userSession;
 	}
 

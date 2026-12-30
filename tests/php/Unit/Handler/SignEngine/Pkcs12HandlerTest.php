@@ -39,8 +39,8 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private function getHandler(?CertificateEngineFactory $factory = null, ?IAppConfig $appConfig = null): Pkcs12Handler {
 		return new Pkcs12Handler(
 			$this->folderService,
-			$appConfig ?? $this->createMock(IAppConfig::class),
-			$factory ?? $this->createMock(CertificateEngineFactory::class),
+			$appConfig ?? $this->createStub(IAppConfig::class),
+			$factory ?? $this->createStub(CertificateEngineFactory::class),
 			$this->createStub(IL10N::class),
 			$this->createStub(LoggerInterface::class),
 			$this->createStub(CaIdentifierService::class),
