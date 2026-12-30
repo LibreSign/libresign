@@ -214,7 +214,7 @@ final class AccountCertificateServiceTest extends \OCA\Libresign\Tests\Unit\Test
 		$this->pkcs12Handler->method($handlerMethod)->willThrowException($error);
 		$this->expectExceptionObject($error);
 		$arguments = $method === 'readPfxData' ? [$user, 'password'] : [$user, 'old', 'new'];
-		$this->getService()->$method(...$arguments);
+		$this->getService()->{$method}(...$arguments);
 	}
 
 	public static function provideMissingCertificateOperations(): array {

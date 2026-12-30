@@ -991,7 +991,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 		$element = new FileElement();
 		foreach ($attributes as $attribute => $value) {
 			$method = 'set' . ucfirst((string)$attribute);
-			$element->$method($value);
+			$element->{$method}($value);
 		}
 		return new VisibleElementAssoc(
 			$element,

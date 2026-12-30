@@ -269,7 +269,7 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		}
 		$this->dependencyStorage->method('resourceFolder')->willReturn($folder);
 
-		$installService->$method();
+		$installService->{$method}();
 
 		$this->assertSame(['unrelated' => 'value'], $config);
 	}

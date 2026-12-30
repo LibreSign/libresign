@@ -248,15 +248,15 @@ class OpenSslHandler extends AEngineHandler implements IEngineHandler {
 				}
 
 				$getter = 'get' . ucfirst($map[$k]);
-				if ($this->$getter()) {
+				if ($this->{$getter}()) {
 					continue;
 				}
 
 				$setter = 'set' . ucfirst($map[$k]);
 				if ($k === 'OU') {
-					$this->$setter(is_array($v) ? $v : [$v]);
+					$this->{$setter}(is_array($v) ? $v : [$v]);
 				} elseif (is_string($v)) {
-					$this->$setter($v);
+					$this->{$setter}($v);
 				}
 			}
 		}

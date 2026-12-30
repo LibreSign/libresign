@@ -32,7 +32,7 @@ $db->executeStatement(match ($db->getDatabaseProvider()) {
 fwrite(STDOUT, "ready\n");
 while (fgets(STDIN) !== false) {
 	try {
-		$source->$method(...$arguments);
+		$source->{$method}(...$arguments);
 		fwrite(STDOUT, "changed\n");
 	} catch (\Throwable $e) {
 		fwrite(STDERR, $e->getMessage() . "\n");

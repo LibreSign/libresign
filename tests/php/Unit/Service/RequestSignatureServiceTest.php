@@ -326,7 +326,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			});
 
 		try {
-			$this->getService()->$method(['uuid' => 'envelope-uuid', 'status' => FileStatus::ABLE_TO_SIGN->value]);
+			$this->getService()->{$method}(['uuid' => 'envelope-uuid', 'status' => FileStatus::ABLE_TO_SIGN->value]);
 			$this->fail('The save must fail.');
 		} catch (\RuntimeException) {
 			$this->assertSame([$envelope, $document], $dropped);

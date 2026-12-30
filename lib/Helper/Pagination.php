@@ -67,7 +67,7 @@ class Pagination extends Pagerfanta {
 			return null;
 		}
 		if (is_string($page)) {
-			$page = $this->$page();
+			$page = $this->{$page}();
 		}
 		$url = $this->urlGenerator->linkToRouteAbsolute(
 			$this->routeName,
