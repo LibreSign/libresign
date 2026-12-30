@@ -48,7 +48,7 @@ final class EnvelopeFileRelocatorTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$sourceFile->method('getName')->willReturn('doc.pdf');
 		$sourceFile->method('getContent')->willReturn('content');
 
-		$copiedFile = $this->createMock(\OCP\Files\File::class);
+		$copiedFile = $this->createStub(\OCP\Files\File::class);
 
 		$envelopeFolder = $this->createMock(Folder::class);
 		$envelopeFolder->method('getPath')->willReturn('/user/files/Envelope');

@@ -33,8 +33,8 @@ final class Version19005Date20261109110000Test extends TestCase {
 		$schema = $this->createMock(ISchemaWrapper::class);
 		$schema->method('hasTable')->with('libresign_file')->willReturn(true);
 		$schema->method('getTable')->with('libresign_file')->willReturn($table);
-		$output = $this->createMock(IOutput::class);
-		$migration = $this->migration($this->createMock(IAppConfig::class));
+		$output = $this->createStub(IOutput::class);
+		$migration = $this->migration($this->createStub(IAppConfig::class));
 
 		$this->assertSame($schema, $migration->changeSchema($output, static fn (): ISchemaWrapper => $schema, []));
 		$this->assertNull($migration->changeSchema($output, static fn (): ISchemaWrapper => $schema, []));
@@ -44,8 +44,8 @@ final class Version19005Date20261109110000Test extends TestCase {
 		$schema = $this->createMock(ISchemaWrapper::class);
 		$schema->method('hasTable')->with('libresign_file')->willReturn(false);
 
-		$this->assertNull($this->migration($this->createMock(IAppConfig::class))->changeSchema(
-			$this->createMock(IOutput::class),
+		$this->assertNull($this->migration($this->createStub(IAppConfig::class))->changeSchema(
+			$this->createStub(IOutput::class),
 			static fn (): ISchemaWrapper => $schema,
 			[],
 		));
@@ -82,7 +82,7 @@ final class Version19005Date20261109110000Test extends TestCase {
 		$output = $this->createMock(IOutput::class);
 		$output->expects($this->once())->method('info')
 			->with($this->stringContains('backup-table-libresign_file_callback_'));
-		$migration = $this->migration($this->createMock(IAppConfig::class), $factory, $this->connectionForRows($rows));
+		$migration = $this->migration($this->createStub(IAppConfig::class), $factory, $this->connectionForRows($rows));
 		$this->runPreSchema($migration, true, $output);
 
 		$fp = fopen('php://temp', 'w+');
@@ -145,7 +145,7 @@ final class Version19005Date20261109110000Test extends TestCase {
 		$appData->expects($this->never())->method('getFolder');
 		$factory = $this->createMock(IAppDataFactory::class);
 		$factory->method('get')->willReturn($appData);
-		$migration = $this->migration($this->createMock(IAppConfig::class), $factory, $this->connectionForRows([]));
+		$migration = $this->migration($this->createStub(IAppConfig::class), $factory, $this->connectionForRows([]));
 		$output = $this->createMock(IOutput::class);
 		$output->expects($this->never())->method('info');
 		$this->runPreSchema($migration, true, $output);
@@ -213,14 +213,14 @@ final class Version19005Date20261109110000Test extends TestCase {
 		$config = $this->createMock(IAppConfig::class);
 		$config->method('getKeys')->with(Application::APP_ID)->willReturn(['webhook_sign_url', 'signature_engine']);
 		$config->expects($this->once())->method('deleteKey')->with(Application::APP_ID, 'webhook_sign_url');
-		$this->migration($config)->postSchemaChange($this->createMock(IOutput::class), static fn (): ISchemaWrapper => throw new \LogicException('Schema unused'), []);
+		$this->migration($config)->postSchemaChange($this->createStub(IOutput::class), static fn (): ISchemaWrapper => throw new \LogicException('Schema unused'), []);
 	}
 
 	public function testLeavesConfigUntouchedWhenLegacyKeyIsMissing(): void {
 		$config = $this->createMock(IAppConfig::class);
 		$config->method('getKeys')->with(Application::APP_ID)->willReturn(['signature_engine']);
 		$config->expects($this->never())->method('deleteKey');
-		$this->migration($config)->postSchemaChange($this->createMock(IOutput::class), static fn (): ISchemaWrapper => throw new \LogicException('Schema unused'), []);
+		$this->migration($config)->postSchemaChange($this->createStub(IOutput::class), static fn (): ISchemaWrapper => throw new \LogicException('Schema unused'), []);
 	}
 
 	private function runPreSchema(Version19005Date20261109110000 $migration, bool $columnExists, ?IOutput $output = null): void {

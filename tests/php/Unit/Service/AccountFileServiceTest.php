@@ -105,7 +105,7 @@ final class AccountFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$file = new \OCA\Libresign\Db\File();
 		$file->setUserId('owner');
 		$file->setNodeId(11);
-		$firstNode = $this->createMock(File::class);
+		$firstNode = $this->createStub(File::class);
 		$secondNode = $isFolder ? $this->createMock(\OCP\Files\Folder::class) : null;
 		$this->signRequestMapper->method('getByUuid')->willReturn($request);
 		$this->fileMapper->method('getById')->with(10)->willReturn($file);
@@ -191,7 +191,7 @@ final class AccountFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->fileMapper->method('getStorageUserIdByUuid')->with('uuid')->willReturn('storage-user');
 		$this->folderService->expects($this->once())->method('setUserId')->with('storage-user');
 
-		$node = $this->createMock(File::class);
+		$node = $this->createStub(File::class);
 		$this->folderService
 			->expects($this->once())
 			->method('getFileByNodeId')
@@ -324,7 +324,7 @@ final class AccountFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testGetFileByNodeIdReturnsTheRequestedFile(): void {
-		$node = $this->createMock(File::class);
+		$node = $this->createStub(File::class);
 		$this->folderService->expects($this->once())->method('getFileByNodeId')->with(42)->willReturn($node);
 		$this->assertSame($node, $this->getService()->getFileByNodeId(42));
 	}

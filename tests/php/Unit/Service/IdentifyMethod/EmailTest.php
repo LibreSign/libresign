@@ -115,7 +115,7 @@ final class EmailTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		} else {
 			$this->expectNotToPerformAssertions();
 		}
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 		if ($isAuthenticated) {
 			$this->userSession->method('getUser')->willReturn($user);
 		} else {

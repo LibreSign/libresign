@@ -57,10 +57,10 @@ final class SignedEventFactoryTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	public function testMakeReturnsCorrectSignedEvent(): void {
 		$instance = $this->getInstance(['getIdentifyMethod', 'getUser']);
 
-		$identifyMethod = $this->createMock(IIdentifyMethod::class);
+		$identifyMethod = $this->createStub(IIdentifyMethod::class);
 		$instance->method('getIdentifyMethod')->willReturn($identifyMethod);
 
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 		$instance->method('getUser')->willReturn($user);
 
 		$signRequest = new SignRequest();

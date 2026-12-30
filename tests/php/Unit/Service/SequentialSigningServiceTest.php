@@ -397,7 +397,7 @@ final class SequentialSigningServiceTest extends TestCase {
 	}
 
 	public function testNotifyActivatedSignersNotifiesEverySignerItReceives(): void {
-		$this->service->setFile($this->createMock(FileEntity::class));
+		$this->service->setFile($this->createStub(FileEntity::class));
 
 		$identifyMethod = $this->createMock(\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod::class);
 		$identifyMethod->expects($this->exactly(2))
@@ -443,7 +443,7 @@ final class SequentialSigningServiceTest extends TestCase {
 	}
 
 	public function testNotifyActivatedSignersIsANoOpWithoutActivatedSigners(): void {
-		$this->service->setFile($this->createMock(FileEntity::class));
+		$this->service->setFile($this->createStub(FileEntity::class));
 
 		$this->identifyMethodService->expects($this->never())->method('getIdentifyMethodsFromSignRequestId');
 
@@ -451,7 +451,7 @@ final class SequentialSigningServiceTest extends TestCase {
 	}
 
 	public function testNotifyActivatedSignersKeepsNotifyingTheRemainingSignersWhenADeliveryFails(): void {
-		$this->service->setFile($this->createMock(FileEntity::class));
+		$this->service->setFile($this->createStub(FileEntity::class));
 
 		$failing = $this->createMock(\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod::class);
 		$failing->method('getName')->willReturn('email');
@@ -525,7 +525,7 @@ final class SequentialSigningServiceTest extends TestCase {
 	}
 
 	public function testNotifyActivatedSignersDoesNotSwallowProgrammingErrors(): void {
-		$this->service->setFile($this->createMock(FileEntity::class));
+		$this->service->setFile($this->createStub(FileEntity::class));
 
 		$broken = $this->createMock(\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod::class);
 		$broken->expects($this->once())->method('notify')

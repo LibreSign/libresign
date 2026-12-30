@@ -105,7 +105,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testGetUserFolderReturnsNextcloudUserFolder(): void {
-		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder = $this->createStub(IUserFolder::class);
 		$this->root
 			->expects($this->once())
 			->method('getUserFolder')
@@ -220,7 +220,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testGuestSignatureStorageDoesNotUseOrChangeTheDocumentOwnerContext(): void {
 		$container = $this->createMock(Folder::class);
-		$expected = $this->createMock(Folder::class);
+		$expected = $this->createStub(Folder::class);
 		$container->method('getOrCreateFolder')->with('unauthenticated')->willReturn($expected);
 		$fakeFolder = new FakeFolder();
 		$fakeFolder->folder = $container;
@@ -587,7 +587,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->appConfig->method('getUserValue')->willReturn('/LibreSign');
 		$this->groupManager->method('isInGroup')->willReturn(false);
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 		$this->userManager->method('get')->willReturn($user);
 		$this->setupManager->method('isSetupComplete')->willReturn(true);
 
@@ -612,7 +612,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$user->method('getUID')->willReturn('user1');
 
 		$mockUserFolder = $this->createMock(Folder::class);
-		$mockNewFolder = $this->createMock(Folder::class);
+		$mockNewFolder = $this->createStub(Folder::class);
 
 		$mockUserFolder->expects($this->once())
 			->method('newFolder')
@@ -633,7 +633,7 @@ final class FolderServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testGetUserRootFolderReturnsUserFolder(): void {
-		$mockUserFolder = $this->createMock(IUserFolder::class);
+		$mockUserFolder = $this->createStub(IUserFolder::class);
 		$this->root->expects($this->once())
 			->method('getUserFolder')
 			->with('171')

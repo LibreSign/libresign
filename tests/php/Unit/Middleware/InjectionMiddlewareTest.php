@@ -168,7 +168,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testAuthenticatedRequestDoesNotReplaceGuestSigningUuid(): void {
-		$this->userSession->method('getUser')->willReturn($this->createMock(\OCP\IUser::class));
+		$this->userSession->method('getUser')->willReturn($this->createStub(\OCP\IUser::class));
 		$this->session->expects($this->never())->method('set');
 
 		self::invokePrivate($this->getInjectionMiddleware(), 'maintainSessionConsistencyWithUuid', ['current-sign-request']);
@@ -197,7 +197,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	#[DataProvider('providerAfterException')]
 	public function testAfterException(string $message, int $code, string $exception, callable $expected): void {
-		$controller = $this->createMock(Controller::class);
+		$controller = $this->createStub(Controller::class);
 		$methodName = 'fake';
 		try {
 			throw new $exception($message, $code);
@@ -329,7 +329,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 	public function testAfterExceptionLogsUnexpectedHtmlExceptions(): void {
-		$controller = $this->createMock(Controller::class);
+		$controller = $this->createStub(Controller::class);
 
 		$this->request
 			->expects($this->once())
@@ -361,7 +361,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	#[DataProvider('provideLibresignExceptionStatuses')]
 	public function testAfterExceptionUsesTheHttpStatusOfJsonResponses(LibresignException $exception, int $expectedStatus): void {
 		$response = $this->getInjectionMiddleware()->afterException(
-			$this->createMock(Controller::class),
+			$this->createStub(Controller::class),
 			'fake',
 			$exception,
 		);
@@ -397,7 +397,7 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->willReturn('text/html');
 
 		$response = $this->getInjectionMiddleware()->afterException(
-			$this->createMock(Controller::class),
+			$this->createStub(Controller::class),
 			'fake',
 			$exception,
 		);

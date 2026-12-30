@@ -72,7 +72,7 @@ final class UploadProcessorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$targetFolder = $this->createMock(Folder::class);
 		$this->folderService->method('getFolderForFile')->willReturn($targetFolder);
 
-		$node = $this->createMock(Node::class);
+		$node = $this->createStub(Node::class);
 		$targetFolder->method('newFile')->willReturn($node);
 
 		$data = [
@@ -109,7 +109,7 @@ final class UploadProcessorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$targetFolder = $this->createMock(Folder::class);
 		$this->folderService->method('getFolderForFile')->willReturn($targetFolder);
 
-		$node = $this->createMock(Node::class);
+		$node = $this->createStub(Node::class);
 		$targetFolder->method('newFile')->willReturn($node);
 
 		$data = [
@@ -146,7 +146,7 @@ final class UploadProcessorTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$targetFolder = $this->createMock(Folder::class);
 		$this->folderService->method('getFolderForFile')->willReturn($targetFolder);
 
-		$node = $this->createMock(Node::class);
+		$node = $this->createStub(Node::class);
 		$targetFolder->method('newFile')->willReturn($node);
 
 		$data = [

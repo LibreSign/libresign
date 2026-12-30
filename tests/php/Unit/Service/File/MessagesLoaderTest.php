@@ -36,7 +36,7 @@ final class MessagesLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testLoadMessagesNotShown(): void {
-		$file = $this->createMock(File::class);
+		$file = $this->createStub(File::class);
 		$fileData = new stdClass();
 		$fileData->settings = [];
 		$options = $this->createMock(FileResponseOptions::class);
@@ -49,7 +49,7 @@ final class MessagesLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testLoadMessagesCanSign(): void {
-		$file = $this->createMock(File::class);
+		$file = $this->createStub(File::class);
 		$fileData = new stdClass();
 		$fileData->settings = ['canSign' => true];
 		$options = $this->createMock(FileResponseOptions::class);
@@ -65,7 +65,7 @@ final class MessagesLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testLoadMessagesCannotRequestSign(): void {
-		$file = $this->createMock(File::class);
+		$file = $this->createStub(File::class);
 		$fileData = new stdClass();
 		$fileData->settings = ['canRequestSign' => true];
 		$fileData->signers = [];
@@ -83,7 +83,7 @@ final class MessagesLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testLoadMessagesCanRequestSignWithSigners(): void {
-		$file = $this->createMock(File::class);
+		$file = $this->createStub(File::class);
 		$fileData = new stdClass();
 		$fileData->settings = ['canRequestSign' => true];
 		$fileData->signers = [
@@ -102,7 +102,7 @@ final class MessagesLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testLoadMessagesNoSettings(): void {
-		$file = $this->createMock(File::class);
+		$file = $this->createStub(File::class);
 		$fileData = new stdClass();
 		$options = $this->createMock(FileResponseOptions::class);
 		$options->method('isShowMessages')->willReturn(true);
@@ -114,7 +114,7 @@ final class MessagesLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testLoadMessagesBothConditions(): void {
-		$file = $this->createMock(File::class);
+		$file = $this->createStub(File::class);
 		$fileData = new stdClass();
 		$fileData->settings = [
 			'canSign' => true,
@@ -182,7 +182,7 @@ final class MessagesLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testLoadMessagesCanSignFalse(): void {
-		$file = $this->createMock(File::class);
+		$file = $this->createStub(File::class);
 		$fileData = new stdClass();
 		$fileData->settings = ['canSign' => false];
 		$options = $this->createMock(FileResponseOptions::class);
@@ -195,7 +195,7 @@ final class MessagesLoaderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testLoadMessagesCanRequestSignFalse(): void {
-		$file = $this->createMock(File::class);
+		$file = $this->createStub(File::class);
 		$fileData = new stdClass();
 		$fileData->settings = ['canRequestSign' => false];
 		$options = $this->createMock(FileResponseOptions::class);

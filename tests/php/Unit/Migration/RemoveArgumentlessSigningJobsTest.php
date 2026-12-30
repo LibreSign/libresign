@@ -18,7 +18,7 @@ use PHPUnit\Framework\TestCase;
 final class RemoveArgumentlessSigningJobsTest extends TestCase {
 	public function testRemovesOnlyArgumentlessSigningJobs(): void {
 		$jobList = $this->createMock(IJobList::class);
-		$output = $this->createMock(IOutput::class);
+		$output = $this->createStub(IOutput::class);
 
 		$removed = [];
 		$jobList->expects($this->exactly(2))

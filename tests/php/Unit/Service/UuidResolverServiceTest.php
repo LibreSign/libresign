@@ -46,7 +46,7 @@ final class UuidResolverServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testResolveUuidForUserReturnsSignRequest(): void {
 		$uuid = 'sign-request-uuid';
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 
 		$signRequest = new SignRequest();
 		$signRequest->setFileId(1);
@@ -159,7 +159,7 @@ final class UuidResolverServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testResolveUuidForUserThrowsWhenFileIsNotIdDoc(): void {
 		$uuid = 'file-uuid';
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 
 		$file = new File();
 		$file->setId(1);
@@ -183,7 +183,7 @@ final class UuidResolverServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testResolveUuidForUserThrowsWhenUuidIsInvalid(): void {
 		$uuid = 'invalid-uuid';
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 
 		$this->signFileService
 			->method('getSignRequestByUuid')
@@ -205,7 +205,7 @@ final class UuidResolverServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testResolveUuidForUserDoesNotRethrowPlainExceptionWithIdDocMessage(): void {
 		$uuid = 'file-uuid';
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 		$original = new LibresignException('File is not an identification document');
 
 		$this->signFileService
@@ -227,7 +227,7 @@ final class UuidResolverServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	public function testResolveUuidPrioritizesSignRequestOverFileUuid(): void {
 		$uuid = 'ambiguous-uuid';
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 
 		$signRequest = new SignRequest();
 		$signRequest->setFileId(1);

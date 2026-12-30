@@ -44,13 +44,13 @@ final class IdDocsRejectionControllerTest extends TestCase {
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
 		return new IdDocRejectionService(
-			$policy ?? $this->createMock(IdDocsPolicyService::class),
-			$documents ?? $this->createMock(IdDocsMapper::class),
-			$files ?? $this->createMock(FileMapper::class),
+			$policy ?? $this->createStub(IdDocsPolicyService::class),
+			$documents ?? $this->createStub(IdDocsMapper::class),
+			$files ?? $this->createStub(FileMapper::class),
 			$clock,
 			$l10n,
 			$this->createStub(IDBConnection::class),
-			$notifier ?? $this->createMock(IdDocRejectionNotifier::class),
+			$notifier ?? $this->createStub(IdDocRejectionNotifier::class),
 		);
 	}
 

@@ -40,7 +40,7 @@ final class SignerIpGeolocationPolicyServiceTest extends TestCase {
 
 	public function testCollectMetadataSkippedWhenDisabled(): void {
 		$file = new File();
-		$request = $this->createMock(IRequest::class);
+		$request = $this->createStub(IRequest::class);
 		$this->lookupService->expects($this->never())->method('lookup');
 
 		$this->assertNull($this->getService()->collectMetadata($file, $request));
