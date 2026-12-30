@@ -11,6 +11,9 @@ namespace OCA\Libresign\Tests\Unit\Service;
 use bovigo\vfs\vfsStream;
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
+use OCA\Libresign\Handler\CertificateEngine\CfsslHandler;
+use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
+use OCA\Libresign\Handler\CertificateEngine\OpenSslHandler;
 use OCA\Libresign\Service\CaIdentifierService;
 use OCA\Libresign\Service\Install\InstallService;
 use OCA\Libresign\Service\Install\SignSetupService;
@@ -174,6 +177,32 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			['x86_64', 'test/folder1', 'folder1'],
 			['x86_64', 'test/folder1/folder2', 'folder2'],
 		];
+	}
+
+	/**
+	 * @param class-string<IEngineHandler> $engineClass
+	 */
+	#[DataProvider('provideCfsslServerStop')]
+	public function testReplacingCfsslStopsTheServerThatRunsTheOldBinary(string $engineClass, bool $shouldStop): void {
+		$installService = $this->getInstallService();
+		$stopped = false;
+		$engine = $this->createStub($engineClass);
+		if ($engine instanceof CfsslHandler) {
+			$engine->method('stopIfRunning')
+				->willReturnCallback(static function () use (&$stopped): void {
+					$stopped = true;
+				});
+		}
+		$this->certificateEngineFactory->method('getEngine')->willReturn($engine);
+
+		self::invokePrivate($installService, 'stopOutdatedCfsslServer');
+
+		$this->assertSame($shouldStop, $stopped);
+	}
+
+	public static function provideCfsslServerStop(): \Generator {
+		yield 'CFSSL is the engine' => [CfsslHandler::class, true];
+		yield 'OpenSSL is the engine' => [OpenSslHandler::class, false];
 	}
 
 	public function testGetInstallPidReadsMatchingPidFromRegistry(): void {

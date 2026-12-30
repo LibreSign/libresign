@@ -370,7 +370,7 @@ class CfsslHandler extends AEngineHandler implements IEngineHandler {
 		);
 	}
 
-	private function stopIfRunning(): void {
+	public function stopIfRunning(): void {
 		$uri = $this->getCfsslUri();
 		$port = (int)(parse_url($uri, PHP_URL_PORT) ?? 0);
 		$this->processManager->setSourceHint(self::PROCESS_SOURCE, [
