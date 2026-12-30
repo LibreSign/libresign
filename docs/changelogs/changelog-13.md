@@ -19,6 +19,11 @@ Types of changes:
 <!-- changelog-linker -->
 <!-- changelog-linker -->
 
+## 13.4.11 - 2026-12-30
+
+### Changed
+- Update translations
+
 ## 13.4.10 - 2026-12-29
 
 ### Changed
