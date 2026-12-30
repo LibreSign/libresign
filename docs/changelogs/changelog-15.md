@@ -19,6 +19,15 @@ Types of changes:
 <!-- changelog-linker -->
 <!-- changelog-linker -->
 
+## 15.0.14 - 2026-12-30
+
+### Changed
+- Update translations
+- Internal maintenance
+
+### Fixed
+- require the code sent by email to create an account to sign
+
 ## 15.0.13 - 2026-12-29
 
 ### Changed
