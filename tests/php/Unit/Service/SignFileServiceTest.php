@@ -1528,7 +1528,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$owner = $this->createMock(\OCP\IUser::class);
 		$owner->method('getUID')->willReturn('signer1');
-		$signedFile = $this->createMock(\OCP\Files\File::class);
+		$signedFile = $this->createStub(\OCP\Files\File::class);
 		$folder = $this->createMock(\OCP\Files\Folder::class);
 		$folder->method('newFile')->willReturn($signedFile);
 		$originalFile = $this->createMock(\OCP\Files\File::class);
@@ -3299,7 +3299,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$libreSignFile->setId(61);
 		$service->setLibreSignFile($libreSignFile);
 
-		$createdFile = $this->createMock(\OCP\Files\File::class);
+		$createdFile = $this->createStub(\OCP\Files\File::class);
 		$parentFolder = $this->createMock(\OCP\Files\Folder::class);
 		$parentFolder->expects($this->once())
 			->method('newFile')

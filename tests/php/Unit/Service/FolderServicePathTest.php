@@ -50,7 +50,7 @@ final class FolderServicePathTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testGetsPathFromExplicitUserWithoutChangingServiceState(): void {
-		$node = $this->createMock(Node::class);
+		$node = $this->createStub(Node::class);
 		$this->userFolder->expects($this->once())->method('get')->with('/Documents/contract.pdf')->willReturn($node);
 
 		$this->assertSame($node, $this->service->getFileByPath('/Documents/contract.pdf', 'alice'));

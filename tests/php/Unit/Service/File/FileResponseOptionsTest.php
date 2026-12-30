@@ -49,7 +49,7 @@ final class FileResponseOptionsTest extends TestCase {
 	}
 
 	public function testCanSetMe(): void {
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 		$this->options->setMe($user);
 		$this->assertSame($user, $this->options->getMe());
 	}
@@ -70,7 +70,7 @@ final class FileResponseOptionsTest extends TestCase {
 	}
 
 	public function testCanChainMultipleOptions(): void {
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 		$this->options
 			->showSigners(true)
 			->showSettings(true)
@@ -88,7 +88,7 @@ final class FileResponseOptionsTest extends TestCase {
 	}
 
 	public function testCanSetSignRequest(): void {
-		$signRequest = $this->createMock(SignRequest::class);
+		$signRequest = $this->createStub(SignRequest::class);
 		$result = $this->options->setSignRequest($signRequest);
 		$this->assertSame($signRequest, $this->options->getSignRequest());
 		$this->assertSame($this->options, $result);
