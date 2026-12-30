@@ -73,7 +73,6 @@ OC.L10N.register(
     "Signer" : "簽署者",
     "Rejected" : "已回絕",
     "User not found." : "找不到使用者。",
-    "Multiple DocMDP signatures detected. The first certifying signature determines the document's permission level." : "偵測到多個 DocMDP 簽章。第一個認證簽章將會決定文件的權限層級。",
     "Digitally signed by LibreSign." : "透過 LibreSign 數位簽署。",
     "Validate in %s." : "驗證於 %s。",
     "The admin hasn't set up LibreSign yet, please wait." : "管理員尚未設定 LibreSign，請稍候。",

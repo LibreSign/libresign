@@ -75,7 +75,6 @@ OC.L10N.register(
     "Rejected" : "Zamítnuto",
     "Observing" : "Pozorující",
     "User not found." : "Uživatel nenalezen.",
-    "Multiple DocMDP signatures detected. The first certifying signature determines the document's permission level." : "Zjištěno vícero DocMDP podpisů. Stupeň oprávnění dokumentu určuje první certifikující podpis.",
     "Digitally signed by LibreSign." : "Digitálně podepsáno pomocí LibreSign.",
     "Validate in %s." : "Ověřit v %s.",
     "The admin hasn't set up LibreSign yet, please wait." : "Správce zatím ještě LibreSign nenastavil – vyčkejte prosím.",
