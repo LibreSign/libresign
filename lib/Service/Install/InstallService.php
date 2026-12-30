@@ -619,11 +619,12 @@ class InstallService {
 			}
 			return;
 		}
-		$folder = $this->getFolder($this->resource);
 		$file = 'cfssl_' . self::CFSSL_VERSION . '_linux_' . $architecture;
 		$baseUrl = 'https://github.com/cloudflare/cfssl/releases/download/v' . self::CFSSL_VERSION . '/';
 		$checksumUrl = 'https://github.com/cloudflare/cfssl/releases/download/v' . self::CFSSL_VERSION . '/cfssl_' . self::CFSSL_VERSION . '_checksums.txt';
 		$hash = $this->getHash($file, $checksumUrl);
+		// The binary of a running server cannot be overwritten, only replaced
+		$folder = $this->getFolder($this->resource, needToBeEmpty: true);
 
 		$fullPath = $this->getInternalPathOfFile($folder->newFile('cfssl'));
 
@@ -633,7 +634,19 @@ class InstallService {
 		chmod($fullPath, 0700);
 		$cfsslBinPath = $this->getInternalPathOfFolder($folder) . '/cfssl';
 		$this->appConfig->setValueString(Application::APP_ID, 'cfssl_bin', $cfsslBinPath);
+		$this->stopOutdatedCfsslServer();
 		$this->writeAppSignature();
+	}
+
+	/**
+	 * A running server keeps the replaced binary in memory. It is started again,
+	 * with the new binary, the next time that a certificate is requested.
+	 */
+	private function stopOutdatedCfsslServer(): void {
+		$engine = $this->certificateEngineFactory->getEngine();
+		if ($engine instanceof CfsslHandler) {
+			$engine->stopIfRunning();
+		}
 	}
 
 	public function uninstallCfssl(): void {
