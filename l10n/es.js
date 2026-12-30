@@ -73,7 +73,6 @@ OC.L10N.register(
     "Signer" : "Firmante",
     "Rejected" : "Rechazado",
     "User not found." : "Usuario no encontrado.",
-    "Multiple DocMDP signatures detected. The first certifying signature determines the document's permission level." : "Se han detectado múltiples firmas DocMDP. La primera firma certificadora determina el nivel de permisos del documento.",
     "Digitally signed by LibreSign." : "Firmado digitalmente por LibreSign.",
     "Validate in %s." : "Validar en %s.",
     "The admin hasn't set up LibreSign yet, please wait." : "El administrador no ha configurado Libresign todavía, por favor, espere.",
