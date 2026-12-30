@@ -829,6 +829,9 @@ final class SequentialSigningServiceTest extends TestCase {
 		$this->assertSame($expected, $result);
 	}
 
+	/**
+	 * @param list<array{0: int, 1: SignRequestStatus, 2: int, 3?: ParticipantRole}> $definitions
+	 */
 	private function buildSignRequests(array $definitions): array {
 		return array_map(
 			fn (array $definition): SignRequest => $this->makeSignRequest(
