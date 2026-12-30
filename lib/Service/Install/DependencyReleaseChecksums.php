@@ -23,8 +23,8 @@ final class DependencyReleaseChecksums {
 	private const string CFSSL_SHA256 = '0f35f42860362c109da24acb16f87e1857f005dfc4b531693993e74433209424:ff898d779d3b59c18013a82d30586778318e5dabad9b9955d6e99c4068aad119';
 
 	// renovate: datasource=custom.jsignpdf depName=intoolswetrust/jsignpdf
-	public const string JSIGNPDF_VERSION = '3.1.0';
-	private const string JSIGNPDF_SHA256 = 'd1b4b1b2a40c5617b009b40b427047ad77b41e6d3ea367f84ea34035cd35263d';
+	public const string JSIGNPDF_VERSION = '3.2.1';
+	private const string JSIGNPDF_SHA256 = '519ef80502efbc349db62a256f8cd8d4e0c4fbe57984856adb2eed66cebd43b4';
 
 	public static function sha256(string $artifact): string {
 		$javaVersion = str_replace('+', '_', self::JAVA_VERSION);
