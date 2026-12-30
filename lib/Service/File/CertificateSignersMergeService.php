@@ -460,6 +460,10 @@ class CertificateSignersMergeService {
 				continue;
 			}
 
+			if ($certHash && isset($certInfo['hash']) && $certHash !== $certInfo['hash']) {
+				continue;
+			}
+
 			if ($certSerialNumber && isset($certInfo['serialNumber']) && $certSerialNumber === $certInfo['serialNumber']) {
 				return $signer->uid ?? $resolveUid($certData, $host);
 			}
