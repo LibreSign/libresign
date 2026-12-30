@@ -829,7 +829,33 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	/** @return list<string> The JSignPdf options of each signing call */
-	private function signDocument(JSignPdfHandler $handler, DocMdpLevel $level, bool $visible): array {
+	public function testAReusedHandlerStampsTheNameOfEachSigner(): void {
+		if (!self::$certificateEngineFactory instanceof CertificateEngineFactory || empty(self::$certificateContent)) {
+			$this->markTestSkipped('Certificate initialization failed');
+		}
+
+		$this->signatureBackgroundService->method('getSignatureBackgroundType')->willReturn('deleted');
+		$this->persistSignatureStampPolicy(
+			'{{SignerCommonName}}',
+			SignerElementsService::RENDER_MODE_DESCRIPTION_ONLY,
+			SignatureTextPolicyValue::DEFAULT_TEMPLATE_FONT_SIZE,
+			SignatureTextPolicyValue::DEFAULT_SIGNATURE_FONT_SIZE,
+			100,
+			50,
+			'deleted',
+		);
+		$this->appConfig->setValueString('libresign', 'java_path', __FILE__);
+		$this->appConfig->setValueString('libresign', 'jsignpdf_temp_path', sys_get_temp_dir());
+		$this->appConfig->setValueString('libresign', 'jsignpdf_path', __DIR__);
+		$handler = $this->getInstance();
+
+		foreach (['Alice', 'Bob'] as $signer) {
+			$params = $this->signDocument($handler, DocMdpLevel::NOT_CERTIFIED, true, $signer);
+			$this->assertStringContainsString("'--l2-text=" . $signer . "'", $params[0]);
+		}
+	}
+
+	private function signDocument(JSignPdfHandler $handler, DocMdpLevel $level, bool $visible, string $signer = 'Test User'): array {
 		$inputFile = $this->createMock(\OC\Files\Node\File::class);
 		$inputFile->method('getContent')->willReturn('%PDF-1.6');
 
@@ -853,7 +879,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		], realpath(__DIR__ . '/../../../../../../img/app-dark.png'))] : []);
 		$handler->setJSignPdf($jSignPdf);
 		$handler->setInputFile($inputFile);
-		$handler->setSignatureParams(['SignerCommonName' => 'Test User']);
+		$handler->setSignatureParams(['SignerCommonName' => $signer]);
 		$handler->setCertificate(self::$certificateContent);
 		$handler->setPassword('password');
 		$handler->setDocMdpLevel($level);
