@@ -111,6 +111,9 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 			/** @var list<list<int>> */
 			public array $activated = [];
 
+			/**
+			 * @param SignRequest[] $activated
+			 */
 			#[\Override]
 			public function dispatch(FileEntity $file, SignRequest $request, File $output, int $previousStatus, array $activated): void {
 				$this->activated[] = array_map(static fn (SignRequest $signer): int => (int)$signer->getId(), $activated);

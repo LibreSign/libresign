@@ -12,6 +12,9 @@ use OCP\IL10N;
 
 class RulesService {
 
+	/**
+	 * @var array<string, array<string, bool|int|string|null>>
+	 */
 	private array $rules = [
 		'CN' => [
 			'type' => 'string',

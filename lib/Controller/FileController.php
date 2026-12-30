@@ -883,6 +883,7 @@ class FileController extends AEnvironmentAwareOCSController {
 	}
 
 	/**
+	 * @param array<string, mixed> $file
 	 * @return list<array{fileNode?: Node, name?: string, uploadedFile?: array}> Normalized files array
 	 */
 	private function prepareFilesForSaving(array $file, array $files, ?array $singleUploadedFile, ?array $multipleUploadedFiles): array {

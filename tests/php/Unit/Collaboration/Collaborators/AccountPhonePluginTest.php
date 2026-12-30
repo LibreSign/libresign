@@ -998,6 +998,9 @@ final class AccountPhonePluginTest extends TestCase {
 		];
 	}
 
+	/**
+	 * @param array<string, mixed> $config
+	 */
 	private function applyAppConfig(array $config) {
 		$appConfig = $this->getMockAppConfigWithReset();
 		foreach ($config as $key => $value) {

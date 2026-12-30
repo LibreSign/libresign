@@ -97,6 +97,9 @@ class InstallService {
 		$this->progressStore->remove($this->target, $resource);
 	}
 
+	/**
+	 * @return string[]
+	 */
 	public function getAvailableResources(): array {
 		return $this->availableResources;
 	}
