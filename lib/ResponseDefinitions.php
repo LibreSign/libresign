@@ -411,9 +411,6 @@ namespace OCA\Libresign;
  * }
  * @psalm-type LibresignSignerCreateAccountResponse = array{
  *     action: int,
- *     settings: array{
- *         accountHash: string,
- *     },
  *     message: string,
  * }
  * @psalm-type LibresignSignerAuthenticationRequiredResponse = array{

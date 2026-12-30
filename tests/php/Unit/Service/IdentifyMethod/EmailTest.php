@@ -28,6 +28,7 @@ use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
+use OCP\Security\IHasher;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
@@ -147,6 +148,37 @@ final class EmailTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			'method_enabled_account_creation_required' => [false, true, true, false, false, false, 'You need to create an account to sign this file.'],
 			'method_enabled_file_not_owned' => [false, true, true, false, true, true, 'This is not your file'],
 			'method_enabled_user_exists_not_logged_in' => [false, true, true, false, true, false, 'User already exists. Please login.'],
+		];
+	}
+
+	#[DataProvider('providerCodeToCreateAccount')]
+	public function testAccountIsOnlyCreatedWithTheCodeSentToTheEmail(?string $codeSent, string $codeTyped, bool $accepted): void {
+		$this->identifyService->method('getSavedSettings')->willReturn([
+			['name' => 'email', 'enabled' => true, 'can_create_account' => true],
+		]);
+		$hasher = $this->createStub(IHasher::class);
+		$hasher->method('verify')->willReturnCallback(static fn (string $code, string $hash): bool => 'hash of ' . $code === $hash);
+		$this->identifyService->method('getHasher')->willReturn($hasher);
+
+		$identifyMethod = $this->getClass();
+		$identifyMethod->getEntity()->setIdentifierValue('signer@example.com');
+		$identifyMethod->getEntity()->setCode($codeSent === null ? null : 'hash of ' . $codeSent);
+		$identifyMethod->setCodeSentByUser($codeTyped);
+		try {
+			$identifyMethod->validateToCreateAccount('signer@example.com');
+			self::assertTrue($accepted);
+		} catch (LibresignException) {
+			self::assertFalse($accepted);
+		}
+	}
+
+	public static function providerCodeToCreateAccount(): array {
+		return [
+			'code never requested' => [null, '', false],
+			'code never requested and guessed' => [null, '123456', false],
+			'code not typed' => ['123456', '', false],
+			'wrong code' => ['123456', '000000', false],
+			'right code' => ['123456', '123456', true],
 		];
 	}
 
