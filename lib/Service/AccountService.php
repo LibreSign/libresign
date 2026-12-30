@@ -26,6 +26,7 @@ use OCA\Libresign\Handler\SignEngine\Pkcs12Handler;
 use OCA\Libresign\Helper\FileUploadHelper;
 use OCA\Libresign\Helper\ValidateHelper;
 use OCA\Libresign\Service\Crl\CrlService;
+use OCA\Libresign\Service\IdentifyMethod\Email;
 use OCA\Libresign\Service\Policy\PolicyAuthorizationService;
 use OCA\Libresign\Service\Policy\RequestSignAuthorizationService;
 use OCA\Settings\Mailer\NewUserMailHelper;
@@ -86,16 +87,7 @@ class AccountService {
 	}
 
 	public function validateCreateToSign(array $data): void {
-		if (!UUIDUtil::validateUUID($data['uuid'])) {
-			// TRANSLATORS Account setup error when the signature-request UUID used to create a guest account is invalid.
-			throw new LibresignException($this->l10n->t('Invalid UUID'), 1);
-		}
-		try {
-			$signRequest = $this->getSignRequestByUuid($data['uuid']);
-		} catch (\Throwable) {
-			// TRANSLATORS Account setup error when the signature-request UUID used to create a guest account cannot be found.
-			throw new LibresignException($this->l10n->t('UUID not found'), 1);
-		}
+		$signRequest = $this->getSignRequestToCreateAccount($data['uuid']);
 		$identifyMethods = $this->identifyMethodService->getIdentifyMethodsFromSignRequestId($signRequest->getId());
 		if (!array_key_exists('identify', $data['user'])) {
 			// TRANSLATORS Account setup error when the identification method linked to the signature request is invalid for account creation.
@@ -107,6 +99,7 @@ class AccountService {
 				throw new LibresignException($this->l10n->t('Invalid identification method'), 1);
 			}
 			foreach ($identifyMethods[$method] as $identifyMethod) {
+				$identifyMethod->setCodeSentByUser($data['code'] ?? '');
 				$identifyMethod->validateToCreateAccount($value);
 			}
 		}
@@ -118,6 +111,37 @@ class AccountService {
 		if (empty($file['fileToSign'])) {
 			// TRANSLATORS Account setup error when the document linked to the signature-request UUID cannot be found.
 			throw new LibresignException($this->l10n->t('File not found'));
+		}
+	}
+
+	/**
+	 * Send to the email of the signer the code that allows to create the account
+	 *
+	 * @throws LibresignException
+	 */
+	public function requestCodeToCreateAccount(string $uuid): void {
+		$signRequest = $this->getSignRequestToCreateAccount($uuid);
+		$identifyMethods = $this->identifyMethodService->getIdentifyMethodsFromSignRequestId($signRequest->getId());
+		foreach ($identifyMethods[IdentifyMethodService::IDENTIFY_EMAIL] ?? [] as $identifyMethod) {
+			if ($identifyMethod instanceof Email) {
+				$identifyMethod->requestCodeToCreateAccount();
+				return;
+			}
+		}
+		// TRANSLATORS Account setup error when the identification method linked to the signature request is invalid for account creation.
+		throw new LibresignException($this->l10n->t('Invalid identification method'), 1);
+	}
+
+	private function getSignRequestToCreateAccount(string $uuid): SignRequest {
+		if (!UUIDUtil::validateUUID($uuid)) {
+			// TRANSLATORS Account setup error when the signature-request UUID used to create a guest account is invalid.
+			throw new LibresignException($this->l10n->t('Invalid UUID'), 1);
+		}
+		try {
+			return $this->getSignRequestByUuid($uuid);
+		} catch (\Throwable) {
+			// TRANSLATORS Account setup error when the signature-request UUID used to create a guest account cannot be found.
+			throw new LibresignException($this->l10n->t('UUID not found'), 1);
 		}
 	}
 
@@ -243,6 +267,7 @@ class AccountService {
 					if ($entity->getIdentifierValue() === $email) {
 						$entity->setIdentifierKey(IdentifyMethodService::IDENTIFY_ACCOUNT);
 						$entity->setIdentifierValue($uid);
+						$entity->setCode(null);
 						$this->identifyMethodMapper->update($entity);
 					}
 				}

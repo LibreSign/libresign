@@ -49,6 +49,27 @@
 					:error="confirmPasswordError.length > 0"
 					required />
 				<NcButton :wide="true"
+					:disabled="loading"
+					@click="requestCode">
+					<template #icon>
+						<NcIconSvgWrapper :path="mdiEmail" :size="20" />
+					</template>
+					<!-- TRANSLATORS Button sends a one-time code to the email address that received the signature request. -->
+					{{ t('libresign', 'Send verification code') }}
+				</NcButton>
+				<NcNoteCard v-if="codeMessage" type="success">
+					{{ codeMessage }}
+				</NcNoteCard>
+				<NcTextField v-if="codeRequested"
+					v-model="code"
+					:label="codeFieldLabel"
+					autocomplete="one-time-code"
+					:spellchecking="false"
+					:disabled="loading"
+					required>
+					<NcIconSvgWrapper :path="mdiFormTextboxPassword" :size="20" />
+				</NcTextField>
+				<NcButton :wide="true"
 					variant="primary"
 					:disabled="!canSave"
 					@click="createAccount">
@@ -67,7 +88,6 @@
 import { t } from '@nextcloud/l10n'
 import { computed, getCurrentInstance, onBeforeMount, reactive, ref, toRefs } from 'vue'
 
-import md5 from 'blueimp-md5'
 
 
 import axios from '@nextcloud/axios'
@@ -83,12 +103,9 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import {
 	mdiEmail,
+	mdiFormTextboxPassword,
 	mdiChevronRight,
 } from '@mdi/js'
-
-type CreateAccountSettings = {
-	accountHash?: string
-}
 
 type RouteState = {
 	params: {
@@ -113,7 +130,9 @@ const state = reactive({
 	email: '',
 	password: '',
 	passwordConfirm: '',
-	settings: loadState<CreateAccountSettings>('libresign', 'settings', {}),
+	code: '',
+	codeRequested: false,
+	codeMessage: '',
 	message: loadState<string>('libresign', 'message', ''),
 	errorMessage: '',
 	enabledFeatures: [] as unknown[],
@@ -124,8 +143,14 @@ const {
 	email,
 	password,
 	passwordConfirm,
+	code,
+	codeRequested,
+	codeMessage,
 	errorMessage,
 } = toRefs(state)
+
+// TRANSLATORS Label of the input field for a numeric one-time verification code.
+const codeFieldLabel = t('libresign', 'Enter your code')
 
 const emailTouched = ref(false)
 const passwordTouched = ref(false)
@@ -197,9 +222,6 @@ const emailError = computed(() => {
 		if (v$.email.$error) {
 			return t('libresign', 'This is not a valid email')
 		}
-		if (!isEqualEmail.value) {
-			return t('libresign', 'The email entered is not the same as the email in the invitation')
-		}
 	}
 	return ''
 })
@@ -220,8 +242,6 @@ const confirmPasswordError = computed(() => {
 	return ''
 })
 
-const isEqualEmail = computed(() => state.settings.accountHash === md5(email.value))
-
 const canSave = computed(() => {
 	return state.password.length > 0
 		&& state.passwordConfirm.length > 0
@@ -229,6 +249,7 @@ const canSave = computed(() => {
 		&& confirmPasswordError.value.length === 0
 		&& state.email.length > 0
 		&& !showErrorEmail.value
+		&& state.code.length > 0
 		&& !state.loading
 })
 
@@ -238,6 +259,28 @@ onBeforeMount(() => {
 	}
 })
 
+function getMessage(error: unknown): string {
+	const failure = error as { response?: { data?: { ocs?: { data?: { message?: string } } } } }
+	return failure.response?.data?.ocs?.data?.message ?? ''
+}
+
+async function requestCode() {
+	state.loading = true
+	state.errorMessage = ''
+	state.codeMessage = ''
+	try {
+		const { data } = await axios.post(generateOcsUrl('/apps/libresign/api/v1/account/create/{uuid}/code', {
+			uuid: route.value.params.uuid ?? '',
+		}))
+		state.codeMessage = data.ocs.data.message
+		state.codeRequested = true
+	} catch (error: unknown) {
+		// TRANSLATORS Error if the verification code cannot be sent to the email or phone contact.
+		state.errorMessage = getMessage(error) || t('libresign', 'Unable to send verification code.')
+	}
+	state.loading = false
+}
+
 async function createAccount() {
 	state.loading = true
 	try {
@@ -246,14 +289,15 @@ async function createAccount() {
 		}), {
 			email: state.email,
 			password: state.password,
+			code: state.code.trim(),
 		})
 		if (!router.value) {
 			return
 		}
 		const url = router.value.resolve({ name: 'SignPDF' })
 		window.location.href = url.href
-	} catch (error: any) {
-		state.errorMessage = error.response.data.ocs.data.message
+	} catch (error: unknown) {
+		state.errorMessage = getMessage(error)
 	}
 	state.loading = false
 }
@@ -264,14 +308,15 @@ defineExpose({
 	password,
 	passwordConfirm,
 	loading,
+	code,
+	codeRequested,
 	errorMessage,
-	settings: state.settings,
 	emailError,
 	showErrorEmail,
 	passwordError,
 	confirmPasswordError,
 	canSave,
-	isEqualEmail,
+	requestCode,
 	createAccount,
 })
 </script>

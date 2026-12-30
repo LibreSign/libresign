@@ -7,7 +7,6 @@ import { describe, expect, it, beforeEach, vi } from 'vitest'
 import { shallowMount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import CreateAccount from '../../views/CreateAccount.vue'
-import md5 from 'blueimp-md5'
 import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
 
@@ -30,7 +29,9 @@ type CreateAccountVm = InstanceType<typeof CreateAccount> & {
 	showErrorEmail: boolean
 	passwordError: string
 	confirmPasswordError: string
-	isEqualEmail: boolean
+	code: string
+	codeRequested: boolean
+	errorMessage: string
 	canSave: boolean
 	loading: boolean
 	email: string
@@ -46,11 +47,6 @@ vi.mock('@nextcloud/dialogs', () => ({
 
 vi.mock('@nextcloud/initial-state', () => ({
 	loadState: vi.fn((app, key, defaultValue) => {
-		if (key === 'settings') {
-			return {
-				accountHash: md5('test@example.com'),
-			}
-		}
 		if (key === 'message') {
 			return 'Test message'
 		}
@@ -111,7 +107,7 @@ describe('CreateAccount.vue - Business Logic', () => {
 		wrapper.setData = async (values) => {
 			const vm = wrapper.vm as unknown as CreateAccountVm & Record<string, unknown>
 			for (const [key, value] of Object.entries(values)) {
-				;(vm as Record<string, unknown>)[key] = value
+				(vm as Record<string, unknown>)[key] = value
 				if (key in vm.v$ && typeof value === 'string') {
 					vm.v$[key as keyof CreateAccountVm['v$']].$model = value
 				}
@@ -134,14 +130,7 @@ describe('CreateAccount.vue - Business Logic', () => {
 			expect(vm.emailError).toBe('This is not a valid email')
 		})
 
-		it('returns error when email does not match invitation', async () => {
-			const vm = wrapper.vm as CreateAccountVm
-			wrapper.setData({ email: 'wrong@example.com' })
-			await wrapper.vm.$nextTick()
-			expect(vm.emailError).toBe('The email entered is not the same as the email in the invitation')
-		})
-
-		it('returns empty string for valid matching email', async () => {
+		it('returns empty string for valid email', async () => {
 			const vm = wrapper.vm as CreateAccountVm
 			wrapper.setData({ email: 'test@example.com' })
 			await wrapper.vm.$nextTick()
@@ -242,38 +231,13 @@ describe('CreateAccount.vue - Business Logic', () => {
 		})
 	})
 
-	describe('isEqualEmail computed property', () => {
-		it('returns true when email matches the account hash', () => {
-			const vm = wrapper.vm as CreateAccountVm
-			wrapper.setData({ email: 'test@example.com' })
-			expect(vm.isEqualEmail).toBe(true)
-		})
-
-		it('returns false when email does not match the account hash', () => {
-			const vm = wrapper.vm as CreateAccountVm
-			wrapper.setData({ email: 'wrong@example.com' })
-			expect(vm.isEqualEmail).toBe(false)
-		})
-
-		it('is case-sensitive', () => {
-			const vm = wrapper.vm as CreateAccountVm
-			wrapper.setData({ email: 'Test@example.com' })
-			expect(vm.isEqualEmail).toBe(false)
-		})
-
-		it('returns false for empty email', () => {
-			const vm = wrapper.vm as CreateAccountVm
-			wrapper.setData({ email: '' })
-			expect(vm.isEqualEmail).toBe(false)
-		})
-	})
-
 	describe('canSave computed property', () => {
 		it('returns false when password is empty', () => {
 			wrapper.setData({
 				email: 'test@example.com',
 				password: '',
 				passwordConfirm: 'test',
+				code: '123456',
 			})
 			expect(wrapper.vm.canSave).toBe(false)
 		})
@@ -283,6 +247,7 @@ describe('CreateAccount.vue - Business Logic', () => {
 				email: 'test@example.com',
 				password: 'test123',
 				passwordConfirm: '',
+				code: '123456',
 			})
 			expect(wrapper.vm.canSave).toBe(false)
 		})
@@ -292,6 +257,7 @@ describe('CreateAccount.vue - Business Logic', () => {
 				email: '',
 				password: 'test123',
 				passwordConfirm: 'test123',
+				code: '123456',
 			})
 			expect(wrapper.vm.canSave).toBe(false)
 		})
@@ -301,6 +267,7 @@ describe('CreateAccount.vue - Business Logic', () => {
 				email: 'test@example.com',
 				password: '123',
 				passwordConfirm: '123',
+				code: '123456',
 			})
 			expect(wrapper.vm.canSave).toBe(false)
 		})
@@ -310,6 +277,7 @@ describe('CreateAccount.vue - Business Logic', () => {
 				email: 'test@example.com',
 				password: 'password1',
 				passwordConfirm: 'password2',
+				code: '123456',
 			})
 			expect(wrapper.vm.canSave).toBe(false)
 		})
@@ -319,6 +287,7 @@ describe('CreateAccount.vue - Business Logic', () => {
 				email: 'invalid-email',
 				password: 'password123',
 				passwordConfirm: 'password123',
+				code: '123456',
 			})
 			await wrapper.vm.v$.email.$touch()
 			expect(wrapper.vm.canSave).toBe(false)
@@ -329,6 +298,7 @@ describe('CreateAccount.vue - Business Logic', () => {
 				email: 'test@example.com',
 				password: 'password123',
 				passwordConfirm: 'password123',
+				code: '123456',
 				loading: true,
 			})
 			expect(wrapper.vm.canSave).toBe(false)
@@ -339,16 +309,18 @@ describe('CreateAccount.vue - Business Logic', () => {
 				email: 'test@example.com',
 				password: 'password123',
 				passwordConfirm: 'password123',
+				code: '123456',
 				loading: false,
 			})
 			expect(wrapper.vm.canSave).toBe(true)
 		})
 
-		it('returns false when email does not match invitation', () => {
+		it('returns false when the verification code is empty', () => {
 			wrapper.setData({
-				email: 'wrong@example.com',
+				email: 'test@example.com',
 				password: 'password123',
 				passwordConfirm: 'password123',
+				code: '',
 				loading: false,
 			})
 			expect(wrapper.vm.canSave).toBe(false)
@@ -411,26 +383,14 @@ describe('CreateAccount.vue - Business Logic', () => {
 				email: 'test@example.com',
 				password: 'validPassword123',
 				passwordConfirm: 'validPassword123',
+				code: '123456',
 				loading: false,
 			})
 
 			expect(wrapper.vm.emailError).toBe('')
 			expect(wrapper.vm.passwordError).toBe('')
 			expect(wrapper.vm.confirmPasswordError).toBe('')
-			expect(wrapper.vm.isEqualEmail).toBe(true)
 			expect(wrapper.vm.canSave).toBe(true)
-		})
-
-		it('identifies form with email mismatch', () => {
-			wrapper.setData({
-				email: 'different@example.com',
-				password: 'validPassword123',
-				passwordConfirm: 'validPassword123',
-				loading: false,
-			})
-
-			expect(wrapper.vm.isEqualEmail).toBe(false)
-			expect(wrapper.vm.canSave).toBe(false)
 		})
 
 		it('identifies form with password mismatch', () => {
@@ -438,6 +398,7 @@ describe('CreateAccount.vue - Business Logic', () => {
 				email: 'test@example.com',
 				password: 'password123',
 				passwordConfirm: 'password456',
+				code: '123456',
 				loading: false,
 			})
 
@@ -450,6 +411,7 @@ describe('CreateAccount.vue - Business Logic', () => {
 				email: 'test@example.com',
 				password: '123',
 				passwordConfirm: '123',
+				code: '123456',
 				loading: false,
 			})
 
@@ -462,6 +424,7 @@ describe('CreateAccount.vue - Business Logic', () => {
 				email: 'test@example.com',
 				password: '1234',
 				passwordConfirm: '1234',
+				code: '123456',
 				loading: false,
 			})
 
@@ -475,6 +438,7 @@ describe('CreateAccount.vue - Business Logic', () => {
 				email: 'test@example.com',
 				password: '12345',
 				passwordConfirm: '12345',
+				code: '123456',
 				loading: false,
 			})
 
@@ -487,6 +451,7 @@ describe('CreateAccount.vue - Business Logic', () => {
 				email: 'test@example.com',
 				password: 'validPassword123',
 				passwordConfirm: 'validPassword123',
+				code: '123456',
 				loading: true,
 			})
 
@@ -510,6 +475,7 @@ describe('CreateAccount.vue - Business Logic', () => {
 				email: 'test@example.com',
 				password: 'validPassword123',
 				passwordConfirm: 'validPassword123',
+				code: '123456',
 			})
 
 			await wrapper.vm.createAccount()
@@ -520,7 +486,30 @@ describe('CreateAccount.vue - Business Logic', () => {
 			expect(axiosPostMock).toHaveBeenCalledWith('/apps/libresign/api/v1/account/create/{uuid}', {
 				email: 'test@example.com',
 				password: 'validPassword123',
+				code: '123456',
 			})
+		})
+
+		it('asks for the code of the sign request and lets the signer type it', async () => {
+			axiosPostMock.mockResolvedValue({ data: { ocs: { data: { message: 'sent' } } } })
+			expect(wrapper.vm.codeRequested).toBe(false)
+
+			await wrapper.vm.requestCode()
+
+			expect(generateOcsUrlMock).toHaveBeenCalledWith('/apps/libresign/api/v1/account/create/{uuid}/code', {
+				uuid: 'test-uuid',
+			})
+			expect(wrapper.vm.codeRequested).toBe(true)
+			expect(wrapper.vm.errorMessage).toBe('')
+		})
+
+		it('tells the signer when the code could not be sent', async () => {
+			axiosPostMock.mockRejectedValue({})
+
+			await wrapper.vm.requestCode()
+
+			expect(wrapper.vm.codeRequested).toBe(false)
+			expect(wrapper.vm.errorMessage).not.toBe('')
 		})
 	})
 })

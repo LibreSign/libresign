@@ -22,7 +22,7 @@ use OCP\DB\Types;
  * @method void setIdentifierKey(string $identifierKey)
  * @method string getIdentifierKey()
  * @method void setIdentifierValue(string $identifierValue)
- * @method void setCode(string $code)
+ * @method void setCode(?string $code)
  * @method ?string getCode()
  * @method ?\DateTime getIdentifiedAtDate()
  * @method ?\DateTime getLastAttemptDate()
