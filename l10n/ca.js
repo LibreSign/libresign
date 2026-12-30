@@ -314,6 +314,7 @@ OC.L10N.register(
     "Administration documentation" : "Documentació administrativa",
     "Saving…" : "S'està desant…",
     "Unavailable" : "No disponible",
+    "Configuration" : "Configuració",
     "Edit rule" : "Edita la regla",
     "Save changes" : "Desa els canvis",
     "Discard changes" : "Descarta els canvis",
