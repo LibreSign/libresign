@@ -910,6 +910,11 @@ async function save() {
 
 	try {
 		const response = await filesStore.saveOrUpdateSignatureRequest({ visibleElements })
+		if ('success' in response && response.success === false) {
+			showError(response.message)
+			loading.value = false
+			return false
+		}
 		const successMessage = typeof response.message === 'string' && response.message.length > 0
 			? response.message
 			: t('libresign', 'Settings saved')
