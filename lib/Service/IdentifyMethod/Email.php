@@ -12,6 +12,7 @@ use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Helper\JSActions;
+use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\EmailToken;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
 use OCA\Libresign\Service\SessionService;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -102,7 +103,6 @@ class Email extends AbstractIdentifyMethod {
 		if (!$signer) {
 			throw new LibresignException(json_encode([
 				'action' => JSActions::ACTION_CREATE_ACCOUNT,
-				'settings' => ['accountHash' => md5($email)],
 				'message' => $this->identifyService->getL10n()->t('You need to create an account to sign this file.'),
 			]));
 		}
@@ -191,12 +191,26 @@ class Email extends AbstractIdentifyMethod {
 	public function validateToCreateAccount(string $value): void {
 		$this->throwIfInvalidEmail();
 		$this->throwIfNotAllowedToCreateAccount();
+		// The signing link can be forwarded: only who reads the mailbox can own an account with this email.
+		$this->throwIfInvalidToken();
 		if ($this->identifyService->getUserManager()->userExists($value)) {
 			throw new LibresignException($this->identifyService->getL10n()->t('User already exists'));
 		}
 		if ($this->getEntity()->getIdentifierValue() !== $value) {
 			throw new LibresignException($this->identifyService->getL10n()->t('This is not your file'));
 		}
+	}
+
+	public function requestCodeToCreateAccount(): void {
+		$this->throwIfInvalidEmail();
+		$this->throwIfNotAllowedToCreateAccount();
+		$this->throwIfMaximumValidityExpired();
+		$this->throwIfFileNotFound();
+		$this->throwIfAlreadySigned();
+		/** @var EmailToken $emailToken */
+		$emailToken = $this->getEmptyInstanceOfSignatureMethodByName(ISignatureMethod::SIGNATURE_METHOD_EMAIL_TOKEN);
+		$emailToken->setEntity($this->getEntity());
+		$emailToken->requestCode();
 	}
 
 	private function throwIfNotAllowedToCreateAccount(): void {

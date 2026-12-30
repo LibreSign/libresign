@@ -22,6 +22,7 @@ use OCA\Libresign\Service\SignerElementsService;
 use OCA\Libresign\Service\SignFileService;
 use OCP\Accounts\IAccountManager;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\AnonRateLimit;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\CORS;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -69,12 +70,47 @@ class AccountController extends AEnvironmentAwareController implements ISignatur
 	}
 
 	/**
+	 * Request the code to create an account to sign a document
+	 *
+	 * The code is sent to the email of the signer and needs to be informed to create the account.
+	 *
+	 * @param string $uuid Sign request uuid to allow account creation
+	 * @return DataResponse<Http::STATUS_OK, LibresignMessageResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignMessageResponse, array{}>
+	 *
+	 * 200: OK
+	 * 422: Unable to send the code
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[PublicPage]
+	#[AnonRateLimit(limit: 10, period: 300)]
+	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/account/create/{uuid}/code', requirements: ['apiVersion' => '(v1)'])]
+	public function requestCodeToCreateAccount(string $uuid): DataResponse {
+		try {
+			$this->accountService->requestCodeToCreateAccount($uuid);
+		} catch (\Throwable $th) {
+			$this->logger->error('Unable to send verification code to create account.', ['exception' => $th]);
+			return new DataResponse(
+				// TRANSLATORS Generic error shown when a verification code cannot be delivered.
+				['message' => $this->l10n->t('Unable to send verification code.')],
+				Http::STATUS_UNPROCESSABLE_ENTITY,
+			);
+		}
+		return new DataResponse(
+			// TRANSLATORS Success message shown after sending a one-time verification code used to confirm the signer identity before signing.
+			['message' => $this->l10n->t('Verification code sent.')],
+			Http::STATUS_OK,
+		);
+	}
+
+	/**
 	 * Create account to sign a document
 	 *
 	 * @param string $uuid Sign request uuid to allow account creation
 	 * @param string $email email to the new account
 	 * @param string $password the password to then new account
 	 * @param string|null $signPassword The password to create certificate
+	 * @param string|null $code The code sent to the email of the signer
 	 * @return DataResponse<Http::STATUS_OK, LibresignCreateToSignResponse, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, LibresignActionMessageResponse, array{}>
 	 *
 	 * 200: OK
@@ -86,7 +122,7 @@ class AccountController extends AEnvironmentAwareController implements ISignatur
 	#[PublicPage]
 	#[UseSession]
 	#[ApiRoute(verb: 'POST', url: '/api/{apiVersion}/account/create/{uuid}', requirements: ['apiVersion' => '(v1)'])]
-	public function createToSign(string $uuid, string $email, string $password, ?string $signPassword): DataResponse {
+	public function createToSign(string $uuid, string $email, string $password, ?string $signPassword, ?string $code = null): DataResponse {
 		try {
 			$data = [
 				'uuid' => $uuid,
@@ -96,7 +132,8 @@ class AccountController extends AEnvironmentAwareController implements ISignatur
 					]
 				],
 				'password' => $password,
-				'signPassword' => $signPassword
+				'signPassword' => $signPassword,
+				'code' => $code,
 			];
 			$this->accountService->validateCreateToSign($data);
 

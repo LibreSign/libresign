@@ -30,11 +30,11 @@ Feature: account/create_to_sign
     And the response should have a status code 422
     And the response should be a JSON array with the following mandatory values
       | key                   | value                 |
-      | (jq).ocs.data.message | This is not your file |
+      | (jq).ocs.data.message | Invalid code. |
       | (jq).ocs.data.action  | 2000                  |
 
 
-  Scenario: Create with valid data
+  Scenario: Only who receives the code by email can create the account
     Given as user ""
     And run the command "user:delete signer1@domain.test" with result code 0
     And I open the latest email to "signer1@domain.test" with subject "LibreSign: There is a file for you to sign"
@@ -44,22 +44,16 @@ Feature: account/create_to_sign
     And the response should be a JSON array with the following mandatory values
       | key    | value |
       | action | 1500  |
-    Then sending "post" to ocs "/apps/libresign/api/v1/account/create/<SIGN_REQUEST_UUID>"
-      | uuid | <SIGN_REQUEST_UUID> |
-      | email | signer1@domain.test |
-      | password | 123456 |
-    And the response should have a status code 200
-    # Verify that the new user can login and see the document
-    When as user "signer1@domain.test"
-    And sending "get" to ocs "/apps/libresign/api/v1/file/list?details=1"
+    When sending "post" to ocs "/apps/libresign/api/v1/account/create/<SIGN_REQUEST_UUID>"
+      | email    | signer1@domain.test |
+      | password | 123456              |
+    Then the response should have a status code 422
+    When sending "post" to ocs "/apps/libresign/api/v1/account/create/<SIGN_REQUEST_UUID>/code"
     Then the response should have a status code 200
-    And the response should be a JSON array with the following mandatory values
-      | key                                                        | value               |
-      | (jq).ocs.data.data\|length                                 | 1                   |
-      | (jq).ocs.data.data[0].name                                 | document            |
-      | (jq).ocs.data.data[0].statusText                           | Ready to sign       |
-      | (jq).ocs.data.data[0].signers\|length                      | 1                   |
-      | (jq).ocs.data.data[0].signers[0].me                        | true                |
-      | (jq).ocs.data.data[0].signers[0].identifyMethods\|length   | 1                   |
-      | (jq).ocs.data.data[0].signers[0].identifyMethods[0].method | account             |
-      | (jq).ocs.data.data[0].signers[0].identifyMethods[0].value  | signer1@domain.test |
+    And there should be 2 emails in my inbox
+    When sending "post" to ocs "/apps/libresign/api/v1/account/create/<SIGN_REQUEST_UUID>"
+      | email    | signer1@domain.test |
+      | password | 123456              |
+      | code     | invalid             |
+    Then the response should have a status code 422
+    And run the command "user:info signer1@domain.test" with result code 1
