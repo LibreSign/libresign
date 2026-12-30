@@ -332,7 +332,7 @@ final class SignFileControllerTest extends TestCase {
 
 	public function testAccountSignersDoNotUseEmailSignatureStorage(): void {
 		$this->prepareSigning();
-		$this->userSession->method('getUser')->willReturn($this->createMock(IUser::class));
+		$this->userSession->method('getUser')->willReturn($this->createStub(IUser::class));
 		$this->emailSignerElementsService->expects($this->never())->method('prepareSignature');
 		$this->emailSignerElementsService->expects($this->never())->method('saveSignature');
 

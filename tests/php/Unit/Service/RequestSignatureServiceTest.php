@@ -1875,8 +1875,8 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$folder = $this->createMock(Folder::class);
 		$folder->method('getId')->willReturn(99);
 
-		$nodeA = $this->createMock(\OCP\Files\Node::class);
-		$nodeB = $this->createMock(\OCP\Files\Node::class);
+		$nodeA = $this->createStub(\OCP\Files\Node::class);
+		$nodeB = $this->createStub(\OCP\Files\Node::class);
 
 		$childA = new \OCA\Libresign\Db\File();
 		$childA->setId(11);

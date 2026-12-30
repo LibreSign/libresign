@@ -197,7 +197,7 @@ final class LocalWorkerCoordinatorTest extends TestCase {
 		$counter = $this->createMock(WorkerJobCounter::class);
 		$counter->method('countEligibleJobs')->willThrowException(new \RuntimeException('Queue unavailable'));
 		$this->expectException(\RuntimeException::class);
-		$this->coordinator($this->createMock(WorkerStarter::class), $counter)->ensureCapacity(1);
+		$this->coordinator($this->createStub(WorkerStarter::class), $counter)->ensureCapacity(1);
 	}
 
 }

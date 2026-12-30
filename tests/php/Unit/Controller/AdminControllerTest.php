@@ -166,7 +166,7 @@ final class AdminControllerTest extends TestCase {
 		$this->signatureBackgroundService
 			->expects($this->once())
 			->method('getImage')
-			->willReturn($this->createMock(ISimpleFile::class));
+			->willReturn($this->createStub(ISimpleFile::class));
 
 		$response = $this->controller->signatureBackgroundGet();
 

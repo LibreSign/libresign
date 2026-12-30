@@ -262,7 +262,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$this->expectExceptionMessage('Element not found');
 
 		$sessionFolder = $this->createMock(Folder::class);
-		$folderNode = $this->createMock(Folder::class); // Not a File!
+		$folderNode = $this->createStub(Folder::class); // Not a File!
 
 		$sessionFolder
 			->expects($this->once())
@@ -500,7 +500,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$this->timeFactory->method('getDateTime')->willReturn($createdAt);
 		$root = $this->createMock(Folder::class);
 		$folder = $this->createMock(Folder::class);
-		$file = $this->createMock(File::class);
+		$file = $this->createStub(File::class);
 		$this->folderService->method('getUnauthenticatedFolder')->willReturn($root);
 		$root->method('getOrCreateFolder')->with('session-id')->willReturn($folder);
 		$folder->expects($this->once())->method('newFile')
@@ -651,7 +651,7 @@ final class SignerElementsServiceTest extends \OCA\Libresign\Tests\Unit\TestCase
 		$this->timeFactory->method('getDateTime')->willReturn($now);
 		$folder->expects($this->once())->method('newFile')
 			->with('signature_1800000000.png', 'saved-image')
-			->willReturn($this->createMock(File::class));
+			->willReturn($this->createStub(File::class));
 
 		$this->getService()->replaceSessionElement('signature', 'saved-image');
 	}

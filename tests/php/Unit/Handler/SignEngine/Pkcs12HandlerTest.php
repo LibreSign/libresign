@@ -134,7 +134,7 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		});
 		$handler = $this->getHandler($factory, $appConfig);
 		(new \ReflectionProperty(Pkcs12Handler::class, $property))->setValue($handler, $engine);
-		$handler->setInputFile($this->createMock(File::class))
+		$handler->setInputFile($this->createStub(File::class))
 			->setCertificate('legacy-pfx')
 			->setPassword(' password $\'" ');
 		$this->assertSame(['subject' => ['CN' => 'Synthetic signer']], $handler->readCertificate());
@@ -191,7 +191,7 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$engine->method('getSignedContent')->willReturn('signed');
 		(new \ReflectionProperty(Pkcs12Handler::class, 'phpNativeHandler'))->setValue($handler, $engine);
 
-		$handler->setInputFile($this->createMock(File::class));
+		$handler->setInputFile($this->createStub(File::class));
 		$handler->setDocMdpLevel(DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED);
 		$handler->sign();
 

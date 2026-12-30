@@ -76,7 +76,7 @@ final class RefreshAutoloaderBeforeMigrationsTest extends TestCase {
 			));
 
 			$step = new RefreshAutoloaderBeforeMigrations();
-			$step->run($this->createMock(IOutput::class));
+			$step->run($this->createStub(IOutput::class));
 
 			self::assertTrue(class_exists(self::MIGRATION_CLASS));
 			self::assertTrue(class_exists(self::HELPER_CLASS));

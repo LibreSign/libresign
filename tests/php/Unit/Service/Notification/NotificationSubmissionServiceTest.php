@@ -176,7 +176,7 @@ final class NotificationSubmissionServiceTest extends TestCase {
 		$this->service($deliveries, $attempts, $publisher, $db)->submit(
 			$delivery,
 			$this->message(),
-			$this->createMock(NotificationChannel::class),
+			$this->createStub(NotificationChannel::class),
 		);
 	}
 
@@ -191,7 +191,7 @@ final class NotificationSubmissionServiceTest extends TestCase {
 		$publisher->expects($this->never())->method('notificationOutcome');
 		$this->assertFalse($this->service(
 			$deliveries,
-			$this->createMock(NotificationAttemptMapper::class),
+			$this->createStub(NotificationAttemptMapper::class),
 			$publisher,
 		)->submit($delivery, $this->message(), $channel));
 	}

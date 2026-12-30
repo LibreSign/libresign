@@ -92,7 +92,7 @@ final class DeleteOldBinariesTest extends TestCase {
 
 	private function deleteOldBinaries(): DeleteOldBinaries {
 		$appDataFactory = $this->createMock(IAppDataFactory::class);
-		$appDataFactory->method('get')->willReturn($this->createMock(IAppData::class));
+		$appDataFactory->method('get')->willReturn($this->createStub(IAppData::class));
 
 		return new class($appDataFactory) extends DeleteOldBinaries {
 			public function deleteObsoleteBinaries(Folder $root): void {

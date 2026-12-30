@@ -75,7 +75,7 @@ final class IdDocApprovalGuardTest extends TestCase {
 		$files->expects($this->never())->method('lockForIdDocDecision');
 		$db = $this->createMock(IDBConnection::class);
 		$db->expects($this->never())->method('beginTransaction');
-		$this->assertNull($this->guard($docs, $files, $this->createMock(FileStatusService::class), $db)->beginSigning($this->file(1), false));
+		$this->assertNull($this->guard($docs, $files, $this->createStub(FileStatusService::class), $db)->beginSigning($this->file(1), false));
 	}
 
 	public function testPendingApprovalReservationAndReleaseUsePersistedStatus(): void {
@@ -122,7 +122,7 @@ final class IdDocApprovalGuardTest extends TestCase {
 		}
 		$requests->method('getByIdUncached')->with(20)->willReturn($current);
 		$requests->expects($ownsAttempt ? $this->once() : $this->never())->method('updateWithoutCache');
-		$guard = $this->guard($docs, $files, $statuses, $this->createMock(IDBConnection::class), $requests);
+		$guard = $this->guard($docs, $files, $statuses, $this->createStub(IDBConnection::class), $requests);
 		$stale = $this->file(FileStatus::ABLE_TO_SIGN->value);
 		$guard->assertCanQueue($stale);
 		$stored->setStatus(FileStatus::SIGNING_IN_PROGRESS->value);

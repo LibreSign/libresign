@@ -44,7 +44,7 @@ final class CrlLegacyDistributionPointTest extends TestCase {
 		$urlGenerator->method('linkToRouteAbsolute')->willReturn($templateUrl);
 		$tempManager = $this->createStub(ITempManager::class);
 		$logger = $this->createStub(LoggerInterface::class);
-		$cache = $this->createMock(ICache::class);
+		$cache = $this->createStub(ICache::class);
 		$cacheFactory = $this->createMock(ICacheFactory::class);
 		$cacheFactory->method('createDistributed')->willReturn($cache);
 		$ldapDownloader = $this->createStub(LdapCrlDownloader::class);
@@ -82,7 +82,7 @@ final class CrlLegacyDistributionPointTest extends TestCase {
 		$urlGenerator->method('linkToRouteAbsolute')->willReturn('https://cloud.example.com/nextcloud/apps/libresign/crl/libresign_INSTANCEID_999999_ENGINETYPE.crl');
 		$tempManager = $this->createStub(ITempManager::class);
 		$logger = $this->createStub(LoggerInterface::class);
-		$cache = $this->createMock(ICache::class);
+		$cache = $this->createStub(ICache::class);
 		$cacheFactory = $this->createMock(ICacheFactory::class);
 		$cacheFactory->method('createDistributed')->willReturn($cache);
 		$ldapDownloader = $this->createStub(LdapCrlDownloader::class);

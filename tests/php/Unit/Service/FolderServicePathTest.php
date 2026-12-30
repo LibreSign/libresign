@@ -33,7 +33,7 @@ final class FolderServicePathTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$root->method('getUserFolder')->with('alice')->willReturn($this->userFolder);
 
 		$appDataFactory = $this->createMock(IAppDataFactory::class);
-		$appDataFactory->method('get')->with('libresign')->willReturn($this->createMock(IAppData::class));
+		$appDataFactory->method('get')->with('libresign')->willReturn($this->createStub(IAppData::class));
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
 

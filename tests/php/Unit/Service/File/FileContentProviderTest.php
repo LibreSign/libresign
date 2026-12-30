@@ -53,8 +53,8 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		);
 		$this->mimeService = new MimeService($detector, new FileInputValidator(
 			$this->l10n,
-			$this->createMock(SignRequestMapper::class),
-			$this->createMock(FileMapper::class),
+			$this->createStub(SignRequestMapper::class),
+			$this->createStub(FileMapper::class),
 			$detector,
 			$this->folderService,
 		));
@@ -227,7 +227,7 @@ final class FileContentProviderTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$file->setUserId('user123');
 		$file->setSignedNodeId(123);
 
-		$folderNode = $this->createMock(Folder::class);
+		$folderNode = $this->createStub(Folder::class);
 
 		$this->folderService->method('getReadableNodeById')->with('user123', 123)->willReturn($folderNode);
 

@@ -31,7 +31,7 @@ final class FileControllerDeleteTest extends TestCase {
 		$this->validator = $this->createMock(SigningRequestValidator::class);
 		$this->fileService = $this->createMock(FileService::class);
 		$userSession = $this->createMock(IUserSession::class);
-		$userSession->method('getUser')->willReturn($this->createMock(IUser::class));
+		$userSession->method('getUser')->willReturn($this->createStub(IUser::class));
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnCallback(static fn (string $message): string => $message);
 
