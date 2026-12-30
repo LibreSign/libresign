@@ -64,6 +64,9 @@ final class PageControllerTest extends TestCase {
 	private ?IUser $signedInUser = null;
 	private EmailSignerElementsService&MockObject $emailSignerElementsService;
 
+	/**
+	 * @var array<string, mixed>
+	 */
 	private array $fileSettings = [
 		'needIdentificationDocuments' => false,
 		'identificationDocumentsWaitingApproval' => false,
