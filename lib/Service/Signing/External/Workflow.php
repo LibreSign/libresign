@@ -128,6 +128,9 @@ final class Workflow {
 		$integration = $unsubmitted
 			? $this->integrationAccess->requireUsable($actor, (string)$session['integrationId'])
 			: $this->integrationAccess->requireRecoverable((string)$session['integrationId']);
+		if ($unsubmitted) {
+			$session = $this->sessions->reconcileStatus($sessionId, $signRequestId, $actor->actorId);
+		}
 		if ($this->hasNothingToContinue($session)) {
 			return ['session' => $session, 'publication' => null];
 		}

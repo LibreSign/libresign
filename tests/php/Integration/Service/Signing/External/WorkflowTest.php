@@ -285,6 +285,42 @@ final class WorkflowTest extends AppDataTestCase {
 		}
 	}
 
+	public function testAnExpiredPreparationIsClosedWithoutSigningAndAllowsAnotherAttempt(): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'expired-attempt');
+		$this->moveExpiryToThePast((string)$session['id']);
+
+		$continued = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::EXPIRED->value, $continued['session']['status']);
+		self::assertNull($continued['publication']);
+		self::assertSame(0, $this->providers->signer->calls);
+
+		$another = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'another-attempt');
+		$completed = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$another['id']);
+
+		self::assertSame(SessionState::COMPLETED->value, $completed['session']['status']);
+		self::assertSame(1, $this->providers->signer->calls);
+	}
+
+	public function testAPreparationOfAnEditedIntegrationIsClosedWithoutSigning(): void {
+		$workflow = $this->workflow();
+		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
+			$this->integration->id, 'signing-credential', 'edited-integration');
+		$this->asAdmin(function (): void {
+			$current = $this->store->get($this->integration->id);
+			$this->store->update($current->id, $current->revision, 'Renamed remote service', $current->configuration);
+		});
+
+		$continued = $workflow->continue($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, (string)$session['id']);
+
+		self::assertSame(SessionState::EXPIRED->value, $continued['session']['status']);
+		self::assertNull($continued['publication']);
+		self::assertSame(0, $this->providers->signer->calls);
+	}
+
 	public function testAFooterThatFailsStopsThePreparationBeforeAnyProviderCall(): void {
 		$this->stampFootersWith(static fn (): string => throw new \RuntimeException('Failed to merge the PDF with the footer.'));
 
@@ -1006,11 +1042,7 @@ final class WorkflowTest extends AppDataTestCase {
 		$workflow = $this->workflow();
 		$session = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
 			$this->integration->id, 'signing-credential', 'expired-attempt');
-		$qb = Server::get(IDBConnection::class)->getQueryBuilder();
-		$qb->update('libresign_ext_sign_session')
-			->set('expires_at', $qb->createNamedParameter(new \DateTime('-1 minute', new \DateTimeZone('UTC')), IQueryBuilder::PARAM_DATETIME_MUTABLE))
-			->where($qb->expr()->eq('public_id', $qb->createNamedParameter((string)$session['id'])))
-			->executeStatement();
+		$this->moveExpiryToThePast((string)$session['id']);
 
 		$status = $workflow->status($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE, '', 'expired-attempt');
 		$again = $workflow->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
@@ -1095,6 +1127,14 @@ final class WorkflowTest extends AppDataTestCase {
 		$id = (string)$session['id'];
 		$ready = $sessions->advance($id, $actor, (int)$session['revision'], SessionState::READY_TO_SIGN, $source->revision, $source->pdf, $this->signerPem);
 		$sessions->claimSigning($id, $actor, (int)$ready['revision'], $source->revision, $source->pdf, $this->signerPem);
+	}
+
+	private function moveExpiryToThePast(string $sessionId): void {
+		$qb = Server::get(IDBConnection::class)->getQueryBuilder();
+		$qb->update('libresign_ext_sign_session')
+			->set('expires_at', $qb->createNamedParameter(new \DateTime('-1 minute', new \DateTimeZone('UTC')), IQueryBuilder::PARAM_DATETIME_MUTABLE))
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter($sessionId)))
+			->executeStatement();
 	}
 
 	private function expireAsTheCleanupDoes(string $sessionId): void {
