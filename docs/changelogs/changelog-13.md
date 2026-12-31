@@ -19,6 +19,18 @@ Types of changes:
 <!-- changelog-linker -->
 <!-- changelog-linker -->
 
+## 13.4.12 - 2026-12-31
+
+### Changed
+- Update translations
+- Update dependencies
+
+### Fixed
+- stamp the name of each signer
+  [#10246](https://github.com/LibreSign/libresign/pull/10246)
+- infinite loop on malformed PDFs
+  [#10262](https://github.com/LibreSign/libresign/pull/10262)
+
 ## 13.4.11 - 2026-12-30
 
 ### Changed
