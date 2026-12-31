@@ -284,7 +284,7 @@ final class DocMdpHandlerValidationDataTest extends TestCase {
 		$docMdpConfig->method('getLevel')->willReturn($level);
 
 		$certificateEngineFactory = $this->createMock(CertificateEngineFactory::class);
-		$certificateEngineFactory->method('getEngine')->willReturn($this->createMock(IEngineHandler::class));
+		$certificateEngineFactory->method('getEngine')->willReturn($this->createStub(IEngineHandler::class));
 
 		$handler = new PhpNativeHandler(
 			new CertificationLevelResolver($docMdpConfig),

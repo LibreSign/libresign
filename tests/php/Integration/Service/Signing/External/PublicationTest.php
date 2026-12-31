@@ -68,10 +68,11 @@ use OCP\L10N\IFactory;
 use OCP\Lock\LockedException;
 use OCP\Security\ICrypto;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 
-/** @group DB */
+#[Group('DB')]
 final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	use SyntheticTimestamps;
 
@@ -115,6 +116,9 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 			/** @var list<list<int>> */
 			public array $activated = [];
 
+			/**
+			 * @param SignRequest[] $activated
+			 */
 			#[\Override]
 			public function dispatch(FileEntity $file, SignRequest $request, File $output, int $previousStatus, array $activated): void {
 				$this->activated[] = array_map(static fn (SignRequest $signer): int => (int)$signer->getId(), $activated);

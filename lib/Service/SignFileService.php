@@ -1231,7 +1231,6 @@ class SignFileService {
 
 		array_map(function (IIdentifyMethod $identifyMethod): void {
 			$entity = $identifyMethod->getEntity();
-			$entity->setAttempts($entity->getAttempts() + 1);
 			$entity->setLastAttemptDate($this->timeFactory->getDateTime());
 			$identifyMethod->save();
 		}, $identifyMethods[$method]);
@@ -1351,6 +1350,10 @@ class SignFileService {
 
 			if (!$signRequest instanceof SignRequestEntity) {
 				throw new DoesNotExistException('Sign request not found');
+			}
+			if (!$signRequest->getParticipantRoleEnum()->canSign()) {
+				// TRANSLATORS Validation error when an observer tries to sign a document.
+				throw new LibresignException($this->l10n->t('Observers cannot sign this document'), 1);
 			}
 			$signRequestFile = $libresignFile;
 			if ($signRequestFile->getId() !== $signRequest->getFileId()) {

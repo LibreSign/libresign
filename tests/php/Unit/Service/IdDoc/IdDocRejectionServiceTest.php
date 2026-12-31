@@ -75,7 +75,7 @@ final class IdDocRejectionServiceTest extends TestCase {
 		$this->documents->expects($this->never())->method('getByNodeId');
 		$this->notifier->expects($this->never())->method('queue');
 		$this->expectException(LibresignException::class);
-		$this->service->reject(11, $reason, $this->createMock(IUser::class));
+		$this->service->reject(11, $reason, $this->createStub(IUser::class));
 	}
 
 	public static function invalidReasons(): array {
@@ -99,7 +99,7 @@ final class IdDocRejectionServiceTest extends TestCase {
 		$this->notifier->expects($this->never())->method('queue');
 		$this->expectException(LibresignException::class);
 		$this->expectExceptionMessage('This document is no longer awaiting approval.');
-		$this->service->reject(11, 'Expired document', $this->createMock(IUser::class));
+		$this->service->reject(11, 'Expired document', $this->createStub(IUser::class));
 	}
 
 	public static function unapprovableStates(): array {
@@ -120,7 +120,7 @@ final class IdDocRejectionServiceTest extends TestCase {
 		$this->files->method('lockForIdDocDecision')->willReturn($this->file());
 		$this->documents->expects($this->never())->method('rejectIfPending');
 		$this->expectException(LibresignException::class);
-		$this->service->reject(11, 'Expired document', $this->createMock(IUser::class));
+		$this->service->reject(11, 'Expired document', $this->createStub(IUser::class));
 	}
 
 	public function testConcurrentRejectionDoesNotOverwriteAuditOrNotify(): void {
@@ -132,7 +132,7 @@ final class IdDocRejectionServiceTest extends TestCase {
 		$this->notifier->expects($this->never())->method('queue');
 		$this->notifier->expects($this->never())->method('flushCommitted');
 		$this->expectException(LibresignException::class);
-		$this->service->reject(11, 'Expired document', $this->createMock(IUser::class));
+		$this->service->reject(11, 'Expired document', $this->createStub(IUser::class));
 	}
 
 	#[DataProvider('approvableStates')]

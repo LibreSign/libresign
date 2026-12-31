@@ -42,7 +42,7 @@ final class NotifyServiceTest extends TestCase {
 		$this->identifiers = $this->createMock(IdentifyMethodService::class);
 		$this->index = $this->createMock(SignerIndexProvider::class);
 		$session = $this->createMock(IUserSession::class);
-		$session->method('getUser')->willReturn($this->createMock(IUser::class));
+		$session->method('getUser')->willReturn($this->createStub(IUser::class));
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnCallback(static fn (string $message, array $params = []): string => vsprintf($message, $params));
 		$this->service = new NotifyService(
@@ -88,7 +88,7 @@ final class NotifyServiceTest extends TestCase {
 
 	private function serviceFor(SignRequestMapper $mapper, IdentifyMethodService $identifiers): NotifyService {
 		$session = $this->createMock(IUserSession::class);
-		$session->method('getUser')->willReturn($this->createMock(IUser::class));
+		$session->method('getUser')->willReturn($this->createStub(IUser::class));
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnCallback(static fn (string $message): string => $message);
 		return new NotifyService(

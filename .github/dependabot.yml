@@ -2,21 +2,27 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 version: 2
+
+multi-ecosystem-groups:
+  all-dependencies:
+    schedule:
+      interval: "daily"
+
 updates:
   # Maintain dependencies for Composer
   - package-ecosystem: "composer"
     directories:
       - "/"
+      - "/vendor-bin/behat"
       - "/vendor-bin/coding-standard"
+      - "/vendor-bin/infection"
       - "/vendor-bin/openapi-extractor"
-      - "/vendor-bin/php-scoper"
       - "/vendor-bin/phpstan"
       - "/vendor-bin/phpunit"
       - "/vendor-bin/psalm"
       - "/vendor-bin/rector"
-      - "/tests/integration"
-    schedule:
-      interval: "daily"
+    patterns: ["*"]
+    multi-ecosystem-group: "all-dependencies"
     cooldown:
       default-days: 3
       exclude:
@@ -26,18 +32,21 @@ updates:
   - package-ecosystem: "npm"
     directories:
       - "/"
-    schedule:
-      interval: "daily"
-    groups:
-      vitest:
-        patterns:
-          - "vitest"
-          - "@vitest/coverage-*"
+      - "/tests/sdk-generation"
+    patterns: ["*"]
+    multi-ecosystem-group: "all-dependencies"
+    ignore:
+      # @nextcloud/viewer 2.0.0-beta.22 still requires @nextcloud/l10n 3.
+      - dependency-name: "@nextcloud/l10n"
+        update-types: ["version-update:semver-major"]
+      # vue-tsc needs the JavaScript API that TypeScript 7 does not provide.
+      - dependency-name: "typescript"
+        versions: [">=7.0.0"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
-    schedule:
-      interval: daily
+    patterns: ["*"]
+    multi-ecosystem-group: "all-dependencies"
     # BEGIN workflow catalog managed exclude-paths
     exclude-paths:
       - ".github/workflows/appstore-build-publish.yml"
@@ -65,5 +74,5 @@ updates:
   # Maintain the images used by the devcontainer (docker-compose.yml)
   - package-ecosystem: "docker-compose"
     directory: "/.devcontainer"
-    schedule:
-      interval: "daily"
+    patterns: ["*"]
+    multi-ecosystem-group: "all-dependencies"

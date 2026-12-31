@@ -31,8 +31,9 @@ use OCP\IDBConnection;
 use OCP\Security\ICrypto;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 
-/** @group DB */
+#[Group('DB')]
 final class SessionStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private IDBConnection $db;
 	private ExternalIntegrationStore $integrations;

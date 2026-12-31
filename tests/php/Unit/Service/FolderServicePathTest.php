@@ -33,7 +33,7 @@ final class FolderServicePathTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$root->method('getUserFolder')->with('alice')->willReturn($this->userFolder);
 
 		$appDataFactory = $this->createMock(IAppDataFactory::class);
-		$appDataFactory->method('get')->with('libresign')->willReturn($this->createMock(IAppData::class));
+		$appDataFactory->method('get')->with('libresign')->willReturn($this->createStub(IAppData::class));
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
 
@@ -50,7 +50,7 @@ final class FolderServicePathTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testGetsPathFromExplicitUserWithoutChangingServiceState(): void {
-		$node = $this->createMock(Node::class);
+		$node = $this->createStub(Node::class);
 		$this->userFolder->expects($this->once())->method('get')->with('/Documents/contract.pdf')->willReturn($node);
 
 		$this->assertSame($node, $this->service->getFileByPath('/Documents/contract.pdf', 'alice'));

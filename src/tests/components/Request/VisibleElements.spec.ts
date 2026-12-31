@@ -11,7 +11,7 @@ import { getCapabilities } from '@nextcloud/capabilities'
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import VisibleElements from '../../../components/Request/VisibleElements.vue'
 import { FILE_STATUS } from '../../../constants.js'
 
@@ -57,6 +57,7 @@ vi.mock('@nextcloud/dialogs', () => ({
 vi.mock('@nextcloud/router', () => ({
 	generateOcsUrl: vi.fn((path) => `/ocs${path}`),
 	generateUrl: vi.fn((path, params) => path.replace('{uuid}', params?.uuid ?? '')),
+	getRootUrl: vi.fn(() => ''),
 }))
 
 vi.mock('@libresign/pdf-elements', () => ({
@@ -110,6 +111,7 @@ describe('VisibleElements Component - Business Rules', () => {
 		pdfFiles: unknown[]
 		getPageHeightForFile: (fileId: number, page: number) => number | undefined
 		signerSelected: Record<string, unknown> | null
+		loading: boolean
 		modal: boolean
 		elementsLoaded: boolean
 		documentNameWithExtension: string | undefined
@@ -125,6 +127,7 @@ describe('VisibleElements Component - Business Rules', () => {
 		onSelectSigner: (signer: Record<string, unknown>) => void
 		buildVisibleElements: () => VisibleElementRecord[]
 		save: () => Promise<boolean>
+		goToSign: () => Promise<void>
 		aggregateVisibleElementsByFiles: (input: unknown) => unknown[]
 		fetchFiles: () => Promise<void>
 	}
@@ -1345,6 +1348,69 @@ describe('VisibleElements Component - Business Rules', () => {
 
 			expect(result).toBe(false)
 			expect(showError).toHaveBeenCalledWith('save failed')
+		})
+
+		it('shows the refusal and keeps the dialog open when the server refuses the positions', async () => {
+			wrapper.vm.modal = true
+			filesStore.saveOrUpdateSignatureRequest = vi.fn().mockResolvedValue({
+				success: false,
+				message: 'only one visible signature is allowed',
+			})
+			Object.defineProperty(wrapper.vm.$, 'refs', {
+				value: {
+					pdfEditor: {
+						cancelAdding: vi.fn(),
+						$refs: { pdfElements: { getAllObjects: () => [] } },
+					},
+				},
+				configurable: true,
+			})
+			filesStore.files[1].files = []
+
+			const result = await wrapper.vm.save()
+
+			expect(result).toBe(false)
+			expect(showError).toHaveBeenCalledWith('only one visible signature is allowed')
+			expect(showSuccess).not.toHaveBeenCalled()
+			expect(wrapper.vm.modal).toBe(true)
+			expect(wrapper.vm.loading).toBe(false)
+		})
+	})
+
+	describe('RULE: signing from the dialog opens the sign page', () => {
+		const initialLocation = window.location
+
+		beforeEach(() => {
+			Object.defineProperty(window, 'location', {
+				configurable: true,
+				value: { pathname: '/apps/files/files/1', href: '/apps/files/files/1' },
+			})
+			filesStore.files[1].status = FILE_STATUS.ABLE_TO_SIGN
+			filesStore.files[1].signers = [{ me: true, sign_request_uuid: 'valid-uuid' }]
+		})
+
+		afterEach(() => {
+			Object.defineProperty(window, 'location', { configurable: true, value: initialLocation })
+		})
+
+		// The Files sidebar tab mounts the dialog without installing the router
+		it('goes to the sign page after saving, also without a router in the app', async () => {
+			filesStore.saveOrUpdateSignatureRequest = vi.fn().mockResolvedValue({ message: 'saved' })
+
+			await wrapper.vm.goToSign()
+
+			expect(window.location.href).toBe('/apps/libresign/f/sign/valid-uuid/pdf')
+		})
+
+		it.each([
+			{ label: 'saving fails', save: () => Promise.reject(new Error('failed')) },
+			{ label: 'the server refuses the positions', save: () => Promise.resolve({ success: false, message: 'refused' }) },
+		])('stays on the page when $label', async ({ save }) => {
+			filesStore.saveOrUpdateSignatureRequest = vi.fn().mockImplementation(save)
+
+			await wrapper.vm.goToSign()
+
+			expect(window.location.href).toBe('/apps/files/files/1')
 		})
 	})
 

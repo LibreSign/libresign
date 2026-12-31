@@ -104,8 +104,7 @@ class SignerGeolocationFilePolicyApplier extends AbstractFilePolicyApplier {
 
 		throw new LibresignException(
 			// TRANSLATORS Error shown when someone tries to change whether the signer's device location is requested after the signing flow already started.
-			$this->l10n?->t('The device-reported location cannot be changed after the signing flow has started.')
-				?? 'The device-reported location cannot be changed after the signing flow has started.',
+			$this->l10n->t('The device-reported location cannot be changed after the signing flow has started.'),
 			Http::STATUS_UNPROCESSABLE_ENTITY,
 		);
 	}

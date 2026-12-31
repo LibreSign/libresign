@@ -13,6 +13,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class OpenApiSigningRequestContractsTest extends TestCase {
+	/**
+	 * @return array<string, mixed>
+	 */
 	private static function loadSpec(string $name): array {
 		$content = file_get_contents(dirname(__DIR__, 4) . '/' . $name);
 		self::assertNotFalse($content);

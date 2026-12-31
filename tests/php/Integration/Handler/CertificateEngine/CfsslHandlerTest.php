@@ -126,7 +126,7 @@ class CfsslHandlerTest extends AppDataTestCase {
 			->getMock();
 
 		$handler->method('createProcess')
-			->willReturn($this->createMock(Process::class));
+			->willReturn($this->createStub(Process::class));
 
 		self::invokePrivate($handler, 'stopIfRunning');
 
@@ -134,6 +134,18 @@ class CfsslHandlerTest extends AppDataTestCase {
 		sort($stoppedPids);
 		$this->assertSame([321, 654], $unregisteredPids);
 		$this->assertSame([321, 654], $stoppedPids);
+	}
+
+	public function testStopIfRunningKeepsLocalProcessesWhenTheServerIsRemote(): void {
+		$handler = $this->createHandler();
+		$handler->setCfsslUri('http://cfssl.example.test:8888/api/v1/cfssl/');
+		$this->processManager->method('listRunning')->willReturn([
+			['pid' => 321, 'context' => ['uri' => 'http://cfssl.example.test:8888/api/v1/cfssl/'], 'createdAt' => 1],
+		]);
+
+		$this->processManager->expects($this->never())->method('stopPid');
+
+		$handler->stopIfRunning();
 	}
 
 	#[DataProvider('provideCheckBinariesErrorCases')]

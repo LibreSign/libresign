@@ -157,6 +157,14 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		self::assertSame(FileStatus::NOT_LIBRESIGN_FILE->value, $result['status']);
 		self::assertSame('external.pdf', $result['name']);
 		self::assertArrayNotHasKey('file', $result['files'][0]);
+		// The contract requires these values even when no record backs the file.
+		self::assertSame(0, $result['totalPages']);
+		self::assertSame('', $result['pdfVersion']);
+		self::assertSame('pdf', $result['metadata']['extension']);
+		self::assertSame(0, $result['metadata']['p']);
+		self::assertSame($result['metadata'], $result['files'][0]['metadata']);
+		self::assertSame(0, $result['files'][0]['totalPages']);
+		self::assertSame('', $result['files'][0]['pdfVersion']);
 	}
 
 	public function testValidateExternalSignedPdfFromUploadLoadsCertificateSigners(): void {
@@ -222,7 +230,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testGetNodeFromDataWithNodeId(): void {
-		$node = $this->createMock(\OCP\Files\File::class);
+		$node = $this->createStub(\OCP\Files\File::class);
 		$this->folderService->method('getUserId')->willReturn('testuser');
 		$this->folderService->method('getFileByNodeId')->with(35523)->willReturn($node);
 
@@ -241,7 +249,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	}
 
 	public function testGetNodeFromDataPrefersPathOverNodeId(): void {
-		$nodeFromPath = $this->createMock(\OCP\Files\File::class);
+		$nodeFromPath = $this->createStub(\OCP\Files\File::class);
 		$this->folderService->method('getUserId')->willReturn('testuser');
 		$this->folderService->expects($this->once())
 			->method('getFileByPath')
@@ -269,7 +277,7 @@ final class FileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	public function testGetNodeFromDataResolvesFileNameWithoutDuplicateExtension(string $inputName, string $expectedName): void {
 		$content = '%PDF-1.4';
 		$extension = 'pdf';
-		$node = $this->createMock(\OCP\Files\File::class);
+		$node = $this->createStub(\OCP\Files\File::class);
 		$folder = $this->createMock(\OCP\Files\Folder::class);
 
 		$this->contentProvider->method('getContentFromData')->willReturn($content);

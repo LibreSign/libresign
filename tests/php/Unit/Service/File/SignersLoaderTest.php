@@ -326,7 +326,7 @@ final class SignersLoaderTest extends TestCase {
 			->disableOriginalConstructor()
 			->onlyMethods(['getL10n'])
 			->getMock();
-		$identifyService->method('getL10n')->willReturn($this->createMock(IL10N::class));
+		$identifyService->method('getL10n')->willReturn($this->createStub(IL10N::class));
 		$emailToken = new EmailToken($identifyService, $this->createStub(TokenService::class));
 		$emailToken->enable();
 

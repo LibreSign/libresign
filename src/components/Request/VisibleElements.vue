@@ -123,6 +123,7 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import PdfEditor from '../PdfEditor/PdfEditor.vue'
 import Signer from '../Signers/Signer.vue'
 import { FILE_STATUS } from '../../constants.js'
+import router from '../../router/router.ts'
 import {
 	aggregateVisibleElementsByFiles,
 	findFileById,
@@ -191,7 +192,7 @@ type FilesStore = Pick<ReturnType<typeof useFilesStore>, 'loading' | 'getFile' |
 	loading: boolean
 	getFile: ReturnType<typeof useFilesStore>['getFile']
 	getEditableFile: ReturnType<typeof useFilesStore>['getEditableFile']
-	saveOrUpdateSignatureRequest: (payload: { visibleElements: EditableVisibleElementPayload[] }) => Promise<{ message: string }>
+	saveOrUpdateSignatureRequest: (payload: { visibleElements: EditableVisibleElementPayload[] }) => Promise<{ message: string, success?: boolean }>
 	canRequestSign: boolean
 	canSign: ReturnType<typeof useFilesStore>['canSign']
 	isObservingOnly: ReturnType<typeof useFilesStore>['isObservingOnly']
@@ -897,10 +898,7 @@ function handleDeleteSigner(object: unknown) {
 async function goToSign() {
 	const uuid = getSigningRouteUuid(document.value)
 	if (await save()) {
-		const route = instance?.proxy?.$router.resolve({ name: 'SignPDF', params: { uuid } })
-		if (route?.href) {
-			window.location.href = route.href
-		}
+		window.location.href = router.resolve({ name: 'SignPDF', params: { uuid } }).href
 	}
 }
 
@@ -912,6 +910,11 @@ async function save() {
 
 	try {
 		const response = await filesStore.saveOrUpdateSignatureRequest({ visibleElements })
+		if (response.success === false) {
+			showError(response.message)
+			loading.value = false
+			return false
+		}
 		const successMessage = typeof response.message === 'string' && response.message.length > 0
 			? response.message
 			: t('libresign', 'Settings saved')

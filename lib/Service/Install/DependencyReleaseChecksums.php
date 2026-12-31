@@ -19,12 +19,12 @@ final class DependencyReleaseChecksums {
 
 	// Digest order: amd64, arm64.
 	// renovate: datasource=custom.cfssl depName=cloudflare/cfssl
-	public const string CFSSL_VERSION = '1.7.0';
-	private const string CFSSL_SHA256 = '0f35f42860362c109da24acb16f87e1857f005dfc4b531693993e74433209424:ff898d779d3b59c18013a82d30586778318e5dabad9b9955d6e99c4068aad119';
+	public const string CFSSL_VERSION = '1.7.2';
+	private const string CFSSL_SHA256 = '1b48416f782180ba3b9bb5ac5be2612a430008d0455a108149db26b0a94ad200:2cac637448ff67eb4d81a8305ada466fa5fb14c4ec1eef6d31794722c3f1860c';
 
 	// renovate: datasource=custom.jsignpdf depName=intoolswetrust/jsignpdf
-	public const string JSIGNPDF_VERSION = '3.1.0';
-	private const string JSIGNPDF_SHA256 = 'd1b4b1b2a40c5617b009b40b427047ad77b41e6d3ea367f84ea34035cd35263d';
+	public const string JSIGNPDF_VERSION = '3.3.0';
+	private const string JSIGNPDF_SHA256 = '9061379000534f30f6b06d7d2d12a68e07953c5303156f0b6167aced3d950d5b';
 
 	public static function sha256(string $artifact): string {
 		$javaVersion = str_replace('+', '_', self::JAVA_VERSION);

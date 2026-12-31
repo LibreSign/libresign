@@ -3,8 +3,13 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "enabledManagers": [
-    "custom.regex"
+    "custom.regex",
+    "github-actions",
+    "npm"
   ],
+  "vulnerabilityAlerts": {
+    "enabled": false
+  },
   "timezone": "America/Sao_Paulo",
   "customManagers": [
     {
@@ -32,6 +37,31 @@
     }
   ],
   "packageRules": [
+    {
+      "description": "Dependabot updates actions and npm packages",
+      "matchManagers": ["github-actions", "npm"],
+      "enabled": false
+    },
+    {
+      "description": "Runtime versions and service images in workflows, not covered by Dependabot",
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["container", "docker", "service", "uses-with"],
+      "groupName": "runtime versions",
+      "enabled": true
+    },
+    {
+      "description": "Node.js and npm versions in package.json engines, not covered by Dependabot",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["engines"],
+      "groupName": "runtime versions",
+      "enabled": true
+    },
+    {
+      "description": "Updated by the workflow catalog, as in dependabot.yml",
+      "matchManagers": ["github-actions"],
+      "matchFileNames": [".github/workflows/playwright.yml"],
+      "enabled": false
+    },
     {
       "matchDatasources": [
         "github-digest"

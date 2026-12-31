@@ -615,7 +615,7 @@ final class FileStatusServiceTest extends TestCase {
 		$this->assertCount(2, $updatedFiles);
 
 		foreach ($updatedFiles as $updated) {
-			$this->assertEquals(FileStatus::ABLE_TO_SIGN->value, $updated['status']);
+			$this->assertSame(FileStatus::ABLE_TO_SIGN->value, $updated['status']);
 			$this->assertContains($updated['id'], [10, 11]);
 		}
 	}

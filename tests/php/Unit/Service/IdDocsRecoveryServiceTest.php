@@ -141,7 +141,7 @@ final class IdDocsRecoveryServiceTest extends TestCase {
 	public function testReportsDocumentReadableByOwnerAsAlreadyCorrect(): void {
 		$this->owner();
 		$this->idDocsMapper->method('getExternalSignerDocuments')->willReturn([self::row()]);
-		$this->folderService->method('getReadableNodeById')->with('owner', 100)->willReturn($this->createMock(File::class));
+		$this->folderService->method('getReadableNodeById')->with('owner', 100)->willReturn($this->createStub(File::class));
 		$this->folderService->expects($this->never())->method('getFolderForUserFile');
 		$this->fileMapper->expects($this->never())->method('update');
 

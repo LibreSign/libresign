@@ -32,10 +32,9 @@ use OCP\IGroupManager;
 use OCP\IUserSession;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class IntegrationAccessTest extends TestCase {
 	use FreshLibresignServices;
 

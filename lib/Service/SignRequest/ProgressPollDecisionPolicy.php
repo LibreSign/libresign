@@ -29,12 +29,6 @@ class ProgressPollDecisionPolicy {
 	}
 
 	public function statusFromProgressChange(?int $currentStatus, ?int $previousStatus, int $initialStatus): int {
-		if ($currentStatus !== null) {
-			return $currentStatus;
-		}
-		if ($previousStatus !== null) {
-			return $previousStatus;
-		}
-		return $initialStatus;
+		return $currentStatus ?? $previousStatus ?? $initialStatus;
 	}
 }

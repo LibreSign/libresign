@@ -22,8 +22,8 @@ abstract class AbstractFilePolicyApplier implements IFilePolicyApplier {
 	public function __construct(
 		protected readonly PolicyService $policyService,
 		protected readonly FileService $fileService,
-		protected readonly ?IL10N $l10n = null,
-		protected readonly ?FileMapper $fileMapper = null,
+		protected readonly IL10N $l10n,
+		protected readonly FileMapper $fileMapper,
 	) {
 	}
 
@@ -72,12 +72,8 @@ abstract class AbstractFilePolicyApplier implements IFilePolicyApplier {
 		}
 
 		$blockedBy = $resolvedPolicy->getBlockedBy() ?? $resolvedPolicy->getSourceScope();
-		$translatedMessage = $this->l10n instanceof IL10N
-			// TRANSLATORS Error shown when a signature-request setting is blocked by a higher-level LibreSign policy. The placeholder receives the scope that blocked the override.
-			? $this->l10n->t($message, [$blockedBy])
-			: vsprintf($message, [$blockedBy]);
-
-		throw new LibresignException($translatedMessage, 422);
+		// TRANSLATORS Error shown when a signature-request setting is blocked by a higher-level LibreSign policy. The placeholder receives the scope that blocked the override.
+		throw new LibresignException($this->l10n->t($message, [$blockedBy]), 422);
 	}
 
 	/**
@@ -91,7 +87,7 @@ abstract class AbstractFilePolicyApplier implements IFilePolicyApplier {
 	protected function isPolicySnapshotFrozen(FileEntity $file, string $policyKey, string ...$otherPolicyKeys): bool {
 		$this->assertStoredOnRequest($policyKey, ...$otherPolicyKeys);
 
-		return FileStatusService::isPolicySnapshotFrozen($file, $this->fileMapper?->findEnvelope($file));
+		return FileStatusService::isPolicySnapshotFrozen($file, $this->fileMapper->findEnvelope($file));
 	}
 
 	/**
@@ -108,7 +104,7 @@ abstract class AbstractFilePolicyApplier implements IFilePolicyApplier {
 	protected function inheritFrozenEnvelopeSnapshot(FileEntity $file, string $policyKey, string ...$otherPolicyKeys): bool {
 		$this->assertStoredOnRequest($policyKey, ...$otherPolicyKeys);
 
-		$envelope = $this->fileMapper?->findEnvelope($file);
+		$envelope = $this->fileMapper->findEnvelope($file);
 		if (!$envelope instanceof FileEntity || !FileStatusService::isPolicySnapshotFrozen($envelope)) {
 			return false;
 		}
@@ -154,12 +150,7 @@ abstract class AbstractFilePolicyApplier implements IFilePolicyApplier {
 	 * @return T|null
 	 */
 	protected function findFrozenSnapshotValue(FileEntity $file, string $policyKey, \Closure $normalizeEffectiveValue): ?array {
-		if ($this->fileMapper instanceof FileMapper) {
-			return (new FrozenFilePolicySnapshotResolver($this->fileMapper, $policyKey, $normalizeEffectiveValue))->findSnapshot($file);
-		}
-
-		$entry = $this->readSnapshotEntry($file, $policyKey);
-		return $entry === null ? null : $normalizeEffectiveValue($entry['effectiveValue']);
+		return (new FrozenFilePolicySnapshotResolver($this->fileMapper, $policyKey, $normalizeEffectiveValue))->findSnapshot($file);
 	}
 
 	/**
@@ -181,7 +172,7 @@ abstract class AbstractFilePolicyApplier implements IFilePolicyApplier {
 	/** @return list<FileEntity> */
 	private function getDocumentsOldestFirst(FileEntity $envelope): array {
 		$envelopeId = $envelope->getId();
-		if ($envelopeId === null || !$this->fileMapper instanceof FileMapper) {
+		if ($envelopeId === null) {
 			return [];
 		}
 

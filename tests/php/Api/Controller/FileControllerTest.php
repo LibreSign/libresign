@@ -109,6 +109,45 @@ final class FileControllerTest extends ApiTestCase {
 		$this->assertArrayNotHasKey('observerProfileEnabled', $body['ocs']['data']);
 	}
 
+	#[DataProvider('requestersWithoutAccessToTheFile')]
+	#[RunInSeparateProcess]
+	public function testValidateByUuidIgnoresAnIdentifierSentInTheQuery(string $uuid, array $headers): void {
+		$owner = $this->createAccount('username', 'password');
+		$this->createAccount('stranger', 'password');
+		$file = $this->requestSignFile([
+			'file' => ['base64' => base64_encode(file_get_contents(__DIR__ . '/../../fixtures/pdfs/small_valid.pdf'))],
+			'name' => 'test',
+			'signers' => [
+				[
+					'identifyMethods' => [[
+						'method' => 'email',
+						'mandatory' => 0,
+						'value' => 'person@test.coop',
+					]],
+				],
+			],
+			'userManager' => $owner,
+		]);
+
+		$this->request
+			->withRequestHeader($headers)
+			->withPath('/api/v1/file/validate/uuid/' . $uuid)
+			->withQuery(['fileId' => $file->getId()])
+			->expectStatus(404);
+
+		$this->assertRequest();
+	}
+
+	public static function requestersWithoutAccessToTheFile(): array {
+		$stranger = ['Authorization' => 'Basic ' . base64_encode('stranger:password')];
+		return [
+			'anonymous, value that PHP takes as empty' => ['0', []],
+			'anonymous, unknown value' => ['invalid', []],
+			'user without access, value that PHP takes as empty' => ['0', $stranger],
+			'user without access, unknown value' => ['invalid', $stranger],
+		];
+	}
+
 	#[RunInSeparateProcess]
 	public function testValidateTellsTheRequesterWhetherThePolicySnapshotIsFrozen():void {
 		$user = $this->createAccount('username', 'password');

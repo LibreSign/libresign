@@ -10,6 +10,9 @@ namespace OCA\Libresign\Tests\Unit\Service;
 
 use OCA\Libresign\AppInfo\Application;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
+use OCA\Libresign\Handler\CertificateEngine\CfsslHandler;
+use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
+use OCA\Libresign\Handler\CertificateEngine\OpenSslHandler;
 use OCA\Libresign\Service\CaIdentifierService;
 use OCA\Libresign\Service\Install\DependencyDownloader;
 use OCA\Libresign\Service\Install\DependencyReleaseChecksums;
@@ -190,6 +193,55 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		}
 	}
 
+	/**
+	 * @param class-string<IEngineHandler> $engineClass
+	 * @param array<string, string> $differences
+	 */
+	#[DataProvider('provideCfsslServerStop')]
+	public function testInstallCfsslStopsTheServerThatRunsTheReplacedBinary(
+		string $engineClass,
+		array $differences,
+		bool $shouldStop,
+	): void {
+		if (PHP_OS_FAMILY !== 'Linux') {
+			$this->markTestSkipped('CFSSL installation is supported on Linux only.');
+		}
+
+		$installService = $this->getInstallService();
+		$installService->setArchitecture('x86_64');
+		$this->signSetupService->method('verify')->willReturn($differences);
+		$this->appConfig->method('getValueString')->willReturn('/path/to/cfssl');
+
+		$tmpFile = $this->createExecutableTempFile();
+		$this->dependencyStorage->method('resourceFolder')->willReturn($this->createStub(ISimpleFolder::class));
+		$this->dependencyStorage->method('pathOfFile')->willReturn($tmpFile);
+		$this->dependencyStorage->method('pathOfFolder')->willReturn(dirname($tmpFile));
+
+		$stopped = false;
+		$engine = $this->createStub($engineClass);
+		if ($engine instanceof CfsslHandler) {
+			$engine->method('stopIfRunning')
+				->willReturnCallback(static function () use (&$stopped): void {
+					$stopped = true;
+				});
+		}
+		$this->certificateEngineFactory->method('getEngine')->willReturn($engine);
+
+		try {
+			$installService->installCfssl();
+		} finally {
+			@unlink($tmpFile);
+		}
+
+		$this->assertSame($shouldStop, $stopped);
+	}
+
+	public static function provideCfsslServerStop(): \Generator {
+		yield 'binary replaced while CFSSL is the engine' => [CfsslHandler::class, ['missing' => ''], true];
+		yield 'binary already up to date' => [CfsslHandler::class, [], false];
+		yield 'binary replaced while OpenSSL is the engine' => [OpenSslHandler::class, ['missing' => ''], false];
+	}
+
 	#[DataProvider('providePinnedJavaArchives')]
 	public function testJavaDownloadsUsePinnedReleaseChecksum(string $architecture, string $distro, string $archiveArchitecture): void {
 		if (PHP_OS_FAMILY !== 'Linux') {
@@ -269,7 +321,7 @@ final class InstallServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		}
 		$this->dependencyStorage->method('resourceFolder')->willReturn($folder);
 
-		$installService->$method();
+		$installService->{$method}();
 
 		$this->assertSame(['unrelated' => 'value'], $config);
 	}

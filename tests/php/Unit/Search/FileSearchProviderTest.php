@@ -74,7 +74,7 @@ final class FileSearchProviderTest extends TestCase {
 		$this->fileMapper->expects($this->never())->method('getFilesToSearchProvider');
 
 		$data = $this->provider->search(
-			$this->createMock(IUser::class),
+			$this->createStub(IUser::class),
 			$this->buildQuery($cursor, $limit),
 		)->jsonSerialize();
 
@@ -134,7 +134,7 @@ final class FileSearchProviderTest extends TestCase {
 			->willReturn($this->buildFiles($rowsReturned));
 
 		$data = $this->provider->search(
-			$this->createMock(IUser::class),
+			$this->createStub(IUser::class),
 			$this->buildQuery($offset, self::LIMIT),
 		)->jsonSerialize();
 
@@ -163,7 +163,7 @@ final class FileSearchProviderTest extends TestCase {
 			->willReturn($this->buildFiles(self::LIMIT + 1));
 
 		$data = $this->provider->search(
-			$this->createMock(IUser::class),
+			$this->createStub(IUser::class),
 			$this->buildQuery(0, self::LIMIT),
 		)->jsonSerialize();
 
@@ -244,7 +244,7 @@ final class FileSearchProviderTest extends TestCase {
 		$this->fileMapper->expects($this->never())->method('getFilesToSearchProvider');
 
 		$data = $this->provider->search(
-			$this->createMock(IUser::class),
+			$this->createStub(IUser::class),
 			$this->buildQuery(0, self::LIMIT),
 		)->jsonSerialize();
 

@@ -97,6 +97,9 @@ class InstallService {
 		$this->progressStore->remove($this->target, $resource);
 	}
 
+	/**
+	 * @return string[]
+	 */
 	public function getAvailableResources(): array {
 		return $this->availableResources;
 	}
@@ -464,7 +467,19 @@ class InstallService {
 		}
 		$cfsslBinPath = $this->dependencyStorage->pathOfFolder($folder) . '/cfssl';
 		$this->appConfig->setValueString(Application::APP_ID, 'cfssl_bin', $cfsslBinPath);
+		$this->stopOutdatedCfsslServer();
 		$this->writeAppSignature();
+	}
+
+	/**
+	 * A running server keeps the replaced binary in memory. It is started again,
+	 * with the new binary, the next time that a certificate is requested.
+	 */
+	private function stopOutdatedCfsslServer(): void {
+		$engine = $this->certificateEngineFactory->getEngine();
+		if ($engine instanceof CfsslHandler) {
+			$engine->stopIfRunning();
+		}
 	}
 
 	public function uninstallCfssl(): void {

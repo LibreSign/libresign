@@ -358,7 +358,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$response = $this->assertRequest();
 		$body = json_decode($response->getBody()->getContents(), true);
 		$this->assertSame('The footer cannot be changed after the signing flow has started.', $body['ocs']['data']['message']);
-		$this->assertSame($before['policy_snapshot'], $fileMapper->getById($file->getId())->getMetadata()['policy_snapshot']);
+		$this->assertEquals($before['policy_snapshot'], $fileMapper->getById($file->getId())->getMetadata()['policy_snapshot']);
 	}
 
 	#[RunInSeparateProcess]
@@ -403,7 +403,8 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$this->assertRequest();
 		$after = $fileMapper->getById($file->getId());
 		$this->assertSame(DocMdpLevel::CERTIFIED_FORM_FILLING, $after->getDocmdpLevelEnum());
-		$this->assertSame($before->getMetadata()['policy_snapshot']['docmdp'], $after->getMetadata()['policy_snapshot']['docmdp']);
+		// MySQL returns the keys of a JSON column in its own order.
+		$this->assertEquals($before->getMetadata()['policy_snapshot']['docmdp'], $after->getMetadata()['policy_snapshot']['docmdp']);
 	}
 
 	#[RunInSeparateProcess]
@@ -447,7 +448,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$response = $this->assertRequest();
 		$body = json_decode($response->getBody()->getContents(), true);
 		$this->assertSame('The PDF certification cannot be changed after the signing flow has started.', $body['ocs']['data']['message']);
-		$this->assertSame($before['policy_snapshot'], $fileMapper->getById($file->getId())->getMetadata()['policy_snapshot']);
+		$this->assertEquals($before['policy_snapshot'], $fileMapper->getById($file->getId())->getMetadata()['policy_snapshot']);
 	}
 
 	#[RunInSeparateProcess]
@@ -582,7 +583,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$this->assertRequest();
 		$after = $fileMapper->getById($file->getId());
 		$this->assertSame(DocMdpLevel::NOT_CERTIFIED, $after->getDocmdpLevelEnum());
-		$this->assertSame($before->getMetadata()['policy_snapshot']['docmdp'], $after->getMetadata()['policy_snapshot']['docmdp']);
+		$this->assertEquals($before->getMetadata()['policy_snapshot']['docmdp'], $after->getMetadata()['policy_snapshot']['docmdp']);
 		$this->assertCount(2, $this->getSignersFromFileId($file->getId()));
 	}
 
@@ -632,7 +633,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		foreach ($childrenBefore as $before) {
 			$after = $fileMapper->getById($before->getId());
 			$this->assertSame($before->getDocmdpLevelEnum(), $after->getDocmdpLevelEnum());
-			$this->assertSame($before->getMetadata()['policy_snapshot']['docmdp'], $after->getMetadata()['policy_snapshot']['docmdp']);
+			$this->assertEquals($before->getMetadata()['policy_snapshot']['docmdp'], $after->getMetadata()['policy_snapshot']['docmdp']);
 			$this->assertCount($expectedSigners, $this->getSignersFromFileId($after->getId()));
 		}
 	}
@@ -701,7 +702,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		if ($accepted) {
 			$this->assertArrayHasKey('policy_snapshot_frozen_at', $updatedEnvelope->getMetadata());
 		} else {
-			$this->assertSame($envelopeBefore, $updatedEnvelope->getMetadata());
+			$this->assertEquals($envelopeBefore, $updatedEnvelope->getMetadata());
 		}
 
 		foreach ($children as $child) {
@@ -713,7 +714,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 			if ($accepted) {
 				$this->assertArrayHasKey('policy_snapshot_frozen_at', $updatedChild->getMetadata());
 			} else {
-				$this->assertSame($childrenBefore[$child->getId()], $updatedChild->getMetadata());
+				$this->assertEquals($childrenBefore[$child->getId()], $updatedChild->getMetadata());
 			}
 		}
 	}
@@ -765,7 +766,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$this->assertSame($before->getId(), $after->getId());
 		$this->assertSame($filesBefore, $this->countFilesOf('allowrequestsign'));
 		$this->assertSame(DocMdpLevel::from($frozenLevel), $after->getDocmdpLevelEnum());
-		$this->assertSame($before->getMetadata()['policy_snapshot']['docmdp'], $after->getMetadata()['policy_snapshot']['docmdp']);
+		$this->assertEquals($before->getMetadata()['policy_snapshot']['docmdp'], $after->getMetadata()['policy_snapshot']['docmdp']);
 		$this->assertCount($expectedStatus === 200 ? 2 : 0, $this->getSignersFromFileId($after->getId()));
 	}
 
@@ -859,7 +860,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$body = $this->patchSentRequest($file, $signers, $route, 422, [$policyKey => $changedValue]);
 
 		$this->assertSame($message, $body['ocs']['data']['message']);
-		$this->assertSame($before, $this->getStoredSnapshot($file));
+		$this->assertEquals($before, $this->getStoredSnapshot($file));
 	}
 
 	#[RunInSeparateProcess]
@@ -877,7 +878,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 
 		$this->patchSentRequest($file, $signers, $route, 200, [$policyKey => $initialValue]);
 
-		$this->assertSame($before, $this->getStoredSnapshot($file));
+		$this->assertEquals($before, $this->getStoredSnapshot($file));
 	}
 
 	#[RunInSeparateProcess]
@@ -895,7 +896,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 
 		$this->patchSentRequest($file, $signers, $route, 200);
 
-		$this->assertSame($before, $this->getStoredSnapshot($file));
+		$this->assertEquals($before, $this->getStoredSnapshot($file));
 	}
 
 	#[RunInSeparateProcess]
@@ -911,7 +912,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		$body = $this->patchSentRequest($file, $signers, 'uuid', 422);
 
 		$this->assertSame('The observer profile cannot be changed after the signing flow has started.', $body['ocs']['data']['message']);
-		$this->assertSame($before, $this->getStoredSnapshot($file));
+		$this->assertEquals($before, $this->getStoredSnapshot($file));
 		$this->assertCount(1, $this->getSignersFromFileId($file->getId()));
 	}
 

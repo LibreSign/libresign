@@ -174,7 +174,7 @@ final class AccountCertificateServiceTest extends \OCA\Libresign\Tests\Unit\Test
 	}
 
 	public function testCreateForUserDoesNotStoreCertificateWhenGenerationFails(): void {
-		$user = $this->createMock(IUser::class);
+		$user = $this->createStub(IUser::class);
 		$error = new LibresignException('Certificate generation failed');
 		$this->pkcs12Handler->method('generateCertificate')->willThrowException($error);
 		$this->pkcs12Handler->expects($this->never())->method('savePfx');
@@ -214,7 +214,7 @@ final class AccountCertificateServiceTest extends \OCA\Libresign\Tests\Unit\Test
 		$this->pkcs12Handler->method($handlerMethod)->willThrowException($error);
 		$this->expectExceptionObject($error);
 		$arguments = $method === 'readPfxData' ? [$user, 'password'] : [$user, 'old', 'new'];
-		$this->getService()->$method(...$arguments);
+		$this->getService()->{$method}(...$arguments);
 	}
 
 	public static function provideMissingCertificateOperations(): array {
@@ -228,7 +228,7 @@ final class AccountCertificateServiceTest extends \OCA\Libresign\Tests\Unit\Test
 		$error = new \RuntimeException('Storage unavailable');
 		$this->pkcs12Handler->method('getPfxOfCurrentSigner')->willThrowException($error);
 		$this->expectExceptionObject($error);
-		$this->getService()->hasSignatureFile($this->createMock(IUser::class));
+		$this->getService()->hasSignatureFile($this->createStub(IUser::class));
 	}
 
 	#[DataProvider('providePfxUploads')]

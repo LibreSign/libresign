@@ -515,7 +515,7 @@ final class AEngineHandlerTest extends \OCA\Libresign\Tests\Integration\AppDataT
 		foreach ($certificateData as $setter => $value) {
 			$method = 'set' . ucfirst((string)$setter);
 			if (method_exists($instance, $method)) {
-				$instance->$method($value);
+				$instance->{$method}($value);
 			}
 		}
 

@@ -17,6 +17,7 @@ use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Handler\SigningErrorHandler;
 use OCA\Libresign\Service\AsyncSigningService;
 use OCA\Libresign\Service\EmailSignerElementsService;
+use OCA\Libresign\Service\IdentifyMethod\AbstractIdentifyMethod;
 use OCA\Libresign\Service\SignatureRejection\SignatureRejectionService;
 use OCA\Libresign\Service\SignFileService;
 use OCA\Libresign\Service\Signing\External\NativeSigningHold;
@@ -363,18 +364,19 @@ final class SignFileControllerTest extends TestCase {
 	public function testInvalidCredentialsDoNotSaveEvenWithConsent(): void {
 		$this->prepareSigning();
 		$this->signingPreparationService = $this->createMock(SigningPreparationService::class);
-		$this->signingPreparationService->expects($this->once())->method('prepare')->willThrowException(new \RuntimeException('Invalid code'));
+		$this->signingPreparationService->expects($this->once())->method('prepare')->willThrowException(new LibresignException('Invalid code', AbstractIdentifyMethod::CODE_INVALID_TOKEN));
 		$this->emailSignerElementsService->expects($this->never())->method('prepareSignature');
 		$this->emailSignerElementsService->expects($this->never())->method('saveSignature');
 
 		$response = $this->getController()->signBySignerUuid('signer-uuid', 'email', saveSignature: true);
 
 		$this->assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
+		$this->assertTrue($response->isThrottled(), 'Every wrong code has to slow down the next request');
 	}
 
 	public function testAccountSignersDoNotUseEmailSignatureStorage(): void {
 		$this->prepareSigning();
-		$this->userSession->method('getUser')->willReturn($this->createMock(IUser::class));
+		$this->userSession->method('getUser')->willReturn($this->createStub(IUser::class));
 		$this->emailSignerElementsService->expects($this->never())->method('prepareSignature');
 		$this->emailSignerElementsService->expects($this->never())->method('saveSignature');
 

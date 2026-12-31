@@ -39,8 +39,8 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 	private function getHandler(?CertificateEngineFactory $factory = null, ?IAppConfig $appConfig = null): Pkcs12Handler {
 		return new Pkcs12Handler(
 			$this->folderService,
-			$appConfig ?? $this->createMock(IAppConfig::class),
-			$factory ?? $this->createMock(CertificateEngineFactory::class),
+			$appConfig ?? $this->createStub(IAppConfig::class),
+			$factory ?? $this->createStub(CertificateEngineFactory::class),
 			$this->createStub(IL10N::class),
 			$this->createStub(LoggerInterface::class),
 			$this->createStub(CaIdentifierService::class),
@@ -134,7 +134,7 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		});
 		$handler = $this->getHandler($factory, $appConfig);
 		(new \ReflectionProperty(Pkcs12Handler::class, $property))->setValue($handler, $engine);
-		$handler->setInputFile($this->createMock(File::class))
+		$handler->setInputFile($this->createStub(File::class))
 			->setCertificate('legacy-pfx')
 			->setPassword(' password $\'" ');
 		$this->assertSame(['subject' => ['CN' => 'Synthetic signer']], $handler->readCertificate());
@@ -191,7 +191,7 @@ final class Pkcs12HandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$engine->method('getSignedContent')->willReturn('signed');
 		(new \ReflectionProperty(Pkcs12Handler::class, 'phpNativeHandler'))->setValue($handler, $engine);
 
-		$handler->setInputFile($this->createMock(File::class));
+		$handler->setInputFile($this->createStub(File::class));
 		$handler->setDocMdpLevel(DocMdpLevel::CERTIFIED_NO_CHANGES_ALLOWED);
 		$handler->sign();
 

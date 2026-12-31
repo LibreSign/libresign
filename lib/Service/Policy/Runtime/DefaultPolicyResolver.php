@@ -103,7 +103,7 @@ final class DefaultPolicyResolver implements IPolicyResolver {
 			}
 		}
 
-		if ($userPolicy instanceof PolicyLayer) {
+		if ($userPolicy instanceof PolicyLayer && $definition->supportsScope(PolicySpec::SCOPE_USER)) {
 			$canOverrideAtGroupScope = $canOverrideBelow;
 			$hasConfiguredGroupLayer = $groupLayers !== [];
 			[$currentValue, $currentSourceScope, $canOverrideBelow, $visible] = $this->applyLayer(

@@ -39,6 +39,7 @@ use OCA\Libresign\Service\File\Pdf\PdfValidator;
 use OCA\Libresign\Service\File\SettingsLoader;
 use OCA\Libresign\Service\File\SignersLoader;
 use OCA\Libresign\Service\File\UploadProcessor;
+use OCA\Libresign\Service\File\ValidationMetadataNormalizer;
 use OCA\Libresign\Service\Policy\FrozenFilePolicySnapshotResolver;
 use OCA\Libresign\Service\Policy\Provider\ObserverProfile\ObserverProfilePolicy;
 use OCA\Libresign\Service\Policy\Provider\ObserverProfile\ObserverProfilePolicyValue;
@@ -372,6 +373,12 @@ class FileService {
 			$this->setFile($libresignFile);
 		} catch (DoesNotExistException) {
 			$this->fileData->status = FileStatus::NOT_LIBRESIGN_FILE->value;
+			// There is no stored record to read the page count, PDF version and
+			// metadata from, so report the same empty values MetadataLoader uses
+			// when a record has none, instead of leaving them out of the response.
+			$this->fileData->totalPages = 0;
+			$this->fileData->pdfVersion = '';
+			$this->fileData->metadata = ValidationMetadataNormalizer::normalize([], (string)$file['name'], 0);
 		}
 		$this->fileData->name = $file['name'];
 		return $this;
@@ -653,6 +660,7 @@ class FileService {
 		$this->syncSingleFileCollection();
 
 		$return = json_decode(json_encode($this->fileData), true);
+		$return['signers'] = array_values($return['signers'] ?? []);
 		ksort($return);
 		return $return;
 	}

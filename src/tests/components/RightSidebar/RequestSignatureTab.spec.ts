@@ -817,6 +817,59 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 
 			expect(vi.mocked(emit)).toHaveBeenCalledWith('libresign:show-visible-elements', expect.anything())
 		})
+
+		it('shows the refusal and keeps the positions closed when the server refuses the draft', async () => {
+			await updateFile(draftWithSigner)
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({
+				success: false,
+				message: 'This signer cannot be used',
+			})
+
+			await wrapper.vm.save()
+
+			expect(showError).toHaveBeenCalledWith('This signer cannot be used')
+			expect(vi.mocked(emit)).not.toHaveBeenCalledWith('libresign:show-visible-elements', expect.anything())
+			expect(wrapper.vm.hasLoading).toBe(false)
+		})
+
+		it.each([
+			['is refused without a message', () => Promise.resolve({ success: false, message: '' })],
+			['fails unexpectedly', () => Promise.reject(new Error('Unexpected failure'))],
+		])('keeps the envelope files closed and allows another attempt when the save %s', async (_situation, saveResult) => {
+			await updateFile(draftWithSigner)
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockImplementation(saveResult)
+
+			await wrapper.vm.openManageFiles()
+
+			expect(showError).toHaveBeenCalledTimes(1)
+			expect(wrapper.vm.showEnvelopeFilesDialog).toBe(false)
+			expect(wrapper.vm.hasLoading).toBe(false)
+		})
+
+		it('opens the envelope files after saving the draft', async () => {
+			await updateFile(draftWithSigner)
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({ message: 'ok' })
+
+			await wrapper.vm.openManageFiles()
+
+			expect(showError).not.toHaveBeenCalled()
+			expect(wrapper.vm.showEnvelopeFilesDialog).toBe(true)
+			expect(wrapper.vm.hasLoading).toBe(false)
+		})
+
+		it('shows the refusal when the server refuses an automatic save', async () => {
+			await updateFile(draftWithSigner)
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({
+				success: false,
+				message: 'This signing order cannot be used',
+			})
+
+			wrapper.vm.debouncedSave()
+			wrapper.vm.debouncedSave.flush()
+			await flushPromises()
+
+			expect(showError).toHaveBeenCalledWith('This signing order cannot be used')
+		})
 	})
 
 	describe('RULE: showRequestButton permission logic', () => {
@@ -906,6 +959,30 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 			expect(showError).toHaveBeenCalledWith('At least one signer is required')
 			expect(showSuccess).not.toHaveBeenCalled()
 			expect(wrapper.vm.showConfirmRequest).toBe(false)
+		})
+
+		it.each(['confirmRequest', 'confirmRequestSigner'])('allows another attempt after the server refuses %s', async (sendRequest) => {
+			await updateFile({
+				status: FILE_STATUS.DRAFT,
+				signatureFlow: 'parallel',
+				signers: [{
+					participantRole: 'signer',
+					email: 'signer@example.com',
+					signRequestId: 23,
+					signed: [],
+					status: 0,
+				}],
+			})
+			wrapper.vm.selectedSigner = filesStore.getFile()?.signers?.[0]
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({
+				success: false,
+				message: 'This signer cannot be used',
+			})
+
+			await wrapper.vm[sendRequest]()
+
+			expect(showError).toHaveBeenCalledWith('This signer cannot be used')
+			expect(wrapper.vm.hasLoading).toBe(false)
 		})
 	})
 

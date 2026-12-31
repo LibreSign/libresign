@@ -207,61 +207,48 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 		$reflection->setValue($handler, $docMdpConfigService);
 	}
 
-	#[DataProvider('providerExtractPdfVersion')]
-	public function testExtractPdfVersion(string $content, ?float $expected): void {
+	#[DataProvider('providerPdfAndHashAlgorithm')]
+	public function testThePdfAndTheChosenAlgorithmReachJSignPdfUnchanged(string $pdfContent, string $hashAlgorithm, array $visibleElements): void {
 		if (!self::$certificateEngineFactory instanceof CertificateEngineFactory || empty(self::$certificateContent)) {
 			$this->markTestSkipped('Certificate initialization failed');
 		}
 
-		$instance = $this->getInstance();
-		$actual = self::invokePrivate($instance, 'extractPdfVersion', [$content]);
-		$this->assertEquals($expected, $actual);
+		$inputFile = $this->createMock(\OC\Files\Node\File::class);
+		$inputFile->method('getContent')->willReturn($pdfContent);
+		$seen = [];
+		$jSignPdf = $this->createMock(JSignPDF::class);
+		$jSignPdf->method('setParam')
+			->willReturnCallback(function (JSignParam $param) use (&$seen): void {
+				$seen = [$param->getPdf(), $param->getJSignParameters()];
+			});
+		$jSignPdf->method('sign')->willReturn('content');
+		$this->signatureBackgroundService->method('getSignatureBackgroundType')->willReturn('deleted');
+		$this->persistHashAlgorithmPolicy($hashAlgorithm);
+		$this->appConfig->setValueString('libresign', 'java_path', __FILE__);
+		$this->appConfig->setValueString('libresign', 'jsignpdf_temp_path', sys_get_temp_dir());
+		$this->appConfig->setValueString('libresign', 'jsignpdf_path', __DIR__);
+
+		$handler = $this->getInstance();
+		$handler->setVisibleElements($visibleElements);
+		$handler->setJSignPdf($jSignPdf);
+		$handler->setInputFile($inputFile);
+		$handler->setSignatureParams(['SignerCommonName' => 'Test User']);
+		$handler->setCertificate(self::$certificateContent);
+		$handler->setPassword('password');
+		$handler->getSignedContent();
+
+		$this->assertSame($pdfContent, $seen[0]);
+		$this->assertStringContainsString("'--hash-algorithm=" . $hashAlgorithm . "'", $seen[1]);
 	}
 
-	public static function providerExtractPdfVersion(): array {
-		return [
-			'PDF 1.0' => ['%PDF-1.0', 1.0],
-			'PDF 1.1' => ['%PDF-1.1', 1.1],
-			'PDF 1.2' => ['%PDF-1.2', 1.2],
-			'PDF 1.3' => ['%PDF-1.3', 1.3],
-			'PDF 1.4' => ['%PDF-1.4', 1.4],
-			'PDF 1.5' => ['%PDF-1.5', 1.5],
-			'PDF 1.6' => ['%PDF-1.6', 1.6],
-			'PDF 1.7' => ['%PDF-1.7', 1.7],
-			'PDF 2.0' => ['%PDF-2.0', 2.0],
-			'Invalid header' => ['random data', null],
-			'No version' => ['%PDF-', null],
-			'Empty string' => ['', null],
-			'With content after' => ["%PDF-1.6\n%âãÏÓ", 1.6],
-		];
-	}
-
-	#[DataProvider('providerNormalizePdfVersion')]
-	public function testNormalizePdfVersion(string $hashAlgorithm, string $content, string $expectedStart): void {
-		if (!self::$certificateEngineFactory instanceof CertificateEngineFactory || empty(self::$certificateContent)) {
-			$this->markTestSkipped('Certificate initialization failed');
+	public static function providerPdfAndHashAlgorithm(): \Generator {
+		$visible = [self::getElement(['page' => 1, 'llx' => 0, 'lly' => 0, 'urx' => 10, 'ury' => 10], realpath(__DIR__ . '/../../../../../../img/app-dark.png'))];
+		foreach (['1.0', '1.4', '1.6', '2.0'] as $version) {
+			yield 'invisible signature in a PDF ' . $version => ['%PDF-' . $version, 'SHA512', []];
+			yield 'visible signature in a PDF ' . $version => ['%PDF-' . $version, 'SHA256', $visible];
 		}
-
-		$this->persistHashAlgorithmPolicy($hashAlgorithm ?? '');
-		$instance = $this->getInstance();
-		$actual = self::invokePrivate($instance, 'normalizePdfVersion', [$content]);
-		$this->assertStringStartsWith($expectedStart, $actual);
-	}
-
-	public static function providerNormalizePdfVersion(): array {
-		return [
-			'PDF 1.0 upgraded to 1.3 (JSignPDF NullPointerException workaround)' => ['SHA256', '%PDF-1.0', '%PDF-1.3'],
-			'PDF 1.1 upgraded to 1.3 (JSignPDF NullPointerException workaround)' => ['SHA256', '%PDF-1.1', '%PDF-1.3'],
-			'PDF 1.2 upgraded to 1.6 for SHA256' => ['SHA256', '%PDF-1.2', '%PDF-1.6'],
-			'PDF 1.3 upgraded to 1.6 for SHA256' => ['SHA256', '%PDF-1.3', '%PDF-1.6'],
-			'PDF 1.4 upgraded to 1.6 for SHA256' => ['SHA256', '%PDF-1.4', '%PDF-1.6'],
-			'PDF 1.5 upgraded to 1.6 for SHA256' => ['SHA256', '%PDF-1.5', '%PDF-1.6'],
-			'PDF 1.5 not changed with SHA1' => ['SHA1', '%PDF-1.5', '%PDF-1.5'],
-			'PDF 1.6 not changed' => ['SHA256', '%PDF-1.6', '%PDF-1.6'],
-			'PDF 1.7 not changed' => ['SHA256', '%PDF-1.7', '%PDF-1.7'],
-			'PDF 2.0 not changed' => ['SHA256', '%PDF-2.0', '%PDF-2.0'],
-			'Invalid PDF not changed' => ['SHA256', 'random data', 'random data'],
-		];
+		yield 'the legacy algorithm in a new PDF' => ['%PDF-2.0', 'SHA1', []];
+		yield 'a file without a PDF header' => ['random data', 'SHA384', []];
 	}
 
 	#[DataProvider('providerNormalizeScaleFactor')]
@@ -430,7 +417,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 				'templateFontSize' => 0,
 				'pdfContent' => '%PDF-1',
 				'hashAlgorithm' => '',
-				'params' => ['--hash-algorithm' => 'SHA1'],
+				'params' => ['--hash-algorithm' => 'SHA256'],
 			],
 			'page = 1 is default, do not will set the page' => [
 				'visibleElements' => [self::getElement([
@@ -840,7 +827,33 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 	}
 
 	/** @return list<string> The JSignPdf options of each signing call */
-	private function signDocument(JSignPdfHandler $handler, DocMdpLevel $level, bool $visible): array {
+	public function testAReusedHandlerStampsTheNameOfEachSigner(): void {
+		if (!self::$certificateEngineFactory instanceof CertificateEngineFactory || empty(self::$certificateContent)) {
+			$this->markTestSkipped('Certificate initialization failed');
+		}
+
+		$this->signatureBackgroundService->method('getSignatureBackgroundType')->willReturn('deleted');
+		$this->persistSignatureStampPolicy(
+			'{{SignerCommonName}}',
+			SignerElementsService::RENDER_MODE_DESCRIPTION_ONLY,
+			SignatureTextPolicyValue::DEFAULT_TEMPLATE_FONT_SIZE,
+			SignatureTextPolicyValue::DEFAULT_SIGNATURE_FONT_SIZE,
+			100,
+			50,
+			'deleted',
+		);
+		$this->appConfig->setValueString('libresign', 'java_path', __FILE__);
+		$this->appConfig->setValueString('libresign', 'jsignpdf_temp_path', sys_get_temp_dir());
+		$this->appConfig->setValueString('libresign', 'jsignpdf_path', __DIR__);
+		$handler = $this->getInstance();
+
+		foreach (['Alice', 'Bob'] as $signer) {
+			$params = $this->signDocument($handler, DocMdpLevel::NOT_CERTIFIED, true, $signer);
+			$this->assertStringContainsString("'--l2-text=" . $signer . "'", $params[0]);
+		}
+	}
+
+	private function signDocument(JSignPdfHandler $handler, DocMdpLevel $level, bool $visible, string $signer = 'Test User'): array {
 		$inputFile = $this->createMock(\OC\Files\Node\File::class);
 		$inputFile->method('getContent')->willReturn('%PDF-1.6');
 
@@ -864,7 +877,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 		], realpath(__DIR__ . '/../../../../../../img/app-dark.png'))] : []);
 		$handler->setJSignPdf($jSignPdf);
 		$handler->setInputFile($inputFile);
-		$handler->setSignatureParams(['SignerCommonName' => 'Test User']);
+		$handler->setSignatureParams(['SignerCommonName' => $signer]);
 		$handler->setCertificate(self::$certificateContent);
 		$handler->setPassword('password');
 		$handler->setDocMdpLevel($level);
@@ -991,7 +1004,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 		$element = new FileElement();
 		foreach ($attributes as $attribute => $value) {
 			$method = 'set' . ucfirst((string)$attribute);
-			$element->$method($value);
+			$element->{$method}($value);
 		}
 		return new VisibleElementAssoc(
 			$element,
@@ -1150,6 +1163,25 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 		]);
 	}
 
+	#[DataProvider('providerMissingGlyphs')]
+	public function testCharactersWithoutAFontAreReported(string $reported, string $characters): void {
+		$this->expectException(LibresignException::class);
+		$this->expectExceptionMessage($characters);
+
+		self::invokePrivate($this->getInstance(), 'checkMissingGlyphsError', [
+			'Error to sign PDF. ["SEVERE The font \'DejaVuSans.ttf\' can not display these characters of the visible signature text: ' . $reported . '. Choose a TrueType font that covers them"]',
+		]);
+	}
+
+	public static function providerMissingGlyphs(): array {
+		return [
+			'escaped as JSON' => ['\uc11c\uba85', '서명'],
+			'emoji escaped as JSON' => ['\ud83d\ude00', '😀'],
+			'plain text' => ['서명', '서명'],
+			'a dot among the characters' => ['.서', '.서'],
+		];
+	}
+
 	#[DataProvider('providerErrorsLoggedBeforeBeingTranslated')]
 	public function testSignWrapperLogsTheOriginalErrorBeforeThrowing(string $errorMessage): void {
 		$jSignPdfHandler = $this->getInstance();
@@ -1173,8 +1205,8 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Integration\AppData
 				'ExceptionConverter: java.io.IOException: Server returned HTTP response code: 400 for URL: http://time.certum.pl' . "\n"
 					. "\tat com.lowagie.text.pdf.TSAClientBouncyCastle.getTSAResponse(TSAClientBouncyCastle.java:288)",
 			],
-			'hash algorithm error' => [
-				'INFO The chosen hash algorithm (SHA-256) requires a newer PDF version.',
+			'character without a glyph' => [
+				"SEVERE The font 'DejaVuSans.ttf' can not display these characters of the visible signature text: 서명. Choose a TrueType font that covers them as the Font file in File > Preferences.",
 			],
 		];
 	}

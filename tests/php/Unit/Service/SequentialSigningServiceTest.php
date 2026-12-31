@@ -11,6 +11,7 @@ namespace OCA\Libresign\Tests\Unit\Service;
 use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
+use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Enum\ParticipantRole;
 use OCA\Libresign\Enum\SignatureFlow;
 use OCA\Libresign\Enum\SignRequestStatus;
@@ -171,6 +172,16 @@ final class SequentialSigningServiceTest extends TestCase {
 				1,
 				1,
 			],
+			'an earlier order that can already sign holds the next one back' => [
+				[[1, SignRequestStatus::ABLE_TO_SIGN, 0], [2, SignRequestStatus::SIGNED, 2], [3, SignRequestStatus::DRAFT, 4]],
+				2,
+				0,
+			],
+			'an earlier order still waiting is released before the next one' => [
+				[[1, SignRequestStatus::DRAFT, 0], [2, SignRequestStatus::SIGNED, 2], [3, SignRequestStatus::DRAFT, 4], [4, SignRequestStatus::DRAFT, 4]],
+				2,
+				1,
+			],
 			'activate only draft signers of next order' => [
 				[[1, SignRequestStatus::SIGNED, 1], [2, SignRequestStatus::DRAFT, 2], [3, SignRequestStatus::SIGNED, 2]],
 				1,
@@ -251,6 +262,128 @@ final class SequentialSigningServiceTest extends TestCase {
 		$this->assertSame([2, 3], array_map(fn (SignRequest $request): int => $request->getId(), $activated));
 	}
 
+	public static function earlierOrders(): array {
+		return [
+			'order zero' => [0, false],
+			'earlier order listed first' => [1, false],
+			'earlier order listed last' => [1, true],
+		];
+	}
+
+	#[DataProvider('earlierOrders')]
+	public function testLaterSignerWaitsAndIsNotifiedOnceAfterEarlierOrderSigns(int $order, bool $earlierLast): void {
+		$file = new FileEntity();
+		$file->setSignatureFlowEnum(SignatureFlow::ORDERED_NUMERIC);
+		$this->service->setFile($file);
+		$alex = $this->makeSignRequest(1, SignRequestStatus::DRAFT, $order);
+		$riley = $this->makeSignRequest(2, SignRequestStatus::ABLE_TO_SIGN, 2);
+		$cara = $this->makeSignRequest(3, SignRequestStatus::DRAFT, 3);
+		$this->signRequestMapper->method('getByFileId')->willReturn(
+			$earlierLast ? [$riley, $cara, $alex] : [$alex, $riley, $cara],
+		);
+		$this->signRequestMapper->method('update')->willReturnArgument(0);
+		$method = $this->createMock(\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod::class);
+		$method->expects($this->once())->method('notify');
+		$this->identifyMethodService->expects($this->once())->method('getIdentifyMethodsFromSignRequestId')
+			->with(2)->willReturn(['email' => [$method]]);
+
+		$this->assertSame([$alex], $this->service->activateCurrentOrder(99));
+		$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $alex->getStatusEnum());
+		$this->assertSame(SignRequestStatus::DRAFT, $riley->getStatusEnum());
+		$alex->setStatusEnum(SignRequestStatus::SIGNED);
+		$this->service->releaseNextOrder(99, $order);
+		$this->service->releaseNextOrder(99, $order);
+		$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $riley->getStatusEnum());
+		$this->assertSame(SignRequestStatus::DRAFT, $cara->getStatusEnum());
+	}
+
+	public function testALaterSignerIsReleasedWhenTheOrderInBetweenAlreadySigned(): void {
+		$file = new FileEntity();
+		$file->setSignatureFlowEnum(SignatureFlow::ORDERED_NUMERIC);
+		$this->service->setFile($file);
+		[$added, $second, $third] = $requests = $this->buildSignRequests([
+			[4, SignRequestStatus::DRAFT, 1],
+			[2, SignRequestStatus::SIGNED, 2],
+			[3, SignRequestStatus::ABLE_TO_SIGN, 3],
+		]);
+		$this->signRequestMapper->method('getByFileId')->willReturn($requests);
+
+		$this->assertSame([$added], $this->service->activateCurrentOrder(99));
+		$this->assertSame(SignRequestStatus::DRAFT, $third->getStatusEnum());
+
+		$added->setStatusEnum(SignRequestStatus::SIGNED);
+		$this->assertSame([$third], $this->service->activateNextOrder(99, 1));
+		$this->assertSame(SignRequestStatus::SIGNED, $second->getStatusEnum());
+	}
+
+	public static function activateCurrentOrderProvider(): array {
+		return [
+			'orders that do not start at 1' => [
+				[[1, SignRequestStatus::DRAFT, 2], [2, SignRequestStatus::DRAFT, 3]],
+				[1],
+			],
+			'a signer added to an order already reached' => [
+				[[1, SignRequestStatus::SIGNED, 1], [2, SignRequestStatus::ABLE_TO_SIGN, 2], [3, SignRequestStatus::DRAFT, 2]],
+				[3],
+			],
+			'a signer added when the signers of its order already signed' => [
+				[[1, SignRequestStatus::SIGNED, 1], [2, SignRequestStatus::SIGNED, 2], [3, SignRequestStatus::DRAFT, 2], [4, SignRequestStatus::DRAFT, 3]],
+				[3],
+			],
+			'a rejected signer does not hold the order back' => [
+				[[1, SignRequestStatus::REJECTED, 1], [2, SignRequestStatus::DRAFT, 2]],
+				[2],
+			],
+			'a later order waits for an unsigned earlier order' => [
+				[[1, SignRequestStatus::ABLE_TO_SIGN, 1], [2, SignRequestStatus::DRAFT, 2], [3, SignRequestStatus::DRAFT, 3]],
+				[],
+			],
+			'an observer neither counts as pending nor is activated' => [
+				[[1, SignRequestStatus::OBSERVING, 0, ParticipantRole::OBSERVER], [2, SignRequestStatus::DRAFT, 1, ParticipantRole::OBSERVER], [3, SignRequestStatus::DRAFT, 2]],
+				[3],
+			],
+			'everybody signed' => [
+				[[1, SignRequestStatus::SIGNED, 1], [2, SignRequestStatus::SIGNED, 2]],
+				[],
+			],
+		];
+	}
+
+	#[DataProvider('activateCurrentOrderProvider')]
+	public function testActivateCurrentOrderReleasesTheLowestOrderStillToSign(array $requests, array $expectedActivatedIds): void {
+		$file = $this->createMock(FileEntity::class);
+		$file->method('getSignatureFlowEnum')
+			->willReturn(SignatureFlow::ORDERED_NUMERIC);
+		$this->service->setFile($file);
+
+		$this->signRequestMapper->expects($this->once())
+			->method('getByFileId')
+			->with(99)
+			->willReturn($this->buildSignRequests($requests));
+		$this->signRequestMapper->expects($this->exactly(count($expectedActivatedIds)))
+			->method('update')
+			->with($this->callback(function (SignRequest $request): bool {
+				$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $request->getStatusEnum());
+				return true;
+			}));
+		$this->identifyMethodService->expects($this->never())->method('getIdentifyMethodsFromSignRequestId');
+
+		$activated = $this->service->activateCurrentOrder(99);
+
+		$this->assertSame($expectedActivatedIds, array_map(fn (SignRequest $request): int => $request->getId(), $activated));
+	}
+
+	public function testActivateCurrentOrderDoesNothingInAParallelFlow(): void {
+		$file = $this->createMock(FileEntity::class);
+		$file->method('getSignatureFlowEnum')
+			->willReturn(SignatureFlow::PARALLEL);
+		$this->service->setFile($file);
+
+		$this->signRequestMapper->expects($this->never())->method('getByFileId');
+
+		$this->assertSame([], $this->service->activateCurrentOrder(99));
+	}
+
 	public function testActivateNextOrderReturnsNobodyWhenNotOrdered(): void {
 		$file = $this->createMock(FileEntity::class);
 		$file->method('getSignatureFlowEnum')
@@ -264,7 +397,7 @@ final class SequentialSigningServiceTest extends TestCase {
 	}
 
 	public function testNotifyActivatedSignersNotifiesEverySignerItReceives(): void {
-		$this->service->setFile($this->createMock(FileEntity::class));
+		$this->service->setFile($this->createStub(FileEntity::class));
 
 		$identifyMethod = $this->createMock(\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod::class);
 		$identifyMethod->expects($this->exactly(2))
@@ -310,7 +443,7 @@ final class SequentialSigningServiceTest extends TestCase {
 	}
 
 	public function testNotifyActivatedSignersIsANoOpWithoutActivatedSigners(): void {
-		$this->service->setFile($this->createMock(FileEntity::class));
+		$this->service->setFile($this->createStub(FileEntity::class));
 
 		$this->identifyMethodService->expects($this->never())->method('getIdentifyMethodsFromSignRequestId');
 
@@ -318,7 +451,7 @@ final class SequentialSigningServiceTest extends TestCase {
 	}
 
 	public function testNotifyActivatedSignersKeepsNotifyingTheRemainingSignersWhenADeliveryFails(): void {
-		$this->service->setFile($this->createMock(FileEntity::class));
+		$this->service->setFile($this->createStub(FileEntity::class));
 
 		$failing = $this->createMock(\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod::class);
 		$failing->method('getName')->willReturn('email');
@@ -392,7 +525,7 @@ final class SequentialSigningServiceTest extends TestCase {
 	}
 
 	public function testNotifyActivatedSignersDoesNotSwallowProgrammingErrors(): void {
-		$this->service->setFile($this->createMock(FileEntity::class));
+		$this->service->setFile($this->createStub(FileEntity::class));
 
 		$broken = $this->createMock(\OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod::class);
 		$broken->expects($this->once())->method('notify')
@@ -426,6 +559,7 @@ final class SequentialSigningServiceTest extends TestCase {
 
 	public function testActivateAfterDeletionDoesNotDependOnPreviouslySelectedFile(): void {
 		$file = new FileEntity();
+		$file->setStatusEnum(FileStatus::ABLE_TO_SIGN);
 		$file->setId(55);
 		$file->setSignatureFlowEnum(SignatureFlow::ORDERED_NUMERIC);
 
@@ -445,10 +579,21 @@ final class SequentialSigningServiceTest extends TestCase {
 
 	public static function reorderAfterDeletionProvider(): array {
 		return [
-			'removing order-zero participant does not activate signers' => [
-				[[1, SignRequestStatus::DRAFT, 1]],
+			'removing the order-zero signer releases order 1' => [
+				[[1, SignRequestStatus::DRAFT, 1], [2, SignRequestStatus::DRAFT, 2]],
 				0,
+				1,
+			],
+			'removing a later order while an order before the gap is pending' => [
+				[[1, SignRequestStatus::ABLE_TO_SIGN, 2], [2, SignRequestStatus::DRAFT, 7]],
+				5,
 				0,
+			],
+			'removing a signer from a request not sent yet' => [
+				[[2, SignRequestStatus::DRAFT, 2]],
+				1,
+				0,
+				FileStatus::DRAFT,
 			],
 			'first signer deleted activates next order' => [
 				[[2, SignRequestStatus::DRAFT, 2]],
@@ -484,8 +629,9 @@ final class SequentialSigningServiceTest extends TestCase {
 	}
 
 	#[DataProvider('reorderAfterDeletionProvider')]
-	public function testReorderAfterDeletionOrderedFlow(array $requests, int $deletedOrder, int $expectedActivations): void {
+	public function testReorderAfterDeletionOrderedFlow(array $requests, int $deletedOrder, int $expectedActivations, FileStatus $fileStatus = FileStatus::ABLE_TO_SIGN): void {
 		$file = new FileEntity();
+		$file->setStatusEnum($fileStatus);
 		$file->setId(55);
 		$file->setSignatureFlowEnum(SignatureFlow::ORDERED_NUMERIC);
 		$this->service->setFile($file);
@@ -683,6 +829,9 @@ final class SequentialSigningServiceTest extends TestCase {
 		$this->assertSame($expected, $result);
 	}
 
+	/**
+	 * @param list<array{0: int, 1: SignRequestStatus, 2: int, 3?: ParticipantRole}> $definitions
+	 */
 	private function buildSignRequests(array $definitions): array {
 		return array_map(
 			fn (array $definition): SignRequest => $this->makeSignRequest(

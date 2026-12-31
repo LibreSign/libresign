@@ -17,6 +17,12 @@ namespace OCA\Libresign\Service\Crl\Ldap;
  */
 interface ILdapConnection {
 	/**
+	 * @param string $host Host name, IPv4 or IPv6 address, with or without brackets
+	 * @return list<string> Addresses of the host, without brackets
+	 */
+	public function resolveHost(string $host): array;
+
+	/**
 	 * @param string $uri LDAP URI with scheme, host and port, e.g. ldap://host:389
 	 * @return \LDAP\Connection
 	 * @throws \RuntimeException when the connection cannot be established

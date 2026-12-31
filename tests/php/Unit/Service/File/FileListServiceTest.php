@@ -593,6 +593,9 @@ final class FileListServiceTest extends TestCase {
 				public function setRouteName(string $routeName): void {
 				}
 
+				/**
+				 * @return array<string, int|null>
+				 */
 				public function getPagination(int $page, int $length, array $filter): array {
 					return [
 						'total' => 1,
@@ -1306,28 +1309,6 @@ final class FileListServiceTest extends TestCase {
 		$element->setLly(200);
 		$element->setMetadata([]);
 		return $element;
-	}
-
-	public function testEnrichValidatedFileSignersGeolocationMetadataAddsFrozenRequirement(): void {
-		$signRequest = $this->createSigner(100, 1);
-		$signRequest->setMetadata(['deviceGeolocationRequirement' => 'required']);
-
-		$this->signRequestMapper->method('getById')->with(100)->willReturn($signRequest);
-		$this->user->method('getUID')->willReturn('admin');
-
-		$file = [
-			'requested_by' => ['userId' => 'admin', 'displayName' => 'Admin'],
-			'signers' => [[
-				'signRequestId' => 100,
-				'me' => true,
-				'displayName' => 'Admin',
-			]],
-		];
-
-		$service = $this->getService();
-		$result = $service->enrichValidatedFileSignersGeolocationMetadata($file, $this->user);
-
-		$this->assertSame('required', $result['signers'][0]['metadata']['deviceGeolocationRequirement']);
 	}
 
 	private function createIdentifyMethod(string $key, string $value): \OCA\Libresign\Db\IdentifyMethod {

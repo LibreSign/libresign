@@ -32,6 +32,7 @@ use OCP\IAppConfig;
 use OCP\IL10N;
 use OCP\L10N\IFactory as IL10NFactory;
 use OCP\Lock\ILockingProvider;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -168,6 +169,49 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 		$this->assertStringStartsWith('%PDF', $signed);
 
 		$this->assertCryptographicallyValid($signed, 1);
+	}
+
+	/**
+	 * Whoever issues the certificate chooses the name, so it can't change
+	 * anything else in the signature.
+	 */
+	#[DataProvider('signerNames')]
+	public function testSignerNameIsOnlyTextInTheSignature(string $name): void {
+		$identity = $this->generatePkcs12('rsa');
+		$this->handler
+			->setInputFile($this->fileNode($this->simplePdf()))
+			->setCertificate($identity['pfx'])
+			->setPassword($identity['password'])
+			->setSignatureParams(['SignerCommonName' => $name, 'SignerEmail' => $name]);
+
+		$signed = $this->handler->getSignedContent();
+
+		$this->assertCryptographicallyValid($signed, 1);
+		foreach (['Name', 'ContactInfo'] as $key) {
+			$this->assertSame($name, $this->readLiteralString($signed, $key));
+		}
+	}
+
+	public static function signerNames(): array {
+		return [
+			'plain name' => ['Ada Lovelace'],
+			'accents' => ['José Conceição'],
+			'balanced parentheses' => ['Ada (Lovelace)'],
+			'closes the string' => ['Ada) /Reason (Forged) /X (y'],
+			'only opens a string' => ['Ada (Lovelace'],
+			'ends with a backslash' => ['Ada \\'],
+			'starts as a PDF name' => ['/Ada Lovelace'],
+			'closes the dictionary' => ['Ada) >> endobj'],
+			'line break' => ["Ada\nLovelace"],
+		];
+	}
+
+	/** Reads a string that has every delimiter escaped, null when there is none. */
+	private function readLiteralString(string $pdf, string $key): ?string {
+		if (preg_match('~/' . $key . '\s*\(((?:[^()\\\\]|\\\\[0-7]{3})*)\)\s*(?:/|>>)~', $pdf, $match) !== 1) {
+			return null;
+		}
+		return stripcslashes($match[1]);
 	}
 
 	/**

@@ -77,8 +77,9 @@ class EnvelopeAssembler {
 
 		// A child document follows the same rejection visibility rules as a
 		// single file: the viewer must be known for every signer first.
+		$isRequester = $options->getMe() instanceof IUser && $options->getMe()->getUID() === $childFile->getUserId();
 		$viewer = new RejectionViewer(
-			$options->getMe() instanceof IUser && $options->getMe()->getUID() === $childFile->getUserId(),
+			$isRequester,
 			array_filter(
 				$signRequests,
 				fn (SignRequest $candidate): bool => $options->isViewerOfSigner($identifyMethodsBatch[$candidate->getId()] ?? []),
@@ -134,7 +135,11 @@ class EnvelopeAssembler {
 				$hiddenRejection,
 			)->applyToObject($signer);
 			$signer->identifyMethods = $identifyMethodsArray;
-			$signer->metadata = $signRequest->getMetadata();
+			$signer->metadata = SignerMetadataPresenter::present(
+				$signRequest->getMetadata(),
+				$options->isAuthenticatedAsSigner($identifyMethods),
+				$isRequester,
+			);
 			$signer->visibleElements = [];
 			$fileData->signers[] = $signer;
 		}

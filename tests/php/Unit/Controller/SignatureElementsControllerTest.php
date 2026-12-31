@@ -75,7 +75,7 @@ final class SignatureElementsControllerTest extends \OCA\Libresign\Tests\Unit\Te
 	}
 
 	public function testAccountSignerCannotLoadExternalEmailSignatures(): void {
-		$this->userSession->method('getUser')->willReturn($this->createMock(IUser::class));
+		$this->userSession->method('getUser')->willReturn($this->createStub(IUser::class));
 		$this->emailSignerElementsService->expects($this->never())->method('unlock');
 
 		$response = $this->getController(new SignRequest())->useSavedSignatureElements();

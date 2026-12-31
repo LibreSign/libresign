@@ -26,7 +26,7 @@ final class PublicationEventsTest extends TestCase {
 		$file = new FileEntity();
 		$request = new SignRequest();
 		$request->setId(123);
-		$output = $this->createMock(NextcloudFile::class);
+		$output = $this->createStub(NextcloudFile::class);
 		$statuses = $this->createMock(FileStatusService::class);
 		$statuses->method('onQueuedJobCommitted')->willThrowException(new \RuntimeException('Bearer private-secret'));
 		$requests = $this->createMock(SignRequestMapper::class);

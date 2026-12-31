@@ -52,7 +52,7 @@ final class DependencyDownloaderTest extends TestCase {
 
 	public function testDownloadFailsWhenExpectedFileWasNotCreated(): void {
 		$client = $this->createMock(IClient::class);
-		$client->method('get')->willReturn($this->createMock(IResponse::class));
+		$client->method('get')->willReturn($this->createStub(IResponse::class));
 		$this->clientService->method('newClient')->willReturn($client);
 
 		$this->expectException(LibresignException::class);
@@ -70,7 +70,7 @@ final class DependencyDownloaderTest extends TestCase {
 		file_put_contents($path, 'content');
 
 		$client = $this->createMock(IClient::class);
-		$client->method('get')->willReturn($this->createMock(IResponse::class));
+		$client->method('get')->willReturn($this->createStub(IResponse::class));
 		$this->clientService->method('newClient')->willReturn($client);
 
 		$this->expectException(LibresignException::class);

@@ -14,6 +14,7 @@ use OCA\Libresign\Exception\CrlGenerationInProgressException;
 use OCA\Libresign\Service\Crl\Ldap\LdapCrlDownloader;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\CrlValidation\CrlValidationPolicy;
+use OCP\Http\Client\IClientService;
 use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IConfig;
@@ -45,6 +46,7 @@ class CrlRevocationChecker {
 	private const string BINARY_CACHE_PREFIX = 'base64:';
 	private const string PARSED_TEXT_CACHE_PREFIX = 'parsed_text:';
 	private const int PARSED_TEXT_CACHE_TTL = 86400;
+	private const int DOWNLOAD_TIMEOUT_IN_SECONDS = 10;
 
 	public function __construct(
 		private IConfig $config,
@@ -54,6 +56,7 @@ class CrlRevocationChecker {
 		private LoggerInterface $logger,
 		ICacheFactory $cacheFactory,
 		private LdapCrlDownloader $ldapDownloader,
+		private IClientService $clientService,
 	) {
 		$this->cache = $cacheFactory->createDistributed('libresign_crl');
 	}
@@ -293,16 +296,7 @@ class CrlRevocationChecker {
 			return is_string($cached) ? $this->decodeCachedBinaryContent($cached) : null;
 		}
 
-		$context = stream_context_create([
-			'http' => [
-				'timeout' => 30,
-				'user_agent' => 'LibreSign/1.0 CRL Validator',
-				'follow_location' => 1,
-				'max_redirects' => 3,
-			]
-		]);
-
-		$content = $this->fetchRemoteCrlContent($url, $context);
+		$content = $this->fetchRemoteCrlContent($url);
 		if ($content === false) {
 			return null;
 		}
@@ -312,10 +306,22 @@ class CrlRevocationChecker {
 	}
 
 	/**
-	 * @param resource $context
+	 * The URL comes from a certificate that anyone may have issued, so it is
+	 * requested with the HTTP client of Nextcloud: it refuses local addresses,
+	 * also after a redirect, unless allow_local_remote_servers is enabled.
 	 */
-	protected function fetchRemoteCrlContent(string $url, $context): string|false {
-		return @file_get_contents($url, false, $context);
+	protected function fetchRemoteCrlContent(string $url): string|false {
+		try {
+			$body = $this->clientService->newClient()->get($url, [
+				'timeout' => self::DOWNLOAD_TIMEOUT_IN_SECONDS,
+				'headers' => ['User-Agent' => 'LibreSign/1.0 CRL Validator'],
+			])->getBody();
+		} catch (\Exception $e) {
+			// IClient::get() declares only \Exception: refused address, network failure or error status.
+			$this->logger->info('Unable to download the CRL of a certificate', ['url' => $url, 'exception' => $e]);
+			return false;
+		}
+		return is_resource($body) ? stream_get_contents($body) : (string)$body;
 	}
 
 	private function encodeCacheableBinaryContent(string $content): string {

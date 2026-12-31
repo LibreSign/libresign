@@ -16,6 +16,7 @@ use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Middleware\Attribute\RequireSignerUuid;
 use OCA\Libresign\Service\FileService;
+use OCA\Libresign\Service\Policy\ValidationEffectivePolicyService;
 use OCA\Libresign\Service\SessionService;
 use OCA\Libresign\Service\SignRequest\ProgressService;
 use OCA\Libresign\Service\Worker\WorkerActivationService;
@@ -133,7 +134,7 @@ class FileProgressController extends AEnvironmentAwareOCSController {
 
 		$hasAnyError = $error || $hasFileErrors || ($progress['errors'] ?? 0) > 0;
 		if (!$hasAnyError && $this->progressService->isProgressComplete($progress)) {
-			$response['file'] = $this->fileService
+			$payload = $this->fileService
 				->setFile($file)
 				->setIdentifyMethodId($this->sessionService->getIdentifyMethodId())
 				->setHost($this->request->getServerHost())
@@ -144,6 +145,7 @@ class FileProgressController extends AEnvironmentAwareOCSController {
 				->showMessages()
 				->showValidateFile()
 				->toArray();
+			$response['file'] = ValidationEffectivePolicyService::removePolicySnapshots($payload);
 		}
 
 		return new DataResponse($response, Http::STATUS_OK);

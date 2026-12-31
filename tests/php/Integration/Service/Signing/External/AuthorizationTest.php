@@ -25,10 +25,9 @@ use OCP\ISession;
 use OCP\IUserSession;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class AuthorizationTest extends AppDataTestCase {
 	use SignRequestFixtures;
 

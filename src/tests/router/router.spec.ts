@@ -289,6 +289,44 @@ describe('router business rules', () => {
 		})
 	})
 
+	describe('browser address when the router loads', () => {
+		const initialAddress = window.location.href
+
+		const loadRouterAt = async (address: string) => {
+			vi.resetModules()
+			window.history.replaceState(null, '', address)
+			const { default: pageRouter } = await import('../../router/router.ts')
+			return pageRouter
+		}
+		const currentAddress = () => window.location.pathname + window.location.search
+
+		afterEach(() => {
+			window.history.replaceState(null, '', initialAddress)
+		})
+
+		it.each([
+			'/apps/files/files/98?dir=/&opendetails=true',
+			'/apps/libresign-other/files',
+		])('keeps the address of another app: %s', async (address) => {
+			const pageRouter = await loadRouterAt(address)
+
+			expect(currentAddress()).toBe(address)
+			expect(pageRouter.resolve({ name: 'ValidationFileExternal', params: { uuid: 'test-uuid' } }).href)
+				.toBe('/apps/libresign/p/validation/test-uuid')
+		})
+
+		it.each([
+			['/apps/libresign', '/'],
+			['/apps/libresign/f/validation?from=menu', '/f/validation?from=menu'],
+		])('follows the address of a LibreSign page: %s', async (address, location) => {
+			const pageRouter = await loadRouterAt(address)
+
+			expect(pageRouter.options.history.location).toBe(location)
+			await pageRouter.push({ name: 'ValidationFile', params: { uuid: 'test-uuid' } })
+			expect(currentAddress()).toBe('/apps/libresign/f/validation/test-uuid')
+		})
+	})
+
 	describe('root routes redirection based on can_request_sign', () => {
 		const rootPaths = [
 			{ path: '/', description: 'root path /' },

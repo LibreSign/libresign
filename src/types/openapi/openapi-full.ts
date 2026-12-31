@@ -55,6 +55,26 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/ocs/v2.php/apps/libresign/api/{apiVersion}/account/create/{uuid}/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request the code to create an account to sign a document
+         * @description The code is sent to the email of the signer and needs to be informed to create the account.
+         */
+        post: operations["account-request-code-to-create-account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ocs/v2.php/apps/libresign/api/{apiVersion}/account/create/{uuid}": {
         parameters: {
             query?: never;
@@ -2729,9 +2749,6 @@ export type components = {
         SignerCreateAccountResponse: {
             /** Format: int64 */
             action: number;
-            settings: {
-                accountHash: string;
-            };
             message: string;
         };
         SignerDetail: {
@@ -2960,6 +2977,7 @@ export type components = {
         };
         ValidatePolicySnapshot: {
             docmdp?: components["schemas"]["PolicySnapshotNumericEntry"];
+            maximum_validity?: components["schemas"]["PolicySnapshotNumericEntry"];
             signature_flow?: components["schemas"]["PolicySnapshotEntry"];
             add_footer?: components["schemas"]["PolicySnapshotEntry"];
             legal_information?: components["schemas"]["PolicySnapshotLegalInformationEntry"];
@@ -3226,6 +3244,52 @@ export interface operations {
             };
         };
     };
+    "account-request-code-to-create-account": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required to be true for the API request to pass */
+                "OCS-APIRequest": boolean;
+            };
+            path: {
+                apiVersion: "v1";
+                /** @description Sign request uuid to allow account creation */
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"];
+                        };
+                    };
+                };
+            };
+            /** @description Unable to send the code */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["MessageResponse"];
+                        };
+                    };
+                };
+            };
+        };
+    };
     "account-create-to-sign": {
         parameters: {
             query?: never;
@@ -3249,6 +3313,11 @@ export interface operations {
                     password: string;
                     /** @description The password to create certificate */
                     signPassword?: string | null;
+                    /**
+                     * @description The code sent to the email of the signer
+                     * @default null
+                     */
+                    code?: string | null;
                 };
             };
         };
@@ -5036,7 +5105,7 @@ export interface operations {
             content: {
                 "multipart/form-data": {
                     /**
-                     * @description The name of file to sign
+                     * @description The name of file to sign. When empty, the name of the uploaded file is used for a single file and a dated name for an envelope of several files
                      * @default
                      */
                     name?: string;

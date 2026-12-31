@@ -133,7 +133,7 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->userManager->method('createUser')->willReturn($userToSign);
 		$this->identifyMethodService->method('getIdentifyMethodsFromSignRequestId')->willReturn([]);
 		$this->appConfig->method('getValueString')->willReturn('yes');
-		$template = $this->createMock(\OCP\Mail\IEMailTemplate::class);
+		$template = $this->createStub(\OCP\Mail\IEMailTemplate::class);
 		$this->newUserMail->method('generateTemplate')->willReturn($template);
 		$this->newUserMail->method('sendMail')->willReturnCallback(function (): never {
 			throw new \Exception('Error Processing Request', 1);
@@ -279,7 +279,7 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$expected = $method === 'hasSignatureFile' ? true : ['setting' => 'value'];
 		$this->accountSettingsProvider->expects($this->once())->method($method)
 			->with($user)->willReturn($expected);
-		$this->assertSame($expected, $this->getService()->$method($user));
+		$this->assertSame($expected, $this->getService()->{$method}($user));
 	}
 
 	#[DataProvider('provideCertificateDelegation')]
@@ -297,7 +297,7 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		if ($expected !== null) {
 			$call->willReturn($expected);
 		}
-		$this->assertSame($expected, $this->getService()->$method(...$arguments));
+		$this->assertSame($expected, $this->getService()->{$method}(...$arguments));
 	}
 
 	public static function provideCertificateDelegation(): array {
@@ -419,7 +419,7 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			default => $this->createMock(File::class),
 		};
 		$this->accountFileService->expects($this->once())->method($method)->with($argument)->willReturn($expected);
-		$this->assertSame($expected, $this->getService()->$method($argument));
+		$this->assertSame($expected, $this->getService()->{$method}($argument));
 	}
 
 	public static function provideFileLookupDelegation(): array {
@@ -434,7 +434,7 @@ final class AccountServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$error = new DoesNotExistException('File lookup failed');
 		$this->accountFileService->expects($this->once())->method($method)->with($argument)->willThrowException($error);
 		$this->expectExceptionObject($error);
-		$this->getService()->$method($argument);
+		$this->getService()->{$method}($argument);
 	}
 
 	public function testIdentityDocumentsDelegateToTheirOwner(): void {

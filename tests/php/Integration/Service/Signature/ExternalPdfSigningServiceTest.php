@@ -696,7 +696,7 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 
 	public function testASignatureObjectThatNothingUsesDoesNotPreventTheCertification(): void {
 		$identity = $this->generateIdentity('rsa');
-		$pdf = $this->makePdf('q Q') . "9 0 obj\n<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /ByteRange [0 10 20 10] /Contents <3000> >>\nendobj\n";
+		$pdf = $this->makePdf('q Q', unusedObject: '<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /ByteRange [0 10 20 10] /Contents <3000> >>');
 		self::assertFalse(ExistingSignatures::areIn($pdf));
 
 		$prepared = $this->service->prepare($this->buildContext($pdf, $identity['certificate'], [], CertificationLevel::FormFillAndSignatures));
@@ -1372,13 +1372,16 @@ final class ExternalPdfSigningServiceTest extends TestCase {
 		);
 	}
 
-	private function makePdf(string $textLine, string $catalogEntries = ''): string {
+	private function makePdf(string $textLine, string $catalogEntries = '', ?string $unusedObject = null): string {
 		$objects = [
 			1 => "<< /Type /Catalog /Pages 2 0 R $catalogEntries >>",
 			2 => '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
 			3 => '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>',
 			4 => '<< /Length ' . strlen($textLine) . " >>\nstream\n{$textLine}\nendstream",
 		];
+		if ($unusedObject !== null) {
+			$objects[] = $unusedObject;
+		}
 
 		$pdf = "%PDF-1.4\n";
 		$offsets = [];

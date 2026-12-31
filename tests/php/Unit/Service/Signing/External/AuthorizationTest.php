@@ -76,7 +76,7 @@ final class AuthorizationTest extends TestCase {
 		$this->authorization = new Authorization(
 			$features, $requests, $files, $this->signerValidator, $workflow,
 			$identification, $userSession,
-			$this->createMock(IdentityDocumentValidator::class), $this->createMock(SettingsLoader::class), $this->createMock(IdDocsMapper::class),
+			$this->createStub(IdentityDocumentValidator::class), $this->createStub(SettingsLoader::class), $this->createStub(IdDocsMapper::class),
 		);
 		$this->bind('email', self::GUEST_EMAIL, 'emailToken', 'clickToSign');
 	}

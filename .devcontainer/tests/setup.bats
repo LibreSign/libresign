@@ -47,3 +47,28 @@ setup() {
 	[ "$(cat "$calls")" = "install --no-interaction ocp=present
 dump-autoload -o ocp=absent" ]
 }
+
+@test "setup waits until Nextcloud answers web requests" {
+	attempts="$BATS_TEST_TMPDIR/attempts"
+	occ() { echo "  - installed: true"; }
+	sleep() { :; }
+	curl() {
+		echo attempt >> "$attempts"
+		[ "$(wc -l < "$attempts")" -ge 3 ] || return 7
+		echo '{"installed":true}'
+	}
+
+	wait_for_nextcloud
+
+	[ "$(wc -l < "$attempts")" -eq 3 ]
+}
+
+@test "setup fails when Nextcloud never answers" {
+	occ() { echo "  - installed: true"; }
+	sleep() { SECONDS=$((SECONDS + 100)); }
+	curl() { return 7; }
+
+	run wait_for_nextcloud
+
+	[ "$status" -ne 0 ]
+}

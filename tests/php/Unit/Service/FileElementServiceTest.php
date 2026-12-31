@@ -115,6 +115,9 @@ final class FileElementServiceTest extends TestCase {
 		];
 	}
 
+	/**
+	 * @param list<array<string, mixed>> $visibleElements
+	 */
 	#[DataProvider('dataFormatVisibleElements')]
 	public function testFormatVisibleElements(array $visibleElements, array $expectedChecks): void {
 		$service = $this->getService();

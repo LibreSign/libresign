@@ -106,6 +106,7 @@ class TemplateVariables {
 	}
 
 	/**
+	 * @param array<int, mixed> $args
 	 * @throws \InvalidArgumentException if trying to access non-whitelisted variable or wrong type
 	 */
 	public function __call(string $method, array $args): mixed {

@@ -25,6 +25,9 @@ class ResultEnricher {
 	) {
 	}
 
+	/**
+	 * @param array<int, array<string, mixed>> $return
+	 */
 	public function addHerselfAccount(array $return, string $search, string $method = ''): array {
 		if (!empty($method) && $method !== 'account') {
 			return $return;
@@ -51,7 +54,7 @@ class ResultEnricher {
 			'identify' => $user->getUID(),
 			'isNoUser' => false,
 			'displayName' => $user->getDisplayName(),
-			'subname' => $user->getEMailAddress(),
+			'subname' => $user->getEMailAddress() ?? '',
 			'iconName' => 'account',
 			'method' => 'account',
 		];
@@ -59,6 +62,9 @@ class ResultEnricher {
 		return $return;
 	}
 
+	/**
+	 * @param array<int, array<string, mixed>> $return
+	 */
 	public function addHerselfEmail(array $return, string $search, string $method = ''): array {
 		if (!empty($method) && $method !== 'email') {
 			return $return;

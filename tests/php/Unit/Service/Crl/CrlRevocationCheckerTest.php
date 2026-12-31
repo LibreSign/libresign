@@ -17,6 +17,7 @@ use OCA\Libresign\Service\Crl\Ldap\LdapCrlDownloader;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\CrlValidation\CrlValidationPolicy;
+use OCP\Http\Client\IClientService;
 use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IConfig;
@@ -86,12 +87,12 @@ class CrlRevocationCheckerTestable extends CrlRevocationChecker {
 	}
 
 	#[\Override]
-	protected function fetchRemoteCrlContent(string $url, $context): string|false {
+	protected function fetchRemoteCrlContent(string $url): string|false {
 		if ($this->remoteCrlContent !== null) {
 			return $this->remoteCrlContent;
 		}
 
-		return parent::fetchRemoteCrlContent($url, $context);
+		return parent::fetchRemoteCrlContent($url);
 	}
 
 	#[\Override]
@@ -144,6 +145,7 @@ final class CrlRevocationCheckerTest extends TestCase {
 			$this->logger,
 			$cacheFactory,
 			$ldapDownloader,
+			$this->createStub(IClientService::class),
 		);
 	}
 
@@ -350,9 +352,9 @@ final class CrlRevocationCheckerTest extends TestCase {
 
 		$pattern = $this->checker->publicGetLocalCrlPattern();
 
-		$this->assertSame(
-			0,
-			preg_match($pattern, 'https://cloud.example.com/apps/libresign/crl/not-a-crl.txt'),
+		$this->assertDoesNotMatchRegularExpression(
+			$pattern,
+			'https://cloud.example.com/apps/libresign/crl/not-a-crl.txt',
 			'A non-CRL path must not match the local CRL pattern',
 		);
 	}

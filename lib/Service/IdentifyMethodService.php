@@ -293,16 +293,8 @@ class IdentifyMethodService {
 		$matrix = $this->getIdentifyMethodsFromSignRequestId($signRequestId);
 		[$identifiedMethod, $firstMethod] = $this->findMethodsInMatrix($matrix);
 
-		if ($identifiedMethod !== null) {
-			return $identifiedMethod;
-		}
-
-		if ($firstMethod !== null) {
-			return $firstMethod;
-		}
-
 		// TRANSLATORS Error shown when the chosen method to identify the signer (account, email, SMS, etc.) is invalid.
-		throw new LibresignException($this->l10n->t('Invalid identification method'), 1);
+		return $identifiedMethod ?? $firstMethod ?? throw new LibresignException($this->l10n->t('Invalid identification method'), 1);
 	}
 
 	/**

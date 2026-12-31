@@ -387,10 +387,10 @@ class Pkcs12Handler extends SignEngineHandler {
 			throw new LibresignException($this->l10n->t('Invalid Sign engine.'), 400);
 		}
 		$classHandler = self::ENGINE_HANDLERS[$property];
-		if (!$this->$property instanceof $classHandler) {
-			$this->$property = \OCP\Server::get($classHandler);
+		if (!$this->{$property} instanceof $classHandler) {
+			$this->{$property} = \OCP\Server::get($classHandler);
 		}
-		return $this->$property;
+		return $this->{$property};
 	}
 
 	#[\Override]

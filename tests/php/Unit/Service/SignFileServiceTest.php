@@ -345,7 +345,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->folderService->method('getReadableNodeById')
 			->with('user1', 20)
-			->willReturn($this->createMock(\OCP\Files\File::class));
+			->willReturn($this->createStub(\OCP\Files\File::class));
 
 		$this->jobList->expects($this->once())
 			->method('add')
@@ -384,7 +384,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		if ($signedAt !== null) {
 			$signRequest->setSigned(new DateTime($signedAt));
 		}
-		$this->folderService->method('getReadableNodeById')->willReturn($this->createMock(\OCP\Files\File::class));
+		$this->folderService->method('getReadableNodeById')->willReturn($this->createStub(\OCP\Files\File::class));
 		$this->jobList->expects($this->exactly($expectedJobs))->method('add');
 
 		$enqueued = $this->getService()->enqueueParallelSigningJobs([['file' => $file, 'signRequest' => $signRequest]]);
@@ -440,7 +440,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$this->folderService->method('getReadableNodeById')
 			->with('user1', 20)
-			->willReturn($this->createMock(\OCP\Files\File::class));
+			->willReturn($this->createStub(\OCP\Files\File::class));
 
 		$this->credentialsManager->expects($this->once())
 			->method('store')
@@ -1035,7 +1035,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			$signer->setSignedHash($hash);
 		});
 		$this->fileMapper->method('getById')->willReturn($file);
-		$this->signedEventFactory->method('make')->willReturn($this->createMock(SignedEvent::class));
+		$this->signedEventFactory->method('make')->willReturn($this->createStub(SignedEvent::class));
 
 		$this->webhooks->expects($this->once())->method('signerSigned')->with($file, $signer);
 		$this->eventDispatcher->method('dispatchTyped')->willReturnCallback(
@@ -1134,7 +1134,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$user = $this->createMock(\OCP\IUser::class);
 		$user->method('getUID')->willReturn('user1');
 
-		$mockFile = $this->createMock(\OCP\Files\File::class);
+		$mockFile = $this->createStub(\OCP\Files\File::class);
 		$this->folderService->method('getReadableNodeById')->willReturn($mockFile);
 
 		$capturedCredentials = [];
@@ -1270,7 +1270,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 	#[DataProvider('providerGetEngineWillWorkWithLazyLoadedEngine')]
 	public function testGetEngineWillWorkWithLazyLoadedEngine(string $extension, string $instanceOf): void {
-		$expectedEngine = $this->createMock($instanceOf);
+		$expectedEngine = $this->createStub($instanceOf);
 
 		$this->signEngineFactory->method('resolve')
 			->willReturn($expectedEngine);
@@ -1584,7 +1584,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 
 		$owner = $this->createMock(\OCP\IUser::class);
 		$owner->method('getUID')->willReturn('signer1');
-		$signedFile = $this->createMock(\OCP\Files\File::class);
+		$signedFile = $this->createStub(\OCP\Files\File::class);
 		$folder = $this->createMock(\OCP\Files\Folder::class);
 		$folder->method('newFile')->willReturn($signedFile);
 		$originalFile = $this->createMock(\OCP\Files\File::class);
@@ -1663,7 +1663,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		);
 
 		$service = $this->getService(['getFileToSign', 'readCertificate']);
-		$service->method('getFileToSign')->willReturn($this->createMock(\OCP\Files\File::class));
+		$service->method('getFileToSign')->willReturn($this->createStub(\OCP\Files\File::class));
 		$service->method('readCertificate')->willReturn(['issuer' => ['CN' => 'LibreCode'], 'subject' => ['CN' => 'Jane Doe']]);
 		$service->setLibreSignFile($libreSignFile);
 		$service->setSignRequest($this->createSignRequestMock(['getId' => 171, 'getMetadata' => []]));
@@ -2409,7 +2409,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$nextcloudFile->method('getContent')->willReturn(file_get_contents(__DIR__ . '/../../fixtures/pdfs/real_jsignpdf_level1.pdf'));
 		$service->method('getNextcloudFiles')->willReturn([$nextcloudFile]);
 
-		$engineMock = $this->createMock(Pkcs12Handler::class);
+		$engineMock = $this->createStub(Pkcs12Handler::class);
 		$service->method('getEngine')->willReturn($engineMock);
 
 		$signRequest = $this->createMock(SignRequest::class);
@@ -2591,6 +2591,45 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 			->willReturn(false);
 
 		$result = $service->getSignRequestToSign($file, $uuid, null);
+
+		$this->assertSame($signRequest, $result);
+	}
+
+	public static function participantRoles(): array {
+		return [
+			'signer, by UUID' => [ParticipantRole::SIGNER, true],
+			'signer, by file ID' => [ParticipantRole::SIGNER, false],
+			'observer, by UUID' => [ParticipantRole::OBSERVER, true],
+			'observer, by file ID' => [ParticipantRole::OBSERVER, false],
+		];
+	}
+
+	#[DataProvider('participantRoles')]
+	public function testOnlyAParticipantWhoSignsGetsASignRequestToSign(ParticipantRole $role, bool $useUuid): void {
+		$file = new File();
+		$file->setId(10);
+		$file->setNodeType('file');
+
+		$signRequest = new SignRequest();
+		$signRequest->setId(20);
+		$signRequest->setFileId(10);
+		$signRequest->setSigningOrder(0);
+		$signRequest->setParticipantRoleEnum($role);
+		$this->signRequestMapper->method('getByUuid')->willReturn($signRequest);
+		$this->signRequestMapper->method('getByFileId')->willReturn([$signRequest]);
+
+		$entity = new IdentifyMethod();
+		$entity->setIdentifierKey(IdentifyMethodService::IDENTIFY_ACCOUNT);
+		$entity->setIdentifierValue('participant');
+		$this->identifyMethodMapper->method('getIdentifyMethodsFromSignRequestId')->willReturn([$entity]);
+		$user = $this->createMock(\OCP\IUser::class);
+		$user->method('getUID')->willReturn('participant');
+
+		if (!$role->canSign()) {
+			$this->expectException(LibresignException::class);
+		}
+
+		$result = $this->getService()->getSignRequestToSign($file, $useUuid ? '123e4567-e89b-12d3-a456-426614174000' : null, $user);
 
 		$this->assertSame($signRequest, $result);
 	}
@@ -3266,10 +3305,10 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				->willThrowException(new UserNotFoundException());
 		} elseif ($scenario === 'file') {
 			$this->folderService->method('getReadableNodeById')
-				->willReturn($this->createMock(\OCP\Files\File::class));
+				->willReturn($this->createStub(\OCP\Files\File::class));
 		} elseif ($scenario === 'folder') {
 			$this->folderService->method('getReadableNodeById')
-				->willReturn($this->createMock(\OCP\Files\Folder::class));
+				->willReturn($this->createStub(\OCP\Files\Folder::class));
 		}
 
 		$result = self::invokePrivate($service, 'verifyFileExists', [$uid, $nodeId]);
@@ -3330,7 +3369,7 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$libreSignFile->setId(61);
 		$service->setLibreSignFile($libreSignFile);
 
-		$createdFile = $this->createMock(\OCP\Files\File::class);
+		$createdFile = $this->createStub(\OCP\Files\File::class);
 		$parentFolder = $this->createMock(\OCP\Files\Folder::class);
 		$parentFolder->expects($this->once())
 			->method('newFile')
