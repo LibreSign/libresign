@@ -21,14 +21,16 @@ Types of changes:
 
 ## 13.4.12 - 2026-12-31
 
+This release fixes an infinite loop on malformed PDFs. Updating is recommended.
+
 ### Changed
 - Update translations
 - Update dependencies
 
 ### Fixed
-- stamp the name of each signer
+- stamp the name of each signer with JSignPdf
   [#10246](https://github.com/LibreSign/libresign/pull/10246)
-- infinite loop on malformed PDFs
+- fix an infinite loop on malformed PDFs
   [#10262](https://github.com/LibreSign/libresign/pull/10262)
 
 ## 13.4.11 - 2026-12-30
