@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
+use OCA\Libresign\Db\File as FileEntity;
 use OCA\Libresign\Db\FileElementMapper;
 use OCA\Libresign\Db\FileMapper;
 use OCA\Libresign\Db\SignRequest;
@@ -671,10 +672,7 @@ final class WorkflowTest extends AppDataTestCase {
 	}
 
 	public function testADocumentThatIsAnEnvelopeChildIsRefusedBeforeAnyProviderCall(): void {
-		$mapper = Server::get(FileMapper::class);
-		$file = $mapper->getById((int)$this->signRequest->getFileId());
-		$file->setParentFileId($file->getId());
-		$mapper->update($file);
+		$this->putTheDocumentInsideAnEnvelope();
 
 		try {
 			$this->workflow()->start($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE,
@@ -688,10 +686,7 @@ final class WorkflowTest extends AppDataTestCase {
 	}
 
 	public function testAnEnvelopeChildIsNotOfferedAnyIntegrationOrCredential(): void {
-		$mapper = Server::get(FileMapper::class);
-		$file = $mapper->getById((int)$this->signRequest->getFileId());
-		$file->setParentFileId($file->getId());
-		$mapper->update($file);
+		$this->putTheDocumentInsideAnEnvelope();
 		$workflow = $this->workflow();
 
 		$integrations = $workflow->availability($this->signRequest->getUuid(), 'emailToken', self::GUEST, self::SIGNING_CODE);
@@ -1127,6 +1122,21 @@ final class WorkflowTest extends AppDataTestCase {
 		$id = (string)$session['id'];
 		$ready = $sessions->advance($id, $actor, (int)$session['revision'], SessionState::READY_TO_SIGN, $source->revision, $source->pdf, $this->signerPem);
 		$sessions->claimSigning($id, $actor, (int)$ready['revision'], $source->revision, $source->pdf, $this->signerPem);
+	}
+
+	private function putTheDocumentInsideAnEnvelope(): void {
+		$mapper = Server::get(FileMapper::class);
+		$document = $mapper->getById((int)$this->signRequest->getFileId());
+		$envelope = new FileEntity();
+		$envelope->setUuid(UUIDUtil::getUUID());
+		$envelope->setName('envelope');
+		$envelope->setUserId($document->getUserId());
+		$envelope->setNodeType('envelope');
+		$envelope->setStatus($document->getStatus());
+		$envelope->setCreatedAt(new \DateTime('now', new \DateTimeZone('UTC')));
+		$envelope->setMetadata(['filesCount' => 1]);
+		$document->setParentFileId($mapper->insert($envelope)->getId());
+		$mapper->update($document);
 	}
 
 	private function moveExpiryToThePast(string $sessionId): void {

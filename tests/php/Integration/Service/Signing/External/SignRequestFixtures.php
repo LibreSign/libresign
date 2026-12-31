@@ -10,6 +10,7 @@ namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
 use OC\AppConfig;
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\BackgroundJob\DeliverNotification;
 use OCA\Libresign\Db\File;
 use OCA\Libresign\Db\IdentifyMethod;
 use OCA\Libresign\Db\IdentifyMethodMapper;
@@ -18,11 +19,14 @@ use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Service\FolderService;
 use OCA\Libresign\Service\Signing\RequestedSigningMethod;
+use OCP\BackgroundJob\IJobList;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\Security\IHasher;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\After;
+use PHPUnit\Framework\Attributes\Before;
 
 trait SignRequestFixtures {
 	use FreshLibresignServices;
@@ -30,6 +34,36 @@ trait SignRequestFixtures {
 	private ?string $requestOwnerId = null;
 	/** @var array<string, array{configvalue: string, type: int, lazy: int}|null> */
 	private array $replacedConfiguration = [];
+	/** @var list<int> */
+	private array $earlierNotificationIds = [];
+
+	#[Before]
+	protected function rememberEarlierNotifications(): void {
+		$this->earlierNotificationIds = $this->notificationIds();
+	}
+
+	#[After]
+	protected function discardNotificationsOfThisTest(): void {
+		$db = Server::get(IDBConnection::class);
+		foreach (array_diff($this->notificationIds(), $this->earlierNotificationIds) as $notificationId) {
+			Server::get(IJobList::class)->remove(DeliverNotification::class, ['id' => $notificationId]);
+			foreach (['libresign_notification_attempt' => 'delivery_id', 'libresign_notification_delivery' => 'id'] as $table => $column) {
+				$delete = $db->getQueryBuilder();
+				$delete->delete($table)
+					->where($delete->expr()->eq($column, $delete->createNamedParameter($notificationId, IQueryBuilder::PARAM_INT)))
+					->executeStatement();
+			}
+		}
+	}
+
+	/** @return list<int> */
+	private function notificationIds(): array {
+		$select = Server::get(IDBConnection::class)->getQueryBuilder();
+		$result = $select->select('id')->from('libresign_notification_delivery')->executeQuery();
+		$notificationIds = array_map(intval(...), $result->fetchAll(\PDO::FETCH_COLUMN));
+		$result->closeCursor();
+		return $notificationIds;
+	}
 
 	private function enableExternalSigningIdentification(): void {
 		$this->configureForEveryService('identify_methods', [
