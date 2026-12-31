@@ -107,6 +107,7 @@ describe('VisibleElements Component - Business Rules', () => {
 		pdfFiles: unknown[]
 		getPageHeightForFile: (fileId: number, page: number) => number | undefined
 		signerSelected: Record<string, unknown> | null
+		loading: boolean
 		modal: boolean
 		elementsLoaded: boolean
 		documentNameWithExtension: string | undefined
@@ -1290,6 +1291,32 @@ describe('VisibleElements Component - Business Rules', () => {
 			expect(result).toBe(false)
 			expect(showError).toHaveBeenCalledWith('save failed')
 		})
+
+		it('shows the refusal and keeps the dialog open when the server refuses the positions', async () => {
+			wrapper.vm.modal = true
+			filesStore.saveOrUpdateSignatureRequest = vi.fn().mockResolvedValue({
+				success: false,
+				message: 'only one visible signature is allowed',
+			})
+			Object.defineProperty(wrapper.vm.$, 'refs', {
+				value: {
+					pdfEditor: {
+						cancelAdding: vi.fn(),
+						$refs: { pdfElements: { getAllObjects: () => [] } },
+					},
+				},
+				configurable: true,
+			})
+			filesStore.files[1].files = []
+
+			const result = await wrapper.vm.save()
+
+			expect(result).toBe(false)
+			expect(showError).toHaveBeenCalledWith('only one visible signature is allowed')
+			expect(showSuccess).not.toHaveBeenCalled()
+			expect(wrapper.vm.modal).toBe(true)
+			expect(wrapper.vm.loading).toBe(false)
+		})
 	})
 
 	describe('RULE: signing from the dialog opens the sign page', () => {
@@ -1317,8 +1344,11 @@ describe('VisibleElements Component - Business Rules', () => {
 			expect(window.location.href).toBe('/apps/libresign/f/sign/valid-uuid/pdf')
 		})
 
-		it('stays on the page when saving fails', async () => {
-			filesStore.saveOrUpdateSignatureRequest = vi.fn().mockRejectedValue(new Error('failed'))
+		it.each([
+			{ label: 'saving fails', save: () => Promise.reject(new Error('failed')) },
+			{ label: 'the server refuses the positions', save: () => Promise.resolve({ success: false, message: 'refused' }) },
+		])('stays on the page when $label', async ({ save }) => {
+			filesStore.saveOrUpdateSignatureRequest = vi.fn().mockImplementation(save)
 
 			await wrapper.vm.goToSign()
 
