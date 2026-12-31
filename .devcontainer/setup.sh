@@ -7,14 +7,19 @@ set -Eeo pipefail
 app_dir=/var/www/html/apps-extra/libresign
 
 wait_for_nextcloud() {
-	for _ in {1..120}; do
-		if occ status 2>/dev/null | grep -q 'installed: true'; then
+	# Nextcloud reports "installed" before its initial configuration ends. It only
+	# answers web requests after that, so wait for the first answer.
+	local timeout=600
+	local deadline=$((SECONDS + timeout))
+
+	while ((SECONDS < deadline)); do
+		if curl --fail --silent --max-time 5 http://nginx/status.php | grep -q '"installed":true'; then
 			return 0
 		fi
 		sleep 1
 	done
 
-	echo "Nextcloud did not become ready within 120 seconds." >&2
+	echo "Nextcloud did not become ready within $timeout seconds." >&2
 	return 1
 }
 
