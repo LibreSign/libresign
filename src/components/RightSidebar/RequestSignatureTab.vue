@@ -532,6 +532,28 @@ function showRequestError(error: unknown, fallbackMessage: string): void {
 	showError(fallbackMessage)
 }
 
+function showSaveSignatureRequestFailure(response: unknown, fallbackMessage: string): void {
+	if (typeof response === 'object'
+		&& response !== null
+		&& 'success' in response
+		&& response.success === false) {
+		const message = 'message' in response && typeof response.message === 'string' && response.message.length > 0
+			? response.message
+			: fallbackMessage
+		showError(message)
+		return
+	}
+
+	showError(fallbackMessage)
+}
+
+function isSaveSignatureRequestFailure(response: unknown): response is { success: false, message?: string } {
+	return typeof response === 'object'
+		&& response !== null
+		&& 'success' in response
+		&& response.success === false
+}
+
 function isSignerSigned(signer: Partial<EditableRequestSigner>) {
 	if (Array.isArray(signer?.signed)) {
 		return signer.signed.length > 0
@@ -749,10 +771,13 @@ const debouncedSave = debounce(async () => {
 		const file = filesStore.getFile()
 		const signers = isOrderedNumeric.value ? file?.signers : null
 		const signatureFlow = normalizeSignatureFlow(file?.signatureFlow)
-		await filesStore.saveOrUpdateSignatureRequest({
+		const response = await filesStore.saveOrUpdateSignatureRequest({
 			signers,
 			signatureFlow,
 		})
+		if (isSaveSignatureRequestFailure(response)) {
+			showSaveSignatureRequestFailure(response, t('libresign', 'Failed to save signature request'))
+		}
 	} catch (error: unknown) {
 		showRequestError(error, t('libresign', 'Failed to save signature request'))
 	}
@@ -1049,14 +1074,19 @@ async function confirmRequestSigner() {
 			}
 			return signer
 		})
-		await filesStore.saveOrUpdateSignatureRequest({ signers: signers as never, status: 1 })
+		const response = await filesStore.saveOrUpdateSignatureRequest({ signers: signers as never, status: 1 })
+		if (isSaveSignatureRequestFailure(response)) {
+			showSaveSignatureRequestFailure(response, t('libresign', 'Failed to request signature'))
+			return
+		}
 		showSuccess(t('libresign', 'Signature requested'))
 		showConfirmRequestSigner.value = false
 		selectedSigner.value = null
 	} catch (error: unknown) {
 		showRequestError(error, t('libresign', 'Failed to request signature'))
+	} finally {
+		hasLoading.value = false
 	}
-	hasLoading.value = false
 }
 
 async function sign() {
@@ -1086,12 +1116,17 @@ async function save() {
 	await ensureCurrentFileDetail()
 	hasLoading.value = true
 	try {
-		await filesStore.saveOrUpdateSignatureRequest({})
+		const response = await filesStore.saveOrUpdateSignatureRequest({})
+		if (isSaveSignatureRequestFailure(response)) {
+			showSaveSignatureRequestFailure(response, t('libresign', 'Failed to save signature request'))
+			return
+		}
 		emit('libresign:show-visible-elements', new CustomEvent('libresign:show-visible-elements'))
 	} catch (error: unknown) {
 		showRequestError(error, t('libresign', 'Failed to save signature request'))
+	} finally {
+		hasLoading.value = false
 	}
-	hasLoading.value = false
 }
 
 async function request() {
@@ -1103,23 +1138,33 @@ async function confirmRequest() {
 	hasLoading.value = true
 	try {
 		const response = await filesStore.saveOrUpdateSignatureRequest({ status: 1 })
+		if (isSaveSignatureRequestFailure(response)) {
+			showSaveSignatureRequestFailure(response, t('libresign', 'Failed to request signatures'))
+			return
+		}
 		showSuccess(t('libresign', response.message || 'Signature requested'))
 		showConfirmRequest.value = false
 	} catch (error: unknown) {
 		showRequestError(error, t('libresign', 'Failed to request signatures'))
+	} finally {
+		hasLoading.value = false
 	}
-	hasLoading.value = false
 }
 
 async function openManageFiles() {
 	hasLoading.value = true
-	const response = await filesStore.saveOrUpdateSignatureRequest({})
-	hasLoading.value = false
-	if (response && 'success' in response && response.success === false && response.message) {
-		showError(response.message)
-		return
+	try {
+		const response = await filesStore.saveOrUpdateSignatureRequest({})
+		if (isSaveSignatureRequestFailure(response)) {
+			showSaveSignatureRequestFailure(response, t('libresign', 'Failed to save signature request'))
+			return
+		}
+		showEnvelopeFilesDialog.value = true
+	} catch (error: unknown) {
+		showRequestError(error, t('libresign', 'Failed to save signature request'))
+	} finally {
+		hasLoading.value = false
 	}
-	showEnvelopeFilesDialog.value = true
 }
 
 function getCurrentFileUrl(file: { file?: string | { url?: string } | null, uuid?: string | null } | null | undefined): string | null {
