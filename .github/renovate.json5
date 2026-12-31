@@ -86,8 +86,7 @@
         "custom.cfssl",
         "custom.jsignpdf"
       ],
-      "automerge": false,
-      "minimumReleaseAge": "3 days"
+      "automerge": false
     },
     {
       "matchDatasources": [

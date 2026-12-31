@@ -8,6 +8,7 @@ multi-ecosystem-groups:
     schedule:
       interval: "daily"
 
+# Without "default-days: 0" Dependabot waits 3 days before it proposes a new release.
 updates:
   # Maintain dependencies for Composer
   - package-ecosystem: "composer"
@@ -24,9 +25,7 @@ updates:
     patterns: ["*"]
     multi-ecosystem-group: "all-dependencies"
     cooldown:
-      default-days: 3
-      exclude:
-        - "libresign/*"
+      default-days: 0
 
   # Maintain dependencies for npm
   - package-ecosystem: "npm"
@@ -35,6 +34,8 @@ updates:
       - "/tests/sdk-generation"
     patterns: ["*"]
     multi-ecosystem-group: "all-dependencies"
+    cooldown:
+      default-days: 0
     ignore:
       # @nextcloud/viewer 2.0.0-beta.22 still requires @nextcloud/l10n 3.
       - dependency-name: "@nextcloud/l10n"
@@ -47,6 +48,8 @@ updates:
     directory: "/"
     patterns: ["*"]
     multi-ecosystem-group: "all-dependencies"
+    cooldown:
+      default-days: 0
     # BEGIN workflow catalog managed exclude-paths
     exclude-paths:
       - ".github/workflows/appstore-build-publish.yml"
@@ -76,3 +79,5 @@ updates:
     directory: "/.devcontainer"
     patterns: ["*"]
     multi-ecosystem-group: "all-dependencies"
+    cooldown:
+      default-days: 0
