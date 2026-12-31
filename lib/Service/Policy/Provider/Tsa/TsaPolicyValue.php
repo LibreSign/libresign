@@ -18,6 +18,13 @@ final class TsaPolicyValue {
 	 */
 	public const array HASH_ALGORITHMS = ['SHA256', 'SHA384', 'SHA512'];
 
+	/** The first arc of an OID goes up to 2, the second one up to 39 under 0 and 1, and no arc has leading zeros. */
+	private const string OID_PATTERN = '/\A(?:[01]\.(?:[0-9]|[1-3][0-9])|2\.(?:0|[1-9][0-9]*))(?:\.(?:0|[1-9][0-9]*))*\z/';
+
+	public static function isValidOid(string $oid): bool {
+		return preg_match(self::OID_PATTERN, $oid) === 1;
+	}
+
 	/** @return array{url: string, policy_oid: string, auth_type: string, username: string, hash_algorithm: string} */
 	public static function defaults(): array {
 		return [
@@ -50,7 +57,7 @@ final class TsaPolicyValue {
 			? trim($rawValue['policy_oid'])
 			: '';
 
-		if ($policyOid !== '' && !preg_match('/^[0-9]+(\.[0-9]+)*$/', $policyOid)) {
+		if ($policyOid !== '' && !self::isValidOid($policyOid)) {
 			$policyOid = '';
 		}
 

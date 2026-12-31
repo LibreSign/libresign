@@ -27,7 +27,7 @@ final class TsaPolicyManagedValue {
 		$rawPolicyOid = isset($rawPayload['policy_oid']) && is_string($rawPayload['policy_oid'])
 			? trim($rawPayload['policy_oid'])
 			: '';
-		if ($rawPolicyOid !== '' && !preg_match('/^[0-9]+(\.[0-9]+)*$/', $rawPolicyOid)) {
+		if ($rawPolicyOid !== '' && !TsaPolicyValue::isValidOid($rawPolicyOid)) {
 			throw new \InvalidArgumentException('Invalid OID format');
 		}
 
