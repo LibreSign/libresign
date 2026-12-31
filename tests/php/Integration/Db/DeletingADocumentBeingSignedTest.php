@@ -20,13 +20,13 @@ use OCA\Libresign\Service\RequestSignatureService;
 use OCP\IDBConnection;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use Sabre\DAV\UUIDUtil;
 
 /**
  * Deleting an envelope while a worker may still be signing one of its documents.
- *
- * @group DB
  */
+#[Group('DB')]
 final class DeletingADocumentBeingSignedTest extends \Test\TestCase {
 	private IDBConnection $db;
 	private FileMapper $files;

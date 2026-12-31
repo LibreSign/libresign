@@ -66,10 +66,11 @@ use OCP\L10N\IFactory;
 use OCP\Lock\LockedException;
 use OCP\Security\ICrypto;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 
-/** @group DB */
+#[Group('DB')]
 final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private const string DIGEST_INFO_SHA256 = '3031300d060960864801650304020105000420';
 

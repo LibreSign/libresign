@@ -16,6 +16,7 @@ use OCP\Files\Folder;
 use OCP\Files\ISetupManager;
 use OCP\IUser;
 use OCP\IUserSession;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ImmutableArtifactStoreTest extends TestCase {
@@ -69,7 +70,7 @@ final class ImmutableArtifactStoreTest extends TestCase {
 		];
 	}
 
-	/** @dataProvider foreignJournals */
+	#[DataProvider('foreignJournals')]
 	public function testAJournalOfAnotherDocumentNeverWritesIntoTheFolder(int $folderId, string $ownerUid, string $content): void {
 		$owner = $this->createMock(IUser::class);
 		$owner->method('getUID')->willReturn('owner');

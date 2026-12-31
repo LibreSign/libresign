@@ -26,10 +26,9 @@ use OCA\Libresign\Tests\Integration\TestCase;
 use OCP\IGroupManager;
 use OCP\IUserSession;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class IntegrationAccessTest extends TestCase {
 	private const string ADMIN = 'external-signing-policy-admin';
 	private const string OWNER_IN_ENABLED_GROUP = 'external-signing-owner-enabled';

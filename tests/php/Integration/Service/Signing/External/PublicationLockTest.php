@@ -14,9 +14,10 @@ use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IDBConnection;
 use OCP\Lock\LockedException;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\LoggerInterface;
 
-/** @group DB */
+#[Group('DB')]
 final class PublicationLockTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private function lock(): PublicationLock {
 		// Limits the length of a key, unlike the memcache providers.
