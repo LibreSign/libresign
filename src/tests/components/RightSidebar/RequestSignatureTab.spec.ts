@@ -8,6 +8,7 @@ import { flushPromises, shallowMount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import axios from '@nextcloud/axios'
+import { showError, showSuccess } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import type { useFilesStore as useFilesStoreType } from '../../../store/files.js'
@@ -138,6 +139,8 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 		setActivePinia(createPinia())
 		capabilitiesState.signElementsAvailable = true
 		generateUrlMock.mockClear()
+		vi.mocked(showError).mockClear()
+		vi.mocked(showSuccess).mockClear()
 		vi.mocked(emit).mockClear()
 		vi.mocked(loadState).mockImplementation((app, key, defaultValue) => {
 			if (key === 'config') {
@@ -451,6 +454,59 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 
 			expect(vi.mocked(emit)).toHaveBeenCalledWith('libresign:show-visible-elements', expect.anything())
 		})
+
+		it('shows the refusal and keeps the positions closed when the server refuses the draft', async () => {
+			await updateFile(draftWithSigner)
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({
+				success: false,
+				message: 'This signer cannot be used',
+			})
+
+			await wrapper.vm.save()
+
+			expect(showError).toHaveBeenCalledWith('This signer cannot be used')
+			expect(vi.mocked(emit)).not.toHaveBeenCalledWith('libresign:show-visible-elements', expect.anything())
+			expect(wrapper.vm.hasLoading).toBe(false)
+		})
+
+		it.each([
+			['is refused without a message', () => Promise.resolve({ success: false, message: '' })],
+			['fails unexpectedly', () => Promise.reject(new Error('Unexpected failure'))],
+		])('keeps the envelope files closed and allows another attempt when the save %s', async (_situation, saveResult) => {
+			await updateFile(draftWithSigner)
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockImplementation(saveResult)
+
+			await wrapper.vm.openManageFiles()
+
+			expect(showError).toHaveBeenCalledTimes(1)
+			expect(wrapper.vm.showEnvelopeFilesDialog).toBe(false)
+			expect(wrapper.vm.hasLoading).toBe(false)
+		})
+
+		it('opens the envelope files after saving the draft', async () => {
+			await updateFile(draftWithSigner)
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({ message: 'ok' })
+
+			await wrapper.vm.openManageFiles()
+
+			expect(showError).not.toHaveBeenCalled()
+			expect(wrapper.vm.showEnvelopeFilesDialog).toBe(true)
+			expect(wrapper.vm.hasLoading).toBe(false)
+		})
+
+		it('shows the refusal when the server refuses an automatic save', async () => {
+			await updateFile(draftWithSigner)
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({
+				success: false,
+				message: 'This signing order cannot be used',
+			})
+
+			wrapper.vm.debouncedSave()
+			wrapper.vm.debouncedSave.flush()
+			await flushPromises()
+
+			expect(showError).toHaveBeenCalledWith('This signing order cannot be used')
+		})
 	})
 
 	describe('RULE: showRequestButton permission logic', () => {
@@ -482,6 +538,30 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 			})
 
 			expect(wrapper.vm.showRequestButton).toBe(false)
+		})
+
+		it.each(['confirmRequest', 'confirmRequestSigner'])('allows another attempt after the server refuses %s', async (sendRequest) => {
+			await updateFile({
+				status: FILE_STATUS.DRAFT,
+				signatureFlow: 'parallel',
+				signers: [{
+					email: 'signer@example.com',
+					signRequestId: 23,
+					signed: [],
+					status: 0,
+				}],
+			})
+			wrapper.vm.selectedSigner = filesStore.getFile()?.signers?.[0]
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({
+				success: false,
+				message: 'This signer cannot be used',
+			})
+
+			await wrapper.vm[sendRequest]()
+
+			expect(showError).toHaveBeenCalledWith('This signer cannot be used')
+			expect(showSuccess).not.toHaveBeenCalled()
+			expect(wrapper.vm.hasLoading).toBe(false)
 		})
 	})
 
