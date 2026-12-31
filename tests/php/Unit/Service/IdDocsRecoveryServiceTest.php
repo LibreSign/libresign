@@ -201,7 +201,7 @@ final class IdDocsRecoveryServiceTest extends TestCase {
 		$copy = $this->copy(200);
 		$folder = $this->targetFolder();
 		$folder->expects($this->once())->method('newFile')
-			->with('IDENTIFICATION.pdf', $this->isType('resource'))
+			->with('IDENTIFICATION.pdf', $this->isResource())
 			->willReturn($copy);
 		$folder->expects($this->never())->method('delete');
 		$this->folderService->expects($this->once())->method('getFolderForUserFile')
