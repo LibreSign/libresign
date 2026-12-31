@@ -201,6 +201,30 @@ final class PhpNativeHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		];
 	}
 
+	#[DataProvider('providerTimestampPolicyOid')]
+	public function testBuildTimestampOptionsAsksForTheConfiguredPolicy(string $configured, ?string $expected): void {
+		$this->appConfig->setValueString(
+			Application::APP_ID,
+			TsaPolicy::SYSTEM_APP_CONFIG_KEY,
+			TsaPolicyValue::encode([
+				'url' => 'http://tsa.example.com',
+				'policy_oid' => $configured,
+			]),
+		);
+
+		$result = $this->callPrivateMethod($this->getHandler(), 'buildTimestampOptions');
+
+		$this->assertInstanceOf(TimestampOptionsDto::class, $result);
+		$this->assertSame($expected, $result->policyOid);
+	}
+
+	public static function providerTimestampPolicyOid(): array {
+		return [
+			'the authority chooses when none is configured' => ['', null],
+			'the configured one' => ['1.2.3.4.1', '1.2.3.4.1'],
+		];
+	}
+
 	#[DataProvider('providerTimestampHashAlgorithm')]
 	public function testBuildTimestampOptionsUsesTheConfiguredHashAlgorithm(string $configured, HashAlgorithm $expected): void {
 		$this->appConfig->setValueString(
