@@ -51,6 +51,6 @@ final class SerialNumberServiceTest extends TestCase {
 		);
 
 		$this->assertNotSame('', $serial);
-		$this->assertSame(1, preg_match('/^[0-9]+$/', $serial));
+		$this->assertMatchesRegularExpression('/^[0-9]+$/', $serial);
 	}
 }

@@ -65,6 +65,7 @@ return RectorConfig::configure()
 		\Rector\PHPUnit\PHPUnit120\Rector\ClassMethod\ExpressionCreateMockToCreateStubRector::class,
 		\Rector\PHPUnit\PHPUnit120\Rector\Class_\PropertyCreateMockToCreateStubRector::class,
 		\Rector\PHPUnit\PHPUnit60\Rector\MethodCall\GetMockBuilderGetMockToCreateMockRector::class,
+		\Rector\PHPUnit\PHPUnit90\Rector\MethodCall\AssertRegExpRector::class,
 	])
 	->withSkip([
 		ReadOnlyPropertyRector::class,
