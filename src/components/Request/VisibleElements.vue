@@ -192,7 +192,7 @@ type FilesStore = Pick<ReturnType<typeof useFilesStore>, 'loading' | 'getFile' |
 	loading: boolean
 	getFile: ReturnType<typeof useFilesStore>['getFile']
 	getEditableFile: ReturnType<typeof useFilesStore>['getEditableFile']
-	saveOrUpdateSignatureRequest: (payload: { visibleElements: EditableVisibleElementPayload[] }) => Promise<{ message: string }>
+	saveOrUpdateSignatureRequest: (payload: { visibleElements: EditableVisibleElementPayload[] }) => Promise<{ message: string, success?: boolean }>
 	canRequestSign: boolean
 	canSign: ReturnType<typeof useFilesStore>['canSign']
 	isObservingOnly: ReturnType<typeof useFilesStore>['isObservingOnly']
@@ -910,7 +910,7 @@ async function save() {
 
 	try {
 		const response = await filesStore.saveOrUpdateSignatureRequest({ visibleElements })
-		if ('success' in response && response.success === false) {
+		if (response.success === false) {
 			showError(response.message)
 			loading.value = false
 			return false

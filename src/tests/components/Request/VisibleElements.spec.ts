@@ -112,7 +112,7 @@ describe('VisibleElements Component - Business Rules', () => {
 		getPageHeightForFile: (fileId: number, page: number) => number | undefined
 		signerSelected: Record<string, unknown> | null
 		loading: boolean
-	modal: boolean
+		modal: boolean
 		elementsLoaded: boolean
 		documentNameWithExtension: string | undefined
 		canRequestSign: boolean
@@ -1402,8 +1402,11 @@ describe('VisibleElements Component - Business Rules', () => {
 			expect(window.location.href).toBe('/apps/libresign/f/sign/valid-uuid/pdf')
 		})
 
-		it('stays on the page when saving fails', async () => {
-			filesStore.saveOrUpdateSignatureRequest = vi.fn().mockRejectedValue(new Error('failed'))
+		it.each([
+			{ label: 'saving fails', save: () => Promise.reject(new Error('failed')) },
+			{ label: 'the server refuses the positions', save: () => Promise.resolve({ success: false, message: 'refused' }) },
+		])('stays on the page when $label', async ({ save }) => {
+			filesStore.saveOrUpdateSignatureRequest = vi.fn().mockImplementation(save)
 
 			await wrapper.vm.goToSign()
 
