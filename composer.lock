@@ -131,16 +131,16 @@
         },
         {
             "name": "signerphp/pdf-core",
-            "version": "v0.2.0",
+            "version": "v0.2.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/SignerPHP/pdf-core.git",
-                "reference": "b8753cb172e410a15593fb90e3eb30c6aed48991"
+                "reference": "31641a4df2fc150cb0c3d500f5aeae454c40d1da"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/SignerPHP/pdf-core/zipball/b8753cb172e410a15593fb90e3eb30c6aed48991",
-                "reference": "b8753cb172e410a15593fb90e3eb30c6aed48991",
+                "url": "https://api.github.com/repos/SignerPHP/pdf-core/zipball/31641a4df2fc150cb0c3d500f5aeae454c40d1da",
+                "reference": "31641a4df2fc150cb0c3d500f5aeae454c40d1da",
                 "shasum": ""
             },
             "require": {
@@ -187,8 +187,8 @@
                 "issues": "https://github.com/SignerPHP/pdf-core/issues",
                 "source": "https://github.com/SignerPHP/pdf-core"
             },
-            "time": "2026-11-24T02:41:24+00:00",
-            "published-time": "2026-11-24T02:42:19+00:00"
+            "time": "2026-12-31T11:19:31+00:00",
+            "published-time": "2026-12-31T11:20:14+00:00"
         },
         {
             "name": "signerphp/pdf-signer",
