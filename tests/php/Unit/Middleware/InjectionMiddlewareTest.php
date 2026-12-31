@@ -525,10 +525,12 @@ final class InjectionMiddlewareTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				'signRequestUuid' => $signRequestUuid,
 				default => $default,
 			});
-		$this->fileAccessService->expects(is_string($signRequestUuid) ? $this->once() : $this->never())
+		$fileAccessService = $this->createMock(FileAccessService::class);
+		$fileAccessService->expects(is_string($signRequestUuid) ? $this->once() : $this->never())
 			->method('signRequestCanAccessFile')
 			->with($signRequestUuid, 'file-uuid')
 			->willReturn($canAccess);
+		$this->fileAccessService = $fileAccessService;
 		$this->l10n->method('t')->willReturnArgument(0);
 
 		if (!$isAllowed) {
