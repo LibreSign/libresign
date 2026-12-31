@@ -17,6 +17,7 @@ use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\SignEngine\JSignPdf\HashAlgorithmResolver;
 use OCA\Libresign\Handler\SignEngine\JSignPdf\JSignPdfHandler;
 use OCA\Libresign\Helper\JavaHelper;
+use OCA\Libresign\Service\CaIdentifierService;
 use OCA\Libresign\Service\DocMdp\ConfigService as DocMdpConfigService;
 use OCA\Libresign\Service\SignatureBackgroundService;
 use OCA\Libresign\Service\SignatureTextService;
@@ -297,7 +298,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->appConfig->setValueString('libresign', 'signature_hash_algorithm', $hashAlgorithm);
 		$this->appConfig->setValueString('libresign', 'java_path', __FILE__);
 		$this->appConfig->setValueString('libresign', 'jsignpdf_temp_path', sys_get_temp_dir());
-		$this->appConfig->setValueString('libresign', 'jsignpdf_jar_path', __FILE__);
+		$this->appConfig->setValueString('libresign', 'jsignpdf_path', __DIR__);
 		$this->appConfig->setValueFloat('libresign', 'signature_width', $signatureWidth);
 		$this->appConfig->setValueFloat('libresign', 'signature_height', $signatureHeight);
 
@@ -625,7 +626,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->appConfig->setValueString('libresign', 'signature_hash_algorithm', '');
 		$this->appConfig->setValueString('libresign', 'java_path', __FILE__);
 		$this->appConfig->setValueString('libresign', 'jsignpdf_temp_path', sys_get_temp_dir());
-		$this->appConfig->setValueString('libresign', 'jsignpdf_jar_path', __FILE__);
+		$this->appConfig->setValueString('libresign', 'jsignpdf_path', __DIR__);
 		$this->appConfig->setValueFloat('libresign', 'signature_width', 100);
 		$this->appConfig->setValueFloat('libresign', 'signature_height', 100);
 
@@ -692,7 +693,7 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->appConfig->setValueString('libresign', 'signature_hash_algorithm', '');
 		$this->appConfig->setValueString('libresign', 'java_path', __FILE__);
 		$this->appConfig->setValueString('libresign', 'jsignpdf_temp_path', sys_get_temp_dir());
-		$this->appConfig->setValueString('libresign', 'jsignpdf_jar_path', __FILE__);
+		$this->appConfig->setValueString('libresign', 'jsignpdf_path', __DIR__);
 		$this->appConfig->setValueFloat('libresign', 'signature_width', 100);
 		$this->appConfig->setValueFloat('libresign', 'signature_height', 100);
 
@@ -1215,6 +1216,53 @@ final class JSignPdfHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->assertCount(2, $paramsSeen);
 		$this->assertStringContainsString('CERTIFIED_NO_CHANGES_ALLOWED', $paramsSeen[0]);
 		$this->assertStringNotContainsString("'-cl'", $paramsSeen[1]);
+	}
+
+	public function testAReusedHandlerStampsTheNameOfEachSigner(): void {
+		if (self::$certificateEngineFactory === null || self::$certificateContent === '') {
+			$this->markTestSkipped('Certificate initialization failed');
+		}
+		$this->appConfig->setValueString(Application::APP_ID, 'signature_render_mode', SignerElementsService::RENDER_MODE_DESCRIPTION_ONLY);
+		$this->appConfig->setValueString(Application::APP_ID, 'signature_text_template', '{{SignerCommonName}}');
+		$this->appConfig->setValueString(Application::APP_ID, 'java_path', __FILE__);
+		$this->appConfig->setValueString(Application::APP_ID, 'jsignpdf_temp_path', sys_get_temp_dir());
+		$this->appConfig->setValueString(Application::APP_ID, 'jsignpdf_path', __DIR__);
+		$this->signatureBackgroundService->method('getSignatureBackgroundType')->willReturn('deleted');
+
+		$inputFile = $this->createMock(\OC\Files\Node\File::class);
+		$inputFile->method('getContent')->willReturn('%PDF-1.6');
+		$paramsSeen = [];
+		$jSignPdf = $this->createMock(JSignPDF::class);
+		$jSignPdf->method('setParam')
+			->willReturnCallback(function (JSignParam $param) use (&$paramsSeen): void {
+				$paramsSeen[] = $param->getJSignParameters();
+			});
+		$jSignPdf->method('sign')->willReturn('content');
+		$handler = $this->getInstance();
+		$handler->setJSignPdf($jSignPdf);
+		$handler->setInputFile($inputFile);
+		$handler->setCertificate(self::$certificateContent);
+		$handler->setPassword('password');
+		$handler->setVisibleElements([
+			self::getElement([
+				'page' => 1,
+				'llx' => 10,
+				'lly' => 10,
+				'urx' => 110,
+				'ury' => 60,
+			], realpath(__DIR__ . '/../../../../../../img/app-dark.png')),
+		]);
+
+		$signers = ['Alice', 'Bob'];
+		foreach ($signers as $signer) {
+			$handler->setSignatureParams(['SignerCommonName' => $signer]);
+			$handler->getSignedContent();
+		}
+
+		$this->assertCount(2, $paramsSeen);
+		foreach ($signers as $index => $signer) {
+			$this->assertStringContainsString("'--l2-text' '" . $signer . "'", $paramsSeen[$index]);
+		}
 	}
 
 	#[DataProvider('providerCertificationLevelWithoutVisibleElements')]

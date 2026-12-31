@@ -218,6 +218,8 @@ class JSignPdfHandler extends Pkcs12Handler {
 		// A handler may sign several files. Never reuse options left by a
 		// previous certification (including -cl) for a different document.
 		$param = clone $this->getJSignParam();
+		// The same goes for the text of the stamp, which names the signer.
+		$this->parsedSignatureText = [];
 		$param->setCertificate($this->getCertificate())
 			->setPdf($normalizedPdf)
 			->setPassword($this->getPassword());
