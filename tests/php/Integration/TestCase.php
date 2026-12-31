@@ -13,6 +13,7 @@ use OCA\Libresign\Tests\lib\AppConfigOverwrite;
 use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IDBConnection;
+use PHPUnit\Framework\Attributes\Depends;
 
 class TestCase extends \Test\TestCase {
 	private array $users = [];
@@ -56,24 +57,18 @@ class TestCase extends \Test\TestCase {
 	public function haveDependents(): bool {
 		$reflector = new \ReflectionClass(static::class);
 		foreach ($reflector->getMethods() as $method) {
-			$docblock = $reflector->getMethod($method->getName())->getDocComment();
-			if (!$docblock) {
-				return false;
-			}
-			if (preg_match('#@depends ' . $this->name() . '\n#s', $docblock)) {
-				return true;
+			foreach ($method->getAttributes(Depends::class) as $attribute) {
+				if ($attribute->newInstance()->methodName() === $this->name()) {
+					return true;
+				}
 			}
 		}
 		return false;
 	}
 
 	public function iDependOnOthers(): bool {
-		$reflector = new \ReflectionClass(static::class);
-		$docblock = $reflector->getMethod($this->name())->getDocComment();
-		if (!$docblock) {
-			return false;
-		}
-		return preg_match('#@depends #s', $docblock) === 1;
+		$method = new \ReflectionMethod(static::class, $this->name());
+		return $method->getAttributes(Depends::class) !== [];
 	}
 
 	public function setUp(): void {
