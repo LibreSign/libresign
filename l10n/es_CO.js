@@ -73,6 +73,7 @@ OC.L10N.register(
     "No" : "No",
     "File" : "Archivo",
     "Details" : "Detalles",
+    "Loading …" : "Cargando …",
     "Certificate" : "Certificado",
     "Document" : "Documento",
     "Signature" : "Firma",
