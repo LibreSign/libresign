@@ -2043,16 +2043,23 @@ async function confirmRequest() {
 
 async function openManageFiles() {
 	hasLoading.value = true
-	const policy = getPolicyPayloadForSave()
-	const response = await filesStore.saveOrUpdateSignatureRequest({
-		...(policy ? { policy } : {}),
-	})
-	hasLoading.value = false
-	if (response && 'success' in response && response.success === false && response.message) {
-		showError(response.message)
-		return
+	try {
+		const policy = getPolicyPayloadForSave()
+		const response = await filesStore.saveOrUpdateSignatureRequest({
+			...(policy ? { policy } : {}),
+		})
+		if (isSaveSignatureRequestFailure(response)) {
+			// TRANSLATORS Error when the current signature request cannot be saved.
+			showSaveSignatureRequestFailure(response, t('libresign', 'Failed to save signature request'))
+			return
+		}
+		showEnvelopeFilesDialog.value = true
+	} catch (error: unknown) {
+		// TRANSLATORS Error when the current signature request cannot be saved.
+		showRequestError(error, t('libresign', 'Failed to save signature request'))
+	} finally {
+		hasLoading.value = false
 	}
-	showEnvelopeFilesDialog.value = true
 }
 
 function getCurrentFileUrl(file: { file?: string | { url?: string } | null, uuid?: string | null } | null | undefined): string | null {

@@ -832,6 +832,31 @@ describe('RequestSignatureTab - Critical Business Rules', () => {
 			expect(wrapper.vm.hasLoading).toBe(false)
 		})
 
+		it.each([
+			['is refused without a message', () => Promise.resolve({ success: false, message: '' })],
+			['fails unexpectedly', () => Promise.reject(new Error('Unexpected failure'))],
+		])('keeps the envelope files closed and allows another attempt when the save %s', async (_situation, saveResult) => {
+			await updateFile(draftWithSigner)
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockImplementation(saveResult)
+
+			await wrapper.vm.openManageFiles()
+
+			expect(showError).toHaveBeenCalledTimes(1)
+			expect(wrapper.vm.showEnvelopeFilesDialog).toBe(false)
+			expect(wrapper.vm.hasLoading).toBe(false)
+		})
+
+		it('opens the envelope files after saving the draft', async () => {
+			await updateFile(draftWithSigner)
+			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({ message: 'ok' })
+
+			await wrapper.vm.openManageFiles()
+
+			expect(showError).not.toHaveBeenCalled()
+			expect(wrapper.vm.showEnvelopeFilesDialog).toBe(true)
+			expect(wrapper.vm.hasLoading).toBe(false)
+		})
+
 		it('shows the refusal when the server refuses an automatic save', async () => {
 			await updateFile(draftWithSigner)
 			vi.spyOn(filesStore, 'saveOrUpdateSignatureRequest').mockResolvedValue({
