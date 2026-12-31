@@ -206,10 +206,10 @@ final class PhpNativeHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$this->appConfig->setValueString(
 			Application::APP_ID,
 			TsaPolicy::SYSTEM_APP_CONFIG_KEY,
-			TsaPolicyValue::encode([
+			json_encode([
 				'url' => 'http://tsa.example.com',
 				'policy_oid' => $configured,
-			]),
+			], JSON_THROW_ON_ERROR),
 		);
 
 		$result = $this->callPrivateMethod($this->getHandler(), 'buildTimestampOptions');
@@ -222,6 +222,7 @@ final class PhpNativeHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		return [
 			'the authority chooses when none is configured' => ['', null],
 			'the configured one' => ['1.2.3.4.1', '1.2.3.4.1'],
+			'an invalid one saved by an earlier version is ignored' => ['3.1', null],
 		];
 	}
 
