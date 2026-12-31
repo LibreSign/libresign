@@ -154,6 +154,58 @@ final class CertificateSignersMergeServiceTest extends TestCase {
 		];
 	}
 
+	#[DataProvider('providerSerialNumberField')]
+	public function testMergeKeepsSignerCertificateWhenAnotherIssuerReusedItsSerialNumber(string $serialNumberField): void {
+		$fileData = new \stdClass();
+		$fileData->signers = [
+			(object)[
+				'signRequestId' => 88,
+				'uid' => 'account:existing',
+				'displayName' => 'Existing Display Name',
+				'metadata' => [
+					'certificate_info' => [
+						$serialNumberField => '1001',
+						'hash' => 'fa0a6c77',
+					],
+				],
+			],
+		];
+		$certificate = fn (string $commonName, string $subjectHash): array => [
+			'chain' => [
+				[
+					'name' => '/CN=' . $commonName,
+					$serialNumberField => '1001',
+					'hash' => $subjectHash,
+					'subject' => ['CN' => $commonName],
+				],
+			],
+		];
+
+		$this->getService()->merge(
+			$fileData,
+			[
+				$certificate('Document Signer', 'fa0a6c77'),
+				$certificate('Timestamp Authority', '0be1d2c3'),
+			],
+			'example.com',
+			'Signed',
+			fn (array $cert, string $host): ?string => null,
+			fn (string $method, string $rawValue): string => $method . ':' . $rawValue,
+			fn (string $accountId): ?string => null,
+		);
+
+		$this->assertCount(1, $fileData->signers);
+		$this->assertSame(2, $fileData->signers[0]->status);
+		$this->assertSame(['/CN=Document Signer'], array_column($fileData->signers[0]->chain, 'name'));
+	}
+
+	public static function providerSerialNumberField(): array {
+		return [
+			'decimal serial number' => ['serialNumber'],
+			'hexadecimal serial number' => ['serialNumberHex'],
+		];
+	}
+
 	public function testMergePrefersCertificateNameOverSubjectCommonName(): void {
 		$fileData = new \stdClass();
 		$fileData->signers = [];
