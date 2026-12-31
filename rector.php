@@ -37,6 +37,7 @@ return RectorConfig::configure()
 		\Rector\CodeQuality\Rector\FunctionLike\SimplifyUselessVariableRector::class,
 		\Rector\CodeQuality\Rector\Identical\StrlenZeroToIdenticalEmptyStringRector::class,
 		\Rector\CodeQuality\Rector\If_\ArrayExplicitBoolCompareRector::class,
+		\Rector\CodeQuality\Rector\If_\ConsecutiveNullCompareReturnsToNullCoalesceQueueRector::class,
 		\Rector\CodeQuality\Rector\If_\ExplicitNullableObjectInstanceRector::class,
 		\Rector\CodeQuality\Rector\If_\SimplifyIfReturnBoolRector::class,
 	])
