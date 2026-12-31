@@ -352,9 +352,9 @@ final class CrlRevocationCheckerTest extends TestCase {
 
 		$pattern = $this->checker->publicGetLocalCrlPattern();
 
-		$this->assertSame(
-			0,
-			preg_match($pattern, 'https://cloud.example.com/apps/libresign/crl/not-a-crl.txt'),
+		$this->assertDoesNotMatchRegularExpression(
+			$pattern,
+			'https://cloud.example.com/apps/libresign/crl/not-a-crl.txt',
 			'A non-CRL path must not match the local CRL pattern',
 		);
 	}
