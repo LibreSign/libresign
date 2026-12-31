@@ -1431,10 +1431,14 @@ const debouncedSave = debounce(async () => {
 		const file = filesStore.getFile()
 		const signers = isOrderedNumeric.value ? file?.signers : null
 		const policy = getPolicyPayloadForSave()
-		await filesStore.saveOrUpdateSignatureRequest({
+		const response = await filesStore.saveOrUpdateSignatureRequest({
 			signers,
 			...(policy ? { policy } : {}),
 		})
+		if (isSaveSignatureRequestFailure(response)) {
+			// TRANSLATORS Error when the current signature request cannot be saved.
+			showSaveSignatureRequestFailure(response, t('libresign', 'Failed to save signature request'))
+		}
 	} catch (error: unknown) {
 		// TRANSLATORS Error when the current signature request cannot be saved.
 		showRequestError(error, t('libresign', 'Failed to save signature request'))
@@ -1921,8 +1925,9 @@ async function confirmRequestSigner() {
 	} catch (error: unknown) {
 		// TRANSLATORS Error when creating the signature request for one signer fails.
 		showRequestError(error, t('libresign', 'Failed to create signature request'))
+	} finally {
+		hasLoading.value = false
 	}
-	hasLoading.value = false
 }
 
 async function sign() {
@@ -1968,15 +1973,21 @@ async function save() {
 	hasLoading.value = true
 	try {
 		const policy = getPolicyPayloadForSave()
-		await filesStore.saveOrUpdateSignatureRequest({
+		const response = await filesStore.saveOrUpdateSignatureRequest({
 			...(policy ? { policy } : {}),
 		})
+		if (isSaveSignatureRequestFailure(response)) {
+			// TRANSLATORS Error when the current signature request cannot be saved.
+			showSaveSignatureRequestFailure(response, t('libresign', 'Failed to save signature request'))
+			return
+		}
 		emit('libresign:show-visible-elements', new CustomEvent('libresign:show-visible-elements'))
 	} catch (error: unknown) {
 		// TRANSLATORS Error when the current signature request cannot be saved.
 		showRequestError(error, t('libresign', 'Failed to save signature request'))
+	} finally {
+		hasLoading.value = false
 	}
-	hasLoading.value = false
 }
 
 function viewSignaturePositions() {
@@ -2025,22 +2036,30 @@ async function confirmRequest() {
 	} catch (error: unknown) {
 		// TRANSLATORS Error when creating signature requests for several signers fails.
 		showRequestError(error, t('libresign', 'Failed to create signature requests'))
+	} finally {
+		hasLoading.value = false
 	}
-	hasLoading.value = false
 }
 
 async function openManageFiles() {
 	hasLoading.value = true
-	const policy = getPolicyPayloadForSave()
-	const response = await filesStore.saveOrUpdateSignatureRequest({
-		...(policy ? { policy } : {}),
-	})
-	hasLoading.value = false
-	if (response && 'success' in response && response.success === false && response.message) {
-		showError(response.message)
-		return
+	try {
+		const policy = getPolicyPayloadForSave()
+		const response = await filesStore.saveOrUpdateSignatureRequest({
+			...(policy ? { policy } : {}),
+		})
+		if (isSaveSignatureRequestFailure(response)) {
+			// TRANSLATORS Error when the current signature request cannot be saved.
+			showSaveSignatureRequestFailure(response, t('libresign', 'Failed to save signature request'))
+			return
+		}
+		showEnvelopeFilesDialog.value = true
+	} catch (error: unknown) {
+		// TRANSLATORS Error when the current signature request cannot be saved.
+		showRequestError(error, t('libresign', 'Failed to save signature request'))
+	} finally {
+		hasLoading.value = false
 	}
-	showEnvelopeFilesDialog.value = true
 }
 
 function getCurrentFileUrl(file: { file?: string | { url?: string } | null, uuid?: string | null } | null | undefined): string | null {
