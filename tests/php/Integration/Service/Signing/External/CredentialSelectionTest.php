@@ -40,10 +40,9 @@ use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class CredentialSelectionTest extends AppDataTestCase {
 	use SignRequestFixtures;
 	use SyntheticCertificates;

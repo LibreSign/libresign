@@ -19,10 +19,9 @@ use OCA\Libresign\Service\Signing\External\Authorization;
 use OCA\Libresign\Tests\Integration\AppDataTestCase;
 use OCP\IUserSession;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
-/**
- * @group DB
- */
+#[Group('DB')]
 final class AuthorizationTest extends AppDataTestCase {
 	use SignRequestFixtures;
 

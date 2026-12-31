@@ -16,8 +16,10 @@ use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 
-/** @group DB */
+#[Group('DB')]
 final class ImmutableArtifactStoreTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private const string SIGNED = "%PDF-1.7\nsigned bytes\n%%EOF";
 
@@ -147,7 +149,7 @@ final class ImmutableArtifactStoreTest extends \OCA\Libresign\Tests\Integration\
 		return ['other content' => ['content'], 'other folder' => ['folder'], 'other owner' => ['owner']];
 	}
 
-	/** @dataProvider foreignJournals */
+	#[DataProvider('foreignJournals')]
 	public function testAJournalOfAnotherDocumentOrContentIsRefused(string $difference): void {
 		$journal = $this->journal();
 		$journal = new PublicationArtifact(

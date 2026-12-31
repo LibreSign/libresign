@@ -21,8 +21,9 @@ use OCP\IUserSession;
 use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
-/** @group DB */
+#[Group('DB')]
 final class SignedFileWriterTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private const string PREVIOUS = "%PDF-1.7\nfirst signature\n%%EOF";
 	private const string UPDATED = self::PREVIOUS . "\nsecond signature\n%%EOF";
