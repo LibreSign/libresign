@@ -155,15 +155,15 @@ final class CertificatePolicyServiceTest extends \OCA\Libresign\Tests\Unit\TestC
 
 	public static function providerUpdateFileWithValidPdf(): array {
 		return [
-			['%PDF-1.0' . "\n" . '%LibreSign Test File' . "\n", '1.0'],
-			['%PDF-1.1' . "\n" . '%LibreSign Test File' . "\n", '1.1'],
-			['%PDF-1.2' . "\n" . '%LibreSign Test File' . "\n", '1.2'],
-			['%PDF-1.3' . "\n" . '%LibreSign Test File' . "\n", '1.3'],
-			['%PDF-1.4' . "\n" . '%LibreSign Test File' . "\n", '1.4'],
-			['%PDF-1.5' . "\n" . '%LibreSign Test File' . "\n", '1.5'],
-			['%PDF-1.6' . "\n" . '%LibreSign Test File' . "\n", '1.6'],
-			['%PDF-1.7' . "\n" . '%LibreSign Test File' . "\n", '1.7'],
-			['%PDF-2.0' . "\n" . '%LibreSign Test File' . "\n", '2.0'],
+			['%PDF-1.0' . "\n" . '%LibreSign Test File' . "\n"],
+			['%PDF-1.1' . "\n" . '%LibreSign Test File' . "\n"],
+			['%PDF-1.2' . "\n" . '%LibreSign Test File' . "\n"],
+			['%PDF-1.3' . "\n" . '%LibreSign Test File' . "\n"],
+			['%PDF-1.4' . "\n" . '%LibreSign Test File' . "\n"],
+			['%PDF-1.5' . "\n" . '%LibreSign Test File' . "\n"],
+			['%PDF-1.6' . "\n" . '%LibreSign Test File' . "\n"],
+			['%PDF-1.7' . "\n" . '%LibreSign Test File' . "\n"],
+			['%PDF-2.0' . "\n" . '%LibreSign Test File' . "\n"],
 		];
 	}
 

@@ -85,7 +85,7 @@ final class ExpirationRulesPolicyTest extends TestCase {
 		$this->assertSame(ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY, $definition->parentPolicyKey());
 	}
 
-	#[DataProvider('provideDelegableExpirationKeys')]
+	#[DataProvider('provideUserPreferenceSupport')]
 	public function testDelegableExpirationKeysSupportDelegatedGroupAdminOverlaysAndExpectedPreferenceBehavior(
 		string $policyKey,
 		bool $supportsUserPreference,
@@ -156,6 +156,15 @@ final class ExpirationRulesPolicyTest extends TestCase {
 		yield 'maximum validity' => [ExpirationRulesPolicy::KEY_MAXIMUM_VALIDITY, false, 86400];
 		yield 'renewal interval' => [ExpirationRulesPolicy::KEY_RENEWAL_INTERVAL, false, 3600];
 		yield 'expiry in days' => [ExpirationRulesPolicy::KEY_EXPIRY_IN_DAYS, false, 365];
+	}
+
+	/**
+	 * @return iterable<string, array{0: string, 1: bool}>
+	 */
+	public static function provideUserPreferenceSupport(): iterable {
+		foreach (self::provideDelegableExpirationKeys() as $name => [$policyKey, $supportsUserPreference]) {
+			yield $name => [$policyKey, $supportsUserPreference];
+		}
 	}
 
 	private static function buildPolicyLayer(

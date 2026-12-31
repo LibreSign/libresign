@@ -307,9 +307,9 @@ final class EmailTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		$setUserIdCalls = [];
 		[$identifyMethod] = $this->setupFileNotFoundContext(
 			nodeId: 42,
-			configureFolderService: static function (FolderService&MockObject $folderService) use (&$setUserIdCalls): void {
+			configureFolderService: function (FolderService&MockObject $folderService) use (&$setUserIdCalls): void {
 				$folderService->method('getUserId')->willReturn('previous-user');
-				$folderService->expects(self::exactly(2))
+				$folderService->expects($this->exactly(2))
 					->method('setUserId')
 					->willReturnCallback(static function (?string $userId) use (&$setUserIdCalls): void {
 						$setUserIdCalls[] = $userId;
@@ -338,8 +338,8 @@ final class EmailTest extends \OCA\Libresign\Tests\Unit\TestCase {
 		);
 
 		if (!$expired) {
-			$this->expectNotToPerformAssertions();
 			self::invokePrivate($identifyMethod, 'throwIfMaximumValidityExpired');
+			$this->addToAssertionCount(1);
 			return;
 		}
 

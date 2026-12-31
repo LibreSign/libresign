@@ -496,7 +496,7 @@ final class CrlServiceTest extends TestCase {
 
 		$this->lockCache->expects($this->once())
 			->method('add')
-			->with($this->isType('string'), $this->isType('string'), 60)
+			->with($this->isString(), $this->isString(), 60)
 			->willReturn(false);
 
 		$this->crlMapper->expects($this->never())->method('getRevokedCertificates');
@@ -534,7 +534,7 @@ final class CrlServiceTest extends TestCase {
 
 		$this->lockCache->expects($this->once())
 			->method('add')
-			->with($this->isType('string'), $this->isType('string'), 60)
+			->with($this->isString(), $this->isString(), 60)
 			->willReturn(false);
 		$this->lockCache->expects($this->never())->method('cad');
 
@@ -562,7 +562,7 @@ final class CrlServiceTest extends TestCase {
 
 		$this->lockCache->expects($this->exactly(2))
 			->method('add')
-			->with($this->isType('string'), $this->isType('string'), 60)
+			->with($this->isString(), $this->isString(), 60)
 			->willReturn(false);
 		$this->lockCache->expects($this->never())->method('cad');
 
@@ -587,7 +587,7 @@ final class CrlServiceTest extends TestCase {
 
 		$this->lockCache->expects($this->exactly(2))
 			->method('add')
-			->with($this->isType('string'), $this->isType('string'), 60)
+			->with($this->isString(), $this->isString(), 60)
 			->willReturn(false);
 
 		$this->lockCache->expects($this->never())
@@ -623,11 +623,11 @@ final class CrlServiceTest extends TestCase {
 
 		$this->lockCache->expects($this->once())
 			->method('add')
-			->with($this->isType('string'), $this->isType('string'), 60)
+			->with($this->isString(), $this->isString(), 60)
 			->willReturn(true);
 		$this->lockCache->expects($this->once())
 			->method('cad')
-			->with($this->isType('string'), $this->isType('string'));
+			->with($this->isString(), $this->isString());
 
 		$this->crlMapper->expects($this->once())
 			->method('getRevokedCertificates')
@@ -699,11 +699,11 @@ final class CrlServiceTest extends TestCase {
 
 		$lockCache->expects($this->once())
 			->method('add')
-			->with($this->isType('string'), $this->isType('string'), 60)
+			->with($this->isString(), $this->isString(), 60)
 			->willReturn(true);
 		$lockCache->expects($this->once())
 			->method('cad')
-			->with($this->isType('string'), $this->isType('string'));
+			->with($this->isString(), $this->isString());
 
 		$this->crlMapper->expects($this->once())
 			->method('getRevokedCertificates')
@@ -732,7 +732,7 @@ final class CrlServiceTest extends TestCase {
 				1,
 				'o',
 				$mockCrlDer,
-				$this->isType('array')
+				$this->isArray()
 			);
 
 		$this->assertSame($mockCrlDer, $service->generateCrlDer('test-instance', 1, 'o'));
@@ -767,11 +767,11 @@ final class CrlServiceTest extends TestCase {
 
 		$this->lockCache->expects($this->once())
 			->method('add')
-			->with($this->isType('string'), $this->isType('string'), 60)
+			->with($this->isString(), $this->isString(), 60)
 			->willReturn(true);
 		$this->lockCache->expects($this->once())
 			->method('cad')
-			->with($this->isType('string'), $this->isType('string'));
+			->with($this->isString(), $this->isString());
 
 		$this->crlMapper->expects($this->once())
 			->method('getRevokedCertificates')
@@ -816,11 +816,11 @@ final class CrlServiceTest extends TestCase {
 
 		$this->lockCache->expects($this->exactly(2))
 			->method('add')
-			->with($this->isType('string'), $this->isType('string'), 60)
+			->with($this->isString(), $this->isString(), 60)
 			->willReturn(true);
 		$this->lockCache->expects($this->exactly(2))
 			->method('cad')
-			->with($this->isType('string'), $this->isType('string'));
+			->with($this->isString(), $this->isString());
 
 		$this->crlMapper->expects($this->once())
 			->method('listGeneratedCrlScopes')
@@ -868,11 +868,11 @@ final class CrlServiceTest extends TestCase {
 
 		$this->lockCache->expects($this->once())
 			->method('add')
-			->with($this->isType('string'), $this->isType('string'), 60)
+			->with($this->isString(), $this->isString(), 60)
 			->willReturn(true);
 		$this->lockCache->expects($this->once())
 			->method('cad')
-			->with($this->isType('string'), $this->isType('string'));
+			->with($this->isString(), $this->isString());
 
 		$this->crlMapper->expects($this->once())
 			->method('listGeneratedCrlScopes')

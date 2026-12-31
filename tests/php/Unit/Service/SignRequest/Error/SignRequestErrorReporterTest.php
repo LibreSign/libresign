@@ -298,7 +298,7 @@ final class SignRequestErrorReporterTest extends TestCase {
 				->with(
 					$context['signRequestUuid'],
 					$fileId,
-					$this->isType('array'),
+					$this->isArray(),
 					$expectedTtl
 				);
 		} else {

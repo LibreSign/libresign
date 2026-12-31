@@ -824,9 +824,17 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 		];
 	}
 
-	/** @return array<string, array{string, mixed, mixed, string, string}> */
+	/** @return array<string, array{string, mixed, mixed, string}> */
+	public static function provideFrozenRequestPolicyValues(): array {
+		return array_map(
+			static fn (array $policy): array => array_slice($policy, 0, 4),
+			self::provideFrozenRequestPolicies(),
+		);
+	}
+
+	/** @return array<string, array{string, mixed, mixed, string}> */
 	public static function provideFrozenRequestPoliciesWithoutAnOverride(): array {
-		return self::provideFrozenRequestPolicies() + [
+		return self::provideFrozenRequestPolicyValues() + [
 			'identify methods' => [
 				IdentifyMethodsPolicy::KEY,
 				['factors' => [
@@ -838,7 +846,6 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 					['name' => 'account', 'enabled' => false, 'requirement' => 'optional'],
 				]],
 				'nodeId',
-				'',
 			],
 		];
 	}
@@ -865,7 +872,7 @@ final class RequestSignatureControllerTest extends ApiTestCase {
 
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState(false)]
-	#[DataProvider('provideFrozenRequestPolicies')]
+	#[DataProvider('provideFrozenRequestPolicyValues')]
 	public function testPatchAcceptsTheStoredPolicyValueSentAgainOnceTheRequestWasSent(
 		string $policyKey,
 		mixed $initialValue,

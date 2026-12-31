@@ -150,7 +150,7 @@ final class NextcloudHttpTransportTest extends TestCase {
 		$service->method('newClient')->willReturn($client);
 		$logger = $this->createMock(LoggerInterface::class);
 		$logger->expects($this->once())->method('warning')->with(
-			$this->isType('string'),
+			$this->isString(),
 			['exceptionClass' => \RuntimeException::class],
 		);
 		$result = $this->transport($service, logger: $logger)->request('POST', 'https://csc.example.org');

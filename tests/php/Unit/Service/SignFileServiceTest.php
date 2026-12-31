@@ -242,8 +242,11 @@ final class SignFileServiceTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				'generateCertificate',
 				'getPfxOfCurrentSigner',
 				'setLeafExpiryOverrideInDays',
+				'sign',
+				'getCertificateChain',
+				'getCertificateEngineFactory',
 			])
-			->getMockForAbstractClass();
+			->getMock();
 
 		$engine->method('getCertificate')->willReturn('');
 		$expiryCalls = [];

@@ -191,7 +191,14 @@ final class FileSearchProviderTest extends TestCase {
 		];
 	}
 
-	#[DataProvider('providerOrder')]
+	public static function providerRoute(): array {
+		return [
+			'inside LibreSign' => ['libresign.page.index'],
+			'elsewhere' => ['files.view.index'],
+		];
+	}
+
+	#[DataProvider('providerRoute')]
 	public function testProviderIsHiddenWhenThePolicyIsDisabled(string $route): void {
 		$this->policy->setEffectiveValue(false);
 		$this->policyService->method('resolve')->willReturn($this->policy);
