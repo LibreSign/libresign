@@ -50,14 +50,14 @@ The Playwright service is optional and is not started as part of normal Dev
 Container use. When enabled, NCDD routes its canonical Nextcloud hostname back
 through the shared proxy so browser tests exercise the same public URL.
 
-The adapter defaults to PHP 8.3, Nextcloud `master`, MariaDB 10.6. These may be
+The adapter defaults to PHP 8.3, Nextcloud `master`, MariaDB 10.11. These may be
 changed on the host before reopening the container:
 
 ```bash
 export LIBRESIGN_PHP_VERSION=83
 export LIBRESIGN_NEXTCLOUD_VERSION=master
 export LIBRESIGN_DB_TYPE=mariadb
-export LIBRESIGN_MARIADB_VERSION=10.6
+export LIBRESIGN_MARIADB_VERSION=10.11
 ```
 
 ## PHP dependencies
