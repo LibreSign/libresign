@@ -283,7 +283,7 @@ class MailService {
 				->setSubject($emailTemplate->renderSubject())
 				->setBodyHtml($emailTemplate->renderHtml())
 				->setBodyPlain($emailTemplate->renderText());
-		} catch (\Exception $e) {
+		} catch (\Exception) {
 			$this->logger->warning('Requester mail could not be prepared; using the system mailer');
 			return false;
 		}
