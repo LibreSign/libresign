@@ -40,4 +40,12 @@ enum SessionState: string {
 	public function allows(self $next): bool {
 		return in_array($next, $this->next(), true);
 	}
+
+	public function holdsTheSigner(): bool {
+		return match ($this) {
+			self::INTERACTION_REQUIRED, self::AUTHORIZATION_PENDING, self::SIGNING_PENDING, self::UNCERTAIN,
+			self::SIGNATURE_RECEIVED, self::COMPLETING, self::FAILED => true,
+			self::PREPARING, self::READY_TO_SIGN, self::COMPLETED, self::REJECTED, self::EXPIRED => false,
+		};
+	}
 }

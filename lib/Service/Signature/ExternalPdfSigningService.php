@@ -62,6 +62,8 @@ use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Infrastructure\Native\Service\Exter
  * @psalm-import-type MappedPdfValidationResult from PdfSignatureValidationDefinitions
  */
 final class ExternalPdfSigningService {
+	private const string PLACEHOLDER_SIGNATURE = 'placeholder';
+
 	public function __construct(
 		private PdfSignatureValidationService $signatureValidation,
 		private DocMdpHandler $docMdpHandler,
@@ -97,6 +99,7 @@ final class ExternalPdfSigningService {
 		return new PreparedExternalOperation(
 			$upstream,
 			hash('sha256', $context->pdf->content),
+			strlen($context->pdf->content),
 		);
 	}
 
@@ -138,6 +141,22 @@ final class ExternalPdfSigningService {
 	}
 
 	/**
+	 * @throws ExternalSigningException
+	 * @throws \OCA\Libresign\Vendor\SignerPHP\PdfSigner\Domain\Exception\SignerException
+	 */
+	public function preparationInput(PreparedExternalOperation $prepared, string $sourcePdf): string {
+		if (hash_equals($prepared->preparationInputSha256, hash('sha256', $sourcePdf))) {
+			return $sourcePdf;
+		}
+		$completedWithPlaceholder = (new UpstreamExternalPdfSigningService())
+			->complete($prepared->upstream->state, self::PLACEHOLDER_SIGNATURE);
+		$preparationInput = substr($completedWithPlaceholder, 0, $prepared->preparationInputLength);
+		$this->assertPreparationInputMatches($prepared, $preparationInput);
+
+		return $preparationInput;
+	}
+
+	/**
 	 * The upstream external prepare API ignores the RFC3161 timestamp
 	 * option. Reject it instead of silently dropping a requested behavior.
 	 *
@@ -173,7 +192,7 @@ final class ExternalPdfSigningService {
 			return;
 		}
 
-		if ($this->signatureValidation->validateFromString($context->pdf->content) !== []) {
+		if (ExistingSignatures::areIn($context->pdf->content)) {
 			throw new ExternalSigningException(
 				'A certification signature cannot be added after an existing signature.',
 			);

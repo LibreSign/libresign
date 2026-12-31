@@ -8,9 +8,6 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Service\Signing\External;
 
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureAlgorithm;
-use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureEncoding;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\RemoteSigning\DTO\RemoteCertificate;
 use OCP\AppFramework\Utility\ITimeFactory;
 
@@ -23,6 +20,8 @@ final class CredentialEligibility {
 		'1.3.6.1.4.1.311.10.3.12',
 		'Any Extended Key Usage',
 	];
+
+	private const int MINIMUM_RSA_BITS = 2048;
 
 	private const array KEY_TYPES = [
 		OPENSSL_KEYTYPE_RSA => 'rsa',
@@ -77,16 +76,6 @@ final class CredentialEligibility {
 		];
 	}
 
-	public function assertCompatible(RemoteCertificate $remote, ExternalSigningPayload $payload): void {
-		[$algorithm, $encoding] = match ($this->keyType($this->readCertificate($remote))) {
-			'rsa' => [SignatureAlgorithm::RsaPkcs1V15, SignatureEncoding::RsaPkcs1],
-			'ec' => [SignatureAlgorithm::Ecdsa, SignatureEncoding::EcdsaDer],
-		};
-		if ($payload->signatureAlgorithm !== $algorithm || $payload->signatureEncoding !== $encoding) {
-			throw new \DomainException('Remote signing certificate cannot produce the prepared signature');
-		}
-	}
-
 	private function readCertificate(RemoteCertificate $remote): \OpenSSLCertificate {
 		$certificate = @openssl_x509_read($remote->certificate->certificatePem);
 		if ($certificate === false) {
@@ -102,6 +91,9 @@ final class CredentialEligibility {
 		$keyType = is_array($details) ? (self::KEY_TYPES[$details['type']] ?? null) : null;
 		if ($keyType === null) {
 			throw new \DomainException('Remote signing certificate key type is not supported');
+		}
+		if ($keyType === 'rsa' && ($details['bits'] ?? 0) < self::MINIMUM_RSA_BITS) {
+			throw new \DomainException('Remote signing certificate RSA key is shorter than 2048 bits');
 		}
 		return $keyType;
 	}

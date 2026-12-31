@@ -46,4 +46,24 @@ final class ExternalIntegrationAvailabilityTest extends TestCase {
 		$gate = new ExternalIntegrationAvailability(new ExperimentalFeaturesService($appConfig));
 		$this->assertSame($expected, $gate->canStartSigning($record, $available));
 	}
+
+	/** @return array<string, array{bool, bool, bool}> */
+	public static function recoveryFlags(): array {
+		$result = [];
+		foreach ([false, true] as $global) {
+			foreach ([false, true] as $available) {
+				$result[sprintf('global=%d,available=%d', (int)$global, (int)$available)] = [$global, $available, $global && $available];
+			}
+		}
+		return $result;
+	}
+
+	#[DataProvider('recoveryFlags')]
+	public function testRecoveryNeedsTheGateAndTheDriverButNotTheAdministrativeSwitch(bool $global, bool $available, bool $expected): void {
+		$appConfig = self::getMockAppConfig();
+		$appConfig->setValueBool(Application::APP_ID, ExperimentalFeaturesService::APP_CONFIG_KEY, $global);
+		$gate = new ExternalIntegrationAvailability(new ExperimentalFeaturesService($appConfig));
+
+		$this->assertSame($expected, $gate->canRecoverSigning($available));
+	}
 }

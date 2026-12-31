@@ -127,7 +127,7 @@ describe('ExternalSigningAdmin', () => {
 		expect(link?.attributes('href')).toBe('https://docs.libresign.coop/main/admin_manual/')
 	})
 
-	it('reports unfinished signatures using the actual server conflict response', async () => {
+	it('explains what happens to signatures on removal and reports a conflict as a possible change elsewhere', async () => {
 		const instance = {
 			id: 'a'.repeat(32),
 			driverId: 'csc-v1',
@@ -148,12 +148,13 @@ describe('ExternalSigningAdmin', () => {
 		expect(removeButton).toBeDefined()
 		await removeButton!.find('button').trigger('click')
 		await flushPromises()
+		expect(document.body.querySelector('.external-signing-admin__dialog')?.textContent).toContain('You cannot undo this action. Signatures already sent to this service are kept. Signers who have not signed yet will have to start again.')
 		const confirmation = [...document.body.querySelectorAll('button')].find((button) => button.textContent?.includes('Remove service'))
 		confirmation!.click()
 		await flushPromises()
 		expect(remove).toHaveBeenCalledOnce()
 		expect(remove).toHaveBeenCalledWith(instance)
-		expect(document.body.querySelector('.external-signing-admin__dialog p[role="alert"]')?.textContent).toContain('unfinished signatures')
+		expect(document.body.querySelector('.external-signing-admin__dialog p[role="alert"]')?.textContent).toContain('This service may have been changed elsewhere. Refresh before trying again.')
 		expect(wrapper.text()).not.toContain('Signing service updated.')
 	})
 
@@ -340,7 +341,7 @@ revision: 1,
 		expect(save).toHaveBeenCalledOnce()
 		expect(list).toHaveBeenCalledOnce()
 		expect(wrapper.findComponent(ExternalSigningIntegrationForm).find<HTMLInputElement>('input').element.value).toBe('Typed name')
-		expect(document.body.querySelector('.external-signing-admin__dialog p[role="alert"]')?.textContent).toContain('changed elsewhere or has unfinished signatures')
+		expect(document.body.querySelector('.external-signing-admin__dialog p[role="alert"]')?.textContent).toContain('This service may have been changed elsewhere. Refresh before trying again.')
 	})
 
 	it('does not blame another administrator when the conflict was not a newer revision', async () => {
@@ -372,7 +373,7 @@ revision: 3,
 		expect(list).toHaveBeenCalledOnce()
 		expect(wrapper.findComponent(ExternalSigningIntegrationForm).find<HTMLInputElement>('input').element.value).toBe('Typed name')
 		const alert = document.body.querySelector('.external-signing-admin__dialog p[role="alert"]')?.textContent
-		expect(alert).toContain('changed elsewhere or has unfinished signatures')
+		expect(alert).toContain('This service may have been changed elsewhere. Refresh before trying again.')
 		expect(alert).not.toContain('The latest version was loaded')
 	})
 
@@ -784,12 +785,12 @@ revision: 1,
 		await flushPromises()
 		await wrapper.findComponent(ExternalSigningIntegrationForm).find('form').trigger('submit')
 		await flushPromises()
-		expect(wrapper.text()).toContain('changed elsewhere or has unfinished signatures')
+		expect(wrapper.text()).toContain('This service may have been changed elsewhere. Refresh before trying again.')
 
 		await wrapper.findComponent(ExternalSigningIntegrationForm).find('form').trigger('submit')
 		await flushPromises()
 		expect(wrapper.text()).toContain('Signing service saved.')
-		expect(wrapper.text()).not.toContain('changed elsewhere or has unfinished signatures')
+		expect(wrapper.text()).not.toContain('This service may have been changed elsewhere. Refresh before trying again.')
 	})
 
 	it('keeps the dialog locked when Save is pressed again during a conflict check', async () => {

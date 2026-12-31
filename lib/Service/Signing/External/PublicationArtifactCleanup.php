@@ -15,6 +15,7 @@ use OCP\Files\IRootFolder;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Lock\ILockingProvider;
+use Psr\Log\LoggerInterface;
 
 final class PublicationArtifactCleanup {
 	public function __construct(
@@ -25,6 +26,7 @@ final class PublicationArtifactCleanup {
 		private PublicationLock $lock,
 		private FileOwnerSession $ownerSession,
 		private SignedFileWriter $writer,
+		private LoggerInterface $logger,
 	) {
 	}
 
@@ -46,17 +48,27 @@ final class PublicationArtifactCleanup {
 				return 'preserved';
 			}
 			$owner = $this->users->get($artifact->ownerUid);
-			if (!$owner instanceof IUser) {
-				return 'preserved';
-			}
-			$result = $this->ownerSession->run($owner, fn (): string => $artifact instanceof SignedFileUpdate
-				? $this->restore($artifact)
-				: $this->remove($artifact));
+			$result = $owner instanceof IUser
+				? $this->ownerSession->run($owner, fn (): string => $artifact instanceof SignedFileUpdate
+					? $this->restore($artifact)
+					: $this->remove($artifact))
+				: $this->missingOwner($sessionId, $artifact->ownerUid);
 			if ($state['status'] === SessionState::FAILED->value && in_array($result, ['absent', 'removed'], true)) {
 				$this->sessions->recordArtifactRemoval($sessionId);
+			} elseif ($state['status'] === SessionState::FAILED->value && $result === 'preserved') {
+				$this->sessions->recordArtifactKept($sessionId);
 			}
 			return $result;
 		});
+	}
+
+	/** @return 'absent' */
+	private function missingOwner(string $sessionId, string $ownerUid): string {
+		$this->logger->warning('The owner of an unpublished external signed PDF was not found; it is treated as removed', [
+			'session' => $sessionId,
+			'owner' => $ownerUid,
+		]);
+		return 'absent';
 	}
 
 	/** @return 'absent'|'preserved'|'removed' */

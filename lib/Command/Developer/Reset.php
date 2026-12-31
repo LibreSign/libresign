@@ -104,6 +104,12 @@ class Reset extends Base {
 				mode: InputOption::VALUE_NONE,
 				description: 'Reset policy data'
 			)
+			->addOption(
+				name: 'externalsigning',
+				shortcut: null,
+				mode: InputOption::VALUE_NONE,
+				description: 'Reset external signing sessions'
+			)
 		;
 	}
 
@@ -127,6 +133,10 @@ class Reset extends Base {
 			}
 			if ($input->getOption('signrequest') || $all) {
 				$this->resetSignRequest();
+				$ok = true;
+			}
+			if ($input->getOption('signrequest') || $input->getOption('externalsigning') || $all) {
+				$this->resetExternalSigning();
 				$ok = true;
 			}
 			if ($input->getOption('file') || $all) {
@@ -215,6 +225,17 @@ class Reset extends Base {
 			$delete = $this->db->getQueryBuilder();
 			$delete->delete('libresign_sign_request')
 				->executeStatement();
+		} catch (\Throwable) {
+		}
+	}
+
+	private function resetExternalSigning(): void {
+		try {
+			foreach (['libresign_ext_sign_private', 'libresign_ext_sign_audit', 'libresign_ext_sign_attempt', 'libresign_ext_sign_session'] as $table) {
+				$delete = $this->db->getQueryBuilder();
+				$delete->delete($table)
+					->executeStatement();
+			}
 		} catch (\Throwable) {
 		}
 	}

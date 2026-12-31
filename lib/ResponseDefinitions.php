@@ -166,6 +166,7 @@ namespace OCA\Libresign;
  *     status?: int,
  *     participantRole?: LibresignParticipantRole,
  *     deviceGeolocationRequired?: bool,
+ *     signingMethodRequirement?: 'libresign'|'external_certificate'|'signer_choice',
  * }
  * @psalm-type LibresignNewFile = array{
  *     base64?: string,
@@ -289,6 +290,7 @@ namespace OCA\Libresign;
  *     remote-address?: string,
  *     user-agent?: string,
  *     deviceGeolocationRequirement?: LibresignGeolocationRequirement,
+ *     signingMethodRequirement?: 'libresign'|'external_certificate'|'signer_choice',
  *     geolocation?: LibresignSignerGeolocation,
  *     notify?: list<LibresignNotify>,
  *     certificate_info?: LibresignSignerCertificateInfo,
@@ -309,6 +311,10 @@ namespace OCA\Libresign;
  *     rejectedAt: string,
  *     comment?: string,
  *     commentPrivate?: bool,
+ * }
+ * @psalm-type LibresignSignerExternalSigning = array{
+ *     offered: bool,
+ *     unresolved: bool,
  * }
  * @psalm-type LibresignSignerDetail = array{
  *     signRequestId: int,
@@ -338,6 +344,7 @@ namespace OCA\Libresign;
  *     signingOrder?: non-negative-int,
  *     visibleElements: list<LibresignVisibleElement>,
  *     signatureMethods?: LibresignSignatureMethods,
+ *     externalSigning?: LibresignSignerExternalSigning,
  *     uid?: string,
  *     metadata?: LibresignSignerMetadata,
  *     rejection?: LibresignSignerRejection,
@@ -1209,6 +1216,49 @@ namespace OCA\Libresign;
  *         },
  *     },
  *     version: string,
+ * }
+ *
+ * @psalm-type LibresignExternalSigningSession = array{
+ *     id: string,
+ *     status: string,
+ *     revision: int,
+ *     integrationId: string,
+ *     credentialId: string,
+ *     certificateSha256: string,
+ *     expiresAt: string,
+ * }
+ * @psalm-type LibresignExternalSigningIntegrationOption = array{
+ *     id: string,
+ *     name: string,
+ *     driverId: string,
+ *     personalAuthorization: bool,
+ * }
+ * @psalm-type LibresignExternalSigningCredential = array{
+ *     id: string,
+ *     certificateSha256: string,
+ *     subject: string,
+ *     keyType: 'rsa'|'ec',
+ *     validTo: string,
+ * }
+ * @psalm-type LibresignExternalSigningAvailabilityResponse = array{
+ *     integrations: list<LibresignExternalSigningIntegrationOption>,
+ *     credentials: list<LibresignExternalSigningCredential>,
+ * }
+ * @psalm-type LibresignExternalSigningStartResponse = array{
+ *     session: LibresignExternalSigningSession,
+ * }
+ * @psalm-type LibresignExternalSigningStatusResponse = array{
+ *     session: null|LibresignExternalSigningSession,
+ * }
+ * @psalm-type LibresignExternalSigningPublication = array{
+ *     status: string,
+ *     sessionId: string,
+ *     signedNodeId: int,
+ *     signedHash: string,
+ * }
+ * @psalm-type LibresignExternalSigningContinueResponse = array{
+ *     session: LibresignExternalSigningSession,
+ *     publication: null|LibresignExternalSigningPublication,
  * }
  */
 class ResponseDefinitions {

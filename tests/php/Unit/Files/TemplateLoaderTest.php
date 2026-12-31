@@ -15,6 +15,7 @@ use OCA\Libresign\Files\TemplateLoaderAssets;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
 use OCA\Libresign\Service\AccountService;
+use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Validation\SigningRequestValidator;
 use OCA\Libresign\Tests\Unit\TestCase;
@@ -33,6 +34,7 @@ final class TemplateLoaderTest extends TestCase {
 	private PolicyService&MockObject $policyService;
 	private IAppManager&MockObject $appManager;
 	private TemplateLoaderAssets&MockObject $assets;
+	private ExperimentalFeaturesService&MockObject $experimentalFeatures;
 
 	#[\Override]
 	protected function setUp(): void {
@@ -44,9 +46,11 @@ final class TemplateLoaderTest extends TestCase {
 		$this->policyService = $this->createMock(PolicyService::class);
 		$this->appManager = $this->createMock(IAppManager::class);
 		$this->assets = $this->createMock(TemplateLoaderAssets::class);
+		$this->experimentalFeatures = $this->createMock(ExperimentalFeaturesService::class);
 	}
 
 	public function testHandleProvidesInitialStatePayload(): void {
+		$this->experimentalFeatures->method('isEnabled')->willReturn(true);
 		$engine = $this->createMock(IEngineHandler::class);
 		$engine->method('isSetupOk')->willReturn(true);
 		$this->certificateEngineFactory
@@ -99,7 +103,7 @@ final class TemplateLoaderTest extends TestCase {
 
 		$capturedState = [];
 		$this->initialState
-			->expects($this->exactly(4))
+			->expects($this->exactly(5))
 			->method('provideInitialState')
 			->willReturnCallback(static function (string $key, mixed $value) use (&$capturedState): void {
 				$capturedState[$key] = $value;
@@ -129,6 +133,7 @@ final class TemplateLoaderTest extends TestCase {
 				],
 			],
 			'can_request_sign' => true,
+			'experimental_features' => true,
 		];
 		ksort($capturedState);
 		ksort($expectedState);
@@ -187,7 +192,7 @@ final class TemplateLoaderTest extends TestCase {
 
 		$capturedState = [];
 		$this->initialState
-			->expects($this->exactly(4))
+			->expects($this->exactly(5))
 			->method('provideInitialState')
 			->willReturnCallback(static function (string $key, mixed $value) use (&$capturedState): void {
 				$capturedState[$key] = $value;
@@ -210,6 +215,7 @@ final class TemplateLoaderTest extends TestCase {
 			$this->policyService,
 			$this->appManager,
 			$this->assets,
+			$this->experimentalFeatures,
 		);
 	}
 

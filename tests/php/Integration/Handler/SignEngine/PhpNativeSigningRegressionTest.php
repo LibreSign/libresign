@@ -19,11 +19,13 @@ use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Handler\CertificateEngine\CertificateEngineFactory;
 use OCA\Libresign\Handler\CertificateEngine\IEngineHandler;
 use OCA\Libresign\Handler\SignEngine\PhpNativeHandler;
+use OCA\Libresign\Service\DocMdp\CertificationLevelResolver;
 use OCA\Libresign\Service\DocMdp\ConfigService as DocMdpConfigService;
 use OCA\Libresign\Service\Policy\Model\ResolvedPolicy;
 use OCA\Libresign\Service\Policy\PolicyService;
 use OCA\Libresign\Service\Policy\Provider\SignatureHashAlgorithm\SignatureHashAlgorithmPolicy;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
+use OCA\Libresign\Service\Signature\TimestampOptionsFactory;
 use OCA\Libresign\Service\SigningAttemptGuard;
 use OCA\Libresign\Service\SignRequest\Error\SignRequestErrorReporter;
 use OCA\Libresign\Tests\Integration\TestCase;
@@ -91,13 +93,12 @@ final class PhpNativeSigningRegressionTest extends TestCase {
 	}
 
 	private function createHandler(DocMdpConfigService $docMdpConfigService, ?PolicyService $policyService = null): PhpNativeHandler {
+		$policyService ??= \OCP\Server::get(PolicyService::class);
 		return new PhpNativeHandler(
-			$this->appConfig,
-			$docMdpConfigService,
-			\OCP\Server::get(\OCA\Libresign\Service\SignatureTextService::class),
-			\OCP\Server::get(\OCA\Libresign\Service\SignatureStampPreview\SignatureStampAppearanceBuilder::class),
-			\OCP\Server::get(\OCA\Libresign\Service\SignatureBackgroundService::class),
-			$policyService ?? \OCP\Server::get(PolicyService::class),
+			new CertificationLevelResolver($docMdpConfigService),
+			\OCP\Server::get(\OCA\Libresign\Service\Signature\VisibleSignatureAppearance::class),
+			new TimestampOptionsFactory($policyService, $this->appConfig),
+			$policyService,
 			$this->certificateEngineFactory,
 		);
 	}

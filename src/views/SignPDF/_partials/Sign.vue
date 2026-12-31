@@ -5,7 +5,7 @@
 <template>
 	<div class="document-sign">
 		<div class="sign-elements">
-			<Signatures v-if="hasSignatures" />
+			<Signatures v-if="hasSignatures" :locked="externalSigningActive && externalDrawingLocked" />
 		</div>
 		<div v-if="!loading" class="button-wrapper">
 			<!-- TRANSLATORS Heading for a reviewer signing a submitted document to record organizational approval. -->
@@ -17,7 +17,7 @@
 				{{ t('libresign', 'Review the identification document uploaded by the signer according to the procedure defined by your organization. Signing records your approval. Once all required identification documents are approved, the signer can continue the signing process, subject to other requirements.') }}
 			</NcNoteCard>
 			<NcCheckboxRadioSwitch
-				v-if="signatureElementsStore.emailSigner && hasSignatures && hasVisibleSignatureField"
+				v-if="signatureElementsStore.emailSigner && hasSignatures && hasVisibleSignatureField && !externalSigningActive"
 				v-model="rememberSignature">
 				<!-- TRANSLATORS Opt-in to remember an external email signer's visible signature after confirmed signing. -->
 				{{ t('libresign', 'Save my signature for future documents') }}
@@ -66,29 +66,36 @@
 					{{ t('libresign', 'Your digital signature will still be added to the PDF and can be validated after signing.') }}
 				</p>
 			</NcNoteCard>
-			<div v-if="needCreateSignature" class="no-signature-warning">
-				<p>
-					<!-- TRANSLATORS Warning shown when the signer has not created any reusable signature yet. -->
-					{{ t('libresign', 'You do not have any signature defined.') }}
-				</p>
-				<NcButton
-					v-if="canUseSavedSignature"
-					:wide="true"
-					:disabled="loading"
-					variant="primary"
-					@click="useSavedSignature">
-					<!-- TRANSLATORS Button label for a signer identified by email to reuse the signature saved while signing an earlier document. -->
-					{{ t('libresign', 'Use my saved signature') }}
-				</NcButton>
-				<NcButton
-					:wide="true"
-					:disabled="loading"
-					variant="primary"
-					@click="openModal('createSignature')">
-					<!-- TRANSLATORS Button label that opens the signature creation flow. -->
-					{{ t('libresign', 'Define your signature.') }}
-				</NcButton>
+			<NcRadioGroup
+				v-if="externalSigningOffered && !externalSigningRequired"
+				:model-value="externalSigningActive ? 'external' : 'libresign'"
+				:label="t('libresign', 'Choose how to sign this document')"
+				class="signing-path"
+				@update:modelValue="chooseSigningPath">
+				<NcCheckboxRadioSwitch name="signing-path" value="libresign" :disabled="externalSubmissionLocked">
+					<!-- TRANSLATORS Option to sign with the usual LibreSign signing process. -->
+					{{ t('libresign', 'Sign with LibreSign') }}
+				</NcCheckboxRadioSwitch>
+				<NcCheckboxRadioSwitch name="signing-path" value="external" :disabled="externalSubmissionLocked">
+					<!-- TRANSLATORS Option to sign with a certificate kept by a separate signing service. -->
+					{{ t('libresign', 'Use a certificate from a signing service') }}
+				</NcCheckboxRadioSwitch>
+			</NcRadioGroup>
+			<template v-if="externalSigningActive" />
+			<div v-else-if="externalSigningRequired && needIdentificationDocuments" class="no-identification-warning">
+				<Documents :sign-request-uuid="signRequestUuid" />
 			</div>
+			<template v-else-if="externalSigningRequired && awaitingExternalSigningOffer" />
+			<NcNoteCard v-else-if="externalSigningRequired" type="warning">
+				<!-- TRANSLATORS Shown instead of the usual LibreSign signature when the person who sent the document asked for a signature with a certificate from an external signing service, and no such service is available to this signer now. -->
+				{{ t('libresign', 'The person who requested this signature asked you to sign with a certificate from an external signing service, which is not available right now. Contact them to continue.') }}
+			</NcNoteCard>
+			<DefineSignature
+				v-else-if="needCreateSignature"
+				:can-use-saved="canUseSavedSignature"
+				:disabled="loading"
+				@use-saved="useSavedSignature"
+				@define="openModal('createSignature')" />
 			<div v-else-if="signMethodsStore.needCertificate()">
 				<p>
 					<!-- TRANSLATORS Warning shown when the signer must upload a certificate before signing the document. -->
@@ -148,6 +155,30 @@
 					{{ t('libresign', 'Unable to sign.') }}
 				</p>
 			</div>
+			<ExternalSigning
+				v-if="externalSigningIdentity"
+				:key="externalSigningIdentity.uuid"
+				:identity="externalSigningIdentity"
+				:active="externalSigningActive"
+				:sidebar-hidden="!sidebarStore.isVisible"
+				:held-by-submission="externalSigningHeld"
+				:elements="externalSigningElements"
+				:placement="externalPlacement"
+				:needs-drawing="externalNeedsDrawing"
+				@drawing-lock="externalDrawingLocked = $event"
+				@offered="onExternalSigningOffered"
+				@submission-lock="onExternalSubmissionLock"
+				@signed="onExternalSigned"
+				@code-required="externalCodeDialogOpen = true"
+				@code-rejected="onExternalSigningCodeRejected">
+				<template #drawing>
+					<DefineSignature
+						:can-use-saved="externalNeedsDrawing && Boolean(signatureElementsStore.emailSigner)"
+						:disabled="loading"
+						@use-saved="useSavedSignature"
+						@define="openModal('createSignature')" />
+				</template>
+			</ExternalSigning>
 		</div>
 		<NcDialog
 			v-if="signMethodsStore.modal.clickToSign"
@@ -263,6 +294,14 @@
 			@change="signWithEmailToken"
 			@close="signMethodsStore.closeModal('emailToken')" />
 		<ModalVerificationCode
+			v-if="externalCodeDialogOpen && externalSigningIdentity"
+			:mode="externalSigningIdentity.method === 'emailToken' ? 'email' : 'token'"
+			purpose="externalSigning"
+			:phone-number="user.settings.phoneNumber"
+			@confirmed="onExternalSigningCodeConfirmed"
+			@update:phone="val => emit('update:phone', val)"
+			@close="externalCodeDialogOpen = false" />
+		<ModalVerificationCode
 			v-if="showSavedSignatureCode"
 			mode="email"
 			purpose="savedSignature"
@@ -302,6 +341,7 @@
 
 <script setup lang="ts">
 import type { CollectedGeolocation, GeolocationCollectionFailureReason } from '../../../helpers/signerGeolocation.ts'
+import type { ExternalSigningIdentity } from '../../../services/externalSigning.ts'
 import type {
 	SignatureMethodConfig,
 	SignResult,
@@ -332,6 +372,7 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcPasswordField from '@nextcloud/vue/components/NcPasswordField'
+import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
 import Draw from '../../../components/Draw/Draw.vue'
 import Documents from '../../../views/Account/partials/Documents.vue'
@@ -339,6 +380,8 @@ import Signatures from '../../../views/Account/partials/Signatures.vue'
 import CreatePassword from '../../../views/CreatePassword.vue'
 import UploadCertificate from '../../../views/UploadCertificate.vue'
 import ManagePassword from '../../Account/partials/ManagePassword.vue'
+import DefineSignature from './DefineSignature.vue'
+import ExternalSigning from './ExternalSigning.vue'
 import ModalVerificationCode from './ModalVerificationCode.vue'
 import { FILE_STATUS } from '../../../constants.js'
 import {
@@ -362,14 +405,17 @@ import {
 	getCurrentUserSignRequestIds,
 	getVisibleElementsFromDocument,
 	hasVisibleElementsForCurrentUser,
+	idsMatch,
 } from '../../../services/visibleElementsService.ts'
 import { useIdentificationDocumentStore } from '../../../store/identificationDocument.js'
 import { useSidebarStore } from '../../../store/sidebar.js'
 import { useSignStore } from '../../../store/sign.js'
 import { useSignatureElementsStore } from '../../../store/signatureElements.js'
 import { useSignMethodsStore } from '../../../store/signMethods.js'
+import { requestedSigningMethod } from '../../../utils/requestedSigningMethod.ts'
 import { getSigningRouteUuid } from '../../../utils/signRequestUuid.ts'
-import { NON_RETRIABLE_SIGN_ERROR_CODE, shouldCloseCurrentModalOnSignError } from './signErrorUtils.ts'
+import { getCurrentSigner } from '../../../utils/signRequestUuid.ts'
+import { isHeldByExternalSigning, NON_RETRIABLE_SIGN_ERROR_CODE, shouldCloseCurrentModalOnSignError } from './signErrorUtils.ts'
 
 type OpenApiAccountMe = operations['account-me']['responses'][200]['content']['application/json']['ocs']['data']
 type LibreSignAccountMe = Omit<OpenApiAccountMe, 'settings'> & {
@@ -718,6 +764,142 @@ const canUseSavedSignature = computed(() => needCreateSignature.value && Boolean
 const hasVisibleSignatureField = computed(() => hasVisibleElementsForCurrentUser(visibleElementsDocument.value))
 const needIdentificationDocuments = computed(() => identificationDocumentStore.showDocumentsComponent())
 const ableToSign = computed(() => signStore.ableToSign)
+const experimentalFeaturesEnabled = loadState<boolean>('libresign', 'experimental_features', false)
+const externalSigningOffered = ref(false)
+const externalSigningChosen = ref(false)
+const externalSubmissionLocked = ref(false)
+const externalDrawingLocked = ref(false)
+const externalSigningCode = ref('')
+const externalCodeDialogOpen = ref(false)
+const CODE_SIGNATURE_METHODS: SignMethodKey[] = ['emailToken', 'smsToken', 'whatsappToken', 'signalToken', 'telegramToken', 'xmppToken']
+const currentSigner = computed(() => getCurrentSigner(signStore.document))
+const currentSignerAccount = computed(() => {
+	return currentSigner.value?.identifyMethods?.find((identifyMethod) => identifyMethod.method === 'account')?.value ?? ''
+})
+const nativeSigningRefusedForExternalSigning = ref(false)
+const pageHoldReleased = ref(false)
+const externalSigningHeld = computed(() => (currentSigner.value?.externalSigning?.unresolved === true && !pageHoldReleased.value)
+	|| nativeSigningRefusedForExternalSigning.value)
+const codeSigningIdentity = computed(() => {
+	if (!currentSigner.value?.externalSigning?.offered && !externalSigningHeld.value) {
+		return null
+	}
+	const method = CODE_SIGNATURE_METHODS.find((candidate) => Object.hasOwn(signMethodsStore.settings, candidate))
+	const identifyMethod = method ? getSignatureMethodSetting(signMethodsStore.settings, method)?.identifyMethod : undefined
+	const identifyValue = currentSigner.value?.identifyMethods?.find((bound) => bound.method === identifyMethod)?.value ?? ''
+	return method && identifyValue !== '' ? { method, identifyValue } : null
+})
+const externalSigningIdentity = computed<ExternalSigningIdentity | null>(() => {
+	if (!experimentalFeaturesEnabled || isApprovalRoute.value || signRequestUuid.value === '' || !ableToSign.value) {
+		return null
+	}
+	const accountUid = currentSignerAccount.value
+	if (accountUid !== '' && Object.hasOwn(signMethodsStore.settings, 'clickToSign')) {
+		return { uuid: signRequestUuid.value, method: 'clickToSign', identifyValue: accountUid, token: '' }
+	}
+	const codeSigner = codeSigningIdentity.value
+	return codeSigner ? { uuid: signRequestUuid.value, ...codeSigner, token: externalSigningCode.value } : null
+})
+const externalSigningOfferAnswered = ref(false)
+const awaitingExternalSigningOffer = computed(() => currentSigner.value?.externalSigning?.offered === true
+	&& externalSigningIdentity.value !== null
+	&& !externalSigningOfferAnswered.value)
+const externalSigningRequired = computed(() => requestedSigningMethod(currentSigner.value?.metadata?.signingMethodRequirement) === 'external_certificate')
+const externalSigningActive = computed(() => externalSubmissionLocked.value
+	|| (externalSigningOffered.value && (externalSigningChosen.value || externalSigningRequired.value)))
+
+// The external signature belongs to one sign request, even when the account has other invitations in the document.
+const belongsToCurrentSigner = (signRequestId: unknown) => currentSigner.value?.signRequestId !== undefined
+	&& idsMatch(signRequestId, currentSigner.value.signRequestId)
+const externalPlacement = computed(() => {
+	const field = getVisibleElementsFromDocument(visibleElementsDocument.value)
+		.find((row) => belongsToCurrentSigner(row.signRequestId))
+	if (!field) {
+		return ''
+	}
+	const { page, llx, lly, urx, ury } = field.coordinates
+	return [field.elementId, page, llx, lly, urx, ury].join(':')
+})
+const externalSigningElements = computed(() => buildSubmitSignaturePayload({
+	basePayload: {},
+	elements: elements.value.filter((row) => belongsToCurrentSigner(row.signRequestId)),
+	canCreateSignature: canCreateSignature.value,
+	signatures: signatureElementsStore.signs,
+}).elements ?? [])
+// A drawing for the field of another invitation does not fill the one being signed.
+const externalNeedsDrawing = computed(() => canCreateSignature.value
+	&& externalPlacement.value !== ''
+	&& externalSigningElements.value.length === 0)
+
+watch(externalSubmissionLocked, (locked) => {
+	if (locked) {
+		// A lock restored on load must keep the panel open after it is released.
+		externalSigningChosen.value = true
+		Object.keys(signMethodsStore.modal || {}).forEach((key) => {
+			signMethodsStore.closeModal(key)
+		})
+	}
+})
+
+watch(signRequestUuid, () => {
+	nativeSigningRefusedForExternalSigning.value = false
+	pageHoldReleased.value = false
+})
+
+watch(externalSigningIdentity, (identity, previous) => {
+	if (identity === null) {
+		externalSigningOffered.value = false
+		externalSigningOfferAnswered.value = false
+		externalSigningChosen.value = false
+		externalSubmissionLocked.value = false
+		externalDrawingLocked.value = false
+		externalSigningCode.value = ''
+		externalCodeDialogOpen.value = false
+		return
+	}
+	if (identity.method !== 'clickToSign' && !previous) {
+		externalSigningOffered.value = true
+		externalSubmissionLocked.value = externalSigningHeld.value
+	}
+}, { immediate: true })
+
+function onExternalSigningCodeConfirmed(code: string) {
+	externalCodeDialogOpen.value = false
+	externalSigningCode.value = code
+}
+
+function onExternalSigningCodeRejected() {
+	externalSigningCode.value = ''
+	if (externalSigningIdentity.value?.method === 'emailToken') {
+		signMethodsStore.setEmailToken('')
+	}
+}
+
+function onExternalSubmissionLock(locked: boolean) {
+	if (externalSubmissionLocked.value && !locked) {
+		nativeSigningRefusedForExternalSigning.value = false
+		pageHoldReleased.value = true
+	}
+	externalSubmissionLocked.value = locked
+}
+
+function onExternalSigningOffered(offered: boolean) {
+	externalSigningOffered.value = offered
+	externalSigningOfferAnswered.value = true
+}
+
+function chooseSigningPath(path: string) {
+	if (!externalSubmissionLocked.value) {
+		externalSigningChosen.value = path === 'external'
+	}
+}
+
+function onExternalSigned(payload: { signRequestUuid: string }) {
+	externalSubmissionLocked.value = false
+	externalSigningChosen.value = false
+	sidebarStore.hideSidebar()
+	emit('signed', payload)
+}
 const hasBlockingSignError = computed(() => signStore.errors.some((error) => Number(error?.code) === NON_RETRIABLE_SIGN_ERROR_CODE))
 
 function openModal(modalCode: string) {
@@ -815,6 +997,9 @@ async function useSavedSignature() {
 }
 
 const submitSignature = async (methodConfig: SignatureMethodConfig = {}) => {
+	if (externalSigningRequired.value || externalSigningActive.value) {
+		return
+	}
 	geolocationFailureReason.value = null
 
 	if (requiresDeviceGeolocation.value && !collectedGeolocation.value) {
@@ -912,6 +1097,9 @@ const submitSignature = async (methodConfig: SignatureMethodConfig = {}) => {
 		}
 
 		signStore.setSigningErrors(signError.errors || [])
+		if (isHeldByExternalSigning(signError)) {
+			nativeSigningRefusedForExternalSigning.value = true
+		}
 		collectedGeolocation.value = null
 	} finally {
 		loading.value = false
@@ -1041,6 +1229,9 @@ function proceedWithSigning() {
 }
 
 function executeSigningAction(action: string) {
+	if (externalSigningRequired.value || externalSigningActive.value) {
+		return
+	}
 	ensureServices()
 	signStore.clearSigningErrors()
 
@@ -1106,6 +1297,17 @@ watch(signRequestUuid, (newUuid, oldUuid) => {
 		signStore.clearSigningErrors()
 		showManagePassword.value = false
 		signPassword.value = ''
+		externalCodeDialogOpen.value = false
+		if (externalSigningCode.value !== '') {
+			externalSigningCode.value = ''
+			if (Object.hasOwn(signMethodsStore.settings, 'emailToken')) {
+				signMethodsStore.setEmailToken('')
+			}
+		}
+		const codeSignerOnNewRequest = externalSigningIdentity.value !== null && externalSigningIdentity.value.method !== 'clickToSign'
+		externalSigningOffered.value = codeSignerOnNewRequest
+		externalSubmissionLocked.value = codeSignerOnNewRequest && externalSigningHeld.value
+		externalSigningChosen.value = externalSubmissionLocked.value
 	}
 })
 
@@ -1192,10 +1394,6 @@ defineExpose({
 
 .geolocation-retry {
 	margin-inline-start: 0;
-}
-
-.no-signature-warning {
-	margin-top: 1em;
 }
 
 .no-identification-warning {

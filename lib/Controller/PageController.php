@@ -416,6 +416,7 @@ class PageController extends AEnvironmentPageAwareController {
 		$this->initialState->provideInitialState('sign_request_uuid', $uuid);
 		$this->initialState->provideInitialState('validation_private', $this->policyService->resolve(ValidationAccessPolicy::KEY)->getEffectiveValueAsBool());
 		$this->provideSignerSignatues();
+		$this->initialState->provideInitialState('experimental_features', $this->experimentalFeatures->isEnabled());
 		$this->initialState->provideInitialState('token_length', TokenService::TOKEN_LENGTH);
 		$this->initialState->provideInitialState('description', $this->getSignRequestEntity()->getDescription() ?? '');
 		if ($this->getFileEntity()->getNodeType() === 'envelope') {

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Libresign\Tests\Unit\Service\Signing\External;
 
+use OCA\Libresign\Exception\ExternalSigningPreparationTooLargeException;
 use OCA\Libresign\Service\Signature\PreparedExternalOperation;
 use OCA\Libresign\Service\Signing\External\PreparedStateCodec;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\ExternalSigningPayload;
@@ -34,6 +35,10 @@ final class PreparedStateCodecTest extends TestCase {
 			'state' => 'opaque-server-side-preparation',
 			'preparationInputSha256' => hash('sha256', 'synthetic-pdf'),
 			'certificatePem' => self::CERTIFICATE,
+			'visibleSignature' => '',
+			'connection' => '[]',
+			'preparationInputLength' => '13',
+			'footer' => '',
 		];
 	}
 
@@ -51,6 +56,7 @@ final class PreparedStateCodecTest extends TestCase {
 				$state,
 			),
 			(string)$data['preparationInputSha256'],
+			(int)$data['preparationInputLength'],
 		);
 	}
 
@@ -77,6 +83,7 @@ final class PreparedStateCodecTest extends TestCase {
 			'empty opaque state' => array_replace($valid, ['state' => '']),
 			'invalid base64' => array_replace($valid, ['inputBase64' => '***']),
 			'invalid document hash' => array_replace($valid, ['preparationInputSha256' => str_repeat('z', 64)]),
+			'length of the prepared PDF that is not a number' => array_replace($valid, ['preparationInputLength' => '-1']),
 			'unknown signature algorithm' => array_replace($valid, ['signatureAlgorithm' => 'invented']),
 		];
 		$values = [
@@ -95,6 +102,40 @@ final class PreparedStateCodecTest extends TestCase {
 		$this->expectException(\UnexpectedValueException::class);
 		$this->expectExceptionMessage('Prepared signing session cannot be restored');
 		PreparedStateCodec::decode($json);
+	}
+
+	public function testTheVisibleSignatureUsedInThePreparationIsKept(): void {
+		$json = PreparedStateCodec::encode(self::prepared(), self::CERTIFICATE, 'synthetic-visible-signature');
+
+		self::assertSame('synthetic-visible-signature', PreparedStateCodec::visibleSignature($json));
+	}
+
+	public function testAPreparationStoredWithoutThatInformationHadNoVisibleSignature(): void {
+		self::assertSame('', PreparedStateCodec::visibleSignature(json_encode(array_diff_key(self::validData(), ['visibleSignature' => true, 'connection' => true, 'preparationInputLength' => true, 'footer' => true]), JSON_THROW_ON_ERROR)));
+	}
+
+	public function testTheFooterPolicyUsedInThePreparationIsKept(): void {
+		$json = PreparedStateCodec::encode(self::prepared(), self::CERTIFICATE, footer: 'synthetic-footer');
+
+		self::assertSame('synthetic-footer', PreparedStateCodec::footer($json));
+	}
+
+	public function testAPreparationStoredWithoutThatInformationHadNoFooter(): void {
+		self::assertSame('', PreparedStateCodec::footer(json_encode(array_diff_key(self::validData(), ['footer' => true]), JSON_THROW_ON_ERROR)));
+	}
+
+	public function testAPreparationStoredWithoutTheLengthOfItsPdfIsStillRestored(): void {
+		$json = json_encode(array_diff_key(self::validData(), ['preparationInputLength' => true, 'footer' => true]), JSON_THROW_ON_ERROR);
+
+		self::assertSame(0, PreparedStateCodec::decode($json)->preparationInputLength);
+	}
+
+	public function testAPreparationStoredBeforeTheFooterKeepsTheSignerConnection(): void {
+		$stored = array_replace(self::validData(), ['connection' => '{"remote-address":"192.0.2.10"}']);
+		$json = json_encode(array_diff_key($stored, ['preparationInputLength' => true, 'footer' => true]), JSON_THROW_ON_ERROR);
+
+		self::assertSame(['remote-address' => '192.0.2.10'], PreparedStateCodec::connection($json));
+		self::assertSame('', PreparedStateCodec::footer($json));
 	}
 
 	public function testPinnedCertificateIsRejectedFromUntrustedState(): void {
@@ -138,7 +179,7 @@ final class PreparedStateCodecTest extends TestCase {
 	}
 
 	public function testEncodingRejectsOversizedOpaquePreparation(): void {
-		$this->expectException(\InvalidArgumentException::class);
+		$this->expectException(ExternalSigningPreparationTooLargeException::class);
 		PreparedStateCodec::encode(self::prepared(str_repeat('x', PreparedStateCodec::MAX_JSON_BYTES)), self::CERTIFICATE);
 	}
 
@@ -187,5 +228,15 @@ final class PreparedStateCodecTest extends TestCase {
 	public function testEncodingRefusesAPreparationThatCouldNotBeRestored(PreparedExternalOperation $prepared): void {
 		$this->expectException(\InvalidArgumentException::class);
 		PreparedStateCodec::encode($prepared, self::CERTIFICATE);
+	}
+
+	public function testANewPreparationAcceptsAPdfAtTheBudget(): void {
+		PreparedStateCodec::assertSourceSize(PreparedStateCodec::MAX_SOURCE_BYTES);
+		self::assertSame(PreparedStateCodec::MAX_SOURCE_BYTES, 4 * 1024 * 1024);
+	}
+
+	public function testANewPreparationRejectsAPdfOneByteOverTheBudget(): void {
+		$this->expectException(ExternalSigningPreparationTooLargeException::class);
+		PreparedStateCodec::assertSourceSize(PreparedStateCodec::MAX_SOURCE_BYTES + 1);
 	}
 }

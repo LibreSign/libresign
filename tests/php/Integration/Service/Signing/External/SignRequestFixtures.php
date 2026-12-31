@@ -10,25 +10,60 @@ namespace OCA\Libresign\Tests\Integration\Service\Signing\External;
 
 use OC\AppConfig;
 use OCA\Libresign\AppInfo\Application;
+use OCA\Libresign\BackgroundJob\DeliverNotification;
 use OCA\Libresign\Db\File;
+use OCA\Libresign\Db\IdentifyMethod;
 use OCA\Libresign\Db\IdentifyMethodMapper;
 use OCA\Libresign\Db\SignRequest;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\FileStatus;
 use OCA\Libresign\Service\FolderService;
-use OCA\Libresign\Service\IdentifyMethod\Account;
-use OCA\Libresign\Service\IdentifyMethod\Email;
-use OCA\Libresign\Service\IdentifyMethod\IdentifyService;
+use OCA\Libresign\Service\Signing\RequestedSigningMethod;
+use OCP\BackgroundJob\IJobList;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\Security\IHasher;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\After;
+use PHPUnit\Framework\Attributes\Before;
 
 trait SignRequestFixtures {
+	use FreshLibresignServices;
+
 	private ?string $requestOwnerId = null;
 	/** @var array<string, array{configvalue: string, type: int, lazy: int}|null> */
 	private array $replacedConfiguration = [];
+	/** @var list<int> */
+	private array $earlierNotificationIds = [];
+
+	#[Before]
+	protected function rememberEarlierNotifications(): void {
+		$this->earlierNotificationIds = $this->notificationIds();
+	}
+
+	#[After]
+	protected function discardNotificationsOfThisTest(): void {
+		$db = Server::get(IDBConnection::class);
+		foreach (array_diff($this->notificationIds(), $this->earlierNotificationIds) as $notificationId) {
+			Server::get(IJobList::class)->remove(DeliverNotification::class, ['id' => $notificationId]);
+			foreach (['libresign_notification_attempt' => 'delivery_id', 'libresign_notification_delivery' => 'id'] as $table => $column) {
+				$delete = $db->getQueryBuilder();
+				$delete->delete($table)
+					->where($delete->expr()->eq($column, $delete->createNamedParameter($notificationId, IQueryBuilder::PARAM_INT)))
+					->executeStatement();
+			}
+		}
+	}
+
+	/** @return list<int> */
+	private function notificationIds(): array {
+		$select = Server::get(IDBConnection::class)->getQueryBuilder();
+		$result = $select->select('id')->from('libresign_notification_delivery')->executeQuery();
+		$notificationIds = array_map(intval(...), $result->fetchAll(\PDO::FETCH_COLUMN));
+		$result->closeCursor();
+		return $notificationIds;
+	}
 
 	private function enableExternalSigningIdentification(): void {
 		$this->configureForEveryService('identify_methods', [
@@ -42,13 +77,10 @@ trait SignRequestFixtures {
 			]],
 		]);
 		$this->configureForEveryService('experimental_features', true);
-		$appContainer = \OC::$server->getRegisteredAppContainer(Application::APP_ID);
-		foreach ([IdentifyService::class, Account::class, Email::class] as $serviceCachingIdentificationSettings) {
-			$this->overwriteService($serviceCachingIdentificationSettings, $appContainer->resolve($serviceCachingIdentificationSettings));
-		}
+		$this->forgetServicesResolvedByOtherTests();
 	}
 
-	private function configureForEveryService(string $key, array|bool $value): void {
+	private function configureForEveryService(string $key, array|bool|string $value): void {
 		if (!array_key_exists($key, $this->replacedConfiguration)) {
 			$this->replacedConfiguration[$key] = $this->storedConfiguration($key);
 		}
@@ -58,6 +90,8 @@ trait SignRequestFixtures {
 		foreach ([$installedConfiguration, $this->getMockAppConfig()] as $configuration) {
 			if (is_array($value)) {
 				$configuration->setValueArray(Application::APP_ID, $key, $value);
+			} elseif (is_string($value)) {
+				$configuration->setValueString(Application::APP_ID, $key, $value);
 			} else {
 				$configuration->setValueBool(Application::APP_ID, $key, $value);
 			}
@@ -118,12 +152,12 @@ trait SignRequestFixtures {
 		return $account;
 	}
 
-	private function accountSignRequest(string $identifier): SignRequest {
+	private function accountSignRequest(string $identifier, bool $identified = true): SignRequest {
 		$signRequest = $this->signRequestFor(['method' => 'account', 'value' => $identifier, 'mandatory' => 1], 'account ' . $identifier);
 		$identifyMethods = Server::get(IdentifyMethodMapper::class);
 		$entities = $identifyMethods->getIdentifyMethodsFromSignRequestId($signRequest->getId());
 		self::assertCount(1, $entities);
-		$entities[0]->setIdentifiedAtDate(new \DateTime());
+		$entities[0]->setIdentifiedAtDate($identified ? new \DateTime() : null);
 		$identifyMethods->update($entities[0]);
 		return $signRequest;
 	}
@@ -144,6 +178,23 @@ trait SignRequestFixtures {
 	}
 
 	/** @param array{method: string, value: string, mandatory: int} $identifyMethod */
+	private function emailAndAccountSignRequest(string $email, string $signingCode, string $userId): SignRequest {
+		$signRequest = $this->emailSignRequest($email, $signingCode);
+		$identifyMethods = Server::get(IdentifyMethodMapper::class);
+		$identifyMethods->deleteBySignRequestId($signRequest->getId());
+		foreach (['email' => [$email, Server::get(IHasher::class)->hash($signingCode)], 'account' => [$userId, null]] as $key => [$value, $code]) {
+			$factor = new IdentifyMethod();
+			$factor->setSignRequestId($signRequest->getId());
+			$factor->setIdentifierKey($key);
+			$factor->setIdentifierValue($value);
+			$factor->setMandatory(1);
+			$factor->setCode($code);
+			$factor->setIdentifiedAtDate(new \DateTime());
+			$identifyMethods->insert($factor);
+		}
+		return $signRequest;
+	}
+
 	private function signRequestFor(array $identifyMethod, string $name): SignRequest {
 		$this->requestOwnerId ??= 'external-signing-owner-' . bin2hex(random_bytes(4));
 		$owner = $this->account($this->requestOwnerId);
@@ -162,8 +213,12 @@ trait SignRequestFixtures {
 			$folders->setUserId($previousFolderUser);
 		}
 		self::assertInstanceOf(File::class, $file);
-		$signRequests = Server::get(SignRequestMapper::class)->getByFileId($file->getId());
+		$signRequestMapper = Server::get(SignRequestMapper::class);
+		$signRequests = $signRequestMapper->getByFileId($file->getId());
 		self::assertCount(1, $signRequests);
-		return $signRequests[0];
+		$signRequest = $signRequests[0];
+		$signRequest->setMetadata([...($signRequest->getMetadata() ?? []), RequestedSigningMethod::METADATA_KEY => RequestedSigningMethod::SIGNER_CHOICE->value]);
+		$signRequestMapper->update($signRequest);
+		return $signRequest;
 	}
 }

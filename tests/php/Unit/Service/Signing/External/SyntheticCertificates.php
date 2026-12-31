@@ -11,10 +11,10 @@ namespace OCA\Libresign\Tests\Unit\Service\Signing\External;
 use PHPUnit\Framework\Assert;
 
 trait SyntheticCertificates {
-	private static function certificate(string $keyType, string $commonName, string $keyUsage, string $basicConstraints = 'critical,CA:FALSE', ?string $extendedKeyUsage = null): string {
+	private static function certificate(string $keyType, string $commonName, string $keyUsage, string $basicConstraints = 'critical,CA:FALSE', ?string $extendedKeyUsage = null, int $rsaBits = 2048): string {
 		$key = openssl_pkey_new($keyType === 'ec'
 			? ['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']
-			: ['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
+			: ['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => $rsaBits]);
 		Assert::assertNotFalse($key);
 		$configuration = tempnam(sys_get_temp_dir(), 'remote-credential-');
 		Assert::assertIsString($configuration);

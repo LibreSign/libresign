@@ -13,9 +13,11 @@ use OCA\Libresign\Db\IdDocsMapper;
 use OCA\Libresign\Db\SignRequestMapper;
 use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Exception\ExternalSigningAccessDeniedException;
+use OCA\Libresign\Exception\ExternalSigningInvalidCodeException;
 use OCA\Libresign\Exception\LibresignException;
 use OCA\Libresign\Service\ExperimentalFeaturesService;
 use OCA\Libresign\Service\File\SettingsLoader;
+use OCA\Libresign\Service\IdentifyMethod\AbstractIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethod\Account;
 use OCA\Libresign\Service\IdentifyMethod\IIdentifyMethod;
 use OCA\Libresign\Service\IdentifyMethod\SignatureMethod\ISignatureMethod;
@@ -48,39 +50,84 @@ final class Authorization {
 		string $identifyValue,
 		#[\SensitiveParameter] string $signingToken = '',
 	): AuthorizedRequest {
+		return $this->authorizeSigner($signRequestUuid, $signatureMethod, $identifyValue, $signingToken, false, false);
+	}
+
+	public function authorizeToInspect(
+		string $signRequestUuid,
+		string $signatureMethod,
+		string $identifyValue,
+		#[\SensitiveParameter] string $signingToken = '',
+		bool $allowCompleted = false,
+	): AuthorizedRequest {
+		return $this->authorizeSigner($signRequestUuid, $signatureMethod, $identifyValue, $signingToken, true, $allowCompleted);
+	}
+
+	private function authorizeSigner(
+		string $signRequestUuid,
+		string $signatureMethod,
+		string $identifyValue,
+		#[\SensitiveParameter] string $signingToken,
+		bool $inspecting,
+		bool $allowCompleted,
+	): AuthorizedRequest {
 		$this->assertValidContext($signRequestUuid, $signatureMethod, $identifyValue, $signingToken);
 		$currentUser = $this->userSession->getUser();
 		try {
-			$this->signerValidator->validateSigner($signRequestUuid, $currentUser);
+			$this->signerValidator->validateSignerUuid($signRequestUuid);
+			$signRequest = $this->signRequests->getByUuid($signRequestUuid);
+			$completed = $allowCompleted && $signRequest->hasCompletedSigning();
+			if ($inspecting && !$completed) {
+				$this->signerValidator->validateSignerToInspect($signRequestUuid);
+			} elseif (!$completed) {
+				$this->signerValidator->validateSigner($signRequestUuid, $currentUser);
+			}
 		} catch (LibresignException $e) {
 			throw new ExternalSigningAccessDeniedException('External signing authorization denied', 0, $e);
 		}
-		$signRequest = $this->signRequests->getByUuid($signRequestUuid);
 		$signRequestId = $signRequest->getId();
 		$fileId = $signRequest->getFileId();
-		if ($signRequestId < 1 || $fileId === null || $fileId < 1 || $signRequest->hasCompletedSigning()
+		if ($signRequestId < 1 || $fileId === null || $fileId < 1
+			|| ($signRequest->hasCompletedSigning() && !$completed)
 			|| $signRequest->getStatusEnum() === SignRequestStatus::REJECTED
 			|| !$signRequest->getParticipantRoleEnum()->canSign()) {
 			throw new ExternalSigningAccessDeniedException('External signing request is unavailable');
 		}
 		$file = $this->files->getById($fileId);
-		$this->signingRequestValidator->fileCanBeSigned($file);
+		if (!$inspecting && ($file->hasParent() || $file->isEnvelope())) {
+			throw new ExternalSigningAccessDeniedException('External signing request is unavailable');
+		}
+		if (!$completed) {
+			try {
+				$this->signingRequestValidator->fileCanBeSigned($file);
+			} catch (LibresignException $e) {
+				throw new ExternalSigningAccessDeniedException('External signing request is unavailable', 0, $e);
+			}
+		}
 		$this->assertIsNotARejectedIdentificationDocument($fileId);
 		$factor = $this->resolveBoundFactor($signRequestId, $signatureMethod, $identifyValue);
 		$this->assertVerifiedIdentity($currentUser, $signatureMethod, $factor, $signingToken);
+		$boundIdentity = $factor->getEntity()->getIdentifierValue();
 		try {
-			$this->identityDocuments->canSignWithIdentificationDocumentStatus(
-				$currentUser,
-				$this->settings->getIdentificationDocumentsStatus($currentUser, $signRequest),
-			);
-			$this->signerValidator->validateCredentials(
-				$signRequest, $signatureMethod, $factor->getEntity()->getIdentifierValue(), $signingToken,
-			);
+			if (!$completed) {
+				$this->identityDocuments->canSignWithIdentificationDocumentStatus(
+					$currentUser,
+					$this->settings->getIdentificationDocumentsStatus($currentUser, $signRequest),
+				);
+			}
+			if ($inspecting) {
+				$this->signerValidator->validateCredentialsToInspect($signRequest, $signatureMethod, $boundIdentity, $signingToken);
+			} else {
+				$this->signerValidator->validateCredentials($signRequest, $signatureMethod, $boundIdentity, $signingToken);
+			}
 		} catch (\DomainException|LibresignException $e) {
+			if ($e instanceof LibresignException && $e->getCode() === AbstractIdentifyMethod::CODE_INVALID_TOKEN) {
+				throw new ExternalSigningInvalidCodeException('External signing verification code is invalid', 0, $e);
+			}
 			throw new ExternalSigningAccessDeniedException('External signing authorization denied', 0, $e);
 		}
 
-		return new AuthorizedRequest($file, $signRequest, 'sign-request:' . $signRequestId);
+		return new AuthorizedRequest($file, $signRequest, AuthorizedRequest::actorOf($signRequestId));
 	}
 
 	private function assertValidContext(string $uuid, string $method, string $identity, string $token): void {

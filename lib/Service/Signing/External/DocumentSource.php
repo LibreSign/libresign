@@ -24,6 +24,14 @@ final class DocumentSource {
 	}
 
 	public function get(LibreSignFile $file): DocumentRevision {
+		return $this->read($file, false);
+	}
+
+	public function forPreparation(LibreSignFile $file): DocumentRevision {
+		return $this->read($file, true);
+	}
+
+	private function read(LibreSignFile $file, bool $preparing): DocumentRevision {
 		$sourceNodeId = $file->getSignedNodeId() ?: $file->getNodeId();
 		if ($sourceNodeId === null || $sourceNodeId < 1) {
 			throw new \DomainException('Authoritative source PDF is unavailable');
@@ -36,10 +44,16 @@ final class DocumentSource {
 		$node->lock(ILockingProvider::LOCK_SHARED);
 		try {
 			$entry = DocumentRevision::freshEntry($node);
+			if ($preparing) {
+				PreparedStateCodec::assertSourceSize($entry->getSize());
+			}
 			if ($entry->getSize() > self::MAX_INPUT_BYTES) {
 				throw new \DomainException('Authoritative PDF source or revision is invalid');
 			}
 			$pdf = $node->getContent();
+			if ($preparing) {
+				PreparedStateCodec::assertSourceSize(strlen($pdf));
+			}
 			$revision = $entry->getEtag();
 			if ($revision === '' || strlen($revision) > 128 || strlen($pdf) > self::MAX_INPUT_BYTES
 				|| !str_starts_with($pdf, '%PDF-')

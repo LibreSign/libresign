@@ -107,7 +107,7 @@
 							<!-- TRANSLATORS Confirmation prompt naming the exact external signing integration about to be removed. -->
 							<strong>{{ t('libresign', 'Remove {name}?', { name: pendingRemoval.name }) }}</strong>
 						</p>
-						<p>{{ t('libresign', 'You cannot undo this action. An unfinished signature may prevent removal.') }}</p>
+						<p>{{ t('libresign', 'You cannot undo this action. Signatures already sent to this service are kept. Signers who have not signed yet will have to start again.') }}</p>
 						<div class="external-signing-admin__confirm-actions">
 							<NcButton variant="secondary" :disabled="busy" @click="pendingRemoval = null">
 								{{ t('libresign', 'Keep service') }}

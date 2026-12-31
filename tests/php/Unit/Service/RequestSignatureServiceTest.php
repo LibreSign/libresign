@@ -37,6 +37,7 @@ use OCA\Libresign\Service\RequestSignatureService;
 use OCA\Libresign\Service\SequentialSigningService;
 use OCA\Libresign\Service\SignerGeolocation\SignerGeolocationPolicyService;
 use OCA\Libresign\Service\SignerRemovalService;
+use OCA\Libresign\Service\Signing\RequestedSigningMethodValidator;
 use OCA\Libresign\Service\SignRequest\SignRequestService;
 use OCA\Libresign\Service\SignRequest\StatusCacheService;
 use OCA\Libresign\Service\SignRequest\StatusService;
@@ -93,6 +94,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 	private \OCP\IDBConnection&MockObject $db;
 	private \OCA\Libresign\Service\NotificationDeliveryService&Stub $notifications;
 	private NativeWebhookEventPublisher&MockObject $webhooks;
+	private RequestedSigningMethodValidator&MockObject $requestedSigningMethodValidator;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -133,6 +135,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->db = $this->createMock(\OCP\IDBConnection::class);
 		$this->notifications = $this->createStub(\OCA\Libresign\Service\NotificationDeliveryService::class);
 		$this->webhooks = $this->createMock(NativeWebhookEventPublisher::class);
+		$this->requestedSigningMethodValidator = $this->createMock(RequestedSigningMethodValidator::class);
 	}
 
 	/**
@@ -174,6 +177,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 					$this->db,
 					$this->notifications,
 					$this->webhooks,
+					$this->requestedSigningMethodValidator,
 				])
 				->onlyMethods($methods)
 				->getMock();
@@ -212,6 +216,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			$this->db,
 			$this->notifications,
 			$this->webhooks,
+			$this->requestedSigningMethodValidator,
 		);
 	}
 
@@ -1220,9 +1225,9 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			$identifyMethod->method('notify')->willThrowException($failure);
 		}
 		if ($failingStep === 'visible elements') {
-			$this->fileElementService->method('saveVisibleElement')->willThrowException($failure);
+			$this->fileElementService->method('saveVisibleElements')->willThrowException($failure);
 		} else {
-			$this->fileElementService->expects($this->never())->method('saveVisibleElement');
+			$this->fileElementService->expects($this->never())->method('saveVisibleElements');
 		}
 		$this->db->expects($this->once())->method('rollBack');
 		$this->db->expects($this->never())->method('commit');
@@ -1555,6 +1560,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 				$this->createMock(\OCP\IDBConnection::class),
 				$this->createMock(\OCA\Libresign\Service\NotificationDeliveryService::class),
 				$this->webhooks,
+				$this->requestedSigningMethodValidator,
 			])
 			->onlyMethods(['unassociateToUser'])
 			->getMock();
@@ -1634,6 +1640,7 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 				$this->createMock(\OCP\IDBConnection::class),
 				$this->createMock(\OCA\Libresign\Service\NotificationDeliveryService::class),
 				$this->webhooks,
+				$this->requestedSigningMethodValidator,
 			])
 			->onlyMethods(['unassociateToUser'])
 			->getMock();
@@ -1681,8 +1688,10 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 			$signRequest->setFileId(1);
 			$this->signRequestMapper->method('getById')->willReturn($signRequest);
 			$this->fileElementService
-				->expects($this->exactly(count($elements)))
-				->method('saveVisibleElement');
+				->expects($this->once())
+				->method('saveVisibleElements')
+				->with($elements)
+				->willReturn(array_fill(0, count($elements), new FileElement()));
 		}
 		$actual = self::invokePrivate($this->getService(), 'saveVisibleElements', [
 			['visibleElements' => $elements], $libreSignFile
@@ -1737,11 +1746,11 @@ final class RequestSignatureServiceTest extends \OCA\Libresign\Tests\Unit\TestCa
 
 		$this->fileElementService
 			->expects($this->once())
-			->method('saveVisibleElement')
-			->willReturnCallback(function (array $element) use ($expectedPersistedSignRequestId): \OCA\Libresign\Db\FileElement {
-				$this->assertSame(545, $element['fileId']);
-				$this->assertSame($expectedPersistedSignRequestId, $element['signRequestId']);
-				return new FileElement();
+			->method('saveVisibleElements')
+			->willReturnCallback(function (array $elements) use ($expectedPersistedSignRequestId): array {
+				$this->assertSame(545, $elements[0]['fileId']);
+				$this->assertSame($expectedPersistedSignRequestId, $elements[0]['signRequestId']);
+				return [new FileElement()];
 			});
 
 		$actual = self::invokePrivate($this->getService(), 'saveVisibleElements', [[

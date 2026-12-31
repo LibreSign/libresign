@@ -82,6 +82,10 @@ export function normalizeVisibleElementRecord(element: unknown): VisibleElementR
 		return null
 	}
 
+	const ury = toFiniteNumber(coordinates.ury)
+	const urx = toFiniteNumber(coordinates.urx)
+	const lly = toFiniteNumber(coordinates.lly)
+	const llx = toFiniteNumber(coordinates.llx)
 	const page = toFiniteNumber(coordinates.page)
 	const left = toFiniteNumber(coordinates.left)
 	const top = toFiniteNumber(coordinates.top)
@@ -94,6 +98,10 @@ export function normalizeVisibleElementRecord(element: unknown): VisibleElementR
 		fileId,
 		type: candidate.type,
 		coordinates: {
+			...(ury !== undefined ? { ury } : {}),
+			...(urx !== undefined ? { urx } : {}),
+			...(lly !== undefined ? { lly } : {}),
+			...(llx !== undefined ? { llx } : {}),
 			...(page !== undefined ? { page } : {}),
 			...(left !== undefined ? { left } : {}),
 			...(top !== undefined ? { top } : {}),

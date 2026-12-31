@@ -20,8 +20,8 @@ export function administrationErrorMessage(error: unknown): string {
 		// TRANSLATORS The external signing integration or experimental feature is unavailable.
 		return t('libresign', 'This signing service is unavailable. Refresh to check again.')
 	case 409:
-		// TRANSLATORS The integration was updated elsewhere or cannot change while remote signing sessions are unresolved.
-		return t('libresign', 'This service was changed elsewhere or has unfinished signatures. Refresh before trying again.')
+		// TRANSLATORS The server refused the change because the integration is not in the state this page shows, usually after an update made elsewhere.
+		return t('libresign', 'This service may have been changed elsewhere. Refresh before trying again.')
 	default:
 		// TRANSLATORS An external signing administration operation failed.
 		return t('libresign', 'The operation could not be completed. Refresh and try again.')

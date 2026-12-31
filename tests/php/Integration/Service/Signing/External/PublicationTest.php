@@ -28,6 +28,7 @@ use OCA\Libresign\Service\IdDoc\IdDocApprovalGuard;
 use OCA\Libresign\Service\SequentialSigningService;
 use OCA\Libresign\Service\Signature\ExternalPdfSigningService;
 use OCA\Libresign\Service\Signature\PdfSignatureValidationService;
+use OCA\Libresign\Service\Signing\External\DatabasePacketLimit;
 use OCA\Libresign\Service\Signing\External\DocumentRevision;
 use OCA\Libresign\Service\Signing\External\DocumentSource;
 use OCA\Libresign\Service\Signing\External\FileOwnerSession;
@@ -46,6 +47,7 @@ use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\External\SignedFileWriter;
 use OCA\Libresign\Service\Signing\ExternalIntegrationRecord;
 use OCA\Libresign\Service\Signing\ExternalIntegrationStore;
+use OCA\Libresign\Vendor\LibreSign\PdfSignatureValidator\Parser\PdfSignatureInventoryReader;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\PdfContentDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureActorDto;
 use OCA\Libresign\Vendor\SignerPHP\PdfSigner\Application\DTO\SignatureMetadataDto;
@@ -72,6 +74,8 @@ use Symfony\Component\Console\Tester\CommandTester;
 
 #[Group('DB')]
 final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
+	use SyntheticTimestamps;
+
 	private const string DIGEST_INFO_SHA256 = '3031300d060960864801650304020105000420';
 
 	private IDBConnection $db;
@@ -100,7 +104,7 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		$this->integrations = Server::get(ExternalIntegrationStore::class);
 		$features = $this->createMock(ExperimentalFeaturesService::class);
 		$features->method('isEnabled')->willReturnCallback(fn (): bool => $this->enabled);
-		$this->sessions = new SessionStore($this->db, Server::get(ICrypto::class), $features, $this->integrations);
+		$this->sessions = new SessionStore($this->db, Server::get(ICrypto::class), $features, $this->integrations, new DatabasePacketLimit($this->db));
 		$l10n = Server::get(IFactory::class)->get('libresign');
 		$this->signatureValidation = new PdfSignatureValidationService(
 			$this->getMockAppConfigWithReset(), $l10n, Server::get(LoggerInterface::class));
@@ -213,16 +217,16 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	}
 
 	/** @return array<string, int|string> */
-	private function completingSession(?\OpenSSLAsymmetricKey $signingKey = null, ?SignRequest $request = null, ?File $source = null): array {
+	private function completingSession(?\OpenSSLAsymmetricKey $signingKey = null, ?SignRequest $request = null, ?File $source = null, bool $timestamped = false, string $addedToTheSource = ''): array {
 		$request ??= $this->request;
 		$source ??= $this->source;
 		$actor = 'sign-request:' . $request->getId();
 		$pdf = $source->getContent();
 		$etag = DocumentRevision::freshEntry($source)->getEtag();
-		$prepared = $this->pdfSigning->prepare($this->context($pdf));
+		$prepared = $this->pdfSigning->prepare($this->context($pdf . $addedToTheSource));
 		$session = $this->sessions->create($actor, $request->getId(), 'publication-attempt',
 			$this->integration(), 'synthetic-credential', $this->certificate, $etag, $pdf, $prepared,
-			new \DateTimeImmutable('+1 hour'));
+			new \DateTimeImmutable('+1 hour'), footer: $addedToTheSource);
 		$this->createdSessions[] = (string)$session['id'];
 		$session = $this->sessions->advance((string)$session['id'], $actor, (int)$session['revision'],
 			SessionState::READY_TO_SIGN, $etag, $pdf, $this->certificate);
@@ -232,14 +236,20 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 			$signature, $signingKey ?? $this->key, OPENSSL_PKCS1_PADDING));
 		$this->sessions->recordReservedSignature($reservation, $signature);
 		$received = $this->sessions->get((string)$session['id'], $actor);
+		$documentTimestamp = null;
+		if ($timestamped) {
+			$this->timestampUrl = 'https://tsa.example.org';
+			$signedPdf = $this->pdfSigning->complete($prepared, $signature, $pdf, $this->certificate);
+			$documentTimestamp = $this->timestamper(new SyntheticTimestampAuthority())->request($signedPdf);
+		}
 		return $this->sessions->reservePublication((string)$session['id'], $actor, (int)$received['revision'],
-			$etag, $pdf, $this->certificate);
+			$etag, $pdf, $this->certificate, $documentTimestamp);
 	}
 
 	private function preparer(): PublicationPreparer {
 		return new PublicationPreparer($this->sessions, Server::get(FileMapper::class),
 			Server::get(DocumentSource::class), Server::get(ImmutableArtifactStore::class),
-			$this->pdfSigning, $this->integrations, Server::get(PublicationEligibility::class));
+			$this->pdfSigning, $this->integrations, Server::get(PublicationEligibility::class), $this->timestamper());
 	}
 
 	private function committer(?IDBConnection $db = null, ?NotificationDeliveryMapper $deliveries = null): PublicationCommitter {
@@ -253,7 +263,8 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 	private function cleanup(): PublicationArtifactCleanup {
 		return new PublicationArtifactCleanup($this->sessions, Server::get(FileMapper::class),
 			Server::get(IRootFolder::class), Server::get(IUserManager::class), Server::get(PublicationLock::class),
-			Server::get(FileOwnerSession::class), Server::get(SignedFileWriter::class));
+			Server::get(FileOwnerSession::class), Server::get(SignedFileWriter::class),
+			Server::get(LoggerInterface::class));
 	}
 
 	private function publication(?PublicationTransaction $transaction = null): Publication {
@@ -298,6 +309,39 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 
 	public function testTheApplicationContainerBuildsThePublication(): void {
 		self::assertInstanceOf(Publication::class, Server::get(Publication::class));
+	}
+
+	public function testARetriedPublicationWritesTheSameTimestampedPdf(): void {
+		$session = $this->completingSession(timestamped: true);
+		$first = $this->preparer()->prepare($this->storedFile(), $this->storedRequest(), $this->actor, (string)$session['id'], $this->certificate);
+
+		$published = $this->publication()->publish($this->storedFile(), $this->storedRequest(), $this->actor, (string)$session['id'], $this->certificate);
+
+		self::assertSame($first->signedHash, $published['signedHash']);
+		self::assertSame(2, (new PdfSignatureInventoryReader())->readFromString($first->output->getContent())->activeSignatureCount);
+	}
+
+	public function testARetriedPublicationWritesTheSamePreparedPdf(): void {
+		$session = $this->completingSession(addedToTheSource: "% footer\n");
+		$first = $this->preparer()->prepare($this->storedFile(), $this->storedRequest(), $this->actor, (string)$session['id'], $this->certificate);
+
+		$published = $this->publication()->publish($this->storedFile(), $this->storedRequest(), $this->actor, (string)$session['id'], $this->certificate);
+
+		self::assertSame($first->signedHash, $published['signedHash']);
+		self::assertStringStartsWith($this->pdf() . "% footer\n", $first->output->getContent());
+		self::assertSame($this->pdf(), $this->source->getContent());
+	}
+
+	public function testATimestampThatDoesNotBelongToTheSignedPdfClosesThePublication(): void {
+		$session = $this->completingSession(timestamped: true);
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('libresign_ext_sign_session')
+			->set('timestamp_enc', $qb->createNamedParameter(Server::get(ICrypto::class)->encrypt(base64_encode((string)gzcompress('another timestamp')))))
+			->where($qb->expr()->eq('public_id', $qb->createNamedParameter((string)$session['id'])))
+			->executeStatement();
+
+		$this->expectException(ExternalSigningPublicationClosedException::class);
+		$this->preparer()->prepare($this->storedFile(), $this->storedRequest(), $this->actor, (string)$session['id'], $this->certificate);
 	}
 
 	public function testTheSignedPdfIsPublishedIntoTheSigningRequestExactlyOnce(): void {
@@ -473,6 +517,26 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		self::assertStringContainsString('update of file ' . $signed->getId(), $command->getDisplay());
 	}
 
+	public function testUndoingTheUpdateOfADeletedRequestWaitsForThePublicationOfItsSession(): void {
+		[$second, $secondActor, $session, $signed, $previous] = $this->laterSignerSession();
+		$sessionId = (string)$session['id'];
+		$context = $this->preparer()->prepare($this->storedFile(), $second, $secondActor, $sessionId, $this->certificate);
+		$signed->putContent((string)$context->pendingContent);
+		Server::get(SignRequestMapper::class)->delete($second);
+		$this->expire($sessionId);
+		$this->sessions->abandonForOperator($sessionId, $this->sessions->inspectForOperator($sessionId)['revision']);
+
+		try {
+			Server::get(PublicationLock::class)->run($sessionId, fn (): string => $this->cleanup()->discard($sessionId));
+			self::fail('The update must not be undone while its session is being published');
+		} catch (LockedException) {
+		}
+
+		self::assertSame($context->pendingContent, $signed->getContent());
+		self::assertSame('removed', $this->cleanup()->discard($sessionId));
+		self::assertSame($previous, $signed->getContent());
+	}
+
 	public function testASignedPdfEditedBeforeTheUpdateIsCommittedClosesThePublicationAndKeepsTheEdit(): void {
 		[$second, $secondActor, $session, $signed, $previous] = $this->laterSignerSession();
 		$context = $this->preparer()->prepare($this->storedFile(), $second, $secondActor, (string)$session['id'], $this->certificate);
@@ -594,6 +658,66 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		self::assertSame('failed', $this->sessions->get((string)$session['id'], $this->actor)['status']);
 		self::assertSame(SignRequestStatus::ABLE_TO_SIGN, $this->storedRequest()->getStatusEnum());
 		self::assertNull($this->storedFile()->getSignedNodeId());
+		self::assertNull($this->sessions->findForSignRequest($this->request->getId(), $this->actor));
+	}
+
+	public function testASourceChangedWhileTheSignedPdfIsCreatedReleasesTheSigner(): void {
+		$session = $this->completingSession();
+		$armed = true;
+		Server::get(IEventDispatcher::class)->addListener('\\' . \OCP\Files::class . '::postCreate',
+			function (GenericEvent $event) use (&$armed): void {
+				$node = $event->getSubject();
+				if (!$armed || !$node instanceof Node || !str_contains($node->getName(), '_signed_')) {
+					return;
+				}
+				$armed = false;
+				$this->source->putContent($this->pdf() . "\n% changed while signing");
+			});
+
+		try {
+			$this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+			self::fail('A changed document must never be published as signed');
+		} catch (ExternalSigningPublicationClosedException) {
+		} finally {
+			$armed = false;
+		}
+
+		self::assertFalse($armed);
+		self::assertSame(['contract.pdf'], $this->names());
+		self::assertNull($this->sessions->findForSignRequest($this->request->getId(), $this->actor));
+	}
+
+	/** @return array<string, array{bool}> */
+	public static function signedPdfsLeftByAnEarlierAttempt(): array {
+		return [
+			'removed because unchanged' => [false],
+			'kept because changed by a user' => [true],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('signedPdfsLeftByAnEarlierAttempt')]
+	public function testAChangedSourceLeavesTheSignerToTheOperatorOnlyWhenTheSignedPdfIsKept(bool $kept): void {
+		$session = $this->completingSession();
+		$context = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+		if ($kept) {
+			$context->output->putContent('changed by a user');
+		}
+		$this->source->putContent($this->pdf() . "\n% changed after signing");
+
+		try {
+			$this->publication()->publish($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+			self::fail('A changed document must never be published as signed');
+		} catch (ExternalSigningPublicationClosedException) {
+		}
+
+		self::assertSame($kept, $this->sessions->inspectForOperator((string)$session['id'])['artifactKept']);
+		self::assertSame($kept ? 'failed' : null, $this->sessions->findForSignRequest($this->request->getId(), $this->actor)['status'] ?? null);
+		$qb = $this->db->getQueryBuilder();
+		$released = $qb->select('id')->from('libresign_ext_sign_audit')
+			->where($qb->expr()->eq('session_id', $qb->createNamedParameter((string)$session['id'])))
+			->andWhere($qb->expr()->eq('event', $qb->createNamedParameter('released_after_source_change')))
+			->executeQuery()->fetchOne();
+		self::assertSame(!$kept, $released !== false);
 	}
 
 	public function testASignatureThatFailsValidationClosesThePublicationWithoutPublishing(): void {
@@ -608,6 +732,7 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 
 		self::assertSame('failed', $this->sessions->get((string)$session['id'], $this->actor)['status']);
 		$this->assertNothingWasPublished();
+		self::assertSame('failed', $this->sessions->findForSignRequest($this->request->getId(), $this->actor)['status'] ?? null);
 	}
 
 	/** @return array<string, array{\Closure(self): void}> */
@@ -983,6 +1108,10 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		self::assertSame($removed, $state['artifactRemoved']);
 		self::assertSame(!$removed, $this->folder->nodeExists($orphan->getName()));
 		$this->assertSame(SignRequestStatus::ABLE_TO_SIGN, $this->storedRequest()->getStatusEnum());
+		self::assertSame(0, $command->execute(['session' => (string)$session['id']]));
+		self::assertMatchesRegularExpression('/Unpublished signed PDF\s+' . ($removed ? 'removed' : 'kept') . '\s/', $command->getDisplay());
+		self::assertSame(0, $command->execute(['session' => (string)$session['id'], '--release-signer' => (string)$state['revision']]));
+		self::assertNull($this->sessions->findForSignRequest($this->request->getId(), $this->actor));
 	}
 
 	public function testAnOperatorClosingThePublicationWhileItsFileIsBeingCreatedLeavesNoFileBehind(): void {
@@ -1021,6 +1150,58 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 		self::assertTrue($state['artifactRemoved']);
 		self::assertSame(['contract.pdf'], $this->names());
 		$this->assertNothingWasPublished();
+	}
+
+	public function testRetentionDuringTheCreationOfTheSignedPdfOfADeletedRequestLeavesNoFileBehind(): void {
+		$session = $this->completingSession();
+		$sessionId = (string)$session['id'];
+		$armed = true;
+		$keptWhileCreating = false;
+		Server::get(IEventDispatcher::class)->addListener('\\' . \OCP\Files::class . '::preCreate',
+			function (GenericEvent $event) use (&$armed, &$keptWhileCreating, $sessionId): void {
+				$node = $event->getSubject();
+				if (!$armed || !$node instanceof Node || !str_contains($node->getName(), '_signed_')) {
+					return;
+				}
+				$armed = false;
+				Server::get(SignRequestMapper::class)->delete($this->request);
+				$this->expire($sessionId);
+				$this->retentionJob()->run(null);
+				$keptWhileCreating = $this->sessionStillStored($sessionId);
+			});
+
+		try {
+			$this->publication()->publish($this->file, $this->request, $this->actor, $sessionId, $this->certificate);
+			self::fail('A publication of a deleted request must not complete');
+		} catch (\Throwable $exception) {
+			self::assertNotInstanceOf(\PHPUnit\Framework\AssertionFailedError::class, $exception);
+		} finally {
+			$armed = false;
+		}
+
+		self::assertTrue($keptWhileCreating, 'The session must not be forgotten while its file is being created');
+		self::assertSame(['contract.pdf'], $this->names());
+
+		$this->retentionJob()->run(null);
+
+		self::assertFalse($this->sessionStillStored($sessionId));
+		self::assertSame(['contract.pdf'], $this->names());
+	}
+
+	private function sessionStillStored(string $sessionId): bool {
+		try {
+			$this->sessions->inspectForOperator($sessionId);
+			return true;
+		} catch (\OutOfBoundsException) {
+			return false;
+		}
+	}
+
+	private function retentionJob(): \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions {
+		return new \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions(
+			Server::get(\OCP\AppFramework\Utility\ITimeFactory::class),
+			new \OCA\Libresign\Service\Signing\External\SessionRetention($this->sessions, $this->cleanup(), Server::get(\Psr\Log\LoggerInterface::class)),
+		);
 	}
 
 	public function testTheOperatorDoesNotListThePublishedPdfOfACompletedSessionAsUnpublished(): void {
@@ -1097,6 +1278,82 @@ final class PublicationTest extends \OCA\Libresign\Tests\Integration\TestCase {
 
 		self::assertTrue($this->sessions->inspectForOperator((string)$session['id'])['artifactRemoved']);
 		self::assertFalse($this->folder->nodeExists($orphan->getName()));
+	}
+
+	public function testRetentionRemovesTheUnpublishedSignedPdfOfADeletedRequestBeforeForgettingItsSession(): void {
+		$session = $this->completingSession();
+		$orphan = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate)->output;
+		Server::get(SignRequestMapper::class)->delete($this->request);
+		$this->expire((string)$session['id']);
+		$job = new \OCA\Libresign\BackgroundJob\PurgeExternalSigningSessions(
+			Server::get(\OCP\AppFramework\Utility\ITimeFactory::class),
+			new \OCA\Libresign\Service\Signing\External\SessionRetention($this->sessions, $this->cleanup(), Server::get(\Psr\Log\LoggerInterface::class)),
+		);
+
+		$job->run(null);
+
+		self::assertFalse($this->folder->nodeExists($orphan->getName()));
+		self::assertSame(['contract.pdf'], $this->names());
+		$this->expectException(\OutOfBoundsException::class);
+		$this->sessions->inspectForOperator((string)$session['id']);
+	}
+
+	public function testRetentionClosesTheSessionBeforeRemovingTheSignedPdfOfADeletedRequest(): void {
+		$session = $this->completingSession();
+		$sessionId = (string)$session['id'];
+		$orphan = $this->preparer()->prepare($this->file, $this->request, $this->actor, $sessionId, $this->certificate)->output;
+		Server::get(SignRequestMapper::class)->delete($this->request);
+		$this->expire($sessionId);
+		$statusWhenTheFileWasRemoved = null;
+		Server::get(IEventDispatcher::class)->addListener('\\' . \OCP\Files::class . '::preDelete',
+			function (GenericEvent $event) use (&$statusWhenTheFileWasRemoved, $sessionId, $orphan): void {
+				$node = $event->getSubject();
+				if ($statusWhenTheFileWasRemoved === null && $node instanceof Node && $node->getName() === $orphan->getName()) {
+					$statusWhenTheFileWasRemoved = $this->sessions->inspectForOperator($sessionId)['status'];
+				}
+			});
+
+		$this->retentionJob()->run(null);
+
+		self::assertSame('failed', $statusWhenTheFileWasRemoved);
+		self::assertFalse($this->folder->nodeExists($orphan->getName()));
+	}
+
+	public function testAMissingOwnerCountsAsARemovedSignedPdfAndIsLogged(): void {
+		$session = $this->completingSession();
+		$context = $this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+		$failed = $this->sessions->failPublication((string)$session['id'], $this->actor, $context->sessionRevision);
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())->method('warning')
+			->with($this->stringContains('owner'), $this->callback(fn (array $context): bool => $context['session'] === (string)$session['id']));
+
+		self::assertSame('absent', $this->cleanupWithoutOwners($logger)->discard((string)$session['id']));
+
+		self::assertTrue($this->sessions->inspectForOperator((string)$session['id'])['artifactRemoved']);
+		$this->sessions->releaseForOperator((string)$session['id'], (int)$failed['revision']);
+		self::assertNull($this->sessions->findForSignRequest($this->request->getId(), $this->actor));
+	}
+
+	public function testTheOperatorAbandonsAPublicationWhoseOwnerIsMissing(): void {
+		$session = $this->completingSession();
+		$this->preparer()->prepare($this->file, $this->request, $this->actor, (string)$session['id'], $this->certificate);
+		$this->expire((string)$session['id']);
+		$inspected = $this->sessions->inspectForOperator((string)$session['id']);
+		$command = new CommandTester(new ReconcileExternal($this->sessions, $this->cleanupWithoutOwners(Server::get(LoggerInterface::class))));
+
+		self::assertSame(0, $command->execute(['session' => (string)$session['id'], '--abandon' => (string)$inspected['revision']]));
+
+		$current = $this->sessions->inspectForOperator((string)$session['id']);
+		self::assertSame('failed', $current['status']);
+		self::assertTrue($current['artifactRemoved']);
+	}
+
+	private function cleanupWithoutOwners(LoggerInterface $logger): PublicationArtifactCleanup {
+		$users = $this->createMock(IUserManager::class);
+		$users->method('get')->willReturn(null);
+		return new PublicationArtifactCleanup($this->sessions, Server::get(FileMapper::class),
+			Server::get(IRootFolder::class), $users, Server::get(PublicationLock::class),
+			Server::get(FileOwnerSession::class), Server::get(SignedFileWriter::class), $logger);
 	}
 
 	public function testTheOperatorCanRetryTheRemovalOfAFailedPublication(): void {
