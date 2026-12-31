@@ -238,14 +238,18 @@ final class TsaPolicyManagedValueTest extends TestCase {
 			'double dot' => ['1..2'],
 			'leading dot' => ['.1.2.3'],
 			'trailing dot' => ['1.2.3.'],
+			'single arc' => ['1'],
+			'first arc above 2' => ['3.1'],
+			'second arc above 39 under 1' => ['1.40'],
+			'arc with leading zero' => ['1.2.03'],
 		];
 	}
 
 	/** @return array<string, array{0: string}> */
 	public static function validOidProvider(): array {
 		return [
-			'single arc' => ['1'],
 			'two arcs' => ['1.2'],
+			'second arc above 39 under 2' => ['2.999.1'],
 			'multiple arcs' => ['1.2.840.113549'],
 			'long arc values' => ['2.16.840.1.101.3.4.2.1'],
 		];

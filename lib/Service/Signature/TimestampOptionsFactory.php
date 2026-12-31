@@ -38,6 +38,7 @@ final class TimestampOptionsFactory {
 			hashAlgorithm: $settings['hash_algorithm'],
 			username: $username,
 			password: $password,
+			policyOid: $settings['policy_oid'] ?: null,
 		);
 	}
 }

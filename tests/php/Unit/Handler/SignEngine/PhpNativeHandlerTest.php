@@ -148,6 +148,7 @@ final class PhpNativeHandlerTest extends \OCA\Libresign\Tests\Unit\TestCase {
 				$this->createMock(SignatureBackgroundService::class),
 			),
 			new TimestampOptionsFactory($this->policyService, $this->appConfig),
+			$this->policyService,
 			$this->certificateEngineFactory,
 		);
 	}

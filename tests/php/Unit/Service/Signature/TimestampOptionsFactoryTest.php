@@ -92,6 +92,31 @@ final class TimestampOptionsFactoryTest extends TestCase {
 		];
 	}
 
+	#[DataProvider('providerTimestampPolicyOid')]
+	public function testCreateAsksForTheConfiguredPolicy(string $configured, ?string $expected): void {
+		$this->appConfig->setValueString(
+			Application::APP_ID,
+			TsaPolicy::SYSTEM_APP_CONFIG_KEY,
+			json_encode([
+				'url' => 'http://tsa.example.com',
+				'policy_oid' => $configured,
+			], JSON_THROW_ON_ERROR),
+		);
+
+		$result = $this->factory->create();
+
+		$this->assertInstanceOf(TimestampOptionsDto::class, $result);
+		$this->assertSame($expected, $result->policyOid);
+	}
+
+	public static function providerTimestampPolicyOid(): array {
+		return [
+			'the authority chooses when none is configured' => ['', null],
+			'the configured one' => ['1.2.3.4.1', '1.2.3.4.1'],
+			'an invalid one saved by an earlier version is ignored' => ['3.1', null],
+		];
+	}
+
 	#[DataProvider('providerTimestampHashAlgorithm')]
 	public function testCreateUsesTheConfiguredHashAlgorithm(string $configured, HashAlgorithm $expected): void {
 		$this->appConfig->setValueString(

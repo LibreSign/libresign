@@ -290,6 +290,7 @@ final class DocMdpHandlerValidationDataTest extends TestCase {
 			new CertificationLevelResolver($docMdpConfig),
 			\OCP\Server::get(\OCA\Libresign\Service\Signature\VisibleSignatureAppearance::class),
 			new TimestampOptionsFactory(\OCP\Server::get(\OCA\Libresign\Service\Policy\PolicyService::class), $this->getMockAppConfigWithReset()),
+			\OCP\Server::get(\OCA\Libresign\Service\Policy\PolicyService::class),
 			$certificateEngineFactory,
 		);
 
