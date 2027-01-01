@@ -24,9 +24,6 @@ return RectorConfig::configure()
 		__DIR__ . '/vendor-bin/phpunit/vendor/autoload.php',
 	])
 	->withPhpSets(php83: true)
-	->withRules([
-		\Rector\CodeQuality\Rector\FuncCall\SortCallLikeNamedArgsRector::class,
-	])
 	->withAttributesSets(phpunit: true)
 	->withSets([
 		NextcloudSets::NEXTCLOUD_30,
@@ -36,15 +33,10 @@ return RectorConfig::configure()
 	->withRules([
 		\Rector\CodingStyle\Rector\ClassMethod\MakeInheritedMethodVisibilitySameAsParentRector::class,
 		\Rector\CodingStyle\Rector\FuncCall\StrictArraySearchRector::class,
-		\Rector\CodingStyle\Rector\FuncCall\StrictInArrayRector::class,
 		\Rector\CodingStyle\Rector\String_\SimplifyQuoteEscapeRector::class,
 	])
 	// PHPUnit
 	->withRules([
-		\Rector\PHPUnit\PHPUnit120\Rector\CallLike\CreateStubOverCreateMockArgRector::class,
-		\Rector\PHPUnit\PHPUnit120\Rector\ClassMethod\ExpressionCreateMockToCreateStubRector::class,
-		\Rector\PHPUnit\PHPUnit120\Rector\Class_\PropertyCreateMockToCreateStubRector::class,
-		\Rector\PHPUnit\PHPUnit60\Rector\MethodCall\GetMockBuilderGetMockToCreateMockRector::class,
 		\Rector\PHPUnit\PHPUnit90\Rector\MethodCall\AssertRegExpRector::class,
 	])
 	// Nextcloud
@@ -55,27 +47,8 @@ return RectorConfig::configure()
 		ReadOnlyPropertyRector::class,
 		// the previous exception can carry secrets, added case by case
 		\Rector\CodeQuality\Rector\Catch_\ThrowWithPreviousExceptionRector::class,
-		// coding style choice, kept as it is
-		\Rector\CodeQuality\Rector\ClassMethod\InlineArrayReturnAssignRector::class,
-		// handled in its own pull-request
-		\Rector\CodeQuality\Rector\FuncCall\SortCallLikeNamedArgsRector::class,
 		__DIR__ . '/lib/Vendor',
-		// the test covers a duplicated key on purpose
-		\Rector\DeadCode\Rector\Array_\RemoveDuplicatedArrayKeyRector::class => [
-			__DIR__ . '/tests/php/Unit/Handler/CertificateEngine/CertificateHelperTest.php',
-		],
-		// @return is read by the OpenAPI extractor
-		\Rector\DeadCode\Rector\ClassMethod\RemoveUselessReturnTagRector::class => [
-			__DIR__ . '/lib/Controller/PageController.php',
-		],
-		// keeps the match arms aligned
-		\Rector\DeadCode\Rector\Ternary\TernaryToBooleanOrFalseToBooleanAndRector::class => [
-			__DIR__ . '/tests/php/Unit/Controller/PolicyControllerTest.php',
-		],
 		// entity properties are read and written by the magic accessors of Entity
-		\Rector\DeadCode\Rector\Property\RemoveUnusedPrivatePropertyRector::class => [
-			__DIR__ . '/lib/Db',
-		],
 		\Rector\Privatization\Rector\Property\PrivatizeFinalClassPropertyRector::class => [
 			__DIR__ . '/lib/Db',
 		],
@@ -94,43 +67,14 @@ return RectorConfig::configure()
 		\Rector\DeadCode\Rector\If_\ReduceAlwaysFalseIfOrRector::class => [
 			__DIR__ . '/lib/Service/Install/DependencyReleaseChecksums.php',
 		],
-		// numeric array keys are integers, the cast is needed
-		\Rector\DeadCode\Rector\Cast\RecastingRemovalRector::class => [
-			__DIR__ . '/lib/Service/IdentifyMethodService.php',
-		],
-		// Integration\TestCase reads @depends from the docblock, and PHPUnit ignores annotations of a method with attributes
-		\Rector\Php80\Rector\Class_\AnnotationToAttributeRector::class => [
-			__DIR__ . '/tests/php/Api/Controller/FileElementControllerTest.php',
-		],
-		\Rector\PHPUnit\AnnotationsToAttributes\Rector\ClassMethod\DependsAnnotationWithValueToAttributeRector::class => [
-			__DIR__ . '/tests/php/Api/Controller/FileElementControllerTest.php',
-		],
-		\Rector\PHPUnit\AnnotationsToAttributes\Rector\Class_\AnnotationWithValueToAttributeRector::class => [
-			__DIR__ . '/tests/php/Api/Controller/FileElementControllerTest.php',
-		],
-		// openssl_x509_parse() returns false on failure
-		\Rector\TypeDeclaration\Rector\ClassMethod\StrictArrayParamDimFetchRector::class => [
-			__DIR__ . '/lib/Handler/CertificateEngine/AEngineHandler.php',
-			// the callback gets a string for the uuid and an array for the signers
-			__DIR__ . '/tests/php/Unit/Service/FooterServiceTest.php',
-		],
 		// the unit tests call run() directly
 		\Rector\CodingStyle\Rector\ClassMethod\MakeInheritedMethodVisibilitySameAsParentRector::class => [
 			__DIR__ . '/lib/BackgroundJob',
 		],
 		// coding style choices, kept as they are
 		\Rector\PHPUnit\CodeQuality\Rector\Class_\PreferPHPUnitThisCallRector::class,
-		\Rector\PHPUnit\CodeQuality\Rector\Class_\YieldDataProviderRector::class,
 		\Rector\PHPUnit\CodeQuality\Rector\ClassMethod\DataProviderArrayItemsNewLinedRector::class,
-		// mocks kept in named variables
-		\Rector\PHPUnit\CodeQuality\Rector\ClassMethod\BareCreateMockAssignToDirectUseRector::class,
 		\Rector\PHPUnit\CodeQuality\Rector\MethodCall\StringCastAssertStringContainsStringRector::class,
 		// mock types kept as they are
 		\Rector\TypeDeclaration\Rector\Class_\TypedPropertyFromCreateMockAssignRector::class,
-		\Rector\TypeDeclaration\Rector\Class_\ReturnTypeFromMockObjectRector::class,
-		// nullable mocks, the check would name MockObject
-		\Rector\CodeQuality\Rector\If_\ExplicitNullableObjectInstanceRector::class => [
-			__DIR__ . '/tests/php/Unit/Controller/IdDocsRejectionControllerTest.php',
-			__DIR__ . '/tests/php/Unit/Service/File/AccountSettingsProviderTest.php',
-		],
 	]);

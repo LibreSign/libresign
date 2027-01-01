@@ -400,7 +400,7 @@ final class AccountSettingsProviderTest extends \OCA\Libresign\Tests\Unit\TestCa
 		$this->groupManager->method('isAdmin')->with('preference-owner')->willReturn($isAdmin);
 		$this->identityDocumentValidator->method('userCanApproveValidationDocuments')
 			->with($user, false)->willReturn($isApprover);
-		$this->accountCertificateService->method('hasSignatureFile')->with($user)->willReturn($user !== null);
+		$this->accountCertificateService->method('hasSignatureFile')->with($user)->willReturn($user instanceof IUser);
 		$stored = [
 			'id_docs_filters' => $json, 'id_docs_sort' => $json,
 			'crl_filters' => $json, 'crl_sort' => $json,
@@ -412,7 +412,7 @@ final class AccountSettingsProviderTest extends \OCA\Libresign\Tests\Unit\TestCa
 			'skip_direct_sign_confirmation' => '1',
 			'signers_hide_signed' => '1',
 		];
-		if ($user === null) {
+		if (!$user instanceof IUser) {
 			$this->userConfig->expects($this->never())->method('getValueString');
 		} else {
 			$this->userConfig->method('getValueString')
@@ -430,24 +430,24 @@ final class AccountSettingsProviderTest extends \OCA\Libresign\Tests\Unit\TestCa
 		}
 		$expected = [
 			'identificationDocumentsFlow' => false,
-			'hasSignatureFile' => $user !== null,
+			'hasSignatureFile' => $user instanceof IUser,
 			'isApprover' => $isApprover,
-			'id_docs_filters' => $user !== null ? ($decoded ?? []) : [],
+			'id_docs_filters' => $user instanceof IUser ? ($decoded ?? []) : [],
 			'id_docs_sort' => $isApprover ? ($decoded ?? ['sortBy' => null, 'sortOrder' => null]) : ['sortBy' => null, 'sortOrder' => null],
 			'crl_filters' => $isAdmin ? ($decoded ?? []) : [],
 			'crl_sort' => $isAdmin ? ($decoded ?? ['sortBy' => 'revoked_at', 'sortOrder' => 'DESC']) : ['sortBy' => 'revoked_at', 'sortOrder' => 'DESC'],
-			'files_list_grid_view' => $user !== null,
-			'signers_hide_signed' => $user !== null,
-			'files_list_sorting_mode' => $user !== null ? 'size' : 'name',
-			'files_list_sorting_direction' => $user !== null ? 'desc' : 'asc',
-			'policy_workbench_catalog_compact_view' => $user !== null,
-			'policy_workbench_catalog_collapsed' => $user !== null,
-			'warn_without_visible_signature_fields' => $user === null,
-			'skip_direct_sign_confirmation' => $user !== null,
+			'files_list_grid_view' => $user instanceof IUser,
+			'signers_hide_signed' => $user instanceof IUser,
+			'files_list_sorting_mode' => $user instanceof IUser ? 'size' : 'name',
+			'files_list_sorting_direction' => $user instanceof IUser ? 'desc' : 'asc',
+			'policy_workbench_catalog_compact_view' => $user instanceof IUser,
+			'policy_workbench_catalog_collapsed' => $user instanceof IUser,
+			'warn_without_visible_signature_fields' => !$user instanceof IUser,
+			'skip_direct_sign_confirmation' => $user instanceof IUser,
 			'can_manage_group_policies' => $isAdmin,
 			'manageable_policy_group_ids' => [],
 		];
-		if ($user !== null) {
+		if ($user instanceof IUser) {
 			$expected['files_list_signer_identify_tab'] = 'account';
 			if ($decoded !== null) {
 				$expected['policy_workbench_category_collapsed_state'] = $decoded;

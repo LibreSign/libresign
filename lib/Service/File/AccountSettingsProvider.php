@@ -84,17 +84,17 @@ class AccountSettingsProvider {
 	}
 
 	public function getConfigFilters(?IUser $user = null): array {
-		$info['files_list_filter_modified'] = $this->getUserConfigByKey('files_list_filter_modified', $user);
-		$info['files_list_filter_status'] = $this->getUserConfigByKey('files_list_filter_status', $user);
-
-		return $info;
+		return [
+			'files_list_filter_modified' => $this->getUserConfigByKey('files_list_filter_modified', $user),
+			'files_list_filter_status' => $this->getUserConfigByKey('files_list_filter_status', $user),
+		];
 	}
 
 	public function getConfigSorting(?IUser $user = null): array {
-		$info['files_list_sorting_mode'] = $this->getUserConfigByKey('files_list_sorting_mode', $user) ?: 'name';
-		$info['files_list_sorting_direction'] = $this->getUserConfigByKey('files_list_sorting_direction', $user) ?: 'asc';
-
-		return $info;
+		return [
+			'files_list_sorting_mode' => $this->getUserConfigByKey('files_list_sorting_mode', $user) ?: 'name',
+			'files_list_sorting_direction' => $this->getUserConfigByKey('files_list_sorting_direction', $user) ?: 'asc',
+		];
 	}
 
 	private function getUserConfigByKey(string $key, ?IUser $user = null): string {
