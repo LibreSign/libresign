@@ -185,7 +185,7 @@ class Version18005Date20260922000000 extends SimpleMigrationStep {
 					'id',
 					$qb->createNamedParameter($lastId, IQueryBuilder::PARAM_INT),
 				))
-				->orderBy('id', 'ASC')
+				->orderBy('id', \SortDirection::Ascending)
 				->setMaxResults(self::METADATA_BATCH_SIZE);
 
 			$result = $qb->executeQuery();

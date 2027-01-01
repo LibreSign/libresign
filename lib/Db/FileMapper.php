@@ -332,7 +332,7 @@ class FileMapper extends CachedQBMapper {
 			->andWhere(
 				$qb->expr()->eq('node_type', $qb->createNamedParameter(NodeType::FILE->value))
 			)
-			->orderBy('id', 'ASC');
+			->orderBy('id', \SortDirection::Ascending);
 
 		$children = $this->findEntities($qb);
 

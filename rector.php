@@ -68,6 +68,10 @@ return RectorConfig::configure()
 		\Rector\PHPUnit\PHPUnit60\Rector\MethodCall\GetMockBuilderGetMockToCreateMockRector::class,
 		\Rector\PHPUnit\PHPUnit90\Rector\MethodCall\AssertRegExpRector::class,
 	])
+	// Nextcloud
+	->withRules([
+		\Nextcloud\Rector\Rector\OrderBySortDirectionRector::class,
+	])
 	->withSkip([
 		ReadOnlyPropertyRector::class,
 		__DIR__ . '/lib/Vendor',

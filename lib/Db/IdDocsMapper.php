@@ -375,7 +375,7 @@ class IdDocsMapper extends QBMapper {
 					}
 				}
 			} else {
-				$qb->orderBy('f.created_at', 'DESC');
+				$qb->orderBy('f.created_at', \SortDirection::Descending);
 			}
 		}
 
