@@ -11,6 +11,7 @@ namespace OCA\Libresign\Command\Crl;
 
 use OCA\Libresign\Enum\CRLReason;
 use OCA\Libresign\Service\Crl\CrlService;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -18,6 +19,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
+#[AsCommand(name: 'libresign:crl:revoke', description: 'Revoke a certificate by serial number')]
 class Revoke extends Command {
 	public function __construct(
 		private CrlService $crlService,
@@ -34,8 +36,6 @@ class Revoke extends Command {
 		$reasonDescription = 'Revocation reason code (' . implode(', ', $validReasons) . ')';
 
 		$this
-			->setName('libresign:crl:revoke')
-			->setDescription('Revoke a certificate by serial number')
 			->addArgument(
 				'serial-number',
 				InputArgument::REQUIRED,

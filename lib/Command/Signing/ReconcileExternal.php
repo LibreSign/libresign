@@ -14,6 +14,7 @@ use OCA\Libresign\Service\Signing\External\PublicationArtifactCleanup;
 use OCA\Libresign\Service\Signing\External\SessionState;
 use OCA\Libresign\Service\Signing\External\SessionStore;
 use OCA\Libresign\Service\Signing\External\SignedFileUpdate;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -21,6 +22,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
+#[AsCommand(name: 'libresign:external-signing:reconcile', description: 'Inspect an external signing session or explicitly close an irrecoverable submission')]
 final class ReconcileExternal extends Command {
 	public function __construct(
 		private SessionStore $sessions,
@@ -31,8 +33,7 @@ final class ReconcileExternal extends Command {
 
 	#[\Override]
 	protected function configure(): void {
-		$this->setName('libresign:external-signing:reconcile')
-			->setDescription('Inspect an external signing session or explicitly close an irrecoverable submission')
+		$this
 			->addArgument('session', InputArgument::OPTIONAL, 'Public signing session ID (omit to list unresolved submissions)')
 			->addOption('integration', null, InputOption::VALUE_REQUIRED, 'Filter unresolved submissions by integration ID')
 			->addOption('after', null, InputOption::VALUE_REQUIRED, 'List the next page using the printed cursor', '0')

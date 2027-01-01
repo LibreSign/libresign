@@ -18,10 +18,12 @@ use OCA\Libresign\Vendor\phpseclib4\Exception\UnexpectedValueException;
 use OCA\Libresign\Vendor\phpseclib4\File\X509;
 use OCP\IConfig;
 use SodiumException;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
+#[AsCommand(name: 'libresign:developer:sign-setup', description: 'Sign the current setup')]
 class SignSetup extends Base {
 	public function __construct(
 		private IConfig $config,
@@ -39,8 +41,6 @@ class SignSetup extends Base {
 	#[\Override]
 	protected function configure(): void {
 		$this
-			->setName('libresign:developer:sign-setup')
-			->setDescription('Sign the current setup')
 			->addOption('privateKey', null, InputOption::VALUE_REQUIRED, 'Path to private key to use for signing')
 			->addOption('certificate', null, InputOption::VALUE_REQUIRED, 'Path to certificate to use for signing')
 		;

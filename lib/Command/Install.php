@@ -16,10 +16,12 @@ use OCA\Libresign\Service\Install\InstallTarget;
 use OCP\IAppConfig;
 use OCP\IConfig;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
+#[AsCommand(name: 'libresign:install', description: 'Install files')]
 class Install extends Base {
 	public function __construct(
 		InstallService $installService,
@@ -33,8 +35,6 @@ class Install extends Base {
 	#[\Override]
 	protected function configure(): void {
 		$this
-			->setName('libresign:install')
-			->setDescription('Install files')
 			->addOption(
 				name: 'all',
 				shortcut: null,

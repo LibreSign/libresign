@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Libresign\Command\IdDocs;
 
 use OCA\Libresign\Service\IdDocsRecoveryService;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Input\InputInterface;
@@ -16,6 +17,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /** Administrator-initiated repair of identification documents orphaned in appdata. */
+#[AsCommand(name: 'libresign:id-docs:recover', description: 'Find identification documents of external signers stored in the unauthenticated appdata folder and copy them to the owner storage')]
 class Recover extends Command {
 	public function __construct(
 		private IdDocsRecoveryService $recoveryService,
@@ -25,8 +27,7 @@ class Recover extends Command {
 
 	#[\Override]
 	protected function configure(): void {
-		$this->setName('libresign:id-docs:recover')
-			->setDescription('Find identification documents of external signers stored in the unauthenticated appdata folder and copy them to the owner storage')
+		$this
 			->setHelp(
 				"Runs as a dry-run by default and only reports what would change.\n"
 				. "With --execute, each affected document is copied into a new folder of the owner,\n"
