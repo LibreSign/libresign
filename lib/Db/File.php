@@ -62,10 +62,10 @@ class File extends Entity {
 	protected string $nodeType = 'file';
 	protected ?int $parentFileId = null;
 
-	public const MODIFICATION_UNCHECKED = 0;
-	public const MODIFICATION_UNMODIFIED = 1;
-	public const MODIFICATION_ALLOWED = 2;
-	public const MODIFICATION_VIOLATION = 3;
+	public const int MODIFICATION_UNCHECKED = 0;
+	public const int MODIFICATION_UNMODIFIED = 1;
+	public const int MODIFICATION_ALLOWED = 2;
+	public const int MODIFICATION_VIOLATION = 3;
 
 	public function __construct() {
 		$this->addType('id', Types::INTEGER);

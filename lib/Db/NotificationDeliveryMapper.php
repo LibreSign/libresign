@@ -17,7 +17,7 @@ use OCP\IDBConnection;
 
 /** @template-extends QBMapper<NotificationDelivery> */
 class NotificationDeliveryMapper extends QBMapper {
-	public const MAX_ATTEMPTS = 5;
+	public const int MAX_ATTEMPTS = 5;
 	public function __construct(IDBConnection $db) {
 		parent::__construct($db, 'libresign_notification_delivery', NotificationDelivery::class);
 	}

@@ -16,7 +16,7 @@ use OCP\Files\File;
 use OCP\IUser;
 
 class SignedEvent extends Event {
-	public const FILE_SIGNED = 'libresign_file_signed';
+	public const string FILE_SIGNED = 'libresign_file_signed';
 	public function __construct(
 		private SignRequest $signRequest,
 		private FileEntity $libreSignFile,

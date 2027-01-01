@@ -46,10 +46,10 @@ final readonly class SignatureRejectionPolicyConfig {
 	 * the signer who writes it, never to an administrator.
 	 */
 	public const bool DEFAULT_ENABLED = false;
-	public const DEFAULT_BEHAVIOR = SignatureRejectionBehavior::CANCEL;
-	public const DEFAULT_COMMENT_MODE = SignatureRejectionCommentMode::DISABLED;
-	public const DEFAULT_VISIBILITY = SignatureRejectionVisibility::REQUESTER;
-	public const DEFAULT_COMMENT_VISIBILITY = SignatureRejectionVisibility::REQUESTER;
+	public const SignatureRejectionBehavior DEFAULT_BEHAVIOR = SignatureRejectionBehavior::CANCEL;
+	public const SignatureRejectionCommentMode DEFAULT_COMMENT_MODE = SignatureRejectionCommentMode::DISABLED;
+	public const SignatureRejectionVisibility DEFAULT_VISIBILITY = SignatureRejectionVisibility::REQUESTER;
+	public const SignatureRejectionVisibility DEFAULT_COMMENT_VISIBILITY = SignatureRejectionVisibility::REQUESTER;
 
 	private function __construct(
 		private bool $enabled,

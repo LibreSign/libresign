@@ -37,9 +37,9 @@ use Psr\Log\LoggerInterface;
 use Sabre\DAV\UUIDUtil;
 
 class SignatureTextService {
-	public const SIGNATURE_DIMENSION_MINIMUM = 1;
-	public const FONT_SIZE_MINIMUM = 0.1;
-	public const FRONT_SIZE_MAX = 30;
+	public const int SIGNATURE_DIMENSION_MINIMUM = 1;
+	public const float FONT_SIZE_MINIMUM = 0.1;
+	public const int FRONT_SIZE_MAX = 30;
 	private const int QRCODE_SIZE = 100;
 
 	public function __construct(

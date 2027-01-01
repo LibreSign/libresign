@@ -27,9 +27,9 @@ use Symfony\Component\Console\Output\OutputInterface;
 class InstallService {
 
 	public const string JAVA_URL_PATH_NAME = DependencyReleaseChecksums::JAVA_VERSION;
-	public const PDFTK_VERSION = '3.3.3'; /** @todo When update, verify the hash **/
+	public const string PDFTK_VERSION = '3.3.3'; /** @todo When update, verify the hash **/
 	private const string PDFTK_HASH = '59a28bed53b428595d165d52988bf4cf';
-	public const CFSSL_VERSION = DependencyReleaseChecksums::CFSSL_VERSION;
+	public const string CFSSL_VERSION = DependencyReleaseChecksums::CFSSL_VERSION;
 
 	private ?OutputInterface $output = null;
 	private string $resource = '';

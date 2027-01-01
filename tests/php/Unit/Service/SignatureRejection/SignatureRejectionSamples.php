@@ -15,7 +15,7 @@ use OCA\Libresign\Enum\SignRequestStatus;
 use OCA\Libresign\Service\Policy\Provider\SignatureRejection\SignatureRejectionPolicyConfig;
 
 trait SignatureRejectionSamples {
-	private const REJECTED_AT = '2026-09-06T10:00:00+00:00';
+	private const string REJECTED_AT = '2026-09-06T10:00:00+00:00';
 
 	private function file(int $status = FileStatus::ABLE_TO_SIGN->value, ?int $parentFileId = null): File {
 		$file = new File();

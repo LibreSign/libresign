@@ -21,7 +21,7 @@ use OCP\Capabilities\IPublicCapability;
  * @psalm-import-type LibresignCapabilities from ResponseDefinitions
  */
 class Capabilities implements IPublicCapability {
-	public const FEATURES = [
+	public const array FEATURES = [
 		'customize-signature'
 	];
 

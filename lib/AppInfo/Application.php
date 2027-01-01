@@ -50,7 +50,7 @@ use Psr\Log\LoggerInterface;
  * @codeCoverageIgnore
  */
 class Application extends App implements IBootstrap {
-	public const APP_ID = 'libresign';
+	public const string APP_ID = 'libresign';
 
 	public function __construct() {
 		parent::__construct(self::APP_ID);

@@ -9,14 +9,14 @@ declare(strict_types=1);
 namespace OCA\Libresign\Service\IdentifyMethod\SignatureMethod;
 
 interface ISignatureMethod {
-	public const SIGNATURE_METHOD_CLICK_TO_SIGN = 'clickToSign';
-	public const SIGNATURE_METHOD_EMAIL_TOKEN = 'emailToken';
-	public const SIGNATURE_METHOD_PASSWORD = 'password';
-	public const SIGNATURE_METHOD_SIGNAL = 'signalToken';
-	public const SIGNATURE_METHOD_SMS = 'smsToken';
-	public const SIGNATURE_METHOD_TELEGRAM = 'telegramToken';
-	public const SIGNATURE_METHOD_WHATSAPP = 'whatsappToken';
-	public const SIGNATURE_METHOD_XMPP = 'xmppToken';
+	public const string SIGNATURE_METHOD_CLICK_TO_SIGN = 'clickToSign';
+	public const string SIGNATURE_METHOD_EMAIL_TOKEN = 'emailToken';
+	public const string SIGNATURE_METHOD_PASSWORD = 'password';
+	public const string SIGNATURE_METHOD_SIGNAL = 'signalToken';
+	public const string SIGNATURE_METHOD_SMS = 'smsToken';
+	public const string SIGNATURE_METHOD_TELEGRAM = 'telegramToken';
+	public const string SIGNATURE_METHOD_WHATSAPP = 'whatsappToken';
+	public const string SIGNATURE_METHOD_XMPP = 'xmppToken';
 	public function enable(): void;
 	public function isEnabled(): bool;
 	public function toArray(): array;

@@ -23,7 +23,7 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 
 class AccountPhonePlugin implements ISearchPlugin {
-	public const TYPE_SIGNER_ACCOUNT_PHONE = 51;
+	public const int TYPE_SIGNER_ACCOUNT_PHONE = 51;
 
 	public function __construct(
 		private IAppConfig $appConfig,
