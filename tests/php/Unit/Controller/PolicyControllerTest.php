@@ -1061,10 +1061,10 @@ final class PolicyControllerTest extends TestCase {
 		$this->policyService
 			->expects($this->exactly(2))
 			->method('canViewGroupPolicy')
-			->willReturnCallback(static function (string $policyKey, string $groupId, PolicyLayer $policy) use ($hiddenPolicy, $visiblePolicy): bool {
+			->willReturnCallback(static function (string $policyKey, string $groupId, PolicyLayer $policy) use ($visiblePolicy): bool {
 				self::assertSame(RequestSignGroupsPolicy::KEY, $policyKey);
 				return match ($groupId) {
-					'company' => $policy === $hiddenPolicy ? false : false,
+					'company' => false,
 					'board' => $policy === $visiblePolicy,
 					default => false,
 				};
