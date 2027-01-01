@@ -89,7 +89,10 @@ final class DefaultPolicyResolver implements IPolicyResolver {
 				$visible,
 			);
 		} else {
-			foreach ($groupLayers as $layer) {
+			$layersToApply = $definition->resolutionMode() === PolicySpec::RESOLUTION_MODE_DENY_WINS
+				? $this->combineDenyWinsGroupLayers($definition, $groupLayers)
+				: $groupLayers;
+			foreach ($layersToApply as $layer) {
 				[$currentValue, $currentSourceScope, $canOverrideBelow, $visible] = $this->applyLayer(
 					$definition,
 					$resolved,
@@ -232,6 +235,41 @@ final class DefaultPolicyResolver implements IPolicyResolver {
 		}
 
 		return $meta;
+	}
+
+	/**
+	 * Groups are peers, so their order must not decide. One denial denies, and
+	 * one locked or hidden rule locks or hides the result.
+	 *
+	 * @param list<PolicyLayer> $layers
+	 * @return list<PolicyLayer>
+	 */
+	private function combineDenyWinsGroupLayers(IPolicyDefinition $definition, array $layers): array {
+		$layers = array_values(array_filter(
+			$layers,
+			static fn (PolicyLayer $layer): bool => $layer->getValue() !== null,
+		));
+		if (count($layers) < 2) {
+			return $layers;
+		}
+
+		$value = true;
+		$allowChildOverride = true;
+		$visibleToChild = true;
+		foreach ($layers as $layer) {
+			$value = $value && $definition->normalizeValue($layer->getValue()) === true;
+			$allowChildOverride = $allowChildOverride && $layer->isAllowChildOverride();
+			$visibleToChild = $visibleToChild && $layer->isVisibleToChild();
+		}
+
+		return [
+			(new PolicyLayer())
+				->setScope(PolicySpec::SCOPE_GROUP)
+				->setValue($value)
+				->setAllowChildOverride($allowChildOverride)
+				->setVisibleToChild($visibleToChild)
+				->setAllowedValues($allowChildOverride ? [] : [$value]),
+		];
 	}
 
 	/**

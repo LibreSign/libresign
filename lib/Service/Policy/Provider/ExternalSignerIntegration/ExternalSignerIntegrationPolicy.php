@@ -17,8 +17,8 @@ use OCA\Libresign\Service\Policy\Provider\Helper\DelegationLayerHelper;
 use OCA\Libresign\Service\Policy\Provider\Helper\PolicyKeyNormalizer;
 
 final class ExternalSignerIntegrationPolicy implements IPolicyDefinitionProvider {
-	public const KEY = 'external_signer_integration';
-	public const SYSTEM_APP_CONFIG_KEY = self::KEY;
+	public const string KEY = 'external_signer_integration';
+	public const string SYSTEM_APP_CONFIG_KEY = self::KEY;
 
 	#[\Override]
 	public function keys(): array {
@@ -39,6 +39,7 @@ final class ExternalSignerIntegrationPolicy implements IPolicyDefinitionProvider
 				],
 				normalizer: static fn (mixed $rawValue): bool => filter_var($rawValue, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? false,
 				appConfigKey: self::SYSTEM_APP_CONFIG_KEY,
+				resolutionMode: PolicySpec::RESOLUTION_MODE_DENY_WINS,
 				supportsUserPreference: false,
 				supportsRequestOverride: false,
 				requestLifecycle: PolicySpec::LIFECYCLE_RUNTIME,

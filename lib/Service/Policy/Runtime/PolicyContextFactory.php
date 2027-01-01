@@ -137,7 +137,7 @@ final class PolicyContextFactory {
 		if ($this->subAdmin->isSubAdmin($currentActor)) {
 			$administeredGroupIds = array_values(array_unique(array_filter(
 				array_map(
-					static fn ($group): string => $group->getGID(),
+					static fn (\OCP\IGroup $group): string => $group->getGID(),
 					$this->subAdmin->getSubAdminsGroups($currentActor),
 				),
 				static fn (string $groupId): bool => trim($groupId) !== '',

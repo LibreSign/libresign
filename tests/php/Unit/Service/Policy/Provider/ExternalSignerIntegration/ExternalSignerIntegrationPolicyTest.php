@@ -373,46 +373,65 @@ final class ExternalSignerIntegrationPolicyTest extends TestCase {
 	}
 
 	#[DataProvider('provideConflictingGroupRuleCases')]
-	public function testResolvesConflictingGroupRulesDeterministically(
-		PolicyLayer $firstGroupLayer,
-		PolicyLayer $secondGroupLayer,
-		bool $expectedEffectiveValue,
-	): void {
-		$source = new InMemoryExternalSignerPolicySource();
-		$source->systemLayer = self::buildPolicyLayer(scope: 'global', allowChildOverride: true, visibleToChild: true, value: false);
-		$source->groupLayers = [$firstGroupLayer, $secondGroupLayer];
+	public function testDenialWinsBetweenConflictingGroupRulesInAnyOrder(array $groupLayers, bool $expectedAuthorized): void {
+		foreach ([$groupLayers, array_reverse($groupLayers)] as $layers) {
+			$source = new InMemoryExternalSignerPolicySource();
+			$source->systemLayer = self::buildPolicyLayer(scope: 'global', allowChildOverride: true, visibleToChild: true, value: false);
+			$source->groupLayers = $layers;
 
-		$resolved = $this->resolveForContext($source, PolicyContext::fromUserId('alice'));
+			$resolved = $this->resolveForContext($source, PolicyContext::fromUserId('alice'));
 
-		$this->assertSame($expectedEffectiveValue, $resolved->getEffectiveValue());
-		$this->assertSame('group', $resolved->getSourceScope());
+			$this->assertSame($expectedAuthorized, $resolved->getEffectiveValue());
+			$this->assertSame('group', $resolved->getSourceScope());
+		}
 	}
 
-	/** @return iterable<string, array{0: PolicyLayer, 1: PolicyLayer, 2: bool}> */
+	/** @return iterable<string, array{0: list<PolicyLayer>, 1: bool}> */
 	public static function provideConflictingGroupRuleCases(): iterable {
-		yield 'first locked deny prevents later allow' => [
-			self::buildPolicyLayer(scope: 'group', allowChildOverride: false, visibleToChild: true, value: false, allowedValues: [false]),
-			self::buildPolicyLayer(scope: 'group', allowChildOverride: true, visibleToChild: true, value: true),
-			false,
-		];
+		foreach ([true, false] as $isAllowOverridable) {
+			foreach ([true, false] as $isDenyOverridable) {
+				$name = sprintf(
+					'%s allow and %s deny',
+					$isAllowOverridable ? 'overridable' : 'locked',
+					$isDenyOverridable ? 'overridable' : 'locked',
+				);
+				yield $name => [[self::groupRule(true, $isAllowOverridable), self::groupRule(false, $isDenyOverridable)], false];
+			}
+		}
 
-		yield 'first locked allow prevents later deny' => [
-			self::buildPolicyLayer(scope: 'group', allowChildOverride: false, visibleToChild: true, value: true, allowedValues: [true]),
-			self::buildPolicyLayer(scope: 'group', allowChildOverride: false, visibleToChild: true, value: false, allowedValues: [false]),
-			true,
-		];
+		yield 'one deny among several allows' => [[self::groupRule(true, true), self::groupRule(false, true), self::groupRule(true, false)], false];
+		yield 'no deny' => [[self::groupRule(true, true), self::groupRule(true, false)], true];
+	}
 
-		yield 'overridable allow is overridden by later locked deny' => [
-			self::buildPolicyLayer(scope: 'group', allowChildOverride: true, visibleToChild: true, value: true),
-			self::buildPolicyLayer(scope: 'group', allowChildOverride: false, visibleToChild: true, value: false, allowedValues: [false]),
-			false,
-		];
+	#[DataProvider('provideAssignedUserGrantOverConflictingGroupsCases')]
+	public function testAssignedUserGrantNeedsEveryGroupRuleToAllowOverrides(array $groupLayers, bool $expectedAuthorized): void {
+		foreach ([$groupLayers, array_reverse($groupLayers)] as $layers) {
+			$source = new InMemoryExternalSignerPolicySource();
+			$source->systemLayer = self::buildPolicyLayer(scope: 'global', allowChildOverride: true, visibleToChild: true, value: false);
+			$source->groupLayers = $layers;
+			$source->userPolicy = self::buildPolicyLayer(scope: 'user_policy', allowChildOverride: false, visibleToChild: true, value: true);
 
-		yield 'overridable deny is overridden by later allow' => [
-			self::buildPolicyLayer(scope: 'group', allowChildOverride: true, visibleToChild: true, value: false),
-			self::buildPolicyLayer(scope: 'group', allowChildOverride: true, visibleToChild: true, value: true),
-			true,
-		];
+			$this->assertSame(
+				$expectedAuthorized,
+				$this->resolveForContext($source, PolicyContext::fromUserId('alice'))->getEffectiveValue(),
+			);
+		}
+	}
+
+	/** @return iterable<string, array{0: list<PolicyLayer>, 1: bool}> */
+	public static function provideAssignedUserGrantOverConflictingGroupsCases(): iterable {
+		yield 'every rule is overridable' => [[self::groupRule(true, true), self::groupRule(false, true)], true];
+		yield 'the deny is locked' => [[self::groupRule(true, true), self::groupRule(false, false)], false];
+	}
+
+	private static function groupRule(bool $value, bool $allowChildOverride): PolicyLayer {
+		return self::buildPolicyLayer(
+			scope: 'group',
+			allowChildOverride: $allowChildOverride,
+			visibleToChild: true,
+			value: $value,
+			allowedValues: $allowChildOverride ? [] : [$value],
+		);
 	}
 
 	public function testDelegatedGroupAdminReceivesEditableAndDescendantCreationCapabilitiesWithoutUserOverride(): void {
@@ -764,7 +783,7 @@ final class InMemoryExternalSignerPolicySource implements IPolicySource {
 	 */
 	#[\Override]
 	public function loadAllUserPolicies(array $policyKeys, PolicyContext $context): array {
-		return $this->userPolicy !== null ? array_fill_keys($policyKeys, $this->userPolicy) : [];
+		return $this->userPolicy instanceof \OCA\Libresign\Service\Policy\Model\PolicyLayer ? array_fill_keys($policyKeys, $this->userPolicy) : [];
 	}
 
 	/**
@@ -773,7 +792,7 @@ final class InMemoryExternalSignerPolicySource implements IPolicySource {
 	 */
 	#[\Override]
 	public function loadAllUserPreferences(array $policyKeys, PolicyContext $context): array {
-		return $this->userPreference !== null ? array_fill_keys($policyKeys, $this->userPreference) : [];
+		return $this->userPreference instanceof \OCA\Libresign\Service\Policy\Model\PolicyLayer ? array_fill_keys($policyKeys, $this->userPreference) : [];
 	}
 
 	#[\Override]
