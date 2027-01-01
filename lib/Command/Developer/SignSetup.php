@@ -13,6 +13,7 @@ use OC\Core\Command\Base;
 use OCA\Libresign\Service\Install\InstallService;
 use OCA\Libresign\Service\Install\SignSetupService;
 use OCA\Libresign\Vendor\phpseclib4\Crypt\RSA;
+use OCA\Libresign\Vendor\phpseclib4\Crypt\RSA\PrivateKey;
 use OCA\Libresign\Vendor\phpseclib4\Exception\NoKeyLoadedException;
 use OCA\Libresign\Vendor\phpseclib4\Exception\UnexpectedValueException;
 use OCA\Libresign\Vendor\phpseclib4\File\X509;
@@ -66,6 +67,10 @@ class SignSetup extends Base {
 		try {
 			$rsa = RSA::loadPrivateKey($privateKey);
 		} catch (NoKeyLoadedException) {
+			$output->writeln('Invalid private key');
+			return 1;
+		}
+		if (!$rsa instanceof PrivateKey) {
 			$output->writeln('Invalid private key');
 			return 1;
 		}

@@ -160,7 +160,7 @@ class SignFileService {
 			// TRANSLATORS Error shown when a signing action is missing both the document identifier and the file object.
 			throw new \Exception($this->l10n->t('Please provide either UUID or File object'));
 		}
-		$signed = array_filter($signatures, fn (SignRequestEntity $s) => $s->getSigned());
+		$signed = array_filter($signatures, fn (SignRequestEntity $s): bool => $s->getSigned() !== null);
 		if ($signed !== []) {
 			// TRANSLATORS Error shown when trying to sign a document that is already fully signed.
 			throw new \Exception($this->l10n->t('Document already signed'));
@@ -866,7 +866,7 @@ class SignFileService {
 			return;
 		}
 
-		$envelopeSignRequest->setSigned($signedDate ?: new DateTime());
+		$envelopeSignRequest->setSigned($signedDate instanceof DateTimeInterface ? DateTime::createFromInterface($signedDate) : new DateTime());
 		$envelopeSignRequest->setStatusEnum(\OCA\Libresign\Enum\SignRequestStatus::SIGNED);
 		$this->signRequestMapper->update($envelopeSignRequest);
 		$this->sequentialSigningService
