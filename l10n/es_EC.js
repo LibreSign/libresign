@@ -198,6 +198,7 @@ OC.L10N.register(
     "Error" : "Error",
     "File" : "Archivo",
     "Details" : "Detalles",
+    "Loading …" : "Cargando …",
     "Certificate" : "Certificado",
     "Not sent yet" : "No enviado aún",
     "Not defined yet" : "Aún no definido",
